@@ -1,4 +1,3 @@
-// The apple-app-site-association file: which links open the native app.
 import { afterEach, describe, expect, it } from 'vitest'
 import { GET } from '@/app/.well-known/apple-app-site-association/route'
 import { claimedPaths } from '@/server/universal-links'

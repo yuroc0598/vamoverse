@@ -1,4 +1,3 @@
-// Fixed-window rate limiting stored in Postgres (no extra infrastructure).
 import type { Db } from './db'
 import { fail } from './errors'
 

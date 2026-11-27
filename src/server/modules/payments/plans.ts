@@ -1,5 +1,3 @@
-// Provider plans. Free: no monthly fee, small platform fee per payment.
-// Pro: flat monthly subscription, no platform fee. Card processing applies to both.
 export type PlanId = 'free' | 'pro'
 
 export const PLANS: Record<PlanId, { label: string; monthlyCents: number; feeBps: number; summary: string }> = {

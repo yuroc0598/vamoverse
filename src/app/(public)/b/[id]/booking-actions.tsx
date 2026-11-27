@@ -3,14 +3,19 @@ import { useRouter } from 'next/navigation'
 import { CalendarPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { apiUrl, useCommand } from '@/lib/client/api'
-import type { PaymentRule } from '@/lib/format'
+import { formatMoney } from '@/lib/format'
+import type { Collection } from '@/lib/pay-methods'
 import type { BookingStatus } from '@/server/modules/bookings/status'
+import type { CardQuote } from '@/lib/fees'
+import { FeeNote } from '@/components/fee-note'
 
-export function BookingActions({ bookingId, token, status, paymentRule, cancelSummary, canCancel }: {
-  bookingId: string; token: string | null; status: BookingStatus; paymentRule: PaymentRule; cancelSummary: string | null; canCancel: boolean
+export function BookingActions({ bookingId, token, status, card, cancelSummary, canCancel, payByCard = null, afterPay = null }: {
+  bookingId: string; token: string | null; status: BookingStatus; card: Collection; cancelSummary: string | null; canCancel: boolean
+  payByCard?: CardQuote | null; afterPay?: React.ReactNode
 }) {
   const router = useRouter()
   const checkout = useCommand('bookings.checkout')
+  const payBalance = useCommand('bookings.payBalance')
   const cancel = useCommand('bookings.cancel', { success: 'Cancelled' })
   const decline = useCommand('bookings.declineInvite', { success: 'Declined' })
   const accept = useCommand('bookings.acceptInvite')
@@ -35,8 +40,18 @@ export function BookingActions({ bookingId, token, status, paymentRule, cancelSu
         <Button className="w-full" disabled={checkout.pending} onClick={async () => {
           const result = await checkout.run({ bookingId, token })
           if (result) window.location.assign(result.checkoutUrl)
-        }}>{paymentRule === 'pay_now' ? 'Pay to confirm' : 'Save a card to confirm'}</Button>
+        }}>{card === 'card_now' ? 'Pay to confirm' : 'Save a card to confirm'}</Button>
       )}
+      {payByCard && (
+        <div className="space-y-1">
+          <Button className="w-full" disabled={payBalance.pending} onClick={async () => {
+            const result = await payBalance.run({ bookingId, token })
+            if (result) window.location.assign(result.checkoutUrl)
+          }}>Pay {formatMoney(payByCard.totalCents)} now</Button>
+          <FeeNote quote={payByCard} />
+        </div>
+      )}
+      {afterPay}
       {status === 'invited' && (
         <Button variant="outline" className="w-full" disabled={decline.pending}
           onClick={async () => { if (await decline.run({ bookingId, token })) router.refresh() }}>Can’t make it</Button>

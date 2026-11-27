@@ -2,15 +2,96 @@
   "data": {
     "items": [
       {
-        "id": "ntf_a720247496a046f5a88116beddc4dfc3",
+        "id": "ntf_091f2ac8bbb44d0f8e2927a2915b7bd3",
+        "kind": "match.scheduled",
+        "title": "Fall Open: your match",
+        "body": "Boys 14U singles · Sat, Dec 26 · 9:00 AM · Court 2.",
+        "link": "/e/evt_46a43b2fbacd4b8faa12b5e4bdf8f72a/draws/eop_370e79911aff4d6e96027ebc5b424a64",
+        "readAt": null,
+        "createdAt": "2026-11-27T01:54:01.063Z"
+      },
+      {
+        "id": "ntf_d1ac31b6468a4790a19298cc3d8a15d7",
+        "kind": "draw.published",
+        "title": "Draw is out: Fall Open",
+        "body": "Boys 14U singles. See who you play and when.",
+        "link": "/e/evt_46a43b2fbacd4b8faa12b5e4bdf8f72a/draws/eop_370e79911aff4d6e96027ebc5b424a64",
+        "readAt": null,
+        "createdAt": "2026-11-27T01:54:01.046Z"
+      },
+      {
+        "id": "ntf_5c86a1bbddf643a4b53beb445f0b0a7b",
+        "kind": "event.registered",
+        "title": "You’re signed up: Fall Open",
+        "body": "Leo Kim · Boys 14U singles.",
+        "link": "/r/reg_16298c55b8174314bbba0e77cd75dd3c?t=PcshtXfgEpVm8m19IPCBoQYFNFkVpsJQ",
+        "readAt": null,
+        "createdAt": "2026-11-27T01:54:01.011Z"
+      },
+      {
+        "id": "ntf_71383b96901e493e90e0fde3af17202e",
+        "kind": "message.new",
+        "title": "Message from Sam Okafor",
+        "body": "Hi Dave, Leo can bring his own racquet on Friday for the tournament.",
+        "link": "/messages/cnv_c963e38491b345649cc94825ba794384",
+        "readAt": null,
+        "createdAt": "2026-11-27T01:54:00.963Z"
+      },
+      {
+        "id": "ntf_ad2c28dbec784f77925074c3237c0e4e",
+        "kind": "message.broadcast",
+        "title": "Alex Rivera in Summer Junior Camp",
+        "body": "Welcome to camp! Courts 1–4, bring water and a hat.",
+        "link": "/messages/cnv_f077f56e9ab84a369c607d8bf4956c7d",
+        "readAt": null,
+        "createdAt": "2026-11-27T01:54:00.953Z"
+      },
+      {
+        "id": "ntf_0fc6ed09b66c4a81887036c59e457a7c",
+        "kind": "event.registered",
+        "title": "You’re signed up: Summer Junior Camp",
+        "body": "Mia Kim · Mon–Wed.",
+        "link": "/r/reg_e74b4c492a0a462a82a9096d88915233?t=yTfbrq9h3hUQBz2R3hRIEd269B-uQ9Ez",
+        "readAt": null,
+        "createdAt": "2026-11-27T01:54:00.939Z"
+      },
+      {
+        "id": "ntf_2dd3775953a545119b048ae780382ff4",
+        "kind": "event.registered",
+        "title": "You’re signed up: Summer Junior Camp",
+        "body": "Leo Kim · Whole week.",
+        "link": "/r/reg_0139d601159f4623ae09aa5c84fcbd33?t=SiA31v4Ye3zRMP-plHisDd2Nm35_90Xs",
+        "readAt": null,
+        "createdAt": "2026-11-27T01:54:00.934Z"
+      },
+      {
+        "id": "ntf_c2608e6e1dea46b89888d00997516e47",
+        "kind": "payment.reminder",
+        "title": "Payment reminder: Junior Development (10–14)",
+        "body": "Leo Kim · Mon, Nov 23 · $35. Please pay Alex Rivera directly.",
+        "link": "/b/bkg_3d106a173cf64c44a81da16d575cdb15?t=m59AEwFsrRrrAmjniqOriAUDlxU8nW_9",
+        "readAt": null,
+        "createdAt": "2026-11-27T01:54:00.852Z"
+      },
+      {
+        "id": "ntf_2ecee4f83ab241ec852fd521084b8bfd",
         "kind": "booking.confirmed",
         "title": "You’re booked: Junior Development (10–14)",
-        "body": "Fri, Nov 27, 3:30 PM at Central Park Tennis Center.",
-        "link": "/b/bkg_8879f778d0104c51ab1d0e804a0b63a7?t=A7H-s9h2_sQ-a1wWq3Fght5psOOh4glV",
+        "body": "Sun, Dec 6, 3:30 PM at Central Park Tennis Center.",
+        "link": "/b/bkg_3d106a173cf64c44a81da16d575cdb15?t=m59AEwFsrRrrAmjniqOriAUDlxU8nW_9",
         "readAt": null,
-        "createdAt": "2026-11-25T06:19:32.110Z"
+        "createdAt": "2026-11-27T01:54:00.847Z"
+      },
+      {
+        "id": "ntf_af0c2ffca4dd4ea1b07cf8574ebe383c",
+        "kind": "booking.confirmed",
+        "title": "You’re booked: Junior Development (10–14)",
+        "body": "Sun, Nov 29, 3:30 PM at Central Park Tennis Center.",
+        "link": "/b/bkg_fab6736c04294b69b17fc5e00a4aa04a?t=arMICDNrIupKrNjCAQ3f1rE4T_SSX6k0",
+        "readAt": null,
+        "createdAt": "2026-11-27T01:54:00.839Z"
       }
     ],
-    "unread": 1
+    "unread": 10
   }
 }

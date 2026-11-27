@@ -1,9 +1,5 @@
-// Postgres access. Server-only. Every module function takes a `Db` so the same code
-// runs inside or outside a transaction; inside `tx`, only use the handle you are given.
 import { Pool, types } from 'pg'
 
-// Return numerics/bigints as numbers and DATE columns as 'YYYY-MM-DD' strings
-// (the default Date conversion would shift calendar dates by the server timezone).
 types.setTypeParser(1700, (v) => (v === null ? null : Number(v)))
 types.setTypeParser(20, (v) => (v === null ? null : Number(v)))
 types.setTypeParser(1082, (v) => v)
@@ -16,7 +12,6 @@ let pool: Pool | null = null
 
 function sslOption() {
   if (process.env.PGSSL !== 'require') return undefined
-  // Verify the server certificate. Supply the provider's CA when it is not publicly trusted.
   return process.env.PGSSL_CA ? { rejectUnauthorized: true, ca: process.env.PGSSL_CA } : { rejectUnauthorized: true }
 }
 
@@ -39,7 +34,6 @@ export const db: Db = {
   },
 }
 
-/** Runs `fn` in one transaction; rolls back on any error. */
 export async function tx<T>(fn: (db: Db) => Promise<T>): Promise<T> {
   const client = await getPool().connect()
   const handle: Db = {
@@ -66,10 +60,6 @@ export async function maybeOne<T = Record<string, unknown>>(handle: Db, text: st
   return rows[0] ?? null
 }
 
-/**
- * Partial update: sets only the columns whose value is not `undefined` (null clears).
- * Table and column names come from code, never from input. Returns whether a row changed.
- */
 export async function updateRow(handle: Db, table: string, id: string, columns: Record<string, unknown>): Promise<boolean> {
   const set = Object.entries(columns).filter(([, value]) => value !== undefined)
   if (!set.length) return false

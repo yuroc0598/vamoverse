@@ -1,0 +1,117 @@
+{
+  "data": {
+    "registration": {
+      "id": "reg_69f03b89573846449e4c59942680c55f",
+      "eventId": "evt_46a43b2fbacd4b8faa12b5e4bdf8f72a",
+      "optionId": "eop_430d85bcd3d14ab1be7686b7030e4ae3",
+      "optionLabel": "Open doubles",
+      "playerId": "ply_a9e6567015ab48a99ba42836616842f3",
+      "playerName": "Sam Okafor",
+      "status": "confirmed",
+      "payMethod": "cash",
+      "priceCents": 3000,
+      "processingFeeCents": 0,
+      "paymentStatus": "due",
+      "holdExpiresAt": null,
+      "offerExpiresAt": null,
+      "waitlistedAt": null,
+      "waiverVersion": null,
+      "photoConsent": true,
+      "createdAt": "2026-11-27T01:54:01.098Z"
+    },
+    "event": {
+      "id": "evt_46a43b2fbacd4b8faa12b5e4bdf8f72a",
+      "kind": "match",
+      "status": "published",
+      "title": "Fall Open",
+      "description": "Boys 14U singles and open doubles. Check in 20 minutes before your match.",
+      "audience": "all",
+      "timezone": "America/Los_Angeles",
+      "courtId": "crt_4b3618f4d0e74c3098b2de6ceaeb55ba",
+      "locationName": "Central Park Tennis Center",
+      "locationAddress": "40000 Paseo Padre Pkwy, Fremont, CA",
+      "locationNote": null,
+      "methods": [
+        "cash"
+      ],
+      "capacity": 48,
+      "ageMin": null,
+      "ageMax": null,
+      "level": null,
+      "signupDeadline": null,
+      "refund": {
+        "fullRefundDaysBefore": 7,
+        "lateRefundPct": 0
+      },
+      "refundSummary": "Full refund until 7 days before the first day, then no refund; no refunds once it starts.",
+      "listed": true,
+      "cancelReason": null,
+      "startDate": "2026-12-26",
+      "endDate": "2026-12-27"
+    },
+    "hosts": [
+      {
+        "name": "Alex Rivera",
+        "slug": "alex-rivera"
+      }
+    ],
+    "days": [
+      {
+        "id": "evd_79c40bebc6ac4ef1bdc254c11e61b47d",
+        "date": "2026-12-26",
+        "startsAt": "2026-12-26T16:00:00.000Z",
+        "endsAt": "2026-12-27T02:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 7
+      },
+      {
+        "id": "evd_8ef4d291a238426f9a6c23c450ec9d6c",
+        "date": "2026-12-27",
+        "startsAt": "2026-12-27T16:00:00.000Z",
+        "endsAt": "2026-12-28T02:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 7
+      }
+    ],
+    "photoConsent": true,
+    "access": "owner",
+    "pendingPayment": false,
+    "refundedCents": 0,
+    "balanceDueCents": 3000,
+    "canPayBalance": false,
+    "payByCard": null,
+    "howToPay": {
+      "method": "cash",
+      "amountCents": 3000,
+      "amountText": "30.00",
+      "note": "Fall Open Dec 26 – Sam",
+      "payeeName": "Alex Rivera",
+      "venmo": null,
+      "zelle": null,
+      "cash": true,
+      "sent": null,
+      "lapsed": null,
+      "notReceivedAt": null,
+      "canMarkSent": false
+    },
+    "cancelTerms": {
+      "refundCents": 0,
+      "outsideBackCents": 0,
+      "summary": "Cancel for free.",
+      "claimBackCents": 0
+    },
+    "headline": {
+      "title": "Signed up · pay the organizer",
+      "tone": "warning"
+    },
+    "calendarUrl": "/api/registrations/reg_69f03b89573846449e4c59942680c55f/calendar",
+    "notice": null,
+    "partnerLink": "http://localhost:3107/e/evt_46a43b2fbacd4b8faa12b5e4bdf8f72a?option=eop_430d85bcd3d14ab1be7686b7030e4ae3&partner=7r9yYZxo",
+    "partnerName": null,
+    "lookingForPartner": true
+  }
+}

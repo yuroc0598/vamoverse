@@ -1,10 +1,13 @@
 import Link from 'next/link'
 import { CheckCircle2, Clock, XCircle } from 'lucide-react'
 import { SessionDetails } from '@/components/session-details'
-import { formatMoney } from '@/lib/format'
-import { orNotFound } from '@/server/auth/guards'
-import { currentActor } from '@/server/auth/session'
+import { formatMoney, paymentLabel } from '@/lib/format'
+import { collectionOf } from '@/lib/pay-methods'
+import { orNotFound, requireSignedIn } from '@/server/auth/guards'
+import { AppError } from '@/server/errors'
 import { runAs } from '@/server/commands/run'
+import { HowToPayCard } from '@/components/how-to-pay'
+import { qrSvg } from '@/server/qr-svg'
 import { BookingActions } from './booking-actions'
 
 const ICON = { good: CheckCircle2, wait: Clock, bad: XCircle }
@@ -12,11 +15,29 @@ const TONE = { good: 'bg-green-50 text-green-900', wait: 'bg-amber-50 text-amber
 
 export default async function BookingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string; paid?: string }> }) {
   const [{ id }, { t: token, paid }] = await Promise.all([params, searchParams])
-  const actor = await currentActor()
-  const detail = await orNotFound(runAs(actor)('bookings.get', { bookingId: id, token }))
+  const actor = await requireSignedIn()
+  let detail
+  try {
+    detail = await orNotFound(runAs(actor)('bookings.get', { bookingId: id, token }))
+  } catch (error) {
+    if (error instanceof AppError && (error.details as { reason?: string } | undefined)?.reason === 'booking_other_account') {
+      return (
+        <section className="rounded-2xl border bg-white p-6">
+          <h1 className="text-lg font-semibold">This booking is on another account</h1>
+          <p className="mt-2 text-sm text-muted-foreground">{error.message}</p>
+          <form action="/api/auth/signout" method="post" className="mt-4"><button className="text-sm text-court-500 underline">Sign out</button></form>
+        </section>
+      )
+    }
+    throw error
+  }
   const h = detail.headline
   const Icon = ICON[h.tone]
   const { booking, session } = detail
+  const howToPay = detail.howToPay
+    ? <HowToPayCard howToPay={detail.howToPay} target={{ bookingId: booking.id }} token={token ?? null}
+        qr={{ venmo: await qrSvg(detail.howToPay.venmo?.qr), zelle: await qrSvg(detail.howToPay.zelle?.qr) }} />
+    : null
   return (
     <div className="space-y-6">
       {paid && booking.status !== 'confirmed' && h.tone === 'wait' && (
@@ -38,11 +59,16 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
             Paid {formatMoney(booking.priceCents)}{detail.refundedCents > 0 && `; ${formatMoney(detail.refundedCents)} refunded`}.
           </p>
         )}
+        {booking.paymentStatus === 'paid_external' && <p className="mt-4 text-sm text-muted-foreground">{paymentLabel(booking.paymentStatus, booking.payMethod)}</p>}
         {booking.paymentStatus === 'credit' && <p className="mt-4 text-sm text-muted-foreground">Paid with a package credit.</p>}
       </section>
-      <BookingActions bookingId={booking.id} token={token ?? null} status={booking.status} paymentRule={booking.paymentRule}
-        cancelSummary={detail.cancelTerms?.summary ?? null} canCancel={Boolean(detail.cancelTerms) && detail.access !== 'provider'} />
-      {!actor && <p className="text-center text-sm text-muted-foreground">Keep this link to manage your booking, or <Link className="underline" href={`/login?next=/today`}>sign in</Link> to see all your bookings.</p>}
+      {howToPay && detail.howToPay?.method && howToPay}
+      <BookingActions bookingId={booking.id} token={token ?? null} status={booking.status} card={collectionOf(booking)}
+        cancelSummary={detail.cancelTerms?.summary ?? null} canCancel={Boolean(detail.cancelTerms) && detail.access !== 'provider'}
+        payByCard={detail.payByCard} afterPay={howToPay && !detail.howToPay?.method ? howToPay : null} />
+      {detail.balanceDueCents > 0 && !detail.canPayBalance && !howToPay && detail.access !== 'provider' && (
+        <p className="text-center text-sm text-muted-foreground">{formatMoney(detail.balanceDueCents)} is still owed to {session.providerName}. Please pay them directly.</p>
+      )}
     </div>
   )
 }

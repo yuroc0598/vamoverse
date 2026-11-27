@@ -6,6 +6,7 @@ export const deviceCommands = {
   'devices.register': command({
     summary: 'Receive push notifications on this device (the native app sends its APNs token after you allow notifications).',
     access: 'user',
+    verifiedPhone: 'exempt',
     mutates: true,
     assistant: false,
     input: registerInput,
@@ -18,6 +19,7 @@ export const deviceCommands = {
   'devices.unregister': command({
     summary: 'Stop push notifications on this device (on sign-out).',
     access: 'user',
+    verifiedPhone: 'exempt',
     mutates: true,
     assistant: false,
     input: z.object({ token: deviceToken }),

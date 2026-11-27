@@ -69,7 +69,7 @@ describe('settlement', () => {
 
   it('summarizes money for the coach', async () => {
     const { coach, sessionIds: [paidSession] } = await makePaidSeries({ priceCents: 5000 })
-    const { sessionIds: [cashSession] } = await makeSeries(coach, { paymentRule: 'external', priceCents: 3000, startTime: '08:00' })
+    const { sessionIds: [cashSession] } = await makeSeries(coach, { methods: ['cash'], priceCents: 3000, startTime: '08:00' })
     const maya = await makeUser('Maya')
     await payCheckout((await as(maya)('bookings.create', { sessionId: paidSession })).checkoutUrl)
     await as(maya)('bookings.create', { sessionId: cashSession })

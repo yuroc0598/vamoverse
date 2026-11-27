@@ -1,9 +1,12 @@
 import { z } from 'zod'
 import { command } from '../../commands/define'
 import { profileSlug } from '../../schemas'
+import { tx } from '../../db'
+import { certificationInput, deleteCertification, listCertifications, saveCertification } from './certifications'
 import { courtInput, deleteCourt, listCourts, saveCourt } from './courts'
 import { listPendingSafety, reviewSafetyCheck, safetySubmission, submitSafetyCheck } from './safety'
 import { createProvider, providerSetupInput, requirePublicProvider, providerUpdateInput, requireProvider, updateProvider } from './profile'
+import { getPayHow } from '../payments/payhow'
 
 export const providerCommands = {
   'provider.setup': command({
@@ -16,11 +19,11 @@ export const providerCommands = {
   }),
 
   'provider.settings': command({
-    summary: 'Get your coaching/hitting business settings: rates, policies, payouts, plan.',
+    summary: 'Get your coaching/hitting business settings: rates, policies, payouts, plan, and how players pay you (payHow: Venmo, Zelle, and which methods you can offer).',
     access: 'provider',
     mutates: false,
     input: z.object({}),
-    run: ({ actor, db }) => requireProvider(db, actor.providerId),
+    run: async ({ actor, db }) => ({ ...(await requireProvider(db, actor.providerId)), payHow: await getPayHow(db, actor.providerId) }),
   }),
 
   'provider.update': command({
@@ -63,6 +66,33 @@ export const providerCommands = {
     run: async ({ actor, db }, { courtId }) => {
       await deleteCourt(db, actor.providerId, courtId)
       return { deleted: true }
+    },
+  }),
+
+  'certifications.list': command({
+    summary: 'Your certifications (USPTA, PTR, …), including expired ones.',
+    access: 'provider',
+    mutates: false,
+    input: z.object({}),
+    run: ({ actor, db }) => listCertifications(db, actor.providerId),
+  }),
+
+  'certifications.save': command({
+    summary: 'Add or edit a certification on your public page: name, level, year earned, optional expiry date and proof link. Shown as self-reported.',
+    access: 'provider',
+    mutates: true,
+    input: certificationInput,
+    run: ({ actor }, input) => tx((t) => saveCertification(t, actor.providerId, input)),
+  }),
+
+  'certifications.delete': command({
+    summary: 'Remove one of your certifications.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ id: z.string() }),
+    run: async ({ actor, db }, { id }) => {
+      await deleteCertification(db, actor.providerId, id)
+      return { deleted: true as const }
     },
   }),
 

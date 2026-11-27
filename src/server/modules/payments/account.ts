@@ -1,10 +1,12 @@
-// Provider-side money: payout onboarding, plan subscription, and the Money view.
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import type { Actor } from '../users/accounts'
 import { getProcessor } from './processor'
 import { applyAccountStatus } from './settlement'
 import { customerFor, PAYMENT_COLUMNS, type Payment } from './core'
+import { canRemind, listOwed } from '../bookings/owed'
+import { lapsedClaimOf, sentClaimOf, type SentClaim } from './direct'
+import { listOwedRegistrations, type OwedRegistration } from '../events/signups'
 
 async function providerRow(db: Db, providerId: string) {
   const row = await maybeOne<{ accountId: string | null; email: string | null; userId: string }>(db,
@@ -13,7 +15,6 @@ async function providerRow(db: Db, providerId: string) {
   return row
 }
 
-/** Returns the processor-hosted onboarding link, creating the payout account on first use. */
 export async function startPayoutOnboarding(db: Db, providerId: string): Promise<string> {
   const processor = await getProcessor()
   const row = await providerRow(db, providerId)
@@ -49,31 +50,42 @@ export interface MoneySummary {
   collectedCents: number
   refundedCents: number
   feesCents: number
+  processingFeesCents: number
   owedCents: number
-  owed: { bookingId: string; playerName: string; sessionTitle: string; startsAt: Date; amountCents: number; paymentRule: string; paymentStatus: string }[]
+  owed: {
+    bookingId: string; sessionId: string; playerName: string; sessionTitle: string; startsAt: Date
+    amountCents: number
+    payMethod: string | null; paymentStatus: string
+    lastRemindedAt: Date | null; remindersSent: number
+    canRemind: boolean
+    canPayByCard: boolean
+    sentClaim: SentClaim | null
+    lapsedClaim: SentClaim | null
+    actions: { notReceived: boolean }
+  }[]
   recent: (Payment & { payerName: string })[]
+  owedEvents: OwedRegistration[]
 }
 
-/** The provider's money at a glance for the last `days` days, plus everything still owed. */
 export async function moneySummary(db: Db, providerId: string, days = 30): Promise<MoneySummary> {
-  const totals = await maybeOne<{ collected: number; refunded: number; fees: number }>(db,
+  const totals = await maybeOne<{ collected: number; refunded: number; fees: number; processingFees: number }>(db,
     `SELECT COALESCE(sum(amount_cents), 0)::int AS collected, COALESCE(sum(refunded_cents), 0)::int AS refunded,
-       COALESCE(sum(platform_fee_cents), 0)::int AS fees
+       COALESCE(sum(platform_fee_cents), 0)::int AS fees, COALESCE(sum(processing_fee_cents - fee_refunded_cents), 0)::int AS "processingFees"
      FROM payments WHERE provider_id = $1 AND status IN ('succeeded','partially_refunded','refunded','disputed')
        AND created_at > now() - make_interval(days => $2)`, [providerId, days])
-  const owed = await db.query<MoneySummary['owed'][number]>(
-    `SELECT b.id AS "bookingId", b.player_name AS "playerName", o.title AS "sessionTitle", s.starts_at AS "startsAt",
-       b.price_cents AS "amountCents", b.payment_rule AS "paymentRule", b.payment_status AS "paymentStatus"
-     FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
-     WHERE b.provider_id = $1 AND b.payment_status IN ('due','failed') AND b.status IN ('confirmed','attended','late_cancelled','no_show')
-       AND (b.payment_rule = 'external' OR b.payment_status = 'failed' OR s.starts_at < now())
-     ORDER BY s.starts_at DESC LIMIT 100`, [providerId])
+  const owed = (await listOwed(db, providerId)).map((o) => ({
+    bookingId: o.bookingId, sessionId: o.sessionId, playerName: o.playerName, sessionTitle: o.sessionTitle, startsAt: o.startsAt, amountCents: o.amountCents,
+    payMethod: o.payMethod, paymentStatus: o.paymentStatus, lastRemindedAt: o.lastRemindedAt, remindersSent: o.remindersSent,
+    canRemind: canRemind(o), canPayByCard: o.canPayByCard, sentClaim: o.playerOwes ? sentClaimOf(o) : null, lapsedClaim: o.playerOwes ? lapsedClaimOf(o) : null,
+    actions: { notReceived: o.playerOwes && Boolean(sentClaimOf(o)) },
+  }))
   const recent = await db.query<Payment & { payerName: string }>(
     `SELECT ${PAYMENT_COLUMNS}, u.display_name AS "payerName" FROM payments p JOIN users u ON u.id = p.payer_user_id
      WHERE p.provider_id = $1 AND p.status <> 'pending' AND p.purpose <> 'card_setup' ORDER BY p.created_at DESC LIMIT 50`, [providerId])
+  const owedEvents = await listOwedRegistrations(db, providerId)
   return {
-    collectedCents: totals!.collected, refundedCents: totals!.refunded, feesCents: totals!.fees,
-    owedCents: owed.reduce((sum, o) => sum + o.amountCents, 0), owed, recent,
+    collectedCents: totals!.collected, refundedCents: totals!.refunded, feesCents: totals!.fees, processingFeesCents: totals!.processingFees,
+    owedCents: owed.reduce((sum, o) => sum + o.amountCents, 0) + owedEvents.reduce((sum, o) => sum + o.amountCents, 0), owed, recent, owedEvents,
   }
 }
 

@@ -1,5 +1,4 @@
 // swift-tools-version: 6.0
-// VamoKit: the native app's API client, models, and formatters. No UI; tested with `swift test`.
 import PackageDescription
 
 let package = Package(

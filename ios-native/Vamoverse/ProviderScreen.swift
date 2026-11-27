@@ -1,7 +1,6 @@
 import SwiftUI
 import VamoKit
 
-/// /p/[slug]: a coach's or hitter's page with packages and open sessions.
 struct ProviderScreen: View {
     let slug: String
     let account: Account
@@ -27,6 +26,11 @@ struct ProviderScreen: View {
                 if !data.packages.isEmpty && provider.acceptsPayments {
                     Section("Packages") { ForEach(data.packages) { packageRow($0) } }
                 }
+                if let events = data.schedule.events, !events.isEmpty {
+                    Section("Camps and matches") {
+                        ForEach(events) { event in NavigationLink(value: AppLink.event(id: event.id)) { EventRow(event: event) } }
+                    }
+                }
                 Section("Book a session") {
                     if data.schedule.sessions.isEmpty {
                         ContentUnavailableView("No open sessions right now", systemImage: "calendar", description: Text("Check back soon, or message the coach after signing in."))
@@ -42,7 +46,7 @@ struct ProviderScreen: View {
             .confirmationDialog("Leave this crew? You won’t get their messages or invites.", isPresented: $confirmLeave, titleVisibility: .visible) {
                 Button("Leave crew", role: .destructive) { Task { await leave(provider.id, reload: reload) } }
             }
-            .hostedPage($checkout) { Task { await reload() } }
+            .checkoutSession($checkout) { _ in Task { await reload() } }
             .navigationTitle(provider.displayName)
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -56,10 +60,16 @@ struct ProviderScreen: View {
                  + (provider.homeArea.map { " · \($0)" } ?? ""))
                 .font(.subheadline).foregroundStyle(.secondary)
             if let headline = provider.headline { Text(headline) }
+            if provider.offersHitting, let level = VamoFormat.levelSummary(ratings: provider.ratings, tier: provider.tier) {
+                Text("Plays \(level)").font(.subheadline).foregroundStyle(.secondary)
+            }
             if provider.safetyVerified {
                 Label("Safety check completed", systemImage: "checkmark.shield").font(.subheadline).foregroundStyle(.green)
             }
             if let bio = provider.bio { Text(bio).font(.subheadline) }
+            if let certifications = provider.certifications, !certifications.isEmpty {
+                PublicCertificationsList(certifications: certifications)
+            }
             HStack {
                 if let rate = provider.ratePrivateCents { chip("Private \(VamoFormat.money(rate))") }
                 if let rate = provider.rateHittingCents { chip("Hitting \(VamoFormat.money(rate))") }
@@ -95,9 +105,11 @@ struct ProviderScreen: View {
                 Text("\(package.credits) credits · \(VamoFormat.money(Int((Double(package.priceCents) / Double(package.credits)).rounded()))) each"
                      + (package.validDays.map { " · use within \($0) days" } ?? ""))
                     .font(.caption).foregroundStyle(.secondary)
+                Text("\(VamoFormat.money(package.priceCents)) \(Labels.shared.feeLine(package.processingFeeCents))")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Buy \(VamoFormat.money(package.priceCents))") {
+            Button("Buy \(VamoFormat.money(package.totalCents))") {
                 Task {
                     busy = true
                     defer { busy = false }

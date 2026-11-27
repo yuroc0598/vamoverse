@@ -1,10 +1,10 @@
 import { z } from 'zod'
 import { command } from '../../commands/define'
+import { returnUrl } from '../../return-url'
 import { profileSlug } from '../../schemas'
 import { tx } from '../../db'
 import { fail } from '../../errors'
 import { createCheckoutPayment, openCheckout } from '../payments/core'
-import { appUrl } from '../../config'
 import { requirePublicProvider } from '../providers/profile'
 import { createPurchase, getPackage, listPackages, listPurchases, packageInput, savePackage } from './packages'
 
@@ -47,7 +47,7 @@ export const packageCommands = {
         return createCheckoutPayment(t, { providerId: pkg.providerId, payerUserId: actor.userId, purpose: 'package', amountCents: pkg.priceCents, packagePurchaseId: purchaseId })
       })
       const url = await openCheckout(db, paymentId, {
-        description: `${pkg.name} (${pkg.credits} credits)`, successUrl: `${appUrl()}/today?package=1`, cancelUrl: `${appUrl()}/today`,
+        description: `${pkg.name} (${pkg.credits} credits)`, successUrl: returnUrl('/today?package=1', 'paid'), cancelUrl: returnUrl('/today', 'cancelled'),
         expiresAt: new Date(Date.now() + 60 * 60_000),
       })
       return { checkoutUrl: url }

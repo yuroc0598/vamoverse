@@ -1,0 +1,19 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_c963e38491b345649cc94825ba794384",
+      "title": "Summer Junior Camp · Dave Kim",
+      "kind": "event_direct"
+    },
+    "messages": [
+      {
+        "id": "msg_3e0e8e6abc494d94910c3d406651f93a",
+        "senderUserId": "usr_888bcbf15008489e8c6294d88dbc6a16",
+        "senderName": "Sam Okafor",
+        "body": "Hi Dave, Leo can bring his own racquet on Friday for the tournament.",
+        "createdAt": "2026-11-27T01:54:00.962Z",
+        "mine": true
+      }
+    ]
+  }
+}

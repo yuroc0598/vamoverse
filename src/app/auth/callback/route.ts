@@ -1,4 +1,3 @@
-// Supabase redirects here after a magic link or Google/Apple sign-in.
 import { NextResponse, type NextRequest } from 'next/server'
 import { safeNext } from '@/lib/navigation'
 import { supabaseServerClient } from '@/server/auth/supabase'

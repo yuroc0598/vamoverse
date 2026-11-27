@@ -1,6 +1,3 @@
-// Server-written description of a proposed action for the confirmation card, built from the
-// command definition and the real input (ids resolved through the user's own permissions).
-// The model's free-text summary is shown only as a secondary note.
 import { formatMoney } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
 import { getCommand, runAs } from '../../commands/run'

@@ -1,10 +1,9 @@
-// Payment history rows, shared by the coach's Money page and a player's receipts.
-import { formatMoney, PAYMENT_PURPOSE_LABELS } from '@/lib/format'
+import { FEE_COPY, formatMoney, PAYMENT_PURPOSE_LABELS } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
 
-interface Row { id: string; purpose: string; status: string; amountCents: number; refundedCents: number; createdAt: Date }
+interface Row { id: string; purpose: string; status: string; amountCents: number; processingFeeCents: number; totalCents: number; refundedCents: number; processingFeeRefundedCents: number; createdAt: Date }
 
-export function PaymentRows<T extends Row>({ payments, who, timeZone }: { payments: T[]; who: (p: T) => string; timeZone: string }) {
+export function PaymentRows<T extends Row>({ payments, who, timeZone, side }: { payments: T[]; who: (p: T) => string; timeZone: string; side: 'coach' | 'player' }) {
   if (!payments.length) return <p className="text-sm text-muted-foreground">No payments yet.</p>
   return (
     <ul className="divide-y text-sm">
@@ -12,10 +11,17 @@ export function PaymentRows<T extends Row>({ payments, who, timeZone }: { paymen
         <li key={p.id} className="flex justify-between gap-3 py-2">
           <span>
             {who(p)} · {PAYMENT_PURPOSE_LABELS[p.purpose] ?? p.purpose} · {formatDateTime(p.createdAt, timeZone)}
-            {p.status === 'failed' ? ' · failed' : p.refundedCents ? ` · refunded ${formatMoney(p.refundedCents)}` : ''}
+            {p.status === 'failed' ? ' · failed' : p.refundedCents + p.processingFeeRefundedCents ? ` · refunded ${formatMoney(p.refundedCents + p.processingFeeRefundedCents)}` : ''}
             {p.status === 'disputed' ? ' · disputed' : ''}
+            {p.processingFeeCents > 0 && (
+              <span className="block text-xs text-muted-foreground">
+                {side === 'player'
+                  ? `${FEE_COPY.price} ${formatMoney(p.amountCents)} + ${FEE_COPY.processingFee.toLowerCase()} ${formatMoney(p.processingFeeCents)}`
+                  : FEE_COPY.feeLine.replace('{fee}', formatMoney(p.processingFeeCents)) + ' (paid by the player)'}
+              </span>
+            )}
           </span>
-          <span className="font-medium">{formatMoney(p.amountCents)}</span>
+          <span className="font-medium">{formatMoney(side === 'player' ? p.totalCents : p.amountCents)}</span>
         </li>
       ))}
     </ul>

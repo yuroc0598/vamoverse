@@ -1,9 +1,9 @@
 {
   "data": {
-    "id": "ses_3eaa19dfa2044430a7ef2d750b05a4c9",
-    "offeringId": "off_0a483af2ec6a43ab85088d7f78af1b68",
-    "providerId": "pro_f57b2bc8fe0c4ba095651aaaf8638352",
-    "providerUserId": "usr_1197ab99aac14b5da32b1cb73ea26714",
+    "id": "ses_d0889305b7b849d7974789d66a8bdac3",
+    "offeringId": "off_45c41a6653d842e89fbf1c1e26840444",
+    "providerId": "pro_81eea6fcef68476fa78e606cdaed82cb",
+    "providerUserId": "usr_e422b345950648d38e6eecd25f5319a5",
     "providerSlug": "alex-rivera",
     "providerName": "Alex Rivera",
     "kind": "group",
@@ -12,16 +12,23 @@
     "discipline": "doubles",
     "audience": "adults",
     "visibility": "public",
-    "startsAt": "2026-11-26T02:30:00.000Z",
-    "endsAt": "2026-11-26T04:00:00.000Z",
+    "startsAt": "2026-11-28T02:30:00.000Z",
+    "endsAt": "2026-11-28T04:00:00.000Z",
     "timezone": "America/Los_Angeles",
     "capacity": 8,
     "priceCents": 4000,
-    "paymentRule": "pay_now",
+    "methods": [
+      "card",
+      "venmo",
+      "zelle"
+    ],
+    "cardTiming": "at_booking",
+    "takesCards": true,
     "acceptsCredits": true,
     "levelSystem": "ntrp",
     "levelMin": 3,
     "levelMax": 4,
+    "levelTiers": null,
     "status": "scheduled",
     "offeringStatus": "active",
     "started": false,
@@ -39,6 +46,12 @@
     "requestedCount": 0,
     "cancelWindowHours": 24,
     "lateCancelFeePct": 50,
-    "noShowFeePct": 100
+    "noShowFeePct": 100,
+    "ended": false,
+    "actions": {
+      "change": true,
+      "cancel": true,
+      "rainOut": true
+    }
   }
 }

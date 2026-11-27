@@ -1,7 +1,6 @@
 import SwiftUI
 import VamoKit
 
-/// /find: coaches and hitting partners, plus open clinics.
 struct FindScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -10,8 +9,9 @@ struct FindScreen: View {
     @State private var query = ""
     @State private var providers: [ProviderCard]?
     @State private var sessions: [SessionView] = []
+    @State private var events: [EventCard] = []
 
-    private static let types = [("any", "All"), ("hitting", "Hitting partners"), ("coaching", "Coaches")]
+    private static let types = [("any", "All"), ("hitting", Labels.shared.find("hitting")), ("coaching", Labels.shared.find("coaching"))]
 
     var body: some View {
         List {
@@ -33,6 +33,11 @@ struct FindScreen: View {
                         NavigationLink(value: AppLink.provider(slug: provider.slug)) { ProviderCardRow(provider: provider, type: type) }
                     }
                 }
+                if !events.isEmpty {
+                    Section(Labels.shared.find("events")) {
+                        ForEach(events) { event in NavigationLink(value: AppLink.event(id: event.id)) { EventRow(event: event) } }
+                    }
+                }
                 if !sessions.isEmpty {
                     Section("Open clinics this week and next") {
                         ForEach(sessions) { s in NavigationLink(value: AppLink.session(id: s.id)) { SessionRow(session: s) } }
@@ -42,7 +47,7 @@ struct FindScreen: View {
                 ProgressView().frame(maxWidth: .infinity)
             }
         }
-        .navigationTitle("Find someone to play with")
+        .navigationTitle(Labels.shared.find("title"))
         .navigationBarTitleDisplayMode(.inline)
         .task(id: type) { await load() }
         .refreshable { await load() }
@@ -58,6 +63,7 @@ struct FindScreen: View {
             return (providers, sessions)
         }
         if let found { (providers, sessions) = found }
+        events = type == "hitting" ? [] : ((try? await session.api.run(.findEvents, FindEventsInput(area: input.area, query: input.query))) ?? [])
     }
 }
 
@@ -92,7 +98,8 @@ private struct ProviderCardRow: View {
     private var roles: String {
         var line = [provider.offersCoaching ? "Coach" : nil, provider.offersHitting ? "Hitting partner" : nil].compactMap { $0 }.joined(separator: " · ")
         if let area = provider.homeArea { line += " · \(area)" }
-        if provider.offersHitting, let level = provider.ownUtr.map({ "UTR \(rating($0))" }) ?? provider.ownNtrp.map({ "NTRP \(rating($0))" }) {
+        if provider.offersHitting, let level = VamoFormat.levelSummary(ratings: provider.ratings.map { Array($0.prefix(1)) }, tier: provider.tier)
+            ?? provider.ownUtr.map({ "UTR \(rating($0))" }) ?? provider.ownNtrp.map({ "NTRP \(rating($0))" }) {
             line += " · plays \(level)"
         }
         return line

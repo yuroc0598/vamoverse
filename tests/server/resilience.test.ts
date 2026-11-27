@@ -1,4 +1,3 @@
-// A coach's payment setup or one bad record must never stop other people's work.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { completeSessions } from '@/server/modules/bookings/engine'
@@ -27,7 +26,6 @@ describe('payment setup problems stay with that coach', () => {
 
     await as(a)('bookings.cancel', { bookingId: ann.booking.id })
     expect(await status(bea.booking.id)).toMatchObject({ status: 'offered' })
-    // Paying is the moment the coach's setup matters, and only to the person paying.
     await expect(as(b)('bookings.checkout', { bookingId: bea.booking.id })).rejects.toMatchObject({ code: 'payment_required' })
   })
 
@@ -35,7 +33,7 @@ describe('payment setup problems stay with that coach', () => {
     const coach = await makeProvider()
     await connectPayouts(coach)
     await as(coach)('provider.update', { lateCancelFeePct: 50 })
-    const { sessionIds: [sessionId] } = await makeSeries(coach, { kind: 'private', capacity: 1, paymentRule: 'pay_after', priceCents: 8000 })
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { kind: 'private', capacity: 1, methods: ['card'], cardTiming: 'after_session', priceCents: 8000 })
     await moveSessionSoon(sessionId)
     const maya = await makeUser('Maya')
     const booked = await as(maya)('bookings.create', { sessionId })
@@ -44,7 +42,7 @@ describe('payment setup problems stay with that coach', () => {
     await as(maya)('bookings.cancel', { bookingId: booked.booking.id })
     expect(await status(booked.booking.id)).toEqual({ status: 'late_cancelled', payment_status: 'due' })
     expect(await notificationsFor(coach.userId)).toContain('payouts.needed')
-    expect(await runPaymentJobs(db)).toMatchObject({ charges: 0 }) // waits, without using up attempts
+    expect(await runPaymentJobs(db)).toMatchObject({ charges: 0 })
 
     await setPayouts(coach, true)
     expect(await runPaymentJobs(db)).toMatchObject({ charges: 1 })
@@ -73,7 +71,7 @@ describe('background jobs isolate failures', () => {
     await startSession(sessionId, 6)
     await db.query(`CREATE TRIGGER fail_one BEFORE UPDATE ON sessions FOR EACH ROW EXECUTE FUNCTION fail_one()`)
     const result = await JOBS.hourly()
-    expect(result.completed).toBe(0) // the failing session is isolated inside the step
+    expect(result.completed).toBe(0)
     expect(result).toHaveProperty('sessionsGenerated')
     expect(result).toHaveProperty('pruned')
   })

@@ -3,7 +3,6 @@ import { Share2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 
-/** Native share sheet on phones (WhatsApp, Messages…), copy-link elsewhere. */
 export function ShareButton({ title, url }: { title: string; url?: string }) {
   return (
     <Button variant="outline" size="sm" onClick={async () => {

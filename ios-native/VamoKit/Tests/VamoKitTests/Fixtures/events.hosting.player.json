@@ -1,0 +1,56 @@
+{
+  "data": {
+    "events": [],
+    "invites": [
+      {
+        "id": "evt_2c22f07d31044ddca65d991d7c591537",
+        "kind": "camp",
+        "status": "published",
+        "title": "Summer Junior Camp",
+        "hosts": [
+          {
+            "name": "Alex Rivera",
+            "slug": "alex-rivera"
+          },
+          {
+            "name": "Sam Okafor",
+            "slug": "sam-okafor"
+          }
+        ],
+        "timezone": "America/Los_Angeles",
+        "startDate": "2026-12-21",
+        "endDate": "2026-12-25",
+        "firstStartsAt": "2026-12-21T17:00:00.000Z",
+        "dayCount": 5,
+        "locationName": "Central Park Tennis Center",
+        "audience": "juniors",
+        "ageMin": 8,
+        "ageMax": 14,
+        "levels": [
+          {
+            "system": null,
+            "min": null,
+            "max": null,
+            "tiers": [
+              "orange_ball",
+              "green_ball",
+              "beginner",
+              "intermediate"
+            ],
+            "requireLinkedRating": false
+          }
+        ],
+        "methods": [
+          "card",
+          "venmo"
+        ],
+        "priceFromCents": 27000,
+        "spotsLeft": 10,
+        "full": false,
+        "waitlistOpen": true,
+        "signupDeadline": null,
+        "open": true
+      }
+    ]
+  }
+}

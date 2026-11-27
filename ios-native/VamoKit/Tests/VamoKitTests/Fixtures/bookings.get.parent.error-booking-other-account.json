@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "forbidden",
+    "message": "This booking belongs to another account. Sign in with the mobile number or email it was booked with.",
+    "details": {
+      "reason": "booking_other_account"
+    }
+  }
+}

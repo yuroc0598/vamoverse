@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import VamoKit
 
-/// strings.json vectors are outputs of the web's real TS formatters; Swift must match every one.
 struct FormattingTests {
     struct Vector: Decodable {
         let args: [JSONValue]
@@ -16,6 +15,14 @@ struct FormattingTests {
         let levelLabel: [Vector]
         let seatsLabel: [Vector]
         let policyLabel: [Vector]
+        let certificationLabel: [Vector]
+        let monthLabel: [Vector]
+        let ratingLabel: [Vector]
+        let levelLimitLabel: [Vector]
+        let eventDateRange: [Vector]
+        let refundRuleLabel: [Vector]
+        let ageRangeLabel: [Vector]
+        let priceFromLabel: [Vector]
         let formatDateTime: [Vector]
         let formatDate: Cases
         let formatTime: [Vector]
@@ -44,6 +51,11 @@ struct FormattingTests {
         return nil
     }
 
+    func strings(_ value: JSONValue) -> [String] {
+        guard case .array(let items) = value else { Issue.record("not an array: \(value)"); return [] }
+        return items.compactMap(string)
+    }
+
     func date(_ value: JSONValue) -> Date {
         VamoJSON.parseDate(string(value)!)!
     }
@@ -54,7 +66,7 @@ struct FormattingTests {
 
     @Test func priceLabels() {
         for v in Self.vectors.priceLabel {
-            #expect(VamoFormat.priceLabel(cents: int(v.args[0]), rule: string(v.args[1])!) == string(v.out), "\(v.args)")
+            #expect(VamoFormat.priceLabel(cents: int(v.args[0]), methods: strings(v.args[1])) == string(v.out), "\(v.args)")
         }
     }
 
@@ -69,6 +81,44 @@ struct FormattingTests {
         for v in Self.vectors.seatsLabel {
             #expect(VamoFormat.seatsLabel(taken: int(v.args[0]), capacity: int(v.args[1]), waitlist: int(v.args[2])) == string(v.out), "\(v.args)")
         }
+    }
+
+    @Test func certificationLabels() {
+        #expect(!Self.vectors.certificationLabel.isEmpty)
+        for v in Self.vectors.certificationLabel {
+            let c = v.args[0]
+            let level = c["level"].flatMap(string)
+            let expires = c["expiresOn"].flatMap(string)
+            #expect(VamoFormat.certificationLabel(name: string(c["name"]!)!, level: level, yearEarned: int(c["yearEarned"]!), expiresOn: expires) == string(v.out), "\(v.args)")
+        }
+    }
+
+    @Test func ratingAndLevelLimitLabels() throws {
+        #expect(!Self.vectors.ratingLabel.isEmpty && !Self.vectors.levelLimitLabel.isEmpty)
+        for v in Self.vectors.ratingLabel {
+            let r = Rating(system: string(v.args[0]["system"]!)!, value: double(v.args[0]["value"]!)!, source: string(v.args[0]["source"]!)!)
+            #expect(VamoFormat.ratingLabel(r) == string(v.out), "\(v.args)")
+        }
+        for v in Self.vectors.levelLimitLabel {
+            var tiers: [String]?
+            if case .array(let items) = v.args[3] { tiers = items.compactMap(string) }
+            let label = VamoFormat.levelLimitLabel(system: string(v.args[0]), min: double(v.args[1]), max: double(v.args[2]), tiers: tiers)
+            #expect(label == string(v.out), "\(v.args)")
+        }
+    }
+
+    @Test func eventLabels() {
+        for v in Self.vectors.eventDateRange { #expect(VamoFormat.eventDateRange(string(v.args[0])!, string(v.args[1])!) == string(v.out), "\(v.args)") }
+        for v in Self.vectors.refundRuleLabel { #expect(VamoFormat.refundRuleLabel(fullRefundDaysBefore: int(v.args[0]), lateRefundPct: int(v.args[1])) == string(v.out), "\(v.args)") }
+        for v in Self.vectors.ageRangeLabel {
+            #expect(VamoFormat.ageRangeLabel(min: double(v.args[0]).map { Int($0) }, max: double(v.args[1]).map { Int($0) }) == string(v.out), "\(v.args)")
+        }
+        for v in Self.vectors.priceFromLabel { #expect(VamoFormat.priceFromLabel(cents: int(v.args[0]), methods: strings(v.args[1])) == string(v.out), "\(v.args)") }
+    }
+
+    @Test func monthLabels() {
+        #expect(!Self.vectors.monthLabel.isEmpty)
+        for v in Self.vectors.monthLabel { #expect(VamoFormat.monthLabel(string(v.args[0])!) == string(v.out), "\(v.args)") }
     }
 
     @Test func policyLabels() {

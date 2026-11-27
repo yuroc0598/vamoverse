@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "pro_f57b2bc8fe0c4ba095651aaaf8638352",
+    "id": "pro_81eea6fcef68476fa78e606cdaed82cb",
     "slug": "alex-rivera",
     "displayName": "Alex Rivera",
     "avatarUrl": null,
@@ -16,6 +16,35 @@
     "lateCancelFeePct": 50,
     "noShowFeePct": 100,
     "safetyVerified": true,
-    "acceptsPayments": true
+    "acceptsPayments": true,
+    "tier": null,
+    "ratings": [
+      {
+        "system": "utr_singles",
+        "value": 9.4,
+        "source": "self_reported"
+      },
+      {
+        "system": "ntrp",
+        "value": 5,
+        "source": "self_reported"
+      }
+    ],
+    "certifications": [
+      {
+        "name": "USTA High Performance",
+        "level": null,
+        "yearEarned": 2020,
+        "expiresOn": null,
+        "proofUrl": null
+      },
+      {
+        "name": "USPTA",
+        "level": "Elite Professional",
+        "yearEarned": 2016,
+        "expiresOn": "2027-12-31",
+        "proofUrl": "https://example.com/uspta"
+      }
+    ]
   }
 }

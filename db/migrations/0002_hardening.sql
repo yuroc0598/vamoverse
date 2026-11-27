@@ -1,11 +1,5 @@
--- Hardening after architecture review.
-
--- Several notifications are often written in one transaction; now() is the same for all of
--- them, so order them by the actual insert time.
 ALTER TABLE notifications ALTER COLUMN created_at SET DEFAULT clock_timestamp();
 
--- Crew import stores invites (what the coach typed) instead of linking or creating accounts.
--- People become clients only by their own action: joining a crew or booking.
 CREATE TABLE client_invites (
   id                text PRIMARY KEY,
   provider_id       text NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
@@ -26,13 +20,10 @@ UPDATE clients SET source = 'join' WHERE source NOT IN ('booking', 'join');
 ALTER TABLE clients DROP CONSTRAINT clients_source_check;
 ALTER TABLE clients ADD CONSTRAINT clients_source_check CHECK (source IN ('booking', 'join'));
 
--- Disputes are reflected on the booking (not only the payment).
 ALTER TABLE bookings DROP CONSTRAINT bookings_payment_status_check;
 ALTER TABLE bookings ADD CONSTRAINT bookings_payment_status_check CHECK (payment_status IN (
   'none','due','paid','paid_external','credit','refunded','waived','failed','disputed'));
 
--- Booking history survives a player (e.g. a junior) being deleted: the booking keeps a name
--- snapshot and loses only the link. Removing a junior also anonymizes the snapshot.
 ALTER TABLE bookings ADD COLUMN player_name text;
 UPDATE bookings b SET player_name = p.display_name FROM players p WHERE p.id = b.player_id;
 ALTER TABLE bookings ALTER COLUMN player_name SET NOT NULL;

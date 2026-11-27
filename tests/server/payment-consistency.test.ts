@@ -1,4 +1,3 @@
-// Payment and booking state move together, and every charge reaches a definite outcome.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { getProcessor } from '@/server/modules/payments/processor'
@@ -19,7 +18,6 @@ const state = async (bookingId: string) => ({
   payments: await db.query<{ status: string; attempts: number }>(`SELECT status, attempts FROM payments WHERE booking_id = $1 AND mode = 'off_session'`, [bookingId]),
 })
 
-/** A pay-after private that has happened, with a saved card, ready to be charged. */
 async function attendedPayAfter() {
   const booked = await bookPayAfterPrivate()
   await startSession(booked.sessionId)
@@ -31,15 +29,14 @@ describe('off-session charges', () => {
     const processor = await getProcessor()
     vi.spyOn(processor, 'chargeOffSession').mockRejectedValue(new Error('timeout'))
     const { coach, maya, bookingId } = await attendedPayAfter()
-    await as(coach)('bookings.attendance', { bookingId, outcome: 'attended' }) // attempt 1
-    await runPaymentJobs(db) // attempt 2
+    await as(coach)('bookings.attendance', { bookingId, outcome: 'attended' })
+    await runPaymentJobs(db)
     expect(await state(bookingId)).toEqual({ booking: 'due', payments: [{ status: 'pending', attempts: 2 }] })
-    await runPaymentJobs(db) // attempt 3: out of attempts
+    await runPaymentJobs(db)
     expect(await state(bookingId)).toEqual({ booking: 'failed', payments: [{ status: 'failed', attempts: 3 }] })
     expect(await notificationsFor(maya.userId)).toContain('payment.failed')
-    expect(await runPaymentJobs(db)).toEqual({ refunds: 0, charges: 0 }) // nothing left pending forever
+    expect(await runPaymentJobs(db)).toEqual({ refunds: 0, charges: 0 })
 
-    // The processor had actually charged: its webhook settles the booking.
     const [{ id: paymentId }] = await db.query<{ id: string }>(`SELECT id FROM payments WHERE booking_id = $1 AND mode = 'off_session'`, [bookingId])
     await applyProcessorEvent(db, 'evt_late', { type: 'payment.succeeded', paymentId, paymentIntentId: 'pi_late' }, 'stripe')
     expect(await state(bookingId)).toEqual({ booking: 'paid', payments: [{ status: 'succeeded', attempts: 3 }] })
@@ -75,9 +72,11 @@ describe('off-session charges', () => {
     await as(coach)('bookings.markPaid', { bookingId })
     const [{ id: paymentId }] = await db.query<{ id: string }>(`SELECT id FROM payments WHERE booking_id = $1 AND mode = 'off_session'`, [bookingId])
     const refund = vi.spyOn(processor, 'refund')
+    const reverse = vi.spyOn(processor, 'reverseTransfer')
     await applyProcessorEvent(db, 'evt_late', { type: 'payment.succeeded', paymentId, paymentIntentId: 'pi_late' }, 'stripe')
     expect((await state(bookingId)).booking).toBe('paid_external')
-    expect(refund).toHaveBeenCalledWith('pi_late', 9000, expect.any(String))
+    expect(refund).toHaveBeenCalledWith('pi_late', 9300, expect.any(String))
+    expect(reverse).toHaveBeenCalledWith('pi_late', 8820, expect.any(String))
   })
 
   it('rolls the payment update back if the booking update fails, so they never disagree', async () => {
@@ -86,7 +85,7 @@ describe('off-session charges', () => {
     await db.query(`CREATE TRIGGER fail_booking BEFORE UPDATE ON bookings FOR EACH ROW EXECUTE FUNCTION fail_booking()`)
     await as(coach)('bookings.attendance', { bookingId, outcome: 'attended' }).catch(() => undefined)
     const after = await state(bookingId)
-    expect(after.payments[0].status).toBe('pending') // not 'succeeded' with the booking still 'due'
+    expect(after.payments[0].status).toBe('pending')
     await db.query(`DROP TRIGGER fail_booking ON bookings`)
     await runPaymentJobs(db)
     expect(await state(bookingId)).toMatchObject({ booking: 'paid', payments: [{ status: 'succeeded' }] })

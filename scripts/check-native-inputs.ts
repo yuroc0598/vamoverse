@@ -1,16 +1,9 @@
-// Contract check between the native app and the server: every input VamoKit encodes (samples
-// from InputSamplesTests.swift) must pass the command's real zod schema.
-//
-//   npm run ios:check-inputs
-//
-// Also runs inside test:ios-native. Inside sandboxed shells set VAMO_XCODE_SANDBOX=off.
 import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { getCommand } from '../src/server/commands/run'
 import { swiftTest } from './e2e-ios/xcode'
 
-/** Validates every sample in `dir`; returns failures as "file: message". */
 export function validateSamples(dir: string): { checked: number; failures: string[] } {
   const files = readdirSync(dir).filter((f) => f.endsWith('.json')).sort()
   const failures: string[] = []
@@ -24,7 +17,6 @@ export function validateSamples(dir: string): { checked: number; failures: strin
   return { checked: files.length, failures }
 }
 
-/** Encodes the samples with `swift test` and validates them. */
 export async function checkNativeInputs(): Promise<{ checked: number; failures: string[] }> {
   const dir = mkdtempSync(join(tmpdir(), 'vamo-inputs-'))
   await swiftTest({ VAMO_INPUT_SAMPLES: dir }, 'InputSamplesTests')

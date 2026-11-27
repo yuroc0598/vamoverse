@@ -1,5 +1,5 @@
-// Booking read models: a player's bookings, a session roster, one booking's detail, and access rules.
 import { maybeOne, type Db } from '../../db'
+import { cardQuote, type CardQuote } from '@/lib/fees'
 import { fail } from '../../errors'
 import { bookingPayment } from '../payments/core'
 import { SESSION_SELECT, getSession, type SessionView } from '../schedule/sessions'
@@ -8,18 +8,22 @@ import { BOOKING_COLUMNS, cancellationTerms, requireBooking, type Booking, type 
 import { bookingHeadline, type BookingHeadline } from './headline'
 import { verifyBookingToken } from './links'
 import { OPEN_STATUSES } from './status'
+import type { Tier } from '@/lib/format'
+import { playerRatings, type Rating } from '../users/players'
+import { canRemind, getOwed, OWED_AMOUNT_SQL, OWED_SQL, PLAYER_OWES_SQL } from './owed'
+import { anyClaimOf, claimFor, claimColumns, lapsedClaimOf, sentClaimOf, type ClaimColumns, type HowToPay, type SentClaim } from '../payments/direct'
+import { bookingHowToPay } from './sent'
 
-export type BookingAccess = 'owner' | 'provider' | 'token'
+export type BookingAccess = 'owner' | 'provider'
 
-/** Who may see/manage a booking: its booker, the player (or guardian), its provider, or a signed link. */
-export async function bookingAccess(db: Db, actor: Actor | null, booking: Booking, token?: string | null): Promise<BookingAccess> {
-  if (actor) {
-    if (actor.providerId === booking.providerId) return 'provider'
-    if (actor.userId === booking.bookedByUserId) return 'owner'
-    const managed = booking.playerId && await maybeOne(db, `SELECT 1 FROM players WHERE id = $1 AND (user_id = $2 OR guardian_user_id = $2)`, [booking.playerId, actor.userId])
-    if (managed) return 'owner'
+export async function bookingAccess(db: Db, actor: Actor, booking: Booking, token?: string | null): Promise<BookingAccess> {
+  if (actor.providerId === booking.providerId) return 'provider'
+  if (actor.userId === booking.bookedByUserId) return 'owner'
+  const managed = booking.playerId && await maybeOne(db, `SELECT 1 FROM players WHERE id = $1 AND (user_id = $2 OR guardian_user_id = $2)`, [booking.playerId, actor.userId])
+  if (managed) return 'owner'
+  if (verifyBookingToken(booking.id, token)) {
+    throw fail.forbidden('This booking belongs to another account. Sign in with the mobile number or email it was booked with.', { reason: 'booking_other_account' })
   }
-  if (verifyBookingToken(booking.id, token)) return 'token'
   throw fail.notFound('Booking')
 }
 
@@ -28,15 +32,17 @@ export interface BookingDetail {
   session: SessionView
   playerName: string
   pendingPayment: boolean
-  /** Refunded (or being refunded) from the booking's payment, e.g. after a late cancel. */
   refundedCents: number
   cancelTerms: CancellationTerms | null
   access: BookingAccess
-  /** What the booking page says at the top (bookings/headline.ts). */
   headline: BookingHeadline
+  balanceDueCents: number
+  canPayBalance: boolean
+  payByCard: CardQuote | null
+  howToPay: HowToPay | null
 }
 
-export async function getBookingDetail(db: Db, actor: Actor | null, bookingId: string, token?: string | null): Promise<BookingDetail> {
+export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, token?: string | null): Promise<BookingDetail> {
   const booking = await requireBooking(db, bookingId)
   const access = await bookingAccess(db, actor, booking, token)
   const [session, pending, payment] = await Promise.all([
@@ -45,9 +51,14 @@ export async function getBookingDetail(db: Db, actor: Actor | null, bookingId: s
     bookingPayment(db, booking.id),
   ])
   const open = OPEN_STATUSES.includes(booking.status) && new Date(session!.startsAt).getTime() > Date.now()
+  const owed = await getOwed(db, booking.id)
   return {
+    balanceDueCents: owed?.amountCents ?? 0,
+    canPayBalance: Boolean(owed?.canPayByCard) && access !== 'provider',
+    payByCard: owed?.canPayByCard && access !== 'provider' ? cardQuote(owed.amountCents) : null,
+    howToPay: access === 'provider' ? null : await bookingHowToPay(db, booking, owed),
     booking, session: session!, playerName: booking.playerName, pendingPayment: Boolean(pending), refundedCents: payment?.refundRequestedCents ?? 0, access,
-    cancelTerms: open ? cancellationTerms(booking, session!, { byProvider: access === 'provider' }) : null,
+    cancelTerms: open ? cancellationTerms(booking, session!, { byProvider: access === 'provider', claim: anyClaimOf((await claimFor(db, 'bookings', booking.id))!) }) : null,
     headline: bookingHeadline(booking, session!),
   }
 }
@@ -73,23 +84,73 @@ export interface RosterEntry {
   playerName: string
   junior: boolean
   contactName: string
-  contactEmail: string | null
-  contactPhone: string | null
   status: Booking['status']
-  paymentRule: Booking['paymentRule']
+  payMethod: Booking['payMethod']
   paymentStatus: Booking['paymentStatus']
   priceCents: number
   waitlistedAt: Date | null
+  ratings: Rating[]
+  tier: Tier | null
+  owedCents: number
+  lastRemindedAt: Date | null
+  canRemind: boolean
+  sentClaim: SentClaim | null
+  lapsedClaim: SentClaim | null
+  actions: RosterActions
+}
+
+interface RosterActions {
+  markPaid: boolean
+  waive: boolean
+  remind: boolean
+  remove: boolean
+  approve: boolean
+  decline: boolean
+  attendance: boolean
+  notReceived: boolean
+}
+
+type RosterRow = Omit<RosterEntry, 'owedCents' | 'canRemind' | 'actions' | 'ratings' | 'sentClaim' | 'lapsedClaim'> & { owed: boolean; playerOwes: boolean; owedAmount: number }
+type RosterLevel = { utrSingles: number | null; utrDoubles: number | null; ntrp: number | null; wtn: number | null; utrProfileId: string | null }
+
+function rosterActions(r: RosterRow, started: boolean, remindable: boolean, claimed: boolean): RosterActions {
+  const settledOnline = r.payMethod === 'card' || r.paymentStatus === 'credit'
+  return {
+    markPaid: r.owed,
+    waive: r.owed && r.status !== 'confirmed',
+    remind: r.owed && remindable,
+    remove: !started && ['confirmed', 'held', 'invited', 'offered', 'waitlisted'].includes(r.status),
+    approve: r.status === 'requested',
+    decline: r.status === 'requested',
+    attendance: started && (r.status === 'confirmed' || ((r.status === 'attended' || r.status === 'no_show') && !settledOnline)),
+    notReceived: claimed,
+  }
 }
 
 export async function listRoster(db: Db, providerId: string, sessionId: string): Promise<RosterEntry[]> {
-  return db.query<RosterEntry>(
+  const rows = await db.query<RosterRow & RosterLevel & ClaimColumns>(
     `SELECT b.id AS "bookingId", b.player_id AS "playerId", b.player_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior,
-       u.display_name AS "contactName", u.email AS "contactEmail", u.phone AS "contactPhone",
-       b.status, b.payment_rule AS "paymentRule", b.payment_status AS "paymentStatus", b.price_cents AS "priceCents", b.waitlisted_at AS "waitlistedAt"
-     FROM bookings b LEFT JOIN players p ON p.id = b.player_id JOIN users u ON u.id = b.booked_by_user_id
+       p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier,
+       u.display_name AS "contactName",
+       b.status, b.pay_method AS "payMethod", b.payment_status AS "paymentStatus", b.price_cents AS "priceCents", b.waitlisted_at AS "waitlistedAt",
+       (${OWED_SQL}) AS owed, ${PLAYER_OWES_SQL} AS "playerOwes", ${OWED_AMOUNT_SQL} AS "owedAmount", ${claimColumns('b')},
+       (SELECT max(r.sent_at) FROM payment_reminders r WHERE r.booking_id = b.id AND NOT r.skipped) AS "lastRemindedAt"
+     FROM bookings b JOIN sessions s ON s.id = b.session_id LEFT JOIN players p ON p.id = b.player_id JOIN users u ON u.id = b.booked_by_user_id
      WHERE b.session_id = $1 AND b.provider_id = $2 AND b.status NOT IN ('expired')
      ORDER BY CASE b.status WHEN 'confirmed' THEN 0 WHEN 'attended' THEN 0 WHEN 'held' THEN 1 WHEN 'invited' THEN 1 WHEN 'offered' THEN 1
        WHEN 'requested' THEN 2 WHEN 'waitlisted' THEN 3 ELSE 4 END, b.waitlisted_at NULLS FIRST, b.created_at`,
     [sessionId, providerId])
+  const session = await getSession(db, sessionId)
+  const started = Boolean(session) && new Date(session!.startsAt).getTime() <= Date.now()
+  return rows.map(({ owed, playerOwes, owedAmount, utrSingles, utrDoubles, ntrp, wtn, utrProfileId, sentMethod, sentAt, sentCents, lapsedAt, notReceivedAt, ...r }) => {
+    const remindable = owed && canRemind({ ...r, playerOwes })
+    const claim = { sentMethod, sentAt, sentCents, lapsedAt, notReceivedAt }
+    const sentClaim = owed && playerOwes ? sentClaimOf(claim) : null
+    const lapsedClaim = owed && playerOwes ? lapsedClaimOf(claim) : null
+    return {
+      ...r, ratings: playerRatings({ utrSingles, utrDoubles, ntrp, wtn, utrProfileId }),
+      owedCents: owed ? owedAmount : 0, canRemind: remindable, sentClaim, lapsedClaim,
+      actions: rosterActions({ ...r, owed, playerOwes, owedAmount }, started, remindable, Boolean(sentClaim)),
+    }
+  })
 }

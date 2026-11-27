@@ -2,29 +2,21 @@ import SwiftUI
 import VamoKit
 
 enum AppTab: Hashable {
-    // Players and parents
     case home, find, messages, profile
-    // Providers
     case today, schedule, crew, money
 }
 
-/// The selected tab and each tab's navigation stack. Anything that opens a screen by link
-/// (notification taps, in-app links, the Debug `-VamoOpenLink` launch argument, later push and
-/// universal links) calls `open(_:)`.
 @MainActor @Observable
 final class Navigator {
     var selected: AppTab = .home
     var paths: [AppTab: [AppLink]] = [:]
-    /// Opened once the tabs appear (set before sign-in completes, e.g. by onboarding or launch).
     var pending: AppLink?
-    /// The assistant sheet (one for the whole app, over any tab).
     var assistantOpen = false
 
     func path(for tab: AppTab) -> Binding<[AppLink]> {
         Binding { self.paths[tab] ?? [] } set: { self.paths[tab] = $0 }
     }
 
-    /// Resets to the role's first tab (after sign-in or sign-out).
     func reset(isProvider: Bool) {
         paths = [:]
         assistantOpen = false
@@ -40,7 +32,6 @@ final class Navigator {
         paths[selected, default: []].append(link)
     }
 
-    /// Links that are a tab's root switch to that tab instead of pushing.
     private func rootTab(for link: AppLink, isProvider: Bool) -> AppTab? {
         switch link {
         case .home: isProvider ? .today : .home
@@ -49,13 +40,12 @@ final class Navigator {
         case .settings: isProvider ? nil : .profile
         case .schedule: isProvider ? .schedule : nil
         case .crew: isProvider ? .crew : nil
-        case .money: isProvider ? .money : nil
+        case .money(let month): isProvider && month == nil ? .money : nil
         default: nil
         }
     }
 }
 
-/// The screen for a link pushed onto a tab's stack.
 struct LinkDestination: View {
     let link: AppLink
     let account: Account
@@ -76,18 +66,28 @@ struct LinkDestination: View {
         case .business(let welcome): BusinessScreen(account: account, welcome: welcome)
         case .payments: PaymentsScreen()
         case .payouts(let returned): PayoutsScreen(returned: returned)
+        case .gettingPaid: GettingPaidScreen()
         case .schedule: ScheduleScreen()
         case .manageSession(let id): ManageSessionScreen(sessionId: id)
         case .newOffering: NewOfferingScreen()
         case .offering(let id): OfferingScreen(offeringId: id)
         case .crew: CrewScreen()
-        case .money: MoneyScreen()
-        case .onboarding, .web: WebOnlyScreen(path: link.path)
+        case .money(let month): MoneyScreen(month: month)
+        case .hosting: HostingScreen()
+        case .newEvent(let kind): EventFormScreen(eventId: nil, kind: kind)
+        case .editEvent(let id): EventFormScreen(eventId: id)
+        case .manageEvent(let id, let tab): if tab == "signups" { EventSignupsScreen(eventId: id) } else { EventManageScreen(eventId: id) }
+        case .event(let id, _, let partner): EventScreen(eventId: id, partnerCode: partner)
+        case .registration(let id, let token): RegistrationScreen(registrationId: id, token: token)
+        case .eventAttendance(let eventId, let dayId): EventAttendanceScreen(eventId: eventId, dayId: dayId)
+        case .calendar: CalendarScreen()
+        case .draw(let eventId, let optionId): DrawScreen(eventId: eventId, optionId: optionId)
+        case .onboarding, .web:
+            WebOnlyScreen(path: link.path)
         }
     }
 }
 
-/// A web page with no native screen yet: say so and offer the web version.
 struct WebOnlyScreen: View {
     let path: String
     @Environment(SessionStore.self) private var session

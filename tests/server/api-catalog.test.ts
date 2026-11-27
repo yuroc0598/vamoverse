@@ -1,5 +1,3 @@
-// The native app's contract: docs/api/*.json must match the code, every web page must be known
-// to the native Router (or marked web-only), and every link the server writes must route.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -21,7 +19,7 @@ describe('docs/api', () => {
   it('is up to date (run `npm run api:catalog` after changing commands, labels, or routes)', () => {
     for (const [file, expected] of Object.entries(apiDocs())) {
       let actual = ''
-      try { actual = readFileSync(join(ROOT, file), 'utf8') } catch { /* missing counts as stale */ }
+      try { actual = readFileSync(join(ROOT, file), 'utf8') } catch { }
       expect(actual, `${file} is stale: run npm run api:catalog`).toBe(expected)
     }
   })
@@ -66,9 +64,9 @@ describe('native router table', () => {
       if (/link:\s*bookingPath\(|bookingUrl\(/.test(src)) links.add(`${bookingPath('bkg_x')}&paid=1`)
     }
     expect(links.size).toBeGreaterThan(8)
-    // Hosted pages (the dev payment simulator) open in a browser sheet, not through the Router.
     const hosted = (l: string) => WEB_ONLY_PAGES.includes(new URL(l, 'https://app.invalid').pathname)
-    const unrouted = [...links].filter((l) => !hosted(l) && !matchAppRoute(l))
+    const api = (l: string) => l.startsWith('/api/')
+    const unrouted = [...links].filter((l) => !hosted(l) && !api(l) && !matchAppRoute(l))
     expect(unrouted, 'add these to src/lib/app-routes.ts').toEqual([])
   })
 

@@ -1,6 +1,6 @@
 {
   "data": {
-    "id": "pro_3ffd9503ddd1452584ddf37652d9222e",
+    "id": "pro_0a6ad2a210ed449d9b59277d016cda47",
     "slug": "sam-okafor",
     "displayName": "Sam Okafor",
     "avatarUrl": null,
@@ -16,6 +16,15 @@
     "lateCancelFeePct": 50,
     "noShowFeePct": 100,
     "safetyVerified": false,
-    "acceptsPayments": true
+    "acceptsPayments": true,
+    "tier": null,
+    "ratings": [
+      {
+        "system": "ntrp",
+        "value": 4.5,
+        "source": "self_reported"
+      }
+    ],
+    "certifications": []
   }
 }

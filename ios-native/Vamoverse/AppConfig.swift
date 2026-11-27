@@ -1,8 +1,5 @@
 import Foundation
 
-/// Where the app points: the Info.plist value from the build configuration (Config/*.xcconfig).
-/// Debug builds can be repointed with the launch argument `-VamoBaseURL <url>` (simctl launch, the
-/// Xcode scheme, or the UI tests); Release builds can't.
 enum AppConfig {
     static var baseURL: URL {
         #if DEBUG
@@ -12,7 +9,6 @@ enum AppConfig {
         return URL(string: "https://vamoverse.app")!
     }
 
-    /// Debug builds sign in with the dev route (any email, nothing sent), like the web in dev.
     static var usesDevSignIn: Bool {
         #if DEBUG
         true
@@ -21,7 +17,6 @@ enum AppConfig {
         #endif
     }
 
-    /// APNs environment for tokens from this build (Debug builds use the sandbox).
     static var apnsEnvironment: String {
         #if DEBUG
         "sandbox"
@@ -30,7 +25,6 @@ enum AppConfig {
         #endif
     }
 
-    /// Debug only: `-VamoResetSession YES` starts signed out (the UI tests use it).
     static var resetSessionOnLaunch: Bool {
         #if DEBUG
         UserDefaults.standard.bool(forKey: "VamoResetSession")
@@ -39,7 +33,6 @@ enum AppConfig {
         #endif
     }
 
-    /// Debug only: `-VamoOpenLink /s/ses_123` opens that screen once signed in (UI tests, screenshots).
     static var openLinkOnLaunch: String? {
         #if DEBUG
         UserDefaults.standard.string(forKey: "VamoOpenLink").flatMap { $0.isEmpty ? nil : $0 }
@@ -48,8 +41,6 @@ enum AppConfig {
         #endif
     }
 
-    /// Debug only: `-VamoOpenURL vamoverse://b/…` runs the app's link handler at launch, exactly as if
-    /// the system had opened the URL (no "Open in…?" prompt, so it works in screenshots and tests).
     static var openURLOnLaunch: URL? {
         #if DEBUG
         UserDefaults.standard.string(forKey: "VamoOpenURL").flatMap(URL.init(string:))
@@ -58,7 +49,6 @@ enum AppConfig {
         #endif
     }
 
-    /// Debug only: `-VamoOpenAssistant YES` opens the assistant once signed in (screenshots, UI tests).
     static var openAssistantOnLaunch: Bool {
         #if DEBUG
         UserDefaults.standard.bool(forKey: "VamoOpenAssistant")
@@ -67,8 +57,14 @@ enum AppConfig {
         #endif
     }
 
-    /// Debug only: `-VamoSignInAs alex@demo.vamoverse.app` signs in with the dev route at launch
-    /// (`npm run ios:sim:native -- --as <email>` switches roles without typing).
+    static var devAutoVerify: Bool? {
+        #if DEBUG
+        UserDefaults.standard.object(forKey: "VamoDevVerify") == nil ? nil : UserDefaults.standard.bool(forKey: "VamoDevVerify")
+        #else
+        nil
+        #endif
+    }
+
     static var signInAsOnLaunch: String? {
         #if DEBUG
         UserDefaults.standard.string(forKey: "VamoSignInAs").flatMap { $0.isEmpty ? nil : $0 }

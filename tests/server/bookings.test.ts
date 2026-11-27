@@ -51,7 +51,7 @@ describe('free sessions and the waitlist', () => {
     await expect(as(maya)('bookings.create', { sessionId: inviteOnly })).rejects.toThrow('invitation')
     await expect(as(maya)('bookings.create', { sessionId: studentsOnly })).rejects.toThrow('current students')
     const { sessionIds: [open] } = await makeSeries(coach, { startTime: '12:00' })
-    await as(maya)('bookings.create', { sessionId: open }) // becomes a client
+    await as(maya)('bookings.create', { sessionId: open })
     await expect(as(maya)('bookings.create', { sessionId: studentsOnly })).resolves.toMatchObject({ booking: { status: 'confirmed' } })
   })
 })
@@ -59,7 +59,7 @@ describe('free sessions and the waitlist', () => {
 describe('pay when booking', () => {
   it('holds the seat, confirms on payment with the plan fee, and refunds per the cancellation policy', async () => {
     const { coach, sessionIds: [early] } = await makePaidSeries({ startDate: inDays(5) })
-    const { sessionIds: [soon] } = await makeSeries(coach, { paymentRule: 'pay_now', priceCents: 4000, startDate: inDays(3), startTime: '07:00' })
+    const { sessionIds: [soon] } = await makeSeries(coach, { methods: ['card'], priceCents: 4000, startDate: inDays(3), startTime: '07:00' })
     await moveSessionSoon(soon)
     const maya = await makeUser('Maya')
 
@@ -68,21 +68,21 @@ describe('pay when booking', () => {
     expect(booked.checkoutUrl).toContain('/dev/simulate?action=checkout')
     await payCheckout(booked.checkoutUrl)
     expect(await status(booked.booking.id)).toEqual({ status: 'confirmed', payment_status: 'paid' })
-    const [payment] = await db.query(`SELECT amount_cents, platform_fee_cents, status FROM payments WHERE booking_id = $1`, [booked.booking.id])
-    expect(payment).toEqual({ amount_cents: 4000, platform_fee_cents: 80, status: 'succeeded' })
+    const [payment] = await db.query(`SELECT amount_cents, processing_fee_cents, platform_fee_cents, status FROM payments WHERE booking_id = $1`, [booked.booking.id])
+    expect(payment).toEqual({ amount_cents: 4000, processing_fee_cents: 151, platform_fee_cents: 80, status: 'succeeded' })
     expect(await db.query(`SELECT last4 FROM payment_methods WHERE user_id = $1`, [maya.userId])).toEqual([{ last4: '4242' }])
 
     const detail = await as(maya)('bookings.get', { bookingId: booked.booking.id })
-    expect(detail.cancelTerms?.summary).toBe('Full refund of $40.')
+    expect(detail.cancelTerms?.summary).toBe('Full refund of $40. The $1.51 processing fee isn’t refunded.')
     const cancelled = await as(maya)('bookings.cancel', { bookingId: booked.booking.id })
-    expect(cancelled.summary).toBe('Full refund of $40.')
-    expect(await db.query(`SELECT refunded_cents, status FROM payments WHERE booking_id = $1`, [booked.booking.id])).toEqual([{ refunded_cents: 4000, status: 'refunded' }])
+    expect(cancelled.summary).toBe('Full refund of $40. The $1.51 processing fee isn’t refunded.')
+    expect(await db.query(`SELECT refunded_cents, fee_refunded_cents, status FROM payments WHERE booking_id = $1`, [booked.booking.id]))
+      .toEqual([{ refunded_cents: 4000, fee_refunded_cents: 0, status: 'refunded' }])
 
-    // Inside the 24h window: 50% late-cancel fee kept, the rest refunded.
     const late = await as(maya)('bookings.create', { sessionId: soon })
     await payCheckout(late.checkoutUrl)
     const lateCancel = await as(maya)('bookings.cancel', { bookingId: late.booking.id })
-    expect(lateCancel.summary).toBe('Late cancellation: $20 back (50% fee).')
+    expect(lateCancel.summary).toBe('Late cancellation: $20 back (50% fee). The $1.51 processing fee isn’t refunded.')
     expect(await status(late.booking.id)).toMatchObject({ status: 'late_cancelled' })
     expect(await db.query(`SELECT refunded_cents, status FROM payments WHERE booking_id = $1`, [late.booking.id])).toEqual([{ refunded_cents: 2000, status: 'partially_refunded' }])
     expect(await as(maya)('bookings.get', { bookingId: late.booking.id })).toMatchObject({ booking: { paymentStatus: 'paid' }, refundedCents: 2000 })
@@ -102,7 +102,6 @@ describe('pay when booking', () => {
     expect(await notificationsFor(b.userId)).toContain('waitlist.offered')
     const beaCheckout = await as(b)('bookings.checkout', { bookingId: bea.booking.id })
 
-    // Bea doesn't claim in time: the offer moves to Cat.
     await db.query(`UPDATE bookings SET offer_expires_at = now() - interval '1 minute' WHERE id = $1`, [bea.booking.id])
     expect(await expireHolds(db)).toBe(1)
     expect(await status(bea.booking.id)).toMatchObject({ status: 'expired' })
@@ -111,7 +110,6 @@ describe('pay when booking', () => {
     await payCheckout(catCheckout.checkoutUrl)
     expect(await status(cat.booking.id)).toEqual({ status: 'confirmed', payment_status: 'paid' })
 
-    // Bea finishes her old checkout after all: the seat is gone, so she is refunded automatically.
     await payCheckout(beaCheckout.checkoutUrl)
     expect(await status(bea.booking.id)).toEqual({ status: 'expired', payment_status: 'refunded' })
     expect(await notificationsFor(b.userId)).toContain('booking.refunded')
@@ -132,11 +130,11 @@ describe('pay when booking', () => {
 
 describe('pay after the session', () => {
   it('saves a card once, charges after attendance, and reports declines', async () => {
-    const { coach, sessionIds } = await makePaidSeries({ paymentRule: 'pay_after', priceCents: 9000, kind: 'private', capacity: 1, repeatWeekdays: [0, 1, 2, 3, 4, 5, 6] })
+    const { coach, sessionIds } = await makePaidSeries({ methods: ['card'], cardTiming: 'after_session', priceCents: 9000, kind: 'private', capacity: 1, repeatWeekdays: [0, 1, 2, 3, 4, 5, 6] })
     const maya = await makeUser('Maya')
     const first = await as(maya)('bookings.create', { sessionId: sessionIds[0] })
     expect(first.booking.status).toBe('held')
-    await payCheckout(first.checkoutUrl) // saves the card, no charge yet
+    await payCheckout(first.checkoutUrl)
     expect(await status(first.booking.id)).toEqual({ status: 'confirmed', payment_status: 'due' })
     const second = await as(maya)('bookings.create', { sessionId: sessionIds[1] })
     expect(second).toMatchObject({ booking: { status: 'confirmed', paymentStatus: 'due' }, checkoutUrl: null })
@@ -145,7 +143,6 @@ describe('pay after the session', () => {
     await as(coach)('bookings.attendance', { bookingId: first.booking.id, outcome: 'attended' })
     expect(await status(first.booking.id)).toEqual({ status: 'attended', payment_status: 'paid' })
 
-    // A declined card is surfaced to both sides.
     await db.query(`UPDATE payment_methods SET id = id || '0002' WHERE user_id = $1`, [maya.userId])
     await startSession(sessionIds[1], 4)
     const effects = await completeSessions(db)
@@ -159,7 +156,7 @@ describe('pay after the session', () => {
     const coach = await makeProvider()
     await connectPayouts(coach)
     await as(coach)('provider.update', { cancelWindowHours: 168, noShowFeePct: 100, lateCancelFeePct: 50 })
-    const { sessionIds } = await makeSeries(coach, { paymentRule: 'pay_after', priceCents: 8000, kind: 'private', capacity: 1, repeatWeekdays: [0, 1, 2, 3, 4, 5, 6] })
+    const { sessionIds } = await makeSeries(coach, { methods: ['card'], cardTiming: 'after_session', priceCents: 8000, kind: 'private', capacity: 1, repeatWeekdays: [0, 1, 2, 3, 4, 5, 6] })
     const maya = await makeUser('Maya')
     const a = await as(maya)('bookings.create', { sessionId: sessionIds[0] })
     await payCheckout(a.checkoutUrl)
@@ -167,7 +164,7 @@ describe('pay after the session', () => {
     const c = await as(maya)('bookings.create', { sessionId: sessionIds[2] })
 
     const lateCancel = await as(maya)('bookings.cancel', { bookingId: b.booking.id })
-    expect(lateCancel.summary).toBe('Late cancellation fee: $40.')
+    expect(lateCancel.summary).toBe('Late cancellation fee: $40 (+ $1.51 processing fee).')
     expect(await db.query(`SELECT amount_cents, status FROM payments WHERE booking_id = $1 AND purpose = 'late_cancel_fee'`, [b.booking.id])).toEqual([{ amount_cents: 4000, status: 'succeeded' }])
 
     await startSession(sessionIds[0])
@@ -191,8 +188,8 @@ describe('packages and credits', () => {
     await payCheckout(checkoutUrl)
     expect(await as(maya)('credits.mine', {})).toEqual([expect.objectContaining({ creditsTotal: 5, creditsUsed: 0, status: 'active' })])
 
-    const { sessionIds: [later] } = await makeSeries(coach, { paymentRule: 'pay_now', priceCents: 4000, acceptsCredits: true, startDate: inDays(4) })
-    const { sessionIds: [soon] } = await makeSeries(coach, { paymentRule: 'pay_now', priceCents: 4000, acceptsCredits: true, startDate: inDays(3), startTime: '07:00' })
+    const { sessionIds: [later] } = await makeSeries(coach, { methods: ['card'], priceCents: 4000, acceptsCredits: true, startDate: inDays(4) })
+    const { sessionIds: [soon] } = await makeSeries(coach, { methods: ['card'], priceCents: 4000, acceptsCredits: true, startDate: inDays(3), startTime: '07:00' })
     await moveSessionSoon(soon)
     const early = await as(maya)('bookings.create', { sessionId: later })
     expect(early).toMatchObject({ booking: { status: 'confirmed', paymentStatus: 'credit' }, checkoutUrl: null })
@@ -239,7 +236,7 @@ describe('eligibility', () => {
     const { sessionIds: [adults] } = await makeSeries(coach)
     const { sessionIds: [juniors] } = await makeSeries(coach, { audience: 'juniors', startTime: '15:00' })
     const dave = await makeUser('Dave')
-    const leo = await as(dave)('family.addJunior', { displayName: 'Leo', birthDate: '2016-05-01', signatureName: 'Dave', consent: true })
+    const leo = await as(dave)('family.addJunior', { displayName: 'Leo', birthDate: '2016-05-01', signatureName: 'Dave', consent: true, level: { tier: 'green_ball' } })
     await expect(as(dave)('bookings.create', { sessionId: adults, playerId: leo.id })).rejects.toThrow('for adults')
     await expect(as(dave)('bookings.create', { sessionId: juniors })).rejects.toThrow('for juniors')
     const booked = await as(dave)('bookings.create', { sessionId: juniors, playerId: leo.id })
@@ -273,7 +270,7 @@ describe('coach actions', () => {
     await connectPayouts(coach)
     const pkg = await as(coach)('packages.save', { name: '5 clinics', credits: 5, priceCents: 15000, kinds: ['group'] })
     const day = inDays(3)
-    const { sessionIds: [morning] } = await makeSeries(coach, { paymentRule: 'pay_now', priceCents: 4000, acceptsCredits: true, startDate: day, startTime: '09:00' })
+    const { sessionIds: [morning] } = await makeSeries(coach, { methods: ['card'], priceCents: 4000, acceptsCredits: true, startDate: day, startTime: '09:00' })
     const { sessionIds: [evening] } = await makeSeries(coach, { startDate: day, startTime: '18:00' })
     const [payer, creditUser, freeUser] = await Promise.all([makeUser('Payer'), makeUser('Credit'), makeUser('Free')])
     const paid = await as(payer)('bookings.create', { sessionId: morning })
@@ -292,7 +289,7 @@ describe('coach actions', () => {
 
   it('tells booked players when a session moves, and records cash payments', async () => {
     const coach = await makeProvider()
-    const { sessionIds: [sessionId] } = await makeSeries(coach, { paymentRule: 'external', priceCents: 5000 })
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { methods: ['cash'], priceCents: 5000 })
     const maya = await makeUser('Maya')
     const booked = await as(maya)('bookings.create', { sessionId })
     expect(booked.booking.paymentStatus).toBe('due')
@@ -313,20 +310,43 @@ describe('coach actions', () => {
   })
 })
 
-describe('guest checkout and booking links', () => {
-  it('books without an account and manages the booking only with its signed link', async () => {
+describe('accounts only: no guest booking, and booking links need sign-in (D52)', () => {
+  it('refuses signed-out bookings with sign_in_required', async () => {
     const coach = await makeProvider()
     const { sessionIds: [sessionId] } = await makeSeries(coach)
-    await expect(as(null)('bookings.create', { sessionId })).rejects.toMatchObject({ code: 'unauthorized' })
-    const guest = await as(null)('bookings.create', { sessionId, guest: { name: 'Gabe', email: 'gabe@example.com' } })
-    expect(guest.booking.status).toBe('confirmed')
-    const token = new URL(`http://x${guest.manageUrl}`).searchParams.get('t')!
-    await expect(as(null)('bookings.get', { bookingId: guest.booking.id })).rejects.toMatchObject({ code: 'not_found' })
-    await expect(as(null)('bookings.get', { bookingId: guest.booking.id, token: 'forged' })).rejects.toMatchObject({ code: 'not_found' })
-    expect((await as(null)('bookings.get', { bookingId: guest.booking.id, token })).playerName).toBe('Gabe')
-    await as(null)('bookings.cancel', { bookingId: guest.booking.id, token })
-    expect(await status(guest.booking.id)).toMatchObject({ status: 'cancelled' })
-    // The same email later signs in and sees the account the booking created.
-    expect(await db.query(`SELECT display_name FROM users WHERE email = 'gabe@example.com'`)).toEqual([{ display_name: 'Gabe' }])
+    await expect(as(null)('bookings.create', { sessionId })).rejects.toMatchObject({ code: 'unauthorized', details: { reason: 'sign_in_required' } })
+  })
+
+  it('opens a booking link only for its owner once signed in; a valid link for another account says so', async () => {
+    const coach = await makeProvider()
+    const { sessionIds: [sessionId] } = await makeSeries(coach)
+    const maya = await makeUser('Maya')
+    const booked = await as(maya)('bookings.create', { sessionId })
+    const token = new URL(`http://x${booked.manageUrl}`).searchParams.get('t')!
+    for (const name of ['bookings.get', 'bookings.cancel', 'bookings.checkout', 'bookings.payBalance', 'bookings.acceptInvite', 'bookings.declineInvite'] as const) {
+      await expect(as(null)(name, { bookingId: booked.booking.id, token } as never), name).rejects.toMatchObject({ code: 'unauthorized' })
+    }
+    expect((await as(maya)('bookings.get', { bookingId: booked.booking.id })).access).toBe('owner')
+    const sam = await makeUser('Sam')
+    await expect(as(sam)('bookings.get', { bookingId: booked.booking.id, token })).rejects.toMatchObject({ code: 'forbidden', details: { reason: 'booking_other_account' } })
+    await expect(as(sam)('bookings.get', { bookingId: booked.booking.id, token: 'forged' })).rejects.toMatchObject({ code: 'not_found' })
+    await expect(as(sam)('bookings.cancel', { bookingId: booked.booking.id, token })).rejects.toMatchObject({ details: { reason: 'booking_other_account' } })
+    await as(maya)('bookings.cancel', { bookingId: booked.booking.id })
+    expect(await status(booked.booking.id)).toMatchObject({ status: 'cancelled' })
+  })
+
+  it('never shows coaches a phone number or email on the roster or in Crew (R6)', async () => {
+    const coach = await makeProvider()
+    const { sessionIds: [sessionId] } = await makeSeries(coach)
+    const maya = await makeUser('Maya')
+    await as(maya)('bookings.create', { sessionId })
+    const roster = await as(coach)('sessions.roster', { sessionId })
+    const crew = await as(coach)('clients.list', {})
+    for (const row of [...roster, ...crew]) {
+      expect(row).not.toHaveProperty('contactEmail')
+      expect(row).not.toHaveProperty('contactPhone')
+      expect(JSON.stringify(row)).not.toContain('@example.com')
+      expect(JSON.stringify(row)).not.toMatch(/\+1415/)
+    }
   })
 })

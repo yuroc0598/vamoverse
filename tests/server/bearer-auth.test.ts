@@ -1,13 +1,12 @@
-// Native-app auth: `Authorization: Bearer <token>` resolves the same actor as the browser cookie,
-// wins over a cookie when both are sent, and a bad token is "signed out" (401), never a 500.
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { DEV_SESSION_COOKIE, createDevSession } from '@/server/auth/dev-session'
 import { bearerToken, resolveActor } from '@/server/auth/session'
+import { db } from '@/server/db'
+import { ensureActor } from '@/server/modules/users/accounts'
 import { resetDb } from '../helpers/db'
 import { makeUser } from '../helpers/factories'
 
-// Route handlers read the request through next/headers; outside Next, feed them from this request.
 const request = vi.hoisted(() => ({ headers: new Headers() }))
 vi.mock('next/headers', () => ({
   headers: async () => request.headers,
@@ -89,6 +88,34 @@ describe('dev sign-in', () => {
     expect(body.data).toMatchObject({ ok: true, token: expect.any(String) })
     expect(res.cookies.get(DEV_SESSION_COOKIE)?.value).toBe(body.data.token)
     const me = await call('account.me', { authorization: `Bearer ${body.data.token}` })
-    expect(me.body.data).toMatchObject({ email: 'new@example.com', displayName: 'New' })
+    expect(me.body.data).toMatchObject({ email: 'new@example.com', displayName: 'New', phoneVerified: true, askTexts: false })
+    expect(me.body.data.phone).toMatch(/^\+1\d{3}55501\d{2}$/)
+  })
+
+  it('verify:false signs in as-is (to see the verify step); old unverified accounts are auto-verified otherwise', async () => {
+    const old = await ensureActor(db, { id: 'usr_old', email: 'old@example.com', name: 'Old' })
+    await db.query(`UPDATE users SET onboarded_at = now() WHERE id = $1`, [old.userId])
+    const asIs = await (await devSignIn(new NextRequest('http://localhost:3000/api/auth/dev', { method: 'POST', body: JSON.stringify({ email: 'old@example.com', verify: false }) }))).json()
+    expect((await call('account.me', { authorization: `Bearer ${asIs.data.token}` })).body.data).toMatchObject({ userId: old.userId, phoneVerified: false, askTexts: true })
+    await devSignIn(new NextRequest('http://localhost:3000/api/auth/dev', { method: 'POST', body: JSON.stringify({ email: 'old@example.com' }) }))
+    const [row] = await db.query<{ phone: string; phone_verified_at: Date | null; sms_asked_at: Date | null; notify_sms: boolean }>(
+      `SELECT phone, phone_verified_at, sms_asked_at, notify_sms FROM users WHERE id = $1`, [old.userId])
+    expect(row.phone).toMatch(/^\+1\d{3}55501\d{2}$/)
+    expect(row.phone_verified_at).not.toBeNull()
+    expect(row.sms_asked_at).not.toBeNull()
+    expect(row.notify_sms).toBe(false)
+    expect((await db.query(`SELECT tier FROM players WHERE user_id = $1`, [old.userId]))[0]).toEqual({ tier: 'intermediate' })
+  })
+
+  it('signs in by phone like a text-code sign-in: the number counts as verified', async () => {
+    const req = new NextRequest('http://localhost:3000/api/auth/dev', { method: 'POST', body: JSON.stringify({ phone: '(415) 555-0142', name: 'Phone' }) })
+    const body = await (await devSignIn(req)).json()
+    const me = await call('account.me', { authorization: `Bearer ${body.data.token}` })
+    expect(me.body.data).toMatchObject({ phone: '+14155550142', phoneVerified: true, displayName: 'Phone' })
+  })
+
+  it('reports an identity that clashes with another account as identity_conflict (409)', async () => {
+    await ensureActor(db, { id: 'usr_owner', email: 'taken@example.com', name: 'Owner' })
+    await expect(ensureActor(db, { id: 'usr_other', email: 'taken@example.com', name: 'Other' })).rejects.toMatchObject({ status: 409, details: { reason: 'identity_conflict' } })
   })
 })

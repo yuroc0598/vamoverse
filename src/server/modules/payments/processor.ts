@@ -1,5 +1,3 @@
-// The payment processor boundary. Stripe in production; a local simulator in development
-// that emits the same normalized events, so every code path after the processor is shared.
 import { paymentsMode } from '../../config'
 
 export interface CheckoutRequest {
@@ -8,6 +6,7 @@ export interface CheckoutRequest {
   customerId: string
   description: string
   amountCents: number
+  processingFeeCents: number
   platformFeeCents: number
   destinationAccountId: string
   successUrl: string
@@ -21,6 +20,7 @@ export interface OffSessionCharge {
   paymentMethodId: string
   description: string
   amountCents: number
+  processingFeeCents: number
   platformFeeCents: number
   destinationAccountId: string
 }
@@ -29,7 +29,6 @@ export type ChargeResult = { ok: true; paymentIntentId: string } | { ok: false; 
 
 export interface CardDetails { id: string; brand: string | null; last4: string | null }
 
-/** Processor events normalized for the shared handler (webhooks and dev simulator). */
 export type ProcessorEvent =
   | { type: 'checkout.completed'; paymentId: string; paymentIntentId: string | null; card: CardDetails | null }
   | { type: 'checkout.expired'; paymentId: string }
@@ -48,7 +47,8 @@ export interface Processor {
   accountStatus(accountId: string): Promise<{ chargesEnabled: boolean; payoutsEnabled: boolean }>
   createCheckout(req: CheckoutRequest): Promise<{ id: string; url: string }>
   chargeOffSession(req: OffSessionCharge): Promise<ChargeResult>
-  refund(paymentIntentId: string, amountCents: number, idempotencyKey: string): Promise<void>
+  refund(paymentIntentId: string, refundedTotalCents: number, paymentId: string): Promise<void>
+  reverseTransfer(paymentIntentId: string, reversedTotalCents: number, paymentId: string): Promise<void>
   subscriptionCheckout(req: { providerId: string; customerId: string }): Promise<string>
   billingPortal(customerId: string, providerId: string): Promise<string>
   parseWebhook(rawBody: string, signature: string | null): Promise<{ eventId: string; event: ProcessorEvent }>

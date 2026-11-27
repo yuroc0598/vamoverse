@@ -1,4 +1,4 @@
-// Errors that are safe to show to the user. Anything else becomes a generic 500.
+import { ERROR_REASONS } from '@/lib/format'
 export type ErrorCode =
   | 'bad_request' | 'unauthorized' | 'forbidden' | 'not_found' | 'conflict'
   | 'payment_required' | 'rate_limited' | 'unavailable'
@@ -17,18 +17,19 @@ export class AppError extends Error {
   }
 }
 
+export type Reason = { reason: string } & Record<string, unknown>
+
 export const fail = {
   badRequest: (message: string, details?: unknown) => new AppError('bad_request', message, details),
-  unauthorized: (message = 'Please sign in.') => new AppError('unauthorized', message),
-  forbidden: (message = "You don't have access to that.") => new AppError('forbidden', message),
+  unauthorized: (message = 'Please sign in.', details?: Reason) => new AppError('unauthorized', message, details),
+  forbidden: (message = "You don't have access to that.", details?: Reason) => new AppError('forbidden', message, details),
   notFound: (what: string) => new AppError('not_found', `${what} not found.`),
-  conflict: (message: string) => new AppError('conflict', message),
-  paymentRequired: (message: string) => new AppError('payment_required', message),
-  rateLimited: () => new AppError('rate_limited', 'Too many requests. Try again shortly.'),
-  unavailable: (message: string) => new AppError('unavailable', message),
+  conflict: (message: string, details?: Reason) => new AppError('conflict', message, details),
+  paymentRequired: (message: string, details?: Reason) => new AppError('payment_required', message, details),
+  rateLimited: (details?: Reason) => new AppError('rate_limited', (details && ERROR_REASONS[details.reason]) || 'Too many requests. Try again shortly.', details),
+  unavailable: (message: string, details?: Reason) => new AppError('unavailable', message, details),
 }
 
-/** Postgres unique-violation (23505) → friendly conflict. */
 export function isUniqueViolation(error: unknown, constraint?: string): boolean {
   const e = error as { code?: string; constraint?: string }
   return e?.code === '23505' && (!constraint || e.constraint === constraint)

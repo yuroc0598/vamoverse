@@ -1,16 +1,12 @@
 import EventKit
 import EventKitUI
-import SafariServices
+import AuthenticationServices
 import SwiftUI
 import VamoKit
 
-// Building blocks shared by the screens: loading, badges, session rows and details, and the
-// sheets for hosted pages (Stripe Checkout, Connect) and Add to Calendar.
-
-/// Loads `T`, shows it, and reloads on pull-to-refresh, `reload()`, and return to the app.
-/// Errors show the server's message with "Try again"; a 401 signs out.
 struct Loaded<T: Sendable, Content: View>: View {
     let load: @MainActor () async throws(APIError) -> T
+    var otherAccountTitle = "This booking is on another account"
     @ViewBuilder let content: (T, _ reload: @escaping @MainActor () async -> Void) -> Content
     @State private var value: T?
     @State private var error: APIError?
@@ -23,11 +19,14 @@ struct Loaded<T: Sendable, Content: View>: View {
                 content(value, reload)
             } else if let error {
                 ContentUnavailableView {
-                    Label(error.code == "network" ? "Can’t reach Vamoverse" : "Something went wrong", systemImage: "exclamationmark.triangle")
+                    Label(error.code == "network" ? "Can’t reach Vamoverse" : error.reason == "booking_other_account" ? otherAccountTitle : "Something went wrong", systemImage: "exclamationmark.triangle")
                 } description: {
                     Text(error.message)
                 } actions: {
                     Button("Try again") { Task { await reload() } }.buttonStyle(.borderedProminent)
+                    if error.reason == "booking_other_account" {
+                        Button("Sign out", role: .destructive) { session.signOut() }
+                    }
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -50,18 +49,40 @@ struct Loaded<T: Sendable, Content: View>: View {
 }
 
 extension View {
-    /// Runs a server action: shows its error as a toast (verbatim) and signs out on 401.
     @MainActor
-    func perform<T>(_ session: SessionStore, _ toasts: Toasts, _ action: @MainActor () async throws(APIError) -> T) async -> T? {
+    func perform<T>(_ session: SessionStore, _ toasts: Toasts, onError: ((APIError) -> Void)? = nil,
+                    _ action: @MainActor () async throws(APIError) -> T) async -> T? {
         do { return try await action() } catch {
             session.handle(error)
             toasts.error(error)
+            onError?(error)
             return nil
         }
     }
 }
 
-/// The web's Badge (success / warning / muted / error).
+struct FieldError: Equatable {
+    let field: String
+    let message: String
+
+    init?(_ error: APIError) {
+        guard let field = error.detail("field") else { return nil }
+        self.field = field
+        self.message = error.message
+    }
+}
+
+struct FieldErrorText: View {
+    let error: FieldError?
+    let field: String
+
+    var body: some View {
+        if let error, error.field == field {
+            Text(error.message).font(.caption).foregroundStyle(.red).accessibilityIdentifier("fieldError.\(field)")
+        }
+    }
+}
+
 struct StatusBadge: View {
     let text: String
     var variant: String = "muted"
@@ -88,7 +109,6 @@ struct StatusBadge: View {
     private var background: Color { foreground.opacity(0.14) }
 }
 
-/// One session in a list (components/session-row.tsx).
 struct SessionRow<Aside: View>: View {
     let session: SessionView
     var showPrice = true
@@ -113,13 +133,12 @@ struct SessionRow<Aside: View>: View {
         [Labels.shared.offeringKind(session.kind),
          VamoFormat.levelLabel(system: session.levelSystem, min: session.levelMin, max: session.levelMax),
          session.locationName,
-         showPrice ? VamoFormat.priceLabel(cents: session.priceCents, rule: session.paymentRule) : nil]
+         showPrice ? VamoFormat.priceLabel(cents: session.priceCents, methods: session.methods) : nil]
             .compactMap { $0 }.joined(separator: " · ")
     }
 }
 
 extension SessionRow where Aside == StatusBadge {
-    /// The default aside: seats left.
     init(session: SessionView, showPrice: Bool = true) {
         self.init(session: session, showPrice: showPrice) {
             StatusBadge(text: VamoFormat.seatsLabel(taken: session.seatsTaken, capacity: session.capacity, waitlist: session.waitlistCount),
@@ -128,7 +147,6 @@ extension SessionRow where Aside == StatusBadge {
     }
 }
 
-/// Everything a player needs to know about a session (components/session-details.tsx).
 struct SessionDetails: View {
     let session: SessionView
     var showSeats = true
@@ -151,11 +169,8 @@ struct SessionDetails: View {
             }
             row("dollarsign.circle") {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(VamoFormat.priceLabel(cents: session.priceCents, rule: session.paymentRule))
-                    if session.paymentRule != "free" {
-                        Text(Labels.shared.paymentRule(session.paymentRule) + (session.acceptsCredits ? " · package credits accepted" : ""))
-                            .foregroundStyle(.secondary)
-                    }
+                    Text(VamoFormat.priceLabel(cents: session.priceCents, methods: session.methods))
+                    if !priceNotes.isEmpty { Text(priceNotes).foregroundStyle(.secondary) }
                 }
             }
             row("person.2") {
@@ -170,12 +185,18 @@ struct SessionDetails: View {
                 Text(note).padding(10).frame(maxWidth: .infinity, alignment: .leading).background(Color.yellow.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
             }
             if let description = session.description, !description.isEmpty { Text(description).foregroundStyle(.secondary) }
-            if session.paymentRule != "free" {
+            if session.priceCents > 0 {
                 Text(VamoFormat.policyLabel(windowHours: session.cancelWindowHours, lateFeePct: session.lateCancelFeePct, noShowPct: session.noShowFeePct))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
         .font(.subheadline)
+    }
+
+    private var priceNotes: String {
+        guard session.priceCents > 0 else { return "" }
+        return [session.cardTiming == "after_session" && session.methods.contains("card") ? Labels.shared.cardTiming("after_session") : nil,
+                session.acceptsCredits ? "package credits accepted" : nil].compactMap { $0 }.joined(separator: " · ")
     }
 
     private var kindLine: String {
@@ -200,49 +221,32 @@ struct SessionDetails: View {
     }
 }
 
-// MARK: Hosted pages
-
-/// A page on the server the app opens in Safari (Stripe Checkout, the dev payment simulator,
-/// Connect onboarding). The app never assumes the outcome: it refetches when the sheet closes.
 struct HostedPage: Identifiable, Equatable {
     let id = UUID()
     let url: URL
 }
 
-struct SafariSheet: UIViewControllerRepresentable {
-    let url: URL
-    let onFinish: () -> Void
-
-    func makeUIViewController(context: Context) -> SFSafariViewController {
-        let controller = SFSafariViewController(url: url)
-        controller.preferredControlTintColor = UIColor(named: "AccentColor")
-        controller.dismissButtonStyle = .done
-        controller.delegate = context.coordinator
-        return controller
-    }
-
-    func updateUIViewController(_ controller: SFSafariViewController, context: Context) {}
-    func makeCoordinator() -> Coordinator { Coordinator(onFinish: onFinish) }
-
-    final class Coordinator: NSObject, SFSafariViewControllerDelegate {
-        let onFinish: () -> Void
-        init(onFinish: @escaping () -> Void) { self.onFinish = onFinish }
-        func safariViewControllerDidFinish(_ controller: SFSafariViewController) { onFinish() }
+extension View {
+    func checkoutSession(_ page: Binding<HostedPage?>, onClose: @escaping (URL?) -> Void) -> some View {
+        modifier(CheckoutSession(page: page, onClose: onClose))
     }
 }
 
-extension View {
-    /// Presents `page` in Safari full screen; `onClose` runs after it's dismissed (refetch there).
-    func hostedPage(_ page: Binding<HostedPage?>, onClose: @escaping () -> Void) -> some View {
-        fullScreenCover(item: page, onDismiss: onClose) { hosted in
-            SafariSheet(url: hosted.url) { page.wrappedValue = nil }.ignoresSafeArea()
+private struct CheckoutSession: ViewModifier {
+    @Binding var page: HostedPage?
+    let onClose: (URL?) -> Void
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+
+    func body(content: Content) -> some View {
+        content.task(id: page?.id) {
+            guard let url = page?.url else { return }
+            let returned = try? await webAuthenticationSession.authenticate(using: url, callbackURLScheme: "vamoverse", preferredBrowserSession: .ephemeral)
+            page = nil
+            onClose(returned)
         }
     }
 }
 
-// MARK: Add to calendar
-
-/// Apple's event editor, prefilled. Adding through it needs no calendar permission (iOS 17+).
 struct CalendarSheet: UIViewControllerRepresentable {
     let title: String
     let start: Date
@@ -276,7 +280,6 @@ struct CalendarSheet: UIViewControllerRepresentable {
     }
 }
 
-/// A rounded card section like the web's bordered panels.
 struct Card<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
@@ -288,8 +291,39 @@ struct Card<Content: View>: View {
     }
 }
 
-/// A form text field with its label above, like the web's TextField (iOS forms otherwise show only
-/// the placeholder, which hides what a filled-in field is).
+private struct SelectAllOnFocus: ViewModifier {
+    let text: String
+    @FocusState private var focused: Bool
+    @State private var pending = false
+
+    func body(content: Content) -> some View {
+        content
+            .focused($focused)
+            .onChange(of: text) { pending = false }
+            .onChange(of: focused) { _, now in
+                pending = now && !text.isEmpty
+                guard pending else { return }
+                DispatchQueue.main.async {
+                    guard pending else { return }
+                    pending = false
+                    UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
+                }
+            }
+    }
+}
+
+private struct SelectOnFocusIf: ViewModifier {
+    let on: Bool
+    let text: String
+    func body(content: Content) -> some View {
+        if on { content.selectAllOnFocus(text) } else { content }
+    }
+}
+
+extension View {
+    func selectAllOnFocus(_ text: String) -> some View { modifier(SelectAllOnFocus(text: text)) }
+}
+
 struct FormField: View {
     let label: String
     @Binding var text: String
@@ -314,14 +348,13 @@ struct FormField: View {
                 if multiline { TextField(prompt, text: $text, axis: .vertical).lineLimit(3...8) } else { TextField(prompt, text: $text) }
             }
             .keyboardType(keyboard)
+            .modifier(SelectOnFocusIf(on: keyboard == .decimalPad, text: text))
             .accessibilityLabel(label)
             if let hint { Text(hint).font(.caption).foregroundStyle(.secondary) }
         }
     }
 }
 
-/// Side by side normally; stacked at accessibility text sizes, so text and badges never squeeze
-/// into one-word columns.
 struct AdaptiveStack<Content: View>: View {
     var spacing: CGFloat = 12
     @ViewBuilder let content: () -> Content
@@ -333,4 +366,22 @@ struct AdaptiveStack<Content: View>: View {
             : AnyLayout(HStackLayout(alignment: .top, spacing: spacing))
         layout(content)
     }
+}
+
+struct SharedFile: Identifiable {
+    let url: URL
+    var id: URL { url }
+}
+
+func writeShareFile(_ export: CSVExport) -> URL? {
+    let name = export.filename.replacingOccurrences(of: "/", with: "-")
+    let url = FileManager.default.temporaryDirectory.appending(path: name.isEmpty ? "export.csv" : name)
+    do { try Data(export.csv.utf8).write(to: url, options: .atomic) } catch { return nil }
+    return url
+}
+
+struct ActivitySheet: UIViewControllerRepresentable {
+    let items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: items, applicationActivities: nil) }
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }

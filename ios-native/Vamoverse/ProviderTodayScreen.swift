@@ -1,8 +1,6 @@
 import SwiftUI
 import VamoKit
 
-/// The provider's /today: what needs them, then the next two days (today/page.tsx ProviderToday),
-/// plus their own bookings as a player when they have any.
 struct ProviderTodayScreen: View {
     let account: Account
     @Environment(SessionStore.self) private var session
@@ -49,6 +47,7 @@ struct ProviderTodayScreen: View {
                     HStack {
                         Text("Coming up")
                         Spacer()
+                        NavigationLink(value: AppLink.hosting) { Text("Events") }.textCase(nil).font(.subheadline)
                         NavigationLink(value: AppLink.newOffering) { Text("+ New session") }.textCase(nil).font(.subheadline)
                     }
                 }
@@ -92,7 +91,7 @@ struct ProviderTodayScreen: View {
         for s in soon where s.courtStatus == "needs_booking" {
             list.append(Todo(text: "Book a court for \(s.title) (\(VamoFormat.dateTime(s.startsAt, timeZone: s.timezone)))", link: .manageSession(id: s.id)))
         }
-        if data.money.owedCents > 0 { list.append(Todo(text: "\(VamoFormat.money(data.money.owedCents)) owed to you", link: .money)) }
+        if data.money.owedCents > 0 { list.append(Todo(text: "\(VamoFormat.money(data.money.owedCents)) owed to you", link: .money())) }
         return list
     }
 
@@ -105,7 +104,6 @@ struct ProviderTodayScreen: View {
     }
 }
 
-/// /schedule: two weeks at a time, plus the provider's series.
 struct ScheduleScreen: View {
     @Environment(SessionStore.self) private var session
     @State private var week = 0
@@ -153,7 +151,7 @@ struct ScheduleScreen: View {
             }
             .refreshable { await reload() }
         }
-        .id(week) // a new window reloads
+        .id(week)
         .navigationTitle("Schedule")
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {

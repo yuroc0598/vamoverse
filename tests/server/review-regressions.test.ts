@@ -1,4 +1,3 @@
-// Regression tests for issues found in independent review (one test per scenario).
 import type Anthropic from '@anthropic-ai/sdk'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
@@ -16,34 +15,12 @@ afterEach(() => { vi.restoreAllMocks(); setModelClient(null) })
 const status = async (id: string) => (await db.query<{ status: string; payment_status: string }>(`SELECT status, payment_status FROM bookings WHERE id = $1`, [id]))[0]
 
 describe('review regressions', () => {
-  it('guests cannot book as an existing account (no spending someone else’s credits or card)', async () => {
-    const coach = await makeProvider()
-    const { sessionIds: [sessionId] } = await makeSeries(coach)
-    const victim = await makeUser('Victim')
-    await expect(as(null)('bookings.create', { sessionId, guest: { name: 'Attacker', email: victim.email } }))
-      .rejects.toMatchObject({ code: 'unauthorized' })
-    expect(await db.query(`SELECT 1 FROM bookings`)).toHaveLength(0)
-  })
-
-  it('lets a guest retry after a failed booking (no account is left behind)', async () => {
-    const coach = await makeProvider()
-    const { sessionIds: [mens] } = await makeSeries(coach, { discipline: 'mens_doubles', capacity: 4 })
-    const { sessionIds: [open] } = await makeSeries(coach, { startTime: '08:00' })
-    const guest = { name: 'Gabe', email: 'gabe@example.com' }
-    await expect(as(null)('bookings.create', { sessionId: mens, guest })).rejects.toThrow('Add your gender')
-    expect(await db.query(`SELECT 1 FROM users WHERE email = 'gabe@example.com'`)).toHaveLength(0)
-    await expect(as(null)('bookings.create', { sessionId: open, guest })).resolves.toMatchObject({ booking: { status: 'confirmed' } })
-  })
-
   it('a coach adding someone to a paid session needs that person to confirm before any card is used', async () => {
-    const { coach, sessionIds } = await makePaidSeries({ kind: 'private', capacity: 1, paymentRule: 'pay_after', priceCents: 90000, repeatWeekdays: [0, 1, 2, 3, 4, 5, 6] })
+    const { coach, sessionIds } = await makePaidSeries({ kind: 'private', capacity: 1, methods: ['card'], cardTiming: 'after_session', priceCents: 90000, repeatWeekdays: [0, 1, 2, 3, 4, 5, 6] })
     const victim = await makeUser('Victim')
-    // The victim has a saved card from somewhere else.
     await db.query(`INSERT INTO payment_methods (id, user_id, processor, last4) VALUES ('pm_dev_x4242', $1, 'dev', '4242')`, [victim.userId])
-    // Importing someone's email gives the coach nothing: no link, no details, no way to book them.
     await as(coach)('clients.import', { contacts: [{ name: 'Victim', email: victim.email }] })
     await expect(as(coach)('bookings.addPlayer', { sessionId: sessionIds[0], playerId: victim.playerId })).rejects.toMatchObject({ code: 'not_found' })
-    // Once they book with the coach themselves, coach-added sessions are still only invites.
     const { sessionIds: [intro] } = await makeSeries(coach, { startTime: '06:00' })
     await as(victim)('bookings.create', { sessionId: intro })
     await as(coach)('bookings.addPlayer', { sessionId: sessionIds[0], playerId: victim.playerId })
@@ -53,7 +30,6 @@ describe('review regressions', () => {
     await expect(as(coach)('bookings.attendance', { bookingId: booking.id, outcome: 'attended' })).rejects.toMatchObject({ code: 'conflict' })
     expect(await db.query(`SELECT 1 FROM payments`)).toHaveLength(0)
 
-    // The player can confirm (uses their saved card) or leave the crew entirely.
     await as(coach)('bookings.addPlayer', { sessionId: sessionIds[1], playerId: victim.playerId })
     const [second] = await db.query<{ id: string }>(`SELECT b.id FROM bookings b WHERE b.session_id = $1`, [sessionIds[1]])
     expect(await as(victim)('bookings.acceptInvite', { bookingId: second.id })).toMatchObject({ confirmed: 1, checkoutUrl: null })
@@ -69,7 +45,7 @@ describe('review regressions', () => {
     await expireHolds(db)
     const second = await as(maya)('bookings.create', { sessionId })
     expect(second.booking.status).toBe('held')
-    await payCheckout(first.checkoutUrl) // the old tab finishes paying
+    await payCheckout(first.checkoutUrl)
     expect(await status(first.booking.id)).toEqual({ status: 'expired', payment_status: 'refunded' })
     expect(await db.query(`SELECT status, refunded_cents FROM payments WHERE booking_id = $1`, [first.booking.id])).toEqual([{ status: 'refunded', refunded_cents: 4000 }])
     await payCheckout(second.checkoutUrl)
@@ -89,14 +65,14 @@ describe('review regressions', () => {
     const coach = await makeProvider()
     await connectPayouts(coach)
     await as(coach)('provider.update', { cancelWindowHours: 168, lateCancelFeePct: 50 })
-    const { sessionIds: [sessionId] } = await makeSeries(coach, { kind: 'private', capacity: 1, paymentRule: 'pay_after', priceCents: 8000 })
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { kind: 'private', capacity: 1, methods: ['card'], cardTiming: 'after_session', priceCents: 8000 })
     const maya = await makeUser('Maya')
     const booked = await as(maya)('bookings.create', { sessionId })
     await payCheckout(booked.checkoutUrl)
     const processor = await getProcessor()
     const real = processor.chargeOffSession.bind(processor)
     vi.spyOn(processor, 'chargeOffSession').mockImplementation(async (req) => {
-      await as(coach)('bookings.waiveFee', { bookingId: booked.booking.id }) // waive lands mid-charge
+      await as(coach)('bookings.waiveFee', { bookingId: booked.booking.id })
       return real(req)
     })
     await as(maya)('bookings.cancel', { bookingId: booked.booking.id })
@@ -110,7 +86,7 @@ describe('review regressions', () => {
     const [payer, holder] = await Promise.all([makeUser('Payer'), makeUser('Holder')])
     const paid = await as(payer)('bookings.create', { sessionId })
     await payCheckout(paid.checkoutUrl)
-    await as(holder)('bookings.create', { sessionId }) // held, never paid
+    await as(holder)('bookings.create', { sessionId })
     const { threadId } = await as(coach)('messages.start', { offeringId: offering.id })
     await expect(as(holder)('messages.read', { threadId })).rejects.toMatchObject({ code: 'not_found' })
     await expect(as(payer)('messages.read', { threadId })).resolves.toBeTruthy()

@@ -3,9 +3,6 @@ import { useEffect } from "react"
 import { logger } from "@/lib/logger"
 import { Button } from "@/components/ui/button"
 
-// Route-segment error boundary. Next.js renders this when a render/effect throws
-// below the root layout. We log it (so it lands in the on-device buffer too) and
-// offer a recovery action instead of a blank screen.
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     logger.error("react.render_error", { err: error, digest: error.digest })

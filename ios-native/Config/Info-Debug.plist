@@ -11,7 +11,6 @@
 			<string>com.vamoverse.app</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<!-- vamoverse://b/<id>?t=… opens a booking; vamoverse://login-callback finishes sign-in. -->
 				<string>vamoverse</string>
 			</array>
 		</dict>
@@ -22,7 +21,6 @@
 	<string>$(VAMO_SUPABASE_ANON_KEY)</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
-		<!-- Plain HTTP to localhost, .local names, and LAN IPs (the dev server). Debug only. -->
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>

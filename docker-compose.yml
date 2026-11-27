@@ -1,6 +1,3 @@
-# Optional local Postgres (alternative to `npm run db:dev`, which needs no Docker).
-#   docker compose up -d
-#   DATABASE_URL=postgres://vamoverse:vamoverse@localhost:5432/vamoverse npm run db:migrate
 services:
   db:
     image: postgres:16-alpine

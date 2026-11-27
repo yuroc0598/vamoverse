@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "id": "ply_b72d401503c44b44ab7c84797aa32424",
-      "userId": "usr_38c632b5079b45e3a325bbb296c002ea",
+      "id": "ply_ea0bc492903c483087d7a4d98bdf61b1",
+      "userId": "usr_b828637f3e5743e38c3a3388e25c5a10",
       "guardianUserId": null,
       "displayName": "Maya Chen",
       "birthDate": null,
@@ -11,7 +11,16 @@
       "utrDoubles": null,
       "ntrp": 3.5,
       "wtn": null,
-      "utrProfileId": null
+      "utrProfileId": null,
+      "tier": null,
+      "ratings": [
+        {
+          "system": "ntrp",
+          "value": 3.5,
+          "source": "self_reported"
+        }
+      ],
+      "needsRatingOrTier": false
     }
   ]
 }

@@ -2,8 +2,6 @@ import AuthenticationServices
 import SwiftUI
 import VamoKit
 
-/// The web's /login. Debug builds show the development sign-in (any email, nothing is sent);
-/// Release builds sign in through Supabase (email link, text code, Apple, Google).
 struct SignInView: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -22,6 +20,14 @@ struct SignInView: View {
                     Text("Sign in or create an account").font(.title2.bold())
                     Text("No password needed. New here? We’ll set you up in a minute.")
                         .foregroundStyle(.secondary)
+                }
+                if let notice = session.signedOutNotice {
+                    Text(notice)
+                        .font(.subheadline)
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
+                        .accessibilityIdentifier("signin.notice")
                 }
                 switch session.mode {
                 case .dev: devForm
@@ -90,7 +96,6 @@ struct SignInView: View {
     }
 }
 
-/// Production sign-in, as on the web (login-form.tsx SupabaseLogin), plus native Sign in with Apple.
 private struct SupabaseSignInForm: View {
     let supabase: SupabaseSignIn
     @Environment(SessionStore.self) private var session

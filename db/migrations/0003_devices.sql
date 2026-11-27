@@ -1,8 +1,3 @@
--- Push notifications for the native iOS app.
-
--- One row per app install that allowed notifications. A token belongs to whoever signed in on
--- that device last (devices.register moves it), so a shared phone never gets the previous
--- user's notifications.
 CREATE TABLE devices (
   id            text PRIMARY KEY,
   user_id       text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -15,8 +10,6 @@ CREATE TABLE devices (
 CREATE INDEX devices_user_idx ON devices (user_id);
 ALTER TABLE devices ENABLE ROW LEVEL SECURITY;
 
--- Push is tracked separately from email/SMS, so their retries never send the push again.
--- Existing rows are already delivered ('skipped'); new notifications start 'pending'.
 ALTER TABLE notifications ADD COLUMN push_status text NOT NULL DEFAULT 'skipped'
   CONSTRAINT notifications_push_status_check CHECK (push_status IN ('pending', 'sent', 'failed', 'skipped'));
 ALTER TABLE notifications ALTER COLUMN push_status SET DEFAULT 'pending';

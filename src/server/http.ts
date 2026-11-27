@@ -1,5 +1,3 @@
-// Shared HTTP plumbing for route handlers: request metadata, CSRF origin check,
-// and turning errors into JSON responses without leaking internals.
 import { NextResponse, type NextRequest } from 'next/server'
 import { AppError } from './errors'
 import { logger } from '@/lib/logger'
@@ -11,7 +9,6 @@ export function requestMeta(req: NextRequest) {
   }
 }
 
-/** Rejects cross-site requests that carry cookies (CSRF). Native shells send no Origin. */
 export function isSameOrigin(req: NextRequest): boolean {
   const origin = req.headers.get('origin')
   if (!origin) return true

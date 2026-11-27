@@ -14,7 +14,7 @@ describe('recurrence', () => {
   })
 
   it('repeats on chosen weekdays and keeps local time across DST', () => {
-    const spec = { ...base, startDate: '2027-03-01', repeatWeekdays: [2, 4] } // Tue/Thu; DST starts Mar 14, 2027
+    const spec = { ...base, startDate: '2027-03-01', repeatWeekdays: [2, 4] }
     const times = iso(expand(spec, '2027-03-01', '2027-03-18'))
     expect(times).toEqual([
       '2027-03-03T02:00:00.000Z', '2027-03-05T02:00:00.000Z', '2027-03-10T02:00:00.000Z', '2027-03-12T02:00:00.000Z',

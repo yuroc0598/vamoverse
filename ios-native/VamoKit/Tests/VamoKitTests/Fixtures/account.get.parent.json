@@ -2,9 +2,11 @@
   "data": {
     "displayName": "Dave Kim",
     "email": "dave@demo.vamoverse.app",
-    "phone": null,
+    "phone": "+14155550105",
+    "phoneVerified": true,
+    "phoneVerifiedAt": "2026-11-27T01:54:00.616Z",
     "notifyEmail": true,
-    "notifySms": true,
+    "notifySms": false,
     "notifyPush": true
   }
 }

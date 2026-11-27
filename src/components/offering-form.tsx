@@ -1,12 +1,13 @@
 "use client"
-// Create or edit a session series. Defaults (capacity, price) come from the
-// provider's rate card so most sessions are three taps.
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, ChoiceGroup, MoneyField, SelectField, TextAreaField, TextField } from '@/components/ui/field'
 import { useCommand } from '@/lib/client/api'
-import { KIND_LABELS, WEEKDAY_LABELS, type OfferingKind, type PaymentRule } from '@/lib/format'
+import { JUNIOR_TIERS, KIND_LABELS, TIERS, TIER_LABELS, WEEKDAY_LABELS, type OfferingKind, type Tier } from '@/lib/format'
+import type { CardTiming, PayMethod } from '@/lib/pay-methods'
+import type { PayHow } from '@/server/modules/payments/payhow'
+import { PayMethodsField } from '@/components/pay-methods-field'
 import { weekdayOf } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import type { Court } from '@/server/modules/providers/courts'
@@ -22,7 +23,7 @@ function defaultPrice(kind: OfferingKind, s: ProviderSettings): number | null {
 }
 
 export function OfferingForm({ settings, courts, offering, today }: {
-  settings: ProviderSettings; courts: Court[]; offering?: Offering; today: string
+  settings: ProviderSettings & { payHow: PayHow }; courts: Court[]; offering?: Offering; today: string
 }) {
   const router = useRouter()
   const create = useCommand('offerings.create', { success: 'Published' })
@@ -42,12 +43,15 @@ export function OfferingForm({ settings, courts, offering, today }: {
     repeatEveryWeeks: offering?.repeatEveryWeeks ?? 1,
     endDate: offering?.endDate ?? '',
     capacity: offering?.capacity ?? DEFAULT_CAPACITY[initialKind],
-    paymentRule: (offering?.paymentRule ?? (settings.chargesEnabled ? 'pay_now' : 'external')) as PaymentRule,
+    free: offering ? offering.priceCents === 0 : false,
+    methods: (offering?.methods ?? settings.payHow.methodChoices.filter((c) => c.allowed).map((c) => c.value)) as PayMethod[],
+    cardTiming: (offering?.cardTiming ?? 'at_booking') as CardTiming,
     priceCents: offering?.priceCents ?? defaultPrice(initialKind, settings),
     acceptsCredits: offering?.acceptsCredits ?? false,
     levelSystem: offering?.levelSystem ?? '',
     levelMin: offering?.levelMin?.toString() ?? '',
     levelMax: offering?.levelMax?.toString() ?? '',
+    levelTiers: (offering?.levelTiers ?? []) as Tier[],
     discipline: offering?.discipline ?? '',
     audience: offering?.audience ?? 'adults',
     visibility: offering?.visibility ?? 'public',
@@ -73,10 +77,12 @@ export function OfferingForm({ settings, courts, offering, today }: {
       title: form.title, description: form.description || null,
       discipline: (form.discipline || null) as Offering['discipline'], audience: form.audience,
       capacity: form.repeat === 'slots' ? 1 : form.capacity,
-      priceCents: form.paymentRule === 'free' ? 0 : form.priceCents ?? 0, paymentRule: form.paymentRule,
-      acceptsCredits: form.paymentRule !== 'free' && form.acceptsCredits,
+      priceCents: form.free ? 0 : form.priceCents ?? 0, methods: form.free ? [] : form.methods,
+      cardTiming: !form.free && form.methods.includes('card') ? form.cardTiming : null,
+      acceptsCredits: !form.free && form.acceptsCredits,
       levelSystem: (form.levelSystem || null) as Offering['levelSystem'],
       levelMin: form.levelSystem ? num(form.levelMin) : null, levelMax: form.levelSystem ? num(form.levelMax) : null,
+      levelTiers: form.levelTiers.length ? form.levelTiers : null,
       visibility: form.visibility, courtId: form.courtId || null,
       locationName: form.courtId ? null : form.locationName || null, locationNote: form.locationNote || null,
       startDate: form.startDate, startTime: form.startTime, durationMinutes: form.durationMinutes,
@@ -142,17 +148,16 @@ export function OfferingForm({ settings, courts, offering, today }: {
 
       <fieldset className="space-y-4 rounded-xl border p-4">
         <legend className="px-1 text-sm font-semibold">Price</legend>
-        <SelectField label="How players pay" value={form.paymentRule} onChange={(e) => set('paymentRule', e.target.value as PaymentRule)} options={[
-          { value: 'pay_now', label: 'Pay when booking' },
-          { value: 'pay_after', label: 'Card saved, charged after the session' },
-          { value: 'external', label: 'Pay me directly (cash, Venmo, Zelle)' },
-          { value: 'free', label: 'Free' },
-        ]} hint={!settings.chargesEnabled && (form.paymentRule === 'pay_now' || form.paymentRule === 'pay_after') ? 'Connect payouts in Settings to take card payments.' : undefined} />
-        {form.paymentRule !== 'free' && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <MoneyField label="Price per player" required cents={form.priceCents} onCents={(v) => set('priceCents', v)} />
-            <CheckboxField className="sm:pt-8" label="Package credits can be used" checked={form.acceptsCredits} onChange={(e) => set('acceptsCredits', e.target.checked)} />
-          </div>
+        <CheckboxField label="Free" checked={form.free} onChange={(e) => set('free', e.target.checked)} />
+        {!form.free && (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <MoneyField label="Price per player" required cents={form.priceCents} onCents={(v) => set('priceCents', v)} />
+              <CheckboxField className="sm:pt-8" label="Package credits can be used" checked={form.acceptsCredits} onChange={(e) => set('acceptsCredits', e.target.checked)} />
+            </div>
+            <PayMethodsField choices={settings.payHow.methodChoices} methods={form.methods} onMethods={(m) => set('methods', m)}
+              cardTiming={form.cardTiming} onCardTiming={(t) => set('cardTiming', t)} />
+          </>
         )}
       </fieldset>
 
@@ -179,6 +184,16 @@ export function OfferingForm({ settings, courts, offering, today }: {
               <TextField label="To" inputMode="decimal" value={form.levelMax} onChange={(e) => set('levelMax', e.target.value)} />
             </div>
           )}
+          <fieldset className="space-y-1">
+            <legend className="text-sm font-medium">Levels for players without a rating (optional)</legend>
+            <p className="text-xs text-muted-foreground">Players with a matching rating or one of these levels book straight away; others ask and you approve.</p>
+            <div className="flex flex-wrap gap-x-4 gap-y-1">
+              {TIERS.filter((t) => form.audience !== 'adults' || !JUNIOR_TIERS.includes(t)).map((t) => (
+                <CheckboxField key={t} label={TIER_LABELS[t]} checked={form.levelTiers.includes(t)}
+                  onChange={(e) => set('levelTiers', e.target.checked ? [...form.levelTiers, t] : form.levelTiers.filter((x) => x !== t))} />
+              ))}
+            </div>
+          </fieldset>
           <SelectField label="For" value={form.audience} onChange={(e) => set('audience', e.target.value as typeof form.audience)}
             hint={settings.safetyStatus !== 'verified' ? 'Junior sessions unlock after your safety check.' : undefined}
             options={[{ value: 'adults', label: 'Adults' }, { value: 'juniors', label: 'Juniors' }, { value: 'all', label: 'Adults and juniors' }]} />

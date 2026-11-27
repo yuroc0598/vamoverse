@@ -1,4 +1,3 @@
-// Stripe webhooks: verified signature, normalized, deduplicated, then applied by settlement.
 import { NextResponse, type NextRequest } from 'next/server'
 import { logger } from '@/lib/logger'
 import { db } from '@/server/db'
@@ -20,6 +19,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true, result })
   } catch (error) {
     logger.error('stripe.webhook_failed', { eventId: parsed.eventId, type: parsed.event.type, error })
-    return NextResponse.json({ error: 'Processing failed' }, { status: 500 }) // Stripe retries
+    return NextResponse.json({ error: 'Processing failed' }, { status: 500 })
   }
 }

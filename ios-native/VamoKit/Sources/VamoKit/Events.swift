@@ -1,0 +1,894 @@
+import Foundation
+
+public struct EventLevelLimit: Codable, Sendable, Equatable, Hashable {
+    public let system: String?
+    public let min: Double?
+    public let max: Double?
+    public let tiers: [String]?
+    public let requireLinkedRating: Bool?
+
+    public var label: String? { VamoFormat.levelLimitLabel(system: system, min: min, max: max, tiers: tiers) }
+}
+
+public struct EventHostName: Codable, Sendable, Equatable, Hashable {
+    public let name: String
+    public let slug: String?
+}
+
+public struct EventCard: Codable, Sendable, Equatable, Identifiable, Hashable {
+    public let id: String
+    public let kind: String
+    public let status: String
+    public let title: String
+    public let hosts: [EventHostName]
+    public let timezone: String
+    public let startDate: String
+    public let endDate: String
+    public let firstStartsAt: Date
+    public let dayCount: Int
+    public let locationName: String?
+    public let audience: String
+    public let ageMin: Int?
+    public let ageMax: Int?
+    public let levels: [EventLevelLimit]
+    public let methods: [PayMethod]
+    public let priceFromCents: Int
+    public let spotsLeft: Int?
+    public let full: Bool
+    public let waitlistOpen: Bool
+    public let signupDeadline: Date?
+    public let open: Bool
+    public let role: String?
+}
+
+public struct EventDayView: Codable, Sendable, Equatable, Identifiable, Hashable {
+    public let id: String
+    public let date: String
+    public let startsAt: Date
+    public let endsAt: Date
+    public let status: String
+    public let cancelReason: String?
+    public let seatsTaken: Int
+    public let canCancel: Bool
+}
+
+public struct EventOptionView: Codable, Sendable, Equatable, Identifiable, Hashable {
+    public let id: String
+    public let label: String
+    public let priceCents: Int
+    public let earlyPriceCents: Int?
+    public let earlyUntil: String?
+    public let currentPriceCents: Int
+    public let capacity: Int
+    public let dayIds: [String]
+    public let seatsLeft: Int
+    public let waitlistCount: Int
+    public let full: Bool
+    public let division: DivisionView?
+    public let payOptions: [PayOption]?
+}
+
+public struct EventView: Codable, Sendable, Equatable, Hashable {
+    public struct Refund: Codable, Sendable, Equatable, Hashable {
+        public let fullRefundDaysBefore: Int
+        public let lateRefundPct: Int
+    }
+
+    public let id: String
+    public let kind: String
+    public let status: String
+    public let title: String
+    public let description: String?
+    public let audience: String
+    public let timezone: String
+    public let courtId: String?
+    public let locationName: String?
+    public let locationAddress: String?
+    public let locationNote: String?
+    public let methods: [PayMethod]
+    public let capacity: Int?
+    public let ageMin: Int?
+    public let ageMax: Int?
+    public let level: EventLevelLimit?
+    public let signupDeadline: Date?
+    public let refund: Refund
+    public let refundSummary: String
+    public let listed: Bool
+    public let cancelReason: String?
+    public let startDate: String
+    public let endDate: String
+}
+
+public struct EventHostView: Codable, Sendable, Equatable, Identifiable, Hashable {
+    public let hostId: String
+    public let userId: String?
+    public let name: String
+    public let slug: String?
+    public let role: String
+    public let status: String
+    public var id: String { hostId }
+}
+
+public struct EventPermissions: Codable, Sendable, Equatable, Hashable {
+    public let canViewSignups: Bool
+    public let canEditEvent: Bool
+    public let canEditWaiver: Bool
+    public let canPublish: Bool
+    public let canCancel: Bool
+    public let canDelete: Bool
+    public let canManageHosts: Bool
+    public let canManageMoney: Bool
+    public let canMove: Bool
+    public let canWithdraw: Bool
+    public let canAttendance: Bool
+    public let canMessage: Bool
+    public let canExport: Bool
+    public let canRunDraw: Bool?
+    public let canScore: Bool?
+}
+
+public struct EventWaiver: Codable, Sendable, Equatable, Hashable {
+    public let id: String
+    public let version: Int
+    public let body: String
+    public let createdAt: Date?
+}
+
+public struct EventDetail: Codable, Sendable, Equatable {
+    public struct Counts: Codable, Sendable, Equatable {
+        public let confirmed: Int
+        public let held: Int
+        public let waitlisted: Int
+        public let owedCents: Int
+    }
+
+    public let event: EventView
+    public let days: [EventDayView]
+    public let options: [EventOptionView]
+    public let hosts: [EventHostView]
+    public let waiver: EventWaiver?
+    public let myRole: String
+    public let permissions: EventPermissions
+    public let counts: Counts
+    public let shareUrl: URL
+}
+
+public struct HostingList: Codable, Sendable, Equatable {
+    public let events: [EventCard]
+    public let invites: [EventCard]
+}
+
+public struct EventDaySlot: Codable, Sendable, Equatable, Identifiable, Hashable {
+    public let eventId: String
+    public let dayId: String
+    public let kind: String
+    public let title: String
+    public let startsAt: Date
+    public let endsAt: Date
+    public let timezone: String
+    public let status: String
+    public let role: String
+    public let seatsTaken: Int?
+    public let locationName: String?
+    public var id: String { dayId }
+}
+
+public struct EventNewDefaults: Codable, Sendable, Equatable {
+    public struct Choice: Codable, Sendable, Equatable, Hashable, Identifiable {
+        public let value: String
+        public let allowed: Bool
+        public let reason: String?
+        public let message: String?
+        public var id: String { value }
+    }
+
+    public struct CourtChoice: Codable, Sendable, Equatable, Hashable, Identifiable {
+        public let id: String
+        public let name: String
+        public let address: String?
+    }
+
+    public struct Limits: Codable, Sendable, Equatable {
+        public let maxCapacity: Int
+        public let maxOptions: Int
+    }
+
+    public let canCreate: Bool
+    public let reason: String?
+    public let message: String?
+    public let audiences: [Choice]
+    public let methodChoices: [MethodChoice]
+    public let lastWaiverBody: String?
+    public let timezone: String
+    public let courts: [CourtChoice]
+    public let limits: Limits
+}
+
+public struct EventEligibility: Codable, Sendable, Equatable, Hashable {
+    public let optionId: String
+    public let eligible: Bool
+    public let waitlist: Bool
+    public let reason: String?
+    public let message: String?
+}
+
+public struct RegistrationView: Codable, Sendable, Equatable, Identifiable, Hashable {
+    public let id: String
+    public let eventId: String
+    public let optionId: String
+    public let optionLabel: String
+    public let playerId: String?
+    public let playerName: String
+    public let status: String
+    public let payMethod: PayMethod?
+    public let processingFeeCents: Int
+    public let priceCents: Int
+    public let paymentStatus: String
+    public let holdExpiresAt: Date?
+    public let offerExpiresAt: Date?
+    public let waitlistedAt: Date?
+    public let waiverVersion: Int?
+    public let createdAt: Date
+}
+
+public struct EventPublic: Decodable, Sendable, Equatable {
+    public struct Viewer: Decodable, Sendable, Equatable {
+        public let signedIn: Bool
+        public let phoneVerified: Bool
+        public let isHost: Bool
+        public let eligible: Bool
+        public let reason: String?
+        public let message: String?
+    }
+
+    public struct FamilyMember: Decodable, Sendable, Equatable, Identifiable, Hashable {
+        public let player: Player
+        public let lastPhotoConsent: Bool?
+        public let options: [EventEligibility]
+        public var id: String { player.id }
+        public var playerId: String { player.id }
+        public var displayName: String { player.displayName }
+        public var junior: Bool { player.isJunior }
+        public var needsRatingOrTier: Bool { player.needsRatingOrTier == true }
+
+        private enum Keys: String, CodingKey { case lastPhotoConsent, options }
+        public init(from decoder: Decoder) throws {
+            player = try Player(from: decoder)
+            let c = try decoder.container(keyedBy: Keys.self)
+            lastPhotoConsent = try c.decodeIfPresent(Bool.self, forKey: .lastPhotoConsent)
+            options = try c.decode([EventEligibility].self, forKey: .options)
+        }
+    }
+
+    public let event: EventView
+    public let hosts: [EventHostName]
+    public let days: [EventDayView]
+    public let options: [EventOptionView]
+    public let waiver: EventWaiver?
+    public let open: Bool
+    public let closedReason: String?
+    public let waitlistOpen: Bool
+    public let viewer: Viewer
+    public let family: [FamilyMember]
+    public let myRegistrations: [RegistrationView]
+    public let partnerInvite: PartnerInvite?
+
+    public struct PartnerInvite: Decodable, Sendable, Equatable {
+        public let optionId: String
+        public let optionLabel: String
+        public let partnerName: String
+        public let valid: Bool
+    }
+}
+
+public struct EventIdInput: Encodable, Sendable {
+    public let eventId: String
+    public let partner: String?
+    public init(eventId: String, partner: String? = nil) { self.eventId = eventId; self.partner = partner }
+}
+
+public struct HostingInput: Encodable, Sendable {
+    public let scope: String
+    public init(scope: String = "upcoming") { self.scope = scope }
+}
+
+public struct FindEventsInput: Encodable, Sendable {
+    public let kind: String?
+    public let area: String?
+    public let query: String?
+    public init(kind: String? = nil, area: String? = nil, query: String? = nil) { self.kind = kind; self.area = area; self.query = query }
+}
+
+public struct EventInput: Encodable, Sendable {
+    public struct Schedule: Encodable, Sendable, Equatable {
+        public var startDate: String
+        public var endDate: String
+        public var weekdays: [Int]?
+        public var startTime: String
+        public var endTime: String
+        public init(startDate: String, endDate: String, weekdays: [Int]?, startTime: String, endTime: String) {
+            self.startDate = startDate; self.endDate = endDate; self.weekdays = weekdays; self.startTime = startTime; self.endTime = endTime
+        }
+    }
+
+    public struct Level: Encodable, Sendable, Equatable {
+        public var system: String?
+        public var min: Double?
+        public var max: Double?
+        public var tiers: [String]?
+        public var requireLinkedRating: Bool
+        public init(system: String?, min: Double?, max: Double?, tiers: [String]?, requireLinkedRating: Bool = false) {
+            self.system = system; self.min = min; self.max = max; self.tiers = tiers; self.requireLinkedRating = requireLinkedRating
+        }
+    }
+
+    public struct Refund: Encodable, Sendable, Equatable {
+        public var fullRefundDaysBefore: Int
+        public var lateRefundPct: Int
+        public init(fullRefundDaysBefore: Int, lateRefundPct: Int) { self.fullRefundDaysBefore = fullRefundDaysBefore; self.lateRefundPct = lateRefundPct }
+    }
+
+    public struct Option: Encodable, Sendable, Equatable {
+        public var id: String?
+        public var label: String
+        public var priceCents: Int
+        public var earlyPriceCents: Int?
+        public var earlyUntil: String?
+        public var dates: [String]?
+        public var capacity: Int?
+        public var division: Division?
+        public init(id: String? = nil, label: String, priceCents: Int, earlyPriceCents: Int? = nil, earlyUntil: String? = nil, dates: [String]? = nil, capacity: Int? = nil, division: Division? = nil) {
+            self.id = id; self.label = label; self.priceCents = priceCents; self.earlyPriceCents = earlyPriceCents; self.earlyUntil = earlyUntil
+            self.dates = dates; self.capacity = capacity; self.division = division
+        }
+    }
+
+    public struct Division: Encodable, Sendable, Equatable {
+        public var format: String
+        public var gender: String
+        public var ageMin: Int?
+        public var ageMax: Int?
+        public var level: Level?
+        public init(format: String, gender: String, ageMin: Int? = nil, ageMax: Int? = nil, level: Level? = nil) {
+            self.format = format; self.gender = gender; self.ageMin = ageMin; self.ageMax = ageMax; self.level = level
+        }
+    }
+
+    public var eventId: String?
+    public var kind: String?
+    public var title: String
+    public var description: String?
+    public var audience: String
+    public var courtId: String?
+    public var locationName: String?
+    public var locationNote: String?
+    public var schedule: Schedule?
+    public var methods: [PayMethod]
+    public var capacity: Int
+    public var ageMin: Int?
+    public var ageMax: Int?
+    public var level: Level?
+    public var signupDeadline: String?
+    public var refund: Refund
+    public var listed: Bool
+    public var options: [Option]
+    public var waiverBody: String?
+
+    public init(eventId: String? = nil, kind: String? = nil, title: String, description: String?, audience: String, courtId: String?, locationName: String?,
+                locationNote: String?, schedule: Schedule?, methods: [PayMethod], capacity: Int, ageMin: Int?, ageMax: Int?, level: Level?,
+                signupDeadline: String?, refund: Refund, listed: Bool, options: [Option], waiverBody: String?) {
+        self.eventId = eventId; self.kind = kind; self.title = title; self.description = description; self.audience = audience
+        self.courtId = courtId; self.locationName = locationName; self.locationNote = locationNote; self.schedule = schedule
+        self.methods = methods; self.capacity = capacity; self.ageMin = ageMin; self.ageMax = ageMax; self.level = level
+        self.signupDeadline = signupDeadline; self.refund = refund; self.listed = listed; self.options = options; self.waiverBody = waiverBody
+    }
+}
+
+public struct InviteHostInput: Encodable, Sendable {
+    public let eventId: String
+    public let email: String?
+    public let phone: String?
+    public init(eventId: String, email: String? = nil, phone: String? = nil) { self.eventId = eventId; self.email = email; self.phone = phone }
+}
+
+public struct RespondHostInput: Encodable, Sendable {
+    public let eventId: String
+    public let accept: Bool
+    public init(eventId: String, accept: Bool) { self.eventId = eventId; self.accept = accept }
+}
+
+public struct RemoveHostInput: Encodable, Sendable {
+    public let eventId: String
+    public let hostId: String
+    public init(eventId: String, hostId: String) { self.eventId = eventId; self.hostId = hostId }
+}
+
+public struct SetWaiverInput: Encodable, Sendable {
+    public let eventId: String
+    public let body: String
+    public init(eventId: String, body: String) { self.eventId = eventId; self.body = body }
+}
+
+public struct EventDayInput: Encodable, Sendable {
+    public let eventId: String
+    public let dayId: String
+    public let reason: String?
+    public init(eventId: String, dayId: String, reason: String? = nil) { self.eventId = eventId; self.dayId = dayId; self.reason = reason }
+}
+
+public struct CancelEventInput: Encodable, Sendable {
+    public let eventId: String
+    public let reason: String?
+    public init(eventId: String, reason: String?) { self.eventId = eventId; self.reason = reason }
+}
+
+public struct EventCancelled: Decodable, Sendable, Equatable {
+    public let notified: Int
+    public let refundedCents: Int
+    public let owedReducedCents: Int?
+}
+
+extension Command where Input == NoInput, Output == EventNewDefaults { public static var eventsNewDefaults: Self { .init("events.newDefaults") } }
+extension Command where Input == EventInput, Output == EventDetail {
+    public static var eventsCreate: Self { .init("events.create") }
+    public static var eventsUpdate: Self { .init("events.update") }
+}
+extension Command where Input == EventIdInput, Output == EventDetail {
+    public static var eventsGet: Self { .init("events.get") }
+    public static var eventsPublish: Self { .init("events.publish") }
+}
+extension Command where Input == EventIdInput, Output == Ignored {
+    public static var eventsDelete: Self { .init("events.delete") }
+    public static var eventsLeave: Self { .init("events.leave") }
+}
+extension Command where Input == EventIdInput, Output == EventPublic { public static var eventsView: Self { .init("events.view") } }
+extension Command where Input == HostingInput, Output == HostingList { public static var eventsHosting: Self { .init("events.hosting") } }
+extension Command where Input == SessionsListInput, Output == [EventDaySlot] { public static var eventsSchedule: Self { .init("events.schedule") } }
+extension Command where Input == FindEventsInput, Output == [EventCard] { public static var findEvents: Self { .init("find.events") } }
+extension Command where Input == InviteHostInput, Output == EventHostView { public static var eventsInviteHost: Self { .init("events.inviteHost") } }
+extension Command where Input == RespondHostInput, Output == Ignored { public static var eventsRespondHost: Self { .init("events.respondHost") } }
+extension Command where Input == RemoveHostInput, Output == Ignored { public static var eventsRemoveHost: Self { .init("events.removeHost") } }
+extension Command where Input == SetWaiverInput, Output == Ignored { public static var eventsSetWaiver: Self { .init("events.setWaiver") } }
+extension Command where Input == EventDayInput, Output == EventCancelled { public static var eventsCancelDay: Self { .init("events.cancelDay") } }
+extension Command where Input == CancelEventInput, Output == EventCancelled { public static var eventsCancel: Self { .init("events.cancel") } }
+
+extension VamoFormat {
+    private static let shortMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+    public static func eventDateRange(_ start: String, _ end: String) -> String {
+        let a = start.split(separator: "-").compactMap { Int($0) }, b = end.split(separator: "-").compactMap { Int($0) }
+        guard a.count == 3, b.count == 3 else { return start }
+        let first = "\(shortMonths[a[1] - 1]) \(a[2])"
+        if a == b { return first }
+        if a[0] == b[0] && a[1] == b[1] { return "\(first)–\(b[2])" }
+        if a[0] == b[0] { return "\(first) – \(shortMonths[b[1] - 1]) \(b[2])" }
+        return "\(first), \(a[0]) – \(shortMonths[b[1] - 1]) \(b[2]), \(b[0])"
+    }
+
+    public static func refundRuleLabel(fullRefundDaysBefore days: Int, lateRefundPct pct: Int) -> String {
+        let until = days == 0 ? "Full refund until the first day" : "Full refund until \(days) day\(days == 1 ? "" : "s") before the first day"
+        let then = days == 0 ? "" : pct == 0 ? ", then no refund" : ", then \(pct)% back"
+        return "\(until)\(then); no refunds once it starts."
+    }
+
+    public static func ageRangeLabel(min: Int?, max: Int?) -> String? {
+        switch (min, max) {
+        case let (a?, b?): "Ages \(a)–\(b)"
+        case let (a?, nil): "Ages \(a)+"
+        case let (nil, b?): "Up to age \(b)"
+        default: nil
+        }
+    }
+
+    public static func priceFromLabel(cents: Int, methods: [PayMethod]) -> String {
+        cents <= 0 || methods.isEmpty ? "Free" : "From \(money(cents))"
+    }
+}
+
+public struct RegisterInput: Encodable, Sendable {
+    public struct Waiver: Encodable, Sendable {
+        public let waiverId: String
+        public let signatureName: String
+        public let agree: Bool
+        public init(waiverId: String, signatureName: String) { self.waiverId = waiverId; self.signatureName = signatureName; self.agree = true }
+    }
+    public let eventId: String
+    public let optionId: String
+    public let playerId: String
+    public let photoConsent: Bool
+    public let waiver: Waiver?
+    public let partner: Partner?
+    public let method: PayMethod?
+    public struct Partner: Encodable, Sendable {
+        public let inviteCode: String?
+        public let lookingForPartner: Bool?
+        public static func code(_ code: String) -> Partner { Partner(inviteCode: code, lookingForPartner: nil) }
+        public static let looking = Partner(inviteCode: nil, lookingForPartner: true)
+    }
+    public init(eventId: String, optionId: String, playerId: String, photoConsent: Bool, waiver: Waiver?, partner: Partner? = nil, method: PayMethod? = nil) {
+        self.eventId = eventId; self.optionId = optionId; self.playerId = playerId; self.photoConsent = photoConsent; self.waiver = waiver
+        self.partner = partner; self.method = method
+    }
+}
+
+public struct Registered: Decodable, Sendable, Equatable {
+    public let registration: RegistrationView
+    public let message: String?
+    public let checkoutUrl: URL?
+    public let manageUrl: String
+}
+
+public struct RegistrationInput: Encodable, Sendable {
+    public let registrationId: String
+    public let token: String?
+    public init(registrationId: String, token: String? = nil) { self.registrationId = registrationId; self.token = token }
+}
+
+public struct RegistrationDetail: Decodable, Sendable, Equatable {
+    public struct CancelTerms: Decodable, Sendable, Equatable {
+        public let refundCents: Int
+        public let claimBackCents: Int
+        public let summary: String
+    }
+    public struct Headline: Decodable, Sendable, Equatable {
+        public let title: String
+        public let tone: String
+    }
+    public let registration: RegistrationView
+    public let event: EventView
+    public let hosts: [EventHostName]
+    public let days: [EventDayView]
+    public let photoConsent: Bool
+    public let access: String
+    public let pendingPayment: Bool
+    public let refundedCents: Int
+    public let balanceDueCents: Int
+    public let canPayBalance: Bool
+    public let payByCard: PayByCard?
+    public let howToPay: HowToPay?
+    public let cancelTerms: CancelTerms?
+    public let headline: Headline
+    public let calendarUrl: String?
+    public let notice: String?
+    public let partnerLink: String?
+    public let partnerName: String?
+    public let lookingForPartner: Bool?
+}
+
+public struct MyRegistration: Decodable, Sendable, Equatable, Identifiable {
+    public let registration: RegistrationView
+    public let event: EventCard
+    public let days: [EventDayView]
+    public let nextMatch: MatchView?
+    public var id: String { registration.id }
+
+    private enum Keys: String, CodingKey { case event, days, nextMatch }
+    public init(from decoder: Decoder) throws {
+        registration = try RegistrationView(from: decoder)
+        let c = try decoder.container(keyedBy: Keys.self)
+        event = try c.decode(EventCard.self, forKey: .event)
+        days = try c.decode([EventDayView].self, forKey: .days)
+        nextMatch = try c.decodeIfPresent(MatchView.self, forKey: .nextMatch)
+    }
+}
+
+public struct MineInput: Encodable, Sendable {
+    public let scope: String
+    public init(scope: String = "upcoming") { self.scope = scope }
+}
+
+public struct RegistrationCancelled: Decodable, Sendable, Equatable {
+    public let summary: String
+}
+
+public struct RegistrationRow: Decodable, Sendable, Equatable, Identifiable {
+    public struct Actions: Decodable, Sendable, Equatable {
+        public let markPaid: Bool
+        public let waive: Bool
+        public let remind: Bool
+        public let remove: Bool
+        public let move: Bool
+        public let withdraw: Bool
+        public let attendance: Bool
+        public let message: Bool
+        public let pair: Bool?
+        public let unpair: Bool?
+        public let notReceived: Bool
+    }
+    public struct WaiverAgreement: Decodable, Sendable, Equatable {
+        public let version: Int
+        public let agreedAt: Date
+        public let agreedByName: String
+    }
+    public let registrationId: String
+    public let playerId: String?
+    public let playerName: String
+    public let junior: Bool
+    public let age: Int?
+    public let ratings: [Rating]
+    public let tier: String?
+    public let noPhotos: Bool
+    public let bookerName: String
+    public let optionId: String
+    public let optionLabel: String
+    public let status: String
+    public let payMethod: PayMethod?
+    public let paymentStatus: String
+    public let priceCents: Int
+    public let owedCents: Int
+    public let lastRemindedAt: Date?
+    public let canRemind: Bool
+    public let photoConsent: Bool
+    public let waiver: WaiverAgreement?
+    public let attendance: [String: String]
+    public let waitlistedAt: Date?
+    public let createdAt: Date
+    public let actions: Actions
+    public let partnerRegistrationId: String?
+    public let partnerName: String?
+    public let lookingForPartner: Bool?
+    public let seed: Int?
+    public let sentClaim: SentClaim?
+    public let lapsedClaim: SentClaim?
+    public var id: String { registrationId }
+}
+
+public struct RegistrationsInput: Encodable, Sendable {
+    public let eventId: String
+    public let optionId: String?
+    public init(eventId: String, optionId: String? = nil) { self.eventId = eventId; self.optionId = optionId }
+}
+
+public struct AttendanceRow: Decodable, Sendable, Equatable, Identifiable {
+    public let registrationId: String
+    public let playerName: String
+    public let junior: Bool
+    public let noPhotos: Bool
+    public let status: String?
+    public var id: String { registrationId }
+}
+
+public struct EventAttendance: Decodable, Sendable, Equatable {
+    public let day: EventDayView
+    public let rows: [AttendanceRow]
+    public let timezone: String
+}
+
+public struct AttendanceDayInput: Encodable, Sendable {
+    public let eventId: String
+    public let dayId: String
+    public init(eventId: String, dayId: String) { self.eventId = eventId; self.dayId = dayId }
+}
+
+public struct MarkAttendanceInput: Encodable, Sendable {
+    public let registrationId: String
+    public let dayId: String
+    public let status: String?
+    public init(registrationId: String, dayId: String, status: String?) { self.registrationId = registrationId; self.dayId = dayId; self.status = status }
+}
+
+public struct MoveTarget: Decodable, Sendable, Equatable, Identifiable {
+    public let optionId: String
+    public let label: String
+    public let dayIds: [String]
+    public let priceCents: Int
+    public let priceDifferenceCents: Int
+    public let seatsLeft: Int
+    public let allowed: Bool
+    public let reason: String?
+    public let message: String?
+    public var id: String { optionId }
+}
+
+public struct MoveTargets: Decodable, Sendable, Equatable { public let targets: [MoveTarget] }
+
+public struct RegistrationIdInput: Encodable, Sendable {
+    public let registrationId: String
+    public init(registrationId: String) { self.registrationId = registrationId }
+}
+
+public struct MoveRegistrationInput: Encodable, Sendable {
+    public let registrationId: String
+    public let toOptionId: String
+    public init(registrationId: String, toOptionId: String) { self.registrationId = registrationId; self.toOptionId = toOptionId }
+}
+
+public struct RemoveRegistrationInput: Encodable, Sendable {
+    public let registrationId: String
+    public let refund: String
+    public init(registrationId: String, refund: String) { self.registrationId = registrationId; self.refund = refund }
+}
+
+public struct RegistrationMoneyResult: Decodable, Sendable, Equatable {
+    public let refundedCents: Int?
+    public let balanceDueCents: Int?
+    public let priceDifferenceCents: Int?
+}
+
+extension Command where Input == RegisterInput, Output == Registered { public static var eventsRegister: Self { .init("events.register") } }
+extension Command where Input == RegistrationInput, Output == RegistrationDetail { public static var eventsRegistration: Self { .init("events.registration") } }
+extension Command where Input == RegistrationInput, Output == CheckoutLink {
+    public static var eventsCheckout: Self { .init("events.checkout") }
+    public static var eventsPayBalance: Self { .init("events.payBalance") }
+}
+extension Command where Input == RegistrationInput, Output == RegistrationCancelled { public static var eventsCancelRegistration: Self { .init("events.cancelRegistration") } }
+extension Command where Input == MineInput, Output == [MyRegistration] { public static var eventsMine: Self { .init("events.mine") } }
+extension Command where Input == RegistrationsInput, Output == [RegistrationRow] { public static var eventsRegistrations: Self { .init("events.registrations") } }
+extension Command where Input == EventIdInput, Output == CSVExport { public static var eventsRegistrationsCsv: Self { .init("events.registrationsCsv") } }
+extension Command where Input == AttendanceDayInput, Output == EventAttendance { public static var eventsAttendance: Self { .init("events.attendance") } }
+extension Command where Input == MarkAttendanceInput, Output == Ignored { public static var eventsMarkAttendance: Self { .init("events.markAttendance") } }
+extension Command where Input == RegistrationIdInput, Output == MoveTargets { public static var eventsMoveTargets: Self { .init("events.moveTargets") } }
+extension Command where Input == MoveRegistrationInput, Output == RegistrationMoneyResult { public static var eventsMoveRegistration: Self { .init("events.moveRegistration") } }
+extension Command where Input == RemoveRegistrationInput, Output == RegistrationMoneyResult { public static var eventsRemoveRegistration: Self { .init("events.removeRegistration") } }
+extension Command where Input == RegistrationIdInput, Output == Ignored {
+    public static var eventsMarkPaid: Self { .init("events.markPaid") }
+    public static var eventsWaive: Self { .init("events.waive") }
+    public static var eventsWithdraw: Self { .init("events.withdraw") }
+}
+
+extension EventPublic: Identifiable { public var id: String { event.id } }
+
+public struct CalendarFeed: Decodable, Sendable, Equatable {
+    public let httpsUrl: URL
+    public let webcalUrl: URL
+    public let googleUrl: URL
+    public let createdAt: Date
+}
+
+extension Command where Input == NoInput, Output == CalendarFeed {
+    public static var calendarFeed: Self { .init("calendar.feed") }
+    public static var calendarResetFeed: Self { .init("calendar.resetFeed") }
+}
+
+public struct DivisionView: Codable, Sendable, Equatable, Hashable {
+    public let format: String
+    public let gender: String
+    public let ageMin: Int?
+    public let ageMax: Int?
+    public let level: EventLevelLimit?
+    public let entries: Int
+    public let unpaired: Int
+    public let drawStatus: String
+}
+
+public struct DrawEntry: Decodable, Sendable, Equatable, Hashable, Identifiable {
+    public let key: String
+    public let names: [String]
+    public let ratings: [[Rating]]
+    public let tiers: [String?]
+    public let seedRating: Double?
+    public let seed: Int?
+    public let registrationIds: [String]
+    public let noPhotos: [Bool]?
+    public var id: String { key }
+    public var isBye: Bool { key == "bye" }
+    public var label: String { names.joined(separator: " / ") }
+}
+
+public struct MatchView: Decodable, Sendable, Equatable, Identifiable, Hashable {
+    public struct SetScore: Codable, Sendable, Equatable, Hashable {
+        public let a: Int
+        public let b: Int
+        public let tiebreak: Int?
+        public init(a: Int, b: Int, tiebreak: Int? = nil) { self.a = a; self.b = b; self.tiebreak = tiebreak }
+    }
+    public struct Tiebreak: Codable, Sendable, Equatable, Hashable {
+        public let a: Int
+        public let b: Int
+        public init(a: Int, b: Int) { self.a = a; self.b = b }
+    }
+    public let id: String
+    public let round: Int
+    public let roundLabel: String
+    public let position: Int
+    public let a: DrawEntry?
+    public let b: DrawEntry?
+    public let startsAt: Date?
+    public let courtLabel: String?
+    public let status: String
+    public let outcome: String?
+    public let sets: [SetScore]?
+    public let matchTiebreak: Tiebreak?
+    public let winner: String?
+    public let scoreLabel: String?
+    public let optionId: String?
+    public let divisionLabel: String?
+}
+
+public struct DrawView: Decodable, Sendable, Equatable {
+    public struct Round: Decodable, Sendable, Equatable, Identifiable {
+        public let round: Int
+        public let label: String
+        public let matches: [MatchView]
+        public var id: Int { round }
+    }
+    public struct Standing: Decodable, Sendable, Equatable, Identifiable {
+        public let entry: DrawEntry
+        public let played: Int
+        public let wins: Int
+        public let losses: Int
+        public let setsWon: Int
+        public let setsLost: Int
+        public let gamesWon: Int
+        public let gamesLost: Int
+        public let rank: Int
+        public var id: String { entry.key }
+    }
+    public struct Permissions: Decodable, Sendable, Equatable {
+        public let canRunDraw: Bool
+        public let canScore: Bool
+    }
+    public let eventId: String
+    public let optionId: String
+    public let divisionLabel: String
+    public let timezone: String
+    public let format: String
+    public let status: String
+    public let entries: [DrawEntry]
+    public let rounds: [Round]
+    public let standings: [Standing]?
+    public let permissions: Permissions
+}
+
+public struct DrawInput: Encodable, Sendable {
+    public let eventId: String
+    public let optionId: String
+    public init(eventId: String, optionId: String) { self.eventId = eventId; self.optionId = optionId }
+}
+
+public struct GenerateDrawInput: Encodable, Sendable {
+    public let optionId: String
+    public let format: String
+    public let seeding: String
+    public init(optionId: String, format: String, seeding: String) { self.optionId = optionId; self.format = format; self.seeding = seeding }
+}
+
+public struct OptionIdInput: Encodable, Sendable {
+    public let optionId: String
+    public init(optionId: String) { self.optionId = optionId }
+}
+
+public struct ScheduleMatchInput: Encodable, Sendable {
+    public let matchId: String
+    public let startsAt: Date?
+    public let courtLabel: String?
+    public init(matchId: String, startsAt: Date?, courtLabel: String?) { self.matchId = matchId; self.startsAt = startsAt; self.courtLabel = courtLabel }
+    private enum Keys: String, CodingKey { case matchId, startsAt, courtLabel }
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(matchId, forKey: .matchId)
+        try c.encode(startsAt, forKey: .startsAt)
+        try c.encode(courtLabel, forKey: .courtLabel)
+    }
+}
+
+public struct MatchResultInput: Encodable, Sendable {
+    public let matchId: String
+    public let outcome: String
+    public let winner: String
+    public let sets: [MatchView.SetScore]?
+    public let matchTiebreak: MatchView.Tiebreak?
+    public init(matchId: String, outcome: String, winner: String, sets: [MatchView.SetScore]?, matchTiebreak: MatchView.Tiebreak?) {
+        self.matchId = matchId; self.outcome = outcome; self.winner = winner; self.sets = sets; self.matchTiebreak = matchTiebreak
+    }
+}
+
+public struct MatchIdInput: Encodable, Sendable {
+    public let matchId: String
+    public init(matchId: String) { self.matchId = matchId }
+}
+
+public struct PairInput: Encodable, Sendable {
+    public let registrationId: String
+    public let partnerRegistrationId: String
+    public init(registrationId: String, partnerRegistrationId: String) { self.registrationId = registrationId; self.partnerRegistrationId = partnerRegistrationId }
+}
+
+extension Command where Input == DrawInput, Output == DrawView { public static var drawsView: Self { .init("draws.view") } }
+extension Command where Input == GenerateDrawInput, Output == DrawView { public static var drawsGenerate: Self { .init("draws.generate") } }
+extension Command where Input == OptionIdInput, Output == DrawView { public static var drawsPublish: Self { .init("draws.publish") } }
+extension Command where Input == ScheduleMatchInput, Output == Ignored { public static var matchesSchedule: Self { .init("matches.schedule") } }
+extension Command where Input == MatchResultInput, Output == DrawView { public static var matchesResult: Self { .init("matches.result") } }
+extension Command where Input == MatchIdInput, Output == DrawView { public static var matchesClearResult: Self { .init("matches.clearResult") } }
+extension Command where Input == PairInput, Output == Ignored { public static var eventsPair: Self { .init("events.pair") } }
+extension Command where Input == RegistrationIdInput, Output == Ignored { public static var eventsUnpair: Self { .init("events.unpair") } }

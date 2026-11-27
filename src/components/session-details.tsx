@@ -1,6 +1,5 @@
-// Everything a player needs to know about a session, shown on every session-facing page.
 import { CalendarDays, DollarSign, MapPin, Users } from 'lucide-react'
-import { KIND_LABELS, PAYMENT_RULE_LABELS, levelLabel, policyLabel, priceLabel, seatsLabel } from '@/lib/format'
+import { CARD_TIMING_LABELS, KIND_LABELS, levelLabel, policyLabel, priceLabel, seatsLabel } from '@/lib/format'
 import { formatSessionRange } from '@/lib/time'
 import type { SessionView } from '@/server/modules/schedule/sessions'
 
@@ -23,7 +22,7 @@ export function SessionDetails({ session, showSeats = true }: { session: Session
         </p>
       )}
       <p className="flex items-start gap-2"><DollarSign className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        <span>{priceLabel(session.priceCents, session.paymentRule)}{session.paymentRule !== 'free' && <span className="block text-muted-foreground">{PAYMENT_RULE_LABELS[session.paymentRule]}{session.acceptsCredits ? ' · package credits accepted' : ''}</span>}</span>
+        <span>{priceLabel(session.priceCents, session.methods)}{session.priceCents > 0 && (session.cardTiming === 'after_session' || session.acceptsCredits) && <span className="block text-muted-foreground">{[session.cardTiming === 'after_session' && session.methods.includes('card') ? CARD_TIMING_LABELS.after_session : null, session.acceptsCredits ? 'package credits accepted' : null].filter(Boolean).join(' · ')}</span>}</span>
       </p>
       <p className="flex items-start gap-2"><Users className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
         <span>{KIND_LABELS[session.kind]}{level ? ` · ${level}` : ''}{session.audience !== 'adults' ? ` · ${session.audience === 'juniors' ? 'Juniors' : 'Adults and juniors'}` : ''}
@@ -31,7 +30,7 @@ export function SessionDetails({ session, showSeats = true }: { session: Session
       </p>
       {session.note && <p className="rounded-lg bg-amber-50 p-3">{session.note}</p>}
       {session.description && <p className="whitespace-pre-line text-muted-foreground">{session.description}</p>}
-      {session.paymentRule !== 'free' && <p className="text-xs text-muted-foreground">{policyLabel(session.cancelWindowHours, session.lateCancelFeePct, session.noShowFeePct)}</p>}
+      {session.priceCents > 0 && <p className="text-xs text-muted-foreground">{policyLabel(session.cancelWindowHours, session.lateCancelFeePct, session.noShowFeePct)}</p>}
     </div>
   )
 }

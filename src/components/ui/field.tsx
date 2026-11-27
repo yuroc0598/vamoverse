@@ -1,5 +1,4 @@
 "use client"
-// Labeled form controls. Every control gets an id-linked <label> and optional hint.
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 import { Input } from './input'
@@ -53,7 +52,6 @@ export function SelectField({ label, hint, className, options, ...props }: Omit<
   )
 }
 
-/** Dollar input bound to an integer cents value (null when empty). */
 export function MoneyField({ label, hint, className, cents, onCents, ...props }: Omit<InputProps, 'value' | 'onChange' | 'type'> & {
   cents: number | null; onCents: (cents: number | null) => void
 }) {
@@ -92,7 +90,6 @@ export function CheckboxField({ label, hint, className, ...props }: Omit<React.I
   )
 }
 
-/** Mutually exclusive choice rendered as large tap targets (mobile friendly). */
 export function ChoiceGroup<T extends string>({ label, value, onChange, options }: {
   label: string; value: T; onChange: (value: T) => void; options: { value: T; label: string; hint?: string }[]
 }) {

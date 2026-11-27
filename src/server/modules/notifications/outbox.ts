@@ -1,5 +1,3 @@
-// Notification outbox: rows are written in the same transaction as the change they
-// describe, then delivered (in-app, email, SMS) by the dispatcher with retries.
 import type { Db } from '../../db'
 import { newId } from '../../ids'
 
@@ -9,7 +7,6 @@ export interface NotificationInput {
   title: string
   body: string
   link?: string | null
-  /** Same key = same notification; prevents duplicates from retries and reminders. */
   dedupeKey?: string | null
 }
 

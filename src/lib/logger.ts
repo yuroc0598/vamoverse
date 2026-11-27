@@ -1,5 +1,3 @@
-// Structured logging. Server: one JSON line per event (ship stdout to your log
-// provider). Browser: console only — nothing is persisted on the device.
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
 const WEIGHT: Record<LogLevel, number> = { debug: 10, info: 20, warn: 30, error: 40 }

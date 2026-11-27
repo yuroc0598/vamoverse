@@ -1,12 +1,14 @@
 "use client"
-// Typed client for the command endpoint, plus a hook with pending state and error toasts.
 import { useCallback, useState } from 'react'
 import { toast } from 'sonner'
 import type { CommandInput, CommandName, CommandOutput } from '@/server/commands/registry'
 
 export class CommandError extends Error {
-  constructor(message: string, readonly code: string, readonly status: number) {
+  constructor(message: string, readonly code: string, readonly status: number, readonly details?: { reason?: string } & Record<string, unknown>) {
     super(message)
+  }
+  get reason(): string | undefined {
+    return this.details?.reason
   }
 }
 
@@ -24,15 +26,11 @@ export async function call<N extends CommandName>(name: N, input: CommandInput<N
   })
   const payload = await response.json().catch(() => ({}))
   if (!response.ok) {
-    throw new CommandError(payload.error?.message || 'Something went wrong.', payload.error?.code || 'internal', response.status)
+    throw new CommandError(payload.error?.message || 'Something went wrong.', payload.error?.code || 'internal', response.status, payload.error?.details)
   }
   return payload.data as CommandOutput<N>
 }
 
-/**
- * `const save = useCommand('provider.update', { success: 'Saved' })` →
- * `await save.run(input)` returns the result, or undefined after toasting the error.
- */
 export function useCommand<N extends CommandName>(name: N, options: { success?: string } = {}) {
   const [pending, setPending] = useState(false)
   const run = useCallback(async (input: CommandInput<N>): Promise<CommandOutput<N> | undefined> => {

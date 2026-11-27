@@ -1,8 +1,5 @@
 import Foundation
 
-// Inputs and typed constants for the provider and settings commands (docs/api/commands.json).
-// Where the web form sends `null` to clear a field, these encode an explicit null too.
-
 public struct SessionsListInput: Encodable, Sendable {
     public let days: Int?
     public let offsetDays: Int?
@@ -23,12 +20,10 @@ public struct AddPlayerInput: Encodable, Sendable {
 
 public struct AttendanceInput: Encodable, Sendable {
     public let bookingId: String
-    /// attended, no_show
     public let outcome: String
     public init(bookingId: String, outcome: String) { self.bookingId = bookingId; self.outcome = outcome }
 }
 
-/// `sessions.update`: move or edit one session.
 public struct UpdateSessionInput: Encodable, Sendable {
     public let sessionId: String
     public let date: String
@@ -66,13 +61,11 @@ public struct CancelSessionInput: Encodable, Sendable {
 }
 
 public struct CancelDayInput: Encodable, Sendable {
-    /// YYYY-MM-DD in the provider's time zone
     public let date: String
     public let reason: String?
     public init(date: String, reason: String?) { self.date = date; self.reason = reason }
 }
 
-/// `offerings.create` (with `kind`) and `offerings.update` (with `offeringId`): every field, as the web form sends it.
 public struct OfferingInput: Encodable, Sendable {
     public var offeringId: String?
     public var kind: String?
@@ -82,11 +75,13 @@ public struct OfferingInput: Encodable, Sendable {
     public var audience: String
     public var capacity: Int
     public var priceCents: Int
-    public var paymentRule: String
+    public var methods: [PayMethod]
+    public var cardTiming: String?
     public var acceptsCredits: Bool
     public var levelSystem: String?
     public var levelMin: Double?
     public var levelMax: Double?
+    public var levelTiers: [String]?
     public var visibility: String
     public var courtId: String?
     public var locationName: String?
@@ -100,21 +95,22 @@ public struct OfferingInput: Encodable, Sendable {
     public var endDate: String?
 
     public init(offeringId: String? = nil, kind: String? = nil, title: String, description: String?, discipline: String?, audience: String,
-                capacity: Int, priceCents: Int, paymentRule: String, acceptsCredits: Bool, levelSystem: String?, levelMin: Double?, levelMax: Double?,
-                visibility: String, courtId: String?, locationName: String?, locationNote: String?, startDate: String, startTime: String,
+                capacity: Int, priceCents: Int, methods: [PayMethod], cardTiming: String?, acceptsCredits: Bool, levelSystem: String?, levelMin: Double?, levelMax: Double?,
+                levelTiers: [String]? = nil, visibility: String, courtId: String?, locationName: String?, locationNote: String?, startDate: String, startTime: String,
                 durationMinutes: Int, slotsPerDay: Int, repeatWeekdays: [Int]?, repeatEveryWeeks: Int, endDate: String?) {
         self.offeringId = offeringId; self.kind = kind; self.title = title; self.description = description; self.discipline = discipline
-        self.audience = audience; self.capacity = capacity; self.priceCents = priceCents; self.paymentRule = paymentRule
+        self.audience = audience; self.capacity = capacity; self.priceCents = priceCents; self.methods = methods; self.cardTiming = cardTiming
         self.acceptsCredits = acceptsCredits; self.levelSystem = levelSystem; self.levelMin = levelMin; self.levelMax = levelMax
+        self.levelTiers = levelTiers
         self.visibility = visibility; self.courtId = courtId; self.locationName = locationName; self.locationNote = locationNote
         self.startDate = startDate; self.startTime = startTime; self.durationMinutes = durationMinutes; self.slotsPerDay = slotsPerDay
         self.repeatWeekdays = repeatWeekdays; self.repeatEveryWeeks = repeatEveryWeeks; self.endDate = endDate
     }
 
     private enum Keys: String, CodingKey {
-        case offeringId, kind, title, description, discipline, audience, capacity, priceCents, paymentRule, acceptsCredits, levelSystem,
+        case offeringId, kind, title, description, discipline, audience, capacity, priceCents, methods, cardTiming, acceptsCredits, levelSystem,
              levelMin, levelMax, visibility, courtId, locationName, locationNote, startDate, startTime, durationMinutes, slotsPerDay,
-             repeatWeekdays, repeatEveryWeeks, endDate
+             repeatWeekdays, repeatEveryWeeks, endDate, levelTiers
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -127,11 +123,13 @@ public struct OfferingInput: Encodable, Sendable {
         try c.encode(audience, forKey: .audience)
         try c.encode(capacity, forKey: .capacity)
         try c.encode(priceCents, forKey: .priceCents)
-        try c.encode(paymentRule, forKey: .paymentRule)
+        try c.encode(methods, forKey: .methods)
+        try c.encode(cardTiming, forKey: .cardTiming)
         try c.encode(acceptsCredits, forKey: .acceptsCredits)
         try c.encode(levelSystem, forKey: .levelSystem)
         try c.encode(levelMin, forKey: .levelMin)
         try c.encode(levelMax, forKey: .levelMax)
+        try c.encode(levelTiers.flatMap { $0.isEmpty ? nil : $0 }, forKey: .levelTiers)
         try c.encode(visibility, forKey: .visibility)
         try c.encode(courtId, forKey: .courtId)
         try c.encode(locationName, forKey: .locationName)
@@ -151,7 +149,6 @@ public struct ClientsListInput: Encodable, Sendable {
     public init(search: String? = nil) { self.search = search }
 }
 
-/// `clients.import`: pasted text (parsed on the server) or rows (e.g. from Contacts).
 public struct ImportInvitesInput: Encodable, Sendable {
     public struct Contact: Encodable, Sendable {
         public let name: String
@@ -171,7 +168,6 @@ public struct PreviewImportInput: Encodable, Sendable {
     public init(text: String) { self.text = text }
 }
 
-/// `clients.preview`: what saving pasted text would add (the server's parse, nothing saved).
 public struct ImportPreview: Decodable, Sendable, Equatable {
     public struct Row: Decodable, Sendable, Equatable {
         public let name: String
@@ -188,7 +184,6 @@ public struct InviteIdInput: Encodable, Sendable {
     public init(inviteId: String) { self.inviteId = inviteId }
 }
 
-/// `clients.update`: private notes (null clears).
 public struct ClientNotesInput: Encodable, Sendable {
     public let playerId: String
     public let notes: String?
@@ -218,7 +213,6 @@ public struct AccountUpdateInput: Encodable, Sendable {
 }
 
 public struct DeleteAccountInput: Encodable, Sendable {
-    /// Must be "DELETE".
     public let confirm: String
     public init(confirm: String) { self.confirm = confirm }
 }
@@ -229,7 +223,6 @@ public struct ProviderSetupInput: Encodable, Sendable {
     public init(offersCoaching: Bool, offersHitting: Bool) { self.offersCoaching = offersCoaching; self.offersHitting = offersHitting }
 }
 
-/// `provider.update`: the whole business form (rates send null when empty).
 public struct ProviderUpdateInput: Encodable, Sendable {
     public var slug: String
     public var headline: String
@@ -296,13 +289,11 @@ public struct CourtIdInput: Encodable, Sendable {
 }
 
 public struct SafetyInput: Encodable, Sendable {
-    /// usta_safe_play, background_check
     public let method: String
     public let reference: String
     public init(method: String, reference: String) { self.method = method; self.reference = reference }
 }
 
-/// `packages.save`: new (no id) or an existing one (e.g. to stop or resume selling).
 public struct PackageInput: Encodable, Sendable {
     public let id: String?
     public let name: String
@@ -328,8 +319,6 @@ public struct PackageInput: Encodable, Sendable {
         try c.encodeIfPresent(active, forKey: .active)
     }
 }
-
-// MARK: Typed constants
 
 extension Command where Input == NoInput, Output == ProviderSettings { public static var providerSettings: Self { .init("provider.settings") } }
 extension Command where Input == SessionsListInput, Output == [SessionView] { public static var sessionsList: Self { .init("sessions.list") } }

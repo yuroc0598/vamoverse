@@ -1,0 +1,30 @@
+import Link from 'next/link'
+import { PageHeader } from '@/components/page'
+import { Badge } from '@/components/ui/badge'
+import { formatSessionRange } from '@/lib/time'
+import { orNotFound, requireOnboarded } from '@/server/auth/guards'
+import { runAs } from '@/server/commands/run'
+import { AttendanceToggle } from '../../signups'
+
+export default async function AttendancePage({ params }: { params: Promise<{ id: string; dayId: string }> }) {
+  const { id, dayId } = await params
+  const actor = await requireOnboarded()
+  const run = runAs(actor)
+  const [detail, sheet] = await Promise.all([orNotFound(run('events.get', { eventId: id })), orNotFound(run('events.attendance', { eventId: id, dayId }))])
+  return (
+    <div className="mx-auto max-w-2xl space-y-6">
+      <PageHeader title={detail.event.title} description={formatSessionRange(sheet.day.startsAt, sheet.day.endsAt, detail.event.timezone)}
+        actions={<Link href={`/events/${id}`} className="text-sm underline">Back to the event</Link>} />
+      {sheet.rows.length === 0 ? <p className="text-sm text-muted-foreground">No one is signed up for this day.</p> : (
+        <ul className="divide-y rounded-xl border bg-white">
+          {sheet.rows.map((r) => (
+            <li key={r.registrationId} className="flex items-center justify-between gap-3 p-3 text-sm">
+              <span>{r.playerName} {r.noPhotos && <Badge variant="error" className="ml-1">No photos</Badge>}</span>
+              <AttendanceToggle registrationId={r.registrationId} dayId={dayId} status={r.status} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}

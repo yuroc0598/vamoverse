@@ -1,5 +1,3 @@
-// The booking page's headline comes from the server (bookings.get), so the web page and the native
-// app say the same thing for every status.
 import { beforeEach, describe, expect, it } from 'vitest'
 import { bookingHeadline } from '@/server/modules/bookings/headline'
 import type { Booking } from '@/server/modules/bookings/engine'
@@ -11,17 +9,20 @@ import { as } from '../helpers/run'
 beforeEach(resetDb)
 
 const session = { timezone: 'America/Los_Angeles', providerName: 'Alex Rivera' } as SessionView
-const at = '2026-12-02T02:00:00.000Z' // Tue, Dec 1, 6:00 PM in Los Angeles
+const at = '2026-12-02T02:00:00.000Z'
 const headline = (overrides: Partial<Booking>) =>
-  bookingHeadline({ status: 'confirmed', paymentStatus: 'paid', paymentRule: 'pay_now', holdExpiresAt: null, offerExpiresAt: null, ...overrides } as Booking, session)
+  bookingHeadline({ status: 'confirmed', paymentStatus: 'paid', payMethod: 'card', cardTiming: 'at_booking', holdExpiresAt: null, offerExpiresAt: null, ...overrides } as Booking, session)
 
 describe('booking headline', () => {
   it('covers every status with the web page’s wording', () => {
     expect(headline({})).toEqual({ tone: 'good', title: 'You’re booked', body: null })
-    expect(headline({ paymentStatus: 'due', paymentRule: 'pay_after' }).title).toBe('Booked; you’ll be charged after the session')
+    expect(headline({ paymentStatus: 'due', payMethod: 'card', cardTiming: 'after_session' }).title).toBe('Booked; you’ll be charged after the session')
+    expect(headline({ paymentStatus: 'due', payMethod: 'venmo', cardTiming: null })).toEqual({ tone: 'wait', title: 'You’re booked · pay Alex Rivera', body: null })
+    expect(headline({ paymentStatus: 'failed' })).toEqual({ tone: 'wait', title: 'You’re booked', body: 'The payment didn’t go through. Update your card or pay another way below.' })
+    expect(headline({ status: 'attended', paymentStatus: 'due', payMethod: 'cash', cardTiming: null }).title).toBe('Session completed · pay Alex Rivera')
     expect(headline({ status: 'attended', paymentStatus: 'failed' })).toEqual({ tone: 'good', title: 'Session completed', body: 'The payment didn’t go through. Update your card below.' })
     expect(headline({ status: 'held', holdExpiresAt: new Date(at) })).toEqual({ tone: 'wait', title: 'Finish paying to confirm', body: 'Your spot is held until Tue, Dec 1, 6:00 PM.' })
-    expect(headline({ status: 'held', paymentRule: 'pay_after' }).title).toBe('Save a card to confirm')
+    expect(headline({ status: 'held', payMethod: 'card', cardTiming: 'after_session' }).title).toBe('Save a card to confirm')
     expect(headline({ status: 'held' }).body).toBe('Your spot is held until soon.')
     expect(headline({ status: 'offered', offerExpiresAt: new Date(at) })).toEqual({ tone: 'wait', title: 'A spot opened for you', body: 'Claim it by Tue, Dec 1, 6:00 PM.' })
     expect(headline({ status: 'invited', offerExpiresAt: new Date(at) })).toEqual({ tone: 'wait', title: 'Alex Rivera added you', body: 'Confirm by Tue, Dec 1, 6:00 PM.' })

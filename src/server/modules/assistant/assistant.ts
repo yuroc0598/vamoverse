@@ -1,5 +1,3 @@
-// The assistant: Claude with the product's commands as tools. Lookups run immediately;
-// changes become one pending action the user confirms, then run as the user.
 import type Anthropic from '@anthropic-ai/sdk'
 import { DEFAULT_TIME_ZONE, formatDateTime } from '@/lib/time'
 import { logger } from '@/lib/logger'
@@ -14,7 +12,6 @@ import { buildTools } from './tools'
 
 type MessageParam = Anthropic.Beta.BetaMessageParam
 type Content = Anthropic.Beta.BetaMessageContentParam
-/** What we store: only user and assistant turns, appended in order. */
 interface StoredMessage { role: 'user' | 'assistant'; content: Content }
 type ToolResult = Anthropic.Beta.BetaToolResultBlockParam
 
@@ -38,7 +35,6 @@ How to work:
 
 export interface PendingAction {
   id: string
-  /** `description` is written by the server from the real input; `note` is the model's wording. */
   actions: { command: string; description: string; note: string }[]
 }
 
@@ -60,7 +56,6 @@ async function userTimezone(db: Db, actor: Actor): Promise<string> {
   return (await maybeOne<{ tz: string }>(db, `SELECT timezone AS tz FROM providers WHERE id = $1`, [actor.providerId]))?.tz ?? DEFAULT_TIME_ZONE
 }
 
-/** The thread the user is in: their latest one, unless it's long, idle, or they started over. */
 async function activeThread(db: Db, userId: string): Promise<{ threadId: string; messages: number } | null> {
   return maybeOne(db,
     `SELECT m.thread_id AS "threadId", (SELECT count(*) FROM assistant_messages x WHERE x.thread_id = m.thread_id)::int AS messages
@@ -94,7 +89,6 @@ function textOf(content: Anthropic.Beta.BetaContentBlock[]): string {
   return content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text').map((b) => b.text).join('\n').trim()
 }
 
-/** Adds proposals to this reply's pending action (created on the first one). */
 async function saveProposals(t: Db, userId: string, threadId: string, pendingId: string | null, actions: StoredAction[]): Promise<string> {
   if (pendingId) {
     await t.query(`UPDATE assistant_pending_actions SET actions = actions || $2::jsonb WHERE id = $1`, [pendingId, JSON.stringify(actions)])
@@ -107,7 +101,6 @@ async function saveProposals(t: Db, userId: string, threadId: string, pendingId:
   return id
 }
 
-/** Closes any unconfirmed proposal in the thread (the user moved on). Returns whether one was open. */
 async function dropOpenAction(db: Db, userId: string, threadId: string): Promise<boolean> {
   const rows = await db.query(`UPDATE assistant_pending_actions SET consumed_at = now() WHERE user_id = $1 AND thread_id = $2 AND consumed_at IS NULL RETURNING id`, [userId, threadId])
   return rows.length > 0
@@ -175,8 +168,6 @@ export async function sendToAssistant(db: Db, actor: Actor, text: string, ip: st
     }
     const toolMessage: StoredMessage = { role: 'user', content: results }
     messages.push(toolMessage)
-    // A tool call is saved together with its results (and any proposal it made), so a request that
-    // dies part-way never leaves the conversation with an unanswered tool call.
     const savedPendingId: string | null = pendingId
     pendingId = await tx(async (t) => {
       await append(t, actor.userId, threadId, assistantMessage)
@@ -194,7 +185,6 @@ const toCard = (a: StoredAction) => ({ command: a.command, description: a.descri
 
 export interface ActionOutcome { summary: string; ok: boolean; message: string }
 
-/** Runs (confirm) or discards (cancel) a proposal exactly once, as the user who received it. */
 export async function resolveAction(db: Db, actor: Actor, actionId: string, decision: 'confirm' | 'cancel', ip: string | null): Promise<ActionOutcome[]> {
   const claimed = await tx((t) => t.query<{ threadId: string; actions: StoredAction[] }>(
     `UPDATE assistant_pending_actions SET consumed_at = now()
@@ -225,7 +215,6 @@ export async function resolveAction(db: Db, actor: Actor, actionId: string, deci
   return outcomes
 }
 
-/** Visible conversation for the chat panel (text only; tool traffic hidden). */
 export async function visibleHistory(db: Db, actor: Actor): Promise<{ threadId: string | null; messages: { role: 'user' | 'assistant'; text: string }[]; pendingAction: PendingAction | null }> {
   const last = await activeThread(db, actor.userId)
   if (!last) return { threadId: null, messages: [], pendingAction: null }
@@ -240,7 +229,6 @@ export async function visibleHistory(db: Db, actor: Actor): Promise<{ threadId: 
   return { threadId: last.threadId, messages, pendingAction: open ? { id: open.id, actions: open.actions.map(toCard) } : null }
 }
 
-/** Starts a fresh conversation (history is never edited, only left behind). */
 export async function newThread(db: Db, actor: Actor): Promise<void> {
   await db.query(`UPDATE assistant_pending_actions SET consumed_at = now() WHERE user_id = $1 AND consumed_at IS NULL`, [actor.userId])
   await db.query(`UPDATE users SET assistant_reset_at = clock_timestamp() WHERE id = $1`, [actor.userId])

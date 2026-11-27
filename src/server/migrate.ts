@@ -1,4 +1,3 @@
-// Applies db/migrations/*.sql in order, once each, recording them in schema_migrations.
 import { readdirSync, readFileSync } from 'fs'
 import path from 'path'
 import { db, tx } from './db'

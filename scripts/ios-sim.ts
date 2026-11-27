@@ -1,14 +1,3 @@
-// One command to use the app on the iOS Simulator against your local dev server.
-//
-//   npm run ios:sim              start what's missing, then open the app in the simulator
-//   npm run ios:sim -- --build   rebuild and reinstall the app first (after native changes)
-//
-// Starts the dev database (seeding it the first time) and `next dev` on :3000 unless they're
-// already running, boots a simulator, builds and installs the app if needed, points it at
-// http://localhost:3000, and launches it. Servers it started keep running until Ctrl-C.
-// Env: IOS_SIM_DEVICE picks the simulator by name.
-// This is the Capacitor web shell in ios-wrapper/, which is disabled by default (IOS_WRAPPER_DISABLED, see
-// scripts/ios-wrapper.ts): then it runs the native app (`npm run ios:sim:native`) instead.
 import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { DEV_SERVER_URL as SERVER_URL, ensureDevServer, startedAnything, stopStarted } from './dev-stack'
@@ -20,7 +9,6 @@ const APP_ID = 'com.vamoverse.app'
 
 async function main(): Promise<void> {
   if (wrapperDisabled()) {
-    // The wrapper is retired (IOS_WRAPPER_DISABLED): run the native app instead, same arguments.
     console.log('The Capacitor wrapper is disabled; opening the native app (npm run ios:sim:native).')
     const result = spawnSync('npx', ['tsx', 'scripts/ios-sim-native.ts', ...process.argv.slice(2)], { cwd: ROOT, stdio: 'inherit' })
     process.exit(result.status ?? 1)

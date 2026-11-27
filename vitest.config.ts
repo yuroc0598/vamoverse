@@ -7,7 +7,7 @@ export default defineConfig({
     globals: true,
     include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
     globalSetup: ['tests/setup/global-setup.ts'],
-    // One shared database: run files sequentially so resets don't interleave.
+    setupFiles: ['tests/setup/close-db.ts'],
     fileParallelism: false,
     testTimeout: 15000,
     hookTimeout: 30000,

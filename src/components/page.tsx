@@ -1,4 +1,3 @@
-// Page-level layout pieces shared by every app screen.
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { buttonVariants } from './ui/button'

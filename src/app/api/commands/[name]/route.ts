@@ -1,4 +1,3 @@
-// The single endpoint for product actions: POST /api/commands/<name> with a JSON body.
 import { NextResponse, after, type NextRequest } from 'next/server'
 import { currentActor } from '@/server/auth/session'
 import { getCommand, runCommand } from '@/server/commands/run'
@@ -8,7 +7,6 @@ import { fail } from '@/server/errors'
 import { errorResponse, isSameOrigin, requestMeta } from '@/server/http'
 import { enforceRateLimit } from '@/server/ratelimit'
 
-/** The assistant can make several model calls in one request. */
 export const maxDuration = 300
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ name: string }> }) {
@@ -22,7 +20,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ nam
       throw fail.badRequest('Request body must be JSON.')
     })
     const result = await runCommand(name, body, { actor, ...meta })
-    // Changes usually notify someone: deliver right after responding (cron is the safety net).
     if (getCommand(name)?.mutates) after(() => deliverPending(db).catch(() => undefined))
     return NextResponse.json({ data: result ?? null })
   } catch (error) {

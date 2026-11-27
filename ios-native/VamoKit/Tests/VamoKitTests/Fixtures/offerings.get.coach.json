@@ -1,7 +1,7 @@
 {
   "data": {
-    "id": "off_f36f18fcd23049d898a7a9fa618ad6cb",
-    "providerId": "pro_f57b2bc8fe0c4ba095651aaaf8638352",
+    "id": "off_292066bfe9834c0daeef5fa72645210b",
+    "providerId": "pro_81eea6fcef68476fa78e606cdaed82cb",
     "kind": "group",
     "title": "Junior Development (10–14)",
     "description": null,
@@ -9,22 +9,28 @@
     "audience": "juniors",
     "capacity": 6,
     "priceCents": 3500,
-    "paymentRule": "external",
+    "methods": [
+      "venmo",
+      "zelle",
+      "cash"
+    ],
+    "cardTiming": null,
     "acceptsCredits": false,
     "levelSystem": null,
     "levelMin": null,
     "levelMax": null,
+    "levelTiers": null,
     "visibility": "public",
-    "courtId": "crt_aed35557f03b48b09e37238a23739315",
+    "courtId": "crt_4b3618f4d0e74c3098b2de6ceaeb55ba",
     "locationName": null,
     "locationNote": null,
     "timezone": "America/Los_Angeles",
-    "startDate": "2026-11-27",
+    "startDate": "2026-11-29",
     "startTime": "15:30",
     "durationMinutes": 75,
     "slotsPerDay": 1,
     "repeatWeekdays": [
-      5
+      0
     ],
     "repeatEveryWeeks": 1,
     "endDate": null,

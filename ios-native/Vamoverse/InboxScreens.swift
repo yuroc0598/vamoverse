@@ -1,7 +1,6 @@
 import SwiftUI
 import VamoKit
 
-/// /notifications: newest first; opening the list marks everything read (as on the web).
 struct NotificationsScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
@@ -46,7 +45,6 @@ struct NotificationsScreen: View {
     }
 }
 
-/// /messages: conversations, and a way to start one with each coach.
 struct MessagesScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -116,7 +114,6 @@ struct MessagesScreen: View {
     }
 }
 
-/// /messages/[id]: one conversation; polls every 5 seconds while open, like the web.
 struct ConversationScreen: View {
     let threadId: String
     @Environment(SessionStore.self) private var session
@@ -153,7 +150,6 @@ struct ConversationScreen: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .task {
-            // Poll while the screen is open (the task is cancelled when it closes).
             while !Task.isCancelled {
                 await refresh()
                 try? await Task.sleep(for: .seconds(5))

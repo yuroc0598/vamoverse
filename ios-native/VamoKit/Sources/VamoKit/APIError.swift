@@ -1,13 +1,8 @@
 import Foundation
 
-/// A failed request. For server errors, `message` is the server's text and is shown to the user
-/// verbatim; the server decides fees, permissions, and rules, so the app never rewords them.
 public struct APIError: Error, Sendable, Equatable, LocalizedError {
-    /// The server's code (`bad_request`, `unauthorized`, `forbidden`, `not_found`, `conflict`,
-    /// `rate_limited`, `internal`), or `network` / `decoding` for failures on this side.
     public let code: String
     public let message: String
-    /// HTTP status; 0 when the server was never reached.
     public let status: Int
     public let details: JSONValue?
 
@@ -20,10 +15,20 @@ public struct APIError: Error, Sendable, Equatable, LocalizedError {
 
     public var errorDescription: String? { message }
 
-    /// The signed-in session is missing or expired.
     public var isUnauthorized: Bool { status == 401 }
 
-    /// The web's fallback wording when the server sent no usable error (src/lib/client/api.ts).
+    public var reason: String? { detail("reason") }
+
+    public func detail(_ key: String) -> String? {
+        if case .string(let value)? = details?[key] { return value }
+        return nil
+    }
+
+    public func detailNumber(_ key: String) -> Int? {
+        if case .number(let value)? = details?[key] { return Int(value) }
+        return nil
+    }
+
     static let fallbackMessage = "Something went wrong."
 
     static func network(_ error: Error) -> APIError {

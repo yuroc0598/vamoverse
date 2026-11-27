@@ -1,7 +1,6 @@
 import SwiftUI
 import VamoKit
 
-/// Opens the assistant (shown only when the server has it enabled, as on the web).
 struct AssistantButton: View {
     @Environment(Navigator.self) private var navigator
 
@@ -12,8 +11,6 @@ struct AssistantButton: View {
     }
 }
 
-/// The web's assistant panel (components/assistant-panel.tsx): ask in plain words; anything that
-/// changes your schedule or money comes back as a card to confirm or cancel first.
 struct AssistantSheet: View {
     let isProvider: Bool
     @Environment(SessionStore.self) private var session
@@ -117,7 +114,6 @@ struct AssistantSheet: View {
         .background(.bar)
     }
 
-    /// Errors become an assistant line with the server's message, as on the web.
     private func guarded(_ work: @escaping @MainActor () async throws(APIError) -> Void) {
         busy = true
         Task {

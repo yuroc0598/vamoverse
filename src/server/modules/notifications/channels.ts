@@ -1,5 +1,3 @@
-// Email (Resend), SMS (Twilio), and push (APNs) senders. In development all three are
-// written to the log instead, so flows can be followed without real providers.
 import { logger } from '@/lib/logger'
 import { emailMode, pushMode, smsMode } from '../../config'
 import { sendToApns, type ApnsPush } from './apns'
@@ -19,7 +17,6 @@ export async function sendEmail(email: Email): Promise<void> {
   if (!response.ok) throw new Error(`Resend ${response.status}: ${(await response.text()).slice(0, 200)}`)
 }
 
-/** Returns false when SMS is not configured (the message is skipped, not failed). */
 export async function sendSms(to: string, body: string): Promise<boolean> {
   const mode = smsMode()
   if (mode === 'off') return false
@@ -40,7 +37,6 @@ export async function sendSms(to: string, body: string): Promise<boolean> {
   return true
 }
 
-/** `skipped`: push isn't configured. `gone`: forget this device (app removed or token invalid). */
 export async function sendPush(push: ApnsPush): Promise<'sent' | 'gone' | 'skipped'> {
   const mode = pushMode()
   if (mode === 'off') return 'skipped'

@@ -1,4 +1,3 @@
-// The Claude call, behind a small interface so tests can script responses.
 import Anthropic from '@anthropic-ai/sdk'
 import { aiEnabled } from '../../config'
 import { fail } from '../../errors'
@@ -19,7 +18,6 @@ class ClaudeClient implements ModelClient {
       ...request,
       model: ASSISTANT_MODEL,
       max_tokens: 16000,
-      // If a safety classifier declines, the API retries on a suitable model in the same call.
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
     })
@@ -29,7 +27,6 @@ class ClaudeClient implements ModelClient {
 let override: ModelClient | null = null
 let real: ModelClient | null = null
 
-/** Tests inject a scripted client; pass null to restore the real one. */
 export function setModelClient(client: ModelClient | null): void {
   override = client
 }

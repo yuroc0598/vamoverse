@@ -1,0 +1,17 @@
+{
+  "data": {
+    "userId": "usr_1747dd9726d1432391e38c7208f4d2a5",
+    "email": "newbie@demo.vamoverse.app",
+    "phone": null,
+    "displayName": "Nico Newbie",
+    "isAdmin": false,
+    "adultConfirmed": false,
+    "onboarded": false,
+    "playerId": "ply_b5205ce2e6a74cb1a7d8f71e3ddf9787",
+    "providerId": null,
+    "phoneVerified": false,
+    "askTexts": true,
+    "needsRatingOrTier": true,
+    "canSkipLevel": true
+  }
+}

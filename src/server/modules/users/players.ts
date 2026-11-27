@@ -1,7 +1,7 @@
-// Player profiles: an adult's own profile and the juniors they manage.
 import { z } from 'zod'
 import { maybeOne, updateRow, type Db } from '../../db'
 import { fail } from '../../errors'
+import { JUNIOR_TIERS, TIERS, type RatingSource, type RatingSystem, type Tier } from '@/lib/format'
 import { gender, isoDate, personName, ratings } from '../../schemas'
 import { OPEN_SQL } from '../bookings/status'
 import type { Actor } from './accounts'
@@ -18,17 +18,58 @@ export interface Player {
   ntrp: number | null
   wtn: number | null
   utrProfileId: string | null
+  tier: Tier | null
+}
+
+export interface Rating { system: RatingSystem; value: number; source: RatingSource }
+
+export function playerRatings(p: Pick<Player, 'utrSingles' | 'utrDoubles' | 'ntrp' | 'wtn' | 'utrProfileId'>): Rating[] {
+  const utrSource: RatingSource = p.utrProfileId ? 'utr_profile_linked' : 'self_reported'
+  const out: Rating[] = []
+  if (p.utrSingles !== null) out.push({ system: 'utr_singles', value: p.utrSingles, source: utrSource })
+  if (p.utrDoubles !== null) out.push({ system: 'utr_doubles', value: p.utrDoubles, source: utrSource })
+  if (p.ntrp !== null) out.push({ system: 'ntrp', value: p.ntrp, source: 'self_reported' })
+  if (p.wtn !== null) out.push({ system: 'wtn', value: p.wtn, source: 'self_reported' })
+  return out
+}
+
+export function hasLevel(p: Pick<Player, 'utrSingles' | 'utrDoubles' | 'ntrp' | 'wtn' | 'tier'>): boolean {
+  return p.utrSingles !== null || p.utrDoubles !== null || p.ntrp !== null || p.wtn !== null || p.tier !== null
+}
+
+export interface PlayerView extends Player { ratings: Rating[]; needsRatingOrTier: boolean }
+const toPlayerView = (p: Player): PlayerView => ({ ...p, ratings: playerRatings(p), needsRatingOrTier: !hasLevel(p) })
+
+export const levelInput = z.object({ ...ratings, utrProfileId: z.string().trim().regex(/^\d{1,12}$/, 'UTR profile id is the number in your UTR profile link').nullish(), tier: z.enum(TIERS).nullish() })
+export type LevelInput = z.output<typeof levelInput>
+
+export function resolveLevel(current: Pick<Player, 'utrSingles' | 'utrDoubles' | 'ntrp' | 'wtn' | 'tier' | 'utrProfileId'> | null, input: LevelInput, opts: { junior: boolean; required: boolean }) {
+  const pick = <K extends keyof LevelInput>(k: K, fallback: LevelInput[K]) => (input[k] === undefined ? fallback : input[k]) ?? null
+  const next = {
+    utrSingles: pick('utrSingles', current?.utrSingles), utrDoubles: pick('utrDoubles', current?.utrDoubles),
+    ntrp: pick('ntrp', current?.ntrp), wtn: pick('wtn', current?.wtn), utrProfileId: pick('utrProfileId', current?.utrProfileId),
+    tier: pick('tier', current?.tier) as Tier | null,
+  }
+  const rated = next.utrSingles !== null || next.utrDoubles !== null || next.ntrp !== null || next.wtn !== null
+  if (rated && next.tier) {
+    if (input.tier) throw fail.badRequest('A level is only for players without a rating.', { reason: 'tier_with_rating' })
+    next.tier = null
+  }
+  if (next.tier && JUNIOR_TIERS.includes(next.tier) && !opts.junior) throw fail.badRequest('Red, orange and green ball are for juniors.', { reason: 'tier_juniors_only' })
+  const after = rated || next.tier !== null
+  if (!after && current && hasLevel(current)) throw fail.badRequest('A player needs a rating or a level. Add another before removing this one.', { reason: 'rating_or_tier_required' })
+  if (!after && opts.required) throw fail.badRequest('Add a rating or a level.', { reason: 'rating_or_tier_missing' })
+  return next
 }
 
 const PLAYER_COLUMNS = `p.id, p.user_id AS "userId", p.guardian_user_id AS "guardianUserId",
   p.display_name AS "displayName", p.birth_date AS "birthDate", p.gender,
-  p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId"`
+  p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier`
 
 export async function getPlayer(db: Db, playerId: string): Promise<Player | null> {
   return maybeOne<Player>(db, `SELECT ${PLAYER_COLUMNS} FROM players p WHERE p.id = $1`, [playerId])
 }
 
-/** The player if the actor is that player or their guardian. */
 export async function requireManagedPlayer(db: Db, actor: Actor, playerId: string): Promise<Player> {
   const player = await getPlayer(db, playerId)
   if (!player) throw fail.notFound('Player')
@@ -36,10 +77,11 @@ export async function requireManagedPlayer(db: Db, actor: Actor, playerId: strin
   return player
 }
 
-export async function listFamily(db: Db, actor: Actor): Promise<Player[]> {
-  return db.query<Player>(
+export async function listFamily(db: Db, actor: Actor): Promise<PlayerView[]> {
+  const rows = await db.query<Player>(
     `SELECT ${PLAYER_COLUMNS} FROM players p WHERE p.user_id = $1 OR p.guardian_user_id = $1
      ORDER BY p.guardian_user_id IS NOT NULL, p.display_name`, [actor.userId])
+  return rows.map(toPlayerView)
 }
 
 export function ageOn(birthDate: string, onDate: string): number {
@@ -53,22 +95,22 @@ export const playerUpdateInput = z.object({
   displayName: personName.optional(),
   birthDate: isoDate.nullish(),
   gender,
-  ...ratings,
-  utrProfileId: z.string().trim().regex(/^\d{1,12}$/, 'UTR profile id is the number in your UTR profile link').nullish(),
+  ...levelInput.shape,
 })
 
 export async function updatePlayer(db: Db, actor: Actor, input: z.output<typeof playerUpdateInput>): Promise<Player> {
   const player = await requireManagedPlayer(db, actor, input.playerId)
   if (player.guardianUserId && input.birthDate === null) throw fail.badRequest('Juniors need a birth date.')
+  const level = resolveLevel(player, input, { junior: player.guardianUserId !== null, required: false })
   await updateRow(db, 'players', player.id, {
-    birth_date: input.birthDate, gender: input.gender, utr_singles: input.utrSingles, utr_doubles: input.utrDoubles,
-    ntrp: input.ntrp, wtn: input.wtn, utr_profile_id: input.utrProfileId,
+    birth_date: input.birthDate, gender: input.gender, utr_singles: level.utrSingles, utr_doubles: level.utrDoubles,
+    ntrp: level.ntrp, wtn: level.wtn, utr_profile_id: level.utrProfileId, tier: level.tier,
   })
+  if (player.userId && hasLevel(level)) await db.query(`UPDATE users SET plays_tennis = true WHERE id = $1`, [player.userId])
   if (input.displayName) await renamePlayer(db, player.id, input.displayName)
   return (await getPlayer(db, player.id))!
 }
 
-/** Renames a player wherever the name shows: profile, account (for adults), and upcoming bookings. */
 export async function renamePlayer(db: Db, playerId: string, name: string): Promise<void> {
   const [player] = await db.query<{ userId: string | null }>(
     `UPDATE players SET display_name = $2, updated_at = now() WHERE id = $1 RETURNING user_id AS "userId"`, [playerId, name])
@@ -76,7 +118,6 @@ export async function renamePlayer(db: Db, playerId: string, name: string): Prom
   await db.query(`UPDATE bookings SET player_name = $2, updated_at = now() WHERE player_id = $1 AND status IN ${OPEN_SQL}`, [playerId, name])
 }
 
-/** Removes players' names from booking history (deleted juniors and accounts); attendance and revenue rows stay. */
 export async function forgetPlayersInBookings(db: Db, playerIds: string[]): Promise<void> {
   if (playerIds.length) await db.query(`UPDATE bookings SET player_name = 'Removed player', updated_at = now() WHERE player_id = ANY($1)`, [playerIds])
 }

@@ -1,5 +1,4 @@
 "use client"
-// The assistant: one button, one panel. Changes always show a confirmation card first.
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import * as Dialog from '@radix-ui/react-dialog'

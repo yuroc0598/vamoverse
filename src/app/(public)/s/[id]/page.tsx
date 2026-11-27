@@ -6,13 +6,12 @@ import { Badge } from '@/components/ui/badge'
 import { formatDateTime } from '@/lib/time'
 import { bookingPath } from '@/server/modules/bookings/links'
 import { OPEN_STATUSES, type BookingStatus } from '@/server/modules/bookings/status'
-import { orNotFound } from '@/server/auth/guards'
-import { currentActor } from '@/server/auth/session'
+import { orNotFound, currentVisitor } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { BookPanel } from './book-panel'
 
 async function load(id: string) {
-  const actor = await currentActor()
+  const actor = await currentVisitor()
   return { actor, view: await orNotFound(runAs(actor)('sessions.view', { sessionId: id })) }
 }
 
@@ -51,8 +50,8 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
           You have a booking here ({active.status}). View or change it →
         </Link>
       ) : view.bookable ? (
-        <BookPanel sessionId={session.id} signedIn={Boolean(actor)} family={view.family.map((p) => ({ id: p.id, name: p.displayName, junior: Boolean(p.guardianUserId) }))}
-          credits={view.credits} full={session.seatsTaken >= session.capacity} paymentRule={session.paymentRule} />
+        <BookPanel sessionId={session.id} signedIn={Boolean(actor)} family={view.family.map((p) => ({ id: p.id, name: p.displayName, junior: Boolean(p.guardianUserId), needsRatingOrTier: p.needsRatingOrTier }))}
+          credits={view.credits} full={session.seatsTaken >= session.capacity} payOptions={session.payOptions} />
       ) : (
         <p className="text-center text-sm text-muted-foreground">This session is no longer open for booking.</p>
       )}

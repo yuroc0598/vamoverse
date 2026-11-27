@@ -1,0 +1,92 @@
+{
+  "data": [
+    {
+      "id": "evt_2c22f07d31044ddca65d991d7c591537",
+      "kind": "camp",
+      "status": "published",
+      "title": "Summer Junior Camp",
+      "hosts": [
+        {
+          "name": "Alex Rivera",
+          "slug": "alex-rivera"
+        },
+        {
+          "name": "Sam Okafor",
+          "slug": "sam-okafor"
+        }
+      ],
+      "timezone": "America/Los_Angeles",
+      "startDate": "2026-12-21",
+      "endDate": "2026-12-25",
+      "firstStartsAt": "2026-12-21T17:00:00.000Z",
+      "dayCount": 5,
+      "locationName": "Central Park Tennis Center",
+      "audience": "juniors",
+      "ageMin": 8,
+      "ageMax": 14,
+      "levels": [
+        {
+          "system": null,
+          "min": null,
+          "max": null,
+          "tiers": [
+            "orange_ball",
+            "green_ball",
+            "beginner",
+            "intermediate"
+          ],
+          "requireLinkedRating": false
+        }
+      ],
+      "methods": [
+        "card",
+        "venmo"
+      ],
+      "priceFromCents": 27000,
+      "spotsLeft": 10,
+      "full": false,
+      "waitlistOpen": true,
+      "signupDeadline": null,
+      "open": true
+    },
+    {
+      "id": "evt_46a43b2fbacd4b8faa12b5e4bdf8f72a",
+      "kind": "match",
+      "status": "published",
+      "title": "Fall Open",
+      "hosts": [
+        {
+          "name": "Alex Rivera",
+          "slug": "alex-rivera"
+        }
+      ],
+      "timezone": "America/Los_Angeles",
+      "startDate": "2026-12-26",
+      "endDate": "2026-12-27",
+      "firstStartsAt": "2026-12-26T16:00:00.000Z",
+      "dayCount": 2,
+      "locationName": "Central Park Tennis Center",
+      "audience": "all",
+      "ageMin": null,
+      "ageMax": null,
+      "levels": [
+        {
+          "system": "ntrp",
+          "min": 3,
+          "max": 5,
+          "tiers": null,
+          "requireLinkedRating": false
+        }
+      ],
+      "methods": [
+        "cash"
+      ],
+      "priceFromCents": 3000,
+      "spotsLeft": null,
+      "full": false,
+      "waitlistOpen": true,
+      "signupDeadline": null,
+      "open": true
+    }
+  ]
+}

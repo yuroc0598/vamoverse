@@ -1,13 +1,3 @@
-// Records real command responses from a seeded dev server as decoding fixtures for the native
-// app's VamoKit tests. Only read commands are called; nothing is changed on the server.
-//
-//   npm run ios:fixtures -- --fresh            throwaway seeded backend (stable data; use this)
-//   npm run ios:fixtures                       your dev server at http://localhost:3000
-//   npm run ios:fixtures -- --base-url http://localhost:3100 --out /tmp/fixtures
-//
-// Each file is the exact response body (`{ data }` or `{ error }`), named <command>.<who>.json.
-// The server must be in dev auth mode (no Supabase) with `npm run db:seed` data. test:ios-native
-// also records into its results folder and runs the VamoKit fixture tests on that recording.
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
@@ -15,29 +5,27 @@ import { startStack } from './e2e-ios/stack'
 
 const ROOT = resolve(__dirname, '..')
 
-/** Seeded demo accounts (scripts/seed.ts). */
 const PEOPLE = { coach: 'alex@demo.vamoverse.app', hitter: 'sam@demo.vamoverse.app', player: 'maya@demo.vamoverse.app', parent: 'dave@demo.vamoverse.app' }
-type Who = keyof typeof PEOPLE | 'guest'
+const BLANK_PNG = 'iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAXklEQVR4nO3PMQ0AMAzAsPInvYLYYVWKESTzjhsd8KsBrQGtAa0BrQGtAa0BrQGtAa0BrQGtAa0BrQGtAa0BrQGtAa0BrQGtAa0BrQGtAa0BrQGtAa0BrQGtAa0BbQHKU9LC7/CP1AAAAABJRU5ErkJggg=='
+type Who = keyof typeof PEOPLE | 'guest' | 'newbie' | 'lee'
 
 interface Response { status: number; body: { data?: unknown; error?: { code: string; message: string } } }
 
-/** The first `key` found on the first item of an array (or of `data[field]`). */
 function firstId(data: unknown, key: string, field?: string): string | undefined {
   const list = field ? (data as Record<string, unknown> | undefined)?.[field] : data
   return Array.isArray(list) ? (list.find((item) => item && typeof item === 'object' && key in item)?.[key] as string | undefined) : undefined
 }
 
-/** Records every fixture from `baseUrl` into `out` (replacing its .json files); returns how many. */
 export async function recordFixtures(baseUrl: string, out: string, log: (line: string) => void = console.log): Promise<number> {
   const BASE_URL = baseUrl.replace(/\/$/, '')
   const OUT = out
   let written = 0
 
-  async function signIn(email: string): Promise<string> {
-    const res = await fetch(`${BASE_URL}/api/auth/dev`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }) })
+  async function signIn(email: string, verify = true): Promise<string> {
+    const res = await fetch(`${BASE_URL}/api/auth/dev`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, verify }) })
     const text = await res.text()
     let body: { data?: { token?: string }; error?: { message: string } } = {}
-    try { body = JSON.parse(text) } catch { /* an HTML error page; reported below with the status */ }
+    try { body = JSON.parse(text) } catch { body = {} }
     if (!body.data?.token) throw new Error(`Dev sign-in failed for ${email}: ${body.error?.message ?? res.status}. Is the server in dev auth mode?`)
     return body.data.token
   }
@@ -57,20 +45,29 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   mkdirSync(OUT, { recursive: true })
   for (const file of readdirSync(OUT)) if (file.endsWith('.json')) rmSync(join(OUT, file))
 
-  // One at a time: on a fresh `next dev`, parallel first requests can race the route's first
-  // compile and get Next's HTML 404 page.
   const tokens = {} as Record<keyof typeof PEOPLE, string>
   for (const [who, email] of Object.entries(PEOPLE) as [keyof typeof PEOPLE, string][]) tokens[who] = await signIn(email)
   const everyone: [Who, string | null][] = [['guest', null], ...Object.entries(tokens) as [Who, string][]]
 
-  // Signed in or not.
   for (const [who, token] of everyone) await record(who, token, 'account.me')
   await record('guest', null, 'account.get', {}, '.error-unauthorized')
   await record('player', tokens.player, 'sessions.list', {}, '.error-forbidden')
   await record('player', tokens.player, 'bookings.get', { bookingId: 'bkg_missing' }, '.error-not-found')
   await record('player', tokens.player, 'messages.start', {}, '.error-bad-request')
 
-  // Every signed-in user.
+  const newbie = await signIn('newbie@demo.vamoverse.app', false)
+  await record('newbie', newbie, 'account.me')
+  await record('newbie', newbie, 'account.get')
+  await record('newbie', newbie, 'family.list', {}, '.error-phone-not-verified')
+  await record('newbie', newbie, 'account.sendPhoneCode', { phone: '(415) 555-0199' })
+  await record('newbie', newbie, 'account.verifyPhone', { phone: '+14155550199', code: '123456' }, '.error-code-wrong')
+
+  const lee = await signIn('lee@demo.vamoverse.app', false)
+  await record('lee', lee, 'account.me')
+  await record('lee', lee, 'family.list', {}, '.error-level-required')
+  await record('guest', null, 'profile.tierOptions', {}, '.adult')
+  await record('guest', null, 'profile.tierOptions', { junior: true }, '.junior')
+
   for (const who of ['coach', 'hitter', 'player', 'parent'] as const) {
     const token = tokens[who]
     for (const name of ['account.get', 'family.list', 'coaches.mine', 'credits.mine', 'payments.mine', 'notifications.list', 'assistant.history']) {
@@ -84,18 +81,29 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
     if (threadId) await record(who, token, 'messages.read', { threadId })
   }
 
-  // Providers.
   for (const who of ['coach', 'hitter'] as const) {
     const token = tokens[who]
     const settings = (await record(who, token, 'provider.settings')).body.data as { slug?: string } | undefined
-    for (const name of ['clients.list', 'clients.invites', 'courts.list', 'credits.sold', 'packages.list', 'plan.get', 'money.summary']) {
+    if (who === 'hitter') {
+      await record(who, token, 'payHow.update', { venmoHandle: '@sam-okafor-hits', zelleContact: null })
+      await record(who, token, 'payHow.update', { venmoHandle: '@s' }, '.error-venmo-handle-invalid')
+      await record(who, token, 'payHow.uploadQr', { kind: 'zelle', contentType: 'image/png', data: BLANK_PNG }, '.error-qr-not-found')
+    }
+    for (const name of ['clients.list', 'clients.invites', 'courts.list', 'credits.sold', 'packages.list', 'plan.get', 'money.summary', 'certifications.list']) {
       await record(who, token, name)
     }
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7)
+    const [y, m] = today.split('-').map(Number)
+    const previous = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`
+    await record(who, token, 'money.month', { month: today })
+    await record(who, token, 'money.month', { month: previous }, '.previous')
+    await record(who, token, 'money.monthCsv', { month: previous }, '.previous')
     const sessions = await record(who, token, 'sessions.list', { days: 14 })
     const sessionId = firstId(sessions.body.data, 'id')
     if (sessionId) {
       await record(who, token, 'sessions.get', { sessionId })
       await record(who, token, 'sessions.roster', { sessionId })
+      if (who === 'coach') await record(who, token, 'sessions.update', { sessionId, priceCents: 959000 }, '.error-price-too-high')
     }
     const offerings = await record(who, token, 'offerings.list')
     const offeringId = firstId(offerings.body.data, 'id')
@@ -105,13 +113,119 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
     }
   }
 
-  // Public discovery, and a public session as a guest and as a player.
+  for (const who of ['coach', 'hitter', 'player'] as const) await record(who, tokens[who], 'events.hosting')
+  for (const who of ['coach', 'hitter'] as const) await record(who, tokens[who], 'events.newDefaults')
+  const hosting = await fetch(`${BASE_URL}/api/commands/events.hosting`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${tokens.coach}` }, body: '{}' })
+    .then((r) => r.json() as Promise<{ data?: { events: { id: string; kind: string }[] } }>)
+  const campId = hosting.data?.events.find((e) => e.kind === 'camp')?.id
+  const matchId = hosting.data?.events.find((e) => e.kind === 'match')?.id
+  if (campId) {
+    for (const who of ['coach', 'hitter', 'player'] as const) await record(who, tokens[who], 'events.get', { eventId: campId })
+    await record('guest', null, 'events.view', { eventId: campId })
+    for (const who of ['parent', 'hitter'] as const) await record(who, tokens[who], 'events.view', { eventId: campId })
+    await record('coach', tokens.coach, 'events.schedule', { days: 40 })
+    await record('hitter', tokens.hitter, 'events.publish', { eventId: campId }, '.error-creator-only')
+    const signups = await record('coach', tokens.coach, 'events.registrations', { eventId: campId })
+    await record('hitter', tokens.hitter, 'events.registrations', { eventId: campId })
+    await record('coach', tokens.coach, 'events.registrationsCsv', { eventId: campId })
+    const detailRes = await fetch(`${BASE_URL}/api/commands/events.get`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${tokens.coach}` }, body: JSON.stringify({ eventId: campId }) })
+      .then((r) => r.json() as Promise<{ data?: { days: { id: string }[] } }>)
+    const dayId = detailRes.data?.days[0]?.id
+    if (dayId) await record('coach', tokens.coach, 'events.attendance', { eventId: campId, dayId })
+    const registrationId = firstId(signups.body.data, 'registrationId')
+    if (registrationId) {
+      await record('hitter', tokens.hitter, 'events.moveTargets', { registrationId })
+      await record('parent', tokens.parent, 'events.registration', { registrationId })
+      await record('hitter', tokens.hitter, 'events.removeRegistration', { registrationId, refund: 'none' }, '.error-creator-only')
+    }
+    await record('parent', tokens.parent, 'events.mine')
+    await record('player', tokens.player, 'calendar.feed')
+  }
+  await record('guest', null, 'find.events')
+
+  if (matchId) {
+    await record('coach', tokens.coach, 'events.get', { eventId: matchId }, '.match')
+    await record('guest', null, 'events.view', { eventId: matchId }, '.match')
+    await record('parent', tokens.parent, 'events.view', { eventId: matchId }, '.match')
+    const detail = await fetch(`${BASE_URL}/api/commands/events.get`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${tokens.coach}` }, body: JSON.stringify({ eventId: matchId }) })
+      .then((r) => r.json() as Promise<{ data?: { options: { id: string; division: { format: string } | null }[] } }>)
+    const singles = detail.data?.options.find((o) => o.division?.format === 'singles')?.id
+    const doubles = detail.data?.options.find((o) => o.division?.format === 'doubles')?.id
+    if (singles) {
+      await record('guest', null, 'draws.view', { eventId: matchId, optionId: singles })
+      await record('coach', tokens.coach, 'draws.view', { eventId: matchId, optionId: singles })
+      await record('parent', tokens.parent, 'draws.view', { eventId: matchId, optionId: singles })
+      await record('coach', tokens.coach, 'draws.generate', { optionId: singles, format: 'round_robin', seeding: 'random' }, '.error-draw-published')
+    }
+    if (doubles) {
+      const rows = await record('coach', tokens.coach, 'events.registrations', { eventId: matchId, optionId: doubles }, '.doubles')
+      await record('coach', tokens.coach, 'draws.generate', { optionId: doubles, format: 'single_elimination', seeding: 'rating' }, '.error-unpaired-entries')
+      const looking = (rows.body.data as { registrationId: string; lookingForPartner: boolean }[] | undefined)?.find((r) => r.lookingForPartner)
+      if (looking) await record('hitter', tokens.hitter, 'events.registration', { registrationId: looking.registrationId }, '.doubles')
+    }
+  }
+
   const found = await record('guest', null, 'find.sessions')
   await record('guest', null, 'find.providers')
   const publicSession = firstId(found.body.data, 'id') ?? firstId(found.body.data, 'id', 'sessions')
   if (publicSession) {
     await record('guest', null, 'sessions.view', { sessionId: publicSession })
     await record('player', tokens.player, 'sessions.view', { sessionId: publicSession })
+    await record('newbie', newbie, 'bookings.create', { sessionId: publicSession }, '.error-phone-not-verified')
+    await record('guest', null, 'bookings.create', { sessionId: publicSession }, '.error-sign-in-required')
+    await record('hitter', tokens.hitter, 'bookings.create', { sessionId: publicSession }, '.error-method-required')
+    await record('parent', tokens.parent, 'sessions.view', { sessionId: publicSession })
+    const family = await fetch(`${BASE_URL}/api/commands/family.list`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${tokens.parent}` }, body: '{}' })
+      .then((r) => r.json() as Promise<{ data?: { id: string; guardianUserId: string | null; needsRatingOrTier: boolean }[] }>)
+    const noLevel = family.data?.find((p) => p.needsRatingOrTier && p.guardianUserId)
+    if (noLevel) await record('parent', tokens.parent, 'bookings.create', { sessionId: publicSession, playerId: noLevel.id }, '.error-rating-or-tier-missing')
+  }
+
+  const mayaNotes = await fetch(`${BASE_URL}/api/commands/notifications.list`, {
+    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${tokens.player}` }, body: '{}',
+  }).then((r) => r.json() as Promise<{ data?: { items: { link: string | null }[] } }>)
+  const link = mayaNotes.data?.items.map((n) => n.link).find((l): l is string => Boolean(l?.startsWith('/b/') && l.includes('?t=')))
+  if (link) {
+    const url = new URL(link, BASE_URL)
+    await record('parent', tokens.parent, 'bookings.get', { bookingId: url.pathname.split('/')[2], token: url.searchParams.get('t') }, '.error-booking-other-account')
+  }
+
+  type Owed = { owed: { bookingId: string; playerName: string; payMethod: string | null; paymentStatus: string }[]; owedEvents: { registrationId: string; eventTitle: string; playerName: string }[] }
+  const money = (await fetch(`${BASE_URL}/api/commands/money.summary`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${tokens.coach}` }, body: '{}' })
+    .then((r) => r.json() as Promise<{ data?: Owed }>)).data
+  const venmoOwed = money?.owed.find((o) => o.payMethod === 'venmo' && o.playerName === 'Leo Kim')?.bookingId
+  const failedCard = money?.owed.find((o) => o.paymentStatus === 'failed')?.bookingId
+  if (failedCard) await record('player', tokens.player, 'bookings.get', { bookingId: failedCard }, '.how-to-pay-card-first')
+  if (venmoOwed) {
+    const before = await record('parent', tokens.parent, 'bookings.get', { bookingId: venmoOwed }, '.how-to-pay')
+    const sessionId = (before.body.data as { booking?: { sessionId: string } } | undefined)?.booking?.sessionId
+    await record('coach', tokens.coach, 'bookings.notReceived', { bookingId: venmoOwed }, '.error-not-marked-sent')
+    await record('parent', tokens.parent, 'bookings.markSent', { bookingId: venmoOwed, method: 'venmo' })
+    if (sessionId) await record('coach', tokens.coach, 'sessions.roster', { sessionId }, '.sent-claim')
+    await record('coach', tokens.coach, 'money.summary', {}, '.sent-claim')
+    await record('coach', tokens.coach, 'bookings.notReceived', { bookingId: venmoOwed })
+    await record('parent', tokens.parent, 'bookings.get', { bookingId: venmoOwed }, '.not-received')
+  }
+  const cashOnly = money?.owedEvents.find((o) => o.eventTitle === 'Fall Open' && o.playerName === 'Leo Kim')?.registrationId
+  if (cashOnly) await record('parent', tokens.parent, 'events.registration', { registrationId: cashOnly }, '.cash-only')
+  const campOwed = money?.owedEvents.find((o) => o.eventTitle === 'Summer Junior Camp' && o.playerName === 'Mia Kim')?.registrationId
+  if (campOwed && campId) {
+    await record('parent', tokens.parent, 'events.registration', { registrationId: campOwed }, '.how-to-pay')
+    await record('parent', tokens.parent, 'events.markSent', { registrationId: campOwed, method: 'venmo' })
+    await record('coach', tokens.coach, 'events.registrations', { eventId: campId }, '.sent-claim')
+    await record('coach', tokens.coach, 'money.summary', {}, '.event-claim')
+    await record('coach', tokens.coach, 'events.notReceived', { registrationId: campOwed })
+    await record('parent', tokens.parent, 'events.registration', { registrationId: campOwed }, '.not-received')
+    const post = (token: string, name: string, input: Record<string, unknown>) =>
+      fetch(`${BASE_URL}/api/commands/${name}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(input) })
+        .then((r) => r.json() as Promise<{ data?: { days?: { id: string }[] } }>)
+    await post(tokens.parent, 'events.markSent', { registrationId: campOwed, method: 'venmo' })
+    const firstDay = (await post(tokens.coach, 'events.get', { eventId: campId })).data?.days?.[0]?.id
+    if (firstDay) {
+      await post(tokens.coach, 'events.cancelDay', { eventId: campId, dayId: firstDay, reason: 'Rain' })
+      await record('parent', tokens.parent, 'events.registration', { registrationId: campOwed }, '.lapsed')
+      await record('coach', tokens.coach, 'events.registrations', { eventId: campId }, '.lapsed')
+    }
   }
 
   log(`Recorded ${written} responses from ${BASE_URL} → ${relative(ROOT, OUT) || OUT}/`)

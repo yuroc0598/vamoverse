@@ -1,9 +1,9 @@
 {
   "data": {
-    "id": "ses_8735aaa51414466cacc86b8ba6fb5de1",
-    "offeringId": "off_7d731cd51e214601b971dceb1364a0d5",
-    "providerId": "pro_3ffd9503ddd1452584ddf37652d9222e",
-    "providerUserId": "usr_2525b5d260884996beef2d147dcc27dc",
+    "id": "ses_03b5c6bdc3a642f6a8e5dad24832eb7f",
+    "offeringId": "off_a21cd17dc989439997b52174385790f4",
+    "providerId": "pro_0a6ad2a210ed449d9b59277d016cda47",
+    "providerUserId": "usr_888bcbf15008489e8c6294d88dbc6a16",
     "providerSlug": "sam-okafor",
     "providerName": "Sam Okafor",
     "kind": "hitting",
@@ -12,16 +12,21 @@
     "discipline": null,
     "audience": "adults",
     "visibility": "public",
-    "startsAt": "2026-11-25T15:00:00.000Z",
-    "endsAt": "2026-11-25T16:00:00.000Z",
+    "startsAt": "2026-11-27T15:00:00.000Z",
+    "endsAt": "2026-11-27T16:00:00.000Z",
     "timezone": "America/Los_Angeles",
     "capacity": 1,
     "priceCents": 6000,
-    "paymentRule": "pay_now",
+    "methods": [
+      "card"
+    ],
+    "cardTiming": "at_booking",
+    "takesCards": true,
     "acceptsCredits": false,
     "levelSystem": null,
     "levelMin": null,
     "levelMax": null,
+    "levelTiers": null,
     "status": "scheduled",
     "offeringStatus": "active",
     "started": false,
@@ -39,6 +44,12 @@
     "requestedCount": 0,
     "cancelWindowHours": 24,
     "lateCancelFeePct": 50,
-    "noShowFeePct": 100
+    "noShowFeePct": 100,
+    "ended": false,
+    "actions": {
+      "change": true,
+      "cancel": true,
+      "rainOut": true
+    }
   }
 }

@@ -1,8 +1,6 @@
 import SwiftUI
 import VamoKit
 
-/// /b/[id]: one booking: the server's headline, the session, payment and refund lines, and the
-/// actions for its status (b/[id]/page.tsx, booking-actions.tsx).
 struct BookingScreen: View {
     let bookingId: String
     let token: String?
@@ -38,8 +36,6 @@ private struct BookingContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if checkingPayment {
-                    // The app can't tell a completed checkout from a closed one (the web knows from ?paid=1),
-                    // so it checks with the server instead of claiming the payment went through.
                     Text("Checking your payment…")
                         .font(.subheadline).padding(12).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Color.blue.opacity(0.1), in: RoundedRectangle(cornerRadius: 12))
@@ -57,6 +53,10 @@ private struct BookingContent: View {
                             .font(.subheadline).foregroundStyle(.secondary)
                             .accessibilityIdentifier("booking.payment")
                     }
+                    if booking.paymentStatus == "paid_external" {
+                        Text(Labels.shared.paymentLabel(booking.paymentStatus, method: booking.payMethod)).font(.subheadline).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("booking.payment")
+                    }
                     if booking.paymentStatus == "credit" {
                         Text("Paid with a package credit.").font(.subheadline).foregroundStyle(.secondary)
                     }
@@ -67,7 +67,7 @@ private struct BookingContent: View {
         }
         .background(Color(.systemGroupedBackground))
         .refreshable { await reload() }
-        .hostedPage($checkout) {
+        .checkoutSession($checkout) { _ in
             Task { await refetchAfterCheckout() }
         }
         .alert("Cancel this booking?", isPresented: $confirmCancel) {
@@ -101,8 +101,6 @@ private struct BookingContent: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(color.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
         .accessibilityElement(children: .combine)
-        // On the combined element (VoiceOver reads title and details together), so tests see one
-        // element whose label starts with the title.
         .accessibilityIdentifier("booking.headline")
     }
 
@@ -116,9 +114,26 @@ private struct BookingContent: View {
                     .buttonStyle(.bordered)
             }
             if needsPayment && status != "invited" {
-                Button { Task { await pay() } } label: { Text(booking.paymentRule == "pay_now" ? "Pay to confirm" : "Save a card to confirm").frame(maxWidth: .infinity) }
+                Button { Task { await pay() } } label: { Text(booking.payMethod == "card" && booking.cardTiming != "after_session" ? "Pay to confirm" : "Save a card to confirm").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("booking.pay")
+            }
+            let balance = detail.balanceDueCents ?? 0
+            if let how = detail.howToPay, detail.access != "provider" {
+                if how.method == nil, let quote = detail.payByCard {
+                    PayByCardButton(quote: quote) { Task { await payBalance() } }
+                }
+                HowToPayCard(how: how) { await markSent($0) }
+                if how.method != nil, let quote = detail.payByCard {
+                    PayByCardButton(quote: quote) { Task { await payBalance() } }
+                }
+            } else if balance > 0 && detail.access != "provider" {
+                if let quote = detail.payByCard {
+                    PayByCardButton(quote: quote) { Task { await payBalance() } }
+                } else {
+                    Text("\(VamoFormat.money(balance)) is still owed to \(detail.session.providerName). Please pay them directly.")
+                        .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                }
             }
             if status == "invited" {
                 Button { Task { await decline() } } label: { Text("Can’t make it").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
@@ -157,6 +172,18 @@ private struct BookingContent: View {
         }
     }
 
+    private func markSent(_ method: PayMethod) async {
+        if await run({ () async throws(APIError) in try await session.api.run(.bookingsMarkSent, MarkSentInput(bookingId: booking.id, token: token, method: method)) }) != nil {
+            await reload()
+        }
+    }
+
+    private func payBalance() async {
+        if let link = await run({ () async throws(APIError) in try await session.api.run(.bookingsPayBalance, BookingInput(bookingId: booking.id, token: token)) }) {
+            checkout = HostedPage(url: link.checkoutUrl)
+        }
+    }
+
     private func accept(allInSeries: Bool) async {
         guard let result = await run({ () async throws(APIError) in
             try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: booking.id, token: token, allInSeries: allInSeries))
@@ -178,7 +205,6 @@ private struct BookingContent: View {
         }
     }
 
-    /// Payment is confirmed by the processor's webhook, which can land a moment after the page closes.
     private func refetchAfterCheckout() async {
         checkingPayment = true
         defer { checkingPayment = false }

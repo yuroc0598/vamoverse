@@ -1,10 +1,10 @@
-// Prepaid packages ("10-lesson pack"): providers define them, players buy them, bookings spend credits.
 import { z } from 'zod'
 import { OFFERING_KINDS, type OfferingKind } from '@/lib/format'
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
-import { positiveCents } from '../../schemas'
+import { positivePrice } from '../../schemas'
+import { processingFeeCents } from '@/lib/fees'
 
 export interface Package {
   id: string
@@ -12,6 +12,8 @@ export interface Package {
   name: string
   credits: number
   priceCents: number
+  processingFeeCents: number
+  totalCents: number
   validDays: number | null
   kinds: OfferingKind[]
   active: boolean
@@ -44,35 +46,41 @@ export const packageInput = z.object({
   id: z.string().optional(),
   name: z.string().trim().min(1).max(80),
   credits: z.number().int().min(1).max(100),
-  priceCents: positiveCents,
+  priceCents: positivePrice,
   validDays: z.number().int().min(7).max(730).nullish().transform((v) => v ?? null),
   kinds: z.array(z.enum(OFFERING_KINDS)).min(1),
   active: z.boolean().default(true),
 })
 
+type PackageRow = Omit<Package, 'processingFeeCents' | 'totalCents'>
+const withFee = (k: PackageRow): Package => {
+  const fee = processingFeeCents(k.priceCents)
+  return { ...k, processingFeeCents: fee, totalCents: k.priceCents + fee }
+}
+
 export async function listPackages(db: Db, providerId: string, opts: { activeOnly?: boolean } = {}): Promise<Package[]> {
-  return db.query<Package>(
-    `SELECT ${PACKAGE_COLUMNS} FROM packages k WHERE k.provider_id = $1 ${opts.activeOnly ? 'AND k.active' : ''} ORDER BY k.price_cents`, [providerId])
+  return (await db.query<PackageRow>(
+    `SELECT ${PACKAGE_COLUMNS} FROM packages k WHERE k.provider_id = $1 ${opts.activeOnly ? 'AND k.active' : ''} ORDER BY k.price_cents`, [providerId])).map(withFee)
 }
 
 export async function getPackage(db: Db, packageId: string): Promise<Package | null> {
-  return maybeOne<Package>(db, `SELECT ${PACKAGE_COLUMNS} FROM packages k WHERE k.id = $1`, [packageId])
+  const row = await maybeOne<PackageRow>(db, `SELECT ${PACKAGE_COLUMNS} FROM packages k WHERE k.id = $1`, [packageId])
+  return row && withFee(row)
 }
 
 export async function savePackage(db: Db, providerId: string, input: z.output<typeof packageInput>): Promise<Package> {
   const values = [input.name, input.credits, input.priceCents, input.validDays, input.kinds, input.active]
   const rows = input.id
-    ? await db.query<Package>(
+    ? await db.query<PackageRow>(
       `UPDATE packages k SET name = $3, credits = $4, price_cents = $5, valid_days = $6, kinds = $7, active = $8
        WHERE k.id = $1 AND k.provider_id = $2 RETURNING ${PACKAGE_COLUMNS}`, [input.id, providerId, ...values])
-    : await db.query<Package>(
+    : await db.query<PackageRow>(
       `INSERT INTO packages AS k (id, provider_id, name, credits, price_cents, valid_days, kinds, active)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ${PACKAGE_COLUMNS}`, [newId('pkg'), providerId, ...values])
   if (!rows[0]) throw fail.notFound('Package')
-  return rows[0]
+  return withFee(rows[0])
 }
 
-/** Creates a pending purchase (activated when its payment succeeds). */
 export async function createPurchase(db: Db, pkg: Package, ownerUserId: string): Promise<string> {
   if (!pkg.active) throw fail.conflict('This package is no longer offered.')
   const id = newId('pkp')
@@ -89,7 +97,6 @@ export async function activatePurchase(db: Db, purchaseId: string): Promise<void
      FROM packages k WHERE pp.id = $1 AND k.id = pp.package_id AND pp.status = 'pending'`, [purchaseId])
 }
 
-/** Locks and returns the credit that expires soonest for this provider and kind. */
 export async function lockUsableCredit(db: Db, ownerUserId: string, providerId: string, kind: OfferingKind): Promise<string | null> {
   const row = await maybeOne<{ id: string }>(db,
     `SELECT id FROM package_purchases

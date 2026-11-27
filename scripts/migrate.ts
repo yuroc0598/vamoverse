@@ -1,4 +1,3 @@
-// Applies pending migrations to DATABASE_URL.
 import { closeDb } from '../src/server/db'
 import { migrate } from '../src/server/migrate'
 

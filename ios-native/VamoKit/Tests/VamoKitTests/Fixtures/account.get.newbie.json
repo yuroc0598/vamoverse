@@ -1,0 +1,12 @@
+{
+  "data": {
+    "displayName": "Nico Newbie",
+    "email": "newbie@demo.vamoverse.app",
+    "phone": null,
+    "phoneVerified": false,
+    "phoneVerifiedAt": null,
+    "notifyEmail": true,
+    "notifySms": false,
+    "notifyPush": true
+  }
+}

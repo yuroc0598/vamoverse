@@ -1,0 +1,46 @@
+{
+  "data": {
+    "tiers": [
+      {
+        "value": "red_ball",
+        "label": "Red ball",
+        "juniorsOnly": true
+      },
+      {
+        "value": "orange_ball",
+        "label": "Orange ball",
+        "juniorsOnly": true
+      },
+      {
+        "value": "green_ball",
+        "label": "Green ball",
+        "juniorsOnly": true
+      },
+      {
+        "value": "new",
+        "label": "New to tennis",
+        "juniorsOnly": false
+      },
+      {
+        "value": "beginner",
+        "label": "Beginner",
+        "juniorsOnly": false
+      },
+      {
+        "value": "advanced_beginner",
+        "label": "Advanced beginner",
+        "juniorsOnly": false
+      },
+      {
+        "value": "intermediate",
+        "label": "Intermediate",
+        "juniorsOnly": false
+      },
+      {
+        "value": "advanced",
+        "label": "Advanced",
+        "juniorsOnly": false
+      }
+    ]
+  }
+}

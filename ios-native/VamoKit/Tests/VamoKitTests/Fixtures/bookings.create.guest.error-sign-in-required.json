@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "unauthorized",
+    "message": "Sign in to book. It takes a minute with your mobile number.",
+    "details": {
+      "reason": "sign_in_required"
+    }
+  }
+}

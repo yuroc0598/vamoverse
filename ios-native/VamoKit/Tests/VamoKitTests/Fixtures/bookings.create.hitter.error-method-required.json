@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "Choose how you’ll pay.",
+    "details": {
+      "reason": "method_required"
+    }
+  }
+}

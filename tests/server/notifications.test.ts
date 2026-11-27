@@ -8,20 +8,23 @@ import { enqueueReminders } from '@/server/modules/notifications/reminders'
 import { getSession } from '@/server/modules/schedule/sessions'
 import { ensureActor } from '@/server/modules/users/accounts'
 import { resetDb } from '../helpers/db'
-import { makeProvider, makeSeries, makeUser, moveSessionSoon } from '../helpers/factories'
+import { makeProvider, makeSeries, makeUser, moveSessionSoon, verifyMobile } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
 afterEach(() => vi.restoreAllMocks())
 
 const statuses = async (userId: string) =>
-  db.query<{ kind: string; email_status: string; sms_status: string }>(`SELECT kind, email_status, sms_status FROM notifications WHERE user_id = $1 ORDER BY kind`, [userId]) // test DB clock ties within a millisecond
+  db.query<{ kind: string; email_status: string; sms_status: string }>(`SELECT kind, email_status, sms_status FROM notifications WHERE user_id = $1 ORDER BY kind`, [userId])
 
 describe('delivery', () => {
   it('emails everything, texts only time-sensitive kinds, and honors preferences', async () => {
     const email = vi.spyOn(channels, 'sendEmail').mockResolvedValue()
     const sms = vi.spyOn(channels, 'sendSms').mockResolvedValue(true)
-    const maya = await ensureActor(db, { id: 'usr_maya', email: 'maya@example.com', phone: '+14155550100', name: 'Maya' })
+    const created = await ensureActor(db, { id: 'usr_maya', email: 'maya@example.com', name: 'Maya' })
+    await db.query(`UPDATE players SET ntrp = 3.5 WHERE user_id = $1`, [created.userId])
+    const maya = await verifyMobile(created, '+14155550100')
+    await as(maya)('account.setTexts', { notifySms: true })
     await enqueue(db, { userId: maya.userId, kind: 'booking.confirmed', title: 'Booked', body: 'Tue 6pm' })
     await enqueue(db, { userId: maya.userId, kind: 'session.cancelled', title: 'Cancelled', body: 'Rain', link: '/b/x' })
     expect(await deliverPending(db)).toBe(2)
@@ -37,6 +40,18 @@ describe('delivery', () => {
     await deliverPending(db)
     expect((await statuses(maya.userId)).find((n) => n.kind === 'session.moved')).toEqual({ kind: 'session.moved', email_status: 'skipped', sms_status: 'skipped' })
     expect(await deliverPending(db)).toBe(0)
+  })
+
+  it('never texts a number that isn’t verified, or someone who didn’t opt in', async () => {
+    vi.spyOn(channels, 'sendEmail').mockResolvedValue()
+    const sms = vi.spyOn(channels, 'sendSms').mockResolvedValue(true)
+    const typed = await ensureActor(db, { id: 'usr_typed', email: 'typed@example.com', phone: '+14155550111', name: 'Typed' })
+    await db.query(`UPDATE users SET notify_sms = true WHERE id = $1`, [typed.userId])
+    const quiet = await makeUser('Quiet')
+    for (const u of [typed, quiet]) await enqueue(db, { userId: u.userId, kind: 'session.cancelled', title: 'Cancelled', body: 'Rain' })
+    await deliverPending(db)
+    expect(sms).not.toHaveBeenCalled()
+    expect((await db.query<{ sms_status: string }>(`SELECT sms_status FROM notifications`)).map((r) => r.sms_status)).toEqual(['skipped', 'skipped'])
   })
 
   it('retries failures with backoff and gives up after five attempts', async () => {
@@ -55,7 +70,7 @@ describe('delivery', () => {
     await enqueue(db, { userId: maya.userId, kind: 'k', title: 't', body: 'b', dedupeKey: 'same' })
     await enqueue(db, { userId: maya.userId, kind: 'k', title: 't', body: 'b', dedupeKey: 'same' })
     expect(await db.query(`SELECT 1 FROM notifications`)).toHaveLength(1)
-    expect(renderSms({ title: 'T', body: 'x'.repeat(500), link: null }).length).toBe(278) // 277 chars + ellipsis
+    expect(renderSms({ title: 'T', body: 'x'.repeat(500), link: null }).length).toBe(278)
   })
 })
 
@@ -71,7 +86,7 @@ describe('reminders and calendar', () => {
     await moveSessionSoon(sessionId, 1)
     await enqueueReminders(db)
     const kinds = (await db.query<{ kind: string }>(`SELECT kind FROM notifications WHERE user_id = $1 AND kind LIKE 'reminder%' ORDER BY kind`, [maya.userId])).map((r) => r.kind)
-    expect(kinds).toEqual(['reminder.24h', 'reminder.2h']) // exactly one of each
+    expect(kinds).toEqual(['reminder.24h', 'reminder.2h'])
   })
 
   it('builds a valid calendar invite', async () => {

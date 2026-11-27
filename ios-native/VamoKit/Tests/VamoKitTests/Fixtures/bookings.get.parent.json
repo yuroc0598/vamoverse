@@ -1,28 +1,55 @@
 {
   "data": {
+    "balanceDueCents": 3500,
+    "canPayBalance": false,
+    "payByCard": null,
+    "howToPay": {
+      "method": "zelle",
+      "amountCents": 3500,
+      "amountText": "35.00",
+      "note": "Junior Development (10–14) Nov 29 – Leo",
+      "payeeName": "Alex Rivera",
+      "venmo": {
+        "handle": "alex-rivera-tennis",
+        "appUrl": "venmo://paycharge?txn=pay&recipients=alex-rivera-tennis&amount=35.00&note=Junior%20Development%20(10%E2%80%9314)%20Nov%2029%20%E2%80%93%20Leo",
+        "webUrl": "https://venmo.com/alex-rivera-tennis?txn=pay&amount=35.00&note=Junior%20Development%20(10%E2%80%9314)%20Nov%2029%20%E2%80%93%20Leo",
+        "qr": "https://venmo.com/code?user_id=3141592653589793238&created=1732500000"
+      },
+      "zelle": {
+        "qr": "https://enroll.zellepay.com/qr-codes?data=eyJuYW1lIjoiQWxleCBSaXZlcmEiLCJ0b2tlbiI6ImFsZXhAZGVtby52YW1vdmVyc2UuYXBwIiwiYWN0aW9uIjoicGF5bWVudCJ9",
+        "contact": "alex@demo.vamoverse.app"
+      },
+      "cash": true,
+      "sent": null,
+      "lapsed": null,
+      "notReceivedAt": null,
+      "canMarkSent": true
+    },
     "booking": {
-      "id": "bkg_8879f778d0104c51ab1d0e804a0b63a7",
-      "sessionId": "ses_14b7ee311566468f8f4e51087fae64ec",
-      "offeringId": "off_f36f18fcd23049d898a7a9fa618ad6cb",
-      "providerId": "pro_f57b2bc8fe0c4ba095651aaaf8638352",
-      "playerId": "ply_a3e40dda3c4d4b749b2501a6846a53a9",
+      "id": "bkg_fab6736c04294b69b17fc5e00a4aa04a",
+      "sessionId": "ses_e0ceef1aa415477cb215a570a63af156",
+      "offeringId": "off_292066bfe9834c0daeef5fa72645210b",
+      "providerId": "pro_81eea6fcef68476fa78e606cdaed82cb",
+      "playerId": "ply_2f6cb3ede11942e6a3de3fe929861eec",
       "playerName": "Leo Kim",
-      "bookedByUserId": "usr_4de899ac58384fc69c055508b0a9cd18",
+      "bookedByUserId": "usr_1ad3421c53f64de8bb44cc38aef5dc74",
       "status": "confirmed",
-      "paymentRule": "external",
+      "payMethod": "zelle",
+      "cardTiming": null,
       "priceCents": 3500,
+      "processingFeeCents": 0,
       "paymentStatus": "due",
       "packagePurchaseId": null,
       "holdExpiresAt": null,
       "offerExpiresAt": null,
       "waitlistedAt": null,
-      "createdAt": "2026-11-25T06:19:32.105Z"
+      "createdAt": "2026-11-27T01:54:00.834Z"
     },
     "session": {
-      "id": "ses_14b7ee311566468f8f4e51087fae64ec",
-      "offeringId": "off_f36f18fcd23049d898a7a9fa618ad6cb",
-      "providerId": "pro_f57b2bc8fe0c4ba095651aaaf8638352",
-      "providerUserId": "usr_1197ab99aac14b5da32b1cb73ea26714",
+      "id": "ses_e0ceef1aa415477cb215a570a63af156",
+      "offeringId": "off_292066bfe9834c0daeef5fa72645210b",
+      "providerId": "pro_81eea6fcef68476fa78e606cdaed82cb",
+      "providerUserId": "usr_e422b345950648d38e6eecd25f5319a5",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -31,16 +58,23 @@
       "discipline": null,
       "audience": "juniors",
       "visibility": "public",
-      "startsAt": "2026-11-27T23:30:00.000Z",
-      "endsAt": "2026-11-28T00:45:00.000Z",
+      "startsAt": "2026-11-29T23:30:00.000Z",
+      "endsAt": "2026-11-30T00:45:00.000Z",
       "timezone": "America/Los_Angeles",
       "capacity": 6,
       "priceCents": 3500,
-      "paymentRule": "external",
+      "methods": [
+        "venmo",
+        "zelle",
+        "cash"
+      ],
+      "cardTiming": null,
+      "takesCards": true,
       "acceptsCredits": false,
       "levelSystem": null,
       "levelMin": null,
       "levelMax": null,
+      "levelTiers": null,
       "status": "scheduled",
       "offeringStatus": "active",
       "started": false,
@@ -67,14 +101,16 @@
     "cancelTerms": {
       "late": false,
       "newStatus": "cancelled",
+      "outsideBackCents": 0,
+      "claimBackCents": 0,
       "refundCents": 0,
       "returnCredit": false,
       "feeCents": 0,
       "summary": "No charge."
     },
     "headline": {
-      "tone": "good",
-      "title": "You’re booked",
+      "tone": "wait",
+      "title": "You’re booked · pay Alex Rivera",
       "body": null
     }
   }

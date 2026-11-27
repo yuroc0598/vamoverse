@@ -51,7 +51,6 @@ export function ClientNotes({ playerId, notes }: { playerId: string; notes: stri
   )
 }
 
-/** Opens the coach's own Messages or mail app with the invite filled in; Vamoverse sends nothing on their behalf. */
 export function InviteRow({ invite }: { invite: { id: string; name: string; email: string | null; phone: string | null; subject: string; message: string } }) {
   const router = useRouter()
   const remove = useCommand('clients.removeInvite')

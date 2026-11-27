@@ -12,7 +12,7 @@ export default function TermsPage() {
       <h2 className="font-semibold">Bookings, payments, and cancellations</h2>
       <p>Each provider sets their prices and cancellation, late-cancel, and no-show policy, which are shown before you book and applied automatically. Card payments are processed by Stripe and paid to the provider. When a provider cancels a session you are refunded in full or your package credit is returned.</p>
       <h2 className="font-semibold">Fees</h2>
-      <p>Providers on the Free plan pay a platform fee on each card payment; providers on Pro pay a monthly subscription and no platform fee. Card processing fees apply on both plans.</p>
+      <p>Providers on the Free plan pay a platform fee on each card payment; providers on Pro pay a monthly subscription and no platform fee. On both plans, a player who pays by card pays a processing fee, shown before they pay. It is refunded when the provider cancels or when a payment wasn’t needed (for example, a double payment), and not when the player cancels.</p>
       <h2 className="font-semibold">Assumption of risk</h2>
       <p>Tennis is a physical activity with a risk of injury. You (or, for a junior, the parent or guardian) accept that risk when booking a session and should follow the provider’s and venue’s safety guidance.</p>
       <h2 className="font-semibold">Acceptable use</h2>

@@ -1,8 +1,6 @@
 import Foundation
 import Security
 
-/// The bearer token in the Keychain, one per server, so switching between dev, LAN, and staging
-/// never sends a token to the wrong place.
 struct TokenStore: Sendable {
     private let service = "com.vamoverse.session"
     private let account: String
@@ -28,7 +26,6 @@ struct TokenStore: Sendable {
         clear()
         var item = query
         item[kSecValueData as String] = Data(token.utf8)
-        // Never leaves this device (not restored from backups to another phone).
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         SecItemAdd(item as CFDictionary, nil)
     }

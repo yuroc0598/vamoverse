@@ -1,5 +1,3 @@
-// Development-only sign-in (no email delivery needed). Disabled whenever Supabase is configured.
-// Sets the session cookie for browsers and returns the same value as a bearer token for the native app.
 import { NextResponse, type NextRequest } from 'next/server'
 import { z } from 'zod'
 import { DEV_SESSION_COOKIE, createDevSession } from '@/server/auth/dev-session'
@@ -8,21 +6,27 @@ import { db } from '@/server/db'
 import { fail } from '@/server/errors'
 import { errorResponse, isSameOrigin, requestMeta } from '@/server/http'
 import { newId } from '@/server/ids'
-import { ensureActor, findUserIdByContact } from '@/server/modules/users/accounts'
+import { ensureActor, findUserIdByContact, normalizePhone } from '@/server/modules/users/accounts'
+import { devAutoVerify } from '@/server/modules/users/phone'
 
-const input = z.object({ email: z.email(), name: z.string().trim().max(80).optional() })
+const options = { name: z.string().trim().max(80).optional(), verify: z.boolean().default(true) }
+const input = z.union([
+  z.object({ email: z.email(), ...options }),
+  z.object({ phone: z.string().trim().min(7).max(32), ...options }),
+])
 
 export async function POST(req: NextRequest) {
   const meta = requestMeta(req)
   try {
     if (authMode() !== 'dev' || !isSameOrigin(req)) throw fail.notFound('Page')
     const parsed = input.safeParse(await req.json().catch(() => ({})))
-    if (!parsed.success) throw fail.badRequest('Enter a valid email.')
-    const { email, name } = parsed.data
-    const userId = (await findUserIdByContact(db, { email })) ?? newId('usr')
-    await ensureActor(db, { id: userId, email, name })
+    if (!parsed.success) throw fail.badRequest('Enter a valid email or phone number.')
+    const { name, verify } = parsed.data
+    const contact = 'email' in parsed.data ? { email: parsed.data.email } : { phone: normalizePhone(parsed.data.phone) }
+    const userId = (await findUserIdByContact(db, contact)) ?? newId('usr')
+    const actor = await ensureActor(db, { id: userId, ...contact, name, phoneConfirmed: 'phone' in contact })
+    if (verify && (!actor.phoneVerified || actor.askTexts || actor.needsRatingOrTier)) await devAutoVerify(db, userId)
     const session = createDevSession(userId)
-    // The native app keeps `token` and sends it as `Authorization: Bearer <token>`; browsers use the cookie.
     const response = NextResponse.json({ data: { ok: true, token: session.value } })
     response.cookies.set(DEV_SESSION_COOKIE, session.value, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: session.maxAge })
     return response

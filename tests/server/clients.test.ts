@@ -22,7 +22,6 @@ describe('crew', () => {
     expect(result).toMatchObject({ added: 2, duplicates: 0 })
     expect(result.failed.map((f) => f.name)).toEqual(['No Contact', 'Bad Phone'])
     expect((await as(coach)('clients.import', { contacts: [{ name: 'Sam', phone: '+14155550199' }] })).duplicates).toBe(1)
-    // Nothing about the existing account is revealed, created, or sent.
     expect(await as(coach)('clients.list', {})).toEqual([])
     expect((await db.query(`SELECT 1 FROM users`)).length).toBe(usersBefore)
     expect(await db.query(`SELECT 1 FROM notifications`)).toHaveLength(0)
@@ -46,11 +45,11 @@ describe('crew', () => {
     const maya = await makeUser('Maya')
     const { sessionIds: [intro] } = await makeSeries(coach, { startTime: '07:00' })
     await as(maya)('bookings.create', { sessionId: intro })
-    const { sessionIds: [sessionId] } = await makeSeries(coach, { paymentRule: 'external', priceCents: 3000 })
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { methods: ['cash'], priceCents: 3000 })
     await as(coach)('bookings.addPlayer', { sessionId, playerId: maya.playerId })
     const [invite] = await db.query<{ id: string; status: string; payment_status: string }>(`SELECT id, status, payment_status FROM bookings WHERE session_id = $1`, [sessionId])
     expect(invite).toMatchObject({ status: 'invited', payment_status: 'due' })
-    expect((await as(coach)('money.summary', {})).owedCents).toBe(0) // nothing owed before the yes
+    expect((await as(coach)('money.summary', {})).owedCents).toBe(0)
     expect(await as(maya)('bookings.acceptInvite', { bookingId: invite.id })).toMatchObject({ confirmed: 1, checkoutUrl: null })
 
     await as(coach)('clients.update', { playerId: maya.playerId, notes: 'Working on second serve' })
@@ -65,7 +64,7 @@ describe('crew', () => {
   it('joins a crew from the coach link, for yourself or a junior', async () => {
     const coach = await makeProvider('Alex Rivera')
     const dave = await makeUser('Dave')
-    const leo = await as(dave)('family.addJunior', { displayName: 'Leo', birthDate: '2015-01-01', signatureName: 'Dave', consent: true })
+    const leo = await as(dave)('family.addJunior', { displayName: 'Leo', birthDate: '2015-01-01', signatureName: 'Dave', consent: true, level: { tier: 'green_ball' } })
     expect(await as(dave)('clients.join', { slug: 'alex-rivera', playerId: leo.id })).toEqual({ providerName: 'Alex Rivera' })
     expect((await as(coach)('clients.list', {}))[0]).toMatchObject({ playerName: 'Leo', junior: true, contactName: 'Dave' })
     const stranger = await makeUser('Stranger')

@@ -26,7 +26,7 @@ export default function LandingPage() {
         </h1>
         <p className="mx-auto mt-5 max-w-2xl text-lg text-muted-foreground">
           Lessons, clinics, and paid hitting sessions with booking, payments, reminders, and rain-outs handled for you.
-          Your students book from one link — no app download, no account required.
+          Your students book from one link, no app download needed. Every account has a verified mobile, so you know who’s booking.
         </p>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
           <Link href="/login?next=/onboarding" className={buttonVariants({ size: 'lg' })}>

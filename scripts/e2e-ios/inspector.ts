@@ -1,8 +1,3 @@
-// Minimal client for the iOS Simulator's Web Inspector: the same channel Safari's Develop
-// menu uses. It lists web views (Safari tabs, the app's WKWebView) and runs JavaScript in them.
-// Wire format: 4-byte big-endian length + binary plist; page traffic is JSON inside the plist.
-// The simulator's inspector daemon copes badly with connections opening and closing quickly,
-// so one connection carries everything for the whole run, as Safari's own inspector does.
 import { randomUUID } from 'node:crypto'
 import net from 'node:net'
 import bplistCreator from 'bplist-creator'
@@ -50,14 +45,12 @@ export class Inspector {
     })
   }
 
-  /** Web views as last reported; asks for fresh listings and waits briefly for them. */
   async pages(waitMs = 800): Promise<WebPage[]> {
     for (const appId of this.bundles.keys()) this.send('_rpc_forwardGetListing:', { WIRApplicationIdentifierKey: appId })
     await sleep(waitMs)
     return [...this.listings.entries()].flatMap(([appId, pages]) => pages.map((p) => ({ ...p, bundleId: this.bundles.get(appId) ?? '' })))
   }
 
-  /** Attaches a debugging session to a page (reused for every evaluation on it). */
   openSession(page: WebPage): PageSession {
     const sender = randomUUID()
     const session = new PageSession(this, page, sender)
@@ -127,7 +120,6 @@ export class Inspector {
   }
 }
 
-/** A debugging session on one page. Navigations swap the page's inspector target; it follows them. */
 export class PageSession {
   private target: string | null = null
   private nextId = 1
@@ -155,7 +147,6 @@ export class PageSession {
     }
   }
 
-  /** Evaluates a synchronous expression in the page and returns its JSON-serializable value. */
   async evaluate(expression: string, timeoutMs: number): Promise<unknown> {
     const deadline = Date.now() + timeoutMs
     while (!this.target) {

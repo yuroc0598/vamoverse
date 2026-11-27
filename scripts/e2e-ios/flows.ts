@@ -1,6 +1,3 @@
-// The user journeys checked on the simulator. Each step acts through the UI and then checks
-// both what the screen says and what the database recorded. Data is picked fresh each run, so
-// the app and Safari passes can share one seeded database.
 import type { Surface } from './surface'
 
 export interface Step {
@@ -8,7 +5,6 @@ export interface Step {
   run: () => Promise<string | void>
 }
 
-/** Read access to the run's database (the in-process PGlite instance). */
 export interface Db {
   query<T>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>
 }
@@ -30,7 +26,6 @@ export async function one<T>(db: Db, sql: string, params: unknown[] = []): Promi
 
 const userIdOf = (db: Db, email: string) => one<{ id: string }>(db, `SELECT id FROM users WHERE email = $1`, [email]).then((r) => r.id)
 
-/** An open session of an offering kind/payment rule that nobody has booked yet. */
 export function freeSession(db: Db, where: string) {
   return one<{ id: string; startsAt: Date; endsAt: Date }>(db, `
     SELECT s.id, s.starts_at AS "startsAt", s.ends_at AS "endsAt" FROM sessions s JOIN offerings o ON o.id = s.offering_id
@@ -57,7 +52,7 @@ export function journeys({ ui, db }: Ctx): Step[] {
     {
       name: 'Player books and pays through checkout',
       run: async () => {
-        const session = await freeSession(db, `o.kind = 'hitting' AND o.payment_rule = 'pay_now'`)
+        const session = await freeSession(db, `o.kind = 'hitting' AND 'card' = ANY(o.pay_methods) AND o.card_timing = 'at_booking'`)
         await ui.goto(`/s/${session.id}`)
         await ui.waitFor('the Book and pay button', `return text().includes('Book and pay')`)
         const checkout = await ui.tapAndWait('Book and pay', 'the checkout page')
@@ -97,11 +92,10 @@ export function journeys({ ui, db }: Ctx): Step[] {
     {
       name: 'Player books a pay-after lesson with a saved card',
       run: async () => {
-        // A lesson whose next slot is free too, for the overlap check below.
         const pair = await one<{ id: string; next: string }>(db, `
           SELECT s1.id, s2.id AS next FROM sessions s1 JOIN offerings o ON o.id = s1.offering_id
           JOIN sessions s2 ON s2.offering_id = s1.offering_id AND s2.starts_at = s1.ends_at
-          WHERE o.kind = 'private' AND o.payment_rule = 'pay_after' AND s1.status = 'scheduled' AND s2.status = 'scheduled'
+          WHERE o.kind = 'private' AND 'card' = ANY(o.pay_methods) AND o.card_timing = 'after_session' AND s1.status = 'scheduled' AND s2.status = 'scheduled'
             AND s1.starts_at > now() + interval '2 hours'
             AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id IN (s1.id, s2.id))
           ORDER BY s1.starts_at LIMIT 1`)

@@ -1,5 +1,4 @@
-// Who may take a seat in a session. Hard rules (audience, gendered formats) block;
-// level guidance never blocks — out-of-range or unrated players request and the coach approves.
+import { TIER_LABELS } from '@/lib/format'
 import type { Player } from '../users/players'
 import type { SessionView } from '../schedule/sessions'
 
@@ -16,7 +15,6 @@ function playerRating(player: Player, session: Pick<SessionView, 'levelSystem' |
   return player[LEVEL_FIELD[session.levelSystem]] ?? null
 }
 
-/** `sameGenderSeats`: seats already held by players of this player's gender (mixed formats only). */
 export function checkEligibility(session: SessionView, player: Player, sameGenderSeats = 0): Eligibility {
   const junior = player.guardianUserId !== null
   if (junior && session.audience === 'adults') return { ok: false, reason: 'This session is for adults.' }
@@ -34,12 +32,22 @@ export function checkEligibility(session: SessionView, player: Player, sameGende
     }
   }
 
-  if (session.levelSystem) {
+  const tiers = session.levelTiers?.length ? session.levelTiers : null
+  if (session.levelSystem || tiers) {
     const rating = playerRating(player, session)
-    const name = session.levelSystem.toUpperCase()
-    if (rating === null) return { ok: true, needsApproval: true, reason: `No ${name} on your profile, so the coach will confirm your spot.` }
-    if ((session.levelMin !== null && rating < session.levelMin) || (session.levelMax !== null && rating > session.levelMax)) {
-      return { ok: true, needsApproval: true, reason: `Your ${name} ${rating} is outside this session’s range, so the coach will confirm your spot.` }
+    const inRange = session.levelSystem !== null && rating !== null
+      && (session.levelMin === null || rating >= session.levelMin) && (session.levelMax === null || rating <= session.levelMax)
+    const tierFits = tiers !== null && player.tier !== null && tiers.includes(player.tier)
+    if (!inRange && !tierFits) {
+      const name = session.levelSystem?.toUpperCase()
+      const reason = name && rating !== null
+        ? `Your ${name} ${rating} is outside this session’s range, so the coach will confirm your spot.`
+        : tiers && player.tier
+          ? `This session is for ${tiers.map((t) => TIER_LABELS[t]).join(', ')}, so the coach will confirm your spot.`
+          : name
+            ? `No ${name} on your profile, so the coach will confirm your spot.`
+            : 'This session is for players at the listed levels, so the coach will confirm your spot.'
+      return { ok: true, needsApproval: true, reason }
     }
   }
   return { ok: true, needsApproval: false }

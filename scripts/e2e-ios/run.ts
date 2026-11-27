@@ -1,14 +1,3 @@
-// End-to-end check on the iOS Simulator, in the native app and in mobile Safari.
-//
-//   npm run test:ios                      mobile Safari (plus the Capacitor app when
-//                                         IOS_WRAPPER_DISABLED=false)
-//   npm run test:ios -- --only app        just the Capacitor app (needs IOS_WRAPPER_DISABLED=false)
-//   npm run test:ios -- --build           rebuild and reinstall the app first
-//
-// It never touches your dev database or dev server: it starts a throwaway in-memory Postgres
-// (PGlite) and its own `next dev` on separate ports, seeds demo data, and drives the
-// simulator through its Web Inspector. Screenshots and logs go to e2e-results/<timestamp>/.
-// Env: IOS_SIM_DEVICE (simulator name), E2E_PORT (default 3100), E2E_DB_PORT (default 5434).
 import { mkdirSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { journeys } from './flows'
@@ -27,8 +16,6 @@ const BASE_URL = `http://localhost:${PORT}`
 
 const args = process.argv.slice(2)
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null
-// The Capacitor wrapper is disabled by default (scripts/ios-wrapper.ts): then only mobile Safari
-// runs here; the native app has its own suite (npm run test:ios-native).
 const surfaces = (only ? [only] : wrapperDisabled() ? ['safari'] : ['app', 'safari']) as ('app' | 'safari')[]
 if (surfaces.some((s) => s !== 'app' && s !== 'safari')) throw new Error('--only takes "app" or "safari"')
 if (surfaces.includes('app') && wrapperDisabled()) throw new Error(WRAPPER_DISABLED_MESSAGE)
@@ -73,13 +60,11 @@ async function main(): Promise<number> {
   const sim = await Simulator.ready()
   log(`  simulator: ${sim.name}`)
   log(`  database: fresh PGlite on :${DB_PORT}, migrated and seeded; server: next dev on :${PORT}`)
-  // Compile the pages the journeys visit, so first visits in the simulator aren't slowed by it.
   const stack = await startStack({
     port: PORT, dbPort: DB_PORT, logDir: OUT,
     warm: ['/', '/today', '/s/x', '/b/x', '/dev/simulate?action=checkout&id=x', '/sessions/x', '/crew', '/settings/account', '/settings/family'],
   })
   cleanups.push(stack.stop)
-  // Assertions query the same in-process database directly: PGlite serves one socket connection at a time.
   const db = stack.db
 
   const inspector = await Inspector.connect(sim.inspectorSocket)

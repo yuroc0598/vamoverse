@@ -1,7 +1,6 @@
 import SwiftUI
 import VamoKit
 
-/// /settings/account: name and reminders, your player profile, and deleting the account.
 struct AccountScreen: View {
     let account: Account
     @Environment(SessionStore.self) private var session
@@ -72,7 +71,6 @@ private struct AccountSection: View {
                 }
             }
             .onChange(of: push) { _, on in
-                // Turning push on asks iOS for permission if the app hasn't asked yet.
                 if on && pushCenter.status == .notDetermined { Task { await pushCenter.requestPermission() } }
             }
             .accessibilityIdentifier("account.notifyPush")
@@ -102,7 +100,6 @@ private struct AccountSection: View {
     }
 }
 
-/// Deleting needs "DELETE" typed, as on the web. The server refuses while sessions or bookings are open.
 private struct DeleteAccountSection: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -133,7 +130,6 @@ private struct DeleteAccountSection: View {
     }
 }
 
-/// /settings/business: become a provider, or edit the business, courts, and safety check.
 struct BusinessScreen: View {
     let account: Account
     let welcome: Bool
@@ -142,7 +138,9 @@ struct BusinessScreen: View {
     var body: some View {
         Group {
             if account.isProvider {
-                Loaded(load: { () async throws(APIError) in (try await session.api.run(.providerSettings), try await session.api.run(.courtsList)) }) { data, reload in
+                Loaded(load: { () async throws(APIError) in
+                    (try await session.api.run(.providerSettings), try await session.api.run(.courtsList), try await session.api.run(.certificationsList))
+                }) { data, reload in
                     Form {
                         if welcome {
                             Text("Welcome! Set your rates and cancellation policy once, then connect payouts to take payments.").foregroundStyle(.green)
@@ -158,6 +156,7 @@ struct BusinessScreen: View {
                         }
                         BusinessForm(settings: data.0, reload: reload)
                         CourtsSection(courts: data.1, reload: reload)
+                        CertificationsSection(certifications: data.2, reload: reload)
                         SafetySection(status: data.0.safetyStatus, reload: reload)
                     }
                     .refreshable { await reload() }
@@ -209,6 +208,7 @@ private struct BusinessForm: View {
     @Environment(Toasts.self) private var toasts
     @State private var form: ProviderUpdateInput?
     @State private var saving = false
+    @State private var fieldError: FieldError?
     @State private var rates: [String: String] = [:]
 
     private static let windows = [0, 12, 24, 48, 72]
@@ -262,10 +262,15 @@ private struct BusinessForm: View {
     }
 
     private func rate(_ label: String, _ kind: String) -> some View {
-        LabeledContent(label) {
-            TextField("$", text: Binding { rates[kind] ?? "" } set: { rates[kind] = $0 }).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+        VStack(alignment: .leading, spacing: 4) {
+            LabeledContent(label) {
+                TextField("$", text: Binding { rates[kind] ?? "" } set: { rates[kind] = $0 }).keyboardType(.decimalPad).multilineTextAlignment(.trailing).selectAllOnFocus(rates[kind] ?? "")
+            }
+            FieldErrorText(error: fieldError, field: Self.rateField[kind] ?? kind)
         }
     }
+
+    private static let rateField = ["private": "ratePrivateCents", "semi_private": "rateSemiPrivateCents", "group": "rateGroupCents", "hitting": "rateHittingCents"]
 
     private func fill() {
         form = ProviderUpdateInput(settings)
@@ -284,9 +289,10 @@ private struct BusinessForm: View {
         input.ratePrivateCents = cents("private"); input.rateSemiPrivateCents = cents("semi_private")
         input.rateGroupCents = cents("group"); input.rateHittingCents = cents("hitting")
         saving = true
+        fieldError = nil
         Task {
             defer { saving = false }
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.providerUpdate, input) }) != nil {
+            if await perform(session, toasts, onError: { fieldError = FieldError($0) }, { () async throws(APIError) in try await session.api.run(.providerUpdate, input) }) != nil {
                 toasts.success("Saved")
                 await reload()
             }
@@ -394,7 +400,6 @@ private struct SafetySection: View {
     }
 }
 
-/// /settings/payments: card on file (read-only) and receipts.
 struct PaymentsScreen: View {
     @Environment(SessionStore.self) private var session
 
@@ -409,7 +414,7 @@ struct PaymentsScreen: View {
                 } footer: {
                     Text("Used for sessions charged after they happen and for any fees, per each coach’s policy.")
                 }
-                Section("Receipts") { PaymentRows(payments: data.payments, timeZone: defaultTimeZone) { $0.providerName ?? "" } }
+                Section("Receipts") { PaymentRows(payments: data.payments, timeZone: defaultTimeZone, side: .player) { $0.providerName ?? "" } }
             }
             .refreshable { await reload() }
         }
@@ -417,7 +422,6 @@ struct PaymentsScreen: View {
     }
 }
 
-/// /settings/payouts: Stripe Connect (hosted), the plan (read-only in the app), and packages.
 struct PayoutsScreen: View {
     let returned: Bool
     @Environment(SessionStore.self) private var session
@@ -444,7 +448,7 @@ struct PayoutsScreen: View {
                 } header: {
                     Text("Payouts")
                 } footer: {
-                    Text("Card payments go straight to your bank through Stripe. Processing fees are deducted by Stripe.")
+                    Text("Card payments go straight to your bank through Stripe. Players pay the card processing fee on top of your price.")
                 }
                 Section {
                     ForEach([("free", data.plan.plans.free), ("pro", data.plan.plans.pro)], id: \.0) { id, plan in
@@ -457,19 +461,17 @@ struct PayoutsScreen: View {
                         }
                     }
                 } header: {
-                    // Read-only: no purchase or link-out in the app until the [USER] decision (Apple may require In-App Purchase).
                     Text("Plan")
                 }
                 PackagesSection(packages: data.packages, canSell: data.settings.chargesEnabled, reload: reload)
             }
             .refreshable { await reload() }
-            .hostedPage($onboarding) { Task { _ = try? await session.api.run(.payoutsRefresh); await reload() } }
+            .checkoutSession($onboarding) { _ in Task { _ = try? await session.api.run(.payoutsRefresh); await reload() } }
         }
         .navigationTitle("Payouts & plan")
     }
 
     private func load() async throws(APIError) -> Data {
-        // Returning from Stripe (or a payouts link): ask Stripe for the latest status first.
         if returned { _ = try? await session.api.run(.payoutsRefresh) }
         return Data(settings: try await session.api.run(.providerSettings), plan: try await session.api.run(.planGet), packages: try await session.api.run(.packagesList))
     }
@@ -495,6 +497,7 @@ private struct PackagesSection: View {
     @State private var validDays: Int? = 180
     @State private var kinds: Set<String> = ["private"]
     @State private var saving = false
+    @State private var fieldError: FieldError?
 
     var body: some View {
         Section {
@@ -509,7 +512,8 @@ private struct PackagesSection: View {
             if !canSell { Text("Connect payouts to sell packages.").font(.subheadline).foregroundStyle(.secondary) }
             FormField("Name", text: $name, prompt: "10 private lessons")
             Stepper("Credits: \(credits)", value: $credits, in: 1...100)
-            LabeledContent("Price") { TextField("$", text: $price).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+            LabeledContent("Price") { TextField("$", text: $price).keyboardType(.decimalPad).multilineTextAlignment(.trailing).selectAllOnFocus(price) }
+            FieldErrorText(error: fieldError, field: "priceCents")
             Picker("Expires", selection: $validDays) {
                 Text("After 3 months").tag(Optional(90))
                 Text("After 6 months").tag(Optional(180))
@@ -539,9 +543,10 @@ private struct PackagesSection: View {
         let cents = Double(price.replacingOccurrences(of: "$", with: "").trimmingCharacters(in: .whitespaces)).map { Int(($0 * 100).rounded()) } ?? 0
         let input = PackageInput(name: name, credits: credits, priceCents: cents, validDays: validDays, kinds: ["private", "semi_private", "group", "hitting"].filter(kinds.contains))
         saving = true
+        fieldError = nil
         Task {
             defer { saving = false }
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.packagesSave, input) }) != nil {
+            if await perform(session, toasts, onError: { fieldError = FieldError($0) }, { () async throws(APIError) in try await session.api.run(.packagesSave, input) }) != nil {
                 toasts.success("Package saved")
                 name = ""; credits = 10; price = ""; validDays = 180; kinds = ["private"]
                 await reload()

@@ -5,12 +5,12 @@ import { tx } from '../../db'
 import { fail } from '../../errors'
 import { hasBookedOverlap, lockSession, notifySessionMoved, promoteWaitlist } from '../bookings/engine'
 import { requirePublicProvider } from '../providers/profile'
+import { eventCards } from '../events/lists'
 import { archiveOffering, createOffering, listOfferings, offeringInput, offeringUpdateInput, requireOwnOffering, updateOffering } from './offerings'
-import { listProviderSessions, listPublicSessions, requireOwnSession, sessionUpdateInput, updateSession } from './sessions'
+import { listProviderSessions, listPublicSessions, managedSession, sessionUpdateInput, updateSession } from './sessions'
 
 const DAY_MS = 86_400_000
 
-/** Either explicit ISO bounds, or a relative window: `days` starting `offsetDays` from now. */
 const range = z.object({
   from: z.iso.datetime({ offset: true }).optional(),
   to: z.iso.datetime({ offset: true }).optional(),
@@ -18,7 +18,7 @@ const range = z.object({
   offsetDays: z.number().int().min(-62).max(365).default(0),
 }).transform(({ from, to, days, offsetDays }) => {
   if (from && to) return { from: new Date(from), to: new Date(to) }
-  const start = new Date(Date.now() - 2 * 3_600_000 + offsetDays * DAY_MS) // include sessions that just started
+  const start = new Date(Date.now() - 2 * 3_600_000 + offsetDays * DAY_MS)
   return { from: start, to: new Date(start.getTime() + days * DAY_MS) }
 }).refine((r) => r.to > r.from && r.to.getTime() - r.from.getTime() <= 62 * DAY_MS, 'Range must be 1–62 days')
 
@@ -39,7 +39,6 @@ export const scheduleCommands = {
     run: async ({ actor, db }, input) => {
       const result = await updateOffering(db, actor.providerId, input)
       if (input.capacity !== undefined) {
-        // More room: offer the new seats to anyone waiting.
         const waiting = await db.query<{ id: string }>(
           `SELECT DISTINCT s.id FROM sessions s JOIN bookings b ON b.session_id = s.id AND b.status = 'waitlisted'
            WHERE s.offering_id = $1 AND s.starts_at > now() AND s.status = 'scheduled'`, [input.offeringId])
@@ -82,11 +81,11 @@ export const scheduleCommands = {
   }),
 
   'sessions.get': command({
-    summary: 'Get one of your sessions.',
+    summary: 'Get one of your sessions, with what you can still do: change (until it starts), cancel (until it ends), rain out the day (until it starts, or while later sessions remain that day).',
     access: 'provider',
     mutates: false,
     input: z.object({ sessionId: z.string() }),
-    run: ({ actor, db }, { sessionId }) => requireOwnSession(db, actor.providerId, sessionId),
+    run: ({ actor, db }, { sessionId }) => managedSession(db, actor.providerId, sessionId),
   }),
 
   'sessions.update': command({
@@ -95,7 +94,7 @@ export const scheduleCommands = {
     mutates: true,
     input: sessionUpdateInput,
     run: ({ actor }, input) => tx(async (t) => {
-      await lockSession(t, input.sessionId) // capacity checks must see concurrent bookings
+      await lockSession(t, input.sessionId)
       const result = await updateSession(t, actor.providerId, input)
       if (result.moved && result.session.seatsTaken > 0
         && await hasBookedOverlap(t, actor.providerId, result.session.startsAt, result.session.endsAt, result.session.id)) {
@@ -114,7 +113,7 @@ export const scheduleCommands = {
     input: z.object({ slug: profileSlug }),
     run: async ({ db }, { slug }) => {
       const provider = await requirePublicProvider(db, slug)
-      return { provider, sessions: await listPublicSessions(db, provider.id) }
+      return { provider, sessions: await listPublicSessions(db, provider.id), events: await eventCards(db, provider.id) }
     },
   }),
 }

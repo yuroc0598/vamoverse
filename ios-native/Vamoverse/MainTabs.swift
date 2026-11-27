@@ -1,9 +1,6 @@
 import SwiftUI
 import VamoKit
 
-/// The web's bottom bar (src/components/layout/AppShell.tsx): providers get Today · Schedule ·
-/// Crew · Money, with Messages, Notifications, and Settings in the top bar; players and parents get
-/// Home · Find · Messages · Profile, with Notifications in the top bar.
 struct MainTabs: View {
     let account: Account
     @Environment(Navigator.self) private var navigator
@@ -37,7 +34,6 @@ struct MainTabs: View {
         }
     }
 
-    /// Links waiting for the tabs: from onboarding, or the Debug `-VamoOpenLink` launch argument.
     private func openPendingLinks() {
         if let link = navigator.pending {
             navigator.pending = nil
@@ -58,7 +54,6 @@ struct MainTabs: View {
     }
 }
 
-/// Top-bar buttons, as on the web's mobile header.
 struct TopBar: ToolbarContent {
     let account: Account
     @Environment(SessionStore.self) private var session
@@ -90,7 +85,6 @@ struct TopBar: ToolbarContent {
     }
 }
 
-/// The web's /settings, with its section names (settings-nav.tsx). "Payouts & plan" is for providers.
 struct SettingsScreen: View {
     let account: Account
     @Environment(SessionStore.self) private var session
@@ -108,7 +102,10 @@ struct SettingsScreen: View {
                 row("Family", icon: "figure.and.child.holdinghands", link: .family(welcome: false))
                 row("Coaching & hitting", icon: "tennis.racket", link: .business(welcome: false))
                 if account.isProvider { row("Payouts & plan", icon: "banknote", link: .payouts(returned: false)) }
+                if account.isProvider { row("Getting paid", icon: "qrcode", link: .gettingPaid) }
                 row("Payments", icon: "creditcard", link: .payments)
+                row("Hosting", icon: "flag.2.crossed", link: .hosting)
+                row("Calendar sync", icon: "calendar", link: .calendar)
             }
             Section {
                 Link("Terms", destination: session.api.baseURL.appending(path: "terms"))

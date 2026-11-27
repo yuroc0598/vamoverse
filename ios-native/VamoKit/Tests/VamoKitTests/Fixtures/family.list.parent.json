@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "id": "ply_75b22295af794c74867c84a0891d0d0f",
-      "userId": "usr_4de899ac58384fc69c055508b0a9cd18",
+      "id": "ply_b26241ab3f0f407887695b446f5b4bba",
+      "userId": "usr_1ad3421c53f64de8bb44cc38aef5dc74",
       "guardianUserId": null,
       "displayName": "Dave Kim",
       "birthDate": null,
@@ -11,12 +11,15 @@
       "utrDoubles": null,
       "ntrp": null,
       "wtn": null,
-      "utrProfileId": null
+      "utrProfileId": null,
+      "tier": null,
+      "ratings": [],
+      "needsRatingOrTier": true
     },
     {
-      "id": "ply_a3e40dda3c4d4b749b2501a6846a53a9",
+      "id": "ply_2f6cb3ede11942e6a3de3fe929861eec",
       "userId": null,
-      "guardianUserId": "usr_4de899ac58384fc69c055508b0a9cd18",
+      "guardianUserId": "usr_1ad3421c53f64de8bb44cc38aef5dc74",
       "displayName": "Leo Kim",
       "birthDate": "2014-04-02",
       "gender": "male",
@@ -24,7 +27,42 @@
       "utrDoubles": null,
       "ntrp": null,
       "wtn": null,
-      "utrProfileId": null
+      "utrProfileId": null,
+      "tier": "green_ball",
+      "ratings": [],
+      "needsRatingOrTier": false
+    },
+    {
+      "id": "ply_8ee1b14a94ea4b4ebabc3f9e82ef10f4",
+      "userId": null,
+      "guardianUserId": "usr_1ad3421c53f64de8bb44cc38aef5dc74",
+      "displayName": "Mia Kim",
+      "birthDate": "2018-09-14",
+      "gender": "female",
+      "utrSingles": null,
+      "utrDoubles": null,
+      "ntrp": null,
+      "wtn": null,
+      "utrProfileId": null,
+      "tier": "orange_ball",
+      "ratings": [],
+      "needsRatingOrTier": false
+    },
+    {
+      "id": "ply_0ebbe00d4024466facb6c3c9b1ff7f02",
+      "userId": null,
+      "guardianUserId": "usr_1ad3421c53f64de8bb44cc38aef5dc74",
+      "displayName": "Noah Kim",
+      "birthDate": "2016-01-20",
+      "gender": "male",
+      "utrSingles": null,
+      "utrDoubles": null,
+      "ntrp": null,
+      "wtn": null,
+      "utrProfileId": null,
+      "tier": null,
+      "ratings": [],
+      "needsRatingOrTier": true
     }
   ]
 }

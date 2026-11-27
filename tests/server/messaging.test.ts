@@ -29,14 +29,13 @@ describe('messaging', () => {
     await verifySafety(coach)
     const { sessionIds: [sessionId] } = await makeSeries(coach, { audience: 'juniors' })
     const dave = await makeUser('Dave')
-    const leo = await as(dave)('family.addJunior', { displayName: 'Leo', birthDate: '2015-02-02', signatureName: 'Dave', consent: true })
+    const leo = await as(dave)('family.addJunior', { displayName: 'Leo', birthDate: '2015-02-02', signatureName: 'Dave', consent: true, level: { tier: 'green_ball' } })
     await as(dave)('bookings.create', { sessionId, playerId: leo.id })
     const { threadId } = await as(coach)('messages.start', { playerId: leo.id })
     expect((await db.query<{ user_id: string }>(`SELECT user_id FROM conversation_members WHERE conversation_id = $1 ORDER BY user_id`, [threadId])).map((r) => r.user_id).sort())
       .toEqual([coach.userId, dave.userId].sort())
     await as(coach)('messages.send', { threadId, body: 'Leo did great today' })
     expect((await as(dave)('messages.read', { threadId })).thread.title).toBe('Coach Alex')
-    // Starting again reuses the same thread, from either side.
     expect((await as(dave)('messages.start', { providerId: coach.providerId })).threadId).toBe(threadId)
   })
 

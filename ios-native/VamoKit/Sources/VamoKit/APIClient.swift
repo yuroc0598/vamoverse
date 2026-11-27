@@ -1,18 +1,11 @@
 import Foundation
 
-/// The one way the app talks to the server: `POST /api/commands/<name>`, the same endpoint and
-/// rules as the web. The bearer token is the only credential: the URLSession is ephemeral with
-/// no cookie storage, so nothing from a sign-in response can compete with it.
 public final class APIClient: Sendable {
     public let baseURL: URL
     private let session: URLSession
     private let token: @Sendable () async -> String?
     private let refresh: (@Sendable () async -> String?)?
 
-    /// - Parameters:
-    ///   - token: the current bearer token, read before every request (nil when signed out).
-    ///   - refresh: gets a new token after a 401 (Supabase refresh); the request is retried once
-    ///     with it. nil (dev sign-in) means a 401 is final.
     public init(baseURL: URL, session: URLSession = APIClient.makeSession(), token: @escaping @Sendable () async -> String?,
                 refresh: (@Sendable () async -> String?)? = nil) {
         self.baseURL = baseURL
@@ -38,7 +31,6 @@ public final class APIClient: Sendable {
         do {
             return try await post(path: "api/commands/\(command.name)", body: body, label: command.name, bearer: bearer)
         } catch where error.isUnauthorized && bearer != nil {
-            // The access token expired (or was revoked): refresh once and retry with the new one.
             guard let refresh, let fresh = await refresh(), fresh != bearer else { throw error }
             return try await post(path: "api/commands/\(command.name)", body: body, label: command.name, bearer: fresh)
         }
@@ -48,12 +40,11 @@ public final class APIClient: Sendable {
         try await run(command, NoInput())
     }
 
-    /// Development sign-in (`/api/auth/dev`, dev servers only): returns the bearer token for `email`.
-    public func devSignIn(email: String) async throws(APIError) -> String {
-        struct Body: Encodable { let email: String }
+    public func devSignIn(email: String, verify: Bool? = nil) async throws(APIError) -> String {
+        struct Body: Encodable { let email: String; let verify: Bool? }
         struct Result: Decodable { let token: String }
         let body: Data
-        do { body = try VamoJSON.encoder().encode(Body(email: email)) } catch { throw .decoding("auth.dev", error, status: 0) }
+        do { body = try VamoJSON.encoder().encode(Body(email: email, verify: verify)) } catch { throw .decoding("auth.dev", error, status: 0) }
         let result: Result = try await post(path: "api/auth/dev", body: body, label: "auth.dev", bearer: nil)
         return result.token
     }
@@ -85,7 +76,6 @@ public final class APIClient: Sendable {
         return try Self.decode(data, status: (response as? HTTPURLResponse)?.statusCode ?? 0, label: label)
     }
 
-    /// A response body → the command's output, or the server's error (`{ error: { code, message } }`).
     static func decode<T: Decodable>(_ data: Data, status: Int, label: String) throws(APIError) -> T {
         let decoder = VamoJSON.decoder()
         guard (200..<300).contains(status) else {

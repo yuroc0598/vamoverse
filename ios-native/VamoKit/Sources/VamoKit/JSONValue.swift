@@ -1,4 +1,3 @@
-/// Any JSON value, for fields the app passes through without a model (error `details`).
 public enum JSONValue: Codable, Sendable, Equatable {
     case null
     case bool(Bool)

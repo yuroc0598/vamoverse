@@ -1,6 +1,3 @@
-// Starts what's missing of the local dev setup (database on :5433, `next dev` on :3000), for the
-// one-command simulator scripts (ios:sim, ios:sim:native). Processes it starts keep running until
-// Ctrl-C; ones that were already running are left alone.
 import { spawn, type ChildProcess } from 'node:child_process'
 import net from 'node:net'
 import { resolve } from 'node:path'
@@ -12,7 +9,6 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 const children: ChildProcess[] = []
 
-/** True when this script started a server that's still running (keep the process alive). */
 export const startedAnything = () => children.length > 0
 
 export function stopStarted(): void {
@@ -31,7 +27,6 @@ function listening(port: number): Promise<boolean> {
 
 const serverUp = () => fetch(`${DEV_SERVER_URL}/login`).then((r) => r.ok, () => false)
 
-/** Starts a long-running npm script, prefixing its output; resolves once `ready` matches. */
 function start(label: string, script: string, ready: RegExp): Promise<void> {
   return new Promise((done, fail) => {
     const child = spawn('npm', ['run', '--silent', script], { cwd: ROOT, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -57,16 +52,14 @@ function runOnce(script: string): Promise<void> {
   })
 }
 
-/** Ensures the dev database (seeded the first time) and dev server are up. */
 export async function ensureDevServer(): Promise<void> {
   if (await listening(DB_PORT)) {
     console.log(`✓ dev database already running on :${DB_PORT}`)
-    // It may have started before newer migrations existed (db:dev applies them only at startup).
     await runOnce('db:migrate')
   } else {
     console.log(`▶ starting the dev database on :${DB_PORT}`)
     await start('db', 'db:dev', /Dev database ready/)
-    await runOnce('db:seed') // skips if the database already has data
+    await runOnce('db:seed')
   }
 
   if (await serverUp()) {

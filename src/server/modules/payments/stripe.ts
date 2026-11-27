@@ -1,7 +1,5 @@
-// Stripe Connect (Express) + Billing. Charges are destination charges settled on the
-// provider's account (`on_behalf_of`), with the platform fee taken as an application fee.
 import Stripe from 'stripe'
-import { appUrl } from '../../config'
+import { returnUrl } from '../../return-url'
 import type { CardDetails, CheckoutRequest, ChargeResult, OffSessionCharge, Processor, ProcessorEvent } from './processor'
 
 function required(name: string): string {
@@ -40,7 +38,7 @@ export class StripeProcessor implements Processor {
   async onboardingLink(accountId: string) {
     const link = await this.stripe.accountLinks.create({
       account: accountId, type: 'account_onboarding',
-      refresh_url: `${appUrl()}/settings/payouts?refresh=1`, return_url: `${appUrl()}/settings/payouts?returned=1`,
+      refresh_url: returnUrl('/settings/payouts?refresh=1', 'done'), return_url: returnUrl('/settings/payouts?returned=1', 'done'),
     })
     return link.url
   }
@@ -62,9 +60,12 @@ export class StripeProcessor implements Processor {
       }, { idempotencyKey: `checkout:${req.paymentId}` })
       : await this.stripe.checkout.sessions.create({
         ...common, mode: 'payment',
-        line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: req.amountCents, product_data: { name: req.description } } }],
+        line_items: [
+          { quantity: 1, price_data: { currency: 'usd', unit_amount: req.amountCents, product_data: { name: req.description } } },
+          ...(req.processingFeeCents ? [{ quantity: 1, price_data: { currency: 'usd', unit_amount: req.processingFeeCents, product_data: { name: 'Processing fee' } } }] : []),
+        ],
         payment_intent_data: {
-          application_fee_amount: req.platformFeeCents || undefined,
+          application_fee_amount: req.platformFeeCents + req.processingFeeCents || undefined,
           on_behalf_of: req.destinationAccountId,
           transfer_data: { destination: req.destinationAccountId },
           setup_future_usage: 'off_session',
@@ -78,9 +79,9 @@ export class StripeProcessor implements Processor {
   async chargeOffSession(req: OffSessionCharge): Promise<ChargeResult> {
     try {
       const intent = await this.stripe.paymentIntents.create({
-        amount: req.amountCents, currency: 'usd', customer: req.customerId, payment_method: req.paymentMethodId,
-        off_session: true, confirm: true, description: req.description,
-        application_fee_amount: req.platformFeeCents || undefined,
+        amount: req.amountCents + req.processingFeeCents, currency: 'usd', customer: req.customerId, payment_method: req.paymentMethodId,
+        off_session: true, confirm: true, description: req.processingFeeCents ? `${req.description} (includes a processing fee)` : req.description,
+        application_fee_amount: req.platformFeeCents + req.processingFeeCents || undefined,
         on_behalf_of: req.destinationAccountId, transfer_data: { destination: req.destinationAccountId },
         metadata: { payment_id: req.paymentId },
       }, { idempotencyKey: `charge:${req.paymentId}` })
@@ -95,10 +96,30 @@ export class StripeProcessor implements Processor {
     }
   }
 
-  async refund(paymentIntentId: string, amountCents: number, idempotencyKey: string) {
-    await this.stripe.refunds.create(
-      { payment_intent: paymentIntentId, amount: amountCents, reverse_transfer: true, refund_application_fee: true },
-      { idempotencyKey })
+  private async chargeOf(paymentIntentId: string): Promise<Stripe.Charge> {
+    const intent = await this.stripe.paymentIntents.retrieve(paymentIntentId, { expand: ['latest_charge'] })
+    const charge = typeof intent.latest_charge === 'string' ? await this.stripe.charges.retrieve(intent.latest_charge) : intent.latest_charge
+    if (!charge) throw new Error(`No charge for ${paymentIntentId}`)
+    return charge
+  }
+
+  async refund(paymentIntentId: string, refundedTotalCents: number, paymentId: string) {
+    const charge = await this.chargeOf(paymentIntentId)
+    const remaining = Math.min(refundedTotalCents, charge.amount) - charge.amount_refunded
+    if (remaining > 0) {
+      await this.stripe.refunds.create({ payment_intent: paymentIntentId, amount: remaining }, { idempotencyKey: `refund:${paymentId}:from:${charge.amount_refunded}` })
+    }
+  }
+
+  async reverseTransfer(paymentIntentId: string, reversedTotalCents: number, paymentId: string) {
+    const charge = await this.chargeOf(paymentIntentId)
+    const transferId = typeof charge.transfer === 'string' ? charge.transfer : charge.transfer?.id
+    if (!transferId) throw new Error(`No transfer to reverse for ${paymentIntentId}`)
+    const transfer = await this.stripe.transfers.retrieve(transferId)
+    const remaining = Math.min(reversedTotalCents, transfer.amount) - transfer.amount_reversed
+    if (remaining > 0) {
+      await this.stripe.transfers.createReversal(transferId, { amount: remaining }, { idempotencyKey: `reverse:${paymentId}:from:${transfer.amount_reversed}` })
+    }
   }
 
   async subscriptionCheckout(req: { providerId: string; customerId: string }) {
@@ -106,14 +127,14 @@ export class StripeProcessor implements Processor {
       mode: 'subscription', customer: req.customerId,
       line_items: [{ price: required('STRIPE_PRO_PRICE_ID'), quantity: 1 }],
       subscription_data: { metadata: { provider_id: req.providerId } },
-      success_url: `${appUrl()}/settings/payouts?subscribed=1`, cancel_url: `${appUrl()}/settings/payouts`,
+      success_url: returnUrl('/settings/payouts?subscribed=1', 'paid'), cancel_url: returnUrl('/settings/payouts', 'cancelled'),
     })
     if (!session.url) throw new Error('Stripe did not return a checkout URL')
     return session.url
   }
 
   async billingPortal(customerId: string) {
-    const session = await this.stripe.billingPortal.sessions.create({ customer: customerId, return_url: `${appUrl()}/settings/payouts` })
+    const session = await this.stripe.billingPortal.sessions.create({ customer: customerId, return_url: returnUrl('/settings/payouts', 'done') })
     return session.url
   }
 

@@ -1,5 +1,3 @@
-// Universal links for the native iOS app. Served only when APPLE_TEAM_ID is set: without it
-// there is no valid app ID, and a 404 is better than a file that names the wrong app.
 import { NextResponse } from 'next/server'
 import { appleTeamId } from '@/server/config'
 import { appSiteAssociation } from '@/server/universal-links'

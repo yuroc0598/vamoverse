@@ -1,15 +1,13 @@
-// Payment records and processor calls. No booking/package knowledge here; settlement.ts
-// applies outcomes to the domain. Writes that must be atomic with a booking change take
-// the caller's transaction handle; processor calls always happen after commit.
 import { paymentsMode } from '../../config'
 import { maybeOne, tx, type Db } from '../../db'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { logger } from '@/lib/logger'
+import { processingFeeCents } from '@/lib/fees'
 import { effectivePlan, platformFeeCents, type PlanId } from './plans'
 import { getProcessor, type ChargeResult } from './processor'
 
-type PaymentPurpose = 'booking' | 'package' | 'late_cancel_fee' | 'no_show_fee' | 'card_setup'
+type PaymentPurpose = 'booking' | 'package' | 'late_cancel_fee' | 'no_show_fee' | 'card_setup' | 'event'
 
 export interface Payment {
   id: string
@@ -18,10 +16,15 @@ export interface Payment {
   purpose: PaymentPurpose
   bookingId: string | null
   packagePurchaseId: string | null
+  registrationId: string | null
   amountCents: number
+  processingFeeCents: number
+  totalCents: number
   platformFeeCents: number
   refundRequestedCents: number
   refundedCents: number
+  feeRefundRequestedCents: number
+  processingFeeRefundedCents: number
   mode: 'checkout' | 'off_session'
   paymentMethodId: string | null
   attempts: number
@@ -33,9 +36,10 @@ export interface Payment {
 }
 
 export const PAYMENT_COLUMNS = `p.id, p.provider_id AS "providerId", p.payer_user_id AS "payerUserId", p.purpose,
-  p.booking_id AS "bookingId", p.package_purchase_id AS "packagePurchaseId", p.amount_cents AS "amountCents",
+  p.booking_id AS "bookingId", p.package_purchase_id AS "packagePurchaseId", p.registration_id AS "registrationId", p.amount_cents AS "amountCents",
+  p.processing_fee_cents AS "processingFeeCents", p.amount_cents + p.processing_fee_cents AS "totalCents",
   p.platform_fee_cents AS "platformFeeCents", p.refund_requested_cents AS "refundRequestedCents",
-  p.refunded_cents AS "refundedCents", p.mode, p.payment_method_id AS "paymentMethodId", p.attempts, p.status,
+  p.refunded_cents AS "refundedCents", p.fee_refund_requested_cents AS "feeRefundRequestedCents", p.fee_refunded_cents AS "processingFeeRefundedCents", p.mode, p.payment_method_id AS "paymentMethodId", p.attempts, p.status,
   p.checkout_url AS "checkoutUrl", p.payment_intent_id AS "paymentIntentId", p.failure_message AS "failureMessage",
   p.created_at AS "createdAt"`
 
@@ -57,6 +61,7 @@ interface NewPayment {
   amountCents: number
   bookingId?: string | null
   packagePurchaseId?: string | null
+  registrationId?: string | null
 }
 
 type Plan = Awaited<ReturnType<typeof providerPlan>>
@@ -67,17 +72,13 @@ async function insertPayment(db: Db, p: NewPayment, provider: Plan, mode: 'check
   const id = newId('pay')
   await db.query(
     `INSERT INTO payments (id, provider_id, payer_user_id, purpose, booking_id, package_purchase_id, amount_cents,
-       platform_fee_cents, mode, payment_method_id, status, processor, idempotency_key)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',$11,$1)`,
+       platform_fee_cents, mode, payment_method_id, status, processor, idempotency_key, registration_id, processing_fee_cents)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',$11,$1,$12,$13)`,
     [id, p.providerId, p.payerUserId, p.purpose, p.bookingId ?? null, p.packagePurchaseId ?? null, p.amountCents,
-      platformFeeCents(provider.plan, p.amountCents), mode, paymentMethodId, paymentsMode()])
+      platformFeeCents(provider.plan, p.amountCents), mode, paymentMethodId, paymentsMode(), p.registrationId ?? null, processingFeeCents(p.amountCents)])
   return id
 }
 
-/**
- * Records a pending checkout for someone paying right now (call inside the domain
- * transaction; open it with `openCheckout` after commit). Refuses if the coach can't collect.
- */
 export async function createCheckoutPayment(db: Db, p: NewPayment): Promise<string> {
   const provider = await providerPlan(db, p.providerId)
   if (!canCollect(provider)) throw fail.paymentRequired('This coach isn’t set up to take card payments right now.')
@@ -90,12 +91,6 @@ export async function defaultPaymentMethod(db: Db, userId: string): Promise<{ id
 
 type OffSessionOutcome = { paymentId: string; deferred: boolean } | { blocked: 'no_card' }
 
-/**
- * Records a pending charge on the payer's saved card. Never throws for business reasons:
- * system flows (attendance, fees) must keep working when a card or the coach's payouts aren't ready.
- * If the coach can't collect right now the charge is `deferred`: it stays pending and is made
- * by the charge job once their payouts are active again.
- */
 export async function createOffSessionPayment(db: Db, p: NewPayment): Promise<OffSessionOutcome> {
   const card = await defaultPaymentMethod(db, p.payerUserId)
   if (!card) return { blocked: 'no_card' }
@@ -111,7 +106,6 @@ export async function saveCard(db: Db, userId: string, card: { id: string; brand
     [card.id, userId, paymentsMode(), card.brand, card.last4])
 }
 
-/** The processor customer for a user, created on first use. */
 export async function customerFor(db: Db, userId: string): Promise<string> {
   const user = await maybeOne<{ id: string; email: string | null; phone: string | null; name: string; customerId: string | null }>(db,
     `SELECT id, email, phone, display_name AS name, stripe_customer_id AS "customerId" FROM users WHERE id = $1`, [userId])
@@ -121,7 +115,6 @@ export async function customerFor(db: Db, userId: string): Promise<string> {
   return customerId
 }
 
-/** Creates the processor checkout for a pending payment and returns its URL (idempotent). */
 export async function openCheckout(db: Db, paymentId: string, opts: { description: string; successUrl: string; cancelUrl: string; expiresAt: Date }): Promise<string> {
   const payment = await getPayment(db, paymentId)
   if (!payment || payment.mode !== 'checkout') throw fail.notFound('Payment')
@@ -129,71 +122,123 @@ export async function openCheckout(db: Db, paymentId: string, opts: { descriptio
   const provider = await providerPlan(db, payment.providerId)
   const session = await (await getProcessor()).createCheckout({
     paymentId, mode: payment.purpose === 'card_setup' ? 'setup' : 'payment', customerId: await customerFor(db, payment.payerUserId),
-    description: opts.description, amountCents: payment.amountCents, platformFeeCents: payment.platformFeeCents,
+    description: opts.description, amountCents: payment.amountCents, processingFeeCents: payment.processingFeeCents, platformFeeCents: payment.platformFeeCents,
     destinationAccountId: provider.accountId!, successUrl: opts.successUrl, cancelUrl: opts.cancelUrl, expiresAt: opts.expiresAt,
   })
   await db.query(`UPDATE payments SET checkout_session_id = $2, checkout_url = $3, updated_at = now() WHERE id = $1`, [paymentId, session.id, session.url])
   return session.url
 }
 
-/** Asks for (part of) a payment back. Executed by `executeRefunds` after commit. */
-export async function requestRefund(db: Db, paymentId: string, amountCents: number): Promise<void> {
+export async function requestRefund(db: Db, paymentId: string, amountCents: number, opts: { withFee: boolean }): Promise<void> {
   if (amountCents <= 0) return
   await db.query(
-    `UPDATE payments SET refund_requested_cents = LEAST(amount_cents, refund_requested_cents + $2), updated_at = now() WHERE id = $1`,
-    [paymentId, amountCents])
+    `UPDATE payments SET refund_requested_cents = LEAST(amount_cents, refund_requested_cents + $2),
+       fee_refund_requested_cents = CASE WHEN $3::boolean AND amount_cents > 0
+         THEN LEAST(processing_fee_cents, fee_refund_requested_cents + round(processing_fee_cents::numeric * LEAST($2, amount_cents) / amount_cents)::int)
+         ELSE fee_refund_requested_cents END,
+       updated_at = now() WHERE id = $1`,
+    [paymentId, amountCents, opts.withFee])
 }
 
-/** The latest succeeded booking payment (what a cancellation refunds). */
 export async function bookingPayment(db: Db, bookingId: string): Promise<Payment | null> {
   return maybeOne<Payment>(db,
     `SELECT ${PAYMENT_COLUMNS} FROM payments p WHERE p.booking_id = $1 AND p.purpose = 'booking'
        AND p.status IN ('succeeded','partially_refunded') ORDER BY p.created_at DESC LIMIT 1`, [bookingId])
 }
 
-/** Sends requested refunds to the processor. Safe to call repeatedly (idempotency keys). */
-export async function executeRefunds(db: Db, paymentIds?: string[]): Promise<number> {
-  const due = await db.query<{ id: string; intent: string | null; requested: number; refunded: number; amount: number }>(
-    `SELECT id, payment_intent_id AS intent, refund_requested_cents AS requested, refunded_cents AS refunded, amount_cents AS amount
-     FROM payments WHERE refund_requested_cents > refunded_cents AND status IN ('succeeded','partially_refunded')
-       ${paymentIds ? 'AND id = ANY($1)' : ''} LIMIT 100`, paymentIds ? [paymentIds] : [])
-  let done = 0
-  for (const p of due) {
+const COACH_SHARE_SQL = `refund_requested_cents - CASE WHEN amount_cents > 0 THEN round(platform_fee_cents::numeric * refund_requested_cents / amount_cents)::int ELSE 0 END`
+
+interface RefundRow { id: string; intent: string | null; requested: number; refunded: number; feeRequested: number; feeRefunded: number; coachShare: number; reversed: number }
+
+const REFUND_ROW = `SELECT id, payment_intent_id AS intent, refund_requested_cents AS requested, refunded_cents AS refunded,
+  fee_refund_requested_cents AS "feeRequested", fee_refunded_cents AS "feeRefunded", ${COACH_SHARE_SQL} AS "coachShare", reversed_cents AS reversed FROM payments`
+
+async function settleRefund(t: Db, id: string): Promise<boolean> {
+  await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`payment-refund:${id}`])
+  const p = await maybeOne<RefundRow>(t, `${REFUND_ROW} WHERE id = $1`, [id])
+  if (!p) return false
+  const processor = await getProcessor()
+  let refunded = false
+  const cardTarget = p.requested + p.feeRequested
+  if (cardTarget > p.refunded + p.feeRefunded) {
     try {
-      if (p.intent) await (await getProcessor()).refund(p.intent, p.requested - p.refunded, `refund:${p.id}:${p.requested}`)
-      await db.query(
-        `UPDATE payments SET refunded_cents = $2, status = CASE WHEN $2 >= amount_cents THEN 'refunded' ELSE 'partially_refunded' END,
-           updated_at = now() WHERE id = $1 AND refunded_cents < $2`, [p.id, p.requested])
-      done++
+      if (p.intent) await processor.refund(p.intent, cardTarget, p.id)
     } catch (error) {
       logger.error('payments.refund_failed', { paymentId: p.id, error })
+      return false
+    }
+    await recordRefund(t, p.id, p.requested, p.feeRequested, 'app')
+    refunded = true
+  }
+  if (p.coachShare > p.reversed) {
+    try {
+      if (p.intent) await processor.reverseTransfer(p.intent, p.coachShare, p.id)
+      await t.query(`UPDATE payments SET reversed_cents = GREATEST(reversed_cents, $2), updated_at = now() WHERE id = $1`, [p.id, p.coachShare])
+    } catch (error) {
+      logger.error('payments.reversal_failed', { paymentId: p.id, error })
+    }
+  }
+  return refunded
+}
+
+export async function executeRefunds(db: Db, paymentIds?: string[]): Promise<number> {
+  const due = await db.query<{ id: string }>(
+    `SELECT id FROM payments WHERE (refund_requested_cents > refunded_cents OR fee_refund_requested_cents > fee_refunded_cents OR ${COACH_SHARE_SQL} > reversed_cents)
+       AND status IN ('succeeded','partially_refunded','refunded') ${paymentIds ? 'AND id = ANY($1)' : ''} LIMIT 100`, paymentIds ? [paymentIds] : [])
+  let done = 0
+  for (const { id } of due) {
+    try {
+      if (await tx((t) => settleRefund(t, id))) done++
+    } catch (error) {
+      logger.error('payments.refund_failed', { paymentId: id, error })
     }
   }
   return done
 }
 
+const platformFeeShare = (platformFee: number, amount: number, refundedCents: number) => (amount ? Math.round((platformFee * refundedCents) / amount) : 0)
+
+export async function recordRefund(t: Db, paymentId: string, priceTotal: number, feeTotal: number, source: 'app' | 'processor'): Promise<number> {
+  const row = await maybeOne<{ refunded: number; feeRefunded: number; amount: number; processingFee: number; fee: number }>(t,
+    `SELECT refunded_cents AS refunded, fee_refunded_cents AS "feeRefunded", amount_cents AS amount, processing_fee_cents AS "processingFee",
+       platform_fee_cents AS fee FROM payments WHERE id = $1 FOR UPDATE`, [paymentId])
+  if (!row) return 0
+  const total = Math.max(row.refunded, Math.min(priceTotal, row.amount))
+  const feeDone = Math.max(row.feeRefunded, Math.min(feeTotal, row.processingFee))
+  const delta = total - row.refunded
+  const feeDelta = feeDone - row.feeRefunded
+  if (delta <= 0 && feeDelta <= 0) return 0
+  await t.query(
+    `UPDATE payments SET refunded_cents = $2, refund_requested_cents = GREATEST(refund_requested_cents, $2),
+       fee_refunded_cents = $3, fee_refund_requested_cents = GREATEST(fee_refund_requested_cents, $3),
+       status = CASE WHEN $2 >= amount_cents THEN 'refunded' ELSE 'partially_refunded' END, updated_at = now() WHERE id = $1`,
+    [paymentId, total, feeDone])
+  await t.query(
+    `INSERT INTO payment_refunds (id, payment_id, amount_cents, platform_fee_refunded_cents, processing_fee_cents, source) VALUES ($1, $2, $3, $4, $5, $6)`,
+    [newId('rfd'), paymentId, delta, platformFeeShare(row.fee, row.amount, total) - platformFeeShare(row.fee, row.amount, row.refunded), feeDelta, source])
+  return delta
+}
+
+export function splitRefundedTotal(p: Pick<Payment, 'amountCents' | 'processingFeeCents' | 'refundRequestedCents' | 'feeRefundRequestedCents'>, refundedTotal: number): { price: number; fee: number } {
+  const fromApp = Math.min(refundedTotal, p.refundRequestedCents + p.feeRefundRequestedCents)
+  const appPrice = Math.min(fromApp, p.refundRequestedCents)
+  const extra = refundedTotal - fromApp
+  const extraPrice = Math.min(extra, p.amountCents - appPrice)
+  return { price: appPrice + extraPrice, fee: Math.min(p.processingFeeCents, fromApp - appPrice + extra - extraPrice) }
+}
+
 const MAX_CHARGE_ATTEMPTS = 3
 
-/**
- * Records a charge that went through after its payment was cancelled (waived, or settled
- * another way) and requests a full refund; run `executeRefunds` after commit. Returns false
- * and changes nothing unless the payment is cancelled.
- */
 export async function refundLateCharge(t: Db, paymentId: string, paymentIntentId: string | null): Promise<boolean> {
   const rows = await t.query(
-    `UPDATE payments SET status = 'succeeded', payment_intent_id = COALESCE($2, payment_intent_id), refund_requested_cents = amount_cents,
-       failure_message = NULL, updated_at = now() WHERE id = $1 AND status = 'canceled' RETURNING id`, [paymentId, paymentIntentId])
+    `UPDATE payments SET status = 'succeeded', paid_at = COALESCE(paid_at, now()), payment_intent_id = COALESCE($2, payment_intent_id),
+       refund_requested_cents = amount_cents,
+       fee_refund_requested_cents = processing_fee_cents, failure_message = NULL, updated_at = now() WHERE id = $1 AND status = 'canceled' RETURNING id`, [paymentId, paymentIntentId])
   return rows.length > 0
 }
 
-/** Applies a charge outcome to the domain, inside the same transaction as the payment update. */
 export type ChargeOutcomeHandler = (t: Db, payment: Payment, result: ChargeResult) => Promise<void>
 
-/**
- * Charges pending off-session payments. Each payment's result and its domain effect commit
- * together. Processor errors retry (the charge is idempotent per payment); after the last
- * attempt the payment fails definitively and the payer is told.
- */
 export async function chargePendingOffSession(db: Db, onOutcome: ChargeOutcomeHandler, paymentIds?: string[]): Promise<number> {
   const pending = await db.query<Payment & { accountId: string }>(
     `SELECT ${PAYMENT_COLUMNS}, pr.stripe_account_id AS "accountId" FROM payments p JOIN providers pr ON pr.id = p.provider_id
@@ -203,31 +248,29 @@ export async function chargePendingOffSession(db: Db, onOutcome: ChargeOutcomeHa
   let settled = 0
   for (const payment of pending) {
     const claimed = await db.query(`UPDATE payments SET attempts = attempts + 1 WHERE id = $1 AND status = 'pending' AND attempts = $2 RETURNING id`, [payment.id, payment.attempts])
-    if (!claimed.length) continue // another worker took it
+    if (!claimed.length) continue
     let result: ChargeResult
     try {
       result = await (await getProcessor()).chargeOffSession({
         paymentId: payment.id, customerId: await customerFor(db, payment.payerUserId), paymentMethodId: payment.paymentMethodId!,
-        description: payment.purpose.replace(/_/g, ' '), amountCents: payment.amountCents,
+        description: payment.purpose.replace(/_/g, ' '), amountCents: payment.amountCents, processingFeeCents: payment.processingFeeCents,
         platformFeeCents: payment.platformFeeCents, destinationAccountId: payment.accountId,
       })
     } catch (error) {
       logger.error('payments.charge_error', { paymentId: payment.id, attempt: payment.attempts + 1, error })
-      if (payment.attempts + 1 < MAX_CHARGE_ATTEMPTS) continue // retried by cron
-      // Out of attempts. If the processor did charge, its succeeded webhook reconciles this payment.
+      if (payment.attempts + 1 < MAX_CHARGE_ATTEMPTS) continue
       result = { ok: false, message: 'We couldn’t reach the card processor. Please check your card.' }
     }
     const refundWaived = await tx(async (t) => {
       const applied = await t.query(
-        `UPDATE payments SET status = $2, payment_intent_id = COALESCE($3, payment_intent_id), failure_message = $4, updated_at = now()
+        `UPDATE payments SET status = $2, paid_at = CASE WHEN $2 = 'succeeded' THEN now() END,
+           payment_intent_id = COALESCE($3, payment_intent_id), failure_message = $4, updated_at = now()
          WHERE id = $1 AND status = 'pending' RETURNING id`,
         [payment.id, result.ok ? 'succeeded' : 'failed', result.paymentIntentId ?? null, result.ok ? null : result.message])
       if (applied.length) {
         await onOutcome(t, payment, result)
         return false
       }
-      // No longer pending: either its success webhook got here first (nothing to do), or it was
-      // cancelled while the charge was in flight (e.g. fee waived), and the money goes back.
       return result.ok && refundLateCharge(t, payment.id, result.paymentIntentId ?? null)
     })
     if (refundWaived) await executeRefunds(db, [payment.id])

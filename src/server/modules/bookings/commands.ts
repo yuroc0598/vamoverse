@@ -1,25 +1,27 @@
 import { z } from 'zod'
+import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
+import { payOptionsFor } from '../payments/payhow'
 import { command } from '../../commands/define'
 import { maybeOne, tx, type Db } from '../../db'
 import { fail } from '../../errors'
-import { enforceRateLimit } from '../../ratelimit'
-import { optionalText, personName } from '../../schemas'
+import { optionalText } from '../../schemas'
 import { runEffects } from '../payments/settlement'
 import { requireOwnSession, requireSession, type SessionView } from '../schedule/sessions'
-import { withNewAccount, type Actor } from '../users/accounts'
-import { listFamily, requireManagedPlayer, getPlayer, type Player } from '../users/players'
+import type { Actor } from '../users/accounts'
+import { hasLevel, listFamily, requireManagedPlayer, getPlayer, type Player } from '../users/players'
 import { creditBalance } from '../packages/packages'
 import { zonedToUtc, addDays } from '@/lib/time'
 import { isClientOf, isClientUser } from '../clients/clients'
-import { bookingCheckoutUrl } from './checkout'
+import { balanceCheckoutUrl, bookingCheckoutUrl } from './checkout'
 import {
   acceptInvite, approveRequest, cancelBooking, cancelSession, declineInvite, declineRequest, lockSession, markAttendance,
   markPaidExternally, placeBooking, requireBooking, waiveFee, type Effects,
 } from './engine'
 import { bookingPath } from './links'
+import { checkEligibility } from './eligibility'
 import { bookingAccess, getBookingDetail, listMyBookings, listRoster } from './queries'
+import { bookingNotReceived, markBookingSent } from './sent'
 
-/** Runs a transaction that may record processor work, then executes that work after commit. */
 async function withEffects<T>(db: Db, fn: (t: Db) => Promise<{ result: T; effects: Effects }>): Promise<T> {
   const { result, effects } = await tx(fn)
   await runEffects(db, effects)
@@ -34,14 +36,26 @@ async function assertCanSee(db: Db, session: SessionView, actor: Actor | null): 
 
 const tokenField = z.string().max(64).nullish()
 
-/** The booking's player side (owner or signed link) — not the coach. Returns the booking. */
-async function requirePlayerSide(db: Db, actor: Actor | null, bookingId: string, token: string | null | undefined, verb: string) {
+async function requirePlayerSide(db: Db, actor: Actor, bookingId: string, token: string | null | undefined, verb: string) {
   const booking = await requireBooking(db, bookingId)
   if (await bookingAccess(db, actor, booking, token) === 'provider') throw fail.forbidden(`Only the player can ${verb}.`)
   return booking
 }
 
-/** A provider action on one of their bookings: `{ bookingId }` in, run in a transaction. */
+function familyEligibility(session: SessionView, player: Player) {
+  if (!hasLevel(player)) return { eligible: false, needsApproval: false, reason: 'rating_or_tier_missing', message: `Add a rating or level to ${player.displayName}’s profile first.` }
+  const e = checkEligibility(session, player)
+  return e.ok
+    ? { eligible: true, needsApproval: e.needsApproval, reason: null, message: e.reason ?? null }
+    : { eligible: false, needsApproval: false, reason: 'not_eligible', message: e.reason }
+}
+
+function requireLevel(player: Player): void {
+  if (!hasLevel(player)) {
+    throw fail.forbidden(`Add a rating or level to ${player.displayName}’s profile first.`, { reason: 'rating_or_tier_missing', playerId: player.id })
+  }
+}
+
 function providerBookingAction<R>(summary: string, fn: (t: Db, providerId: string, bookingId: string) => Promise<R>) {
   return command({
     summary, access: 'provider', mutates: true,
@@ -66,8 +80,8 @@ export const bookingCommands = {
         : []
       if (!mine.length && actor?.providerId !== session.providerId) await assertCanSee(db, session, actor)
       return {
-        session,
-        family: actor ? await listFamily(db, actor) : [],
+        session: { ...session, payOptions: payOptionsFor(session) },
+        family: actor ? (await listFamily(db, actor)).map((p) => ({ ...p, eligibility: familyEligibility(session, p) })) : [],
         bookings: mine,
         credits: actor && session.acceptsCredits ? await creditBalance(db, actor.userId, session.providerId, session.kind) : 0,
         isOwner: actor?.providerId === session.providerId,
@@ -77,33 +91,25 @@ export const bookingCommands = {
   }),
 
   'bookings.create': command({
-    summary: 'Book a session for yourself or a junior you manage. Uses a package credit when available; returns a checkout link when payment is needed.',
+    summary: 'Book a session for yourself or a junior you manage. `method` is one of the session’s payOptions (needed when there are several, unless a package credit pays). Card returns a checkout link when payment is needed; Venmo, Zelle and cash book right away and are paid to the coach.',
     access: 'public',
+    verifiedPhone: 'required',
     mutates: true,
     input: z.object({
       sessionId: z.string(),
       playerId: z.string().optional(),
       useCredit: z.boolean().default(true),
-      guest: z.object({ name: personName, email: z.email().nullish(), phone: z.string().trim().max(32).nullish() })
-        .refine((g) => g.email || g.phone, 'Enter an email or phone number').optional(),
+      method: z.enum(PAY_METHODS).nullish(),
     }),
-    run: async ({ actor, db, ip }, input) => {
-      const book = async (t: Db, booker: Actor, player: Player, useCredit: boolean) => {
+    run: async ({ actor, db }, input) => {
+      if (!actor) throw fail.unauthorized('Sign in to book. It takes a minute with your mobile number.', { reason: 'sign_in_required' })
+      const player = await requireManagedPlayer(db, actor, input.playerId ?? actor.playerId)
+      requireLevel(player)
+      const placed = await tx(async (t) => {
         const session = await lockSession(t, input.sessionId)
         await assertCanSee(t, session, actor)
-        return placeBooking(t, { session, player, bookedByUserId: booker.userId, useCredit })
-      }
-      let placed
-      if (actor) {
-        const player = await requireManagedPlayer(db, actor, input.playerId ?? actor.playerId)
-        placed = await tx((t) => book(t, actor, player, input.useCredit))
-      } else {
-        if (!input.guest) throw fail.unauthorized('Sign in, or enter your name and email to book as a guest.')
-        if (input.playerId) throw fail.badRequest('Sign in to book for a junior.')
-        await enforceRateLimit(db, `guest-book:${ip ?? 'unknown'}`, 20, 3600)
-        // The guest's account exists only if the booking succeeds.
-        placed = await withNewAccount(db, input.guest, async (t, guest) => book(t, guest, (await getPlayer(t, guest.playerId))!, false))
-      }
+        return placeBooking(t, { session, player, bookedByUserId: actor.userId, useCredit: input.useCredit, method: input.method })
+      })
       const checkoutUrl = placed.paymentId ? await bookingCheckoutUrl(db, placed.booking.id) : null
       return { booking: placed.booking, message: placed.message, checkoutUrl, manageUrl: bookingPath(placed.booking.id) }
     },
@@ -119,7 +125,7 @@ export const bookingCommands = {
 
   'bookings.get': command({
     summary: 'Get one booking with its session, payment state, and what cancelling would cost.',
-    access: 'public',
+    access: 'user',
     mutates: false,
     input: z.object({ bookingId: z.string(), token: tokenField }),
     run: ({ actor, db }, { bookingId, token }) => getBookingDetail(db, actor, bookingId, token),
@@ -127,7 +133,7 @@ export const bookingCommands = {
 
   'bookings.checkout': command({
     summary: 'Get the payment link that confirms a held or offered booking.',
-    access: 'public',
+    access: 'user',
     mutates: true,
     assistant: false,
     input: z.object({ bookingId: z.string(), token: tokenField }),
@@ -138,13 +144,26 @@ export const bookingCommands = {
     },
   }),
 
-  'bookings.acceptInvite': command({
-    summary: 'Accept a coach’s invitation (optionally every invite in that series). Uses a credit or saved card when available; otherwise returns a payment link.',
-    access: 'public',
+  'bookings.payBalance': command({
+    summary: 'Get the card payment link for money still owed on a booking (after the session, a failed card, or pay-outside).',
+    access: 'user',
     mutates: true,
-    input: z.object({ bookingId: z.string(), token: tokenField, allInSeries: z.boolean().default(false) }),
-    run: async ({ actor, db }, { bookingId, token, allInSeries }) => {
+    assistant: false,
+    input: z.object({ bookingId: z.string(), token: tokenField }),
+    run: async ({ actor, db }, { bookingId, token }) => {
+      await requirePlayerSide(db, actor, bookingId, token, 'pay')
+      return { checkoutUrl: await balanceCheckoutUrl(db, bookingId) }
+    },
+  }),
+
+  'bookings.acceptInvite': command({
+    summary: 'Accept a coach’s invitation (optionally every invite in that series), choosing how you’ll pay (`method`) when the session offers several. Uses a credit or saved card when available; otherwise returns a payment link.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ bookingId: z.string(), token: tokenField, allInSeries: z.boolean().default(false), method: z.enum(PAY_METHODS).nullish() }),
+    run: async ({ actor, db }, { bookingId, token, allInSeries, method }) => {
       const booking = await requirePlayerSide(db, actor, bookingId, token, 'accept')
+      if (booking.playerId) requireLevel((await getPlayer(db, booking.playerId))!)
       const ids = allInSeries
         ? (await db.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id
             WHERE b.offering_id = $1 AND b.player_id = $2 AND b.status = 'invited' ORDER BY s.starts_at`, [booking.offeringId, booking.playerId])).map((r) => r.id)
@@ -152,7 +171,7 @@ export const bookingCommands = {
       let firstCheckout: string | null = null
       let confirmed = 0
       for (const id of ids) {
-        const result = await tx((t) => acceptInvite(t, id))
+        const result = await tx((t) => acceptInvite(t, id, method))
         if (result.booking.status === 'confirmed') confirmed++
         else if (!firstCheckout && result.needsPayment) firstCheckout = id
       }
@@ -162,7 +181,7 @@ export const bookingCommands = {
 
   'bookings.cancel': command({
     summary: 'Cancel a booking. Players get refunds/credits per the cancellation policy; coaches removing a player always refund in full.',
-    access: 'public',
+    access: 'user',
     mutates: true,
     input: z.object({ bookingId: z.string(), token: tokenField, waiveFee: z.boolean().default(false) }),
     run: async ({ actor, db }, { bookingId, token, waiveFee: waive }) => {
@@ -176,7 +195,7 @@ export const bookingCommands = {
 
   'bookings.declineInvite': command({
     summary: 'Decline a coach’s invitation to a session.',
-    access: 'public',
+    access: 'user',
     mutates: true,
     input: z.object({ bookingId: z.string(), token: tokenField }),
     run: async ({ actor, db }, { bookingId, token }) => {
@@ -230,6 +249,20 @@ export const bookingCommands = {
   'bookings.waiveFee': providerBookingAction('Waive a late-cancel or no-show fee (or an unpaid balance) for a booking.', waiveFee),
 
   'bookings.markPaid': providerBookingAction('Record that a player paid you outside the app (cash, Venmo, Zelle).', markPaidExternally),
+
+  'bookings.markSent': command({
+    summary: 'Tell the coach you sent what you owe by Venmo or Zelle. Pauses automatic payment reminders until they mark it paid or say it hasn’t arrived.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ bookingId: z.string(), token: tokenField, method: z.enum(SENT_METHODS) }),
+    run: async ({ actor, db }, { bookingId, token, method }) => {
+      await requirePlayerSide(db, actor, bookingId, token, 'say it was paid')
+      await tx((t) => markBookingSent(t, bookingId, method))
+      return getBookingDetail(db, actor, bookingId, token)
+    },
+  }),
+
+  'bookings.notReceived': providerBookingAction('Tell a player their Venmo or Zelle payment hasn’t arrived yet. Payment reminders start again.', bookingNotReceived),
 
   'sessions.roster': command({
     summary: 'Who is booked, waitlisted, or requesting for one of your sessions, with payment status and contact.',

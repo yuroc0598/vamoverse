@@ -1,7 +1,6 @@
 import SwiftUI
 import VamoKit
 
-/// /s/[id]: a session's details and the book panel (s/[id]/page.tsx, book-panel.tsx).
 struct SessionScreen: View {
     let sessionId: String
     @Environment(SessionStore.self) private var session
@@ -51,7 +50,6 @@ struct SessionScreen: View {
     }
 }
 
-/// Book for yourself or a junior; pays through Stripe Checkout when needed, then opens the booking.
 private struct BookPanel: View {
     let page: SessionPage
     let reload: @MainActor () async -> Void
@@ -63,14 +61,20 @@ private struct BookPanel: View {
     @State private var pending = false
     @State private var checkout: HostedPage?
     @State private var afterCheckout: AppLink?
+    @State private var addingLevel: Player?
+    @State private var method: PayMethod?
 
     private var full: Bool { page.session.isFull }
+    private var payOptions: [PayOption] { page.session.payOptions ?? [] }
+    private var creditPays: Bool { page.credits > 0 && useCredit && !full }
+    private var chosen: PayOption? { payOptions.count == 1 ? payOptions[0] : payOptions.first { $0.method == method } }
+    private var needsChoice: Bool { !creditPays && payOptions.count > 1 && chosen == nil }
+    private var selected: Player? { page.family.first { $0.id == playerId } }
 
-    /// The web's button label (book-panel.tsx).
     private var label: String {
         if full { return "Join the waitlist" }
-        if page.session.paymentRule == "pay_now" && !(page.credits > 0 && useCredit) { return "Book and pay" }
-        if page.session.paymentRule == "pay_after" { return "Book (pay after)" }
+        if creditPays { return "Book with a credit" }
+        if chosen?.method == "card" { return chosen?.cardTiming == "at_booking" ? "Book and pay" : "Book (pay after)" }
         return "Book"
     }
 
@@ -87,20 +91,38 @@ private struct BookPanel: View {
                 }
                 .accessibilityIdentifier("book.player")
             }
+            if let player = selected, player.needsRatingOrTier == true {
+                Text(Labels.shared.levelGate("addForPlayer", ["name": player.displayName])).font(.subheadline)
+                Button("Add it") { addingLevel = player }.buttonStyle(.bordered).accessibilityIdentifier("book.addLevel")
+            } else if let message = selected?.eligibility?.message {
+                Text(message).font(.subheadline).foregroundStyle(.secondary)
+            }
             if page.credits > 0 {
                 Toggle("Use a package credit (\(page.credits) left)", isOn: $useCredit)
+            }
+            if !creditPays && payOptions.count > 1 {
+                Text("How you’ll pay").font(.subheadline.weight(.medium))
+                PayOptionPicker(options: payOptions, selection: Binding { method ?? "" } set: { method = $0 })
+            } else if !creditPays, let only = payOptions.first {
+                Text(PayText.fee(only.processingFeeCents)).font(.caption).foregroundStyle(.secondary)
             }
             Button(action: book) {
                 Text(pending ? "Booking…" : label).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(pending)
+            .disabled(pending || needsChoice)
             .accessibilityIdentifier("book.submit")
         }
         .onAppear { if playerId.isEmpty { playerId = page.family.first?.id ?? "" } }
-        .hostedPage($checkout) {
-            // Whatever happened in checkout, show the booking as the server has it now.
+        .sheet(item: $addingLevel) { player in
+            NavigationStack {
+                Form { PlayerProfileForm(player: player, showName: false) { addingLevel = nil; await reload() } }
+                    .navigationTitle(player.displayName)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { addingLevel = nil } } }
+            }
+        }
+        .checkoutSession($checkout) { _ in
             if let link = afterCheckout { navigator.open(link, isProvider: session.account?.isProvider ?? false) }
             afterCheckout = nil
             Task { await reload() }
@@ -111,8 +133,19 @@ private struct BookPanel: View {
         pending = true
         Task {
             defer { pending = false }
-            let input = CreateBookingInput(sessionId: page.session.id, playerId: playerId.isEmpty ? nil : playerId, useCredit: useCredit)
-            guard let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.bookingsCreate, input) }) else { return }
+            let input = CreateBookingInput(sessionId: page.session.id, playerId: playerId.isEmpty ? nil : playerId, useCredit: useCredit,
+                                           method: creditPays ? nil : chosen?.method)
+            let result: BookingCreated
+            do throws(APIError) {
+                result = try await session.api.run(.bookingsCreate, input)
+            } catch {
+                session.handle(error)
+                toasts.error(error)
+                if error.reason == "rating_or_tier_missing", let player = page.family.first(where: { $0.id == (error.detail("playerId") ?? playerId) }) {
+                    addingLevel = player
+                }
+                return
+            }
             let link = AppLink.parse(result.manageUrl)
             if let url = result.checkoutUrl {
                 afterCheckout = link

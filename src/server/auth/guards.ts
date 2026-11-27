@@ -1,4 +1,3 @@
-// Page-level guards for server components.
 import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { AppError } from '../errors'
@@ -10,15 +9,39 @@ async function currentPath(): Promise<string> {
   return (await headers()).get('x-pathname') || '/today'
 }
 
-export async function requireSignedIn(): Promise<Actor> {
+export async function requireSession(): Promise<Actor> {
   const actor = await currentActor()
   if (!actor) redirect(`/login?next=${encodeURIComponent(await currentPath())}`)
+  return actor
+}
+
+async function gateAccount(actor: Actor): Promise<void> {
+  if (!actor.phoneVerified || actor.askTexts) redirect(`/verify-phone?next=${encodeURIComponent(await currentPath())}`)
+}
+
+async function gateLevel(actor: Actor): Promise<void> {
+  if (actor.onboarded && actor.needsRatingOrTier) redirect(`/level?next=${encodeURIComponent(await currentPath())}`)
+}
+
+export async function requireSignedIn(): Promise<Actor> {
+  const actor = await requireSession()
+  await gateAccount(actor)
+  return actor
+}
+
+export async function currentVisitor(): Promise<Actor | null> {
+  const actor = await currentActor()
+  if (actor) {
+    await gateAccount(actor)
+    await gateLevel(actor)
+  }
   return actor
 }
 
 export async function requireOnboarded(): Promise<Actor> {
   const actor = await requireSignedIn()
   if (!actor.onboarded) redirect(`/onboarding?next=${encodeURIComponent(await currentPath())}`)
+  if (actor.needsRatingOrTier) redirect(`/level?next=${encodeURIComponent(await currentPath())}`)
   return actor
 }
 
@@ -28,7 +51,6 @@ export async function requireProviderPage(): Promise<ProviderActor> {
   return actor as ProviderActor
 }
 
-/** Resolves the value, or renders the 404 page when the command reports not_found. */
 export async function orNotFound<T>(promise: Promise<T>): Promise<T> {
   try {
     return await promise

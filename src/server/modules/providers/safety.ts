@@ -1,5 +1,3 @@
-// Safety checks for providers who want to work with juniors: the provider submits proof
-// (USTA Safe Play, or a background check plus SafeSport training) and an admin reviews it.
 import { z } from 'zod'
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'

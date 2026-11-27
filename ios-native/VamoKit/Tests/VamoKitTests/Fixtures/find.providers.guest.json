@@ -1,7 +1,8 @@
 {
   "data": [
     {
-      "id": "pro_3ffd9503ddd1452584ddf37652d9222e",
+      "tier": null,
+      "id": "pro_0a6ad2a210ed449d9b59277d016cda47",
       "slug": "sam-okafor",
       "name": "Sam Okafor",
       "headline": "Former D1 player · consistent, heavy ball",
@@ -11,13 +12,21 @@
       "ratePrivateCents": null,
       "rateHittingCents": 6000,
       "safetyVerified": false,
-      "ownNtrp": null,
-      "ownUtr": 10.5,
-      "nextOpening": "2026-11-25T15:00:00.000Z",
-      "openSessions": 12
+      "ownNtrp": 4.5,
+      "ownUtr": null,
+      "nextOpening": "2026-11-27T15:00:00.000Z",
+      "openSessions": 12,
+      "ratings": [
+        {
+          "system": "ntrp",
+          "value": 4.5,
+          "source": "self_reported"
+        }
+      ]
     },
     {
-      "id": "pro_f57b2bc8fe0c4ba095651aaaf8638352",
+      "tier": null,
+      "id": "pro_81eea6fcef68476fa78e606cdaed82cb",
       "slug": "alex-rivera",
       "name": "Alex Rivera",
       "headline": "USPTA pro · adult doubles and junior development",
@@ -27,10 +36,22 @@
       "ratePrivateCents": 9000,
       "rateHittingCents": null,
       "safetyVerified": true,
-      "ownNtrp": null,
-      "ownUtr": null,
-      "nextOpening": "2026-11-26T02:30:00.000Z",
-      "openSessions": 16
+      "ownNtrp": 5,
+      "ownUtr": 9.4,
+      "nextOpening": "2026-11-28T02:30:00.000Z",
+      "openSessions": 15,
+      "ratings": [
+        {
+          "system": "utr_singles",
+          "value": 9.4,
+          "source": "self_reported"
+        },
+        {
+          "system": "ntrp",
+          "value": 5,
+          "source": "self_reported"
+        }
+      ]
     }
   ]
 }

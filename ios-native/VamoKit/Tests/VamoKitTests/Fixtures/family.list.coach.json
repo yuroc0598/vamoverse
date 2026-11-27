@@ -1,17 +1,31 @@
 {
   "data": [
     {
-      "id": "ply_260ef996c35d420eb3f16d37073ace06",
-      "userId": "usr_1197ab99aac14b5da32b1cb73ea26714",
+      "id": "ply_aff21971874846c4a9ddf135efd6a876",
+      "userId": "usr_e422b345950648d38e6eecd25f5319a5",
       "guardianUserId": null,
       "displayName": "Alex Rivera",
       "birthDate": null,
       "gender": null,
-      "utrSingles": null,
+      "utrSingles": 9.4,
       "utrDoubles": null,
-      "ntrp": null,
+      "ntrp": 5,
       "wtn": null,
-      "utrProfileId": null
+      "utrProfileId": null,
+      "tier": null,
+      "ratings": [
+        {
+          "system": "utr_singles",
+          "value": 9.4,
+          "source": "self_reported"
+        },
+        {
+          "system": "ntrp",
+          "value": 5,
+          "source": "self_reported"
+        }
+      ],
+      "needsRatingOrTier": false
     }
   ]
 }

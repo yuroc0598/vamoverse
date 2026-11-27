@@ -2,9 +2,11 @@
   "data": {
     "displayName": "Sam Okafor",
     "email": "sam@demo.vamoverse.app",
-    "phone": null,
+    "phone": "+14155550102",
+    "phoneVerified": true,
+    "phoneVerifiedAt": "2026-11-27T01:54:00.572Z",
     "notifyEmail": true,
-    "notifySms": true,
+    "notifySms": false,
     "notifyPush": true
   }
 }

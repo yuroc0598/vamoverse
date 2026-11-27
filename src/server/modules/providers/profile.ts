@@ -1,10 +1,12 @@
-// Provider profiles (coaches and paid hitters): setup, business settings, public page.
 import { z } from 'zod'
 import { maybeOne, updateRow, type Db } from '../../db'
 import { fail, isUniqueViolation } from '../../errors'
 import { newId } from '../../ids'
-import { cents, optionalText, timeZone } from '../../schemas'
+import { optionalText, sessionPrice, timeZone } from '../../schemas'
 import type { Actor } from '../users/accounts'
+import { listPublicCertifications, type PublicCertification } from './certifications'
+import type { Tier } from '@/lib/format'
+import { playerRatings, type Rating } from '../users/players'
 
 export interface ProviderSettings {
   id: string
@@ -71,7 +73,6 @@ export async function createProvider(db: Db, actor: Actor, input: z.output<typeo
   }
   if (!actor.adultConfirmed) throw fail.forbidden('Coaches and hitters must be adults.')
   const base = slugify(actor.displayName)
-  // ON CONFLICT DO NOTHING (not catch-and-retry) so this is safe inside a caller's transaction.
   for (let attempt = 0; attempt < 20; attempt++) {
     const slug = attempt === 0 ? base : `${base}-${attempt + 1}`
     const rows = await db.query<{ id: string }>(
@@ -93,10 +94,10 @@ export const providerUpdateInput = z.object({
   bio: optionalText(2000).optional(),
   homeArea: optionalText(120).optional(),
   timezone: timeZone.optional(),
-  ratePrivateCents: cents.nullish(),
-  rateSemiPrivateCents: cents.nullish(),
-  rateGroupCents: cents.nullish(),
-  rateHittingCents: cents.nullish(),
+  ratePrivateCents: sessionPrice.nullish(),
+  rateSemiPrivateCents: sessionPrice.nullish(),
+  rateGroupCents: sessionPrice.nullish(),
+  rateHittingCents: sessionPrice.nullish(),
   cancelWindowHours: z.number().int().min(0).max(168).optional(),
   lateCancelFeePct: pct.optional(),
   noShowFeePct: pct.optional(),
@@ -142,17 +143,24 @@ export interface PublicProvider {
   noShowFeePct: number
   safetyVerified: boolean
   acceptsPayments: boolean
+  certifications: PublicCertification[]
+  ratings: Rating[]
+  tier: Tier | null
 }
 
 async function getPublicProvider(db: Db, slug: string): Promise<PublicProvider | null> {
-  return maybeOne<PublicProvider>(db,
+  const row = await maybeOne<Omit<PublicProvider, 'certifications' | 'ratings'> & Parameters<typeof playerRatings>[0]>(db,
     `SELECT pr.id, pr.slug, u.display_name AS "displayName", u.avatar_url AS "avatarUrl",
        pr.offers_coaching AS "offersCoaching", pr.offers_hitting AS "offersHitting", pr.headline, pr.bio,
        pr.home_area AS "homeArea", pr.timezone, pr.rate_private_cents AS "ratePrivateCents",
        pr.rate_hitting_cents AS "rateHittingCents", pr.cancel_window_hours AS "cancelWindowHours",
        pr.late_cancel_fee_pct AS "lateCancelFeePct", pr.no_show_fee_pct AS "noShowFeePct",
-       pr.safety_status = 'verified' AS "safetyVerified", pr.charges_enabled AS "acceptsPayments"
-     FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.slug = $1`, [slug.toLowerCase()])
+       pr.safety_status = 'verified' AS "safetyVerified", pr.charges_enabled AS "acceptsPayments",
+       pl.utr_singles AS "utrSingles", pl.utr_doubles AS "utrDoubles", pl.ntrp, pl.wtn, pl.utr_profile_id AS "utrProfileId", pl.tier
+     FROM providers pr JOIN users u ON u.id = pr.user_id LEFT JOIN players pl ON pl.user_id = pr.user_id WHERE pr.slug = $1`, [slug.toLowerCase()])
+  if (!row) return null
+  const { utrSingles, utrDoubles, ntrp, wtn, utrProfileId, ...provider } = row
+  return { ...provider, ratings: playerRatings({ utrSingles, utrDoubles, ntrp, wtn, utrProfileId }), certifications: await listPublicCertifications(db, row.id) }
 }
 
 export async function requirePublicProvider(db: Db, slug: string): Promise<PublicProvider> {

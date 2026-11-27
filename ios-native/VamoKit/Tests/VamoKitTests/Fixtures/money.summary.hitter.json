@@ -3,8 +3,10 @@
     "collectedCents": 0,
     "refundedCents": 0,
     "feesCents": 0,
+    "processingFeesCents": 0,
     "owedCents": 0,
     "owed": [],
-    "recent": []
+    "recent": [],
+    "owedEvents": []
   }
 }

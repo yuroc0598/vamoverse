@@ -1,6 +1,3 @@
-// A command is the single definition of a product action: input schema, who may run
-// it, and what it does. The HTTP endpoint and the assistant both execute commands,
-// so validation and permissions live in exactly one place.
 import type { z } from 'zod'
 import type { Db } from '../db'
 import type { Actor } from '../modules/users/accounts'
@@ -19,10 +16,10 @@ interface ContextFor<A extends Access> {
 export interface CommandDef<A extends Access = Access, S extends z.ZodType = z.ZodType, R = unknown> {
   summary: string
   access: A
-  /** Mutations need explicit confirmation when proposed by the assistant. */
   mutates: boolean
-  /** Exposed as an assistant tool. */
   assistant?: boolean
+  verifiedPhone?: 'exempt' | 'required'
+  levelGate?: 'exempt'
   input: S
   run(ctx: ContextFor<A>, input: z.output<S>): Promise<R>
 }

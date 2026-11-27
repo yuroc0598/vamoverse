@@ -1,12 +1,11 @@
 "use client"
-// Opens (or reuses) a conversation and navigates to it. Used on Crew, sessions, coach pages.
 import { useRouter } from 'next/navigation'
 import { MessageCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useCommand } from '@/lib/client/api'
 
 export function StartThreadButton({ target, label = 'Message', variant = 'outline' }: {
-  target: { playerId: string } | { offeringId: string } | { providerId: string }
+  target: { playerId: string } | { offeringId: string } | { providerId: string } | { eventId: string } | { registrationId: string }
   label?: string
   variant?: 'outline' | 'ghost' | 'default'
 }) {

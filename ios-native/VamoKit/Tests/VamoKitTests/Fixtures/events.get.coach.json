@@ -1,0 +1,195 @@
+{
+  "data": {
+    "event": {
+      "id": "evt_2c22f07d31044ddca65d991d7c591537",
+      "kind": "camp",
+      "status": "published",
+      "title": "Summer Junior Camp",
+      "description": "Five mornings of technique, footwork and match play. Bring water and a hat.",
+      "audience": "juniors",
+      "timezone": "America/Los_Angeles",
+      "courtId": "crt_4b3618f4d0e74c3098b2de6ceaeb55ba",
+      "locationName": "Central Park Tennis Center",
+      "locationAddress": "40000 Paseo Padre Pkwy, Fremont, CA",
+      "locationNote": null,
+      "methods": [
+        "card",
+        "venmo"
+      ],
+      "capacity": 12,
+      "ageMin": 8,
+      "ageMax": 14,
+      "level": {
+        "system": null,
+        "min": null,
+        "max": null,
+        "tiers": [
+          "orange_ball",
+          "green_ball",
+          "beginner",
+          "intermediate"
+        ],
+        "requireLinkedRating": false
+      },
+      "signupDeadline": null,
+      "refund": {
+        "fullRefundDaysBefore": 7,
+        "lateRefundPct": 50
+      },
+      "refundSummary": "Full refund until 7 days before the first day, then 50% back; no refunds once it starts.",
+      "listed": true,
+      "cancelReason": null,
+      "startDate": "2026-12-21",
+      "endDate": "2026-12-25"
+    },
+    "days": [
+      {
+        "id": "evd_c45fb9b7b90545bdbab71ea8229554ac",
+        "date": "2026-12-21",
+        "startsAt": "2026-12-21T17:00:00.000Z",
+        "endsAt": "2026-12-21T20:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 2
+      },
+      {
+        "id": "evd_9a16366bef494a7ca307d0291fe485e4",
+        "date": "2026-12-22",
+        "startsAt": "2026-12-22T17:00:00.000Z",
+        "endsAt": "2026-12-22T20:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 2
+      },
+      {
+        "id": "evd_e90420588dcd44139bbf305361bd4378",
+        "date": "2026-12-23",
+        "startsAt": "2026-12-23T17:00:00.000Z",
+        "endsAt": "2026-12-23T20:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 2
+      },
+      {
+        "id": "evd_2db657b180cd4bb5b85db2a5500c0907",
+        "date": "2026-12-24",
+        "startsAt": "2026-12-24T17:00:00.000Z",
+        "endsAt": "2026-12-24T20:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 1
+      },
+      {
+        "id": "evd_aa63cd50f0f543c7a54ad642bda6e9b6",
+        "date": "2026-12-25",
+        "startsAt": "2026-12-25T17:00:00.000Z",
+        "endsAt": "2026-12-25T20:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 1
+      }
+    ],
+    "options": [
+      {
+        "id": "eop_2ff4bb193f4047598d9054ce3531b516",
+        "label": "Whole week",
+        "priceCents": 42500,
+        "earlyPriceCents": 37500,
+        "earlyUntil": "2026-12-06",
+        "currentPriceCents": 37500,
+        "capacity": 12,
+        "dayIds": [
+          "evd_c45fb9b7b90545bdbab71ea8229554ac",
+          "evd_9a16366bef494a7ca307d0291fe485e4",
+          "evd_e90420588dcd44139bbf305361bd4378",
+          "evd_2db657b180cd4bb5b85db2a5500c0907",
+          "evd_aa63cd50f0f543c7a54ad642bda6e9b6"
+        ],
+        "seatsLeft": 10,
+        "waitlistCount": 0,
+        "full": false,
+        "division": null
+      },
+      {
+        "id": "eop_84c889f7b8e74141a1c5c471e7e72815",
+        "label": "Mon–Wed",
+        "priceCents": 27000,
+        "earlyPriceCents": null,
+        "earlyUntil": null,
+        "currentPriceCents": 27000,
+        "capacity": 1,
+        "dayIds": [
+          "evd_c45fb9b7b90545bdbab71ea8229554ac",
+          "evd_9a16366bef494a7ca307d0291fe485e4",
+          "evd_e90420588dcd44139bbf305361bd4378"
+        ],
+        "seatsLeft": 0,
+        "waitlistCount": 1,
+        "full": true,
+        "division": null
+      }
+    ],
+    "hosts": [
+      {
+        "hostId": "eho_4d511d447854442d99d2d7161f57d3b5",
+        "userId": "usr_e422b345950648d38e6eecd25f5319a5",
+        "name": "Alex Rivera",
+        "slug": "alex-rivera",
+        "role": "creator",
+        "status": "accepted"
+      },
+      {
+        "hostId": "eho_06616f2238de46c8a5230f2a77c3b82d",
+        "userId": "usr_888bcbf15008489e8c6294d88dbc6a16",
+        "name": "Sam Okafor",
+        "slug": "sam-okafor",
+        "role": "cohost",
+        "status": "accepted"
+      },
+      {
+        "hostId": "eho_3ec5119689cb42bd84296c6ee750788e",
+        "userId": "usr_b828637f3e5743e38c3a3388e25c5a10",
+        "name": "Maya Chen",
+        "slug": null,
+        "role": "cohost",
+        "status": "invited"
+      }
+    ],
+    "waiver": {
+      "id": "ewv_56eb5ff37e074601804772f49c9122b4",
+      "version": 1,
+      "body": "I understand tennis involves physical activity and some risk of injury. I allow my child to take part and agree to follow the coaches’ instructions.",
+      "createdAt": "2026-11-27T01:54:00.865Z"
+    },
+    "myRole": "creator",
+    "permissions": {
+      "canViewSignups": true,
+      "canEditEvent": true,
+      "canEditWaiver": true,
+      "canPublish": false,
+      "canCancel": true,
+      "canDelete": false,
+      "canManageHosts": true,
+      "canManageMoney": true,
+      "canMove": true,
+      "canWithdraw": false,
+      "canAttendance": true,
+      "canMessage": true,
+      "canExport": true,
+      "canRunDraw": false,
+      "canScore": false
+    },
+    "counts": {
+      "confirmed": 2,
+      "held": 0,
+      "waitlisted": 1,
+      "owedCents": 27000
+    },
+    "shareUrl": "http://localhost:3107/e/evt_2c22f07d31044ddca65d991d7c591537"
+  }
+}

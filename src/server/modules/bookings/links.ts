@@ -1,5 +1,3 @@
-// Signed links let someone manage a booking without signing in (guest checkout,
-// links in emails and texts). The token only grants access to that one booking.
 import { createHmac, timingSafeEqual } from 'crypto'
 import { appUrl, secret } from '../../config'
 

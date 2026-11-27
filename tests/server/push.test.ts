@@ -1,5 +1,3 @@
-// Push notifications to the native app: device registration, the dispatcher's push channel
-// (separate status, so email/SMS retries never re-push), and the APNs request itself.
 import { createServer, type Http2Server, type IncomingHttpHeaders } from 'node:http2'
 import { generateKeyPairSync, verify } from 'node:crypto'
 import type { AddressInfo } from 'node:net'
@@ -105,7 +103,7 @@ describe('push delivery', () => {
     const email = vi.spyOn(channels, 'sendEmail').mockResolvedValue()
     const maya = await makeUser('Maya')
     await as(maya)('devices.register', { token: tokenA, environment: 'sandbox' })
-    expect(await as(maya)('account.get', {})).toMatchObject({ notifyEmail: true, notifySms: true, notifyPush: true })
+    expect(await as(maya)('account.get', {})).toMatchObject({ notifyEmail: true, notifySms: false, notifyPush: true })
     await as(maya)('account.update', { notifyPush: false })
     expect(await as(maya)('account.get', {})).toMatchObject({ notifyEmail: true, notifyPush: false })
     await enqueue(db, { userId: maya.userId, kind: 'booking.confirmed', title: 'Booked', body: 'x' })
@@ -172,7 +170,6 @@ describe('push channel', () => {
       process.env.APNS_KEY_ID = 'KEY123ABCD'
       process.env.APPLE_TEAM_ID = 'TEAM123456'
       process.env.APNS_TOPIC = 'com.vamoverse.app'
-      // One-line env var form, with literal \n.
       process.env.APNS_PRIVATE_KEY = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString().replace(/\n/g, '\\n')
       delete process.env.PUSH_MODE
     })
@@ -190,7 +187,6 @@ describe('push channel', () => {
       expect(headers['apns-topic']).toBe('com.vamoverse.app')
       expect(headers['apns-push-type']).toBe('alert')
       expect(JSON.parse(body)).toEqual({ aps: { alert: { title: 'You’re booked', body: 'Tue 6pm' }, badge: 3, sound: 'default' }, link: '/b/bkg_1?t=x' })
-      // The provider token is an ES256 JWT from the .p8 key: verify it with the public key.
       const jwt = String(headers.authorization).replace(/^bearer /, '')
       const [header, claims, signature] = jwt.split('.')
       expect(JSON.parse(Buffer.from(header, 'base64url').toString())).toEqual({ alg: 'ES256', kid: 'KEY123ABCD' })
@@ -217,7 +213,7 @@ describe('push channel', () => {
       await enqueue(db, { userId: maya.userId, kind: 'message.new', title: 'Message from Alex', body: 'See you at 6', link: '/messages/cnv_1' })
       await deliverPending(db)
       expect(received).toHaveLength(2)
-      expect(connections).toBe(1) // one HTTP/2 connection reused for both devices
+      expect(connections).toBe(1)
       expect(await pushStatus()).toEqual([{ push_status: 'sent', email_status: 'sent' }])
       expect((await devices()).map((d) => d.token)).toEqual([tokenA])
     })

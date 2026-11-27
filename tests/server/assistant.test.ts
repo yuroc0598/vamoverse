@@ -10,7 +10,6 @@ import { as } from '../helpers/run'
 
 type Block = Anthropic.Beta.BetaContentBlock
 
-/** A model that replays scripted turns and records every request it receives. */
 function scripted(turns: ((req: ModelRequest) => Block[])[]) {
   const requests: ModelRequest[] = []
   setModelClient({
@@ -141,7 +140,6 @@ describe('assistant conversations', () => {
     ])
     await expect(as(coach)('assistant.send', { text: 'cancel tonight' })).rejects.toThrow('database went away')
     await as(coach)('assistant.send', { text: 'hello?' })
-    // The failed turn left nothing half-saved: no tool call without its result.
     expect(requests.at(-1)!.messages.map((m) => m.role)).toEqual(['user', 'user'])
   })
 

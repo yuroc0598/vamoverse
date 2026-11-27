@@ -1,4 +1,3 @@
-// Scheduled jobs. Vercel Cron sends GET with "Authorization: Bearer $CRON_SECRET".
 import { timingSafeEqual } from 'crypto'
 import { NextResponse, type NextRequest } from 'next/server'
 import { logger } from '@/lib/logger'

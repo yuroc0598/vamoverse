@@ -7,17 +7,22 @@
       "group": "Group clinic",
       "hitting": "Hitting session"
     },
-    "paymentRule": {
-      "free": "Free",
-      "pay_now": "Pay when booking",
-      "pay_after": "Card charged after the session",
-      "external": "Pay the coach directly"
+    "payMethod": {
+      "card": "Card",
+      "venmo": "Venmo",
+      "zelle": "Zelle",
+      "cash": "Cash"
+    },
+    "cardTiming": {
+      "at_booking": "Card when booking",
+      "after_session": "Card after the session"
     },
     "paymentPurpose": {
       "booking": "Session",
       "package": "Package",
       "late_cancel_fee": "Late-cancel fee",
-      "no_show_fee": "No-show fee"
+      "no_show_fee": "No-show fee",
+      "event": "Camp or match"
     },
     "weekday": [
       "Sun",
@@ -50,7 +55,7 @@
         "variant": "warning"
       },
       "invited": {
-        "label": "Invited",
+        "label": "Not confirmed yet",
         "variant": "warning"
       },
       "offered": {
@@ -122,9 +127,410 @@
         "value": "Pacific/Honolulu",
         "label": "Hawaii"
       }
-    ]
+    ],
+    "certificationNames": [
+      "USPTA",
+      "PTR",
+      "USTA High Performance",
+      "ITF",
+      "RSPA",
+      "Other"
+    ],
+    "certificationCopy": {
+      "sectionTitle": "Certifications",
+      "selfReported": "Self-reported",
+      "expired": "Expired",
+      "otherPlaceholder": "Certification name",
+      "reminderTitle": "A certification expires soon"
+    },
+    "moneyCopy": {
+      "cardProcessing": "Players pay the card processing fee on top of your price."
+    },
+    "moneyLines": {
+      "collected": "Collected",
+      "refunded": "Refunded",
+      "platformFees": "Platform fees",
+      "net": "Net",
+      "disputed": "Disputed",
+      "paidOutside": "Paid outside the app",
+      "sessions": "Sessions",
+      "eventDays": "Camp and match days",
+      "last30Days": "Last 30 days",
+      "downloadCsv": "Download CSV"
+    },
+    "paymentReminderCopy": {
+      "title": "Payment reminder: {title}",
+      "body": "{player} · {date} · {amount}.",
+      "payByCard": "Pay by card from the link, or pay {coach} directly.",
+      "payDirectly": "Please pay {coach} directly.",
+      "sendReminder": "Send reminder",
+      "remindedToday": "Reminded today"
+    },
+    "errorReasons": {
+      "phone_not_verified": "Verify your mobile number to continue.",
+      "invalid_phone": "Enter a valid mobile number.",
+      "phone_taken": "That number is already verified on another account. Sign in with it instead.",
+      "resend_too_soon": "Wait a few seconds before asking for another code.",
+      "sms_unavailable": "We can’t send text messages right now. Please try again later.",
+      "rate_limited": "Too many codes. Try again in an hour.",
+      "code_wrong": "That code isn’t right.",
+      "code_expired": "That code has expired. Send a new one.",
+      "too_many_attempts": "Too many wrong codes. Send a new one.",
+      "no_code": "Send a code to this number first.",
+      "identity_conflict": "This email or phone is already used by another account. Sign in with your mobile number instead.",
+      "sign_in_required": "Sign in to book. It takes a minute with your mobile number.",
+      "booking_other_account": "This booking belongs to another account. Sign in with the mobile number or email it was booked with.",
+      "rating_or_tier_missing": "Add a rating or level to this player’s profile first.",
+      "rating_or_tier_required": "A player needs a rating or a level. Add another before removing this one.",
+      "rating_required": "This needs a rating in the right range.",
+      "tier_required": "This is for players at the listed levels.",
+      "tier_juniors_only": "Red, orange and green ball are for juniors.",
+      "tier_with_rating": "A level is only for players without a rating.",
+      "level_required": "Add your rating or level to continue.",
+      "cannot_skip_level": "You’ve booked as a player before, so add your rating or level.",
+      "not_provider": "Set up your coaching profile first.",
+      "not_coach": "Only coaches can create camps and matches.",
+      "safety_required": "Events for juniors need your safety check first.",
+      "creator_only": "Only the event’s organizer can do that.",
+      "not_allowed": "That isn’t possible for this event right now.",
+      "schedule_invalid": "Check the dates and times.",
+      "schedule_empty": "That schedule has no days.",
+      "price_invalid": "Check the prices.",
+      "option_invalid": "Check the price options.",
+      "option_in_use": "People already signed up for that option.",
+      "level_invalid": "Check the level range.",
+      "age_invalid": "Check the age range.",
+      "capacity_below_taken": "More people are signed up than that.",
+      "free_locked": "An event can’t switch between free and paid once people have signed up.",
+      "day_cancelled": "That day was cancelled.",
+      "contact_required": "Enter an email or a mobile number.",
+      "already_host": "They’re already invited.",
+      "not_available": "Not available yet.",
+      "division_invalid": "Check the division settings.",
+      "division_locked": "Singles or doubles can’t change once people have signed up.",
+      "partner_invalid": "That partner link isn’t valid any more.",
+      "partner_taken": "That player already has a partner.",
+      "pair_invalid": "Those two can’t be paired.",
+      "not_paired": "This player has no partner.",
+      "draw_made": "The draw is made, so entries and pairs are set.",
+      "draw_published": "The draw is published.",
+      "unpaired_entries": "Pair everyone before making the draw.",
+      "too_few_entries": "A draw needs at least two entries.",
+      "no_draw": "Make the draw first.",
+      "seeds_invalid": "List every entry exactly once.",
+      "score_invalid": "Check the score.",
+      "match_not_ready": "Both sides have to be known first.",
+      "next_match_played": "The next match already has a result; clear that first.",
+      "nothing_owed": "Nothing is owed on this booking.",
+      "reminded_today": "You already reminded them today.",
+      "coach_cannot_take_cards": "This coach doesn’t take card payments in the app. Please pay them directly.",
+      "price_too_high": "That price looks too high.",
+      "session_started": "This session has started, so it can’t be changed.",
+      "session_ended": "This session has ended, so it can’t be cancelled.",
+      "venmo_handle_invalid": "Enter your Venmo username, like @alex-rivera.",
+      "zelle_contact_invalid": "Enter the email or mobile number your Zelle uses.",
+      "image_too_large": "This image is too large. Use a screenshot under 3 MB.",
+      "image_invalid": "We couldn’t read this image. Use a PNG or JPEG.",
+      "qr_not_found": "We couldn’t find a QR code in this image.",
+      "qr_wrong_kind": "This QR code is for the other app.",
+      "method_in_use": "Something you offer still takes this. Remove it there first.",
+      "method_required": "Choose how you’ll pay.",
+      "method_not_accepted": "That way of paying isn’t offered here.",
+      "no_payment_method": "Choose at least one way to get paid.",
+      "method_not_set_up": "Set this up in Getting paid first.",
+      "not_marked_sent": "They haven’t said they paid yet.",
+      "entries_paying": "Some entries are still paying or deciding on an offered spot.",
+      "phone_not_supported": "Only US and Canada mobile numbers are supported for now.",
+      "already_registered": "Already signed up for that option."
+    },
+    "phoneVerifyCopy": {
+      "title": "Verify your mobile number",
+      "why": "Every Vamoverse account has a verified mobile, so coaches and families know who they’re dealing with. We’ll text you a 6-digit code.",
+      "phoneLabel": "Mobile number",
+      "sendCode": "Text me a code",
+      "codeSentTo": "We texted a code to {phone}.",
+      "codeLabel": "6-digit code",
+      "confirm": "Verify",
+      "resend": "Send a new code",
+      "resendIn": "Send a new code in {seconds}s",
+      "changeNumber": "Use a different number",
+      "textsTitle": "Texts about your bookings",
+      "textsWhy": "Only for things that change your plans: cancellations, moved sessions, spots opening up, payment problems.",
+      "textsQuestion": "Can we text you about your bookings?",
+      "textsYes": "Yes, text me",
+      "textsNo": "No thanks",
+      "textsLater": "You can change this any time in Settings. You’ll still get notifications in the app and by email.",
+      "devHint": "Development: no text is sent and the code is always 000000."
+    },
+    "bookingCopy": {
+      "signInToBook": "Sign in to book. New here? It takes a minute with your mobile number.",
+      "signInButton": "Sign in to book",
+      "confirmBy": "Confirm by {when}"
+    },
+    "returnCopy": {
+      "paid": "Payment received",
+      "cancelled": "Payment cancelled",
+      "done": "All set",
+      "backToApp": "You can close this and go back to the Vamoverse app.",
+      "openApp": "Open the app"
+    },
+    "calendarCopy": {
+      "title": "Calendar sync",
+      "why": "One private link that keeps your schedule in your calendar: sessions you teach (with who’s booked), camps and matches you host, and your own and your juniors’ bookings and sign-ups.",
+      "apple": "Add to Apple Calendar",
+      "google": "Add to Google Calendar",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "reset": "Reset link",
+      "resetConfirm": "Make a new link? The old one stops working in every calendar that uses it.",
+      "googleDelay": "Google Calendar can take up to a day to show changes. Apple Calendar refreshes more often.",
+      "private": "Anyone with this link can see your schedule. Reset it if you shared it by mistake."
+    },
+    "tiers": {
+      "red_ball": "Red ball",
+      "orange_ball": "Orange ball",
+      "green_ball": "Green ball",
+      "new": "New to tennis",
+      "beginner": "Beginner",
+      "advanced_beginner": "Advanced beginner",
+      "intermediate": "Intermediate",
+      "advanced": "Advanced"
+    },
+    "ratingSystems": {
+      "utr_singles": "UTR",
+      "utr_doubles": "UTR doubles",
+      "ntrp": "NTRP",
+      "wtn": "WTN"
+    },
+    "ratingSources": {
+      "utr_profile_linked": "UTR profile linked",
+      "self_reported": "self-reported"
+    },
+    "levelGateCopy": {
+      "title": "Your level",
+      "why": "Coaches use your rating to put you in the right sessions. Add any rating you have, or pick a level if you don’t have one.",
+      "playsTennis": "I play tennis myself",
+      "noRating": "I don’t have a rating",
+      "dontPlay": "I don’t play (I coach or book for my kids)",
+      "save": "Save",
+      "addForPlayer": "Add a rating or level to {name}’s profile to book."
+    },
+    "eventKind": {
+      "camp": "Camp",
+      "match": "Match"
+    },
+    "eventStatus": {
+      "draft": "Draft",
+      "published": "Open",
+      "cancelled": "Cancelled",
+      "completed": "Finished"
+    },
+    "hostRole": {
+      "creator": "Organizer",
+      "cohost": "Co-host",
+      "invited": "Invited to co-host"
+    },
+    "ineligible": {
+      "sign_in_required": "Sign in to sign up. It takes a minute with your mobile number.",
+      "phone_not_verified": "Verify your mobile number to sign up.",
+      "not_published": "Sign-ups aren’t open yet.",
+      "deadline_passed": "Sign-ups have closed.",
+      "started": "This has already started.",
+      "cancelled": "This was cancelled.",
+      "full": "This is full and the waitlist is closed.",
+      "already_registered": "Already signed up.",
+      "audience_adults": "This is for adults.",
+      "audience_juniors": "This is for juniors.",
+      "too_young": "Below the minimum age.",
+      "too_old": "Above the maximum age.",
+      "level_below": "Below the level range.",
+      "level_above": "Above the level range.",
+      "rating_or_tier_missing": "Add a rating or level to this player’s profile first.",
+      "rating_required": "This needs a rating in the listed range.",
+      "tier_required": "This is for players at the listed levels.",
+      "tier_not_allowed": "This level isn’t one of the listed levels.",
+      "rating_not_linked": "This needs a UTR rating with a linked UTR profile.",
+      "gender": "This division is for another gender.",
+      "draw_made": "The draw is made, so entries are closed.",
+      "consent_missing": "Guardian consent is missing for this junior.",
+      "host": "You’re hosting this."
+    },
+    "findCopy": {
+      "title": "Find a coach or event",
+      "coaching": "Coaches",
+      "hitting": "Paid hitting partners",
+      "events": "Camps and matches"
+    },
+    "divisionGender": {
+      "boys": "Boys",
+      "girls": "Girls",
+      "men": "Men",
+      "women": "Women",
+      "mixed": "Mixed",
+      "open": "Open"
+    },
+    "divisionFormat": {
+      "singles": "Singles",
+      "doubles": "Doubles"
+    },
+    "drawFormat": {
+      "single_elimination": "Knockout",
+      "round_robin": "Round robin"
+    },
+    "drawStatus": {
+      "none": "No draw yet",
+      "draft": "Draft draw",
+      "published": "Draw published"
+    },
+    "matchOutcome": {
+      "completed": "Completed",
+      "retired": "Retired",
+      "walkover": "Walkover",
+      "default": "Default",
+      "bye": "Bye"
+    },
+    "matchStatus": {
+      "pending": "Time to be set",
+      "scheduled": "Scheduled",
+      "completed": "Played"
+    },
+    "drawCopy": {
+      "seedingRating": "By rating",
+      "seedingRandom": "Random",
+      "generate": "Make draw",
+      "regenerate": "Remake draw",
+      "publish": "Publish draw",
+      "unpaired": "Pair everyone before making the draw.",
+      "lookingForPartner": "Looking for a partner",
+      "partnerLinkHint": "Send this link to your partner so they can sign up with you.",
+      "nextMatch": "Next match",
+      "tbd": "To be decided",
+      "standings": "Standings"
+    },
+    "sessionCopy": {
+      "rainOut": "Rain out the whole day",
+      "cancelRestOfToday": "Cancel the rest of today",
+      "moneyOutcome": "Everyone booked gets a full refund or their package credit back."
+    },
+    "feeCopy": {
+      "processingFee": "Processing fee",
+      "feeLine": "+ {fee} processing fee",
+      "noFee": "No fee",
+      "price": "Price",
+      "total": "Total",
+      "paidByPlayers": "Processing fees paid by players",
+      "notRefunded": "The processing fee isn’t refunded."
+    },
+    "payHowCopy": {
+      "title": "Getting paid",
+      "intro": "How players can pay you outside the app. Only people paying you see these, on their booking.",
+      "venmoTitle": "Venmo",
+      "venmoHandleLabel": "Venmo username",
+      "venmoHandlePlaceholder": "@alex-rivera",
+      "venmoQrLabel": "Venmo QR code (optional)",
+      "venmoQrHelp": "In Venmo, tap your QR code, take a screenshot, and upload it here.",
+      "zelleTitle": "Zelle",
+      "zelleQrLabel": "Zelle QR code",
+      "zelleQrHelp": "In your bank app, open Zelle, show your QR code, take a screenshot, and upload it here.",
+      "zelleContactLabel": "Zelle email or mobile (optional)",
+      "uploadQr": "Upload QR code",
+      "replaceQr": "Replace QR code",
+      "removeQr": "Remove",
+      "qrSaved": "QR code saved",
+      "save": "Save",
+      "saved": "Saved",
+      "cardTitle": "Card in the app",
+      "cardConnected": "Card payments are on. Players pay the processing fee.",
+      "cardNotConnected": "Connect payouts to take cards in the app.",
+      "cashNote": "Cash is always available; you mark it paid."
+    },
+    "payCopy": {
+      "howToPay": "How to pay",
+      "payWithVenmo": "Pay with Venmo",
+      "payWithZelle": "Pay with Zelle",
+      "payByCard": "Pay by card",
+      "showQr": "Show QR code",
+      "hideQr": "Hide QR code",
+      "saveQr": "Save QR code",
+      "zelleHelp": "Open your bank app → Zelle → scan the code or paste the details.",
+      "zelleContact": "Zelle email or mobile",
+      "venmoHandle": "Venmo username",
+      "amount": "Amount",
+      "note": "Note",
+      "payTo": "Pay {coach}",
+      "cashLine": "Pay {coach} in cash",
+      "sentButton": "I’ve sent it",
+      "sentWith": "I’ve sent it by {method}",
+      "sentNote": "You told {coach} you paid {amount} by {method}.",
+      "notReceived": "{coach} hasn’t received it yet",
+      "feeLine": "+ {fee} processing fee",
+      "noFee": "No fee",
+      "processingFee": "Processing fee",
+      "copy": "Copy",
+      "copied": "Copied",
+      "sentClaim": "Says they paid {amount} by {method} · {when}",
+      "notReceivedButton": "Not received",
+      "notReceivedConfirm": "Tell {player} you haven’t received it?",
+      "notReceivedDone": "We told {player} you haven’t received it.",
+      "markPaidButton": "Mark paid",
+      "lapsedNote": "You said you sent {claimed} by {method}. The amount is now {amount}. Check with {coach} before sending more.",
+      "lapsedClaim": "Said they sent {amount} by {method} before the amount changed",
+      "markPaidLapsedConfirm": "They said they sent {claimed} by {method}; {amount} is owed now. Mark {amount} paid?",
+      "qrLabel": "{coach}’s {method} QR code",
+      "paidWith": "Paid · {method}"
+    }
   },
   "vectors": {
+    "processingFee": [
+      {
+        "args": [
+          0
+        ],
+        "out": 0
+      },
+      {
+        "args": [
+          100
+        ],
+        "out": 34
+      },
+      {
+        "args": [
+          4000
+        ],
+        "out": 151
+      },
+      {
+        "args": [
+          6050
+        ],
+        "out": 212
+      },
+      {
+        "args": [
+          9000
+        ],
+        "out": 300
+      },
+      {
+        "args": [
+          10000
+        ],
+        "out": 330
+      },
+      {
+        "args": [
+          123456
+        ],
+        "out": 3719
+      },
+      {
+        "args": [
+          1000000
+        ],
+        "out": 29898
+      }
+    ],
     "formatMoney": [
       {
         "args": [
@@ -185,86 +591,146 @@
       {
         "args": [
           0,
-          "free"
+          []
         ],
         "out": "Free"
       },
       {
         "args": [
           6000,
-          "free"
+          []
         ],
         "out": "Free"
       },
       {
         "args": [
           4550,
-          "free"
+          []
         ],
         "out": "Free"
       },
       {
         "args": [
           0,
-          "pay_now"
+          [
+            "card"
+          ]
         ],
-        "out": "$0"
+        "out": "Free"
       },
       {
         "args": [
           6000,
-          "pay_now"
+          [
+            "card"
+          ]
         ],
-        "out": "$60"
+        "out": "$60 · Card"
       },
       {
         "args": [
           4550,
-          "pay_now"
+          [
+            "card"
+          ]
         ],
-        "out": "$45.50"
+        "out": "$45.50 · Card"
       },
       {
         "args": [
           0,
-          "pay_after"
+          [
+            "venmo",
+            "cash"
+          ]
         ],
-        "out": "$0 · charged after"
+        "out": "Free"
       },
       {
         "args": [
           6000,
-          "pay_after"
+          [
+            "venmo",
+            "cash"
+          ]
         ],
-        "out": "$60 · charged after"
+        "out": "$60 · Venmo, Cash"
       },
       {
         "args": [
           4550,
-          "pay_after"
+          [
+            "venmo",
+            "cash"
+          ]
         ],
-        "out": "$45.50 · charged after"
+        "out": "$45.50 · Venmo, Cash"
       },
       {
         "args": [
           0,
-          "external"
+          [
+            "card",
+            "venmo",
+            "zelle",
+            "cash"
+          ]
         ],
-        "out": "$0 · pay coach directly"
+        "out": "Free"
       },
       {
         "args": [
           6000,
-          "external"
+          [
+            "card",
+            "venmo",
+            "zelle",
+            "cash"
+          ]
         ],
-        "out": "$60 · pay coach directly"
+        "out": "$60 · Card, Venmo, Zelle, Cash"
       },
       {
         "args": [
           4550,
-          "external"
+          [
+            "card",
+            "venmo",
+            "zelle",
+            "cash"
+          ]
         ],
-        "out": "$45.50 · pay coach directly"
+        "out": "$45.50 · Card, Venmo, Zelle, Cash"
+      },
+      {
+        "args": [
+          0,
+          [
+            "zelle",
+            "card"
+          ]
+        ],
+        "out": "Free"
+      },
+      {
+        "args": [
+          6000,
+          [
+            "zelle",
+            "card"
+          ]
+        ],
+        "out": "$60 · Card, Zelle"
+      },
+      {
+        "args": [
+          4550,
+          [
+            "zelle",
+            "card"
+          ]
+        ],
+        "out": "$45.50 · Card, Zelle"
       }
     ],
     "levelLabel": [
@@ -461,6 +927,300 @@
           1
         ],
         "out": "Full · 1 waiting"
+      }
+    ],
+    "certificationLabel": [
+      {
+        "args": [
+          {
+            "name": "USPTA",
+            "level": "Elite",
+            "yearEarned": 2019,
+            "expiresOn": null
+          }
+        ],
+        "out": "USPTA · Elite · 2019"
+      },
+      {
+        "args": [
+          {
+            "name": "PTR",
+            "level": null,
+            "yearEarned": 2021,
+            "expiresOn": "2027-03-31"
+          }
+        ],
+        "out": "PTR · 2021 · expires Mar 2027"
+      },
+      {
+        "args": [
+          {
+            "name": "USTA High Performance",
+            "level": "Coach",
+            "yearEarned": 2015,
+            "expiresOn": "2026-12-01"
+          }
+        ],
+        "out": "USTA High Performance · Coach · 2015 · expires Dec 2026"
+      }
+    ],
+    "ratingLabel": [
+      {
+        "args": [
+          {
+            "system": "utr_singles",
+            "value": 8.2,
+            "source": "utr_profile_linked"
+          }
+        ],
+        "out": "UTR 8.2 (UTR profile linked)"
+      },
+      {
+        "args": [
+          {
+            "system": "ntrp",
+            "value": 3.5,
+            "source": "self_reported"
+          }
+        ],
+        "out": "NTRP 3.5 (self-reported)"
+      },
+      {
+        "args": [
+          {
+            "system": "wtn",
+            "value": 22.4,
+            "source": "self_reported"
+          }
+        ],
+        "out": "WTN 22.4 (self-reported)"
+      },
+      {
+        "args": [
+          {
+            "system": "utr_doubles",
+            "value": 7,
+            "source": "self_reported"
+          }
+        ],
+        "out": "UTR doubles 7 (self-reported)"
+      }
+    ],
+    "levelLimitLabel": [
+      {
+        "args": [
+          "utr",
+          6,
+          9,
+          null
+        ],
+        "out": "UTR 6–9"
+      },
+      {
+        "args": [
+          null,
+          null,
+          null,
+          [
+            "orange_ball",
+            "green_ball"
+          ]
+        ],
+        "out": "Orange ball, Green ball"
+      },
+      {
+        "args": [
+          "ntrp",
+          3,
+          4,
+          [
+            "intermediate"
+          ]
+        ],
+        "out": "NTRP 3–4 or Intermediate"
+      },
+      {
+        "args": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "out": null
+      },
+      {
+        "args": [
+          "wtn",
+          null,
+          20,
+          []
+        ],
+        "out": "WTN up to 20"
+      }
+    ],
+    "eventDateRange": [
+      {
+        "args": [
+          "2026-07-06",
+          "2026-07-17"
+        ],
+        "out": "Jul 6–17"
+      },
+      {
+        "args": [
+          "2026-07-30",
+          "2026-08-02"
+        ],
+        "out": "Jul 30 – Aug 2"
+      },
+      {
+        "args": [
+          "2026-12-29",
+          "2027-01-02"
+        ],
+        "out": "Dec 29, 2026 – Jan 2, 2027"
+      },
+      {
+        "args": [
+          "2026-07-06",
+          "2026-07-06"
+        ],
+        "out": "Jul 6"
+      }
+    ],
+    "refundRuleLabel": [
+      {
+        "args": [
+          7,
+          50
+        ],
+        "out": "Full refund until 7 days before the first day, then 50% back; no refunds once it starts."
+      },
+      {
+        "args": [
+          0,
+          0
+        ],
+        "out": "Full refund until the first day; no refunds once it starts."
+      },
+      {
+        "args": [
+          14,
+          0
+        ],
+        "out": "Full refund until 14 days before the first day, then no refund; no refunds once it starts."
+      },
+      {
+        "args": [
+          1,
+          100
+        ],
+        "out": "Full refund until 1 day before the first day, then 100% back; no refunds once it starts."
+      }
+    ],
+    "ageRangeLabel": [
+      {
+        "args": [
+          8,
+          12
+        ],
+        "out": "Ages 8–12"
+      },
+      {
+        "args": [
+          10,
+          null
+        ],
+        "out": "Ages 10+"
+      },
+      {
+        "args": [
+          null,
+          14
+        ],
+        "out": "Up to age 14"
+      },
+      {
+        "args": [
+          null,
+          null
+        ],
+        "out": null
+      }
+    ],
+    "shortDate": [
+      {
+        "args": [
+          "2026-12-14"
+        ],
+        "out": "Dec 14"
+      },
+      {
+        "args": [
+          "2027-01-02"
+        ],
+        "out": "Jan 2"
+      }
+    ],
+    "priceFromLabel": [
+      {
+        "args": [
+          45000,
+          [
+            "card"
+          ]
+        ],
+        "out": "From $450"
+      },
+      {
+        "args": [
+          0,
+          []
+        ],
+        "out": "Free"
+      },
+      {
+        "args": [
+          12550,
+          [
+            "venmo",
+            "cash"
+          ]
+        ],
+        "out": "From $125.50"
+      },
+      {
+        "args": [
+          9900,
+          []
+        ],
+        "out": "Free"
+      }
+    ],
+    "monthLabel": [
+      {
+        "args": [
+          "2026-01"
+        ],
+        "out": "January 2026"
+      },
+      {
+        "args": [
+          "2026-11"
+        ],
+        "out": "November 2026"
+      },
+      {
+        "args": [
+          "2026-12"
+        ],
+        "out": "December 2026"
+      },
+      {
+        "args": [
+          "2027-02"
+        ],
+        "out": "February 2027"
       }
     ],
     "policyLabel": [

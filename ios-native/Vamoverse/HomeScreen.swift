@@ -1,7 +1,6 @@
 import SwiftUI
 import VamoKit
 
-/// The player's /today: bookings (theirs and their juniors'), package credits, and coaches.
 struct HomeScreen: View {
     let account: Account
     @Environment(SessionStore.self) private var session
@@ -11,6 +10,8 @@ struct HomeScreen: View {
         let bookings: [MyBooking]
         let credits: [PackagePurchase]
         let coaches: [MyCoach]
+        let hosting: HostingList?
+        let signups: [MyRegistration]
     }
 
     var body: some View {
@@ -34,6 +35,25 @@ struct HomeScreen: View {
                         .accessibilityIdentifier("home.booking")
                     }
                 }
+                if !data.signups.isEmpty {
+                    Section("Camps and matches") {
+                        ForEach(data.signups) { item in
+                            NavigationLink(value: AppLink.registration(id: item.registration.id, token: nil)) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.event.title).fontWeight(.medium)
+                                    Text("\(item.registration.playerName) · \(item.registration.optionLabel) · \(VamoFormat.eventDateRange(item.event.startDate, item.event.endDate))")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                    if let next = item.nextMatch {
+                                        Text("Next match: \(next.roundLabel)" + (next.startsAt.map { " · \(VamoFormat.dateTime($0, timeZone: item.event.timezone))" } ?? "")
+                                             + (next.courtLabel.map { " · \($0)" } ?? ""))
+                                            .font(.caption.weight(.medium))
+                                    }
+                                }
+                            }
+                            .accessibilityIdentifier("home.signup")
+                        }
+                    }
+                }
                 let usable = data.credits.filter(\.isUsable)
                 if !usable.isEmpty {
                     Section("Package credits") {
@@ -42,6 +62,16 @@ struct HomeScreen: View {
                                  + (credit.expiresAt.map { " · until \(VamoFormat.date($0, timeZone: defaultTimeZone))" } ?? ""))
                                 .font(.subheadline)
                         }
+                    }
+                }
+                if let hosting = data.hosting, !hosting.events.isEmpty || !hosting.invites.isEmpty {
+                    Section {
+                        ForEach(hosting.events.prefix(3)) { event in NavigationLink(value: AppLink.manageEvent(id: event.id)) { EventRow(event: event) } }
+                        NavigationLink(value: AppLink.hosting) {
+                            Text(hosting.invites.isEmpty ? "All events you host" : "\(hosting.invites.count) invitation\(hosting.invites.count == 1 ? "" : "s") to co-host").font(.subheadline)
+                        }
+                    } header: {
+                        Text("Hosting")
                     }
                 }
                 if !data.coaches.isEmpty {
@@ -59,7 +89,6 @@ struct HomeScreen: View {
         .navigationTitle("Hi, \(account.firstName)")
     }
 
-    /// "Leo Kim · Booked" for juniors, "Booked" for yourself (as on the web).
     private func badge(_ booking: Booking) -> String {
         (booking.playerName == account.displayName ? "" : "\(booking.playerName) · ") + Labels.shared.bookingStatus(booking.status)
     }
@@ -68,9 +97,10 @@ struct HomeScreen: View {
         async let bookings = session.api.run(.bookingsMine, BookingsMineInput())
         async let credits = session.api.run(.creditsMine)
         async let coaches = session.api.run(.coachesMine)
-        do { return try await Data(bookings: bookings, credits: credits, coaches: coaches) } catch let error as APIError { throw error } catch { throw APIError(code: "internal", message: "Something went wrong.", status: 0) }
+        let hosting = try? await session.api.run(.eventsHosting, HostingInput())
+        let signups = (try? await session.api.run(.eventsMine, MineInput())) ?? []
+        do { return try await Data(bookings: bookings, credits: credits, coaches: coaches, hosting: hosting, signups: signups) } catch let error as APIError { throw error } catch { throw APIError(code: "internal", message: "Something went wrong.", status: 0) }
     }
 }
 
-/// The web shows player-wide times (credits, notifications, messages) in this zone.
 let defaultTimeZone = "America/Los_Angeles"

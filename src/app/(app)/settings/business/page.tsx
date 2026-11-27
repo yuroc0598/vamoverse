@@ -4,6 +4,7 @@ import { requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { appUrl } from '@/server/config'
 import { BusinessForm, CourtsManager, ProviderSetupForm } from './business-forms'
+import { CertificationsManager } from './certifications-form'
 import { SafetyForm } from './safety-form'
 
 export default async function BusinessSettingsPage({ searchParams }: { searchParams: Promise<{ welcome?: string }> }) {
@@ -17,7 +18,7 @@ export default async function BusinessSettingsPage({ searchParams }: { searchPar
     )
   }
   const run = runAs(actor)
-  const [settings, courts] = await Promise.all([run('provider.settings', {}), run('courts.list', {})])
+  const [settings, courts, certifications] = await Promise.all([run('provider.settings', {}), run('courts.list', {}), run('certifications.list', {})])
   const publicUrl = `${appUrl()}/p/${settings.slug}`
   return (
     <>
@@ -34,6 +35,9 @@ export default async function BusinessSettingsPage({ searchParams }: { searchPar
       </Section>
       <Section title="Your courts" description="Save the courts you use so sessions, reminders, and directions are one tap.">
         <CourtsManager courts={courts} />
+      </Section>
+      <Section title="Certifications" description="USPTA, PTR, USTA High Performance… Shown on your public page as self-reported. We’ll remind you 30 days before one expires.">
+        <CertificationsManager certifications={certifications} />
       </Section>
       <Section title="Safety check for junior sessions" description="Required before you can offer sessions for players under 18. Parents see a verified badge on your page.">
         <SafetyForm status={settings.safetyStatus} />

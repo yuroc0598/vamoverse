@@ -8,7 +8,6 @@ import { KIND_LABELS, OFFERING_KINDS, formatMoney, type OfferingKind } from '@/l
 import type { CommandInput } from '@/server/commands/registry'
 import type { Package } from '@/server/modules/packages/packages'
 
-/** Runs a command that returns a hosted URL and sends the browser there. */
 function useRedirect<N extends 'payouts.connect' | 'plan.subscribe' | 'plan.manage'>(name: N) {
   const command = useCommand(name)
   return { pending: command.pending, go: async () => { const r = await command.run({} as CommandInput<N>); if (r) window.location.assign(r.url) } }

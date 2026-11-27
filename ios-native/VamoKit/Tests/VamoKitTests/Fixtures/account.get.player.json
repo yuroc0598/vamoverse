@@ -2,7 +2,9 @@
   "data": {
     "displayName": "Maya Chen",
     "email": "maya@demo.vamoverse.app",
-    "phone": null,
+    "phone": "+14155550103",
+    "phoneVerified": true,
+    "phoneVerifiedAt": "2026-11-27T01:54:00.587Z",
     "notifyEmail": true,
     "notifySms": true,
     "notifyPush": true

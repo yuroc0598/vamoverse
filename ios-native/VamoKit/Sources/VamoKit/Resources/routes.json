@@ -25,6 +25,22 @@
       ]
     },
     {
+      "pattern": "/verify-phone",
+      "screen": "verifyPhone",
+      "target": "native",
+      "query": [
+        "next"
+      ]
+    },
+    {
+      "pattern": "/level",
+      "screen": "levelGate",
+      "target": "native",
+      "query": [
+        "next"
+      ]
+    },
+    {
       "pattern": "/today",
       "screen": "today",
       "target": "native",
@@ -100,9 +116,71 @@
       ]
     },
     {
+      "pattern": "/events",
+      "screen": "hosting",
+      "target": "native",
+      "query": [
+        "scope"
+      ]
+    },
+    {
+      "pattern": "/events/new",
+      "screen": "eventNew",
+      "target": "native",
+      "query": [
+        "kind"
+      ]
+    },
+    {
+      "pattern": "/events/:id/edit",
+      "screen": "eventEdit",
+      "target": "native"
+    },
+    {
+      "pattern": "/events/:id/days/:dayId",
+      "screen": "eventAttendance",
+      "target": "native"
+    },
+    {
+      "pattern": "/events/:id",
+      "screen": "eventManage",
+      "target": "native",
+      "query": [
+        "tab"
+      ]
+    },
+    {
+      "pattern": "/e/:id/draws/:optionId",
+      "screen": "eventDraw",
+      "target": "native",
+      "public": true
+    },
+    {
+      "pattern": "/e/:id",
+      "screen": "event",
+      "target": "native",
+      "public": true,
+      "query": [
+        "option",
+        "partner"
+      ]
+    },
+    {
+      "pattern": "/r/:id",
+      "screen": "registration",
+      "target": "native",
+      "query": [
+        "t",
+        "paid"
+      ]
+    },
+    {
       "pattern": "/money",
       "screen": "money",
-      "target": "native"
+      "target": "native",
+      "query": [
+        "month"
+      ]
     },
     {
       "pattern": "/messages",
@@ -151,6 +229,11 @@
       "target": "native"
     },
     {
+      "pattern": "/settings/calendar",
+      "screen": "settingsCalendar",
+      "target": "native"
+    },
+    {
       "pattern": "/settings/payouts",
       "screen": "settingsPayouts",
       "target": "native",
@@ -160,6 +243,11 @@
         "subscribed",
         "canceled"
       ]
+    },
+    {
+      "pattern": "/settings/getting-paid",
+      "screen": "settingsGettingPaid",
+      "target": "native"
     },
     {
       "pattern": "/admin",
@@ -181,6 +269,7 @@
     }
   ],
   "webOnly": [
-    "/dev/simulate"
+    "/dev/simulate",
+    "/pay/return"
   ]
 }

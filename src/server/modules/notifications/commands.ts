@@ -6,6 +6,7 @@ export const notificationCommands = {
   'notifications.list': command({
     summary: 'Your recent notifications (newest first) and how many are unread.',
     access: 'user',
+    verifiedPhone: 'exempt',
     mutates: false,
     input: z.object({ limit: z.number().int().min(1).max(100).default(30) }),
     run: async ({ actor, db }, { limit }) => {
@@ -20,6 +21,7 @@ export const notificationCommands = {
   'notifications.markRead': command({
     summary: 'Mark all your notifications as read.',
     access: 'user',
+    verifiedPhone: 'exempt',
     mutates: true,
     assistant: false,
     input: z.object({}),

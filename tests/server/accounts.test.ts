@@ -18,7 +18,7 @@ describe('onboarding', () => {
   it('requires adults and creates a provider profile instantly when coaching is chosen', async () => {
     const fresh = await makeUser('Alex Coach', { onboard: false })
     await expect(as(fresh)('onboarding.complete', { displayName: 'Alex', adult: false as true })).rejects.toMatchObject({ code: 'bad_request' })
-    const coach = await as(fresh)('onboarding.complete', { displayName: 'Alex Rivera', adult: true, offersCoaching: true })
+    const coach = await as(fresh)('onboarding.complete', { displayName: 'Alex Rivera', adult: true, offersCoaching: true, playsTennis: false })
     expect(coach).toMatchObject({ onboarded: true, adultConfirmed: true, displayName: 'Alex Rivera' })
     expect(coach!.providerId).toBeTruthy()
     const settings = await as(coach)('provider.settings', {})
@@ -75,11 +75,11 @@ describe('players and family', () => {
   it('creates juniors only through a consenting adult guardian', async () => {
     const dave = await makeUser('Dave')
     const leo = await as(dave)('family.addJunior', {
-      displayName: 'Leo', birthDate: yearsAgo(11), gender: 'male', signatureName: 'Dave Smith', consent: true,
+      displayName: 'Leo', birthDate: yearsAgo(11), gender: 'male', signatureName: 'Dave Smith', consent: true, level: { tier: 'green_ball' },
     })
     expect(leo).toMatchObject({ guardianUserId: dave.userId, userId: null })
     await expect(as(dave)('family.addJunior', {
-      displayName: 'Too old', birthDate: yearsAgo(19), signatureName: 'Dave', consent: true,
+      displayName: 'Too old', birthDate: yearsAgo(19), signatureName: 'Dave', consent: true, level: { tier: 'beginner' },
     })).rejects.toMatchObject({ code: 'bad_request' })
     expect((await as(dave)('family.list', {})).map((p) => p.displayName)).toEqual(['Dave', 'Leo'])
 
@@ -90,7 +90,7 @@ describe('players and family', () => {
 
   it('allows booking juniors only while guardian consent is active, and records card verification', async () => {
     const dave = await makeUser('Dave')
-    const leo = await as(dave)('family.addJunior', { displayName: 'Leo', birthDate: yearsAgo(10), signatureName: 'Dave', consent: true })
+    const leo = await as(dave)('family.addJunior', { displayName: 'Leo', birthDate: yearsAgo(10), signatureName: 'Dave', consent: true, level: { tier: 'green_ball' } })
     await expect(assertJuniorBookable(db, (await getPlayer(db, leo.id))!)).resolves.toBeUndefined()
     await markGuardianVerified(db, dave.userId, 'pay_test')
     expect((await getConsent(db, leo.id))?.verifiedAt).toBeInstanceOf(Date)
@@ -100,7 +100,7 @@ describe('players and family', () => {
 
   it('removes a junior and their data', async () => {
     const dave = await makeUser('Dave')
-    const leo = await as(dave)('family.addJunior', { displayName: 'Leo', birthDate: yearsAgo(9), signatureName: 'Dave', consent: true })
+    const leo = await as(dave)('family.addJunior', { displayName: 'Leo', birthDate: yearsAgo(9), signatureName: 'Dave', consent: true, level: { tier: 'green_ball' } })
     await expect(as(dave)('family.removeJunior', { playerId: dave.playerId })).rejects.toMatchObject({ code: 'bad_request' })
     await as(dave)('family.removeJunior', { playerId: leo.id })
     expect(await getPlayer(db, leo.id)).toBeNull()

@@ -3,6 +3,7 @@ import { PageHeader, Section } from '@/components/page'
 import { SessionDetails } from '@/components/session-details'
 import { ShareButton } from '@/components/share-button'
 import { StartThreadButton } from '@/components/start-thread-button'
+import { SESSION_COPY } from '@/lib/format'
 import { zonedParts } from '@/lib/time'
 import { orNotFound, requireProviderPage } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -30,20 +31,20 @@ export default async function ManageSessionPage({ params }: { params: Promise<{ 
       <Section title="Details"><SessionDetails session={session} /></Section>
       <Section title={`Players (${session.seatsTaken}/${session.capacity})`}
         description={session.waitlistCount || session.requestedCount ? `${session.waitlistCount} waiting · ${session.requestedCount} asking to join` : undefined}>
-        <Roster entries={roster} started={session.started} />
+        <Roster entries={roster} started={session.started} timeZone={session.timezone} />
         {scheduled && <AddStudent sessionId={session.id} clients={clients.filter((c) => !bookedIds.has(c.playerId)).map((c) => ({ id: c.playerId, name: c.playerName }))} />}
       </Section>
-      {scheduled && (
-        <>
-          <Section title="Change this session" description="Booked players are notified automatically if the time changes.">
-            <EditSession sessionId={session.id} date={local.date} time={local.time} duration={duration} capacity={session.capacity}
-              note={session.note ?? ''} courtStatus={session.courtStatus} courtConfirmation={session.courtConfirmation ?? ''}
-              courtBookingUrl={session.courtBookingUrl} courtBookingNote={session.courtBookingNote} />
-          </Section>
-          <Section title="Cancel" description="Everyone booked is told right away and refunded in full or gets their credit back.">
-            <CancelSession sessionId={session.id} date={local.date} />
-          </Section>
-        </>
+      {session.actions.change && (
+        <Section title="Change this session" description="Booked players are notified automatically if the time changes.">
+          <EditSession sessionId={session.id} date={local.date} time={local.time} duration={duration} capacity={session.capacity}
+            note={session.note ?? ''} courtStatus={session.courtStatus} courtConfirmation={session.courtConfirmation ?? ''}
+            courtBookingUrl={session.courtBookingUrl} courtBookingNote={session.courtBookingNote} />
+        </Section>
+      )}
+      {(session.actions.cancel || session.actions.rainOut) && (
+        <Section title="Cancel" description={SESSION_COPY.moneyOutcome}>
+          <CancelSession sessionId={session.id} date={local.date} canCancel={session.actions.cancel} canRainOut={session.actions.rainOut} started={session.started} />
+        </Section>
       )}
     </div>
   )

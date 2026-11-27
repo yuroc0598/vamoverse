@@ -1,6 +1,52 @@
 {
   "data": {
-    "items": [],
-    "unread": 0
+    "items": [
+      {
+        "id": "ntf_a20a97ab5b9040b483555ca50c288b85",
+        "kind": "event.registered",
+        "title": "You’re signed up: Fall Open",
+        "body": "Sam Okafor · Open doubles.",
+        "link": "/r/reg_69f03b89573846449e4c59942680c55f?t=noaPL6hQDAiN8NxyhTGjafHsCxlhg43b",
+        "readAt": null,
+        "createdAt": "2026-11-27T01:54:01.101Z"
+      },
+      {
+        "id": "ntf_eae11d2293ea4017bc6b7e5ee3643e3d",
+        "kind": "message.broadcast",
+        "title": "Alex Rivera in Summer Junior Camp",
+        "body": "Welcome to camp! Courts 1–4, bring water and a hat.",
+        "link": "/messages/cnv_f077f56e9ab84a369c607d8bf4956c7d",
+        "readAt": null,
+        "createdAt": "2026-11-27T01:54:00.953Z"
+      },
+      {
+        "id": "ntf_366ee3bd34e14df5b6d71625fc08c31c",
+        "kind": "event.signup",
+        "title": "Mia Kim signed up for Summer Junior Camp",
+        "body": "Mon–Wed.",
+        "link": "/events/evt_2c22f07d31044ddca65d991d7c591537?tab=signups",
+        "readAt": null,
+        "createdAt": "2026-11-27T01:54:00.940Z"
+      },
+      {
+        "id": "ntf_4dea6e376f53401daa9fb574d4d30f81",
+        "kind": "event.signup",
+        "title": "Leo Kim signed up for Summer Junior Camp",
+        "body": "Whole week. No photos.",
+        "link": "/events/evt_2c22f07d31044ddca65d991d7c591537?tab=signups",
+        "readAt": null,
+        "createdAt": "2026-11-27T01:54:00.934Z"
+      },
+      {
+        "id": "ntf_4c3e68d9deca4fbca7ae21772882040b",
+        "kind": "event.host_invited",
+        "title": "Alex Rivera invited you to co-host Summer Junior Camp",
+        "body": "Accept to help run sign-ups and the event days.",
+        "link": "/events/evt_2c22f07d31044ddca65d991d7c591537",
+        "readAt": null,
+        "createdAt": "2026-11-27T01:54:00.881Z"
+      }
+    ],
+    "unread": 5
   }
 }

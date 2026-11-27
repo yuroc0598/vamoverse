@@ -1,0 +1,38 @@
+{
+  "data": {
+    "targets": [
+      {
+        "optionId": "eop_2ff4bb193f4047598d9054ce3531b516",
+        "label": "Whole week",
+        "dayIds": [
+          "evd_c45fb9b7b90545bdbab71ea8229554ac",
+          "evd_9a16366bef494a7ca307d0291fe485e4",
+          "evd_e90420588dcd44139bbf305361bd4378",
+          "evd_2db657b180cd4bb5b85db2a5500c0907",
+          "evd_aa63cd50f0f543c7a54ad642bda6e9b6"
+        ],
+        "priceCents": 37500,
+        "priceDifferenceCents": 0,
+        "seatsLeft": 11,
+        "allowed": false,
+        "reason": "same_option",
+        "message": "Already in this option."
+      },
+      {
+        "optionId": "eop_84c889f7b8e74141a1c5c471e7e72815",
+        "label": "Mon–Wed",
+        "dayIds": [
+          "evd_c45fb9b7b90545bdbab71ea8229554ac",
+          "evd_9a16366bef494a7ca307d0291fe485e4",
+          "evd_e90420588dcd44139bbf305361bd4378"
+        ],
+        "priceCents": 27000,
+        "priceDifferenceCents": -10500,
+        "seatsLeft": 0,
+        "allowed": false,
+        "reason": "full",
+        "message": "Full."
+      }
+    ]
+  }
+}

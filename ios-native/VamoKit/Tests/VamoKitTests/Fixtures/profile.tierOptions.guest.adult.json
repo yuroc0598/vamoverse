@@ -1,0 +1,31 @@
+{
+  "data": {
+    "tiers": [
+      {
+        "value": "new",
+        "label": "New to tennis",
+        "juniorsOnly": false
+      },
+      {
+        "value": "beginner",
+        "label": "Beginner",
+        "juniorsOnly": false
+      },
+      {
+        "value": "advanced_beginner",
+        "label": "Advanced beginner",
+        "juniorsOnly": false
+      },
+      {
+        "value": "intermediate",
+        "label": "Intermediate",
+        "juniorsOnly": false
+      },
+      {
+        "value": "advanced",
+        "label": "Advanced",
+        "juniorsOnly": false
+      }
+    ]
+  }
+}

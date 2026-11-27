@@ -13,7 +13,7 @@ export default async function MyPaymentsPage() {
         <p className="text-sm">{card ? `${card.brand ?? 'Card'} •••• ${card.last4}` : 'No card saved yet. You’ll add one the first time you book a pay-after session.'}</p>
       </Section>
       <Section title="Receipts">
-        <PaymentRows payments={payments} who={(p) => p.providerName} timeZone={DEFAULT_TIME_ZONE} />
+        <PaymentRows payments={payments} who={(p) => p.providerName} timeZone={DEFAULT_TIME_ZONE} side="player" />
       </Section>
     </>
   )

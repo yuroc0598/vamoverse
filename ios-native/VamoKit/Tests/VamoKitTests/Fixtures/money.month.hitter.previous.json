@@ -1,0 +1,17 @@
+{
+  "data": {
+    "month": "2026-10",
+    "timezone": "America/Los_Angeles",
+    "collectedCents": 0,
+    "refundedCents": 0,
+    "platformFeesCents": 0,
+    "netCents": 0,
+    "processingFeesCents": 0,
+    "disputedCents": 0,
+    "paidOutsideCents": 0,
+    "sessionsCount": 0,
+    "eventDaysCount": 0,
+    "firstMonth": "2026-11",
+    "rows": []
+  }
+}

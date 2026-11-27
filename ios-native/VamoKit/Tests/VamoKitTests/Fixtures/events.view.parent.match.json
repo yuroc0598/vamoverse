@@ -1,0 +1,308 @@
+{
+  "data": {
+    "event": {
+      "id": "evt_46a43b2fbacd4b8faa12b5e4bdf8f72a",
+      "kind": "match",
+      "status": "published",
+      "title": "Fall Open",
+      "description": "Boys 14U singles and open doubles. Check in 20 minutes before your match.",
+      "audience": "all",
+      "timezone": "America/Los_Angeles",
+      "courtId": "crt_4b3618f4d0e74c3098b2de6ceaeb55ba",
+      "locationName": "Central Park Tennis Center",
+      "locationAddress": "40000 Paseo Padre Pkwy, Fremont, CA",
+      "locationNote": null,
+      "methods": [
+        "cash"
+      ],
+      "capacity": 48,
+      "ageMin": null,
+      "ageMax": null,
+      "level": null,
+      "signupDeadline": null,
+      "refund": {
+        "fullRefundDaysBefore": 7,
+        "lateRefundPct": 0
+      },
+      "refundSummary": "Full refund until 7 days before the first day, then no refund; no refunds once it starts.",
+      "listed": true,
+      "cancelReason": null,
+      "startDate": "2026-12-26",
+      "endDate": "2026-12-27"
+    },
+    "hosts": [
+      {
+        "name": "Alex Rivera",
+        "slug": "alex-rivera"
+      }
+    ],
+    "days": [
+      {
+        "id": "evd_79c40bebc6ac4ef1bdc254c11e61b47d",
+        "date": "2026-12-26",
+        "startsAt": "2026-12-26T16:00:00.000Z",
+        "endsAt": "2026-12-27T02:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 7
+      },
+      {
+        "id": "evd_8ef4d291a238426f9a6c23c450ec9d6c",
+        "date": "2026-12-27",
+        "startsAt": "2026-12-27T16:00:00.000Z",
+        "endsAt": "2026-12-28T02:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 7
+      }
+    ],
+    "options": [
+      {
+        "id": "eop_370e79911aff4d6e96027ebc5b424a64",
+        "label": "Boys 14U singles",
+        "priceCents": 4500,
+        "earlyPriceCents": null,
+        "earlyUntil": null,
+        "currentPriceCents": 4500,
+        "capacity": 16,
+        "dayIds": [
+          "evd_79c40bebc6ac4ef1bdc254c11e61b47d",
+          "evd_8ef4d291a238426f9a6c23c450ec9d6c"
+        ],
+        "seatsLeft": 12,
+        "waitlistCount": 0,
+        "full": false,
+        "division": {
+          "format": "singles",
+          "gender": "boys",
+          "ageMin": null,
+          "ageMax": 14,
+          "level": null,
+          "entries": 4,
+          "unpaired": 0,
+          "drawStatus": "published"
+        },
+        "payOptions": [
+          {
+            "method": "cash",
+            "priceCents": 4500,
+            "processingFeeCents": 0,
+            "totalCents": 4500,
+            "cardTiming": null
+          }
+        ]
+      },
+      {
+        "id": "eop_430d85bcd3d14ab1be7686b7030e4ae3",
+        "label": "Open doubles",
+        "priceCents": 3000,
+        "earlyPriceCents": null,
+        "earlyUntil": null,
+        "currentPriceCents": 3000,
+        "capacity": 16,
+        "dayIds": [
+          "evd_79c40bebc6ac4ef1bdc254c11e61b47d",
+          "evd_8ef4d291a238426f9a6c23c450ec9d6c"
+        ],
+        "seatsLeft": 13,
+        "waitlistCount": 0,
+        "full": false,
+        "division": {
+          "format": "doubles",
+          "gender": "open",
+          "ageMin": null,
+          "ageMax": null,
+          "level": {
+            "system": "ntrp",
+            "min": 3,
+            "max": 5,
+            "tiers": null,
+            "requireLinkedRating": false
+          },
+          "entries": 3,
+          "unpaired": 1,
+          "drawStatus": "none"
+        },
+        "payOptions": [
+          {
+            "method": "cash",
+            "priceCents": 3000,
+            "processingFeeCents": 0,
+            "totalCents": 3000,
+            "cardTiming": null
+          }
+        ]
+      }
+    ],
+    "waiver": null,
+    "open": true,
+    "closedReason": null,
+    "waitlistOpen": true,
+    "viewer": {
+      "signedIn": true,
+      "phoneVerified": true,
+      "isHost": false,
+      "eligible": false,
+      "reason": "gender",
+      "message": "This division is for another gender."
+    },
+    "family": [
+      {
+        "id": "ply_b26241ab3f0f407887695b446f5b4bba",
+        "userId": "usr_1ad3421c53f64de8bb44cc38aef5dc74",
+        "guardianUserId": null,
+        "displayName": "Dave Kim",
+        "birthDate": null,
+        "gender": null,
+        "utrSingles": null,
+        "utrDoubles": null,
+        "ntrp": null,
+        "wtn": null,
+        "utrProfileId": null,
+        "tier": null,
+        "ratings": [],
+        "needsRatingOrTier": true,
+        "lastPhotoConsent": null,
+        "options": [
+          {
+            "optionId": "eop_370e79911aff4d6e96027ebc5b424a64",
+            "eligible": false,
+            "waitlist": false,
+            "reason": "gender",
+            "message": "This division is for another gender."
+          },
+          {
+            "optionId": "eop_430d85bcd3d14ab1be7686b7030e4ae3",
+            "eligible": false,
+            "waitlist": false,
+            "reason": "rating_or_tier_missing",
+            "message": "Add a rating or level to this player’s profile first."
+          }
+        ]
+      },
+      {
+        "id": "ply_2f6cb3ede11942e6a3de3fe929861eec",
+        "userId": null,
+        "guardianUserId": "usr_1ad3421c53f64de8bb44cc38aef5dc74",
+        "displayName": "Leo Kim",
+        "birthDate": "2014-04-02",
+        "gender": "male",
+        "utrSingles": null,
+        "utrDoubles": null,
+        "ntrp": null,
+        "wtn": null,
+        "utrProfileId": null,
+        "tier": "green_ball",
+        "ratings": [],
+        "needsRatingOrTier": false,
+        "lastPhotoConsent": false,
+        "options": [
+          {
+            "optionId": "eop_370e79911aff4d6e96027ebc5b424a64",
+            "eligible": false,
+            "waitlist": false,
+            "reason": "already_registered",
+            "message": "Already signed up."
+          },
+          {
+            "optionId": "eop_430d85bcd3d14ab1be7686b7030e4ae3",
+            "eligible": false,
+            "waitlist": false,
+            "reason": "rating_required",
+            "message": "This needs a rating in the listed range."
+          }
+        ]
+      },
+      {
+        "id": "ply_8ee1b14a94ea4b4ebabc3f9e82ef10f4",
+        "userId": null,
+        "guardianUserId": "usr_1ad3421c53f64de8bb44cc38aef5dc74",
+        "displayName": "Mia Kim",
+        "birthDate": "2018-09-14",
+        "gender": "female",
+        "utrSingles": null,
+        "utrDoubles": null,
+        "ntrp": null,
+        "wtn": null,
+        "utrProfileId": null,
+        "tier": "orange_ball",
+        "ratings": [],
+        "needsRatingOrTier": false,
+        "lastPhotoConsent": true,
+        "options": [
+          {
+            "optionId": "eop_370e79911aff4d6e96027ebc5b424a64",
+            "eligible": false,
+            "waitlist": false,
+            "reason": "gender",
+            "message": "This division is for another gender."
+          },
+          {
+            "optionId": "eop_430d85bcd3d14ab1be7686b7030e4ae3",
+            "eligible": false,
+            "waitlist": false,
+            "reason": "rating_required",
+            "message": "This needs a rating in the listed range."
+          }
+        ]
+      },
+      {
+        "id": "ply_0ebbe00d4024466facb6c3c9b1ff7f02",
+        "userId": null,
+        "guardianUserId": "usr_1ad3421c53f64de8bb44cc38aef5dc74",
+        "displayName": "Noah Kim",
+        "birthDate": "2016-01-20",
+        "gender": "male",
+        "utrSingles": null,
+        "utrDoubles": null,
+        "ntrp": null,
+        "wtn": null,
+        "utrProfileId": null,
+        "tier": null,
+        "ratings": [],
+        "needsRatingOrTier": true,
+        "lastPhotoConsent": null,
+        "options": [
+          {
+            "optionId": "eop_370e79911aff4d6e96027ebc5b424a64",
+            "eligible": false,
+            "waitlist": false,
+            "reason": "rating_or_tier_missing",
+            "message": "Add a rating or level to this player’s profile first."
+          },
+          {
+            "optionId": "eop_430d85bcd3d14ab1be7686b7030e4ae3",
+            "eligible": false,
+            "waitlist": false,
+            "reason": "rating_or_tier_missing",
+            "message": "Add a rating or level to this player’s profile first."
+          }
+        ]
+      }
+    ],
+    "myRegistrations": [
+      {
+        "id": "reg_16298c55b8174314bbba0e77cd75dd3c",
+        "eventId": "evt_46a43b2fbacd4b8faa12b5e4bdf8f72a",
+        "optionId": "eop_370e79911aff4d6e96027ebc5b424a64",
+        "optionLabel": "Boys 14U singles",
+        "playerId": "ply_2f6cb3ede11942e6a3de3fe929861eec",
+        "playerName": "Leo Kim",
+        "status": "confirmed",
+        "payMethod": "cash",
+        "priceCents": 4500,
+        "processingFeeCents": 0,
+        "paymentStatus": "due",
+        "holdExpiresAt": null,
+        "offerExpiresAt": null,
+        "waitlistedAt": null,
+        "waiverVersion": null,
+        "photoConsent": false,
+        "createdAt": "2026-11-27T01:54:01.008Z"
+      }
+    ],
+    "partnerInvite": null
+  }
+}

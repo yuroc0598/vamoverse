@@ -1,12 +1,13 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
+import { eventDateRange, priceFromLabel } from '@/lib/events-format'
 import { ShieldCheck } from 'lucide-react'
 import { EmptyState } from '@/components/page'
 import { SessionRow, groupByDay } from '@/components/session-row'
-import { formatMoney, policyLabel } from '@/lib/format'
-import { orNotFound } from '@/server/auth/guards'
+import { CERTIFICATION_COPY, certificationLabel, formatMoney, policyLabel } from '@/lib/format'
+import { orNotFound, currentVisitor } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { ShareButton } from '@/components/share-button'
-import { currentActor } from '@/server/auth/session'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { JoinCrewButton, PackageList } from './provider-actions'
 
@@ -15,7 +16,7 @@ async function load(slug: string) {
 }
 
 async function viewer(providerId: string) {
-  const actor = await currentActor()
+  const actor = await currentVisitor()
   if (!actor) return { signedIn: false, joined: false, isSelf: false }
   const coaches = await runAs(actor)('coaches.mine', {})
   const isSelf = actor.providerId === providerId
@@ -31,7 +32,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function ProviderPublicPage({ params }: { params: Promise<{ slug: string }> }) {
   const slug = (await params).slug
-  const { provider, sessions } = await load(slug)
+  const { provider, sessions, events } = await load(slug)
   const [me, packages] = await Promise.all([viewer(provider.id), runAs(null)('packages.public', { slug })])
   const roles = [provider.offersCoaching && 'Tennis coach', provider.offersHitting && 'Hitting partner'].filter(Boolean).join(' · ')
   return (
@@ -53,6 +54,19 @@ export default async function ProviderPublicPage({ params }: { params: Promise<{
           <p className="mt-3 flex items-center gap-1 text-sm text-green-800"><ShieldCheck className="h-4 w-4" aria-hidden />Safety check completed</p>
         )}
         {provider.bio && <p className="mt-4 whitespace-pre-line text-sm">{provider.bio}</p>}
+        {provider.certifications.length > 0 && (
+          <div className="mt-4">
+            <h2 className="text-sm font-semibold">{CERTIFICATION_COPY.sectionTitle} <span className="font-normal text-muted-foreground">· {CERTIFICATION_COPY.selfReported}</span></h2>
+            <ul className="mt-1 space-y-0.5 text-sm">
+              {provider.certifications.map((c, i) => (
+                <li key={`${i}-${c.name}-${c.level ?? ''}-${c.yearEarned}`}>
+                  {certificationLabel(c)}
+                  {c.proofUrl && <a href={c.proofUrl} className="ml-2 text-xs text-court-500 underline" target="_blank" rel="noreferrer nofollow">Proof</a>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div className="mt-4 flex flex-wrap gap-3 text-sm">
           {provider.ratePrivateCents != null && <span className="rounded-lg bg-gray-50 px-3 py-1">Private {formatMoney(provider.ratePrivateCents)}</span>}
           {provider.rateHittingCents != null && <span className="rounded-lg bg-gray-50 px-3 py-1">Hitting {formatMoney(provider.rateHittingCents)}</span>}
@@ -64,6 +78,20 @@ export default async function ProviderPublicPage({ params }: { params: Promise<{
         <section>
           <h2 className="mb-3 font-semibold">Packages</h2>
           <PackageList packages={packages} signedIn={me.signedIn} slug={provider.slug} />
+        </section>
+      )}
+
+      {events.length > 0 && (
+        <section>
+          <h2 className="mb-3 font-semibold">Camps and matches</h2>
+          <div className="space-y-2">
+            {events.map((e) => (
+              <Link key={e.id} href={`/e/${e.id}`} className="flex justify-between gap-3 rounded-xl border bg-white p-4 text-sm hover:border-clay-500">
+                <span><span className="font-medium">{e.title}</span> · {e.startDate && e.endDate ? eventDateRange(e.startDate, e.endDate) : ''}</span>
+                <span>{priceFromLabel(e.priceFromCents, e.methods)}{e.full ? ' · waitlist' : ''}</span>
+              </Link>
+            ))}
+          </div>
         </section>
       )}
 

@@ -1,49 +1,43 @@
 {
   "data": [
     {
-      "playerId": "ply_a3e40dda3c4d4b749b2501a6846a53a9",
+      "playerId": "ply_2f6cb3ede11942e6a3de3fe929861eec",
       "playerName": "Leo Kim",
       "junior": true,
-      "contactUserId": "usr_4de899ac58384fc69c055508b0a9cd18",
+      "contactUserId": "usr_1ad3421c53f64de8bb44cc38aef5dc74",
       "contactName": "Dave Kim",
-      "contactEmail": "dave@demo.vamoverse.app",
-      "contactPhone": null,
       "status": "active",
       "source": "booking",
       "notes": null,
       "upcoming": 1,
       "lastSessionAt": null,
-      "owedCents": 0
+      "owedCents": 7000
     },
     {
-      "playerId": "ply_b72d401503c44b44ab7c84797aa32424",
+      "playerId": "ply_ea0bc492903c483087d7a4d98bdf61b1",
       "playerName": "Maya Chen",
       "junior": false,
-      "contactUserId": "usr_38c632b5079b45e3a325bbb296c002ea",
+      "contactUserId": "usr_b828637f3e5743e38c3a3388e25c5a10",
       "contactName": "Maya Chen",
-      "contactEmail": "maya@demo.vamoverse.app",
-      "contactPhone": null,
       "status": "active",
       "source": "booking",
       "notes": null,
       "upcoming": 1,
       "lastSessionAt": null,
-      "owedCents": 0
+      "owedCents": 9000
     },
     {
-      "playerId": "ply_b2485cea1f434c55ac37d67f304bc0e1",
+      "playerId": "ply_b71d938cd0194ab19303b18b368111e3",
       "playerName": "Sarah Patel",
       "junior": false,
-      "contactUserId": "usr_632b4a54471141079d34d22931421d40",
+      "contactUserId": "usr_8ef29490164d4abc953b100cfe556e70",
       "contactName": "Sarah Patel",
-      "contactEmail": "sarah@demo.vamoverse.app",
-      "contactPhone": null,
       "status": "active",
       "source": "booking",
       "notes": null,
       "upcoming": 1,
       "lastSessionAt": null,
-      "owedCents": 0
+      "owedCents": 4000
     }
   ]
 }

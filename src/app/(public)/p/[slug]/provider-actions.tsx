@@ -2,7 +2,7 @@
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { useCommand } from '@/lib/client/api'
-import { formatMoney } from '@/lib/format'
+import { FEE_COPY, formatMoney } from '@/lib/format'
 import type { Package } from '@/server/modules/packages/packages'
 
 export function JoinCrewButton({ slug, providerId, signedIn, joined, isSelf }: { slug: string; providerId: string; signedIn: boolean; joined: boolean; isSelf: boolean }) {
@@ -33,12 +33,13 @@ export function PackageList({ packages, signedIn, slug }: { packages: Package[];
           <div>
             <div className="font-medium">{p.name}</div>
             <div className="text-xs text-muted-foreground">{p.credits} credits · {formatMoney(Math.round(p.priceCents / p.credits))} each{p.validDays ? ` · use within ${p.validDays} days` : ''}</div>
+            <div className="text-xs text-muted-foreground">{formatMoney(p.priceCents)} {FEE_COPY.feeLine.replace('{fee}', formatMoney(p.processingFeeCents))}</div>
           </div>
           <Button size="sm" disabled={buy.pending} onClick={async () => {
             if (!signedIn) return router.push(`/login?next=/p/${slug}`)
             const result = await buy.run({ packageId: p.id })
             if (result) window.location.assign(result.checkoutUrl)
-          }}>Buy {formatMoney(p.priceCents)}</Button>
+          }}>Buy {formatMoney(p.totalCents)}</Button>
         </li>
       ))}
     </ul>

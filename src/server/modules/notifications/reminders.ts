@@ -1,4 +1,3 @@
-// Session reminders: the day before and two hours before, once each (deduplicated).
 import { formatTime } from '@/lib/time'
 import type { Db } from '../../db'
 import { bookingPath } from '../bookings/links'

@@ -1,0 +1,37 @@
+{
+  "data": [
+    {
+      "bookingId": "bkg_3d106a173cf64c44a81da16d575cdb15",
+      "playerId": "ply_2f6cb3ede11942e6a3de3fe929861eec",
+      "playerName": "Leo Kim",
+      "junior": true,
+      "tier": "green_ball",
+      "contactName": "Dave Kim",
+      "status": "confirmed",
+      "payMethod": "venmo",
+      "paymentStatus": "due",
+      "priceCents": 3500,
+      "waitlistedAt": null,
+      "lastRemindedAt": "2026-11-27T01:54:00.849Z",
+      "ratings": [],
+      "owedCents": 3500,
+      "canRemind": false,
+      "sentClaim": {
+        "method": "venmo",
+        "at": "2026-11-27T01:54:09.089Z",
+        "amountCents": 3500
+      },
+      "lapsedClaim": null,
+      "actions": {
+        "markPaid": true,
+        "waive": false,
+        "remind": false,
+        "remove": false,
+        "approve": false,
+        "decline": false,
+        "attendance": true,
+        "notReceived": true
+      }
+    }
+  ]
+}

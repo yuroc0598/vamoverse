@@ -1,5 +1,3 @@
-// Local Postgres without Docker: a persistent PGlite server on DEV_DB_PORT (default 5433).
-//   npm run db:dev        then DATABASE_URL=postgres://postgres@127.0.0.1:5433/postgres
 import { PGlite } from '@electric-sql/pglite'
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 import { mkdirSync } from 'fs'

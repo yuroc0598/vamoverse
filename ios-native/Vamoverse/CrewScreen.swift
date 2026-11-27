@@ -3,9 +3,6 @@ import MessageUI
 import SwiftUI
 import VamoKit
 
-/// /crew: students, private notes, and invites. Paste is parsed on the server (clients.import
-/// {text}); Contacts uses the system picker (no contacts permission). Invites are sent from the
-/// coach's own Messages or Mail with the server's text; Vamoverse sends nothing itself.
 struct CrewScreen: View {
     @Environment(SessionStore.self) private var session
     @State private var search = ""
@@ -25,7 +22,7 @@ struct CrewScreen: View {
         }) { data, reload in
             CrewContent(data: data, search: query, reload: reload)
         }
-        .id(query) // searches on submit, like the web form
+        .id(query)
         .searchable(text: $search, prompt: "Search by name")
         .onSubmit(of: .search) { query = search }
         .onChange(of: search) { _, text in if text.isEmpty { query = "" } }
@@ -47,7 +44,6 @@ private struct CrewContent: View {
     @State private var composing: Compose?
     @State private var preview: ImportPreview?
 
-    /// The web's button label (crew-forms.tsx): "Save 3 invites".
     private var saveLabel: String {
         let n = preview?.rows.count ?? 0
         return "Save \(n > 0 ? "\(n) " : "")invite\(n == 1 ? "" : "s")"
@@ -108,7 +104,6 @@ private struct CrewContent: View {
         }
         .refreshable { await reload() }
         .task(id: pasted) {
-            // The server's parse, as you type (debounced), so the count matches what Save will add.
             guard !pasted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { preview = nil; return }
             try? await Task.sleep(for: .milliseconds(350))
             guard !Task.isCancelled else { return }
@@ -140,7 +135,6 @@ private struct CrewContent: View {
     }
 
     private func send(_ compose: Compose) {
-        // The system composer when this device can send; otherwise the sms:/mailto: link (like the web).
         if compose.canCompose { composing = compose } else if let url = compose.url { UIApplication.shared.open(url) }
     }
 
@@ -167,7 +161,6 @@ private struct CrewContent: View {
         await reload()
     }
 
-    /// The web's confirmation (crew-forms.tsx), plus lines the server couldn't read.
     private func summary(_ r: ImportResult) -> String {
         let failed = r.failed.isEmpty ? "" : " Couldn’t add: \(r.failed.map { "\($0.name) (\($0.reason))" }.joined(separator: ", "))."
         let skipped = r.skipped.isEmpty ? "" : " \(r.skipped.count) line(s) need an email or phone."
@@ -226,9 +219,6 @@ private struct ClientRow: View {
     }
 }
 
-// MARK: Contacts and compose
-
-/// The system contact picker: returns only what the coach picks (no contacts permission).
 private struct ContactPicker: UIViewControllerRepresentable {
     let picked: ([ImportInvitesInput.Contact]) -> Void
 
@@ -276,7 +266,6 @@ enum Compose: Identifiable {
         }
     }
 
-    /// The web's sms:/mailto: links (crew-forms.tsx).
     var url: URL? {
         let allowed = CharacterSet.urlQueryAllowed.subtracting(CharacterSet(charactersIn: "&=?+"))
         switch self {

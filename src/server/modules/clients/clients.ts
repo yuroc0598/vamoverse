@@ -1,6 +1,3 @@
-// A provider's roster ("crew"). People become clients only by their own action (joining or
-// booking). Imported contacts are invites holding only what the coach typed: nothing is looked
-// up, created, or sent on the coach's behalf.
 import { z } from 'zod'
 import { parseContacts, type ContactRow } from '@/lib/contacts'
 import { appUrl } from '../../config'
@@ -8,6 +5,7 @@ import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import { personName, optionalText } from '../../schemas'
 import { OPEN_SQL } from '../bookings/status'
+import { OWED_AMOUNT_SQL, OWED_SQL } from '../bookings/owed'
 import { newId } from '../../ids'
 import { requirePublicProvider } from '../providers/profile'
 import { normalizeEmail, normalizePhone, type Actor } from '../users/accounts'
@@ -19,8 +17,6 @@ export interface Client {
   junior: boolean
   contactUserId: string
   contactName: string
-  contactEmail: string | null
-  contactPhone: string | null
   status: 'active' | 'archived'
   source: string
   notes: string | null
@@ -32,15 +28,14 @@ export interface Client {
 export async function listClients(db: Db, providerId: string, opts: { search?: string; includeArchived?: boolean } = {}): Promise<Client[]> {
   return db.query<Client>(
     `SELECT p.id AS "playerId", p.display_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior,
-       u.id AS "contactUserId", u.display_name AS "contactName", u.email AS "contactEmail", u.phone AS "contactPhone",
+       u.id AS "contactUserId", u.display_name AS "contactName",
        c.status, c.source, c.notes,
        (SELECT count(*) FROM bookings b JOIN sessions s ON s.id = b.session_id
          WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND s.starts_at > now() AND b.status IN ${OPEN_SQL})::int AS upcoming,
        (SELECT max(s.starts_at) FROM bookings b JOIN sessions s ON s.id = b.session_id
          WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND b.status = 'attended') AS "lastSessionAt",
-       (SELECT COALESCE(sum(b.price_cents), 0) FROM bookings b
-         WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND b.payment_status IN ('due','failed')
-           AND b.status IN ('attended','no_show','late_cancelled'))::int AS "owedCents"
+       (SELECT COALESCE(sum(${OWED_AMOUNT_SQL}), 0) FROM bookings b JOIN sessions s ON s.id = b.session_id
+         WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND ${OWED_SQL})::int AS "owedCents"
      FROM clients c JOIN players p ON p.id = c.player_id JOIN users u ON u.id = COALESCE(p.user_id, p.guardian_user_id)
      WHERE c.provider_id = $1 AND ($2 OR c.status = 'active')
        AND ($3::text IS NULL OR p.display_name ILIKE '%' || $3 || '%' OR u.display_name ILIKE '%' || $3 || '%')
@@ -59,7 +54,6 @@ export interface Invite {
   email: string | null
   phone: string | null
   createdAt: Date
-  /** What the coach sends from their own phone or email (subject is for email). */
   subject: string
   message: string
 }
@@ -67,13 +61,11 @@ export interface ImportResult {
   added: number
   duplicates: number
   failed: { name: string; reason: string }[]
-  /** Pasted lines that had no name or no email/phone (only when importing `text`). */
   skipped: string[]
 }
 
 const MAX_PENDING_INVITES = 2000
 
-/** Saves contacts as pending invites. The coach sends them from their own phone or email. */
 export async function importInvites(db: Db, providerId: string, rows: z.output<typeof contactRow>[]): Promise<ImportResult> {
   const pending = (await maybeOne<{ n: number }>(db, `SELECT count(*)::int AS n FROM client_invites WHERE provider_id = $1 AND status = 'pending'`, [providerId]))!.n
   if (pending + rows.length > MAX_PENDING_INVITES) throw fail.conflict(`You can have up to ${MAX_PENDING_INVITES} pending invites. Remove some first.`)
@@ -96,19 +88,15 @@ export async function importInvites(db: Db, providerId: string, rows: z.output<t
 const MAX_IMPORT_ROWS = 500
 
 export interface ImportPreview {
-  /** Lines with a name and an email or phone (the web's "N ready to add"). */
   rows: ContactRow[]
-  /** Lines missing a name or an email/phone. */
   skipped: string[]
 }
 
-/** What saving this pasted text would add, without saving anything (the native app's live preview). */
 export function previewInviteText(text: string): ImportPreview {
   const { rows, skipped } = parseContacts(text)
   return { rows: rows.slice(0, MAX_IMPORT_ROWS), skipped }
 }
 
-/** Saves pasted text (one person per line) as invites, parsed exactly like the web's paste preview. */
 export async function importInviteText(db: Db, providerId: string, text: string): Promise<ImportResult> {
   const { rows, skipped } = parseContacts(text)
   if (!rows.length) throw fail.badRequest(skipped.length ? 'Each line needs a name and an email or phone number.' : 'Paste at least one contact.')
@@ -124,7 +112,6 @@ export async function importInviteText(db: Db, providerId: string, text: string)
   return { ...result, failed: [...failed, ...result.failed], skipped }
 }
 
-/** The invite a coach sends from their own phone or email; Vamoverse sends nothing itself. */
 function inviteText(inviteeName: string, coachName: string, joinUrl: string): { subject: string; message: string } {
   return {
     subject: `Book with ${coachName}`,
@@ -144,10 +131,6 @@ export async function removeInvite(db: Db, providerId: string, inviteId: string)
   await db.query(`DELETE FROM client_invites WHERE id = $1 AND provider_id = $2 AND status = 'pending'`, [inviteId, providerId])
 }
 
-/**
- * Makes a player a client because of their own action (booking, or joining from the coach's
- * link), and marks any pending invite for their contact as joined.
- */
 export async function addClient(db: Db, providerId: string, playerId: string, source: 'booking' | 'join'): Promise<void> {
   await db.query(
     `INSERT INTO clients (provider_id, player_id, source) VALUES ($1, $2, $3)
@@ -170,7 +153,6 @@ export async function updateClient(db: Db, providerId: string, input: z.output<t
   if (!rows.length) throw fail.notFound('Student')
 }
 
-/** A player (or guardian, for a junior) joins a coach's crew from their share link. */
 export async function joinCrew(db: Db, actor: Actor, slug: string, playerId?: string): Promise<{ providerName: string }> {
   const provider = await requirePublicProvider(db, slug)
   const player = await requireManagedPlayer(db, actor, playerId ?? actor.playerId)
@@ -178,7 +160,6 @@ export async function joinCrew(db: Db, actor: Actor, slug: string, playerId?: st
   return { providerName: provider.displayName }
 }
 
-/** A player (or guardian) leaves a provider's crew: no more messages or invites from them. */
 export async function leaveCrew(db: Db, actor: Actor, providerId: string): Promise<void> {
   await db.query(
     `DELETE FROM clients c USING players p WHERE c.provider_id = $1 AND p.id = c.player_id AND (p.user_id = $2 OR p.guardian_user_id = $2)`,
@@ -202,7 +183,6 @@ export async function isClientOf(db: Db, providerId: string, playerId: string): 
   return Boolean(await maybeOne(db, `SELECT 1 FROM clients WHERE provider_id = $1 AND player_id = $2`, [providerId, playerId]))
 }
 
-/** Whether the user (or a junior they manage) is an active client of the provider. */
 export async function isClientUser(db: Db, providerId: string, userId: string): Promise<boolean> {
   return Boolean(await maybeOne(db,
     `SELECT 1 FROM clients c JOIN players p ON p.id = c.player_id

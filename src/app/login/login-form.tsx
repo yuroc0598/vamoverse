@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { ChoiceGroup, TextField } from '@/components/ui/field'
 import { apiUrl } from '@/lib/client/api'
 import { supabaseBrowserClient } from '@/lib/client/supabase'
+import { PHONE_NOT_SUPPORTED, toNorthAmericanPhone } from '@/lib/phone'
 
 type Method = 'email' | 'phone'
 
@@ -43,15 +44,17 @@ function SupabaseLogin({ next }: { next: string }) {
   const [code, setCode] = useState('')
   const [sent, setSent] = useState(false)
   const [pending, setPending] = useState(false)
-  // Computed on click: window is unavailable during server rendering.
   const redirectTo = () => `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`
 
   async function send() {
+    const phone = method === 'phone' ? toNorthAmericanPhone(contact) : null
+    if (method === 'phone' && !phone) return toast.error(PHONE_NOT_SUPPORTED)
     setPending(true)
     const supabase = supabaseBrowserClient()
     const { error } = method === 'email'
       ? await supabase.auth.signInWithOtp({ email: contact, options: { emailRedirectTo: redirectTo() } })
-      : await supabase.auth.signInWithOtp({ phone: contact })
+      : await supabase.auth.signInWithOtp({ phone: phone! })
+    if (phone) setContact(phone)
     setPending(false)
     if (error) return toast.error(error.message)
     setSent(true)

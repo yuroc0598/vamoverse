@@ -2,7 +2,6 @@ import Foundation
 import Testing
 @testable import VamoKit
 
-/// Answers requests from a handler and records them, so the client can be tested without a server.
 final class StubProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var handler: (@Sendable (URLRequest) throws -> (Int, Data))?
     nonisolated(unsafe) static var requests: [URLRequest] = []
@@ -18,7 +17,6 @@ final class StubProtocol: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         var request = request
-        // URLSession moves the body to a stream; read it back for assertions.
         if request.httpBody == nil, let stream = request.httpBodyStream {
             stream.open()
             var data = Data()
@@ -79,6 +77,16 @@ struct APIClientTests {
         }
     }
 
+    @Test func exposesTheStableReasonAndDetails() async {
+        StubProtocol.reset { _ in (400, Data(#"{"error":{"code":"bad_request","message":"That code isn’t right.","details":{"reason":"code_wrong","attemptsLeft":3}}}"#.utf8)) }
+        do { _ = try await client().run(.accountMe); Issue.record("expected an error") } catch {
+            #expect(error.reason == "code_wrong")
+            #expect(error.detailNumber("attemptsLeft") == 3)
+            #expect(error.detail("missing") == nil)
+        }
+        #expect(APIError(code: "network", message: "Offline", status: 0).reason == nil)
+    }
+
     @Test func fallsBackToTheWebsWordingWhenTheBodyIsNotJSON() async {
         StubProtocol.reset { _ in (502, Data("<html>Bad gateway</html>".utf8)) }
         await #expect(throws: APIError(code: "internal", message: "Something went wrong.", status: 502)) { _ = try await client().run(.accountMe) }
@@ -103,11 +111,14 @@ struct APIClientTests {
         #expect(request.url?.path() == "/api/auth/dev")
         #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
         #expect(request.httpBody.map { String(decoding: $0, as: UTF8.self) } == #"{"email":"maya@demo.vamoverse.app"}"#)
+
+        _ = try await client(token: "ignored").devSignIn(email: "newbie@demo.vamoverse.app", verify: false)
+        let body = try #require(StubProtocol.requests.last?.httpBody)
+        let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        #expect(json["verify"] as? Bool == false && json["email"] as? String == "newbie@demo.vamoverse.app")
     }
 }
 
-/// Production sign-in (Supabase): an expired access token is refreshed once and the request retried.
-/// Nested in APIClientTests so it shares that suite's serialization (StubProtocol is global).
 extension APIClientTests {
 @Suite
 struct TokenRefreshTests {
@@ -131,7 +142,6 @@ struct TokenRefreshTests {
 
     static let unauthorized = Data(#"{"error":{"code":"unauthorized","message":"Please sign in."}}"#.utf8)
 
-    /// 401 for anything but "Bearer fresh".
     static func onlyFresh(_ request: URLRequest) -> (Int, Data) {
         request.value(forHTTPHeaderField: "Authorization") == "Bearer fresh" ? (200, Data(#"{"data":{"items":[],"unread":4}}"#.utf8)) : (401, unauthorized)
     }
@@ -156,7 +166,7 @@ struct TokenRefreshTests {
         let revoked = Tokens(current: "expired", next: "also-rejected")
         await #expect(throws: APIError.self) { _ = try await client(revoked).run(.accountMe) }
         #expect(await revoked.refreshes == 1)
-        #expect(StubProtocol.requests.count == 2) // one retry, no loop
+        #expect(StubProtocol.requests.count == 2)
     }
 
     @Test func doesNotRefreshWhenSignedOutOrInDevMode() async {

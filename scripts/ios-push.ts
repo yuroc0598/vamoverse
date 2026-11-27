@@ -1,7 +1,3 @@
-// Sends a notification to the native app on the booted simulator, like the server's push would.
-//   npm run ios:push -- /b/bkg_123?t=abc "You’re booked" "Tue 6:30 PM"
-// The app must have notifications turned on (Notifications screen > Turn on notifications).
-// Tapping it opens the link through the app's router.
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'

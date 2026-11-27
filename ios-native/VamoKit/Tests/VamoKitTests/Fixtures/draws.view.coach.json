@@ -1,0 +1,295 @@
+{
+  "data": {
+    "eventId": "evt_46a43b2fbacd4b8faa12b5e4bdf8f72a",
+    "optionId": "eop_370e79911aff4d6e96027ebc5b424a64",
+    "divisionLabel": "Boys 14U singles",
+    "timezone": "America/Los_Angeles",
+    "format": "single_elimination",
+    "status": "published",
+    "entries": [
+      {
+        "key": "reg_e98a11872a9c49b78e2070f28c6c3077",
+        "names": [
+          "Ravi Patel"
+        ],
+        "ratings": [
+          [
+            {
+              "system": "utr_singles",
+              "value": 4.1,
+              "source": "self_reported"
+            }
+          ]
+        ],
+        "tiers": [
+          null
+        ],
+        "seedRating": 4.1,
+        "seed": 1,
+        "registrationIds": [
+          "reg_e98a11872a9c49b78e2070f28c6c3077"
+        ],
+        "noPhotos": [
+          false
+        ]
+      },
+      {
+        "key": "reg_b46dbec6d43e46b6a16b4874e6b48963",
+        "names": [
+          "Kai Ito"
+        ],
+        "ratings": [
+          [
+            {
+              "system": "utr_singles",
+              "value": 3.2,
+              "source": "self_reported"
+            }
+          ]
+        ],
+        "tiers": [
+          null
+        ],
+        "seedRating": 3.2,
+        "seed": 2,
+        "registrationIds": [
+          "reg_b46dbec6d43e46b6a16b4874e6b48963"
+        ],
+        "noPhotos": [
+          false
+        ]
+      },
+      {
+        "key": "reg_16298c55b8174314bbba0e77cd75dd3c",
+        "names": [
+          "Leo Kim"
+        ],
+        "ratings": [
+          []
+        ],
+        "tiers": [
+          "green_ball"
+        ],
+        "seedRating": null,
+        "seed": 3,
+        "registrationIds": [
+          "reg_16298c55b8174314bbba0e77cd75dd3c"
+        ],
+        "noPhotos": [
+          true
+        ]
+      },
+      {
+        "key": "reg_d13f5765d53743d6b4d6740b31d28dc8",
+        "names": [
+          "Ren Ito"
+        ],
+        "ratings": [
+          []
+        ],
+        "tiers": [
+          "green_ball"
+        ],
+        "seedRating": null,
+        "seed": 4,
+        "registrationIds": [
+          "reg_d13f5765d53743d6b4d6740b31d28dc8"
+        ],
+        "noPhotos": [
+          false
+        ]
+      }
+    ],
+    "rounds": [
+      {
+        "round": 1,
+        "label": "Semifinal",
+        "matches": [
+          {
+            "id": "mat_9a676c375036416e90830646f70f4f71",
+            "round": 1,
+            "roundLabel": "Semifinal",
+            "position": 1,
+            "a": {
+              "key": "reg_e98a11872a9c49b78e2070f28c6c3077",
+              "names": [
+                "Ravi Patel"
+              ],
+              "ratings": [
+                [
+                  {
+                    "system": "utr_singles",
+                    "value": 4.1,
+                    "source": "self_reported"
+                  }
+                ]
+              ],
+              "tiers": [
+                null
+              ],
+              "seedRating": 4.1,
+              "seed": 1,
+              "registrationIds": [
+                "reg_e98a11872a9c49b78e2070f28c6c3077"
+              ],
+              "noPhotos": [
+                false
+              ]
+            },
+            "b": {
+              "key": "reg_d13f5765d53743d6b4d6740b31d28dc8",
+              "names": [
+                "Ren Ito"
+              ],
+              "ratings": [
+                []
+              ],
+              "tiers": [
+                "green_ball"
+              ],
+              "seedRating": null,
+              "seed": 4,
+              "registrationIds": [
+                "reg_d13f5765d53743d6b4d6740b31d28dc8"
+              ],
+              "noPhotos": [
+                false
+              ]
+            },
+            "startsAt": "2026-12-26T17:00:00.000Z",
+            "courtLabel": "Court 1",
+            "status": "completed",
+            "outcome": "completed",
+            "sets": [
+              {
+                "a": 6,
+                "b": 3,
+                "tiebreak": null
+              },
+              {
+                "a": 6,
+                "b": 4,
+                "tiebreak": null
+              }
+            ],
+            "matchTiebreak": null,
+            "winner": "a",
+            "scoreLabel": "6-3 6-4"
+          },
+          {
+            "id": "mat_60ab94b0068d45a4add751a952704193",
+            "round": 1,
+            "roundLabel": "Semifinal",
+            "position": 2,
+            "a": {
+              "key": "reg_b46dbec6d43e46b6a16b4874e6b48963",
+              "names": [
+                "Kai Ito"
+              ],
+              "ratings": [
+                [
+                  {
+                    "system": "utr_singles",
+                    "value": 3.2,
+                    "source": "self_reported"
+                  }
+                ]
+              ],
+              "tiers": [
+                null
+              ],
+              "seedRating": 3.2,
+              "seed": 2,
+              "registrationIds": [
+                "reg_b46dbec6d43e46b6a16b4874e6b48963"
+              ],
+              "noPhotos": [
+                false
+              ]
+            },
+            "b": {
+              "key": "reg_16298c55b8174314bbba0e77cd75dd3c",
+              "names": [
+                "Leo Kim"
+              ],
+              "ratings": [
+                []
+              ],
+              "tiers": [
+                "green_ball"
+              ],
+              "seedRating": null,
+              "seed": 3,
+              "registrationIds": [
+                "reg_16298c55b8174314bbba0e77cd75dd3c"
+              ],
+              "noPhotos": [
+                true
+              ]
+            },
+            "startsAt": "2026-12-26T17:00:00.000Z",
+            "courtLabel": "Court 2",
+            "status": "scheduled",
+            "outcome": null,
+            "sets": null,
+            "matchTiebreak": null,
+            "winner": null,
+            "scoreLabel": null
+          }
+        ]
+      },
+      {
+        "round": 2,
+        "label": "Final",
+        "matches": [
+          {
+            "id": "mat_04ccdc17d624436faf1a19fd03f10515",
+            "round": 2,
+            "roundLabel": "Final",
+            "position": 1,
+            "a": {
+              "key": "reg_e98a11872a9c49b78e2070f28c6c3077",
+              "names": [
+                "Ravi Patel"
+              ],
+              "ratings": [
+                [
+                  {
+                    "system": "utr_singles",
+                    "value": 4.1,
+                    "source": "self_reported"
+                  }
+                ]
+              ],
+              "tiers": [
+                null
+              ],
+              "seedRating": 4.1,
+              "seed": 1,
+              "registrationIds": [
+                "reg_e98a11872a9c49b78e2070f28c6c3077"
+              ],
+              "noPhotos": [
+                false
+              ]
+            },
+            "b": null,
+            "startsAt": null,
+            "courtLabel": null,
+            "status": "pending",
+            "outcome": null,
+            "sets": null,
+            "matchTiebreak": null,
+            "winner": null,
+            "scoreLabel": null
+          }
+        ]
+      }
+    ],
+    "standings": null,
+    "permissions": {
+      "canRunDraw": true,
+      "canScore": true
+    }
+  }
+}

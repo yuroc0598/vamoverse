@@ -1,11 +1,11 @@
-// Session read models (one query shape reused everywhere) and single-session edits.
 import { z } from 'zod'
-import { zonedParts, zonedToUtc } from '@/lib/time'
+import { addDays, zonedParts, zonedToUtc } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
-import { cents, isoDate, optionalText, wallTime } from '../../schemas'
+import { isoDate, optionalText, sessionPrice, wallTime } from '../../schemas'
 import { SEAT_SQL } from '../bookings/status'
-import type { LevelSystem, OfferingKind, PaymentRule } from '@/lib/format'
+import type { LevelSystem, OfferingKind, Tier } from '@/lib/format'
+import type { CardTiming, PayMethod } from '@/lib/pay-methods'
 
 export interface SessionView {
   id: string
@@ -25,13 +25,15 @@ export interface SessionView {
   timezone: string
   capacity: number
   priceCents: number
-  paymentRule: PaymentRule
+  methods: PayMethod[]
+  cardTiming: CardTiming | null
+  takesCards: boolean
   acceptsCredits: boolean
   levelSystem: LevelSystem | null
   levelMin: number | null
   levelMax: number | null
+  levelTiers: Tier[] | null
   status: 'scheduled' | 'cancelled' | 'completed'
-  /** The series is archived when the provider stops it (or leaves); its sessions can't be booked. */
   offeringStatus: 'active' | 'archived'
   started: boolean
   cancelReason: string | null
@@ -55,8 +57,8 @@ export const SESSION_SELECT = `
   SELECT s.id, s.offering_id AS "offeringId", s.provider_id AS "providerId", pr.user_id AS "providerUserId", pr.slug AS "providerSlug",
     u.display_name AS "providerName", o.kind, o.title, o.description, o.discipline, o.audience, o.visibility,
     s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone, s.capacity, s.price_cents AS "priceCents",
-    o.payment_rule AS "paymentRule", o.accepts_credits AS "acceptsCredits", o.level_system AS "levelSystem",
-    o.level_min AS "levelMin", o.level_max AS "levelMax", s.status, o.status AS "offeringStatus", s.starts_at <= now() AS started, s.cancel_reason AS "cancelReason",
+    o.pay_methods AS methods, o.card_timing AS "cardTiming", (pr.charges_enabled AND pr.stripe_account_id IS NOT NULL) AS "takesCards", o.accepts_credits AS "acceptsCredits", o.level_system AS "levelSystem",
+    o.level_min AS "levelMin", o.level_max AS "levelMax", o.level_tiers AS "levelTiers", s.status, o.status AS "offeringStatus", s.starts_at <= now() AS started, s.cancel_reason AS "cancelReason",
     s.court_status AS "courtStatus", s.court_confirmation AS "courtConfirmation",
     COALESCE(c.name, o.location_name) AS "locationName", c.address AS "locationAddress",
     concat_ws(' · ', c.notes, o.location_note) AS "locationNote", c.booking_url AS "courtBookingUrl",
@@ -70,6 +72,11 @@ export const SESSION_SELECT = `
   JOIN providers pr ON pr.id = s.provider_id
   JOIN users u ON u.id = pr.user_id
   LEFT JOIN courts c ON c.id = o.court_id`
+
+export const HOSTED_EVENT_DAY_SQL = (providerExpr: string, startExpr: string, endExpr: string) => `
+  SELECT 1 FROM event_days d JOIN events e ON e.id = d.event_id
+  JOIN event_hosts h ON h.event_id = e.id AND h.status = 'accepted' JOIN providers hp ON hp.user_id = h.user_id
+  WHERE hp.id = ${providerExpr} AND e.status = 'published' AND d.status = 'scheduled' AND d.starts_at < ${endExpr} AND d.ends_at > ${startExpr}`
 
 export async function getSession(db: Db, sessionId: string): Promise<SessionView | null> {
   return maybeOne<SessionView>(db, `${SESSION_SELECT} WHERE s.id = $1`, [sessionId])
@@ -87,16 +94,33 @@ export async function requireOwnSession(db: Db, providerId: string, sessionId: s
   return session
 }
 
+interface SessionActions { change: boolean; cancel: boolean; rainOut: boolean }
+export interface ManagedSession extends SessionView { ended: boolean; actions: SessionActions }
+
+export async function managedSession(db: Db, providerId: string, sessionId: string): Promise<ManagedSession> {
+  const session = await requireOwnSession(db, providerId, sessionId)
+  const scheduled = session.status === 'scheduled'
+  const ended = new Date(session.endsAt).getTime() <= Date.now()
+  let laterToday = false
+  if (scheduled && session.started) {
+    const tz = (await maybeOne<{ tz: string }>(db, `SELECT timezone AS tz FROM providers WHERE id = $1`, [providerId]))!.tz
+    const day = zonedParts(new Date(session.startsAt), tz).date
+    laterToday = Boolean(await maybeOne(db,
+      `SELECT 1 FROM sessions WHERE provider_id = $1 AND status = 'scheduled' AND starts_at > now() AND starts_at < $2 LIMIT 1`,
+      [providerId, zonedToUtc(addDays(day, 1), '00:00', tz)]))
+  }
+  return {
+    ...session, ended,
+    actions: { change: scheduled && !session.started, cancel: scheduled && !ended, rainOut: scheduled && (!session.started || laterToday) },
+  }
+}
+
 export async function listProviderSessions(db: Db, providerId: string, from: Date, to: Date): Promise<SessionView[]> {
   return db.query<SessionView>(
     `${SESSION_SELECT} WHERE s.provider_id = $1 AND s.starts_at >= $2 AND s.starts_at < $3 ORDER BY s.starts_at`,
     [providerId, from, to])
 }
 
-/**
- * Upcoming bookable sessions on a provider's public page. Open slots that are taken,
- * or that overlap another session the provider is already teaching, are hidden.
- */
 export async function listPublicSessions(db: Db, providerId: string, days = 28): Promise<SessionView[]> {
   return db.query<SessionView>(
     `${SESSION_SELECT}
@@ -106,6 +130,7 @@ export async function listPublicSessions(db: Db, providerId: string, days = 28):
          SELECT 1 FROM sessions s2 JOIN bookings b2 ON b2.session_id = s2.id AND b2.status IN ${SEAT_SQL}
          WHERE s2.provider_id = s.provider_id AND s2.status = 'scheduled'
            AND s2.starts_at < s.ends_at AND s2.ends_at > s.starts_at))
+       AND NOT (s.capacity = 1 AND EXISTS (${HOSTED_EVENT_DAY_SQL('s.provider_id', 's.starts_at', 's.ends_at')}))
      ORDER BY s.starts_at`,
     [providerId, days])
 }
@@ -116,16 +141,17 @@ export const sessionUpdateInput = z.object({
   startTime: wallTime.optional(),
   durationMinutes: z.number().int().min(15).max(480).optional(),
   capacity: z.number().int().min(1).max(40).optional(),
-  priceCents: cents.optional(),
+  priceCents: sessionPrice.optional(),
   note: optionalText(500).optional(),
   courtStatus: z.enum(['unknown', 'walk_up', 'booked', 'needs_booking']).optional(),
   courtConfirmation: optionalText(120).optional(),
 })
 
-/** Edits one session; it stops following later series edits. Returns whether the time moved. */
 export async function updateSession(db: Db, providerId: string, input: z.output<typeof sessionUpdateInput>): Promise<{ session: SessionView; moved: boolean }> {
   const current = await requireOwnSession(db, providerId, input.sessionId)
   if (current.status !== 'scheduled') throw fail.conflict('This session is no longer scheduled.')
+  if (current.started) throw fail.conflict('This session has started, so it can’t be changed.', { reason: 'session_started' })
+  if (input.priceCents && !current.methods.length) throw fail.badRequest('Choose the ways to pay for the series first.', { reason: 'no_payment_method' })
   const local = zonedParts(new Date(current.startsAt), current.timezone)
   const startsAt = zonedToUtc(input.date ?? local.date, input.startTime ?? local.time, current.timezone)
   const duration = input.durationMinutes ?? Math.round((new Date(current.endsAt).getTime() - new Date(current.startsAt).getTime()) / 60_000)

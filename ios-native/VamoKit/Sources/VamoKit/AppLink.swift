@@ -1,9 +1,5 @@
 import Foundation
 
-/// A web path as a native destination. Notification links, push `link`s, universal links, and
-/// in-app navigation all go through `AppLink.parse`. The patterns are the server's route table
-/// (src/lib/app-routes.ts → routes.json, bundled here); tests check every native route there maps
-/// to a case.
 public enum AppLink: Hashable, Sendable {
     case home
     case find
@@ -19,15 +15,23 @@ public enum AppLink: Hashable, Sendable {
     case business(welcome: Bool)
     case payments
     case payouts(returned: Bool)
+    case gettingPaid
     case onboarding
-    // Providers
     case schedule
     case manageSession(id: String)
     case newOffering
     case offering(id: String)
     case crew
-    case money
-    /// A web route the app doesn't have a native screen for yet (or one that opens in Safari).
+    case money(month: String? = nil)
+    case calendar
+    case hosting
+    case newEvent(kind: String? = nil)
+    case editEvent(id: String)
+    case manageEvent(id: String, tab: String? = nil)
+    case eventAttendance(eventId: String, dayId: String)
+    case event(id: String, option: String? = nil, partner: String? = nil)
+    case draw(eventId: String, optionId: String)
+    case registration(id: String, token: String?)
     case web(path: String)
 
     struct Route: Decodable {
@@ -45,11 +49,9 @@ public enum AppLink: Hashable, Sendable {
         return file.routes
     }()
 
-    /// `/b/bkg_1?t=abc`, `https://vamoverse.app/s/ses_1`, `vamoverse://p/alex-rivera`, …
     public static func parse(_ link: String) -> AppLink {
         guard let components = URLComponents(string: link) else { return .web(path: link) }
         var segments = components.path.split(separator: "/").map(String.init)
-        // vamoverse://p/alex → host "p", path "/alex"
         if components.scheme == "vamoverse", let host = components.host { segments.insert(host, at: 0) }
         let query = Dictionary(components.queryItems?.map { ($0.name, $0.value ?? "") } ?? [], uniquingKeysWith: { first, _ in first })
         let path = "/" + segments.joined(separator: "/")
@@ -67,7 +69,6 @@ public enum AppLink: Hashable, Sendable {
         return .web(path: link.hasPrefix("/") ? link : path)
     }
 
-    /// Screens with a native view. Others return nil and open as `.web` until their phase builds them.
     static func destination(screen: String, params: [String: String], query: [String: String]) -> AppLink? {
         switch screen {
         case "home", "today": return .home
@@ -83,6 +84,7 @@ public enum AppLink: Hashable, Sendable {
         case "settingsFamily": return .family(welcome: query["welcome"] != nil)
         case "settingsBusiness": return .business(welcome: query["welcome"] != nil)
         case "settingsPayments": return .payments
+        case "settingsGettingPaid": return .gettingPaid
         case "settingsPayouts": return .payouts(returned: query["returned"] != nil || query["refresh"] != nil)
         case "onboarding": return .onboarding
         case "schedule": return .schedule
@@ -90,12 +92,21 @@ public enum AppLink: Hashable, Sendable {
         case "offeringNew": return .newOffering
         case "offering": return params["id"].map { .offering(id: $0) }
         case "crew": return .crew
-        case "money": return .money
+        case "money": return .money(month: query["month"].flatMap { $0.isEmpty ? nil : $0 })
+        case "verifyPhone", "levelGate": return .account
+        case "settingsCalendar": return .calendar
+        case "hosting": return .hosting
+        case "eventNew": return .newEvent(kind: query["kind"].flatMap { $0.isEmpty ? nil : $0 })
+        case "eventEdit": return params["id"].map { .editEvent(id: $0) }
+        case "eventManage": return params["id"].map { .manageEvent(id: $0, tab: query["tab"].flatMap { $0.isEmpty ? nil : $0 }) }
+        case "eventAttendance": return params["id"].flatMap { id in params["dayId"].map { .eventAttendance(eventId: id, dayId: $0) } }
+        case "event": return params["id"].map { .event(id: $0, option: query["option"].flatMap { $0.isEmpty ? nil : $0 }, partner: query["partner"].flatMap { $0.isEmpty ? nil : $0 }) }
+        case "eventDraw": return params["id"].flatMap { id in params["optionId"].map { .draw(eventId: id, optionId: $0) } }
+        case "registration": return params["id"].map { .registration(id: $0, token: query["t"].flatMap { $0.isEmpty ? nil : $0 }) }
         default: return nil
         }
     }
 
-    /// The web path for this destination (Share links, "Open on the web").
     public var path: String {
         switch self {
         case .home: "/today"
@@ -112,14 +123,29 @@ public enum AppLink: Hashable, Sendable {
         case .business: "/settings/business"
         case .payments: "/settings/payments"
         case .payouts: "/settings/payouts"
+        case .gettingPaid: "/settings/getting-paid"
         case .onboarding: "/onboarding"
         case .schedule: "/schedule"
         case .manageSession(let id): "/sessions/\(id)"
         case .newOffering: "/offerings/new"
         case .offering(let id): "/offerings/\(id)"
         case .crew: "/crew"
-        case .money: "/money"
+        case .money(let month): "/money" + (month.map { "?month=\($0)" } ?? "")
+        case .calendar: "/settings/calendar"
+        case .hosting: "/events"
+        case .newEvent(let kind): "/events/new" + (kind.map { "?kind=\($0)" } ?? "")
+        case .editEvent(let id): "/events/\(id)/edit"
+        case .manageEvent(let id, let tab): "/events/\(id)" + (tab.map { "?tab=\($0)" } ?? "")
+        case .eventAttendance(let eventId, let dayId): "/events/\(eventId)/days/\(dayId)"
+        case .event(let id, let option, let partner):
+            "/e/\(id)" + ([option.map { "option=\($0)" }, partner.map { "partner=\($0)" }].compactMap { $0 }.joined(separator: "&").nonEmpty.map { "?\($0)" } ?? "")
+        case .draw(let eventId, let optionId): "/e/\(eventId)/draws/\(optionId)"
+        case .registration(let id, let token): "/r/\(id)" + (token.map { "?t=\($0)" } ?? "")
         case .web(let path): path
         }
     }
+}
+
+private extension String {
+    var nonEmpty: String? { isEmpty ? nil : self }
 }

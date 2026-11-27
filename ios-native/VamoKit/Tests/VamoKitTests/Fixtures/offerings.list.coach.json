@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "id": "off_f36f18fcd23049d898a7a9fa618ad6cb",
-      "providerId": "pro_f57b2bc8fe0c4ba095651aaaf8638352",
+      "id": "off_292066bfe9834c0daeef5fa72645210b",
+      "providerId": "pro_81eea6fcef68476fa78e606cdaed82cb",
       "kind": "group",
       "title": "Junior Development (10–14)",
       "description": null,
@@ -10,30 +10,36 @@
       "audience": "juniors",
       "capacity": 6,
       "priceCents": 3500,
-      "paymentRule": "external",
+      "methods": [
+        "venmo",
+        "zelle",
+        "cash"
+      ],
+      "cardTiming": null,
       "acceptsCredits": false,
       "levelSystem": null,
       "levelMin": null,
       "levelMax": null,
+      "levelTiers": null,
       "visibility": "public",
-      "courtId": "crt_aed35557f03b48b09e37238a23739315",
+      "courtId": "crt_4b3618f4d0e74c3098b2de6ceaeb55ba",
       "locationName": null,
       "locationNote": null,
       "timezone": "America/Los_Angeles",
-      "startDate": "2026-11-27",
+      "startDate": "2026-11-29",
       "startTime": "15:30",
       "durationMinutes": 75,
       "slotsPerDay": 1,
       "repeatWeekdays": [
-        5
+        0
       ],
       "repeatEveryWeeks": 1,
       "endDate": null,
       "status": "active"
     },
     {
-      "id": "off_11b7e2010e6240a58fff1ca7c7cbcb7b",
-      "providerId": "pro_f57b2bc8fe0c4ba095651aaaf8638352",
+      "id": "off_ae6d0fdec599407f978e397aaa29d225",
+      "providerId": "pro_81eea6fcef68476fa78e606cdaed82cb",
       "kind": "private",
       "title": "Private lesson",
       "description": null,
@@ -41,22 +47,27 @@
       "audience": "adults",
       "capacity": 1,
       "priceCents": 9000,
-      "paymentRule": "pay_after",
+      "methods": [
+        "card",
+        "venmo"
+      ],
+      "cardTiming": "after_session",
       "acceptsCredits": true,
       "levelSystem": null,
       "levelMin": null,
       "levelMax": null,
+      "levelTiers": null,
       "visibility": "public",
-      "courtId": "crt_aed35557f03b48b09e37238a23739315",
+      "courtId": "crt_4b3618f4d0e74c3098b2de6ceaeb55ba",
       "locationName": null,
       "locationNote": null,
       "timezone": "America/Los_Angeles",
-      "startDate": "2026-11-26",
+      "startDate": "2026-11-28",
       "startTime": "16:00",
       "durationMinutes": 60,
       "slotsPerDay": 3,
       "repeatWeekdays": [
-        4,
+        1,
         6
       ],
       "repeatEveryWeeks": 1,
@@ -64,8 +75,8 @@
       "status": "active"
     },
     {
-      "id": "off_0a483af2ec6a43ab85088d7f78af1b68",
-      "providerId": "pro_f57b2bc8fe0c4ba095651aaaf8638352",
+      "id": "off_45c41a6653d842e89fbf1c1e26840444",
+      "providerId": "pro_81eea6fcef68476fa78e606cdaed82cb",
       "kind": "group",
       "title": "3.5 Doubles Clinic",
       "description": null,
@@ -73,22 +84,28 @@
       "audience": "adults",
       "capacity": 8,
       "priceCents": 4000,
-      "paymentRule": "pay_now",
+      "methods": [
+        "card",
+        "venmo",
+        "zelle"
+      ],
+      "cardTiming": "at_booking",
       "acceptsCredits": true,
       "levelSystem": "ntrp",
       "levelMin": 3,
       "levelMax": 4,
+      "levelTiers": null,
       "visibility": "public",
-      "courtId": "crt_aed35557f03b48b09e37238a23739315",
+      "courtId": "crt_4b3618f4d0e74c3098b2de6ceaeb55ba",
       "locationName": null,
       "locationNote": null,
       "timezone": "America/Los_Angeles",
-      "startDate": "2026-11-25",
+      "startDate": "2026-11-27",
       "startTime": "18:30",
       "durationMinutes": 90,
       "slotsPerDay": 1,
       "repeatWeekdays": [
-        3
+        5
       ],
       "repeatEveryWeeks": 1,
       "endDate": null,

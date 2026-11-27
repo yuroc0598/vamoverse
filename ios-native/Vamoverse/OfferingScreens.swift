@@ -1,7 +1,6 @@
 import SwiftUI
 import VamoKit
 
-/// /offerings/new
 struct NewOfferingScreen: View {
     @Environment(SessionStore.self) private var session
 
@@ -15,7 +14,6 @@ struct NewOfferingScreen: View {
     }
 }
 
-/// /offerings/[id]: upcoming sessions, edit the series, stop it.
 struct OfferingScreen: View {
     let offeringId: String
     @Environment(SessionStore.self) private var session
@@ -77,7 +75,6 @@ struct OfferingScreen: View {
     }
 }
 
-/// Create or edit a series (components/offering-form.tsx). Defaults come from the rate card.
 struct OfferingForm<Header: View>: View {
     let settings: ProviderSettings
     let courts: [Court]
@@ -90,12 +87,14 @@ struct OfferingForm<Header: View>: View {
     @State private var form = Draft()
     @State private var filled = false
     @State private var saving = false
+    @State private var fieldError: FieldError?
+    @State private var tiers: [TierOptions.Option] = []
 
     struct Draft {
         var kind = "group"
         var title = ""
         var description = ""
-        var repeatMode = "weekly" // once, weekly, slots
+        var repeatMode = "weekly"
         var startDate = Date()
         var startTime = Date()
         var durationMinutes = 60
@@ -105,12 +104,15 @@ struct OfferingForm<Header: View>: View {
         var hasEnd = false
         var endDate = Date()
         var capacity = 8
-        var paymentRule = "pay_now"
+        var free = false
+        var methods: [PayMethod] = []
+        var cardTiming = "at_booking"
         var price = ""
         var acceptsCredits = false
         var levelSystem = ""
         var levelMin = ""
         var levelMax = ""
+        var levelTiers: Set<String> = []
         var discipline = ""
         var audience = "adults"
         var visibility = "public"
@@ -118,7 +120,6 @@ struct OfferingForm<Header: View>: View {
         var locationName = ""
         var locationNote = ""
     }
-
 
     private var kinds: [String] {
         ["private", "semi_private", "group", "hitting"].filter { $0 == "hitting" ? settings.offersHitting : settings.offersCoaching }
@@ -146,6 +147,7 @@ struct OfferingForm<Header: View>: View {
         }
         .environment(\.timeZone, TimeZone(identifier: settings.timezone) ?? .current)
         .onAppear(perform: fill)
+        .task { tiers = (try? await session.api.run(.profileTierOptions, TierOptionsInput(junior: true)).tiers) ?? [] }
     }
 
     private var whenSection: some View {
@@ -190,24 +192,17 @@ struct OfferingForm<Header: View>: View {
 
     private var priceSection: some View {
         Section {
-            Picker("How players pay", selection: $form.paymentRule) {
-                Text("Pay when booking").tag("pay_now")
-                Text("Card saved, charged after the session").tag("pay_after")
-                Text("Pay me directly (cash, Venmo, Zelle)").tag("external")
-                Text("Free").tag("free")
-            }
-            if form.paymentRule != "free" {
+            Toggle("Free", isOn: $form.free)
+            if !form.free {
                 LabeledContent("Price per player") {
-                    TextField("$0", text: $form.price).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                    TextField("$0", text: $form.price).keyboardType(.decimalPad).multilineTextAlignment(.trailing).selectAllOnFocus(form.price)
                 }
+                FieldErrorText(error: fieldError, field: "priceCents")
                 Toggle("Package credits can be used", isOn: $form.acceptsCredits)
+                PayMethodsFields(choices: settings.payHow.methodChoices, methods: $form.methods, cardTiming: $form.cardTiming)
             }
         } header: {
             Text("Price")
-        } footer: {
-            if !settings.chargesEnabled && (form.paymentRule == "pay_now" || form.paymentRule == "pay_after") {
-                Text("Connect payouts in Settings to take card payments.")
-            }
         }
     }
 
@@ -237,6 +232,18 @@ struct OfferingForm<Header: View>: View {
                     FormField("From", text: $form.levelMin, keyboard: .decimalPad)
                     FormField("To", text: $form.levelMax, keyboard: .decimalPad)
                 }
+            }
+            if !tiers.isEmpty {
+                DisclosureGroup("Levels for players without a rating (optional)") {
+                    ForEach(tiers.filter { form.audience != "adults" || !$0.juniorsOnly }) { tier in
+                        Toggle(tier.label, isOn: Binding { form.levelTiers.contains(tier.value) } set: { on in
+                            if on { form.levelTiers.insert(tier.value) } else { form.levelTiers.remove(tier.value) }
+                        })
+                    }
+                    Text("Players with a matching rating or one of these levels book straight away; others ask and you approve.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                .accessibilityIdentifier("offering.levelTiers")
             }
             Picker("For", selection: $form.audience) {
                 Text("Adults").tag("adults")
@@ -287,8 +294,10 @@ struct OfferingForm<Header: View>: View {
             form.durationMinutes = o.durationMinutes; form.slotsPerDay = o.slotsPerDay
             form.repeatWeekdays = Set(o.repeatWeekdays ?? []); form.repeatEveryWeeks = o.repeatEveryWeeks
             if let end = o.endDate.flatMap({ Zoned.date($0, "12:00", timeZone: tz) }) { form.hasEnd = true; form.endDate = end }
-            form.capacity = o.capacity; form.paymentRule = o.paymentRule; form.price = dollars(o.priceCents); form.acceptsCredits = o.acceptsCredits
+            form.capacity = o.capacity; form.price = dollars(o.priceCents); form.acceptsCredits = o.acceptsCredits
+            form.free = o.priceCents == 0; form.methods = o.methods; form.cardTiming = o.cardTiming ?? "at_booking"
             form.levelSystem = o.levelSystem ?? ""; form.levelMin = o.levelMin.map(number) ?? ""; form.levelMax = o.levelMax.map(number) ?? ""
+            form.levelTiers = Set(o.levelTiers ?? [])
             form.discipline = o.discipline ?? ""; form.audience = o.audience; form.visibility = o.visibility
             form.courtId = o.courtId ?? ""; form.locationName = o.locationName ?? ""; form.locationNote = o.locationNote ?? ""
         } else {
@@ -297,7 +306,7 @@ struct OfferingForm<Header: View>: View {
             form.title = Labels.shared.offeringKind(kind)
             form.capacity = offeringDefaultCapacity[kind] ?? 1
             form.price = settings.rate(for: kind).map(dollars) ?? ""
-            form.paymentRule = settings.chargesEnabled ? "pay_now" : "external"
+            form.methods = settings.payHow.methodChoices.filter(\.allowed).map(\.value)
             let today = Zoned.today(tz)
             if let six = Zoned.date(today, "18:00", timeZone: tz) { form.startDate = six; form.startTime = six }
             var calendar = Calendar(identifier: .gregorian)
@@ -323,10 +332,12 @@ struct OfferingForm<Header: View>: View {
             description: form.description.isEmpty ? nil : form.description,
             discipline: form.discipline.isEmpty ? nil : form.discipline, audience: form.audience,
             capacity: form.repeatMode == "slots" ? 1 : form.capacity,
-            priceCents: form.paymentRule == "free" ? 0 : (cents(form.price) ?? 0), paymentRule: form.paymentRule,
-            acceptsCredits: form.paymentRule != "free" && form.acceptsCredits,
+            priceCents: form.free ? 0 : (cents(form.price) ?? 0), methods: form.free ? [] : form.methods,
+            cardTiming: !form.free && form.methods.contains("card") ? form.cardTiming : nil,
+            acceptsCredits: !form.free && form.acceptsCredits,
             levelSystem: form.levelSystem.isEmpty ? nil : form.levelSystem,
             levelMin: form.levelSystem.isEmpty ? nil : Double(form.levelMin), levelMax: form.levelSystem.isEmpty ? nil : Double(form.levelMax),
+            levelTiers: tiers.filter { form.levelTiers.contains($0.value) && (form.audience != "adults" || !$0.juniorsOnly) }.map(\.value),
             visibility: form.visibility, courtId: form.courtId.isEmpty ? nil : form.courtId,
             locationName: form.courtId.isEmpty && !form.locationName.isEmpty ? form.locationName : nil,
             locationNote: form.locationNote.isEmpty ? nil : form.locationNote,
@@ -336,20 +347,24 @@ struct OfferingForm<Header: View>: View {
             repeatEveryWeeks: form.repeatEveryWeeks,
             endDate: form.repeatMode != "once" && form.hasEnd ? Zoned.strings(form.endDate, timeZone: tz).date : nil)
         saving = true
+        fieldError = nil
         Task {
             defer { saving = false }
             let api = session.api
             let isNew = offering == nil
-            guard let result = await perform(session, toasts, { () async throws(APIError) in
+            guard let result = await perform(session, toasts, onError: { fieldError = FieldError($0) }, { () async throws(APIError) in
                 try await (isNew ? api.run(.offeringsCreate, input) : api.run(.offeringsUpdate, input))
             }) else { return }
-            toasts.success(isNew ? "Published" : "Saved")
+            if let overlaps = result.eventOverlaps, !overlaps.isEmpty {
+                toasts.success((isNew ? "Published" : "Saved") + ". Heads-up: it overlaps " + overlaps.map { "\($0.title) on \(VamoFormat.eventDateRange($0.date, $0.date))" }.joined(separator: ", ") + ".")
+            } else {
+                toasts.success(isNew ? "Published" : "Saved")
+            }
             if isNew { navigator.open(.offering(id: result.offering.id), isProvider: true) } else { saved(result.keptWithBookings) }
         }
     }
 }
 
-/// Players per session by kind (offering-form.tsx DEFAULT_CAPACITY).
 private let offeringDefaultCapacity = ["private": 1, "semi_private": 2, "group": 8, "hitting": 1]
 
 extension OfferingForm where Header == EmptyView {

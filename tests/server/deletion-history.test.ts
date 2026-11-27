@@ -1,4 +1,3 @@
-// Deleting accounts stops a coach's business, and never erases a coach's booking history.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { completeSessions } from '@/server/modules/bookings/engine'
@@ -27,12 +26,12 @@ describe('deleting a coach', () => {
 
   it('waits for a just-ended session to settle, then writes off what can no longer be collected', async () => {
     const { coach, sessionId, bookingId } = await bookPayAfterPrivate()
-    await startSession(sessionId, 2) // ended an hour ago; attendance and the charge haven't run yet
+    await startSession(sessionId, 2)
     await expect(as(coach)('account.delete', { confirm: 'DELETE' })).rejects.toThrow('just ended')
 
     await setPayouts(coach, false)
     await startSession(sessionId, 6)
-    await completeSessions(db) // the charge waits for payouts that will never come back
+    await completeSessions(db)
     await as(coach)('account.delete', { confirm: 'DELETE' })
     expect(await db.query(`SELECT b.payment_status, p.status FROM bookings b JOIN payments p ON p.booking_id = b.id AND p.mode = 'off_session' WHERE b.id = $1`, [bookingId]))
       .toEqual([{ payment_status: 'waived', status: 'canceled' }])
@@ -56,9 +55,9 @@ describe('booking history', () => {
   it('keeps attendance and revenue rows when a junior is removed, without the child’s name', async () => {
     const coach = await makeProvider()
     await verifySafety(coach)
-    const { sessionIds: [sessionId] } = await makeSeries(coach, { audience: 'juniors', paymentRule: 'external', priceCents: 3000 })
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { audience: 'juniors', methods: ['cash'], priceCents: 3000 })
     const dave = await makeUser('Dave')
-    const leo = await as(dave)('family.addJunior', { displayName: 'Leo', birthDate: '2015-01-01', signatureName: 'Dave', consent: true })
+    const leo = await as(dave)('family.addJunior', { displayName: 'Leo', birthDate: '2015-01-01', signatureName: 'Dave', consent: true, level: { tier: 'green_ball' } })
     const booked = await as(dave)('bookings.create', { sessionId, playerId: leo.id })
     await startSession(sessionId)
     await as(coach)('bookings.attendance', { bookingId: booked.booking.id, outcome: 'attended' })

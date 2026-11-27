@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "We couldn’t find a QR code in this image.",
+    "details": {
+      "reason": "qr_not_found"
+    }
+  }
+}

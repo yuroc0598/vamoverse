@@ -1,5 +1,3 @@
-// Development-only sign-in: an HMAC-signed cookie carrying a user id.
-// Never used in production (authMode() is 'supabase' or throws there).
 import { createHmac, timingSafeEqual } from 'crypto'
 import { secret } from '../config'
 

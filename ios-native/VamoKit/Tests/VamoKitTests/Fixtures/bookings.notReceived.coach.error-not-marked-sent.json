@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "conflict",
+    "message": "They haven’t said they paid yet.",
+    "details": {
+      "reason": "not_marked_sent"
+    }
+  }
+}

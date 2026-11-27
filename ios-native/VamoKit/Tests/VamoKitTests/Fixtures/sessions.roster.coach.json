@@ -1,32 +1,74 @@
 {
   "data": [
     {
-      "bookingId": "bkg_1c3bdead9fcf49389b4efad5fd78ed48",
-      "playerId": "ply_b72d401503c44b44ab7c84797aa32424",
+      "bookingId": "bkg_7eae35bb90d9494781e1d713958ea172",
+      "playerId": "ply_ea0bc492903c483087d7a4d98bdf61b1",
       "playerName": "Maya Chen",
       "junior": false,
+      "tier": null,
       "contactName": "Maya Chen",
-      "contactEmail": "maya@demo.vamoverse.app",
-      "contactPhone": null,
       "status": "confirmed",
-      "paymentRule": "pay_now",
+      "payMethod": "card",
       "paymentStatus": "paid",
       "priceCents": 4000,
-      "waitlistedAt": null
+      "waitlistedAt": null,
+      "lastRemindedAt": null,
+      "ratings": [
+        {
+          "system": "ntrp",
+          "value": 3.5,
+          "source": "self_reported"
+        }
+      ],
+      "owedCents": 0,
+      "canRemind": false,
+      "sentClaim": null,
+      "lapsedClaim": null,
+      "actions": {
+        "markPaid": false,
+        "waive": false,
+        "remind": false,
+        "remove": true,
+        "approve": false,
+        "decline": false,
+        "attendance": false,
+        "notReceived": false
+      }
     },
     {
-      "bookingId": "bkg_c50a7b3ec4d746beb7662afe80ae2848",
-      "playerId": "ply_b2485cea1f434c55ac37d67f304bc0e1",
+      "bookingId": "bkg_7f97572f154d46fb9b89067c2dafe185",
+      "playerId": "ply_b71d938cd0194ab19303b18b368111e3",
       "playerName": "Sarah Patel",
       "junior": false,
+      "tier": null,
       "contactName": "Sarah Patel",
-      "contactEmail": "sarah@demo.vamoverse.app",
-      "contactPhone": null,
       "status": "confirmed",
-      "paymentRule": "pay_now",
-      "paymentStatus": "paid",
+      "payMethod": "venmo",
+      "paymentStatus": "due",
       "priceCents": 4000,
-      "waitlistedAt": null
+      "waitlistedAt": null,
+      "lastRemindedAt": null,
+      "ratings": [
+        {
+          "system": "ntrp",
+          "value": 4,
+          "source": "self_reported"
+        }
+      ],
+      "owedCents": 4000,
+      "canRemind": true,
+      "sentClaim": null,
+      "lapsedClaim": null,
+      "actions": {
+        "markPaid": true,
+        "waive": false,
+        "remind": true,
+        "remove": true,
+        "approve": false,
+        "decline": false,
+        "attendance": false,
+        "notReceived": false
+      }
     }
   ]
 }

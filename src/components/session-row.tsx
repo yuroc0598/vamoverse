@@ -1,4 +1,3 @@
-// One row per session, used on the schedule, Today, and public pages.
 import Link from 'next/link'
 import { MapPin } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -20,7 +19,7 @@ export function SessionRow({ session, href, showPrice = true, aside }: {
           <span>{KIND_LABELS[session.kind]}</span>
           {level && <span>{level}</span>}
           {session.locationName && <span className="flex items-center gap-1"><MapPin className="h-3 w-3" aria-hidden />{session.locationName}</span>}
-          {showPrice && <span>{priceLabel(session.priceCents, session.paymentRule)}</span>}
+          {showPrice && <span>{priceLabel(session.priceCents, session.methods)}</span>}
         </div>
       </div>
       <div className="shrink-0 text-right">
@@ -34,7 +33,6 @@ export function SessionRow({ session, href, showPrice = true, aside }: {
   )
 }
 
-/** Groups sessions under day headings in their own timezone. */
 export function groupByDay<T extends { startsAt: Date | string; timezone: string }>(items: T[]): { day: string; items: T[] }[] {
   const groups = new Map<string, T[]>()
   for (const item of items) {

@@ -1,5 +1,3 @@
-// Apple Push Notification service over HTTP/2 with token (.p8 key) authentication.
-// https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns
 import { sign } from 'node:crypto'
 import { connect, constants, type ClientHttp2Session } from 'node:http2'
 import { apnsConfig } from '../../config'
@@ -9,12 +7,10 @@ export interface ApnsPush {
   environment: 'sandbox' | 'production'
   title: string
   body: string
-  /** Web path the app opens when the notification is tapped. */
   link: string | null
   badge: number
 }
 
-/** `gone`: the app was removed from that device or the token is invalid; forget the device. */
 export type ApnsResult = 'sent' | 'gone'
 
 const GONE_REASONS = new Set(['BadDeviceToken', 'DeviceTokenNotForTopic', 'Unregistered'])
@@ -25,10 +21,8 @@ export function apnsOrigin(environment: ApnsPush['environment']): string {
 
 const base64url = (value: string | Buffer) => Buffer.from(value).toString('base64url')
 
-// APNs wants the provider token refreshed at most every 20 minutes and at least every hour.
 let cached: { jwt: string; issuedAt: number; keyId: string } | null = null
 
-/** The ES256 provider token (JWT) for APNs, reused for 50 minutes. */
 function providerToken(now = Date.now()): string {
   const config = apnsConfig()
   if (!config) throw new Error('APNs is not configured')
@@ -48,7 +42,6 @@ function apnsPayload(push: Pick<ApnsPush, 'title' | 'body' | 'link' | 'badge'>):
   return JSON.stringify({ aps: { alert: { title: push.title, body: push.body }, badge: push.badge, sound: 'default' }, link: push.link })
 }
 
-/** Sends one notification. Throws on errors worth retrying (the dispatcher retries with backoff). */
 export async function sendToApns(push: ApnsPush): Promise<ApnsResult> {
   const config = apnsConfig()
   if (!config) throw new Error('APNs is not configured')
@@ -66,9 +59,6 @@ export async function sendToApns(push: ApnsPush): Promise<ApnsResult> {
   throw new Error(`APNs ${status}${reason ? ` ${reason}` : ''}`)
 }
 
-// Apple asks providers to keep connections open rather than reconnect per notification, so one
-// HTTP/2 session per origin is reused. It's dropped on error, GOAWAY, or close, and closes itself
-// after a minute idle. unref() keeps it from holding the process open (cron runs, tests).
 const sessions = new Map<string, ClientHttp2Session>()
 const IDLE_MS = 60_000
 
@@ -86,7 +76,6 @@ function sessionFor(origin: string): ClientHttp2Session {
   return session
 }
 
-/** Closes pooled APNs connections (shutdown and tests). */
 export async function closeApnsSessions(): Promise<void> {
   const open = [...sessions.values()]
   sessions.clear()

@@ -1,7 +1,7 @@
 {
   "data": {
-    "id": "pro_f57b2bc8fe0c4ba095651aaaf8638352",
-    "userId": "usr_1197ab99aac14b5da32b1cb73ea26714",
+    "id": "pro_81eea6fcef68476fa78e606cdaed82cb",
+    "userId": "usr_e422b345950648d38e6eecd25f5319a5",
     "slug": "alex-rivera",
     "displayName": "Alex Rivera",
     "offersCoaching": true,
@@ -22,7 +22,39 @@
     "planStatus": null,
     "chargesEnabled": true,
     "payoutsEnabled": true,
-    "stripeAccountId": "acct_dev_1aaaf8638352",
-    "safetyStatus": "verified"
+    "stripeAccountId": "acct_dev_606cdaed82cb",
+    "safetyStatus": "verified",
+    "payHow": {
+      "venmoHandle": "alex-rivera-tennis",
+      "venmoQr": "https://venmo.com/code?user_id=3141592653589793238&created=1732500000",
+      "zelleQr": "https://enroll.zellepay.com/qr-codes?data=eyJuYW1lIjoiQWxleCBSaXZlcmEiLCJ0b2tlbiI6ImFsZXhAZGVtby52YW1vdmVyc2UuYXBwIiwiYWN0aW9uIjoicGF5bWVudCJ9",
+      "zelleContact": "alex@demo.vamoverse.app",
+      "methodChoices": [
+        {
+          "value": "card",
+          "allowed": true,
+          "reason": null,
+          "message": null
+        },
+        {
+          "value": "venmo",
+          "allowed": true,
+          "reason": null,
+          "message": null
+        },
+        {
+          "value": "zelle",
+          "allowed": true,
+          "reason": null,
+          "message": null
+        },
+        {
+          "value": "cash",
+          "allowed": true,
+          "reason": null,
+          "message": null
+        }
+      ]
+    }
   }
 }

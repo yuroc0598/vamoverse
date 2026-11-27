@@ -9,7 +9,6 @@ export function Logo({ href = '/' }: { href?: string }) {
   )
 }
 
-/** Centered single-card layout for sign-in, onboarding, and checkout steps. */
 export function CenteredPage({ children }: { children: React.ReactNode }) {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-6 p-6">

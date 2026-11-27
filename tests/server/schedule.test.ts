@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import type { PayMethod } from '@/lib/pay-methods'
 import { db } from '@/server/db'
 import { extendAllSessions } from '@/server/modules/schedule/offerings'
 import { weekdayOf } from '@/lib/time'
@@ -9,7 +10,7 @@ import { as } from '../helpers/run'
 beforeEach(resetDb)
 
 const clinic = (overrides: Record<string, unknown> = {}) => ({
-  kind: 'group' as const, title: '3.5 Doubles Clinic', capacity: 8, priceCents: 4000, paymentRule: 'pay_now' as const,
+  kind: 'group' as const, title: '3.5 Doubles Clinic', capacity: 8, priceCents: 4000, methods: ['card'] as PayMethod[],
   startDate: inDays(1), startTime: '18:00', durationMinutes: 90, repeatWeekdays: [weekdayOf(inDays(1))],
   levelSystem: 'ntrp' as const, levelMin: 3, levelMax: 4, ...overrides,
 })
@@ -17,8 +18,8 @@ const clinic = (overrides: Record<string, unknown> = {}) => ({
 describe('offerings', () => {
   it('requires payouts before card-paid sessions, but allows free and pay-outside-the-app', async () => {
     const coach = await makeProvider()
-    await expect(as(coach)('offerings.create', clinic())).rejects.toMatchObject({ code: 'payment_required' })
-    const external = await as(coach)('offerings.create', clinic({ paymentRule: 'external' }))
+    await expect(as(coach)('offerings.create', clinic())).rejects.toMatchObject({ details: { reason: 'method_not_set_up', method: 'card' } })
+    const external = await as(coach)('offerings.create', clinic({ methods: ['cash'] }))
     expect(external.sessionsCreated).toBe(12)
     await connectPayouts(coach)
     const paid = await as(coach)('offerings.create', clinic())
@@ -28,14 +29,14 @@ describe('offerings', () => {
   it('enforces kind rules, level ranges, and offering type settings', async () => {
     const coach = await makeProvider()
     const run = as(coach)
-    await expect(run('offerings.create', clinic({ kind: 'private', capacity: 2, paymentRule: 'external' }))).rejects.toThrow('one player')
-    await expect(run('offerings.create', clinic({ paymentRule: 'external', levelMax: 9 }))).rejects.toThrow('NTRP levels run 1–7')
-    await expect(run('offerings.create', clinic({ paymentRule: 'free', priceCents: 1000 }))).rejects.toThrow('no price')
-    await expect(run('offerings.create', clinic({ kind: 'hitting', capacity: 1, paymentRule: 'external' }))).rejects.toMatchObject({ code: 'forbidden' })
-    await expect(run('offerings.create', clinic({ paymentRule: 'external', audience: 'juniors' }))).rejects.toThrow('safety check')
+    await expect(run('offerings.create', clinic({ kind: 'private', capacity: 2, methods: ['cash'] }))).rejects.toThrow('one player')
+    await expect(run('offerings.create', clinic({ methods: ['cash'], levelMax: 9 }))).rejects.toThrow('NTRP levels run 1–7')
+    await expect(run('offerings.create', clinic({ methods: [], priceCents: 1000 }))).rejects.toMatchObject({ details: { reason: 'no_payment_method' } })
+    await expect(run('offerings.create', clinic({ kind: 'hitting', capacity: 1, methods: ['cash'] }))).rejects.toMatchObject({ code: 'forbidden' })
+    await expect(run('offerings.create', clinic({ methods: ['cash'], audience: 'juniors' }))).rejects.toThrow('safety check')
     await verifySafety(coach)
-    await expect(run('offerings.create', clinic({ paymentRule: 'external', audience: 'juniors' }))).resolves.toBeTruthy()
-    await expect(run('offerings.create', clinic({ paymentRule: 'external', startDate: inDays(-30), repeatWeekdays: null })))
+    await expect(run('offerings.create', clinic({ methods: ['cash'], audience: 'juniors' }))).resolves.toBeTruthy()
+    await expect(run('offerings.create', clinic({ methods: ['cash'], startDate: inDays(-30), repeatWeekdays: null })))
       .rejects.toThrow('no upcoming dates')
   })
 
@@ -43,14 +44,13 @@ describe('offerings', () => {
     const hitter = await makeProvider('Sam Hitter', { coaching: true, hitting: true })
     const day = inDays(2)
     const slots = await as(hitter)('offerings.create', {
-      kind: 'hitting', title: 'Hitting session', capacity: 1, priceCents: 6000, paymentRule: 'external',
+      kind: 'hitting', title: 'Hitting session', capacity: 1, priceCents: 6000, methods: ['cash'],
       startDate: day, startTime: '16:00', durationMinutes: 60, slotsPerDay: 4,
     })
     expect(slots.sessionsCreated).toBe(4)
     const page = await as(null)('schedule.public', { slug: 'sam-hitter' })
     expect(page.sessions.map((s) => s.title)).toEqual(Array(4).fill('Hitting session'))
-    // A booked clinic from 5–6pm hides the overlapping 5pm slot.
-    const clinicSeries = await as(hitter)('offerings.create', clinic({ paymentRule: 'external', startDate: day, startTime: '17:00', durationMinutes: 60, repeatWeekdays: null }))
+    const clinicSeries = await as(hitter)('offerings.create', clinic({ methods: ['cash'], startDate: day, startTime: '17:00', durationMinutes: 60, repeatWeekdays: null }))
     const [clinicSession] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1`, [clinicSeries.offering.id])
     const player = await makeUser('Maya')
     await forceBooking(clinicSession.id, player)
@@ -60,7 +60,7 @@ describe('offerings', () => {
 
   it('applies series edits to future sessions and keeps booked ones when the schedule moves', async () => {
     const coach = await makeProvider()
-    const { offering } = await as(coach)('offerings.create', clinic({ paymentRule: 'external' }))
+    const { offering } = await as(coach)('offerings.create', clinic({ methods: ['cash'] }))
     const [first] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 1`, [offering.id])
     const player = await makeUser('Maya')
     await forceBooking(first.id, player)
@@ -79,7 +79,7 @@ describe('offerings', () => {
 
   it('edits one session without touching the rest, and blocks capacity below bookings', async () => {
     const coach = await makeProvider()
-    const { offering } = await as(coach)('offerings.create', clinic({ paymentRule: 'external' }))
+    const { offering } = await as(coach)('offerings.create', clinic({ methods: ['cash'] }))
     const [first, second] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 2`, [offering.id])
     const { session, moved } = await as(coach)('sessions.update', { sessionId: first.id, startTime: '17:30', note: 'Bring water', courtStatus: 'booked', courtConfirmation: 'R-1234' })
     expect(moved).toBe(true)
@@ -93,7 +93,7 @@ describe('offerings', () => {
 
   it('archives a series and the cron keeps repeating series generated ahead', async () => {
     const coach = await makeProvider()
-    const { offering } = await as(coach)('offerings.create', clinic({ paymentRule: 'external' }))
+    const { offering } = await as(coach)('offerings.create', clinic({ methods: ['cash'] }))
     await db.query(`DELETE FROM sessions WHERE offering_id = $1 AND starts_at > now() + interval '30 days'`, [offering.id])
     await db.query(`UPDATE offerings SET generated_through = CURRENT_DATE + 30 WHERE id = $1`, [offering.id])
     expect(await extendAllSessions(db)).toBeGreaterThan(0)

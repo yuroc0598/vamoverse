@@ -1,5 +1,3 @@
-// Development payment simulator. Checkout and onboarding links point at local /dev pages
-// that emit the same ProcessorEvents Stripe webhooks would. Never used in production.
 import { appUrl } from '../../config'
 import type { CheckoutRequest, ChargeResult, OffSessionCharge, Processor, ProcessorEvent } from './processor'
 
@@ -27,12 +25,13 @@ export class DevProcessor implements Processor {
   }
 
   async chargeOffSession(req: OffSessionCharge): Promise<ChargeResult> {
-    // A saved card ending in "0002" simulates a decline.
     if (req.paymentMethodId.endsWith('0002')) return { ok: false, message: 'Your card was declined.' }
     return { ok: true, paymentIntentId: `pi_dev_${req.paymentId}` }
   }
 
-  async refund() {}
+  async refund(_paymentIntentId: string, _amountCents: number, _paymentId: string) {}
+
+  async reverseTransfer(_paymentIntentId: string, _amountCents: number, _paymentId: string) {}
 
   async subscriptionCheckout(req: { providerId: string }) {
     return `${appUrl()}/dev/simulate?action=subscribe&id=${req.providerId}`

@@ -1,8 +1,5 @@
 import Foundation
 
-// Inputs and typed constants for the player and parent commands (docs/api/commands.json).
-// Optional fields are omitted when nil, so server defaults apply.
-
 public struct SessionIdInput: Encodable, Sendable {
     public let sessionId: String
     public init(sessionId: String) { self.sessionId = sessionId }
@@ -18,24 +15,28 @@ public struct CreateBookingInput: Encodable, Sendable {
     public let sessionId: String
     public let playerId: String?
     public let useCredit: Bool
-    public init(sessionId: String, playerId: String?, useCredit: Bool) { self.sessionId = sessionId; self.playerId = playerId; self.useCredit = useCredit }
+    public let method: PayMethod?
+    public init(sessionId: String, playerId: String?, useCredit: Bool, method: PayMethod? = nil) {
+        self.sessionId = sessionId; self.playerId = playerId; self.useCredit = useCredit; self.method = method
+    }
 }
 
 public struct AcceptInviteInput: Encodable, Sendable {
     public let bookingId: String
     public let token: String?
     public let allInSeries: Bool
-    public init(bookingId: String, token: String?, allInSeries: Bool) { self.bookingId = bookingId; self.token = token; self.allInSeries = allInSeries }
+    public let method: PayMethod?
+    public init(bookingId: String, token: String?, allInSeries: Bool, method: PayMethod? = nil) {
+        self.bookingId = bookingId; self.token = token; self.allInSeries = allInSeries; self.method = method
+    }
 }
 
 public struct BookingsMineInput: Encodable, Sendable {
-    /// upcoming (default) or past
     public let scope: String?
     public init(scope: String? = nil) { self.scope = scope }
 }
 
 public struct FindInput: Encodable, Sendable {
-    /// any, hitting, coaching
     public let type: String
     public let area: String?
     public let query: String?
@@ -68,13 +69,15 @@ public struct SendMessageInput: Encodable, Sendable {
     public init(threadId: String, body: String) { self.threadId = threadId; self.body = body }
 }
 
-/// Exactly one of the three (the server checks).
 public struct StartThreadInput: Encodable, Sendable {
     public let providerId: String?
     public let playerId: String?
     public let offeringId: String?
-    public init(providerId: String? = nil, playerId: String? = nil, offeringId: String? = nil) {
+    public let eventId: String?
+    public let registrationId: String?
+    public init(providerId: String? = nil, playerId: String? = nil, offeringId: String? = nil, eventId: String? = nil, registrationId: String? = nil) {
         self.providerId = providerId; self.playerId = playerId; self.offeringId = offeringId
+        self.eventId = eventId; self.registrationId = registrationId
     }
 }
 
@@ -85,18 +88,17 @@ public struct PlayerIdInput: Encodable, Sendable {
 
 public struct AddJuniorInput: Encodable, Sendable {
     public let displayName: String
-    /// YYYY-MM-DD
     public let birthDate: String
     public let gender: String?
     public let signatureName: String
     public let consent: Bool
-    public init(displayName: String, birthDate: String, gender: String?, signatureName: String, consent: Bool) {
+    public let level: LevelInput?
+    public init(displayName: String, birthDate: String, gender: String?, signatureName: String, consent: Bool, level: LevelInput? = nil) {
         self.displayName = displayName; self.birthDate = birthDate; self.gender = gender; self.signatureName = signatureName; self.consent = consent
+        self.level = level
     }
 }
 
-/// `players.update`. Ratings are sent as typed ("3.5"; empty clears); the server parses them and
-/// explains anything that isn't a number, with the same message as on the web.
 public struct UpdatePlayerInput: Encodable, Sendable {
     public let playerId: String
     public let displayName: String?
@@ -105,26 +107,32 @@ public struct UpdatePlayerInput: Encodable, Sendable {
     public let ntrp: String
     public let utrSingles: String
     public let utrDoubles: String
+    public let wtn: String
     public let utrProfileId: String?
+    public let tier: String?
 
-    public init(playerId: String, displayName: String?, birthDate: String?, gender: String?, ntrp: String, utrSingles: String, utrDoubles: String, utrProfileId: String?) {
+    public init(playerId: String, displayName: String?, birthDate: String?, gender: String?, ntrp: String, utrSingles: String, utrDoubles: String,
+                wtn: String = "", utrProfileId: String?, tier: String? = nil) {
         self.playerId = playerId; self.displayName = displayName; self.birthDate = birthDate; self.gender = gender
-        self.ntrp = ntrp; self.utrSingles = utrSingles; self.utrDoubles = utrDoubles; self.utrProfileId = utrProfileId
+        self.ntrp = ntrp; self.utrSingles = utrSingles; self.utrDoubles = utrDoubles; self.wtn = wtn; self.utrProfileId = utrProfileId
+        let typed = [ntrp, utrSingles, utrDoubles, wtn].contains { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        self.tier = typed ? nil : tier
     }
 
-    private enum Keys: String, CodingKey { case playerId, displayName, birthDate, gender, ntrp, utrSingles, utrDoubles, utrProfileId }
+    private enum Keys: String, CodingKey { case playerId, displayName, birthDate, gender, ntrp, utrSingles, utrDoubles, wtn, utrProfileId, tier }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
         try c.encode(playerId, forKey: .playerId)
         try c.encodeIfPresent(displayName, forKey: .displayName)
         try c.encodeIfPresent(birthDate, forKey: .birthDate)
-        // Gender and the UTR id clear when nil (explicit null), as the web form does.
         try c.encode(gender, forKey: .gender)
         try c.encode(ntrp, forKey: .ntrp)
         try c.encode(utrSingles, forKey: .utrSingles)
         try c.encode(utrDoubles, forKey: .utrDoubles)
+        try c.encode(wtn, forKey: .wtn)
         try c.encode(utrProfileId, forKey: .utrProfileId)
+        try c.encode(tier, forKey: .tier)
     }
 }
 
@@ -133,18 +141,21 @@ public struct OnboardingInput: Encodable, Sendable {
     public let adult: Bool
     public let offersCoaching: Bool
     public let offersHitting: Bool
-    public init(displayName: String, adult: Bool, offersCoaching: Bool, offersHitting: Bool) {
+    public let notifySms: Bool?
+    public let playsTennis: Bool?
+    public let level: LevelInput?
+    public init(displayName: String, adult: Bool, offersCoaching: Bool, offersHitting: Bool, notifySms: Bool? = nil, playsTennis: Bool? = nil, level: LevelInput? = nil) {
         self.displayName = displayName; self.adult = adult; self.offersCoaching = offersCoaching; self.offersHitting = offersHitting
+        self.notifySms = notifySms; self.playsTennis = playsTennis; self.level = level
     }
 }
-
-// MARK: Typed constants
 
 extension Command where Input == SessionIdInput, Output == SessionPage { public static var sessionsView: Self { .init("sessions.view") } }
 extension Command where Input == CreateBookingInput, Output == BookingCreated { public static var bookingsCreate: Self { .init("bookings.create") } }
 extension Command where Input == BookingsMineInput, Output == [MyBooking] { public static var bookingsMine: Self { .init("bookings.mine") } }
 extension Command where Input == BookingInput, Output == BookingDetail { public static var bookingsGet: Self { .init("bookings.get") } }
 extension Command where Input == BookingInput, Output == CheckoutLink { public static var bookingsCheckout: Self { .init("bookings.checkout") } }
+extension Command where Input == BookingInput, Output == CheckoutLink { public static var bookingsPayBalance: Self { .init("bookings.payBalance") } }
 extension Command where Input == BookingInput, Output == BookingCancelled { public static var bookingsCancel: Self { .init("bookings.cancel") } }
 extension Command where Input == BookingInput, Output == Ignored { public static var bookingsDeclineInvite: Self { .init("bookings.declineInvite") } }
 extension Command where Input == AcceptInviteInput, Output == InviteAccepted { public static var bookingsAcceptInvite: Self { .init("bookings.acceptInvite") } }

@@ -1,0 +1,62 @@
+import Link from 'next/link'
+import { CalendarPlus } from 'lucide-react'
+import { eventDateRange } from '@/lib/events-format'
+import { formatMoney, paymentLabel } from '@/lib/format'
+import { formatSessionRange } from '@/lib/time'
+import { orNotFound, requireOnboarded } from '@/server/auth/guards'
+import { runAs } from '@/server/commands/run'
+import { AppError } from '@/server/errors'
+import { HowToPayCard } from '@/components/how-to-pay'
+import { qrSvg } from '@/server/qr-svg'
+import { RegistrationActions } from './registration-actions'
+
+const TONE = { success: 'bg-green-50 text-green-900', warning: 'bg-amber-50 text-amber-900', muted: 'bg-gray-100 text-gray-800', danger: 'bg-red-50 text-red-900' }
+
+export default async function RegistrationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string; paid?: string }> }) {
+  const [{ id }, { t: token, paid }] = await Promise.all([params, searchParams])
+  const actor = await requireOnboarded()
+  let d
+  try {
+    d = await orNotFound(runAs(actor)('events.registration', { registrationId: id, token }))
+  } catch (error) {
+    if (error instanceof AppError && (error.details as { reason?: string } | undefined)?.reason === 'booking_other_account') {
+      return <section className="mx-auto max-w-xl rounded-2xl border bg-white p-6"><h1 className="text-lg font-semibold">This sign-up is on another account</h1><p className="mt-2 text-sm text-muted-foreground">{error.message}</p></section>
+    }
+    throw error
+  }
+  const { registration: r, event: e } = d
+  const howToPay = d.howToPay
+    ? <HowToPayCard howToPay={d.howToPay} target={{ registrationId: r.id }} token={token ?? null}
+        qr={{ venmo: await qrSvg(d.howToPay.venmo?.qr), zelle: await qrSvg(d.howToPay.zelle?.qr) }} />
+    : null
+  return (
+    <div className="mx-auto max-w-xl space-y-6">
+      {paid && r.status !== 'confirmed' && <p className="rounded-xl bg-blue-50 p-4 text-sm">Payment received. Confirming… refresh in a moment.</p>}
+      <section className={`rounded-2xl p-5 ${TONE[d.headline.tone]}`}>
+        <h1 className="text-xl font-bold">{d.headline.title}</h1>
+        <p className="text-sm">{r.playerName} · {r.optionLabel}</p>
+      </section>
+      <section className="space-y-2 rounded-2xl border bg-white p-6 text-sm">
+        <Link href={`/e/${e.id}`} className="text-lg font-semibold hover:underline">{e.title}</Link>
+        <p className="text-muted-foreground">{e.startDate && e.endDate ? eventDateRange(e.startDate, e.endDate) : ''}{e.locationName ? ` · ${e.locationName}` : ''} · {d.hosts.map((h) => h.name).join(', ')}</p>
+        <ul className="space-y-0.5">{d.days.map((day) => <li key={day.id} className={day.status === 'cancelled' ? 'line-through' : ''}>{formatSessionRange(day.startsAt, day.endsAt, e.timezone)}</li>)}</ul>
+        {r.paymentStatus === 'paid' && <p>Paid {formatMoney(r.priceCents)}{d.refundedCents ? `; ${formatMoney(d.refundedCents)} refunded` : ''}.</p>}
+        {r.paymentStatus === 'paid_external' && <p>{paymentLabel(r.paymentStatus, r.payMethod)}</p>}
+        {d.balanceDueCents > 0 && <p className="font-medium">{formatMoney(d.balanceDueCents)} still owed{d.canPayBalance || howToPay ? '' : ': please pay the organizer directly'}.</p>}
+        <p className="text-muted-foreground">Photos: {d.photoConsent ? 'allowed' : 'no photos'}{r.waiverVersion ? ` · waiver version ${r.waiverVersion} agreed` : ''}</p>
+        {d.partnerName && <p>Partner: {d.partnerName}</p>}
+        {d.partnerLink && (
+          <div className="rounded-xl bg-blue-50 p-3 text-blue-900">
+            <p className="font-medium">{d.lookingForPartner ? 'The organizers will pair you, or send your partner this link:' : 'Send your partner this link so they can sign up with you:'}</p>
+            <input readOnly aria-label="Partner link" className="mt-1 w-full rounded border bg-white px-2 py-1 text-xs" value={d.partnerLink} />
+          </div>
+        )}
+        <a href={d.calendarUrl} className="inline-flex items-center gap-1 text-court-500 underline"><CalendarPlus className="h-4 w-4" aria-hidden />Add to calendar</a>
+      </section>
+      {howToPay && d.howToPay?.method && howToPay}
+      {d.access === 'owner' && <RegistrationActions registrationId={r.id} token={token ?? null} status={r.status} cancelSummary={d.cancelTerms?.summary ?? null}
+        canCancel={Boolean(d.cancelTerms)} pendingPayment={d.pendingPayment} payByCard={d.payByCard} />}
+      {howToPay && !d.howToPay?.method && howToPay}
+    </div>
+  )
+}

@@ -1,0 +1,67 @@
+{
+  "data": {
+    "canCreate": true,
+    "reason": null,
+    "message": null,
+    "audiences": [
+      {
+        "value": "adults",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      },
+      {
+        "value": "juniors",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      },
+      {
+        "value": "all",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      }
+    ],
+    "methodChoices": [
+      {
+        "value": "card",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      },
+      {
+        "value": "venmo",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      },
+      {
+        "value": "zelle",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      },
+      {
+        "value": "cash",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      }
+    ],
+    "lastWaiverBody": "I understand tennis involves physical activity and some risk of injury. I allow my child to take part and agree to follow the coaches’ instructions.",
+    "timezone": "America/Los_Angeles",
+    "courts": [
+      {
+        "id": "crt_4b3618f4d0e74c3098b2de6ceaeb55ba",
+        "name": "Central Park Tennis Center",
+        "address": "40000 Paseo Padre Pkwy, Fremont, CA"
+      }
+    ],
+    "limits": {
+      "maxCapacity": 500,
+      "maxOptions": 10,
+      "maxDivisionCapacity": 128
+    }
+  }
+}

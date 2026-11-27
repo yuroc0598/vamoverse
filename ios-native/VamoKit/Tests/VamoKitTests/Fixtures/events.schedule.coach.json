@@ -1,0 +1,95 @@
+{
+  "data": [
+    {
+      "eventId": "evt_2c22f07d31044ddca65d991d7c591537",
+      "dayId": "evd_c45fb9b7b90545bdbab71ea8229554ac",
+      "kind": "camp",
+      "title": "Summer Junior Camp",
+      "startsAt": "2026-12-21T17:00:00.000Z",
+      "endsAt": "2026-12-21T20:00:00.000Z",
+      "timezone": "America/Los_Angeles",
+      "status": "scheduled",
+      "role": "creator",
+      "seatsTaken": 2,
+      "locationName": "Central Park Tennis Center"
+    },
+    {
+      "eventId": "evt_2c22f07d31044ddca65d991d7c591537",
+      "dayId": "evd_9a16366bef494a7ca307d0291fe485e4",
+      "kind": "camp",
+      "title": "Summer Junior Camp",
+      "startsAt": "2026-12-22T17:00:00.000Z",
+      "endsAt": "2026-12-22T20:00:00.000Z",
+      "timezone": "America/Los_Angeles",
+      "status": "scheduled",
+      "role": "creator",
+      "seatsTaken": 2,
+      "locationName": "Central Park Tennis Center"
+    },
+    {
+      "eventId": "evt_2c22f07d31044ddca65d991d7c591537",
+      "dayId": "evd_e90420588dcd44139bbf305361bd4378",
+      "kind": "camp",
+      "title": "Summer Junior Camp",
+      "startsAt": "2026-12-23T17:00:00.000Z",
+      "endsAt": "2026-12-23T20:00:00.000Z",
+      "timezone": "America/Los_Angeles",
+      "status": "scheduled",
+      "role": "creator",
+      "seatsTaken": 2,
+      "locationName": "Central Park Tennis Center"
+    },
+    {
+      "eventId": "evt_2c22f07d31044ddca65d991d7c591537",
+      "dayId": "evd_2db657b180cd4bb5b85db2a5500c0907",
+      "kind": "camp",
+      "title": "Summer Junior Camp",
+      "startsAt": "2026-12-24T17:00:00.000Z",
+      "endsAt": "2026-12-24T20:00:00.000Z",
+      "timezone": "America/Los_Angeles",
+      "status": "scheduled",
+      "role": "creator",
+      "seatsTaken": 1,
+      "locationName": "Central Park Tennis Center"
+    },
+    {
+      "eventId": "evt_2c22f07d31044ddca65d991d7c591537",
+      "dayId": "evd_aa63cd50f0f543c7a54ad642bda6e9b6",
+      "kind": "camp",
+      "title": "Summer Junior Camp",
+      "startsAt": "2026-12-25T17:00:00.000Z",
+      "endsAt": "2026-12-25T20:00:00.000Z",
+      "timezone": "America/Los_Angeles",
+      "status": "scheduled",
+      "role": "creator",
+      "seatsTaken": 1,
+      "locationName": "Central Park Tennis Center"
+    },
+    {
+      "eventId": "evt_46a43b2fbacd4b8faa12b5e4bdf8f72a",
+      "dayId": "evd_79c40bebc6ac4ef1bdc254c11e61b47d",
+      "kind": "match",
+      "title": "Fall Open",
+      "startsAt": "2026-12-26T16:00:00.000Z",
+      "endsAt": "2026-12-27T02:00:00.000Z",
+      "timezone": "America/Los_Angeles",
+      "status": "scheduled",
+      "role": "creator",
+      "seatsTaken": 7,
+      "locationName": "Central Park Tennis Center"
+    },
+    {
+      "eventId": "evt_46a43b2fbacd4b8faa12b5e4bdf8f72a",
+      "dayId": "evd_8ef4d291a238426f9a6c23c450ec9d6c",
+      "kind": "match",
+      "title": "Fall Open",
+      "startsAt": "2026-12-27T16:00:00.000Z",
+      "endsAt": "2026-12-28T02:00:00.000Z",
+      "timezone": "America/Los_Angeles",
+      "status": "scheduled",
+      "role": "creator",
+      "seatsTaken": 7,
+      "locationName": "Central Park Tennis Center"
+    }
+  ]
+}

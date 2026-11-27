@@ -22,14 +22,11 @@ struct AppLinkTests {
         #expect(AppLink.parse("/settings/payouts?returned=1") == .payouts(returned: true))
         #expect(AppLink.parse("/settings/business?welcome=1") == .business(welcome: true))
         #expect(AppLink.parse("/offerings/new") == .newOffering)
-        #expect(AppLink.parse("/money") == .money)
+        #expect(AppLink.parse("/money") == .money())
         #expect(AppLink.parse("/admin") == .web(path: "/admin"))
         #expect(AppLink.parse("/nope/1") == .web(path: "/nope/1"))
     }
 
-    /// Native routes in routes.json without a screen yet. Shrinks as phases add screens; a new
-    /// web page shows up here as a failure until it gets a case or joins this list.
-    /// Sign-in is the root screen until phase 5 (Supabase) makes /login links meaningful.
     static let notYetNative: Set<String> = ["signIn"]
 
     @Test func everyNativeRouteInTheServerTableHasAScreenOrIsListedAsPending() {
@@ -41,6 +38,38 @@ struct AppLinkTests {
             } else {
                 if case .web = link { Issue.record("no native screen for \(route.screen) (\(route.pattern))") }
             }
+        }
+    }
+
+    @Test func roundTripsEventAndMoneyPaths() {
+        let links: [AppLink] = [
+            .money(month: "2026-10"), .money(), .calendar, .hosting, .newEvent(), .editEvent(id: "evt_1"),
+            .manageEvent(id: "evt_1", tab: "signups"), .manageEvent(id: "evt_1"), .eventAttendance(eventId: "evt_1", dayId: "evd_1"),
+            .event(id: "evt_1"), .event(id: "evt_1", option: "eop_1", partner: "abc"), .draw(eventId: "evt_1", optionId: "eop_1"),
+            .registration(id: "reg_1", token: "t1"), .registration(id: "reg_1", token: nil),
+        ]
+        #expect(links.map(\.path) == [
+            "/money?month=2026-10", "/money", "/settings/calendar", "/events", "/events/new", "/events/evt_1/edit",
+            "/events/evt_1?tab=signups", "/events/evt_1", "/events/evt_1/days/evd_1",
+            "/e/evt_1", "/e/evt_1?option=eop_1&partner=abc", "/e/evt_1/draws/eop_1",
+            "/r/reg_1?t=t1", "/r/reg_1",
+        ])
+        let screens: [(String, [String: String], [String: String], AppLink?)] = [
+            ("money", [:], ["month": "2026-10"], .money(month: "2026-10")),
+            ("verifyPhone", [:], ["next": "/today"], .account),
+            ("levelGate", [:], [:], .account),
+            ("settingsCalendar", [:], [:], .calendar),
+            ("hosting", [:], ["scope": "past"], .hosting),
+            ("eventNew", [:], ["kind": "match"], .newEvent(kind: "match")),
+            ("eventEdit", ["id": "evt_1"], [:], .editEvent(id: "evt_1")),
+            ("eventManage", ["id": "evt_1"], ["tab": "hosts"], .manageEvent(id: "evt_1", tab: "hosts")),
+            ("eventAttendance", ["id": "evt_1", "dayId": "evd_1"], [:], .eventAttendance(eventId: "evt_1", dayId: "evd_1")),
+            ("event", ["id": "evt_1"], ["option": "eop_1"], .event(id: "evt_1", option: "eop_1")),
+            ("eventDraw", ["id": "evt_1", "optionId": "eop_1"], [:], .draw(eventId: "evt_1", optionId: "eop_1")),
+            ("registration", ["id": "reg_1"], ["t": "t1", "paid": "1"], .registration(id: "reg_1", token: "t1")),
+        ]
+        for (screen, params, query, expected) in screens {
+            #expect(AppLink.destination(screen: screen, params: params, query: query) == expected, "\(screen)")
         }
     }
 

@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "Enter your Venmo username, like @alex-rivera.",
+    "details": {
+      "reason": "venmo_handle_invalid"
+    }
+  }
+}

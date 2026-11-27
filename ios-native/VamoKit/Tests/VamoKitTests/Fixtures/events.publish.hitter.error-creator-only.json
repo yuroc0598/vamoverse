@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "forbidden",
+    "message": "Only the event’s creator can do that.",
+    "details": {
+      "reason": "creator_only"
+    }
+  }
+}

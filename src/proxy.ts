@@ -1,5 +1,3 @@
-// Runs before every request: tags it with a request id and keeps the Supabase
-// session cookie fresh. Access control lives in the server layouts and commands.
 import { NextResponse, type NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 

@@ -1,8 +1,6 @@
 import SwiftUI
 import VamoKit
 
-/// Short messages at the top of the screen, like the web's toasts: server errors verbatim, and
-/// confirmations ("Notes saved"). VoiceOver reads each one.
 @MainActor @Observable
 final class Toasts {
     struct Toast: Identifiable, Equatable {
@@ -13,6 +11,7 @@ final class Toasts {
     }
 
     private(set) var current: Toast?
+    var alert: String?
     private var dismissal: Task<Void, Never>?
 
     func error(_ error: APIError) { show(.init(kind: .error, message: error.message)) }
@@ -36,9 +35,9 @@ final class Toasts {
 }
 
 extension View {
-    /// Shows `Toasts.current` over this view.
     func toastOverlay(_ toasts: Toasts) -> some View {
-        overlay(alignment: .top) {
+        alert(toasts.alert ?? "", isPresented: Binding { toasts.alert != nil } set: { if !$0 { toasts.alert = nil } }) { Button("OK") {} }
+        .overlay(alignment: .top) {
             if let toast = toasts.current {
                 ToastView(toast: toast) { toasts.dismiss() }
                     .padding(.horizontal)

@@ -1,4 +1,3 @@
-// "Add to calendar" for one booking (signed-in owner, provider, or signed link).
 import { NextResponse, type NextRequest } from 'next/server'
 import { currentActor } from '@/server/auth/session'
 import { runAs } from '@/server/commands/run'

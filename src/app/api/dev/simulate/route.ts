@@ -1,4 +1,3 @@
-// Development payment simulator endpoint (404 unless payments run in dev mode).
 import { NextResponse, type NextRequest } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/server/db'

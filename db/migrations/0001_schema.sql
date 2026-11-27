@@ -1,23 +1,16 @@
--- Vamoverse schema. Applied by src/server/migrate.ts (tracked in schema_migrations).
--- Conventions: text ids with a type prefix (usr_, ply_, pro_, ...), timestamptz for
--- instants, local wall time + IANA zone for anything a person schedules.
-
--- ---------------------------------------------------------------------------
--- People
--- ---------------------------------------------------------------------------
 CREATE TABLE users (
-  id                  text PRIMARY KEY,               -- auth provider user id
+  id                  text PRIMARY KEY,
   email               text,
   phone               text,
   display_name        text NOT NULL CHECK (length(display_name) BETWEEN 1 AND 80),
   avatar_url          text,
   is_admin            boolean NOT NULL DEFAULT false,
-  adult_confirmed_at  timestamptz,                    -- self-signup is adults only
+  adult_confirmed_at  timestamptz,
   onboarded_at        timestamptz,
   notify_email        boolean NOT NULL DEFAULT true,
   notify_sms          boolean NOT NULL DEFAULT true,
   stripe_customer_id  text UNIQUE,
-  assistant_reset_at  timestamptz,                    -- "new conversation" in the assistant
+  assistant_reset_at  timestamptz,
   created_at          timestamptz NOT NULL DEFAULT now(),
   updated_at          timestamptz NOT NULL DEFAULT now(),
   CHECK (email IS NOT NULL OR phone IS NOT NULL)
@@ -25,8 +18,6 @@ CREATE TABLE users (
 CREATE UNIQUE INDEX users_email_unique ON users (lower(email)) WHERE email IS NOT NULL;
 CREATE UNIQUE INDEX users_phone_unique ON users (phone) WHERE phone IS NOT NULL;
 
--- A person who plays. Adults own their profile (user_id); juniors are managed by a
--- guardian (guardian_user_id) and never have their own login.
 CREATE TABLE players (
   id                text PRIMARY KEY,
   user_id           text UNIQUE REFERENCES users(id) ON DELETE CASCADE,
@@ -38,7 +29,7 @@ CREATE TABLE players (
   utr_doubles       numeric(4,2) CHECK (utr_doubles BETWEEN 1 AND 16.5),
   ntrp              numeric(2,1) CHECK (ntrp BETWEEN 1 AND 7),
   wtn               numeric(4,1) CHECK (wtn BETWEEN 1 AND 40),
-  utr_profile_id    text CHECK (utr_profile_id ~ '^[0-9]{1,12}$'),   -- self-reported, not unique
+  utr_profile_id    text CHECK (utr_profile_id ~ '^[0-9]{1,12}$'),
   created_at        timestamptz NOT NULL DEFAULT now(),
   updated_at        timestamptz NOT NULL DEFAULT now(),
   CHECK ((user_id IS NULL) <> (guardian_user_id IS NULL)),
@@ -53,15 +44,12 @@ CREATE TABLE guardian_consents (
   signature_name    text NOT NULL,
   ip                text,
   attested_at       timestamptz NOT NULL DEFAULT now(),
-  verified_at       timestamptz,          -- set by a card payment from the guardian
+  verified_at       timestamptz,
   verified_payment_id text,
   revoked_at        timestamptz
 );
 CREATE UNIQUE INDEX guardian_consents_active ON guardian_consents (player_id) WHERE revoked_at IS NULL;
 
--- ---------------------------------------------------------------------------
--- Providers: coaches and paid hitters (one profile, offering flags)
--- ---------------------------------------------------------------------------
 CREATE TABLE providers (
   id                     text PRIMARY KEY,
   user_id                text NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
@@ -103,14 +91,11 @@ CREATE TABLE courts (
   address       text CHECK (length(address) <= 200),
   notes         text CHECK (length(notes) <= 500),
   booking_url   text CHECK (booking_url ~ '^https://'),
-  booking_note  text CHECK (length(booking_note) <= 200),   -- e.g. "opens 7 days ahead at 8am"
+  booking_note  text CHECK (length(booking_note) <= 200),
   created_at    timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX courts_provider_idx ON courts (provider_id);
 
--- ---------------------------------------------------------------------------
--- Offerings (what a provider sells) and sessions (each dated instance)
--- ---------------------------------------------------------------------------
 CREATE TABLE offerings (
   id                    text PRIMARY KEY,
   provider_id           text NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
@@ -163,7 +148,7 @@ CREATE TABLE sessions (
   court_status        text NOT NULL DEFAULT 'unknown' CHECK (court_status IN ('unknown','walk_up','booked','needs_booking')),
   court_confirmation  text CHECK (length(court_confirmation) <= 120),
   note                text CHECK (length(note) <= 500),
-  detached            boolean NOT NULL DEFAULT false,   -- edited individually; series edits skip it
+  detached            boolean NOT NULL DEFAULT false,
   created_at          timestamptz NOT NULL DEFAULT now(),
   updated_at          timestamptz NOT NULL DEFAULT now(),
   UNIQUE (offering_id, starts_at),
@@ -172,9 +157,6 @@ CREATE TABLE sessions (
 CREATE INDEX sessions_provider_time_idx ON sessions (provider_id, starts_at);
 CREATE INDEX sessions_upcoming_idx ON sessions (starts_at) WHERE status = 'scheduled';
 
--- ---------------------------------------------------------------------------
--- Packages (prepaid credits)
--- ---------------------------------------------------------------------------
 CREATE TABLE packages (
   id            text PRIMARY KEY,
   provider_id   text NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
@@ -202,9 +184,6 @@ CREATE TABLE package_purchases (
 );
 CREATE INDEX package_purchases_owner_idx ON package_purchases (owner_user_id, provider_id);
 
--- ---------------------------------------------------------------------------
--- Bookings
--- ---------------------------------------------------------------------------
 CREATE TABLE bookings (
   id                    text PRIMARY KEY,
   session_id            text NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
@@ -237,11 +216,8 @@ CREATE INDEX bookings_booker_idx ON bookings (booked_by_user_id);
 CREATE INDEX bookings_expiring_idx ON bookings (status, hold_expires_at, offer_expires_at)
   WHERE status IN ('held','offered');
 
--- ---------------------------------------------------------------------------
--- Payments
--- ---------------------------------------------------------------------------
 CREATE TABLE payment_methods (
-  id          text PRIMARY KEY,                 -- processor payment method id
+  id          text PRIMARY KEY,
   user_id     text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   processor   text NOT NULL CHECK (processor IN ('stripe','dev')),
   brand       text,
@@ -260,12 +236,10 @@ CREATE TABLE payments (
   package_purchase_id   text REFERENCES package_purchases(id),
   amount_cents          int NOT NULL CHECK (amount_cents >= 0 AND amount_cents <= 1000000),
   platform_fee_cents    int NOT NULL DEFAULT 0 CHECK (platform_fee_cents >= 0),
-  -- Money side effects are durable: a refund is *requested* in the same transaction as the
-  -- booking change, executed right after commit, and retried by cron until refunded.
   refund_requested_cents int NOT NULL DEFAULT 0 CHECK (refund_requested_cents >= 0),
   refunded_cents        int NOT NULL DEFAULT 0 CHECK (refunded_cents >= 0),
   mode                  text NOT NULL CHECK (mode IN ('checkout','off_session')),
-  payment_method_id     text,                      -- off-session charges
+  payment_method_id     text,
   attempts              int NOT NULL DEFAULT 0,
   status                text NOT NULL CHECK (status IN (
                           'pending','succeeded','failed','canceled','refunded','partially_refunded','disputed')),
@@ -291,9 +265,6 @@ CREATE TABLE processed_events (
   received_at  timestamptz NOT NULL DEFAULT now()
 );
 
--- ---------------------------------------------------------------------------
--- Clients (a provider's roster)
--- ---------------------------------------------------------------------------
 CREATE TABLE clients (
   provider_id  text NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
   player_id    text NOT NULL REFERENCES players(id) ON DELETE CASCADE,
@@ -304,9 +275,6 @@ CREATE TABLE clients (
   PRIMARY KEY (provider_id, player_id)
 );
 
--- ---------------------------------------------------------------------------
--- Messaging. Juniors never log in, so a junior's guardian is the member.
--- ---------------------------------------------------------------------------
 CREATE TABLE conversations (
   id               text PRIMARY KEY,
   provider_id      text NOT NULL REFERENCES providers(id) ON DELETE CASCADE,
@@ -339,9 +307,6 @@ CREATE TABLE messages (
 );
 CREATE INDEX messages_conversation_idx ON messages (conversation_id, created_at);
 
--- ---------------------------------------------------------------------------
--- Notifications (outbox: in-app list + email/SMS delivery with retries)
--- ---------------------------------------------------------------------------
 CREATE TABLE notifications (
   id               text PRIMARY KEY,
   user_id          text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -362,11 +327,6 @@ CREATE INDEX notifications_user_idx ON notifications (user_id, created_at DESC);
 CREATE INDEX notifications_delivery_idx ON notifications (next_attempt_at)
   WHERE email_status = 'pending' OR sms_status = 'pending';
 
--- ---------------------------------------------------------------------------
--- Assistant
--- ---------------------------------------------------------------------------
--- Conversations are append-only (required for replaying thinking blocks); a long or stale
--- conversation starts a new thread instead of being trimmed.
 CREATE TABLE assistant_messages (
   id          text PRIMARY KEY,
   user_id     text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -387,19 +347,12 @@ CREATE TABLE assistant_pending_actions (
   created_at   timestamptz NOT NULL DEFAULT now()
 );
 
--- ---------------------------------------------------------------------------
--- Rate limiting (fixed windows)
--- ---------------------------------------------------------------------------
 CREATE TABLE rate_limits (
   key           text PRIMARY KEY,
   window_start  timestamptz NOT NULL,
   count         int NOT NULL
 );
 
--- ---------------------------------------------------------------------------
--- Deny-by-default for any role that bypasses the app server (e.g. Supabase's
--- anon/authenticated API roles). The app connects as the table owner.
--- ---------------------------------------------------------------------------
 DO $$
 DECLARE t record;
 BEGIN

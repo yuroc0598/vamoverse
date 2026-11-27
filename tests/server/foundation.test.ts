@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, tx } from '@/server/db'
 import { AppError } from '@/server/errors'
 import { consume } from '@/server/ratelimit'
-import { ensureActor, findUserIdByContact, normalizePhone, withNewAccount } from '@/server/modules/users/accounts'
+import { ensureActor, findUserIdByContact, normalizePhone } from '@/server/modules/users/accounts'
 import { addDays, formatSessionRange, weekdayOf, zonedParts, zonedToUtc } from '@/lib/time'
 import { resetDb } from '../helpers/db'
 import { as } from '../helpers/run'
@@ -23,21 +23,15 @@ describe('accounts', () => {
     const identity = { id: 'usr_race', email: 'race@example.com', name: 'Racer' }
     const [a, b, c] = await Promise.all([ensureActor(db, identity), ensureActor(db, identity), ensureActor(db, identity)])
     expect(new Set([a.playerId, b.playerId, c.playerId]).size).toBe(1)
-    await db.query(`DELETE FROM players WHERE user_id = 'usr_race'`) // simulate a crash between the two inserts
+    await db.query(`DELETE FROM players WHERE user_id = 'usr_race'`)
     expect((await ensureActor(db, identity)).userId).toBe('usr_race')
     await expect(ensureActor(db, { id: 'usr_other', email: 'race@example.com' })).rejects.toMatchObject({ code: 'conflict' })
   })
 
-  it('creates an account only for new contacts, matching phones in any format', async () => {
-    const created = await withNewAccount(db, { phone: '(415) 555-0100', name: 'Sam' }, async (_t, actor) => actor)
+  it('matches phones in any format when looking up an account', async () => {
+    const created = await ensureActor(db, { id: 'usr_sam', phone: '(415) 555-0100', name: 'Sam' })
     expect(created.phone).toBe('+14155550100')
     expect(await findUserIdByContact(db, { phone: '+1 415 555 0100' })).toBe(created.userId)
-    await expect(withNewAccount(db, { phone: '415.555.0100', name: 'Someone else' }, async () => null)).rejects.toMatchObject({ code: 'unauthorized' })
-  })
-
-  it('leaves nothing behind when the work after creating an account fails', async () => {
-    await expect(withNewAccount(db, { email: 'gone@example.com', name: 'Gone' }, async () => { throw new Error('booking failed') })).rejects.toThrow('booking failed')
-    expect(await findUserIdByContact(db, { email: 'gone@example.com' })).toBeNull()
   })
 
   it('rejects malformed phone numbers', () => {
@@ -72,7 +66,6 @@ describe('rate limits', () => {
 
 describe('time', () => {
   it('converts wall time across daylight-saving changes', () => {
-    // 6pm Los Angeles is 01:00Z in winter (PST) and 01:00Z+... in summer (PDT).
     expect(zonedToUtc('2026-12-01', '18:00', 'America/Los_Angeles').toISOString()).toBe('2026-12-02T02:00:00.000Z')
     expect(zonedToUtc('2026-07-01', '18:00', 'America/Los_Angeles').toISOString()).toBe('2026-07-02T01:00:00.000Z')
     expect(zonedParts(new Date('2026-07-02T01:00:00Z'), 'America/Los_Angeles')).toMatchObject({ date: '2026-07-01', time: '18:00', weekday: 3 })

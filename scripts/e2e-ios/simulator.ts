@@ -1,4 +1,3 @@
-// iOS Simulator control through `xcrun simctl`.
 import { execFile } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -13,13 +12,8 @@ async function simctl(...args: string[]): Promise<string> {
 
 interface Device { udid: string; name: string; state: string; isAvailable: boolean }
 
-/**
- * Shows the simulator window (the tests run either way). Opened by path inside the selected
- * Xcode: renamed or side-by-side installs leave the app unregistered by name, and Xcode 27 moved
- * the simulator window from Simulator.app into DeviceHub.app.
- */
 async function openSimulatorWindow(): Promise<void> {
-  const developerDir = (await run('xcode-select', ['-p']).catch(() => ({ stdout: '' }))).stdout.trim()
+  const developerDir = process.env.DEVELOPER_DIR || (await run('xcode-select', ['-p']).catch(() => ({ stdout: '' }))).stdout.trim()
   const candidates = [
     join(developerDir, 'Applications/Simulator.app'),
     join(developerDir, '../Applications/DeviceHub.app'),
@@ -31,7 +25,6 @@ async function openSimulatorWindow(): Promise<void> {
 export class Simulator {
   private constructor(readonly udid: string, readonly name: string, readonly inspectorSocket: string) {}
 
-  /** The booted iPhone simulator, booting one if needed (IOS_SIM_DEVICE picks it by name). */
   static async ready(preferred = process.env.IOS_SIM_DEVICE): Promise<Simulator> {
     const runtimes = JSON.parse(await simctl('list', 'devices', 'available', '-j')).devices as Record<string, Device[]>
     const iphones = Object.values(runtimes).flat().filter((d) => d.isAvailable && d.name.startsWith('iPhone'))
@@ -72,12 +65,16 @@ export class Simulator {
   async terminate(bundleId: string): Promise<void> {
     await simctl('terminate', this.udid, bundleId).catch(() => undefined)
   }
+
+  async addMedia(path: string): Promise<void> {
+    await simctl('addmedia', this.udid, path)
+  }
+
+  async grant(service: string, bundleId: string): Promise<void> {
+    await simctl('privacy', this.udid, 'grant', service, bundleId)
+  }
 }
 
-/**
- * Points an installed Capacitor app at `serverUrl` by editing the capacitor.config.json in
- * its bundle (simulator builds aren't signature-checked). Returns a function that restores it.
- */
 export function pointAppAt(appPath: string, serverUrl: string): () => void {
   const file = join(appPath, 'capacitor.config.json')
   if (!existsSync(file)) throw new Error(`${file} is missing; rebuild the app with --build.`)
@@ -88,10 +85,7 @@ export function pointAppAt(appPath: string, serverUrl: string): () => void {
   return () => writeFileSync(file, original)
 }
 
-/** Builds the iOS app for the simulator and returns the .app path. */
 export async function buildApp(root: string, sim: Simulator, serverUrl: string): Promise<string> {
-  // The bundled server URL doesn't matter (pointAppAt rewrites it after install), so an
-  // existing generated config is left alone.
   const wrapper = join(root, 'ios-wrapper')
   if (!existsSync(join(wrapper, 'ios/App/App/capacitor.config.json'))) {
     await run('npx', ['cap', 'copy', 'ios'], { cwd: wrapper, env: { ...process.env, CAPACITOR_ALLOW_LIVERELOAD: 'true', CAPACITOR_DEV_URL: serverUrl } })

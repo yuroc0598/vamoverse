@@ -14,7 +14,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       {params.subscribed && <p className="rounded-xl bg-green-50 p-4 text-sm text-green-900">You’re on Pro. No more per-payment platform fees.</p>}
-      <Section title="Payouts" description="Card payments go straight to your bank through Stripe. Processing fees are deducted by Stripe.">
+      <Section title="Payouts" description="Card payments go straight to your bank through Stripe. Players pay the card processing fee on top of your price.">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Badge variant={settings.chargesEnabled ? 'success' : 'warning'}>
             {settings.chargesEnabled ? (settings.payoutsEnabled ? 'Taking payments · payouts on' : 'Taking payments · finish bank details') : settings.stripeAccountId ? 'Setup not finished' : 'Not connected'}
@@ -22,7 +22,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
           <PayoutsButton connected={settings.chargesEnabled && settings.payoutsEnabled} />
         </div>
       </Section>
-      <Section title="Plan" description="Switch any time. Card processing fees apply on both plans.">
+      <Section title="Plan" description="Switch any time. On both plans, players pay the card processing fee.">
         <div className="grid gap-3 sm:grid-cols-2">
           {(['free', 'pro'] as const).map((id) => (
             <div key={id} className={`rounded-xl border p-4 ${plan.current === id ? 'border-clay-500 ring-1 ring-clay-500' : ''}`}>

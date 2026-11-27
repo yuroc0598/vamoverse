@@ -1,20 +1,23 @@
-// Scheduled work. `frequent` runs every few minutes; `hourly` once an hour.
 import { logger } from '@/lib/logger'
-import { db } from './db'
-import { completeSessions, expireHolds } from './modules/bookings/engine'
+import { db, tx } from './db'
+import { expireRegistrationHolds } from './modules/events/registrations'
+import { enqueueEventStartingReminders, enqueueRegistrationReminders } from './modules/events/signups'
+import { completeSessions, expireHolds, remindUnconfirmedInvites } from './modules/bookings/engine'
 import { deliverPending } from './modules/notifications/dispatcher'
 import { enqueueReminders } from './modules/notifications/reminders'
 import { runEffects, runPaymentJobs } from './modules/payments/settlement'
 import { extendAllSessions } from './modules/schedule/offerings'
+import { enqueueCertificationReminders } from './modules/providers/certifications'
+import { enqueuePaymentReminders } from './modules/bookings/owed'
 import { isolatedStep } from './isolate'
 import { pruneRateLimits } from './ratelimit'
 
 type Job = () => Promise<Record<string, unknown>>
 
-/** Each step is isolated: one failing step is logged and the others still run. */
 export const JOBS: Record<'frequent' | 'hourly', Job> = {
   frequent: async () => ({
     expiredHolds: await isolatedStep('frequent', 'expireHolds', () => expireHolds(db)),
+    expiredEventHolds: await isolatedStep('frequent', 'expireEventHolds', () => expireRegistrationHolds(db, tx)),
     payments: await isolatedStep('frequent', 'payments', () => runPaymentJobs(db)),
     reminders: await isolatedStep('frequent', 'reminders', () => enqueueReminders(db)),
     delivered: await isolatedStep('frequent', 'delivery', () => deliverPending(db, 200)),
@@ -27,6 +30,11 @@ export const JOBS: Record<'frequent' | 'hourly', Job> = {
     }),
     sessionsGenerated: await isolatedStep('hourly', 'extendSessions', () => extendAllSessions(db)),
     pruned: await isolatedStep('hourly', 'pruneRateLimits', () => pruneRateLimits(db)),
+    certificationReminders: await isolatedStep('hourly', 'certificationReminders', () => enqueueCertificationReminders(db)),
+    paymentReminders: await isolatedStep('hourly', 'paymentReminders', () => enqueuePaymentReminders(db)),
+    inviteReminders: await isolatedStep('hourly', 'inviteReminders', () => remindUnconfirmedInvites(db)),
+    eventPaymentReminders: await isolatedStep('hourly', 'eventPaymentReminders', () => enqueueRegistrationReminders(db)),
+    eventStarting: await isolatedStep('hourly', 'eventStarting', () => enqueueEventStartingReminders(db)),
   }),
 }
 

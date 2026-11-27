@@ -1,16 +1,14 @@
-// Delivers outbox notifications by email (all), SMS (time-sensitive kinds only), and push (to
-// the user's app installs), honoring each person's channel choices in Settings, with retries and backoff. Each channel keeps
-// its own status, so retrying one never repeats another. Safe to run concurrently.
 import { logger } from '@/lib/logger'
 import { appUrl } from '../../config'
 import { maybeOne, tx, type Db } from '../../db'
 import { devicesFor, forgetDevice } from '../devices/devices'
 import { sendEmail, sendPush, sendSms } from './channels'
 
-/** Texts cost money and attention: only for things that change someone's plans. */
 const SMS_KINDS = new Set([
   'session.cancelled', 'session.moved', 'waitlist.offered', 'waitlist.confirmed', 'booking.invited',
-  'reminder.2h', 'payment.failed', 'payment.card_needed', 'booking.requested', 'message.broadcast',
+  'reminder.2h', 'payment.failed', 'payment.card_needed', 'booking.requested', 'message.broadcast', 'payment.reminder',
+  'event.waitlist_offered', 'event.waitlist_confirmed', 'event.withdrawn', 'event.day_moved', 'event.day_cancelled', 'event.cancelled', 'event.location_changed',
+  'draw.published', 'match.scheduled', 'booking.confirm_reminder',
 ])
 
 const MAX_ATTEMPTS = 5
@@ -56,7 +54,6 @@ export function renderSms(n: Pick<Due, 'title' | 'body' | 'link'>): string {
   return (message.length > 280 ? `${message.slice(0, 277)}…` : message) + url
 }
 
-/** Claims and delivers due notifications. Returns how many were processed. */
 export async function deliverPending(db: Db, limit = 50): Promise<number> {
   const due = await tx((t) => t.query<Due>(
     `UPDATE notifications n SET attempts = attempts + 1, next_attempt_at = now() + interval '10 minutes'
@@ -67,7 +64,7 @@ export async function deliverPending(db: Db, limit = 50): Promise<number> {
        AND u.id = n.user_id
      RETURNING n.id, n.user_id AS "userId", n.kind, n.title, n.body, n.link, n.email_status AS "emailStatus", n.sms_status AS "smsStatus",
        n.push_status AS "pushStatus", n.attempts,
-       u.email, u.phone, u.notify_email AS "notifyEmail", u.notify_sms AS "notifySms",
+       u.email, CASE WHEN u.phone_verified_at IS NOT NULL THEN u.phone END AS phone, u.notify_email AS "notifyEmail", u.notify_sms AS "notifySms",
        u.notify_push AS "notifyPush"`, [limit]))
 
   for (const n of due) {
@@ -105,13 +102,8 @@ export async function deliverPending(db: Db, limit = 50): Promise<number> {
   return due.length
 }
 
-/**
- * Pushes to every device the user has the app on, with the unread count as the badge.
- * Sent if any device got it (a failing extra device isn't retried, so others aren't pushed twice);
- * throws (retry) only when none did and one failed. Devices APNs reports gone are forgotten.
- */
 async function deliverPush(db: Db, n: Due): Promise<'sent' | 'skipped'> {
-  if (!n.notifyPush) return 'skipped' // turned off in Settings
+  if (!n.notifyPush) return 'skipped'
   const devices = await devicesFor(db, n.userId)
   if (!devices.length) return 'skipped'
   const unread = (await maybeOne<{ n: number }>(db, `SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND read_at IS NULL`, [n.userId]))?.n ?? 0
