@@ -1,14 +1,14 @@
 {
   "data": {
     "event": {
-      "id": "evt_46a43b2fbacd4b8faa12b5e4bdf8f72a",
+      "id": "evt_eac2cf5f52d444c8ab553d0c1cc53be5",
       "kind": "match",
       "status": "published",
       "title": "Fall Open",
       "description": "Boys 14U singles and open doubles. Check in 20 minutes before your match.",
       "audience": "all",
       "timezone": "America/Los_Angeles",
-      "courtId": "crt_4b3618f4d0e74c3098b2de6ceaeb55ba",
+      "courtId": "crt_a393fa971d094f269387249027a42636",
       "locationName": "Central Park Tennis Center",
       "locationAddress": "40000 Paseo Padre Pkwy, Fremont, CA",
       "locationNote": null,
@@ -38,7 +38,7 @@
     ],
     "days": [
       {
-        "id": "evd_79c40bebc6ac4ef1bdc254c11e61b47d",
+        "id": "evd_431c5bb6e7534d83a2c376030b22e2f7",
         "date": "2026-12-26",
         "startsAt": "2026-12-26T16:00:00.000Z",
         "endsAt": "2026-12-27T02:00:00.000Z",
@@ -48,7 +48,7 @@
         "seatsTaken": 7
       },
       {
-        "id": "evd_8ef4d291a238426f9a6c23c450ec9d6c",
+        "id": "evd_6cf7a6d8d39a47ce887b9d30edc33b11",
         "date": "2026-12-27",
         "startsAt": "2026-12-27T16:00:00.000Z",
         "endsAt": "2026-12-28T02:00:00.000Z",
@@ -60,16 +60,17 @@
     ],
     "options": [
       {
-        "id": "eop_370e79911aff4d6e96027ebc5b424a64",
+        "id": "eop_b6dff26667014951ba46f91ba3a0f54b",
         "label": "Boys 14U singles",
         "priceCents": 4500,
         "earlyPriceCents": null,
         "earlyUntil": null,
         "currentPriceCents": 4500,
+        "priceText": "$45",
         "capacity": 16,
         "dayIds": [
-          "evd_79c40bebc6ac4ef1bdc254c11e61b47d",
-          "evd_8ef4d291a238426f9a6c23c450ec9d6c"
+          "evd_431c5bb6e7534d83a2c376030b22e2f7",
+          "evd_6cf7a6d8d39a47ce887b9d30edc33b11"
         ],
         "seatsLeft": 12,
         "waitlistCount": 0,
@@ -95,16 +96,17 @@
         ]
       },
       {
-        "id": "eop_430d85bcd3d14ab1be7686b7030e4ae3",
+        "id": "eop_4ac27e5c6b4a429c965966aefd3bc917",
         "label": "Open doubles",
         "priceCents": 3000,
         "earlyPriceCents": null,
         "earlyUntil": null,
         "currentPriceCents": 3000,
+        "priceText": "$30",
         "capacity": 16,
         "dayIds": [
-          "evd_79c40bebc6ac4ef1bdc254c11e61b47d",
-          "evd_8ef4d291a238426f9a6c23c450ec9d6c"
+          "evd_431c5bb6e7534d83a2c376030b22e2f7",
+          "evd_6cf7a6d8d39a47ce887b9d30edc33b11"
         ],
         "seatsLeft": 13,
         "waitlistCount": 0,

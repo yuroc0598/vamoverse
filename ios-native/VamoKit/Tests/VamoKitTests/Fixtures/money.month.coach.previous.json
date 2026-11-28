@@ -16,9 +16,9 @@
       {
         "at": "2026-10-12T07:00:00.000Z",
         "type": "payment",
-        "paymentId": "pay_eae6967543444272b8251b683a64ca40",
+        "paymentId": "pay_769cfe01684e426497e306f3344302af",
         "purpose": "booking",
-        "description": "3.5 Doubles Clinic · Dec 4",
+        "description": "3.5 Doubles Clinic · Dec 5",
         "payerName": "Sarah Patel",
         "amountCents": 4000,
         "processingFeeCents": 151,
@@ -28,9 +28,9 @@
       {
         "at": "2026-10-14T07:00:00.000Z",
         "type": "refund",
-        "paymentId": "pay_eae6967543444272b8251b683a64ca40",
+        "paymentId": "pay_769cfe01684e426497e306f3344302af",
         "purpose": "booking",
-        "description": "3.5 Doubles Clinic · Dec 4",
+        "description": "3.5 Doubles Clinic · Dec 5",
         "payerName": "Sarah Patel",
         "amountCents": -4000,
         "processingFeeCents": -151,

@@ -72,6 +72,7 @@ struct FixtureTests {
         "events.mine": { _ = try decode($0, as: [MyRegistration].self) },
         "events.attendance": { _ = try decode($0, as: EventAttendance.self) },
         "events.moveTargets": { _ = try decode($0, as: MoveTargets.self) },
+        "events.moveRegistration": { _ = try decode($0, as: MoveResult.self) },
         "events.registrationsCsv": { _ = try decode($0, as: CSVExport.self) },
         "calendar.feed": { _ = try decode($0, as: CalendarFeed.self) },
         "draws.view": { _ = try decode($0, as: DrawView.self) },
@@ -191,11 +192,6 @@ struct FixtureTests {
         #expect(text.hasPrefix("Says they paid \(VamoFormat.money(claim.amountCents)) by \(Labels.shared.payMethod(claim.method)) · ") && !text.contains("{"))
         #expect(Labels.shared.pay("notReceivedButton") == "Not received")
         #expect(try detail("bookings.markSent.parent.json", BookingDetail.self).howToPay?.sent?.amountCents == 3500)
-        let lapsed = try #require(try detail("events.registration.parent.lapsed.json", RegistrationDetail.self).howToPay)
-        #expect(lapsed.sent == nil && lapsed.lapsed?.amountCents == 27000 && lapsed.amountCents == 18000 && lapsed.canMarkSent)
-        let lapsedRow = try #require(try detail("events.registrations.coach.lapsed.json", [RegistrationRow].self).first { $0.lapsedClaim != nil })
-        #expect(lapsedRow.sentClaim == nil && !lapsedRow.actions.notReceived && lapsedRow.owedCents == 18000)
-        #expect(VamoFormat.markPaidLapsedConfirm(try #require(lapsedRow.lapsedClaim), owedCents: lapsedRow.owedCents) == "They said they sent $270 by Venmo; $180 is owed now. Mark $180 paid?")
         #expect(money.owed.allSatisfy { $0.actions.notReceived == ($0.sentClaim != nil) })
         let eventClaim = try detail("money.summary.coach.event-claim.json", MoneySummary.self)
         #expect(eventClaim.owedEvents?.contains { $0.sentClaim != nil && $0.actions.notReceived } == true)
@@ -206,6 +202,49 @@ struct FixtureTests {
         #expect(Labels.shared.paymentLabel("paid_external", method: "venmo") == "Paid · Venmo")
         #expect(Labels.shared.paymentLabel("paid_external", method: "card") == Labels.shared.rosterPayment("paid_external"))
         #expect(Labels.shared.paymentLabel("paid_external", method: nil) == Labels.shared.rosterPayment("paid_external"))
+    }
+
+    @Test func switchingCancelsAndSignsUpAgainAtTheFullPrice() throws {
+        func detail<T: Decodable>(_ file: String, _ type: T.Type) throws -> T {
+            try Self.decode(try #require(Self.fixtures.first { $0.file == file }, "\(file)").data, as: type)
+        }
+        let targets = try detail("events.moveTargets.coach.refund.json", MoveTargets.self).targets
+        let whole = try #require(targets.first { $0.allowed })
+        #expect(whole.refundChoice && whole.refundOptions?.none == "No refund" && whole.refundOptions?.policy == nil && whole.confirm.contains("$375"))
+        let fifty = try #require(try detail("events.moveTargets.coach.policy.json", MoveTargets.self).targets.first { $0.refundOptions != nil })
+        #expect(fifty.refundOptions?.policy?.hasPrefix("Per policy") == true && fifty.refundOptions?.full.hasPrefix("Full refund") == true)
+        #expect(targets.contains { !$0.allowed && $0.reason == "same_option" && $0.message != nil })
+        let moved = try detail("events.moveRegistration.coach.json", MoveResult.self)
+        #expect(!moved.summary.isEmpty && moved.registration.status == "confirmed" && moved.registration.payMethod == nil)
+        let from = try #require(try detail("events.registration.parent.moved-from.json", RegistrationDetail.self).movedTo)
+        #expect(Labels.shared.event("movedTo", ["option": from.optionLabel]) == "Moved to Whole week")
+        let fresh = try detail("events.registration.parent.moved.json", RegistrationDetail.self)
+        #expect(fresh.registration.id == from.registrationId && fresh.howToPay?.method == nil && fresh.howToPay?.sent == nil && fresh.payByCard != nil)
+    }
+
+    @Test func cancelPreviewsAndDirectRefundsComeFromTheServer() throws {
+        func detail<T: Decodable>(_ file: String, _ type: T.Type) throws -> T {
+            try Self.decode(try #require(Self.fixtures.first { $0.file == file }, "\(file)").data, as: type)
+        }
+        let day = try detail("events.cancelDayPreview.coach.json", EventCancelled.self)
+        #expect(!day.summary.isEmpty && !day.summary.hasPrefix("Day cancelled"))
+        #expect(day.directRefunds.allSatisfy { $0.amountCents > 0 && ["venmo", "zelle", "cash"].contains($0.method) })
+        let event = try detail("events.cancelPreview.coach.json", EventCancelled.self)
+        #expect(!event.summary.isEmpty && !event.summary.hasPrefix("Event cancelled"))
+        let money = try detail("money.summary.coach.to-refund.json", MoneySummary.self)
+        let item = try #require(money.toRefund.first)
+        #expect(item.amountCents > 0 && (item.bookingId != nil) != (item.registrationId != nil) && item.confirm.hasPrefix("Did you send "))
+        #expect(VamoFormat.paidLine(paidCents: 38651, refundedCents: 7730) == "Paid $386.51 · $77.30 refunded" && VamoFormat.paidLine(paidCents: 0, refundedCents: 0) == nil)
+        #expect(try detail("events.refundSent.coach.json", RefundSentResult.self).sent)
+        let family = try detail("events.registration.parent.refund-sent.json", RegistrationDetail.self)
+        let sent = try #require(family.refundSent)
+        #expect(family.refundDirect == nil && sent.text.hasPrefix("Refund of \(VamoFormat.money(sent.amountCents)) sent by "))
+        let direct = RefundDirect(amountCents: 18000, method: "venmo", payeeName: "Alex Rivera", confirm: "Did you send Mia Kim $180 by Venmo?")
+        #expect(VamoFormat.refundDirect(direct) == "refund $180 directly (Venmo)" && VamoFormat.askBack(direct) == "Ask Alex Rivera for $180 back.")
+        let cancelled = try detail("events.get.coach.cancelled.json", EventDetail.self)
+        #expect(cancelled.event.status == "cancelled" && cancelled.event.startDate == nil && cancelled.event.endDate == nil)
+        let closed = try #require(try detail("events.registrations.coach.cancelled.json", [RegistrationRow].self).first { $0.refundDirect != nil })
+        #expect(closed.closed && closed.refundDirect?.method == "cash" && closed.refundDirect?.amountCents == 10000)
     }
 
     @Test func sessionActionsAndPriceLimit() throws {

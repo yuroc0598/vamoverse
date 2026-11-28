@@ -1,0 +1,129 @@
+{
+  "data": {
+    "event": {
+      "id": "evt_ef13ea25447d450499c897604eeed49f",
+      "kind": "camp",
+      "status": "cancelled",
+      "title": "Holiday clinic",
+      "description": null,
+      "audience": "all",
+      "timezone": "America/Los_Angeles",
+      "courtId": null,
+      "locationName": null,
+      "locationAddress": null,
+      "locationNote": null,
+      "methods": [
+        "cash"
+      ],
+      "capacity": 8,
+      "ageMin": null,
+      "ageMax": null,
+      "level": null,
+      "signupDeadline": null,
+      "refund": {
+        "fullRefundDaysBefore": 7,
+        "lateRefundPct": 50
+      },
+      "refundSummary": "Full refund until 7 days before the first day, then 50% back; no refunds once it starts.",
+      "listed": true,
+      "cancelReason": "Courts closed",
+      "startDate": null,
+      "endDate": null
+    },
+    "days": [
+      {
+        "id": "evd_54fe82adf66a40c4b4d821c2f22b35b0",
+        "date": "2026-12-01",
+        "startsAt": "2026-12-01T17:00:00.000Z",
+        "endsAt": "2026-12-01T19:00:00.000Z",
+        "status": "cancelled",
+        "cancelReason": "Courts closed",
+        "canCancel": false,
+        "seatsTaken": 0
+      },
+      {
+        "id": "evd_4e7d83ab196f4feba6204d98ac99f774",
+        "date": "2026-12-02",
+        "startsAt": "2026-12-02T17:00:00.000Z",
+        "endsAt": "2026-12-02T19:00:00.000Z",
+        "status": "cancelled",
+        "cancelReason": "Courts closed",
+        "canCancel": false,
+        "seatsTaken": 0
+      }
+    ],
+    "options": [
+      {
+        "id": "eop_637edf204dba48e7accee20d85f42cf9",
+        "label": "Both days",
+        "priceCents": 10000,
+        "earlyPriceCents": null,
+        "earlyUntil": null,
+        "currentPriceCents": 0,
+        "priceText": "Free",
+        "capacity": 8,
+        "dayIds": [
+          "evd_54fe82adf66a40c4b4d821c2f22b35b0",
+          "evd_4e7d83ab196f4feba6204d98ac99f774"
+        ],
+        "seatsLeft": 0,
+        "waitlistCount": 0,
+        "full": true,
+        "division": null
+      },
+      {
+        "id": "eop_9c9f95e84a9d4018bd4d42afcbcc5132",
+        "label": "Day one",
+        "priceCents": 6000,
+        "earlyPriceCents": null,
+        "earlyUntil": null,
+        "currentPriceCents": 0,
+        "priceText": "Free",
+        "capacity": 8,
+        "dayIds": [
+          "evd_54fe82adf66a40c4b4d821c2f22b35b0"
+        ],
+        "seatsLeft": 0,
+        "waitlistCount": 0,
+        "full": true,
+        "division": null
+      }
+    ],
+    "hosts": [
+      {
+        "hostId": "eho_9c593f62502f41898588d37e2b04ffc6",
+        "userId": "usr_b2c07e9fa1af40058ca0483617989e49",
+        "name": "Alex Rivera",
+        "slug": "alex-rivera",
+        "role": "creator",
+        "status": "accepted"
+      }
+    ],
+    "waiver": null,
+    "myRole": "creator",
+    "permissions": {
+      "canViewSignups": true,
+      "canEditEvent": false,
+      "canEditWaiver": false,
+      "canPublish": false,
+      "canCancel": false,
+      "canDelete": false,
+      "canManageHosts": false,
+      "canManageMoney": true,
+      "canMove": false,
+      "canWithdraw": false,
+      "canAttendance": true,
+      "canMessage": true,
+      "canExport": true,
+      "canRunDraw": false,
+      "canScore": false
+    },
+    "counts": {
+      "confirmed": 0,
+      "held": 0,
+      "waitlisted": 0,
+      "owedCents": 0
+    },
+    "shareUrl": "http://localhost:3107/e/evt_ef13ea25447d450499c897604eeed49f"
+  }
+}

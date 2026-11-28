@@ -41,7 +41,7 @@ struct HomeScreen: View {
                             NavigationLink(value: AppLink.registration(id: item.registration.id, token: nil)) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(item.event.title).fontWeight(.medium)
-                                    Text("\(item.registration.playerName) · \(item.registration.optionLabel) · \(VamoFormat.eventDateRange(item.event.startDate, item.event.endDate))")
+                                    Text([item.registration.playerName, item.registration.optionLabel, EventText.dateRange(item.event.startDate, item.event.endDate)].compactMap { $0 }.joined(separator: " · "))
                                         .font(.caption).foregroundStyle(.secondary)
                                     if let next = item.nextMatch {
                                         Text("Next match: \(next.roundLabel)" + (next.startsAt.map { " · \(VamoFormat.dateTime($0, timeZone: item.event.timezone))" } ?? "")

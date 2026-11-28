@@ -291,37 +291,20 @@ struct Card<Content: View>: View {
     }
 }
 
-private struct SelectAllOnFocus: ViewModifier {
-    let text: String
-    @FocusState private var focused: Bool
-    @State private var pending = false
+@MainActor final class SelectAllOnFocus: NSObject {
+    private static let shared = SelectAllOnFocus()
 
-    func body(content: Content) -> some View {
-        content
-            .focused($focused)
-            .onChange(of: text) { pending = false }
-            .onChange(of: focused) { _, now in
-                pending = now && !text.isEmpty
-                guard pending else { return }
-                DispatchQueue.main.async {
-                    guard pending else { return }
-                    pending = false
-                    UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
-                }
-            }
+    static func install() {
+        NotificationCenter.default.addObserver(shared, selector: #selector(began(_:)), name: UITextField.textDidBeginEditingNotification, object: nil)
     }
-}
 
-private struct SelectOnFocusIf: ViewModifier {
-    let on: Bool
-    let text: String
-    func body(content: Content) -> some View {
-        if on { content.selectAllOnFocus(text) } else { content }
+    @objc private func began(_ note: Notification) {
+        guard let field = note.object as? UITextField, field.keyboardType == .decimalPad, let text = field.text, !text.isEmpty else { return }
+        DispatchQueue.main.async {
+            guard field.isFirstResponder, field.text == text else { return }
+            field.selectAll(nil)
+        }
     }
-}
-
-extension View {
-    func selectAllOnFocus(_ text: String) -> some View { modifier(SelectAllOnFocus(text: text)) }
 }
 
 struct FormField: View {
@@ -348,7 +331,6 @@ struct FormField: View {
                 if multiline { TextField(prompt, text: $text, axis: .vertical).lineLimit(3...8) } else { TextField(prompt, text: $text) }
             }
             .keyboardType(keyboard)
-            .modifier(SelectOnFocusIf(on: keyboard == .decimalPad, text: text))
             .accessibilityLabel(label)
             if let hint { Text(hint).font(.caption).foregroundStyle(.secondary) }
         }

@@ -1,11 +1,11 @@
 {
   "data": {
     "registration": {
-      "id": "reg_16298c55b8174314bbba0e77cd75dd3c",
-      "eventId": "evt_46a43b2fbacd4b8faa12b5e4bdf8f72a",
-      "optionId": "eop_370e79911aff4d6e96027ebc5b424a64",
+      "id": "reg_ced5128552a842f88cec0cb6f17c1e30",
+      "eventId": "evt_eac2cf5f52d444c8ab553d0c1cc53be5",
+      "optionId": "eop_b6dff26667014951ba46f91ba3a0f54b",
       "optionLabel": "Boys 14U singles",
-      "playerId": "ply_2f6cb3ede11942e6a3de3fe929861eec",
+      "playerId": "ply_abc72eb664e247018c75ff947c652c20",
       "playerName": "Leo Kim",
       "status": "confirmed",
       "payMethod": "cash",
@@ -17,17 +17,17 @@
       "waitlistedAt": null,
       "waiverVersion": null,
       "photoConsent": false,
-      "createdAt": "2026-11-27T01:54:01.008Z"
+      "createdAt": "2026-11-28T06:48:47.496Z"
     },
     "event": {
-      "id": "evt_46a43b2fbacd4b8faa12b5e4bdf8f72a",
+      "id": "evt_eac2cf5f52d444c8ab553d0c1cc53be5",
       "kind": "match",
       "status": "published",
       "title": "Fall Open",
       "description": "Boys 14U singles and open doubles. Check in 20 minutes before your match.",
       "audience": "all",
       "timezone": "America/Los_Angeles",
-      "courtId": "crt_4b3618f4d0e74c3098b2de6ceaeb55ba",
+      "courtId": "crt_a393fa971d094f269387249027a42636",
       "locationName": "Central Park Tennis Center",
       "locationAddress": "40000 Paseo Padre Pkwy, Fremont, CA",
       "locationNote": null,
@@ -57,7 +57,7 @@
     ],
     "days": [
       {
-        "id": "evd_79c40bebc6ac4ef1bdc254c11e61b47d",
+        "id": "evd_431c5bb6e7534d83a2c376030b22e2f7",
         "date": "2026-12-26",
         "startsAt": "2026-12-26T16:00:00.000Z",
         "endsAt": "2026-12-27T02:00:00.000Z",
@@ -67,7 +67,7 @@
         "seatsTaken": 7
       },
       {
-        "id": "evd_8ef4d291a238426f9a6c23c450ec9d6c",
+        "id": "evd_6cf7a6d8d39a47ce887b9d30edc33b11",
         "date": "2026-12-27",
         "startsAt": "2026-12-27T16:00:00.000Z",
         "endsAt": "2026-12-28T02:00:00.000Z",
@@ -83,6 +83,9 @@
     "refundedCents": 0,
     "balanceDueCents": 4500,
     "canPayBalance": false,
+    "refundDirect": null,
+    "refundSent": null,
+    "paidCents": 0,
     "payByCard": null,
     "howToPay": {
       "method": "cash",
@@ -94,9 +97,9 @@
       "zelle": null,
       "cash": true,
       "sent": null,
-      "lapsed": null,
       "notReceivedAt": null,
-      "canMarkSent": false
+      "canMarkSent": false,
+      "payNow": true
     },
     "cancelTerms": {
       "refundCents": 0,
@@ -104,11 +107,12 @@
       "summary": "Cancel for free.",
       "claimBackCents": 0
     },
+    "movedTo": null,
     "headline": {
       "title": "Signed up · pay the organizer",
       "tone": "warning"
     },
-    "calendarUrl": "/api/registrations/reg_16298c55b8174314bbba0e77cd75dd3c/calendar",
+    "calendarUrl": "/api/registrations/reg_ced5128552a842f88cec0cb6f17c1e30/calendar",
     "notice": null,
     "partnerLink": null,
     "partnerName": null,

@@ -1,0 +1,176 @@
+{
+  "data": {
+    "registration": {
+      "id": "reg_7c710cb25b05449485a9664be2729f95",
+      "eventId": "evt_be1067791d374993ab92973aecda8dbb",
+      "optionId": "eop_06440ca7a30c492796090e54d330237f",
+      "optionLabel": "Whole week",
+      "playerId": "ply_c4129866b0ed4fd3bf186c674e55b0fa",
+      "playerName": "Mia Kim",
+      "status": "confirmed",
+      "payMethod": null,
+      "priceCents": 37500,
+      "processingFeeCents": 0,
+      "paymentStatus": "due",
+      "holdExpiresAt": null,
+      "offerExpiresAt": null,
+      "waitlistedAt": null,
+      "waiverVersion": 1,
+      "photoConsent": true,
+      "createdAt": "2026-11-28T06:48:58.348Z"
+    },
+    "event": {
+      "id": "evt_be1067791d374993ab92973aecda8dbb",
+      "kind": "camp",
+      "status": "published",
+      "title": "Summer Junior Camp",
+      "description": "Five mornings of technique, footwork and match play. Bring water and a hat.",
+      "audience": "juniors",
+      "timezone": "America/Los_Angeles",
+      "courtId": "crt_a393fa971d094f269387249027a42636",
+      "locationName": "Central Park Tennis Center",
+      "locationAddress": "40000 Paseo Padre Pkwy, Fremont, CA",
+      "locationNote": null,
+      "methods": [
+        "card",
+        "venmo"
+      ],
+      "capacity": 12,
+      "ageMin": 8,
+      "ageMax": 14,
+      "level": {
+        "system": null,
+        "min": null,
+        "max": null,
+        "tiers": [
+          "orange_ball",
+          "green_ball",
+          "beginner",
+          "intermediate"
+        ],
+        "requireLinkedRating": false
+      },
+      "signupDeadline": null,
+      "refund": {
+        "fullRefundDaysBefore": 7,
+        "lateRefundPct": 50
+      },
+      "refundSummary": "Full refund until 7 days before the first day, then 50% back; no refunds once it starts.",
+      "listed": true,
+      "cancelReason": null,
+      "startDate": "2026-12-21",
+      "endDate": "2026-12-25"
+    },
+    "hosts": [
+      {
+        "name": "Alex Rivera",
+        "slug": "alex-rivera"
+      },
+      {
+        "name": "Sam Okafor",
+        "slug": "sam-okafor"
+      }
+    ],
+    "days": [
+      {
+        "id": "evd_21b7f8340b134aa490afe2332a5b9ce8",
+        "date": "2026-12-21",
+        "startsAt": "2026-12-21T17:00:00.000Z",
+        "endsAt": "2026-12-21T20:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 3
+      },
+      {
+        "id": "evd_48435d9097dc4fa7a4a92f814024373d",
+        "date": "2026-12-22",
+        "startsAt": "2026-12-22T17:00:00.000Z",
+        "endsAt": "2026-12-22T20:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 3
+      },
+      {
+        "id": "evd_6d72a80811e9410a870664bee0b4d3f7",
+        "date": "2026-12-23",
+        "startsAt": "2026-12-23T17:00:00.000Z",
+        "endsAt": "2026-12-23T20:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 3
+      },
+      {
+        "id": "evd_c5ab8a68b0ab43f5ae2c113f98690a7e",
+        "date": "2026-12-24",
+        "startsAt": "2026-12-24T17:00:00.000Z",
+        "endsAt": "2026-12-24T20:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 2
+      },
+      {
+        "id": "evd_33d6d9a06ac2420987bcbe8ed210df1e",
+        "date": "2026-12-25",
+        "startsAt": "2026-12-25T17:00:00.000Z",
+        "endsAt": "2026-12-25T20:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 2
+      }
+    ],
+    "photoConsent": true,
+    "access": "owner",
+    "pendingPayment": false,
+    "refundedCents": 0,
+    "balanceDueCents": 37500,
+    "canPayBalance": true,
+    "refundDirect": null,
+    "refundSent": null,
+    "paidCents": 0,
+    "payByCard": {
+      "amountCents": 37500,
+      "processingFeeCents": 1151,
+      "totalCents": 38651
+    },
+    "howToPay": {
+      "method": null,
+      "amountCents": 37500,
+      "amountText": "375.00",
+      "note": "Summer Junior Camp Dec 21 – Mia",
+      "payeeName": "Alex Rivera",
+      "venmo": {
+        "handle": "alex-rivera-tennis",
+        "appUrl": "venmo://paycharge?txn=pay&recipients=alex-rivera-tennis&amount=375.00&note=Summer%20Junior%20Camp%20Dec%2021%20%E2%80%93%20Mia",
+        "webUrl": "https://venmo.com/alex-rivera-tennis?txn=pay&amount=375.00&note=Summer%20Junior%20Camp%20Dec%2021%20%E2%80%93%20Mia",
+        "qr": "https://venmo.com/code?user_id=3141592653589793238&created=1732500000"
+      },
+      "zelle": null,
+      "cash": false,
+      "sent": null,
+      "notReceivedAt": null,
+      "canMarkSent": true,
+      "payNow": true
+    },
+    "cancelTerms": {
+      "refundCents": 0,
+      "outsideBackCents": 0,
+      "summary": "Cancel for free.",
+      "claimBackCents": 0
+    },
+    "movedTo": null,
+    "headline": {
+      "title": "Signed up · pay the organizer",
+      "tone": "warning"
+    },
+    "calendarUrl": "/api/registrations/reg_7c710cb25b05449485a9664be2729f95/calendar",
+    "notice": null,
+    "partnerLink": null,
+    "partnerName": null,
+    "lookingForPartner": false
+  }
+}

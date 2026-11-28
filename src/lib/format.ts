@@ -189,7 +189,14 @@ export const ERROR_REASONS: Record<string, string> = {
   entries_paying: 'Some entries are still paying or deciding on an offered spot.',
   phone_not_supported: 'Only US and Canada mobile numbers are supported for now.',
   already_registered: 'Already signed up for that option.',
+  not_confirmed: 'Only a confirmed sign-up can switch. Cancel it and sign up again instead.',
+  refund_required: 'Choose the refund for the current spot.',
+  organizer_only: 'Only the organizer can do this.',
 }
+
+export const EVENT_COPY = {
+  movedTo: 'Moved to {option}',
+} as const
 
 export const PAY_HOW_COPY = {
   title: 'Getting paid',
@@ -244,11 +251,18 @@ export const PAY_COPY = {
   notReceivedConfirm: 'Tell {player} you haven’t received it?',
   notReceivedDone: 'We told {player} you haven’t received it.',
   markPaidButton: 'Mark paid',
-  lapsedNote: 'You said you sent {claimed} by {method}. The amount is now {amount}. Check with {coach} before sending more.',
-  lapsedClaim: 'Said they sent {amount} by {method} before the amount changed',
-  markPaidLapsedConfirm: 'They said they sent {claimed} by {method}; {amount} is owed now. Mark {amount} paid?',
   qrLabel: '{coach}’s {method} QR code',
   paidWith: 'Paid · {method}',
+  claimRefundDirect: 'refund {amount} directly',
+  claimAskBack: 'Ask {coach} for {amount} back.',
+  sentWaiting: 'Waiting for {coach} to confirm.',
+  refundSentButton: 'Refund sent',
+  refundSentYes: 'Yes, sent',
+  paidLine: 'Paid {amount}',
+  refundedLine: '{amount} refunded',
+  refundSentNote: '{coach} says they sent your {amount} back.',
+  toRefundTitle: 'To refund',
+  toRefundHelp: 'Money to give back directly by Venmo, Zelle or cash. Tap Refund sent once you’ve sent it; the family is told.',
 } as const
 
 export const SESSION_COPY = {
@@ -260,6 +274,7 @@ export const SESSION_COPY = {
 export const MONEY_LINE_LABELS = {
   collected: 'Collected',
   refunded: 'Refunded',
+  refundedDirect: 'Also refunded directly',
   platformFees: 'Platform fees',
   net: 'Net',
   disputed: 'Disputed',

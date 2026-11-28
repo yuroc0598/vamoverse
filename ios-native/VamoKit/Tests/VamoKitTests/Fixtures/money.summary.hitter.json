@@ -7,6 +7,8 @@
     "owedCents": 0,
     "owed": [],
     "recent": [],
-    "owedEvents": []
+    "owedEvents": [],
+    "toRefund": [],
+    "refundedDirectCents": 0
   }
 }

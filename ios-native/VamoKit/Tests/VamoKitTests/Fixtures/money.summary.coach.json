@@ -7,11 +7,11 @@
     "owedCents": 74000,
     "owed": [
       {
-        "bookingId": "bkg_fab6736c04294b69b17fc5e00a4aa04a",
-        "sessionId": "ses_e0ceef1aa415477cb215a570a63af156",
+        "bookingId": "bkg_3d20272f87e341bfbe33f94036ec4eab",
+        "sessionId": "ses_38aac2933f6242a6b5a7215b2238354b",
         "playerName": "Leo Kim",
         "sessionTitle": "Junior Development (10–14)",
-        "startsAt": "2026-11-29T23:30:00.000Z",
+        "startsAt": "2026-11-30T23:30:00.000Z",
         "amountCents": 3500,
         "payMethod": "zelle",
         "paymentStatus": "due",
@@ -20,17 +20,17 @@
         "canRemind": true,
         "canPayByCard": false,
         "sentClaim": null,
-        "lapsedClaim": null,
         "actions": {
-          "notReceived": false
+          "notReceived": false,
+          "markPaid": true
         }
       },
       {
-        "bookingId": "bkg_7f97572f154d46fb9b89067c2dafe185",
-        "sessionId": "ses_d0889305b7b849d7974789d66a8bdac3",
+        "bookingId": "bkg_9282c508dbc345a49345a93c131cd437",
+        "sessionId": "ses_e8c4d0d702b44fc08b6650a0bafd7b76",
         "playerName": "Sarah Patel",
         "sessionTitle": "3.5 Doubles Clinic",
-        "startsAt": "2026-11-28T02:30:00.000Z",
+        "startsAt": "2026-11-29T02:30:00.000Z",
         "amountCents": 4000,
         "payMethod": "venmo",
         "paymentStatus": "due",
@@ -39,17 +39,17 @@
         "canRemind": true,
         "canPayByCard": true,
         "sentClaim": null,
-        "lapsedClaim": null,
         "actions": {
-          "notReceived": false
+          "notReceived": false,
+          "markPaid": true
         }
       },
       {
-        "bookingId": "bkg_d056b3fa7073478fb50ab3c42fad531b",
-        "sessionId": "ses_f0d325d86aa0472682f14c8719941b81",
+        "bookingId": "bkg_9733d559fb634613a0d82cf52eb19d13",
+        "sessionId": "ses_9e0f0f1669e6492bb99488a2073d2e75",
         "playerName": "Maya Chen",
         "sessionTitle": "Private lesson",
-        "startsAt": "2026-11-25T01:54:00.862Z",
+        "startsAt": "2026-11-26T06:48:47.331Z",
         "amountCents": 9000,
         "payMethod": "card",
         "paymentStatus": "failed",
@@ -58,40 +58,40 @@
         "canRemind": true,
         "canPayByCard": true,
         "sentClaim": null,
-        "lapsedClaim": null,
         "actions": {
-          "notReceived": false
+          "notReceived": false,
+          "markPaid": true
         }
       },
       {
-        "bookingId": "bkg_3d106a173cf64c44a81da16d575cdb15",
-        "sessionId": "ses_e6754165dff7451693a7ab90d62c8d45",
+        "bookingId": "bkg_16eb9532f92e49ada9d9111d85df2bbf",
+        "sessionId": "ses_79ed3bd85c874e9bb64bf5e38d149196",
         "playerName": "Leo Kim",
         "sessionTitle": "Junior Development (10–14)",
-        "startsAt": "2026-11-24T01:54:00.848Z",
+        "startsAt": "2026-11-25T06:48:47.316Z",
         "amountCents": 3500,
         "payMethod": "venmo",
         "paymentStatus": "due",
-        "lastRemindedAt": "2026-11-27T01:54:00.849Z",
+        "lastRemindedAt": "2026-11-28T06:48:47.316Z",
         "remindersSent": 1,
         "canRemind": false,
         "canPayByCard": false,
         "sentClaim": null,
-        "lapsedClaim": null,
         "actions": {
-          "notReceived": false
+          "notReceived": false,
+          "markPaid": true
         }
       }
     ],
     "recent": [
       {
-        "id": "pay_2bfa77ac261d4678825c8eaf9f140b4f",
-        "providerId": "pro_81eea6fcef68476fa78e606cdaed82cb",
-        "payerUserId": "usr_1ad3421c53f64de8bb44cc38aef5dc74",
+        "id": "pay_443c03ea126e49d78b6fa6541b199714",
+        "providerId": "pro_d398b5dfb7254bb9bac5a3705e1e9446",
+        "payerUserId": "usr_abc87cff4e1244caafd711d352d370dc",
         "purpose": "event",
         "bookingId": null,
         "packagePurchaseId": null,
-        "registrationId": "reg_0139d601159f4623ae09aa5c84fcbd33",
+        "registrationId": "reg_a4350559167e4f5d996f79183a48b5cf",
         "amountCents": 37500,
         "processingFeeCents": 1151,
         "totalCents": 38651,
@@ -104,18 +104,18 @@
         "paymentMethodId": null,
         "attempts": 0,
         "status": "succeeded",
-        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_2bfa77ac261d4678825c8eaf9f140b4f",
-        "paymentIntentId": "pi_dev_pay_2bfa77ac261d4678825c8eaf9f140b4f",
+        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_443c03ea126e49d78b6fa6541b199714",
+        "paymentIntentId": "pi_dev_pay_443c03ea126e49d78b6fa6541b199714",
         "failureMessage": null,
-        "createdAt": "2026-11-27T01:54:00.916Z",
+        "createdAt": "2026-11-28T06:48:47.387Z",
         "payerName": "Dave Kim"
       },
       {
-        "id": "pay_d6fbccba2ed340b8b7570685a36400a6",
-        "providerId": "pro_81eea6fcef68476fa78e606cdaed82cb",
-        "payerUserId": "usr_b828637f3e5743e38c3a3388e25c5a10",
+        "id": "pay_f7c3d4f4428e4002969bc090121901d3",
+        "providerId": "pro_d398b5dfb7254bb9bac5a3705e1e9446",
+        "payerUserId": "usr_300d07a8bb9748a9a2f8e49c53c19f51",
         "purpose": "booking",
-        "bookingId": "bkg_7eae35bb90d9494781e1d713958ea172",
+        "bookingId": "bkg_3103c10c1d88492eb06041fc1f078926",
         "packagePurchaseId": null,
         "registrationId": null,
         "amountCents": 4000,
@@ -130,18 +130,18 @@
         "paymentMethodId": null,
         "attempts": 0,
         "status": "succeeded",
-        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_d6fbccba2ed340b8b7570685a36400a6",
-        "paymentIntentId": "pi_dev_pay_d6fbccba2ed340b8b7570685a36400a6",
+        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_f7c3d4f4428e4002969bc090121901d3",
+        "paymentIntentId": "pi_dev_pay_f7c3d4f4428e4002969bc090121901d3",
         "failureMessage": null,
-        "createdAt": "2026-11-27T01:54:00.757Z",
+        "createdAt": "2026-11-28T06:48:47.232Z",
         "payerName": "Maya Chen"
       },
       {
-        "id": "pay_eae6967543444272b8251b683a64ca40",
-        "providerId": "pro_81eea6fcef68476fa78e606cdaed82cb",
-        "payerUserId": "usr_8ef29490164d4abc953b100cfe556e70",
+        "id": "pay_769cfe01684e426497e306f3344302af",
+        "providerId": "pro_d398b5dfb7254bb9bac5a3705e1e9446",
+        "payerUserId": "usr_1ab6f89a6eac4d7db990286111f33388",
         "purpose": "booking",
-        "bookingId": "bkg_da637ce9033d4628b991427d687502f9",
+        "bookingId": "bkg_647d99c38008416191c5650fc7fd3631",
         "packagePurchaseId": null,
         "registrationId": null,
         "amountCents": 4000,
@@ -156,8 +156,8 @@
         "paymentMethodId": null,
         "attempts": 0,
         "status": "refunded",
-        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_eae6967543444272b8251b683a64ca40",
-        "paymentIntentId": "pi_dev_pay_eae6967543444272b8251b683a64ca40",
+        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_769cfe01684e426497e306f3344302af",
+        "paymentIntentId": "pi_dev_pay_769cfe01684e426497e306f3344302af",
         "failureMessage": null,
         "createdAt": "2026-10-12T07:00:00.000Z",
         "payerName": "Sarah Patel"
@@ -165,8 +165,8 @@
     ],
     "owedEvents": [
       {
-        "registrationId": "reg_69f03b89573846449e4c59942680c55f",
-        "eventId": "evt_46a43b2fbacd4b8faa12b5e4bdf8f72a",
+        "registrationId": "reg_f53669dcf9d94fd88be01af89b59b93a",
+        "eventId": "evt_eac2cf5f52d444c8ab553d0c1cc53be5",
         "playerName": "Sam Okafor",
         "eventTitle": "Fall Open",
         "firstDay": "2026-12-26",
@@ -175,14 +175,14 @@
         "remindersSent": 0,
         "canRemind": true,
         "sentClaim": null,
-        "lapsedClaim": null,
         "actions": {
-          "notReceived": false
+          "notReceived": false,
+          "markPaid": true
         }
       },
       {
-        "registrationId": "reg_e98a11872a9c49b78e2070f28c6c3077",
-        "eventId": "evt_46a43b2fbacd4b8faa12b5e4bdf8f72a",
+        "registrationId": "reg_34b4c9eafca24094a6c3c0463d3cd815",
+        "eventId": "evt_eac2cf5f52d444c8ab553d0c1cc53be5",
         "playerName": "Ravi Patel",
         "eventTitle": "Fall Open",
         "firstDay": "2026-12-26",
@@ -191,14 +191,14 @@
         "remindersSent": 0,
         "canRemind": true,
         "sentClaim": null,
-        "lapsedClaim": null,
         "actions": {
-          "notReceived": false
+          "notReceived": false,
+          "markPaid": true
         }
       },
       {
-        "registrationId": "reg_b46dbec6d43e46b6a16b4874e6b48963",
-        "eventId": "evt_46a43b2fbacd4b8faa12b5e4bdf8f72a",
+        "registrationId": "reg_6244e96a38e04e2b8f8becd5236608e7",
+        "eventId": "evt_eac2cf5f52d444c8ab553d0c1cc53be5",
         "playerName": "Kai Ito",
         "eventTitle": "Fall Open",
         "firstDay": "2026-12-26",
@@ -207,14 +207,14 @@
         "remindersSent": 0,
         "canRemind": true,
         "sentClaim": null,
-        "lapsedClaim": null,
         "actions": {
-          "notReceived": false
+          "notReceived": false,
+          "markPaid": true
         }
       },
       {
-        "registrationId": "reg_16298c55b8174314bbba0e77cd75dd3c",
-        "eventId": "evt_46a43b2fbacd4b8faa12b5e4bdf8f72a",
+        "registrationId": "reg_ced5128552a842f88cec0cb6f17c1e30",
+        "eventId": "evt_eac2cf5f52d444c8ab553d0c1cc53be5",
         "playerName": "Leo Kim",
         "eventTitle": "Fall Open",
         "firstDay": "2026-12-26",
@@ -223,14 +223,14 @@
         "remindersSent": 0,
         "canRemind": true,
         "sentClaim": null,
-        "lapsedClaim": null,
         "actions": {
-          "notReceived": false
+          "notReceived": false,
+          "markPaid": true
         }
       },
       {
-        "registrationId": "reg_d13f5765d53743d6b4d6740b31d28dc8",
-        "eventId": "evt_46a43b2fbacd4b8faa12b5e4bdf8f72a",
+        "registrationId": "reg_0b97efec07ef44b9b5f40cd5a34da60d",
+        "eventId": "evt_eac2cf5f52d444c8ab553d0c1cc53be5",
         "playerName": "Ren Ito",
         "eventTitle": "Fall Open",
         "firstDay": "2026-12-26",
@@ -239,14 +239,14 @@
         "remindersSent": 0,
         "canRemind": true,
         "sentClaim": null,
-        "lapsedClaim": null,
         "actions": {
-          "notReceived": false
+          "notReceived": false,
+          "markPaid": true
         }
       },
       {
-        "registrationId": "reg_f3ebc264309c4ec7b79f9fec33e735f3",
-        "eventId": "evt_46a43b2fbacd4b8faa12b5e4bdf8f72a",
+        "registrationId": "reg_26f41859c1404a3c82b61813a38c6f1a",
+        "eventId": "evt_eac2cf5f52d444c8ab553d0c1cc53be5",
         "playerName": "Maya Chen",
         "eventTitle": "Fall Open",
         "firstDay": "2026-12-26",
@@ -255,14 +255,14 @@
         "remindersSent": 0,
         "canRemind": true,
         "sentClaim": null,
-        "lapsedClaim": null,
         "actions": {
-          "notReceived": false
+          "notReceived": false,
+          "markPaid": true
         }
       },
       {
-        "registrationId": "reg_693c683e277f4531ab48af48c587a833",
-        "eventId": "evt_46a43b2fbacd4b8faa12b5e4bdf8f72a",
+        "registrationId": "reg_bcbf526dd09a4602815c3ed38b5e4b39",
+        "eventId": "evt_eac2cf5f52d444c8ab553d0c1cc53be5",
         "playerName": "Sarah Patel",
         "eventTitle": "Fall Open",
         "firstDay": "2026-12-26",
@@ -271,14 +271,14 @@
         "remindersSent": 0,
         "canRemind": true,
         "sentClaim": null,
-        "lapsedClaim": null,
         "actions": {
-          "notReceived": false
+          "notReceived": false,
+          "markPaid": true
         }
       },
       {
-        "registrationId": "reg_e74b4c492a0a462a82a9096d88915233",
-        "eventId": "evt_2c22f07d31044ddca65d991d7c591537",
+        "registrationId": "reg_b3f10aeaad274596b5b2c22795e3e4c1",
+        "eventId": "evt_be1067791d374993ab92973aecda8dbb",
         "playerName": "Mia Kim",
         "eventTitle": "Summer Junior Camp",
         "firstDay": "2026-12-21",
@@ -287,11 +287,13 @@
         "remindersSent": 0,
         "canRemind": true,
         "sentClaim": null,
-        "lapsedClaim": null,
         "actions": {
-          "notReceived": false
+          "notReceived": false,
+          "markPaid": true
         }
       }
-    ]
+    ],
+    "toRefund": [],
+    "refundedDirectCents": 0
   }
 }

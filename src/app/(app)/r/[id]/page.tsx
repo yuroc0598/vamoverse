@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { CalendarPlus } from 'lucide-react'
 import { eventDateRange } from '@/lib/events-format'
-import { formatMoney, paymentLabel } from '@/lib/format'
+import { EVENT_COPY, PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
 import { formatSessionRange } from '@/lib/time'
 import { orNotFound, requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -39,9 +39,12 @@ export default async function RegistrationPage({ params, searchParams }: { param
       <section className="space-y-2 rounded-2xl border bg-white p-6 text-sm">
         <Link href={`/e/${e.id}`} className="text-lg font-semibold hover:underline">{e.title}</Link>
         <p className="text-muted-foreground">{e.startDate && e.endDate ? eventDateRange(e.startDate, e.endDate) : ''}{e.locationName ? ` · ${e.locationName}` : ''} · {d.hosts.map((h) => h.name).join(', ')}</p>
-        <ul className="space-y-0.5">{d.days.map((day) => <li key={day.id} className={day.status === 'cancelled' ? 'line-through' : ''}>{formatSessionRange(day.startsAt, day.endsAt, e.timezone)}</li>)}</ul>
-        {r.paymentStatus === 'paid' && <p>Paid {formatMoney(r.priceCents)}{d.refundedCents ? `; ${formatMoney(d.refundedCents)} refunded` : ''}.</p>}
+        <ul className="space-y-0.5">{d.days.map((day) => <li key={day.id}><span className={day.status === 'cancelled' ? 'line-through' : ''}>{formatSessionRange(day.startsAt, day.endsAt, e.timezone)}</span>{day.status === 'cancelled' && <span className="text-muted-foreground"> · cancelled</span>}</li>)}</ul>
+        {d.paidCents > 0 && <p>{PAY_COPY.paidLine.replace('{amount}', formatMoney(d.paidCents))}{d.refundedCents ? ` · ${PAY_COPY.refundedLine.replace('{amount}', formatMoney(d.refundedCents))}` : ''}</p>}
+        {d.movedTo && <p><Link href={`/r/${d.movedTo.registrationId}`} className="font-medium text-court-500 hover:underline">{EVENT_COPY.movedTo.replace('{option}', d.movedTo.optionLabel)}</Link></p>}
         {r.paymentStatus === 'paid_external' && <p>{paymentLabel(r.paymentStatus, r.payMethod)}</p>}
+        {d.refundDirect && <p className="font-medium">{PAY_COPY.claimAskBack.replace('{coach}', d.refundDirect.payeeName).replace('{amount}', formatMoney(d.refundDirect.amountCents))}</p>}
+        {d.refundSent && <p className="text-muted-foreground">{d.refundSent.text}</p>}
         {d.balanceDueCents > 0 && <p className="font-medium">{formatMoney(d.balanceDueCents)} still owed{d.canPayBalance || howToPay ? '' : ': please pay the organizer directly'}.</p>}
         <p className="text-muted-foreground">Photos: {d.photoConsent ? 'allowed' : 'no photos'}{r.waiverVersion ? ` · waiver version ${r.waiverVersion} agreed` : ''}</p>
         {d.partnerName && <p>Partner: {d.partnerName}</p>}
@@ -51,7 +54,7 @@ export default async function RegistrationPage({ params, searchParams }: { param
             <input readOnly aria-label="Partner link" className="mt-1 w-full rounded border bg-white px-2 py-1 text-xs" value={d.partnerLink} />
           </div>
         )}
-        <a href={d.calendarUrl} className="inline-flex items-center gap-1 text-court-500 underline"><CalendarPlus className="h-4 w-4" aria-hidden />Add to calendar</a>
+        {d.calendarUrl && <a href={d.calendarUrl} className="inline-flex items-center gap-1 text-court-500 underline"><CalendarPlus className="h-4 w-4" aria-hidden />Add to calendar</a>}
       </section>
       {howToPay && d.howToPay?.method && howToPay}
       {d.access === 'owner' && <RegistrationActions registrationId={r.id} token={token ?? null} status={r.status} cancelSummary={d.cancelTerms?.summary ?? null}

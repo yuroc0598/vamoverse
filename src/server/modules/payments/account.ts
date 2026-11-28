@@ -5,7 +5,8 @@ import { getProcessor } from './processor'
 import { applyAccountStatus } from './settlement'
 import { customerFor, PAYMENT_COLUMNS, type Payment } from './core'
 import { canRemind, listOwed } from '../bookings/owed'
-import { lapsedClaimOf, sentClaimOf, type SentClaim } from './direct'
+import { sentClaimOf, unclaimed, type SentClaim } from './direct'
+import { listToRefund, type ToRefund } from './refunds-due'
 import { listOwedRegistrations, type OwedRegistration } from '../events/signups'
 
 async function providerRow(db: Db, providerId: string) {
@@ -60,11 +61,12 @@ export interface MoneySummary {
     canRemind: boolean
     canPayByCard: boolean
     sentClaim: SentClaim | null
-    lapsedClaim: SentClaim | null
-    actions: { notReceived: boolean }
+    actions: { notReceived: boolean; markPaid: boolean }
   }[]
   recent: (Payment & { payerName: string })[]
   owedEvents: OwedRegistration[]
+  toRefund: ToRefund[]
+  refundedDirectCents: number
 }
 
 export async function moneySummary(db: Db, providerId: string, days = 30): Promise<MoneySummary> {
@@ -73,19 +75,24 @@ export async function moneySummary(db: Db, providerId: string, days = 30): Promi
        COALESCE(sum(platform_fee_cents), 0)::int AS fees, COALESCE(sum(processing_fee_cents - fee_refunded_cents), 0)::int AS "processingFees"
      FROM payments WHERE provider_id = $1 AND status IN ('succeeded','partially_refunded','refunded','disputed')
        AND created_at > now() - make_interval(days => $2)`, [providerId, days])
-  const owed = (await listOwed(db, providerId)).map((o) => ({
-    bookingId: o.bookingId, sessionId: o.sessionId, playerName: o.playerName, sessionTitle: o.sessionTitle, startsAt: o.startsAt, amountCents: o.amountCents,
-    payMethod: o.payMethod, paymentStatus: o.paymentStatus, lastRemindedAt: o.lastRemindedAt, remindersSent: o.remindersSent,
-    canRemind: canRemind(o), canPayByCard: o.canPayByCard, sentClaim: o.playerOwes ? sentClaimOf(o) : null, lapsedClaim: o.playerOwes ? lapsedClaimOf(o) : null,
-    actions: { notReceived: o.playerOwes && Boolean(sentClaimOf(o)) },
-  }))
+  const owed = (await listOwed(db, providerId)).map((o) => {
+    const sentClaim = o.playerOwes ? sentClaimOf(o) : null
+    return {
+      bookingId: o.bookingId, sessionId: o.sessionId, playerName: o.playerName, sessionTitle: o.sessionTitle, startsAt: o.startsAt, amountCents: unclaimed(o.amountCents, sentClaim),
+      payMethod: o.payMethod, paymentStatus: o.paymentStatus, lastRemindedAt: o.lastRemindedAt, remindersSent: o.remindersSent,
+      canRemind: canRemind(o), canPayByCard: o.canPayByCard, sentClaim,
+      actions: { notReceived: Boolean(sentClaim), markPaid: true },
+    }
+  })
   const recent = await db.query<Payment & { payerName: string }>(
     `SELECT ${PAYMENT_COLUMNS}, u.display_name AS "payerName" FROM payments p JOIN users u ON u.id = p.payer_user_id
      WHERE p.provider_id = $1 AND p.status <> 'pending' AND p.purpose <> 'card_setup' ORDER BY p.created_at DESC LIMIT 50`, [providerId])
   const owedEvents = await listOwedRegistrations(db, providerId)
+  const toRefund = await listToRefund(db, providerId)
+  const direct = await maybeOne<{ n: number }>(db, `SELECT COALESCE(sum(amount_cents), 0)::int AS n FROM refunds_due WHERE provider_id = $1 AND sent_at > now() - make_interval(days => $2)`, [providerId, days])
   return {
     collectedCents: totals!.collected, refundedCents: totals!.refunded, feesCents: totals!.fees, processingFeesCents: totals!.processingFees,
-    owedCents: owed.reduce((sum, o) => sum + o.amountCents, 0) + owedEvents.reduce((sum, o) => sum + o.amountCents, 0), owed, recent, owedEvents,
+    owedCents: owed.reduce((sum, o) => sum + o.amountCents, 0) + owedEvents.reduce((sum, o) => sum + o.amountCents, 0), owed, recent, owedEvents, toRefund, refundedDirectCents: direct?.n ?? 0,
   }
 }
 

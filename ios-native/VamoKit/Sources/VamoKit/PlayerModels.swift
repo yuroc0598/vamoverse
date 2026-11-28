@@ -135,10 +135,13 @@ public struct BookingDetail: Decodable, Sendable, Equatable {
     public let playerName: String
     public let pendingPayment: Bool
     public let refundedCents: Int
+    public let paidCents: Int
     public let balanceDueCents: Int?
     public let canPayBalance: Bool?
     public let payByCard: PayByCard?
     public let howToPay: HowToPay?
+    public let refundDirect: RefundDirect?
+    public let refundSent: RefundSent?
     public let access: String
     public let cancelTerms: CancelTerms?
     public let headline: Headline

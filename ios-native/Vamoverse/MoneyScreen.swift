@@ -57,6 +57,10 @@ struct MoneyScreen: View {
                         }
                     }
                     .padding(.vertical, 4)
+                    if month == nil && m.refundedDirectCents > 0 {
+                        Text("\(Self.line("refundedDirect")): \(VamoFormat.money(m.refundedDirectCents))").font(.subheadline).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("money.refundedDirect")
+                    }
                 } footer: {
                     Text("\(month.map(VamoFormat.monthLabel) ?? Self.line("last30Days")). \(Labels.shared.moneyCopy("cardProcessing"))")
                 }
@@ -69,6 +73,15 @@ struct MoneyScreen: View {
                     Text("Owed to you (\(VamoFormat.money(m.owedCents)))")
                 } footer: {
                     Text("Mark cash, Venmo and Zelle payments as paid from the session or sign-up list. We remind people automatically the day after, then after 3 and 7 days.")
+                }
+                if !m.toRefund.isEmpty {
+                    Section {
+                        ForEach(m.toRefund) { r in ToRefundRow(item: r, reload: reload) }
+                    } header: {
+                        Text(Labels.shared.pay("toRefundTitle"))
+                    } footer: {
+                        Text(Labels.shared.pay("toRefundHelp"))
+                    }
                 }
                 Section("Recent payments") { PaymentRows(payments: m.recent, timeZone: tz, side: .coach) { $0.payerName ?? "" } }
                 if !data.sold.isEmpty {
@@ -180,10 +193,13 @@ private struct OwedRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.plain)
-            SentClaimLine(claim: o.sentClaim, lapsed: o.lapsedClaim, timeZone: timeZone, id: "money.sentClaim")
+            SentClaimLine(claim: o.sentClaim, timeZone: timeZone, id: "money.sentClaim")
             HStack(spacing: 8) {
-                Text(VamoFormat.money(o.amountCents)).fontWeight(.medium)
+                if o.amountCents > 0 { Text(VamoFormat.money(o.amountCents)).fontWeight(.medium) }
                 let canRemind = o.canRemind == true
+                if o.actions.markPaid {
+                    Button("Mark paid") { markPaid() }.buttonStyle(.bordered).controlSize(.small).disabled(sending).accessibilityIdentifier("money.markPaid")
+                }
                 if o.actions.notReceived {
                     NotReceivedButton(player: o.playerName) {
                         let done = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.bookingsNotReceived, BookingInput(bookingId: o.bookingId)) }) != nil
@@ -201,6 +217,17 @@ private struct OwedRow: View {
             }
         }
         .font(.subheadline)
+    }
+
+    private func markPaid() {
+        sending = true
+        Task {
+            defer { sending = false }
+            if await perform(session, toasts, { () async throws(APIError) in _ = try await session.api.run(.bookingsMarkPaid, BookingInput(bookingId: owed.bookingId)) }) != nil {
+                toasts.success("Marked paid")
+                await reload()
+            }
+        }
     }
 
     private func send() {
@@ -232,9 +259,22 @@ private struct OwedEventRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(.plain)
-            SentClaimLine(claim: o.sentClaim, lapsed: o.lapsedClaim, timeZone: timeZone, id: "money.sentClaim")
+            SentClaimLine(claim: o.sentClaim, timeZone: timeZone, id: "money.sentClaim")
             HStack(spacing: 8) {
-                Text(VamoFormat.money(o.amountCents)).fontWeight(.medium)
+                if o.amountCents > 0 { Text(VamoFormat.money(o.amountCents)).fontWeight(.medium) }
+                if o.actions.markPaid {
+                    Button("Mark paid") {
+                        sending = true
+                        Task {
+                            defer { sending = false }
+                            if await perform(session, toasts, { () async throws(APIError) in _ = try await session.api.run(.eventsMarkPaid, RegistrationIdInput(registrationId: o.registrationId)) }) != nil {
+                                toasts.success("Marked paid")
+                                await reload()
+                            }
+                        }
+                    }
+                    .buttonStyle(.bordered).controlSize(.small).disabled(sending).accessibilityIdentifier("money.markPaid")
+                }
                 if o.actions.notReceived {
                     NotReceivedButton(player: o.playerName) {
                         let done = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsNotReceived, RegistrationIdInput(registrationId: o.registrationId)) }) != nil
@@ -292,5 +332,35 @@ struct PaymentRows: View {
             }
             .font(.subheadline)
         }
+    }
+}
+
+private struct ToRefundRow: View {
+    let item: MoneySummary.ToRefund
+    let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("\(item.title) · \(item.playerName)").font(.subheadline.weight(.medium))
+            if !item.reasons.isEmpty { Text(item.reasons.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
+            HStack {
+                Text("\(VamoFormat.money(item.amountCents)) · \(Labels.shared.payMethod(item.method))").font(.subheadline)
+                Spacer()
+                RefundSentButton(confirm: item.confirm) { await send() }.buttonStyle(.bordered).controlSize(.small)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("toRefund.\(item.playerName)")
+    }
+
+    private func send() async -> Bool {
+        let done = await perform(session, toasts, { () async throws(APIError) in
+            if let id = item.bookingId { _ = try await session.api.run(.bookingsRefundSent, BookingInput(bookingId: id)) }
+            else if let id = item.registrationId { _ = try await session.api.run(.eventsRefundSent, RegistrationIdInput(registrationId: id)) }
+        }) != nil
+        if done { toasts.success(Labels.shared.pay("refundSentButton")); await reload() }
+        return done
     }
 }

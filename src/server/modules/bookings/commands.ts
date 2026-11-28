@@ -20,7 +20,7 @@ import {
 import { bookingPath } from './links'
 import { checkEligibility } from './eligibility'
 import { bookingAccess, getBookingDetail, listMyBookings, listRoster } from './queries'
-import { bookingNotReceived, markBookingSent } from './sent'
+import { bookingNotReceived, bookingRefundSent, markBookingSent } from './sent'
 
 async function withEffects<T>(db: Db, fn: (t: Db) => Promise<{ result: T; effects: Effects }>): Promise<T> {
   const { result, effects } = await tx(fn)
@@ -260,6 +260,13 @@ export const bookingCommands = {
       await tx((t) => markBookingSent(t, bookingId, method))
       return getBookingDetail(db, actor, bookingId, token)
     },
+  }),
+
+  'bookings.refundSent': command({
+    summary: 'Mark the money you were told to give back directly (Venmo, Zelle or cash) as sent. The player is told; repeating it does nothing.',
+    access: 'provider', mutates: true,
+    input: z.object({ bookingId: z.string() }),
+    run: async ({ actor }, { bookingId }) => ({ sent: await tx((t) => bookingRefundSent(t, actor.providerId, bookingId, actor.userId)) }),
   }),
 
   'bookings.notReceived': providerBookingAction('Tell a player their Venmo or Zelle payment hasn’t arrived yet. Payment reminders start again.', bookingNotReceived),

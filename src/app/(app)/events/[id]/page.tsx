@@ -3,7 +3,7 @@ import { PageHeader, Section } from '@/components/page'
 import { buttonVariants } from '@/components/ui/button'
 import { ShareButton } from '@/components/share-button'
 import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS, DRAW_STATUS_LABELS, EVENT_KIND_LABELS, EVENT_STATUS_LABELS, ageRangeLabel, eventDateRange, shortDate } from '@/lib/events-format'
-import { formatMoney, levelLimitLabel } from '@/lib/format'
+import { levelLimitLabel } from '@/lib/format'
 import { formatSessionRange } from '@/lib/time'
 import { orNotFound, requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -65,9 +65,9 @@ export default async function ManageEventPage({ params }: { params: Promise<{ id
                   </span>
                 </span>
               ) : (
-                <span>{o.label} · {o.dayIds.length} day{o.dayIds.length === 1 ? '' : 's'}{o.earlyUntil && o.earlyPriceCents ? ` · early bird ${formatMoney(o.earlyPriceCents)} until ${shortDate(o.earlyUntil)}` : ''}</span>
+                <span>{o.label} · {o.dayIds.length} day{o.dayIds.length === 1 ? '' : 's'}</span>
               )}
-              <span>{!e.methods.length ? 'Free' : formatMoney(o.currentPriceCents)} · {o.seatsLeft} left{o.waitlistCount ? ` · ${o.waitlistCount} waiting` : ''}</span>
+              <span>{!e.methods.length ? 'Free' : o.priceText} · {o.seatsLeft} left{o.waitlistCount ? ` · ${o.waitlistCount} waiting` : ''}</span>
             </li>
           ))}
         </ul>
@@ -98,7 +98,7 @@ export default async function ManageEventPage({ params }: { params: Promise<{ id
         {can.canManageHosts && <InviteHostForm eventId={e.id} />}
       </Section>
       {can.canCancel && (
-        <Section title="Cancel" description="Everyone signed up is told. A cancelled day refunds that day’s share; cancelling the event refunds everyone in full.">
+        <Section title="Cancel">
           <CancelControls eventId={e.id} days={upcomingDays.map((day) => ({ id: day.id, label: shortDate(day.date) }))} />
         </Section>
       )}

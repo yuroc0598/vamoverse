@@ -7,10 +7,11 @@ import { Button } from '@/components/ui/button'
 import { CheckboxField, SelectField, TextField } from '@/components/ui/field'
 import { useCommand } from '@/lib/client/api'
 import { toast } from 'sonner'
-import { PAY_COPY, ROSTER_PAYMENT_LABELS, ROSTER_STATUS_LABELS, SESSION_COPY, formatMoney, paymentLabel } from '@/lib/format'
+import { PAY_COPY, PAY_METHOD_LABELS, ROSTER_PAYMENT_LABELS, ROSTER_STATUS_LABELS, SESSION_COPY, formatMoney, paymentLabel } from '@/lib/format'
 import type { RosterEntry } from '@/server/modules/bookings/queries'
 import { StartThreadButton } from '@/components/start-thread-button'
-import { LapsedClaimLine, SentClaimLine, markPaidPrompt } from '@/components/sent-claim'
+import { RefundSentButton } from '@/app/(app)/money/remind-button'
+import { SentClaimLine } from '@/components/sent-claim'
 
 export function Roster({ entries, timeZone }: { entries: RosterEntry[]; started?: boolean; timeZone: string }) {
   const router = useRouter()
@@ -35,9 +36,10 @@ export function Roster({ entries, timeZone }: { entries: RosterEntry[]; started?
               <div className="font-medium">{e.playerName}{e.junior && <span className="text-muted-foreground"> · junior (parent: {e.contactName})</span>}</div>
               <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
                 <Badge variant={status.variant}>{status.label}</Badge>
-                {ROSTER_PAYMENT_LABELS[e.paymentStatus] && <span>{paymentLabel(e.paymentStatus, e.payMethod)}{e.owedCents > 0 ? ` ${formatMoney(e.owedCents)}` : ''}</span>}
+                {ROSTER_PAYMENT_LABELS[e.paymentStatus] && !(e.sentClaim && !e.owedCents) && <span>{paymentLabel(e.paymentStatus, e.payMethod)}{e.owedCents > 0 ? ` ${formatMoney(e.owedCents)}` : ''}</span>}
                 <SentClaimLine claim={e.sentClaim} timeZone={timeZone} />
-                <LapsedClaimLine claim={e.lapsedClaim} />
+                {e.refundSent && <span className="text-xs text-muted-foreground">{e.refundSent.text}</span>}
+                {e.refundDirect && <span className="flex items-center gap-2 text-xs font-medium text-amber-700">{PAY_COPY.claimRefundDirect.replace('{amount}', formatMoney(e.refundDirect.amountCents))} ({PAY_METHOD_LABELS[e.refundDirect.method]}){e.actions.refundSent && <RefundSentButton confirm={e.refundDirect.confirm} target={{ bookingId: e.bookingId }} />}</span>}
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -48,11 +50,7 @@ export function Roster({ entries, timeZone }: { entries: RosterEntry[]; started?
                 {e.status !== 'attended' && <Button size="sm" variant="outline" onClick={() => act(attendance.run({ bookingId: e.bookingId, outcome: 'attended' }))}>Attended</Button>}
                 {e.status !== 'no_show' && <Button size="sm" variant="outline" onClick={() => act(attendance.run({ bookingId: e.bookingId, outcome: 'no_show' }))}>No-show</Button>}
               </>}
-              {e.actions.markPaid && <Button size="sm" variant="outline" onClick={() => {
-                const prompt = markPaidPrompt(e.lapsedClaim, e.owedCents)
-                if (prompt && !window.confirm(prompt)) return
-                void act(markPaid.run({ bookingId: e.bookingId }))
-              }}>{PAY_COPY.markPaidButton}</Button>}
+              {e.actions.markPaid && <Button size="sm" variant="outline" onClick={() => void act(markPaid.run({ bookingId: e.bookingId }))}>{PAY_COPY.markPaidButton}</Button>}
               {e.actions.notReceived && (
                 <Button size="sm" variant="outline" disabled={notReceived.pending} onClick={() => {
                   if (!window.confirm(PAY_COPY.notReceivedConfirm.replace('{player}', e.playerName))) return

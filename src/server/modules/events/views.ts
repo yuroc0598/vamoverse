@@ -1,5 +1,6 @@
 import { todayIn } from '@/lib/time'
-import type { Tier } from '@/lib/format'
+import { formatMoney, type Tier } from '@/lib/format'
+import { shortDate } from '@/lib/events-format'
 import type { PayMethod } from '@/lib/pay-methods'
 import { processingFeeSql } from '@/lib/fees'
 import { payOptionsFor, type PayOption } from '../payments/payhow'
@@ -106,7 +107,7 @@ export interface DivisionView {
 }
 
 export interface EventOptionView {
-  id: string; label: string; priceCents: number; earlyPriceCents: number | null; earlyUntil: string | null; currentPriceCents: number
+  id: string; label: string; priceCents: number; earlyPriceCents: number | null; earlyUntil: string | null; currentPriceCents: number; priceText: string
   capacity: number; dayIds: string[]; seatsLeft: number; waitlistCount: number; full: boolean
   division: DivisionView | null
 }
@@ -131,10 +132,13 @@ export async function listOptions(db: Db, event: Pick<EventRow, 'id' | 'capacity
     const seatsLeft = Math.max(0, Math.min(dayRoom, optionRoom))
     const base = currentPrice(o, event.timezone)
     const cancelled = dayList.filter((d) => o.dayIds.includes(d.id) && d.status === 'cancelled').length
-    const current = Math.max(0, base - Math.round(base / Math.max(1, o.dayIds.length)) * cancelled)
+    const afterCancelled = (cents: number) => Math.max(0, cents - Math.round(cents / Math.max(1, o.dayIds.length)) * cancelled)
+    const current = afterCancelled(base)
+    const early = o.earlyPriceCents !== null && base === o.earlyPriceCents && base !== o.priceCents
+    const priceText = current <= 0 ? 'Free' : early ? `${formatMoney(current)} early bird until ${shortDate(o.earlyUntil!)} (then ${formatMoney(afterCancelled(o.priceCents))})` : formatMoney(current)
     return {
       id: o.id, label: o.label, priceCents: o.priceCents, earlyPriceCents: o.earlyPriceCents, earlyUntil: o.earlyUntil,
-      currentPriceCents: current, capacity: o.capacity ?? event.capacity ?? 0, dayIds: o.dayIds,
+      currentPriceCents: current, priceText, capacity: o.capacity ?? event.capacity ?? 0, dayIds: o.dayIds,
       seatsLeft, waitlistCount: o.waiting, full: seatsLeft <= 0, division: toDivision(o),
     }
   })
@@ -222,7 +226,7 @@ export async function signupCount(db: Db, eventId: string): Promise<{ confirmed:
   const row = await maybeOne<{ confirmed: number; held: number; waitlisted: number; owed: number; any: number }>(db,
     `SELECT count(*) FILTER (WHERE status = 'confirmed')::int AS confirmed, count(*) FILTER (WHERE status IN ('held','offered'))::int AS held,
        count(*) FILTER (WHERE status = 'waitlisted')::int AS waitlisted,
-       COALESCE(sum(COALESCE(balance_due_cents, price_cents)) FILTER (WHERE status = 'confirmed' AND payment_status IN ('due','failed')), 0)::int AS owed,
+       COALESCE(sum(GREATEST(0, COALESCE(balance_due_cents, price_cents) - CASE WHEN sent_at IS NOT NULL THEN GREATEST(0, sent_cents - sent_back_cents) ELSE 0 END)) FILTER (WHERE status = 'confirmed' AND payment_status IN ('due','failed')), 0)::int AS owed,
        count(*) FILTER (WHERE status IN ${REG_OPEN_SQL} OR payment_status IN ('paid','paid_external'))::int AS any
      FROM event_registrations WHERE event_id = $1`, [eventId])
   return { confirmed: row?.confirmed ?? 0, held: row?.held ?? 0, waitlisted: row?.waitlisted ?? 0, owedCents: row?.owed ?? 0, any: (row?.any ?? 0) > 0 }

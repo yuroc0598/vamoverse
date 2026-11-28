@@ -3,7 +3,7 @@ import { db } from '@/server/db'
 import { daysFromToday } from '@/lib/time'
 import { canDrawQr, qrSvg } from '@/server/qr-svg'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout } from '../helpers/factories'
+import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, startSession } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -37,39 +37,118 @@ async function camp(methods: string[] = ['card', 'venmo']) {
   return { coach: c, maya, eventId: created.event.id, registrationId: signed.registration.id, days: view.days, options: view.options }
 }
 
-describe('a claim lapses when the amount owed changes (S5 review #1)', () => {
-  it('keeps what they said they sent, stops pausing anything, tells the coach, and a new “I’ve sent it” replaces it', async () => {
+describe('an open “I’ve sent it” never lapses (no difference tracking)', () => {
+  it('a cancelled camp day keeps the claim open and the day’s share goes back directly', async () => {
     const c = await camp()
     await as(c.maya)('events.markSent', { registrationId: c.registrationId, method: 'venmo' })
     await as(c.coach)('events.cancelDay', { eventId: c.eventId, dayId: c.days[3].id, reason: null })
     const detail = await as(c.maya)('events.registration', { registrationId: c.registrationId })
-    expect(detail.howToPay).toMatchObject({ amountCents: 30000, sent: null, lapsed: { method: 'venmo', amountCents: 40000 }, canMarkSent: true })
+    expect(detail).toMatchObject({ howToPay: { amountCents: 0, payNow: false, sent: { method: 'venmo', amountCents: 40000, backCents: 10000 }, canMarkSent: false }, balanceDueCents: 0, canPayBalance: false, payByCard: null })
     const [row] = await as(c.coach)('events.registrations', { eventId: c.eventId })
-    expect(row).toMatchObject({ owedCents: 30000, sentClaim: null, lapsedClaim: { method: 'venmo', amountCents: 40000 }, actions: { notReceived: false, markPaid: true } })
-    expect((await as(c.coach)('money.summary', {})).owedEvents[0]).toMatchObject({ sentClaim: null, lapsedClaim: { amountCents: 40000 }, actions: { notReceived: false } })
-    const [told] = await notes(c.coach.userId, 'payment.claim_lapsed')
-    expect(told).toEqual({ title: 'Maya Chen owes $300 now', body: 'They said they sent $400 by Venmo before the amount changed. Check what arrived before you mark it paid.' })
-    await expect(as(c.coach)('events.notReceived', { registrationId: c.registrationId })).rejects.toMatchObject({ details: { reason: 'not_marked_sent' } })
-    await as(c.maya)('events.markSent', { registrationId: c.registrationId, method: 'venmo' })
-    expect((await as(c.maya)('events.registration', { registrationId: c.registrationId })).howToPay).toMatchObject({ sent: { amountCents: 30000 }, lapsed: null })
-    expect(await notes(c.coach.userId, 'payment.sent')).toHaveLength(2)
+    expect(row).toMatchObject({ owedCents: 0, sentClaim: { method: 'venmo', amountCents: 40000, backCents: 10000 }, actions: { notReceived: true, markPaid: true } })
+    expect((await notes(c.maya.userId, 'event.day_cancelled'))[0].body).toMatch(/ Ask Coach Alex for \$100 back\.$/)
+    const [told] = await notes(c.coach.userId, 'payment.refund_directly')
+    expect(told.title).toBe('Refund Maya Chen directly')
+    expect(told.body).toMatch(/is cancelled\. Maya Chen said they sent \$400 by Venmo\. Refund them \$100 directly\.$/)
+    expect(await notes(c.coach.userId, 'payment.claim_lapsed')).toHaveLength(0)
+    const two = (await as(c.coach)('events.moveTargets', { registrationId: c.registrationId })).targets.find((t) => t.optionId === c.options[1].id)
+    expect(two?.refundOptions?.full).toBe('Full refund: $300 — you send it back by Venmo')
+    expect(two?.confirm).toBe('Maya Chen says they sent $400 by Venmo. Maya Chen’s Whole camp spot is cancelled. They then owe $250 for Two days.')
+    expect((await as(c.maya)('events.registration', { registrationId: c.registrationId })).cancelTerms?.summary).toBe('You said you sent $400. Under the cancellation policy, $300 comes back from Coach Alex.')
+    await as(c.coach)('events.markPaid', { registrationId: c.registrationId })
+    expect((await db.query(`SELECT 1 FROM event_registrations WHERE id = $1 AND sent_at IS NULL AND payment_status = 'paid_external'`, [c.registrationId])).length).toBe(1)
   })
 
-  it('clears a lapsed claim on Mark paid, and clears any claim when the money comes by card', async () => {
+  it('after a cancelled day, cancelling the event gives back only what is left of the claim', async () => {
     const c = await camp()
     await as(c.maya)('events.markSent', { registrationId: c.registrationId, method: 'venmo' })
     await as(c.coach)('events.cancelDay', { eventId: c.eventId, dayId: c.days[3].id, reason: null })
-    await as(c.coach)('events.markPaid', { registrationId: c.registrationId })
-    const claim = async (id: string) => (await db.query(`SELECT 1 FROM event_registrations WHERE id = $1 AND sent_at IS NULL AND lapsed_at IS NULL`, [id])).length
-    expect(await claim(c.registrationId)).toBe(1)
+    await as(c.coach)('events.cancel', { eventId: c.eventId, reason: null })
+    const told = await notes(c.coach.userId, 'payment.refund_directly')
+    expect(told.map((n) => n.body.match(/Refund them( \$\d+)? directly/)?.[0])).toEqual(['Refund them $100 directly', 'Refund them $300 directly'])
+    expect(told[1].body).toContain('Maya Chen said they sent $400 by Venmo. Refund them $300 directly.')
+    expect((await notes(c.maya.userId, 'event.cancelled'))[0].body).toContain('Ask Coach Alex for $300 back.')
+  })
+
+  it('a claim for less than what is owed gives nothing back on a cancelled day; it only lowers what is owed', async () => {
+    const c = await camp()
+    await as(c.maya)('events.markSent', { registrationId: c.registrationId, method: 'venmo' })
+    await db.query(`UPDATE event_registrations SET sent_cents = 25000 WHERE id = $1`, [c.registrationId])
+    const preview = await as(c.coach)('events.cancelDayPreview', { eventId: c.eventId, dayId: c.days[3].id })
+    expect(preview).toMatchObject({ directRefunds: [], summary: 'No refunds.' })
+    const done = await as(c.coach)('events.cancelDay', { eventId: c.eventId, dayId: c.days[3].id, reason: null })
+    expect(done).toMatchObject({ directRefunds: [], summary: 'Day cancelled; 1 told. No refunds.' })
+    expect(await notes(c.coach.userId, 'payment.refund_directly')).toHaveLength(0)
+    expect((await notes(c.maya.userId, 'event.day_cancelled'))[0].body).toMatch(/ You owe \$100 less\.$/)
+    expect((await as(c.maya)('events.registration', { registrationId: c.registrationId })).howToPay).toMatchObject({ amountCents: 5000, payNow: true, sent: { amountCents: 25000, backCents: 0 } })
+  })
+
+  it('the cancel-day preview lists who to refund directly, and changes nothing', async () => {
+    const c = await camp()
+    await as(c.maya)('events.markSent', { registrationId: c.registrationId, method: 'venmo' })
+    const preview = await as(c.coach)('events.cancelDayPreview', { eventId: c.eventId, dayId: c.days[3].id })
+    expect(preview).toMatchObject({ notified: 1, refundedCents: 0, directRefunds: [{ registrationId: c.registrationId, playerName: 'Maya Chen', amountCents: 10000, method: 'venmo' }], summary: 'Refund directly: Maya Chen $100 (Venmo).' })
+    expect((await as(c.coach)('events.get', { eventId: c.eventId })).days[3].status).toBe('scheduled')
+    expect(await notes(c.maya.userId, 'event.day_cancelled')).toHaveLength(0)
+    const done = await as(c.coach)('events.cancelDay', { eventId: c.eventId, dayId: c.days[3].id, reason: null })
+    expect(done.summary).toBe('Day cancelled; 1 told. Refund directly: Maya Chen $100 (Venmo).')
+  })
+
+  it('hides Pay by card on a lesson while “I’ve sent it” is open', async () => {
+    const c = await coach()
+    const { sessionIds: [sessionId] } = await makeSeries(c, { title: 'Clinic', priceCents: 6000, methods: ['card', 'venmo'], cardTiming: 'at_booking', capacity: 4 } as never)
+    const maya = await makeUser('Maya')
+    const { booking } = await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    expect((await as(maya)('bookings.get', { bookingId: booking.id })).payByCard).not.toBeNull()
+    await as(maya)('bookings.markSent', { bookingId: booking.id, method: 'venmo' })
+    expect(await as(maya)('bookings.get', { bookingId: booking.id })).toMatchObject({ canPayBalance: false, payByCard: null })
+  })
+
+  it('the event-cancel preview shows card refunds with the fee and who to refund directly; the result matches and the give-back stays visible', async () => {
+    const c = await camp()
+    await as(c.maya)('events.markSent', { registrationId: c.registrationId, method: 'venmo' })
+    await as(c.coach)('events.cancelDay', { eventId: c.eventId, dayId: c.days[3].id, reason: null })
+    const ann = await makeUser('Ann Lee')
+    const signed = await as(ann)('events.register', { eventId: c.eventId, optionId: c.options[1].id, playerId: ann.playerId!, photoConsent: true, method: 'card' })
+    await payCheckout(signed.checkoutUrl!)
+    const count = async () => (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM notifications`))[0].n
+    const before = await count()
+    const preview = await as(c.coach)('events.cancelPreview', { eventId: c.eventId })
+    expect(preview).toMatchObject({ notified: 2, refundedCents: 25778, summary: 'Card refunds: $257.78 in total. Refund directly: Maya Chen $300 (Venmo).' })
+    expect(await count()).toBe(before)
+    const done = await as(c.coach)('events.cancel', { eventId: c.eventId, reason: null })
+    expect(done).toMatchObject({ refundedCents: 25778, summary: 'Event cancelled; 2 told. Card refunds: $257.78 in total. Refund directly: Maya Chen $300 (Venmo).' })
+    expect((await notes(ann.userId, 'event.cancelled'))[0].body).toContain('$257.78 is on its way back to you.')
+    const rows = await as(c.coach)('events.registrations', { eventId: c.eventId })
+    expect(rows.find((r) => r.registrationId === c.registrationId)).toMatchObject({ closed: true, sentClaim: null, refundDirect: { amountCents: 40000, method: 'venmo', payeeName: 'Coach Alex' } })
+    expect((await as(c.maya)('events.registration', { registrationId: c.registrationId })).refundDirect).toEqual({ amountCents: 40000, method: 'venmo', payeeName: 'Coach Alex', confirm: 'Did you send Maya Chen $400 by Venmo?' })
+  })
+
+  it('clears any claim when the money comes by card', async () => {
     const d = await camp()
     await as(d.maya)('events.markSent', { registrationId: d.registrationId, method: 'venmo' })
     const { checkoutUrl } = await as(d.maya)('events.payBalance', { registrationId: d.registrationId })
     await payCheckout(checkoutUrl)
-    expect(await claim(d.registrationId)).toBe(1)
-    expect(await notes(d.coach.userId, 'payment.claim_lapsed')).toHaveLength(0)
+    expect((await db.query(`SELECT 1 FROM event_registrations WHERE id = $1 AND sent_at IS NULL`, [d.registrationId])).length).toBe(1)
     expect(await notes(d.coach.userId, 'payment.claim_cleared')).toEqual([{ title: 'Check for a double payment from Maya Chen', body: 'Maya Chen paid by card. Maya Chen also said they sent $400 by Venmo. If it arrived, refund them directly.' }])
-    expect(await notes(c.coach.userId, 'payment.claim_cleared')).toHaveLength(0)
+  })
+
+  it('a lesson no-show keeps the fee from what they sent, and the coach refunds the rest directly', async () => {
+    const c = await coach()
+    await db.query(`UPDATE providers SET no_show_fee_pct = 50 WHERE id = $1`, [c.providerId])
+    const { sessionIds: [sessionId] } = await makeSeries(c, { title: 'Private', kind: 'private', capacity: 1, methods: ['venmo'], priceCents: 9000 })
+    const maya = await makeUser('Maya')
+    const { booking } = await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    await as(maya)('bookings.markSent', { bookingId: booking.id, method: 'venmo' })
+    await startSession(sessionId, 2)
+    await as(c)('bookings.attendance', { bookingId: booking.id, outcome: 'no_show' })
+    expect((await db.query<{ payment_status: string; sent_at: Date | null }>(`SELECT payment_status, sent_at FROM bookings WHERE id = $1`, [booking.id]))[0]).toEqual({ payment_status: 'paid_external', sent_at: null })
+    expect((await notes(maya.userId, 'booking.no_show'))[0].body).toMatch(/No-show fee: \$45, kept from what you sent\. Ask Coach Alex for your \$45 back\.$/)
+    expect((await notes(c.userId, 'payment.refund_directly'))[0]).toMatchObject({ title: 'Refund Maya directly' })
+    expect((await notes(c.userId, 'payment.refund_directly'))[0].body).toMatch(/No-show\. Maya said they sent \$90 by Venmo\. Refund them \$45 directly\.$/)
+    const [entry] = await as(c)('sessions.roster', { sessionId })
+    expect(entry).toMatchObject({ status: 'no_show', paymentStatus: 'paid_external', payMethod: 'venmo', owedCents: 0 })
+    await expect(as(c)('bookings.attendance', { bookingId: booking.id, outcome: 'attended' })).rejects.toThrow('Attendance is final once payment is settled. Use Waive fee if needed.')
   })
 
   it('clears a booking claim when the coach waives what is owed', async () => {
@@ -216,5 +295,173 @@ describe('Mark paid shows how they paid', () => {
     expect(paymentLabel(row.paymentStatus, row.payMethod)).toBe('Paid · Cash')
     expect(paymentLabel('paid_external', 'card')).toBe('Paid (outside app)')
     expect(paymentLabel('paid_external', null)).toBe('Paid (outside app)')
+  })
+})
+
+describe('Refund sent (to-refund items)', () => {
+  it('adds up every give-back on a sign-up, lists it on Money, and Refund sent closes it once and tells the family', async () => {
+    const c = await camp()
+    await as(c.maya)('events.markSent', { registrationId: c.registrationId, method: 'venmo' })
+    await as(c.coach)('events.cancelDay', { eventId: c.eventId, dayId: c.days[3].id, reason: null })
+    let [row] = await as(c.coach)('events.registrations', { eventId: c.eventId })
+    expect(row).toMatchObject({ refundDirect: { amountCents: 10000, method: 'venmo', payeeName: 'Coach Alex', confirm: 'Did you send Maya Chen $100 by Venmo?' }, actions: { refundSent: true } })
+    expect((await as(c.coach)('events.get', { eventId: c.eventId })).counts.owedCents).toBe(0)
+    await as(c.coach)('events.cancel', { eventId: c.eventId, reason: null })
+    const money = await as(c.coach)('money.summary', {})
+    expect(money.toRefund).toEqual([expect.objectContaining({ registrationId: c.registrationId, playerName: 'Maya Chen', title: 'Camp', amountCents: 40000, method: 'venmo' })])
+    expect(money.toRefund[0]).toMatchObject({ reasons: [expect.stringMatching(/ cancelled$/), 'Camp cancelled'], confirm: 'Did you send Maya Chen $400 by Venmo?' })
+    const stranger = await makeProvider('Coach Bo')
+    await expect(as(stranger)('events.refundSent', { registrationId: c.registrationId })).rejects.toBeDefined()
+    const [x, y] = await Promise.all([as(c.coach)('events.refundSent', { registrationId: c.registrationId }), as(c.coach)('events.refundSent', { registrationId: c.registrationId })])
+    expect([x.sent, y.sent].sort()).toEqual([false, true])
+    expect(await as(c.coach)('events.refundSent', { registrationId: c.registrationId })).toEqual({ sent: false })
+    const told = await notes(c.maya.userId, 'payment.refund_sent')
+    expect(told).toEqual([{ title: 'Coach Alex says they sent your $400 back by Venmo', body: 'Camp · Maya Chen.' }])
+    const after = await as(c.coach)('money.summary', {})
+    expect(after.refundedDirectCents).toBe(40000)
+    expect((await as(c.coach)('money.summary', {})).toRefund).toEqual([])
+    ;[row] = await as(c.coach)('events.registrations', { eventId: c.eventId })
+    expect(row).toMatchObject({ refundDirect: null, actions: { refundSent: false }, refundSent: { amountCents: 40000, method: 'venmo' } })
+    expect(row.refundSent?.text).toMatch(/^Refund of \$400 sent by Venmo · [A-Z][a-z]{2} \d{1,2}$/)
+    const detail = await as(c.maya)('events.registration', { registrationId: c.registrationId })
+    expect(detail).toMatchObject({ refundDirect: null, refundSent: { amountCents: 40000, method: 'venmo', payeeName: 'Coach Alex' } })
+  })
+
+  it('Not received drops the give-back that came from the claim', async () => {
+    const c = await camp()
+    await as(c.maya)('events.markSent', { registrationId: c.registrationId, method: 'venmo' })
+    await as(c.coach)('events.cancelDay', { eventId: c.eventId, dayId: c.days[3].id, reason: null })
+    await as(c.coach)('events.notReceived', { registrationId: c.registrationId })
+    const [row] = await as(c.coach)('events.registrations', { eventId: c.eventId })
+    expect(row).toMatchObject({ refundDirect: null, owedCents: 30000, sentClaim: null })
+    expect((await as(c.coach)('money.summary', {})).toRefund).toEqual([])
+  })
+
+  it('a lesson no-show give-back shows on the roster and the booking until Refund sent', async () => {
+    const c = await coach()
+    await db.query(`UPDATE providers SET no_show_fee_pct = 50 WHERE id = $1`, [c.providerId])
+    const { sessionIds: [sessionId] } = await makeSeries(c, { title: 'Private', kind: 'private', capacity: 1, methods: ['venmo'], priceCents: 9000 })
+    const maya = await makeUser('Maya')
+    const { booking } = await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    await as(maya)('bookings.markSent', { bookingId: booking.id, method: 'venmo' })
+    await startSession(sessionId, 2)
+    await as(c)('bookings.attendance', { bookingId: booking.id, outcome: 'no_show' })
+    expect((await as(c)('sessions.roster', { sessionId }))[0]).toMatchObject({ refundDirect: { amountCents: 4500, method: 'venmo' }, actions: { refundSent: true } })
+    expect((await as(maya)('bookings.get', { bookingId: booking.id })).refundDirect).toMatchObject({ amountCents: 4500, payeeName: 'Coach Alex' })
+    expect(await as(c)('bookings.refundSent', { bookingId: booking.id })).toEqual({ sent: true })
+    expect((await notes(maya.userId, 'payment.refund_sent'))[0].title).toBe('Coach Alex says they sent your $45 back by Venmo')
+    expect(await as(maya)('bookings.get', { bookingId: booking.id })).toMatchObject({ refundDirect: null, refundSent: { amountCents: 4500 } })
+  })
+})
+
+describe('give-backs the review found missing', () => {
+  async function venmoLesson(late = false) {
+    const c = await coach()
+    await db.query(`UPDATE providers SET no_show_fee_pct = 50 WHERE id = $1`, [c.providerId])
+    const { sessionIds: [sessionId] } = await makeSeries(c, { title: 'Private', kind: 'private', capacity: 1, methods: ['venmo'], priceCents: 9000 })
+    if (late) await db.query(`UPDATE sessions SET starts_at = now() + interval '2 hours', ends_at = now() + interval '3 hours' WHERE id = $1`, [sessionId])
+    const maya = await makeUser('Maya')
+    const { booking } = await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    await as(c)('bookings.markPaid', { bookingId: booking.id })
+    return { c, maya, sessionId, bookingId: booking.id }
+  }
+
+  it('a lesson paid outside the app and then a no-show keeps the fee and owes the rest back', async () => {
+    const { c, maya, sessionId, bookingId } = await venmoLesson()
+    await startSession(sessionId, 2)
+    await as(c)('bookings.attendance', { bookingId, outcome: 'no_show' })
+    expect((await as(c)('sessions.roster', { sessionId }))[0]).toMatchObject({ paymentStatus: 'paid_external', refundDirect: { amountCents: 4500, method: 'venmo' }, actions: { refundSent: true } })
+    expect((await notes(maya.userId, 'booking.no_show'))[0].body).toMatch(/No-show fee: \$45, kept from what you paid\. Ask Coach Alex for your \$45 back\.$/)
+    expect((await notes(c.userId, 'payment.refund_directly'))[0].body).toMatch(/Maya paid you \$90 outside the app; refund them \$45 directly\.$/)
+    expect((await db.query<{ b: number }>(`SELECT balance_due_cents AS b FROM bookings WHERE id = $1`, [bookingId]))[0].b).toBe(4500)
+    await expect(as(c)('bookings.attendance', { bookingId, outcome: 'attended' })).rejects.toThrow('Attendance is final once payment is settled.')
+  })
+
+  it('a late cancel after paying outside the app owes the rest back too', async () => {
+    const { c, maya, bookingId } = await venmoLesson(true)
+    await as(maya)('bookings.cancel', { bookingId })
+    expect((await as(c)('money.summary', {})).toRefund).toEqual([expect.objectContaining({ bookingId, amountCents: 4500, method: 'venmo' })])
+  })
+
+  it('withdrawing a match entry keeps the claim, so Remove can give the money back', async () => {
+    const c = await coach()
+    const created = await as(c)('events.create', {
+      kind: 'match', title: 'Open', audience: 'adults', methods: ['venmo'], capacity: 32,
+      schedule: { startDate: daysFromToday(14), endDate: daysFromToday(15), startTime: '08:00', endTime: '18:00' },
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 0 },
+      options: [{ label: 'Singles', priceCents: 6000, capacity: 16, division: { format: 'singles', gender: 'open', ageMin: null, ageMax: null, level: null } }],
+    } as never)
+    await as(c)('events.publish', { eventId: created.event.id })
+    const optionId = (await as(c)('events.get', { eventId: created.event.id })).options[0].id
+    const maya = await makeUser('Maya Chen')
+    const { registration } = await as(maya)('events.register', { eventId: created.event.id, optionId, playerId: maya.playerId!, photoConsent: true, method: 'venmo' } as never)
+    await as(maya)('events.markSent', { registrationId: registration.id, method: 'venmo' })
+    await as(c)('events.withdraw', { registrationId: registration.id, reason: null })
+    const [row] = await as(c)('events.registrations', { eventId: created.event.id })
+    expect(row.refundOptions?.full).toBe('Full refund: $60 — you send it back by Venmo')
+    await as(c)('events.removeRegistration', { registrationId: registration.id, refund: 'full' })
+    expect((await as(c)('money.summary', {})).toRefund).toEqual([expect.objectContaining({ registrationId: registration.id, amountCents: 6000, method: 'venmo' })])
+    expect((await notes(maya.userId, 'event.removed'))[0].body).toBe('Ask Coach Alex for $60 back.')
+    expect((await notes(c.userId, 'payment.refund_directly'))[0].body).toContain('Maya Chen said they sent $60 by Venmo. Refund them directly.')
+  })
+})
+
+describe('cancelling the whole event after withdrawals', () => {
+  it('refunds a card-paid withdrawn entry and gives back a claimed one, and the preview lists both', async () => {
+    const c = await coach()
+    const created = await as(c)('events.create', {
+      kind: 'match', title: 'Open', audience: 'adults', methods: ['card', 'venmo'], capacity: 32,
+      schedule: { startDate: daysFromToday(14), endDate: daysFromToday(15), startTime: '08:00', endTime: '18:00' },
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 0 },
+      options: [{ label: 'Singles', priceCents: 6000, capacity: 16, division: { format: 'singles', gender: 'open', ageMin: null, ageMax: null, level: null } }],
+    } as never)
+    await as(c)('events.publish', { eventId: created.event.id })
+    const optionId = (await as(c)('events.get', { eventId: created.event.id })).options[0].id
+    const [ann, bo] = [await makeUser('Ann Lee'), await makeUser('Bo Diaz')]
+    const a = await as(ann)('events.register', { eventId: created.event.id, optionId, playerId: ann.playerId!, photoConsent: true, method: 'card' } as never)
+    await payCheckout(a.checkoutUrl!)
+    const b = await as(bo)('events.register', { eventId: created.event.id, optionId, playerId: bo.playerId!, photoConsent: true, method: 'venmo' } as never)
+    await as(bo)('events.markSent', { registrationId: b.registration.id, method: 'venmo' })
+    for (const id of [a.registration.id, b.registration.id]) await as(c)('events.withdraw', { registrationId: id, reason: null })
+    const preview = await as(c)('events.cancelPreview', { eventId: created.event.id })
+    expect(preview).toMatchObject({ notified: 2, refundedCents: 6211, summary: 'Card refunds: $62.11 in total. Refund directly: Bo Diaz $60 (Venmo).' })
+    await as(c)('events.cancel', { eventId: created.event.id, reason: null })
+    const [p] = await db.query<{ r: number; f: number }>(`SELECT refund_requested_cents AS r, fee_refund_requested_cents AS f FROM payments WHERE registration_id = $1`, [a.registration.id])
+    expect(p).toEqual({ r: 6000, f: 211 })
+    expect((await notes(ann.userId, 'event.cancelled'))[0].body).toContain('$62.11 is on its way back to you.')
+    expect((await notes(bo.userId, 'event.cancelled'))[0].body).toContain('Ask Coach Alex for $60 back.')
+    expect((await as(c)('money.summary', {})).toRefund).toEqual([expect.objectContaining({ registrationId: b.registration.id, amountCents: 6000, method: 'venmo' })])
+  })
+})
+
+describe('the refunded figure on the booking screen', () => {
+  it('includes the processing fee that went back with a full refund', async () => {
+    const k = await coach()
+    const { sessionIds: [sessionId] } = await makeSeries(k, { priceCents: 4000, methods: ['card'], cardTiming: 'at_booking', capacity: 4 } as never)
+    const maya = await makeUser('Maya')
+    const booked = await as(maya)('bookings.create', { sessionId, method: 'card' })
+    await payCheckout(booked.checkoutUrl!)
+    await as(k)('bookings.cancel', { bookingId: booked.booking.id })
+    expect((await as(maya)('bookings.get', { bookingId: booked.booking.id })).refundedCents).toBe(4151)
+  })
+})
+
+describe('to-refund reasons', () => {
+  it('say “fee kept” only when a fee was actually kept', async () => {
+    const c = await coach()
+    await db.query(`UPDATE providers SET no_show_fee_pct = 50, late_cancel_fee_pct = 0 WHERE id = $1`, [c.providerId])
+    const { sessionIds: [a] } = await makeSeries(c, { title: 'Clinic', capacity: 4, methods: ['venmo'], priceCents: 9000 })
+    const { sessionIds: [b] } = await makeSeries(c, { title: 'Drill', capacity: 4, methods: ['venmo'], priceCents: 9000 })
+    const maya = await makeUser('Maya')
+    const one = await as(maya)('bookings.create', { sessionId: a, method: 'venmo' })
+    await as(c)('bookings.markPaid', { bookingId: one.booking.id })
+    await startSession(a, 2)
+    await as(c)('bookings.attendance', { bookingId: one.booking.id, outcome: 'no_show', waiveFee: true })
+    const two = await as(maya)('bookings.create', { sessionId: b, method: 'venmo' })
+    await as(c)('bookings.markPaid', { bookingId: two.booking.id })
+    await db.query(`UPDATE sessions SET starts_at = now() + interval '2 hours', ends_at = now() + interval '3 hours' WHERE id = $1`, [b])
+    await as(maya)('bookings.cancel', { bookingId: two.booking.id })
+    const reasons = (await as(c)('money.summary', {})).toRefund.map((r) => r.reasons)
+    expect(reasons).toEqual([['No-show'], ['Late cancel']])
   })
 })

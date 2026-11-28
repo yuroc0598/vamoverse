@@ -760,6 +760,24 @@
       }
     },
     {
+      "name": "bookings.refundSent",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Mark the money you were told to give back directly (Venmo, Zelle or cash) as sent. The player is told; repeating it does nothing.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bookingId"
+        ]
+      }
+    },
+    {
       "name": "bookings.waiveFee",
       "access": "provider",
       "mutates": true,
@@ -1486,6 +1504,46 @@
         "required": [
           "eventId",
           "dayId"
+        ]
+      }
+    },
+    {
+      "name": "events.cancelDayPreview",
+      "access": "user",
+      "mutates": false,
+      "summary": "What cancelling one event day would do, before confirming: who is told, the card refund total and who to refund directly.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "dayId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "eventId",
+          "dayId"
+        ]
+      }
+    },
+    {
+      "name": "events.cancelPreview",
+      "access": "user",
+      "mutates": false,
+      "summary": "What cancelling the whole event would do, before confirming: who is told, the card refund total and who to refund directly.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "eventId"
         ]
       }
     },
@@ -2264,7 +2322,7 @@
       "name": "events.moveRegistration",
       "access": "user",
       "mutates": true,
-      "summary": "Move a sign-up to another option. Co-hosts: same price only; the organizer can move with a price change (refund or balance).",
+      "summary": "Switch a confirmed sign-up to another option: cancels it with the chosen refund and signs the player up again at the full price, all or nothing. Repeating it returns the same result.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2274,6 +2332,14 @@
           },
           "toOptionId": {
             "type": "string"
+          },
+          "refund": {
+            "type": "string",
+            "enum": [
+              "full",
+              "policy",
+              "none"
+            ]
           }
         },
         "required": [
@@ -2286,7 +2352,7 @@
       "name": "events.moveTargets",
       "access": "user",
       "mutates": false,
-      "summary": "Where a sign-up can move (another week, day or division), with spots left and why a move isn’t allowed.",
+      "summary": "Where a confirmed sign-up can switch (another week, day or division): spots left, why a switch isn’t allowed, the refund choices and the confirm text.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2395,6 +2461,24 @@
         },
         "required": [
           "eventId"
+        ]
+      }
+    },
+    {
+      "name": "events.refundSent",
+      "access": "user",
+      "mutates": true,
+      "summary": "Mark the money you were told to give back directly (Venmo, Zelle or cash) as sent (organizers who handle money). The family is told; repeating it does nothing.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "registrationId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "registrationId"
         ]
       }
     },

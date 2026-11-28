@@ -14,11 +14,11 @@
     "firstMonth": "2026-10",
     "rows": [
       {
-        "at": "2026-11-27T01:54:00.773Z",
+        "at": "2026-11-28T06:48:47.248Z",
         "type": "payment",
-        "paymentId": "pay_d6fbccba2ed340b8b7570685a36400a6",
+        "paymentId": "pay_f7c3d4f4428e4002969bc090121901d3",
         "purpose": "booking",
-        "description": "3.5 Doubles Clinic · Nov 27",
+        "description": "3.5 Doubles Clinic · Nov 28",
         "payerName": "Maya Chen",
         "amountCents": 4000,
         "processingFeeCents": 151,
@@ -26,9 +26,9 @@
         "netCents": 3920
       },
       {
-        "at": "2026-11-27T01:54:00.927Z",
+        "at": "2026-11-28T06:48:47.403Z",
         "type": "payment",
-        "paymentId": "pay_2bfa77ac261d4678825c8eaf9f140b4f",
+        "paymentId": "pay_443c03ea126e49d78b6fa6541b199714",
         "purpose": "event",
         "description": "Summer Junior Camp · Leo Kim",
         "payerName": "Dave Kim",

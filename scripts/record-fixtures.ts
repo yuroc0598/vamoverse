@@ -218,15 +218,49 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
     await record('parent', tokens.parent, 'events.registration', { registrationId: campOwed }, '.not-received')
     const post = (token: string, name: string, input: Record<string, unknown>) =>
       fetch(`${BASE_URL}/api/commands/${name}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(input) })
-        .then((r) => r.json() as Promise<{ data?: { days?: { id: string }[] } }>)
     await post(tokens.parent, 'events.markSent', { registrationId: campOwed, method: 'venmo' })
-    const firstDay = (await post(tokens.coach, 'events.get', { eventId: campId })).data?.days?.[0]?.id
-    if (firstDay) {
-      await post(tokens.coach, 'events.cancelDay', { eventId: campId, dayId: firstDay, reason: 'Rain' })
-      await record('parent', tokens.parent, 'events.registration', { registrationId: campOwed }, '.lapsed')
-      await record('coach', tokens.coach, 'events.registrations', { eventId: campId }, '.lapsed')
-    }
+    const camp = await post(tokens.coach, 'events.get', { eventId: campId }).then((r) => r.json() as Promise<{ data?: { days?: { id: string; status: string }[] } }>)
+    const day = camp.data?.days?.find((d) => d.status === 'scheduled')?.id
+    if (!day) throw new Error('The camp has no day left to preview cancelling; check the seed.')
+    await record('coach', tokens.coach, 'events.cancelDayPreview', { eventId: campId, dayId: day })
+    await record('coach', tokens.coach, 'events.cancelPreview', { eventId: campId })
+    const targets = await record('coach', tokens.coach, 'events.moveTargets', { registrationId: campOwed }, '.refund')
+    const target = (targets.body.data as { targets?: { optionId: string; allowed: boolean }[] } | undefined)?.targets?.find((t) => t.allowed)
+    if (!target) throw new Error('Mia’s camp sign-up has no option to switch to; check the seed.')
+    const moved = await record('coach', tokens.coach, 'events.moveRegistration', { registrationId: campOwed, toOptionId: target.optionId, refund: 'policy' })
+    const newId = (moved.body.data as { registration?: { registrationId: string } } | undefined)?.registration?.registrationId
+    if (!newId) throw new Error('The switch didn’t return the new sign-up.')
+    await record('parent', tokens.parent, 'events.registration', { registrationId: newId }, '.moved')
+    await record('parent', tokens.parent, 'events.registration', { registrationId: campOwed }, '.moved-from')
+    await record('coach', tokens.coach, 'money.summary', {}, '.to-refund')
+    await record('coach', tokens.coach, 'events.refundSent', { registrationId: campOwed })
+    await record('parent', tokens.parent, 'events.registration', { registrationId: campOwed }, '.refund-sent')
   }
+
+  const call = async <T>(token: string, name: string, input: Record<string, unknown>): Promise<T> => {
+    const res = await fetch(`${BASE_URL}/api/commands/${name}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(input) })
+    const body = await res.json() as { data?: T; error?: { message: string } }
+    if (!res.ok || !body.data) throw new Error(`${name}: ${body.error?.message ?? res.status}`)
+    return body.data
+  }
+  const dayOut = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
+  const soon = await call<{ event: { id: string } }>(tokens.coach, 'events.create', {
+    title: 'Holiday clinic', audience: 'all', methods: ['cash'], capacity: 8,
+    schedule: { startDate: dayOut(3), endDate: dayOut(4), startTime: '09:00', endTime: '11:00' },
+    refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 },
+    options: [{ label: 'Both days', priceCents: 10000 }, { label: 'Day one', priceCents: 6000, dates: [dayOut(3)] }],
+  })
+  await call(tokens.coach, 'events.publish', { eventId: soon.event.id })
+  const soonView = await call<{ options: { id: string }[] }>(tokens.coach, 'events.get', { eventId: soon.event.id })
+  const kids = await call<{ id: string; displayName: string }[]>(tokens.parent, 'family.list', {})
+  const leo = kids.find((k) => k.displayName === 'Leo Kim')
+  if (!leo) throw new Error('Leo Kim is missing from the seed.')
+  const soonReg = await call<{ registration: { id: string } }>(tokens.parent, 'events.register', { eventId: soon.event.id, optionId: soonView.options[0].id, playerId: leo.id, photoConsent: true, method: 'cash' })
+  await call(tokens.coach, 'events.markPaid', { registrationId: soonReg.registration.id })
+  await record('coach', tokens.coach, 'events.moveTargets', { registrationId: soonReg.registration.id }, '.policy')
+  await call(tokens.coach, 'events.cancel', { eventId: soon.event.id, reason: 'Courts closed' })
+  await record('coach', tokens.coach, 'events.get', { eventId: soon.event.id }, '.cancelled')
+  await record('coach', tokens.coach, 'events.registrations', { eventId: soon.event.id }, '.cancelled')
 
   log(`Recorded ${written} responses from ${BASE_URL} → ${relative(ROOT, OUT) || OUT}/`)
   return written

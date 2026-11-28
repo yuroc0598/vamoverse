@@ -68,7 +68,7 @@ describe('charges', () => {
 })
 
 describe('refunds (P4, D10)', () => {
-  it('a player’s own cancellation returns the price, not the fee; the coach gives back the price minus our plan fee', async () => {
+  it('a player’s own full cancellation returns the price and the fee (owner rule); the coach gives back the price minus our plan fee', async () => {
     const processor = await getProcessor()
     const refund = vi.spyOn(processor, 'refund')
     const reverse = vi.spyOn(processor, 'reverseTransfer')
@@ -78,9 +78,9 @@ describe('refunds (P4, D10)', () => {
     await payCheckout(booked.checkoutUrl)
     await as(maya)('bookings.cancel', { bookingId: booked.booking.id })
     const p = await paymentFor(booked.booking.id)
-    expect(refund).toHaveBeenCalledWith(p.payment_intent_id, 4_000, expect.any(String))
+    expect(refund).toHaveBeenCalledWith(p.payment_intent_id, 4_151, expect.any(String))
     expect(reverse).toHaveBeenCalledWith(p.payment_intent_id, 3_920, expect.any(String))
-    expect(p).toMatchObject({ refunded_cents: 4_000, fee_refunded_cents: 0 })
+    expect(p).toMatchObject({ refunded_cents: 4_000, fee_refunded_cents: 151 })
   })
 
   it('when the coach cancels, everything comes back, fee included', async () => {

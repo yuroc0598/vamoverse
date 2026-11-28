@@ -21,14 +21,6 @@ public enum VamoFormat {
 
     public static let payMethodOrder: [PayMethod] = ["card", "venmo", "zelle", "cash"]
 
-    public static func lapsedClaim(_ claim: SentClaim) -> String {
-        Labels.shared.pay("lapsedClaim", ["amount": money(claim.amountCents), "method": Labels.shared.payMethod(claim.method)])
-    }
-
-    public static func markPaidLapsedConfirm(_ claim: SentClaim, owedCents: Int) -> String {
-        Labels.shared.pay("markPaidLapsedConfirm", ["claimed": money(claim.amountCents), "method": Labels.shared.payMethod(claim.method), "amount": money(owedCents)])
-    }
-
     public static func qrLabel(coach: String, method: PayMethod) -> String {
         Labels.shared.pay("qrLabel", ["coach": coach, "method": Labels.shared.payMethod(method)])
     }
@@ -36,6 +28,25 @@ public enum VamoFormat {
     public static func sentClaim(_ claim: SentClaim, timeZone: String) -> String {
         Labels.shared.pay("sentClaim", ["amount": money(claim.amountCents), "method": Labels.shared.payMethod(claim.method),
                                         "when": dateTimeNoWeekday(claim.at, timeZone: timeZone)])
+    }
+
+    public static func sentNote(_ sent: HowToPay.Sent, coach: String) -> String {
+        Labels.shared.pay("sentNote", ["coach": coach, "amount": money(sent.amountCents), "method": Labels.shared.payMethod(sent.method)])
+            + " " + Labels.shared.pay("sentWaiting", ["coach": coach])
+    }
+
+    public static func paidLine(paidCents: Int, refundedCents: Int) -> String? {
+        guard paidCents > 0 else { return nil }
+        let paid = Labels.shared.pay("paidLine", ["amount": money(paidCents)])
+        return refundedCents > 0 ? paid + " · " + Labels.shared.pay("refundedLine", ["amount": money(refundedCents)]) : paid
+    }
+
+    public static func refundDirect(_ refund: RefundDirect) -> String {
+        Labels.shared.pay("claimRefundDirect", ["amount": money(refund.amountCents)]) + " (\(Labels.shared.payMethod(refund.method)))"
+    }
+
+    public static func askBack(_ refund: RefundDirect) -> String {
+        Labels.shared.pay("claimAskBack", ["coach": refund.payeeName, "amount": money(refund.amountCents)])
     }
 
     public static func priceLabel(cents: Int, methods: [PayMethod]) -> String {

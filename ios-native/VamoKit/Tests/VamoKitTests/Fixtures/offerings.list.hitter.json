@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "id": "off_a21cd17dc989439997b52174385790f4",
-      "providerId": "pro_0a6ad2a210ed449d9b59277d016cda47",
+      "id": "off_01a99d47d9d2423f83cf981c2e79a1ce",
+      "providerId": "pro_9d4d60a7ddfe4074bca2dcf7f20a7bc7",
       "kind": "hitting",
       "title": "Hitting session",
       "description": null,
@@ -24,13 +24,12 @@
       "locationName": null,
       "locationNote": null,
       "timezone": "America/Los_Angeles",
-      "startDate": "2026-11-27",
+      "startDate": "2026-11-28",
       "startTime": "07:00",
       "durationMinutes": 60,
       "slotsPerDay": 2,
       "repeatWeekdays": [
         0,
-        5,
         6
       ],
       "repeatEveryWeeks": 1,

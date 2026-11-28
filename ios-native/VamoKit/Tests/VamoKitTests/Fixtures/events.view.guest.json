@@ -1,14 +1,14 @@
 {
   "data": {
     "event": {
-      "id": "evt_2c22f07d31044ddca65d991d7c591537",
+      "id": "evt_be1067791d374993ab92973aecda8dbb",
       "kind": "camp",
       "status": "published",
       "title": "Summer Junior Camp",
       "description": "Five mornings of technique, footwork and match play. Bring water and a hat.",
       "audience": "juniors",
       "timezone": "America/Los_Angeles",
-      "courtId": "crt_4b3618f4d0e74c3098b2de6ceaeb55ba",
+      "courtId": "crt_a393fa971d094f269387249027a42636",
       "locationName": "Central Park Tennis Center",
       "locationAddress": "40000 Paseo Padre Pkwy, Fremont, CA",
       "locationNote": null,
@@ -54,7 +54,7 @@
     ],
     "days": [
       {
-        "id": "evd_c45fb9b7b90545bdbab71ea8229554ac",
+        "id": "evd_21b7f8340b134aa490afe2332a5b9ce8",
         "date": "2026-12-21",
         "startsAt": "2026-12-21T17:00:00.000Z",
         "endsAt": "2026-12-21T20:00:00.000Z",
@@ -64,7 +64,7 @@
         "seatsTaken": 2
       },
       {
-        "id": "evd_9a16366bef494a7ca307d0291fe485e4",
+        "id": "evd_48435d9097dc4fa7a4a92f814024373d",
         "date": "2026-12-22",
         "startsAt": "2026-12-22T17:00:00.000Z",
         "endsAt": "2026-12-22T20:00:00.000Z",
@@ -74,7 +74,7 @@
         "seatsTaken": 2
       },
       {
-        "id": "evd_e90420588dcd44139bbf305361bd4378",
+        "id": "evd_6d72a80811e9410a870664bee0b4d3f7",
         "date": "2026-12-23",
         "startsAt": "2026-12-23T17:00:00.000Z",
         "endsAt": "2026-12-23T20:00:00.000Z",
@@ -84,7 +84,7 @@
         "seatsTaken": 2
       },
       {
-        "id": "evd_2db657b180cd4bb5b85db2a5500c0907",
+        "id": "evd_c5ab8a68b0ab43f5ae2c113f98690a7e",
         "date": "2026-12-24",
         "startsAt": "2026-12-24T17:00:00.000Z",
         "endsAt": "2026-12-24T20:00:00.000Z",
@@ -94,7 +94,7 @@
         "seatsTaken": 1
       },
       {
-        "id": "evd_aa63cd50f0f543c7a54ad642bda6e9b6",
+        "id": "evd_33d6d9a06ac2420987bcbe8ed210df1e",
         "date": "2026-12-25",
         "startsAt": "2026-12-25T17:00:00.000Z",
         "endsAt": "2026-12-25T20:00:00.000Z",
@@ -106,19 +106,20 @@
     ],
     "options": [
       {
-        "id": "eop_2ff4bb193f4047598d9054ce3531b516",
+        "id": "eop_06440ca7a30c492796090e54d330237f",
         "label": "Whole week",
         "priceCents": 42500,
         "earlyPriceCents": 37500,
-        "earlyUntil": "2026-12-06",
+        "earlyUntil": "2026-12-07",
         "currentPriceCents": 37500,
+        "priceText": "$375 early bird until Dec 7 (then $425)",
         "capacity": 12,
         "dayIds": [
-          "evd_c45fb9b7b90545bdbab71ea8229554ac",
-          "evd_9a16366bef494a7ca307d0291fe485e4",
-          "evd_e90420588dcd44139bbf305361bd4378",
-          "evd_2db657b180cd4bb5b85db2a5500c0907",
-          "evd_aa63cd50f0f543c7a54ad642bda6e9b6"
+          "evd_21b7f8340b134aa490afe2332a5b9ce8",
+          "evd_48435d9097dc4fa7a4a92f814024373d",
+          "evd_6d72a80811e9410a870664bee0b4d3f7",
+          "evd_c5ab8a68b0ab43f5ae2c113f98690a7e",
+          "evd_33d6d9a06ac2420987bcbe8ed210df1e"
         ],
         "seatsLeft": 10,
         "waitlistCount": 0,
@@ -142,17 +143,18 @@
         ]
       },
       {
-        "id": "eop_84c889f7b8e74141a1c5c471e7e72815",
+        "id": "eop_65e83c1b70c043adbee66dbe099a868c",
         "label": "Mon–Wed",
         "priceCents": 27000,
         "earlyPriceCents": null,
         "earlyUntil": null,
         "currentPriceCents": 27000,
+        "priceText": "$270",
         "capacity": 1,
         "dayIds": [
-          "evd_c45fb9b7b90545bdbab71ea8229554ac",
-          "evd_9a16366bef494a7ca307d0291fe485e4",
-          "evd_e90420588dcd44139bbf305361bd4378"
+          "evd_21b7f8340b134aa490afe2332a5b9ce8",
+          "evd_48435d9097dc4fa7a4a92f814024373d",
+          "evd_6d72a80811e9410a870664bee0b4d3f7"
         ],
         "seatsLeft": 0,
         "waitlistCount": 1,
@@ -177,7 +179,7 @@
       }
     ],
     "waiver": {
-      "id": "ewv_56eb5ff37e074601804772f49c9122b4",
+      "id": "ewv_198a54f9f14c4cd6a93e050701fe5258",
       "version": 1,
       "body": "I understand tennis involves physical activity and some risk of injury. I allow my child to take part and agree to follow the coaches’ instructions."
     },

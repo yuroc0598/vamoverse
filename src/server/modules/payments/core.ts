@@ -129,15 +129,19 @@ export async function openCheckout(db: Db, paymentId: string, opts: { descriptio
   return session.url
 }
 
-export async function requestRefund(db: Db, paymentId: string, amountCents: number, opts: { withFee: boolean }): Promise<void> {
-  if (amountCents <= 0) return
-  await db.query(
-    `UPDATE payments SET refund_requested_cents = LEAST(amount_cents, refund_requested_cents + $2),
-       fee_refund_requested_cents = CASE WHEN $3::boolean AND amount_cents > 0
-         THEN LEAST(processing_fee_cents, fee_refund_requested_cents + round(processing_fee_cents::numeric * LEAST($2, amount_cents) / amount_cents)::int)
-         ELSE fee_refund_requested_cents END,
-       updated_at = now() WHERE id = $1`,
+export async function requestRefund(db: Db, paymentId: string, amountCents: number, opts: { withFee: boolean }): Promise<number> {
+  if (amountCents <= 0) return 0
+  const [row] = await db.query<{ added: number }>(
+    `WITH old AS (SELECT refund_requested_cents AS r, fee_refund_requested_cents AS f FROM payments WHERE id = $1)
+     UPDATE payments p SET refund_requested_cents = LEAST(p.amount_cents, p.refund_requested_cents + $2),
+       fee_refund_requested_cents = CASE WHEN $3::boolean AND p.amount_cents > 0
+         THEN LEAST(p.processing_fee_cents, p.fee_refund_requested_cents + round(p.processing_fee_cents::numeric * LEAST($2, p.amount_cents) / p.amount_cents)::int)
+         ELSE p.fee_refund_requested_cents END,
+       updated_at = now()
+     FROM old WHERE p.id = $1
+     RETURNING (p.refund_requested_cents - old.r + p.fee_refund_requested_cents - old.f)::int AS added`,
     [paymentId, amountCents, opts.withFee])
+  return row?.added ?? 0
 }
 
 export async function bookingPayment(db: Db, bookingId: string): Promise<Payment | null> {

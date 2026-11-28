@@ -22,9 +22,9 @@ public struct EventCard: Codable, Sendable, Equatable, Identifiable, Hashable {
     public let title: String
     public let hosts: [EventHostName]
     public let timezone: String
-    public let startDate: String
-    public let endDate: String
-    public let firstStartsAt: Date
+    public let startDate: String?
+    public let endDate: String?
+    public let firstStartsAt: Date?
     public let dayCount: Int
     public let locationName: String?
     public let audience: String
@@ -59,6 +59,7 @@ public struct EventOptionView: Codable, Sendable, Equatable, Identifiable, Hasha
     public let earlyPriceCents: Int?
     public let earlyUntil: String?
     public let currentPriceCents: Int
+    public let priceText: String
     public let capacity: Int
     public let dayIds: [String]
     public let seatsLeft: Int
@@ -95,8 +96,8 @@ public struct EventView: Codable, Sendable, Equatable, Hashable {
     public let refundSummary: String
     public let listed: Bool
     public let cancelReason: String?
-    public let startDate: String
-    public let endDate: String
+    public let startDate: String?
+    public let endDate: String?
 }
 
 public struct EventHostView: Codable, Sendable, Equatable, Identifiable, Hashable {
@@ -423,9 +424,17 @@ public struct CancelEventInput: Encodable, Sendable {
 }
 
 public struct EventCancelled: Decodable, Sendable, Equatable {
+    public struct DirectRefund: Decodable, Sendable, Equatable {
+        public let registrationId: String
+        public let playerName: String
+        public let amountCents: Int
+        public let method: PayMethod
+    }
     public let notified: Int
     public let refundedCents: Int
     public let owedReducedCents: Int?
+    public let directRefunds: [DirectRefund]
+    public let summary: String
 }
 
 extension Command where Input == NoInput, Output == EventNewDefaults { public static var eventsNewDefaults: Self { .init("events.newDefaults") } }
@@ -451,6 +460,8 @@ extension Command where Input == RemoveHostInput, Output == Ignored { public sta
 extension Command where Input == SetWaiverInput, Output == Ignored { public static var eventsSetWaiver: Self { .init("events.setWaiver") } }
 extension Command where Input == EventDayInput, Output == EventCancelled { public static var eventsCancelDay: Self { .init("events.cancelDay") } }
 extension Command where Input == CancelEventInput, Output == EventCancelled { public static var eventsCancel: Self { .init("events.cancel") } }
+extension Command where Input == EventDayInput, Output == EventCancelled { public static var eventsCancelDayPreview: Self { .init("events.cancelDayPreview") } }
+extension Command where Input == EventIdInput, Output == EventCancelled { public static var eventsCancelPreview: Self { .init("events.cancelPreview") } }
 
 extension VamoFormat {
     private static let shortMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -542,6 +553,7 @@ public struct RegistrationDetail: Decodable, Sendable, Equatable {
     public let access: String
     public let pendingPayment: Bool
     public let refundedCents: Int
+    public let paidCents: Int
     public let balanceDueCents: Int
     public let canPayBalance: Bool
     public let payByCard: PayByCard?
@@ -549,10 +561,18 @@ public struct RegistrationDetail: Decodable, Sendable, Equatable {
     public let cancelTerms: CancelTerms?
     public let headline: Headline
     public let calendarUrl: String?
+    public let refundDirect: RefundDirect?
+    public let refundSent: RefundSent?
     public let notice: String?
     public let partnerLink: String?
     public let partnerName: String?
     public let lookingForPartner: Bool?
+    public let movedTo: MovedTo?
+
+    public struct MovedTo: Decodable, Sendable, Equatable {
+        public let registrationId: String
+        public let optionLabel: String
+    }
 }
 
 public struct MyRegistration: Decodable, Sendable, Equatable, Identifiable {
@@ -594,6 +614,7 @@ public struct RegistrationRow: Decodable, Sendable, Equatable, Identifiable {
         public let pair: Bool?
         public let unpair: Bool?
         public let notReceived: Bool
+        public let refundSent: Bool
     }
     public struct WaiverAgreement: Decodable, Sendable, Equatable {
         public let version: Int
@@ -629,7 +650,10 @@ public struct RegistrationRow: Decodable, Sendable, Equatable, Identifiable {
     public let lookingForPartner: Bool?
     public let seed: Int?
     public let sentClaim: SentClaim?
-    public let lapsedClaim: SentClaim?
+    public let closed: Bool
+    public let refundOptions: RefundOptions?
+    public let refundDirect: RefundDirect?
+    public let refundSent: RefundSent?
     public var id: String { registrationId }
 }
 
@@ -672,11 +696,13 @@ public struct MoveTarget: Decodable, Sendable, Equatable, Identifiable {
     public let label: String
     public let dayIds: [String]
     public let priceCents: Int
-    public let priceDifferenceCents: Int
     public let seatsLeft: Int
     public let allowed: Bool
     public let reason: String?
     public let message: String?
+    public let refundChoice: Bool
+    public let confirm: String
+    public let refundOptions: RefundOptions?
     public var id: String { optionId }
 }
 
@@ -690,7 +716,14 @@ public struct RegistrationIdInput: Encodable, Sendable {
 public struct MoveRegistrationInput: Encodable, Sendable {
     public let registrationId: String
     public let toOptionId: String
-    public init(registrationId: String, toOptionId: String) { self.registrationId = registrationId; self.toOptionId = toOptionId }
+    public let refund: String?
+    public init(registrationId: String, toOptionId: String, refund: String? = nil) { self.registrationId = registrationId; self.toOptionId = toOptionId; self.refund = refund }
+}
+
+public struct MoveResult: Decodable, Sendable, Equatable {
+    public let registration: RegistrationRow
+    public let refundedCents: Int
+    public let summary: String
 }
 
 public struct RemoveRegistrationInput: Encodable, Sendable {
@@ -702,7 +735,6 @@ public struct RemoveRegistrationInput: Encodable, Sendable {
 public struct RegistrationMoneyResult: Decodable, Sendable, Equatable {
     public let refundedCents: Int?
     public let balanceDueCents: Int?
-    public let priceDifferenceCents: Int?
 }
 
 extension Command where Input == RegisterInput, Output == Registered { public static var eventsRegister: Self { .init("events.register") } }
@@ -718,7 +750,7 @@ extension Command where Input == EventIdInput, Output == CSVExport { public stat
 extension Command where Input == AttendanceDayInput, Output == EventAttendance { public static var eventsAttendance: Self { .init("events.attendance") } }
 extension Command where Input == MarkAttendanceInput, Output == Ignored { public static var eventsMarkAttendance: Self { .init("events.markAttendance") } }
 extension Command where Input == RegistrationIdInput, Output == MoveTargets { public static var eventsMoveTargets: Self { .init("events.moveTargets") } }
-extension Command where Input == MoveRegistrationInput, Output == RegistrationMoneyResult { public static var eventsMoveRegistration: Self { .init("events.moveRegistration") } }
+extension Command where Input == MoveRegistrationInput, Output == MoveResult { public static var eventsMoveRegistration: Self { .init("events.moveRegistration") } }
 extension Command where Input == RemoveRegistrationInput, Output == RegistrationMoneyResult { public static var eventsRemoveRegistration: Self { .init("events.removeRegistration") } }
 extension Command where Input == RegistrationIdInput, Output == Ignored {
     public static var eventsMarkPaid: Self { .init("events.markPaid") }

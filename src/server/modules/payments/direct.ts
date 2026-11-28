@@ -4,7 +4,7 @@ import { formatDateTime } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 
-export interface SentClaim { method: SentMethod; at: Date; amountCents: number }
+export interface SentClaim { method: SentMethod; at: Date; amountCents: number; backCents: number }
 
 export interface HowToPay {
   method: DirectMethod | null
@@ -16,58 +16,38 @@ export interface HowToPay {
   zelle: { qr: string; contact: string | null } | null
   cash: boolean
   sent: SentClaim | null
-  lapsed: SentClaim | null
   notReceivedAt: Date | null
   canMarkSent: boolean
+  payNow: boolean
 }
 
-export const CLEAR_CLAIM = `sent_method = NULL, sent_at = NULL, sent_cents = NULL, lapsed_at = NULL, not_received_at = NULL`
+export const CLEAR_CLAIM = `sent_method = NULL, sent_at = NULL, sent_cents = NULL, sent_back_cents = 0, not_received_at = NULL`
 export const PAID_WITH_CLAIMED_METHOD = `pay_method = CASE WHEN pay_method IS DISTINCT FROM 'card' AND sent_method IS NOT NULL THEN sent_method ELSE pay_method END`
 
-export interface ClaimColumns { sentMethod: SentMethod | null; sentAt: Date | null; sentCents: number | null; lapsedAt: Date | null; notReceivedAt: Date | null }
+export interface ClaimColumns { sentMethod: SentMethod | null; sentAt: Date | null; sentCents: number | null; sentBackCents: number; notReceivedAt: Date | null }
 
 export const claimColumns = (alias: string) =>
-  `${alias}.sent_method AS "sentMethod", ${alias}.sent_at AS "sentAt", ${alias}.sent_cents AS "sentCents", ${alias}.lapsed_at AS "lapsedAt", ${alias}.not_received_at AS "notReceivedAt"`
-
-const claimOf = (r: ClaimColumns): SentClaim | null => r.sentMethod && r.sentAt ? { method: r.sentMethod, at: r.sentAt, amountCents: r.sentCents ?? 0 } : null
+  `${alias}.sent_method AS "sentMethod", ${alias}.sent_at AS "sentAt", ${alias}.sent_cents AS "sentCents", ${alias}.sent_back_cents AS "sentBackCents", ${alias}.not_received_at AS "notReceivedAt"`
 
 export function sentClaimOf(r: ClaimColumns): SentClaim | null {
-  return r.lapsedAt ? null : claimOf(r)
+  return r.sentMethod && r.sentAt ? { method: r.sentMethod, at: r.sentAt, amountCents: r.sentCents ?? 0, backCents: r.sentBackCents ?? 0 } : null
 }
 
-export function lapsedClaimOf(r: ClaimColumns): SentClaim | null {
-  return r.lapsedAt ? claimOf(r) : null
-}
+export const claimLeft = (claim: SentClaim): number => Math.max(0, claim.amountCents - claim.backCents)
 
-export function anyClaimOf(r: ClaimColumns): SentClaim | null {
-  return claimOf(r)
-}
+export const unclaimed = (owedCents: number, claim: SentClaim | null): number => Math.max(0, owedCents - (claim ? claimLeft(claim) : 0))
 
 export async function claimFor(db: Db, table: 'bookings' | 'event_registrations', id: string): Promise<ClaimColumns | null> {
   return maybeOne<ClaimColumns>(db, `SELECT ${claimColumns('x')} FROM ${table} x WHERE x.id = $1`, [id])
 }
 
-export async function reconcileClaim(t: Db, table: 'bookings' | 'event_registrations', id: string, owedCents: number,
-  onLapse: (claim: SentClaim) => Promise<void>, onCleared?: (claim: SentClaim) => Promise<void>): Promise<void> {
+export async function clearClaimIfSettled(t: Db, table: 'bookings' | 'event_registrations', id: string, owedCents: number, onCleared?: (claim: SentClaim) => Promise<void>): Promise<void> {
+  if (owedCents > 0) return
   const row = await claimFor(t, table, id)
-  const open = row && sentClaimOf(row)
-  if (!row?.sentAt) return
-  if (owedCents <= 0) {
-    await t.query(`UPDATE ${table} SET ${CLEAR_CLAIM} WHERE id = $1`, [id])
-    if (onCleared) await onCleared(anyClaimOf(row)!)
-    return
-  }
-  if (open && open.amountCents !== owedCents) {
-    await t.query(`UPDATE ${table} SET lapsed_at = now() WHERE id = $1`, [id])
-    await onLapse(open)
-  }
-}
-
-export function lapsedText(playerName: string, claim: SentClaim, owedCents: number): { title: string; body: string } {
-  return {
-    title: `${playerName} owes ${formatMoney(owedCents)} now`,
-    body: `They said they sent ${formatMoney(claim.amountCents)} by ${PAY_METHOD_LABELS[claim.method]} before the amount changed. Check what arrived before you mark it paid.`,
-  }
+  const claim = row && sentClaimOf(row)
+  if (!claim) return
+  await t.query(`UPDATE ${table} SET ${CLEAR_CLAIM} WHERE id = $1`, [id])
+  if (onCleared) await onCleared(claim)
 }
 
 export function paidByCardTooText(playerName: string, claim: SentClaim): { title: string; body: string } {
@@ -121,14 +101,14 @@ export function payNote(title: string, startsAt: Date | string, timeZone: string
 export function howToPay(input: {
   payee: Payee; accepted: readonly PayMethod[]; chosen: PayMethod | null; amountCents: number; note: string; claim: ClaimColumns
 }): HowToPay | null {
-  const { payee, amountCents, note, claim } = input
+  const { payee, note, claim } = input
   const methods = directMethods(payee, input.accepted)
-  if (!methods.length || amountCents <= 0) return null
+  if (!methods.length || input.amountCents <= 0) return null
+  const sent = sentClaimOf(claim)
+  const amountCents = unclaimed(input.amountCents, sent)
   const amountText = (amountCents / 100).toFixed(2)
   const q = `amount=${amountText}&note=${encodeURIComponent(note)}`
   const handle = payee.venmoHandle!
-  const sent = sentClaimOf(claim)
-  const lapsed = lapsedClaimOf(claim)
   return {
     method: input.chosen && input.chosen !== 'card' && methods.includes(input.chosen) ? input.chosen : null,
     amountCents, amountText, note, payeeName: payee.name,
@@ -138,9 +118,9 @@ export function howToPay(input: {
     zelle: methods.includes('zelle') ? { qr: payee.zelleQr!, contact: payee.zelleContact } : null,
     cash: methods.includes('cash'),
     sent,
-    lapsed,
     notReceivedAt: sent ? null : claim.notReceivedAt,
     canMarkSent: !sent && (methods.includes('venmo') || methods.includes('zelle')),
+    payNow: amountCents > 0,
   }
 }
 

@@ -195,7 +195,7 @@ struct OfferingForm<Header: View>: View {
             Toggle("Free", isOn: $form.free)
             if !form.free {
                 LabeledContent("Price per player") {
-                    TextField("$0", text: $form.price).keyboardType(.decimalPad).multilineTextAlignment(.trailing).selectAllOnFocus(form.price)
+                    TextField("$0", text: $form.price).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
                 }
                 FieldErrorText(error: fieldError, field: "priceCents")
                 Toggle("Package credits can be used", isOn: $form.acceptsCredits)

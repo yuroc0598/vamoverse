@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS, EVENT_KIND_LABELS, ageRangeLabel, eventDateRange, shortDate } from '@/lib/events-format'
-import { PAY_METHOD_LABELS, formatMoney, levelLimitLabel } from '@/lib/format'
+import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS, EVENT_KIND_LABELS, ageRangeLabel, eventDateRange } from '@/lib/events-format'
+import { PAY_METHOD_LABELS, levelLimitLabel } from '@/lib/format'
 import { formatSessionRange } from '@/lib/time'
 import { currentVisitor, orNotFound } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -43,12 +43,12 @@ export default async function EventPage({ params, searchParams }: { params: Prom
             return (
               <li key={o.id} className="flex justify-between gap-3 py-2">
                 <span>
-                  {o.label}{o.earlyPriceCents && o.currentPriceCents === o.earlyPriceCents ? ` · early bird until ${shortDate(o.earlyUntil!)}` : ''}
+                  {o.label}
                   {limits && <span className="block text-xs text-muted-foreground">{limits}</span>}
                   {d?.drawStatus === 'published' && <Link className="block text-xs underline" href={`/e/${e.id}/draws/${o.id}`}>See the draw</Link>}
                 </span>
                 <span>
-                  {!e.methods.length ? 'Free' : `${formatMoney(o.currentPriceCents)}${d?.format === 'doubles' ? ' per player' : ''}`} ·{' '}
+                  {!e.methods.length ? 'Free' : `${o.priceText}${d?.format === 'doubles' ? ' per player' : ''}`} ·{' '}
                   {d && d.drawStatus !== 'none' ? 'entries closed' : o.full ? 'full (waitlist)' : `${o.seatsLeft} spots left`}
                 </span>
               </li>

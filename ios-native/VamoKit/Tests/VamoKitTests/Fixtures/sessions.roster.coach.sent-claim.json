@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "bookingId": "bkg_3d106a173cf64c44a81da16d575cdb15",
-      "playerId": "ply_2f6cb3ede11942e6a3de3fe929861eec",
+      "bookingId": "bkg_16eb9532f92e49ada9d9111d85df2bbf",
+      "playerId": "ply_abc72eb664e247018c75ff947c652c20",
       "playerName": "Leo Kim",
       "junior": true,
       "tier": "green_ball",
@@ -12,16 +12,18 @@
       "paymentStatus": "due",
       "priceCents": 3500,
       "waitlistedAt": null,
-      "lastRemindedAt": "2026-11-27T01:54:00.849Z",
+      "lastRemindedAt": "2026-11-28T06:48:47.316Z",
       "ratings": [],
-      "owedCents": 3500,
+      "owedCents": 0,
       "canRemind": false,
       "sentClaim": {
         "method": "venmo",
-        "at": "2026-11-27T01:54:09.089Z",
-        "amountCents": 3500
+        "at": "2026-11-28T06:48:57.989Z",
+        "amountCents": 3500,
+        "backCents": 0
       },
-      "lapsedClaim": null,
+      "refundDirect": null,
+      "refundSent": null,
       "actions": {
         "markPaid": true,
         "waive": false,
@@ -30,7 +32,8 @@
         "approve": false,
         "decline": false,
         "attendance": true,
-        "notReceived": true
+        "notReceived": true,
+        "refundSent": false
       }
     }
   ]

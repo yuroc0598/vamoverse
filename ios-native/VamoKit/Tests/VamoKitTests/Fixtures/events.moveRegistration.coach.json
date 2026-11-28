@@ -1,0 +1,58 @@
+{
+  "data": {
+    "registration": {
+      "registrationId": "reg_7c710cb25b05449485a9664be2729f95",
+      "playerId": "ply_c4129866b0ed4fd3bf186c674e55b0fa",
+      "playerName": "Mia Kim",
+      "junior": true,
+      "age": 8,
+      "ratings": [],
+      "tier": "orange_ball",
+      "noPhotos": false,
+      "bookerName": "Dave Kim",
+      "optionId": "eop_06440ca7a30c492796090e54d330237f",
+      "optionLabel": "Whole week",
+      "status": "confirmed",
+      "closed": false,
+      "payMethod": null,
+      "refundOptions": null,
+      "paymentStatus": "due",
+      "priceCents": 37500,
+      "owedCents": 37500,
+      "refundDirect": null,
+      "refundSent": null,
+      "lastRemindedAt": null,
+      "canRemind": true,
+      "sentClaim": null,
+      "photoConsent": true,
+      "waiver": {
+        "version": 1,
+        "agreedAt": "2026-11-28T06:48:47.415Z",
+        "agreedByName": "Dave Kim"
+      },
+      "attendance": {},
+      "waitlistedAt": null,
+      "createdAt": "2026-11-28T06:48:58.348Z",
+      "actions": {
+        "markPaid": true,
+        "waive": true,
+        "remind": true,
+        "remove": true,
+        "move": true,
+        "withdraw": false,
+        "attendance": true,
+        "message": true,
+        "pair": false,
+        "unpair": false,
+        "notReceived": false,
+        "refundSent": false
+      },
+      "partnerRegistrationId": null,
+      "partnerName": null,
+      "lookingForPartner": false,
+      "seed": null
+    },
+    "refundedCents": 0,
+    "summary": "Mia Kim switched to Whole week. Give them $270 back directly. They owe $375 for Whole week."
+  }
+}

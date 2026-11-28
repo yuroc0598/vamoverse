@@ -23,10 +23,10 @@ import { registrationBalanceUrl, registrationCheckoutUrl } from './checkout'
 import { registrationPath } from './links'
 import {
   cancelEventDay, cancelRegistration, cancelWholeEvent, getRegistration, moveRegistration, moveTargets, register, registrationView, removeRegistration,
-  requireRegistration, settleOutside, withdrawRegistration,
+  requireRegistration, settleOutside, withdrawRegistration, type DirectRefund,
 } from './registrations'
 import { attendanceFor, listRegistrations, markAttendance, myRegistrations, registrationAccess, registrationDetail, registrationsCsv } from './signups'
-import { markRegistrationSent, registrationNotReceived } from './sent'
+import { markRegistrationSent, registrationNotReceived, registrationRefundSent } from './sent'
 import { inviteHost, leaveEvent, removeHost, respondHost } from './hosts'
 import { eventSchedule, findEvents, hostingEvents, range } from './lists'
 import { nextMatchFor, publicName, requireDivision } from './draws'
@@ -75,6 +75,22 @@ async function partnerInvite(db: Db, eventId: string, code: string | null | unde
   if (!row) return null
   const valid = !row.partnerId && ['held', 'confirmed'].includes(row.status)
   return { optionId: row.optionId, optionLabel: row.optionLabel, partnerName: publicName(row.name), valid }
+}
+
+interface CancelOutcome { notified: number; refundedCents: number; directRefunds: DirectRefund[]; refundsLine: string }
+
+class PreviewRollback extends Error {
+  constructor(readonly outcome: CancelOutcome) { super('preview') }
+}
+
+async function previewCancel(run: (t: Db, event: EventRow) => Promise<CancelOutcome>, eventId: string) {
+  try {
+    await tx(async (t) => { throw new PreviewRollback(await run(t, await requireEventRow(t, eventId, { forUpdate: true }))) })
+  } catch (e) {
+    if (!(e instanceof PreviewRollback)) throw e
+    return { notified: e.outcome.notified, refundedCents: e.outcome.refundedCents, directRefunds: e.outcome.directRefunds, summary: e.outcome.refundsLine }
+  }
+  throw fail.conflict('Could not preview.')
 }
 
 export const eventCommands = {
@@ -441,30 +457,30 @@ export const eventCommands = {
   }),
 
   'events.moveTargets': command({
-    summary: 'Where a sign-up can move (another week, day or division), with spots left and why a move isn’t allowed.',
+    summary: 'Where a confirmed sign-up can switch (another week, day or division): spots left, why a switch isn’t allowed, the refund choices and the confirm text.',
     access: 'user',
     mutates: false,
     input: z.object({ registrationId: z.string() }),
     run: async ({ actor, db }, { registrationId }) => {
       const reg = await requireRegistration(db, registrationId)
-      const { event, access } = await requirePerms(db, actor, reg.eventId, 'canMove')
-      return { targets: await moveTargets(db, event, reg, access.role === 'creator') }
+      const { event, perms } = await requirePerms(db, actor, reg.eventId, 'canMove')
+      return { targets: await moveTargets(db, event, reg, perms.canManageMoney) }
     },
   }),
 
   'events.moveRegistration': command({
-    summary: 'Move a sign-up to another option. Co-hosts: same price only; the organizer can move with a price change (refund or balance).',
+    summary: 'Switch a confirmed sign-up to another option: cancels it with the chosen refund and signs the player up again at the full price, all or nothing. Repeating it returns the same result.',
     access: 'user',
     mutates: true,
     assistant: false,
-    input: z.object({ registrationId: z.string(), toOptionId: z.string() }),
-    run: async ({ actor, db }, { registrationId, toOptionId }) => {
+    input: z.object({ registrationId: z.string(), toOptionId: z.string(), refund: z.enum(['full', 'policy', 'none']).optional() }),
+    run: async ({ actor, db }, { registrationId, toOptionId, refund }) => {
       const reg = await requireRegistration(db, registrationId)
-      const { event, access, perms } = await requirePerms(db, actor, reg.eventId, 'canMove')
+      const { event, perms } = await requirePerms(db, actor, reg.eventId, 'canMove')
       return withEffects(db, async (t) => {
-        const moved = await moveRegistration(t, registrationId, toOptionId, access.role === 'creator', actor.userId)
+        const moved = await moveRegistration(t, registrationId, toOptionId, perms.canManageMoney, actor.userId, refund)
         const rows = await listRegistrations(t, event, { canManageMoney: perms.canManageMoney, canMove: perms.canMove, canWithdraw: perms.canWithdraw, canAttendance: perms.canAttendance, canRunDraw: perms.canRunDraw })
-        return { result: { registration: rows.find((r) => r.registrationId === registrationId)!, priceDifferenceCents: moved.priceDifferenceCents, refundedCents: moved.refundedCents, balanceDueCents: moved.balanceDueCents }, effects: moved.effects }
+        return { result: { registration: rows.find((r) => r.registrationId === moved.registrationId)!, refundedCents: moved.refundedCents, summary: moved.summary }, effects: moved.effects }
       })
     },
   }),
@@ -538,6 +554,19 @@ export const eventCommands = {
     },
   }),
 
+  'events.refundSent': command({
+    summary: 'Mark the money you were told to give back directly (Venmo, Zelle or cash) as sent (organizers who handle money). The family is told; repeating it does nothing.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ registrationId: z.string() }),
+    run: async ({ actor, db }, { registrationId }) => {
+      const reg = await requireRegistration(db, registrationId)
+      await requirePerms(db, actor, reg.eventId, 'canManageMoney')
+      const sent = await tx((t) => registrationRefundSent(t, registrationId, actor.userId))
+      return { sent }
+    },
+  }),
+
   'events.waive': command({
     summary: 'Waive what a sign-up still owes (organizer only).',
     access: 'user',
@@ -561,8 +590,20 @@ export const eventCommands = {
       const { event } = await requirePerms(db, actor, id, 'canCancel')
       return withEffects(db, async (t) => {
         const done = await cancelEventDay(t, await requireEventRow(t, event.id, { forUpdate: true }), dayId, reason)
-        return { result: { notified: done.notified, refundedCents: done.refundedCents, owedReducedCents: done.owedReducedCents }, effects: done.effects }
+        const summary = `Day cancelled; ${done.notified} told. ${done.refundsLine}`
+        return { result: { notified: done.notified, refundedCents: done.refundedCents, owedReducedCents: done.owedReducedCents, directRefunds: done.directRefunds, summary }, effects: done.effects }
       })
+    },
+  }),
+
+  'events.cancelDayPreview': command({
+    summary: 'What cancelling one event day would do, before confirming: who is told, the card refund total and who to refund directly.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ eventId: z.string(), dayId: z.string() }),
+    run: async ({ actor, db }, { eventId: id, dayId }) => {
+      const { event } = await requirePerms(db, actor, id, 'canCancel')
+      return previewCancel((t, row) => cancelEventDay(t, row, dayId, null), event.id)
     },
   }),
 
@@ -576,8 +617,20 @@ export const eventCommands = {
       await requirePerms(db, actor, id, 'canCancel')
       return withEffects(db, async (t) => {
         const done = await cancelWholeEvent(t, await requireEventRow(t, id, { forUpdate: true }), reason)
-        return { result: { notified: done.notified, refundedCents: done.refundedCents }, effects: done.effects }
+        const summary = `Event cancelled; ${done.notified} told. ${done.refundsLine}`
+        return { result: { notified: done.notified, refundedCents: done.refundedCents, directRefunds: done.directRefunds, summary }, effects: done.effects }
       })
+    },
+  }),
+
+  'events.cancelPreview': command({
+    summary: 'What cancelling the whole event would do, before confirming: who is told, the card refund total and who to refund directly.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ eventId: z.string() }),
+    run: async ({ actor, db }, { eventId: id }) => {
+      const { event } = await requirePerms(db, actor, id, 'canCancel')
+      return previewCancel((t, row) => cancelWholeEvent(t, row, null), event.id)
     },
   }),
 

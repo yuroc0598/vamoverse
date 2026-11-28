@@ -33,6 +33,8 @@ interface Shared {
   owedLesson?: { bookingId: string; sessionId: string }
   failedLesson?: string
   zelleLesson?: string
+  miaSwitch?: { registrationId: string; playerId: string; optionId: string; priceCents: number }
+  campCancel?: { registrationId: string; eventId: string }
   miaCamp?: { registrationId: string; eventId: string }
 }
 
@@ -737,7 +739,7 @@ export const nativeJourneys: NativeStep[] = [
     test: 'Journeys/test40_ParentSaysTheyPaidByVenmo',
     prepare: async (db, shared, sim) => {
       const owed = await leoOwedLesson(db)
-      await db.query(`UPDATE bookings SET sent_method = NULL, sent_at = NULL, sent_cents = NULL, lapsed_at = NULL, not_received_at = NULL WHERE id = $1`, [owed.bookingId])
+      await db.query(`UPDATE bookings SET sent_method = NULL, sent_at = NULL, sent_cents = NULL, not_received_at = NULL WHERE id = $1`, [owed.bookingId])
       shared.owedLesson = owed
       await sim.grant('photos-add', NATIVE_APP_ID)
       return { VAMO_OWED_BOOKING_ID: owed.bookingId }
@@ -753,7 +755,7 @@ export const nativeJourneys: NativeStep[] = [
     test: 'Journeys/test41_CoachSaysNotReceived',
     prepare: async (db, shared) => {
       const owed = await leoOwedLesson(db)
-      await db.query(`UPDATE bookings SET sent_method = 'venmo', sent_at = now() - interval '1 hour', sent_cents = price_cents, lapsed_at = NULL, not_received_at = NULL WHERE id = $1`, [owed.bookingId])
+      await db.query(`UPDATE bookings SET sent_method = 'venmo', sent_at = now() - interval '1 hour', sent_cents = price_cents, not_received_at = NULL WHERE id = $1`, [owed.bookingId])
       shared.owedLesson = owed
       return { VAMO_OWED_SESSION_ID: owed.sessionId, VAMO_OWED_BOOKING_ID: owed.bookingId }
     },
@@ -765,20 +767,21 @@ export const nativeJourneys: NativeStep[] = [
     },
   },
   {
-    name: 'A parent says they paid a camp by Venmo; the host sees it on the sign-ups (S5)',
+    name: 'A parent says they paid a camp by Venmo; the host sees it on the sign-ups and marks it paid: Paid · Venmo (S5)',
     test: 'Journeys/test42_ParentSaysSentForCamp',
     prepare: async (db, shared) => {
       const reg = await one<{ registrationId: string; eventId: string }>(db, `
         SELECT r.id AS "registrationId", r.event_id AS "eventId" FROM event_registrations r JOIN events e ON e.id = r.event_id
         WHERE e.title = 'Summer Junior Camp' AND r.player_name = 'Mia Kim' AND r.pay_method = 'venmo' AND r.status = 'confirmed'`)
-      await db.query(`UPDATE event_registrations SET sent_method = NULL, sent_at = NULL, sent_cents = NULL, lapsed_at = NULL, not_received_at = NULL WHERE id = $1`, [reg.registrationId])
+      await db.query(`UPDATE event_registrations SET sent_method = NULL, sent_at = NULL, sent_cents = NULL, not_received_at = NULL WHERE id = $1`, [reg.registrationId])
       shared.miaCamp = reg
       return { VAMO_REGISTRATION_ID: reg.registrationId, VAMO_EVENT_ID: reg.eventId }
     },
     check: async (db, shared) => {
-      const row = await one<{ method: string | null; cents: number | null }>(db, `SELECT sent_method AS method, sent_cents AS cents FROM event_registrations WHERE id = $1`, [shared.miaCamp!.registrationId])
-      check(row.method === 'venmo' && (row.cents ?? 0) > 0, `Sent claim is ${JSON.stringify(row)}`)
-      return `Mia: says paid $${(row.cents ?? 0) / 100} by Venmo; the host sees it`
+      const row = await one<{ method: string | null; paymentStatus: string; payMethod: string | null; cents: number }>(db, `
+        SELECT sent_method AS method, payment_status AS "paymentStatus", pay_method AS "payMethod", paid_external_cents AS cents FROM event_registrations WHERE id = $1`, [shared.miaCamp!.registrationId])
+      check(row.method === null && row.paymentStatus === 'paid_external' && row.payMethod === 'venmo' && row.cents > 0, `Sign-up is ${JSON.stringify(row)}`)
+      return `Mia: said paid by Venmo, the host saw it and marked $${row.cents / 100} paid (Paid · Venmo)`
     },
   },
   {
@@ -806,7 +809,7 @@ export const nativeJourneys: NativeStep[] = [
         SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id
         WHERE b.player_name = 'Leo Kim' AND b.pay_method = 'zelle' AND b.payment_status = 'due' AND b.status = 'confirmed'
         ORDER BY s.starts_at LIMIT 1`)
-      await db.query(`UPDATE bookings SET sent_method = NULL, sent_at = NULL, sent_cents = NULL, lapsed_at = NULL, not_received_at = NULL WHERE id = $1`, [lesson.id])
+      await db.query(`UPDATE bookings SET sent_method = NULL, sent_at = NULL, sent_cents = NULL, not_received_at = NULL WHERE id = $1`, [lesson.id])
       shared.zelleLesson = lesson.id
       return { VAMO_ZELLE_BOOKING_ID: lesson.id }
     },
@@ -822,9 +825,9 @@ export const nativeJourneys: NativeStep[] = [
     prepare: async (db, shared) => {
       const owed = await leoOwedLesson(db)
       const alex = await alexInfo(db)
-      await db.query(`UPDATE bookings SET sent_method = NULL, sent_at = NULL, sent_cents = NULL, lapsed_at = NULL WHERE provider_id = $1 AND id <> $2`, [alex.providerId, owed.bookingId])
-      await db.query(`UPDATE event_registrations SET sent_method = NULL, sent_at = NULL, sent_cents = NULL, lapsed_at = NULL`)
-      await db.query(`UPDATE bookings SET sent_method = 'venmo', sent_at = now() - interval '1 hour', sent_cents = price_cents, lapsed_at = NULL, not_received_at = NULL WHERE id = $1`, [owed.bookingId])
+      await db.query(`UPDATE bookings SET sent_method = NULL, sent_at = NULL, sent_cents = NULL WHERE provider_id = $1 AND id <> $2`, [alex.providerId, owed.bookingId])
+      await db.query(`UPDATE event_registrations SET sent_method = NULL, sent_at = NULL, sent_cents = NULL`)
+      await db.query(`UPDATE bookings SET sent_method = 'venmo', sent_at = now() - interval '1 hour', sent_cents = price_cents, not_received_at = NULL WHERE id = $1`, [owed.bookingId])
       shared.owedLesson = owed
       return {}
     },
@@ -835,21 +838,51 @@ export const nativeJourneys: NativeStep[] = [
     },
   },
   {
-    name: 'A claim made before the amount changed: the parent is told to check, the coach confirms Mark paid (S5)',
-    test: 'Journeys/test46_LapsedClaim',
+    name: 'The host switches a camper to another option with a full refund (the policy gives 100%, so there is no separate Per policy); the parent sees Moved to and How to pay at the full price',
+    test: 'Journeys/test46_HostSwitchesSignup',
     prepare: async (db, shared) => {
-      const reg = await one<{ registrationId: string; eventId: string; owed: number }>(db, `
-        SELECT r.id AS "registrationId", r.event_id AS "eventId", r.price_cents AS owed FROM event_registrations r JOIN events e ON e.id = r.event_id
-        WHERE e.title = 'Summer Junior Camp' AND r.player_name = 'Mia Kim' AND r.pay_method = 'venmo' AND r.status = 'confirmed' AND r.payment_status <> 'paid'`)
-      await db.query(`UPDATE event_registrations SET sent_method = 'venmo', sent_at = now() - interval '1 day', sent_cents = $2, lapsed_at = now() - interval '1 hour', not_received_at = NULL WHERE id = $1`,
-        [reg.registrationId, reg.owed + 3000])
-      shared.miaCamp = { registrationId: reg.registrationId, eventId: reg.eventId }
-      return { VAMO_REGISTRATION_ID: reg.registrationId, VAMO_EVENT_ID: reg.eventId, VAMO_CLAIMED: `$${(reg.owed + 3000) / 100}`, VAMO_OWED: `$${reg.owed / 100}` }
+      const reg = await one<{ registrationId: string; eventId: string; playerId: string }>(db, `
+        SELECT r.id AS "registrationId", r.event_id AS "eventId", r.player_id AS "playerId" FROM event_registrations r JOIN events e ON e.id = r.event_id
+        WHERE e.title = 'Summer Junior Camp' AND r.player_name = 'Mia Kim' AND r.status = 'confirmed'`)
+      await db.query(`UPDATE event_registrations SET sent_method = 'venmo', sent_at = now() - interval '1 day', sent_cents = price_cents, not_received_at = NULL WHERE id = $1 AND payment_status = 'due'`, [reg.registrationId])
+      const target = await one<{ id: string; label: string; price: number }>(db, `
+        SELECT id, label, CASE WHEN early_until IS NOT NULL AND early_until >= current_date THEN early_price_cents ELSE price_cents END AS price
+        FROM event_options WHERE event_id = $1 AND label = 'Whole week'`, [reg.eventId])
+      shared.miaSwitch = { registrationId: reg.registrationId, playerId: reg.playerId, optionId: target.id, priceCents: target.price }
+      return { VAMO_REGISTRATION_ID: reg.registrationId, VAMO_EVENT_ID: reg.eventId, VAMO_TARGET: target.label, VAMO_TARGET_PRICE: `$${target.price / 100}` }
     },
     check: async (db, shared) => {
-      const row = await one<{ paymentStatus: string; method: string | null }>(db, `SELECT payment_status AS "paymentStatus", sent_method AS method FROM event_registrations WHERE id = $1`, [shared.miaCamp!.registrationId])
-      check(row.paymentStatus === 'paid_external' && row.method === null, `Sign-up is ${JSON.stringify(row)}`)
-      return 'lapsed note shown; Mark paid confirmed; paid and claim cleared'
+      const s = shared.miaSwitch!
+      const old = await one<{ status: string }>(db, `SELECT status FROM event_registrations WHERE id = $1`, [s.registrationId])
+      check(old.status === 'cancelled', `Old sign-up is ${old.status}`)
+      const fresh = await one<{ id: string; status: string; paymentStatus: string; payMethod: string | null; priceCents: number }>(db, `
+        SELECT id, status, payment_status AS "paymentStatus", pay_method AS "payMethod", price_cents AS "priceCents" FROM event_registrations
+        WHERE option_id = $1 AND player_id = $2 AND status = 'confirmed'`, [s.optionId, s.playerId])
+      check(fresh.paymentStatus === 'due' && fresh.payMethod === null && fresh.priceCents === s.priceCents, `New sign-up is ${JSON.stringify(fresh)}`)
+      return `old sign-up cancelled; new one confirmed at $${fresh.priceCents / 100}, due, no method yet`
+    },
+  },
+  {
+    name: 'The host cancels the camp; a Venmo payer is listed to refund directly; the host taps Refund sent and the family sees it',
+    test: 'Journeys/test47_CancelCampRefundSent',
+    prepare: async (db, shared) => {
+      const reg = await one<{ registrationId: string; eventId: string; price: number }>(db, `
+        SELECT r.id AS "registrationId", r.event_id AS "eventId", r.price_cents AS price FROM event_registrations r JOIN events e ON e.id = r.event_id
+        WHERE e.title = 'Summer Junior Camp' AND r.player_name = 'Mia Kim' AND r.status = 'confirmed'`)
+      await db.query(`UPDATE event_registrations SET payment_status = 'paid_external', pay_method = 'venmo', paid_external_cents = price_cents, paid_external_at = now(),
+        balance_due_cents = NULL, sent_method = NULL, sent_at = NULL, sent_cents = NULL, not_received_at = NULL WHERE id = $1`, [reg.registrationId])
+      await db.query(`UPDATE refunds_due SET sent_at = now() WHERE sent_at IS NULL AND registration_id IN (SELECT id FROM event_registrations WHERE event_id = $1)`, [reg.eventId])
+      shared.campCancel = { registrationId: reg.registrationId, eventId: reg.eventId }
+      return { VAMO_EVENT_ID: reg.eventId, VAMO_REGISTRATION_ID: reg.registrationId, VAMO_PAID: `$${reg.price / 100}` }
+    },
+    check: async (db, shared) => {
+      const c = shared.campCancel!
+      const event = await one<{ status: string }>(db, `SELECT status FROM events WHERE id = $1`, [c.eventId])
+      check(event.status === 'cancelled', `Event is ${event.status}`)
+      const due = await one<{ open: number; sent: number }>(db, `
+        SELECT count(*) FILTER (WHERE sent_at IS NULL)::int AS open, count(*) FILTER (WHERE sent_at IS NOT NULL)::int AS sent FROM refunds_due WHERE registration_id = $1`, [c.registrationId])
+      check(due.open === 0 && due.sent >= 1, `Refunds due for Mia: ${JSON.stringify(due)}`)
+      return 'camp cancelled; Mia listed to refund directly by Venmo; Refund sent recorded; the family sees it'
     },
   },
 ]

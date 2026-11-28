@@ -5,7 +5,7 @@ import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
-import { claimColumns, lapsedText, paidByCardTooText, reconcileClaim, type ClaimColumns } from '../payments/direct'
+import { claimColumns, clearClaimIfSettled, paidByCardTooText, type ClaimColumns } from '../payments/direct'
 import { bookingPath } from './links'
 
 export const OWED_SQL = `b.payment_status IN ('due','failed') AND b.status IN ('confirmed','attended','late_cancelled','no_show')
@@ -114,7 +114,7 @@ export async function enqueuePaymentReminders(db: Db, now = new Date()): Promise
     const step = index + 1
     const done = await maybeOne(db, `SELECT 1 FROM payment_reminders WHERE booking_id = $1 AND kind = 'auto' AND step = $2`, [o.bookingId, step])
     if (done) continue
-    if (o.sentAt && !o.lapsedAt) continue
+    if (o.sentAt) continue
     const recentManual = await maybeOne(db,
       `SELECT 1 FROM payment_reminders WHERE booking_id = $1 AND kind = 'manual' AND sent_at > $2`, [o.bookingId, new Date(now.getTime() - MANUAL_GAP_MS)])
     const inserted = await db.query(
@@ -132,11 +132,7 @@ export async function reconcileBookingClaim(t: Db, bookingId: string, opts: { by
   const owed = await getOwed(t, bookingId)
   const coach = async () => (await maybeOne<{ userId: string; sessionId: string; playerName: string }>(t,
     `SELECT pr.user_id AS "userId", b.session_id AS "sessionId", b.player_name AS "playerName" FROM bookings b JOIN providers pr ON pr.id = b.provider_id WHERE b.id = $1`, [bookingId]))!
-  await reconcileClaim(t, 'bookings', bookingId, owed?.amountCents ?? 0, async (claim) => {
-    if (!owed) return
-    const c = await coach()
-    await enqueue(t, { userId: c.userId, kind: 'payment.claim_lapsed', ...lapsedText(owed.playerName, claim, owed.amountCents), link: `/sessions/${owed.sessionId}`, dedupeKey: `payment.claim_lapsed:${bookingId}:${new Date(claim.at).getTime()}` })
-  }, opts.byCard ? async (claim) => {
+  await clearClaimIfSettled(t, 'bookings', bookingId, owed?.amountCents ?? 0, opts.byCard ? async (claim) => {
     const c = await coach()
     await enqueue(t, { userId: c.userId, kind: 'payment.claim_cleared', ...paidByCardTooText(c.playerName, claim), link: `/sessions/${c.sessionId}`, dedupeKey: `payment.claim_cleared:${bookingId}:${new Date(claim.at).getTime()}` })
   } : undefined)

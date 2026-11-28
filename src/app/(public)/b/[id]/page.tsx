@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { CheckCircle2, Clock, XCircle } from 'lucide-react'
 import { SessionDetails } from '@/components/session-details'
-import { formatMoney, paymentLabel } from '@/lib/format'
+import { PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
 import { collectionOf } from '@/lib/pay-methods'
 import { orNotFound, requireSignedIn } from '@/server/auth/guards'
 import { AppError } from '@/server/errors'
@@ -54,12 +54,14 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
         <Link href={`/p/${session.providerSlug}`} className="text-sm text-court-500 hover:underline">{session.providerName}</Link>
         <h2 className="mb-4 text-lg font-semibold">{session.title}</h2>
         <SessionDetails session={session} showSeats={false} />
-        {booking.paymentStatus === 'paid' && (
+        {detail.paidCents > 0 && booking.paymentStatus !== 'credit' && (
           <p className="mt-4 text-sm text-muted-foreground">
-            Paid {formatMoney(booking.priceCents)}{detail.refundedCents > 0 && `; ${formatMoney(detail.refundedCents)} refunded`}.
+            {PAY_COPY.paidLine.replace('{amount}', formatMoney(detail.paidCents))}{detail.refundedCents > 0 && ` · ${PAY_COPY.refundedLine.replace('{amount}', formatMoney(detail.refundedCents))}`}
           </p>
         )}
         {booking.paymentStatus === 'paid_external' && <p className="mt-4 text-sm text-muted-foreground">{paymentLabel(booking.paymentStatus, booking.payMethod)}</p>}
+        {detail.refundDirect && <p className="mt-4 text-sm font-medium">{PAY_COPY.claimAskBack.replace('{coach}', detail.refundDirect.payeeName).replace('{amount}', formatMoney(detail.refundDirect.amountCents))}</p>}
+        {detail.refundSent && <p className="mt-4 text-sm text-muted-foreground">{detail.refundSent.text}</p>}
         {booking.paymentStatus === 'credit' && <p className="mt-4 text-sm text-muted-foreground">Paid with a package credit.</p>}
       </section>
       {howToPay && detail.howToPay?.method && howToPay}

@@ -105,7 +105,8 @@ final class Journeys: XCTestCase {
         let headline = app.descendants(matching: .any)["booking.headline"]
         XCTAssertTrue(headline.waitForExistence(timeout: 20), "the booking screen")
         waitFor(headline, named: "booking headline", "label BEGINSWITH %@", "You’re booked")
-        XCTAssertEqual(app.staticTexts["booking.payment"].label, "Paid $60.")
+        let paid = app.staticTexts["booking.payment"].label
+        XCTAssertTrue(paid.hasPrefix("Paid $") && !paid.contains("refunded"), "what was paid by card: \(paid)")
     }
 
     @MainActor
@@ -867,7 +868,23 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(app.navigationBars["Coaching & hitting"].waitForExistence(timeout: 20), "the business screen")
         let rate = scrolledTo(app.textFields["Private lesson"], in: app)
         XCTAssertEqual(rate.value as? String, env("VAMO_RATE"), "the current private rate")
-        replace(rate, with: "9590")
+        let semi = app.textFields["Semi-private"]
+        let lift = rate.frame.minY - 240
+        if lift > 0 {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -lift)), withVelocity: .slow, thenHoldForDuration: 0.4)
+        }
+        for (i, price) in ["6800", "12345", "4275", "8899", "10050", "7720", "9590"].enumerated() {
+            let field = i % 2 == 0 ? rate : semi
+            XCTAssertTrue(field.isHittable, "the \(i % 2 == 0 ? "private" : "semi-private") rate on screen")
+            field.tap()
+            field.typeText(price)
+            usleep(800_000)
+            XCTAssertEqual(field.value as? String, price, "typing \(price) into a prefilled rate")
+        }
+        usleep(1_500_000)
+        XCTAssertEqual(rate.value as? String, "9590", "the private rate keeps every digit")
+        XCTAssertEqual(semi.value as? String, "7720", "the semi-private rate keeps every digit")
         scrolledTo(app.buttons["Save settings"], in: app).tap()
         let error = app.staticTexts["fieldError.ratePrivateCents"]
         XCTAssertTrue(error.waitForExistence(timeout: 10), "the message under the private rate")
@@ -933,7 +950,7 @@ final class Journeys: XCTestCase {
         venmo.tap()
         let note = app.staticTexts["howToPay.sentNote"]
         XCTAssertTrue(note.waitForExistence(timeout: 20), "the sent note")
-        XCTAssertTrue(note.label.hasSuffix("you paid $35 by Venmo."), note.label)
+        XCTAssertTrue(note.label.contains("you paid $35 by Venmo. Waiting for "), note.label)
         XCTAssertFalse(app.buttons["howToPay.sent"].exists, "no second I’ve sent it")
     }
 
@@ -968,7 +985,7 @@ final class Journeys: XCTestCase {
         scrolledTo(app.buttons["howToPay.sent"], in: app).tap()
         let note = app.staticTexts["howToPay.sentNote"]
         XCTAssertTrue(note.waitForExistence(timeout: 20) || scrolledTo(note, in: app).exists, "the sent note")
-        XCTAssertTrue(note.label.hasSuffix("by Venmo."), note.label)
+        XCTAssertTrue(note.label.contains(" by Venmo. Waiting for "), note.label)
         app.terminate()
 
         app = launch(as: "alex@demo.vamoverse.app", open: "/events/\(env("VAMO_EVENT_ID"))?tab=signups")
@@ -978,6 +995,11 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(claim.exists || scrolledTo(claim, in: app).exists, "the says they paid line on Mia's sign-up")
         XCTAssertTrue(claim.label.hasPrefix("Says they paid ") && claim.label.contains(" by Venmo · "), claim.label)
         XCTAssertTrue(mia.buttons["notReceived"].exists, "Not received on Mia's sign-up")
+        mia.buttons["Mark paid"].tap()
+        waitFor(app.buttons["toast"], named: "the marked paid toast", "label == %@", "Marked paid")
+        let paid = app.descendants(matching: .any)["signup.Mia Kim"].staticTexts["signup.payment"]
+        XCTAssertTrue(paid.waitForExistence(timeout: 15) || scrolledTo(paid, in: app).exists, "the paid method on Mia's sign-up")
+        XCTAssertEqual(paid.label, "Paid · Venmo")
     }
 
     @MainActor
@@ -1006,7 +1028,7 @@ final class Journeys: XCTestCase {
         zelle.tap()
         let note = app.staticTexts["howToPay.sentNote"]
         XCTAssertTrue(note.waitForExistence(timeout: 20) || scrolledTo(note, in: app).exists, "the sent note")
-        XCTAssertTrue(note.label.hasSuffix("by Zelle."), note.label)
+        XCTAssertTrue(note.label.contains(" by Zelle. Waiting for "), note.label)
     }
 
     @MainActor
@@ -1024,30 +1046,74 @@ final class Journeys: XCTestCase {
     }
 
     @MainActor
-    func test46_LapsedClaim() {
-        let claimed = env("VAMO_CLAIMED"), owed = env("VAMO_OWED")
-        var app = launch(as: "dave@demo.vamoverse.app", open: "/r/\(env("VAMO_REGISTRATION_ID"))")
-        let note = app.staticTexts["howToPay.lapsed"]
-        XCTAssertTrue(note.waitForExistence(timeout: 30) || scrolledTo(note, in: app).exists, "the lapsed note")
-        XCTAssertTrue(note.label.hasPrefix("You said you sent \(claimed) by Venmo. The amount is now \(owed)."), note.label)
-        XCTAssertTrue(scrolledTo(app.buttons["howToPay.sent"], in: app).exists, "I’ve sent it is available again")
+    func test46_HostSwitchesSignup() {
+        let target = env("VAMO_TARGET")
+        var app = launch(as: "alex@demo.vamoverse.app", open: "/events/\(env("VAMO_EVENT_ID"))?tab=signups")
+        let mia = app.descendants(matching: .any)["signup.Mia Kim"]
+        XCTAssertTrue(mia.waitForExistence(timeout: 30) || scrolledTo(mia, in: app).exists, "Mia's sign-up")
+        mia.buttons["Move…"].tap()
+        let option = app.buttons["move.\(target)"]
+        XCTAssertTrue(option.waitForExistence(timeout: 20), "the \(target) option")
+        XCTAssertTrue(option.label.contains(env("VAMO_TARGET_PRICE")), option.label)
+        option.tap()
+        let full = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Full refund")).firstMatch
+        XCTAssertTrue(full.waitForExistence(timeout: 5), "the full refund choice")
+        XCTAssertTrue(app.buttons["No refund"].exists, "the no refund choice")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Per policy")).firstMatch.exists, "no separate Per policy when the policy gives everything back")
+        full.tap()
+        let toast = app.buttons["toast"]
+        XCTAssertTrue(toast.waitForExistence(timeout: 20), "the switch summary toast")
+        XCTAssertFalse(app.navigationBars["Move Mia Kim"].exists, "the move sheet closed")
+        app.terminate()
+
+        app = launch(as: "dave@demo.vamoverse.app", open: "/r/\(env("VAMO_REGISTRATION_ID"))")
+        let moved = app.buttons["registration.movedTo"]
+        XCTAssertTrue(moved.waitForExistence(timeout: 30) || scrolledTo(moved, in: app).exists, "the Moved to line")
+        XCTAssertEqual(moved.label, "Moved to \(target)")
+        moved.tap()
+        let amount = app.staticTexts["howToPay.amount"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 30) || scrolledTo(amount, in: app).exists, "How to pay on the new sign-up")
+        XCTAssertTrue(amount.label.hasPrefix("\(env("VAMO_TARGET_PRICE")) to "), amount.label)
+        XCTAssertTrue(app.buttons["registration.payBalance"].exists || scrolledTo(app.buttons["registration.payBalance"], in: app).exists, "Pay by card with the fee")
+        XCTAssertFalse(app.staticTexts["howToPay.sentNote"].exists, "the old claim did not carry over")
+    }
+
+    @MainActor
+    func test47_CancelCampRefundSent() {
+        let paid = env("VAMO_PAID")
+        var app = launch(as: "alex@demo.vamoverse.app", open: "/events/\(env("VAMO_EVENT_ID"))")
+        let cancel = app.buttons["Cancel the event"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 30) || scrolledTo(cancel, in: app).exists, "Cancel the event")
+        scrolledTo(cancel, in: app).tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 20), "the cancel confirm with the preview")
+        let preview = alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Refund directly: Mia Kim \(paid) (Venmo)")).firstMatch
+        XCTAssertTrue(preview.exists, "the preview lists Mia to refund directly")
+        alert.buttons["Cancel event"].tap()
+        waitFor(app.buttons["toast"], named: "the cancelled summary", "label BEGINSWITH %@", "Event cancelled", timeout: 20)
         app.terminate()
 
         app = launch(as: "alex@demo.vamoverse.app", open: "/events/\(env("VAMO_EVENT_ID"))?tab=signups")
-        let mia = app.descendants(matching: .any)["signup.Mia Kim"]
-        XCTAssertTrue(mia.waitForExistence(timeout: 30) || scrolledTo(mia, in: app).exists, "Mia's sign-up")
-        let line = mia.staticTexts["signup.sentClaim.lapsed"]
-        XCTAssertTrue(line.exists || scrolledTo(line, in: app).exists, "the lapsed claim line")
-        XCTAssertEqual(line.label, "Said they sent \(claimed) by Venmo before the amount changed")
-        XCTAssertFalse(mia.buttons["notReceived"].exists, "no Not received for a lapsed claim")
-        mia.buttons["Mark paid"].tap()
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5), "the Mark paid confirm")
-        XCTAssertEqual(alert.label, "They said they sent \(claimed) by Venmo; \(owed) is owed now. Mark \(owed) paid?")
-        alert.buttons["Mark paid"].tap()
-        waitFor(app.buttons["toast"], named: "the marked paid toast", "label == %@", "Marked paid")
-        let paid = app.descendants(matching: .any)["signup.Mia Kim"].staticTexts["signup.payment"]
-        XCTAssertTrue(paid.waitForExistence(timeout: 15), "the paid method on Mia's sign-up")
-        XCTAssertEqual(paid.label, "Paid · Venmo")
+        let line = app.staticTexts["signup.refundDirect"]
+        XCTAssertTrue(line.waitForExistence(timeout: 30) || scrolledTo(line, in: app).exists, "the refund directly line")
+        XCTAssertEqual(line.label, "refund \(paid) directly (Venmo)")
+        let records = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "signup.refundSent", "Refund of \(paid) sent by Venmo · "))
+        let before = records.count
+        scrolledTo(app.buttons["refundSent"], in: app).tap()
+        let ask = app.alerts.firstMatch
+        XCTAssertTrue(ask.waitForExistence(timeout: 5), "the Refund sent confirm")
+        XCTAssertEqual(ask.label, "Did you send Mia Kim \(paid) by Venmo?")
+        ask.buttons["Yes, sent"].tap()
+        waitFor(app.buttons["toast"], named: "the refund sent toast", "label == %@", "Refund sent")
+        let added = NSPredicate(format: "count == %d", before + 1)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: added, object: records)], timeout: 15), .completed, "a new refund sent record on Mia's row")
+        let gone = NSPredicate(format: "exists == false")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: app.staticTexts["signup.refundDirect"])], timeout: 15), .completed, "the line clears")
+        app.terminate()
+
+        app = launch(as: "dave@demo.vamoverse.app", open: "/r/\(env("VAMO_REGISTRATION_ID"))")
+        let note = app.staticTexts["registration.refundSent"]
+        XCTAssertTrue(note.waitForExistence(timeout: 30) || scrolledTo(note, in: app).exists, "the family sees the refund was sent")
+        XCTAssertTrue(note.label.hasPrefix("Refund of \(paid) sent by Venmo · "), note.label)
     }
 }

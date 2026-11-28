@@ -83,7 +83,6 @@ private struct RosterList: View {
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
     @State private var removing: RosterEntry?
-    @State private var confirmingPaid: RosterEntry?
 
     var body: some View {
         if entries.isEmpty {
@@ -102,7 +101,11 @@ private struct RosterList: View {
                     let owed = e.owedCents ?? 0
                     if !payment.isEmpty { Text(payment + (owed > 0 ? " \(VamoFormat.money(owed))" : "")).font(.caption).foregroundStyle(.secondary) }
                 }
-                SentClaimLine(claim: e.sentClaim, lapsed: e.lapsedClaim, timeZone: timeZone, id: "roster.sentClaim")
+                SentClaimLine(claim: e.sentClaim, timeZone: timeZone, id: "roster.sentClaim")
+                if let refund = e.refundDirect {
+                    Text(VamoFormat.refundDirect(refund)).font(.caption.weight(.medium)).foregroundStyle(.orange).accessibilityIdentifier("roster.refundDirect")
+                }
+                RefundSentLine(sent: e.refundSent, id: "roster")
                 HStack(spacing: 14) {
                     if let playerId = e.playerId { Button("Message") { Task { await message(playerId) } } }
                 }
@@ -112,13 +115,6 @@ private struct RosterList: View {
             .padding(.vertical, 4)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("roster.\(e.playerName)")
-        }
-        .alert(confirmingPaid.flatMap { e in e.lapsedClaim.map { VamoFormat.markPaidLapsedConfirm($0, owedCents: e.owedCents ?? e.priceCents) } } ?? "",
-               isPresented: Binding { confirmingPaid != nil } set: { if !$0 { confirmingPaid = nil } }) {
-            Button("Cancel", role: .cancel) {}
-            Button("Mark paid") {
-                if let e = confirmingPaid { Task { await act(.markPaid(e.bookingId), success: "Marked paid") } }
-            }
         }
         .confirmationDialog(removing.map { "Remove \($0.playerName)? They’ll be notified and refunded in full." } ?? "",
                             isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, titleVisibility: .visible) {
@@ -140,12 +136,11 @@ private struct RosterList: View {
                 if e.status != "attended" { Button("Attended") { Task { await act(.attendance(e.bookingId, "attended")) } } }
                 if e.status != "no_show" { Button("No-show") { Task { await act(.attendance(e.bookingId, "no_show")) } } }
             }
-            if can?.markPaid == true {
-                Button("Mark paid") {
-                    if e.lapsedClaim != nil { confirmingPaid = e } else { Task { await act(.markPaid(e.bookingId), success: "Marked paid") } }
-                }
-            }
+            if can?.markPaid == true { Button("Mark paid") { Task { await act(.markPaid(e.bookingId), success: "Marked paid") } } }
             if can?.notReceived == true { NotReceivedButton(player: e.playerName) { await act(.notReceived(e.bookingId)) } }
+            if can?.refundSent == true, let refund = e.refundDirect {
+                RefundSentButton(confirm: refund.confirm ?? VamoFormat.refundDirect(refund)) { await act(.refundSent(e.bookingId), success: Labels.shared.pay("refundSentButton")) }
+            }
             if (e.owedCents ?? 0) > 0 && e.sentClaim == nil {
                 let remind = can?.remind == true
                 Button(Labels.shared.paymentReminderCopy(remind ? "sendReminder" : "remindedToday")) {
@@ -162,7 +157,7 @@ private struct RosterList: View {
     }
 
     private enum Action {
-        case approve(String), decline(String), attendance(String, String), markPaid(String), notReceived(String), waive(String), remind(String), bookingsCancelByCoach(String)
+        case approve(String), decline(String), attendance(String, String), markPaid(String), notReceived(String), refundSent(String), waive(String), remind(String), bookingsCancelByCoach(String)
     }
 
     @discardableResult
@@ -175,6 +170,7 @@ private struct RosterList: View {
             case .attendance(let id, let outcome): _ = try await api.run(.bookingsAttendance, AttendanceInput(bookingId: id, outcome: outcome))
             case .markPaid(let id): _ = try await api.run(.bookingsMarkPaid, BookingInput(bookingId: id))
             case .notReceived(let id): _ = try await api.run(.bookingsNotReceived, BookingInput(bookingId: id))
+            case .refundSent(let id): _ = try await api.run(.bookingsRefundSent, BookingInput(bookingId: id))
             case .waive(let id): _ = try await api.run(.bookingsWaiveFee, BookingInput(bookingId: id))
             case .remind(let id): _ = try await api.run(.moneyRemind, RemindInput(bookingId: id))
             case .bookingsCancelByCoach(let id): _ = try await api.run(.bookingsCancel, BookingInput(bookingId: id))

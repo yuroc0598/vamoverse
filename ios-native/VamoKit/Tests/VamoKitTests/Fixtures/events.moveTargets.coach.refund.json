@@ -1,0 +1,50 @@
+{
+  "data": {
+    "targets": [
+      {
+        "optionId": "eop_06440ca7a30c492796090e54d330237f",
+        "label": "Whole week",
+        "dayIds": [
+          "evd_21b7f8340b134aa490afe2332a5b9ce8",
+          "evd_48435d9097dc4fa7a4a92f814024373d",
+          "evd_6d72a80811e9410a870664bee0b4d3f7",
+          "evd_c5ab8a68b0ab43f5ae2c113f98690a7e",
+          "evd_33d6d9a06ac2420987bcbe8ed210df1e"
+        ],
+        "priceCents": 37500,
+        "seatsLeft": 10,
+        "allowed": true,
+        "reason": null,
+        "message": null,
+        "refundChoice": true,
+        "refundOptions": {
+          "full": "Full refund: $270 — you send it back by Venmo",
+          "policy": null,
+          "none": "No refund"
+        },
+        "confirm": "Mia Kim says they sent $270 by Venmo. Mia Kim’s Mon–Wed spot is cancelled. They then owe $375 for Whole week."
+      },
+      {
+        "optionId": "eop_65e83c1b70c043adbee66dbe099a868c",
+        "label": "Mon–Wed",
+        "dayIds": [
+          "evd_21b7f8340b134aa490afe2332a5b9ce8",
+          "evd_48435d9097dc4fa7a4a92f814024373d",
+          "evd_6d72a80811e9410a870664bee0b4d3f7"
+        ],
+        "priceCents": 27000,
+        "seatsLeft": 0,
+        "allowed": false,
+        "reason": "same_option",
+        "message": "Already in this option.",
+        "refundChoice": true,
+        "refundOptions": {
+          "full": "Full refund: $270 — you send it back by Venmo",
+          "policy": null,
+          "none": "No refund"
+        },
+        "confirm": "Mia Kim says they sent $270 by Venmo. Mia Kim’s Mon–Wed spot is cancelled. They then owe $270 for Mon–Wed."
+      }
+    ]
+  }
+}

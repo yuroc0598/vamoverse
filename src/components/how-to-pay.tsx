@@ -80,24 +80,19 @@ export function HowToPayCard({ howToPay: h, target, token, qr }: {
   return (
     <section className="space-y-4 rounded-2xl border bg-white p-6">
       <div>
-        <h2 className="text-lg font-semibold">{PAY_COPY.howToPay}</h2>
-        <p className="text-sm text-muted-foreground">{PAY_COPY.payTo.replace('{coach}', h.payeeName)} {formatMoney(h.amountCents)} · {FEE_COPY.noFee}</p>
+        {h.payNow && <h2 className="text-lg font-semibold">{PAY_COPY.howToPay}</h2>}
+        {h.payNow && <p className="text-sm text-muted-foreground">{PAY_COPY.payTo.replace('{coach}', h.payeeName)} {formatMoney(h.amountCents)} · {FEE_COPY.noFee}</p>}
       </div>
       {h.sent && (
         <p className="rounded-xl bg-green-50 p-3 text-sm text-green-900">
           {PAY_COPY.sentNote.replace('{coach}', h.payeeName).replace('{amount}', formatMoney(h.sent.amountCents)).replace('{method}', PAY_METHOD_LABELS[h.sent.method])}
-        </p>
-      )}
-      {!h.sent && h.lapsed && (
-        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-          {PAY_COPY.lapsedNote.replace('{claimed}', formatMoney(h.lapsed.amountCents)).replace('{method}', PAY_METHOD_LABELS[h.lapsed.method])
-            .replace('{amount}', formatMoney(h.amountCents)).replace('{coach}', h.payeeName)}
+          {' '}{PAY_COPY.sentWaiting.replace('{coach}', h.payeeName)}
         </p>
       )}
       {!h.sent && h.notReceivedAt && (
         <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{PAY_COPY.notReceived.replace('{coach}', h.payeeName)}</p>
       )}
-      {order.map((m) => {
+      {h.payNow && order.map((m) => {
         if (m === 'venmo' && h.venmo) {
           const venmo = h.venmo
           return (

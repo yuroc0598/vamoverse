@@ -52,7 +52,8 @@ public struct RosterEntry: Decodable, Sendable, Equatable, Identifiable {
     public let canRemind: Bool?
     public let actions: RosterActions?
     public let sentClaim: SentClaim?
-    public let lapsedClaim: SentClaim?
+    public let refundDirect: RefundDirect?
+    public let refundSent: RefundSent?
     public var id: String { bookingId }
 }
 
@@ -65,6 +66,7 @@ public struct RosterActions: Decodable, Sendable, Equatable {
     public let decline: Bool
     public let attendance: Bool
     public let notReceived: Bool
+    public let refundSent: Bool
 }
 
 public struct Offering: Decodable, Sendable, Equatable, Identifiable, Hashable {
@@ -156,7 +158,6 @@ public struct MoneySummary: Decodable, Sendable, Equatable {
         public let canRemind: Bool?
         public let canPayByCard: Bool?
         public let sentClaim: SentClaim?
-        public let lapsedClaim: SentClaim?
         public let actions: OwedActions
         public var id: String { bookingId }
     }
@@ -168,6 +169,21 @@ public struct MoneySummary: Decodable, Sendable, Equatable {
     public let owed: [Owed]
     public let recent: [PaymentRecord]
     public let owedEvents: [OwedRegistration]?
+    public let toRefund: [ToRefund]
+    public let refundedDirectCents: Int
+
+    public struct ToRefund: Decodable, Sendable, Equatable, Identifiable {
+        public let bookingId: String?
+        public let registrationId: String?
+        public let playerName: String
+        public let title: String
+        public let amountCents: Int
+        public let method: PayMethod
+        public let reasons: [String]
+        public let since: Date
+        public let confirm: String
+        public var id: String { bookingId ?? registrationId ?? "\(playerName)\(title)" }
+    }
 
     public struct OwedRegistration: Decodable, Sendable, Equatable, Identifiable {
         public let registrationId: String
@@ -180,7 +196,6 @@ public struct MoneySummary: Decodable, Sendable, Equatable {
         public let remindersSent: Int?
         public let canRemind: Bool?
         public let sentClaim: SentClaim?
-        public let lapsedClaim: SentClaim?
         public let actions: OwedActions
         public var id: String { registrationId }
     }

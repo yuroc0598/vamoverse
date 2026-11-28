@@ -264,7 +264,7 @@ private struct BusinessForm: View {
     private func rate(_ label: String, _ kind: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             LabeledContent(label) {
-                TextField("$", text: Binding { rates[kind] ?? "" } set: { rates[kind] = $0 }).keyboardType(.decimalPad).multilineTextAlignment(.trailing).selectAllOnFocus(rates[kind] ?? "")
+                TextField("$", text: Binding { rates[kind] ?? "" } set: { rates[kind] = $0 }).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
             }
             FieldErrorText(error: fieldError, field: Self.rateField[kind] ?? kind)
         }
@@ -512,7 +512,7 @@ private struct PackagesSection: View {
             if !canSell { Text("Connect payouts to sell packages.").font(.subheadline).foregroundStyle(.secondary) }
             FormField("Name", text: $name, prompt: "10 private lessons")
             Stepper("Credits: \(credits)", value: $credits, in: 1...100)
-            LabeledContent("Price") { TextField("$", text: $price).keyboardType(.decimalPad).multilineTextAlignment(.trailing).selectAllOnFocus(price) }
+            LabeledContent("Price") { TextField("$", text: $price).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
             FieldErrorText(error: fieldError, field: "priceCents")
             Picker("Expires", selection: $validDays) {
                 Text("After 3 months").tag(Optional(90))

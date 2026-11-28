@@ -33,3 +33,28 @@ export function NotReceivedButton({ target, playerName }: { target: Target; play
     }}>{PAY_COPY.notReceivedButton}</Button>
   )
 }
+
+export function RefundSentButton({ target, confirm }: { target: Target; confirm: string }) {
+  const router = useRouter()
+  const booking = useCommand('bookings.refundSent')
+  const event = useCommand('events.refundSent')
+  return (
+    <Button size="sm" variant="outline" disabled={booking.pending || event.pending} onClick={async () => {
+      if (!window.confirm(confirm)) return
+      const done = 'bookingId' in target ? await booking.run(target) : await event.run(target)
+      if (done) router.refresh()
+    }}>{PAY_COPY.refundSentButton}</Button>
+  )
+}
+
+export function MarkPaidButton({ target }: { target: Target }) {
+  const router = useRouter()
+  const booking = useCommand('bookings.markPaid', { success: 'Marked paid' })
+  const event = useCommand('events.markPaid', { success: 'Marked paid' })
+  return (
+    <Button size="sm" variant="outline" disabled={booking.pending || event.pending} onClick={async () => {
+      const done = 'bookingId' in target ? await booking.run(target) : await event.run(target)
+      if (done) router.refresh()
+    }}>{PAY_COPY.markPaidButton}</Button>
+  )
+}

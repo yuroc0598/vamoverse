@@ -140,7 +140,7 @@ describe('cancelling and refunds (D8, D9)', () => {
     const a = await signUp(maya, early)
     await payCheckout(a.checkoutUrl)
     expect((await as(maya)('events.registration', { registrationId: a.registration.id })).cancelTerms).toMatchObject({ refundCents: 40000 })
-    expect((await as(maya)('events.cancelRegistration', { registrationId: a.registration.id })).summary).toBe('Full refund of $400. The processing fee isn’t refunded.')
+    expect((await as(maya)('events.cancelRegistration', { registrationId: a.registration.id })).summary).toBe('Full refund: $412.26 back to your card.')
     const late = await camp({ start: 3 })
     const bea = await makeUser('Bea')
     const b = await signUp(bea, late)
@@ -163,7 +163,27 @@ describe('cancelling and refunds (D8, D9)', () => {
       `SELECT registration_id, refunded_cents, processing_fee_cents, fee_refunded_cents FROM payments WHERE registration_id IN ($1, $2)`, [a.registration.id, b.registration.id])
     const of = (id: string) => rows.find((r) => r.registration_id === id)!
     expect(of(a.registration.id)).toMatchObject({ refunded_cents: 40000, processing_fee_cents: 1226, fee_refunded_cents: 1226 })
-    expect(of(b.registration.id)).toMatchObject({ refunded_cents: 40000, fee_refunded_cents: 0 })
+    expect(of(b.registration.id)).toMatchObject({ refunded_cents: 40000, fee_refunded_cents: 1226 })
+  })
+
+  it('keeps the processing fee on a partial policy refund (50%), and shows one Full refund button at 100%', async () => {
+    const late = await camp({ start: 3 })
+    const maya = await makeUser('Maya')
+    const a = await signUp(maya, late)
+    await payCheckout(a.checkoutUrl)
+    const [row] = await as(late.coach)('events.registrations', { eventId: late.eventId })
+    expect(row.refundOptions).toEqual({ full: 'Full refund: $412.26 back to their card', policy: 'Per policy (50%): $200 back to their card', none: 'No refund' })
+    await as(late.coach)('events.removeRegistration', { registrationId: a.registration.id, refund: 'policy' })
+    const [p] = await db.query<{ refunded_cents: number; fee_refunded_cents: number }>(`SELECT refunded_cents, fee_refunded_cents FROM payments WHERE registration_id = $1`, [a.registration.id])
+    expect(p).toMatchObject({ refunded_cents: 20000, fee_refunded_cents: 0 })
+    const early = await camp()
+    const bea = await makeUser('Bea')
+    const b = await signUp(bea, early)
+    await payCheckout(b.checkoutUrl)
+    const [bRow] = await as(early.coach)('events.registrations', { eventId: early.eventId })
+    expect(bRow.refundOptions).toEqual({ full: 'Full refund: $412.26 back to their card', policy: null, none: 'No refund' })
+    const done = await as(early.coach)('events.removeRegistration', { registrationId: b.registration.id, refund: 'full' })
+    expect(done.refundedCents).toBe(41226)
   })
 
   it('cancels a day pro rata: card payers get the share back, pay-outside owe less', async () => {
@@ -172,8 +192,8 @@ describe('cancelling and refunds (D8, D9)', () => {
     const a = await signUp(maya, card, card.first3.id)
     await payCheckout(a.checkoutUrl)
     const res = await as(card.coach)('events.cancelDay', { eventId: card.eventId, dayId: card.days[0].id, reason: 'Rain' })
-    expect(res).toMatchObject({ notified: 1, refundedCents: 8333, owedReducedCents: 0 })
-    expect((await notes(maya.userId, 'event.day_cancelled'))[0].body).toContain('$83.33')
+    expect(res).toMatchObject({ notified: 1, refundedCents: 8592, owedReducedCents: 0, summary: 'Day cancelled; 1 told. Card refunds: $85.92 in total.' })
+    expect((await notes(maya.userId, 'event.day_cancelled'))[0].body).toContain('$85.92 is on its way back to you.')
     const cash = await camp({ rule: 'external' })
     const bea = await makeUser('Bea')
     const b = await signUp(bea, cash)
@@ -182,7 +202,7 @@ describe('cancelling and refunds (D8, D9)', () => {
     expect((await as(bea)('events.registration', { registrationId: b.registration.id })).balanceDueCents).toBe(32000)
   })
 
-  it('tells a family who paid outside the app, and the organizer, what goes back after a cancelled day or a cheaper move (N2)', async () => {
+  it('tells a family who paid outside the app, and the organizer, what goes back after a cancelled day or a switch (N2)', async () => {
     const c = await camp({ rule: 'external' })
     const bea = await makeUser('Bea')
     const b = await signUp(bea, c)
@@ -194,10 +214,9 @@ describe('cancelling and refunds (D8, D9)', () => {
     expect(told.body).toContain('$80 goes back to them')
     const paid = async () => (await db.query<{ p: number; s: string }>(`SELECT paid_external_cents AS p, payment_status AS s FROM event_registrations WHERE id = $1`, [b.registration.id]))[0]
     expect(await paid()).toEqual({ p: 32000, s: 'paid_external' })
-    await as(c.coach)('events.moveRegistration', { registrationId: b.registration.id, toOptionId: c.first3.id })
-    expect((await notes(bea.userId, 'event.moved'))[0].body).toContain('Ask Coach Alex for $70 back.')
+    await as(c.coach)('events.moveRegistration', { registrationId: b.registration.id, toOptionId: c.first3.id, refund: 'full' })
+    expect((await notes(bea.userId, 'event.moved'))[0].body).toBe('From Whole week to First 3 days. Ask Coach Alex for $320 back. $250 to pay for First 3 days.')
     expect(await notes(c.coach.userId, 'event.money_back')).toHaveLength(2)
-    expect(await paid()).toEqual({ p: 25000, s: 'paid_external' })
   })
 
   it('doesn’t charge an unpaid hold for a cancelled day, even on the old checkout; dates read like the app', async () => {
@@ -224,7 +243,7 @@ describe('cancelling and refunds (D8, D9)', () => {
     const a = await signUp(maya, c)
     await payCheckout(a.checkoutUrl)
     const res = await as(c.coach)('events.cancel', { eventId: c.eventId, reason: 'Courts closed' })
-    expect(res).toMatchObject({ notified: 1, refundedCents: 40000 })
+    expect(res).toMatchObject({ notified: 1, refundedCents: 41226, summary: 'Event cancelled; 1 told. Card refunds: $412.26 in total.' })
     expect((await as(maya)('events.registration', { registrationId: a.registration.id })).registration).toMatchObject({ status: 'cancelled', paymentStatus: 'refunded' })
     expect((await notes(maya.userId, 'event.cancelled'))[0].body).toContain('Courts closed')
   })
@@ -252,15 +271,22 @@ describe('organizer-only money and co-host actions (D2)', () => {
     expect((await as(c.maya)('events.registration', { registrationId: c.regId })).registration.paymentStatus).toBe('paid_external')
   })
 
-  it('lets a co-host move at the same price only; the creator can change the price', async () => {
+  it('lets only the organizer switch, since a switch cancels the spot and its refund', async () => {
     const c = await withCohost()
     const targets = (await as(c.sam)('events.moveTargets', { registrationId: c.regId })).targets
-    expect(targets.find((t) => t.optionId === c.whole.id)).toMatchObject({ allowed: false, reason: 'different_price', priceDifferenceCents: 15000 })
+    expect(targets.find((t) => t.optionId === c.whole.id)).toMatchObject({ allowed: false, reason: 'organizer_only', refundChoice: false, refundOptions: null })
     expect(targets.find((t) => t.optionId === c.first3.id)).toMatchObject({ allowed: false, reason: 'same_option' })
-    await expect(as(c.sam)('events.moveRegistration', { registrationId: c.regId, toOptionId: c.whole.id })).rejects.toMatchObject({ details: { reason: 'different_price' } })
+    expect((await as(c.sam)('events.registrations', { eventId: c.eventId }))[0].actions.move).toBe(false)
+    await expect(as(c.sam)('events.moveRegistration', { registrationId: c.regId, toOptionId: c.whole.id })).rejects.toMatchObject({ details: { reason: 'organizer_only' } })
+    const [target] = (await as(c.coach)('events.moveTargets', { registrationId: c.regId })).targets.filter((t) => t.optionId === c.whole.id)
+    expect(target).toMatchObject({ allowed: true, refundChoice: false, confirm: 'Maya’s First 3 days spot is cancelled. Nothing to refund. They’ll owe $400 for Whole week.' })
     const moved = await as(c.coach)('events.moveRegistration', { registrationId: c.regId, toOptionId: c.whole.id })
-    expect(moved).toMatchObject({ priceDifferenceCents: 15000, balanceDueCents: 40000, registration: { optionLabel: 'Whole week', owedCents: 40000 } })
-    expect(await notes(c.maya.userId, 'event.moved')).toHaveLength(1)
+    expect(moved).toMatchObject({ refundedCents: 0, summary: 'Maya switched to Whole week. They owe $400 for Whole week.', registration: { optionLabel: 'Whole week', owedCents: 40000, payMethod: null, status: 'confirmed' } })
+    expect(moved.registration.registrationId).not.toBe(c.regId)
+    const [told] = await notes(c.maya.userId, 'event.moved')
+    expect(told.link).toContain(moved.registration.registrationId)
+    const old = await as(c.maya)('events.registration', { registrationId: c.regId })
+    expect(old).toMatchObject({ registration: { status: 'cancelled' }, movedTo: { registrationId: moved.registration.registrationId, optionLabel: 'Whole week' } })
   })
 
   it('only withdraws match entries', async () => {
@@ -366,27 +392,45 @@ describe('money follows the price (review #2, #3, #4)', () => {
   const paymentsOf = (id: string) => db.query<{ amount_cents: number; refund_requested_cents: number; status: string }>(
     `SELECT amount_cents, refund_requested_cents, status FROM payments WHERE registration_id = $1 ORDER BY created_at`, [id])
 
-  it('refunds what was actually paid when a sign-up moved to a pricier option is cancelled', async () => {
+  it('a switch refunds the old spot by the choice and charges the new one in full', async () => {
     const c = await camp()
     const maya = await makeUser('Maya')
     const a = await signUp(maya, c, c.first3.id)
     await payCheckout(a.checkoutUrl)
-    const moved = await as(c.coach)('events.moveRegistration', { registrationId: a.registration.id, toOptionId: c.whole.id })
-    expect(moved).toMatchObject({ balanceDueCents: 15000 })
-    expect((await as(maya)('events.registration', { registrationId: a.registration.id })).cancelTerms).toMatchObject({ refundCents: 25000 })
-    const done = await as(c.coach)('events.cancel', { eventId: c.eventId, reason: 'Courts closed' })
-    expect(done.refundedCents).toBe(25000)
+    const [target] = (await as(c.coach)('events.moveTargets', { registrationId: a.registration.id })).targets.filter((t) => t.optionId === c.whole.id)
+    expect(target).toMatchObject({ refundChoice: true, refundOptions: { full: 'Full refund: $257.78 back to their card', policy: null, none: 'No refund' }, confirm: 'Maya’s First 3 days spot is cancelled. They then owe $400 for Whole week.' })
+    await expect(as(c.coach)('events.moveRegistration', { registrationId: a.registration.id, toOptionId: c.whole.id })).rejects.toMatchObject({ details: { reason: 'refund_required' } })
+    const moved = await as(c.coach)('events.moveRegistration', { registrationId: a.registration.id, toOptionId: c.whole.id, refund: 'policy' })
+    expect(moved).toMatchObject({ refundedCents: 25778, summary: 'Maya switched to Whole week. $257.78 refunded. They owe $400 for Whole week.' })
+    expect((await paymentsOf(a.registration.id))[0]).toMatchObject({ amount_cents: 25000, refund_requested_cents: 25000 })
+    const fresh = await as(maya)('events.registration', { registrationId: moved.registration.registrationId })
+    expect(fresh).toMatchObject({ balanceDueCents: 40000, canPayBalance: true, payByCard: { amountCents: 40000 } })
+    expect((await notes(maya.userId, 'event.moved'))[0].body).toBe('From First 3 days to Whole week. $257.78 is on its way back to you. $400 to pay for Whole week.')
   })
 
-  it('a moved held sign-up never pays an old checkout at the old price', async () => {
+  it('only a confirmed sign-up can switch', async () => {
     const c = await camp()
     const maya = await makeUser('Maya')
     const a = await signUp(maya, c, c.first3.id)
-    await as(c.coach)('events.moveRegistration', { registrationId: a.registration.id, toOptionId: c.whole.id })
-    expect((await paymentsOf(a.registration.id)).map((p) => p.status)).toEqual(['canceled'])
-    const { checkoutUrl } = await as(maya)('events.checkout', { registrationId: a.registration.id })
-    await payCheckout(checkoutUrl)
-    expect((await paymentsOf(a.registration.id)).find((p) => p.status === 'succeeded')).toMatchObject({ amount_cents: 40000 })
+    await expect(as(c.coach)('events.moveTargets', { registrationId: a.registration.id })).rejects.toMatchObject({ details: { reason: 'not_confirmed' } })
+    await expect(as(c.coach)('events.moveRegistration', { registrationId: a.registration.id, toOptionId: c.whole.id })).rejects.toMatchObject({ details: { reason: 'not_confirmed' } })
+    expect((await paymentsOf(a.registration.id)).map((p) => p.status)).toEqual(['pending'])
+  })
+
+  it('a repeated or concurrent switch cancels once, refunds once and signs up once', async () => {
+    const c = await camp()
+    const maya = await makeUser('Maya')
+    const a = await signUp(maya, c, c.first3.id)
+    await payCheckout(a.checkoutUrl)
+    const input = { registrationId: a.registration.id, toOptionId: c.whole.id, refund: 'full' as const }
+    const [x, y] = await Promise.all([as(c.coach)('events.moveRegistration', input), as(c.coach)('events.moveRegistration', input)])
+    const z = await as(c.coach)('events.moveRegistration', input)
+    expect(y).toEqual(x)
+    expect(z).toMatchObject({ refundedCents: x.refundedCents, summary: x.summary, registration: { registrationId: x.registration.registrationId } })
+    expect((await db.query(`SELECT 1 FROM event_registrations WHERE player_id = $1`, [maya.playerId])).length).toBe(2)
+    expect((await paymentsOf(a.registration.id))[0]).toMatchObject({ refund_requested_cents: 25000 })
+    expect(await notes(maya.userId, 'event.moved')).toHaveLength(1)
+    await expect(as(c.coach)('events.moveRegistration', { ...input, toOptionId: c.first3.id })).rejects.toMatchObject({ details: { reason: 'not_confirmed' } })
   })
 
   it('splits a cancelled day over the days still on, and lowers the price for everyone', async () => {
@@ -418,27 +462,7 @@ describe('what is owed is always price minus money received (review follow-ups B
   const state = async (id: string) => (await db.query<{ status: string; payment_status: string; price_cents: number; balance_due_cents: number | null }>(
     `SELECT status, payment_status, price_cents, balance_due_cents FROM event_registrations WHERE id = $1`, [id]))[0]
 
-  it('paying a stale checkout after a move to a pricier option leaves the difference owed', async () => {
-    const c = await camp()
-    const maya = await makeUser('Maya')
-    const a = await signUp(maya, c, c.first3.id)
-    await as(c.coach)('events.moveRegistration', { registrationId: a.registration.id, toOptionId: c.whole.id })
-    await payCheckout(a.checkoutUrl)
-    expect(await state(a.registration.id)).toMatchObject({ status: 'confirmed', payment_status: 'due', price_cents: 40000, balance_due_cents: 15000 })
-  })
-
-  it('refunds the excess when a stale checkout pays more than is owed', async () => {
-    const c = await camp()
-    const maya = await makeUser('Maya')
-    const a = await signUp(maya, c)
-    await as(c.coach)('events.moveRegistration', { registrationId: a.registration.id, toOptionId: c.first3.id })
-    await payCheckout(a.checkoutUrl)
-    expect(await state(a.registration.id)).toMatchObject({ status: 'confirmed', payment_status: 'paid', price_cents: 25000 })
-    const [p] = await db.query<{ refund_requested_cents: number }>(`SELECT refund_requested_cents FROM payments WHERE registration_id = $1 AND status <> 'canceled'`, [a.registration.id])
-    expect(p.refund_requested_cents).toBe(15000)
-  })
-
-  it('cash marked paid stays paid when a day is cancelled, and owes only the difference after a move up', async () => {
+  it('cash marked paid stays paid when a day is cancelled; a switch charges the new option in full', async () => {
     const c = await camp({ rule: 'external' })
     const [maya, bea] = [await makeUser('Maya'), await makeUser('Bea')]
     const a = await signUp(maya, c)
@@ -447,8 +471,10 @@ describe('what is owed is always price minus money received (review follow-ups B
     await as(c.coach)('events.markPaid', { registrationId: b.registration.id })
     await as(c.coach)('events.cancelDay', { eventId: c.eventId, dayId: c.days[3].id, reason: 'Rain' })
     expect(await state(a.registration.id)).toMatchObject({ payment_status: 'paid_external', price_cents: 32000, balance_due_cents: null })
-    await as(c.coach)('events.moveRegistration', { registrationId: b.registration.id, toOptionId: c.whole.id })
-    expect(await state(b.registration.id)).toMatchObject({ payment_status: 'due', price_cents: 32000, balance_due_cents: 7000 })
+    const moved = await as(c.coach)('events.moveRegistration', { registrationId: b.registration.id, toOptionId: c.whole.id, refund: 'none' })
+    expect(await state(b.registration.id)).toMatchObject({ status: 'cancelled', payment_status: 'paid_external' })
+    expect(await state(moved.registration.registrationId)).toMatchObject({ status: 'confirmed', payment_status: 'due', balance_due_cents: null })
+    expect(moved.registration.owedCents).toBe(moved.registration.priceCents)
   })
 
   it('a waived sign-up stays waived when the price changes', async () => {
@@ -458,5 +484,89 @@ describe('what is owed is always price minus money received (review follow-ups B
     await as(c.coach)('events.waive', { registrationId: a.registration.id })
     await as(c.coach)('events.cancelDay', { eventId: c.eventId, dayId: c.days[0].id, reason: 'Rain' })
     expect(await state(a.registration.id)).toMatchObject({ payment_status: 'waived', price_cents: 32000 })
+  })
+})
+
+describe('coach retest fixes', () => {
+  it('drops the early-bird price with a cancelled day, and the switch list shows the same seats as the event', async () => {
+    const coach = await makeProvider()
+    await connectPayouts(coach)
+    const start = daysFromToday(14)
+    const created = await as(coach)('events.create', {
+      title: 'Camp', audience: 'adults', methods: ['card'], capacity: 10,
+      schedule: { startDate: start, endDate: daysFromToday(18), startTime: '09:00', endTime: '12:00' },
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 },
+      options: [
+        { label: 'Whole week', priceCents: 40000, earlyPriceCents: 37500, earlyUntil: daysFromToday(7) },
+        { label: 'First 3 days', priceCents: 25000, dates: [start, daysFromToday(15), daysFromToday(16)] },
+      ],
+    } as never)
+    await as(coach)('events.publish', { eventId: created.event.id })
+    let view = await as(coach)('events.get', { eventId: created.event.id })
+    await as(coach)('events.cancelDay', { eventId: created.event.id, dayId: view.days[4].id, reason: null })
+    view = await as(coach)('events.get', { eventId: created.event.id })
+    const { shortDate } = await import('@/lib/events-format')
+    expect(view.options[0]).toMatchObject({ currentPriceCents: 30000, priceText: `$300 early bird until ${shortDate(daysFromToday(7))} (then $320)` })
+    expect(view.options[1].priceText).toBe('$250')
+    const maya = await makeUser('Maya')
+    const signed = await as(maya)('events.register', { eventId: created.event.id, optionId: view.options[1].id, playerId: maya.playerId, photoConsent: true })
+    await payCheckout(signed.checkoutUrl)
+    view = await as(coach)('events.get', { eventId: created.event.id })
+    const { targets } = await as(coach)('events.moveTargets', { registrationId: signed.registration.id })
+    expect(targets.find((t) => t.optionId === view.options[0].id)?.seatsLeft).toBe(view.options[0].seatsLeft)
+  })
+
+  it('lists closed sign-ups last, flagged, with no calendar link', async () => {
+    const c = await camp({ rule: 'external' })
+    const [ann, bo] = [await makeUser('Ann'), await makeUser('Bo')]
+    const a = await signUp(ann, c)
+    await signUp(bo, c)
+    await as(c.coach)('events.removeRegistration', { registrationId: a.registration.id, refund: 'none' })
+    const rows = await as(c.coach)('events.registrations', { eventId: c.eventId })
+    expect(rows.map((r) => [r.playerName, r.closed])).toEqual([['Bo', false], ['Ann', true]])
+    expect((await as(ann)('events.registration', { registrationId: a.registration.id })).calendarUrl).toBeNull()
+  })
+})
+
+describe('cancel-day preview (round 3)', () => {
+  it('writes nothing and runs no effects: no notifications, no refund rows, the day stays on', async () => {
+    const c = await camp()
+    const maya = await makeUser('Maya')
+    const a = await signUp(maya, c)
+    await payCheckout(a.checkoutUrl)
+    const count = async () => (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM notifications`))[0].n
+    const refunds = async () => db.query<{ r: number; f: number }>(`SELECT refund_requested_cents AS r, fee_refund_requested_cents AS f FROM payments WHERE registration_id = $1`, [a.registration.id])
+    const before = { notes: await count(), refunds: await refunds() }
+    const preview = await as(c.coach)('events.cancelDayPreview', { eventId: c.eventId, dayId: c.days[4].id })
+    expect(preview).toMatchObject({ notified: 1, refundedCents: 8245, directRefunds: [], summary: 'Card refunds: $82.45 in total.' })
+    expect(await count()).toBe(before.notes)
+    expect(await refunds()).toEqual(before.refunds)
+    expect((await as(c.coach)('events.get', { eventId: c.eventId })).days[4].status).toBe('scheduled')
+    await expect(as(c.coach)('events.cancelDayPreview', { eventId: c.eventId, dayId: 'evd_missing' })).rejects.toMatchObject({ code: 'not_found' })
+    expect(await count()).toBe(before.notes)
+  })
+})
+
+describe('the refunded figure on the sign-up screen', () => {
+  it('includes the processing fee that went back with a full refund', async () => {
+    const c = await camp()
+    const maya = await makeUser('Maya')
+    const a = await signUp(maya, c)
+    await payCheckout(a.checkoutUrl)
+    await as(c.coach)('events.removeRegistration', { registrationId: a.registration.id, refund: 'full' })
+    expect((await as(maya)('events.registration', { registrationId: a.registration.id })).refundedCents).toBe(41226)
+  })
+})
+
+describe('family money lines (final retest)', () => {
+  it('shows what was paid with the fee, and every refund including the fee, also after the event is cancelled', async () => {
+    const c = await camp()
+    const maya = await makeUser('Maya')
+    const a = await signUp(maya, c)
+    await payCheckout(a.checkoutUrl)
+    await as(c.coach)('events.cancelDay', { eventId: c.eventId, dayId: c.days[4].id, reason: null })
+    expect(await as(maya)('events.registration', { registrationId: a.registration.id })).toMatchObject({ paidCents: 41226, refundedCents: 8245 })
+    await as(c.coach)('events.cancel', { eventId: c.eventId, reason: null })
+    expect(await as(maya)('events.registration', { registrationId: a.registration.id })).toMatchObject({ paidCents: 41226, refundedCents: 41226 })
   })
 })

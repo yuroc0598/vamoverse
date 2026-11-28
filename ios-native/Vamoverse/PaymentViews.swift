@@ -201,29 +201,24 @@ struct HowToPayCard: View {
 
     var body: some View {
         Card {
-            Text(Labels.shared.pay("howToPay")).font(.headline)
-            Text("\(amount) to \(how.payeeName)").font(.title3.bold()).accessibilityIdentifier("howToPay.amount")
+            if how.payNow || how.sent == nil {
+                Text(Labels.shared.pay("howToPay")).font(.headline)
+            }
+            if how.payNow {
+                Text("\(amount) to \(how.payeeName)").font(.title3.bold()).accessibilityIdentifier("howToPay.amount")
+            }
             if let sent = how.sent {
-                Text(Labels.shared.pay("sentNote", ["coach": how.payeeName, "amount": VamoFormat.money(sent.amountCents), "method": Labels.shared.payMethod(sent.method)]))
+                Text(VamoFormat.sentNote(sent, coach: how.payeeName))
                     .font(.subheadline).padding(10).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
                     .accessibilityIdentifier("howToPay.sentNote")
-            } else {
-                if let lapsed = how.lapsed {
-                    Text(Labels.shared.pay("lapsedNote", ["claimed": VamoFormat.money(lapsed.amountCents), "method": Labels.shared.payMethod(lapsed.method),
-                                                          "amount": amount, "coach": how.payeeName]))
-                        .font(.subheadline).padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
-                        .accessibilityIdentifier("howToPay.lapsed")
-                }
-                if how.showNotReceived {
-                    Text(Labels.shared.pay("notReceived", ["coach": how.payeeName]))
-                        .font(.subheadline).padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
-                        .accessibilityIdentifier("howToPay.notReceived")
-                }
+            } else if how.showNotReceived {
+                Text(Labels.shared.pay("notReceived", ["coach": how.payeeName]))
+                    .font(.subheadline).padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
+                    .accessibilityIdentifier("howToPay.notReceived")
             }
-            ForEach(order, id: \.self) { method in
+            ForEach(how.payNow ? order : [], id: \.self) { method in
                 Divider()
                 switch method {
                 case "venmo": if let venmo = how.venmo { venmoBlock(venmo) }
@@ -291,9 +286,58 @@ struct HowToPayCard: View {
     }
 }
 
+struct RefundSentButton: View {
+    let confirm: String
+    let run: @MainActor () async -> Bool
+    @State private var busy = false
+    @State private var asking = false
+
+    var body: some View {
+        Button(Labels.shared.pay("refundSentButton")) { asking = true }
+            .disabled(busy)
+            .accessibilityIdentifier("refundSent")
+            .alert(confirm, isPresented: $asking) {
+                Button("Cancel", role: .cancel) {}
+                Button(Labels.shared.pay("refundSentYes")) {
+                    guard !busy else { return }
+                    busy = true
+                    Task {
+                        _ = await run()
+                        busy = false
+                    }
+                }
+            }
+    }
+}
+
+struct RefundSentLine: View {
+    let sent: RefundSent?
+    let id: String
+
+    var body: some View {
+        if let sent {
+            Text(sent.text).font(.caption).foregroundStyle(.green).accessibilityIdentifier("\(id).refundSent")
+        }
+    }
+}
+
+struct RefundNotes: View {
+    let direct: RefundDirect?
+    let sent: RefundSent?
+    let id: String
+
+    var body: some View {
+        if let direct {
+            Text(VamoFormat.askBack(direct)).font(.subheadline.weight(.medium)).foregroundStyle(.orange).accessibilityIdentifier("\(id).askBack")
+        }
+        if let sent {
+            Text(sent.text).font(.subheadline).foregroundStyle(.green).accessibilityIdentifier("\(id).refundSent")
+        }
+    }
+}
+
 struct SentClaimLine: View {
     let claim: SentClaim?
-    var lapsed: SentClaim?
     let timeZone: String
     var id = "sentClaim"
 
@@ -302,10 +346,6 @@ struct SentClaimLine: View {
             Text(VamoFormat.sentClaim(claim, timeZone: timeZone))
                 .font(.caption.weight(.medium)).foregroundStyle(.blue)
                 .accessibilityIdentifier(id)
-        } else if let lapsed {
-            Text(VamoFormat.lapsedClaim(lapsed))
-                .font(.caption).foregroundStyle(.orange)
-                .accessibilityIdentifier("\(id).lapsed")
         }
     }
 }

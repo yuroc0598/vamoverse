@@ -73,11 +73,11 @@ describe('pay when booking', () => {
     expect(await db.query(`SELECT last4 FROM payment_methods WHERE user_id = $1`, [maya.userId])).toEqual([{ last4: '4242' }])
 
     const detail = await as(maya)('bookings.get', { bookingId: booked.booking.id })
-    expect(detail.cancelTerms?.summary).toBe('Full refund of $40. The $1.51 processing fee isn’t refunded.')
+    expect(detail.cancelTerms?.summary).toBe('Full refund: $41.51 back to your card.')
     const cancelled = await as(maya)('bookings.cancel', { bookingId: booked.booking.id })
-    expect(cancelled.summary).toBe('Full refund of $40. The $1.51 processing fee isn’t refunded.')
+    expect(cancelled.summary).toBe('Full refund: $41.51 back to your card.')
     expect(await db.query(`SELECT refunded_cents, fee_refunded_cents, status FROM payments WHERE booking_id = $1`, [booked.booking.id]))
-      .toEqual([{ refunded_cents: 4000, fee_refunded_cents: 0, status: 'refunded' }])
+      .toEqual([{ refunded_cents: 4000, fee_refunded_cents: 151, status: 'refunded' }])
 
     const late = await as(maya)('bookings.create', { sessionId: soon })
     await payCheckout(late.checkoutUrl)

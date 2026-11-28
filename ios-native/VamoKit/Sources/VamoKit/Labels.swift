@@ -50,6 +50,7 @@ public struct Labels: Sendable {
         let cardTiming: [String: String]
         let payCopy: [String: String]
         let sessionCopy: [String: String]?
+        let eventCopy: [String: String]
     }
 
     private let raw: Raw
@@ -73,6 +74,10 @@ public struct Labels: Sendable {
     public func bookingStatus(_ key: String) -> String { raw.bookingStatus[key] ?? key }
     public func rosterStatus(_ key: String) -> Tagged { raw.rosterStatus[key] ?? Tagged(label: key, variant: "muted") }
     public func rosterPayment(_ key: String) -> String { raw.rosterPayment[key] ?? "" }
+
+    public func event(_ key: String, _ values: [String: String] = [:]) -> String {
+        values.reduce(raw.eventCopy[key] ?? key) { $0.replacingOccurrences(of: "{\($1.key)}", with: $1.value) }
+    }
 
     public func paymentLabel(_ status: String, method: PayMethod?) -> String {
         if status == "paid_external", let method, ["venmo", "zelle", "cash"].contains(method) { return pay("paidWith", ["method": payMethod(method)]) }

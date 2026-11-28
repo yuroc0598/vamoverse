@@ -47,7 +47,7 @@ describe('how to pay a coach directly (P3)', () => {
         webUrl: `https://venmo.com/alex-rivera-tennis?txn=pay&amount=60.00&note=${encodeURIComponent(note)}`,
       },
       zelle: { qr: ZELLE_QR, contact: 'alex@example.com' },
-      cash: true, sent: null, lapsed: null, notReceivedAt: null, canMarkSent: true,
+      cash: true, sent: null, notReceivedAt: null, canMarkSent: true, payNow: true,
     })
     expect((await as(coach)('bookings.get', { bookingId })).howToPay).toBeNull()
   })
@@ -84,14 +84,16 @@ describe('“I’ve sent it” and “Not received” on bookings (D6)', () => {
   it('tells the coach once, shows the claim on the roster and Money, and the coach can say it hasn’t arrived', async () => {
     const { coach, ravi, sessionId, bookingId } = await venmoBooking()
     const sent = await as(ravi)('bookings.markSent', { bookingId, method: 'zelle' })
-    expect(sent.howToPay).toMatchObject({ sent: { method: 'zelle', amountCents: 6000 }, lapsed: null, notReceivedAt: null, canMarkSent: false })
+    expect(sent.howToPay).toMatchObject({ sent: { method: 'zelle', amountCents: 6000 }, notReceivedAt: null, canMarkSent: false })
     await as(ravi)('bookings.markSent', { bookingId, method: 'venmo' })
     const told = await notes(coach.userId, 'payment.sent')
     expect(told).toEqual([expect.objectContaining({ title: 'Ravi Patel says they paid $60 by Zelle', link: `/sessions/${sessionId}` })])
     const [entry] = await as(coach)('sessions.roster', { sessionId })
     expect(entry).toMatchObject({ sentClaim: { method: 'zelle', amountCents: 6000 }, actions: { notReceived: true, markPaid: true } })
-    const [owed] = (await as(coach)('money.summary', {})).owed
-    expect(owed).toMatchObject({ sentClaim: { method: 'zelle', amountCents: 6000 }, lapsedClaim: null, actions: { notReceived: true } })
+    const money = await as(coach)('money.summary', {})
+    expect(money.owed[0]).toMatchObject({ amountCents: 0, sentClaim: { method: 'zelle', amountCents: 6000 }, actions: { notReceived: true, markPaid: true } })
+    expect(money.owedCents).toBe(0)
+    expect(entry.owedCents).toBe(0)
 
     await expect(as(ravi)('bookings.notReceived', { bookingId })).rejects.toMatchObject({ code: 'forbidden' })
     await as(coach)('bookings.notReceived', { bookingId })

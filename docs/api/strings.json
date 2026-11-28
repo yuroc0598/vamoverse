@@ -149,6 +149,7 @@
     "moneyLines": {
       "collected": "Collected",
       "refunded": "Refunded",
+      "refundedDirect": "Also refunded directly",
       "platformFees": "Platform fees",
       "net": "Net",
       "disputed": "Disputed",
@@ -241,7 +242,10 @@
       "not_marked_sent": "They haven’t said they paid yet.",
       "entries_paying": "Some entries are still paying or deciding on an offered spot.",
       "phone_not_supported": "Only US and Canada mobile numbers are supported for now.",
-      "already_registered": "Already signed up for that option."
+      "already_registered": "Already signed up for that option.",
+      "not_confirmed": "Only a confirmed sign-up can switch. Cancel it and sign up again instead.",
+      "refund_required": "Choose the refund for the current spot.",
+      "organizer_only": "Only the organizer can do this."
     },
     "phoneVerifyCopy": {
       "title": "Verify your mobile number",
@@ -473,11 +477,21 @@
       "notReceivedConfirm": "Tell {player} you haven’t received it?",
       "notReceivedDone": "We told {player} you haven’t received it.",
       "markPaidButton": "Mark paid",
-      "lapsedNote": "You said you sent {claimed} by {method}. The amount is now {amount}. Check with {coach} before sending more.",
-      "lapsedClaim": "Said they sent {amount} by {method} before the amount changed",
-      "markPaidLapsedConfirm": "They said they sent {claimed} by {method}; {amount} is owed now. Mark {amount} paid?",
       "qrLabel": "{coach}’s {method} QR code",
-      "paidWith": "Paid · {method}"
+      "paidWith": "Paid · {method}",
+      "claimRefundDirect": "refund {amount} directly",
+      "claimAskBack": "Ask {coach} for {amount} back.",
+      "sentWaiting": "Waiting for {coach} to confirm.",
+      "refundSentButton": "Refund sent",
+      "refundSentYes": "Yes, sent",
+      "paidLine": "Paid {amount}",
+      "refundedLine": "{amount} refunded",
+      "refundSentNote": "{coach} says they sent your {amount} back.",
+      "toRefundTitle": "To refund",
+      "toRefundHelp": "Money to give back directly by Venmo, Zelle or cash. Tap Refund sent once you’ve sent it; the family is told."
+    },
+    "eventCopy": {
+      "movedTo": "Moved to {option}"
     }
   },
   "vectors": {

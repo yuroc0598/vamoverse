@@ -1,0 +1,57 @@
+{
+  "data": [
+    {
+      "registrationId": "reg_c2096c228396499c94e22843558a17ca",
+      "playerId": "ply_abc72eb664e247018c75ff947c652c20",
+      "playerName": "Leo Kim",
+      "junior": true,
+      "age": null,
+      "ratings": [],
+      "tier": "green_ball",
+      "noPhotos": false,
+      "bookerName": "Dave Kim",
+      "optionId": "eop_637edf204dba48e7accee20d85f42cf9",
+      "optionLabel": "Both days",
+      "status": "cancelled",
+      "closed": true,
+      "payMethod": "cash",
+      "refundOptions": null,
+      "paymentStatus": "paid_external",
+      "priceCents": 10000,
+      "owedCents": 0,
+      "refundDirect": {
+        "amountCents": 10000,
+        "method": "cash",
+        "payeeName": "Alex Rivera",
+        "confirm": "Did you send Leo Kim $100 in cash?"
+      },
+      "refundSent": null,
+      "lastRemindedAt": null,
+      "canRemind": false,
+      "sentClaim": null,
+      "photoConsent": true,
+      "waiver": null,
+      "attendance": {},
+      "waitlistedAt": null,
+      "createdAt": "2026-11-28T06:48:58.538Z",
+      "actions": {
+        "markPaid": false,
+        "waive": false,
+        "remind": false,
+        "remove": false,
+        "move": false,
+        "withdraw": false,
+        "attendance": false,
+        "message": true,
+        "pair": false,
+        "unpair": false,
+        "notReceived": false,
+        "refundSent": true
+      },
+      "partnerRegistrationId": null,
+      "partnerName": null,
+      "lookingForPartner": false,
+      "seed": null
+    }
+  ]
+}

@@ -4,17 +4,11 @@ import VamoKit
 enum EventText {
     static func kind(_ kind: String) -> String { Labels.shared.eventKind(kind) }
     static func status(_ status: String) -> String { Labels.shared.eventStatus(status) }
-    static func dateRange(_ start: String, _ end: String) -> String { VamoFormat.eventDateRange(start, end) }
-    static func ages(_ min: Int?, _ max: Int?) -> String? { VamoFormat.ageRangeLabel(min: min, max: max) }
-
-    static func price(_ option: EventOptionView, methods: [PayMethod]) -> String {
-        if methods.isEmpty { return "Free" }
-        var text = VamoFormat.money(option.currentPriceCents)
-        if let early = option.earlyPriceCents, early == option.currentPriceCents, let until = option.earlyUntil {
-            text += " early bird until \(VamoFormat.eventDateRange(until, until)) (then \(VamoFormat.money(option.priceCents)))"
-        }
-        return text
+    static func dateRange(_ start: String?, _ end: String?) -> String? {
+        guard let start, let end else { return nil }
+        return VamoFormat.eventDateRange(start, end)
     }
+    static func ages(_ min: Int?, _ max: Int?) -> String? { VamoFormat.ageRangeLabel(min: min, max: max) }
 
     static func methods(_ methods: [PayMethod]) -> String {
         methods.isEmpty ? "Free" : VamoFormat.payMethodOrder.filter(methods.contains).map(Labels.shared.payMethod).joined(separator: ", ")
@@ -40,8 +34,8 @@ struct EventRow: View {
                 Spacer()
                 if event.status != "published" { StatusBadge(text: EventText.status(event.status), variant: event.status == "cancelled" ? "error" : "muted") }
             }
-            Text("\(EventText.kind(event.kind)) · \(EventText.dateRange(event.startDate, event.endDate))" + (event.dayCount > 1 ? " · \(event.dayCount) days" : "")
-                 + (event.locationName.map { " · \($0)" } ?? ""))
+            Text([EventText.kind(event.kind), EventText.dateRange(event.startDate, event.endDate), event.dayCount > 1 ? "\(event.dayCount) days" : nil, event.locationName]
+                    .compactMap { $0 }.joined(separator: " · "))
                 .font(.subheadline).foregroundStyle(.secondary)
             let levels = event.levels.compactMap(\.label)
             let limits = ([EventText.ages(event.ageMin, event.ageMax)] + levels.map { Optional($0) }).compactMap { $0 }
@@ -86,7 +80,7 @@ struct EventScreen: View {
                     }
                     let limits = [EventText.ages(e.ageMin, e.ageMax), e.level?.label].compactMap { $0 }
                     if !limits.isEmpty { Label(limits.joined(separator: " · "), systemImage: "chart.bar").font(.subheadline) }
-                    Label(EventText.dateRange(e.startDate, e.endDate), systemImage: "calendar").font(.subheadline)
+                    if let dates = EventText.dateRange(e.startDate, e.endDate) { Label(dates, systemImage: "calendar").font(.subheadline) }
                     Label(EventText.methods(e.methods), systemImage: "creditcard").font(.subheadline)
                     if let place = e.locationName {
                         Label(place + (e.locationAddress.map { ", \($0)" } ?? ""), systemImage: "mappin.and.ellipse").font(.subheadline)
@@ -109,7 +103,7 @@ struct EventScreen: View {
                             if let division = option.division {
                                 Text(EventText.division(division)).font(.caption)
                             }
-                            Text(EventText.price(option, methods: e.methods)).font(.subheadline)
+                            Text(option.priceText).font(.subheadline)
                             Text(EventText.seats(option)).font(.caption).foregroundStyle(.secondary)
                             if let division = option.division, division.drawStatus == "published" || (page.viewer.isHost && division.drawStatus == "draft") {
                                 NavigationLink(value: AppLink.draw(eventId: e.id, optionId: option.id)) { Text("See the draw").font(.subheadline) }
@@ -137,6 +131,7 @@ struct EventScreen: View {
                     ForEach(page.days) { day in
                         HStack {
                             Text(VamoFormat.sessionRange(start: day.startsAt, end: day.endsAt, timeZone: e.timezone))
+                                .strikethrough(day.status == "cancelled")
                             if day.status == "cancelled" { StatusBadge(text: "Cancelled", variant: "error") }
                         }
                         .font(.subheadline)
@@ -273,6 +268,7 @@ private struct EventManageContent: View {
     @State private var editingWaiver = false
     @State private var cancellingDay: EventDayView?
     @State private var confirmCancel = false
+    @State private var preview = ""
     @State private var confirmDelete = false
     @State private var reason = ""
     @State private var busy = false
@@ -285,7 +281,7 @@ private struct EventManageContent: View {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(e.title).font(.title2.bold())
-                    Text("\(EventText.kind(e.kind)) · \(EventText.dateRange(e.startDate, e.endDate))").font(.subheadline).foregroundStyle(.secondary)
+                    Text([EventText.kind(e.kind), EventText.dateRange(e.startDate, e.endDate)].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
                     StatusBadge(text: EventText.status(e.status), variant: e.status == "published" ? "success" : e.status == "cancelled" ? "error" : "muted")
                 }
                 if detail.myRole == "invited" {
@@ -327,7 +323,7 @@ private struct EventManageContent: View {
                         if let division = option.division {
                             Text(EventText.division(division) + " · \(division.entries) entries" + (division.unpaired > 0 ? ", \(division.unpaired) unpaired" : "")).font(.caption)
                         }
-                        Text("\(EventText.price(option, methods: e.methods)) · \(EventText.seats(option))").font(.caption).foregroundStyle(.secondary)
+                        Text("\(option.priceText) · \(EventText.seats(option))").font(.caption).foregroundStyle(.secondary)
                         if option.division != nil && (can.canRunDraw == true || can.canScore == true) {
                             NavigationLink(value: AppLink.draw(eventId: e.id, optionId: option.id)) { Text("Draw and results").font(.subheadline) }
                                 .accessibilityIdentifier("manage.draw.\(option.label)")
@@ -351,7 +347,7 @@ private struct EventManageContent: View {
                         } else {
                             Text("\(day.seatsTaken)").font(.caption).foregroundStyle(.secondary)
                             if can.canCancel && e.status == "published" && day.canCancel {
-                                Button("Cancel day") { reason = ""; cancellingDay = day }.buttonStyle(.borderless).font(.caption)
+                                Button("Cancel day") { Task { await previewDay(day) } }.buttonStyle(.borderless).font(.caption)
                             }
                         }
                     }
@@ -361,9 +357,7 @@ private struct EventManageContent: View {
             waiverSection
             if can.canCancel && e.status == "published" {
                 Section {
-                    Button("Cancel the event", role: .destructive) { reason = ""; confirmCancel = true }
-                } footer: {
-                    Text("Everyone signed up is told. A cancelled day refunds that day’s share; cancelling the event refunds everyone in full.")
+                    Button("Cancel the event", role: .destructive) { Task { await previewEvent() } }
                 }
             }
             if can.canDelete {
@@ -380,14 +374,14 @@ private struct EventManageContent: View {
             Button("Keep it", role: .cancel) {}
             Button("Cancel day", role: .destructive) { if let day = cancellingDay { Task { await cancelDay(day) } } }
         } message: {
-            Text("Reason (shared with everyone)")
+            Text(preview + "\n\nReason (shared with everyone)")
         }
         .alert("Cancel the event?", isPresented: $confirmCancel) {
             TextField("Rain, illness…", text: $reason)
             Button("Keep it", role: .cancel) {}
             Button("Cancel event", role: .destructive) { Task { await cancelEvent() } }
         } message: {
-            Text("Reason (shared with everyone)")
+            Text(preview + "\n\nReason (shared with everyone)")
         }
         .alert("Delete this event?", isPresented: $confirmDelete) {
             Button("Keep it", role: .cancel) {}
@@ -476,12 +470,32 @@ private struct EventManageContent: View {
         }
     }
 
+    private func previewDay(_ day: EventDayView) async {
+        busy = true
+        defer { busy = false }
+        if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsCancelDayPreview, EventDayInput(eventId: e.id, dayId: day.id)) }) {
+            preview = result.summary
+            reason = ""
+            cancellingDay = day
+        }
+    }
+
+    private func previewEvent() async {
+        busy = true
+        defer { busy = false }
+        if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsCancelPreview, EventIdInput(eventId: e.id)) }) {
+            preview = result.summary
+            reason = ""
+            confirmCancel = true
+        }
+    }
+
     private func cancelDay(_ day: EventDayView) async {
         busy = true
         defer { busy = false }
         let note = reason.trimmingCharacters(in: .whitespaces)
         if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsCancelDay, EventDayInput(eventId: e.id, dayId: day.id, reason: note.isEmpty ? nil : note)) }) {
-            toasts.success("Day cancelled; everyone was told" + " (\(result.notified))" + (result.refundedCents > 0 ? ", \(VamoFormat.money(result.refundedCents)) refunded" : "") + ".")
+            toasts.success(result.summary)
             await reload()
         }
     }
@@ -491,7 +505,7 @@ private struct EventManageContent: View {
         defer { busy = false }
         let note = reason.trimmingCharacters(in: .whitespaces)
         if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsCancel, CancelEventInput(eventId: e.id, reason: note.isEmpty ? nil : note)) }) {
-            toasts.success("Event cancelled; everyone was told" + " (\(result.notified))" + (result.refundedCents > 0 ? ", \(VamoFormat.money(result.refundedCents)) refunded" : "") + ".")
+            toasts.success(result.summary)
             await reload()
         }
     }

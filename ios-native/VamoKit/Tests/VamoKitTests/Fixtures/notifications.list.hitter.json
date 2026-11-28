@@ -2,49 +2,49 @@
   "data": {
     "items": [
       {
-        "id": "ntf_a20a97ab5b9040b483555ca50c288b85",
+        "id": "ntf_fac334f4b74343fc9d2653385598f0ce",
         "kind": "event.registered",
         "title": "You’re signed up: Fall Open",
         "body": "Sam Okafor · Open doubles.",
-        "link": "/r/reg_69f03b89573846449e4c59942680c55f?t=noaPL6hQDAiN8NxyhTGjafHsCxlhg43b",
+        "link": "/r/reg_f53669dcf9d94fd88be01af89b59b93a?t=aWmvlG86qc2jcQHYXSz8PXsscaxqNGCe",
         "readAt": null,
-        "createdAt": "2026-11-27T01:54:01.101Z"
+        "createdAt": "2026-11-28T06:48:47.599Z"
       },
       {
-        "id": "ntf_eae11d2293ea4017bc6b7e5ee3643e3d",
+        "id": "ntf_6736a99d58f5464ebcca50e39aefa2cf",
         "kind": "message.broadcast",
         "title": "Alex Rivera in Summer Junior Camp",
         "body": "Welcome to camp! Courts 1–4, bring water and a hat.",
-        "link": "/messages/cnv_f077f56e9ab84a369c607d8bf4956c7d",
+        "link": "/messages/cnv_f3cc59e32a6e46bfbc8df03e5b6f11b3",
         "readAt": null,
-        "createdAt": "2026-11-27T01:54:00.953Z"
+        "createdAt": "2026-11-28T06:48:47.434Z"
       },
       {
-        "id": "ntf_366ee3bd34e14df5b6d71625fc08c31c",
+        "id": "ntf_af1b0ca445f048f7bbb2607b67f95d3d",
         "kind": "event.signup",
         "title": "Mia Kim signed up for Summer Junior Camp",
         "body": "Mon–Wed.",
-        "link": "/events/evt_2c22f07d31044ddca65d991d7c591537?tab=signups",
+        "link": "/events/evt_be1067791d374993ab92973aecda8dbb?tab=signups",
         "readAt": null,
-        "createdAt": "2026-11-27T01:54:00.940Z"
+        "createdAt": "2026-11-28T06:48:47.417Z"
       },
       {
-        "id": "ntf_4dea6e376f53401daa9fb574d4d30f81",
+        "id": "ntf_d3e9e197e9634aa1a6c74d00acc9fc70",
         "kind": "event.signup",
         "title": "Leo Kim signed up for Summer Junior Camp",
         "body": "Whole week. No photos.",
-        "link": "/events/evt_2c22f07d31044ddca65d991d7c591537?tab=signups",
+        "link": "/events/evt_be1067791d374993ab92973aecda8dbb?tab=signups",
         "readAt": null,
-        "createdAt": "2026-11-27T01:54:00.934Z"
+        "createdAt": "2026-11-28T06:48:47.410Z"
       },
       {
-        "id": "ntf_4c3e68d9deca4fbca7ae21772882040b",
+        "id": "ntf_a6cbc979cf6c44c4aeae6c7f01f3ffc8",
         "kind": "event.host_invited",
         "title": "Alex Rivera invited you to co-host Summer Junior Camp",
         "body": "Accept to help run sign-ups and the event days.",
-        "link": "/events/evt_2c22f07d31044ddca65d991d7c591537",
+        "link": "/events/evt_be1067791d374993ab92973aecda8dbb",
         "readAt": null,
-        "createdAt": "2026-11-27T01:54:00.881Z"
+        "createdAt": "2026-11-28T06:48:47.351Z"
       }
     ],
     "unread": 5

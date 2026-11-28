@@ -48,9 +48,11 @@ public struct HowToPay: Decodable, Sendable, Equatable {
         public let method: PayMethod
         public let at: Date
         public let amountCents: Int
+        public let backCents: Int
     }
 
     public let method: PayMethod?
+    public let payNow: Bool
     public let amountCents: Int
     public let amountText: String
     public let note: String
@@ -59,7 +61,6 @@ public struct HowToPay: Decodable, Sendable, Equatable {
     public let zelle: Zelle?
     public let cash: Bool
     public let sent: Sent?
-    public let lapsed: Sent?
     public let notReceivedAt: Date?
     public let canMarkSent: Bool
 
@@ -68,12 +69,39 @@ public struct HowToPay: Decodable, Sendable, Equatable {
 
 public struct OwedActions: Decodable, Sendable, Equatable {
     public let notReceived: Bool
+    public let markPaid: Bool
 }
 
 public struct SentClaim: Decodable, Sendable, Equatable, Hashable {
     public let method: PayMethod
     public let at: Date
     public let amountCents: Int
+    public let backCents: Int
+}
+
+public struct RefundOptions: Decodable, Sendable, Equatable, Hashable {
+    public let full: String
+    public let policy: String?
+    public let none: String
+}
+
+public struct RefundDirect: Decodable, Sendable, Equatable, Hashable {
+    public let amountCents: Int
+    public let method: PayMethod
+    public let payeeName: String
+    public let confirm: String?
+}
+
+public struct RefundSent: Decodable, Sendable, Equatable, Hashable {
+    public let amountCents: Int
+    public let method: PayMethod
+    public let payeeName: String
+    public let at: Date
+    public let text: String
+}
+
+public struct RefundSentResult: Decodable, Sendable, Equatable {
+    public let sent: Bool
 }
 
 public struct PayHowUpdateInput: Encodable, Sendable {
@@ -129,6 +157,12 @@ extension Command where Input == MarkSentInput, Output == BookingDetail {
 }
 extension Command where Input == EventMarkSentInput, Output == RegistrationDetail {
     public static var eventsMarkSent: Self { .init("events.markSent") }
+}
+extension Command where Input == BookingInput, Output == RefundSentResult {
+    public static var bookingsRefundSent: Self { .init("bookings.refundSent") }
+}
+extension Command where Input == RegistrationIdInput, Output == RefundSentResult {
+    public static var eventsRefundSent: Self { .init("events.refundSent") }
 }
 extension Command where Input == BookingInput, Output == Booking {
     public static var bookingsNotReceived: Self { .init("bookings.notReceived") }

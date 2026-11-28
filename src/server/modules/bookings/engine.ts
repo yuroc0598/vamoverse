@@ -10,7 +10,7 @@ import { enqueue } from '../notifications/outbox'
 import { creditBalance, lockUsableCredit, returnCredit, spendCredit } from '../packages/packages'
 import { choosePayMethod, type PayChoice } from '../payments/payhow'
 import { bookingPayment, createCheckoutPayment, createOffSessionPayment, defaultPaymentMethod, requestRefund, type Payment } from '../payments/core'
-import { anyClaimOf, askBackText, claimCoachText, claimFor, claimPreviewText, CLEAR_CLAIM, PAID_WITH_CLAIMED_METHOD, type SentClaim } from '../payments/direct'
+import { askBackText, claimCoachText, claimFor, claimPreviewText, CLEAR_CLAIM, PAID_WITH_CLAIMED_METHOD, sentClaimOf, type SentClaim } from '../payments/direct'
 import { reconcileBookingClaim } from './owed'
 import { HOSTED_EVENT_DAY_SQL, requireSession, type SessionView } from '../schedule/sessions'
 import { assertJuniorBookable } from '../users/guardians'
@@ -18,6 +18,7 @@ import { getPlayer, type Player } from '../users/players'
 import { addClient } from '../clients/clients'
 import { checkEligibility } from './eligibility'
 import { bookingPath } from './links'
+import { addRefundDue } from '../payments/refunds-due'
 import { OPEN_STATUSES, SEAT_SQL, SEAT_STATUSES, type BookingStatus } from './status'
 
 type PaymentStatus = 'none' | 'due' | 'paid' | 'paid_external' | 'credit' | 'refunded' | 'waived' | 'failed' | 'disputed'
@@ -332,7 +333,7 @@ function baseCancellationTerms(booking: Booking, session: SessionView, opts: { b
       if (opts.byProvider) return { ...base, refundCents: booking.priceCents, returnCredit: false, feeCents: 0, summary: `Full refund of ${formatMoney(booking.priceCents + cardFee)}.` }
       const keptFee = cardFee ? ` The ${formatMoney(cardFee)} processing fee isn’t refunded.` : ''
       return { ...base, refundCents: booking.priceCents - fee, returnCredit: false, feeCents: 0,
-        summary: `${fee ? `Late cancellation: ${formatMoney(booking.priceCents - fee)} back (${feePct}% fee).` : `Full refund of ${formatMoney(booking.priceCents)}.`}${keptFee}` }
+        summary: fee ? `Late cancellation: ${formatMoney(booking.priceCents - fee)} back (${feePct}% fee).${keptFee}` : `Full refund: ${formatMoney(booking.priceCents + cardFee)} back to your card.` }
     }
     case 'credit':
       return { ...base, refundCents: 0, returnCredit: feePct === 0, feeCents: 0,
@@ -377,7 +378,7 @@ async function settleEnd(t: Db, booking: Booking, session: SessionView, terms: P
   if (booking.paymentStatus === 'paid' && terms.refundCents > 0) {
     const payment = await bookingPayment(t, booking.id)
     if (payment) {
-      await requestRefund(t, payment.id, terms.refundCents, { withFee: byCoach })
+      await requestRefund(t, payment.id, terms.refundCents, { withFee: byCoach || terms.refundCents >= booking.priceCents })
       effects.refunds.push(payment.id)
     }
     if (terms.refundCents >= booking.priceCents) paymentStatus = 'refunded'
@@ -394,6 +395,11 @@ async function settleEnd(t: Db, booking: Booking, session: SessionView, terms: P
   return { effects, paymentStatus }
 }
 
+async function owesBack(t: Db, booking: Pick<Booking, 'id' | 'providerId' | 'payMethod'>, claim: SentClaim | null, cents: number, reason: string): Promise<void> {
+  const method = claim?.method ?? (booking.payMethod === 'venmo' || booking.payMethod === 'zelle' ? booking.payMethod : 'cash')
+  await addRefundDue(t, { providerId: booking.providerId, target: { bookingId: booking.id }, cents, method, reason, fromClaim: Boolean(claim) })
+}
+
 export async function cancelBooking(t: Db, bookingId: string, opts: { byProvider: boolean; waiveFee?: boolean }): Promise<{ booking: Booking; terms: CancellationTerms; effects: Effects }> {
   const { session, booking } = await lockBooking(t, bookingId)
   if (!OPEN_STATUSES.includes(booking.status)) throw fail.conflict('This booking is already closed.')
@@ -401,13 +407,15 @@ export async function cancelBooking(t: Db, bookingId: string, opts: { byProvider
     if (opts.byProvider) throw fail.conflict('This session has started, so players can’t be removed. Mark attendance instead.', { reason: 'session_started' })
     throw fail.conflict('This session has started; ask the coach to update it.')
   }
-  const claim = anyClaimOf((await claimFor(t, 'bookings', booking.id))!)
+  const claim = sentClaimOf((await claimFor(t, 'bookings', booking.id))!)
   const terms = cancellationTerms(booking, session, { ...opts, claim })
   const { effects, paymentStatus } = await settleEnd(t, booking, session, terms, 'late_cancel_fee', opts.byProvider)
   await closeBooking(t, booking.id, terms.newStatus, paymentStatus)
   const claimBack = terms.claimBackCents
   const playerBack = claim ? askBackText(session.providerName, claimBack) : ''
   const coachBack = claim ? claimCoachText(booking.playerName, claim, claimBack) : terms.outsideBackCents ? ` Give ${booking.playerName} ${formatMoney(terms.outsideBackCents)} back; they paid you outside the app.` : ''
+  const keptSome = claim ? claimBack < claim.amountCents : terms.outsideBackCents < booking.priceCents
+  await owesBack(t, booking, claim, claim ? claimBack : terms.outsideBackCents, opts.byProvider ? 'Removed by coach' : terms.late ? (keptSome ? 'Late cancel (fee kept)' : 'Late cancel') : 'Cancelled')
   if (opts.byProvider) {
     await notifyBooker(t, booking, 'booking.removed', `${session.providerName} removed ${booking.playerName} from ${session.title}`, `${when(session)}. ${claim ? playerBack.trim() : terms.summary}`)
     if (coachBack) await notifyProvider(t, session, 'payment.refund_directly', `Refund ${booking.playerName} directly`, `${session.title}, ${when(session)}.${coachBack}`, `payment.refund_directly:${booking.id}`)
@@ -427,13 +435,14 @@ export async function cancelSession(t: Db, providerId: string, sessionId: string
   const effects = noEffects()
   const open = await t.query<Booking>(`SELECT ${BOOKING_COLUMNS} FROM bookings b WHERE b.session_id = $1 AND b.status = ANY($2) FOR UPDATE`, [sessionId, OPEN_STATUSES])
   for (const booking of open) {
-    const claim = anyClaimOf((await claimFor(t, 'bookings', booking.id))!)
+    const claim = sentClaimOf((await claimFor(t, 'bookings', booking.id))!)
     const settled = await settleEnd(t, booking, session, { refundCents: booking.priceCents, returnCredit: true, feeCents: 0 }, 'late_cancel_fee', true)
     addEffects(effects, settled.effects)
     await closeBooking(t, booking.id, 'cancelled', settled.paymentStatus)
     const outside = booking.paymentStatus === 'paid_external' ? booking.priceCents : claim?.amountCents ?? 0
     const money = booking.paymentStatus === 'paid' ? ' You’ll get a full refund.' : booking.paymentStatus === 'credit' ? ' Your package credit is returned.' : askBackText(session.providerName, outside)
     await notifyBooker(t, booking, 'session.cancelled', `Cancelled: ${session.title}, ${when(session)}`, `${reason ? `${reason}. ` : ''}${session.providerName} cancelled this session.${money}`, `session.cancelled:${booking.id}`)
+    await owesBack(t, booking, claim, outside, 'Session cancelled')
     if (outside > 0) {
       const why = claim ? claimCoachText(booking.playerName, claim, claim.amountCents) : ` Give ${booking.playerName} ${formatMoney(outside)} back; they paid you outside the app.`
       await notifyProvider(t, session, 'payment.refund_directly', `Refund ${booking.playerName} directly`, `${session.title}, ${when(session)}.${why}`, `payment.refund_directly:${booking.id}`)
@@ -507,14 +516,25 @@ export async function markAttendance(t: Db, providerId: string, bookingId: strin
   if (new Date(session.startsAt).getTime() > Date.now()) throw fail.conflict('Mark attendance once the session starts.')
   if (!['confirmed', 'attended', 'no_show'].includes(booking.status)) throw fail.conflict('Only booked players can be marked.')
   if (booking.status === outcome) return { booking, effects: noEffects() }
-  if (booking.status !== 'confirmed' && (booking.payMethod === 'card' || booking.paymentStatus === 'credit')) {
+  if (booking.status !== 'confirmed' && (booking.payMethod === 'card' || ['credit', 'paid_external', 'waived'].includes(booking.paymentStatus))) {
     throw fail.conflict('Attendance is final once payment is settled. Use Waive fee if needed.')
   }
   const effects = noEffects()
   let paymentStatus = booking.paymentStatus
-  if (booking.paymentStatus === 'due' && collectionOf(booking) === 'card_after') {
+  const claim = booking.paymentStatus === 'due' ? sentClaimOf((await claimFor(t, 'bookings', booking.id))!) : null
+  const keptFee = waiveFee ? 0 : pct(booking.priceCents, session.noShowFeePct)
+  const claimBack = claim && outcome === 'no_show' ? Math.max(0, claim.amountCents - keptFee) : 0
+  const paidOutside = !claim && outcome === 'no_show' && booking.paymentStatus === 'paid_external'
+  const outsideBack = paidOutside ? Math.max(0, booking.priceCents - keptFee) : 0
+  if (claim && outcome === 'no_show') {
+    await cancelPendingCheckouts(t, booking.id)
+    paymentStatus = keptFee > 0 ? 'paid_external' : 'waived'
+    await t.query(`UPDATE bookings SET ${PAID_WITH_CLAIMED_METHOD}, balance_due_cents = $2, paid_external_at = CASE WHEN $2::int > 0 THEN now() END WHERE id = $1`, [booking.id, keptFee])
+  } else if (booking.paymentStatus === 'due' && collectionOf(booking) === 'card_after') {
     const amount = outcome === 'attended' ? booking.priceCents : waiveFee ? 0 : pct(booking.priceCents, session.noShowFeePct)
     paymentStatus = amount > 0 ? await chargeLater(t, booking, session, outcome === 'attended' ? 'booking' : 'no_show_fee', amount, effects) : 'waived'
+  } else if (paidOutside) {
+    await t.query(`UPDATE bookings SET balance_due_cents = $2 WHERE id = $1`, [booking.id, keptFee])
   } else if (outcome === 'no_show') {
     const keep = waiveFee ? 0 : session.noShowFeePct
     const settled = await settleEnd(t, booking, session, { refundCents: booking.priceCents - pct(booking.priceCents, keep), returnCredit: keep === 0, feeCents: 0 }, 'no_show_fee', false)
@@ -524,7 +544,21 @@ export async function markAttendance(t: Db, providerId: string, bookingId: strin
   await t.query(`UPDATE bookings SET status = $2, payment_status = $3, attended_at = CASE WHEN $2 = 'attended' THEN now() END, updated_at = now() WHERE id = $1`,
     [bookingId, outcome, paymentStatus])
   await reconcileBookingClaim(t, bookingId)
-  if (outcome === 'no_show') {
+  if (outcome === 'no_show' && claim) {
+    await owesBack(t, booking, claim, claimBack, keptFee > 0 ? 'No-show (fee kept)' : 'No-show')
+    const feeLine = keptFee ? `No-show fee: ${formatMoney(keptFee)}, kept from what you sent.` : 'No fee this time.'
+    await notifyBooker(t, booking, 'booking.no_show', `Missed: ${session.title}`, `${when(session)}. ${feeLine}${askBackText(session.providerName, claimBack)}`)
+    await notifyProvider(t, session, 'payment.refund_directly', claimBack ? `Refund ${booking.playerName} directly` : `${booking.playerName} said they paid you`,
+      `${session.title}, ${when(session)}. No-show.${claimCoachText(booking.playerName, claim, claimBack)}`, `payment.refund_directly:${booking.id}`)
+  } else if (paidOutside) {
+    await owesBack(t, booking, null, outsideBack, keptFee > 0 ? 'No-show (fee kept)' : 'No-show')
+    const feeLine = keptFee ? `No-show fee: ${formatMoney(keptFee)}, kept from what you paid.` : 'No fee this time.'
+    await notifyBooker(t, booking, 'booking.no_show', `Missed: ${session.title}`, `${when(session)}. ${feeLine}${askBackText(session.providerName, outsideBack)}`)
+    if (outsideBack) {
+      await notifyProvider(t, session, 'payment.refund_directly', `Refund ${booking.playerName} directly`,
+        `${session.title}, ${when(session)}. No-show. ${booking.playerName} paid you ${formatMoney(booking.priceCents)} outside the app; refund them ${formatMoney(outsideBack)} directly.`, `payment.refund_directly:${booking.id}`)
+    }
+  } else if (outcome === 'no_show') {
     const feeCents = pct(booking.priceCents, session.noShowFeePct)
     const chargedByCard = booking.paymentStatus === 'due' && collectionOf(booking) === 'card_after'
     const feeLine = waiveFee || !feeCents ? 'No fee this time.' : chargedByCard ? `No-show fee: ${cardFeeText(feeCents)}.` : `No-show fee: ${formatMoney(feeCents)} (${session.noShowFeePct}% of the price).`

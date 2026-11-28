@@ -48,10 +48,8 @@ private struct BookingContent: View {
                     NavigationLink(value: AppLink.provider(slug: detail.session.providerSlug)) { Text(detail.session.providerName).font(.subheadline) }
                     Text(detail.session.title).font(.title3.bold())
                     SessionDetails(session: detail.session, showSeats: false)
-                    if booking.paymentStatus == "paid" {
-                        Text("Paid \(VamoFormat.money(booking.priceCents))" + (detail.refundedCents > 0 ? "; \(VamoFormat.money(detail.refundedCents)) refunded" : "") + ".")
-                            .font(.subheadline).foregroundStyle(.secondary)
-                            .accessibilityIdentifier("booking.payment")
+                    if let paid = VamoFormat.paidLine(paidCents: detail.paidCents, refundedCents: detail.refundedCents) {
+                        Text(paid).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("booking.payment")
                     }
                     if booking.paymentStatus == "paid_external" {
                         Text(Labels.shared.paymentLabel(booking.paymentStatus, method: booking.payMethod)).font(.subheadline).foregroundStyle(.secondary)
@@ -60,6 +58,7 @@ private struct BookingContent: View {
                     if booking.paymentStatus == "credit" {
                         Text("Paid with a package credit.").font(.subheadline).foregroundStyle(.secondary)
                     }
+                    RefundNotes(direct: detail.refundDirect, sent: detail.refundSent, id: "booking")
                 }
                 actions
             }
