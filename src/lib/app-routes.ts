@@ -41,6 +41,7 @@ export const APP_ROUTES: AppRoute[] = [
   native('/messages', 'messages'),
   native('/messages/:id', 'conversation'),
   native('/notifications', 'notifications'),
+  native('/me', 'settings'),
   native('/settings', 'settings'),
   native('/settings/account', 'settingsAccount'),
   native('/settings/family', 'settingsFamily', { query: ['welcome'] }),

@@ -8,7 +8,7 @@ const ITEMS = [
   { href: '/settings/business', label: 'Coaching & hitting' },
   { href: '/settings/payouts', label: 'Card payments & plan' },
   { href: '/settings/getting-paid', label: 'Getting paid' },
-  { href: '/settings/payments', label: 'Payments' },
+  { href: '/money', label: 'Money' },
   { href: '/settings/calendar', label: 'Calendar' },
   { href: '/events', label: 'Camps & tournaments' },
 ]

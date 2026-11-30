@@ -234,6 +234,11 @@
       "target": "native"
     },
     {
+      "pattern": "/me",
+      "screen": "settings",
+      "target": "native"
+    },
+    {
       "pattern": "/settings",
       "screen": "settings",
       "target": "native"

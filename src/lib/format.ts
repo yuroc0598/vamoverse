@@ -1105,3 +1105,45 @@ export function windowText(hours: number): string {
 }
 
 export const cardWithFee = (cents: number, fee: number) => (fee ? `${formatMoney(cents + fee)} (${formatMoney(cents)} + ${formatMoney(fee)} card fee)` : formatMoney(cents))
+
+export const ME_COPY = {
+  title: 'Me',
+  publicPage: 'See my public page',
+  shareLink: 'Share my link',
+  family: 'My family',
+  addChild: 'Add a child',
+  money: 'Money',
+  whatIOffer: 'What I offer',
+  lessons: 'Lessons',
+  hitting: 'Hitting',
+  camps: 'Camps & tournaments',
+  business: 'Business',
+  businessHint: 'Prices, cancel rule, bio, where you teach',
+  gettingPaid: 'Getting paid',
+  gettingPaidHint: 'Venmo, Zelle, cash',
+  plan: 'Card payments and plan',
+  bookedYou: 'People who booked you',
+  alsoCoach: 'I also coach or offer paid hitting',
+  notifications: 'Notifications',
+  calendarSync: 'Calendar sync',
+  calendarSyncHint: 'See everything in Google or Apple Calendar',
+  account: 'Account',
+  noEmail: 'No email',
+  admin: 'Safety reviews',
+  signOut: 'Sign out',
+  deleteAccount: 'Delete account',
+} as const
+
+export const MONEY_PAGE_COPY = {
+  title: 'Money',
+  youPay: 'You pay',
+  youGetPaid: 'You get paid',
+} as const
+
+export const ACCOUNT_COPY = {
+  accountTitle: 'Account',
+  notificationsTitle: 'Notifications',
+  emailLabel: 'Email (optional)',
+  emailHint: 'Only for receipts and updates. You still sign in with your phone.',
+  addEmailForEmails: 'Add an email above to get updates by email too.',
+} as const
