@@ -1,18 +1,18 @@
 {
   "data": {
-    "userId": "usr_a250e067cf644f25847b5ae8f282b29c",
+    "userId": "usr_6ffc015a488345178215dc4496a293f9",
     "email": "newbie@demo.vamoverse.app",
-    "phone": null,
+    "phone": "+14155550108",
     "displayName": "Nico Newbie",
     "isAdmin": false,
     "adultConfirmed": false,
     "onboarded": false,
-    "playerId": "ply_6a8307d78fb040f58047250515921c71",
+    "playerId": "ply_c8e486b1a3d641828c35b905b87e7660",
     "providerId": null,
-    "phoneVerified": false,
-    "askTexts": true,
+    "phoneVerified": true,
+    "next": "setup",
     "needsRatingOrTier": true,
     "canSkipLevel": true,
-    "phoneText": null
+    "phoneText": "(415) 555-0108"
   }
 }

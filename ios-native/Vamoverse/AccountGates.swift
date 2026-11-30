@@ -1,98 +1,6 @@
 import SwiftUI
 import VamoKit
 
-struct PhoneVerifyForm: View {
-    var initialPhone = ""
-    let send: @MainActor (String) async throws(APIError) -> PhoneCodeSent
-    let verify: @MainActor (_ phone: String, _ code: String) async throws(APIError) -> Void
-
-    @State private var phone = ""
-    @State private var sent: PhoneCodeSent?
-    @State private var code = ""
-    @State private var error: String?
-    @State private var busy = false
-
-    var body: some View {
-        Group {
-            if let sent {
-                codeStep(sent)
-            } else {
-                numberStep
-            }
-            if let error {
-                Text(error).font(.subheadline).foregroundStyle(.red).accessibilityIdentifier("phone.error")
-            }
-        }
-        .onAppear { if phone.isEmpty { phone = initialPhone } }
-    }
-
-    private var numberStep: some View {
-        Group {
-            FormField(Labels.shared.phoneVerify("phoneLabel"), text: $phone, prompt: "(415) 555-0100", keyboard: .phonePad, contentType: .telephoneNumber, identifier: "phone.number")
-            Button(busy ? "Sending…" : Labels.shared.phoneVerify("sendCode")) { Task { await sendCode() } }
-                .buttonStyle(.borderedProminent)
-                .disabled(busy || phone.trimmingCharacters(in: .whitespaces).isEmpty)
-                .accessibilityIdentifier("phone.send")
-        }
-    }
-
-    private func codeStep(_ sent: PhoneCodeSent) -> some View {
-        Group {
-            Text(Labels.shared.phoneVerify("codeSentTo", ["phone": sent.phoneText ?? sent.phone])).font(.subheadline)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(Labels.shared.phoneVerify("codeLabel")).font(.subheadline).foregroundStyle(.secondary)
-                KeypadField(label: Labels.shared.phoneVerify("codeLabel"), placeholder: "123456", text: $code, alignment: .natural,
-                            keyboard: .numberPad, contentType: .oneTimeCode, focusOnAppear: true)
-                    .accessibilityIdentifier("phone.code")
-            }
-                .onChange(of: code) { _, value in
-                    if value.count == 6, value.allSatisfy(\.isNumber), !busy { Task { await confirm() } }
-                }
-            Button(busy ? "Checking…" : Labels.shared.phoneVerify("confirm")) { Task { await confirm() } }
-                .buttonStyle(.borderedProminent)
-                .disabled(busy || code.isEmpty)
-                .accessibilityIdentifier("phone.verify")
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                let wait = Int(sent.resendAt.timeIntervalSince(context.date).rounded(.up))
-                HStack {
-                    Button(wait > 0 ? Labels.shared.phoneVerify("resendIn", ["seconds": "\(wait)"]) : Labels.shared.phoneVerify("resend")) { Task { await sendCode() } }
-                        .disabled(busy || wait > 0)
-                    Spacer()
-                    Button(Labels.shared.phoneVerify("changeNumber")) { self.sent = nil; code = ""; error = nil }.disabled(busy)
-                }
-                .buttonStyle(.borderless)
-                .font(.subheadline)
-            }
-        }
-    }
-
-    private func sendCode() async {
-        busy = true
-        error = nil
-        defer { busy = false }
-        do throws(APIError) {
-            sent = try await send(sent?.phone ?? phone)
-            code = ""
-        } catch {
-            self.error = error.message
-        }
-    }
-
-    private func confirm() async {
-        guard let sent else { return }
-        busy = true
-        error = nil
-        defer { busy = false }
-        do throws(APIError) {
-            try await verify(sent.phone, code)
-        } catch {
-            self.error = error.message
-            code = ""
-            if ["code_expired", "too_many_attempts", "no_code"].contains(error.reason ?? "") { self.sent = nil }
-        }
-    }
-}
-
 struct LevelDraft: Equatable {
     var utrSingles = ""
     var utrDoubles = ""
@@ -137,13 +45,16 @@ struct LevelDraft: Equatable {
 struct LevelFields: View {
     @Binding var draft: LevelDraft
     let tiers: [TierOptions.Option]
+    var idPrefix = ""
 
     var body: some View {
         Group {
-            row("UTR singles (optional)", prompt: "", $draft.utrSingles, id: "level.utrSingles")
-            row("UTR doubles (optional)", prompt: "", $draft.utrDoubles, id: "level.utrDoubles")
-            row("NTRP (optional)", prompt: "e.g. 3.5", $draft.ntrp, id: "level.ntrp")
-            row("WTN (optional)", prompt: "", $draft.wtn, id: "level.wtn")
+            Text(Labels.shared.onboardingCopy("ratingIntro", fallback: "Add at least one rating. No rating yet? Pick a level.")).font(.subheadline)
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier(idPrefix + "level.intro")
+            row("NTRP", prompt: "e.g. 3.5", $draft.ntrp, id: idPrefix + "level.ntrp")
+            row("UTR singles", prompt: "", $draft.utrSingles, id: idPrefix + "level.utrSingles")
+            row("UTR doubles", prompt: "", $draft.utrDoubles, id: idPrefix + "level.utrDoubles")
+            row("WTN", prompt: "", $draft.wtn, id: idPrefix + "level.wtn")
             FormField("UTR profile number (optional)", text: $draft.utrProfileId, keyboard: .numberPad,
                       hint: "The number at the end of the UTR profile link. Shown as “UTR profile linked”.")
             if !draft.hasRating {
@@ -151,7 +62,7 @@ struct LevelFields: View {
                     Text("Choose a level").tag(String?.none)
                     ForEach(tiers) { Text($0.label).tag(Optional($0.value)) }
                 }
-                .accessibilityIdentifier("level.tier")
+                .accessibilityIdentifier(idPrefix + "level.tier")
             }
             if !draft.invalidFields.isEmpty {
                 Text("Enter a number for \(draft.invalidFields.joined(separator: ", ")).").font(.caption).foregroundStyle(.red)
@@ -161,61 +72,6 @@ struct LevelFields: View {
 
     private func row(_ label: String, prompt: String, _ text: Binding<String>, id: String) -> some View {
         FormField(label, text: text, prompt: prompt, keyboard: .decimalPad, identifier: id)
-    }
-}
-
-struct PhoneGateScreen: View {
-    let account: Account
-    @Environment(SessionStore.self) private var session
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    PhoneVerifyForm(initialPhone: account.phone ?? "") { phone throws(APIError) in
-                        try await session.api.run(.accountSendPhoneCode, SendPhoneCodeInput(phone: phone))
-                    } verify: { phone, code throws(APIError) in
-                        _ = try await session.api.run(.accountVerifyPhone, VerifyPhoneInput(phone: phone, code: code))
-                        await session.reload()
-                    }
-                } footer: {
-                    Text(Labels.shared.phoneVerify("why"))
-                }
-                Section { Button("Sign out", role: .destructive) { session.signOut() } }
-            }
-            .navigationTitle(Labels.shared.phoneVerify("title"))
-        }
-    }
-}
-
-struct TextsQuestionScreen: View {
-    @Environment(SessionStore.self) private var session
-    @Environment(Toasts.self) private var toasts
-    @State private var saving = false
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Text(Labels.shared.phoneVerify("textsQuestion")).font(.headline)
-                    Text("\(Labels.shared.phoneVerify("textsWhy")) \(Labels.shared.phoneVerify("textsLater"))")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    Button(Labels.shared.phoneVerify("textsYes")) { Task { await answer(true) } }.buttonStyle(.borderedProminent).disabled(saving)
-                        .accessibilityIdentifier("texts.yes")
-                    Button(Labels.shared.phoneVerify("textsNo")) { Task { await answer(false) } }.disabled(saving)
-                        .accessibilityIdentifier("texts.no")
-                }
-            }
-            .navigationTitle(Labels.shared.phoneVerify("textsTitle"))
-        }
-    }
-
-    private func answer(_ yes: Bool) async {
-        saving = true
-        defer { saving = false }
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.accountSetTexts, SetTextsInput(notifySms: yes)) }) != nil {
-            await session.reload()
-        }
     }
 }
 
@@ -252,7 +108,7 @@ struct LevelGateScreen: View {
                             Text("You can still book for your juniors and coach. Add your level before booking for yourself.")
                         }
                     }
-                    Section { Button("Sign out", role: .destructive) { session.signOut() } }
+                    Section { DifferentNumberButton() }.listRowBackground(Color.clear)
                 }
             }
             .navigationTitle(Labels.shared.levelGate("title"))

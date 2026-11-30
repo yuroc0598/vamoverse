@@ -4,11 +4,12 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useCommand } from '@/lib/client/api'
-import { PAY_COPY, PAY_METHOD_LABELS, PAYMENT_REMINDER_COPY } from '@/lib/format'
+import { MARK_PAID_COPY, PAY_COPY, PAY_METHOD_LABELS, PAYMENT_REMINDER_COPY } from '@/lib/format'
 
 import type { PaidFix } from '@/server/modules/payments/paid-fix'
 
 type Target = { bookingId: string } | { registrationId: string }
+type PaidTarget = Target | { orderId: string }
 
 export function RemindButton({ target, canRemind, remindedText }: { target: Target; canRemind: boolean; remindedText: string | null }) {
   const router = useRouter()
@@ -21,15 +22,16 @@ export function RemindButton({ target, canRemind, remindedText }: { target: Targ
   )
 }
 
-export function NotReceivedButton({ target, playerName }: { target: Target; playerName: string }) {
+export function NotReceivedButton({ target, playerName }: { target: PaidTarget; playerName: string }) {
   const router = useRouter()
   const booking = useCommand('bookings.notReceived')
   const event = useCommand('events.notReceived')
-  const pending = booking.pending || event.pending
+  const order = useCommand('orders.notReceived')
+  const pending = booking.pending || event.pending || order.pending
   return (
     <Button size="sm" variant="outline" disabled={pending} onClick={async () => {
       if (!window.confirm(PAY_COPY.notReceivedConfirm.replace('{player}', playerName))) return
-      const done = 'bookingId' in target ? await booking.run(target) : await event.run(target)
+      const done = 'orderId' in target ? await order.run(target) : 'bookingId' in target ? await booking.run(target) : await event.run(target)
       if (!done) return
       toast.success(PAY_COPY.notReceivedDone.replace('{player}', playerName))
       router.refresh()
@@ -52,20 +54,25 @@ export function RefundSentButton({ target, confirm }: { target: Target; confirm:
 
 type Way = 'cash' | 'venmo' | 'zelle'
 
-export function MarkPaidButton({ target, confirm, onDone, methods = ['cash', 'venmo', 'zelle'], preferred = null }: { target: Target; confirm: string; onDone?: () => void; methods?: Way[]; preferred?: Way | null }) {
+export function MarkPaidButton({ target, confirm, onDone, methods = ['cash', 'venmo', 'zelle'], preferred = null }: { target: PaidTarget; confirm: string; onDone?: () => void; methods?: Way[]; preferred?: Way | null }) {
   const router = useRouter()
+  const order = useCommand('orders.markPaid')
   const booking = useCommand('bookings.markPaid')
   const event = useCommand('events.markPaid')
   const undoBooking = useCommand('bookings.unmarkPaid')
   const undoEvent = useCommand('events.unmarkPaid')
   const [asking, setAsking] = useState(false)
-  const pending = booking.pending || event.pending
+  const pending = booking.pending || event.pending || order.pending
   if (!asking) return <Button size="sm" variant="outline" onClick={() => setAsking(true)}>{PAY_COPY.markPaidButton}</Button>
   return (
     <span className="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 p-2 text-sm">
       <span className="w-full">{confirm}</span>
       {(preferred ? [preferred, ...methods.filter((m) => m !== preferred)] : methods).map((method) => (
         <Button key={method} size="sm" variant={method === preferred ? 'default' : 'outline'} disabled={pending} onClick={async () => {
+          if ('orderId' in target) {
+            if (await order.run({ ...target, method })) { setAsking(false); toast.success(MARK_PAID_COPY.done); if (onDone) onDone(); else router.refresh() }
+            return
+          }
           const done = 'bookingId' in target ? await booking.run({ ...target, method }) : await event.run({ ...target, method })
           if (!done) return
           setAsking(false)

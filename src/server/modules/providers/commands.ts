@@ -1,4 +1,5 @@
 import { coachTodo } from './todo'
+import { coachSetup, dismissCoachSetup } from './setup'
 import { INVITE_COPY, windowText } from '@/lib/format'
 import { z } from 'zod'
 import { command } from '../../commands/define'
@@ -27,6 +28,25 @@ export const providerCommands = {
     mutates: false,
     input: z.object({}),
     run: ({ actor, db }) => coachTodo(db, actor.providerId),
+  }),
+
+  'coach.setup': command({
+    summary: 'The new-coach checklist: how you get paid (card, Venmo, Zelle, cash), your first lesson time, and sharing your link. Null once you have a booking or closed it.',
+    access: 'provider',
+    mutates: false,
+    input: z.object({}),
+    run: ({ actor, db }) => coachSetup(db, actor.providerId),
+  }),
+
+  'coach.dismissSetup': command({
+    summary: 'Close the new-coach checklist for good.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({}),
+    run: async ({ actor, db }) => {
+      await dismissCoachSetup(db, actor.providerId)
+      return { ok: true }
+    },
   }),
 
   'provider.settings': command({

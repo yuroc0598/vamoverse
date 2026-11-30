@@ -40,7 +40,7 @@ struct FindScreen: View {
                 }
                 if !sessions.isEmpty {
                     Section("Open group lessons this week and next") {
-                        ForEach(sessions) { s in NavigationLink(value: AppLink.session(id: s.id)) { SessionRow(session: s) } }
+                        ForEach(sessions) { s in NavigationLink(value: AppLink.session(id: s.id)) { SessionRow(session: s) }.accessibilityIdentifier("session.row.\(s.id)") }
                     }
                 }
             } else {

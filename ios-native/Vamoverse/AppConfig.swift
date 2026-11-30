@@ -80,4 +80,21 @@ enum AppConfig {
         nil
         #endif
     }
+
+    static var devTokenSeconds: Int? {
+        #if DEBUG
+        let seconds = UserDefaults.standard.integer(forKey: "VamoTokenTTL")
+        return seconds > 0 ? seconds : nil
+        #else
+        nil
+        #endif
+    }
+
+    static var seedTokenOnLaunch: String? {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "VamoSeedToken").flatMap { $0.isEmpty ? nil : $0 }
+        #else
+        nil
+        #endif
+    }
 }

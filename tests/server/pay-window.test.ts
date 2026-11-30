@@ -10,7 +10,7 @@ beforeEach(resetDb)
 
 async function family(coach: ProviderActor) {
   const dave = await makeUser('Dave Kim')
-  const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, signatureName: 'Dave Kim', consent: true, level: { tier: 'green_ball' } }))!
+  const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
   await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
   return { dave, leo }
 }
@@ -22,7 +22,7 @@ async function cardSeries() {
   const { dave, leo } = await family(coach)
   const created = await as(coach)('offerings.create', {
     kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card'], cardTiming: 'at_booking', startDate: daysFromToday(2), startTime: '19:00', durationMinutes: 60,
-    repeatWeekdays: [weekdayOf(daysFromToday(2))], playerId: leo.id,
+    repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: leo.id,
   } as never)
   const accepted = await as(dave)('bookings.acceptInvite', { bookingId: created.booking!.id, allInSeries: true, method: 'card' })
   await payCheckout(accepted.checkoutUrl!)
@@ -44,7 +44,7 @@ describe('a coach series that lands on a camp they host', () => {
     const { leo } = await family(coach)
     const input = {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(2), startTime: '10:00', durationMinutes: 60,
-      repeatWeekdays: [weekdayOf(start)], endDate: daysFromToday(16), playerId: leo.id,
+      repeatWeekdays: [weekdayOf(start)], holidays: 'keep', endDate: daysFromToday(16), playerId: leo.id,
     }
     const error = await as(coach)('offerings.create', input as never).catch((e) => e)
     expect(error.details).toMatchObject({ reason: 'overlap_event', choices: { cancel: 'Pick another time' } })

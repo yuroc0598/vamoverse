@@ -121,7 +121,7 @@ describe('adding a student to every week', () => {
     const start = daysFromToday(3)
     const { offering } = await makeSeries(coach, { title: 'Clinic', capacity: 6, methods: ['cash'], priceCents: 3000, startDate: start, startTime: '17:00', repeatWeekdays: [weekdayOf(start)], endDate: daysFromToday(30) })
     const dave = await makeUser('Dave Kim')
-    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, signatureName: 'Dave Kim', consent: true, level: { tier: 'green_ball' } }))!
+    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
     await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
     const [first] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 1`, [offering.id])
     const result = await as(coach)('bookings.addPlayer', { sessionId: first.id, playerId: leo.id, allFuture: true })
@@ -156,7 +156,7 @@ describe('series page gaps and stopped series', () => {
     await as(coach)('events.publish', { eventId: camp.event.id })
     const created = await as(coach)('offerings.create', {
       kind: 'group', title: 'Clinic', capacity: 6, priceCents: 3000, methods: ['cash'], startDate: daysFromToday(2), startTime: '10:00', durationMinutes: 60,
-      repeatWeekdays: [weekdayOf(start)], endDate: daysFromToday(20), skipEventDays: true,
+      repeatWeekdays: [weekdayOf(start)], holidays: 'keep', endDate: daysFromToday(20), skipEventDays: true,
     } as never)
     const view = await as(coach)('offerings.get', { offeringId: created.offering.id })
     const gap = view.gaps.find((g) => g.date === start)!
@@ -179,12 +179,12 @@ describe('series page gaps and stopped series', () => {
     const coach = await makeProvider('Alex Rivera')
     await verifySafety(coach)
     const dave = await makeUser('Dave Kim')
-    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, signatureName: 'Dave Kim', consent: true, level: { tier: 'green_ball' } }))!
+    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
     await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
     const start = daysFromToday(3)
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: start, startTime: '17:00', durationMinutes: 60,
-      repeatWeekdays: [weekdayOf(start)], endDate: daysFromToday(30), playerId: leo.id,
+      repeatWeekdays: [weekdayOf(start)], holidays: 'keep', endDate: daysFromToday(30), playerId: leo.id,
     } as never)
     const [, second] = await db.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.offering_id = $1 ORDER BY s.starts_at`, [created.offering.id])
     await as(dave)('bookings.declineInvite', { bookingId: second.id })

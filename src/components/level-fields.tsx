@@ -23,11 +23,11 @@ export function LevelFields({ value, onChange, junior }: { value: LevelForm; onC
   const tiers = TIERS.filter((t) => junior || !JUNIOR_TIERS.includes(t))
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <TextField label="NTRP (optional)" inputMode="decimal" placeholder="e.g. 3.5" value={value.ntrp} onChange={set('ntrp')} />
-      <TextField label="UTR singles (optional)" inputMode="decimal" value={value.utrSingles} onChange={set('utrSingles')} />
-      <TextField label="UTR doubles (optional)" inputMode="decimal" value={value.utrDoubles} onChange={set('utrDoubles')} />
-      <TextField label="WTN (optional)" inputMode="decimal" value={value.wtn} onChange={set('wtn')} />
-      <TextField label="UTR profile number (optional)" hint="The number at the end of the UTR profile link. Shown as “UTR profile linked”."
+      <TextField label="NTRP" inputMode="decimal" placeholder="e.g. 3.5" value={value.ntrp} onChange={set('ntrp')} />
+      <TextField label="UTR singles" inputMode="decimal" value={value.utrSingles} onChange={set('utrSingles')} />
+      <TextField label="UTR doubles" inputMode="decimal" value={value.utrDoubles} onChange={set('utrDoubles')} />
+      <TextField label="WTN" inputMode="decimal" value={value.wtn} onChange={set('wtn')} />
+      <TextField label="UTR profile number" hint="The number at the end of the UTR profile link. Shown as “UTR profile linked”."
         inputMode="numeric" value={value.utrProfileId} onChange={set('utrProfileId')} />
       {!hasRating(value) && (
         <SelectField label="No rating? Pick a level" value={value.tier} onChange={set('tier')}

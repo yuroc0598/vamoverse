@@ -23,8 +23,8 @@ describe('delivery', () => {
     const sms = vi.spyOn(channels, 'sendSms').mockResolvedValue(true)
     const created = await ensureActor(db, { id: 'usr_maya', email: 'maya@example.com', name: 'Maya' })
     await db.query(`UPDATE players SET ntrp = 3.5 WHERE user_id = $1`, [created.userId])
+    await db.query(`UPDATE users SET onboarded_at = now() WHERE id = $1`, [created.userId])
     const maya = await verifyMobile(created, '+14155550100')
-    await as(maya)('account.setTexts', { notifySms: true })
     await enqueue(db, { userId: maya.userId, kind: 'booking.confirmed', title: 'Booked', body: 'Tue 6pm' })
     await enqueue(db, { userId: maya.userId, kind: 'session.cancelled', title: 'Cancelled', body: 'Rain', link: '/b/x' })
     expect(await deliverPending(db)).toBe(2)
@@ -42,12 +42,13 @@ describe('delivery', () => {
     expect(await deliverPending(db)).toBe(0)
   })
 
-  it('never texts a number that isn’t verified, or someone who didn’t opt in', async () => {
+  it('never texts a number that isn’t verified, or someone who turned texts off', async () => {
     vi.spyOn(channels, 'sendEmail').mockResolvedValue()
     const sms = vi.spyOn(channels, 'sendSms').mockResolvedValue(true)
     const typed = await ensureActor(db, { id: 'usr_typed', email: 'typed@example.com', phone: '+14155550111', name: 'Typed' })
     await db.query(`UPDATE users SET notify_sms = true WHERE id = $1`, [typed.userId])
     const quiet = await makeUser('Quiet')
+    await db.query(`UPDATE users SET notify_sms = false WHERE id = $1`, [quiet.userId])
     for (const u of [typed, quiet]) await enqueue(db, { userId: u.userId, kind: 'session.cancelled', title: 'Cancelled', body: 'Rain' })
     await deliverPending(db)
     expect(sms).not.toHaveBeenCalled()

@@ -1,16 +1,16 @@
 {
   "data": {
-    "userId": "usr_ae1c3a8ce1ae40ca94d9237423540117",
+    "userId": "usr_3fd0646fe790415dac34e0b1d154cb36",
     "email": "alex@demo.vamoverse.app",
     "phone": "+14155550101",
     "displayName": "Alex Rivera",
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_00f9c4dedc7343d8a11330307790616f",
-    "providerId": "pro_de7f81c41cd24006b679019a3796d3dd",
+    "playerId": "ply_d08cbec3ea834ff9a42b840917199ca6",
+    "providerId": "pro_16112216b24d45e89a9605c10c7fbfde",
     "phoneVerified": true,
-    "askTexts": false,
+    "next": "done",
     "needsRatingOrTier": false,
     "canSkipLevel": true,
     "phoneText": "(415) 555-0101"

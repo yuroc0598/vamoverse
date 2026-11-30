@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { db } from '../db'
+import { ERROR_REASONS } from '@/lib/format'
 import { fail } from '../errors'
 import type { Actor } from '../modules/users/accounts'
 import type { CommandDef } from './define'
@@ -7,6 +8,9 @@ import { commands, type CommandInput, type CommandName, type CommandOutput } fro
 
 export interface RunContext {
   actor: Actor | null
+  token?: string | null
+  client?: 'app' | 'web'
+  userAgent?: string | null
   ip: string | null
   requestId: string
 }
@@ -20,6 +24,7 @@ const LEVEL_REQUIRED = 'Add your rating or level to continue.'
 
 function gate(def: CommandDef, actor: Actor): void {
   if (!actor.phoneVerified && def.verifiedPhone !== 'exempt') throw fail.forbidden(PHONE_NOT_VERIFIED, { reason: 'phone_not_verified' })
+  if (actor.next !== 'done' && def.verifiedPhone !== 'exempt' && def.levelGate !== 'exempt') throw fail.forbidden(ERROR_REASONS.setup_required, { reason: 'setup_required' })
   if (actor.needsRatingOrTier && def.verifiedPhone !== 'exempt' && def.levelGate !== 'exempt') throw fail.forbidden(LEVEL_REQUIRED, { reason: 'level_required' })
 }
 
@@ -50,7 +55,7 @@ export async function runCommand(name: string, input: unknown, context: RunConte
     const issue = parsed.error.issues[0]
     const params = issue.code === 'custom' ? (issue.params as { reason?: string } | undefined) : undefined
     if (params?.reason) throw fail.badRequest(issue.message, { ...params, reason: params.reason, field: issue.path.join('.') })
-    throw fail.badRequest(describeIssue(parsed.error), z.flattenError(parsed.error))
+    throw fail.badRequest(describeIssue(parsed.error), { ...z.flattenError(parsed.error), field: issue.path.join('.') })
   }
   return def.run({ ...context, db } as never, parsed.data)
 }

@@ -40,7 +40,11 @@ struct RootView: View {
             case .loading:
                 ProgressView().controlSize(.large)
             case .signedOut:
-                SignInView()
+                if let link = navigator.pending, link.isVisitorPage, !session.wantsPhoneStep {
+                    VisitorShell(link: link).id(link)
+                } else {
+                    SignInView()
+                }
             case .unavailable(let error):
                 ContentUnavailableView {
                     if error.code == "network" {
@@ -52,13 +56,15 @@ struct RootView: View {
                     Text(error.message)
                 } actions: {
                     Button("Try again") { Task { await session.start() } }.buttonStyle(.borderedProminent)
+                    if session.hasCredentials {
+                        Button(Labels.shared.authCopy("signInAgain", fallback: "Sign in again")) { session.signOut() }
+                            .accessibilityIdentifier("unavailable.signIn")
+                    }
                 }
-            case .signedIn(let account) where account.mustVerifyPhone:
-                PhoneGateScreen(account: account)
-            case .signedIn(let account) where !account.onboarded:
+            case .signedIn(let account) where account.next == "setPassword" || session.choosingPassword:
+                SetPasswordScreen(account: account)
+            case .signedIn(let account) where !account.onboarded || account.next == "setup":
                 OnboardingScreen(account: account)
-            case .signedIn(let account) where account.askTexts == true:
-                TextsQuestionScreen()
             case .signedIn(let account) where account.mustSetLevel:
                 LevelGateScreen(account: account)
             case .signedIn(let account):
@@ -74,17 +80,21 @@ struct RootView: View {
             if phase == .active, session.account != nil { Task { await session.reload() } }
         }
         .onOpenURL(perform: open)
+        .onChange(of: session.account?.userId) { _, id in
+            if id != nil, let link = navigator.resume?.link { navigator.pending = link }
+        }
+        .onChange(of: session.setupRequired) { _, _ in
+            let here = navigator.currentLink
+            Task {
+                await session.reload()
+                guard let account = session.account, account.next != "done" else { return }
+                if navigator.resume == nil, let here { navigator.resume = Resume(link: here) }
+                navigator.pending = navigator.resume?.link
+            }
+        }
     }
 
     private func open(_ url: URL) {
-        if url.scheme == "vamoverse", url.host == "login-callback" {
-            guard case .supabase(let supabase) = session.mode else { return }
-            Task {
-                do { try await supabase.handleCallback(url); await session.reload() }
-                catch { toasts.error(APIError(code: "unauthorized", message: SupabaseSignIn.message(error), status: 401)) }
-            }
-            return
-        }
         let link = AppLink.parse(url.absoluteString)
         navigator.pending = link
     }

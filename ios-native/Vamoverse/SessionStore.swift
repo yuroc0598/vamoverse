@@ -12,35 +12,38 @@ final class SessionStore {
         case unavailable(APIError)
     }
 
-    enum Mode {
-        case dev(TokenStore)
-        case supabase(SupabaseSignIn)
-        case unconfigured
-    }
-
     private(set) var phase: Phase = .loading
     private(set) var signedOutNotice: String?
+    private(set) var choosingPassword = false
     private(set) var unread = 0
     private(set) var dataVersion = 0
 
     func dataChanged() { dataVersion += 1 }
     private(set) var assistantEnabled = false
     let api: APIClient
-    let mode: Mode
+    private let tokens: TokenStore
 
     init(baseURL: URL = AppConfig.baseURL) {
-        if AppConfig.usesDevSignIn {
-            let tokens = TokenStore(server: baseURL)
-            if AppConfig.resetSessionOnLaunch { tokens.clear() }
-            mode = .dev(tokens)
-            api = APIClient(baseURL: baseURL) { tokens.read() }
-        } else if let supabase = SupabaseSignIn() {
-            mode = .supabase(supabase)
-            api = APIClient(baseURL: baseURL, token: { await supabase.accessToken() }, refresh: { await supabase.refreshedToken() })
-        } else {
-            mode = .unconfigured
-            api = APIClient(baseURL: baseURL) { nil }
+        let tokens = TokenStore(server: baseURL)
+        if AppConfig.resetSessionOnLaunch { tokens.clear() }
+        if let junk = AppConfig.seedTokenOnLaunch { tokens.save(junk) }
+        if !UserDefaults.standard.bool(forKey: Self.launchedKey) {
+            tokens.clear()
+            UserDefaults.standard.set(true, forKey: Self.launchedKey)
         }
+        self.tokens = tokens
+        let refresher = TokenRefresher(tokens: tokens, baseURL: baseURL)
+        let relay = RefusalRelay()
+        api = APIClient(baseURL: baseURL, token: { await refresher.current() }, refresh: { () async throws(APIError) in try await refresher.refresh() },
+                        refused: { await relay.refused($0) })
+        relay.store = self
+    }
+
+    private(set) var setupRequired = 0
+
+    fileprivate func refused(_ error: APIError) {
+        guard error.reason == "setup_required", let account, (account.next ?? "done") == "done", account.onboarded, !choosingPassword else { return }
+        setupRequired += 1
     }
 
     var account: Account? {
@@ -48,13 +51,9 @@ final class SessionStore {
         return nil
     }
 
-    private var hasCredentials: Bool {
-        switch mode {
-        case .dev(let tokens): tokens.read() != nil
-        case .supabase(let supabase): supabase.hasSession
-        case .unconfigured: false
-        }
-    }
+    private static let launchedKey = "VamoHasLaunched"
+
+    var hasCredentials: Bool { tokens.read() != nil }
 
     func start() async {
         if let email = AppConfig.signInAsOnLaunch, account?.email != email {
@@ -74,10 +73,17 @@ final class SessionStore {
                 signOut()
             }
         } catch {
-            if error.reason == "identity_conflict" { signOut(notice: error.message); return }
+            if error.reason == "identity_conflict" || error.isUnauthorized { signOut(notice: error.message); return }
             if case .signedIn = phase { return }
             phase = .unavailable(error)
         }
+    }
+
+    private(set) var wantsPhoneStep = false
+
+    func useDifferentNumber() {
+        signOut()
+        wantsPhoneStep = true
     }
 
     func signOut(notice: String) {
@@ -85,10 +91,19 @@ final class SessionStore {
         signedOutNotice = notice
     }
 
+    func signedIn(_ result: AuthSignedIn) async {
+        tokens.save(result.session)
+        signedOutNotice = nil
+        wantsPhoneStep = false
+        choosingPassword = result.next == "setPassword"
+        await reload()
+    }
+
     func devSignIn(email: String) async throws(APIError) {
-        guard case .dev(let tokens) = mode else { throw APIError(code: "forbidden", message: "Development sign-in is off in this build.", status: 403) }
-        let token = try await api.devSignIn(email: email.trimmingCharacters(in: .whitespaces), verify: AppConfig.devAutoVerify, devKey: AppConfig.devKey)
-        tokens.save(token)
+        guard AppConfig.usesDevSignIn else { throw APIError(code: "forbidden", message: "Development sign-in is off in this build.", status: 403) }
+        let signedIn = try await api.devSignIn(email: email.trimmingCharacters(in: .whitespaces), verify: AppConfig.devAutoVerify, devKey: AppConfig.devKey,
+                                               ttlSeconds: AppConfig.devTokenSeconds)
+        tokens.save(signedIn)
         guard let account = try await api.run(.accountMe) else {
             tokens.clear()
             throw APIError(code: "unauthorized", message: "Please sign in.", status: 401)
@@ -99,6 +114,7 @@ final class SessionStore {
 
     private func afterSignIn() async {
         signedOutNotice = nil
+        guard let account, (account.next ?? "done") == "done", account.onboarded, !choosingPassword else { return }
         await refreshUnread()
         assistantEnabled = (try? await api.run(.assistantHistory))?.enabled ?? false
         await registerPendingDevice()
@@ -123,27 +139,91 @@ final class SessionStore {
     }
 
     func signOut() {
-        if let device = UserDefaults.standard.string(forKey: Self.deviceTokenKey), account != nil {
-            let bearer: @Sendable () async -> String?
-            switch mode {
-            case .dev(let tokens): let token = tokens.read(); bearer = { token }
-            case .supabase(let supabase): bearer = { await supabase.accessToken() }
-            case .unconfigured: bearer = { nil }
+        if let token = tokens.read() {
+            let device = account != nil ? UserDefaults.standard.string(forKey: Self.deviceTokenKey) : nil
+            let refreshToken = tokens.readRefreshToken()
+            let expiresAt = tokens.readExpiresAt()
+            let baseURL = api.baseURL
+            Task {
+                var bearer = token
+                if let refreshToken, let expiresAt, expiresAt.timeIntervalSinceNow < 60,
+                   let fresh = try? await APIClient(baseURL: baseURL, token: { nil }).run(.authRefresh, AuthRefreshInput(refreshToken: refreshToken)) {
+                    bearer = fresh.session.token
+                }
+                let client = APIClient(baseURL: baseURL, token: { [bearer] in bearer })
+                if let device { _ = try? await client.run(.devicesUnregister, DeviceTokenInput(token: device)) }
+                _ = try? await client.run(.authSignOut, AuthSignOutInput(token: bearer))
             }
-            let unregister = APIClient(baseURL: api.baseURL, token: bearer)
-            let done: Task<Void, Never> = Task { _ = try? await unregister.run(.devicesUnregister, DeviceTokenInput(token: device)) }
-            if case .supabase(let supabase) = mode { Task { await done.value; await supabase.signOut() } }
-        } else if case .supabase(let supabase) = mode {
-            Task { await supabase.signOut() }
         }
-        if case .dev(let tokens) = mode { tokens.clear() }
+        tokens.clear()
+        choosingPassword = false
         unread = 0
         assistantEnabled = false
         phase = .signedOut
         Task { try? await UNUserNotificationCenter.current().setBadgeCount(0) }
     }
 
+    func passwordSaved() async {
+        choosingPassword = false
+        await reload()
+    }
+
     func handle(_ error: APIError) {
         if error.isUnauthorized, account != nil { signOut() }
+    }
+}
+
+@MainActor
+private final class RefusalRelay {
+    weak var store: SessionStore?
+    func refused(_ error: APIError) { store?.refused(error) }
+}
+
+actor TokenRefresher {
+    private let tokens: TokenStore
+    private let baseURL: URL
+    private var running: Task<Result<String?, APIError>, Never>?
+
+    init(tokens: TokenStore, baseURL: URL) {
+        self.tokens = tokens
+        self.baseURL = baseURL
+    }
+
+    func current() async -> String? {
+        guard let token = tokens.read() else { return nil }
+        guard let expiresAt = tokens.readExpiresAt(), expiresAt.timeIntervalSinceNow < 60 else { return token }
+        do throws(APIError) {
+            return try await refresh()
+        } catch {
+            return token
+        }
+    }
+
+    func refresh() async throws(APIError) -> String? {
+        let task: Task<Result<String?, APIError>, Never>
+        if let running {
+            task = running
+        } else {
+            let tokens = tokens
+            let baseURL = baseURL
+            task = Task {
+                guard let refreshToken = tokens.readRefreshToken() else { return .success(nil) }
+                let client = APIClient(baseURL: baseURL, token: { nil })
+                do throws(APIError) {
+                    let result = try await client.run(.authRefresh, AuthRefreshInput(refreshToken: refreshToken))
+                    tokens.save(result.session)
+                    return .success(result.session.token)
+                } catch where error.isUnauthorized {
+                    tokens.clear()
+                    return .success(nil)
+                } catch {
+                    return .failure(error)
+                }
+            }
+            running = task
+        }
+        let result = await task.value
+        running = nil
+        return try result.get()
     }
 }

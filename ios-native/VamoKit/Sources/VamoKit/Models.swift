@@ -14,7 +14,7 @@ public struct Account: Codable, Sendable, Equatable {
     public let phoneVerified: Bool?
     public let needsRatingOrTier: Bool?
     public let canSkipLevel: Bool?
-    public let askTexts: Bool?
+    public let next: String?
 
     public var mustVerifyPhone: Bool { phoneVerified == false }
     public var mustSetLevel: Bool { needsRatingOrTier == true }

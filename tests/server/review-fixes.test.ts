@@ -2,9 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { daysFromToday } from '@/lib/time'
 import { icsText } from '@/server/modules/notifications/ics'
-import { sendPhoneCode } from '@/server/modules/users/phone'
-import { ensureActor } from '@/server/modules/users/accounts'
-import { newId } from '@/server/ids'
+import { startSignIn } from '@/server/modules/users/auth'
 import { resetDb } from '../helpers/db'
 import { bookPayAfterPrivate, makeProvider, makeSeries, makeUser, startSession } from '../helpers/factories'
 import { as } from '../helpers/run'
@@ -66,16 +64,10 @@ describe('server review queue', () => {
   })
 
   it('R10: only US and Canada numbers, and at most 10 codes an hour from one address', async () => {
-    const fresh = (name: string) => ensureActor(db, { id: newId('usr'), email: `${name.toLowerCase()}@example.com`, name })
-    const first = await fresh('First')
-    await expect(as(first)('account.sendPhoneCode', { phone: '+44 7911 123456' })).rejects.toMatchObject({ details: { reason: 'phone_not_supported' } })
-    for (let i = 0; i < 10; i++) {
-      const user = await fresh(`U${i}`)
-      await sendPhoneCode(db, user, `(415) 555-01${String(i).padStart(2, '0')}`, '203.0.113.9')
-    }
-    const late = await fresh('Late')
-    await expect(sendPhoneCode(db, late, '(415) 555-0150', '203.0.113.9')).rejects.toMatchObject({ details: { reason: 'rate_limited' } })
-    await expect(sendPhoneCode(db, late, '(415) 555-0150', '198.51.100.7')).resolves.toMatchObject({ phone: '+14155550150' })
+    await expect(as(null)('auth.start', { phone: '+44 7911 123456' })).rejects.toMatchObject({ details: { reason: 'phone_not_supported' } })
+    for (let i = 0; i < 10; i++) await startSignIn(db, `(415) 555-01${String(i).padStart(2, '0')}`, '203.0.113.9')
+    await expect(startSignIn(db, '(415) 555-0150', '203.0.113.9')).rejects.toMatchObject({ details: { reason: 'rate_limited' } })
+    await expect(startSignIn(db, '(415) 555-0150', '198.51.100.7')).resolves.toMatchObject({ phone: '+14155550150', step: 'code' })
   })
 
   it('R11: calendar text has no carriage returns or control characters', () => {

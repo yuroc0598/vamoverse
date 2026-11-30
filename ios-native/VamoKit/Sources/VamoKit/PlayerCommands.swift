@@ -20,11 +20,12 @@ public struct BookingInput: Encodable, Sendable {
 
 public struct CreateBookingInput: Encodable, Sendable {
     public let sessionId: String
-    public let playerId: String?
+    public let playerIds: [String]
     public let useCredit: Bool
     public let method: PayMethod?
-    public init(sessionId: String, playerId: String?, useCredit: Bool, method: PayMethod? = nil) {
-        self.sessionId = sessionId; self.playerId = playerId; self.useCredit = useCredit; self.method = method
+    public let requestId: String
+    public init(sessionId: String, playerIds: [String], useCredit: Bool, method: PayMethod? = nil, requestId: String) {
+        self.sessionId = sessionId; self.playerIds = playerIds; self.useCredit = useCredit; self.method = method; self.requestId = requestId
     }
 }
 
@@ -97,12 +98,10 @@ public struct AddJuniorInput: Encodable, Sendable {
     public let displayName: String
     public let birthDate: String
     public let gender: String?
-    public let signatureName: String
-    public let consent: Bool
     public let level: LevelInput?
-    public init(displayName: String, birthDate: String, gender: String?, signatureName: String, consent: Bool, level: LevelInput? = nil) {
-        self.displayName = displayName; self.birthDate = birthDate; self.gender = gender; self.signatureName = signatureName; self.consent = consent
-        self.level = level
+    public let guardianConsent: Bool
+    public init(displayName: String, birthDate: String, gender: String?, level: LevelInput?, guardianConsent: Bool) {
+        self.displayName = displayName; self.birthDate = birthDate; self.gender = gender; self.level = level; self.guardianConsent = guardianConsent
     }
 }
 
@@ -143,20 +142,6 @@ public struct UpdatePlayerInput: Encodable, Sendable {
     }
 }
 
-public struct OnboardingInput: Encodable, Sendable {
-    public let displayName: String
-    public let adult: Bool
-    public let offersCoaching: Bool
-    public let offersHitting: Bool
-    public let notifySms: Bool?
-    public let playsTennis: Bool?
-    public let level: LevelInput?
-    public init(displayName: String, adult: Bool, offersCoaching: Bool, offersHitting: Bool, notifySms: Bool? = nil, playsTennis: Bool? = nil, level: LevelInput? = nil) {
-        self.displayName = displayName; self.adult = adult; self.offersCoaching = offersCoaching; self.offersHitting = offersHitting
-        self.notifySms = notifySms; self.playsTennis = playsTennis; self.level = level
-    }
-}
-
 extension Command where Input == SessionIdInput, Output == SessionPage { public static var sessionsView: Self { .init("sessions.view") } }
 extension Command where Input == CreateBookingInput, Output == BookingCreated { public static var bookingsCreate: Self { .init("bookings.create") } }
 extension Command where Input == BookingsMineInput, Output == [MyBooking] { public static var bookingsMine: Self { .init("bookings.mine") } }
@@ -184,4 +169,3 @@ extension Command where Input == NoInput, Output == [Player] { public static var
 extension Command where Input == AddJuniorInput, Output == Player { public static var familyAddJunior: Self { .init("family.addJunior") } }
 extension Command where Input == PlayerIdInput, Output == Ignored { public static var familyRemoveJunior: Self { .init("family.removeJunior") } }
 extension Command where Input == UpdatePlayerInput, Output == Player { public static var playersUpdate: Self { .init("players.update") } }
-extension Command where Input == OnboardingInput, Output == Account { public static var onboardingComplete: Self { .init("onboarding.complete") } }

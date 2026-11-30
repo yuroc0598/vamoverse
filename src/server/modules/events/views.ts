@@ -355,7 +355,7 @@ export interface RegistrationView {
 
 export const REGISTRATION_COLUMNS = `r.id, r.event_id AS "eventId", r.option_id AS "optionId", o.label AS "optionLabel", r.player_id AS "playerId",
   r.player_name AS "playerName", r.status, r.pay_method AS "payMethod", r.price_cents AS "priceCents",
-  CASE WHEN r.pay_method = 'card' THEN ${processingFeeSql('r.price_cents')} ELSE 0 END AS "processingFeeCents", r.payment_status AS "paymentStatus",
+  CASE WHEN r.pay_method = 'card' THEN COALESCE(r.fee_share_cents, ${processingFeeSql('r.price_cents')}) ELSE 0 END AS "processingFeeCents", r.payment_status AS "paymentStatus",
   r.hold_expires_at AS "holdExpiresAt", r.offer_expires_at AS "offerExpiresAt", r.waitlisted_at AS "waitlistedAt",
   w.version AS "waiverVersion", r.photo_consent AS "photoConsent", r.created_at AS "createdAt"`
 export const REGISTRATION_FROM = `FROM event_registrations r JOIN event_options o ON o.id = r.option_id LEFT JOIN event_waivers w ON w.id = r.waiver_id`

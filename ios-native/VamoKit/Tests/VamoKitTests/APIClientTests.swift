@@ -104,18 +104,18 @@ struct APIClientTests {
     }
 
     @Test func devSignInReturnsTheToken() async throws {
-        StubProtocol.reset { _ in (200, Data(#"{"data":{"ok":true,"token":"usr_1.123.sig"}}"#.utf8)) }
-        let token = try await client(token: "ignored").devSignIn(email: "maya@demo.vamoverse.app")
-        #expect(token == "usr_1.123.sig")
+        StubProtocol.reset { _ in (200, Data(#"{"data":{"ok":true,"token":"usr_1.123.sig","refreshToken":"usr_1.456.sig","expiresAt":"2026-12-30T09:53:44.514Z"}}"#.utf8)) }
+        let session = try await client(token: "ignored").devSignIn(email: "maya@demo.vamoverse.app")
+        #expect(session.token == "usr_1.123.sig" && session.refreshToken == "usr_1.456.sig" && session.expiresAt != nil)
         let request = try #require(StubProtocol.requests.first)
         #expect(request.url?.path() == "/api/auth/dev")
         #expect(request.value(forHTTPHeaderField: "Authorization") == nil)
         #expect(request.httpBody.map { String(decoding: $0, as: UTF8.self) } == #"{"email":"maya@demo.vamoverse.app"}"#)
 
-        _ = try await client(token: "ignored").devSignIn(email: "newbie@demo.vamoverse.app", verify: false)
+        _ = try await client(token: "ignored").devSignIn(email: "newbie@demo.vamoverse.app", verify: false, ttlSeconds: 70)
         let body = try #require(StubProtocol.requests.last?.httpBody)
         let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
-        #expect(json["verify"] as? Bool == false && json["email"] as? String == "newbie@demo.vamoverse.app")
+        #expect(json["verify"] as? Bool == false && json["email"] as? String == "newbie@demo.vamoverse.app" && json["ttlSeconds"] as? Int == 70)
     }
 }
 
@@ -126,16 +126,22 @@ struct TokenRefreshTests {
         var current: String?
         var refreshes = 0
         let next: String?
-        init(current: String?, next: String?) { self.current = current; self.next = next }
+        let failure: APIError?
+        init(current: String?, next: String?, failure: APIError? = nil) { self.current = current; self.next = next; self.failure = failure }
         func get() -> String? { current }
-        func refresh() -> String? { refreshes += 1; current = next; return next }
+        func refresh() throws(APIError) -> String? {
+            refreshes += 1
+            if let failure { throw failure }
+            current = next
+            return next
+        }
     }
 
     func client(_ tokens: Tokens, refreshing: Bool = true) -> APIClient {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [StubProtocol.self]
-        var refresh: (@Sendable () async -> String?)?
-        if refreshing { refresh = { await tokens.refresh() } }
+        var refresh: (@Sendable () async throws(APIError) -> String?)?
+        if refreshing { refresh = { () async throws(APIError) in try await tokens.refresh() } }
         return APIClient(baseURL: URL(string: "http://localhost:3100")!, session: APIClient.makeSession(configuration: configuration),
                          token: { await tokens.get() }, refresh: refresh)
     }
@@ -167,6 +173,13 @@ struct TokenRefreshTests {
         await #expect(throws: APIError.self) { _ = try await client(revoked).run(.accountMe) }
         #expect(await revoked.refreshes == 1)
         #expect(StubProtocol.requests.count == 2)
+    }
+
+    @Test func aNetworkErrorWhileRefreshingIsNotASignOut() async {
+        StubProtocol.reset { _ in (401, Self.unauthorized) }
+        let offline = Tokens(current: "expired", next: nil, failure: APIError(code: "network", message: "Can’t reach Vamoverse.", status: 0))
+        await #expect(throws: APIError(code: "network", message: "Can’t reach Vamoverse.", status: 0)) { _ = try await client(offline).run(.accountMe) }
+        #expect(await offline.refreshes == 1)
     }
 
     @Test func doesNotRefreshWhenSignedOutOrInDevMode() async {

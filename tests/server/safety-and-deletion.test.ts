@@ -29,7 +29,7 @@ describe('account deletion', () => {
   it('blocks while bookings are open, then removes personal data and juniors but keeps payment records', async () => {
     const { coach, sessionIds: [sessionId] } = await makePaidSeries({ priceCents: 3000 })
     const dave = await makeUser('Dave')
-    await as(dave)('family.addJunior', { displayName: 'Leo', birthDate: '2015-01-01', signatureName: 'Dave', consent: true, level: { tier: 'green_ball' } })
+    await as(dave)('family.addJunior', { displayName: 'Leo', birthDate: '2015-01-01', guardianConsent: true, level: { tier: 'green_ball' } })
     const booked = await as(dave)('bookings.create', { sessionId })
     await payCheckout(booked.checkoutUrl)
 

@@ -1,16 +1,16 @@
 {
   "data": {
-    "userId": "usr_914cec15aee84b8e9e3393a2a8eefa6b",
+    "userId": "usr_9f87aa6f0b634fa780b1e9305912ef5c",
     "email": "lee@demo.vamoverse.app",
     "phone": "+14155550106",
     "displayName": "Lee Park",
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_d146c093053e4f5ab05342c387126879",
+    "playerId": "ply_6c9e11f9856544368f117d290d01abf8",
     "providerId": null,
     "phoneVerified": true,
-    "askTexts": false,
+    "next": "done",
     "needsRatingOrTier": true,
     "canSkipLevel": true,
     "phoneText": "(415) 555-0106"

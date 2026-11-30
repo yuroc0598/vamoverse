@@ -11,6 +11,7 @@ import { messagingCommands } from '../modules/messaging/commands'
 import { notificationCommands } from '../modules/notifications/commands'
 import { packageCommands } from '../modules/packages/commands'
 import { paymentCommands } from '../modules/payments/commands'
+import { orderCommands } from '../modules/payments/order-commands'
 import { providerCommands } from '../modules/providers/commands'
 import { scheduleCommands } from '../modules/schedule/commands'
 import { userCommands } from '../modules/users/commands'
@@ -21,6 +22,7 @@ export const commands = {
   ...scheduleCommands,
   ...bookingCommands,
   ...paymentCommands,
+  ...orderCommands,
   ...packageCommands,
   ...clientCommands,
   ...notificationCommands,

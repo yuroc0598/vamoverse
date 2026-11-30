@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "bookingId": "bkg_8bd2cc9751b74dee857e91255f182ae4",
-      "playerId": "ply_08d31a8089314d5095cbe114e9e76c44",
+      "bookingId": "bkg_a600e48134ed48728f5d5f27e817dee0",
+      "playerId": "ply_e1cb2036d580482dab93351a16430932",
       "playerName": "Maya Chen",
       "junior": false,
       "tier": null,
@@ -54,8 +54,8 @@
       }
     },
     {
-      "bookingId": "bkg_9b2a68c105fe4b3383818372be5dcd57",
-      "playerId": "ply_b4519a2cd1eb403a8eb78da4c470b809",
+      "bookingId": "bkg_d644590db6b840aab680b962078deb3c",
+      "playerId": "ply_6d48d420aed54ce59daff6b433845bcb",
       "playerName": "Sarah Patel",
       "junior": false,
       "tier": null,
@@ -73,7 +73,7 @@
           "source": "self_reported"
         }
       ],
-      "markPaidConfirm": "Mark Sarah Patel’s $40 for 3.5 Doubles Clinic on Mon, Nov 30 paid? How did they pay?",
+      "markPaidConfirm": "Mark Sarah Patel’s $40 for 3.5 Doubles Clinic on Tue, Dec 1 paid? How did they pay?",
       "paymentText": "$40 not paid",
       "whoText": "Sarah Patel",
       "noShowConfirm": null,

@@ -64,7 +64,6 @@ private struct AddJuniorSection: View {
     @State private var birthDate = Calendar.current.date(byAdding: .year, value: -10, to: .now) ?? .now
     @State private var gender = ""
     @State private var consent = false
-    @State private var signature = ""
     @State private var level = LevelDraft()
     @State private var tiers: [TierOptions.Option] = []
     @State private var adding = false
@@ -75,15 +74,10 @@ private struct AddJuniorSection: View {
             DatePicker("Birth date", selection: $birthDate, in: ...Date.now, displayedComponents: .date)
             GenderPicker(selection: $gender)
             LevelFields(draft: $level, tiers: tiers)
-            Toggle(isOn: $consent) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("I am this junior’s parent or legal guardian and consent to Vamoverse storing their name, birth date, and tennis details so coaches can run lessons for them.")
-                        .font(.subheadline)
-                    Text("For players under 13, your first card payment also verifies this consent. You can remove the junior and their data at any time.")
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            FormField("Type your full name to sign", text: $signature, contentType: .name, capitalization: .words)
+            let childName = name.trimmingCharacters(in: .whitespaces)
+            Toggle(Labels.shared.onboardingCopy("kidConsent", ["name": childName.isEmpty ? Labels.shared.onboardingCopy("thisChild", fallback: "this child") : childName],
+                                                fallback: "I’m \(childName.isEmpty ? "this child" : childName)’s parent or legal guardian"), isOn: $consent)
+                .accessibilityIdentifier("family.consent")
             Button(adding ? "Adding…" : "Add junior", action: add).disabled(adding || !level.invalidFields.isEmpty)
         } header: {
             Text("Add a junior")
@@ -97,10 +91,11 @@ private struct AddJuniorSection: View {
         adding = true
         Task {
             defer { adding = false }
-            let input = AddJuniorInput(displayName: name, birthDate: calendarDate(birthDate), gender: gender.isEmpty ? nil : gender, signatureName: signature, consent: consent, level: level.input)
+            let input = AddJuniorInput(displayName: name, birthDate: calendarDate(birthDate), gender: gender.isEmpty ? nil : gender,
+                                       level: level.input.isEmpty ? nil : level.input, guardianConsent: consent)
             if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.familyAddJunior, input) }) != nil {
                 toasts.success("Junior added")
-                name = ""; gender = ""; consent = false; signature = ""; level = LevelDraft()
+                name = ""; gender = ""; consent = false; level = LevelDraft()
                 await reload()
             }
         }
@@ -134,10 +129,12 @@ struct PlayerProfileForm: View {
             }
             if player.isJunior { DatePicker("Birth date", selection: $birthDate, in: ...Date.now, displayedComponents: .date) }
             GenderPicker(selection: $gender)
-            field("NTRP (optional)", prompt: "e.g. 3.5", $ntrp, keyboard: .decimalPad)
-            field("UTR singles (optional)", $utrSingles, keyboard: .decimalPad)
-            field("UTR doubles (optional)", $utrDoubles, keyboard: .decimalPad)
-            field("WTN (optional)", $wtn, keyboard: .decimalPad)
+            Text(Labels.shared.onboardingCopy("ratingIntro", fallback: "Add at least one rating. No rating yet? Pick a level.")).font(.subheadline)
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            field("NTRP", prompt: "e.g. 3.5", $ntrp, keyboard: .decimalPad)
+            field("UTR singles", $utrSingles, keyboard: .decimalPad)
+            field("UTR doubles", $utrDoubles, keyboard: .decimalPad)
+            field("WTN", $wtn, keyboard: .decimalPad)
             field("UTR profile number (optional)", $utrProfileId, keyboard: .numberPad,
                   hint: "The number at the end of the UTR profile link. Shown as “UTR profile linked”.")
             if !hasRating && !tiers.isEmpty {

@@ -131,7 +131,7 @@ export async function seriesCancelTexts(db: Db, booking: Booking, session: Sessi
     const terms = cancellationTerms(b, s, { byProvider: false, claim })
     const at = new Date(s.startsAt)
     if (claim) { add(`claim:${claim.amountCents}`, at, terms.claimBackCents); claimInfo = claim; continue }
-    if (b.paymentStatus === 'paid') add('card', at, terms.refundCents + (terms.late ? 0 : processingFeeCents(b.priceCents)))
+    if (b.paymentStatus === 'paid') add('card', at, terms.refundCents + (terms.late ? 0 : b.feeShareCents ?? processingFeeCents(b.priceCents)))
     else if (terms.outsideBackCents + terms.claimBackCents > 0) add('outside', at, terms.outsideBackCents + terms.claimBackCents)
     else if (terms.returnCredit) add('package', at, 0)
     else if ((b.paymentStatus === 'due' || b.paymentStatus === 'charging') && terms.late) {

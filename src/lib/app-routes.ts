@@ -11,9 +11,8 @@ const safari = (pattern: string): AppRoute => ({ pattern, screen: 'safari', targ
 
 export const APP_ROUTES: AppRoute[] = [
   native('/', 'home', { public: true }),
-  native('/login', 'signIn', { public: true, query: ['next'] }),
+  native('/login', 'signIn', { public: true, query: ['next', 'step'] }),
   native('/onboarding', 'onboarding', { query: ['next'] }),
-  native('/verify-phone', 'verifyPhone', { query: ['next'] }),
   native('/level', 'levelGate', { query: ['next'] }),
   native('/today', 'today', { query: ['package'] }),
   native('/calendar', 'calendar', { query: ['view'] }),
@@ -22,7 +21,7 @@ export const APP_ROUTES: AppRoute[] = [
   native('/hitting', 'hitting', { query: ['schedule'] }),
   native('/find', 'find', { public: true, query: ['type', 'area', 'q'] }),
   native('/p/:slug', 'provider', { public: true }),
-  native('/s/:id', 'session', { public: true, query: ['cancelled'] }),
+  native('/s/:id', 'session', { public: true, query: ['cancelled', 'players'] }),
   native('/b/:id', 'booking', { public: true, query: ['t', 'paid'] }),
   native('/schedule', 'schedule', { query: ['week'] }),
   native('/sessions/:id', 'sessionManage'),
@@ -36,7 +35,7 @@ export const APP_ROUTES: AppRoute[] = [
   native('/events/:id/days/:dayId', 'eventAttendance'),
   native('/events/:id', 'eventManage', { query: ['tab'] }),
   native('/e/:id/draws/:optionId', 'eventDraw', { public: true }),
-  native('/e/:id', 'event', { public: true, query: ['option', 'partner'] }),
+  native('/e/:id', 'event', { public: true, query: ['option', 'partner', 'players'] }),
   native('/r/:id', 'registration', { query: ['t', 'paid'] }),
   native('/money', 'money', { query: ['month'] }),
   native('/messages', 'messages'),

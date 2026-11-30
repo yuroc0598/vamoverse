@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "There’s no account with this number. Go back and enter it to make one.",
+    "details": {
+      "reason": "no_account",
+      "field": "phone"
+    }
+  }
+}

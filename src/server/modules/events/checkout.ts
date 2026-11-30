@@ -1,6 +1,7 @@
 import { maybeOne, tx, type Db } from '../../db'
 import { fail } from '../../errors'
-import { createCheckoutPayment, openCheckout } from '../payments/core'
+import { createCheckoutPayment, expireCheckouts, openCheckout } from '../payments/core'
+import { cancelOrderCheckouts, feeShares, playersText, reshareOrder, reuseGroup } from '../payments/orders'
 import { returnUrl } from '../../return-url'
 import { getEventRow } from './events'
 import { registrationPath } from './links'
@@ -50,4 +51,70 @@ export async function registrationBalanceUrl(db: Db, regId: string): Promise<str
     `SELECT id FROM payments WHERE registration_id = $1 AND status = 'pending' AND mode = 'checkout' AND amount_cents = $2 ORDER BY created_at DESC LIMIT 1`, [regId, amount])
   if (!pending) pending = { id: await tx((t) => createCheckoutPayment(t, { providerId: reg.providerId, payerUserId: reg.bookedByUserId, purpose: 'event', amountCents: amount, registrationId: regId })) }
   return open(db, regId, pending.id, null)
+}
+
+export async function registrationOrderCheckoutUrl(db: Db, orderId: string): Promise<string> {
+  const stale: string[] = []
+  const { live, ids } = await tx(async (t) => {
+    await t.query(`SELECT 1 FROM events WHERE id IN (SELECT event_id FROM event_registrations WHERE order_id = $1) FOR UPDATE`, [orderId])
+    const regs = await t.query<{ id: string }>(`SELECT id FROM event_registrations WHERE order_id = $1 ORDER BY order_position, created_at, id FOR UPDATE`, [orderId])
+    const found = (await Promise.all(regs.map((r) => getRegistration(t, r.id)))).filter((r) => r && ['held', 'offered'].includes(r.status) && r.paymentStatus === 'due').map((r) => r!)
+    if (!found.length) throw fail.conflict('These spots can no longer be paid.', { reason: 'not_payable' })
+    const shares = async () => new Map((await t.query<{ id: string; fee: number | null }>(
+      `SELECT id, fee_share_cents AS fee FROM event_registrations WHERE id = ANY($1)`, [found.map((r) => r.id)])).map((r) => [r.id, r.fee ?? 0]))
+    const before = await shares()
+    const kept = await reuseGroup(t, orderId, found.map((r) => ({ id: r.id, amountCents: r.priceCents, feeCents: before.get(r.id) ?? 0 })), 'registration_id')
+    if (kept) return { live: found, ids: kept }
+    stale.push(...await cancelOrderCheckouts(t, orderId))
+    await reshareOrder(t, orderId)
+    const after = await shares()
+    const out: string[] = []
+    for (const r of found) {
+      out.push(await createCheckoutPayment(t, {
+        providerId: r.providerId, payerUserId: r.bookedByUserId, purpose: 'event', amountCents: r.priceCents, registrationId: r.id, orderId, processingFeeCents: after.get(r.id) ?? 0,
+      }))
+    }
+    return { live: found, ids: out }
+  })
+  if (stale.length) await expireCheckouts(stale)
+  const event = (await getEventRow(db, live[0].eventId))!
+  const row = await maybeOne<{ until: Date | null }>(db, `SELECT COALESCE(hold_expires_at, offer_expires_at) AS until FROM event_registrations WHERE id = $1`, [live[0].id])
+  const deadline = (row?.until ?? new Date()).getTime()
+  return openCheckout(db, ids[0], {
+    description: `${event.title} · ${playersText(live.map((r) => r.playerName))}`,
+    successUrl: returnUrl(`${registrationPath(live[0].id)}&paid=1`, 'paid'),
+    cancelUrl: returnUrl(`/e/${event.id}`, 'cancelled'),
+    expiresAt: new Date(Math.min(Date.now() + MAX_CHECKOUT_MS, Math.max(Date.now() + MIN_CHECKOUT_MS, deadline))),
+    items: live.map((r, i) => ({ paymentId: ids[i], name: `${event.title} · ${r.playerName}` })),
+  })
+}
+
+export async function registrationOrderBalanceUrl(db: Db, orderId: string): Promise<string> {
+  const regs = await db.query<{ id: string }>(`SELECT id FROM event_registrations WHERE order_id = $1 ORDER BY order_position, created_at, id`, [orderId])
+  const owing: { reg: NonNullable<Awaited<ReturnType<typeof getRegistration>>>; cents: number }[] = []
+  for (const { id } of regs) {
+    const reg = await getRegistration(db, id)
+    const cents = reg && reg.status === 'confirmed' && ['due', 'failed'].includes(reg.paymentStatus) && !reg.sentAt ? reg.balanceDueCents ?? reg.priceCents : 0
+    if (reg && cents > 0) owing.push({ reg, cents })
+  }
+  if (!owing.length) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
+  const event = (await getEventRow(db, owing[0].reg.eventId))!
+  const takesCards = await maybeOne<{ ok: boolean }>(db, `SELECT charges_enabled AND stripe_account_id IS NOT NULL AS ok FROM providers WHERE id = $1`, [event.creatorProviderId])
+  if (!event.methods.includes('card') || !takesCards?.ok) throw fail.conflict('The organizer doesn’t take cards. Pay them another way.', { reason: 'coach_cannot_take_cards' })
+  const shares = feeShares(owing.map((o) => o.cents))
+  const ids = await tx(async (t) => {
+    await t.query(`UPDATE payments SET status = 'canceled', updated_at = now() WHERE registration_id = ANY($1) AND status = 'pending' AND mode = 'checkout'`, [owing.map((o) => o.reg.id)])
+    const out: string[] = []
+    for (const [i, o] of owing.entries()) {
+      out.push(await createCheckoutPayment(t, { providerId: o.reg.providerId, payerUserId: o.reg.bookedByUserId, purpose: 'event', amountCents: o.cents, registrationId: o.reg.id, orderId, processingFeeCents: shares[i] }))
+    }
+    return out
+  })
+  return openCheckout(db, ids[0], {
+    description: `${event.title} · ${playersText(owing.map((o) => o.reg.playerName))}`,
+    successUrl: returnUrl(`${registrationPath(owing[0].reg.id)}&paid=1`, 'paid'),
+    cancelUrl: returnUrl(registrationPath(owing[0].reg.id), 'cancelled'),
+    expiresAt: new Date(Date.now() + MAX_CHECKOUT_MS),
+    items: owing.map((o, i) => ({ paymentId: ids[i], name: `${event.title} · ${o.reg.playerName}` })),
+  })
 }

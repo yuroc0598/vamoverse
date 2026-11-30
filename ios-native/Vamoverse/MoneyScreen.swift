@@ -245,7 +245,11 @@ private struct ClaimRow: View {
         var list: [RowAction] = []
         if let confirm = row.markPaidConfirm {
             list.append(.markPaid(confirm, methods: row.markPaidMethods, preferred: row.markPaidMethod) { method in
-                if let id = row.bookingId {
+                if let id = row.orderId {
+                    if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.ordersMarkPaid, OrderMarkPaidInput(orderId: id, method: method)) }) {
+                        toasts.success(result.message ?? Labels.shared.markPaidCopy("done", fallback: "Marked paid"))
+                    }
+                } else if let id = row.bookingId {
                     if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.bookingsMarkPaid, MarkPaidInput(bookingId: id, method: method)) }) {
                         toasts.markedPaid(result, session: session) { () async throws(APIError) in try await api.run(.bookingsUnmarkPaid, BookingInput(bookingId: id)) }
                     }
@@ -259,7 +263,11 @@ private struct ClaimRow: View {
         }
         list.append(RowAction(id: "notReceived", label: Labels.shared.pay("notReceivedButton"),
                               confirm: .init(title: Labels.shared.pay("notReceivedConfirm", ["player": row.playerName]), yes: Labels.shared.pay("notReceivedButton"))) {
-            if let id = row.bookingId {
+            if let id = row.orderId {
+                if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.ordersNotReceived, OrderIdInput(orderId: id)) }) {
+                    toasts.success(result.message ?? Labels.shared.pay("notReceivedDone", ["player": row.playerName]))
+                }
+            } else if let id = row.bookingId {
                 if await perform(session, toasts, { () async throws(APIError) in try await api.run(.bookingsNotReceived, BookingInput(bookingId: id)) }) != nil {
                     toasts.success(Labels.shared.pay("notReceivedDone", ["player": row.playerName]))
                 }

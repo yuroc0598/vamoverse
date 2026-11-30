@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
+import { loadActor } from '@/server/modules/users/accounts'
 import { daysFromToday } from '@/lib/time'
 import { resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
@@ -90,9 +91,9 @@ describe('publishing and the public page', () => {
     await as(coach)('events.publish', { eventId })
     const dave = await makeUser('Dave')
     const y = new Date().getUTCFullYear()
-    await as(dave)('family.addJunior', { displayName: 'Kai', birthDate: `${y - 11}-01-01`, signatureName: 'Dave', consent: true, level: { tier: 'green_ball' } })
-    await as(dave)('family.addJunior', { displayName: 'Tiny', birthDate: `${y - 7}-01-01`, signatureName: 'Dave', consent: true, level: { tier: 'green_ball' } })
-    await as(dave)('family.addJunior', { displayName: 'Ora', birthDate: `${y - 11}-01-01`, signatureName: 'Dave', consent: true, level: { tier: 'orange_ball' } })
+    await as(dave)('family.addJunior', { displayName: 'Kai', birthDate: `${y - 11}-01-01`, guardianConsent: true, level: { tier: 'green_ball' } })
+    await as(dave)('family.addJunior', { displayName: 'Tiny', birthDate: `${y - 7}-01-01`, guardianConsent: true, level: { tier: 'green_ball' } })
+    await as(dave)('family.addJunior', { displayName: 'Ora', birthDate: `${y - 11}-01-01`, guardianConsent: true, level: { tier: 'orange_ball' } })
     const page = await as(dave)('events.view', { eventId })
     const by = (name: string) => page.family.find((p) => p.displayName === name)!.options[0]
     expect(by('Dave')).toMatchObject({ eligible: false, reason: 'audience_juniors' })
@@ -151,10 +152,11 @@ describe('co-hosts (D2, D3)', () => {
     await as(creator)('events.inviteHost', { eventId, phone: '(415) 555-0177' })
     const pending = (await as(creator)('events.get', { eventId })).hosts.find((h) => h.role === 'cohost')!
     expect(pending).toMatchObject({ userId: null, status: 'invited', name: '+1 •••• 0177' })
-    const nina = await makeUser('Nina', { verified: false, onboard: false })
-    const { DEV_PHONE_CODE } = await import('@/server/modules/users/phone')
-    expect(await as(nina)('account.sendPhoneCode', { phone: '+14155550177' })).toMatchObject({ phone: '+14155550177', phoneText: '(415) 555-0177' })
-    expect(await as(nina)('account.verifyPhone', { phone: '+14155550177', code: DEV_PHONE_CODE })).toMatchObject({ phoneText: '(415) 555-0177' })
+    const { DEV_PHONE_CODE } = await import('@/server/modules/users/auth')
+    const { sessionForToken } = await import('@/server/auth/sessions')
+    expect(await as(null)('auth.start', { phone: '(415) 555-0177' })).toMatchObject({ phone: '+14155550177', step: 'code' })
+    const signed = await as(null)('auth.verifyCode', { phone: '+14155550177', code: DEV_PHONE_CODE })
+    const nina = (await loadActor(db, (await sessionForToken(db, signed.session!.token))!.userId))!
     expect(await as(nina)('account.get', {})).toMatchObject({ phone: '+14155550177', phoneText: '(415) 555-0177' })
     const hosts = (await as(creator)('events.get', { eventId })).hosts
     expect(hosts.find((h) => h.role === 'cohost')).toMatchObject({ userId: nina.userId, status: 'invited' })

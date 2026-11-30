@@ -1,44 +1,59 @@
 import { z } from 'zod'
 import { DEFAULT_TIME_ZONE, todayIn } from '@/lib/time'
 import { maybeOne, tx, type Db } from '../../db'
-import { fail } from '../../errors'
+import { AppError, fail } from '../../errors'
 import { newId } from '../../ids'
 import { gender, isoDate, personName } from '../../schemas'
 import { UNSETTLED_NOTE, UNSETTLED_SQL } from '../bookings/status'
 import type { Actor } from './accounts'
+import { ERROR_REASONS } from '@/lib/format'
 import { ageOn, forgetPlayersInBookings, getPlayer, levelInput, requireManagedPlayer, resolveLevel, type Player } from './players'
 
 export const addJuniorInput = z.object({
   displayName: personName,
   birthDate: isoDate,
   gender,
-  signatureName: personName,
-  consent: z.literal(true, { error: 'Guardian consent is required' }),
+  guardianConsent: z.literal(true, { error: ERROR_REASONS.guardian_consent_required }),
   level: levelInput,
 })
+
+export type NewJunior = z.output<typeof addJuniorInput>
 
 export interface Consent {
   attestedAt: Date
   verifiedAt: Date | null
 }
 
-export async function addJunior(db: Db, actor: Actor, input: z.output<typeof addJuniorInput>, ip: string | null): Promise<Player> {
-  if (!actor.adultConfirmed) throw fail.forbidden('Only adults can add juniors.')
-  const age = ageOn(input.birthDate, todayIn(DEFAULT_TIME_ZONE))
-  if (age < 0) throw fail.badRequest('Birth date is in the future.')
-  if (age >= 18) throw fail.badRequest('Players 18 and older should create their own account.')
-  const level = resolveLevel(null, input.level, { junior: true, required: true })
+function checkJuniorAge(birthDate: string, field?: string): void {
+  const age = ageOn(birthDate, todayIn(DEFAULT_TIME_ZONE))
+  if (age < 0) throw fail.badRequest('Birth date is in the future.', { reason: 'birth_date_invalid', ...(field ? { field } : {}) })
+  if (age >= 18) throw fail.badRequest('Players 18 and older should make their own account.', { reason: 'birth_date_adult', ...(field ? { field } : {}) })
+}
+
+export async function insertJunior(t: Db, guardian: { userId: string; displayName: string }, input: NewJunior, ip: string | null, field?: string): Promise<string> {
+  checkJuniorAge(input.birthDate, field && `${field}.birthDate`)
+  let level: ReturnType<typeof resolveLevel>
+  try {
+    level = resolveLevel(null, input.level, { junior: true, required: true })
+  } catch (error) {
+    if (field && error instanceof AppError) throw fail.badRequest(error.message, { ...(error.details as object), field: `${field}.level` })
+    throw error
+  }
   const playerId = newId('ply')
-  await tx(async (t) => {
-    await t.query(
-      `INSERT INTO players (id, guardian_user_id, display_name, birth_date, gender, utr_singles, utr_doubles, ntrp, wtn, utr_profile_id, tier)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-      [playerId, actor.userId, input.displayName, input.birthDate, input.gender ?? null,
-        level.utrSingles, level.utrDoubles, level.ntrp, level.wtn, level.utrProfileId, level.tier])
-    await t.query(
-      `INSERT INTO guardian_consents (id, player_id, guardian_user_id, signature_name, ip) VALUES ($1, $2, $3, $4, $5)`,
-      [newId('csn'), playerId, actor.userId, input.signatureName, ip])
-  })
+  await t.query(
+    `INSERT INTO players (id, guardian_user_id, display_name, birth_date, gender, utr_singles, utr_doubles, ntrp, wtn, utr_profile_id, tier)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+    [playerId, guardian.userId, input.displayName, input.birthDate, input.gender ?? null,
+      level.utrSingles, level.utrDoubles, level.ntrp, level.wtn, level.utrProfileId, level.tier])
+  await t.query(
+    `INSERT INTO guardian_consents (id, player_id, guardian_user_id, signature_name, ip) VALUES ($1, $2, $3, $4, $5)`,
+    [newId('csn'), playerId, guardian.userId, guardian.displayName, ip])
+  return playerId
+}
+
+export async function addJunior(db: Db, actor: Actor, input: NewJunior, ip: string | null): Promise<Player> {
+  if (!actor.adultConfirmed) throw fail.forbidden('Only adults can add juniors.')
+  const playerId = await tx((t) => insertJunior(t, actor, input, ip))
   return (await getPlayer(db, playerId))!
 }
 

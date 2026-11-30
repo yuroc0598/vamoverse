@@ -12,7 +12,7 @@ export default async function AccountSettingsPage() {
   const me = family.find((p) => p.id === actor.playerId)!
   return (
     <>
-      <Section title="Account" description={actor.email ?? formatPhone(actor.phone) ?? undefined}>
+      <Section title="Account" description={formatPhone(actor.phone) ?? undefined}>
         <AccountForm displayName={actor.displayName} notifyEmail={account.notifyEmail} notifySms={account.notifySms} notifyPush={account.notifyPush} hasPhone={Boolean(actor.phone)} />
       </Section>
       <Section title="Your player profile" description="Helps coaches place you in the right group. Everything here is optional.">

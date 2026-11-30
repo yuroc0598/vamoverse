@@ -1,15 +1,19 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { DEV_SESSION_COOKIE } from '@/server/auth/dev-session'
-import { authMode } from '@/server/config'
-import { isSameOrigin } from '@/server/http'
+import { db } from '@/server/db'
+import { errorResponse, requestMeta, requireSameSite } from '@/server/http'
+import { revokeSession } from '@/server/auth/sessions'
+import { dropWebSession, webCookieName } from '@/server/auth/web-session'
 
 export async function POST(req: NextRequest) {
-  if (!isSameOrigin(req)) return NextResponse.json({ error: { code: 'forbidden', message: 'Blocked' } }, { status: 403 })
-  if (authMode() === 'supabase') {
-    const { supabaseServerClient } = await import('@/server/auth/supabase')
-    await (await supabaseServerClient()).auth.signOut()
+  const meta = requestMeta(req)
+  try {
+    requireSameSite(req)
+    const token = req.cookies.get(webCookieName())?.value
+    if (token) await revokeSession(db, token)
+    const response = NextResponse.json({ data: { ok: true } })
+    dropWebSession(response)
+    return response
+  } catch (error) {
+    return errorResponse(error, meta.requestId, 'auth.signout_failed')
   }
-  const response = NextResponse.json({ data: { ok: true } })
-  response.cookies.delete(DEV_SESSION_COOKIE)
-  return response
 }

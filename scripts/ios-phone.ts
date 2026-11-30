@@ -95,8 +95,7 @@ async function checkDevKey(baseURL: string, key: string): Promise<void> {
   const withKey = await probe(baseURL, key)
   if (withKey === 400) return
   if (withKey === 404) {
-    throw new Error('Dev sign-in is off: either Supabase keys are set (NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.local), '
-      + `or the running dev server uses a different dev key.\n${restart}`)
+    throw new Error(`Dev sign-in is off: the running server is in production mode or uses a different dev key.\n${restart}`)
   }
   throw new Error(`Dev sign-in answered ${withKey || 'nothing'} at ${baseURL}/api/auth/dev.\n${restart}`)
 }

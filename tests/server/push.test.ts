@@ -103,7 +103,7 @@ describe('push delivery', () => {
     const email = vi.spyOn(channels, 'sendEmail').mockResolvedValue()
     const maya = await makeUser('Maya')
     await as(maya)('devices.register', { token: tokenA, environment: 'sandbox' })
-    expect(await as(maya)('account.get', {})).toMatchObject({ notifyEmail: true, notifySms: false, notifyPush: true })
+    expect(await as(maya)('account.get', {})).toMatchObject({ notifyEmail: true, notifySms: true, notifyPush: true })
     await as(maya)('account.update', { notifyPush: false })
     expect(await as(maya)('account.get', {})).toMatchObject({ notifyEmail: true, notifyPush: false })
     await enqueue(db, { userId: maya.userId, kind: 'booking.confirmed', title: 'Booked', body: 'x' })

@@ -1,10 +1,10 @@
 {
   "data": {
     "session": {
-      "id": "ses_5cfd711a2a7c43989c5f20355009d71b",
-      "offeringId": "off_0961b13b3a964ac6a24ef270870878c1",
-      "providerId": "pro_de7f81c41cd24006b679019a3796d3dd",
-      "providerUserId": "usr_ae1c3a8ce1ae40ca94d9237423540117",
+      "id": "ses_3874078068014088bbdb309559c4e52f",
+      "offeringId": "off_c234baf74f704a479f36633d93b146c6",
+      "providerId": "pro_16112216b24d45e89a9605c10c7fbfde",
+      "providerUserId": "usr_3fd0646fe790415dac34e0b1d154cb36",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -13,8 +13,8 @@
       "discipline": "doubles",
       "audience": "adults",
       "visibility": "public",
-      "startsAt": "2026-12-01T02:30:00.000Z",
-      "endsAt": "2026-12-01T04:00:00.000Z",
+      "startsAt": "2026-12-02T02:30:00.000Z",
+      "endsAt": "2026-12-02T04:00:00.000Z",
       "timezone": "America/Los_Angeles",
       "capacity": 8,
       "priceCents": 4000,
@@ -79,6 +79,7 @@
     "credits": 0,
     "isOwner": false,
     "bookable": true,
-    "busyText": null
+    "busyText": null,
+    "signedOutNote": "You’ll make an account next."
   }
 }

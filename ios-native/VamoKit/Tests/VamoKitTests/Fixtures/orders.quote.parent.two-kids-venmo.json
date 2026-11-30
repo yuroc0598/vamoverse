@@ -1,0 +1,18 @@
+{
+  "data": {
+    "playersText": "Leo and Mia",
+    "lines": [
+      {
+        "label": "Leo",
+        "amountText": "$40"
+      },
+      {
+        "label": "Mia",
+        "amountText": "$40"
+      }
+    ],
+    "feeText": null,
+    "totalText": "$80",
+    "totalCents": 8000
+  }
+}

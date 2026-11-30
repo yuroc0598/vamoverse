@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { CenteredPage } from '@/components/brand'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { safeNext } from '@/lib/navigation'
+import { ONBOARDING_COPY } from '@/lib/format'
 import { requireSignedIn } from '@/server/auth/guards'
 import { OnboardingForm } from './onboarding-form'
 
@@ -15,8 +16,8 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
     <CenteredPage>
       <Card>
         <CardHeader>
-          <CardTitle>Welcome to Vamoverse</CardTitle>
-          <CardDescription>Two quick questions and you’re in.</CardDescription>
+          <CardTitle>{ONBOARDING_COPY.title}</CardTitle>
+          <CardDescription>{ONBOARDING_COPY.subtitle}</CardDescription>
         </CardHeader>
         <CardContent>
           <OnboardingForm defaultName={actor.displayName} next={next} />

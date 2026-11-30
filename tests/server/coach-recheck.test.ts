@@ -12,7 +12,7 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 
 async function juniorStudent(coach: ProviderActor) {
   const dave = await makeUser('Dave Kim')
-  const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, signatureName: 'Dave Kim', consent: true, level: { tier: 'green_ball' } }))!
+  const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
   await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
   return { dave, leo }
 }
@@ -20,7 +20,7 @@ async function juniorStudent(coach: ProviderActor) {
 async function studentSeries(coach: ProviderActor, playerId: string, title = 'Private lesson') {
   return as(coach)('offerings.create', {
     kind: 'private', title, capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60,
-    repeatWeekdays: [weekdayOf(daysFromToday(2))], playerId, allowOverlap: true,
+    repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId, allowOverlap: true,
   } as never)
 }
 
@@ -149,7 +149,7 @@ describe('camps', () => {
     const c = await camp(1, 'juniors')
     expect(c.two).toMatchObject({ seatsText: '1 spot left', summary: expect.stringMatching(/^[A-Z][a-z]{2}–[A-Z][a-z]{2} · [A-Z][a-z]{2} \d{1,2}–\d{1,2} · \$200 · 1 spot left$|^[A-Z][a-z]{2}–[A-Z][a-z]{2} · [A-Z][a-z]{2} \d{1,2} – [A-Z][a-z]{2} \d{1,2} · \$200 · 1 spot left$/) })
     const dave = await makeUser('Dave Kim')
-    const mia = (await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${new Date().getUTCFullYear() - 9}-03-01`, signatureName: 'Dave Kim', consent: true, level: { tier: 'orange_ball' } }))!
+    const mia = (await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${new Date().getUTCFullYear() - 9}-03-01`, guardianConsent: true, level: { tier: 'orange_ball' } }))!
     const signed = await as(dave)('events.register', { eventId: c.eventId, optionId: c.whole.id, playerId: mia.id, photoConsent: true, method: 'cash' } as never)
     await as(c.coach)('events.markPaid', { registrationId: signed.registration.id, method: 'cash' })
     const removed = await as(c.coach)('events.removeRegistration', { registrationId: signed.registration.id, refund: 'full' })
@@ -226,7 +226,7 @@ describe('student page', () => {
     await verifySafety(coach)
     const { dave, leo } = await juniorStudent(coach)
     const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Development', audience: 'juniors', methods: ['cash'], priceCents: 3500 })
-    const { booking } = await as(dave)('bookings.create', { sessionId, playerId: leo.id, method: 'cash' })
+    const { booking } = await as(dave)('bookings.create', { sessionId, playerIds: [leo.id], method: 'cash' })
     const before = (await as(coach)('clients.list', {}))[0]
     expect(before).toMatchObject({ upcoming: 1, upcomingText: '1 lesson', whoText: 'Leo Kim · parent Dave Kim' })
     await as(coach)('bookings.markPaid', { bookingId: booking.id, method: 'cash' })
@@ -265,7 +265,7 @@ describe('attendance', () => {
     const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Development', audience: 'all', methods: ['cash'], priceCents: 3500 })
     const { dave, leo } = await juniorStudent(coach)
     const maya = await makeUser('Maya Chen')
-    await as(dave)('bookings.create', { sessionId, playerId: leo.id, method: 'cash' })
+    await as(dave)('bookings.create', { sessionId, playerIds: [leo.id], method: 'cash' })
     const { booking } = await as(maya)('bookings.create', { sessionId, method: 'cash' })
     await openPayWindow(sessionId)
     await startSession(sessionId, 1)
@@ -703,7 +703,7 @@ describe('website coach recheck fixes', () => {
     const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', audience: 'all', capacity: 4, methods: ['cash', 'venmo'], priceCents: 4000 })
     const { dave, leo } = await juniorStudent(coach)
     const maya = await makeUser('Maya Chen')
-    const paid = await as(dave)('bookings.create', { sessionId, playerId: leo.id, method: 'venmo' })
+    const paid = await as(dave)('bookings.create', { sessionId, playerIds: [leo.id], method: 'venmo' })
     await as(coach)('bookings.markPaid', { bookingId: paid.booking.id, method: 'venmo' })
     const unpaid = await as(maya)('bookings.create', { sessionId, method: 'cash' })
     await openPayWindow(sessionId)
@@ -752,7 +752,7 @@ describe('website coach recheck fixes', () => {
     const { dave, leo } = await juniorStudent(coach)
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash', 'venmo'], startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60,
-      repeatWeekdays: [weekdayOf(daysFromToday(2))], playerId: leo.id, allowOverlap: true,
+      repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: leo.id, allowOverlap: true,
     } as never)
     const [, second] = await db.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.offering_id = $1 ORDER BY s.starts_at`, [created.offering.id])
     await as(dave)('bookings.acceptInvite', { bookingId: created.booking!.id, allInSeries: false, method: 'venmo' })
@@ -765,8 +765,8 @@ describe('website coach recheck fixes', () => {
     await verifySafety(coach)
     const { dave, leo } = await juniorStudent(coach)
     const { sessionIds: [past, future] } = await makeSeries(coach, { title: 'Junior Development', audience: 'juniors', methods: ['venmo'], priceCents: 3500, repeatWeekdays: [weekdayOf(daysFromToday(2))], endDate: daysFromToday(9) })
-    await as(dave)('bookings.create', { sessionId: past, playerId: leo.id, method: 'venmo' })
-    await as(dave)('bookings.create', { sessionId: future, playerId: leo.id, method: 'venmo' })
+    await as(dave)('bookings.create', { sessionId: past, playerIds: [leo.id], method: 'venmo' })
+    await as(dave)('bookings.create', { sessionId: future, playerIds: [leo.id], method: 'venmo' })
     await db.query(`UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1`, [past])
     const toPay = await as(dave)('payments.toPay', {})
     expect(toPay).toMatchObject({ title: 'To pay · 1 item · $35', totalCents: 3500, count: 1, items: [{ playerName: 'Leo Kim', title: 'Junior Development', amountText: '$35', howText: 'Pay Coach by Venmo' }] })
@@ -778,8 +778,8 @@ describe('round 6 C', () => {
   it('a kids camp with no level rule takes a kid without a level, says nothing is charged on the waitlist, and tells the coach who is waiting', async () => {
     const c = await camp(1, 'juniors')
     const dave = await makeUser('Dave Kim')
-    const noah = (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, signatureName: 'Dave Kim', consent: true, level: { tier: 'green_ball' } } as never))!
-    const mia = (await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${new Date().getUTCFullYear() - 9}-03-01`, signatureName: 'Dave Kim', consent: true, level: { tier: 'orange_ball' } } as never))!
+    const noah = (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } as never))!
+    const mia = (await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${new Date().getUTCFullYear() - 9}-03-01`, guardianConsent: true, level: { tier: 'orange_ball' } } as never))!
     await db.query(`UPDATE players SET tier = NULL WHERE id = $1`, [noah.id])
     await as(dave)('events.register', { eventId: c.eventId, optionId: c.two.id, playerId: mia.id, photoConsent: true, method: 'cash' } as never)
     const waiting = await as(dave)('events.register', { eventId: c.eventId, optionId: c.two.id, playerId: noah.id, photoConsent: true, method: 'cash' } as never)
@@ -848,7 +848,7 @@ describe('website recheck round 2', () => {
     const m = await as(coach)('money.month', { month } as never)
     expect(m.monthText.endsWith(' · 4 paid by cash, Venmo or Zelle: $160')).toBe(true)
     const { dave, leo } = await juniorStudent(coach)
-    const leoBooking = await as(dave)('bookings.create', { sessionId: sessionIds[1], playerId: leo.id, method: 'venmo' })
+    const leoBooking = await as(dave)('bookings.create', { sessionId: sessionIds[1], playerIds: [leo.id], method: 'venmo' })
     await as(coach)('bookings.markPaid', { bookingId: leoBooking.booking.id, method: 'venmo' })
     await as(coach)('bookings.cancel', { bookingId: leoBooking.booking.id })
     const row = (await as(coach)('money.summary', {})).toRefund.find((r) => r.bookingId === leoBooking.booking.id)!

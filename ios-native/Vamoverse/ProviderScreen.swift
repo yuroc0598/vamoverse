@@ -3,10 +3,11 @@ import VamoKit
 
 struct ProviderScreen: View {
     let slug: String
-    let account: Account
+    let account: Account?
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
+    @Environment(\.visitorSignUp) private var visitorSignUp
     @State private var checkout: HostedPage?
     @State private var confirmLeave = false
     @State private var busy = false
@@ -20,7 +21,7 @@ struct ProviderScreen: View {
     var body: some View {
         Loaded(load: load) { data, reload in
             let provider = data.schedule.provider
-            let isSelf = account.providerId == provider.id
+            let isSelf = account?.providerId == provider.id
             List {
                 Section { header(provider, joined: data.joined || isSelf, isSelf: isSelf, reload: reload) }
                 if !data.packages.isEmpty && provider.acceptsPayments {
@@ -38,7 +39,7 @@ struct ProviderScreen: View {
                 }
                 ForEach(VamoFormat.groupByDay(data.schedule.sessions), id: \.day) { group in
                     Section(group.day) {
-                        ForEach(group.sessions) { s in NavigationLink(value: AppLink.session(id: s.id)) { SessionRow(session: s) } }
+                        ForEach(group.sessions) { s in NavigationLink(value: AppLink.session(id: s.id)) { SessionRow(session: s) }.accessibilityIdentifier("session.row.\(s.id)") }
                     }
                 }
             }
@@ -81,7 +82,7 @@ struct ProviderScreen: View {
             HStack(spacing: 10) {
                 ShareLink(item: session.api.baseURL.appending(path: "p/\(provider.slug)")) { Image(systemName: "square.and.arrow.up") }
                     .accessibilityLabel("Share")
-                if !isSelf {
+                if !isSelf && account != nil {
                     if joined {
                         Button { Task { await message(provider.id) } } label: { Label("Message", systemImage: "message") }.disabled(busy)
                         Menu {
@@ -117,6 +118,7 @@ struct ProviderScreen: View {
             }
             Spacer()
             Button("Buy \(VamoFormat.money(package.totalCents))") {
+                if account == nil, let visitorSignUp { visitorSignUp.start(Resume(link: .provider(slug: slug))); return }
                 Task {
                     busy = true
                     defer { busy = false }
@@ -151,14 +153,14 @@ struct ProviderScreen: View {
         busy = true
         defer { busy = false }
         if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(providerId: providerId)) }) {
-            navigator.open(.conversation(id: started.threadId), isProvider: account.isProvider)
+            navigator.open(.conversation(id: started.threadId), isProvider: account?.isProvider ?? false)
         }
     }
 
     private func load() async throws(APIError) -> Data {
         let schedule = try await session.api.run(.schedulePublic, SlugInput(slug: slug))
         let packages = try await session.api.run(.packagesPublic, SlugInput(slug: slug))
-        let coaches = try await session.api.run(.coachesMine)
+        let coaches = account == nil ? [] : try await session.api.run(.coachesMine)
         return Data(schedule: schedule, packages: packages, joined: coaches.contains { $0.providerId == schedule.provider.id })
     }
 }

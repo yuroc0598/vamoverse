@@ -250,6 +250,7 @@ public struct MoneySummary: Decodable, Sendable, Equatable {
     public let comingUp: ComingUp?
     public struct Claims: Decodable, Sendable, Equatable {
         public struct Row: Decodable, Sendable, Equatable, Identifiable {
+            public let orderId: String?
             public let bookingId: String?
             public let registrationId: String?
             public let sessionId: String?
@@ -264,7 +265,7 @@ public struct MoneySummary: Decodable, Sendable, Equatable {
             public let markPaidConfirm: String?
             public let markPaidMethods: [PayMethod]?
             public let markPaidMethod: PayMethod?
-            public var id: String { bookingId ?? registrationId ?? text }
+            public var id: String { orderId ?? bookingId ?? registrationId ?? text }
         }
         public let title: String
         public let rows: [Row]

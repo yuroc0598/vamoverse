@@ -1,14 +1,14 @@
 {
   "data": {
     "event": {
-      "id": "evt_688fa7d33ee44e329e17b6525a2c155a",
+      "id": "evt_d6fa10fa6bc34e77898942549307364d",
       "kind": "camp",
       "status": "published",
       "title": "Junior Camp",
       "description": "Five mornings of technique, footwork and match play. Bring water and a hat.",
       "audience": "juniors",
       "timezone": "America/Los_Angeles",
-      "courtId": "crt_ee6832c2f8b649eeaa617d38414b99cf",
+      "courtId": "crt_bda8bfed1dfd458da7a5be4f98469c05",
       "locationName": "Fremont Tennis Center",
       "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
       "locationNote": null,
@@ -54,7 +54,7 @@
     ],
     "days": [
       {
-        "id": "evd_3faa3b794c2649398f812e769e6de26f",
+        "id": "evd_ae099125416d4fe98780c2f6e9bb1fe8",
         "date": "2026-12-21",
         "startsAt": "2026-12-21T17:00:00.000Z",
         "endsAt": "2026-12-21T20:00:00.000Z",
@@ -64,7 +64,7 @@
         "seatsTaken": 2
       },
       {
-        "id": "evd_8877823a1ea4489e9d0c0a289cb39d75",
+        "id": "evd_11d0abf2e19646ce8bac3fa2e63e82de",
         "date": "2026-12-22",
         "startsAt": "2026-12-22T17:00:00.000Z",
         "endsAt": "2026-12-22T20:00:00.000Z",
@@ -74,7 +74,7 @@
         "seatsTaken": 2
       },
       {
-        "id": "evd_954c6863a4c84f66b6df00bc32807dee",
+        "id": "evd_e9c84021a54a46be9fc4ed2c8f73527d",
         "date": "2026-12-23",
         "startsAt": "2026-12-23T17:00:00.000Z",
         "endsAt": "2026-12-23T20:00:00.000Z",
@@ -84,7 +84,7 @@
         "seatsTaken": 2
       },
       {
-        "id": "evd_581a9096806b49969c0e241e46a32d1e",
+        "id": "evd_e1b3be1499b6425386efe8c5efb03e14",
         "date": "2026-12-24",
         "startsAt": "2026-12-24T17:00:00.000Z",
         "endsAt": "2026-12-24T20:00:00.000Z",
@@ -94,7 +94,7 @@
         "seatsTaken": 1
       },
       {
-        "id": "evd_aea008a9d2404cd8bb476d25325d1e40",
+        "id": "evd_dd7489e4221343278f2cd5fc3fac3d93",
         "date": "2026-12-25",
         "startsAt": "2026-12-25T17:00:00.000Z",
         "endsAt": "2026-12-25T20:00:00.000Z",
@@ -106,21 +106,21 @@
     ],
     "options": [
       {
-        "id": "eop_f3b386d087684530ad77affc55dd5a93",
+        "id": "eop_91c63a2435fb4f799106222ecd3d81bf",
         "label": "Whole week",
         "priceCents": 42500,
         "earlyPriceCents": 37500,
-        "earlyUntil": "2026-12-09",
+        "earlyUntil": "2026-12-10",
         "currentPriceCents": 37500,
-        "priceText": "$375 early bird until Dec 9 (then $425)",
+        "priceText": "$375 early bird until Dec 10 (then $425)",
         "capacity": 12,
         "groupCapacity": null,
         "dayIds": [
-          "evd_3faa3b794c2649398f812e769e6de26f",
-          "evd_8877823a1ea4489e9d0c0a289cb39d75",
-          "evd_954c6863a4c84f66b6df00bc32807dee",
-          "evd_581a9096806b49969c0e241e46a32d1e",
-          "evd_aea008a9d2404cd8bb476d25325d1e40"
+          "evd_ae099125416d4fe98780c2f6e9bb1fe8",
+          "evd_11d0abf2e19646ce8bac3fa2e63e82de",
+          "evd_e9c84021a54a46be9fc4ed2c8f73527d",
+          "evd_e1b3be1499b6425386efe8c5efb03e14",
+          "evd_dd7489e4221343278f2cd5fc3fac3d93"
         ],
         "seatsLeft": 10,
         "waitlistCount": 0,
@@ -128,8 +128,8 @@
         "daysText": "Mon–Fri · Dec 21–25",
         "seatsText": "10 spots left",
         "summary": "Mon–Fri · Dec 21–25 · $375 · 10 spots left",
-        "line": "Whole week · Mon–Fri · Dec 21–25 · $375 early bird until Dec 9 (then $425) · 10 spots left",
-        "publicLine": "Whole week · Mon–Fri · Dec 21–25 · $375 early bird until Dec 9 (then $425) · 10 spots left",
+        "line": "Whole week · Mon–Fri · Dec 21–25 · $375 early bird until Dec 10 (then $425) · 10 spots left",
+        "publicLine": "Whole week · Mon–Fri · Dec 21–25 · $375 early bird until Dec 10 (then $425) · 10 spots left",
         "division": null,
         "payOptions": [
           {
@@ -149,7 +149,7 @@
         ]
       },
       {
-        "id": "eop_4a8805bce2ff4c79a54e83014b2519f6",
+        "id": "eop_6639c88f28d544a38a5d4f04e02ff814",
         "label": "Mon–Wed",
         "priceCents": 27000,
         "earlyPriceCents": null,
@@ -159,9 +159,9 @@
         "capacity": 1,
         "groupCapacity": 1,
         "dayIds": [
-          "evd_3faa3b794c2649398f812e769e6de26f",
-          "evd_8877823a1ea4489e9d0c0a289cb39d75",
-          "evd_954c6863a4c84f66b6df00bc32807dee"
+          "evd_ae099125416d4fe98780c2f6e9bb1fe8",
+          "evd_11d0abf2e19646ce8bac3fa2e63e82de",
+          "evd_e9c84021a54a46be9fc4ed2c8f73527d"
         ],
         "seatsLeft": 0,
         "waitlistCount": 1,
@@ -191,7 +191,7 @@
       }
     ],
     "waiver": {
-      "id": "ewv_9dc81dff0a2649adbfe7a0584d2ef19e",
+      "id": "ewv_766e9639a4b846d0a76a8d789ed0cb1f",
       "version": 1,
       "body": "I understand tennis involves physical activity and some risk of injury. I allow my child to take part and agree to follow the coaches’ instructions."
     },
@@ -208,6 +208,7 @@
     },
     "family": [],
     "myRegistrations": [],
-    "partnerInvite": null
+    "partnerInvite": null,
+    "signedOutNote": "You’ll make an account next."
   }
 }

@@ -1,16 +1,16 @@
 {
   "data": {
-    "userId": "usr_238395cacca648688eabe8be09b5c9e2",
+    "userId": "usr_a5cf3efae0ca4cafab9a27734613fa80",
     "email": "dave@demo.vamoverse.app",
     "phone": "+14155550105",
     "displayName": "Dave Kim",
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_2162542ef7484a088b93baa365e9fa44",
+    "playerId": "ply_d5a83f5250a74456a66c00421ee05540",
     "providerId": null,
     "phoneVerified": true,
-    "askTexts": false,
+    "next": "done",
     "needsRatingOrTier": false,
     "canSkipLevel": true,
     "phoneText": "(415) 555-0105"

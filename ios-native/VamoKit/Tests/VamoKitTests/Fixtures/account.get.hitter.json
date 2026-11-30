@@ -4,9 +4,9 @@
     "email": "sam@demo.vamoverse.app",
     "phone": "+14155550102",
     "phoneVerified": true,
-    "phoneVerifiedAt": "2026-11-30T00:49:43.000Z",
+    "phoneVerifiedAt": "2026-11-30T20:33:54.407Z",
     "notifyEmail": true,
-    "notifySms": false,
+    "notifySms": true,
     "notifyPush": true,
     "phoneText": "(415) 555-0102"
   }

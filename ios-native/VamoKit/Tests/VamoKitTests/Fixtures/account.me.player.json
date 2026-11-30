@@ -1,16 +1,16 @@
 {
   "data": {
-    "userId": "usr_4f23836b4f0b4cf8a12fe6ffc550fed3",
+    "userId": "usr_0bffe7375b1640a2bd1f2e0d8165f482",
     "email": "maya@demo.vamoverse.app",
     "phone": "+14155550103",
     "displayName": "Maya Chen",
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_08d31a8089314d5095cbe114e9e76c44",
+    "playerId": "ply_e1cb2036d580482dab93351a16430932",
     "providerId": null,
     "phoneVerified": true,
-    "askTexts": false,
+    "next": "done",
     "needsRatingOrTier": false,
     "canSkipLevel": false,
     "phoneText": "(415) 555-0103"

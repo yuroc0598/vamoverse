@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "id": "off_ababb4ec3aca4b898527919813c7d36e",
-      "providerId": "pro_de7f81c41cd24006b679019a3796d3dd",
+      "id": "off_1bc20aa6da204efd9288bceac7698e80",
+      "providerId": "pro_16112216b24d45e89a9605c10c7fbfde",
       "kind": "private",
       "title": "Leo’s private lesson",
       "description": null,
@@ -23,25 +23,25 @@
       "levelMax": null,
       "levelTiers": null,
       "visibility": "invite",
-      "courtId": "crt_ee6832c2f8b649eeaa617d38414b99cf",
+      "courtId": "crt_bda8bfed1dfd458da7a5be4f98469c05",
       "locationName": null,
       "locationNote": null,
       "timezone": "America/Los_Angeles",
-      "startDate": "2026-12-05",
+      "startDate": "2026-12-06",
       "startTime": "17:00",
       "durationMinutes": 60,
       "slotsPerDay": 1,
       "repeatWeekdays": [
-        6
+        0
       ],
       "repeatEveryWeeks": 1,
-      "endDate": "2027-01-02",
+      "endDate": "2027-01-03",
       "status": "active",
-      "label": "Leo’s private lesson · Sat 5 PM · Leo Kim"
+      "label": "Leo’s private lesson · Sun 5 PM · Leo Kim"
     },
     {
-      "id": "off_f3bb76bff66e4b01af66b743a41161f3",
-      "providerId": "pro_de7f81c41cd24006b679019a3796d3dd",
+      "id": "off_ba620a56b3634758add18b0d598c8874",
+      "providerId": "pro_16112216b24d45e89a9605c10c7fbfde",
       "kind": "group",
       "title": "Junior Development (10–14)",
       "description": null,
@@ -61,25 +61,25 @@
       "levelMax": null,
       "levelTiers": null,
       "visibility": "public",
-      "courtId": "crt_ee6832c2f8b649eeaa617d38414b99cf",
+      "courtId": "crt_bda8bfed1dfd458da7a5be4f98469c05",
       "locationName": null,
       "locationNote": null,
       "timezone": "America/Los_Angeles",
-      "startDate": "2026-12-02",
+      "startDate": "2026-12-03",
       "startTime": "15:30",
       "durationMinutes": 75,
       "slotsPerDay": 1,
       "repeatWeekdays": [
-        3
+        4
       ],
       "repeatEveryWeeks": 1,
       "endDate": null,
       "status": "active",
-      "label": "Junior Development (10–14) · Wed 3:30 PM · Leo Kim"
+      "label": "Junior Development (10–14) · Thu 3:30 PM · Leo Kim"
     },
     {
-      "id": "off_6c06f94bad5948faaa870d9e46321555",
-      "providerId": "pro_de7f81c41cd24006b679019a3796d3dd",
+      "id": "off_459ce7c0b803448192c3d9edcc5b9c69",
+      "providerId": "pro_16112216b24d45e89a9605c10c7fbfde",
       "kind": "private",
       "title": "Private lesson",
       "description": null,
@@ -98,26 +98,26 @@
       "levelMax": null,
       "levelTiers": null,
       "visibility": "public",
-      "courtId": "crt_ee6832c2f8b649eeaa617d38414b99cf",
+      "courtId": "crt_bda8bfed1dfd458da7a5be4f98469c05",
       "locationName": null,
       "locationNote": null,
       "timezone": "America/Los_Angeles",
-      "startDate": "2026-12-01",
+      "startDate": "2026-12-02",
       "startTime": "16:00",
       "durationMinutes": 60,
       "slotsPerDay": 3,
       "repeatWeekdays": [
-        2,
-        4
+        3,
+        5
       ],
       "repeatEveryWeeks": 1,
       "endDate": null,
       "status": "active",
-      "label": "Private lesson · Tue, Thu 4 PM"
+      "label": "Private lesson · Wed, Fri 4 PM"
     },
     {
-      "id": "off_0961b13b3a964ac6a24ef270870878c1",
-      "providerId": "pro_de7f81c41cd24006b679019a3796d3dd",
+      "id": "off_c234baf74f704a479f36633d93b146c6",
+      "providerId": "pro_16112216b24d45e89a9605c10c7fbfde",
       "kind": "group",
       "title": "3.5 Doubles Clinic",
       "description": null,
@@ -137,21 +137,21 @@
       "levelMax": 4,
       "levelTiers": null,
       "visibility": "public",
-      "courtId": "crt_ee6832c2f8b649eeaa617d38414b99cf",
+      "courtId": "crt_bda8bfed1dfd458da7a5be4f98469c05",
       "locationName": null,
       "locationNote": null,
       "timezone": "America/Los_Angeles",
-      "startDate": "2026-11-30",
+      "startDate": "2026-12-01",
       "startTime": "18:30",
       "durationMinutes": 90,
       "slotsPerDay": 1,
       "repeatWeekdays": [
-        1
+        2
       ],
       "repeatEveryWeeks": 1,
       "endDate": null,
       "status": "active",
-      "label": "3.5 Doubles Clinic · Mon 6:30 PM · Maya Chen, Sarah Patel"
+      "label": "3.5 Doubles Clinic · Tue 6:30 PM · Maya Chen, Sarah Patel"
     }
   ]
 }

@@ -14,19 +14,19 @@ export async function makeUser(name = 'Player', opts: { onboard?: boolean; verif
   let actor = await ensureActor(db, { id: newId('usr'), email: `${name.toLowerCase().replace(/\W/g, '')}${n}@example.com`, name })
   if (opts.verified !== false) actor = await verifyMobile(actor, `+1415555${String(n).padStart(4, '0')}`)
   if (opts.onboard === false) return actor
-  return (await as(actor)('onboarding.complete', { displayName: name, adult: true, level: { tier: 'intermediate' } }))!
+  return (await as(actor)('onboarding.complete', { displayName: name, adult: true, playsTennis: true, level: { tier: 'intermediate' } }))!.actor
 }
 
 export async function makeProvider(name = 'Coach Alex', opts: { coaching?: boolean; hitting?: boolean } = {}): Promise<ProviderActor> {
   const user = await makeUser(name, { onboard: false })
-  const actor = await as(user)('onboarding.complete', {
+  const done = await as(user)('onboarding.complete', {
     displayName: name, adult: true, offersCoaching: opts.coaching ?? true, offersHitting: opts.hitting ?? false, playsTennis: false,
   })
-  return actor as ProviderActor
+  return done!.actor as ProviderActor
 }
 
 export async function verifyMobile(actor: Actor, phone: string): Promise<Actor> {
-  await db.query(`UPDATE users SET phone = $2, phone_verified_at = now(), sms_asked_at = COALESCE(sms_asked_at, now()) WHERE id = $1`, [actor.userId, phone])
+  await db.query(`UPDATE users SET phone = $2, phone_verified_at = now(), password_set_at = COALESCE(password_set_at, now()) WHERE id = $1`, [actor.userId, phone])
   return (await loadActor(db, actor.userId))!
 }
 

@@ -2,6 +2,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import QRCode from 'qrcode'
+import { formatMoney } from '../../src/lib/format'
 import { check, freeSession, one, type Db } from './flows'
 import type { Simulator } from './simulator'
 import { NATIVE_APP_ID } from './xcode'
@@ -16,6 +17,8 @@ interface Shared {
   certRun?: string
   remindersBefore?: number
   newPhone?: string
+  oldHash?: string
+  visitor?: { phone: string; run: string; sessionId?: string; eventId?: string }
   juniorRun?: string
   campRun?: string
   campDay?: { eventId: string; dayId: string }
@@ -53,6 +56,25 @@ const leoOwedLesson = (db: Db) => one<{ bookingId: string; sessionId: string }>(
 const alexInfo = (db: Db) => one<{ slug: string; timezone: string; providerId: string; userId: string }>(db, `
   SELECT pr.slug, pr.timezone, pr.id AS "providerId", u.id AS "userId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE u.email = 'alex@demo.vamoverse.app'`)
 
+const DEV_PASSWORD = 'vamoverse-dev'
+const CAMP_PRICE = 37500
+const freshPhone = (offset: number) => `+1415555${String(3000 + ((Date.now() + offset) % 6000)).padStart(4, '0')}`
+
+const shownPrivateSession = async (db: Db, slug: string) => {
+  const port = Number(process.env.E2E_NATIVE_PORT || 3101)
+  const response = await fetch(`http://localhost:${port}/api/commands/schedule.public`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ slug }),
+  })
+  const shown = ((await response.json()) as { data: { sessions: { id: string; kind: string; startsAt: string }[] } }).data.sessions
+    .filter((s) => s.kind === 'private' && new Date(s.startsAt).getTime() > Date.now() + 2 * 86_400_000).map((s) => s.id)
+  return one<{ id: string }>(db, `
+    SELECT s.id FROM sessions s WHERE s.id = ANY($1) AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id)
+    ORDER BY s.starts_at LIMIT 1`, [shown])
+}
+const signedUp = (db: Db, phone: string) => one<{ id: string; onboarded: boolean; passwordSet: boolean; name: string; notifySms: boolean }>(db, `
+  SELECT id, onboarded_at IS NOT NULL AS onboarded, password_set_at IS NOT NULL AS "passwordSet", display_name AS name, notify_sms AS "notifySms"
+  FROM users WHERE phone = $1`, [phone])
+
 const weekdayLabel = (timezone: string, days: number) =>
   new Intl.DateTimeFormat('en-US', { timeZone: timezone, weekday: 'short' }).format(new Date(Date.now() + days * 86_400_000))
 
@@ -65,8 +87,9 @@ export interface NativeStep {
 
 export const nativeJourneys: NativeStep[] = [
   {
-    name: 'Player signs in with the login form',
+    name: 'Player signs in with her mobile number and password',
     test: 'Journeys/test01_PlayerSignsIn',
+    prepare: async () => ({ VAMO_PHONE: '4155550103', VAMO_PASSWORD: DEV_PASSWORD }),
     check: async (db) => {
       const row = await one<{ n: number }>(db, `SELECT count(*)::int AS n FROM users WHERE lower(email) = 'maya@demo.vamoverse.app'`)
       check(row.n === 1, `Expected one account for Maya, found ${row.n}`)
@@ -254,58 +277,53 @@ export const nativeJourneys: NativeStep[] = [
     check: async () => 'month view with its refund row; CSV handed to the share sheet',
   },
   {
-    name: 'A new account verifies its mobile, answers the texts question, and gets in',
-    test: 'Journeys/test13_NewAccountVerifiesMobile',
-    prepare: async (db, shared) => {
-      const newbie = await one<{ verified: boolean }>(db, `SELECT phone_verified_at IS NOT NULL AS verified FROM users WHERE email = 'newbie@demo.vamoverse.app'`)
-      check(!newbie.verified, 'Seed data: newbie should start unverified')
-      await db.query(`DELETE FROM phone_verifications WHERE user_id = (SELECT id FROM users WHERE email = 'newbie@demo.vamoverse.app')`)
-      shared.newPhone = `+1415555${2000 + (Date.now() % 7000)}`
-      return { VAMO_PHONE: shared.newPhone.slice(2) }
-    },
-    check: async (db, shared) => {
-      const row = await one<{ phone: string; verified: boolean; asked: boolean; notifySms: boolean; onboarded: boolean }>(db, `
-        SELECT phone, phone_verified_at IS NOT NULL AS verified, sms_asked_at IS NOT NULL AS asked, notify_sms AS "notifySms",
-               onboarded_at IS NOT NULL AS onboarded
-        FROM users WHERE email = 'newbie@demo.vamoverse.app'`)
-      check(row.phone === shared.newPhone && row.verified, `Mobile not verified: ${JSON.stringify(row)}`)
-      check(row.asked && !row.notifySms, `Texts answer not saved as "no": ${JSON.stringify(row)}`)
-      check(row.onboarded, 'Onboarding not completed')
-      const level = await one<{ ntrp: number | null }>(db, `
-        SELECT p.ntrp::float AS ntrp FROM players p JOIN users u ON u.id = p.user_id WHERE u.email = 'newbie@demo.vamoverse.app'`)
-      check(level.ntrp === 3.5, `Own level not saved: NTRP ${level.ntrp}`)
-      return `${row.phone} verified; texts off (answered); NTRP 3.5; onboarded`
-    },
-  },
-  {
-    name: 'A player with no level adds one at sign-in',
-    test: 'Journeys/test14_PlayerAddsLevelAtSignIn',
-    prepare: async (db) => {
-      const lee = await one<{ gated: boolean }>(db, `
-        SELECT (p.tier IS NULL AND p.ntrp IS NULL AND p.utr_singles IS NULL AND p.utr_doubles IS NULL AND p.wtn IS NULL) AS gated
-        FROM players p JOIN users u ON u.id = p.user_id WHERE u.email = 'lee@demo.vamoverse.app'`)
-      check(lee.gated, 'Seed data: Lee should start with no rating or level')
-      return {}
-    },
-    check: async (db) => {
-      const row = await one<{ ntrp: number | null; plays: boolean | null }>(db, `
-        SELECT p.ntrp::float AS ntrp, u.plays_tennis AS plays FROM players p JOIN users u ON u.id = p.user_id WHERE u.email = 'lee@demo.vamoverse.app'`)
-      check(row.ntrp === 4 && row.plays === true, `Level not saved: ${JSON.stringify(row)}`)
-      return 'NTRP 4 saved; plays tennis'
-    },
-  },
-  {
-    name: 'A parent adds a junior with a level instead of a rating',
-    test: 'Journeys/test15_ParentAddsJuniorWithLevel',
+    name: 'A new person signs up with a texted code, sets a password, fills the one setup page, and gets in',
+    test: 'Journeys/test13_NewAccountSignsUp',
     prepare: async (_db, shared) => {
-      shared.juniorRun = String(Date.now()).slice(-6)
-      return { VAMO_RUN: shared.juniorRun }
+      shared.newPhone = freshPhone(0)
+      return { VAMO_PHONE: shared.newPhone.slice(2), VAMO_PASSWORD: DEV_PASSWORD }
     },
     check: async (db, shared) => {
-      const row = await one<{ tier: string | null; guardian: string }>(db, `
-        SELECT p.tier, g.email AS guardian FROM players p JOIN users g ON g.id = p.guardian_user_id WHERE p.display_name = $1`, [`Mia ${shared.juniorRun}`])
-      check(row.tier === 'orange_ball' && row.guardian === 'dave@demo.vamoverse.app', `Junior saved wrong: ${JSON.stringify(row)}`)
-      return `Mia ${shared.juniorRun}: Orange ball, guardian Dave`
+      const row = await signedUp(db, shared.newPhone!)
+      check(row.passwordSet && row.onboarded && row.name === 'Nina Park', `Sign-up not finished: ${JSON.stringify(row)}`)
+      check(row.notifySms, 'Texts should be on by default')
+      const level = await one<{ ntrp: number | null }>(db, `SELECT p.ntrp::float AS ntrp FROM players p WHERE p.user_id = $1 AND p.guardian_user_id IS NULL`, [row.id])
+      check(level.ntrp === 3.5, `Own level not saved: NTRP ${level.ntrp}`)
+      return `${shared.newPhone}: password set, texts on, NTRP 3.5, set up`
+    },
+  },
+  {
+    name: 'A player who forgot her password gets a code, sets a new one, and signs in with it',
+    test: 'Journeys/test14_PlayerResetsPassword',
+    prepare: async (db, shared) => {
+      const before = await one<{ hash: string }>(db, `SELECT d.password_hash AS hash FROM dev_passwords d JOIN users u ON u.id = d.user_id WHERE u.phone = '+14155550102'`)
+      shared.oldHash = before.hash
+      return { VAMO_PHONE: '4155550102', VAMO_NEW_PASSWORD: 'new-password-1' }
+    },
+    check: async (db, shared) => {
+      const row = await one<{ hash: string }>(db, `SELECT d.password_hash AS hash FROM dev_passwords d JOIN users u ON u.id = d.user_id WHERE u.phone = '+14155550102'`)
+      check(row.hash !== shared.oldHash, 'Password not changed')
+      return 'Sam reset the password with a code and signed in with the new one'
+    },
+  },
+  {
+    name: 'A parent signs up and adds two kids on the setup page',
+    test: 'Journeys/test15_ParentSetsUpWithTwoKids',
+    prepare: async (_db, shared) => {
+      shared.juniorRun = String(Date.now()).slice(-5)
+      shared.newPhone = freshPhone(17)
+      return { VAMO_RUN: shared.juniorRun, VAMO_PHONE: shared.newPhone.slice(2), VAMO_PASSWORD: DEV_PASSWORD }
+    },
+    check: async (db, shared) => {
+      const parent = await signedUp(db, shared.newPhone!)
+      check(parent.onboarded, 'Setup not finished')
+      const { rows } = await db.query<{ name: string; tier: string | null; consent: boolean }>(`
+        SELECT p.display_name AS name, p.tier,
+               EXISTS (SELECT 1 FROM guardian_consents g WHERE g.player_id = p.id) AS consent
+        FROM players p WHERE p.guardian_user_id = $1 ORDER BY p.display_name`, [parent.id])
+      check(rows.length === 2, `Expected two kids, found ${rows.length}`)
+      check(rows.every((r) => r.consent), `Guardian consent missing: ${JSON.stringify(rows)}`)
+      return rows.map((r) => `${r.name} (${r.tier})`).join(', ') + ' with guardian consent'
     },
   },
   {
@@ -1081,5 +1099,178 @@ export const nativeJourneys: NativeStep[] = [
       check(row.method === 'zelle' && row.status === 'paid_external', `Booking is ${JSON.stringify(row)}`)
       return 'changed from cash to Zelle; still paid'
     },
+  },
+  {
+    name: 'A parent taps a camp link signed out, looks first, signs up with two kids, comes back with both ticked, sends one Venmo for the total; the coach confirms',
+    test: 'Journeys/test58_ParentFromCampLinkSignsUpTwoKidsAndPaysOnce',
+    prepare: async (db, shared) => {
+      const camp = await one<{ id: string }>(db, `
+        SELECT e.id FROM events e WHERE e.status = 'published' AND e.kind = 'camp' AND 'venmo' = ANY(e.pay_methods) AND e.audience <> 'adults'
+          AND EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.starts_at > now())
+        ORDER BY e.created_at LIMIT 1`)
+      await db.query(`UPDATE event_options SET price_cents = $2, early_price_cents = NULL, early_until = NULL WHERE event_id = $1`, [camp.id, CAMP_PRICE])
+      shared.visitor = { phone: freshPhone(29), run: String(Date.now()).slice(-5), eventId: camp.id }
+      return { VAMO_EVENT_ID: camp.id, VAMO_PHONE: shared.visitor.phone.slice(2), VAMO_PASSWORD: DEV_PASSWORD, VAMO_RUN: shared.visitor.run,
+        VAMO_TOTAL: formatMoney(2 * CAMP_PRICE) }
+    },
+    check: async (db, shared) => {
+      const v = shared.visitor!
+      const parent = await signedUp(db, v.phone)
+      const { rows } = await db.query<{ player: string; method: string | null; status: string; payment: string; orderId: string | null; price: number }>(`
+        SELECT r.player_name AS player, r.pay_method AS method, r.status, r.payment_status AS payment, r.order_id AS "orderId", r.price_cents AS price FROM event_registrations r
+        WHERE r.event_id = $1 AND r.booked_by_user_id = $2 ORDER BY r.player_name`, [v.eventId, parent.id])
+      check(rows.length === 2, `Expected two sign-ups, found ${JSON.stringify(rows)}`)
+      check(rows.every((r) => r.price === CAMP_PRICE), `Each kid should be charged ${formatMoney(CAMP_PRICE)}: ${JSON.stringify(rows)}`)
+      check(rows[0].orderId !== null && rows[0].orderId === rows[1].orderId, `Both kids should share one payment: ${JSON.stringify(rows)}`)
+      check(rows.every((r) => r.method === 'venmo' && r.payment === 'paid_external'), `Both should be paid by Venmo after the coach confirmed: ${JSON.stringify(rows)}`)
+      return rows.map((r) => `${r.player} ${r.status}/${r.payment}`).join(', ')
+    },
+  },
+  {
+    name: 'A visitor on a coach link picks a time, signs up at Book, and comes back to the same time to book it',
+    test: 'Journeys/test59_VisitorBooksFromCoachLinkAfterSignUp',
+    prepare: async (db, shared) => {
+      const alex = await alexInfo(db)
+      const session = await shownPrivateSession(db, alex.slug)
+      shared.visitor = { phone: freshPhone(41), run: String(Date.now()).slice(-5), sessionId: session.id }
+      return { VAMO_SLUG: alex.slug, VAMO_SESSION_ID: session.id, VAMO_PHONE: shared.visitor.phone.slice(2), VAMO_PASSWORD: DEV_PASSWORD, VAMO_RUN: shared.visitor.run }
+    },
+    check: async (db, shared) => {
+      const user = await signedUp(db, shared.visitor!.phone)
+      const { rows } = await db.query<{ sessionId: string }>(`SELECT session_id AS "sessionId" FROM bookings WHERE booked_by_user_id = $1`, [user.id])
+      check(user.onboarded && rows.length === 1, `Expected one booking after sign-up, found ${rows.length}`)
+      check(rows[0].sessionId === shared.visitor!.sessionId, `Booked ${rows[0].sessionId}, expected the time picked before sign-up (${shared.visitor!.sessionId})`)
+      return 'signed up from the coach link and booked the time picked before sign-up'
+    },
+  },
+  {
+    name: 'Someone types a wrong number, fixes it, and signs in with "Text me a code instead"',
+    test: 'Journeys/test60_TextMeACodeAfterFixingTheNumber',
+    prepare: async () => ({ VAMO_WRONG_PHONE: freshPhone(53).slice(2), VAMO_PHONE: '4155550103' }),
+    check: async (db) => {
+      const row = await one<{ n: number }>(db, `SELECT count(*)::int AS n FROM users WHERE phone = '+14155550103'`)
+      check(row.n === 1, `Expected one account for Maya, found ${row.n}`)
+      return 'Maya signed in with a code after fixing the number'
+    },
+  },
+  {
+    name: 'A new coach saves the business page and gets the checklist: how you get paid, first lesson time, share your link',
+    test: 'Journeys/test61_NewCoachSeesTheChecklist',
+    prepare: async (_db, shared) => {
+      shared.newPhone = freshPhone(67)
+      return { VAMO_PHONE: shared.newPhone.slice(2), VAMO_PASSWORD: DEV_PASSWORD, VAMO_RUN: String(Date.now()).slice(-5) }
+    },
+    check: async (db, shared) => {
+      const row = await one<{ dismissed: boolean }>(db, `
+        SELECT p.setup_dismissed_at IS NOT NULL AS dismissed FROM providers p JOIN users u ON u.id = p.user_id WHERE u.phone = $1`, [shared.newPhone])
+      check(row.dismissed, 'Closing the checklist card was not saved')
+      return 'checklist card on Calendar right after the business page; closed with ✕'
+    },
+  },
+  {
+    name: 'A parent ticks two kids for one group lesson: one booking, one total, one "I\'ve sent it"',
+    test: 'Journeys/test62_ParentBooksTwoKidsIntoOneGroupLesson',
+    prepare: async (db, shared) => {
+      const session = await one<{ id: string; price: number }>(db, `
+        SELECT s.id, s.price_cents AS price FROM sessions s JOIN offerings o ON o.id = s.offering_id
+        WHERE o.kind = 'group' AND 'venmo' = ANY(o.pay_methods) AND o.visibility = 'public' AND s.status = 'scheduled' AND s.starts_at > now() + interval '2 days'
+          AND s.capacity - (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status IN ('held', 'invited', 'requested', 'confirmed', 'offered')) >= 2
+          AND NOT EXISTS (SELECT 1 FROM bookings b JOIN players p ON p.id = b.player_id WHERE b.session_id = s.id AND p.display_name IN ('Mia Kim', 'Leo Kim'))
+        ORDER BY o.audience = 'adults', s.starts_at LIMIT 1`)
+      await db.query(`UPDATE offerings SET audience = 'all', level_system = NULL, level_min = NULL, level_max = NULL, level_tiers = NULL
+        WHERE id = (SELECT offering_id FROM sessions WHERE id = $1)`, [session.id])
+      shared.visitor = { phone: '', run: String(session.price), sessionId: session.id }
+      return { VAMO_SESSION_ID: session.id, VAMO_TOTAL: formatMoney(2 * session.price) }
+    },
+    check: async (db, shared) => {
+      const { rows } = await db.query<{ player: string; method: string | null; sent: boolean; orderId: string | null; sentCents: number | null }>(`
+        SELECT b.player_name AS player, b.pay_method AS method, b.sent_at IS NOT NULL AS sent, b.order_id AS "orderId", b.sent_cents AS "sentCents" FROM bookings b
+        WHERE b.session_id = $1 AND b.player_name IN ('Mia Kim', 'Leo Kim') ORDER BY b.player_name`, [shared.visitor!.sessionId])
+      const sentTotal = rows.reduce((sum, r) => sum + (r.sentCents ?? 0), 0)
+      check(sentTotal === 2 * Number(shared.visitor!.run), `"I've sent it" should cover ${formatMoney(2 * Number(shared.visitor!.run))}, recorded ${formatMoney(sentTotal)}`)
+      check(rows.length === 2, `Expected Mia and Leo booked, found ${JSON.stringify(rows)}`)
+      check(rows[0].orderId !== null && rows[0].orderId === rows[1].orderId, `Both kids should share one payment: ${JSON.stringify(rows)}`)
+      check(rows.every((r) => r.sent), `One "I've sent it" should cover both: ${JSON.stringify(rows)}`)
+      return rows.map((r) => `${r.player} ${r.method}${r.sent ? ' sent' : ''}`).join(', ')
+    },
+  },
+  {
+    name: 'A visitor on a coach link signs in to an existing account at Book and lands back on the same time',
+    test: 'Journeys/test63_VisitorSignsInAndKeepsTheTime',
+    prepare: async (db, shared) => {
+      const alex = await alexInfo(db)
+      const session = await shownPrivateSession(db, alex.slug)
+      const before = await one<{ n: number }>(db, `SELECT count(*)::int AS n FROM bookings b JOIN users u ON u.id = b.booked_by_user_id WHERE u.phone = '+14155550104'`)
+      shared.visitor = { phone: '+14155550104', run: String(before.n), sessionId: session.id }
+      return { VAMO_SLUG: alex.slug, VAMO_SESSION_ID: session.id, VAMO_PHONE: '4155550104', VAMO_PASSWORD: DEV_PASSWORD }
+    },
+    check: async (db, shared) => {
+      const after = await one<{ n: number }>(db, `SELECT count(*)::int AS n FROM bookings b JOIN users u ON u.id = b.booked_by_user_id WHERE u.phone = '+14155550104'`)
+      check(after.n === Number(shared.visitor!.run) + 1, `Expected one new booking for Sarah, found ${after.n - Number(shared.visitor!.run)}`)
+      const latest = await one<{ sessionId: string }>(db, `
+        SELECT b.session_id AS "sessionId" FROM bookings b JOIN users u ON u.id = b.booked_by_user_id WHERE u.phone = '+14155550104' ORDER BY b.created_at DESC LIMIT 1`)
+      check(latest.sessionId === shared.visitor!.sessionId, `Booked ${latest.sessionId}, expected the time picked before sign-in (${shared.visitor!.sessionId})`)
+      return 'Sarah signed in at Book and booked the same time'
+    },
+  },
+  {
+    name: 'A new coach with a child signs up from a camp link, saves the Business page, and lands back on the camp with the child ticked',
+    test: 'Journeys/test64_CoachFromLinkReturnsAfterBusiness',
+    prepare: async (db, shared) => {
+      const camp = await one<{ id: string }>(db, `
+        SELECT e.id FROM events e WHERE e.status = 'published' AND e.kind = 'camp' AND e.audience <> 'adults'
+          AND EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.starts_at > now())
+        ORDER BY e.created_at LIMIT 1`)
+      shared.visitor = { phone: freshPhone(79), run: String(Date.now()).slice(-5), eventId: camp.id }
+      return { VAMO_EVENT_ID: camp.id, VAMO_PHONE: shared.visitor.phone.slice(2), VAMO_PASSWORD: DEV_PASSWORD, VAMO_RUN: shared.visitor.run }
+    },
+    check: async (db, shared) => {
+      const v = shared.visitor!
+      const user = await signedUp(db, v.phone)
+      const row = await one<{ coach: boolean; kids: number }>(db, `
+        SELECT EXISTS (SELECT 1 FROM providers p WHERE p.user_id = $1) AS coach,
+               (SELECT count(*)::int FROM players pl WHERE pl.guardian_user_id = $1 AND pl.display_name = $2) AS kids`, [user.id, `Zoe ${v.run}`])
+      check(user.onboarded && row.coach && row.kids === 1, `Expected a set-up coach with Zoe ${v.run}, found ${JSON.stringify(row)}`)
+      return `coach set up with Zoe ${v.run}, back on the camp with her ticked`
+    },
+  },
+  {
+    name: 'The server says setup isn\'t finished: the app goes to setup and comes back to the same lesson',
+    test: 'Journeys/test65_SetupRequiredGoesToSetupAndBack',
+    prepare: async (db) => {
+      const session = await freeSession(db, `o.kind = 'hitting' AND 'card' = ANY(o.pay_methods)`)
+      return { VAMO_SESSION_ID: session.id }
+    },
+    check: async (db) => {
+      const row = await one<{ onboarded: boolean }>(db, `SELECT onboarded_at IS NOT NULL AS onboarded FROM users WHERE email = 'maya@demo.vamoverse.app'`)
+      check(row.onboarded, 'Maya should be set up again')
+      return 'setup_required sent Maya to setup and back to the same lesson'
+    },
+  },
+  {
+    name: 'A short-lived sign-in is refreshed in the background and the person stays signed in',
+    test: 'Journeys/test66_ShortTokenIsRefreshed',
+    check: async () => {
+      const port = Number(process.env.E2E_NATIVE_PORT || 3101)
+      const response = await fetch(`http://localhost:${port}/api/dev/refreshes`, {
+        method: 'POST', headers: { 'content-type': 'application/json', ...(process.env.VAMO_DEV_KEY ? { 'x-vamo-dev-key': process.env.VAMO_DEV_KEY } : {}) },
+        body: JSON.stringify({ email: 'ken@demo.vamoverse.app' }),
+      })
+      const body = await response.json() as { data?: { count?: number }; count?: number }
+      const count = body.data?.count ?? body.count ?? 0
+      check(count >= 1, `Expected at least one refresh, found ${count}`)
+      return `refreshed ${count} time${count === 1 ? '' : 's'} and stayed signed in`
+    },
+  },
+  {
+    name: 'An expired token left on the phone leads to sign-in, then to the link that was opened',
+    test: 'Journeys/test67_StaleTokenGoesToSignInThenTheLink',
+    prepare: async () => ({ VAMO_PHONE: '4155550103', VAMO_PASSWORD: DEV_PASSWORD }),
+    check: async () => 'stale token: signed out with a notice, signed in, landed on Messages',
+  },
+  {
+    name: 'After a reinstall, a token left in the Keychain is dropped and the app starts at sign-in',
+    test: 'Journeys/test68_ReinstallStartsAtSignIn',
+    check: async () => 'reinstall: old token dropped, straight to sign-in',
   },
 ]

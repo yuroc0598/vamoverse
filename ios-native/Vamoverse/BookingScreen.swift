@@ -190,11 +190,14 @@ private struct BookingContent: View {
             let balance = detail.balanceDueCents ?? 0
             if booking.paymentStatus == "charging" {
             } else if let how = detail.howToPay, detail.access != "provider" {
+                if let order = detail.order {
+                    Text("\(order.playersText) · \(order.totalText)").font(.subheadline.weight(.medium)).accessibilityIdentifier("booking.order")
+                }
                 if how.method == nil, let quote = detail.payByCard {
                     PayByCardButton(quote: quote) { Task { await payBalance() } }
                 }
                 HowToPayCard(how: how, othersBehindDisclosure: true,
-                             anotherWay: how.method != nil ? detail.payByCard.map { quote in AnyView(PayByCardButton(quote: quote) { Task { await payBalance() } }) } : nil) { await markSent($0) }
+                             anotherWay: how.method != nil ? detail.payByCard.map { quote in AnyView(PayByCardButton(quote: quote) { Task { await payBalance() } }) } : nil) { await markSent($0, order: detail.order) }
             } else if balance > 0 && detail.access != "provider" {
                 if let quote = detail.payByCard {
                     PayByCardButton(quote: quote) { Task { await payBalance() } }
@@ -251,7 +254,14 @@ private struct BookingContent: View {
         }
     }
 
-    private func markSent(_ method: PayMethod) async {
+    private func markSent(_ method: PayMethod, order: OrderSummary?) async {
+        if let order {
+            if let sent = await run({ () async throws(APIError) in try await session.api.run(.ordersMarkSent, OrderMarkSentInput(orderId: order.id, method: method)) }) {
+                if let message = sent.message { toasts.success(message) }
+                await reload()
+            }
+            return
+        }
         if await run({ () async throws(APIError) in try await session.api.run(.bookingsMarkSent, MarkSentInput(bookingId: booking.id, token: token, method: method)) }) != nil {
             await reload()
         }

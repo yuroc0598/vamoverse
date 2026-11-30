@@ -7,7 +7,7 @@
         "title": "This week · Nov 29 – Dec 5",
         "hours": "4 h 15 min on court",
         "counts": "3 group lessons",
-        "notBooked": "Not booked yet: 6 open times · 1 not confirmed",
+        "notBooked": "Not booked yet: 6 open times",
         "events": null,
         "emptyText": null
       },
@@ -57,7 +57,7 @@
         "title": "Jan 3 – 9",
         "hours": "10 h on court",
         "counts": null,
-        "notBooked": "Not booked yet: 2 group lessons · 6 open times",
+        "notBooked": "Not booked yet: 2 group lessons · 6 open times · 1 not confirmed",
         "events": "Fremont Open · Jan 3",
         "emptyText": null
       },

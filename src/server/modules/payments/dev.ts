@@ -24,6 +24,8 @@ export class DevProcessor implements Processor {
     return { id: `cs_dev_${req.paymentId}`, url: `${appUrl()}/dev/simulate?action=checkout&id=${req.paymentId}` }
   }
 
+  async expireCheckout(_sessionId: string) {}
+
   async chargeOffSession(req: OffSessionCharge): Promise<ChargeResult> {
     if (req.paymentMethodId.endsWith('0002')) return { ok: false, message: 'Your card was declined.' }
     return { ok: true, paymentIntentId: `pi_dev_${req.paymentId}` }

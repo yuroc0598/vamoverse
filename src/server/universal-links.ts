@@ -2,7 +2,7 @@ import { APP_ROUTES } from '@/lib/app-routes'
 
 const IOS_BUNDLE_ID = 'com.vamoverse.app'
 
-const EXCLUDED_PATHS = ['/api/*', '/dev/*', '/pay/*', '/admin', '/admin/*', '/login', '/auth/*', '/onboarding']
+const EXCLUDED_PATHS = ['/api/*', '/dev/*', '/pay/*', '/admin', '/admin/*', '/login', '/onboarding']
 
 export function claimedPaths(): string[] {
   const skip = new Set(['home', 'signIn', 'onboarding'])
@@ -23,5 +23,6 @@ export function appSiteAssociation(teamId: string) {
         ],
       }],
     },
+    webcredentials: { apps: [`${teamId}.${IOS_BUNDLE_ID}`] },
   }
 }

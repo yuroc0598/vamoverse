@@ -90,8 +90,8 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
                   <span className="block text-xs font-medium text-blue-700">{c.text}</span>
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
-                  <MarkPaidButton target={c.bookingId ? { bookingId: c.bookingId } : { registrationId: c.registrationId! }} confirm={c.markPaidConfirm} methods={c.markPaidMethods} preferred={c.markPaidMethod} />
-                  <NotReceivedButton target={c.bookingId ? { bookingId: c.bookingId } : { registrationId: c.registrationId! }} playerName={c.playerName} />
+                  <MarkPaidButton target={c.orderId ? { orderId: c.orderId } : c.bookingId ? { bookingId: c.bookingId } : { registrationId: c.registrationId! }} confirm={c.markPaidConfirm} methods={c.markPaidMethods} preferred={c.markPaidMethod} />
+                  <NotReceivedButton target={c.orderId ? { orderId: c.orderId } : c.bookingId ? { bookingId: c.bookingId } : { registrationId: c.registrationId! }} playerName={c.playerName} />
                 </span>
               </li>
             ))}

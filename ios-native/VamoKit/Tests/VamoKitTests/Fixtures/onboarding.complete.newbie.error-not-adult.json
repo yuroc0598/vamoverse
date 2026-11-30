@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "You must be 18 or older. A parent or guardian can add players under 18.",
+    "details": {
+      "reason": "not_adult",
+      "field": "adult"
+    }
+  }
+}

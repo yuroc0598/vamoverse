@@ -64,7 +64,14 @@ struct FixtureTests {
         "assistant.history": { _ = try decode($0, as: AssistantHistory.self) },
         "certifications.list": { _ = try decode($0, as: [Certification].self) },
         "money.month": { _ = try decode($0, as: MoneyMonth.self) },
-        "account.sendPhoneCode": { _ = try decode($0, as: PhoneCodeSent.self) },
+        "auth.start": { _ = try decode($0, as: AuthStart.self) },
+        "auth.sendCode": { _ = try decode($0, as: PhoneCodeSent.self) },
+        "auth.signIn": { _ = try decode($0, as: AuthSignedIn.self) },
+        "bookings.create": { _ = try decode($0, as: BookingCreated.self) },
+        "orders.quote": { _ = try decode($0, as: OrderQuote.self) },
+        "orders.markSent": { _ = try decode($0, as: OrderSent.self) },
+        "orders.markPaid": { _ = try decode($0, as: OrderSent.self) },
+        "coach.setup": { _ = try decode($0, as: CoachSetup?.self) },
         "profile.tierOptions": { _ = try decode($0, as: TierOptions.self) },
         "events.newDefaults": { _ = try decode($0, as: EventNewDefaults.self) },
         "events.hosting": { _ = try decode($0, as: HostingList.self) },
@@ -235,18 +242,29 @@ struct FixtureTests {
         #expect(try Self.decode(roster.data, as: [RosterEntry].self).allSatisfy { $0.actions != nil && $0.owedCents != nil })
     }
 
-    @Test func anUnverifiedAccountIsGatedAndItsErrorsCarryReasons() throws {
+    @Test func oneOrderForSeveralKidsComesFromTheServer() throws {
+        func load<T: Decodable>(_ file: String, as type: T.Type) throws -> T {
+            try Self.decode(try #require(Self.fixtures.first { $0.file == file }).data, as: type)
+        }
+        let quote = try load("orders.quote.parent.two-kids.json", as: OrderQuote.self)
+        #expect(quote.lines.count == 2 && quote.feeText != nil && quote.totalCents > 0)
+        let created = try load("bookings.create.parent.two-kids.json", as: BookingCreated.self)
+        #expect(created.bookings.count == 2 && created.order?.playersText == quote.playersText)
+        let detail = try load("bookings.get.parent.order.json", as: BookingDetail.self)
+        #expect(detail.order?.id == created.order?.id)
+        let money = try load("money.summary.coach.order-claim.json", as: MoneySummary.self)
+        #expect(money.claims?.rows.contains { $0.orderId != nil } == true)
+        let started = try load("auth.start.guest.has-password.json", as: AuthStart.self)
+        #expect(started.step == "password" && started.code == nil)
+        #expect(try load("coach.setup.coach.json", as: CoachSetup?.self) == nil)
+    }
+
+    @Test func aHalfSetUpAccountIsSentToSetup() throws {
         let me = try #require(Self.fixtures.first { $0.file == "account.me.newbie.json" })
         let newbie = try #require(try Self.decode(me.data, as: Account?.self))
-        #expect(newbie.mustVerifyPhone && newbie.askTexts == true)
+        #expect(newbie.next == "setup" && !newbie.onboarded)
         let player = try #require(Self.fixtures.first { $0.file == "account.me.player.json" })
-        #expect(try Self.decode(player.data, as: Account?.self)?.mustVerifyPhone == false)
-        for (file, reason) in [("account.verifyPhone.newbie.error-code-wrong.json", "code_wrong"), ("bookings.create.newbie.error-phone-not-verified.json", "phone_not_verified")] {
-            let fixture = try #require(Self.fixtures.first { $0.file == file })
-            do { let _: JSONValue = try APIClient.decode(fixture.data, status: 403, label: file); Issue.record("expected an error") } catch {
-                #expect(error.reason == reason, "\(file)")
-            }
-        }
+        #expect(try Self.decode(player.data, as: Account?.self)?.next == "done")
     }
 
     @Test func cardFeeOnTopOfThePrice() throws {
@@ -294,7 +312,8 @@ struct FixtureTests {
         #expect(try detail("bookings.markSent.parent.json", BookingDetail.self).howToPay?.sent?.amountCents == 3500)
         #expect(money.owed.allSatisfy { $0.actions.notReceived == ($0.sentClaim != nil) })
         let eventClaim = try detail("money.summary.coach.event-claim.json", MoneySummary.self)
-        #expect(eventClaim.owedEvents?.contains { $0.sentClaim != nil && $0.actions.notReceived } == true)
+        #expect(eventClaim.claims?.rows.contains { $0.registrationId != nil && $0.markPaidConfirm != nil } == true)
+        #expect(eventClaim.owedEvents?.contains { row in row.sentClaim.map { $0.amountCents >= row.amountCents } ?? false } != true)
         #expect(VamoFormat.qrLabel(coach: "Alex Rivera", method: "zelle") == "Alex Rivera’s Zelle QR code")
         let terms = try #require(try detail("events.markSent.parent.json", RegistrationDetail.self).cancelTerms)
         #expect(terms.claimBackCents == 27000 && terms.summary.contains("$270"))

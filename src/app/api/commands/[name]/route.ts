@@ -1,27 +1,46 @@
 import { NextResponse, after, type NextRequest } from 'next/server'
-import { currentActor } from '@/server/auth/session'
+import { bearerToken, currentActor } from '@/server/auth/session'
+import { ERROR_REASONS } from '@/lib/format'
 import { getCommand, runCommand } from '@/server/commands/run'
 import { deliverPending } from '@/server/modules/notifications/dispatcher'
 import { db } from '@/server/db'
 import { fail } from '@/server/errors'
-import { errorResponse, isSameOrigin, requestMeta } from '@/server/http'
+import { errorResponse, isSameOrigin, requestMeta, requireSameSite } from '@/server/http'
 import { enforceRateLimit } from '@/server/ratelimit'
+import { noteDevRequest } from '@/server/dev-requests'
+import { dropWebSession, isBrowser, keepWebSession, sessionOf, webCookieName } from '@/server/auth/web-session'
 
 export const maxDuration = 300
+
+const SIGN_IN_COMMANDS = new Set(['auth.start', 'auth.sendCode', 'auth.verifyCode', 'auth.signIn', 'auth.refresh', 'auth.signOut'])
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ name: string }> }) {
   const meta = requestMeta(req)
   try {
     if (!isSameOrigin(req)) throw fail.forbidden('Cross-site request blocked.')
     const { name } = await params
+    const bearer = bearerToken(req.headers.get('authorization'))
+    const cookie = bearer === undefined ? req.cookies.get(webCookieName())?.value : undefined
+    if (cookie) requireSameSite(req, { json: true })
     const actor = await currentActor()
+    if (actor) noteDevRequest(actor.userId)
+    if (!actor && bearer && !SIGN_IN_COMMANDS.has(name)) throw fail.unauthorized(ERROR_REASONS.session_expired, { reason: 'session_expired' })
     await enforceRateLimit(db, `cmd:${actor?.userId ?? meta.ip ?? 'anon'}`, 240, 60)
     const body = await req.json().catch(() => {
       throw fail.badRequest('Request body must be JSON.')
     })
-    const result = await runCommand(name, body, { actor, ...meta })
+    const browser = isBrowser(req)
+    const result = await runCommand(name, body, { actor, token: bearer || cookie || null, client: browser ? 'web' : 'app', ...meta })
     if (getCommand(name)?.mutates) after(() => deliverPending(db).catch(() => undefined))
-    return NextResponse.json({ data: result ?? null })
+    const session = sessionOf(name, result)
+    if (session && browser) {
+      const response = NextResponse.json({ data: { ...(result as object), session: null } })
+      keepWebSession(response, session)
+      return response
+    }
+    const response = NextResponse.json({ data: result ?? null })
+    if (name === 'auth.signOut' && browser) dropWebSession(response)
+    return response
   } catch (error) {
     return errorResponse(error, meta.requestId, 'commands.failed')
   }

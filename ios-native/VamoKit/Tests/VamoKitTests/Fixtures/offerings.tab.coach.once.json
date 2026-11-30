@@ -6,7 +6,7 @@
         "title": "Sat, Dec 5",
         "items": [
           {
-            "id": "session:ses_7c7ceb476b034742a6394b627b3d5b5c",
+            "id": "session:ses_1d87f071be134340a2255fb7a0b2514c",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "Saturday Match Play",
@@ -22,7 +22,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_7c7ceb476b034742a6394b627b3d5b5c",
+              "sessionId": "ses_1d87f071be134340a2255fb7a0b2514c",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -32,16 +32,16 @@
         ]
       },
       {
-        "date": "2026-12-09",
-        "title": "Wed, Dec 9",
+        "date": "2026-12-10",
+        "title": "Thu, Dec 10",
         "items": [
           {
-            "id": "session:ses_26d355423a904169b3e6b3a199d4c88d",
+            "id": "session:ses_94b84711945a4323a6685552f34a64ce",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
-            "startsAt": "2026-12-09T19:00:00.000Z",
-            "endsAt": "2026-12-09T20:00:00.000Z",
+            "startsAt": "2026-12-10T19:00:00.000Z",
+            "endsAt": "2026-12-10T20:00:00.000Z",
             "timeText": "11:00 AM – 12:00 PM",
             "place": "Fremont Tennis Center",
             "who": "Maya Chen · invited · not confirmed yet",
@@ -52,7 +52,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_26d355423a904169b3e6b3a199d4c88d",
+              "sessionId": "ses_94b84711945a4323a6685552f34a64ce",
               "eventId": null,
               "dayId": null,
               "bookingId": null,

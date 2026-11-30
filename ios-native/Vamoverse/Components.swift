@@ -229,7 +229,7 @@ struct SessionDetails: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            row("calendar") { Text(VamoFormat.sessionRange(start: session.startsAt, end: session.endsAt, timeZone: session.timezone)) }
+            row("calendar") { Text(VamoFormat.sessionRange(start: session.startsAt, end: session.endsAt, timeZone: session.timezone)).accessibilityIdentifier("session.when") }
             if let place = session.locationName {
                 row("mappin.and.ellipse") {
                     VStack(alignment: .leading, spacing: 2) {
@@ -252,7 +252,7 @@ struct SessionDetails: View {
             row("person.2") {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(kindLine)
-                    if showSeats {
+                    if showSeats && (coach || session.capacity > 1) {
                         Text(coach ? session.seatsText ?? VamoFormat.coachSeatsLabel(taken: session.seatsTaken, capacity: session.capacity, waitlist: session.waitlistCount, invited: session.invitedCount ?? 0)
                                    : VamoFormat.seatsLabel(taken: session.seatsTaken, capacity: session.capacity, waitlist: session.waitlistCount)).foregroundStyle(.secondary)
                         if coach, let queue = session.queueText { Text(queue).foregroundStyle(.secondary).accessibilityIdentifier("session.queue") }
@@ -555,6 +555,9 @@ struct KeypadField: UIViewRepresentable {
     var capitalization: UITextAutocapitalizationType = .sentences
     var autocorrect = true
     var identifier: String? = nil
+    var secure = false
+    var onSubmit: (@MainActor () -> Void)? = nil
+    var format: (@MainActor (String) -> String)? = nil
 
     private var usesDoneBar: Bool { [.decimalPad, .numberPad, .phonePad].contains(keyboard) }
 
@@ -565,6 +568,7 @@ struct KeypadField: UIViewRepresentable {
         field.placeholder = placeholder
         field.keyboardType = keyboard
         field.textContentType = contentType
+        field.isSecureTextEntry = secure
         field.autocapitalizationType = capitalization
         field.autocorrectionType = autocorrect ? .default : .no
         field.accessibilityIdentifier = identifier
@@ -582,7 +586,7 @@ struct KeypadField: UIViewRepresentable {
             bar.sizeToFit()
             field.inputAccessoryView = bar
         } else {
-            field.returnKeyType = .done
+            field.returnKeyType = onSubmit == nil ? .done : .go
             field.addTarget(context.coordinator, action: #selector(Coordinator.done(_:)), for: .editingDidEndOnExit)
         }
         if focusOnAppear { DispatchQueue.main.async { field.becomeFirstResponder() } }
@@ -591,6 +595,8 @@ struct KeypadField: UIViewRepresentable {
 
     func updateUIView(_ field: UITextField, context: Context) {
         context.coordinator.text = $text
+        context.coordinator.onSubmit = onSubmit
+        context.coordinator.format = format
         field.accessibilityLabel = label
         field.isEnabled = context.environment.isEnabled
         if !field.isFirstResponder && field.text != text { field.text = text }
@@ -598,9 +604,20 @@ struct KeypadField: UIViewRepresentable {
 
     @MainActor final class Coordinator: NSObject {
         var text: Binding<String>
+        var onSubmit: (@MainActor () -> Void)?
+        var format: (@MainActor (String) -> String)?
         init(text: Binding<String>) { self.text = text }
-        @objc func changed(_ field: UITextField) { text.wrappedValue = field.text ?? "" }
-        @objc func done(_ field: UITextField) { field.resignFirstResponder() }
+        @objc func changed(_ field: UITextField) {
+            if let format, let raw = field.text {
+                let formatted = format(raw)
+                if formatted != raw { field.text = formatted }
+            }
+            text.wrappedValue = field.text ?? ""
+        }
+        @objc func done(_ field: UITextField) {
+            field.resignFirstResponder()
+            onSubmit?()
+        }
     }
 }
 
@@ -740,7 +757,7 @@ struct FormField: View {
             }
             .keyboardType(keyboard)
             .accessibilityLabel(label)
-            if let hint { Text(hint).font(.caption).foregroundStyle(.secondary) }
+            if let hint { Text(hint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
         }
     }
 }

@@ -63,12 +63,12 @@ describe('a parent’s Home groups a series of invites', () => {
     const coach = await makeProvider('Alex Rivera')
     await verifySafety(coach)
     const dave = await makeUser('Dave Kim')
-    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, signatureName: 'Dave Kim', consent: true, level: { tier: 'green_ball' } }))!
+    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
     await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
     const start = daysFromToday(3)
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: start, startTime: '17:00', durationMinutes: 60,
-      repeatWeekdays: [new Date(`${start}T12:00:00Z`).getUTCDay()], endDate: daysFromToday(30), playerId: leo.id,
+      repeatWeekdays: [new Date(`${start}T12:00:00Z`).getUTCDay()], holidays: 'keep', endDate: daysFromToday(30), playerId: leo.id,
     } as never)
     const invited = await db.query(`SELECT 1 FROM bookings WHERE offering_id = $1 AND status = 'invited'`, [created.offering.id])
     const mine = await as(dave)('bookings.mine', {})
@@ -86,12 +86,12 @@ describe('family-side fixes from the website round', () => {
     const coach = await makeProvider('Alex Rivera')
     await verifySafety(coach)
     const dave = await makeUser('Dave Kim')
-    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, signatureName: 'Dave Kim', consent: true, level: { tier: 'green_ball' } }))!
+    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
     await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
     const start = daysFromToday(3)
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: start, startTime: '17:00', durationMinutes: 60,
-      repeatWeekdays: [new Date(`${start}T12:00:00Z`).getUTCDay()], endDate: daysFromToday(30), playerId: leo.id,
+      repeatWeekdays: [new Date(`${start}T12:00:00Z`).getUTCDay()], holidays: 'keep', endDate: daysFromToday(30), playerId: leo.id,
     } as never)
     const n = (await as(dave)('bookings.acceptInvite', { bookingId: created.booking!.id, allInSeries: true, method: 'cash' })).confirmed
     const detail = await as(dave)('bookings.get', { bookingId: created.booking!.id })
@@ -147,12 +147,12 @@ describe('small wording from the website round', () => {
     const coach = await makeProvider('Alex Rivera')
     await verifySafety(coach)
     const dave = await makeUser('Dave Kim')
-    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, signatureName: 'Dave Kim', consent: true, level: { tier: 'green_ball' } }))!
+    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
     await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
     const start = daysFromToday(3)
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: start, startTime: '17:00', durationMinutes: 60,
-      repeatWeekdays: [new Date(`${start}T12:00:00Z`).getUTCDay()], endDate: daysFromToday(30), playerId: leo.id,
+      repeatWeekdays: [new Date(`${start}T12:00:00Z`).getUTCDay()], holidays: 'keep', endDate: daysFromToday(30), playerId: leo.id,
     } as never)
     await as(dave)('bookings.acceptInvite', { bookingId: created.booking!.id, allInSeries: true, method: 'cash' })
     const [, second] = await db.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.offering_id = $1 ORDER BY s.starts_at`, [created.offering.id])
@@ -167,7 +167,7 @@ describe('iPhone round 7', () => {
     const coach = await makeProvider('Alex Rivera')
     await verifySafety(coach)
     const dave = await makeUser('Dave Kim')
-    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, signatureName: 'Dave Kim', consent: true, level: { tier: 'green_ball' } }))!
+    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
     await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
     const start = daysFromToday(3)
     const created = await as(coach)('offerings.create', {

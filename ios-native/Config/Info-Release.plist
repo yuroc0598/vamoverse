@@ -15,9 +15,5 @@
 			</array>
 		</dict>
 	</array>
-	<key>VamoSupabaseURL</key>
-	<string>$(VAMO_SUPABASE_URL)</string>
-	<key>VamoSupabaseAnonKey</key>
-	<string>$(VAMO_SUPABASE_ANON_KEY)</string>
 </dict>
 </plist>

@@ -43,26 +43,6 @@
       }
     },
     {
-      "name": "account.sendPhoneCode",
-      "access": "user",
-      "mutates": true,
-      "summary": "Text a 6-digit code to verify your mobile number (required for every account). Returns when it expires and when you can ask for another.",
-      "input": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "phone": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 32
-          }
-        },
-        "required": [
-          "phone"
-        ]
-      }
-    },
-    {
       "name": "account.setLevel",
       "access": "user",
       "mutates": true,
@@ -166,20 +146,21 @@
       }
     },
     {
-      "name": "account.setTexts",
+      "name": "account.setPassword",
       "access": "user",
       "mutates": true,
-      "summary": "Answer “Can we text you about your bookings?” (texts are off unless you say yes).",
+      "summary": "Set or change your password (at least 8 characters). Returns the next step.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "notifySms": {
-            "type": "boolean"
+          "password": {
+            "type": "string",
+            "maxLength": 200
           }
         },
         "required": [
-          "notifySms"
+          "password"
         ]
       }
     },
@@ -187,7 +168,7 @@
       "name": "account.update",
       "access": "user",
       "mutates": true,
-      "summary": "Update your name or notification preferences.",
+      "summary": "Update your name, your optional email (never a way to sign in), or notification preferences.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -205,33 +186,21 @@
           },
           "notifyPush": {
             "type": "boolean"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "format": "email",
+                "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
-      }
-    },
-    {
-      "name": "account.verifyPhone",
-      "access": "user",
-      "mutates": true,
-      "summary": "Confirm the code texted to your mobile number. It becomes your verified number (replacing any earlier one).",
-      "input": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "phone": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 32
-          },
-          "code": {
-            "type": "string",
-            "pattern": "^\\d{6}$"
-          }
-        },
-        "required": [
-          "phone",
-          "code"
-        ]
       }
     },
     {
@@ -332,6 +301,148 @@
         },
         "required": [
           "text"
+        ]
+      }
+    },
+    {
+      "name": "auth.refresh",
+      "access": "public",
+      "mutates": true,
+      "summary": "Swap a refresh token for a new session.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "refreshToken"
+        ]
+      }
+    },
+    {
+      "name": "auth.sendCode",
+      "access": "public",
+      "mutates": true,
+      "summary": "Text a 6-digit code to sign in without the password (“Text me a code instead”) or to reset a forgotten password. The code lasts 10 minutes; ask again after 30 seconds.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "signIn",
+              "resetPassword"
+            ]
+          }
+        },
+        "required": [
+          "phone",
+          "purpose"
+        ]
+      }
+    },
+    {
+      "name": "auth.signIn",
+      "access": "public",
+      "mutates": true,
+      "summary": "Sign in with your mobile number and password. Returns the session and the next step.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "phone",
+          "password"
+        ]
+      }
+    },
+    {
+      "name": "auth.signOut",
+      "access": "public",
+      "mutates": true,
+      "summary": "Sign out of this device.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "auth.start",
+      "access": "public",
+      "mutates": true,
+      "summary": "Sign-in front door: enter a mobile number. If it has an account with a password, the next step is the password; otherwise a 6-digit code is texted (sign-up, or signing in to an account with no password yet).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          }
+        },
+        "required": [
+          "phone"
+        ]
+      }
+    },
+    {
+      "name": "auth.verifyCode",
+      "access": "public",
+      "mutates": true,
+      "summary": "Enter the texted code. Signs you in and returns the session and the next step: set a password (after sign-up or a reset), finish setup, or done.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$"
+          }
+        },
+        "required": [
+          "phone",
+          "code"
         ]
       }
     },
@@ -611,7 +722,7 @@
       "name": "bookings.create",
       "access": "public",
       "mutates": true,
-      "summary": "Book a session for yourself or a junior you manage. `method` is one of the session’s payOptions (needed when there are several, unless a package credit pays). Card returns a checkout link when payment is needed; Venmo, Zelle and cash book right away and are paid to the coach.",
+      "summary": "Book a session for yourself and/or juniors you manage. Several players book together: one booking, one payment for the total (one card fee), one “I’ve sent it”; if any of them can’t book, nothing is booked. `method` is one of the session’s payOptions (needed when there are several, unless a package credit pays one player). `requestId` makes retries safe. Card returns a checkout link when payment is needed; Venmo, Zelle and cash book right away and are paid to the coach.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -619,8 +730,13 @@
           "sessionId": {
             "type": "string"
           },
-          "playerId": {
-            "type": "string"
+          "playerIds": {
+            "minItems": 1,
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "useCredit": {
             "default": true,
@@ -641,6 +757,11 @@
                 "type": "null"
               }
             ]
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64
           }
         },
         "required": [
@@ -1328,10 +1449,32 @@
       }
     },
     {
+      "name": "coach.dismissSetup",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Close the new-coach checklist for good.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
       "name": "coach.nav",
       "access": "provider",
       "mutates": false,
       "summary": "The coach app layout: which tabs to show (Calendar, Lessons, Hitting, Camps & tournaments, Money) with badges, the add menu, the profile menu, unread notifications, and a note for Money when card payments are not set up.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "coach.setup",
+      "access": "provider",
+      "mutates": false,
+      "summary": "The new-coach checklist: how you get paid (card, Venmo, Zelle, cash), your first lesson time, and sharing your link. Null once you have a booking or closed it.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2780,13 +2923,51 @@
       "name": "events.register",
       "access": "user",
       "mutates": true,
-      "summary": "Sign up yourself or a junior you manage for an event option or match division: photo consent and the waiver (if any); for doubles, a partner’s invite code or “looking for a partner”; `method` is one of the option’s payOptions (needed when there are several). Card returns a checkout link; Venmo, Zelle and cash sign up right away and are paid to the organizer; full options join the waitlist.",
+      "summary": "Sign up yourself and/or juniors you manage for an event: photo consent and the waiver (if any) once for everyone; `entries` lists each player and their option (or division). Several players sign up together: one sign-up, one payment for the total (one card fee), one “I’ve sent it”; if any of them can’t, nobody is signed up. For doubles, sign up one player at a time with a partner’s invite code or “looking for a partner”. `method` is one of the option’s payOptions. `requestId` makes retries safe. Card returns a checkout link; Venmo, Zelle and cash sign up right away and are paid to the organizer; a single full option joins the waitlist.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "eventId": {
             "type": "string"
+          },
+          "entries": {
+            "minItems": 1,
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "playerId": {
+                  "type": "string"
+                },
+                "optionId": {
+                  "type": "string"
+                },
+                "partnerCode": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 32
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "lookingForPartner": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "playerId",
+                "optionId"
+              ]
+            }
           },
           "optionId": {
             "type": "string"
@@ -2877,12 +3058,15 @@
                 "type": "null"
               }
             ]
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 64
           }
         },
         "required": [
           "eventId",
-          "optionId",
-          "playerId",
           "photoConsent"
         ]
       }
@@ -4064,12 +4248,7 @@
               }
             ]
           },
-          "signatureName": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
-          },
-          "consent": {
+          "guardianConsent": {
             "type": "boolean",
             "const": true
           },
@@ -4162,8 +4341,7 @@
         "required": [
           "displayName",
           "birthDate",
-          "signatureName",
-          "consent",
+          "guardianConsent",
           "level"
         ]
       }
@@ -5372,7 +5550,7 @@
       "name": "onboarding.complete",
       "access": "user",
       "mutates": true,
-      "summary": "Finish sign-up: confirm you are an adult, say whether you coach or hit, whether you play (then your rating or level is required), and whether we may text you.",
+      "summary": "Finish sign-up on one page: your name, that you are 18 or older, and any of: you play (then a rating or level is required), you book for your kids (add each one, with a guardian tick per child), you coach, you offer paid hitting. Returns the kids just added and whether to go back to the link you came from or to set up your business.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5383,22 +5561,9 @@
             "maxLength": 80
           },
           "adult": {
-            "type": "boolean",
-            "const": true
-          },
-          "offersCoaching": {
-            "default": false,
-            "type": "boolean"
-          },
-          "offersHitting": {
-            "default": false,
-            "type": "boolean"
-          },
-          "notifySms": {
             "type": "boolean"
           },
           "playsTennis": {
-            "default": true,
             "type": "boolean"
           },
           "level": {
@@ -5485,12 +5650,308 @@
                 ]
               }
             }
+          },
+          "booksForKids": {
+            "default": false,
+            "type": "boolean"
+          },
+          "kids": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "displayName": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "birthDate": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "gender": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "male",
+                        "female",
+                        "nonbinary"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "level": {
+                  "type": "object",
+                  "properties": {
+                    "utrSingles": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 16.5
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "utrDoubles": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 16.5
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "ntrp": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 7,
+                          "multipleOf": 0.5
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "wtn": {
+                      "anyOf": [
+                        {
+                          "type": "number",
+                          "minimum": 1,
+                          "maximum": 40
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "utrProfileId": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^\\d{1,12}$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "tier": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "red_ball",
+                            "orange_ball",
+                            "green_ball",
+                            "new",
+                            "beginner",
+                            "advanced_beginner",
+                            "intermediate",
+                            "advanced"
+                          ]
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "guardianConsent": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "displayName",
+                "birthDate",
+                "level",
+                "guardianConsent"
+              ]
+            }
+          },
+          "offersCoaching": {
+            "default": false,
+            "type": "boolean"
+          },
+          "offersHitting": {
+            "default": false,
+            "type": "boolean"
           }
         },
         "required": [
           "displayName",
-          "adult"
+          "adult",
+          "playsTennis"
         ]
+      }
+    },
+    {
+      "name": "orders.markPaid",
+      "access": "user",
+      "mutates": true,
+      "summary": "Mark several players paid at once, when the family paid the total outside the app (one “Yes, got it”).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cash",
+                  "venmo",
+                  "zelle"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "orderId"
+        ]
+      }
+    },
+    {
+      "name": "orders.markSent",
+      "access": "user",
+      "mutates": true,
+      "summary": "Tell the coach you sent the total for several players at once by Venmo or Zelle (one “I’ve sent it”).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "venmo",
+              "zelle"
+            ]
+          }
+        },
+        "required": [
+          "orderId",
+          "method"
+        ]
+      }
+    },
+    {
+      "name": "orders.notReceived",
+      "access": "user",
+      "mutates": true,
+      "summary": "Tell a family the Venmo or Zelle total they sent for several players hasn’t arrived (one answer for all of them).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderId"
+        ]
+      }
+    },
+    {
+      "name": "orders.payByCard",
+      "access": "user",
+      "mutates": true,
+      "summary": "Pay what’s still owed for several players by card in one checkout.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderId"
+        ]
+      }
+    },
+    {
+      "name": "orders.quote",
+      "access": "public",
+      "mutates": false,
+      "summary": "What several players cost together before booking: one line per player, one card fee on the total (card only), and the total. Use it every time the ticked players or the way to pay change.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "playerIds": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "entries": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "playerId": {
+                  "type": "string"
+                },
+                "optionId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "playerId",
+                "optionId"
+              ]
+            }
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "card",
+                  "venmo",
+                  "zelle",
+                  "cash"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       }
     },
     {

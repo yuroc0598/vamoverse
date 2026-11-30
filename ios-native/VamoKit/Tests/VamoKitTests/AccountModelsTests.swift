@@ -22,11 +22,11 @@ struct AccountModelsTests {
     @Test func accountGatesStayOpenWhenTheServerDoesNotSendThem() throws {
         let old = #"{"userId":"u1","email":"m@x","phone":null,"displayName":"Maya","isAdmin":false,"adultConfirmed":true,"onboarded":true,"playerId":"p1","providerId":null}"#
         let account = try VamoJSON.decoder().decode(Account.self, from: Data(old.utf8))
-        #expect(!account.mustVerifyPhone && !account.mustSetLevel && account.askTexts == nil)
+        #expect(!account.mustVerifyPhone && !account.mustSetLevel && account.next == nil)
 
-        let gated = old.replacingOccurrences(of: #""providerId":null"#, with: #""providerId":null,"phoneVerified":false,"needsRatingOrTier":true,"canSkipLevel":false,"askTexts":true"#)
+        let gated = old.replacingOccurrences(of: #""providerId":null"#, with: #""providerId":null,"phoneVerified":false,"needsRatingOrTier":true,"canSkipLevel":false,"next":"setPassword""#)
         let locked = try VamoJSON.decoder().decode(Account.self, from: Data(gated.utf8))
-        #expect(locked.mustVerifyPhone && locked.mustSetLevel && locked.askTexts == true && locked.canSkipLevel == false)
+        #expect(locked.mustVerifyPhone && locked.mustSetLevel && locked.next == "setPassword" && locked.canSkipLevel == false)
     }
 
     @Test func decodesThePhoneCodeAnswer() throws {

@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "Confirm you’re their parent or legal guardian.",
+    "details": {
+      "reason": "guardian_consent_required",
+      "field": "kids.0.guardianConsent"
+    }
+  }
+}

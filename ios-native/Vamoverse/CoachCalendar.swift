@@ -158,17 +158,20 @@ struct CoachAddMenu: View {
 struct CoachCalendarScreen: View {
     @AppStorage(CoachPrefs.calendarView) private var view = "day"
     @Environment(Navigator.self) private var navigator
+    @Environment(SessionStore.self) private var session
+    @State private var setup: CoachSetup?
 
     private var today: String { navigator.coachNav?.today ?? CalendarDates.phoneToday }
 
     var body: some View {
         Group {
             if view == "week" {
-                CalendarWeeksList(today: today)
+                CalendarWeeksList(today: today, setup: $setup)
             } else {
-                TodayAndTomorrow(today: today)
+                TodayAndTomorrow(today: today, setup: $setup)
             }
         }
+        .task { setup = (try? await session.api.run(.coachSetup)) ?? nil }
         .safeAreaInset(edge: .top) {
             Picker("View", selection: $view) {
                 Text(Labels.shared.coachCalendar("todayAndTomorrow")).tag("day")
@@ -188,6 +191,7 @@ struct CoachCalendarScreen: View {
 
 struct TodayAndTomorrow: View {
     let today: String
+    @Binding var setup: CoachSetup?
     @Environment(SessionStore.self) private var session
 
     var body: some View {
@@ -196,6 +200,7 @@ struct TodayAndTomorrow: View {
         }) { loaded, reload in
             let (data, todo) = loaded
             List {
+                CoachSetupSection(setup: $setup)
                 if let todo, !todo.rows.isEmpty {
                     Section(todo.title) {
                         ForEach(todo.rows) { row in
@@ -234,6 +239,7 @@ struct TodayAndTomorrow: View {
 
 struct CalendarWeeksList: View {
     let today: String
+    @Binding var setup: CoachSetup?
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var weeks: [CalendarWeek] = []
@@ -243,6 +249,7 @@ struct CalendarWeeksList: View {
 
     var body: some View {
         List {
+            CoachSetupSection(setup: $setup)
             if !weeks.isEmpty {
                 Section {
                     Button { Task { await earlier() } } label: { Label(Labels.shared.coachCalendar("earlierWeeks"), systemImage: "chevron.up") }

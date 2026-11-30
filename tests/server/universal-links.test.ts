@@ -23,7 +23,7 @@ describe('apple-app-site-association', () => {
     for (const path of ['/s/*', '/b/*', '/p/*', '/sessions/*', '/messages/*', '/notifications', '/today', '/money', '/crew', '/schedule', '/settings', '/settings/payouts']) {
       expect(paths).toContain(path)
     }
-    for (const path of ['/api/*', '/dev/*', '/admin', '/login', '/auth/*']) expect(paths).toContain(`!${path}`)
+    for (const path of ['/api/*', '/dev/*', '/admin', '/login', '/onboarding']) expect(paths).toContain(`!${path}`)
     expect(paths).not.toContain('/')
     expect(paths).not.toContain('/login')
     const firstClaim = paths.findIndex((p: string) => !p.startsWith('!'))

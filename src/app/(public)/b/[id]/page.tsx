@@ -36,7 +36,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   const Icon = ICON[h.tone]
   const { booking, session } = detail
   const howToPay = detail.howToPay
-    ? <HowToPayCard howToPay={detail.howToPay} target={{ bookingId: booking.id }} token={token ?? null}
+    ? <HowToPayCard howToPay={detail.howToPay} target={{ bookingId: booking.id, orderId: detail.order?.id ?? null }} token={token ?? null}
         qr={{ venmo: await qrSvg(detail.howToPay.venmo?.qr), zelle: await qrSvg(detail.howToPay.zelle?.qr) }}
         otherWays={detail.howToPay.method && detail.payByCard ? <PayByCardButton bookingId={booking.id} token={token ?? null} quote={detail.payByCard} /> : null} />
     : null

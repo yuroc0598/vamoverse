@@ -252,9 +252,9 @@ export const scheduleCommands = {
     access: 'public',
     mutates: false,
     input: z.object({ slug: profileSlug }),
-    run: async ({ db }, { slug }) => {
+    run: async ({ actor, db }, { slug }) => {
       const provider = await requirePublicProvider(db, slug)
-      return { provider, sessions: await listPublicSessions(db, provider.id), events: await eventCards(db, provider.id) }
+      return { provider, sessions: await listPublicSessions(db, provider.id), events: await eventCards(db, provider.id), signedOutNote: actor ? null : BOOKING_COPY.signedOutNote }
     },
   }),
 }

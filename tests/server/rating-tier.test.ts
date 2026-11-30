@@ -20,22 +20,22 @@ async function oldAccount(name = 'Old') {
 describe('onboarding asks players for a level', () => {
   it('requires a rating or tier when the person plays, and records that they play', async () => {
     const a = await newAccount()
-    await expect(as(a)('onboarding.complete', { displayName: 'Nico', adult: true })).rejects.toMatchObject({ details: { reason: 'rating_or_tier_missing' } })
-    const done = await as(a)('onboarding.complete', { displayName: 'Nico', adult: true, level: { ntrp: '4.0' } })
+    await expect(as(a)('onboarding.complete', { displayName: 'Nico', adult: true, playsTennis: true })).rejects.toMatchObject({ details: { reason: 'level_required' } })
+    const done = (await as(a)('onboarding.complete', { displayName: 'Nico', adult: true, playsTennis: true, level: { ntrp: '4.0' } })).actor
     expect(done).toMatchObject({ needsRatingOrTier: false })
     expect((await db.query(`SELECT plays_tennis FROM users WHERE id = $1`, [a.userId]))[0]).toEqual({ plays_tennis: true })
   })
 
   it('doesn’t ask coaches or parents who don’t play', async () => {
     const a = await newAccount('Coach')
-    const done = await as(a)('onboarding.complete', { displayName: 'Coach', adult: true, offersCoaching: true, playsTennis: false })
+    const done = (await as(a)('onboarding.complete', { displayName: 'Coach', adult: true, offersCoaching: true, playsTennis: false })).actor
     expect(done).toMatchObject({ needsRatingOrTier: false })
     await expect(as(done!)('provider.settings', {})).resolves.toBeTruthy()
   })
 
   it('refuses kids’ tiers for adults', async () => {
     const a = await newAccount()
-    await expect(as(a)('onboarding.complete', { displayName: 'Nico', adult: true, level: { tier: 'orange_ball' } })).rejects.toMatchObject({ details: { reason: 'tier_juniors_only' } })
+    await expect(as(a)('onboarding.complete', { displayName: 'Nico', adult: true, playsTennis: true, level: { tier: 'orange_ball' } })).rejects.toMatchObject({ details: { reason: 'tier_juniors_only', field: 'level' } })
   })
 })
 
@@ -55,7 +55,7 @@ describe('the level gate for existing accounts', () => {
     const exempt = Object.entries(commands)
       .filter(([, c]) => c.access !== 'public' && ((c as { verifiedPhone?: string }).verifiedPhone === 'exempt' || (c as { levelGate?: string }).levelGate === 'exempt'))
       .map(([n]) => n).sort()
-    expect(exempt).toEqual(['account.delete', 'account.get', 'account.sendPhoneCode', 'account.setLevel', 'account.setTexts', 'account.verifyPhone',
+    expect(exempt).toEqual(['account.delete', 'account.get', 'account.setLevel', 'account.setPassword',
       'devices.register', 'devices.unregister', 'notifications.list', 'notifications.markRead', 'onboarding.complete'])
     const old = await oldAccount()
     for (const [name, c] of Object.entries(commands)) {
@@ -109,9 +109,9 @@ describe('profile rules', () => {
   it('needs a level for every junior, and kids’ tiers are for juniors', async () => {
     const dave = await makeUser('Dave')
     const birthDate = `${new Date().getUTCFullYear() - 9}-05-01`
-    await expect(as(dave)('family.addJunior', { displayName: 'Kai', birthDate, signatureName: 'Dave', consent: true, level: {} }))
+    await expect(as(dave)('family.addJunior', { displayName: 'Kai', birthDate, guardianConsent: true, level: {} }))
       .rejects.toMatchObject({ details: { reason: 'rating_or_tier_missing' } })
-    const kai = await as(dave)('family.addJunior', { displayName: 'Kai', birthDate, signatureName: 'Dave', consent: true, level: { tier: 'orange_ball' } })
+    const kai = await as(dave)('family.addJunior', { displayName: 'Kai', birthDate, guardianConsent: true, level: { tier: 'orange_ball' } })
     expect(kai.tier).toBe('orange_ball')
   })
 
@@ -131,12 +131,12 @@ describe('booking with levels', () => {
     await verifySafety(coach)
     const { sessionIds: [sessionId] } = await makeSeries(coach, { audience: 'all' })
     const dave = await makeUser('Dave')
-    const kid = await as(dave)('family.addJunior', { displayName: 'Kai', birthDate: '2015-05-01', signatureName: 'Dave', consent: true, level: { tier: 'green_ball' } })
+    const kid = await as(dave)('family.addJunior', { displayName: 'Kai', birthDate: '2015-05-01', guardianConsent: true, level: { tier: 'green_ball' } })
     await db.query(`UPDATE players SET tier = NULL WHERE id = $1`, [kid.id])
     const view = await as(dave)('sessions.view', { sessionId })
     expect(view.family.find((p) => p.id === kid.id)).toMatchObject({ needsRatingOrTier: true, eligibility: { eligible: false, reason: 'rating_or_tier_missing' } })
     expect(view.family.find((p) => p.id === dave.playerId)).toMatchObject({ needsRatingOrTier: false, eligibility: { eligible: true } })
-    await expect(as(dave)('bookings.create', { sessionId, playerId: kid.id })).rejects.toMatchObject({ details: { reason: 'rating_or_tier_missing', playerId: kid.id } })
+    await expect(as(dave)('bookings.create', { sessionId, playerIds: [kid.id] })).rejects.toMatchObject({ details: { reason: 'rating_or_tier_missing', playerId: kid.id } })
   })
 
   it('books tier-only players straight into tier sessions; others ask and the coach approves', async () => {

@@ -1,5 +1,6 @@
 {
   "data": {
+    "order": null,
     "balanceDueCents": 0,
     "canPayBalance": false,
     "payByCard": null,
@@ -8,13 +9,13 @@
     "refundSent": null,
     "paidCents": 4151,
     "booking": {
-      "id": "bkg_8bd2cc9751b74dee857e91255f182ae4",
-      "sessionId": "ses_5cfd711a2a7c43989c5f20355009d71b",
-      "offeringId": "off_0961b13b3a964ac6a24ef270870878c1",
-      "providerId": "pro_de7f81c41cd24006b679019a3796d3dd",
-      "playerId": "ply_08d31a8089314d5095cbe114e9e76c44",
+      "id": "bkg_a600e48134ed48728f5d5f27e817dee0",
+      "sessionId": "ses_3874078068014088bbdb309559c4e52f",
+      "offeringId": "off_c234baf74f704a479f36633d93b146c6",
+      "providerId": "pro_16112216b24d45e89a9605c10c7fbfde",
+      "playerId": "ply_e1cb2036d580482dab93351a16430932",
       "playerName": "Maya Chen",
-      "bookedByUserId": "usr_4f23836b4f0b4cf8a12fe6ffc550fed3",
+      "bookedByUserId": "usr_0bffe7375b1640a2bd1f2e0d8165f482",
       "status": "confirmed",
       "payMethod": "card",
       "cardTiming": "at_booking",
@@ -25,14 +26,16 @@
       "holdExpiresAt": null,
       "offerExpiresAt": null,
       "waitlistedAt": null,
-      "createdAt": "2026-11-30T00:49:43.152Z",
-      "movedByCoach": false
+      "createdAt": "2026-11-30T20:33:54.681Z",
+      "movedByCoach": false,
+      "orderId": null,
+      "feeShareCents": null
     },
     "session": {
-      "id": "ses_5cfd711a2a7c43989c5f20355009d71b",
-      "offeringId": "off_0961b13b3a964ac6a24ef270870878c1",
-      "providerId": "pro_de7f81c41cd24006b679019a3796d3dd",
-      "providerUserId": "usr_ae1c3a8ce1ae40ca94d9237423540117",
+      "id": "ses_3874078068014088bbdb309559c4e52f",
+      "offeringId": "off_c234baf74f704a479f36633d93b146c6",
+      "providerId": "pro_16112216b24d45e89a9605c10c7fbfde",
+      "providerUserId": "usr_3fd0646fe790415dac34e0b1d154cb36",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -41,8 +44,8 @@
       "discipline": "doubles",
       "audience": "adults",
       "visibility": "public",
-      "startsAt": "2026-12-01T02:30:00.000Z",
-      "endsAt": "2026-12-01T04:00:00.000Z",
+      "startsAt": "2026-12-02T02:30:00.000Z",
+      "endsAt": "2026-12-02T04:00:00.000Z",
       "timezone": "America/Los_Angeles",
       "capacity": 8,
       "priceCents": 4000,
@@ -107,7 +110,7 @@
     "priceText": "$40 · Card",
     "claimState": null,
     "changeMethod": null,
-    "calendarUrl": "/api/bookings/bkg_8bd2cc9751b74dee857e91255f182ae4/calendar",
-    "cancelConfirm": "Cancel your lesson on Mon, Nov 30? Full refund: $41.51 back to your card."
+    "calendarUrl": "/api/bookings/bkg_a600e48134ed48728f5d5f27e817dee0/calendar",
+    "cancelConfirm": "Cancel your lesson on Tue, Dec 1? Full refund: $41.51 back to your card."
   }
 }

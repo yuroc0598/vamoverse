@@ -1,11 +1,11 @@
 "use client"
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
-import { CheckboxField, SelectField } from '@/components/ui/field'
-import { useCommand } from '@/lib/client/api'
-import { BOOKING_COPY, LEVEL_GATE_COPY } from '@/lib/format'
+import { CheckboxField } from '@/components/ui/field'
+import { call, useCommand } from '@/lib/client/api'
+import { BOOKING_COPY, LEVEL_GATE_COPY, PAY_COPY } from '@/lib/format'
 import type { PayMethod } from '@/lib/pay-methods'
 import type { PayOption } from '@/server/modules/payments/payhow'
 import { PayOptionPicker, feeText } from '@/components/pay-option-picker'
@@ -14,29 +14,46 @@ interface Props {
   sessionId: string
   signedIn: boolean
   family: { id: string; name: string; junior: boolean; needsRatingOrTier: boolean }[]
+  picked: string[]
   credits: number
   full: boolean
   payOptions: PayOption[]
   noun: string
 }
 
-export function BookPanel({ sessionId, signedIn, family, credits, full, payOptions, noun }: Props) {
+type Quote = { playersText: string; lines: { label: string; amountText: string }[]; feeText: string | null; totalText: string }
+
+export function BookPanel({ sessionId, signedIn, family, picked, credits, full, payOptions, noun }: Props) {
   const router = useRouter()
   const book = useCommand('bookings.create')
-  const [playerId, setPlayerId] = useState(family[0]?.id ?? '')
+  const start = picked.filter((id) => family.some((p) => p.id === id))
+  const [playerIds, setPlayerIds] = useState<string[]>(start.length ? start : family.length === 1 ? [family[0].id] : [])
   const [useCredit, setUseCredit] = useState(true)
   const [method, setMethod] = useState<PayMethod | null>(payOptions.length === 1 ? payOptions[0].method : null)
-  const creditPays = credits > 0 && useCredit && !full
+  const [requestId] = useState(() => crypto.randomUUID())
+  const [quote, setQuote] = useState<Quote | null>(null)
+  const several = playerIds.length > 1
+  const creditPays = !several && credits > 0 && useCredit && !full
   const chosen = payOptions.find((o) => o.method === method)
-  const label = full ? 'Join the waitlist' : creditPays ? 'Use your package' : chosen?.method === 'card' && chosen.cardTiming === 'at_booking' ? 'Book and pay' : chosen?.method === 'card' ? 'Book (pay after)' : 'Book'
+  const label = !playerIds.length ? PAY_COPY.pickWho : full ? 'Join the waitlist' : creditPays ? 'Use your package' : chosen?.method === 'card' && chosen.cardTiming === 'at_booking' ? 'Book and pay' : chosen?.method === 'card' ? 'Book (pay after)' : 'Book'
+  const missingLevel = family.filter((p) => playerIds.includes(p.id) && p.needsRatingOrTier)
+
+  useEffect(() => {
+    if (!signedIn || !several || full) return
+    let live = true
+    call('orders.quote', { sessionId, playerIds, method }).then((q) => { if (live) setQuote(q) }).catch(() => undefined)
+    return () => { live = false }
+  }, [signedIn, several, full, sessionId, playerIds, method])
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    const result = await book.run({ sessionId, playerId, useCredit, method: creditPays ? null : method })
+    const result = await book.run({ sessionId, playerIds, useCredit: !several && useCredit, method: creditPays ? null : method, requestId })
     if (!result) return
     if (result.checkoutUrl) window.location.assign(result.checkoutUrl)
     else router.push(result.manageUrl)
   }
+
+  const toggle = (id: string, on: boolean) => setPlayerIds(on ? [...playerIds, id] : playerIds.filter((p) => p !== id))
 
   return (
     <form onSubmit={submit} className="space-y-4 rounded-2xl border bg-white p-6">
@@ -45,24 +62,36 @@ export function BookPanel({ sessionId, signedIn, family, credits, full, payOptio
       {signedIn ? (
         <>
           {family.length > 1 && (
-            <SelectField label="Who’s playing?" value={playerId} onChange={(e) => setPlayerId(e.target.value)}
-              options={family.map((p) => ({ value: p.id, label: p.junior ? `${p.name} (junior)` : `${p.name} (me)` }))} />
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">Who’s playing?</legend>
+              {family.map((p) => (
+                <CheckboxField key={p.id} label={p.junior ? p.name : `${p.name} (me)`} checked={playerIds.includes(p.id)}
+                  disabled={full && !playerIds.includes(p.id) && playerIds.length > 0} onChange={(e) => toggle(p.id, e.target.checked)} />
+              ))}
+            </fieldset>
           )}
-          {family.find((p) => p.id === playerId)?.needsRatingOrTier && (
-            <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-              {LEVEL_GATE_COPY.addForPlayer.replace('{name}', family.find((p) => p.id === playerId)!.name)}{' '}
+          {missingLevel.map((p) => (
+            <p key={p.id} className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+              {LEVEL_GATE_COPY.addForPlayer.replace('{name}', p.name)}{' '}
               <Link className="underline" href="/settings/family">Add it</Link>
             </p>
-          )}
-          {credits > 0 && <CheckboxField label={`Use your package (${credits} left)`} checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} />}
+          ))}
+          {!several && credits > 0 && <CheckboxField label={`Use your package (${credits} left)`} checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} />}
           {!creditPays && <PayOptionPicker name="pay-method" options={payOptions} value={method} onChange={setMethod} />}
-          {!creditPays && payOptions.length === 1 && <p className="text-xs text-muted-foreground">{feeText(payOptions[0])}</p>}
+          {!creditPays && !several && payOptions.length === 1 && <p className="text-xs text-muted-foreground">{feeText(payOptions[0])}</p>}
+          {several && quote && (
+            <div className="space-y-1 rounded-xl bg-gray-50 p-3 text-sm">
+              {quote.lines.map((l) => <div key={l.label} className="flex justify-between"><span>{l.label}</span><span>{l.amountText}</span></div>)}
+              {quote.feeText && <div className="flex justify-between text-muted-foreground"><span>{quote.feeText}</span></div>}
+              <div className="flex justify-between font-medium"><span>{PAY_COPY.total}</span><span>{quote.totalText}</span></div>
+            </div>
+          )}
         </>
       ) : (
         <p className="text-sm text-muted-foreground">{BOOKING_COPY.signInToBook}</p>
       )}
       {signedIn ? (
-        <Button className="w-full" disabled={book.pending || (!creditPays && payOptions.length > 1 && !method)}>{book.pending ? 'Booking…' : label}</Button>
+        <Button className="w-full" disabled={book.pending || !playerIds.length || (!creditPays && payOptions.length > 1 && !method)}>{book.pending ? 'Booking…' : label}</Button>
       ) : (
         <Link href={`/login?next=${encodeURIComponent(`/s/${sessionId}`)}`}
           className="flex h-11 w-full items-center justify-center rounded-xl bg-clay-500 text-sm font-semibold text-white hover:bg-clay-600">{BOOKING_COPY.signInButton}</Link>

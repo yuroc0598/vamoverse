@@ -23,9 +23,11 @@ export async function bookingCheckoutUrl(db: Db, bookingId: string): Promise<str
   assertNotStarted(session)
   let pending = await maybeOne<{ id: string }>(db, `SELECT id FROM payments WHERE booking_id = $1 AND status = 'pending' AND mode = 'checkout' ORDER BY created_at DESC LIMIT 1`, [booking.id])
   if (!pending) {
+    const now = collectionOf(booking) === 'card_now'
     const id = await tx((t) => createCheckoutPayment(t, {
       providerId: booking.providerId, payerUserId: booking.bookedByUserId, bookingId: booking.id,
-      purpose: collectionOf(booking) === 'card_now' ? 'booking' : 'card_setup', amountCents: collectionOf(booking) === 'card_now' ? booking.priceCents : 0,
+      purpose: now ? 'booking' : 'card_setup', amountCents: now ? booking.priceCents : 0,
+      ...(now && booking.feeShareCents != null ? { processingFeeCents: booking.feeShareCents } : {}),
     }))
     pending = { id }
   }
@@ -49,7 +51,12 @@ export async function balanceCheckoutUrl(db: Db, bookingId: string): Promise<str
     `SELECT id FROM payments WHERE booking_id = $1 AND status = 'pending' AND mode = 'checkout' AND purpose = $2 AND amount_cents = $3
      ORDER BY created_at DESC LIMIT 1`, [bookingId, purpose, owed.amountCents])
   if (!pending) {
-    const id = await tx((t) => createCheckoutPayment(t, { providerId: owed.providerId, payerUserId: owed.bookedByUserId, bookingId, purpose, amountCents: owed.amountCents }))
+    const owner = await requireBooking(db, bookingId)
+    const share = purpose === 'booking' && owed.amountCents === owner.priceCents ? owner.feeShareCents : null
+    const id = await tx((t) => createCheckoutPayment(t, {
+      providerId: owed.providerId, payerUserId: owed.bookedByUserId, bookingId, purpose, amountCents: owed.amountCents,
+      ...(share != null && purpose === 'booking' ? { processingFeeCents: share } : {}),
+    }))
     pending = { id }
   }
   return openCheckout(db, pending.id, {
@@ -61,7 +68,7 @@ export async function balanceCheckoutUrl(db: Db, bookingId: string): Promise<str
 }
 
 export async function cardSetupText(db: Db, booking: Booking, session: Awaited<ReturnType<typeof requireSession>>): Promise<string> {
-  const amount = cardWithFee(booking.priceCents, processingFeeCents(booking.priceCents))
+  const amount = cardWithFee(booking.priceCents, booking.feeShareCents ?? processingFeeCents(booking.priceCents))
   if (booking.cardTiming !== 'day_before') return INVITE_COPY.saveCardAfter.replace('{amount}', amount)
   const dates = await db.query<{ startsAt: Date }>(
     `SELECT s.starts_at AS "startsAt" FROM bookings b JOIN sessions s ON s.id = b.session_id

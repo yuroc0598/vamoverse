@@ -60,6 +60,8 @@ public struct Labels: Sendable {
         let markPaidCopy: [String: String]?
         let inviteCopy: [String: String]?
         let myCoachesCopy: [String: String]?
+        let authCopy: [String: String]?
+        let onboardingCopy: [String: String]?
     }
 
     private let raw: Raw
@@ -87,6 +89,12 @@ public struct Labels: Sendable {
     public func myCoaches(_ key: String, _ values: [String: String] = [:], fallback: String) -> String {
         values.reduce(raw.myCoachesCopy?[key] ?? fallback) { $0.replacingOccurrences(of: "{\($1.key)}", with: $1.value) }
     }
+    public func authCopy(_ key: String, _ values: [String: String] = [:], fallback: String) -> String {
+        values.reduce(raw.authCopy?[key] ?? fallback) { $0.replacingOccurrences(of: "{\($1.key)}", with: $1.value) }
+    }
+    public func onboardingCopy(_ key: String, _ values: [String: String] = [:], fallback: String) -> String {
+        values.reduce(raw.onboardingCopy?[key] ?? fallback) { $0.replacingOccurrences(of: "{\($1.key)}", with: $1.value) }
+    }
     public func offeringCopy(_ key: String, _ values: [String: String] = [:]) -> String {
         values.reduce(raw.offeringCopy[key] ?? key) { $0.replacingOccurrences(of: "{\($1.key)}", with: $1.value) }
     }
@@ -98,6 +106,8 @@ public struct Labels: Sendable {
     public func bookingStatus(_ key: String) -> String { raw.bookingStatus[key] ?? key }
     public func rosterStatus(_ key: String) -> Tagged { raw.rosterStatus[key] ?? Tagged(label: key, variant: "muted") }
     public func rosterPayment(_ key: String) -> String { raw.rosterPayment[key] ?? "" }
+
+    public func eventCopy(_ key: String, fallback: String) -> String { raw.eventCopy[key] ?? fallback }
 
     public func event(_ key: String, _ values: [String: String] = [:]) -> String {
         values.reduce(raw.eventCopy[key] ?? key) { $0.replacingOccurrences(of: "{\($1.key)}", with: $1.value) }
@@ -136,6 +146,7 @@ public struct Labels: Sendable {
     public func payMethod(_ key: String) -> String { raw.payMethod[key] ?? key }
     public func cardTiming(_ key: String) -> String { raw.cardTiming[key] ?? key }
     public func payHow(_ key: String) -> String { raw.payHowCopy[key] ?? key }
+    public func payCopy(_ key: String, fallback: String) -> String { raw.payCopy[key] ?? fallback }
     public func pay(_ key: String, _ values: [String: String] = [:]) -> String {
         values.reduce(raw.payCopy[key] ?? key) { $0.replacingOccurrences(of: "{\($1.key)}", with: $1.value) }
     }

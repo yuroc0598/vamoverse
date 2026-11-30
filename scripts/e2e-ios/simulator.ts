@@ -28,9 +28,10 @@ export class Simulator {
   static async ready(preferred = process.env.IOS_SIM_DEVICE): Promise<Simulator> {
     const runtimes = JSON.parse(await simctl('list', 'devices', 'available', '-j')).devices as Record<string, Device[]>
     const iphones = Object.values(runtimes).flat().filter((d) => d.isAvailable && d.name.startsWith('iPhone'))
-    let device = iphones.find((d) => d.state === 'Booted' && (!preferred || d.name === preferred))
+    const matches = (d: Device) => d.name === preferred || d.udid === preferred
+    let device = iphones.find((d) => d.state === 'Booted' && (!preferred || matches(d)))
     if (!device) {
-      device = iphones.find((d) => (preferred ? d.name === preferred : true))
+      device = iphones.find((d) => (preferred ? matches(d) : true))
       if (!device) throw new Error(preferred ? `No available simulator named "${preferred}".` : 'No iPhone simulator is installed (Xcode > Settings > Platforms).')
       await simctl('boot', device.udid)
       await simctl('bootstatus', device.udid)

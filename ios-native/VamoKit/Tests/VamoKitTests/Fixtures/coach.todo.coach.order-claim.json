@@ -1,0 +1,57 @@
+{
+  "data": {
+    "title": "To do · 5",
+    "rows": [
+      {
+        "kind": "claim",
+        "text": "Sarah Patel says they sent $30 by Venmo for Saturday Match Play",
+        "actionLabel": "Check",
+        "href": "/money",
+        "bookingId": "bkg_cdcfa93899674e1b94bac9f1df38ba19",
+        "registrationId": null,
+        "sessionId": "ses_1d87f071be134340a2255fb7a0b2514c",
+        "eventId": null
+      },
+      {
+        "kind": "claim",
+        "text": "Dave Kim says they sent $80 by Venmo for Leo’s Junior Squad",
+        "actionLabel": "Check",
+        "href": "/money",
+        "bookingId": null,
+        "registrationId": null,
+        "sessionId": "ses_9e07bc08ce9d4b359dfd534709fd495a",
+        "eventId": null
+      },
+      {
+        "kind": "waiting",
+        "text": "Sam Okafor is waiting for Saturday Match Play",
+        "actionLabel": "Admit",
+        "href": "/sessions/ses_1d87f071be134340a2255fb7a0b2514c",
+        "bookingId": "bkg_8e1eb892b68944f2b0675ce52221e214",
+        "registrationId": null,
+        "sessionId": "ses_1d87f071be134340a2255fb7a0b2514c",
+        "eventId": null
+      },
+      {
+        "kind": "not_paid",
+        "text": "Maya Chen hasn’t paid for Sat, Nov 28 · $90",
+        "actionLabel": null,
+        "href": "/money",
+        "bookingId": "bkg_748f308ec8274090ba5afe66c67b5972",
+        "registrationId": null,
+        "sessionId": "ses_11be38602c6c40b8876a296be065635a",
+        "eventId": null
+      },
+      {
+        "kind": "send_back",
+        "text": "Send Dave $100 back in cash",
+        "actionLabel": null,
+        "href": "/money",
+        "bookingId": null,
+        "registrationId": "reg_8bd0c7a1c5c84805bc5775479739d938",
+        "sessionId": null,
+        "eventId": null
+      }
+    ]
+  }
+}

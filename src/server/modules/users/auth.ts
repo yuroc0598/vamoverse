@@ -1,0 +1,216 @@
+import { createHmac, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from 'crypto'
+import { logger } from '@/lib/logger'
+import { PHONE_NOT_SUPPORTED, formatPhone, toNorthAmericanPhone } from '@/lib/phone'
+import { ERROR_REASONS } from '@/lib/format'
+import { devCodes, devToolsEnabled, secret } from '../../config'
+import { maybeOne, type Db } from '../../db'
+import { fail } from '../../errors'
+import { newId } from '../../ids'
+import { clearLimit, consume, isLimited } from '../../ratelimit'
+import { createSession, revokeSession, revokeUserSessions, rotateSession, type AuthSession, type SessionKind } from '../../auth/sessions'
+import { sendSms } from '../notifications/channels'
+import { ensureActor, loadActor, normalizePhone, type Actor, type NextStep } from './accounts'
+
+export type { AuthSession } from '../../auth/sessions'
+
+const CODE_TTL_MS = 10 * 60_000
+const RESEND_MS = 30_000
+const MAX_ATTEMPTS = 5
+const MAX_WRONG_PASSWORDS = 10
+export const DEV_PHONE_CODE = '000000'
+export const DEV_PASSWORD = 'vamoverse-dev'
+const MIN_PASSWORD = 8
+const SCRYPT = { N: 16384, r: 8, p: 1 }
+
+type CodePurpose = 'signUp' | 'signIn' | 'resetPassword'
+export interface CodeSent { phone: string; phoneText: string; expiresAt: Date; resendAt: Date; attemptsLeft: number }
+export interface Started { phone: string; phoneText: string; step: 'password' | 'code'; code: CodeSent | null }
+export interface SignedIn { session: AuthSession; next: NextStep; actor: Actor }
+interface Device { client?: SessionKind; userAgent?: string | null }
+
+function requirePhone(raw: string): string {
+  let phone: string | null
+  try { phone = normalizePhone(raw) } catch { phone = null }
+  if (!phone) throw fail.badRequest(ERROR_REASONS.invalid_phone, { reason: 'invalid_phone', field: 'phone' })
+  if (!toNorthAmericanPhone(phone)) throw fail.badRequest(PHONE_NOT_SUPPORTED, { reason: 'phone_not_supported', field: 'phone' })
+  return phone
+}
+
+const codeHash = (phone: string, purpose: CodePurpose, code: string) =>
+  createHmac('sha256', secret('AUTH_SECRET')).update(`${phone}:${purpose}:${code}`).digest('hex')
+
+function same(a: string, b: string): boolean {
+  const x = Buffer.from(a)
+  const y = Buffer.from(b)
+  return x.length === y.length && timingSafeEqual(x, y)
+}
+
+function scrypt(password: string, salt: Buffer, options: ScryptOptions): Promise<Buffer> {
+  return new Promise((resolve, reject) => scryptCb(password, salt, 32, options, (error, key) => (error ? reject(error) : resolve(key))))
+}
+
+async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16)
+  const hash = await scrypt(password, salt, SCRYPT)
+  return ['scrypt', SCRYPT.N, SCRYPT.r, SCRYPT.p, salt.toString('base64'), hash.toString('base64')].join('$')
+}
+
+async function passwordMatches(password: string, stored: string): Promise<boolean> {
+  const [kind, N, r, p, salt, hash] = stored.split('$')
+  if (kind !== 'scrypt' || !salt || !hash) return false
+  const given = await scrypt(password, Buffer.from(salt, 'base64'), { N: Number(N), r: Number(r), p: Number(p) })
+  return same(given.toString('base64'), hash)
+}
+
+let noAccountHash: Promise<string> | null = null
+
+function checkPassword(password: string): void {
+  if (password.length < MIN_PASSWORD) throw fail.badRequest(ERROR_REASONS.weak_password, { reason: 'weak_password', field: 'password' })
+}
+
+async function accountFor(db: Db, phone: string): Promise<{ id: string; hasPassword: boolean } | null> {
+  return maybeOne(db, `SELECT id, password_set_at IS NOT NULL AS "hasPassword" FROM users WHERE phone = $1 AND phone_verified_at IS NOT NULL`, [phone])
+}
+
+async function textCode(phone: string, code: string): Promise<void> {
+  let sent = false
+  try {
+    sent = await sendSms(phone, `Your Vamoverse code is ${code}. It expires in 10 minutes.`)
+  } catch (error) {
+    logger.error('auth.sms_failed', { error })
+  }
+  if (!sent) throw fail.unavailable(ERROR_REASONS.auth_unavailable, { reason: 'auth_unavailable' })
+}
+
+async function limit(db: Db, keys: [string, number][]): Promise<void> {
+  for (const [key, max] of keys) {
+    if (!(await consume(db, key, max, 3600))) throw fail.rateLimited({ reason: 'rate_limited' })
+  }
+}
+
+async function issueCode(db: Db, phone: string, purpose: CodePurpose, ip: string | null): Promise<CodeSent> {
+  const live = await maybeOne<{ resendAt: Date }>(db, `SELECT resend_at AS "resendAt" FROM auth_codes WHERE phone = $1`, [phone])
+  if (live && new Date(live.resendAt).getTime() > Date.now()) throw fail.rateLimited({ reason: 'resend_too_soon', resendAt: live.resendAt })
+  await limit(db, [...(ip ? [[`phone-code:ip:${ip}`, 10] as [string, number]] : []), [`phone-code:number:${phone}`, 5]])
+  const code = devCodes() ? DEV_PHONE_CODE : String(randomInt(1_000_000)).padStart(6, '0')
+  if (!devCodes()) await textCode(phone, code)
+  const now = Date.now()
+  const expiresAt = new Date(now + CODE_TTL_MS)
+  const resendAt = new Date(now + RESEND_MS)
+  await db.query(
+    `INSERT INTO auth_codes (phone, purpose, code_hash, expires_at, resend_at, attempts, created_at) VALUES ($1, $2, $3, $4, $5, 0, now())
+     ON CONFLICT (phone) DO UPDATE SET purpose = $2, code_hash = $3, expires_at = $4, resend_at = $5, attempts = 0, created_at = now()`,
+    [phone, purpose, codeHash(phone, purpose, code), expiresAt, resendAt])
+  return { phone, phoneText: formatPhone(phone)!, expiresAt, resendAt, attemptsLeft: MAX_ATTEMPTS }
+}
+
+export async function startSignIn(db: Db, rawPhone: string, ip: string | null): Promise<Started> {
+  const phone = requirePhone(rawPhone)
+  if (ip) await limit(db, [[`auth-start:ip:${ip}`, 30]])
+  const account = await accountFor(db, phone)
+  if (account?.hasPassword) return { phone, phoneText: formatPhone(phone)!, step: 'password', code: null }
+  return { phone, phoneText: formatPhone(phone)!, step: 'code', code: await issueCode(db, phone, account ? 'signIn' : 'signUp', ip) }
+}
+
+export async function sendCode(db: Db, rawPhone: string, purpose: 'signIn' | 'resetPassword', ip: string | null): Promise<CodeSent> {
+  const phone = requirePhone(rawPhone)
+  if (!(await accountFor(db, phone))) throw fail.badRequest(ERROR_REASONS.no_account, { reason: 'no_account', field: 'phone' })
+  return issueCode(db, phone, purpose, ip)
+}
+
+async function finish(db: Db, userId: string, phone: string, purpose: CodePurpose | null, device: Device): Promise<SignedIn> {
+  const actor = await ensureActor(db, { id: userId, phone, phoneConfirmed: true })
+  const fresh = (await loadActor(db, actor.userId))!
+  const next: NextStep = purpose === 'resetPassword' || purpose === 'signUp' ? 'setPassword' : fresh.next
+  const session = await createSession(db, fresh.userId, device.client ?? 'app', { userAgent: device.userAgent })
+  if (purpose === 'resetPassword') await revokeUserSessions(db, fresh.userId, session.token)
+  return { session, next, actor: fresh }
+}
+
+export async function verifyCode(db: Db, rawPhone: string, rawCode: string, device: Device = {}): Promise<SignedIn> {
+  const phone = requirePhone(rawPhone)
+  const code = rawCode.trim()
+  const [claimed] = await db.query<{ purpose: CodePurpose; codeHash: string; attempts: number }>(
+    `UPDATE auth_codes SET attempts = attempts + 1 WHERE phone = $1 AND attempts < $2 AND expires_at > now()
+     RETURNING purpose, code_hash AS "codeHash", attempts`, [phone, MAX_ATTEMPTS])
+  if (!claimed) {
+    const row = await maybeOne<{ attempts: number }>(db, `SELECT attempts FROM auth_codes WHERE phone = $1`, [phone])
+    if (!row) throw fail.badRequest(ERROR_REASONS.no_code, { reason: 'no_code' })
+    if (row.attempts >= MAX_ATTEMPTS) throw fail.badRequest(ERROR_REASONS.too_many_attempts, { reason: 'too_many_attempts' })
+    throw fail.badRequest(ERROR_REASONS.code_expired, { reason: 'code_expired' })
+  }
+  if (!same(claimed.codeHash, codeHash(phone, claimed.purpose, code))) {
+    const attemptsLeft = Math.max(0, MAX_ATTEMPTS - claimed.attempts)
+    throw fail.badRequest(attemptsLeft ? ERROR_REASONS.code_wrong : ERROR_REASONS.too_many_attempts, { reason: attemptsLeft ? 'code_wrong' : 'too_many_attempts', attemptsLeft, field: 'code' })
+  }
+  const consumed = await db.query(`DELETE FROM auth_codes WHERE phone = $1 AND attempts = $2 RETURNING phone`, [phone, claimed.attempts])
+  if (!consumed.length) throw fail.badRequest(ERROR_REASONS.no_code, { reason: 'no_code' })
+  const userId = (await accountFor(db, phone))?.id ?? newId('usr')
+  return finish(db, userId, phone, claimed.purpose, device)
+}
+
+export async function signInWithPassword(db: Db, rawPhone: string, password: string, ip: string | null, device: Device = {}): Promise<SignedIn> {
+  const phone = requirePhone(rawPhone)
+  const wrongKey = `auth-password:wrong:${phone}`
+  if (ip) await limit(db, [[`auth-password:ip:${ip}`, 30]])
+  if (await isLimited(db, wrongKey, MAX_WRONG_PASSWORDS, 3600)) throw fail.rateLimited({ reason: 'rate_limited' })
+  const row = await maybeOne<{ id: string; hash: string | null }>(db,
+    `SELECT id, password_hash AS hash FROM users WHERE phone = $1 AND phone_verified_at IS NOT NULL`, [phone])
+  const stored = row?.hash ?? (await (noAccountHash ??= hashPassword(randomBytes(16).toString('hex'))))
+  const matches = await passwordMatches(password, stored)
+  if (!row?.hash || !matches) {
+    await consume(db, wrongKey, MAX_WRONG_PASSWORDS, 3600)
+    throw fail.badRequest(ERROR_REASONS.wrong_password, { reason: 'wrong_password' })
+  }
+  await clearLimit(db, wrongKey)
+  return finish(db, row.id, phone, null, device)
+}
+
+export async function setPassword(db: Db, actor: Actor, password: string, keepToken: string | null = null): Promise<{ next: NextStep; actor: Actor }> {
+  checkPassword(password)
+  await db.query(`UPDATE users SET password_hash = $2, password_set_at = now(), updated_at = now() WHERE id = $1`, [actor.userId, await hashPassword(password)])
+  await revokeUserSessions(db, actor.userId, keepToken)
+  const fresh = (await loadActor(db, actor.userId))!
+  return { next: fresh.next, actor: fresh }
+}
+
+export async function refreshSession(db: Db, refreshToken: string): Promise<{ session: AuthSession }> {
+  const rotated = await rotateSession(refreshToken)
+  if (!rotated) throw fail.unauthorized('Please sign in again.', { reason: 'sign_in_required' })
+  if (devToolsEnabled()) await consume(db, `dev-refresh:${rotated.userId}`, Number.MAX_SAFE_INTEGER, 86_400)
+  return { session: rotated.session }
+}
+
+export async function signOutSession(db: Db, token: string | null): Promise<void> {
+  if (token) await revokeSession(db, token)
+}
+
+export async function devSession(db: Db, userId: string, kind: SessionKind, ttlSeconds?: number): Promise<AuthSession> {
+  if (!devToolsEnabled()) throw new Error('devSession is for development only')
+  return createSession(db, userId, kind, { ttlSeconds })
+}
+
+export async function devPrepare(db: Db, userId: string, password = DEV_PASSWORD): Promise<void> {
+  if (!devToolsEnabled()) throw new Error('devPrepare is for development only')
+  const user = await maybeOne<{ phone: string | null; verified: boolean; hasPassword: boolean }>(db,
+    `SELECT phone, phone_verified_at IS NOT NULL AS verified, password_hash IS NOT NULL AS "hasPassword" FROM users WHERE id = $1`, [userId])
+  if (!user) return
+  const free = async (phone: string) => !(await maybeOne(db, `SELECT 1 FROM users WHERE phone = $1 AND id <> $2`, [phone, userId]))
+  let phone = user.verified ? null : user.phone && (await free(user.phone)) ? user.phone : null
+  if (!user.verified && !phone) {
+    const seed = parseInt(createHmac('sha256', 'dev-phone').update(userId).digest('hex').slice(0, 8), 16)
+    for (let i = 0; i < 80_000 && !phone; i++) {
+      const n = (seed + i) % 80_000
+      const candidate = `+1${200 + Math.floor(n / 100)}55501${String(n % 100).padStart(2, '0')}`
+      if (await free(candidate)) phone = candidate
+    }
+  }
+  await db.query(
+    `UPDATE users SET phone = COALESCE($2, phone), phone_verified_at = COALESCE(phone_verified_at, now()), password_set_at = COALESCE(password_set_at, now()),
+       password_hash = COALESCE(password_hash, $3), updated_at = now() WHERE id = $1`,
+    [userId, phone, user.hasPassword ? null : await hashPassword(password)])
+  await db.query(
+    `UPDATE players p SET tier = 'intermediate', updated_at = now() FROM users u
+     WHERE p.user_id = u.id AND u.id = $1 AND u.onboarded_at IS NOT NULL AND u.plays_tennis IS DISTINCT FROM false
+       AND p.utr_singles IS NULL AND p.utr_doubles IS NULL AND p.ntrp IS NULL AND p.wtn IS NULL AND p.tier IS NULL`, [userId])
+}

@@ -12,24 +12,6 @@ public struct PhoneCodeSent: Codable, Sendable, Equatable {
     }
 }
 
-public struct PhoneVerified: Codable, Sendable, Equatable {
-    public let phone: String
-    public let phoneText: String?
-    public let phoneVerified: Bool
-    public let phoneVerifiedAt: Date
-}
-
-public struct SendPhoneCodeInput: Encodable, Sendable {
-    public let phone: String
-    public init(phone: String) { self.phone = phone }
-}
-
-public struct VerifyPhoneInput: Encodable, Sendable {
-    public let phone: String
-    public let code: String
-    public init(phone: String, code: String) { self.phone = phone; self.code = code }
-}
-
 public struct Rating: Codable, Sendable, Equatable, Hashable {
     public let system: String
     public let value: Double
@@ -87,25 +69,8 @@ public struct SetLevelInput: Encodable, Sendable {
     public init(playsTennis: Bool, level: LevelInput?) { self.playsTennis = playsTennis; self.level = level }
 }
 
-public struct SetTextsInput: Encodable, Sendable {
-    public let notifySms: Bool
-    public init(notifySms: Bool) { self.notifySms = notifySms }
-}
-
-extension Command where Input == SendPhoneCodeInput, Output == PhoneCodeSent {
-    public static var accountSendPhoneCode: Self { .init("account.sendPhoneCode") }
-}
-
-extension Command where Input == VerifyPhoneInput, Output == PhoneVerified {
-    public static var accountVerifyPhone: Self { .init("account.verifyPhone") }
-}
-
 extension Command where Input == SetLevelInput, Output == Account {
     public static var accountSetLevel: Self { .init("account.setLevel") }
-}
-
-extension Command where Input == SetTextsInput, Output == Account {
-    public static var accountSetTexts: Self { .init("account.setTexts") }
 }
 
 extension Command where Input == TierOptionsInput, Output == TierOptions {

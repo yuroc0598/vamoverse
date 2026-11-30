@@ -49,6 +49,11 @@ export class StripeProcessor implements Processor {
     return { chargesEnabled: Boolean(account.charges_enabled), payoutsEnabled: Boolean(account.payouts_enabled) }
   }
 
+  async expireCheckout(sessionId: string) {
+    const session = await this.stripe.checkout.sessions.retrieve(sessionId)
+    if (session.status === 'open') await this.stripe.checkout.sessions.expire(sessionId)
+  }
+
   async createCheckout(req: CheckoutRequest) {
     const common = {
       customer: req.customerId, success_url: req.successUrl, cancel_url: req.cancelUrl,
@@ -63,7 +68,8 @@ export class StripeProcessor implements Processor {
       : await this.stripe.checkout.sessions.create({
         ...common, mode: 'payment',
         line_items: [
-          { quantity: 1, price_data: { currency: 'usd', unit_amount: req.amountCents, product_data: { name: req.description } } },
+          ...(req.items?.length ? req.items : [{ name: req.description, amountCents: req.amountCents }])
+            .map((item) => ({ quantity: 1, price_data: { currency: 'usd', unit_amount: item.amountCents, product_data: { name: item.name } } })),
           ...(req.processingFeeCents ? [{ quantity: 1, price_data: { currency: 'usd', unit_amount: req.processingFeeCents, product_data: { name: FEE_COPY.processingFee } } }] : []),
         ],
         payment_intent_data: {

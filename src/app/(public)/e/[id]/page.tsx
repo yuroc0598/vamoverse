@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS, EVENT_KIND_LABELS, EVENT_OPTION_NOUNS, ageRangeLabel, eventDateRange } from '@/lib/events-format'
-import { PAY_METHOD_LABELS, levelLimitLabel } from '@/lib/format'
+import { EVENT_COPY, PAY_METHOD_LABELS, levelLimitLabel } from '@/lib/format'
 import { formatSessionRange } from '@/lib/time'
 import { currentVisitor, orNotFound } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -16,8 +16,9 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return page ? { title: `${page.event.title} · Vamoverse`, description: page.event.description ?? undefined } : {}
 }
 
-export default async function EventPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ partner?: string }> }) {
-  const partner = (await searchParams).partner ?? null
+export default async function EventPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ partner?: string; players?: string }> }) {
+  const query = await searchParams
+  const partner = query.partner ?? null
   const page = await load((await params).id, partner)
   const invite = page.partnerInvite
   const { event: e } = page
@@ -64,7 +65,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
       <section className="rounded-2xl border bg-white p-6 text-sm">
         {invite && (
           <p className={`mb-3 rounded-xl p-3 ${invite.valid ? 'bg-blue-50 text-blue-900' : 'bg-gray-50 text-muted-foreground'}`}>
-            {invite.valid ? `${invite.partnerName} invited you to play ${invite.optionLabel} with them. Sign up below and you’ll be paired.` : 'That partner link isn’t valid any more. You can still sign up and ask to be paired.'}
+            {invite.valid ? EVENT_COPY.registerBelowPaired.replace('{partner}', invite.partnerName).replace('{option}', invite.optionLabel) : EVENT_COPY.partnerLinkGone}
           </p>
         )}
         {page.closedReason && <p className="font-medium">{page.closedReason}</p>}
@@ -74,7 +75,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           </Link>
         ))}
         {!page.viewer.signedIn ? (
-          <Link className="underline" href={`/login?next=/e/${e.id}`}>Sign in to sign up</Link>
+          <Link className="underline" href={`/login?next=${encodeURIComponent(`/e/${e.id}${partner ? `?partner=${encodeURIComponent(partner)}` : ''}`)}`}>Sign in to sign up</Link>
         ) : (
           <>
             {page.family.filter((p) => !p.options.some((o) => o.eligible)).map((p) => (
@@ -83,7 +84,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
             {page.waitlistOpen && (
               <div className="mt-4">
                 <SignupForm eventId={e.id} optionNoun={EVENT_OPTION_NOUNS[e.kind]} free={!e.methods.length} options={page.options} family={page.family} waiver={page.waiver}
-                  partner={invite?.valid && partner ? { optionId: invite.optionId, code: partner, name: invite.partnerName } : null} />
+                  partner={invite?.valid && partner ? { optionId: invite.optionId, code: partner, name: invite.partnerName } : null} picked={query.players?.split(',').filter(Boolean) ?? []} />
               </div>
             )}
           </>

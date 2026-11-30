@@ -14,7 +14,7 @@ const slugOf = async (coach: ProviderActor) => (await as(coach)('provider.settin
 
 async function juniorStudent(coach: ProviderActor) {
   const dave = await makeUser('Dave Kim')
-  const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, signatureName: 'Dave Kim', consent: true, level: { tier: 'green_ball' } }))!
+  const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
   await as(dave)('clients.join', { slug: await slugOf(coach), playerId: leo.id })
   return { dave, leo }
 }
@@ -39,7 +39,7 @@ describe('adding your own student is never blocked by the audience, and skips sa
     const { leo } = await juniorStudent(coach)
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60,
-      repeatWeekdays: [weekdayOf(daysFromToday(2))], playerId: leo.id,
+      repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: leo.id,
     } as never)
     expect(created.booked).toBe(created.sessionsCreated)
     expect(created.onlyFor).toEqual({ playerId: leo.id, name: 'Leo Kim', text: 'Only Leo Kim can see this lesson' })
@@ -195,7 +195,7 @@ describe('overlap review fixes', () => {
     await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60,
-      repeatWeekdays: [weekdayOf(daysFromToday(2))], playerId: maya.playerId,
+      repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: maya.playerId,
     } as never)
     const result = await as(coach)('offerings.update', { offeringId: created.offering.id, startTime: '17:30' })
     expect(result.keptWithBookings).toBe(0)
@@ -218,7 +218,7 @@ describe('overlap review fixes', () => {
     await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60,
-      repeatWeekdays: [weekdayOf(daysFromToday(2))], playerId: maya.playerId,
+      repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: maya.playerId,
     } as never)
     const invites = await db.query<{ title: string }>(`SELECT title FROM notifications WHERE user_id = $1 AND kind = 'booking.invited'`, [maya.userId])
     expect(invites).toEqual([{ title: expect.stringMatching(/^Alex Rivera added you to weekly private lessons on [A-Z][a-z]+days at 5 PM, from .+\.$/) }])
@@ -255,7 +255,7 @@ describe('overlap recheck fixes', () => {
     await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: '2027-01-12', startTime: '18:00', durationMinutes: 60,
-      repeatWeekdays: [2], playerId: maya.playerId,
+      repeatWeekdays: [2], holidays: 'keep', playerId: maya.playerId,
     } as never)
     const result = await as(coach)('offerings.update', { offeringId: created.offering.id, startTime: '10:00' })
     expect(result.notice?.replace(/\u202f/g, ' ')).toBe('Today’s lesson stays at 6:00 PM because 10:00 AM has already passed.')
@@ -331,7 +331,7 @@ describe('student series day changes and taken slots', () => {
     const tue = weekdayOf(daysFromToday(2))
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card'], cardTiming: 'at_booking', startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60,
-      repeatWeekdays: [tue], playerId: maya.playerId,
+      repeatWeekdays: [tue], holidays: 'keep', playerId: maya.playerId,
     } as never)
     const accepted = await as(maya)('bookings.acceptInvite', { bookingId: created.booking!.id })
     const { payCheckout } = await import('../helpers/factories')
@@ -350,7 +350,7 @@ describe('student series day changes and taken slots', () => {
     await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 30,
-      repeatWeekdays: [weekdayOf(daysFromToday(2))], playerId: maya.playerId,
+      repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: maya.playerId,
     } as never)
     const sessions = await db.query<{ id: string; startsAt: Date }>(`SELECT id, starts_at AS "startsAt" FROM sessions WHERE offering_id = $1 ORDER BY starts_at`, [created.offering.id])
     const second = sessions[1]
@@ -373,12 +373,12 @@ describe('confirm all', () => {
     if (methods.includes('card')) await connectPayouts(coach)
     if (methods.includes('venmo')) await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' } as never)
     const dave = await makeUser('Dave Kim')
-    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, signatureName: 'Dave Kim', consent: true, level: { tier: 'green_ball' } }))!
+    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
     await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
     await verifySafety(coach)
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods, cardTiming, startDate: daysFromToday(2), startTime: '19:00', durationMinutes: 60,
-      repeatWeekdays: [weekdayOf(daysFromToday(2))], playerId: leo.id,
+      repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: leo.id,
     } as never)
     return { coach, dave, leo, created }
   }
@@ -505,7 +505,7 @@ describe('confirm all', () => {
     await payCheckout(first.checkoutUrl!)
     const again = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card'], cardTiming: 'at_booking', startDate: daysFromToday(4), startTime: '19:00', durationMinutes: 60,
-      repeatWeekdays: [weekdayOf(daysFromToday(4))], playerId: leo.id, allowOverlap: true,
+      repeatWeekdays: [weekdayOf(daysFromToday(4))], holidays: 'keep', playerId: leo.id, allowOverlap: true,
     } as never)
     const soonId = again.booking!.id
     const soonSession = (await db.query<{ id: string }>(`SELECT session_id AS id FROM bookings WHERE id = $1`, [soonId]))[0].id
@@ -537,11 +537,11 @@ describe('website coach follow-ups, round 2', () => {
     const coach = await makeProvider('Alex Rivera')
     await verifySafety(coach)
     const dave = await makeUser('Dave Kim')
-    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-01-01`, signatureName: 'Dave Kim', consent: true, level: { tier: 'green_ball' } }))!
+    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-01-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
     await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(2), startTime: '19:00', durationMinutes: 60,
-      repeatWeekdays: [weekdayOf(daysFromToday(2))], playerId: leo.id,
+      repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: leo.id,
     } as never)
     const [row] = await as(coach)('clients.list', {})
     expect(row).toMatchObject({ playerName: 'Leo Kim', age: 12, upcoming: 0, owedCents: 0 })
@@ -557,7 +557,7 @@ describe('website coach follow-ups, round 2', () => {
     const open = await makeSeries(coach, { title: 'Open times', kind: 'private', capacity: 1, startDate: daysFromToday(2), startTime: '17:00', repeatWeekdays: [day] })
     const dayName = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${daysFromToday(2)}T12:00:00Z`))
     await expect(as(coach)('offerings.create', {
-      kind: 'group', title: 'Clinic', capacity: 6, priceCents: 0, methods: [], startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60, repeatWeekdays: [day],
+      kind: 'group', title: 'Clinic', capacity: 6, priceCents: 0, methods: [], startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60, repeatWeekdays: [day], holidays: 'keep',
     } as never)).rejects.toMatchObject({
       message: expect.stringMatching(new RegExp(`^You already have ${open.sessionIds.length} open times at 5:00 – 6:00\\sPM on ${dayName}s \\(from [A-Z][a-z]{2} \\d{1,2}\\)\\.$`)),
       details: { reason: 'overlap_empty', choices: { remove: 'Remove them and publish', keep: 'Keep both and publish', cancel: 'Cancel' } },
@@ -574,7 +574,7 @@ describe('series review fixes, round 3', () => {
     await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods, cardTiming, startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60,
-      repeatWeekdays: [weekdayOf(daysFromToday(2))], endDate: weeks ?? null, playerId: maya.playerId,
+      repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', endDate: weeks ?? null, playerId: maya.playerId,
     } as never)
     return { coach, maya, created }
   }
@@ -655,7 +655,7 @@ describe('series review fixes, round 4', () => {
     await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60,
-      repeatWeekdays: [weekdayOf(daysFromToday(2))], endDate, playerId: maya.playerId,
+      repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', endDate, playerId: maya.playerId,
     } as never)
     return { coach, maya, created }
   }
@@ -691,7 +691,7 @@ describe('series review fixes, round 4', () => {
     await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card'], cardTiming: 'after_session', startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60,
-      repeatWeekdays: [weekdayOf(daysFromToday(2))], playerId: maya.playerId,
+      repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: maya.playerId,
     } as never)
     const accepted = await as(maya)('bookings.acceptInvite', { bookingId: created.booking!.id, allInSeries: true })
     const [soon] = await db.query<{ id: string }>(`SELECT s.id FROM sessions s WHERE s.offering_id = $1 ORDER BY s.starts_at DESC LIMIT 1`, [created.offering.id])
@@ -714,12 +714,12 @@ describe('weekly card review fixes', () => {
     if (methods.includes('card')) await connectPayouts(coach)
     if (methods.includes('venmo')) await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' } as never)
     const dave = await makeUser('Dave Kim')
-    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, signatureName: 'Dave Kim', consent: true, level: { tier: 'green_ball' } }))!
+    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
     await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
     await verifySafety(coach)
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods, cardTiming, startDate: daysFromToday(2), startTime: '19:00', durationMinutes: 60,
-      repeatWeekdays: [weekdayOf(daysFromToday(2))], playerId: leo.id,
+      repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: leo.id,
     } as never)
     return { coach, dave, leo, created }
   }

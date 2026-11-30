@@ -53,10 +53,11 @@ struct EventScreen: View {
     var partnerCode: String? = nil
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
-    @State private var signingUp: EventPublic?
+    @State private var signingUp: SignUpRequest?
     @State private var checkout: HostedPage?
     @State private var afterCheckout: AppLink?
     @State private var registered: Registered?
+    @Environment(\.visitorSignUp) private var visitorSignUp
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.eventsView, EventIdInput(eventId: eventId, partner: partnerCode)) }) { page, reload in
@@ -124,8 +125,14 @@ struct EventScreen: View {
                             }
                         }
                     }
-                    if page.viewer.eligible {
-                        Button { signingUp = page } label: { Text(page.waitlistOpen && !page.open ? "Join the waitlist" : "Sign up").fontWeight(.semibold) }
+                    if session.account == nil, let visitorSignUp, page.open || page.waitlistOpen {
+                        Button {
+                            visitorSignUp.start(Resume(link: .event(id: eventId, partner: partnerCode), openSignUp: true))
+                        } label: { Text(page.waitlistOpen && !page.open ? "Join the waitlist" : Labels.shared.eventCopy("register", fallback: "Register")).fontWeight(.semibold) }
+                            .accessibilityIdentifier("event.signup")
+                        if let note = page.signedOutNote { Text(note).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("event.signedOutNote") }
+                    } else if page.viewer.eligible {
+                        Button { signingUp = SignUpRequest(page: page) } label: { Text(page.waitlistOpen && !page.open ? "Join the waitlist" : Labels.shared.eventCopy("register", fallback: "Register")).fontWeight(.semibold) }
                             .accessibilityIdentifier("event.signup")
                     } else if let message = page.viewer.message ?? page.closedReason {
                         Text(message).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("event.closed")
@@ -145,6 +152,12 @@ struct EventScreen: View {
                 if let description = e.description { Section("About") { Text(description).font(.subheadline) } }
             }
             .refreshable { await reload() }
+            .onAppear {
+                guard session.account != nil, signingUp == nil,
+                      let resume = navigator.takeResume(where: { if case .event(let id, _, _) = $0 { id == eventId } else { false } }),
+                      resume.openSignUp, page.viewer.eligible else { return }
+                signingUp = SignUpRequest(page: page, playerIds: resume.playerIds)
+            }
             .sheet(item: $signingUp, onDismiss: {
                 guard let result = registered else { return }
                 registered = nil
@@ -155,8 +168,8 @@ struct EventScreen: View {
                 } else {
                     navigator.open(link, isProvider: session.account?.isProvider ?? false)
                 }
-            }) { page in
-                EventSignUpSheet(page: page, partnerCode: partnerCode) { result in
+            }) { request in
+                EventSignUpSheet(page: request.page, partnerCode: partnerCode, playerIds: request.playerIds) { result in
                     registered = result
                     signingUp = nil
                 }
@@ -545,4 +558,10 @@ private struct EventManageContent: View {
             navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
         }
     }
+}
+
+private struct SignUpRequest: Identifiable {
+    let page: EventPublic
+    var playerIds: [String] = []
+    var id: String { page.id }
 }

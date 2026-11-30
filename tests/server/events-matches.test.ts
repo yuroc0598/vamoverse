@@ -86,7 +86,7 @@ describe('match divisions', () => {
     const mom = await makeUser('Mom')
     const year = Number(daysFromToday(14).slice(0, 4))
     const add = (displayName: string, birthDate: string, gender: string) =>
-      as(mom)('family.addJunior', { displayName, birthDate, gender, signatureName: 'Mom', consent: true, level: { tier: 'green_ball' } } as never)
+      as(mom)('family.addJunior', { displayName, birthDate, gender, guardianConsent: true, level: { tier: 'green_ball' } } as never)
     await add('Ana Lee', `${year - 12}-12-31`, 'female')
     await add('Bea Lee', `${year - 13}-12-31`, 'female')
     await add('Cal Lee', `${year - 10}-06-01`, 'male')
@@ -322,7 +322,7 @@ describe('who sees what', () => {
     const parents = await players(2, 'Parent')
     const kids = []
     for (const [i, p] of parents.entries()) {
-      await as(p)('family.addJunior', { displayName: `Kid${i + 1} Smith`, birthDate: `${year - 12}-03-01`, signatureName: p.displayName, consent: true, level: { tier: 'green_ball' } } as never)
+      await as(p)('family.addJunior', { displayName: `Kid${i + 1} Smith`, birthDate: `${year - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } as never)
       const kid = (await as(p)('family.list', {} as never) as { id: string; displayName: string }[]).find((k) => k.displayName.startsWith('Kid'))!
       kids.push(kid)
       await as(p)('events.register', { eventId: m.eventId, optionId: div, playerId: kid.id, photoConsent: i === 0 })

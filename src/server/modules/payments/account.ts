@@ -121,7 +121,7 @@ export async function moneySummary(db: Db, providerId: string, days = 30): Promi
     `SELECT ${PAYMENT_COLUMNS}, u.display_name AS "payerName" FROM payments p JOIN users u ON u.id = p.payer_user_id
      WHERE p.provider_id = $1 AND p.status <> 'pending' AND p.purpose <> 'card_setup' AND p.created_at > now() - make_interval(days => $2)
      ORDER BY p.created_at DESC LIMIT 50`, [providerId, days])
-  const owedEvents = await listOwedRegistrations(db, providerId)
+  const owedEvents = (await listOwedRegistrations(db, providerId)).filter((o) => !(o.sentClaim && o.amountCents === 0))
   const toRefund = await listToRefund(db, providerId)
   const unpaid = [...owed, ...owedEvents].filter((o) => o.amountCents > 0)
   const owedCents = unpaid.reduce((sum, o) => sum + o.amountCents, 0)

@@ -78,7 +78,7 @@ private struct AccountSection: View {
         } header: {
             Text("Account")
         } footer: {
-            Text((details.email ?? details.phoneText ?? details.phone ?? "") + " · Reminders and updates: choose how you want to hear from Vamoverse.")
+            Text((details.phoneText ?? details.phone ?? details.email ?? "") + " · Reminders and updates: choose how you want to hear from Vamoverse.")
         }
         .onAppear {
             guard !filled else { return }
@@ -136,6 +136,7 @@ struct BusinessScreen: View {
     let account: Account
     let welcome: Bool
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
 
     var body: some View {
         Group {
@@ -145,7 +146,8 @@ struct BusinessScreen: View {
                 }, reloadsOnDataChange: false) { data, reload in
                     Form {
                         if welcome {
-                            Text("Welcome! Set your rates and cancellation policy once, then connect payouts to take payments.").foregroundStyle(.green)
+                            Text(navigator.resume == nil ? "Welcome! Set your rates and cancellation policy once, then connect payouts to take payments."
+                                 : "Welcome! Set your rates and cancellation policy, then save to go back to the page you were on.").foregroundStyle(.green)
                         }
                         Section {
                             let url = session.api.baseURL.appending(path: "p/\(data.0.slug)")
@@ -156,7 +158,7 @@ struct BusinessScreen: View {
                         } footer: {
                             Text("Share this link anywhere: players can book and pay without downloading anything.")
                         }
-                        BusinessForm(settings: data.0, reload: reload)
+                        BusinessForm(settings: data.0, reload: reload, onSaved: welcome ? { @MainActor in saved() } : nil)
                         CourtsSection(courts: data.1, reload: reload)
                         CertificationsSection(certifications: data.2, reload: reload)
                         SafetySection(status: data.0.safetyStatus, reload: reload)
@@ -168,6 +170,10 @@ struct BusinessScreen: View {
             }
         }
         .navigationTitle("Coaching & hitting")
+    }
+
+    private func saved() {
+        if let link = navigator.resume?.link { navigator.pending = link } else { navigator.open(.home, isProvider: true) }
     }
 }
 
@@ -206,6 +212,7 @@ private struct ProviderSetupForm: View {
 private struct BusinessForm: View {
     let settings: ProviderSettings
     let reload: @MainActor () async -> Void
+    var onSaved: (@MainActor () -> Void)? = nil
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var form: ProviderUpdateInput?
@@ -297,6 +304,7 @@ private struct BusinessForm: View {
             if await perform(session, toasts, onError: { fieldError = FieldError($0) }, { () async throws(APIError) in try await session.api.run(.providerUpdate, input) }) != nil {
                 toasts.success("Saved")
                 await reload()
+                onSaved?()
             }
         }
     }

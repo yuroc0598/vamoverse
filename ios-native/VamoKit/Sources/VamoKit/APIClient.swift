@@ -4,14 +4,16 @@ public final class APIClient: Sendable {
     public let baseURL: URL
     private let session: URLSession
     private let token: @Sendable () async -> String?
-    private let refresh: (@Sendable () async -> String?)?
+    private let refresh: (@Sendable () async throws(APIError) -> String?)?
+    private let refused: (@Sendable (APIError) async -> Void)?
 
     public init(baseURL: URL, session: URLSession = APIClient.makeSession(), token: @escaping @Sendable () async -> String?,
-                refresh: (@Sendable () async -> String?)? = nil) {
+                refresh: (@Sendable () async throws(APIError) -> String?)? = nil, refused: (@Sendable (APIError) async -> Void)? = nil) {
         self.baseURL = baseURL
         self.session = session
         self.token = token
         self.refresh = refresh
+        self.refused = refused
     }
 
     public static func makeSession(configuration: URLSessionConfiguration = .ephemeral) -> URLSession {
@@ -25,13 +27,22 @@ public final class APIClient: Sendable {
     }
 
     public func run<Input, Output>(_ command: Command<Input, Output>, _ input: Input) async throws(APIError) -> Output {
+        do throws(APIError) {
+            return try await send(command, input)
+        } catch {
+            await refused?(error)
+            throw error
+        }
+    }
+
+    private func send<Input, Output>(_ command: Command<Input, Output>, _ input: Input) async throws(APIError) -> Output {
         let body: Data
         do { body = try VamoJSON.encoder().encode(input) } catch { throw .decoding(command.name, error, status: 0) }
         let bearer = await token()
         do {
             return try await post(path: "api/commands/\(command.name)", body: body, label: command.name, bearer: bearer)
         } catch where error.isUnauthorized && bearer != nil {
-            guard let refresh, let fresh = await refresh(), fresh != bearer else { throw error }
+            guard let refresh, let fresh = try await refresh(), fresh != bearer else { throw error }
             return try await post(path: "api/commands/\(command.name)", body: body, label: command.name, bearer: fresh)
         }
     }
@@ -40,14 +51,12 @@ public final class APIClient: Sendable {
         try await run(command, NoInput())
     }
 
-    public func devSignIn(email: String, verify: Bool? = nil, devKey: String? = nil) async throws(APIError) -> String {
-        struct Body: Encodable { let email: String; let verify: Bool? }
-        struct Result: Decodable { let token: String }
+    public func devSignIn(email: String, verify: Bool? = nil, devKey: String? = nil, ttlSeconds: Int? = nil) async throws(APIError) -> AuthSession {
+        struct Body: Encodable { let email: String; let verify: Bool?; let ttlSeconds: Int? }
         let body: Data
-        do { body = try VamoJSON.encoder().encode(Body(email: email, verify: verify)) } catch { throw .decoding("auth.dev", error, status: 0) }
+        do { body = try VamoJSON.encoder().encode(Body(email: email, verify: verify, ttlSeconds: ttlSeconds)) } catch { throw .decoding("auth.dev", error, status: 0) }
         let headers = devKey.map { ["x-vamo-dev-key": $0] } ?? [:]
-        let result: Result = try await post(path: "api/auth/dev", body: body, label: "auth.dev", bearer: nil, headers: headers)
-        return result.token
+        return try await post(path: "api/auth/dev", body: body, label: "auth.dev", bearer: nil, headers: headers)
     }
 
     private struct Envelope<T: Decodable>: Decodable {

@@ -24,6 +24,9 @@ import {
   markPaidExternally, placeBooking, unmarkPaidExternally, requireBooking, waiveFee, cancelFamilySeries, type Effects,
 } from './engine'
 import { bookingPath } from './links'
+import { bookingOrderBalanceUrl, bookingOrderCheckoutUrl, placeBookingOrder } from './orders'
+import { getOrder, MAX_ORDER_PLAYERS, orderSummary } from '../payments/orders'
+import { newId } from '../../ids'
 import { confirmedManyText, payingText, spanText } from './series-span'
 import { seriesBookingIds } from './invite-texts'
 import { checkEligibility } from './eligibility'
@@ -96,32 +99,48 @@ export const bookingCommands = {
         isOwner: actor?.providerId === session.providerId,
         bookable: session.status === 'scheduled' && session.offeringStatus === 'active' && new Date(session.startsAt).getTime() > Date.now() && !(await coachBusyAt(db, session.id)),
         busyText: await coachBusyAt(db, session.id) ? BOOKING_COPY.coachBusy.replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName) : null,
+        signedOutNote: actor ? null : BOOKING_COPY.signedOutNote,
       }
     },
   }),
 
   'bookings.create': command({
-    summary: 'Book a session for yourself or a junior you manage. `method` is one of the session’s payOptions (needed when there are several, unless a package credit pays). Card returns a checkout link when payment is needed; Venmo, Zelle and cash book right away and are paid to the coach.',
+    summary: 'Book a session for yourself and/or juniors you manage. Several players book together: one booking, one payment for the total (one card fee), one “I’ve sent it”; if any of them can’t book, nothing is booked. `method` is one of the session’s payOptions (needed when there are several, unless a package credit pays one player). `requestId` makes retries safe. Card returns a checkout link when payment is needed; Venmo, Zelle and cash book right away and are paid to the coach.',
     access: 'public',
     verifiedPhone: 'required',
     mutates: true,
     input: z.object({
       sessionId: z.string(),
-      playerId: z.string().optional(),
+      playerIds: z.array(z.string()).min(1).max(MAX_ORDER_PLAYERS).optional(),
       useCredit: z.boolean().default(true),
       method: z.enum(PAY_METHODS).nullish(),
+      requestId: z.string().min(8).max(64).optional(),
     }),
     run: async ({ actor, db }, input) => {
       if (!actor) throw fail.unauthorized('Sign in to book. It takes a minute with your mobile number.', { reason: 'sign_in_required' })
-      const player = await requireManagedPlayer(db, actor, input.playerId ?? actor.playerId)
-      requireLevel(player)
+      const ids = [...new Set(input.playerIds ?? [actor.playerId])]
+      const players = await Promise.all(ids.map((id) => requireManagedPlayer(db, actor, id)))
+      players.forEach(requireLevel)
+      if (players.length > 1) {
+        const requestId = input.requestId ?? newId('ord')
+        const placed = await tx(async (t) => {
+          const session = await lockSession(t, input.sessionId)
+          await assertCanSee(t, session, actor)
+          return placeBookingOrder(t, { session, players, bookedByUserId: actor.userId, method: input.method ?? null, requestId })
+        })
+        const checkoutUrl = placed.paymentIds.length ? await bookingOrderCheckoutUrl(db, placed.orderId) : null
+        return {
+          order: await orderSummary(db, placed.orderId), booking: placed.bookings[0], bookings: placed.bookings,
+          message: placed.message, checkoutUrl, manageUrl: bookingPath(placed.bookings[0].id),
+        }
+      }
       const placed = await tx(async (t) => {
         const session = await lockSession(t, input.sessionId)
         await assertCanSee(t, session, actor)
-        return placeBooking(t, { session, player, bookedByUserId: actor.userId, useCredit: input.useCredit, method: input.method })
+        return placeBooking(t, { session, player: players[0], bookedByUserId: actor.userId, useCredit: input.useCredit, method: input.method })
       })
       const checkoutUrl = placed.paymentId ? await bookingCheckoutUrl(db, placed.booking.id) : null
-      return { booking: placed.booking, message: placed.message, checkoutUrl, manageUrl: bookingPath(placed.booking.id) }
+      return { order: null, booking: placed.booking, bookings: [placed.booking], message: placed.message, checkoutUrl, manageUrl: bookingPath(placed.booking.id) }
     },
   }),
 
@@ -150,7 +169,8 @@ export const bookingCommands = {
     run: async ({ actor, db }, { bookingId, token }) => {
       const booking = await requirePlayerSide(db, actor, bookingId, token, 'pay')
       if (booking.status === 'invited') throw fail.conflict('Confirm the invite first.')
-      return { checkoutUrl: await bookingCheckoutUrl(db, bookingId) }
+      const orderId = (await requireBooking(db, bookingId)).orderId
+      return { checkoutUrl: orderId ? await bookingOrderCheckoutUrl(db, orderId) : await bookingCheckoutUrl(db, bookingId) }
     },
   }),
 
@@ -162,6 +182,12 @@ export const bookingCommands = {
     input: z.object({ bookingId: z.string(), token: tokenField }),
     run: async ({ actor, db }, { bookingId, token }) => {
       await requirePlayerSide(db, actor, bookingId, token, 'pay')
+      const booking = await requireBooking(db, bookingId)
+      const order = booking.orderId ? await getOrder(db, booking.orderId) : null
+      if (order) {
+        const owing = await db.query(`SELECT 1 FROM bookings WHERE order_id = $1 AND payment_status IN ('due','failed') AND sent_at IS NULL AND status IN ('confirmed','attended','late_cancelled','no_show')`, [order.id])
+        if (owing.length > 1) return { checkoutUrl: await bookingOrderBalanceUrl(db, order) }
+      }
       return { checkoutUrl: await balanceCheckoutUrl(db, bookingId) }
     },
   }),
@@ -239,7 +265,7 @@ export const bookingCommands = {
         const how = target.payMethod === 'cash' ? 'in cash' : target.payMethod === 'zelle' ? 'by Zelle' : 'by Venmo'
         const message = access !== 'provider' ? terms.summary
           : back > 0 ? REMOVE_COPY.sendBack.replace('{name}', target.playerName).replace('{payer}', payer.trim().split(/\s+/)[0] || payer).replace('{amount}', formatMoney(back)).replace('{how}', how)
-            : terms.refundCents > 0 ? REMOVE_COPY.cardBack.replace('{name}', target.playerName).replace('{amount}', formatMoney(terms.refundCents + processingFeeCents(target.priceCents)))
+            : terms.refundCents > 0 ? REMOVE_COPY.cardBack.replace('{name}', target.playerName).replace('{amount}', formatMoney(terms.refundCents + (target.feeShareCents ?? processingFeeCents(target.priceCents))))
               : REMOVE_COPY.told.replace('{name}', target.playerName).replace('{payer}', payer)
         return { result: { booking, summary: terms.summary, message }, effects }
       })

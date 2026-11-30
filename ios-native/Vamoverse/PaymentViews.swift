@@ -78,6 +78,7 @@ enum QRUpload {
 struct PayOptionPicker: View {
     let options: [PayOption]
     @Binding var selection: String
+    var showsFee = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -90,8 +91,9 @@ struct PayOptionPicker: View {
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(Labels.shared.payMethod(option.method)).foregroundStyle(.primary)
-                            Text((option.timingText.map { "\($0) · " } ?? option.cardTiming.map { $0 == "at_booking" ? "" : "\(Labels.shared.cardTiming($0)) · " } ?? "") + PayText.fee(option.processingFeeCents))
-                                .font(.caption).foregroundStyle(.secondary)
+                            let timing = option.timingText ?? option.cardTiming.flatMap { $0 == "at_booking" ? nil : Labels.shared.cardTiming($0) }
+                            let detail = showsFee ? (timing.map { "\($0) · " } ?? "") + PayText.fee(option.processingFeeCents) : timing
+                            if let detail, !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(.secondary) }
                         }
                         Spacer()
                     }
@@ -486,5 +488,35 @@ struct QRSheet: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .accessibilityIdentifier("howToPay.qrSheet")
+    }
+}
+
+struct QuoteLines: View {
+    let quote: OrderQuote?
+
+    var body: some View {
+        if let quote {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(quote.lines, id: \.self) { line in
+                    HStack {
+                        Text(line.label)
+                        Spacer()
+                        Text(line.amountText)
+                    }
+                    .font(.subheadline)
+                }
+                if let fee = quote.feeText {
+                    Text(fee).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("quote.fee")
+                }
+                HStack {
+                    Text(Labels.shared.payCopy("total", fallback: "Total"))
+                    Spacer()
+                    Text(quote.totalText).fontWeight(.semibold).accessibilityIdentifier("quote.total")
+                }
+                .font(.subheadline)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("quote")
+        }
     }
 }

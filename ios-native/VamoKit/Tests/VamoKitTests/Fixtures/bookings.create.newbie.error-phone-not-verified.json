@@ -1,9 +1,0 @@
-{
-  "error": {
-    "code": "forbidden",
-    "message": "Verify your mobile number to continue.",
-    "details": {
-      "reason": "phone_not_verified"
-    }
-  }
-}

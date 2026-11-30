@@ -8,6 +8,7 @@ export interface CheckoutRequest {
   amountCents: number
   processingFeeCents: number
   platformFeeCents: number
+  items?: { name: string; amountCents: number }[]
   destinationAccountId: string
   successUrl: string
   cancelUrl: string
@@ -46,6 +47,7 @@ export interface Processor {
   onboardingLink(accountId: string, providerId: string): Promise<string>
   accountStatus(accountId: string): Promise<{ chargesEnabled: boolean; payoutsEnabled: boolean }>
   createCheckout(req: CheckoutRequest): Promise<{ id: string; url: string }>
+  expireCheckout(sessionId: string): Promise<void>
   chargeOffSession(req: OffSessionCharge): Promise<ChargeResult>
   refund(paymentIntentId: string, refundedTotalCents: number, paymentId: string): Promise<void>
   reverseTransfer(paymentIntentId: string, reversedTotalCents: number, paymentId: string): Promise<void>

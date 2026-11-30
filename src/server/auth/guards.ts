@@ -9,14 +9,14 @@ async function currentPath(): Promise<string> {
   return (await headers()).get('x-pathname') || '/today'
 }
 
-export async function requireSession(): Promise<Actor> {
+async function requireSession(): Promise<Actor> {
   const actor = await currentActor()
   if (!actor) redirect(`/login?next=${encodeURIComponent(await currentPath())}`)
   return actor
 }
 
 async function gateAccount(actor: Actor): Promise<void> {
-  if (!actor.phoneVerified || actor.askTexts) redirect(`/verify-phone?next=${encodeURIComponent(await currentPath())}`)
+  if (!actor.phoneVerified || actor.next === 'setPassword') redirect(`/login?step=password&next=${encodeURIComponent(await currentPath())}`)
 }
 
 async function gateLevel(actor: Actor): Promise<void> {
@@ -33,6 +33,7 @@ export async function currentVisitor(): Promise<Actor | null> {
   const actor = await currentActor()
   if (actor) {
     await gateAccount(actor)
+    if (!actor.onboarded) redirect(`/onboarding?next=${encodeURIComponent(await currentPath())}`)
     await gateLevel(actor)
   }
   return actor

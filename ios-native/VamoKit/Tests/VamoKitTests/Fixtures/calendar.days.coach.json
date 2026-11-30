@@ -1,39 +1,39 @@
 {
   "data": {
     "timezone": "America/Los_Angeles",
-    "today": "2026-11-29",
-    "title": "Nov 29 – 30",
+    "today": "2026-11-30",
+    "title": "Nov 30 – Dec 1",
     "days": [
       {
-        "date": "2026-11-29",
+        "date": "2026-11-30",
         "isToday": true,
         "canAdd": true,
         "addStart": {
-          "date": "2026-11-29",
-          "time": "18:00"
+          "date": "2026-11-30",
+          "time": "17:00"
         },
-        "title": "Today · Sun, Nov 29",
+        "title": "Today · Mon, Nov 30",
         "emptyText": "Nothing on today.",
         "items": []
       },
       {
-        "date": "2026-11-30",
+        "date": "2026-12-01",
         "isToday": false,
         "canAdd": true,
         "addStart": {
-          "date": "2026-11-30",
+          "date": "2026-12-01",
           "time": "20:00"
         },
-        "title": "Tomorrow · Mon, Nov 30",
+        "title": "Tomorrow · Tue, Dec 1",
         "emptyText": "Nothing on tomorrow.",
         "items": [
           {
-            "id": "session:ses_5cfd711a2a7c43989c5f20355009d71b",
+            "id": "session:ses_3874078068014088bbdb309559c4e52f",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "3.5 Doubles Clinic",
-            "startsAt": "2026-12-01T02:30:00.000Z",
-            "endsAt": "2026-12-01T04:00:00.000Z",
+            "startsAt": "2026-12-02T02:30:00.000Z",
+            "endsAt": "2026-12-02T04:00:00.000Z",
             "timeText": "6:30 – 8:00 PM",
             "place": "Fremont Tennis Center",
             "who": "2 of 8",
@@ -44,7 +44,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_5cfd711a2a7c43989c5f20355009d71b",
+              "sessionId": "ses_3874078068014088bbdb309559c4e52f",
               "eventId": null,
               "dayId": null,
               "bookingId": null,

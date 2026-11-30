@@ -1,103 +1,140 @@
 "use client"
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { ChoiceGroup, TextField } from '@/components/ui/field'
-import { apiUrl } from '@/lib/client/api'
-import { supabaseBrowserClient } from '@/lib/client/supabase'
-import { PHONE_NOT_SUPPORTED, toNorthAmericanPhone } from '@/lib/phone'
+import { TextField } from '@/components/ui/field'
+import { CommandError, call } from '@/lib/client/api'
+import { AUTH_COPY, ERROR_REASONS } from '@/lib/format'
 
-type Method = 'email' | 'phone'
+type Step = 'phone' | 'password' | 'code' | 'setPassword'
+type NextStep = 'setPassword' | 'setup' | 'done'
 
-export function LoginForm({ mode, next }: { mode: 'supabase' | 'dev'; next: string }) {
-  return mode === 'dev' ? <DevLogin next={next} /> : <SupabaseLogin next={next} />
+const message = (error: unknown) =>
+  error instanceof CommandError ? (error.reason && ERROR_REASONS[error.reason]) || error.message : 'Something went wrong.'
+
+function useSecondsUntil(at: string | null): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!at) return
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [at])
+  return at ? Math.max(0, Math.ceil((new Date(at).getTime() - now) / 1000)) : 0
 }
 
-function DevLogin({ next }: { next: string }) {
+export function LoginForm({ next, initialStep, dev }: { next: string; initialStep: 'phone' | 'setPassword'; dev: boolean }) {
   const router = useRouter()
-  const [email, setEmail] = useState('')
-  const [pending, setPending] = useState(false)
-  return (
-    <form className="space-y-4" onSubmit={async (e) => {
-      e.preventDefault()
-      setPending(true)
-      const response = await fetch(apiUrl('/api/auth/dev'), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
-      })
-      setPending(false)
-      if (!response.ok) return toast.error((await response.json()).error?.message ?? 'Sign-in failed')
-      router.replace(next)
-      router.refresh()
-    }}>
-      <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">Local development sign-in: no email is sent.</p>
-      <TextField label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-      <Button className="w-full" disabled={pending}>{pending ? 'Signing in…' : 'Continue'}</Button>
-    </form>
-  )
-}
-
-function SupabaseLogin({ next }: { next: string }) {
-  const router = useRouter()
-  const [method, setMethod] = useState<Method>('email')
-  const [contact, setContact] = useState('')
+  const [step, setStep] = useState<Step>(initialStep)
+  const [phone, setPhone] = useState('')
+  const [phoneText, setPhoneText] = useState('')
+  const [password, setPassword] = useState('')
   const [code, setCode] = useState('')
-  const [sent, setSent] = useState(false)
+  const [resendAt, setResendAt] = useState<string | null>(null)
+  const [codeFor, setCodeFor] = useState<'start' | 'signIn' | 'resetPassword'>('start')
+  const reset = codeFor === 'resetPassword'
   const [pending, setPending] = useState(false)
-  const redirectTo = () => `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`
+  const wait = useSecondsUntil(resendAt)
 
-  async function send() {
-    const phone = method === 'phone' ? toNorthAmericanPhone(contact) : null
-    if (method === 'phone' && !phone) return toast.error(PHONE_NOT_SUPPORTED)
-    setPending(true)
-    const supabase = supabaseBrowserClient()
-    const { error } = method === 'email'
-      ? await supabase.auth.signInWithOtp({ email: contact, options: { emailRedirectTo: redirectTo() } })
-      : await supabase.auth.signInWithOtp({ phone: phone! })
-    if (phone) setContact(phone)
-    setPending(false)
-    if (error) return toast.error(error.message)
-    setSent(true)
-  }
-
-  async function verifyPhone() {
-    setPending(true)
-    const { error } = await supabaseBrowserClient().auth.verifyOtp({ phone: contact, token: code, type: 'sms' })
-    setPending(false)
-    if (error) return toast.error(error.message)
-    router.replace(next)
+  function go(to: NextStep) {
+    if (to === 'setPassword') return setStep('setPassword')
+    router.replace(to === 'setup' ? `/onboarding?next=${encodeURIComponent(next)}` : next)
     router.refresh()
   }
 
-  async function oauth(provider: 'google' | 'apple') {
-    const { error } = await supabaseBrowserClient().auth.signInWithOAuth({ provider, options: { redirectTo: redirectTo() } })
-    if (error) toast.error(error.message)
+  async function attempt(work: () => Promise<void>) {
+    setPending(true)
+    try {
+      await work()
+    } catch (error) {
+      if (error instanceof CommandError && error.reason === 'resend_too_soon' && typeof error.details?.resendAt === 'string') setResendAt(error.details.resendAt)
+      toast.error(message(error))
+    } finally {
+      setPending(false)
+    }
   }
 
-  if (sent && method === 'email') {
-    return <p className="text-sm">Check <strong>{contact}</strong> for a sign-in link. You can close this tab.</p>
+  const codeSent = (sent: { phone: string; phoneText: string; resendAt: string | Date }) => {
+    setPhone(sent.phone)
+    setPhoneText(sent.phoneText)
+    setResendAt(new Date(sent.resendAt).toISOString())
+    setCode('')
+    setStep('code')
+  }
+
+  const start = () => attempt(async () => {
+    const started = await call('auth.start', { phone })
+    setPhone(started.phone)
+    setPhoneText(started.phoneText)
+    setCodeFor('start')
+    if (started.step === 'password') setStep('password')
+    else codeSent(started.code!)
+  })
+
+  const sendCode = (purpose: 'signIn' | 'resetPassword') => attempt(async () => {
+    setCodeFor(purpose)
+    codeSent(await call('auth.sendCode', { phone, purpose }))
+  })
+
+  const changeNumber = () => { setStep('phone'); setPassword(''); setCode(''); setResendAt(null) }
+
+  if (step === 'setPassword') {
+    return (
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void attempt(async () => {
+        const saved = await call('account.setPassword', { password })
+        if (reset) toast.success(AUTH_COPY.passwordChanged)
+        go(saved.next)
+      }) }}>
+        <p className="text-sm font-medium">{reset ? AUTH_COPY.resetPasswordTitle : AUTH_COPY.setPasswordTitle}</p>
+        <p className="text-sm text-muted-foreground">{AUTH_COPY.setPasswordWhy}</p>
+        <TextField label={AUTH_COPY.newPasswordLabel} type="password" autoComplete="new-password" required minLength={8} hint={AUTH_COPY.passwordRule}
+          value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Button className="w-full" disabled={pending || password.length < 8}>{AUTH_COPY.savePassword}</Button>
+      </form>
+    )
+  }
+
+  if (step === 'password') {
+    return (
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void attempt(async () => go((await call('auth.signIn', { phone, password })).next)) }}>
+        <p className="text-sm font-medium">{AUTH_COPY.passwordTitle}</p>
+        <input type="hidden" name="username" autoComplete="username" value={phone} readOnly />
+        <p className="text-sm text-muted-foreground">{phoneText} · <button type="button" className="text-court-500 underline" onClick={changeNumber}>{AUTH_COPY.changeNumber}</button></p>
+        <TextField label={AUTH_COPY.passwordLabel} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Button className="w-full" disabled={pending || !password}>{AUTH_COPY.signIn}</Button>
+        <div className="flex justify-between text-sm">
+          <button type="button" className="text-court-500 underline" disabled={pending} onClick={() => void sendCode('signIn')}>{AUTH_COPY.textCode}</button>
+          <button type="button" className="text-court-500 underline" disabled={pending} onClick={() => void sendCode('resetPassword')}>{AUTH_COPY.forgot}</button>
+        </div>
+      </form>
+    )
+  }
+
+  if (step === 'code') {
+    return (
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void attempt(async () => go((await call('auth.verifyCode', { phone, code })).next)) }}>
+        <p className="text-sm font-medium">{AUTH_COPY.codeTitle}</p>
+        <p className="text-sm text-muted-foreground">{AUTH_COPY.codeSentTo.replace('{phone}', phoneText)}</p>
+        <TextField label={AUTH_COPY.codeLabel} inputMode="numeric" autoComplete="one-time-code" maxLength={6} required
+          value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} />
+        <Button className="w-full" disabled={pending || code.length !== 6}>{AUTH_COPY.verify}</Button>
+        <div className="flex justify-between text-sm">
+          <button type="button" className="text-court-500 underline" onClick={changeNumber}>{AUTH_COPY.changeNumber}</button>
+          <button type="button" className="text-court-500 underline disabled:text-muted-foreground disabled:no-underline" disabled={wait > 0 || pending}
+            onClick={() => void attempt(async () => codeSent(codeFor === 'start' ? (await call('auth.start', { phone })).code! : await call('auth.sendCode', { phone, purpose: codeFor })))}>
+            {wait > 0 ? AUTH_COPY.resendIn.replace('{seconds}', String(wait)) : AUTH_COPY.resend}
+          </button>
+        </div>
+        {dev && <p className="text-xs text-muted-foreground">{AUTH_COPY.devHint}</p>}
+      </form>
+    )
   }
 
   return (
-    <div className="space-y-5">
-      <div className="grid gap-2">
-        <Button variant="outline" onClick={() => oauth('apple')}>Continue with Apple</Button>
-        <Button variant="outline" onClick={() => oauth('google')}>Continue with Google</Button>
-      </div>
-      <div className="text-center text-xs text-muted-foreground">or</div>
-      <ChoiceGroup label="Sign in with" value={method} onChange={(m) => { setMethod(m); setSent(false) }}
-        options={[{ value: 'email', label: 'Email link' }, { value: 'phone', label: 'Text message code' }]} />
-      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (sent) void verifyPhone(); else void send() }}>
-        {method === 'email'
-          ? <TextField label="Email" type="email" autoComplete="email" required value={contact} onChange={(e) => setContact(e.target.value)} />
-          : <TextField label="Mobile number" type="tel" autoComplete="tel" placeholder="+1 415 555 0100" required value={contact} onChange={(e) => setContact(e.target.value)} disabled={sent} />}
-        {sent && method === 'phone' && (
-          <TextField label="6-digit code" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
-        )}
-        <Button className="w-full" disabled={pending}>
-          {pending ? 'Please wait…' : sent ? 'Verify and continue' : method === 'email' ? 'Email me a link' : 'Text me a code'}
-        </Button>
-      </form>
-    </div>
+    <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void start() }}>
+      <TextField label={AUTH_COPY.phoneLabel} type="tel" autoComplete="tel" inputMode="tel" required placeholder={AUTH_COPY.phonePlaceholder}
+        value={phone} onChange={(e) => setPhone(e.target.value)} />
+      <Button className="w-full" disabled={pending || !phone.trim()}>{AUTH_COPY.continue}</Button>
+    </form>
   )
 }

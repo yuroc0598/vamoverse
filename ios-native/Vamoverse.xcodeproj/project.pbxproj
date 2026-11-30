@@ -8,7 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		5A0000000000000000000101 /* VamoKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5A0000000000000000000901 /* VamoKit */; };
-		5A0000000000000000000102 /* Auth in Frameworks */ = {isa = PBXBuildFile; productRef = 5A0000000000000000000902 /* Auth */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -53,7 +52,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				5A0000000000000000000101 /* VamoKit in Frameworks */,
-				5A0000000000000000000102 /* Auth in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -122,7 +120,6 @@
 			name = Vamoverse;
 			packageProductDependencies = (
 				5A0000000000000000000901 /* VamoKit */,
-				5A0000000000000000000902 /* Auth */,
 			);
 			productName = Vamoverse;
 			productReference = 5A0000000000000000000201 /* Vamoverse.app */;
@@ -179,7 +176,6 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				5A0000000000000000000951 /* XCLocalSwiftPackageReference "VamoKit" */,
-				5A0000000000000000000952 /* XCRemoteSwiftPackageReference "supabase-swift" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 5A0000000000000000000502 /* Products */;
@@ -316,26 +312,10 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
-/* Begin XCRemoteSwiftPackageReference section */
-		5A0000000000000000000952 /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/supabase/supabase-swift";
-			requirement = {
-				kind = exactVersion;
-				version = 2.55.8;
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
-
 /* Begin XCSwiftPackageProductDependency section */
 		5A0000000000000000000901 /* VamoKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = VamoKit;
-		};
-		5A0000000000000000000902 /* Auth */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 5A0000000000000000000952 /* XCRemoteSwiftPackageReference "supabase-swift" */;
-			productName = Auth;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

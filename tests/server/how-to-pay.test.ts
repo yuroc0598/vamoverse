@@ -158,7 +158,9 @@ describe('“I’ve sent it” on event sign-ups', () => {
     expect(await notes(coach.userId, 'payment.sent')).toEqual([expect.objectContaining({ title: 'Maya Chen says they paid $300 by Venmo', link: `/events/${eventId}?tab=signups` })])
     const [row] = await as(coach)('events.registrations', { eventId })
     expect(row).toMatchObject({ sentClaim: { method: 'venmo', amountCents: 30000 }, actions: { notReceived: true } })
-    expect((await as(coach)('money.summary', {})).owedEvents[0].sentClaim).toMatchObject({ method: 'venmo' })
+    const money = await as(coach)('money.summary', {})
+    expect(money.owedEvents).toEqual([])
+    expect(money.claims?.rows).toEqual([expect.objectContaining({ registrationId, text: 'Says they sent $300 by Venmo' })])
 
     await as(coach)('events.notReceived', { registrationId })
     expect((await notes(maya.userId, 'payment.not_received'))[0].title).toBe('Coach Alex hasn’t received your payment yet')

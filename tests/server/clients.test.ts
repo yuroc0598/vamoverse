@@ -64,7 +64,7 @@ describe('crew', () => {
   it('joins a crew from the coach link, for yourself or a junior', async () => {
     const coach = await makeProvider('Alex Rivera')
     const dave = await makeUser('Dave')
-    const leo = await as(dave)('family.addJunior', { displayName: 'Leo', birthDate: '2015-01-01', signatureName: 'Dave', consent: true, level: { tier: 'green_ball' } })
+    const leo = await as(dave)('family.addJunior', { displayName: 'Leo', birthDate: '2015-01-01', guardianConsent: true, level: { tier: 'green_ball' } })
     expect(await as(dave)('clients.join', { slug: 'alex-rivera', playerId: leo.id })).toEqual({ providerName: 'Alex Rivera' })
     expect((await as(coach)('clients.list', {}))[0]).toMatchObject({ playerName: 'Leo', junior: true, contactName: 'Dave' })
     const stranger = await makeUser('Stranger')

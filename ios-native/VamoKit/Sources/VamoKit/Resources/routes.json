@@ -13,20 +13,13 @@
       "target": "native",
       "public": true,
       "query": [
-        "next"
+        "next",
+        "step"
       ]
     },
     {
       "pattern": "/onboarding",
       "screen": "onboarding",
-      "target": "native",
-      "query": [
-        "next"
-      ]
-    },
-    {
-      "pattern": "/verify-phone",
-      "screen": "verifyPhone",
       "target": "native",
       "query": [
         "next"
@@ -100,7 +93,8 @@
       "target": "native",
       "public": true,
       "query": [
-        "cancelled"
+        "cancelled",
+        "players"
       ]
     },
     {
@@ -203,7 +197,8 @@
       "public": true,
       "query": [
         "option",
-        "partner"
+        "partner",
+        "players"
       ]
     },
     {

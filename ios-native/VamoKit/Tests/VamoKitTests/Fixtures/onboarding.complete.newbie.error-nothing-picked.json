@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "Pick at least one.",
+    "details": {
+      "reason": "nothing_picked",
+      "field": "picks"
+    }
+  }
+}

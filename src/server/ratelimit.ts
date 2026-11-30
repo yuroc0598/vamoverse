@@ -13,6 +13,16 @@ export async function consume(db: Db, key: string, limit: number, windowSeconds:
   return rows[0].count <= limit
 }
 
+export async function isLimited(db: Db, key: string, limit: number, windowSeconds: number): Promise<boolean> {
+  const rows = await db.query<{ count: number }>(
+    `SELECT count FROM rate_limits WHERE key = $1 AND window_start > now() - make_interval(secs => $2)`, [key, windowSeconds])
+  return (rows[0]?.count ?? 0) >= limit
+}
+
+export async function clearLimit(db: Db, key: string): Promise<void> {
+  await db.query(`DELETE FROM rate_limits WHERE key = $1`, [key])
+}
+
 export async function enforceRateLimit(db: Db, key: string, limit: number, windowSeconds: number): Promise<void> {
   if (!(await consume(db, key, limit, windowSeconds))) throw fail.rateLimited()
 }

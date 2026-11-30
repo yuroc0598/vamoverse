@@ -28,7 +28,7 @@ export function ProviderSetupForm() {
 const pctOptions = [0, 25, 50, 75, 100].map((v) => ({ value: String(v), label: v === 0 ? 'No fee' : `${v}% of the price` }))
 const windowOptions = [0, 12, 24, 48, 72].map((v) => ({ value: String(v), label: v === 0 ? 'Any time before start' : `${v} hours before` }))
 
-export function BusinessForm({ settings }: { settings: ProviderSettings }) {
+export function BusinessForm({ settings, back }: { settings: ProviderSettings; back?: string | null }) {
   const router = useRouter()
   const save = useCommand('provider.update', { success: 'Saved' })
   const [form, setForm] = useState({
@@ -44,7 +44,9 @@ export function BusinessForm({ settings }: { settings: ProviderSettings }) {
   return (
     <form className="space-y-6" onSubmit={async (e) => {
       e.preventDefault()
-      if (await save.run(form)) router.refresh()
+      if (!(await save.run(form))) return
+      if (back) router.push(back)
+      else router.refresh()
     }}>
       <div className="grid gap-4 sm:grid-cols-2">
         <CheckboxField label="I coach" checked={form.offersCoaching} onChange={(e) => setForm({ ...form, offersCoaching: e.target.checked })} />

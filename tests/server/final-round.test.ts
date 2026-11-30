@@ -87,7 +87,7 @@ describe('series and card wording', () => {
     await connectPayouts(coach)
     await verifySafety(coach)
     const dave = await makeUser('Dave Kim')
-    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, signatureName: 'Dave Kim', consent: true, level: { tier: 'green_ball' } }))!
+    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
     await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
     const start = daysFromToday(4)
     const created = await as(coach)('offerings.create', {

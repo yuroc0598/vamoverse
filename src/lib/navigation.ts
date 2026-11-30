@@ -8,3 +8,12 @@ export function safeNext(next: string | null | undefined, fallback = '/today'): 
   const path = `${url.pathname}${url.search}${url.hash}`
   return path.startsWith('//') || path.startsWith('/\\') ? fallback : path
 }
+
+export function withPlayers(next: string, playerIds: string[]): string {
+  if (!playerIds.length) return next
+  const url = new URL(next, BASE)
+  if (!/^\/(s|e)\//.test(url.pathname)) return next
+  const kept = url.searchParams.get('players')?.split(',').filter(Boolean) ?? []
+  url.searchParams.set('players', [...kept, ...playerIds].join(','))
+  return `${url.pathname}${url.search}${url.hash}`
+}

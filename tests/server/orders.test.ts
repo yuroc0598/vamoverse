@@ -1,0 +1,282 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DevProcessor } from '@/server/modules/payments/dev'
+import { db } from '@/server/db'
+import { daysFromToday } from '@/lib/time'
+import { processingFeeCents } from '@/lib/fees'
+import { feeShares } from '@/server/modules/payments/orders'
+import { expireHolds } from '@/server/modules/bookings/engine'
+import { resetDb } from '../helpers/db'
+import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, verifySafety } from '../helpers/factories'
+import { as } from '../helpers/run'
+import type { ProviderActor } from '@/server/commands/define'
+import type { Actor } from '@/server/modules/users/accounts'
+
+beforeEach(resetDb)
+afterEach(() => vi.restoreAllMocks())
+
+const y = new Date().getUTCFullYear()
+
+async function parentWithKids(coach: ProviderActor): Promise<{ dave: Actor; mia: string; leo: string }> {
+  const dave = await makeUser('Dave Kim')
+  const mia = (await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${y - 11}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+  const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${y - 12}-05-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+  await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: mia })
+  return { dave, mia, leo }
+}
+
+async function cardCoach() {
+  const coach = await makeProvider('Alex Rivera')
+  await connectPayouts(coach)
+  await verifySafety(coach)
+  return coach
+}
+
+const notes = (userId: string, kind: string) => db.query<{ title: string; body: string }>(`SELECT title, body FROM notifications WHERE user_id = $1 AND kind = $2 ORDER BY created_at`, [userId, kind])
+
+describe('the card fee is charged once on the total', () => {
+  it('splits by price share, rounding down, with the leftover on the last one', () => {
+    expect(feeShares([4000, 4000])).toEqual([135, 135])
+    expect(feeShares([4000, 4000]).reduce((a, b) => a + b)).toBe(processingFeeCents(8000))
+    const odd = feeShares([3333, 5000, 1667])
+    expect(odd.reduce((a, b) => a + b)).toBe(processingFeeCents(10000))
+    expect(odd[0]).toBe(Math.floor((processingFeeCents(10000) * 3333) / 10000))
+  })
+})
+
+describe('two kids in one lesson, paid by card', () => {
+  it('one checkout, both confirmed together, one notice each side; cancelling one refunds only that kid', async () => {
+    const coach = await cardCoach()
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['card'], cardTiming: 'at_booking', priceCents: 4000, startDate: daysFromToday(5) })
+    const quote = await as(dave)('orders.quote', { sessionId, playerIds: [mia, leo], method: 'card' })
+    expect(quote).toEqual({ playersText: 'Mia and Leo', lines: [{ label: 'Mia', amountText: '$40' }, { label: 'Leo', amountText: '$40' }], feeText: 'Card fee $2.70', totalText: '$82.70', totalCents: 8270 })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'card', requestId: 'req-card-1' })
+    expect(booked.order).toMatchObject({ totalCents: 8270, playersText: 'Mia and Leo', text: 'Mia and Leo · $82.70' })
+    expect(booked.bookings.map((b) => b.status)).toEqual(['held', 'held'])
+    const payments = await db.query<{ amount: number; fee: number; lead: string | null }>(
+      `SELECT amount_cents AS amount, processing_fee_cents AS fee, checkout_lead_id AS lead FROM payments WHERE order_id = $1 ORDER BY created_at, id`, [booked.order!.id])
+    expect(payments.map((p) => [p.amount, p.fee])).toEqual([[4000, 135], [4000, 135]])
+    expect(new Set(payments.map((p) => p.lead)).size).toBe(1)
+    const again = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'card', requestId: 'req-card-1' })
+    expect(again.checkoutUrl).toBe(booked.checkoutUrl)
+    expect(await db.query(`SELECT 1 FROM bookings WHERE session_id = $1`, [sessionId])).toHaveLength(2)
+    await payCheckout(booked.checkoutUrl)
+    expect(await db.query(`SELECT status, payment_status AS p FROM bookings WHERE order_id = $1`, [booked.order!.id])).toEqual([{ status: 'confirmed', p: 'paid' }, { status: 'confirmed', p: 'paid' }])
+    expect(await notes(dave.userId, 'booking.confirmed')).toEqual([{ title: 'You’re booked: Junior Clinic', body: expect.stringMatching(/^Mia and Leo · /) }])
+    expect((await notes(coach.userId, 'booking.new')).map((n) => n.title)).toEqual(['Mia and Leo booked'])
+    const intents = await db.query<{ intent: string }>(`SELECT DISTINCT payment_intent_id AS intent FROM payments WHERE order_id = $1`, [booked.order!.id])
+    expect(intents).toHaveLength(1)
+    await as(dave)('bookings.cancel', { bookingId: booked.bookings[1].id })
+    expect(await db.query(`SELECT refund_requested_cents AS r, fee_refund_requested_cents AS f FROM payments WHERE booking_id = $1`, [booked.bookings[1].id])).toEqual([{ r: 4000, f: 135 }])
+    expect(await db.query(`SELECT refund_requested_cents AS r FROM payments WHERE booking_id = $1`, [booked.bookings[0].id])).toEqual([{ r: 0 }])
+  })
+
+  it('if there aren’t spots for both, nothing is booked', async () => {
+    const coach = await cardCoach()
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 1, methods: ['cash'], priceCents: 4000, startDate: daysFromToday(5) })
+    await expect(as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'cash', requestId: 'req-full-1' }))
+      .rejects.toMatchObject({ details: { reason: 'not_enough_spots', spotsLeft: 1 }, message: 'Only 1 spot left, so there isn’t room for everyone you picked.' })
+    expect(await db.query(`SELECT 1 FROM bookings WHERE session_id = $1`, [sessionId])).toEqual([])
+    expect(await db.query(`SELECT 1 FROM orders`)).toEqual([])
+  })
+
+  it('one kid who can’t book blocks both, and the message names the kid', async () => {
+    const coach = await cardCoach()
+    const { dave, mia } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Adult Drill', audience: 'adults', capacity: 4, methods: ['cash'], priceCents: 4000, startDate: daysFromToday(5) })
+    await expect(as(dave)('bookings.create', { sessionId, playerIds: [dave.playerId, mia], method: 'cash', requestId: 'req-mixed-1' })).rejects.toMatchObject({ message: 'Mia: This session is for adults.' })
+    expect(await db.query(`SELECT 1 FROM bookings WHERE session_id = $1`, [sessionId])).toEqual([])
+  })
+
+  it('holds for both run out together', async () => {
+    const coach = await cardCoach()
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['card'], cardTiming: 'at_booking', priceCents: 4000, startDate: daysFromToday(5) })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'card', requestId: 'req-hold-1' })
+    await db.query(`UPDATE bookings SET hold_expires_at = now() - interval '1 minute' WHERE id = $1`, [booked.bookings[0].id])
+    await expireHolds(db)
+    expect((await db.query<{ status: string }>(`SELECT status FROM bookings WHERE order_id = $1`, [booked.order!.id])).map((r) => r.status)).toEqual(['expired', 'expired'])
+  })
+})
+
+describe('a kid cancelled before the order is paid', () => {
+  async function heldPair(requestId: string) {
+    const coach = await cardCoach()
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['card'], cardTiming: 'at_booking', priceCents: 4000, startDate: daysFromToday(5) })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'card', requestId })
+    return { coach, dave, booked }
+  }
+
+  it('closes the old checkout; Pay opens a new one for the kid still held, with the fee on their price alone', async () => {
+    const expire = vi.spyOn(DevProcessor.prototype, 'expireCheckout')
+    const { dave, booked } = await heldPair('req-drop-1')
+    const [mia, leo] = booked.bookings
+    await as(dave)('bookings.cancel', { bookingId: leo.id })
+    expect(expire).toHaveBeenCalledTimes(1)
+    expect(await db.query(`SELECT 1 FROM payments WHERE order_id = $1 AND status = 'pending'`, [booked.order!.id])).toEqual([])
+    expect((await db.query<{ fee: number }>(`SELECT fee_share_cents AS fee FROM bookings WHERE id = $1`, [mia.id]))[0].fee).toBe(processingFeeCents(4000))
+    const { checkoutUrl } = await as(dave)('bookings.checkout', { bookingId: mia.id })
+    expect(checkoutUrl).not.toBe(booked.checkoutUrl)
+    expect(await db.query(`SELECT booking_id AS b, amount_cents AS a, processing_fee_cents AS f FROM payments WHERE order_id = $1 AND status = 'pending'`, [booked.order!.id]))
+      .toEqual([{ b: mia.id, a: 4000, f: processingFeeCents(4000) }])
+    expect((await as(dave)('bookings.checkout', { bookingId: mia.id })).checkoutUrl).toBe(checkoutUrl)
+    await payCheckout(checkoutUrl)
+    expect(await db.query(`SELECT id, status, payment_status AS p FROM bookings WHERE order_id = $1 ORDER BY order_position`, [booked.order!.id]))
+      .toEqual([{ id: mia.id, status: 'confirmed', p: 'paid' }, { id: leo.id, status: 'cancelled', p: 'none' }])
+  })
+
+  it('if the old checkout is paid anyway, only the cancelled kid’s part is refunded and the other is booked', async () => {
+    const { coach, dave, booked } = await heldPair('req-drop-2')
+    await as(dave)('bookings.cancel', { bookingId: booked.bookings[1].id })
+    await payCheckout(booked.checkoutUrl)
+    expect(await db.query(`SELECT b.status, p.refund_requested_cents AS r, p.fee_refund_requested_cents AS f FROM bookings b JOIN payments p ON p.booking_id = b.id AND p.paid_at IS NOT NULL
+      WHERE b.order_id = $1 ORDER BY b.order_position`, [booked.order!.id])).toEqual([{ status: 'confirmed', r: 0, f: 0 }, { status: 'cancelled', r: 4000, f: 135 }])
+    expect(await notes(dave.userId, 'booking.refunded')).toEqual([{ title: 'Refunded: Leo’s spot', body: 'Leo was cancelled before your payment went through, so we refunded their part ($41.35).' }])
+    expect((await notes(dave.userId, 'booking.confirmed')).map((n) => n.body)).toEqual([expect.stringMatching(/^Mia · /)])
+    const mia = booked.bookings[0]
+    expect(await db.query(`SELECT fee_share_cents AS fee FROM bookings WHERE id = $1`, [mia.id])).toEqual([{ fee: 135 }])
+    await as(coach)('bookings.cancel', { bookingId: mia.id })
+    expect(await db.query(`SELECT refund_requested_cents AS r, fee_refund_requested_cents AS f FROM payments WHERE booking_id = $1 AND paid_at IS NOT NULL`, [mia.id])).toEqual([{ r: 4000, f: 135 }])
+  })
+
+  it('at a camp: Pay builds a new checkout for the kid still held; a late payment of the old one refunds only the cancelled kid', async () => {
+    const coach = await cardCoach()
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { eventId, optionId } = await campFor(coach, ['card'])
+    const signed = await as(dave)('events.register', { eventId, photoConsent: true, method: 'card', requestId: 'req-drop-camp', entries: [{ playerId: mia, optionId }, { playerId: leo, optionId }] })
+    const [miaReg, leoReg] = signed.registrations
+    await as(dave)('events.cancelRegistration', { registrationId: leoReg.id })
+    expect(await db.query(`SELECT 1 FROM payments WHERE order_id = $1 AND status = 'pending'`, [signed.order!.id])).toEqual([])
+    const { checkoutUrl } = await as(dave)('events.checkout', { registrationId: miaReg.id })
+    expect(await db.query(`SELECT registration_id AS r, amount_cents AS a, processing_fee_cents AS f FROM payments WHERE order_id = $1 AND status = 'pending'`, [signed.order!.id]))
+      .toEqual([{ r: miaReg.id, a: 24000, f: processingFeeCents(24000) }])
+    await payCheckout(signed.checkoutUrl)
+    expect(await db.query(`SELECT r.status, p.refund_requested_cents AS refunded FROM event_registrations r JOIN payments p ON p.registration_id = r.id AND p.paid_at IS NOT NULL
+      WHERE r.order_id = $1 ORDER BY r.order_position`, [signed.order!.id])).toEqual([{ status: 'confirmed', refunded: 0 }, { status: 'cancelled', refunded: 24000 }])
+    expect((await notes(dave.userId, 'event.refunded')).map((n) => n.title)).toEqual(['Refunded: Leo’s spot'])
+    expect(await db.query(`SELECT fee_share_cents AS fee FROM event_registrations WHERE id = $1`, [miaReg.id])).toEqual([{ fee: feeShares([24000, 24000])[0] }])
+    await payCheckout(checkoutUrl)
+    expect((await db.query<{ r: number }>(`SELECT refund_requested_cents AS r FROM payments WHERE registration_id = $1 AND status <> 'canceled' ORDER BY paid_at`, [miaReg.id])).map((p) => p.r)).toEqual([0, 24000])
+  })
+
+  it('two sign-ups sent at once with the same request make one order', async () => {
+    const coach = await cardCoach()
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { eventId, optionId } = await campFor(coach, ['card'])
+    const input = { eventId, photoConsent: true, method: 'card' as const, requestId: 'req-camp-twice', entries: [{ playerId: mia, optionId }, { playerId: leo, optionId }] }
+    const [a, b] = await Promise.all([as(dave)('events.register', input), as(dave)('events.register', input)])
+    expect(a.order!.id).toBe(b.order!.id)
+    expect(await db.query(`SELECT 1 FROM event_registrations WHERE event_id = $1`, [eventId])).toHaveLength(2)
+    expect(await db.query(`SELECT 1 FROM orders`)).toHaveLength(1)
+  })
+})
+
+async function campFor(coach: ProviderActor, methods: string[]) {
+  const made = await as(coach)('events.create', {
+    title: 'Winter Junior Camp', audience: 'juniors', methods, capacity: 10, ageMin: 8, ageMax: 14,
+    schedule: { startDate: daysFromToday(20), endDate: daysFromToday(22), startTime: '09:00', endTime: '12:00' },
+    refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Whole camp', priceCents: 24000 }],
+  } as never)
+  await as(coach)('events.publish', { eventId: made.event.id })
+  return { eventId: made.event.id, optionId: (await as(coach)('events.get', { eventId: made.event.id })).options[0].id }
+}
+
+describe('two kids paid by Venmo: one “I’ve sent it”, one “Yes, got it”', () => {
+  it('the coach sees one row for the total and answers once', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await verifySafety(coach)
+    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['venmo'], priceCents: 4000, startDate: daysFromToday(5) })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'venmo', requestId: 'req-venmo-1' })
+    expect(booked.bookings.map((b) => [b.status, b.paymentStatus])).toEqual([['confirmed', 'due'], ['confirmed', 'due']])
+    expect(booked.checkoutUrl).toBeNull()
+    const page = await as(dave)('bookings.get', { bookingId: booked.bookings[0].id })
+    expect(page.order).toMatchObject({ text: 'Mia and Leo · $80' })
+    expect(page.howToPay).toMatchObject({ amountCents: 8000 })
+    await as(dave)('orders.markSent', { orderId: booked.order!.id, method: 'venmo' })
+    expect((await notes(coach.userId, 'payment.sent'))[0].title).toBe('Dave Kim says they sent $80 by Venmo for Mia and Leo')
+    const claims = (await as(coach)('money.summary', {})).claims!
+    expect(claims.rows).toHaveLength(1)
+    expect(claims.rows[0]).toMatchObject({ orderId: booked.order!.id, playerName: 'Mia and Leo', amountCents: 8000, text: 'Says they sent $80 by Venmo', bookingIds: booked.bookings.map((b) => b.id) })
+    await as(coach)('orders.markPaid', { orderId: booked.order!.id, method: 'venmo' })
+    expect((await db.query<{ p: string }>(`SELECT payment_status AS p FROM bookings WHERE order_id = $1`, [booked.order!.id])).map((r) => r.p)).toEqual(['paid_external', 'paid_external'])
+    expect((await notes(dave.userId, 'payment.received')).map((n) => n.body)).toEqual(['Alex got your $80 by Venmo for Mia and Leo’s Junior Clinic.'])
+    expect((await as(coach)('money.summary', {})).claims).toBeNull()
+  })
+
+  it('“Not yet” reopens both', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await verifySafety(coach)
+    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['venmo'], priceCents: 4000, startDate: daysFromToday(5) })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'venmo', requestId: 'req-venmo-2' })
+    await as(dave)('orders.markSent', { orderId: booked.order!.id, method: 'venmo' })
+    await as(coach)('orders.notReceived', { orderId: booked.order!.id })
+    expect((await db.query<{ sent: Date | null }>(`SELECT sent_at AS sent FROM bookings WHERE order_id = $1`, [booked.order!.id])).map((r) => r.sent)).toEqual([null, null])
+    expect(await notes(dave.userId, 'payment.not_received')).toHaveLength(1)
+  })
+})
+
+describe('two kids at one camp', () => {
+  async function camp(coach: ProviderActor, methods: string[]) {
+    const made = await as(coach)('events.create', {
+      title: 'Winter Junior Camp', audience: 'juniors', methods, capacity: 10, ageMin: 8, ageMax: 14,
+      schedule: { startDate: daysFromToday(20), endDate: daysFromToday(22), startTime: '09:00', endTime: '12:00' },
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Whole camp', priceCents: 24000 }],
+    } as never)
+    await as(coach)('events.publish', { eventId: made.event.id })
+    return { eventId: made.event.id, optionId: (await as(coach)('events.get', { eventId: made.event.id })).options[0].id }
+  }
+
+  it('one card checkout for both, one sign-up notice', async () => {
+    const coach = await cardCoach()
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { eventId, optionId } = await camp(coach, ['card'])
+    const signed = await as(dave)('events.register', { eventId, photoConsent: true, method: 'card', requestId: 'req-camp-1', entries: [{ playerId: mia, optionId }, { playerId: leo, optionId }] })
+    expect(signed.order).toMatchObject({ playersText: 'Mia and Leo', totalCents: 48000 + processingFeeCents(48000) })
+    await payCheckout(signed.checkoutUrl)
+    expect((await db.query<{ status: string }>(`SELECT status FROM event_registrations WHERE order_id = $1`, [signed.order!.id])).map((r) => r.status)).toEqual(['confirmed', 'confirmed'])
+    expect((await notes(dave.userId, 'event.registered')).map((n) => n.title)).toEqual(['You’re signed up: Winter Junior Camp'])
+  })
+
+  it('a kid outside the ages blocks the sign-up for both', async () => {
+    const coach = await cardCoach()
+    const { dave, mia } = await parentWithKids(coach)
+    const tiny = (await as(dave)('family.addJunior', { displayName: 'Tia Kim', birthDate: `${y - 5}-01-01`, guardianConsent: true, level: { tier: 'red_ball' } }))!.id
+    const { eventId, optionId } = await camp(coach, ['card'])
+    await expect(as(dave)('events.register', { eventId, photoConsent: true, method: 'card', requestId: 'req-camp-2', entries: [{ playerId: mia, optionId }, { playerId: tiny, optionId }] }))
+      .rejects.toMatchObject({ message: expect.stringMatching(/^Tia: /) })
+    expect(await db.query(`SELECT 1 FROM event_registrations WHERE event_id = $1`, [eventId])).toEqual([])
+  })
+
+  it('Venmo: one “I’ve sent it” for the total', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await verifySafety(coach)
+    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { eventId, optionId } = await camp(coach, ['venmo'])
+    const signed = await as(dave)('events.register', { eventId, photoConsent: true, method: 'venmo', requestId: 'req-camp-3', entries: [{ playerId: mia, optionId }, { playerId: leo, optionId }] })
+    const page = await as(dave)('events.registration', { registrationId: signed.registrations[0].id })
+    expect(page.howToPay).toMatchObject({ amountCents: 48000 })
+    await as(dave)('orders.markSent', { orderId: signed.order!.id, method: 'venmo' })
+    const money = await as(coach)('money.summary', {})
+    expect(money.owedEvents).toEqual([])
+    expect(money.claims!.rows).toEqual([expect.objectContaining({ orderId: signed.order!.id, amountCents: 48000, playerName: 'Mia and Leo' })])
+    await as(coach)('orders.markPaid', { orderId: signed.order!.id })
+    expect((await db.query<{ p: string }>(`SELECT payment_status AS p FROM event_registrations WHERE order_id = $1`, [signed.order!.id])).map((r) => r.p)).toEqual(['paid_external', 'paid_external'])
+  })
+})
+
+describe('you can’t book your own lesson time', () => {
+  it('is refused on the server', async () => {
+    const coach = await makeProvider('Alex Rivera', { coaching: true })
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, methods: ['cash'], priceCents: 4000, audience: 'adults' })
+    await db.query(`UPDATE players SET tier = 'intermediate' WHERE id = $1`, [coach.playerId])
+    await db.query(`UPDATE users SET plays_tennis = true WHERE id = $1`, [coach.userId])
+    await expect(as(coach)('bookings.create', { sessionId, method: 'cash' })).rejects.toMatchObject({ details: { reason: 'own_session' } })
+  })
+})

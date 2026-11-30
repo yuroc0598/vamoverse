@@ -37,14 +37,14 @@ export async function markBookingSent(t: Db, bookingId: string, method: SentMeth
   })
 }
 
-export async function bookingNotReceived(t: Db, providerId: string, bookingId: string): Promise<Booking> {
+export async function bookingNotReceived(t: Db, providerId: string, bookingId: string, quiet = false): Promise<Booking> {
   await lockOwnBooking(t, providerId, bookingId)
   const owed = await getOwed(t, bookingId)
   if (!owed?.sentAt) notMarkedSent()
   await voidClaimRefunds(t, { bookingId }, owed.sentAt)
   const [{ at }] = await t.query<{ at: Date }>(
     `UPDATE bookings SET sent_method = NULL, sent_at = NULL, sent_cents = NULL, sent_back_cents = 0, not_received_at = now(), updated_at = now() WHERE id = $1 RETURNING not_received_at AS at`, [bookingId])
-  await enqueue(t, {
+  if (!quiet) await enqueue(t, {
     userId: owed.bookedByUserId, kind: 'payment.not_received', title: notReceivedText(owed.providerName),
     body: `${owed.sessionTitle} · ${day(owed)} · ${formatMoney(owed.amountCents)}. Check that it went to ${owed.providerName}, or pay another way.`,
     link: bookingPath(bookingId), dedupeKey: `payment.not_received:${bookingId}:${new Date(at).getTime()}`,

@@ -1,14 +1,14 @@
 import { z } from 'zod'
 import { command } from '../../commands/define'
 import { tx, updateRow, type Db } from '../../db'
-import { fail } from '../../errors'
+import { AppError, fail } from '../../errors'
 import { personName } from '../../schemas'
 import { createProvider } from '../providers/profile'
-import { deleteAccount, getAccount, loadActor, type Actor } from './accounts'
-import { addJunior, addJuniorInput, removeJunior } from './guardians'
-import { JUNIOR_TIERS, TIERS, TIER_LABELS } from '@/lib/format'
+import { deleteAccount, getAccount, loadActor, setEmail, type Actor } from './accounts'
+import { addJunior, addJuniorInput, insertJunior, removeJunior } from './guardians'
+import { ERROR_REASONS, JUNIOR_TIERS, TIERS, TIER_LABELS } from '@/lib/format'
 import { requireManagedPlayer, getPlayer, levelInput, listFamily, playerUpdateInput, renamePlayer, resolveLevel, updatePlayer, type LevelInput } from './players'
-import { sendPhoneCode, setTexts, verifyPhone } from './phone'
+import { sendCode, setPassword, signInWithPassword, signOutSession, refreshSession, startSignIn, verifyCode } from './auth'
 import { formatPhone } from '@/lib/phone'
 
 async function saveOwnLevel(t: Db, actor: Actor, playsTennis: boolean, level: LevelInput | undefined): Promise<void> {
@@ -21,6 +21,8 @@ async function saveOwnLevel(t: Db, actor: Actor, playsTennis: boolean, level: Le
   }
   await t.query(`UPDATE users SET plays_tennis = $2 WHERE id = $1`, [actor.userId, playsTennis])
 }
+
+const ALREADY_SET_UP = 'You’re already set up.'
 
 export const userCommands = {
   'account.me': command({
@@ -41,7 +43,7 @@ export const userCommands = {
   }),
 
   'account.update': command({
-    summary: 'Update your name or notification preferences.',
+    summary: 'Update your name, your optional email (never a way to sign in), or notification preferences.',
     access: 'user',
     mutates: true,
     input: z.object({
@@ -49,11 +51,12 @@ export const userCommands = {
       notifyEmail: z.boolean().optional(),
       notifySms: z.boolean().optional(),
       notifyPush: z.boolean().optional(),
+      email: z.email('Enter a valid email.').max(200).nullable().optional(),
     }),
     run: async ({ actor, db }, input) => {
       await tx(async (t) => {
         await updateRow(t, 'users', actor.userId, { notify_email: input.notifyEmail, notify_sms: input.notifySms, notify_push: input.notifyPush })
-        if (input.notifySms !== undefined) await t.query(`UPDATE users SET sms_asked_at = COALESCE(sms_asked_at, now()) WHERE id = $1`, [actor.userId])
+        if (input.email !== undefined) await setEmail(t, actor.userId, input.email)
         if (input.displayName) await renamePlayer(t, actor.playerId, input.displayName)
       })
       return loadActor(db, actor.userId)
@@ -61,33 +64,58 @@ export const userCommands = {
   }),
 
   'onboarding.complete': command({
-    summary: 'Finish sign-up: confirm you are an adult, say whether you coach or hit, whether you play (then your rating or level is required), and whether we may text you.',
+    summary: 'Finish sign-up on one page: your name, that you are 18 or older, and any of: you play (then a rating or level is required), you book for your kids (add each one, with a guardian tick per child), you coach, you offer paid hitting. Returns the kids just added and whether to go back to the link you came from or to set up your business.',
     access: 'user',
     levelGate: 'exempt',
     mutates: true,
     assistant: false,
     input: z.object({
       displayName: personName,
-      adult: z.literal(true, { error: 'You must be 18 or older. A parent or guardian can add juniors.' }),
+      adult: z.boolean(),
+      playsTennis: z.boolean(),
+      level: levelInput.optional(),
+      booksForKids: z.boolean().default(false),
+      kids: z.array(addJuniorInput.omit({ guardianConsent: true }).extend({ guardianConsent: z.boolean() })).max(8).default([]),
       offersCoaching: z.boolean().default(false),
       offersHitting: z.boolean().default(false),
-      notifySms: z.boolean().optional(),
-      playsTennis: z.boolean().default(true),
-      level: levelInput.optional(),
     }),
-    run: async ({ actor, db }, input) => {
-      await tx(async (t) => {
-        await saveOwnLevel(t, actor, input.playsTennis, input.level)
-        await updateRow(t, 'users', actor.userId, {
-          adult_confirmed_at: new Date(), onboarded_at: new Date(),
-        })
-        if (input.notifySms !== undefined) await setTexts(t, actor.userId, input.notifySms)
+    run: async ({ actor, db, ip }, input) => {
+      if (actor.onboarded) throw fail.conflict(ALREADY_SET_UP, { reason: 'already_onboarded' })
+      if (!input.adult) throw fail.badRequest(ERROR_REASONS.not_adult, { reason: 'not_adult', field: 'adult' })
+      if (!input.playsTennis && !input.booksForKids && !input.offersCoaching && !input.offersHitting) {
+        throw fail.badRequest(ERROR_REASONS.nothing_picked, { reason: 'nothing_picked', field: 'picks' })
+      }
+      if (input.playsTennis && !input.level) throw fail.badRequest(ERROR_REASONS.rating_or_tier_missing, { reason: 'level_required', field: 'level' })
+      const kids = input.booksForKids ? input.kids : []
+      if (input.booksForKids && !kids.length) throw fail.badRequest(ERROR_REASONS.kids_required, { reason: 'kids_required', field: 'kids' })
+      kids.forEach((kid, i) => {
+        if (!kid.guardianConsent) throw fail.badRequest(ERROR_REASONS.guardian_consent_required, { reason: 'guardian_consent_required', field: `kids.${i}.guardianConsent` })
+      })
+      const added = await tx(async (t) => {
+        const claimed = await t.query(`UPDATE users SET onboarded_at = now(), updated_at = now() WHERE id = $1 AND onboarded_at IS NULL RETURNING id`, [actor.userId])
+        if (!claimed.length) throw fail.conflict(ALREADY_SET_UP, { reason: 'already_onboarded' })
+        try {
+          await saveOwnLevel(t, actor, input.playsTennis, input.level)
+        } catch (error) {
+          if (error instanceof AppError) throw fail.badRequest(error.message, { ...(error.details as object), field: 'level' })
+          throw error
+        }
+        await t.query(`UPDATE users SET adult_confirmed_at = now(), display_name = $2, updated_at = now() WHERE id = $1`, [actor.userId, input.displayName])
         await renamePlayer(t, actor.playerId, input.displayName)
+        const ids: { id: string; displayName: string }[] = []
+        for (const [i, kid] of kids.entries()) {
+          ids.push({ id: await insertJunior(t, { userId: actor.userId, displayName: input.displayName }, { ...kid, guardianConsent: true }, ip, `kids.${i}`), displayName: kid.displayName })
+        }
         if (input.offersCoaching || input.offersHitting) {
           await createProvider(t, { ...actor, displayName: input.displayName, adultConfirmed: true }, input)
         }
+        return ids
       })
-      return loadActor(db, actor.userId)
+      return {
+        actor: (await loadActor(db, actor.userId))!,
+        kids: added,
+        next: input.offersCoaching || input.offersHitting ? 'business' as const : 'return' as const,
+      }
     },
   }),
 
@@ -144,37 +172,78 @@ export const userCommands = {
     },
   }),
 
-  'account.sendPhoneCode': command({
-    summary: 'Text a 6-digit code to verify your mobile number (required for every account). Returns when it expires and when you can ask for another.',
-    access: 'user',
-    verifiedPhone: 'exempt',
+  'auth.start': command({
+    summary: 'Sign-in front door: enter a mobile number. If it has an account with a password, the next step is the password; otherwise a 6-digit code is texted (sign-up, or signing in to an account with no password yet).',
+    access: 'public',
     mutates: true,
     assistant: false,
     input: z.object({ phone: z.string().trim().min(1, 'Enter your mobile number.').max(32) }),
-    run: ({ actor, db, ip }, { phone }) => sendPhoneCode(db, actor, phone, ip),
+    run: ({ db, ip }, { phone }) => startSignIn(db, phone, ip),
   }),
 
-  'account.verifyPhone': command({
-    summary: 'Confirm the code texted to your mobile number. It becomes your verified number (replacing any earlier one).',
-    access: 'user',
-    verifiedPhone: 'exempt',
+  'auth.sendCode': command({
+    summary: 'Text a 6-digit code to sign in without the password (“Text me a code instead”) or to reset a forgotten password. The code lasts 10 minutes; ask again after 30 seconds.',
+    access: 'public',
+    mutates: true,
+    assistant: false,
+    input: z.object({ phone: z.string().trim().min(1, 'Enter your mobile number.').max(32), purpose: z.enum(['signIn', 'resetPassword']) }),
+    run: ({ db, ip }, { phone, purpose }) => sendCode(db, phone, purpose, ip),
+  }),
+
+  'auth.verifyCode': command({
+    summary: 'Enter the texted code. Signs you in and returns the session and the next step: set a password (after sign-up or a reset), finish setup, or done.',
+    access: 'public',
     mutates: true,
     assistant: false,
     input: z.object({ phone: z.string().trim().min(1).max(32), code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code.') }),
-    run: ({ actor, db }, { phone, code }) => verifyPhone(db, actor, phone, code),
+    run: async ({ db, client, userAgent }, { phone, code }) => {
+      const done = await verifyCode(db, phone, code, { client, userAgent })
+      return { session: done.session, next: done.next }
+    },
   }),
 
-  'account.setTexts': command({
-    summary: 'Answer “Can we text you about your bookings?” (texts are off unless you say yes).',
-    access: 'user',
-    verifiedPhone: 'exempt',
+  'auth.signIn': command({
+    summary: 'Sign in with your mobile number and password. Returns the session and the next step.',
+    access: 'public',
     mutates: true,
     assistant: false,
-    input: z.object({ notifySms: z.boolean() }),
-    run: async ({ actor, db }, { notifySms }) => {
-      await setTexts(db, actor.userId, notifySms)
-      return loadActor(db, actor.userId)
+    input: z.object({ phone: z.string().trim().min(1).max(32), password: z.string().min(1, 'Enter your password.').max(200) }),
+    run: async ({ db, ip, client, userAgent }, { phone, password }) => {
+      const done = await signInWithPassword(db, phone, password, ip, { client, userAgent })
+      return { session: done.session, next: done.next }
     },
+  }),
+
+  'auth.refresh': command({
+    summary: 'Swap a refresh token for a new session.',
+    access: 'public',
+    mutates: true,
+    assistant: false,
+    input: z.object({ refreshToken: z.string().min(1).max(4000) }),
+    run: ({ db }, { refreshToken }) => refreshSession(db, refreshToken),
+  }),
+
+  'auth.signOut': command({
+    summary: 'Sign out of this device.',
+    access: 'public',
+    mutates: true,
+    assistant: false,
+    input: z.object({ token: z.string().max(4000).nullish() }),
+    run: async ({ db, token: bearer }, { token }) => {
+      await signOutSession(db, token || bearer || null)
+      return { ok: true }
+    },
+  }),
+
+  'account.setPassword': command({
+    summary: 'Set or change your password (at least 8 characters). Returns the next step.',
+    access: 'user',
+    verifiedPhone: 'exempt',
+    levelGate: 'exempt',
+    mutates: true,
+    assistant: false,
+    input: z.object({ password: z.string().max(200) }),
+    run: async ({ actor, db, token }, { password }) => ({ next: (await setPassword(db, actor, password, token ?? null)).next }),
   }),
 
   'account.setLevel': command({

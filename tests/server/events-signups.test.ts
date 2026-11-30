@@ -83,7 +83,7 @@ describe('signing up', () => {
       .rejects.toMatchObject({ details: { reason: 'waiver_required' } })
     await as(c.coach)('events.setWaiver', { eventId: c.eventId, body: 'Version two.' })
     await expect(signUp(maya, c)).rejects.toMatchObject({ details: { reason: 'waiver_outdated' } })
-    const kid = await as(maya)('family.addJunior', { displayName: 'Kai', birthDate: '2015-01-01', signatureName: 'Maya', consent: true, level: { tier: 'green_ball' } })
+    const kid = await as(maya)('family.addJunior', { displayName: 'Kai', birthDate: '2015-01-01', guardianConsent: true, level: { tier: 'green_ball' } })
     const v2 = (await as(c.coach)('events.get', { eventId: c.eventId })).waiver!
     await expect(as(maya)('events.register', { eventId: c.eventId, optionId: c.whole.id, playerId: kid.id, photoConsent: true, waiver: { waiverId: v2.id, signatureName: 'Maya', agree: true } }))
       .rejects.toMatchObject({ details: { reason: 'audience_adults' } })

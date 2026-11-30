@@ -167,6 +167,7 @@ public struct BookingDetail: Decodable, Sendable, Equatable {
     public let calendarUrl: String?
     public let claimState: ClaimState?
     public let changeMethod: ChangeMethodChoice?
+    public let order: OrderSummary?
     public struct CancelAll: Decodable, Sendable, Equatable {
         public let label: String
         public let count: Int
@@ -227,6 +228,7 @@ public struct SessionPage: Decodable, Sendable, Equatable {
     public let isOwner: Bool
     public let bookable: Bool
     public let busyText: String?
+    public let signedOutNote: String?
 
     public var activeBooking: ExistingBooking? { bookings.first { Booking.openStatuses.contains($0.status) } }
 }
@@ -349,7 +351,8 @@ public struct CheckoutLink: Decodable, Sendable, Equatable {
 }
 
 public struct BookingCreated: Decodable, Sendable, Equatable {
-    public let booking: Booking
+    public let bookings: [Booking]
+    public let order: OrderSummary?
     public let message: String?
     public let checkoutUrl: URL?
     public let manageUrl: String

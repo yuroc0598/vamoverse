@@ -1,4 +1,5 @@
 import { claimStateFor, type ClaimState } from '../payments/claim-checks'
+import { orderSummary, playersText, type OrderSummary } from '../payments/orders'
 import { ADMIT_COPY, admitConfirmText, PAY_COPY, PAY_METHOD_LABELS, formatMoney, markPaidConfirm, MONEY_FATE_COPY, moneyFateText, notPaidAmount, paymentLabel, PAYMENT_REMINDER_COPY } from '@/lib/format'
 import type { PayMethod } from '@/lib/pay-methods'
 import { cardQuote, type CardQuote } from '@/lib/fees'
@@ -225,6 +226,7 @@ export interface RegistrationDetail {
   access: RegistrationAccess; pendingPayment: boolean; refundedCents: number; balanceDueCents: number; canPayBalance: boolean; refundDirect: RefundDue | null; refundSent: RefundSent | null; paidCents: number
   payByCard: CardQuote | null
   howToPay: HowToPay | null
+  order: OrderSummary | null
   cancelTerms: CancelTerms | null; movedTo: { registrationId: string; optionLabel: string } | null; headline: { title: string; tone: 'success' | 'warning' | 'muted' | 'danger' }; groupLine: string; calendarUrl: string | null; notice: string | null; claimState: ClaimState | null
   partnerLink: string | null; partnerName: string | null; lookingForPartner: boolean
 }
@@ -260,12 +262,15 @@ export async function registrationDetail(db: Db, actor: Actor, id: string, token
   const takesCards = await maybeOne<{ ok: boolean }>(db, `SELECT charges_enabled AND stripe_account_id IS NOT NULL AS ok FROM providers WHERE id = $1`, [event.creatorProviderId])
   const refunds = access === 'owner' ? await refundsFor(db, { registrationId: id }, { playerName: reg.playerName, payeeName: event.creatorName, timeZone: event.timezone }) : { refundDirect: null, refundSent: null }
   const paid = await maybeOne<{ n: number }>(db, `SELECT COALESCE(sum(amount_cents + processing_fee_cents), 0)::int AS n FROM payments WHERE registration_id = $1 AND status IN ('succeeded','partially_refunded','refunded','disputed')`, [id])
+  const together = access === 'owner' && owed > 0 && !reg.sentAt ? await registrationOrderOwed(db, id) : null
+  const owedNow = together?.cents ?? owed
   const canPayBalance = owed > 0 && Boolean(takesCards?.ok) && event.methods.includes('card') && access === 'owner' && !sentClaimOf(reg)
   return {
+    order: await orderSummary(db, (await maybeOne<{ orderId: string | null }>(db, `SELECT order_id AS "orderId" FROM event_registrations WHERE id = $1`, [id]))?.orderId),
     registration, event: await toEventView(db, event), hosts: await publicHosts(db, event.id), days, photoConsent: reg.photoConsent, access,
     pendingPayment: Boolean(pending), refundedCents: refunded?.n ?? 0, balanceDueCents: unclaimed(owed, sentClaimOf(reg)), canPayBalance,
-    ...refunds, paidCents: paid?.n ?? 0, payByCard: canPayBalance ? cardQuote(owed) : null,
-    howToPay: access === 'owner' ? await registrationHowToPay(db, event, reg) : null,
+    ...refunds, paidCents: paid?.n ?? 0, payByCard: canPayBalance ? cardQuote(owedNow) : null,
+    howToPay: access === 'owner' ? await registrationHowToPay(db, event, together ? { ...reg, playerName: together.players } : reg, together?.cents) : null,
     cancelTerms: access === 'owner' ? cancelTermsFor(reg, event, span?.firstStartsAt ?? null) : null, movedTo: reg.status === 'cancelled' ? await movedTo(db, id) : null, headline: headlineFor(registration, event.creatorName, paid?.n ?? 0), groupLine,
     claimState: access === 'owner' ? await claimStateFor(db, { registrationId: id }) : null,
     calendarUrl: CLOSED_STATUSES.includes(reg.status) || !days.some((d) => d.status === 'scheduled' && new Date(d.endsAt).getTime() > Date.now()) ? null : `/api/registrations/${id}/calendar`, notice: null,
@@ -373,3 +378,15 @@ export async function enqueueEventStartingReminders(db: Db): Promise<number> {
   return rows.length
 }
 
+
+async function registrationOrderOwed(db: Db, id: string): Promise<{ cents: number; players: string } | null> {
+  const siblings = await db.query<{ id: string }>(
+    `SELECT s.id FROM event_registrations r JOIN event_registrations s ON s.order_id = r.order_id WHERE r.id = $1 ORDER BY s.order_position, s.created_at, s.id`, [id])
+  const owing: { cents: number; name: string }[] = []
+  for (const sib of siblings) {
+    const row = await getRegistration(db, sib.id)
+    const cents = row ? registrationOwed(row) : 0
+    if (row && cents > 0 && !row.sentAt) owing.push({ cents, name: row.playerName })
+  }
+  return owing.length > 1 ? { cents: owing.reduce((n, o) => n + o.cents, 0), players: playersText(owing.map((o) => o.name)) } : null
+}

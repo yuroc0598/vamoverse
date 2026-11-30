@@ -8,7 +8,7 @@ import { FEE_COPY, INVITE_COPY, PAY_COPY, PAY_METHOD_LABELS, formatMoney } from 
 import type { DirectMethod, SentMethod } from '@/lib/pay-methods'
 import type { HowToPay } from '@/server/modules/payments/direct'
 
-type Target = { bookingId: string; registrationId?: never } | { registrationId: string; bookingId?: never }
+type Target = ({ bookingId: string; registrationId?: never } | { registrationId: string; bookingId?: never }) & { orderId?: string | null }
 
 function CopyRow({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false)
@@ -66,9 +66,10 @@ export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null 
   const router = useRouter()
   const markBooking = useCommand('bookings.markSent')
   const markEvent = useCommand('events.markSent')
-  const pending = markBooking.pending || markEvent.pending
+  const markOrder = useCommand('orders.markSent')
+  const pending = markBooking.pending || markEvent.pending || markOrder.pending
   const markSent = async (method: SentMethod) => {
-    const done = target.bookingId
+    const done = target.orderId ? await markOrder.run({ orderId: target.orderId, method }) : target.bookingId
       ? await markBooking.run({ bookingId: target.bookingId, token, method })
       : await markEvent.run({ registrationId: target.registrationId!, token, method })
     if (done) router.refresh()

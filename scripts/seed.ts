@@ -4,27 +4,30 @@ import type { ProviderActor } from '../src/server/commands/define'
 import { paymentsMode } from '../src/server/config'
 import { closeDb, db } from '../src/server/db'
 import { newId } from '../src/server/ids'
-import { ensureActor, type Actor } from '../src/server/modules/users/accounts'
+import { ensureActor, loadActor, type Actor } from '../src/server/modules/users/accounts'
 import { simulate } from '../src/server/modules/payments/simulator'
-import { DEV_PHONE_CODE } from '../src/server/modules/users/phone'
+import { DEV_PASSWORD, devPrepare } from '../src/server/modules/users/auth'
 import type { LevelInput } from '../src/server/modules/users/players'
 
 const inDays = (n: number) => daysFromToday(n)
 
-async function person(email: string, name: string, phone: string, roles: { coaching?: boolean; hitting?: boolean; texts?: boolean; level?: LevelInput; playsTennis?: boolean } = {}): Promise<Actor> {
+type Kid = { displayName: string; birthDate: string; gender: 'male' | 'female'; level: LevelInput }
+
+async function person(email: string, name: string, phone: string, roles: { coaching?: boolean; hitting?: boolean; level?: LevelInput; playsTennis?: boolean; kid?: Kid } = {}): Promise<Actor> {
   const existing = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = $1`, [email])
-  let actor = await ensureActor(db, { id: existing[0]?.id ?? newId('usr'), email, name })
-  if (!actor.phoneVerified) {
-    const run = runAs(actor)
-    const sent = await run('account.sendPhoneCode', { phone })
-    await run('account.verifyPhone', { phone: sent.phone, code: DEV_PHONE_CODE })
-    actor = (await run('account.setTexts', { notifySms: roles.texts ?? false }))!
-  }
+  const actor = await account(existing[0]?.id ?? newId('usr'), email, name, phone)
   if (actor.onboarded) return actor
   return (await runAs(actor)('onboarding.complete', {
     displayName: name, adult: true, offersCoaching: roles.coaching ?? false, offersHitting: roles.hitting ?? false,
     playsTennis: roles.playsTennis ?? true, level: roles.level,
-  }))!
+    booksForKids: Boolean(roles.kid), kids: roles.kid ? [{ ...roles.kid, guardianConsent: true }] : [],
+  }))!.actor
+}
+
+async function account(id: string, email: string, name: string, phone: string): Promise<Actor> {
+  const actor = await ensureActor(db, { id, email, name, phone })
+  await devPrepare(db, actor.userId)
+  return (await loadActor(db, actor.userId))!
 }
 
 async function main() {
@@ -33,17 +36,19 @@ async function main() {
     console.log('Database already has data; skipping seed.')
     return
   }
-  const alex = (await person('alex@demo.vamoverse.app', 'Alex Rivera', '+14155550101', { coaching: true, texts: true, level: { utrSingles: 9.4, ntrp: 5 } })) as ProviderActor
+  const alex = (await person('alex@demo.vamoverse.app', 'Alex Rivera', '+14155550101', { coaching: true, level: { utrSingles: 9.4, ntrp: 5 } })) as ProviderActor
   await db.query(`UPDATE providers SET venmo_handle = 'alex-rivera-tennis', venmo_qr = $2, zelle_qr = $3, zelle_contact = 'alex@demo.vamoverse.app' WHERE id = $1`,
     [alex.providerId, 'https://venmo.com/code?user_id=3141592653589793238&created=1732500000',
       'https://enroll.zellepay.com/qr-codes?data=eyJuYW1lIjoiQWxleCBSaXZlcmEiLCJ0b2tlbiI6ImFsZXhAZGVtby52YW1vdmVyc2UuYXBwIiwiYWN0aW9uIjoicGF5bWVudCJ9'])
   const sam = (await person('sam@demo.vamoverse.app', 'Sam Okafor', '+14155550102', { hitting: true, level: { utrSingles: 10.5, utrProfileId: '2547893' } })) as ProviderActor
-  const maya = await person('maya@demo.vamoverse.app', 'Maya Chen', '+14155550103', { texts: true, level: { ntrp: 3.5 } })
+  const maya = await person('maya@demo.vamoverse.app', 'Maya Chen', '+14155550103', { level: { ntrp: 3.5 } })
   const sarah = await person('sarah@demo.vamoverse.app', 'Sarah Patel', '+14155550104', { level: { ntrp: 4 } })
-  const dave = await person('dave@demo.vamoverse.app', 'Dave Kim', '+14155550105', { playsTennis: false })
-  const lee = await ensureActor(db, { id: newId('usr'), email: 'lee@demo.vamoverse.app', name: 'Lee Park' })
-  await db.query(`UPDATE users SET phone = '+14155550106', phone_verified_at = now(), sms_asked_at = now(), onboarded_at = now(), adult_confirmed_at = now() WHERE id = $1`, [lee.userId])
-  await ensureActor(db, { id: newId('usr'), email: 'newbie@demo.vamoverse.app', name: 'Nico Newbie' })
+  const dave = await person('dave@demo.vamoverse.app', 'Dave Kim', '+14155550105', {
+    playsTennis: false, kid: { displayName: 'Mia Kim', birthDate: `${new Date().getFullYear() - 8}-09-14`, gender: 'female', level: { tier: 'orange_ball' } },
+  })
+  const lee = await account(newId('usr'), 'lee@demo.vamoverse.app', 'Lee Park', '+14155550106')
+  await db.query(`UPDATE users SET onboarded_at = now(), adult_confirmed_at = now() WHERE id = $1`, [lee.userId])
+  await account(newId('usr'), 'newbie@demo.vamoverse.app', 'Nico Newbie', '+14155550108')
   const coach = runAs(alex)
   const hitter = runAs(sam)
 
@@ -104,10 +109,9 @@ async function main() {
   const lastMonth = `date_trunc('month', now() AT TIME ZONE 'America/Los_Angeles') - interval '20 days'`
   await db.query(`UPDATE payments SET created_at = (${lastMonth}) AT TIME ZONE 'America/Los_Angeles', paid_at = (${lastMonth}) AT TIME ZONE 'America/Los_Angeles' WHERE booking_id = $1`, [refunded.booking.id])
   await db.query(`UPDATE payment_refunds SET refunded_at = (${lastMonth} + interval '2 days') AT TIME ZONE 'America/Los_Angeles' WHERE payment_id IN (SELECT id FROM payments WHERE booking_id = $1)`, [refunded.booking.id])
-  await runAs(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${new Date().getFullYear() - 8}-09-14`, gender: 'female', signatureName: 'Dave Kim', consent: true, level: { tier: 'orange_ball' } })
-  const noah = await runAs(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${new Date().getFullYear() - 10}-01-20`, gender: 'male', signatureName: 'Dave Kim', consent: true, level: { tier: 'green_ball' } })
+  const noah = await runAs(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${new Date().getFullYear() - 10}-01-20`, gender: 'male', guardianConsent: true, level: { tier: 'green_ball' } })
   await db.query(`UPDATE players SET tier = NULL WHERE id = $1`, [noah.id])
-  const leo = await runAs(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getFullYear() - 12}-04-02`, gender: 'male', signatureName: 'Dave Kim', consent: true, level: { tier: 'green_ball' } })
+  const leo = await runAs(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getFullYear() - 12}-04-02`, gender: 'male', guardianConsent: true, level: { tier: 'green_ball' } })
   const coachSlug = (await coach('provider.settings', {})).slug
   for (const [who, playerId] of [[dave, leo.id], [maya, maya.playerId!]] as const) await runAs(who)('clients.join', { slug: coachSlug, playerId }).catch(() => null)
   const leoDay = inDays(6)
@@ -120,8 +124,8 @@ async function main() {
     startDate: inDays(10), startTime: '11:00', durationMinutes: 60, playerId: maya.playerId, allowOverlap: true,
   })
   const [juniorSession, pastJuniorSession] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 2`, [juniors.offering.id])
-  await runAs(dave)('bookings.create', { sessionId: juniorSession.id, playerId: leo.id, method: 'zelle' })
-  const owed = await runAs(dave)('bookings.create', { sessionId: pastJuniorSession.id, playerId: leo.id, method: 'venmo' })
+  await runAs(dave)('bookings.create', { sessionId: juniorSession.id, playerIds: [leo.id], method: 'zelle' })
+  const owed = await runAs(dave)('bookings.create', { sessionId: pastJuniorSession.id, playerIds: [leo.id], method: 'venmo' })
   const localDay = (days: number, time: string) => `((date_trunc('day', now() AT TIME ZONE 'America/Los_Angeles') + interval '${days} days' + time '${time}') AT TIME ZONE 'America/Los_Angeles')`
   const forgetNotices = (sessionId: string) => db.query(
     `DELETE FROM notifications WHERE kind IN ('booking.new','booking.confirmed','booking.invited') AND (link LIKE '%' || $1 || '%' OR EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = $1 AND notifications.link LIKE '%' || b.id || '%'))`, [sessionId])
@@ -164,7 +168,7 @@ async function main() {
     const signed = await runAs(dave)('events.register', { eventId: camp.event.id, optionId: option, playerId: player, photoConsent: consent, waiver: { waiverId: waiver.id, signatureName: 'Dave Kim', agree: true }, method })
     if (signed.checkoutUrl) await simulate(db, 'checkout', new URL(signed.checkoutUrl).searchParams.get('id')!)
   }
-  const ava = await runAs(sarah)('family.addJunior', { displayName: 'Ava Patel', birthDate: `${new Date().getFullYear() - 10}-06-11`, gender: 'female', signatureName: 'Sarah Patel', consent: true, level: { tier: 'green_ball' } })
+  const ava = await runAs(sarah)('family.addJunior', { displayName: 'Ava Patel', birthDate: `${new Date().getFullYear() - 10}-06-11`, gender: 'female', guardianConsent: true, level: { tier: 'green_ball' } })
   await runAs(sarah)('events.register', { eventId: camp.event.id, optionId: monWed.id, playerId: ava.id, photoConsent: true, waiver: { waiverId: waiver.id, signatureName: 'Sarah Patel', agree: true }, method: 'venmo' })
   const campThread = await coach('messages.start', { eventId: camp.event.id })
   await coach('messages.send', { threadId: campThread.threadId, body: 'Welcome to camp! Courts 1–4, bring water and a hat.' })
@@ -172,7 +176,9 @@ async function main() {
   const familyThread = await hitter('messages.start', { registrationId: leoSignup.registrationId })
   await hitter('messages.send', { threadId: familyThread.threadId, body: 'Leo can bring his own racquet on Friday for the tournament.' })
 
-  const ken = await person('ken@demo.vamoverse.app', 'Ken Ito', '+14155550107', { playsTennis: false })
+  const ken = await person('ken@demo.vamoverse.app', 'Ken Ito', '+14155550107', {
+    playsTennis: false, kid: { displayName: 'Kai Ito', birthDate: `${new Date().getFullYear() - 13}-07-19`, gender: 'male', level: { tier: 'green_ball' } },
+  })
   const matchDay = inDays(28 + ((6 - weekdayOf(inDays(28)) + 7) % 7))
   const fall = await coach('events.create', {
     kind: 'match', title: 'Fremont Open', description: 'Boys 14U singles and open doubles. Check in 20 minutes before your match.',
@@ -186,9 +192,9 @@ async function main() {
   })
   await coach('events.publish', { eventId: fall.event.id })
   const [boys, doubles] = (await coach('events.get', { eventId: fall.event.id })).options
-  const ravi = await runAs(sarah)('family.addJunior', { displayName: 'Ravi Patel', birthDate: `${new Date().getFullYear() - 13}-02-08`, gender: 'male', signatureName: 'Sarah Patel', consent: true, level: { tier: 'green_ball' } })
-  const kai = await runAs(ken)('family.addJunior', { displayName: 'Kai Ito', birthDate: `${new Date().getFullYear() - 13}-07-19`, gender: 'male', signatureName: 'Ken Ito', consent: true, level: { tier: 'green_ball' } })
-  const ren = await runAs(ken)('family.addJunior', { displayName: 'Ren Ito', birthDate: `${new Date().getFullYear() - 12}-11-30`, gender: 'male', signatureName: 'Ken Ito', consent: true, level: { tier: 'green_ball' } })
+  const ravi = await runAs(sarah)('family.addJunior', { displayName: 'Ravi Patel', birthDate: `${new Date().getFullYear() - 13}-02-08`, gender: 'male', guardianConsent: true, level: { tier: 'green_ball' } })
+  const kai = (await runAs(ken)('family.list', {})).find((p) => p.displayName === 'Kai Ito')!
+  const ren = await runAs(ken)('family.addJunior', { displayName: 'Ren Ito', birthDate: `${new Date().getFullYear() - 12}-11-30`, gender: 'male', guardianConsent: true, level: { tier: 'green_ball' } })
   await db.query(`UPDATE players SET utr_singles = 4.1, tier = NULL WHERE id = $1`, [ravi.id])
   await db.query(`UPDATE players SET utr_singles = 3.2, tier = NULL WHERE id = $1`, [kai.id])
   for (const [parent, playerId, consent] of [[sarah, ravi.id, true], [ken, kai.id, true], [dave, leo.id, false], [ken, ren.id, true]] as const) {
@@ -209,15 +215,15 @@ async function main() {
   await db.query(`UPDATE players SET ntrp = 4.5, utr_singles = NULL WHERE id = $1`, [sam.playerId])
   await runAs(sam)('events.register', { eventId: fall.event.id, optionId: doubles.id, playerId: sam.playerId, photoConsent: true, partner: { lookingForPartner: true } })
 
-  console.log(`Seeded. Sign in at /login with:
-  alex@demo.vamoverse.app   coach (payouts connected, safety verified)
-  sam@demo.vamoverse.app    paid hitting partner
-  maya@demo.vamoverse.app   player, booked into the clinic, messaging Alex
-  dave@demo.vamoverse.app   parent of Leo (junior clinic, camp, Fremont Open semifinal)
-  ken@demo.vamoverse.app    parent of Kai and Ren (Fremont Open)
-  lee@demo.vamoverse.app    plays but hasn't added a rating or level yet (the level step)
-  newbie@demo.vamoverse.app hasn't verified a mobile yet (the verify step; the dev code is ${DEV_PHONE_CODE})
-Every other demo account has a verified mobile (+1 415 555 01xx).`)
+  console.log(`Seeded. Sign in at /login with the number and the password ${DEV_PASSWORD} (or the code 000000):
+  (415) 555-0101  Alex Rivera  coach (payouts connected, safety verified)
+  (415) 555-0102  Sam Okafor   paid hitting partner
+  (415) 555-0103  Maya Chen    player, booked into the clinic, messaging Alex
+  (415) 555-0104  Sarah Patel  player, parent of Ava and Ravi
+  (415) 555-0105  Dave Kim     parent of Mia, Noah and Leo (junior clinic, camp, Fremont Open semifinal)
+  (415) 555-0106  Lee Park     plays but hasn't added a rating or level yet (the level step)
+  (415) 555-0107  Ken Ito      parent of Kai and Ren (Fremont Open)
+  (415) 555-0108  Nico Newbie  signed up but hasn't finished setup (the setup page)`)
 }
 
 main().catch((error) => { console.error(error); process.exitCode = 1 }).finally(closeDb)

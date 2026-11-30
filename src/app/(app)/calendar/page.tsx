@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { CoachSetupCard } from '@/components/coach-setup-card'
 import { cookies } from 'next/headers'
 import { AddMenu, CalendarCard, Segments } from '@/components/calendar-card'
 import { PageHeader } from '@/components/page'
@@ -19,7 +20,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const saved = (await cookies()).get('calendar_view')?.value
   const view = (params.view ?? saved) === 'week' ? 'week' : 'day'
   const nav = await run('coach.nav', {})
-  const header = (
+  const setup = actor.providerId ? await run('coach.setup', {}) : null
+  const header = (<>
     <PageHeader title="Calendar" actions={<>
       <Segments options={[
         { href: '/calendar?view=day', label: COACH_CALENDAR_COPY.todayAndTomorrow, active: view === 'day' },
@@ -27,7 +29,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       ]} />
       <AddMenu items={nav.add} />
     </>} />
-  )
+    {setup && <CoachSetupCard setup={setup} />}
+  </>)
   if (view === 'day') {
     const [{ days, today }, todo] = await Promise.all([run('calendar.days', { from: nav.today, to: addDays(nav.today, 1) }), run('coach.todo', {})])
     return (

@@ -11,6 +11,7 @@ import { enqueueCertificationReminders } from './modules/providers/certification
 import { enqueuePaymentReminders } from './modules/bookings/owed'
 import { isolatedStep } from './isolate'
 import { pruneRateLimits } from './ratelimit'
+import { pruneSessions } from './auth/sessions'
 
 type Job = () => Promise<Record<string, unknown>>
 
@@ -35,6 +36,7 @@ export const JOBS: Record<'frequent' | 'hourly', Job> = {
     }),
     sessionsGenerated: await isolatedStep('hourly', 'extendSessions', () => extendAllSessions(db)),
     pruned: await isolatedStep('hourly', 'pruneRateLimits', () => pruneRateLimits(db)),
+    prunedSessions: await isolatedStep('hourly', 'pruneSessions', () => pruneSessions(db)),
     certificationReminders: await isolatedStep('hourly', 'certificationReminders', () => enqueueCertificationReminders(db)),
     paymentReminders: await isolatedStep('hourly', 'paymentReminders', () => enqueuePaymentReminders(db)),
     inviteReminders: await isolatedStep('hourly', 'inviteReminders', () => remindUnconfirmedInvites(db)),

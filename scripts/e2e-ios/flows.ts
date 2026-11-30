@@ -46,7 +46,9 @@ export function journeys({ ui, db }: Ctx): Step[] {
       run: async () => {
         await ui.signOut()
         await ui.waitFor('the login form', `return !!document.querySelector('input')`)
-        await ui.run(`window.__e2eLeaving = location.href; setv(document.querySelector('input'), 'maya@demo.vamoverse.app'); return tap('Continue')`)
+        await ui.run(`setv(document.querySelector('input[type=tel]'), '(415) 555-0103'); return tap('Continue')`)
+        await ui.waitFor('the password field', `return !!document.querySelector('input[type=password]')`)
+        await ui.run(`window.__e2eLeaving = location.href; setv(document.querySelector('input[type=password]'), 'vamoverse-dev'); return tap('Sign in')`)
         await ui.waitFor('the player home', `return location.pathname === '/today' && text().includes('Hi, Maya')`)
       },
     },

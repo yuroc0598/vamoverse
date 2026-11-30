@@ -58,22 +58,31 @@ private struct BookPanel: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
-    @State private var playerId: String = ""
+    @Environment(\.visitorSignUp) private var visitorSignUp
+    @State private var playerIds: [String] = []
     @State private var useCredit = true
     @State private var pending = false
     @State private var checkout: HostedPage?
     @State private var afterCheckout: AppLink?
     @State private var addingLevel: Player?
     @State private var method: PayMethod?
+    @State private var quote: OrderQuote?
+    @State private var requestId = UUID().uuidString
+    @State private var started = false
 
+    private var visitor: Bool { session.account == nil }
     private var full: Bool { page.session.isFull }
     private var payOptions: [PayOption] { page.session.payOptions ?? [] }
-    private var creditPays: Bool { page.credits > 0 && useCredit && !full }
+    private var creditPays: Bool { page.credits > 0 && useCredit && !full && playerIds.count <= 1 }
     private var chosen: PayOption? { payOptions.count == 1 ? payOptions[0] : payOptions.first { $0.method == method } }
     private var needsChoice: Bool { !creditPays && payOptions.count > 1 && chosen == nil }
-    private var selected: Player? { page.family.first { $0.id == playerId } }
+    private var selected: [Player] { page.family.filter { playerIds.contains($0.id) } }
+    private var quoteInput: OrderQuoteInput {
+        OrderQuoteInput(sessionId: page.session.id, playerIds: visitor ? nil : playerIds, method: creditPays ? nil : chosen?.method)
+    }
 
     private var label: String {
+        if !visitor && playerIds.isEmpty { return Labels.shared.payCopy("pickWho", fallback: "Pick who’s playing") }
         if full { return "Join the waitlist" }
         if creditPays { return "Use your package" }
         if chosen?.method == "card" { return chosen?.cardTiming == "at_booking" ? "Book and pay" : "Book (pay after)" }
@@ -88,35 +97,41 @@ private struct BookPanel: View {
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             if page.family.count > 1 {
-                Picker("Who’s playing?", selection: $playerId) {
-                    ForEach(page.family) { player in Text(player.isJunior ? "\(player.displayName) (junior)" : "\(player.displayName) (me)").tag(player.id) }
+                Text("Who’s playing?").font(.subheadline.weight(.medium))
+                ForEach(page.family) { player in playerRow(player) }
+            }
+            ForEach(selected) { player in
+                if player.needsRatingOrTier == true {
+                    Text(Labels.shared.levelGate("addForPlayer", ["name": player.displayName])).font(.subheadline)
+                    Button("Add it") { addingLevel = player }.buttonStyle(.bordered).accessibilityIdentifier("book.addLevel")
+                } else if let message = player.eligibility?.message {
+                    Text(message).font(.subheadline).foregroundStyle(.secondary)
                 }
-                .accessibilityIdentifier("book.player")
             }
-            if let player = selected, player.needsRatingOrTier == true {
-                Text(Labels.shared.levelGate("addForPlayer", ["name": player.displayName])).font(.subheadline)
-                Button("Add it") { addingLevel = player }.buttonStyle(.bordered).accessibilityIdentifier("book.addLevel")
-            } else if let message = selected?.eligibility?.message {
-                Text(message).font(.subheadline).foregroundStyle(.secondary)
-            }
-            if page.credits > 0 {
+            if page.credits > 0 && playerIds.count <= 1 {
                 Toggle("Use your package (\(page.credits) left)", isOn: $useCredit)
             }
             if !creditPays && payOptions.count > 1 {
                 Text("How you’ll pay").font(.subheadline.weight(.medium))
-                PayOptionPicker(options: payOptions, selection: Binding { method ?? "" } set: { method = $0 })
-            } else if !creditPays, let only = payOptions.first {
-                Text(PayText.fee(only.processingFeeCents)).font(.caption).foregroundStyle(.secondary)
+                PayOptionPicker(options: payOptions, selection: Binding { method ?? "" } set: { method = $0 }, showsFee: false)
+            }
+            if !creditPays && !full { QuoteLines(quote: quote) }
+            if visitor, let note = page.signedOutNote {
+                Text(note).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("book.signedOutNote")
             }
             Button(action: book) {
                 Text(pending ? "Booking…" : label).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(pending || needsChoice)
+            .disabled(pending || (!visitor && (needsChoice || playerIds.isEmpty || selected.contains { $0.eligibility?.eligible == false })))
             .accessibilityIdentifier("book.submit")
         }
-        .onAppear { if playerId.isEmpty { playerId = page.family.first?.id ?? "" } }
+        .onAppear(perform: start)
+        .task(id: quoteInput) {
+            guard !full, visitor || !playerIds.isEmpty else { quote = nil; return }
+            quote = try? await session.api.run(.ordersQuote, quoteInput)
+        }
         .sheet(item: $addingLevel) { player in
             NavigationStack {
                 Form { PlayerProfileForm(player: player, showName: false) { addingLevel = nil; await reload() } }
@@ -131,23 +146,56 @@ private struct BookPanel: View {
         }
     }
 
+    private func playerRow(_ player: Player) -> some View {
+        let on = playerIds.contains(player.id)
+        return Button {
+            if on { playerIds.removeAll { $0 == player.id } } else { playerIds.append(player.id) }
+        } label: {
+            HStack {
+                Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Color.accentColor : Color.secondary)
+                Text(player.isJunior ? player.displayName : "\(player.displayName) (me)").foregroundStyle(.primary)
+                Spacer()
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("book.player.\(player.displayName)")
+    }
+
+    private func start() {
+        guard !started else { return }
+        started = true
+        let sessionId = page.session.id
+        let resume = navigator.takeResume { if case .session(let id) = $0 { id == sessionId } else { false } }
+        if let method = resume?.method { self.method = method }
+        let ids = page.family.map(\.id)
+        let wanted = (resume?.playerIds ?? []).filter(ids.contains)
+        playerIds = !wanted.isEmpty ? wanted : page.family.count == 1 ? [page.family[0].id] : []
+    }
+
     private func book() {
+        if visitor {
+            visitorSignUp?.start(Resume(link: .session(id: page.session.id), method: chosen?.method))
+            return
+        }
         pending = true
         Task {
             defer { pending = false }
-            let input = CreateBookingInput(sessionId: page.session.id, playerId: playerId.isEmpty ? nil : playerId, useCredit: useCredit,
-                                           method: creditPays ? nil : chosen?.method)
+            let input = CreateBookingInput(sessionId: page.session.id, playerIds: playerIds, useCredit: useCredit && playerIds.count <= 1,
+                                           method: creditPays ? nil : chosen?.method, requestId: requestId)
             let result: BookingCreated
             do throws(APIError) {
                 result = try await session.api.run(.bookingsCreate, input)
             } catch {
                 session.handle(error)
                 toasts.error(error)
-                if error.reason == "rating_or_tier_missing", let player = page.family.first(where: { $0.id == (error.detail("playerId") ?? playerId) }) {
+                if error.reason == "rating_or_tier_missing", let player = page.family.first(where: { $0.id == error.detail("playerId") }) ?? selected.first(where: { $0.needsRatingOrTier == true }) {
                     addingLevel = player
                 }
                 return
             }
+            requestId = UUID().uuidString
             let link = AppLink.parse(result.manageUrl)
             if let url = result.checkoutUrl {
                 afterCheckout = link

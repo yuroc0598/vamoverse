@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "unauthorized",
+    "message": "You were signed out. Please sign in again.",
+    "details": {
+      "reason": "session_expired"
+    }
+  }
+}

@@ -1,14 +1,14 @@
 {
   "data": {
     "event": {
-      "id": "evt_57fa6bfc757e498db1415d20351786ba",
+      "id": "evt_97c092e1126042ae9c4b7f4dab274ea0",
       "kind": "match",
       "status": "published",
       "title": "Fremont Open",
       "description": "Boys 14U singles and open doubles. Check in 20 minutes before your match.",
       "audience": "all",
       "timezone": "America/Los_Angeles",
-      "courtId": "crt_ee6832c2f8b649eeaa617d38414b99cf",
+      "courtId": "crt_bda8bfed1dfd458da7a5be4f98469c05",
       "locationName": "Fremont Tennis Center",
       "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
       "locationNote": null,
@@ -38,7 +38,7 @@
     ],
     "days": [
       {
-        "id": "evd_cec45634b91745d8bbf1c675e3ecf0d5",
+        "id": "evd_c9f4bf96033f496886e3c5bf22d1a8e2",
         "date": "2027-01-02",
         "startsAt": "2027-01-02T16:00:00.000Z",
         "endsAt": "2027-01-03T02:00:00.000Z",
@@ -48,7 +48,7 @@
         "seatsTaken": 7
       },
       {
-        "id": "evd_6fd2c59de8824e488ff3317e97be12f1",
+        "id": "evd_4b247a82059f409580241c1fde0b148f",
         "date": "2027-01-03",
         "startsAt": "2027-01-03T16:00:00.000Z",
         "endsAt": "2027-01-04T02:00:00.000Z",
@@ -60,7 +60,7 @@
     ],
     "options": [
       {
-        "id": "eop_e951241d9c064619bb0c7084b08ba225",
+        "id": "eop_2a411599e1104b04a22dddcd68f65baa",
         "label": "Boys 14U singles",
         "priceCents": 4500,
         "earlyPriceCents": null,
@@ -70,8 +70,8 @@
         "capacity": 16,
         "groupCapacity": 16,
         "dayIds": [
-          "evd_cec45634b91745d8bbf1c675e3ecf0d5",
-          "evd_6fd2c59de8824e488ff3317e97be12f1"
+          "evd_c9f4bf96033f496886e3c5bf22d1a8e2",
+          "evd_4b247a82059f409580241c1fde0b148f"
         ],
         "seatsLeft": 12,
         "waitlistCount": 0,
@@ -103,7 +103,7 @@
         ]
       },
       {
-        "id": "eop_803dcb38a0fd4f2da197d08f356388c2",
+        "id": "eop_fb64537d76fb4128b7e6ce4de18b36d9",
         "label": "Open doubles",
         "priceCents": 3000,
         "earlyPriceCents": null,
@@ -113,8 +113,8 @@
         "capacity": 16,
         "groupCapacity": 16,
         "dayIds": [
-          "evd_cec45634b91745d8bbf1c675e3ecf0d5",
-          "evd_6fd2c59de8824e488ff3317e97be12f1"
+          "evd_c9f4bf96033f496886e3c5bf22d1a8e2",
+          "evd_4b247a82059f409580241c1fde0b148f"
         ],
         "seatsLeft": 13,
         "waitlistCount": 0,
@@ -166,8 +166,8 @@
     },
     "family": [
       {
-        "id": "ply_2162542ef7484a088b93baa365e9fa44",
-        "userId": "usr_238395cacca648688eabe8be09b5c9e2",
+        "id": "ply_d5a83f5250a74456a66c00421ee05540",
+        "userId": "usr_a5cf3efae0ca4cafab9a27734613fa80",
         "guardianUserId": null,
         "displayName": "Dave Kim",
         "birthDate": null,
@@ -185,14 +185,14 @@
         "attendText": null,
         "options": [
           {
-            "optionId": "eop_e951241d9c064619bb0c7084b08ba225",
+            "optionId": "eop_2a411599e1104b04a22dddcd68f65baa",
             "eligible": false,
             "waitlist": false,
             "reason": "gender",
             "message": "This division is for another gender."
           },
           {
-            "optionId": "eop_803dcb38a0fd4f2da197d08f356388c2",
+            "optionId": "eop_fb64537d76fb4128b7e6ce4de18b36d9",
             "eligible": false,
             "waitlist": false,
             "reason": "rating_or_tier_missing",
@@ -201,9 +201,9 @@
         ]
       },
       {
-        "id": "ply_3e25bc27a9804ba38e09eeea03df96b9",
+        "id": "ply_60f51ca923c9407d9f37e720b7b9c2d6",
         "userId": null,
-        "guardianUserId": "usr_238395cacca648688eabe8be09b5c9e2",
+        "guardianUserId": "usr_a5cf3efae0ca4cafab9a27734613fa80",
         "displayName": "Leo Kim",
         "birthDate": "2014-04-02",
         "gender": "male",
@@ -220,14 +220,14 @@
         "attendText": "Already signed up",
         "options": [
           {
-            "optionId": "eop_e951241d9c064619bb0c7084b08ba225",
+            "optionId": "eop_2a411599e1104b04a22dddcd68f65baa",
             "eligible": false,
             "waitlist": false,
             "reason": "already_registered",
             "message": "Already signed up."
           },
           {
-            "optionId": "eop_803dcb38a0fd4f2da197d08f356388c2",
+            "optionId": "eop_fb64537d76fb4128b7e6ce4de18b36d9",
             "eligible": false,
             "waitlist": false,
             "reason": "rating_required",
@@ -236,9 +236,9 @@
         ]
       },
       {
-        "id": "ply_2b7317d3086f422c9c2d543eb108c0d9",
+        "id": "ply_ff15f1a904f54075ae7f134c0844fd85",
         "userId": null,
-        "guardianUserId": "usr_238395cacca648688eabe8be09b5c9e2",
+        "guardianUserId": "usr_a5cf3efae0ca4cafab9a27734613fa80",
         "displayName": "Mia Kim",
         "birthDate": "2018-09-14",
         "gender": "female",
@@ -255,14 +255,14 @@
         "attendText": null,
         "options": [
           {
-            "optionId": "eop_e951241d9c064619bb0c7084b08ba225",
+            "optionId": "eop_2a411599e1104b04a22dddcd68f65baa",
             "eligible": false,
             "waitlist": false,
             "reason": "gender",
             "message": "This division is for another gender."
           },
           {
-            "optionId": "eop_803dcb38a0fd4f2da197d08f356388c2",
+            "optionId": "eop_fb64537d76fb4128b7e6ce4de18b36d9",
             "eligible": false,
             "waitlist": false,
             "reason": "rating_required",
@@ -271,9 +271,9 @@
         ]
       },
       {
-        "id": "ply_a92559bb2dc84142b8cbbb6b398a60b0",
+        "id": "ply_5fa49d98ba7a4561bb5bcbce3a77bbe5",
         "userId": null,
-        "guardianUserId": "usr_238395cacca648688eabe8be09b5c9e2",
+        "guardianUserId": "usr_a5cf3efae0ca4cafab9a27734613fa80",
         "displayName": "Noah Kim",
         "birthDate": "2016-01-20",
         "gender": "male",
@@ -290,14 +290,14 @@
         "attendText": null,
         "options": [
           {
-            "optionId": "eop_e951241d9c064619bb0c7084b08ba225",
+            "optionId": "eop_2a411599e1104b04a22dddcd68f65baa",
             "eligible": false,
             "waitlist": false,
             "reason": "draw_made",
             "message": "The draw is made, so entries are closed."
           },
           {
-            "optionId": "eop_803dcb38a0fd4f2da197d08f356388c2",
+            "optionId": "eop_fb64537d76fb4128b7e6ce4de18b36d9",
             "eligible": false,
             "waitlist": false,
             "reason": "rating_or_tier_missing",
@@ -308,11 +308,11 @@
     ],
     "myRegistrations": [
       {
-        "id": "reg_1b59342dedd3491fbba4fd9418902c81",
-        "eventId": "evt_57fa6bfc757e498db1415d20351786ba",
-        "optionId": "eop_e951241d9c064619bb0c7084b08ba225",
+        "id": "reg_792c0739352046348517001230ff0700",
+        "eventId": "evt_97c092e1126042ae9c4b7f4dab274ea0",
+        "optionId": "eop_2a411599e1104b04a22dddcd68f65baa",
         "optionLabel": "Boys 14U singles",
-        "playerId": "ply_3e25bc27a9804ba38e09eeea03df96b9",
+        "playerId": "ply_60f51ca923c9407d9f37e720b7b9c2d6",
         "playerName": "Leo Kim",
         "status": "confirmed",
         "payMethod": "cash",
@@ -324,9 +324,10 @@
         "waitlistedAt": null,
         "waiverVersion": null,
         "photoConsent": false,
-        "createdAt": "2026-11-30T00:49:43.405Z"
+        "createdAt": "2026-11-30T20:33:54.976Z"
       }
     ],
-    "partnerInvite": null
+    "partnerInvite": null,
+    "signedOutNote": null
   }
 }

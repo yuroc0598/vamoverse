@@ -136,7 +136,7 @@ describe('adding a one-time lesson for a student', () => {
     await expect(as(coach)('offerings.create', { ...(lesson() as object), playerId: stranger.playerId } as never)).rejects.toMatchObject({ code: 'not_found' })
     const maya = await makeUser('Maya Chen')
     await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
-    await expect(as(coach)('offerings.create', { ...(lesson({ repeatWeekdays: [2], slotsPerDay: 3 }) as object), playerId: maya.playerId } as never)).rejects.toMatchObject({ details: { reason: 'student_kind' } })
+    await expect(as(coach)('offerings.create', { ...(lesson({ repeatWeekdays: [2], holidays: 'keep', slotsPerDay: 3 }) as object), playerId: maya.playerId } as never)).rejects.toMatchObject({ details: { reason: 'student_kind' } })
     expect(await as(coach)('offerings.list', {})).toEqual([])
   })
 })

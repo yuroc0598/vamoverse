@@ -1,5 +1,6 @@
 import { payOptionsFor, type PayOption } from '../payments/payhow'
 import { claimStateFor, type ClaimState } from '../payments/claim-checks'
+import { orderSummary, playersText, type OrderSummary } from '../payments/orders'
 import { spanText } from './series-span'
 import { lessonsNoun } from '../schedule/series-notice'
 import { formatDateTime } from '@/lib/time'
@@ -64,6 +65,18 @@ export interface BookingDetail {
   calendarUrl: string | null
   claimState: ClaimState | null
   changeMethod: { title: string; options: PayOption[] } | null
+  order: OrderSummary | null
+}
+
+async function orderOwed(db: Db, booking: Booking): Promise<{ cents: number; players: string } | null> {
+  if (!booking.orderId) return null
+  const siblings = await db.query<{ id: string; playerName: string }>(`SELECT id, player_name AS "playerName" FROM bookings WHERE order_id = $1 ORDER BY order_position, created_at, id`, [booking.orderId])
+  const owing: { cents: number; name: string }[] = []
+  for (const s of siblings) {
+    const owed = await getOwed(db, s.id)
+    if (owed && !owed.sentAt) owing.push({ cents: owed.amountCents, name: s.playerName })
+  }
+  return owing.length > 1 ? { cents: owing.reduce((n, o) => n + o.cents, 0), players: playersText(owing.map((o) => o.name)) } : null
 }
 
 const chosenPriceText = (b: Pick<Booking, 'status' | 'priceCents' | 'payMethod' | 'paymentStatus'>) => (b.status !== 'invited' && b.priceCents > 0 && (b.payMethod || b.paymentStatus === 'credit')
@@ -88,11 +101,14 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
   const booked = { summaryText: booking.status !== 'confirmed' ? null : bookedRaw.summaryText, seriesWaiting: bookedRaw.seriesWaiting }
   const cancels = access === 'provider' ? { cancelLabel: null, cancelAll: null } : await seriesCancelTexts(db, booking, session!)
   const priceText = chosenPriceText(booking)
+  const together = access === 'provider' || !owed || owed.sentAt ? null : await orderOwed(db, booking)
+  const owedNow = owed && together ? { ...owed, amountCents: together.cents } : owed
   return {
-    balanceDueCents: owed ? unclaimed(owed.amountCents, sentClaimOf(owed)) : 0,
-    canPayBalance: Boolean(owed?.canPayByCard) && access !== 'provider' && !sentClaimOf(owed!),
-    payByCard: owed?.canPayByCard && access !== 'provider' && !sentClaimOf(owed) ? cardQuote(owed.amountCents) : null,
-    howToPay: access === 'provider' ? null : await bookingHowToPay(db, booking, owed),
+    order: await orderSummary(db, booking.orderId),
+    balanceDueCents: owedNow ? unclaimed(owedNow.amountCents, sentClaimOf(owedNow)) : 0,
+    canPayBalance: Boolean(owedNow?.canPayByCard) && access !== 'provider' && !sentClaimOf(owedNow!),
+    payByCard: owedNow?.canPayByCard && access !== 'provider' && !sentClaimOf(owedNow) ? cardQuote(owedNow.amountCents) : null,
+    howToPay: access === 'provider' ? null : await bookingHowToPay(db, together ? { ...booking, playerName: together.players } : booking, owedNow),
     ...(access === 'provider' ? { refundDirect: null, refundSent: null } : await refundsFor(db, { bookingId: booking.id }, { playerName: booking.playerName, payeeName: session!.providerName, timeZone: session!.timezone })),
     paidCents: paid?.n ?? 0,
     booking, session: session!, playerName: booking.playerName, pendingPayment: Boolean(pending), refundedCents: payment?.n ?? 0, access,

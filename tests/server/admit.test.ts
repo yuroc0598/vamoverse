@@ -40,7 +40,7 @@ async function fullCamp(c: ProviderActor, method: 'card' | 'venmo') {
   const optionId = (await as(c)('events.get', { eventId: detail.event.id })).options[0].id
   const register = async (name: string) => {
     const parent = await makeUser(`${name} Parent`)
-    const kid = await as(parent)('family.addJunior', { displayName: name, birthDate: `${new Date().getUTCFullYear() - 11}-04-01`, signatureName: `${name} Parent`, consent: true, level: { tier: 'green_ball' } })
+    const kid = await as(parent)('family.addJunior', { displayName: name, birthDate: `${new Date().getUTCFullYear() - 11}-04-01`, guardianConsent: true, level: { tier: 'green_ball' } })
     return { parent, signed: await as(parent)('events.register', { eventId: detail.event.id, optionId, playerId: kid!.id, photoConsent: true, method } as never) }
   }
   const first = await register('Leo Kim')
@@ -188,7 +188,7 @@ describe('admit never changes the coach’s limit', () => {
     const c = await coach(false)
     const { eventId, registrationId } = await fullCamp(c, 'venmo')
     const ren = await makeUser('Ren Ito Parent')
-    const renKid = await as(ren)('family.addJunior', { displayName: 'Ren Ito', birthDate: `${new Date().getUTCFullYear() - 11}-04-01`, signatureName: 'Ren Ito Parent', consent: true, level: { tier: 'green_ball' } })
+    const renKid = await as(ren)('family.addJunior', { displayName: 'Ren Ito', birthDate: `${new Date().getUTCFullYear() - 11}-04-01`, guardianConsent: true, level: { tier: 'green_ball' } })
     const optionId = (await as(c)('events.get', { eventId })).options[0].id
     const renReg = await as(ren)('events.register', { eventId, optionId, playerId: renKid!.id, photoConsent: true, method: 'venmo' } as never)
     expect(renReg.registration.status).toBe('waitlisted')

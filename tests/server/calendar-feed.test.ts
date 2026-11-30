@@ -60,8 +60,8 @@ describe('the calendar feed (R4)', () => {
     await verifySafety(coach)
     const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior clinic', audience: 'juniors', capacity: 4 })
     const dave = await makeUser('Dave')
-    const kid = await as(dave)('family.addJunior', { displayName: 'Kai', birthDate: '2015-02-02', signatureName: 'Dave', consent: true, level: { tier: 'green_ball' } })
-    await as(dave)('bookings.create', { sessionId, playerId: kid.id })
+    const kid = await as(dave)('family.addJunior', { displayName: 'Kai', birthDate: '2015-02-02', guardianConsent: true, level: { tier: 'green_ball' } })
+    await as(dave)('bookings.create', { sessionId, playerIds: [kid.id] })
     const camp = await as(coach)('events.create', {
       title: 'Spring Camp', audience: 'juniors', methods: [], capacity: 5,
       schedule: { startDate: daysFromToday(10), endDate: daysFromToday(11), startTime: '09:00', endTime: '12:00' },

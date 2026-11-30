@@ -1,4 +1,3 @@
-import { authMode } from '../../config'
 import { maybeOne, tx, type Db } from '../../db'
 import { fail, isUniqueViolation } from '../../errors'
 import { newId } from '../../ids'
@@ -6,6 +5,7 @@ import { UNSETTLED_NOTE, UNSETTLED_SQL } from '../bookings/status'
 import { forgetPlayersInBookings } from './players'
 import { CLEAR_CLAIM } from '../payments/direct'
 import { formatPhone } from '@/lib/phone'
+import { revokeUserSessions } from '../../auth/sessions'
 
 export interface Identity {
   id: string
@@ -14,6 +14,8 @@ export interface Identity {
   name?: string | null
   phoneConfirmed?: boolean
 }
+
+export type NextStep = 'setPassword' | 'setup' | 'done'
 
 export interface Actor {
   userId: string
@@ -26,7 +28,7 @@ export interface Actor {
   playerId: string
   providerId: string | null
   phoneVerified: boolean
-  askTexts: boolean
+  next: NextStep
   needsRatingOrTier: boolean
   canSkipLevel: boolean
 }
@@ -45,15 +47,19 @@ export function normalizePhone(phone: string | null | undefined): string | null 
   throw fail.badRequest('Enter a valid phone number.', { reason: 'invalid_phone' })
 }
 
+const NO_NAME = 'Player'
+
 function fallbackName(identity: Identity): string {
-  return identity.name?.trim() || identity.email?.split('@')[0] || 'Player'
+  return identity.name?.trim() || identity.email?.split('@')[0] || NO_NAME
 }
 
 const ACTOR_SQL = `
-  SELECT u.id AS "userId", u.email, u.phone, u.display_name AS "displayName", u.is_admin AS "isAdmin",
+  SELECT u.id AS "userId", u.email, u.phone,
+         CASE WHEN u.onboarded_at IS NULL AND u.display_name = '${NO_NAME}' THEN '' ELSE u.display_name END AS "displayName", u.is_admin AS "isAdmin",
          u.adult_confirmed_at IS NOT NULL AS "adultConfirmed", u.onboarded_at IS NOT NULL AS "onboarded",
          p.id AS "playerId", pr.id AS "providerId",
-         (u.phone IS NOT NULL AND u.phone_verified_at IS NOT NULL) AS "phoneVerified", u.sms_asked_at IS NULL AS "askTexts",
+         (u.phone IS NOT NULL AND u.phone_verified_at IS NOT NULL) AS "phoneVerified",
+         CASE WHEN u.password_set_at IS NULL THEN 'setPassword' WHEN u.onboarded_at IS NULL THEN 'setup' ELSE 'done' END AS next,
          (u.plays_tennis IS DISTINCT FROM false AND p.utr_singles IS NULL AND p.utr_doubles IS NULL AND p.ntrp IS NULL AND p.wtn IS NULL
            AND p.tier IS NULL) AS "needsRatingOrTier",
          NOT EXISTS (SELECT 1 FROM bookings b WHERE b.player_id = p.id) AS "canSkipLevel"
@@ -105,14 +111,24 @@ async function stampPhoneSignIn(db: Db, userId: string, rawPhone: string): Promi
   const phone = normalizePhone(rawPhone)
   const owner = await maybeOne<{ id: string }>(db, `SELECT id FROM users WHERE phone = $1 AND phone_verified_at IS NOT NULL AND id <> $2`, [phone, userId])
   if (owner) return false
-  const { claimUnverifiedPhone } = await import('./phone')
-  await claimUnverifiedPhone(db, userId, phone!)
+  await db.query(
+    `UPDATE users SET phone = NULL, email = COALESCE(email, 'released+' || id || '@invalid'), updated_at = now()
+     WHERE phone = $1 AND id <> $2 AND phone_verified_at IS NULL`, [phone, userId])
   const rows = await db.query(`UPDATE users SET phone = $2, phone_verified_at = now() WHERE id = $1 RETURNING id`, [userId, phone])
   if (rows.length) {
     const { attachPendingInvites } = await import('../events/hosts')
     await attachPendingInvites(db, userId)
   }
   return rows.length > 0
+}
+
+export async function setEmail(db: Db, userId: string, email: string | null): Promise<void> {
+  try {
+    await db.query(`UPDATE users SET email = $2, updated_at = now() WHERE id = $1`, [userId, normalizeEmail(email)])
+  } catch (error) {
+    if (isUniqueViolation(error)) throw fail.conflict('Another account already uses that email.', { reason: 'email_taken', field: 'email' })
+    throw error
+  }
 }
 
 export interface AccountDetails {
@@ -129,7 +145,7 @@ export interface AccountDetails {
 
 export async function getAccount(db: Db, userId: string): Promise<AccountDetails> {
   const row = await maybeOne<AccountDetails>(db,
-    `SELECT display_name AS "displayName", email, phone, (phone IS NOT NULL AND phone_verified_at IS NOT NULL) AS "phoneVerified",
+    `SELECT CASE WHEN onboarded_at IS NULL AND display_name = '${NO_NAME}' THEN '' ELSE display_name END AS "displayName", email, phone, (phone IS NOT NULL AND phone_verified_at IS NOT NULL) AS "phoneVerified",
        phone_verified_at AS "phoneVerifiedAt", notify_email AS "notifyEmail", notify_sms AS "notifySms",
        notify_push AS "notifyPush"
      FROM users WHERE id = $1`, [userId])
@@ -177,7 +193,7 @@ export async function deleteAccount(db: Db, actor: Actor): Promise<void> {
     await t.query(`UPDATE event_hosts SET status = 'removed' WHERE user_id = $1 AND role = 'cohost' AND status IN ('invited','accepted')`, [actor.userId])
     await t.query(`DELETE FROM event_hosts h USING users u WHERE u.id = $1 AND h.user_id IS NULL AND h.status = 'invited'
                    AND (lower(h.invite_email) = lower(u.email) OR h.invite_phone = u.phone)`, [actor.userId])
-    for (const table of ['assistant_messages', 'assistant_pending_actions', 'notifications', 'payment_methods', 'devices', 'phone_verifications', 'calendar_feeds']) {
+    for (const table of ['assistant_messages', 'assistant_pending_actions', 'notifications', 'payment_methods', 'devices', 'calendar_feeds']) {
       await t.query(`DELETE FROM ${table} WHERE user_id = $1`, [actor.userId])
     }
     await t.query(`UPDATE offerings o SET status = 'archived' FROM providers pr WHERE pr.user_id = $1 AND o.provider_id = pr.id`, [actor.userId])
@@ -192,13 +208,10 @@ export async function deleteAccount(db: Db, actor: Actor): Promise<void> {
                      slug = 'deleted-' || substr(md5(id), 1, 12) WHERE user_id = $1`, [actor.userId])
     await t.query(`UPDATE players SET display_name = 'Deleted player', birth_date = NULL, gender = NULL, utr_singles = NULL, utr_doubles = NULL,
                      ntrp = NULL, wtn = NULL, utr_profile_id = NULL WHERE user_id = $1`, [actor.userId])
-    await t.query(`UPDATE users SET display_name = 'Deleted user', email = 'deleted+' || id || '@invalid', phone = NULL, phone_verified_at = NULL, avatar_url = NULL,
+    await t.query(`UPDATE users SET display_name = 'Deleted user', email = 'deleted+' || id || '@invalid', phone = NULL, phone_verified_at = NULL, avatar_url = NULL, password_hash = NULL,
                      notify_email = false, notify_sms = false, notify_push = false, stripe_customer_id = NULL WHERE id = $1`, [actor.userId])
+    await revokeUserSessions(t, actor.userId)
   })
-  if (authMode() === 'supabase') {
-    const { supabaseAdminClient } = await import('../../auth/supabase')
-    await supabaseAdminClient().auth.admin.deleteUser(actor.userId)
-  }
 }
 
 export async function findUserIdByContact(db: Db, contact: { email?: string | null; phone?: string | null }): Promise<string | null> {

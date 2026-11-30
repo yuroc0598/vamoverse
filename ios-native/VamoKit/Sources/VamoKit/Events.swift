@@ -297,6 +297,7 @@ public struct EventPublic: Decodable, Sendable, Equatable {
     public let family: [FamilyMember]
     public let myRegistrations: [RegistrationView]
     public let partnerInvite: PartnerInvite?
+    public let signedOutNote: String?
 
     public struct PartnerInvite: Decodable, Sendable, Equatable {
         public let optionId: String
@@ -597,26 +598,20 @@ public struct RegisterInput: Encodable, Sendable {
         public init(waiverId: String, signatureName: String) { self.waiverId = waiverId; self.signatureName = signatureName; self.agree = true }
     }
     public let eventId: String
-    public let optionId: String
-    public let playerId: String
+    public let requestId: String
+    public let method: PayMethod?
     public let photoConsent: Bool
     public let waiver: Waiver?
-    public let partner: Partner?
-    public let method: PayMethod?
-    public struct Partner: Encodable, Sendable {
-        public let inviteCode: String?
-        public let lookingForPartner: Bool?
-        public static func code(_ code: String) -> Partner { Partner(inviteCode: code, lookingForPartner: nil) }
-        public static let looking = Partner(inviteCode: nil, lookingForPartner: true)
-    }
-    public init(eventId: String, optionId: String, playerId: String, photoConsent: Bool, waiver: Waiver?, partner: Partner? = nil, method: PayMethod? = nil) {
-        self.eventId = eventId; self.optionId = optionId; self.playerId = playerId; self.photoConsent = photoConsent; self.waiver = waiver
-        self.partner = partner; self.method = method
+    public let entries: [OrderEntry]
+    public init(eventId: String, requestId: String, method: PayMethod?, photoConsent: Bool, waiver: Waiver?, entries: [OrderEntry]) {
+        self.eventId = eventId; self.requestId = requestId; self.method = method; self.photoConsent = photoConsent; self.waiver = waiver; self.entries = entries
     }
 }
 
 public struct Registered: Decodable, Sendable, Equatable {
-    public let registration: RegistrationView
+    public let registrations: [RegistrationView]
+    public let order: OrderSummary?
+    public var registration: RegistrationView { registrations[0] }
     public let message: String?
     public let checkoutUrl: URL?
     public let manageUrl: String
@@ -639,6 +634,7 @@ public struct RegistrationDetail: Decodable, Sendable, Equatable {
         public let tone: String
     }
     public let registration: RegistrationView
+    public let order: OrderSummary?
     public let groupLine: String?
     public let claimState: ClaimState?
     public let event: EventView

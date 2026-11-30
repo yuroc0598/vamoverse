@@ -58,9 +58,22 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   const newbie = await signIn('newbie@demo.vamoverse.app', false)
   await record('newbie', newbie, 'account.me')
   await record('newbie', newbie, 'account.get')
-  await record('newbie', newbie, 'family.list', {}, '.error-phone-not-verified')
-  await record('newbie', newbie, 'account.sendPhoneCode', { phone: '(415) 555-0199' })
-  await record('newbie', newbie, 'account.verifyPhone', { phone: '+14155550199', code: '123456' }, '.error-code-wrong')
+  await record('newbie', newbie, 'family.list', {}, '.error-setup-required')
+  await record('guest', 'expired-or-invalid-token', 'account.me', {}, '.error-session-expired')
+  await record('newbie', newbie, 'onboarding.complete', { displayName: 'Nico Newbie', adult: false, playsTennis: true, level: { ntrp: '3.5' } }, '.error-not-adult')
+  await record('newbie', newbie, 'onboarding.complete', { displayName: 'Nico Newbie', adult: true, playsTennis: false }, '.error-nothing-picked')
+  await record('newbie', newbie, 'onboarding.complete', {
+    displayName: 'Nico Newbie', adult: true, playsTennis: false, booksForKids: true,
+    kids: [{ displayName: 'Ana Newbie', birthDate: `${new Date().getUTCFullYear() - 9}-04-01`, level: { tier: 'orange_ball' }, guardianConsent: false }],
+  }, '.error-guardian-consent')
+  await record('guest', null, 'auth.start', { phone: '(415) 555-0199' }, '.new-number')
+  await record('guest', null, 'auth.verifyCode', { phone: '+14155550199', code: '123456' }, '.error-code-wrong')
+  await record('guest', null, 'auth.start', { phone: '(415) 555-0103' }, '.has-password')
+  await record('guest', null, 'auth.signIn', { phone: '+14155550103', password: 'not-the-password' }, '.error-wrong-password')
+  await record('guest', null, 'auth.signIn', { phone: '+14155550103', password: 'vamoverse-dev' })
+  await record('guest', null, 'auth.sendCode', { phone: '+14155550198', purpose: 'resetPassword' }, '.error-no-account')
+  await record('guest', null, 'auth.sendCode', { phone: '+14155550103', purpose: 'resetPassword' })
+  await record('newbie', newbie, 'account.setPassword', { password: 'short' }, '.error-weak-password')
 
   const lee = await signIn('lee@demo.vamoverse.app', false)
   await record('lee', lee, 'account.me')
@@ -183,15 +196,16 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   if (publicSession) {
     await record('guest', null, 'sessions.view', { sessionId: publicSession })
     await record('player', tokens.player, 'sessions.view', { sessionId: publicSession })
-    await record('newbie', newbie, 'bookings.create', { sessionId: publicSession }, '.error-phone-not-verified')
     await record('guest', null, 'bookings.create', { sessionId: publicSession }, '.error-sign-in-required')
     await record('hitter', tokens.hitter, 'bookings.create', { sessionId: publicSession }, '.error-method-required')
     await record('parent', tokens.parent, 'sessions.view', { sessionId: publicSession })
     const family = await fetch(`${BASE_URL}/api/commands/family.list`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${tokens.parent}` }, body: '{}' })
       .then((r) => r.json() as Promise<{ data?: { id: string; guardianUserId: string | null; needsRatingOrTier: boolean }[] }>)
     const noLevel = family.data?.find((p) => p.needsRatingOrTier && p.guardianUserId)
-    if (noLevel) await record('parent', tokens.parent, 'bookings.create', { sessionId: publicSession, playerId: noLevel.id }, '.error-rating-or-tier-missing')
+    if (noLevel) await record('parent', tokens.parent, 'bookings.create', { sessionId: publicSession, playerIds: [noLevel.id] }, '.error-rating-or-tier-missing')
+    await record('guest', null, 'orders.quote', { sessionId: publicSession, method: 'card' })
   }
+  await record('coach', tokens.coach, 'coach.setup')
 
   const mayaNotes = await fetch(`${BASE_URL}/api/commands/notifications.list`, {
     method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${tokens.player}` }, body: '{}',
@@ -336,6 +350,25 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   await call(tokens.coach, 'bookings.cancel', { bookingId: dropBooking.booking.id })
   await call(tokens.coach, 'bookings.refundSent', { bookingId: dropBooking.booking.id })
   await record('coach', tokens.coach, 'bookings.markNotPaid', { bookingId: dropBooking.booking.id }, '.error-money-sent-back')
+
+  const twoKids = (await call<{ id: string; guardianUserId: string | null; needsRatingOrTier: boolean }[]>(tokens.parent, 'family.list', {}))
+    .filter((p) => p.guardianUserId && !p.needsRatingOrTier).slice(0, 2).map((p) => p.id)
+  const group = await call<{ offering: { id: string } }>(tokens.coach, 'offerings.create', { holidays: 'keep',
+    kind: 'group', title: 'Junior Squad', audience: 'juniors', capacity: 6, priceCents: 4000, methods: ['card', 'venmo'], cardTiming: 'at_booking', startDate: dayOut(10), startTime: '16:00', durationMinutes: 60, allowOverlap: true,
+  })
+  const squad = (await call<{ upcoming: { id: string }[] }>(tokens.coach, 'offerings.get', { offeringId: group.offering.id })).upcoming[0].id
+  await record('parent', tokens.parent, 'orders.quote', { sessionId: squad, playerIds: twoKids, method: 'card' }, '.two-kids')
+  await record('parent', tokens.parent, 'orders.quote', { sessionId: squad, playerIds: twoKids, method: 'venmo' }, '.two-kids-venmo')
+  const ordered = await record('parent', tokens.parent, 'bookings.create', { sessionId: squad, playerIds: twoKids, method: 'venmo', requestId: 'fixture-two-kids' }, '.two-kids')
+  const order = (ordered.body.data as { order?: { id: string }; bookings?: { id: string }[] } | undefined)
+  if (order?.order && order.bookings) {
+    await record('parent', tokens.parent, 'bookings.get', { bookingId: order.bookings[0].id }, '.order')
+    await record('parent', tokens.parent, 'orders.markSent', { orderId: order.order.id, method: 'venmo' })
+    await record('coach', tokens.coach, 'money.summary', {}, '.order-claim')
+    await record('coach', tokens.coach, 'coach.todo', {}, '.order-claim')
+    await record('coach', tokens.coach, 'orders.markPaid', { orderId: order.order.id, method: 'venmo' })
+  }
+  await record('parent', tokens.parent, 'bookings.create', { sessionId: squad, playerIds: twoKids, method: 'card', requestId: 'fixture-two-kids' }, '.retry')
 
   log(`Recorded ${written} responses from ${BASE_URL} → ${relative(ROOT, OUT) || OUT}/`)
   return written

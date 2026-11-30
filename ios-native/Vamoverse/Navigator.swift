@@ -24,11 +24,30 @@ enum CoachPrefs {
     static let eventsKind = "coach.eventsKind"
 }
 
+struct Resume: Equatable {
+    var link: AppLink
+    var playerIds: [String] = []
+    var method: PayMethod?
+    var openSignUp = false
+}
+
 @MainActor @Observable
 final class Navigator {
     var selected: AppTab = .home
     var paths: [AppTab: [AppLink]] = [:]
     var pending: AppLink?
+    var resume: Resume?
+
+    var currentLink: AppLink? {
+        if let sheet { return sheetPath.last ?? sheet }
+        return paths[selected]?.last
+    }
+
+    func takeResume(where match: (AppLink) -> Bool) -> Resume? {
+        guard let resume, match(resume.link) else { return nil }
+        self.resume = nil
+        return resume
+    }
     var assistantOpen = false
     var coachNav: CoachNav?
     var sheet: AppLink?

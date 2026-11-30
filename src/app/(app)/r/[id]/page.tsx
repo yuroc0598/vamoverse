@@ -26,7 +26,7 @@ export default async function RegistrationPage({ params, searchParams }: { param
   }
   const { registration: r, event: e } = d
   const howToPay = d.howToPay
-    ? <HowToPayCard howToPay={d.howToPay} target={{ registrationId: r.id }} token={token ?? null}
+    ? <HowToPayCard howToPay={d.howToPay} target={{ registrationId: r.id, orderId: d.order?.id ?? null }} token={token ?? null}
         qr={{ venmo: await qrSvg(d.howToPay.venmo?.qr), zelle: await qrSvg(d.howToPay.zelle?.qr) }}
         otherWays={d.howToPay.method && d.payByCard ? <RegistrationPayByCard registrationId={r.id} token={token ?? null} quote={d.payByCard} /> : null} />
     : null

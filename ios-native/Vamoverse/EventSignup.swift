@@ -8,8 +8,8 @@ struct EventSignUpSheet: View {
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
     @Environment(\.dismiss) private var dismiss
-    @State private var playerId = ""
-    @State private var optionId = ""
+    @State private var playerIds: [String]
+    @State private var options: [String: String] = [:]
     @State private var photoConsent: Bool?
     @State private var agree = false
     @State private var signature = ""
@@ -19,74 +19,60 @@ struct EventSignUpSheet: View {
     @State private var partnerMode = "looking"
     @State private var partnerCode: String
     @State private var method: PayMethod?
+    @State private var quote: OrderQuote?
+    @State private var requestId = UUID().uuidString
 
-    init(page: EventPublic, partnerCode: String? = nil, done: @escaping (_ registered: Registered) -> Void) {
+    init(page: EventPublic, partnerCode: String? = nil, playerIds: [String] = [], done: @escaping (_ registered: Registered) -> Void) {
         self.page = page
         self.done = done
         _family = State(initialValue: page.family)
         _partnerCode = State(initialValue: partnerCode ?? "")
         _partnerMode = State(initialValue: partnerCode == nil ? "looking" : "code")
+        let pickable = page.family.filter { $0.attend == nil || $0.attend == "pick" }.map(\.playerId)
+        let wanted = playerIds.filter(pickable.contains)
+        _playerIds = State(initialValue: wanted.isEmpty && pickable.count == 1 ? pickable : wanted)
     }
 
-    private var isDoubles: Bool { page.options.first { $0.id == optionId }?.division?.format == "doubles" }
-
-    private var member: EventPublic.FamilyMember? { family.first { $0.playerId == playerId } }
-    private var eligibility: EventEligibility? { member?.options.first { $0.optionId == optionId } }
+    private var members: [EventPublic.FamilyMember] { playerIds.compactMap { id in family.first { $0.playerId == id } } }
+    private var entries: [OrderEntry] {
+        members.compactMap { m in
+            guard let optionId = options[m.playerId], !optionId.isEmpty else { return nil }
+            guard isDoubles(optionId), members.count == 1 else { return OrderEntry(playerId: m.playerId, optionId: optionId) }
+            let code = partnerCode.trimmingCharacters(in: .whitespaces)
+            if partnerMode == "code" && !code.isEmpty { return OrderEntry(playerId: m.playerId, optionId: optionId, partnerCode: code) }
+            return OrderEntry(playerId: m.playerId, optionId: optionId, lookingForPartner: partnerMode == "looking" ? true : nil)
+        }
+    }
+    private var firstOptionId: String? { members.first.flatMap { options[$0.playerId] } }
+    private func isDoubles(_ optionId: String) -> Bool { page.options.first { $0.id == optionId }?.division?.format == "doubles" }
     private var free: Bool { page.event.methods.isEmpty }
-    private var payOptions: [PayOption] { page.options.first { $0.id == optionId }?.payOptions ?? [] }
+    private var payOptions: [PayOption] { firstOptionId.flatMap { id in page.options.first { $0.id == id }?.payOptions } ?? [] }
     private var payWith: PayOption? {
         payOptions.count == 1 ? payOptions[0] : payOptions.first { $0.method == method }
+    }
+    private var anyWaitlist: Bool { members.contains { m in m.options.first { $0.optionId == options[m.playerId] }?.waitlist == true } }
+    private var quoteInput: OrderQuoteInput? {
+        guard !free, !entries.isEmpty, entries.count == members.count else { return nil }
+        return OrderQuoteInput(eventId: page.event.id, entries: entries.map { OrderEntry(playerId: $0.playerId, optionId: $0.optionId) }, method: payWith?.method)
     }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section("Who’s attending?") {
-                    Picker("Who’s attending?", selection: $playerId) {
-                        Text("Choose…").tag("")
-                        ForEach(family.filter { $0.attend != "hidden" }) { m in
-                            let name = m.junior ? m.displayName : "\(m.displayName) (me)"
-                            if m.attend == "signed_up" {
-                                Text("\(name) · \(m.attendText ?? "Already signed up")").foregroundStyle(.secondary).tag(m.playerId).selectionDisabled(true)
-                            } else {
-                                Text(name).tag(m.playerId)
-                            }
-                        }
-                    }
-                    .accessibilityIdentifier("signup.player")
+                    ForEach(family.filter { $0.attend != "hidden" }) { m in memberRow(m) }
                     HStack {
                         Text("Adding a child?").font(.subheadline).foregroundStyle(.secondary)
                         Button("Add them in Family") { dismiss(); navigator.open(.family(welcome: false), isProvider: session.account?.isProvider ?? false) }
                             .font(.subheadline).buttonStyle(.borderless)
                     }
-                    if let member, member.needsRatingOrTier {
-                        Text(Labels.shared.levelGate("addForPlayer", ["name": member.displayName])).font(.subheadline)
-                        Button("Add it") { addingLevel = member.player }.buttonStyle(.bordered)
-                    }
                 }
-                if let member {
-                    Section(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(page.event.kind))) {
-                        ForEach(page.options) { option in
-                            let e = member.options.first { $0.optionId == option.id }
-                            Button { if e?.eligible == true || e?.waitlist == true { optionId = option.id } } label: {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(option.publicLine ?? option.line ?? option.label).foregroundStyle(.primary)
-                                        if option.publicLine == nil && option.line == nil { Text(option.priceText + " · " + EventText.seats(option)).font(.caption).foregroundStyle(.secondary) }
-                                        if let e, !e.eligible, let message = e.message { Text(message).font(.caption).foregroundStyle(.orange) }
-                                    }
-                                    Spacer()
-                                    if optionId == option.id { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
-                                }
-                            }
-                            .disabled(!(e?.eligible == true || e?.waitlist == true))
-                            .accessibilityIdentifier("signup.option.\(option.label)")
-                        }
-                    }
-                    if let e = eligibility, e.waitlist {
+                ForEach(members) { member in optionSection(member) }
+                if !members.isEmpty {
+                    if anyWaitlist {
                         Text("This \(Labels.shared.eventOptionNoun(page.event.kind)) is full: you’ll join the waitlist and we’ll tell you when a spot opens.").font(.subheadline).foregroundStyle(.orange)
                     }
-                    if isDoubles {
+                    if members.count == 1, let optionId = firstOptionId, isDoubles(optionId) {
                         Section {
                             Picker("Partner", selection: $partnerMode) {
                                 Text("Find me a partner").tag("looking")
@@ -104,10 +90,9 @@ struct EventSignUpSheet: View {
                     if !free && !payOptions.isEmpty {
                         Section("How you’ll pay") {
                             if payOptions.count > 1 {
-                                PayOptionPicker(options: payOptions, selection: Binding { method ?? "" } set: { method = $0 })
-                            } else {
-                                Text(PayText.fee(payOptions[0].processingFeeCents)).font(.subheadline).foregroundStyle(.secondary)
+                                PayOptionPicker(options: payOptions, selection: Binding { method ?? "" } set: { method = $0 }, showsFee: false)
                             }
+                            QuoteLines(quote: quote)
                         }
                     }
                     Section {
@@ -119,9 +104,9 @@ struct EventSignUpSheet: View {
                         .labelsHidden()
                         .accessibilityIdentifier("signup.photos")
                     } header: {
-                        Text("Photo consent: may the organizers photograph this player?")
+                        Text("Photo consent: may the organizers photograph \(members.count > 1 ? "these players" : "this player")?")
                     } footer: {
-                        Text("Organizers may take photos at the \(Labels.shared.eventNoun(page.event.kind)). If you say no, they’re told and \(member.junior ? member.displayName : "you") won’t be photographed.")
+                        Text("Organizers may take photos at the \(Labels.shared.eventNoun(page.event.kind)). If you say no, they’re told and \(whoText) won’t be photographed.")
                     }
                     if let waiver = page.waiver {
                         Section("Waiver (version \(waiver.version))") {
@@ -132,7 +117,7 @@ struct EventSignUpSheet: View {
                     }
                 }
                 Section {
-                    Button(saving ? "Signing up…" : buttonLabel, action: submit)
+                    Button(saving ? Labels.shared.eventCopy("registering", fallback: "Registering…") : buttonLabel, action: submit)
                         .frame(maxWidth: .infinity)
                         .disabled(!ready || saving)
                         .accessibilityIdentifier("signup.submit")
@@ -149,26 +134,95 @@ struct EventSignUpSheet: View {
                 }
             }
             .onAppear {
-                let pickable = family.filter { $0.attend == nil || $0.attend == "pick" }
-                if playerId.isEmpty, pickable.count == 1 { playerId = pickable[0].playerId }
                 if signature.isEmpty { signature = session.account?.displayName ?? "" }
+                for m in members { pickDefault(m) }
             }
-            .onChange(of: playerId) { _, _ in
-                optionId = page.options.count == 1 ? page.options[0].id : ""
-                photoConsent = member?.lastPhotoConsent
+            .onChange(of: playerIds) { _, _ in
+                for m in members { pickDefault(m) }
+                if photoConsent == nil { photoConsent = members.first?.lastPhotoConsent }
+            }
+            .task(id: quoteInput) {
+                guard let quoteInput else { quote = nil; return }
+                quote = try? await session.api.run(.ordersQuote, quoteInput)
             }
         }
     }
 
+    private var whoText: String {
+        let kids = members.filter(\.junior).map(\.displayName)
+        if members.count == 1, let only = members.first { return only.junior ? only.displayName : "you" }
+        return kids.count == members.count ? ListFormatter.localizedString(byJoining: kids) : "they"
+    }
+
+    private func memberRow(_ m: EventPublic.FamilyMember) -> some View {
+        let name = m.junior ? m.displayName : "\(m.displayName) (me)"
+        let on = playerIds.contains(m.playerId)
+        let taken = m.attend == "signed_up"
+        return Button {
+            if on { playerIds.removeAll { $0 == m.playerId } } else { playerIds.append(m.playerId) }
+        } label: {
+            HStack {
+                Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Color.accentColor : Color.secondary)
+                Text(taken ? "\(name) · \(m.attendText ?? "Already signed up")" : name).foregroundStyle(taken ? .secondary : .primary)
+                Spacer()
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(taken)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("signup.player.\(m.displayName)")
+    }
+
+    private func optionSection(_ member: EventPublic.FamilyMember) -> some View {
+        Section {
+            if member.needsRatingOrTier {
+                Text(Labels.shared.levelGate("addForPlayer", ["name": member.displayName])).font(.subheadline)
+                Button("Add it") { addingLevel = member.player }.buttonStyle(.bordered)
+            }
+            ForEach(page.options) { option in
+                let e = member.options.first { $0.optionId == option.id }
+                let open = e?.eligible == true || e?.waitlist == true
+                let picked = options[member.playerId] == option.id
+                Button { if open { options[member.playerId] = option.id } } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(picked ? Color.accentColor : open ? Color.secondary : Color.secondary.opacity(0.4))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(option.publicLine ?? option.line ?? option.label).foregroundStyle(.primary)
+                            if option.publicLine == nil && option.line == nil { Text(option.priceText + " · " + EventText.seats(option)).font(.caption).foregroundStyle(.secondary) }
+                            if let e, !e.eligible, let message = e.message { Text(message).font(.caption).foregroundStyle(.orange) }
+                        }
+                        Spacer()
+                    }
+                    .contentShape(Rectangle())
+                }
+                .disabled(!open)
+                .accessibilityAddTraits(picked ? .isSelected : [])
+                .accessibilityIdentifier(members.count > 1 ? "signup.option.\(member.displayName).\(option.label)" : "signup.option.\(option.label)")
+            }
+        } header: {
+            Text(members.count > 1 ? "\(member.displayName): \(Labels.shared.eventOptionNoun(page.event.kind))" : VamoFormat.upperFirst(Labels.shared.eventOptionNoun(page.event.kind)))
+        }
+    }
+
+    private func pickDefault(_ member: EventPublic.FamilyMember) {
+        guard options[member.playerId] == nil else { return }
+        let open = page.options.filter { option in member.options.contains { $0.optionId == option.id && ($0.eligible || $0.waitlist) } }
+        if page.options.count == 1 || open.count == 1 { options[member.playerId] = (page.options.count == 1 ? page.options[0] : open[0]).id }
+    }
+
     private var buttonLabel: String {
-        guard page.options.contains(where: { $0.id == optionId }) else { return "Sign up" }
-        if eligibility?.waitlist == true { return "Join the waitlist" }
-        guard !free, let pay = payWith, pay.method == "card" else { return "Sign up" }
-        return "Sign up and pay \(VamoFormat.money(pay.totalCents))"
+        if members.isEmpty { return Labels.shared.payCopy("pickWho", fallback: "Pick who’s playing") }
+        let register = Labels.shared.eventCopy("register", fallback: "Register")
+        guard entries.count == members.count else { return register }
+        if anyWaitlist { return "Join the waitlist" }
+        guard !free, let pay = payWith, pay.method == "card", let quote else { return register }
+        return "\(Labels.shared.eventCopy("registerAndPay", fallback: "Register and pay")) \(quote.totalText)"
     }
 
     private var ready: Bool {
-        guard member != nil, !optionId.isEmpty, photoConsent != nil, member?.needsRatingOrTier == false else { return false }
+        guard !members.isEmpty, entries.count == members.count, photoConsent != nil, !members.contains(where: \.needsRatingOrTier) else { return false }
         if !free && payOptions.count > 1 && payWith == nil { return false }
         if page.waiver != nil { return agree && !signature.trimmingCharacters(in: .whitespaces).isEmpty }
         return true
@@ -181,22 +235,21 @@ struct EventSignUpSheet: View {
     private func submit() {
         guard let photoConsent else { return }
         let waiver = page.waiver.map { RegisterInput.Waiver(waiverId: $0.id, signatureName: signature.trimmingCharacters(in: .whitespaces)) }
-        let partner: RegisterInput.Partner? = !isDoubles ? nil
-            : partnerMode == "code" && !partnerCode.trimmingCharacters(in: .whitespaces).isEmpty ? .code(partnerCode.trimmingCharacters(in: .whitespaces))
-            : partnerMode == "looking" ? .looking : nil
-        let input = RegisterInput(eventId: page.event.id, optionId: optionId, playerId: playerId, photoConsent: photoConsent, waiver: waiver, partner: partner,
-                                  method: free ? nil : payWith?.method)
+        let input = RegisterInput(eventId: page.event.id, requestId: requestId, method: free ? nil : payWith?.method, photoConsent: photoConsent, waiver: waiver, entries: entries)
         saving = true
         Task {
             defer { saving = false }
             do throws(APIError) {
                 let result = try await session.api.run(.eventsRegister, input)
+                requestId = UUID().uuidString
                 done(result)
             } catch {
                 session.handle(error)
                 toasts.error(error)
                 if error.reason == "waiver_outdated" { await refresh() }
-                if error.reason == "rating_or_tier_missing", let player = member?.player { addingLevel = player }
+                if error.reason == "rating_or_tier_missing", let player = members.first(where: { $0.playerId == error.detail("playerId") })?.player ?? members.first(where: \.needsRatingOrTier)?.player {
+                    addingLevel = player
+                }
             }
         }
     }
@@ -261,11 +314,14 @@ struct RegistrationScreen: View {
                     }
                     if d.registration.paymentStatus == "charging" {
                     } else if let how = d.howToPay, d.access == "owner" {
+                        if let order = d.order {
+                            Text("\(order.playersText) · \(order.totalText)").font(.subheadline.weight(.medium)).accessibilityIdentifier("registration.order")
+                        }
                         if how.method == nil, let quote = d.payByCard {
                             PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance) } }
                         }
                         HowToPayCard(how: how, othersBehindDisclosure: true,
-                                     anotherWay: how.method != nil ? d.payByCard.map { quote in AnyView(PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance) } }) } : nil) { await markSent($0, reload) }
+                                     anotherWay: how.method != nil ? d.payByCard.map { quote in AnyView(PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance) } }) } : nil) { await markSent($0, order: d.order, reload) }
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
                     } else if d.balanceDueCents > 0 {
@@ -357,9 +413,16 @@ struct RegistrationScreen: View {
         }
     }
 
-    private func markSent(_ method: PayMethod, _ reload: @escaping @MainActor () async -> Void) async {
+    private func markSent(_ method: PayMethod, order: OrderSummary?, _ reload: @escaping @MainActor () async -> Void) async {
         busy = true
         defer { busy = false }
+        if let order {
+            if let sent = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.ordersMarkSent, OrderMarkSentInput(orderId: order.id, method: method)) }) {
+                if let message = sent.message { toasts.success(message) }
+                await reload()
+            }
+            return
+        }
         let input = EventMarkSentInput(registrationId: registrationId, token: token, method: method)
         if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsMarkSent, input) }) != nil {
             await reload()

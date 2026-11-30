@@ -9,6 +9,9 @@ export type ProviderActor = Actor & { providerId: string }
 interface ContextFor<A extends Access> {
   actor: A extends 'public' ? Actor | null : A extends 'provider' ? ProviderActor : Actor
   db: Db
+  token?: string | null
+  client?: 'app' | 'web'
+  userAgent?: string | null
   ip: string | null
   requestId: string
 }

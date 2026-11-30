@@ -62,6 +62,8 @@ interface NewPayment {
   bookingId?: string | null
   packagePurchaseId?: string | null
   registrationId?: string | null
+  processingFeeCents?: number
+  orderId?: string | null
 }
 
 type Plan = Awaited<ReturnType<typeof providerPlan>>
@@ -72,10 +74,11 @@ async function insertPayment(db: Db, p: NewPayment, provider: Plan, mode: 'check
   const id = newId('pay')
   await db.query(
     `INSERT INTO payments (id, provider_id, payer_user_id, purpose, booking_id, package_purchase_id, amount_cents,
-       platform_fee_cents, mode, payment_method_id, status, processor, idempotency_key, registration_id, processing_fee_cents)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',$11,$1,$12,$13)`,
+       platform_fee_cents, mode, payment_method_id, status, processor, idempotency_key, registration_id, processing_fee_cents, order_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',$11,$1,$12,$13,$14)`,
     [id, p.providerId, p.payerUserId, p.purpose, p.bookingId ?? null, p.packagePurchaseId ?? null, p.amountCents,
-      platformFeeCents(provider.plan, p.amountCents), mode, paymentMethodId, paymentsMode(), p.registrationId ?? null, processingFeeCents(p.amountCents)])
+      platformFeeCents(provider.plan, p.amountCents), mode, paymentMethodId, paymentsMode(), p.registrationId ?? null,
+      p.processingFeeCents ?? processingFeeCents(p.amountCents), p.orderId ?? null])
   return id
 }
 
@@ -115,18 +118,47 @@ export async function customerFor(db: Db, userId: string): Promise<string> {
   return customerId
 }
 
-export async function openCheckout(db: Db, paymentId: string, opts: { description: string; successUrl: string; cancelUrl: string; expiresAt: Date }): Promise<string> {
+export async function openCheckout(db: Db, paymentId: string, opts: { description: string; successUrl: string; cancelUrl: string; expiresAt: Date; items?: { paymentId: string; name: string }[] }): Promise<string> {
   const payment = await getPayment(db, paymentId)
   if (!payment || payment.mode !== 'checkout') throw fail.notFound('Payment')
   if (payment.checkoutUrl) return payment.checkoutUrl
   const provider = await providerPlan(db, payment.providerId)
+  const group = opts.items?.length ? await db.query<Payment>(`SELECT ${PAYMENT_COLUMNS} FROM payments p WHERE p.id = ANY($1)`, [opts.items.map((i) => i.paymentId)]) : [payment]
+  const sum = (f: (p: Payment) => number) => group.reduce((n, p) => n + f(p), 0)
   const session = await (await getProcessor()).createCheckout({
     paymentId, mode: payment.purpose === 'card_setup' ? 'setup' : 'payment', customerId: await customerFor(db, payment.payerUserId),
-    description: opts.description, amountCents: payment.amountCents, processingFeeCents: payment.processingFeeCents, platformFeeCents: payment.platformFeeCents,
+    description: opts.description, amountCents: sum((p) => p.amountCents), processingFeeCents: sum((p) => p.processingFeeCents), platformFeeCents: sum((p) => p.platformFeeCents),
+    items: opts.items?.map((i) => ({ name: i.name, amountCents: group.find((p) => p.id === i.paymentId)!.amountCents })),
     destinationAccountId: provider.accountId!, successUrl: opts.successUrl, cancelUrl: opts.cancelUrl, expiresAt: opts.expiresAt,
   })
   await db.query(`UPDATE payments SET checkout_session_id = $2, checkout_url = $3, updated_at = now() WHERE id = $1`, [paymentId, session.id, session.url])
+  if (opts.items?.length) {
+    await db.query(`UPDATE payments SET checkout_lead_id = $1, checkout_url = $2, updated_at = now() WHERE id = ANY($3)`, [paymentId, session.url, opts.items.map((i) => i.paymentId)])
+  }
   return session.url
+}
+
+export async function cancelOpenCheckouts(t: Db, target: { bookingId: string } | { registrationId: string }): Promise<string[]> {
+  const [column, table, id] = 'bookingId' in target ? ['booking_id', 'bookings', target.bookingId] : ['registration_id', 'event_registrations', target.registrationId]
+  const rows = await t.query<{ id: string }>(
+    `WITH hit AS (
+       UPDATE payments p SET status = 'canceled', updated_at = now()
+       WHERE p.status = 'pending' AND p.mode = 'checkout'
+         AND (p.${column} = $1 OR p.order_id = (SELECT order_id FROM ${table} WHERE id = $1))
+       RETURNING COALESCE(p.checkout_lead_id, p.id) AS lead)
+     SELECT DISTINCT l.checkout_session_id AS id FROM hit JOIN payments l ON l.id = hit.lead WHERE l.checkout_session_id IS NOT NULL`, [id])
+  return rows.map((r) => r.id)
+}
+
+export async function expireCheckouts(sessionIds: string[]): Promise<void> {
+  const processor = await getProcessor()
+  for (const id of new Set(sessionIds)) {
+    try {
+      await processor.expireCheckout(id)
+    } catch (error) {
+      logger.error('payments.expire_checkout_failed', { error, sessionId: id })
+    }
+  }
 }
 
 export async function requestRefund(db: Db, paymentId: string, amountCents: number, opts: { withFee: boolean }): Promise<number> {
@@ -158,15 +190,17 @@ const REFUND_ROW = `SELECT id, payment_intent_id AS intent, refund_requested_cen
   fee_refund_requested_cents AS "feeRequested", fee_refunded_cents AS "feeRefunded", ${COACH_SHARE_SQL} AS "coachShare", reversed_cents AS reversed FROM payments`
 
 async function settleRefund(t: Db, id: string): Promise<boolean> {
-  await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`payment-refund:${id}`])
+  const intent = (await maybeOne<{ intent: string | null }>(t, `SELECT payment_intent_id AS intent FROM payments WHERE id = $1`, [id]))?.intent
+  await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`payment-refund:${intent ?? id}`])
   const p = await maybeOne<RefundRow>(t, `${REFUND_ROW} WHERE id = $1`, [id])
   if (!p) return false
+  const shared = p.intent ? await t.query<RefundRow>(`${REFUND_ROW} WHERE payment_intent_id = $1`, [p.intent]) : [p]
+  const total = (f: (r: RefundRow) => number) => shared.reduce((n, r) => n + f(r), 0)
   const processor = await getProcessor()
   let refunded = false
-  const cardTarget = p.requested + p.feeRequested
-  if (cardTarget > p.refunded + p.feeRefunded) {
+  if (p.requested + p.feeRequested > p.refunded + p.feeRefunded) {
     try {
-      if (p.intent) await processor.refund(p.intent, cardTarget, p.id)
+      if (p.intent) await processor.refund(p.intent, total((r) => Math.max(r.requested + r.feeRequested, r.refunded + r.feeRefunded)), p.id)
     } catch (error) {
       logger.error('payments.refund_failed', { paymentId: p.id, error })
       return false
@@ -176,7 +210,7 @@ async function settleRefund(t: Db, id: string): Promise<boolean> {
   }
   if (p.coachShare > p.reversed) {
     try {
-      if (p.intent) await processor.reverseTransfer(p.intent, p.coachShare, p.id)
+      if (p.intent) await processor.reverseTransfer(p.intent, total((r) => Math.max(r.coachShare, r.reversed)), p.id)
       await t.query(`UPDATE payments SET reversed_cents = GREATEST(reversed_cents, $2), updated_at = now() WHERE id = $1`, [p.id, p.coachShare])
     } catch (error) {
       logger.error('payments.reversal_failed', { paymentId: p.id, error })

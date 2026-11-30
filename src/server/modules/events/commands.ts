@@ -13,7 +13,7 @@ import { optionalText, personName } from '../../schemas'
 import type { Effects } from '../bookings/engine'
 import { runEffects } from '../payments/settlement'
 import { defaultCampWeek, timeZoneText, todayIn } from '@/lib/time'
-import { ERROR_REASONS, formatMoney, MARK_PAID_COPY, MINE_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS, paymentLabel } from '@/lib/format'
+import { BOOKING_COPY, ERROR_REASONS, formatMoney, MARK_PAID_COPY, MINE_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS, paymentLabel } from '@/lib/format'
 import { UNDO_MINUTES } from '../payments/receipts'
 import { listCourts } from '../providers/courts'
 import { requireProvider } from '../providers/profile'
@@ -23,10 +23,11 @@ import {
   audienceBlocker, createBlocker, createEvent, eventInput, eventUpdateInput, MAX_DIVISION_CAPACITY, MAX_EVENT_CAPACITY, MAX_OPTIONS,
   getEventRow, requireEventRow, updateEvent, type EventRow,
 } from './events'
-import { registrationBalanceUrl, registrationCheckoutUrl } from './checkout'
+import { registrationBalanceUrl, registrationCheckoutUrl, registrationOrderBalanceUrl, registrationOrderCheckoutUrl } from './checkout'
+import { MAX_ORDER_PLAYERS, orderSummary } from '../payments/orders'
 import { registrationPath } from './links'
 import {
-  admitRegistration, cancelEventDay, cancelRegistration, cancelWholeEvent, getRegistration, moveRegistration, promoteEventWaitlist, moveTargets, register, registrationView, removeRegistration,
+  admitRegistration, cancelEventDay, cancelRegistration, cancelWholeEvent, getRegistration, moveRegistration, promoteEventWaitlist, moveTargets, register, registerOrder, registrationView, removeRegistration,
   requireRegistration, registrationOwed, settleOutside, unsettleOutside, changeRegistrationPaidMethod, markRegistrationNotPaid, withdrawRegistration, type DirectRefund,
 } from './registrations'
 import { attendanceFor, listRegistrations, markAttendance, myRegistrations, registrationAccess, registrationDetail, registrationsCsv } from './signups'
@@ -52,7 +53,7 @@ async function requireRole(db: Db, actor: Actor, eventId: string, need: Need, ca
 
 const detail = (db: Db, eventId: string, access: HostAccess) => eventDetail(db, eventId, access, appUrl())
 
-async function requirePerms(db: Db, actor: Actor, id: string, can: keyof EventPermissions): Promise<{ event: EventRow; access: HostAccess; perms: EventPermissions }> {
+export async function requirePerms(db: Db, actor: Actor, id: string, can: keyof EventPermissions): Promise<{ event: EventRow; access: HostAccess; perms: EventPermissions }> {
   const event = await requireEventRow(db, id)
   const access = await hostAccess(db, id, actor.userId)
   if (!access || access.status !== 'accepted') throw fail.notFound('Event')
@@ -303,7 +304,9 @@ export const eventCommands = {
     access: 'public',
     mutates: false,
     input: eventId.extend({ partner: z.string().max(32).nullish() }),
-    run: async ({ actor, db }, { eventId: id, partner }) => ({ ...(await eventPublic(db, id, actor, listFamily)), partnerInvite: await partnerInvite(db, id, partner) }),
+    run: async ({ actor, db }, { eventId: id, partner }) => ({
+      ...(await eventPublic(db, id, actor, listFamily)), partnerInvite: await partnerInvite(db, id, partner), signedOutNote: actor ? null : BOOKING_COPY.signedOutNote,
+    }),
   }),
 
   'find.events': command({
@@ -315,20 +318,41 @@ export const eventCommands = {
   }),
 
   'events.register': command({
-    summary: 'Sign up yourself or a junior you manage for an event option or match division: photo consent and the waiver (if any); for doubles, a partner’s invite code or “looking for a partner”; `method` is one of the option’s payOptions (needed when there are several). Card returns a checkout link; Venmo, Zelle and cash sign up right away and are paid to the organizer; full options join the waitlist.',
+    summary: 'Sign up yourself and/or juniors you manage for an event: photo consent and the waiver (if any) once for everyone; `entries` lists each player and their option (or division). Several players sign up together: one sign-up, one payment for the total (one card fee), one “I’ve sent it”; if any of them can’t, nobody is signed up. For doubles, sign up one player at a time with a partner’s invite code or “looking for a partner”. `method` is one of the option’s payOptions. `requestId` makes retries safe. Card returns a checkout link; Venmo, Zelle and cash sign up right away and are paid to the organizer; a single full option joins the waitlist.',
     access: 'user',
     mutates: true,
     input: z.object({
-      eventId: z.string(), optionId: z.string(), playerId: z.string(), photoConsent: z.boolean(),
+      eventId: z.string(),
+      entries: z.array(z.object({
+        playerId: z.string(), optionId: z.string(), partnerCode: z.string().min(1).max(32).nullish(), lookingForPartner: z.boolean().nullish(),
+      })).min(1).max(MAX_ORDER_PLAYERS).optional(),
+      optionId: z.string().optional(), playerId: z.string().optional(), photoConsent: z.boolean(),
       waiver: z.object({ waiverId: z.string(), signatureName: personName, agree: z.literal(true, { error: 'Agree to the waiver to sign up' }) }).nullish(),
       partner: z.union([z.object({ inviteCode: z.string().min(1).max(32) }), z.object({ lookingForPartner: z.literal(true) })]).nullish(),
       method: z.enum(PAY_METHODS).nullish(),
+      requestId: z.string().min(8).max(64).optional(),
     }),
     run: async ({ actor, db, ip }, input) => {
-      const placed = await tx((t) => register(t, actor, input, ip))
+      const entries = input.entries ?? (input.optionId && input.playerId ? [{ playerId: input.playerId, optionId: input.optionId, partnerCode: null, lookingForPartner: null }] : [])
+      if (!entries.length) throw fail.badRequest('Pick who’s playing.', { reason: 'players_required', field: 'entries' })
+      if (new Set(entries.map((e) => e.playerId)).size !== entries.length) throw fail.badRequest('Each player can only be picked once.', { reason: 'players_repeated', field: 'entries' })
+      if (entries.length > 1) {
+        if (entries.some((e) => e.partnerCode || e.lookingForPartner) || input.partner) throw fail.badRequest('Sign up doubles players one at a time.', { reason: 'partner_invalid' })
+        const placed = await tx((t) => registerOrder(t, actor, { ...input, entries, requestId: input.requestId ?? newId('ord') }, ip))
+        const registrations = await Promise.all(placed.registrationIds.map((id) => registrationView(db, id)))
+        const checkoutUrl = placed.paymentIds.length ? await registrationOrderCheckoutUrl(db, placed.orderId) : null
+        const order = await orderSummary(db, placed.orderId)
+        return {
+          order, registration: registrations[0], registrations, checkoutUrl, manageUrl: registrationPath(placed.registrationIds[0]),
+          message: checkoutUrl ? 'Complete payment to confirm the spots.' : `${order?.playersText ?? ''} are signed up.`,
+        }
+      }
+      const [entry] = entries
+      const partner = input.partner ?? (entry.partnerCode ? { inviteCode: entry.partnerCode } : entry.lookingForPartner ? { lookingForPartner: true as const } : null)
+      const placed = await tx((t) => register(t, actor, { ...input, optionId: entry.optionId, playerId: entry.playerId, partner }, ip))
       const registration = await registrationView(db, placed.registrationId)
       const checkoutUrl = placed.paymentId ? await registrationCheckoutUrl(db, placed.registrationId) : null
-      return { registration, message: placed.message, checkoutUrl, manageUrl: registrationPath(placed.registrationId) }
+      return { order: null, registration, registrations: [registration], message: placed.message, checkoutUrl, manageUrl: registrationPath(placed.registrationId) }
     },
   }),
 
@@ -376,7 +400,8 @@ export const eventCommands = {
     input: z.object({ registrationId: z.string(), token: z.string().max(64).nullish() }),
     run: async ({ actor, db }, { registrationId, token }) => {
       if (await registrationAccess(db, actor, registrationId, token) !== 'owner') throw fail.forbidden('Only the family can pay.', { reason: 'not_allowed' })
-      return { checkoutUrl: await registrationCheckoutUrl(db, registrationId) }
+      const orderId = (await maybeOne<{ orderId: string | null }>(db, `SELECT order_id AS "orderId" FROM event_registrations WHERE id = $1`, [registrationId]))?.orderId
+      return { checkoutUrl: orderId ? await registrationOrderCheckoutUrl(db, orderId) : await registrationCheckoutUrl(db, registrationId) }
     },
   }),
 
@@ -388,6 +413,11 @@ export const eventCommands = {
     input: z.object({ registrationId: z.string(), token: z.string().max(64).nullish() }),
     run: async ({ actor, db }, { registrationId, token }) => {
       if (await registrationAccess(db, actor, registrationId, token) !== 'owner') throw fail.forbidden('Only the family can pay.', { reason: 'not_allowed' })
+      const orderId = (await maybeOne<{ orderId: string | null }>(db, `SELECT order_id AS "orderId" FROM event_registrations WHERE id = $1 AND sent_at IS NULL`, [registrationId]))?.orderId
+      if (orderId) {
+        const owing = await db.query(`SELECT 1 FROM event_registrations WHERE order_id = $1 AND status = 'confirmed' AND payment_status IN ('due','failed') AND sent_at IS NULL`, [orderId])
+        if (owing.length > 1) return { checkoutUrl: await registrationOrderBalanceUrl(db, orderId) }
+      }
       return { checkoutUrl: await registrationBalanceUrl(db, registrationId) }
     },
   }),
