@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { CheckCircle2, Clock, XCircle } from 'lucide-react'
 import { SessionDetails } from '@/components/session-details'
-import { INVITE_COPY, PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
+import { HOLD_COPY, INVITE_COPY, PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
 import { collectionOf } from '@/lib/pay-methods'
 import { orNotFound, requireSignedIn } from '@/server/auth/guards'
 import { AppError } from '@/server/errors'
@@ -10,12 +10,15 @@ import { runAs } from '@/server/commands/run'
 import { HowToPayCard } from '@/components/how-to-pay'
 import { qrSvg } from '@/server/qr-svg'
 import { BookingActions, PayByCardButton, ChangeMethod } from './booking-actions'
+import { MoveAskCard } from './cant-make-it'
+import { HoldNotice } from '@/components/hold-notice'
+import type { BookingDetail } from '@/server/modules/bookings/queries'
 
 const ICON = { good: CheckCircle2, wait: Clock, bad: XCircle }
 const TONE = { good: 'bg-green-50 text-green-900', wait: 'bg-amber-50 text-amber-900', bad: 'bg-gray-100 text-gray-800' }
 
-export default async function BookingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string; paid?: string; saved?: string }> }) {
-  const [{ id }, { t: token, paid, saved }] = await Promise.all([params, searchParams])
+export default async function BookingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string; paid?: string; saved?: string; checkout?: string }> }) {
+  const [{ id }, { t: token, paid, saved, checkout }] = await Promise.all([params, searchParams])
   const actor = await requireSignedIn()
   let detail
   try {
@@ -33,6 +36,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
     throw error
   }
   const h = detail.headline
+  const moveAsk = (detail as BookingDetail & { moveAsk?: { text: string; okLabel: string; cantLabel: string } | null }).moveAsk ?? null
   const Icon = ICON[h.tone]
   const { booking, session } = detail
   const howToPay = detail.howToPay
@@ -46,6 +50,9 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       {paid && booking.status !== 'confirmed' && h.tone === 'wait' && (
         <p className="rounded-xl bg-blue-50 p-4 text-sm">Payment received. Confirming your spot… refresh in a moment.</p>
       )}
+      {detail.hold && <HoldNotice hold={detail.hold} target={{ bookingId: booking.id }} token={token ?? null} />}
+      {checkout === 'cancelled' && !detail.hold && booking.status !== 'confirmed' && <p className="rounded-xl bg-gray-100 p-4 text-sm">{HOLD_COPY.notHeld}</p>}
+      {moveAsk && <MoveAskCard bookingId={booking.id} token={token ?? null} ask={moveAsk} cancelConfirm={detail.cancelConfirm} />}
       <section className={`flex items-start gap-3 rounded-2xl p-5 ${TONE[h.tone]}`}>
         <Icon className="mt-0.5 h-6 w-6 shrink-0" aria-hidden />
         <div>
@@ -73,7 +80,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       {detail.changeMethod && <ChangeMethod bookingId={booking.id} token={token ?? null} title={detail.changeMethod.title} options={detail.changeMethod.options} />}
       <BookingActions bookingId={booking.id} token={token ?? null} status={booking.status} card={collectionOf(booking)}
         cancelSummary={detail.cancelTerms?.summary ?? null} canCancel={Boolean(detail.cancelTerms) && detail.access !== 'provider'}
-        payByCard={detail.howToPay?.method ? null : detail.payByCard} confirmAll={detail.confirmAll} invite={detail.invite} seriesWaiting={detail.seriesWaiting} cancelLabel={detail.cancelLabel} cancelAll={detail.cancelAll} cancelConfirm={detail.cancelConfirm} calendarUrl={detail.calendarUrl} afterPay={howToPay && !detail.howToPay?.method ? howToPay : null} />
+        payByCard={detail.howToPay?.method ? null : detail.payByCard} confirmAll={detail.confirmAll} invite={detail.invite} seriesWaiting={detail.seriesWaiting} cancelLabel={detail.cancelLabel} cancelAll={detail.cancelAll} cancelConfirm={detail.cancelConfirm} calendarUrl={detail.calendarUrl} held={Boolean(detail.hold)} afterPay={howToPay && !detail.howToPay?.method ? howToPay : null} />
       {detail.balanceDueCents > 0 && !detail.canPayBalance && !howToPay && detail.access !== 'provider' && (
         <p className="text-center text-sm text-muted-foreground">{formatMoney(detail.balanceDueCents)} left to pay {session.providerName}. Please pay them by cash, Venmo or Zelle.</p>
       )}

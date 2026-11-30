@@ -6,15 +6,15 @@ import { formatMoney } from '@/lib/format'
 import type { CardQuote } from '@/lib/fees'
 import { FeeNote } from '@/components/fee-note'
 
-export function RegistrationActions({ registrationId, token, status, cancelSummary, canCancel, payByCard }: {
-  registrationId: string; token: string | null; status: string; cancelSummary: string | null; canCancel: boolean; pendingPayment: boolean; payByCard: CardQuote | null
+export function RegistrationActions({ registrationId, token, status, cancelSummary, canCancel, payByCard, held = false }: {
+  registrationId: string; token: string | null; status: string; cancelSummary: string | null; canCancel: boolean; held?: boolean; pendingPayment: boolean; payByCard: CardQuote | null
 }) {
   const router = useRouter()
   const checkout = useCommand('events.checkout')
   const cancel = useCommand('events.cancelRegistration', { success: 'Cancelled' })
   return (
     <div className="space-y-3">
-      {(status === 'held' || status === 'offered') && (
+      {((status === 'held' && !held) || status === 'offered') && (
         <Button className="w-full" disabled={checkout.pending} onClick={async () => { const r = await checkout.run({ registrationId, token }); if (r) window.location.assign(r.checkoutUrl) }}>
           {status === 'offered' ? 'Claim the spot and pay' : 'Pay to confirm'}
         </Button>

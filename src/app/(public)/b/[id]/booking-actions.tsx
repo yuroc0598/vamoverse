@@ -14,10 +14,12 @@ import { FeeNote } from '@/components/fee-note'
 import { PayOptionPicker } from '@/components/pay-option-picker'
 import type { PayMethod } from '@/lib/pay-methods'
 import type { CancelAll, InvitePicker, SeriesWaiting } from '@/server/modules/bookings/invite-texts'
+import { CANT_MAKE_IT_COPY } from '@/lib/format'
+import { CantMakeIt } from './cant-make-it'
 
-export function BookingActions({ bookingId, token, status, card, cancelSummary, canCancel, payByCard = null, confirmAll = null, invite = null, seriesWaiting = null, cancelLabel = null, cancelAll = null, cancelConfirm = null, calendarUrl = null, afterPay = null }: {
+export function BookingActions({ bookingId, token, status, card, cancelSummary, canCancel, payByCard = null, confirmAll = null, invite = null, seriesWaiting = null, cancelLabel = null, cancelAll = null, cancelConfirm = null, calendarUrl = null, afterPay = null, held = false }: {
   bookingId: string; token: string | null; status: BookingStatus; card: Collection; cancelSummary: string | null; canCancel: boolean
-  payByCard?: CardQuote | null; confirmAll?: { count: number; allLabel: string; oneLabel: string } | null; invite?: InvitePicker | null; seriesWaiting?: SeriesWaiting | null; cancelLabel?: string | null; cancelAll?: CancelAll | null; cancelConfirm?: string | null; calendarUrl?: string | null; afterPay?: React.ReactNode
+  payByCard?: CardQuote | null; confirmAll?: { count: number; allLabel: string; oneLabel: string } | null; invite?: InvitePicker | null; seriesWaiting?: SeriesWaiting | null; cancelLabel?: string | null; cancelAll?: CancelAll | null; cancelConfirm?: string | null; calendarUrl?: string | null; afterPay?: React.ReactNode; held?: boolean
 }) {
   const router = useRouter()
   const [method, setMethod] = useState<PayMethod | null>(invite?.preferredMethod ?? null)
@@ -59,7 +61,7 @@ export function BookingActions({ bookingId, token, status, card, cancelSummary, 
           <Link className="font-semibold text-court-500 hover:underline" href={`/b/${seriesWaiting.nextBookingId}?t=${seriesWaiting.nextToken}`}>{seriesWaiting.nextLabel}</Link>
         </div>
       )}
-      {needsPayment && status !== 'invited' && (
+      {needsPayment && status !== 'invited' && !(held && status === 'held') && (
         <Button className="w-full" disabled={checkout.pending} onClick={async () => {
           const result = await checkout.run({ bookingId, token })
           if (result) window.location.assign(result.checkoutUrl)
@@ -76,9 +78,10 @@ export function BookingActions({ bookingId, token, status, card, cancelSummary, 
           <CalendarPlus className="h-4 w-4" aria-hidden /> Add to calendar
         </a>
       )}
-      {canCancel && status !== 'invited' && (
+      {canCancel && status === 'confirmed' && <CantMakeIt bookingId={bookingId} token={token} cancel={{ cancelSummary, cancelLabel, cancelConfirm, cancelAll }} />}
+      {canCancel && status !== 'invited' && status !== 'confirmed' && (
         <div className="rounded-xl border bg-white p-4">
-          <p className="mb-3 text-sm text-muted-foreground">{status === 'waitlisted' || status === 'requested' ? 'Leave anytime, free.' : `Cancel: ${cancelSummary}`}</p>
+          {(status === 'waitlisted' || status === 'requested' || cancelSummary) && <p className="mb-3 text-sm text-muted-foreground">{status === 'waitlisted' || status === 'requested' ? CANT_MAKE_IT_COPY.leaveFree : cancelSummary}</p>}
           <Button variant="outline" className="w-full" disabled={cancel.pending} onClick={async () => {
             if (!window.confirm(cancelConfirm ?? `Cancel this booking? ${cancelSummary ?? ''}`)) return
             if (await cancel.run({ bookingId, token })) router.refresh()

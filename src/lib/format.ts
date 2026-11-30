@@ -1204,3 +1204,28 @@ export const ACCOUNT_COPY = {
   savingPassword: 'Changing…',
   passwordChanged: 'Password changed. You’ve been signed out on your other devices.',
 } as const
+
+export const CANT_MAKE_IT_COPY = {
+  open: 'Can’t make it',
+  reschedule: 'Reschedule',
+  cancel: 'Cancel',
+  save: 'Save',
+  back: 'Back',
+  pickTime: 'Pick a new time',
+  noTimes: 'There are no other open times right now.',
+  moveTo: 'Move to {when}?',
+  leaveFree: 'Leave anytime, free.',
+} as const
+
+export const COACH_LESSON_COPY = {
+  moveTitle: 'Move',
+  move: 'Move',
+  editTitle: 'Edit',
+  save: 'Save',
+  back: 'Back',
+  saved: 'Saved',
+  cancelTitle: 'Cancel',
+  cancelDay: 'Cancel day',
+  reason: 'Reason (shared with players)',
+  reasonPlaceholder: 'e.g. Rain',
+} as const
