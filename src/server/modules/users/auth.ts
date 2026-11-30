@@ -1,12 +1,12 @@
 import { createHmac, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from 'crypto'
 import { logger } from '@/lib/logger'
 import { PHONE_NOT_SUPPORTED, formatPhone, toNorthAmericanPhone } from '@/lib/phone'
-import { ERROR_REASONS } from '@/lib/format'
-import { devCodes, devToolsEnabled, secret } from '../../config'
+import { AUTH_COPY, ERROR_REASONS } from '@/lib/format'
+import { devCodes, devToolsEnabled, secret, smsDailyBudget } from '../../config'
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
-import { clearLimit, consume, isLimited } from '../../ratelimit'
+import { bump, clearLimit, consume, isLimited } from '../../ratelimit'
 import { createSession, revokeSession, revokeUserSessions, rotateSession, type AuthSession, type SessionKind } from '../../auth/sessions'
 import { sendSms } from '../notifications/channels'
 import { ensureActor, loadActor, normalizePhone, type Actor, type NextStep } from './accounts'
@@ -17,6 +17,19 @@ const CODE_TTL_MS = 10 * 60_000
 const RESEND_MS = 30_000
 const MAX_ATTEMPTS = 5
 const MAX_WRONG_PASSWORDS = 10
+const MAX_WRONG_PASSWORDS_PER_DAY = 30
+const MAX_WRONG_CODES_PER_DAY = 10
+const MAX_CODES_PER_DAY = 10
+const HOUR = 3600
+const DAY = 86_400
+const COMMON_PASSWORDS = new Set([
+  'password', 'password1', 'password12', 'password123', 'passw0rd', 'p@ssw0rd', '12345678', '123456789', '1234567890', '0123456789',
+  '87654321', '11111111', '00000000', '12341234', '11223344', '12121212', 'qwertyui', 'qwertyuiop', 'qwerty123', 'qwerty12', '1q2w3e4r',
+  '1qaz2wsx', 'asdfghjk', 'asdfasdf', 'zxcvbnm1', 'abcd1234', 'abc12345', 'abcdefgh', 'iloveyou', 'iloveyou1', 'sunshine', 'princess',
+  'football', 'baseball', 'superman', 'trustno1', 'welcome1', 'welcome123', 'letmein1', 'whatever', 'starwars', 'computer', 'michelle',
+  'jennifer', 'charlie1', 'mustang1', 'shadow12', 'master12', 'dragon12', 'monkey12', 'changeme', 'tennis12', 'tennis123', 'tennisball',
+  'vamoverse', 'vamoverse1', 'vamoverse123',
+])
 export const DEV_PHONE_CODE = '000000'
 export const DEV_PASSWORD = 'vamoverse-dev'
 const MIN_PASSWORD = 8
@@ -66,6 +79,20 @@ let noAccountHash: Promise<string> | null = null
 
 function checkPassword(password: string): void {
   if (password.length < MIN_PASSWORD) throw fail.badRequest(ERROR_REASONS.weak_password, { reason: 'weak_password', field: 'password' })
+  if (COMMON_PASSWORDS.has(password.toLowerCase()) || /^(.)\1+$/.test(password)) throw fail.badRequest(AUTH_COPY.commonPassword, { reason: 'weak_password', field: 'password' })
+}
+
+const wrongCodesKey = (phone: string) => `auth-code:wrong:${phone}`
+const codeLocked = () => fail.rateLimited({ reason: 'code_locked' })
+
+async function spendTextBudget(db: Db): Promise<void> {
+  const budget = smsDailyBudget()
+  const used = await bump(db, 'sms-budget:day', DAY)
+  if (used === Math.ceil(budget * 0.8)) logger.error('auth.sms_budget_80', { used, budget })
+  if (used > budget) {
+    if (used === budget + 1) logger.error('auth.sms_budget_reached', { budget })
+    throw fail.unavailable(ERROR_REASONS.auth_unavailable, { reason: 'auth_unavailable' })
+  }
 }
 
 async function accountFor(db: Db, phone: string): Promise<{ id: string; hasPassword: boolean } | null> {
@@ -82,18 +109,22 @@ async function textCode(phone: string, code: string): Promise<void> {
   if (!sent) throw fail.unavailable(ERROR_REASONS.auth_unavailable, { reason: 'auth_unavailable' })
 }
 
-async function limit(db: Db, keys: [string, number][]): Promise<void> {
-  for (const [key, max] of keys) {
-    if (!(await consume(db, key, max, 3600))) throw fail.rateLimited({ reason: 'rate_limited' })
+async function limit(db: Db, keys: [string, number, number?][]): Promise<void> {
+  for (const [key, max, window = HOUR] of keys) {
+    if (!(await consume(db, key, max, window))) throw fail.rateLimited({ reason: 'rate_limited' })
   }
 }
 
 async function issueCode(db: Db, phone: string, purpose: CodePurpose, ip: string | null): Promise<CodeSent> {
   const live = await maybeOne<{ resendAt: Date }>(db, `SELECT resend_at AS "resendAt" FROM auth_codes WHERE phone = $1`, [phone])
   if (live && new Date(live.resendAt).getTime() > Date.now()) throw fail.rateLimited({ reason: 'resend_too_soon', resendAt: live.resendAt })
-  await limit(db, [...(ip ? [[`phone-code:ip:${ip}`, 10] as [string, number]] : []), [`phone-code:number:${phone}`, 5]])
+  if (await isLimited(db, wrongCodesKey(phone), MAX_WRONG_CODES_PER_DAY, DAY)) throw codeLocked()
+  await limit(db, [...(ip ? [[`phone-code:ip:${ip}`, 10] as [string, number]] : []), [`phone-code:number:${phone}`, 5], [`phone-code:day:${phone}`, MAX_CODES_PER_DAY, DAY]])
   const code = devCodes() ? DEV_PHONE_CODE : String(randomInt(1_000_000)).padStart(6, '0')
-  if (!devCodes()) await textCode(phone, code)
+  if (!devCodes()) {
+    await spendTextBudget(db)
+    await textCode(phone, code)
+  }
   const now = Date.now()
   const expiresAt = new Date(now + CODE_TTL_MS)
   const resendAt = new Date(now + RESEND_MS)
@@ -130,6 +161,7 @@ async function finish(db: Db, userId: string, phone: string, purpose: CodePurpos
 export async function verifyCode(db: Db, rawPhone: string, rawCode: string, device: Device = {}): Promise<SignedIn> {
   const phone = requirePhone(rawPhone)
   const code = rawCode.trim()
+  if (await isLimited(db, wrongCodesKey(phone), MAX_WRONG_CODES_PER_DAY, DAY)) throw codeLocked()
   const [claimed] = await db.query<{ purpose: CodePurpose; codeHash: string; attempts: number }>(
     `UPDATE auth_codes SET attempts = attempts + 1 WHERE phone = $1 AND attempts < $2 AND expires_at > now()
      RETURNING purpose, code_hash AS "codeHash", attempts`, [phone, MAX_ATTEMPTS])
@@ -139,12 +171,19 @@ export async function verifyCode(db: Db, rawPhone: string, rawCode: string, devi
     if (row.attempts >= MAX_ATTEMPTS) throw fail.badRequest(ERROR_REASONS.too_many_attempts, { reason: 'too_many_attempts' })
     throw fail.badRequest(ERROR_REASONS.code_expired, { reason: 'code_expired' })
   }
+  const tries = await bump(db, wrongCodesKey(phone), DAY)
+  if (tries > MAX_WRONG_CODES_PER_DAY) throw codeLocked()
   if (!same(claimed.codeHash, codeHash(phone, claimed.purpose, code))) {
+    if (tries >= MAX_WRONG_CODES_PER_DAY) {
+      await db.query(`DELETE FROM auth_codes WHERE phone = $1`, [phone])
+      throw codeLocked()
+    }
     const attemptsLeft = Math.max(0, MAX_ATTEMPTS - claimed.attempts)
     throw fail.badRequest(attemptsLeft ? ERROR_REASONS.code_wrong : ERROR_REASONS.too_many_attempts, { reason: attemptsLeft ? 'code_wrong' : 'too_many_attempts', attemptsLeft, field: 'code' })
   }
   const consumed = await db.query(`DELETE FROM auth_codes WHERE phone = $1 AND attempts = $2 RETURNING phone`, [phone, claimed.attempts])
   if (!consumed.length) throw fail.badRequest(ERROR_REASONS.no_code, { reason: 'no_code' })
+  await clearLimit(db, wrongCodesKey(phone))
   const userId = (await accountFor(db, phone))?.id ?? newId('usr')
   return finish(db, userId, phone, claimed.purpose, device)
 }
@@ -152,17 +191,17 @@ export async function verifyCode(db: Db, rawPhone: string, rawCode: string, devi
 export async function signInWithPassword(db: Db, rawPhone: string, password: string, ip: string | null, device: Device = {}): Promise<SignedIn> {
   const phone = requirePhone(rawPhone)
   const wrongKey = `auth-password:wrong:${phone}`
+  const wrongDayKey = `auth-password:wrong-day:${phone}`
   if (ip) await limit(db, [[`auth-password:ip:${ip}`, 30]])
-  if (await isLimited(db, wrongKey, MAX_WRONG_PASSWORDS, 3600)) throw fail.rateLimited({ reason: 'rate_limited' })
+  const [hour, day] = [await bump(db, wrongKey, HOUR), await bump(db, wrongDayKey, DAY)]
+  if (hour > MAX_WRONG_PASSWORDS || day > MAX_WRONG_PASSWORDS_PER_DAY) throw fail.rateLimited({ reason: 'rate_limited' })
   const row = await maybeOne<{ id: string; hash: string | null }>(db,
     `SELECT id, password_hash AS hash FROM users WHERE phone = $1 AND phone_verified_at IS NOT NULL`, [phone])
   const stored = row?.hash ?? (await (noAccountHash ??= hashPassword(randomBytes(16).toString('hex'))))
   const matches = await passwordMatches(password, stored)
-  if (!row?.hash || !matches) {
-    await consume(db, wrongKey, MAX_WRONG_PASSWORDS, 3600)
-    throw fail.badRequest(ERROR_REASONS.wrong_password, { reason: 'wrong_password' })
-  }
+  if (!row?.hash || !matches) throw fail.badRequest(ERROR_REASONS.wrong_password, { reason: 'wrong_password' })
   await clearLimit(db, wrongKey)
+  await clearLimit(db, wrongDayKey)
   return finish(db, row.id, phone, null, device)
 }
 

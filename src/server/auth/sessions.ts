@@ -8,6 +8,7 @@ export type SessionKind = 'app' | 'web'
 const ACCESS_SECONDS = 60 * 60
 const REFRESH_SECONDS = 90 * 24 * 60 * 60
 export const WEB_SECONDS = 30 * 24 * 60 * 60
+const MAX_AGE = `created_at + interval '90 days'`
 const REUSE_GRACE_SECONDS = 10
 const TOUCH_SECONDS = 60 * 60
 
@@ -51,7 +52,7 @@ export async function sessionForToken(db: Db, token: string): Promise<{ id: stri
   if (!row) return null
   if (row.stale) {
     await db.query(
-      `UPDATE auth_sessions SET last_used_at = now(), access_expires_at = CASE WHEN kind = 'web' THEN $2 ELSE access_expires_at END WHERE id = $1`,
+      `UPDATE auth_sessions SET last_used_at = now(), access_expires_at = CASE WHEN kind = 'web' THEN LEAST($2, ${MAX_AGE}) ELSE access_expires_at END WHERE id = $1`,
       [row.id, secondsFromNow(WEB_SECONDS)])
   }
   return { id: row.id, userId: row.userId }
@@ -74,12 +75,11 @@ export async function rotateSession(refreshToken: string): Promise<{ userId: str
     }
     const token = newSecret()
     const refreshSecret = newSecret()
-    const expiresAt = secondsFromNow(ACCESS_SECONDS)
-    await t.query(
-      `UPDATE auth_sessions SET access_hash = $2, access_expires_at = $3, prev_refresh_hash = refresh_hash, refresh_hash = $4,
-         rotated_at = now(), refresh_expires_at = $5, last_used_at = now() WHERE id = $1`,
-      [parts.id, tokenHash(token), expiresAt, tokenHash(refreshSecret), secondsFromNow(REFRESH_SECONDS)])
-    return { userId: row.userId, session: { token, refreshToken: `${parts.id}.${refreshSecret}`, expiresAt: expiresAt.toISOString() } }
+    const [{ expiresAt }] = await t.query<{ expiresAt: Date }>(
+      `UPDATE auth_sessions SET access_hash = $2, access_expires_at = LEAST($3, ${MAX_AGE}), prev_refresh_hash = refresh_hash, refresh_hash = $4,
+         rotated_at = now(), refresh_expires_at = LEAST($5, ${MAX_AGE}), last_used_at = now() WHERE id = $1 RETURNING access_expires_at AS "expiresAt"`,
+      [parts.id, tokenHash(token), secondsFromNow(ACCESS_SECONDS), tokenHash(refreshSecret), secondsFromNow(REFRESH_SECONDS)])
+    return { userId: row.userId, session: { token, refreshToken: `${parts.id}.${refreshSecret}`, expiresAt: new Date(expiresAt).toISOString() } }
   })
 }
 
