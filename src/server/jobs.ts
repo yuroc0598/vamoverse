@@ -2,7 +2,7 @@ import { logger } from '@/lib/logger'
 import { db, tx } from './db'
 import { expireRegistrationHolds } from './modules/events/registrations'
 import { enqueueEventStartingReminders, enqueueRegistrationReminders } from './modules/events/signups'
-import { chargeDayBefore, completeSessions, expireHolds, remindUnconfirmedInvites } from './modules/bookings/engine'
+import { chargeDayBefore, completeSessions, expireHolds, remindMoved, remindUnconfirmedInvites } from './modules/bookings/engine'
 import { deliverPending } from './modules/notifications/dispatcher'
 import { enqueueReminders } from './modules/notifications/reminders'
 import { runEffects, runPaymentJobs } from './modules/payments/settlement'
@@ -40,6 +40,7 @@ export const JOBS: Record<'frequent' | 'hourly', Job> = {
     certificationReminders: await isolatedStep('hourly', 'certificationReminders', () => enqueueCertificationReminders(db)),
     paymentReminders: await isolatedStep('hourly', 'paymentReminders', () => enqueuePaymentReminders(db)),
     inviteReminders: await isolatedStep('hourly', 'inviteReminders', () => remindUnconfirmedInvites(db)),
+    moveReminders: await isolatedStep('hourly', 'moveReminders', () => remindMoved(db)),
     eventPaymentReminders: await isolatedStep('hourly', 'eventPaymentReminders', () => enqueueRegistrationReminders(db)),
     eventStarting: await isolatedStep('hourly', 'eventStarting', () => enqueueEventStartingReminders(db)),
   }),

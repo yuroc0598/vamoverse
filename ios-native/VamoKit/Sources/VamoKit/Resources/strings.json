@@ -315,6 +315,7 @@
       "newPasswordLabel": "Password",
       "passwordRule": "At least 8 characters.",
       "commonPassword": "That password is too easy to guess. Pick another one.",
+      "currentPasswordNeeded": "Enter your current password.",
       "savePassword": "Save password",
       "passwordChanged": "Password changed",
       "signInAgain": "Sign in again",

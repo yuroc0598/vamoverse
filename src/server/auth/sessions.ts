@@ -26,22 +26,22 @@ function splitRefresh(refreshToken: string): { id: string; secret: string } | nu
   return dot > 0 ? { id: refreshToken.slice(0, dot), secret: refreshToken.slice(dot + 1) } : null
 }
 
-export async function createSession(db: Db, userId: string, kind: SessionKind, opts: { ttlSeconds?: number; userAgent?: string | null } = {}): Promise<AuthSession> {
+export async function createSession(db: Db, userId: string, kind: SessionKind, opts: { ttlSeconds?: number; userAgent?: string | null; passwordResetUntil?: Date } = {}): Promise<AuthSession> {
   const id = newId('aus')
   const token = newSecret()
   const userAgent = opts.userAgent?.slice(0, 300) ?? null
   if (kind === 'web') {
     const expiresAt = secondsFromNow(opts.ttlSeconds ?? WEB_SECONDS)
-    await db.query(`INSERT INTO auth_sessions (id, user_id, kind, access_hash, access_expires_at, user_agent) VALUES ($1, $2, 'web', $3, $4, $5)`,
-      [id, userId, tokenHash(token), expiresAt, userAgent])
+    await db.query(`INSERT INTO auth_sessions (id, user_id, kind, access_hash, access_expires_at, user_agent, password_reset_until) VALUES ($1, $2, 'web', $3, $4, $5, $6)`,
+      [id, userId, tokenHash(token), expiresAt, userAgent, opts.passwordResetUntil ?? null])
     return { token, refreshToken: '', expiresAt: expiresAt.toISOString() }
   }
   const refreshSecret = newSecret()
   const expiresAt = secondsFromNow(opts.ttlSeconds ?? ACCESS_SECONDS)
   await db.query(
-    `INSERT INTO auth_sessions (id, user_id, kind, access_hash, access_expires_at, refresh_hash, refresh_expires_at, user_agent)
-     VALUES ($1, $2, 'app', $3, $4, $5, $6, $7)`,
-    [id, userId, tokenHash(token), expiresAt, tokenHash(refreshSecret), secondsFromNow(REFRESH_SECONDS), userAgent])
+    `INSERT INTO auth_sessions (id, user_id, kind, access_hash, access_expires_at, refresh_hash, refresh_expires_at, user_agent, password_reset_until)
+     VALUES ($1, $2, 'app', $3, $4, $5, $6, $7, $8)`,
+    [id, userId, tokenHash(token), expiresAt, tokenHash(refreshSecret), secondsFromNow(REFRESH_SECONDS), userAgent, opts.passwordResetUntil ?? null])
   return { token, refreshToken: `${id}.${refreshSecret}`, expiresAt: expiresAt.toISOString() }
 }
 
@@ -81,6 +81,13 @@ export async function rotateSession(refreshToken: string): Promise<{ userId: str
       [parts.id, tokenHash(token), secondsFromNow(ACCESS_SECONDS), tokenHash(refreshSecret), secondsFromNow(REFRESH_SECONDS)])
     return { userId: row.userId, session: { token, refreshToken: `${parts.id}.${refreshSecret}`, expiresAt: new Date(expiresAt).toISOString() } }
   })
+}
+
+export async function takePasswordReset(db: Db, token: string | null): Promise<boolean> {
+  if (!token) return false
+  const rows = await db.query(
+    `UPDATE auth_sessions SET password_reset_until = NULL WHERE access_hash = $1 AND password_reset_until > now() AND revoked_at IS NULL RETURNING id`, [tokenHash(token)])
+  return rows.length > 0
 }
 
 export async function revokeSession(db: Db, token: string): Promise<void> {

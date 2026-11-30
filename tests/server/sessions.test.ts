@@ -143,9 +143,32 @@ describe('signing out and revoking', () => {
     const maya = await withPassword()
     const here = await createSession(db, maya.userId, 'app')
     const there = await createSession(db, maya.userId, 'app')
-    await setPassword(db, maya, 'brandnew1', here.token)
+    await setPassword(db, maya, 'brandnew1', here.token, 'longenough')
     expect(await alive(here.token)).toBe(true)
     expect(await alive(there.token)).toBe(false)
+  })
+
+  it('changing a password you already have needs the current one; a wrong one counts like a wrong sign-in', async () => {
+    const maya = await withPassword()
+    const here = await createSession(db, maya.userId, 'app')
+    const run = runAs(maya, { token: here.token })
+    await expect(run('account.setPassword', { password: 'brandnew1' })).rejects.toMatchObject({ details: { reason: 'current_password_required', field: 'currentPassword' }, message: 'Enter your current password.' })
+    await expect(run('account.setPassword', { password: 'brandnew1', currentPassword: 'wrongwrong' })).rejects.toMatchObject({ details: { reason: 'wrong_password', field: 'currentPassword' } })
+    expect(await db.query(`SELECT count FROM rate_limits WHERE key = $1`, [`auth-password:wrong:${maya.phone}`])).toEqual([{ count: 1 }])
+    expect(await run('account.setPassword', { password: 'brandnew1', currentPassword: 'longenough' })).toEqual({ next: 'done' })
+    await expect(anon('auth.signIn', { phone: maya.phone!, password: 'brandnew1' })).resolves.toMatchObject({ next: 'done' })
+  })
+
+  it('right after a reset code, a new password needs no current one, once', async () => {
+    const maya = await withPassword()
+    await anon('auth.sendCode', { phone: maya.phone!, purpose: 'resetPassword' })
+    const reset = await anon('auth.verifyCode', { phone: maya.phone!, code: DEV_PHONE_CODE })
+    const run = runAs((await loadActor(db, maya.userId))!, { token: reset.session.token })
+    expect(await run('account.setPassword', { password: 'brandnew1' })).toEqual({ next: 'done' })
+    await expect(run('account.setPassword', { password: 'brandnew2' })).rejects.toMatchObject({ details: { reason: 'current_password_required' } })
+    const other = await createSession(db, maya.userId, 'app')
+    await db.query(`UPDATE auth_sessions SET password_reset_until = now() - interval '1 second' WHERE access_hash = encode(sha256(convert_to($1, 'UTF8')), 'hex')`, [other.token])
+    await expect(runAs(maya, { token: other.token })('account.setPassword', { password: 'brandnew3' })).rejects.toMatchObject({ details: { reason: 'current_password_required' } })
   })
 
   it('deleting the account signs out everywhere', async () => {

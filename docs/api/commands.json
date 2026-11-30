@@ -149,7 +149,7 @@
       "name": "account.setPassword",
       "access": "user",
       "mutates": true,
-      "summary": "Set or change your password (at least 8 characters). Returns the next step.",
+      "summary": "Set or change your password (at least 8 characters). Changing a password you already have needs currentPassword, except right after a reset code. This device stays signed in; others are signed out. Returns the next step.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -157,6 +157,17 @@
           "password": {
             "type": "string",
             "maxLength": 200
+          },
+          "currentPassword": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -954,6 +965,102 @@
       }
     },
     {
+      "name": "bookings.move",
+      "access": "user",
+      "mutates": true,
+      "summary": "Move a booked lesson to another open time from bookings.moveTargets, in one step: the new spot is taken and the old one freed. Money paid stays with the booking, and the coach is told.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "bookingId",
+          "sessionId"
+        ]
+      }
+    },
+    {
+      "name": "bookings.moveAnswer",
+      "access": "user",
+      "mutates": true,
+      "summary": "Answer “OK” to a coach moving your lesson. Saying nothing also counts as OK; to drop out instead, cancel (free when the coach moved it).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string",
+            "const": "ok"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "bookingId",
+          "answer"
+        ]
+      }
+    },
+    {
+      "name": "bookings.moveTargets",
+      "access": "user",
+      "mutates": false,
+      "summary": "“Pick another time” for a booked lesson: this coach’s other open times for the same kind of lesson at the same price, if it’s still before the free-cancel deadline. Otherwise a reason and “Ask the coach for a time”.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "bookingId"
+        ]
+      }
+    },
+    {
       "name": "bookings.notReceived",
       "access": "provider",
       "mutates": true,
@@ -1225,6 +1332,24 @@
           "name",
           "yearEarned"
         ]
+      }
+    },
+    {
+      "name": "checkout.letGo",
+      "access": "user",
+      "mutates": true,
+      "summary": "You started paying by card but stopped: let the held spot go now instead of waiting for the hold to run out. Frees every spot held in the same checkout.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          },
+          "registrationId": {
+            "type": "string"
+          }
+        }
       }
     },
     {
@@ -1619,6 +1744,57 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {}
+      }
+    },
+    {
+      "name": "day.cancel",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Cancel everything you have on a day (rain): every lesson and every camp day you organize, all at once. Everyone is told, card payers are refunded, and the rest of a camp goes on.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "date"
+        ]
+      }
+    },
+    {
+      "name": "day.cancelPreview",
+      "access": "provider",
+      "mutates": false,
+      "summary": "Before cancelling a whole day (rain): how many lessons and camp days, who will be told, who gets a card refund, and who you refund yourself by Venmo, Zelle or cash.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        },
+        "required": [
+          "date"
+        ]
       }
     },
     {
@@ -5217,6 +5393,534 @@
       }
     },
     {
+      "name": "offerings.move",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Change the days or time of a lesson series that has bookings. Booked lessons move to the new days; everyone booked is told and can cancel free until each lesson starts. No answer means they’re coming.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "offeringId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "discipline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "singles",
+                  "doubles",
+                  "mens_doubles",
+                  "womens_doubles",
+                  "mixed_doubles"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "adults",
+              "juniors",
+              "all"
+            ]
+          },
+          "capacity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 40
+          },
+          "priceCents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "methods": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "card",
+                "venmo",
+                "zelle",
+                "cash"
+              ]
+            }
+          },
+          "cardTiming": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "at_booking",
+                  "after_session"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "acceptsCredits": {
+            "type": "boolean"
+          },
+          "levelSystem": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "utr",
+                  "ntrp",
+                  "wtn"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "levelMin": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "levelMax": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "levelTiers": {
+            "anyOf": [
+              {
+                "maxItems": 8,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "red_ball",
+                    "orange_ball",
+                    "green_ball",
+                    "new",
+                    "beginner",
+                    "advanced_beginner",
+                    "intermediate",
+                    "advanced"
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "clients",
+              "invite"
+            ]
+          },
+          "courtId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "locationName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "locationNote": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "startTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 480
+          },
+          "slotsPerDay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "repeatWeekdays": {
+            "anyOf": [
+              {
+                "maxItems": 7,
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 6
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repeatEveryWeeks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "endDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allowOverlap": {
+            "default": false,
+            "type": "boolean"
+          },
+          "removeEmpty": {
+            "default": false,
+            "type": "boolean"
+          },
+          "skipEventDays": {
+            "default": false,
+            "type": "boolean"
+          },
+          "holidays": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "skip",
+                  "keep"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "offeringId"
+        ]
+      }
+    },
+    {
+      "name": "offerings.movePreview",
+      "access": "provider",
+      "mutates": false,
+      "summary": "Before changing the days or time of a lesson series that has bookings (e.g. Tue/Thu → Wed/Fri): who will be told, who paid by card, and any date that can’t move.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "offeringId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "discipline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "singles",
+                  "doubles",
+                  "mens_doubles",
+                  "womens_doubles",
+                  "mixed_doubles"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "audience": {
+            "type": "string",
+            "enum": [
+              "adults",
+              "juniors",
+              "all"
+            ]
+          },
+          "capacity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 40
+          },
+          "priceCents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "methods": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "card",
+                "venmo",
+                "zelle",
+                "cash"
+              ]
+            }
+          },
+          "cardTiming": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "at_booking",
+                  "after_session"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "acceptsCredits": {
+            "type": "boolean"
+          },
+          "levelSystem": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "utr",
+                  "ntrp",
+                  "wtn"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "levelMin": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "levelMax": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "levelTiers": {
+            "anyOf": [
+              {
+                "maxItems": 8,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "red_ball",
+                    "orange_ball",
+                    "green_ball",
+                    "new",
+                    "beginner",
+                    "advanced_beginner",
+                    "intermediate",
+                    "advanced"
+                  ]
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "clients",
+              "invite"
+            ]
+          },
+          "courtId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "locationName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "locationNote": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "startTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 480
+          },
+          "slotsPerDay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "repeatWeekdays": {
+            "anyOf": [
+              {
+                "maxItems": 7,
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 6
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repeatEveryWeeks": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "endDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allowOverlap": {
+            "default": false,
+            "type": "boolean"
+          },
+          "removeEmpty": {
+            "default": false,
+            "type": "boolean"
+          },
+          "skipEventDays": {
+            "default": false,
+            "type": "boolean"
+          },
+          "holidays": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "skip",
+                  "keep"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "offeringId"
+        ]
+      }
+    },
+    {
       "name": "offerings.removeEmptyDates",
       "access": "provider",
       "mutates": true,
@@ -6721,6 +7425,168 @@
             "maximum": 365
           }
         }
+      }
+    },
+    {
+      "name": "sessions.move",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Move one lesson to a new date, time or length. Everyone booked is told and can cancel free until it starts; no answer means they’re coming.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "startTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 480
+          },
+          "capacity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 40
+          },
+          "priceCents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "courtStatus": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "walk_up",
+              "booked",
+              "needs_booking"
+            ]
+          },
+          "courtConfirmation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allowOverlap": {
+            "default": false,
+            "type": "boolean"
+          },
+          "removeEmpty": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sessionId"
+        ]
+      }
+    },
+    {
+      "name": "sessions.movePreview",
+      "access": "provider",
+      "mutates": false,
+      "summary": "Before moving one lesson to a new date, time or length: who is booked and will be told, and who paid by card (they get a full refund only if they cancel).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "startTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 480
+          },
+          "capacity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 40
+          },
+          "priceCents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "courtStatus": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "walk_up",
+              "booked",
+              "needs_booking"
+            ]
+          },
+          "courtConfirmation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allowOverlap": {
+            "default": false,
+            "type": "boolean"
+          },
+          "removeEmpty": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sessionId"
+        ]
       }
     },
     {

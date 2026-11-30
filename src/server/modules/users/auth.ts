@@ -7,7 +7,7 @@ import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { bump, clearLimit, consume, isLimited } from '../../ratelimit'
-import { createSession, revokeSession, revokeUserSessions, rotateSession, type AuthSession, type SessionKind } from '../../auth/sessions'
+import { createSession, revokeSession, revokeUserSessions, rotateSession, takePasswordReset, type AuthSession, type SessionKind } from '../../auth/sessions'
 import { sendSms } from '../notifications/channels'
 import { ensureActor, loadActor, normalizePhone, type Actor, type NextStep } from './accounts'
 
@@ -22,6 +22,7 @@ const MAX_WRONG_CODES_PER_DAY = 10
 const MAX_CODES_PER_DAY = 10
 const HOUR = 3600
 const DAY = 86_400
+const RESET_WINDOW_MS = 15 * 60_000
 const COMMON_PASSWORDS = new Set([
   'password', 'password1', 'password12', 'password123', 'passw0rd', 'p@ssw0rd', '12345678', '123456789', '1234567890', '0123456789',
   '87654321', '11111111', '00000000', '12341234', '11223344', '12121212', 'qwertyui', 'qwertyuiop', 'qwerty123', 'qwerty12', '1q2w3e4r',
@@ -153,7 +154,8 @@ async function finish(db: Db, userId: string, phone: string, purpose: CodePurpos
   const actor = await ensureActor(db, { id: userId, phone, phoneConfirmed: true })
   const fresh = (await loadActor(db, actor.userId))!
   const next: NextStep = purpose === 'resetPassword' || purpose === 'signUp' ? 'setPassword' : fresh.next
-  const session = await createSession(db, fresh.userId, device.client ?? 'app', { userAgent: device.userAgent })
+  const passwordResetUntil = purpose === 'resetPassword' ? new Date(Date.now() + RESET_WINDOW_MS) : undefined
+  const session = await createSession(db, fresh.userId, device.client ?? 'app', { userAgent: device.userAgent, passwordResetUntil })
   if (purpose === 'resetPassword') await revokeUserSessions(db, fresh.userId, session.token)
   return { session, next, actor: fresh }
 }
@@ -188,25 +190,34 @@ export async function verifyCode(db: Db, rawPhone: string, rawCode: string, devi
   return finish(db, userId, phone, claimed.purpose, device)
 }
 
-export async function signInWithPassword(db: Db, rawPhone: string, password: string, ip: string | null, device: Device = {}): Promise<SignedIn> {
-  const phone = requirePhone(rawPhone)
-  const wrongKey = `auth-password:wrong:${phone}`
-  const wrongDayKey = `auth-password:wrong-day:${phone}`
-  if (ip) await limit(db, [[`auth-password:ip:${ip}`, 30]])
+async function tryPassword(db: Db, key: string, password: string, stored: string | null): Promise<boolean> {
+  const wrongKey = `auth-password:wrong:${key}`
+  const wrongDayKey = `auth-password:wrong-day:${key}`
   const [hour, day] = [await bump(db, wrongKey, HOUR), await bump(db, wrongDayKey, DAY)]
   if (hour > MAX_WRONG_PASSWORDS || day > MAX_WRONG_PASSWORDS_PER_DAY) throw fail.rateLimited({ reason: 'rate_limited' })
-  const row = await maybeOne<{ id: string; hash: string | null }>(db,
-    `SELECT id, password_hash AS hash FROM users WHERE phone = $1 AND phone_verified_at IS NOT NULL`, [phone])
-  const stored = row?.hash ?? (await (noAccountHash ??= hashPassword(randomBytes(16).toString('hex'))))
-  const matches = await passwordMatches(password, stored)
-  if (!row?.hash || !matches) throw fail.badRequest(ERROR_REASONS.wrong_password, { reason: 'wrong_password' })
+  const matches = await passwordMatches(password, stored ?? (await (noAccountHash ??= hashPassword(randomBytes(16).toString('hex')))))
+  if (!stored || !matches) return false
   await clearLimit(db, wrongKey)
   await clearLimit(db, wrongDayKey)
-  return finish(db, row.id, phone, null, device)
+  return true
 }
 
-export async function setPassword(db: Db, actor: Actor, password: string, keepToken: string | null = null): Promise<{ next: NextStep; actor: Actor }> {
+export async function signInWithPassword(db: Db, rawPhone: string, password: string, ip: string | null, device: Device = {}): Promise<SignedIn> {
+  const phone = requirePhone(rawPhone)
+  if (ip) await limit(db, [[`auth-password:ip:${ip}`, 30]])
+  const row = await maybeOne<{ id: string; hash: string | null }>(db,
+    `SELECT id, password_hash AS hash FROM users WHERE phone = $1 AND phone_verified_at IS NOT NULL`, [phone])
+  if (!(await tryPassword(db, phone, password, row?.hash ?? null))) throw fail.badRequest(ERROR_REASONS.wrong_password, { reason: 'wrong_password' })
+  return finish(db, row!.id, phone, null, device)
+}
+
+export async function setPassword(db: Db, actor: Actor, password: string, keepToken: string | null = null, currentPassword?: string | null): Promise<{ next: NextStep; actor: Actor }> {
   checkPassword(password)
+  const row = await maybeOne<{ hash: string | null; phone: string | null }>(db, `SELECT password_hash AS hash, phone FROM users WHERE id = $1`, [actor.userId])
+  if (row?.hash && actor.next === 'done' && !(await takePasswordReset(db, keepToken))) {
+    if (!currentPassword) throw fail.badRequest(AUTH_COPY.currentPasswordNeeded, { reason: 'current_password_required', field: 'currentPassword' })
+    if (!(await tryPassword(db, row.phone ?? actor.userId, currentPassword, row.hash))) throw fail.badRequest(ERROR_REASONS.wrong_password, { reason: 'wrong_password', field: 'currentPassword' })
+  }
   await db.query(`UPDATE users SET password_hash = $2, password_set_at = now(), updated_at = now() WHERE id = $1`, [actor.userId, await hashPassword(password)])
   await revokeUserSessions(db, actor.userId, keepToken)
   const fresh = (await loadActor(db, actor.userId))!
