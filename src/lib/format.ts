@@ -1146,4 +1146,11 @@ export const ACCOUNT_COPY = {
   emailLabel: 'Email (optional)',
   emailHint: 'Only for receipts and updates. You still sign in with your phone.',
   addEmailForEmails: 'Add an email above to get updates by email too.',
+  passwordTitle: 'Change password',
+  currentPassword: 'Current password',
+  newPassword: 'New password',
+  newPasswordHint: 'At least 8 characters.',
+  savePassword: 'Change password',
+  savingPassword: 'Changing…',
+  passwordChanged: 'Password changed. You’ve been signed out on your other devices.',
 } as const

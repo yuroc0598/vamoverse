@@ -3,7 +3,7 @@ import { PlayerProfileForm } from '@/components/player-profile-form'
 import { ACCOUNT_COPY } from '@/lib/format'
 import { requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
-import { AccountForm, DeleteAccount, NotificationsForm } from './account-form'
+import { AccountForm, ChangePasswordForm, DeleteAccount, NotificationsForm } from './account-form'
 import { formatPhone } from '@/lib/phone'
 
 export default async function AccountSettingsPage() {
@@ -15,6 +15,9 @@ export default async function AccountSettingsPage() {
     <>
       <Section id="account" className="scroll-mt-20" title={ACCOUNT_COPY.accountTitle} description={formatPhone(actor.phone) ?? undefined}>
         <AccountForm displayName={actor.displayName} email={account.email ?? ''} />
+      </Section>
+      <Section id="password" className="scroll-mt-20" title={ACCOUNT_COPY.passwordTitle}>
+        <ChangePasswordForm />
       </Section>
       <Section id="notifications" className="scroll-mt-20" title={ACCOUNT_COPY.notificationsTitle}>
         <NotificationsForm hasEmail={Boolean(account.email)} notifyEmail={account.notifyEmail} notifySms={account.notifySms} notifyPush={account.notifyPush} hasPhone={Boolean(actor.phone)} />
