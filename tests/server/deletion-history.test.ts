@@ -42,7 +42,7 @@ describe('deleting a coach', () => {
     const { coach, maya, sessionId, bookingId } = await bookPayAfterPrivate()
     await startSession(sessionId)
     await as(coach)('bookings.attendance', { bookingId, outcome: 'attended' })
-    await expect(as(maya)('account.delete', { confirm: 'DELETE' })).rejects.toThrow('Settle what you owe')
+    await expect(as(maya)('account.delete', { confirm: 'DELETE' })).rejects.toThrow('Pay what’s left first')
 
     await as(coach)('account.delete', { confirm: 'DELETE' })
     expect(await db.query(`SELECT b.payment_status, p.status FROM bookings b JOIN payments p ON p.booking_id = b.id AND p.mode = 'off_session' WHERE b.id = $1`, [bookingId]))

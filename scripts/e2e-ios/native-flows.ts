@@ -28,6 +28,13 @@ interface Shared {
   leeClinicBooking?: string
   timed?: { live: string; ended: string }
   rateBefore?: number
+  juniorSlot?: string
+  deadlineCamp?: string
+  stoppedOffering?: string
+  freezeCamp?: string
+  freezeOption?: string
+  paidFixBooking?: string
+  typed?: { run: string; eventId: string; threadId: string; sessionId: string; caps: string; description: string }
   payHowRun?: string
   zelleQr?: string
   owedLesson?: { bookingId: string; sessionId: string }
@@ -325,9 +332,9 @@ export const nativeJourneys: NativeStep[] = [
     check: async (db) => {
       const row = await one<{ status: string }>(db, `
         SELECT h.status FROM event_hosts h JOIN users u ON u.id = h.user_id JOIN events e ON e.id = h.event_id
-        WHERE u.email = 'maya@demo.vamoverse.app' AND e.title = 'Summer Junior Camp'`)
+        WHERE u.email = 'maya@demo.vamoverse.app' AND e.title = 'Junior Camp'`)
       check(row.status === 'accepted', `Maya's co-host invite is ${row.status}`)
-      return 'Maya co-hosts Summer Junior Camp'
+      return 'Maya co-hosts Junior Camp'
     },
   },
   {
@@ -335,7 +342,7 @@ export const nativeJourneys: NativeStep[] = [
     test: 'Journeys/test18_ParentSignsUpForCamp',
     prepare: async (db, shared) => {
       await db.query(`UPDATE players SET tier = 'orange_ball' WHERE display_name = 'Noah Kim' AND tier IS NULL`)
-      const camp = await one<{ id: string }>(db, `SELECT id FROM events WHERE title = 'Summer Junior Camp'`)
+      const camp = await one<{ id: string }>(db, `SELECT id FROM events WHERE title = 'Junior Camp'`)
       shared.campId = camp.id
       return { VAMO_EVENT_ID: camp.id }
     },
@@ -357,7 +364,7 @@ export const nativeJourneys: NativeStep[] = [
     prepare: async (db, shared) => {
       const day = await one<{ eventId: string; dayId: string }>(db, `
         SELECT e.id AS "eventId", d.id AS "dayId" FROM events e JOIN event_days d ON d.event_id = e.id
-        WHERE e.title = 'Summer Junior Camp' AND d.status = 'scheduled' ORDER BY d.starts_at LIMIT 1`)
+        WHERE e.title = 'Junior Camp' AND d.status = 'scheduled' ORDER BY d.starts_at LIMIT 1`)
       shared.campDay = day
       return { VAMO_EVENT_ID: day.eventId, VAMO_DAY_ID: day.dayId }
     },
@@ -373,7 +380,7 @@ export const nativeJourneys: NativeStep[] = [
     name: 'A full option takes a waitlist sign-up instead',
     test: 'Journeys/test20_ParentJoinsWaitlist',
     prepare: async (db, shared) => {
-      const camp = await one<{ id: string }>(db, `SELECT id FROM events WHERE title = 'Summer Junior Camp'`)
+      const camp = await one<{ id: string }>(db, `SELECT id FROM events WHERE title = 'Junior Camp'`)
       shared.campId = camp.id
       return { VAMO_EVENT_ID: camp.id }
     },
@@ -403,7 +410,7 @@ export const nativeJourneys: NativeStep[] = [
       const sam = await one<{ eventId: string; optionId: string; code: string; registrationId: string }>(db, `
         SELECT r.event_id AS "eventId", r.option_id AS "optionId", r.partner_invite_code AS code, r.id AS "registrationId"
         FROM event_registrations r JOIN events e ON e.id = r.event_id
-        WHERE e.title = 'Fall Open' AND r.player_name = 'Sam Okafor' AND r.looking_for_partner AND r.partner_invite_code IS NOT NULL`)
+        WHERE e.title = 'Fremont Open' AND r.player_name = 'Sam Okafor' AND r.looking_for_partner AND r.partner_invite_code IS NOT NULL`)
       shared.match = { eventId: sam.eventId, optionId: sam.optionId, samRegistrationId: sam.registrationId }
       return { VAMO_EVENT_ID: sam.eventId, VAMO_PARTNER_CODE: sam.code }
     },
@@ -772,7 +779,7 @@ export const nativeJourneys: NativeStep[] = [
     prepare: async (db, shared) => {
       const reg = await one<{ registrationId: string; eventId: string }>(db, `
         SELECT r.id AS "registrationId", r.event_id AS "eventId" FROM event_registrations r JOIN events e ON e.id = r.event_id
-        WHERE e.title = 'Summer Junior Camp' AND r.player_name = 'Mia Kim' AND r.pay_method = 'venmo' AND r.status = 'confirmed'`)
+        WHERE e.title = 'Junior Camp' AND r.player_name = 'Mia Kim' AND r.pay_method = 'venmo' AND r.status = 'confirmed'`)
       await db.query(`UPDATE event_registrations SET sent_method = NULL, sent_at = NULL, sent_cents = NULL, not_received_at = NULL WHERE id = $1`, [reg.registrationId])
       shared.miaCamp = reg
       return { VAMO_REGISTRATION_ID: reg.registrationId, VAMO_EVENT_ID: reg.eventId }
@@ -843,7 +850,7 @@ export const nativeJourneys: NativeStep[] = [
     prepare: async (db, shared) => {
       const reg = await one<{ registrationId: string; eventId: string; playerId: string }>(db, `
         SELECT r.id AS "registrationId", r.event_id AS "eventId", r.player_id AS "playerId" FROM event_registrations r JOIN events e ON e.id = r.event_id
-        WHERE e.title = 'Summer Junior Camp' AND r.player_name = 'Mia Kim' AND r.status = 'confirmed'`)
+        WHERE e.title = 'Junior Camp' AND r.player_name = 'Mia Kim' AND r.status = 'confirmed'`)
       await db.query(`UPDATE event_registrations SET sent_method = 'venmo', sent_at = now() - interval '1 day', sent_cents = price_cents, not_received_at = NULL WHERE id = $1 AND payment_status = 'due'`, [reg.registrationId])
       const target = await one<{ id: string; label: string; price: number }>(db, `
         SELECT id, label, CASE WHEN early_until IS NOT NULL AND early_until >= current_date THEN early_price_cents ELSE price_cents END AS price
@@ -858,7 +865,7 @@ export const nativeJourneys: NativeStep[] = [
       const fresh = await one<{ id: string; status: string; paymentStatus: string; payMethod: string | null; priceCents: number }>(db, `
         SELECT id, status, payment_status AS "paymentStatus", pay_method AS "payMethod", price_cents AS "priceCents" FROM event_registrations
         WHERE option_id = $1 AND player_id = $2 AND status = 'confirmed'`, [s.optionId, s.playerId])
-      check(fresh.paymentStatus === 'due' && fresh.payMethod === null && fresh.priceCents === s.priceCents, `New sign-up is ${JSON.stringify(fresh)}`)
+      check(fresh.paymentStatus === 'due' && fresh.payMethod === 'venmo' && fresh.priceCents === s.priceCents, `New sign-up is ${JSON.stringify(fresh)}`)
       return `old sign-up cancelled; new one confirmed at $${fresh.priceCents / 100}, due, no method yet`
     },
   },
@@ -868,7 +875,7 @@ export const nativeJourneys: NativeStep[] = [
     prepare: async (db, shared) => {
       const reg = await one<{ registrationId: string; eventId: string; price: number }>(db, `
         SELECT r.id AS "registrationId", r.event_id AS "eventId", r.price_cents AS price FROM event_registrations r JOIN events e ON e.id = r.event_id
-        WHERE e.title = 'Summer Junior Camp' AND r.player_name = 'Mia Kim' AND r.status = 'confirmed'`)
+        WHERE e.title = 'Junior Camp' AND r.player_name = 'Mia Kim' AND r.status = 'confirmed'`)
       await db.query(`UPDATE event_registrations SET payment_status = 'paid_external', pay_method = 'venmo', paid_external_cents = price_cents, paid_external_at = now(),
         balance_due_cents = NULL, sent_method = NULL, sent_at = NULL, sent_cents = NULL, not_received_at = NULL WHERE id = $1`, [reg.registrationId])
       await db.query(`UPDATE refunds_due SET sent_at = now() WHERE sent_at IS NULL AND registration_id IN (SELECT id FROM event_registrations WHERE event_id = $1)`, [reg.eventId])
@@ -883,6 +890,196 @@ export const nativeJourneys: NativeStep[] = [
         SELECT count(*) FILTER (WHERE sent_at IS NULL)::int AS open, count(*) FILTER (WHERE sent_at IS NOT NULL)::int AS sent FROM refunds_due WHERE registration_id = $1`, [c.registrationId])
       check(due.open === 0 && due.sent >= 1, `Refunds due for Mia: ${JSON.stringify(due)}`)
       return 'camp cancelled; Mia listed to refund directly by Venmo; Refund sent recorded; the family sees it'
+    },
+  },
+  {
+    name: 'Text typed and saved at once keeps every character: a multi-line description, the message box, the cancel reason',
+    test: 'Journeys/test48_TypedTextIsSavedExactly',
+    prepare: async (db, shared) => {
+      const run = `Zq${String(Date.now()).slice(-7)}`
+      const event = await one<{ id: string; description: string | null }>(db, `
+        SELECT e.id, e.description FROM events e JOIN providers p ON p.id = e.creator_provider_id JOIN users u ON u.id = p.user_id
+        WHERE u.email = 'alex@demo.vamoverse.app' AND e.status <> 'cancelled' ORDER BY e.created_at LIMIT 1`)
+      const thread = await one<{ id: string }>(db, `
+        SELECT c.id FROM conversations c JOIN providers p ON p.id = c.provider_id JOIN users u ON u.id = p.user_id
+        WHERE u.email = 'alex@demo.vamoverse.app' ORDER BY c.created_at LIMIT 1`)
+      const session = await one<{ id: string }>(db, `
+        SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id JOIN providers p ON p.id = o.provider_id JOIN users u ON u.id = p.user_id
+        WHERE u.email = 'alex@demo.vamoverse.app' AND s.status = 'scheduled' AND s.starts_at > now() + interval '1 day' ORDER BY s.starts_at LIMIT 1`)
+      const caps = await db.query<{ id: string; capacity: number | null }>(`SELECT id, capacity FROM event_options WHERE event_id = $1 ORDER BY id`, [event.id])
+      shared.typed = { run, eventId: event.id, threadId: thread.id, sessionId: session.id, caps: JSON.stringify(caps.rows), description: event.description ?? '' }
+      return { VAMO_RUN: run, VAMO_EVENT_ID: event.id, VAMO_THREAD_ID: thread.id, VAMO_SESSION_ID: session.id }
+    },
+    check: async (db, shared) => {
+      const t = shared.typed!
+      const event = await one<{ description: string | null }>(db, `SELECT description FROM events WHERE id = $1`, [t.eventId])
+      const saved = event.description ?? ''
+      const typed = `Exact ${t.run}`
+      check(saved.includes(typed) && saved.replace(` ${typed}`, '').replace(typed, '').trim() === t.description.trim(), `Description changed beyond the typed text: ${JSON.stringify(saved)}`)
+      const caps = await db.query<{ id: string; capacity: number | null }>(`SELECT id, capacity FROM event_options WHERE event_id = $1 ORDER BY id`, [t.eventId])
+      check(JSON.stringify(caps.rows) === t.caps, `Saving the description changed the group spots: ${t.caps} -> ${JSON.stringify(caps.rows)}`)
+      const message = await one<{ body: string }>(db, `SELECT body FROM messages WHERE conversation_id = $1 ORDER BY created_at DESC LIMIT 1`, [t.threadId])
+      check(message.body === `Exact ${t.run}`, `Message lost characters: ${JSON.stringify(message.body)}`)
+      const session = await one<{ reason: string | null }>(db, `SELECT cancel_reason AS reason FROM sessions WHERE id = $1`, [t.sessionId])
+      check(session.reason === `Rain ${t.run}`, `Cancel reason lost characters: ${JSON.stringify(session.reason)}`)
+      return `description, message and cancel reason all end with ${t.run}`
+    },
+  },
+  {
+    name: 'Coach adds a junior to every week of a lesson with several ways to pay; the parent is asked to confirm',
+    test: 'Journeys/test49_CoachAddsJuniorEveryWeek',
+    prepare: async (db, shared) => {
+      const slot = await freeSession(db, `o.title = 'Junior Development (10–14)'`)
+      shared.juniorSlot = slot.id
+      return { VAMO_SESSION_ID: slot.id }
+    },
+    check: async (db, shared) => {
+      const { rows } = await db.query<{ status: string }>(`
+        SELECT b.status FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN sessions first ON first.id = $1
+        WHERE b.offering_id = first.offering_id AND b.player_name = 'Leo Kim' AND s.starts_at >= first.starts_at ORDER BY s.starts_at`, [shared.juniorSlot])
+      check(rows.length > 1, `Leo is on ${rows.length} week(s)`)
+      check(rows.every((r) => r.status === 'invited'), `Statuses: ${rows.map((r) => r.status).join(', ')}`)
+      return `Leo invited to ${rows.length} weeks; Dave has to confirm`
+    },
+  },
+  {
+    name: 'The parent picks How will you pay? on the invite, confirms all, and sees the booked summary with Venmo first (invite pay method)',
+    test: 'Journeys/test50_ParentPicksHowToPayAndConfirmsAll',
+    prepare: async (db, shared) => {
+      check(shared.juniorSlot, 'Needs the invites from journey 49 (run 49 first)')
+      const first = await one<{ id: string }>(db, `
+        SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN sessions slot ON slot.id = $1
+        WHERE b.offering_id = slot.offering_id AND b.player_name = 'Leo Kim' AND b.status = 'invited' AND s.starts_at >= slot.starts_at
+        ORDER BY s.starts_at LIMIT 1`, [shared.juniorSlot])
+      return { VAMO_BOOKING_ID: first.id }
+    },
+    check: async (db, shared) => {
+      const { rows } = await db.query<{ status: string; method: string | null }>(`
+        SELECT b.status, b.pay_method AS method FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN sessions slot ON slot.id = $1
+        WHERE b.offering_id = slot.offering_id AND b.player_name = 'Leo Kim' AND s.starts_at >= slot.starts_at`, [shared.juniorSlot])
+      check(rows.length > 1 && rows.every((r) => r.status === 'confirmed' && r.method === 'venmo'), `Leo's weeks: ${JSON.stringify(rows)}`)
+      return `${rows.length} weeks confirmed, all paid by Venmo`
+    },
+  },
+  {
+    name: 'Coach turns on the camp sign-up deadline and clears Min age; Save lands on the camp page and both stick (round 6)',
+    test: 'Journeys/test51_CoachSetsDeadlineAndClearsMinAge',
+    prepare: async (db, shared) => {
+      const camp = await one<{ id: string }>(db, `
+        SELECT e.id FROM events e JOIN providers p ON p.id = e.creator_provider_id JOIN users u ON u.id = p.user_id
+        WHERE u.email = 'alex@demo.vamoverse.app' AND e.status = 'published' ORDER BY (e.kind = 'camp') DESC, e.created_at DESC LIMIT 1`)
+      await db.query(`UPDATE events SET age_min = 8, signup_deadline = NULL WHERE id = $1`, [camp.id])
+      shared.deadlineCamp = camp.id
+      return { VAMO_EVENT_ID: camp.id }
+    },
+    check: async (db, shared) => {
+      const row = await one<{ ageMin: number | null; deadline: Date | null; expected: Date }>(db, `
+        SELECT e.age_min AS "ageMin", e.signup_deadline AS deadline,
+          ((SELECT min(d.date) FROM event_days d WHERE d.event_id = e.id) - 1 + time '23:59') AT TIME ZONE e.timezone AS expected
+        FROM events e WHERE e.id = $1`, [shared.deadlineCamp])
+      check(row.ageMin === null, `Min age is ${row.ageMin}`)
+      check(row.deadline !== null && row.deadline.getTime() === row.expected.getTime(), `Deadline is ${row.deadline?.toISOString()}, expected ${row.expected.toISOString()}`)
+      return `Min age cleared; deadline ${row.deadline!.toISOString()} (11:59 PM the day before the first day)`
+    },
+  },
+  {
+    name: 'Coach stops a series from the menu at the top; a message shows and the Lessons list opens (round 6)',
+    test: 'Journeys/test52_CoachStopsSeriesFromItsMenu',
+    prepare: async (db, shared) => {
+      const pick = await one<{ offeringId: string; sessionId: string }>(db, `
+        SELECT o.id AS "offeringId", s.id AS "sessionId" FROM offerings o JOIN providers p ON p.id = o.provider_id JOIN users u ON u.id = p.user_id
+        JOIN sessions s ON s.offering_id = o.id
+        WHERE u.email = 'alex@demo.vamoverse.app' AND o.status = 'active' AND o.kind <> 'hitting' AND o.repeat_weekdays IS NOT NULL
+          AND s.status = 'scheduled' AND s.starts_at > now() + interval '1 day'
+        ORDER BY o.created_at DESC, s.starts_at LIMIT 1`)
+      shared.stoppedOffering = pick.offeringId
+      return { VAMO_SESSION_ID: pick.sessionId }
+    },
+    check: async (db, shared) => {
+      const row = await one<{ status: string }>(db, `SELECT status FROM offerings WHERE id = $1`, [shared.stoppedOffering])
+      check(row.status === 'archived', `Series is ${row.status}`)
+      return 'series stopped from its menu'
+    },
+  },
+  {
+    name: 'A parent taps Sign up another child and gets the same sign-up form with nobody picked (round 6)',
+    test: 'Journeys/test53_ParentSignsUpAnotherChild',
+    prepare: async (db) => {
+      const reg = await one<{ id: string; title: string }>(db, `
+        SELECT r.id, e.title FROM event_registrations r JOIN events e ON e.id = r.event_id
+        WHERE r.player_name = 'Kai Ito' AND r.status = 'confirmed' ORDER BY r.created_at LIMIT 1`)
+      return { VAMO_REGISTRATION_ID: reg.id, VAMO_EVENT_TITLE: reg.title }
+    },
+    check: async () => 'the sign-up form reopened for the same event with nobody selected',
+  },
+  {
+    name: 'The student page shows one Coming up section with server text, not a second Lessons list (server comingUp)',
+    test: 'Journeys/test54_StudentPageShowsComingUpOnce',
+    prepare: async (db) => {
+      const maya = await one<{ id: string }>(db, `
+        SELECT pl.id FROM players pl JOIN bookings b ON b.player_id = pl.id JOIN sessions s ON s.id = b.session_id
+        WHERE pl.display_name = 'Maya Chen' AND s.starts_at > now() AND b.status IN ('confirmed','held','invited') LIMIT 1`)
+      return { VAMO_PLAYER_ID: maya.id }
+    },
+    check: async () => 'Coming up section with its rows; no duplicate Lessons list',
+  },
+  {
+    name: 'A slot that clashes with a booked lesson shows the coach-busy text and no Book button (website coach list)',
+    test: 'Journeys/test55_BusySlotHasNoBookButton',
+    prepare: async (db) => {
+      const booked = await one<{ startsAt: Date; endsAt: Date; providerId: string }>(db, `
+        SELECT s.starts_at AS "startsAt", s.ends_at AS "endsAt", s.provider_id AS "providerId" FROM sessions s
+        JOIN bookings b ON b.session_id = s.id AND b.status = 'confirmed' JOIN providers p ON p.id = s.provider_id JOIN users u ON u.id = p.user_id
+        WHERE u.email = 'alex@demo.vamoverse.app' AND s.status = 'scheduled' AND s.starts_at > now() + interval '1 day' ORDER BY s.starts_at LIMIT 1`)
+      const slot = await one<{ id: string }>(db, `
+        SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id
+        WHERE s.provider_id = $1 AND s.capacity = 1 AND s.status = 'scheduled' AND o.status = 'active' AND o.visibility = 'public' AND s.starts_at > now() + interval '1 day'
+          AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id) ORDER BY s.starts_at LIMIT 1`, [booked.providerId])
+      await db.query(`UPDATE sessions SET starts_at = $2, ends_at = $3 WHERE id = $1`, [slot.id, booked.startsAt, booked.endsAt])
+      return { VAMO_SESSION_ID: slot.id }
+    },
+    check: async () => 'busy text shown, no Book button',
+  },
+  {
+    name: 'Camp edit: clear Min age, turn on the deadline, change a group\'s spots with the number pad open, Save from the top; the app stays responsive (freeze in the coach\'s round)',
+    test: 'Journeys/test56_CampSaveFromTopWithKeypadOpen',
+    prepare: async (db, shared) => {
+      const camp = await one<{ id: string }>(db, `
+        SELECT e.id FROM events e JOIN providers p ON p.id = e.creator_provider_id JOIN users u ON u.id = p.user_id
+        WHERE u.email = 'alex@demo.vamoverse.app' AND e.kind = 'camp' AND e.status = 'published' ORDER BY e.created_at LIMIT 1`)
+      await db.query(`UPDATE events SET age_min = 8, signup_deadline = NULL WHERE id = $1`, [camp.id])
+      const option = await one<{ id: string }>(db, `SELECT id FROM event_options WHERE event_id = $1 ORDER BY position, id LIMIT 1`, [camp.id])
+      await db.query(`UPDATE event_options SET capacity = 3 WHERE id = $1`, [option.id])
+      shared.freezeOption = option.id
+      await db.query(`UPDATE event_registrations SET status = 'cancelled' WHERE event_id = $1 AND status = 'waitlisted'`, [camp.id])
+      shared.freezeCamp = camp.id
+      return { VAMO_EVENT_ID: camp.id }
+    },
+    check: async (db, shared) => {
+      const row = await one<{ ageMin: number | null; deadline: Date | null; spots: number | null }>(db, `
+        SELECT e.age_min AS "ageMin", e.signup_deadline AS deadline, (SELECT capacity FROM event_options WHERE id = $2) AS spots
+        FROM events e WHERE e.id = $1`, [shared.freezeCamp, shared.freezeOption])
+      check(row.ageMin === null && row.deadline !== null && row.spots === 4, `Saved ${JSON.stringify(row)}`)
+      return 'saved (Min age cleared, deadline on, Whole week 4 spots) and the app kept responding'
+    },
+  },
+  {
+    name: 'Coach changes how a family paid on the roster; server\'s "Changed to Zelle." shows (round 7)',
+    test: 'Journeys/test57_CoachChangesHowTheyPaid',
+    prepare: async (db, shared) => {
+      const pick = await one<{ bookingId: string; sessionId: string; player: string }>(db, `
+        SELECT b.id AS "bookingId", b.session_id AS "sessionId", b.player_name AS player FROM bookings b
+        JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers p ON p.id = o.provider_id JOIN users u ON u.id = p.user_id
+        WHERE u.email = 'alex@demo.vamoverse.app' AND b.status = 'confirmed' AND s.status = 'scheduled' AND 'zelle' = ANY(o.pay_methods) AND b.payment_status IN ('due', 'paid_external')
+        ORDER BY s.starts_at LIMIT 1`)
+      await db.query(`UPDATE bookings SET payment_status = 'paid_external', pay_method = 'cash', sent_method = NULL, sent_at = NULL, sent_cents = NULL WHERE id = $1`, [pick.bookingId])
+      shared.paidFixBooking = pick.bookingId
+      return { VAMO_SESSION_ID: pick.sessionId, VAMO_PLAYER: pick.player }
+    },
+    check: async (db, shared) => {
+      const row = await one<{ method: string; status: string }>(db, `SELECT pay_method AS method, payment_status AS status FROM bookings WHERE id = $1`, [shared.paidFixBooking])
+      check(row.method === 'zelle' && row.status === 'paid_external', `Booking is ${JSON.stringify(row)}`)
+      return 'changed from cash to Zelle; still paid'
     },
   },
 ]

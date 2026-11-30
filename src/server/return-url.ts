@@ -2,7 +2,7 @@ import { matchAppRoute } from '@/lib/app-routes'
 import { safeNext } from '@/lib/navigation'
 import { appUrl } from './config'
 
-export type ReturnStatus = 'paid' | 'cancelled' | 'done'
+export type ReturnStatus = 'paid' | 'card_saved' | 'cancelled' | 'done'
 
 export function returnUrl(to: string, status: ReturnStatus): string {
   return `${appUrl()}/pay/return?status=${status}&to=${encodeURIComponent(to)}`

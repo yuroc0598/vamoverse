@@ -34,11 +34,11 @@ export function PlayerProfileForm({ player, showName = false }: { player: Player
       <div className="grid gap-4 sm:grid-cols-2">
         {showName && <TextField label="Name" required value={form.displayName} onChange={set('displayName')} />}
         {isJunior && <TextField label="Birth date" type="date" required value={form.birthDate} onChange={set('birthDate')} />}
-        <SelectField label="Gender" hint="Only used for men’s, women’s, and mixed sessions." value={form.gender} onChange={set('gender')}
+        <SelectField label="Gender" hint="Only used for men’s, women’s, and mixed lessons." value={form.gender} onChange={set('gender')}
           options={[{ value: '', label: 'Prefer not to say' }, { value: 'female', label: 'Female' }, { value: 'male', label: 'Male' }, { value: 'nonbinary', label: 'Non-binary' }]} />
       </div>
       <LevelFields value={level} onChange={setLevel} junior={isJunior} />
-      <p className="text-xs text-muted-foreground">Ratings are self-reported. Players need a rating, or a level if they have none. Coaches can always approve players outside a session’s level range.</p>
+      <p className="text-xs text-muted-foreground">Ratings are self-reported. Players need a rating, or a level if they have none. Coaches can always approve players outside a lesson’s level range.</p>
       <Button disabled={save.pending}>{save.pending ? 'Saving…' : 'Save'}</Button>
     </form>
   )

@@ -21,7 +21,8 @@ struct AppLinkTests {
         #expect(AppLink.parse("/sessions/ses_1") == .manageSession(id: "ses_1"))
         #expect(AppLink.parse("/settings/payouts?returned=1") == .payouts(returned: true))
         #expect(AppLink.parse("/settings/business?welcome=1") == .business(welcome: true))
-        #expect(AppLink.parse("/offerings/new") == .newOffering)
+        #expect(AppLink.parse("/offerings/new") == .newOffering())
+        #expect(AppLink.newOffering(kind: "hitting", date: "2026-12-05").path == "/offerings/new?kind=hitting&date=2026-12-05" && AppLink.newEvent(kind: "match").path == "/events/new?kind=match")
         #expect(AppLink.parse("/money") == .money())
         #expect(AppLink.parse("/admin") == .web(path: "/admin"))
         #expect(AppLink.parse("/nope/1") == .web(path: "/nope/1"))
@@ -43,7 +44,7 @@ struct AppLinkTests {
 
     @Test func roundTripsEventAndMoneyPaths() {
         let links: [AppLink] = [
-            .money(month: "2026-10"), .money(), .calendar, .hosting, .newEvent(), .editEvent(id: "evt_1"),
+            .money(month: "2026-10"), .money(), .calendar, .hosting(), .newEvent(), .editEvent(id: "evt_1"),
             .manageEvent(id: "evt_1", tab: "signups"), .manageEvent(id: "evt_1"), .eventAttendance(eventId: "evt_1", dayId: "evd_1"),
             .event(id: "evt_1"), .event(id: "evt_1", option: "eop_1", partner: "abc"), .draw(eventId: "evt_1", optionId: "eop_1"),
             .registration(id: "reg_1", token: "t1"), .registration(id: "reg_1", token: nil),
@@ -59,8 +60,18 @@ struct AppLinkTests {
             ("verifyPhone", [:], ["next": "/today"], .account),
             ("levelGate", [:], [:], .account),
             ("settingsCalendar", [:], [:], .calendar),
-            ("hosting", [:], ["scope": "past"], .hosting),
+            ("hosting", [:], ["scope": "past"], .hosting()),
+            ("hosting", [:], ["kind": "match"], .hosting(kind: "match")),
+            ("calendar", [:], ["view": "week"], .coachCalendar(view: "week")),
+            ("calendarWeek", ["start": "2026-11-30"], [:], .calendarWeek(start: "2026-11-30")),
+            ("lessons", [:], ["schedule": "once"], .lessons(schedule: "once")),
+            ("hitting", [:], [:], .hitting()),
+            ("student", ["id": "ply_1"], [:], .student(id: "ply_1")),
+            ("offeringNew", [:], ["kind": "hitting"], .newOffering(kind: "hitting")),
             ("eventNew", [:], ["kind": "match"], .newEvent(kind: "match")),
+            ("eventNew", [:], ["kind": "camp", "date": "2026-12-05"], .newEvent(kind: "camp", date: "2026-12-05")),
+            ("offeringNew", [:], ["date": "2026-12-05"], .newOffering(date: "2026-12-05")),
+            ("offeringNew", [:], ["date": "2026-11-29", "time": "20:00"], .newOffering(date: "2026-11-29", time: "20:00")),
             ("eventEdit", ["id": "evt_1"], [:], .editEvent(id: "evt_1")),
             ("eventManage", ["id": "evt_1"], ["tab": "hosts"], .manageEvent(id: "evt_1", tab: "hosts")),
             ("eventAttendance", ["id": "evt_1", "dayId": "evd_1"], [:], .eventAttendance(eventId: "evt_1", dayId: "evd_1")),

@@ -34,7 +34,7 @@ describe('account deletion', () => {
     await payCheckout(booked.checkoutUrl)
 
     await expect(as(dave)('account.delete', { confirm: 'DELETE' })).rejects.toThrow('Cancel your upcoming bookings first')
-    await expect(as(coach)('account.delete', { confirm: 'DELETE' })).rejects.toThrow('booked sessions')
+    await expect(as(coach)('account.delete', { confirm: 'DELETE' })).rejects.toThrow('booked lessons')
     await as(dave)('bookings.cancel', { bookingId: booked.booking.id })
     await as(dave)('account.delete', { confirm: 'DELETE' })
 

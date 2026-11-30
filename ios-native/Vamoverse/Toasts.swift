@@ -8,26 +8,54 @@ final class Toasts {
         let id = UUID()
         let kind: Kind
         let message: String
+        var actionLabel: String? = nil
     }
 
     private(set) var current: Toast?
+    private(set) var action: (@MainActor () async -> Void)?
     var alert: String?
     private var dismissal: Task<Void, Never>?
 
     func error(_ error: APIError) { show(.init(kind: .error, message: error.message)) }
     func success(_ message: String) { show(.init(kind: .success, message: message)) }
 
+    func success(_ message: String, actionLabel: String, action: @escaping @MainActor () async -> Void) {
+        show(.init(kind: .success, message: message, actionLabel: actionLabel), action: action, seconds: 8)
+    }
+
+    func runAction() {
+        guard let action else { return }
+        dismiss()
+        Task { await action() }
+    }
+
+    func markedPaid(_ result: MarkPaidResult, session: SessionStore, undo: @escaping @MainActor () async throws(APIError) -> UnmarkPaidResult) {
+        let message = result.message ?? Labels.shared.markPaidCopy("done", fallback: "Marked paid")
+        success(message, actionLabel: result.undoLabel ?? Labels.shared.markPaidCopy("undo", fallback: "Undo")) { [weak self] in
+            do throws(APIError) {
+                let undone = try await undo()
+                session.dataChanged()
+                self?.success(undone.message ?? Labels.shared.markPaidCopy("undone", fallback: "Back to not paid"))
+            } catch {
+                session.handle(error)
+                self?.error(error)
+            }
+        }
+    }
+
     func dismiss() {
         dismissal?.cancel()
         current = nil
+        action = nil
     }
 
-    private func show(_ toast: Toast) {
+    private func show(_ toast: Toast, action: (@MainActor () async -> Void)? = nil, seconds: Int? = nil) {
         current = toast
+        self.action = action
         AccessibilityNotification.Announcement(toast.message).post()
         dismissal?.cancel()
         dismissal = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(toast.kind == .error ? 6 : 3))
+            try? await Task.sleep(for: .seconds(seconds ?? (toast.kind == .error ? 6 : 3)))
             guard !Task.isCancelled else { return }
             self?.current = nil
         }
@@ -37,11 +65,20 @@ final class Toasts {
 extension View {
     func toastOverlay(_ toasts: Toasts) -> some View {
         alert(toasts.alert ?? "", isPresented: Binding { toasts.alert != nil } set: { if !$0 { toasts.alert = nil } }) { Button("OK") {} }
-        .overlay(alignment: .top) {
+        .overlay(alignment: .bottom) { ToastLayer(toasts: toasts) }
+    }
+}
+
+private struct ToastLayer: View {
+    let toasts: Toasts
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
             if let toast = toasts.current {
-                ToastView(toast: toast) { toasts.dismiss() }
+                ToastView(toast: toast, dismiss: { toasts.dismiss() }, act: { toasts.runAction() })
                     .padding(.horizontal)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .padding(.bottom, 96)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                     .id(toast.id)
             }
         }
@@ -52,24 +89,33 @@ extension View {
 private struct ToastView: View {
     let toast: Toasts.Toast
     let dismiss: () -> Void
+    let act: () -> Void
 
     var body: some View {
-        Button(action: dismiss) {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Image(systemName: toast.kind == .error ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
-                    .foregroundStyle(toast.kind == .error ? Color.red : Color.green)
-                Text(toast.message)
-                    .font(.subheadline)
-                    .foregroundStyle(.primary)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(alignment: .center, spacing: 10) {
+            Button(action: dismiss) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: toast.kind == .error ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
+                        .foregroundStyle(toast.kind == .error ? Color.red : Color.green)
+                    Text(toast.message)
+                        .font(.subheadline)
+                        .foregroundStyle(.primary)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
-            .padding(14)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-            .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("toast")
+            .accessibilityHint("Dismiss")
+            if let label = toast.actionLabel {
+                Button(label, action: act)
+                    .font(.subheadline.weight(.semibold))
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("toast.action")
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("toast")
-        .accessibilityHint("Dismiss")
+        .padding(14)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
     }
 }

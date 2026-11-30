@@ -74,7 +74,7 @@ describe('settlement', () => {
     await payCheckout((await as(maya)('bookings.create', { sessionId: paidSession })).checkoutUrl)
     await as(maya)('bookings.create', { sessionId: cashSession })
     const summary = await as(coach)('money.summary', {})
-    expect(summary).toMatchObject({ collectedCents: 5000, feesCents: 100, owedCents: 3000 })
+    expect(summary).toMatchObject({ collectedCents: 5000, feesCents: 100, owedCents: 0, comingUp: { title: 'Coming up · 1 lesson · $30', amountCents: 3000 } })
     expect(summary.recent).toHaveLength(1)
     expect((await as(maya)('payments.mine', {})).card).toMatchObject({ last4: '4242' })
   })

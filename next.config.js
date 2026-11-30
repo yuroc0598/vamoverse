@@ -1,5 +1,8 @@
 const nextConfig = {
   poweredByHeader: false,
+  experimental: {
+    turbopackFileSystemCacheForDev: false,
+  },
   distDir: process.env.NEXT_DIST_DIR || '.next',
   allowedDevOrigins: [
     '127.0.0.1',

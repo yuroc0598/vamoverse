@@ -16,7 +16,19 @@ struct InputSamplesTests {
         Sample(.bookingsCreate, CreateBookingInput(sessionId: "ses_1", playerId: "ply_1", useCredit: true)),
         Sample(.bookingsCreate, CreateBookingInput(sessionId: "ses_1", playerId: nil, useCredit: false)),
         Sample(.bookingsCreate, CreateBookingInput(sessionId: "ses_1", playerId: "ply_1", useCredit: false, method: "venmo")),
-        Sample(.bookingsCancel, BookingInput(bookingId: "bkg_1", token: "abc")),
+        Sample(.bookingsCancel, CancelBookingInput(bookingId: "bkg_1", token: "abc")),
+        Sample(.bookingsCancel, CancelBookingInput(bookingId: "bkg_1", allInSeries: true)),
+        Sample(.bookingsChangePaid, ChangePaidInput(bookingId: "bkg_1", method: "zelle")),
+        Sample(.eventsChangePaid, ChangePaidInput(registrationId: "reg_1", method: "cash")),
+        Sample(.bookingsMarkNotPaid, NotPaidInput(bookingId: "bkg_1")),
+        Sample(.paymentsToPay, NoInput()),
+        Sample(.moneyClaimAnswer, ClaimAnswerInput(checkId: "clc_1", got: true)),
+        Sample(.coachTodo, NoInput()),
+        Sample(.bookingsChangeMethod, ChangeMethodInput(bookingId: "bkg_1", token: "abc", method: "cash")),
+        Sample(.offeringsCreate, { var input = OfferingInput(kind: "group", title: "Clinic", description: nil, discipline: nil, audience: "adults", capacity: 8, priceCents: 4000, methods: ["cash"], cardTiming: nil, acceptsCredits: false, levelSystem: nil, levelMin: nil, levelMax: nil, visibility: "public", courtId: nil, locationName: "Club", locationNote: nil, startDate: "2027-01-05", startTime: "18:00", durationMinutes: 60, slotsPerDay: 1, repeatWeekdays: [2], repeatEveryWeeks: 1, endDate: nil); input.holidays = "skip"; return input }()),
+        Sample(.offeringsAddDate, AddDateInput(offeringId: "off_1", date: "2027-01-06")),
+        Sample(.offeringsRemoveEmptyDates, OfferingIdInput(offeringId: "off_1")),
+        Sample(.eventsMarkNotPaid, NotPaidInput(registrationId: "reg_1")),
         Sample(.bookingsCheckout, BookingInput(bookingId: "bkg_1")),
         Sample(.bookingsPayBalance, BookingInput(bookingId: "bkg_1", token: "abc")),
         Sample(.bookingsAcceptInvite, AcceptInviteInput(bookingId: "bkg_1", token: nil, allInSeries: true)),
@@ -61,7 +73,8 @@ struct InputSamplesTests {
         Sample(.bookingsAddPlayer, AddPlayerInput(sessionId: "ses_1", playerId: "ply_1", allFuture: false)),
         Sample(.bookingsAttendance, AttendanceInput(bookingId: "bkg_1", outcome: "no_show")),
         Sample(.bookingsApprove, BookingInput(bookingId: "bkg_1")),
-        Sample(.bookingsMarkPaid, BookingInput(bookingId: "bkg_1")),
+        Sample(.bookingsMarkPaid, MarkPaidInput(bookingId: "bkg_1", method: "venmo")),
+        Sample(.clientsGet, PlayerIdInput(playerId: "ply_1")),
         Sample(.offeringsCreate, OfferingInput(kind: "group", title: "Clinic", description: nil, discipline: "doubles", audience: "adults", capacity: 8, priceCents: 4000,
                                                methods: ["card", "venmo"], cardTiming: "at_booking", acceptsCredits: true, levelSystem: "ntrp", levelMin: 3, levelMax: 4, visibility: "public", courtId: nil,
                                                locationName: "Central Park", locationNote: nil, startDate: "2026-12-01", startTime: "18:30", durationMinutes: 90,
@@ -70,7 +83,10 @@ struct InputSamplesTests {
                                                methods: ["card", "zelle", "cash"], cardTiming: "after_session", acceptsCredits: false, levelSystem: nil, levelMin: nil, levelMax: nil, visibility: "clients", courtId: "crt_1",
                                                locationName: nil, locationNote: nil, startDate: "2026-12-01", startTime: "16:00", durationMinutes: 60,
                                                slotsPerDay: 3, repeatWeekdays: nil, repeatEveryWeeks: 2, endDate: "2027-03-01")),
-        Sample(.offeringsArchive, OfferingIdInput(offeringId: "off_1")),
+        Sample(.offeringsArchive, ArchiveInput(offeringId: "off_1", cancelBooked: true)),
+        Sample(.offeringsStopPreview, OfferingIdInput(offeringId: "off_1")),
+        Sample(.bookingsUnmarkPaid, BookingInput(bookingId: "bkg_1")),
+        Sample(.eventsUnmarkPaid, RegistrationIdInput(registrationId: "reg_1")),
         Sample(.clientsImport, .text("Maya Chen, maya@example.com")),
         Sample(.clientsImport, .contacts([.init(name: "Sam Lee", email: nil, phone: "+14155550100")])),
         Sample(.clientsRemoveInvite, InviteIdInput(inviteId: "inv_1")),
@@ -98,6 +114,12 @@ struct InputSamplesTests {
                                          schedule: nil, methods: ["zelle", "cash"], capacity: 30, ageMin: nil, ageMax: nil, level: nil, signupDeadline: nil,
                                          refund: .init(fullRefundDaysBefore: 0, lateRefundPct: 0), listed: false,
                                          options: [.init(id: "eop_1", label: "Whole camp", priceCents: 40000)], waiverBody: nil)),
+        Sample(.eventsUpdate, EventInput(eventId: "evt_1", title: "Summer camp", description: nil, audience: "all", courtId: "crt_1", locationName: nil, locationNote: nil,
+                                         schedule: nil, methods: ["cash"], capacity: 30, ageMin: nil, ageMax: nil, level: nil, signupDeadline: nil,
+                                         refund: .init(fullRefundDaysBefore: 0, lateRefundPct: 0), listed: true,
+                                         options: [.init(id: "eop_1", label: "Week 1", priceCents: 35000, capacity: .unlimited),
+                                                   .init(id: "eop_2", label: "Week 2", priceCents: 35000, capacity: .spots(8)),
+                                                   .init(label: "Mon–Wed", priceCents: 27000, capacity: 4)], waiverBody: nil)),
         Sample(.eventsGet, EventIdInput(eventId: "evt_1")),
         Sample(.eventsPublish, EventIdInput(eventId: "evt_1")),
         Sample(.eventsDelete, EventIdInput(eventId: "evt_1")),
@@ -135,7 +157,7 @@ struct InputSamplesTests {
         Sample(.eventsMoveRegistration, MoveRegistrationInput(registrationId: "reg_1", toOptionId: "eop_2")),
         Sample(.eventsMoveRegistration, MoveRegistrationInput(registrationId: "reg_1", toOptionId: "eop_2", refund: "policy")),
         Sample(.eventsRemoveRegistration, RemoveRegistrationInput(registrationId: "reg_1", refund: "policy")),
-        Sample(.eventsMarkPaid, RegistrationIdInput(registrationId: "reg_1")),
+        Sample(.eventsMarkPaid, MarkPaidInput(registrationId: "reg_1", method: "cash")),
         Sample(.eventsWaive, RegistrationIdInput(registrationId: "reg_1")),
         Sample(.eventsWithdraw, RegistrationIdInput(registrationId: "reg_1")),
         Sample(.moneyRemind, RemindInput(registrationId: "reg_1")),
@@ -184,6 +206,24 @@ struct InputSamplesTests {
             let data = try sample.encode()
             #expect(try JSONSerialization.jsonObject(with: data) is [String: Any], "\(sample.command)")
             if let dir { try data.write(to: dir.appending(path: "\(sample.command).\(index).json")) }
+        }
+    }
+
+    @Test func eventEditSendsClearedFieldsAsNull() throws {
+        let edit = EventInput(eventId: "evt_1", title: "Summer camp", description: nil, audience: "all", courtId: nil, locationName: nil, locationNote: nil,
+                              schedule: nil, methods: ["cash"], capacity: 30, ageMin: nil, ageMax: nil, level: nil, signupDeadline: nil,
+                              refund: .init(fullRefundDaysBefore: 0, lateRefundPct: 0), listed: true, options: [.init(id: "eop_1", label: "Whole camp", priceCents: 0)], waiverBody: nil)
+        let json = try JSONSerialization.jsonObject(with: try VamoJSON.encoder().encode(edit)) as! [String: Any]
+        for key in ["description", "courtId", "locationName", "locationNote", "ageMin", "ageMax", "level", "signupDeadline"] {
+            #expect(json[key] is NSNull, "\(key) is sent as null so the server clears it")
+        }
+        #expect(json["kind"] == nil && json["schedule"] == nil && json["waiverBody"] == nil)
+        var create = edit
+        create.eventId = nil
+        let created = try JSONSerialization.jsonObject(with: try VamoJSON.encoder().encode(create)) as! [String: Any]
+        #expect(["description", "courtId", "ageMin", "level", "signupDeadline"].allSatisfy { created[$0] == nil })
+        if let dir = ProcessInfo.processInfo.environment["VAMO_INPUT_SAMPLES"] {
+            try VamoJSON.encoder().encode(edit).write(to: URL(fileURLWithPath: dir).appending(path: "events.update.cleared.json"))
         }
     }
 

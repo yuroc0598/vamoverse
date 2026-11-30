@@ -156,7 +156,7 @@ export async function startWithProvider(db: Db, actor: Actor, providerId: string
     `SELECT pr.user_id AS "userId", u.display_name AS name FROM providers pr JOIN users u ON u.id = pr.user_id
      WHERE pr.id = $1 AND EXISTS (SELECT 1 FROM clients c JOIN players p ON p.id = c.player_id
        WHERE c.provider_id = pr.id AND (p.user_id = $2 OR p.guardian_user_id = $2))`, [providerId, actor.userId])
-  if (!provider) throw fail.forbidden('Book a session or join this coach’s crew to message them.')
+  if (!provider) throw fail.forbidden('Book a lesson or join this coach’s students to message them.')
   return directThread(db, providerId, provider.userId, actor.userId, actor.displayName)
 }
 

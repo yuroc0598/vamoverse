@@ -13,7 +13,7 @@ export default async function MessagesPage() {
   ])
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader title="Messages" description={actor.providerId ? 'Message a student from Crew, or everyone in a series below.' : 'Talk to your coaches. Parents receive every message about their juniors.'} />
+      <PageHeader title="Messages" description={actor.providerId ? 'Message a student from Students, or everyone in a series below.' : 'Talk to your coaches. Parents receive every message about their juniors.'} />
       {threads.length === 0 ? <EmptyState title="No conversations yet" /> : (
         <ul className="divide-y rounded-2xl border bg-white">
           {threads.map((t) => (
@@ -34,7 +34,7 @@ export default async function MessagesPage() {
       )}
       {offerings.length > 0 && (
         <Section title="Message a whole series">
-          <div className="flex flex-wrap gap-2">{offerings.map((o) => <StartThreadButton key={o.id} target={{ offeringId: o.id }} label={o.title} />)}</div>
+          <div className="flex flex-wrap gap-2">{offerings.map((o) => <StartThreadButton key={o.id} target={{ offeringId: o.id }} label={o.label} />)}</div>
         </Section>
       )}
       {coaches.length > 0 && (

@@ -1,3 +1,4 @@
+import { FEE_COPY } from '@/lib/format'
 import Stripe from 'stripe'
 import { returnUrl } from '../../return-url'
 import type { CardDetails, CheckoutRequest, ChargeResult, OffSessionCharge, Processor, ProcessorEvent } from './processor'
@@ -57,12 +58,13 @@ export class StripeProcessor implements Processor {
       ? await this.stripe.checkout.sessions.create({
         ...common, mode: 'setup', currency: 'usd',
         setup_intent_data: { description: req.description, metadata: { payment_id: req.paymentId } },
+        custom_text: { submit: { message: req.description.slice(0, 1200) } },
       }, { idempotencyKey: `checkout:${req.paymentId}` })
       : await this.stripe.checkout.sessions.create({
         ...common, mode: 'payment',
         line_items: [
           { quantity: 1, price_data: { currency: 'usd', unit_amount: req.amountCents, product_data: { name: req.description } } },
-          ...(req.processingFeeCents ? [{ quantity: 1, price_data: { currency: 'usd', unit_amount: req.processingFeeCents, product_data: { name: 'Processing fee' } } }] : []),
+          ...(req.processingFeeCents ? [{ quantity: 1, price_data: { currency: 'usd', unit_amount: req.processingFeeCents, product_data: { name: FEE_COPY.processingFee } } }] : []),
         ],
         payment_intent_data: {
           application_fee_amount: req.platformFeeCents + req.processingFeeCents || undefined,

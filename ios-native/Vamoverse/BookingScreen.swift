@@ -26,11 +26,22 @@ private struct BookingContent: View {
     @State private var checkingPayment = false
     @State private var confirmCancel = false
     @State private var addingToCalendar = false
+    @State private var method: PayMethod?
+    @State private var confirmCancelAll = false
+    @State private var newMethod: PayMethod?
+    @Environment(\.openURL) private var openURL
+    @Environment(Navigator.self) private var navigator
 
     private var booking: Booking { detail.booking }
     private var status: String { booking.status }
     private var needsPayment: Bool { ["held", "offered", "invited"].contains(status) }
     private var canCancel: Bool { detail.cancelTerms != nil && detail.access != "provider" }
+    private var invitePay: [PayOption] { status == "invited" ? detail.invite?.payOptions ?? [] : [] }
+    private var chosen: PayOption? { invitePay.count == 1 ? invitePay[0] : invitePay.first { $0.method == method } }
+    private var needsChoice: Bool { invitePay.count > 1 && chosen == nil }
+    private var cardOneAtATime: BookingDetail.Invite.CardAtBooking? {
+        chosen?.method == "card" && chosen?.cardTiming == "at_booking" ? detail.invite?.cardAtBooking : nil
+    }
 
     var body: some View {
         ScrollView {
@@ -42,12 +53,13 @@ private struct BookingContent: View {
                 }
                 headline
                 if detail.headline.tone == "good" && session.account != nil && push.status == .notDetermined {
-                    Card { PushPrompt(message: "Get a reminder before the session and a heads-up if anything changes.") }
+                    Card { PushPrompt(message: "Get a reminder before it starts and a heads-up if anything changes.") }
                 }
                 Card {
                     NavigationLink(value: AppLink.provider(slug: detail.session.providerSlug)) { Text(detail.session.providerName).font(.subheadline) }
                     Text(detail.session.title).font(.title3.bold())
                     SessionDetails(session: detail.session, showSeats: false)
+                    if let price = detail.priceText { Text(price).font(.subheadline.weight(.medium)).accessibilityIdentifier("booking.price") }
                     if let paid = VamoFormat.paidLine(paidCents: detail.paidCents, refundedCents: detail.refundedCents) {
                         Text(paid).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("booking.payment")
                     }
@@ -56,7 +68,7 @@ private struct BookingContent: View {
                             .accessibilityIdentifier("booking.payment")
                     }
                     if booking.paymentStatus == "credit" {
-                        Text("Paid with a package credit.").font(.subheadline).foregroundStyle(.secondary)
+                        Text("Paid with your package.").font(.subheadline).foregroundStyle(.secondary)
                     }
                     RefundNotes(direct: detail.refundDirect, sent: detail.refundSent, id: "booking")
                 }
@@ -64,16 +76,16 @@ private struct BookingContent: View {
             }
             .padding()
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .refreshable { await reload() }
         .checkoutSession($checkout) { _ in
             Task { await refetchAfterCheckout() }
         }
-        .alert("Cancel this booking?", isPresented: $confirmCancel) {
+        .alert(detail.cancelConfirm ?? "Cancel this booking?", isPresented: $confirmCancel) {
             Button("Keep booking", role: .cancel) {}
-            Button(cancelLabel, role: .destructive) { Task { await cancel() } }
+            Button(detail.cancelLabel ?? cancelLabel, role: .destructive) { Task { await cancel() } }
         } message: {
-            Text(detail.cancelTerms?.summary ?? "")
+            Text(detail.cancelConfirm == nil ? detail.cancelTerms?.summary ?? "" : "")
         }
         .sheet(isPresented: $addingToCalendar) {
             CalendarSheet(title: "\(detail.session.title) · \(detail.session.providerName)", start: detail.session.startsAt, end: detail.session.endsAt,
@@ -93,7 +105,7 @@ private struct BookingContent: View {
             Image(systemName: icon).font(.title2).foregroundStyle(color).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(detail.headline.title).font(.title3.bold())
-                Text("\(detail.playerName) · \(detail.session.title)" + (detail.headline.body.map { " · \($0)" } ?? "")).font(.subheadline)
+                Text(detail.summaryText ?? "\(detail.playerName) · \(detail.session.title)" + (detail.headline.body.map { " · \($0)" } ?? "")).font(.subheadline)
             }
         }
         .padding(16)
@@ -106,53 +118,121 @@ private struct BookingContent: View {
     @ViewBuilder
     private var actions: some View {
         VStack(spacing: 10) {
-            if status == "invited" {
-                Button { Task { await accept(allInSeries: false) } } label: { Text("Confirm").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent)
-                Button { Task { await accept(allInSeries: true) } } label: { Text("Confirm every week").frame(maxWidth: .infinity) }
-                    .buttonStyle(.bordered)
+            if let claim = detail.claimState {
+                Card {
+                    Text(claim.text).font(.subheadline).accessibilityIdentifier("booking.claimState")
+                    if let label = claim.messageLabel {
+                        Button(label) { Task { await message(claim.providerId) } }.buttonStyle(.bordered)
+                    }
+                }
             }
-            if needsPayment && status != "invited" {
+            if let change = detail.changeMethod, !change.options.isEmpty {
+                Card {
+                    Text(change.title).font(.subheadline.weight(.medium))
+                    PayOptionPicker(options: change.options, selection: Binding { newMethod ?? "" } set: { picked in
+                        newMethod = picked
+                        Task { await changeMethod() }
+                    })
+                    .disabled(busy)
+                    .accessibilityIdentifier("booking.changeMethod")
+                }
+            }
+            if let waiting = detail.seriesWaiting, status != "invited" {
+                Card {
+                    Text(waiting.text).font(.subheadline).accessibilityIdentifier("booking.seriesWaiting")
+                    Button {
+                        navigator.open(.booking(id: waiting.nextBookingId, token: waiting.nextToken ?? token), isProvider: session.account?.isProvider ?? false)
+                    } label: { Text(waiting.nextLabel).frame(maxWidth: .infinity) }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("booking.next")
+                }
+            }
+            if status == "invited", let series = detail.invite?.seriesText {
+                Text(series).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("booking.series")
+            }
+            if status == "invited" && invitePay.count > 1 {
+                Card {
+                    Text(detail.invite?.payTitle ?? Labels.shared.inviteCopy("howPay", fallback: "How will you pay?")).font(.subheadline.weight(.medium))
+                    PayOptionPicker(options: invitePay, selection: Binding { method ?? "" } set: { method = $0 })
+                }
+            } else if status == "invited", let only = invitePay.first {
+                Text(PayText.fee(only.processingFeeCents)).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if status == "invited", let card = cardOneAtATime {
+                Button { Task { await accept(allInSeries: false) } } label: { Text(card.label).frame(maxWidth: .infinity) }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("booking.confirmCard")
+                if let note = card.note { Text(note).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading) }
+            } else if status == "invited" {
+                let saveCard = chosen?.method == "card" && chosen?.cardTiming != "at_booking" ? detail.invite?.saveCard : nil
+                if let all = detail.confirmAll {
+                    Button { Task { await accept(allInSeries: true) } } label: { Text(saveCard?.allLabel ?? all.allLabel).frame(maxWidth: .infinity) }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("booking.confirmAll")
+                    Button { Task { await accept(allInSeries: false) } } label: { Text(saveCard?.oneLabel ?? all.oneLabel).frame(maxWidth: .infinity) }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("booking.confirmOne")
+                } else {
+                    Button { Task { await accept(allInSeries: false) } } label: { Text("Confirm").frame(maxWidth: .infinity) }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("booking.confirm")
+                }
+            }
+            if booking.paymentStatus == "charging" {
+                Text("Charging your card…")
+                    .font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity).accessibilityIdentifier("booking.charging")
+            }
+            if needsPayment && status != "invited" && booking.paymentStatus != "charging" {
                 Button { Task { await pay() } } label: { Text(booking.payMethod == "card" && booking.cardTiming != "after_session" ? "Pay to confirm" : "Save a card to confirm").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("booking.pay")
             }
             let balance = detail.balanceDueCents ?? 0
-            if let how = detail.howToPay, detail.access != "provider" {
+            if booking.paymentStatus == "charging" {
+            } else if let how = detail.howToPay, detail.access != "provider" {
                 if how.method == nil, let quote = detail.payByCard {
                     PayByCardButton(quote: quote) { Task { await payBalance() } }
                 }
-                HowToPayCard(how: how) { await markSent($0) }
-                if how.method != nil, let quote = detail.payByCard {
-                    PayByCardButton(quote: quote) { Task { await payBalance() } }
-                }
+                HowToPayCard(how: how, othersBehindDisclosure: true,
+                             anotherWay: how.method != nil ? detail.payByCard.map { quote in AnyView(PayByCardButton(quote: quote) { Task { await payBalance() } }) } : nil) { await markSent($0) }
             } else if balance > 0 && detail.access != "provider" {
                 if let quote = detail.payByCard {
                     PayByCardButton(quote: quote) { Task { await payBalance() } }
                 } else {
-                    Text("\(VamoFormat.money(balance)) is still owed to \(detail.session.providerName). Please pay them directly.")
+                    Text("\(VamoFormat.money(balance)) left to pay \(detail.session.providerName). Please pay them by cash, Venmo or Zelle.")
                         .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity)
                 }
             }
             if status == "invited" {
                 Button { Task { await decline() } } label: { Text("Can’t make it").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
             }
-            if status == "confirmed" || needsPayment {
-                Button { addingToCalendar = true } label: { Label("Add to calendar", systemImage: "calendar.badge.plus").frame(maxWidth: .infinity) }
+            if let link = detail.calendarUrl, let url = URL(string: link, relativeTo: session.api.baseURL) {
+                Button { openURL(url.absoluteURL) } label: { Label("Add to calendar", systemImage: "calendar.badge.plus").frame(maxWidth: .infinity) }
                     .buttonStyle(.bordered)
+                    .accessibilityIdentifier("booking.calendar")
             }
             if canCancel && status != "invited" {
                 Card {
                     Text(status == "waitlisted" || status == "requested" ? "Leave anytime, free." : "Cancel: \(detail.cancelTerms?.summary ?? "")")
                         .font(.subheadline).foregroundStyle(.secondary)
-                    Button(role: .destructive) { confirmCancel = true } label: { Text(cancelLabel).frame(maxWidth: .infinity) }
+                    Button(role: .destructive) { confirmCancel = true } label: { Text(detail.cancelLabel ?? cancelLabel).frame(maxWidth: .infinity) }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("booking.cancel")
+                    if let all = detail.cancelAll {
+                        Button(role: .destructive) { confirmCancelAll = true } label: { Text(all.label).frame(maxWidth: .infinity) }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("booking.cancelAll")
+                            .alert(all.confirm, isPresented: $confirmCancelAll) {
+                                Button("Keep them", role: .cancel) {}
+                                Button(all.label, role: .destructive) { Task { await cancel(allInSeries: true) } }
+                            }
+                    }
                 }
             }
         }
         .controlSize(.large)
         .disabled(busy)
+        .onAppear { if method == nil { method = detail.invite?.preferredMethod.flatMap { m in invitePay.contains { $0.method == m } ? m : nil } } }
     }
 
     private var cancelLabel: String {
@@ -185,9 +265,24 @@ private struct BookingContent: View {
 
     private func accept(allInSeries: Bool) async {
         guard let result = await run({ () async throws(APIError) in
-            try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: booking.id, token: token, allInSeries: allInSeries))
-        }) else { return }
+            try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: booking.id, token: token, allInSeries: allInSeries, method: chosen?.method))
+        }) else { await reload(); return }
         if let url = result.checkoutUrl { checkout = HostedPage(url: url) } else { await reload() }
+    }
+
+    private func changeMethod() async {
+        guard let method = newMethod else { return }
+        if let result = await run({ () async throws(APIError) in try await session.api.run(.bookingsChangeMethod, ChangeMethodInput(bookingId: booking.id, token: token, method: method)) }) {
+            if let message = result.message { toasts.success(message) }
+            newMethod = nil
+            await reload()
+        }
+    }
+
+    private func message(_ providerId: String) async {
+        if let started = await run({ () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(providerId: providerId)) }) {
+            navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
+        }
     }
 
     private func decline() async {
@@ -197,9 +292,9 @@ private struct BookingContent: View {
         }
     }
 
-    private func cancel() async {
-        if await run({ () async throws(APIError) in try await session.api.run(.bookingsCancel, BookingInput(bookingId: booking.id, token: token)) }) != nil {
-            toasts.success("Cancelled")
+    private func cancel(allInSeries: Bool = false) async {
+        if let result = await run({ () async throws(APIError) in try await session.api.run(.bookingsCancel, CancelBookingInput(bookingId: booking.id, token: token, allInSeries: allInSeries ? true : nil)) }) {
+            toasts.success(result.message ?? result.summary)
             await reload()
         }
     }

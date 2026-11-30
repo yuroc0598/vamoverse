@@ -12,7 +12,7 @@ beforeEach(resetDb)
 const clinic = (overrides: Record<string, unknown> = {}) => ({
   kind: 'group' as const, title: '3.5 Doubles Clinic', capacity: 8, priceCents: 4000, methods: ['card'] as PayMethod[],
   startDate: inDays(1), startTime: '18:00', durationMinutes: 90, repeatWeekdays: [weekdayOf(inDays(1))],
-  levelSystem: 'ntrp' as const, levelMin: 3, levelMax: 4, ...overrides,
+  levelSystem: 'ntrp' as const, levelMin: 3, levelMax: 4, allowOverlap: true, holidays: 'keep' as const, ...overrides,
 })
 
 describe('offerings', () => {
@@ -37,13 +37,15 @@ describe('offerings', () => {
     await verifySafety(coach)
     await expect(run('offerings.create', clinic({ methods: ['cash'], audience: 'juniors' }))).resolves.toBeTruthy()
     await expect(run('offerings.create', clinic({ methods: ['cash'], startDate: inDays(-30), repeatWeekdays: null })))
+      .rejects.toMatchObject({ details: { reason: 'start_passed' } })
+    await expect(run('offerings.create', clinic({ methods: ['cash'], startDate: inDays(-30), endDate: inDays(-2) })))
       .rejects.toThrow('no upcoming dates')
   })
 
   it('creates open slots and hides ones that are taken or overlap other teaching', async () => {
     const hitter = await makeProvider('Sam Hitter', { coaching: true, hitting: true })
     const day = inDays(2)
-    const slots = await as(hitter)('offerings.create', {
+    const slots = await as(hitter)('offerings.create', { allowOverlap: true,
       kind: 'hitting', title: 'Hitting session', capacity: 1, priceCents: 6000, methods: ['cash'],
       startDate: day, startTime: '16:00', durationMinutes: 60, slotsPerDay: 4,
     })
@@ -58,7 +60,7 @@ describe('offerings', () => {
     expect(after.sessions.filter((s) => s.kind === 'hitting')).toHaveLength(3)
   })
 
-  it('applies series edits to future sessions and keeps booked ones when the schedule moves', async () => {
+  it('applies series edits to future sessions and moves booked ones with the schedule', async () => {
     const coach = await makeProvider()
     const { offering } = await as(coach)('offerings.create', clinic({ methods: ['cash'] }))
     const [first] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 1`, [offering.id])
@@ -70,11 +72,11 @@ describe('offerings', () => {
     expect(await db.query(`SELECT DISTINCT price_cents FROM sessions WHERE offering_id = $1`, [offering.id])).toEqual([{ price_cents: 4500 }])
 
     const moved = await as(coach)('offerings.update', { offeringId: offering.id, startTime: '19:00' })
-    expect(moved.keptWithBookings).toBe(1)
+    expect(moved.keptWithBookings).toBe(0)
     const times = await db.query<{ id: string; local: string }>(
       `SELECT id, to_char(starts_at AT TIME ZONE 'America/Los_Angeles', 'HH24:MI') AS local FROM sessions WHERE offering_id = $1 ORDER BY starts_at`, [offering.id])
-    expect(times[0]).toEqual({ id: first.id, local: '18:00' })
-    expect(new Set(times.slice(1).map((t) => t.local))).toEqual(new Set(['19:00']))
+    expect(times[0]).toEqual({ id: first.id, local: '19:00' })
+    expect(new Set(times.map((t) => t.local))).toEqual(new Set(['19:00']))
   })
 
   it('edits one session without touching the rest, and blocks capacity below bookings', async () => {
@@ -98,7 +100,7 @@ describe('offerings', () => {
     await db.query(`UPDATE offerings SET generated_through = CURRENT_DATE + 30 WHERE id = $1`, [offering.id])
     expect(await extendAllSessions(db)).toBeGreaterThan(0)
     expect(await db.query(`SELECT 1 FROM sessions WHERE offering_id = $1`, [offering.id])).toHaveLength(12)
-    expect(await as(coach)('offerings.archive', { offeringId: offering.id })).toEqual({ keptWithBookings: 0 })
+    expect(await as(coach)('offerings.archive', { offeringId: offering.id })).toEqual({ keptWithBookings: 0, cancelledCount: 0, message: 'Stopped.', goTo: 'lessons' })
     expect(await as(coach)('offerings.list', {})).toEqual([])
     expect(await db.query(`SELECT 1 FROM sessions WHERE offering_id = $1`, [offering.id])).toHaveLength(0)
   })

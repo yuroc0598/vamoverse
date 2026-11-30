@@ -1,3 +1,4 @@
+import { registrationPath } from '../events/links'
 import { randomUUID } from 'crypto'
 import { devPaymentsEnabled } from '../../config'
 import { returnUrl } from '../../return-url'
@@ -20,7 +21,8 @@ export async function simulate(db: Db, action: SimulatedAction, id: string): Pro
         type: 'checkout.completed', paymentId: id, paymentIntentId: payment.amountCents > 0 ? `pi_dev_${id}` : null,
         card: { id: `pm_dev_${payment.payerUserId.slice(-8)}4242`, brand: 'visa', last4: '4242' },
       })
-      return returnUrl(payment.bookingId ? `${bookingPath(payment.bookingId)}&paid=1` : '/today?package=1', 'paid')
+      if (payment.purpose === 'card_setup' && payment.bookingId) return returnUrl(`${bookingPath(payment.bookingId)}&saved=1`, 'card_saved')
+      return returnUrl(payment.bookingId ? `${bookingPath(payment.bookingId)}&paid=1` : payment.registrationId ? `${registrationPath(payment.registrationId)}&paid=1` : '/today?package=1', 'paid')
     }
     case 'connect': {
       const row = await maybeOne<{ accountId: string | null }>(db, `SELECT stripe_account_id AS "accountId" FROM providers WHERE id = $1`, [id])

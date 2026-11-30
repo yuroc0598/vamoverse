@@ -11,7 +11,7 @@ import type { PendingAction } from '@/server/modules/assistant/assistant'
 interface Line { role: 'user' | 'assistant' | 'result'; text: string }
 
 const SUGGESTIONS = {
-  provider: ['What do I have today?', 'Who owes me money?', 'Rain tomorrow: cancel my sessions and tell everyone', 'Book Maya every Thursday at 3pm'],
+  provider: ['What do I have today?', 'Who hasn’t paid me?', 'Rain tomorrow: cancel my lessons and tell everyone', 'Book Maya every Thursday at 3pm'],
   player: ['What do I have coming up?', 'Find a hitting partner this weekend', 'Cancel my next booking', 'Which coaches have openings Saturday?'],
 }
 
@@ -115,7 +115,7 @@ export function AssistantPanel({ isProvider }: { isProvider: boolean }) {
 
           <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) void send(draft.trim()) }}>
             <label htmlFor="assistant-input" className="sr-only">Message the assistant</label>
-            <input id="assistant-input" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="e.g. Move Tuesday’s clinic to 7pm"
+            <input id="assistant-input" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="e.g. Move Tuesday’s group lesson to 7pm"
               className="h-11 flex-1 rounded-xl border px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-court-500" />
             <Button size="icon" aria-label="Send" disabled={busy || !draft.trim()}><Send className="h-4 w-4" aria-hidden /></Button>
           </form>

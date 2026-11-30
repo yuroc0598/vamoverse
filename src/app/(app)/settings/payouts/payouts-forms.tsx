@@ -15,7 +15,7 @@ function useRedirect<N extends 'payouts.connect' | 'plan.subscribe' | 'plan.mana
 
 export function PayoutsButton({ connected }: { connected: boolean }) {
   const connect = useRedirect('payouts.connect')
-  return <Button variant={connected ? 'outline' : 'default'} disabled={connect.pending} onClick={connect.go}>{connected ? 'Update bank details' : 'Connect payouts'}</Button>
+  return <Button variant={connected ? 'outline' : 'default'} disabled={connect.pending} onClick={connect.go}>{connected ? 'Update bank details' : 'Set up card payments'}</Button>
 }
 
 export function PlanButtons({ current }: { current: 'free' | 'pro' }) {
@@ -46,7 +46,7 @@ export function PackagesManager({ packages, canSell }: { packages: Package[]; ca
           ))}
         </ul>
       )}
-      {!canSell && <p className="text-sm text-muted-foreground">Connect payouts to sell packages.</p>}
+      {!canSell && <p className="text-sm text-muted-foreground">Set up card payments to sell packages.</p>}
       <form className="space-y-3" onSubmit={async (e) => {
         e.preventDefault()
         const saved = await save.run({ name: form.name, credits: form.credits, priceCents: form.priceCents ?? 0, validDays: form.validDays ? Number(form.validDays) : null, kinds: form.kinds })

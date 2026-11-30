@@ -24,14 +24,16 @@ export async function registrationHowToPay(db: Db, event: EventRow, reg: Registr
 }
 
 async function lockOwed(t: Db, id: string): Promise<{ reg: RegistrationRow; event: EventRow; owed: number }> {
-  const reg = await getRegistration(t, id, { forUpdate: true })
-  if (!reg) throw fail.notFound('Sign-up')
-  return { reg, event: (await getEventRow(t, reg.eventId))!, owed: registrationOwed(reg) }
+  const first = await getRegistration(t, id)
+  if (!first) throw fail.notFound('Sign-up')
+  const event = (await getEventRow(t, first.eventId, { forUpdate: true }))!
+  const reg = (await getRegistration(t, id, { forUpdate: true }))!
+  return { reg, event, owed: registrationOwed(reg) }
 }
 
 export async function markRegistrationSent(t: Db, id: string, method: SentMethod): Promise<void> {
   const { reg, event, owed } = await lockOwed(t, id)
-  if (!owed) throw fail.conflict('Nothing is owed on this sign-up.', { reason: 'nothing_owed' })
+  if (!owed) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
   if (reg.sentAt) return
   const payee = await getPayee(t, event.creatorProviderId)
   checkSentMethod(payee, event.methods, method)
@@ -48,9 +50,9 @@ export async function markRegistrationSent(t: Db, id: string, method: SentMethod
 export async function registrationNotReceived(t: Db, id: string): Promise<void> {
   const { reg, event, owed } = await lockOwed(t, id)
   if (!owed || !reg.sentAt) notMarkedSent()
+  await voidClaimRefunds(t, { registrationId: id }, reg.sentAt)
   const [{ at }] = await t.query<{ at: Date }>(
     `UPDATE event_registrations SET sent_method = NULL, sent_at = NULL, sent_cents = NULL, sent_back_cents = 0, not_received_at = now(), updated_at = now() WHERE id = $1 RETURNING not_received_at AS at`, [id])
-  await voidClaimRefunds(t, { registrationId: id })
   const when = formatDateTime(await firstDay(t, event), event.timezone, { hour: undefined, minute: undefined })
   await enqueue(t, {
     userId: reg.bookedByUserId, kind: 'payment.not_received', title: notReceivedText(event.creatorName),

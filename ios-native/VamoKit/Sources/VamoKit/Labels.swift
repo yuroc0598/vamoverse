@@ -51,6 +51,15 @@ public struct Labels: Sendable {
         let payCopy: [String: String]
         let sessionCopy: [String: String]?
         let eventCopy: [String: String]
+        let offeringNoun: [String: String]
+        let eventNoun: [String: String]
+        let eventOptionNoun: [String: String]
+        let coachCalendarCopy: [String: String]
+        let offeringRepeat: [String: String]
+        let offeringCopy: [String: String]
+        let markPaidCopy: [String: String]?
+        let inviteCopy: [String: String]?
+        let myCoachesCopy: [String: String]?
     }
 
     private let raw: Raw
@@ -70,6 +79,21 @@ public struct Labels: Sendable {
     }
 
     public func offeringKind(_ key: String) -> String { raw.offeringKind[key] ?? key }
+    public func offeringNoun(_ key: String?) -> String { key.flatMap { raw.offeringNoun[$0] } ?? raw.offeringNoun["private"] ?? "lesson" }
+    public func eventNoun(_ key: String) -> String { raw.eventNoun[key] ?? key }
+    public func offeringRepeat(_ key: String) -> String { raw.offeringRepeat[key] ?? key }
+    public func markPaidCopy(_ key: String, fallback: String) -> String { raw.markPaidCopy?[key] ?? fallback }
+    public func inviteCopy(_ key: String, fallback: String) -> String { raw.inviteCopy?[key] ?? fallback }
+    public func myCoaches(_ key: String, _ values: [String: String] = [:], fallback: String) -> String {
+        values.reduce(raw.myCoachesCopy?[key] ?? fallback) { $0.replacingOccurrences(of: "{\($1.key)}", with: $1.value) }
+    }
+    public func offeringCopy(_ key: String, _ values: [String: String] = [:]) -> String {
+        values.reduce(raw.offeringCopy[key] ?? key) { $0.replacingOccurrences(of: "{\($1.key)}", with: $1.value) }
+    }
+    public func coachCalendar(_ key: String, _ values: [String: String] = [:]) -> String {
+        values.reduce(raw.coachCalendarCopy[key] ?? key) { $0.replacingOccurrences(of: "{\($1.key)}", with: $1.value) }
+    }
+    public func eventOptionNoun(_ key: String) -> String { raw.eventOptionNoun[key] ?? key }
     public func paymentPurpose(_ key: String) -> String { raw.paymentPurpose[key] ?? key }
     public func bookingStatus(_ key: String) -> String { raw.bookingStatus[key] ?? key }
     public func rosterStatus(_ key: String) -> Tagged { raw.rosterStatus[key] ?? Tagged(label: key, variant: "muted") }

@@ -1,0 +1,39 @@
+export type CalendarKind = 'lesson' | 'group_lesson' | 'hitting' | 'camp' | 'tournament' | 'booking'
+
+export const CALENDAR_KIND_LABELS: Record<CalendarKind, string> = {
+  lesson: 'Lesson', group_lesson: 'Group lesson', hitting: 'Hitting', camp: 'Camp', tournament: 'Tournament', booking: 'Your booking',
+}
+
+export const COACH_CALENDAR_COPY = {
+  cancelledBy: '{name} cancelled',
+  noEndDate: 'no end date',
+  today: 'Today · {date}',
+  tomorrow: 'Tomorrow · {date}',
+  nothingToday: 'Nothing on today.',
+  nothingTomorrow: 'Nothing on tomorrow.',
+  free: 'Free',
+  thisWeek: 'This week · {range}',
+  nextWeek: 'Next week · {range}',
+  lastWeek: 'Last week · {range}',
+  nothingBooked: 'Nothing booked',
+  notBookedYet: 'Not booked yet: {counts}',
+  noSignUps: '{title} (no sign-ups yet)',
+  noOneBooked: 'No one booked yet',
+  notConfirmed: 'not confirmed',
+  invitedWho: 'invited · not confirmed yet',
+  cancelled: 'Cancelled',
+  bookCourt: 'Book a court',
+  seeThisWeek: 'See this week',
+  earlierWeeks: 'Earlier weeks',
+  todayAndTomorrow: 'Today & tomorrow',
+  byWeek: 'By week',
+  nothingComingUp: 'Nothing coming up.',
+} as const
+
+export const COACH_TAB_LABELS = { calendar: 'Calendar', lessons: 'Lessons', hitting: 'Hitting', events: 'Camps & tournaments', money: 'Money' } as const
+
+export const COACH_ADD_LABELS = { lesson: 'Add a lesson', hitting: 'Add hitting times', camp: 'New camp', tournament: 'New tournament' } as const
+
+export const COACH_MENU_LABELS = { students: 'Students', settings: 'Settings', gettingPaid: 'Getting paid', calendarSync: 'Calendar sync' } as const
+
+export const MONEY_NOTICE = 'Set up card payments to take cards and sell packages'

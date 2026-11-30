@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "bookingId": "bkg_3103c10c1d88492eb06041fc1f078926",
-      "playerId": "ply_ebfb20d3b44444168a18fca911de4be6",
+      "bookingId": "bkg_8bd2cc9751b74dee857e91255f182ae4",
+      "playerId": "ply_08d31a8089314d5095cbe114e9e76c44",
       "playerName": "Maya Chen",
       "junior": false,
       "tier": null,
@@ -20,13 +20,29 @@
           "source": "self_reported"
         }
       ],
+      "markPaidConfirm": null,
+      "paymentText": "Paid · Card",
+      "whoText": "Maya Chen",
+      "noShowConfirm": null,
+      "removeConfirm": "Remove Maya Chen? Maya gets $41.51 back on their card. Maya will be told.",
+      "paidFix": null,
+      "markPaidMethods": [
+        "venmo",
+        "zelle",
+        "cash"
+      ],
+      "markPaidMethod": null,
       "owedCents": 0,
+      "remindedText": null,
       "canRemind": false,
       "sentClaim": null,
       "refundDirect": null,
       "refundSent": null,
+      "admitLabel": null,
+      "admitConfirm": null,
       "actions": {
         "markPaid": false,
+        "admit": false,
         "waive": false,
         "remind": false,
         "remove": true,
@@ -38,8 +54,8 @@
       }
     },
     {
-      "bookingId": "bkg_9282c508dbc345a49345a93c131cd437",
-      "playerId": "ply_148bd47d33bf4ef9b9aceaee9257d87a",
+      "bookingId": "bkg_9b2a68c105fe4b3383818372be5dcd57",
+      "playerId": "ply_b4519a2cd1eb403a8eb78da4c470b809",
       "playerName": "Sarah Patel",
       "junior": false,
       "tier": null,
@@ -57,15 +73,31 @@
           "source": "self_reported"
         }
       ],
+      "markPaidConfirm": "Mark Sarah Patel’s $40 for 3.5 Doubles Clinic on Mon, Nov 30 paid? How did they pay?",
+      "paymentText": "$40 not paid",
+      "whoText": "Sarah Patel",
+      "noShowConfirm": null,
+      "removeConfirm": "Remove Sarah Patel? Nothing was paid, so there’s nothing to refund. Sarah will be told.",
+      "paidFix": null,
+      "markPaidMethods": [
+        "venmo",
+        "zelle",
+        "cash"
+      ],
+      "markPaidMethod": "venmo",
       "owedCents": 4000,
-      "canRemind": true,
+      "remindedText": null,
+      "canRemind": false,
       "sentClaim": null,
       "refundDirect": null,
       "refundSent": null,
+      "admitLabel": null,
+      "admitConfirm": null,
       "actions": {
         "markPaid": true,
+        "admit": false,
         "waive": false,
-        "remind": true,
+        "remind": false,
         "remove": true,
         "approve": false,
         "decline": false,

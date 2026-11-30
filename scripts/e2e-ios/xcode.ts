@@ -10,9 +10,9 @@ const UI_TEST_TIMEOUT_MS = 3 * 60_000
 const noSandbox = process.env.VAMO_XCODE_SANDBOX === 'off'
 const sandboxArgs = noSandbox ? ['-IDEPackageSupportDisableManifestSandbox=YES', 'OTHER_SWIFT_FLAGS=$(inherited) -disable-sandbox'] : []
 
-function projectArgs(udid: string, derivedData: string): string[] {
+function projectArgs(destination: string, derivedData: string): string[] {
   return ['-project', 'ios-native/Vamoverse.xcodeproj', '-scheme', 'Vamoverse', '-configuration', 'Debug',
-    '-destination', `id=${udid}`, '-derivedDataPath', derivedData, ...sandboxArgs]
+    '-destination', destination, '-derivedDataPath', derivedData, ...sandboxArgs]
 }
 
 function summarize(output: string): string {
@@ -30,15 +30,20 @@ async function xcodebuild(args: string[]): Promise<void> {
 }
 
 export async function buildNativeApp(udid: string, derivedData: string, forTesting = false): Promise<string> {
-  await xcodebuild([...projectArgs(udid, derivedData), forTesting ? 'build-for-testing' : 'build'])
+  await xcodebuild([...projectArgs(`id=${udid}`, derivedData), forTesting ? 'build-for-testing' : 'build'])
   return join(derivedData, 'Build/Products/Debug-iphonesimulator/Vamoverse.app')
+}
+
+export async function buildNativeAppForPhone(destination: string, derivedData: string, settings: string[]): Promise<string> {
+  await xcodebuild([...projectArgs(destination, derivedData), '-allowProvisioningUpdates', '-allowProvisioningDeviceRegistration', ...settings, 'build'])
+  return join(derivedData, 'Build/Products/Debug-iphoneos/Vamoverse.app')
 }
 
 export async function runUITest(udid: string, derivedData: string, test: string, env: Record<string, string>, resultBundle: string): Promise<void> {
   const testEnv = Object.fromEntries(Object.entries(env).map(([k, v]) => [`TEST_RUNNER_${k}`, v]))
   return new Promise((done, fail) => {
     const child = spawn('xcodebuild', [
-      ...projectArgs(udid, derivedData), '-only-testing', `VamoverseUITests/${test}`, '-resultBundlePath', resultBundle, 'test-without-building',
+      ...projectArgs(`id=${udid}`, derivedData), '-only-testing', `VamoverseUITests/${test}`, '-resultBundlePath', resultBundle, 'test-without-building',
     ], { cwd: ROOT, env: { ...process.env, ...testEnv } })
     let output = ''
     let timedOut = false

@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "registrationId": "reg_a4350559167e4f5d996f79183a48b5cf",
-      "playerId": "ply_abc72eb664e247018c75ff947c652c20",
+      "registrationId": "reg_000df59d7c0a4a60b52e9e548d66123d",
+      "playerId": "ply_3e25bc27a9804ba38e09eeea03df96b9",
       "playerName": "Leo Kim",
       "junior": true,
       "age": 12,
@@ -10,9 +10,19 @@
       "tier": "green_ball",
       "noPhotos": true,
       "bookerName": "Dave Kim",
-      "optionId": "eop_06440ca7a30c492796090e54d330237f",
+      "optionId": "eop_f3b386d087684530ad77affc55dd5a93",
       "optionLabel": "Whole week",
       "status": "confirmed",
+      "statusLabel": "Signed up",
+      "whoText": "Leo Kim · parent Dave Kim",
+      "paymentText": "Paid · Card",
+      "freedText": null,
+      "paidFix": null,
+      "markPaidMethods": [
+        "venmo",
+        "cash"
+      ],
+      "markPaidMethod": null,
       "closed": false,
       "payMethod": "card",
       "refundOptions": {
@@ -23,20 +33,24 @@
       "paymentStatus": "paid",
       "priceCents": 37500,
       "owedCents": 0,
+      "markPaidConfirm": null,
       "refundDirect": null,
       "refundSent": null,
       "lastRemindedAt": null,
+      "remindedText": null,
+      "admitLabel": null,
+      "admitConfirm": null,
       "canRemind": false,
       "sentClaim": null,
       "photoConsent": false,
       "waiver": {
         "version": 1,
-        "agreedAt": "2026-11-28T06:48:47.396Z",
+        "agreedAt": "2026-11-30T00:49:43.336Z",
         "agreedByName": "Dave Kim"
       },
       "attendance": {},
       "waitlistedAt": null,
-      "createdAt": "2026-11-28T06:48:47.387Z",
+      "createdAt": "2026-11-30T00:49:43.333Z",
       "actions": {
         "markPaid": false,
         "waive": false,
@@ -49,7 +63,8 @@
         "pair": false,
         "unpair": false,
         "notReceived": false,
-        "refundSent": false
+        "refundSent": false,
+        "admit": false
       },
       "partnerRegistrationId": null,
       "partnerName": null,
@@ -57,8 +72,8 @@
       "seed": null
     },
     {
-      "registrationId": "reg_b3f10aeaad274596b5b2c22795e3e4c1",
-      "playerId": "ply_c4129866b0ed4fd3bf186c674e55b0fa",
+      "registrationId": "reg_ddb7d629038440d6af3078152dd46ff1",
+      "playerId": "ply_2b7317d3086f422c9c2d543eb108c0d9",
       "playerName": "Mia Kim",
       "junior": true,
       "age": 8,
@@ -66,9 +81,19 @@
       "tier": "orange_ball",
       "noPhotos": false,
       "bookerName": "Dave Kim",
-      "optionId": "eop_65e83c1b70c043adbee66dbe099a868c",
+      "optionId": "eop_4a8805bce2ff4c79a54e83014b2519f6",
       "optionLabel": "Mon–Wed",
       "status": "confirmed",
+      "statusLabel": "Signed up",
+      "whoText": "Mia Kim · parent Dave Kim",
+      "paymentText": null,
+      "freedText": "Ava Patel, who is waiting for Mon–Wed, gets the spot, and Sarah Patel will be asked to pay $270.",
+      "paidFix": null,
+      "markPaidMethods": [
+        "venmo",
+        "cash"
+      ],
+      "markPaidMethod": "venmo",
       "closed": false,
       "payMethod": "venmo",
       "refundOptions": {
@@ -79,25 +104,29 @@
       "paymentStatus": "due",
       "priceCents": 27000,
       "owedCents": 0,
+      "markPaidConfirm": "Mark Mia Kim’s $270 for Junior Camp paid? How did they pay?",
       "refundDirect": null,
       "refundSent": null,
       "lastRemindedAt": null,
+      "remindedText": null,
+      "admitLabel": null,
+      "admitConfirm": null,
       "canRemind": true,
       "sentClaim": {
         "method": "venmo",
-        "at": "2026-11-28T06:48:58.106Z",
+        "at": "2026-11-30T00:49:51.956Z",
         "amountCents": 27000,
         "backCents": 0
       },
       "photoConsent": true,
       "waiver": {
         "version": 1,
-        "agreedAt": "2026-11-28T06:48:47.415Z",
+        "agreedAt": "2026-11-30T00:49:43.350Z",
         "agreedByName": "Dave Kim"
       },
       "attendance": {},
       "waitlistedAt": null,
-      "createdAt": "2026-11-28T06:48:47.411Z",
+      "createdAt": "2026-11-30T00:49:43.348Z",
       "actions": {
         "markPaid": true,
         "waive": true,
@@ -110,7 +139,8 @@
         "pair": false,
         "unpair": false,
         "notReceived": true,
-        "refundSent": false
+        "refundSent": false,
+        "admit": false
       },
       "partnerRegistrationId": null,
       "partnerName": null,
@@ -118,8 +148,8 @@
       "seed": null
     },
     {
-      "registrationId": "reg_21d63866c1c1461c9cb2068172697a3a",
-      "playerId": "ply_c588594a9f4842d3a551634a615db01d",
+      "registrationId": "reg_74e0e1e9f24247d8b80bf880f648cc76",
+      "playerId": "ply_eca1c809dbc24a789904bc46ce60920f",
       "playerName": "Ava Patel",
       "junior": true,
       "age": 10,
@@ -127,29 +157,43 @@
       "tier": "green_ball",
       "noPhotos": false,
       "bookerName": "Sarah Patel",
-      "optionId": "eop_65e83c1b70c043adbee66dbe099a868c",
+      "optionId": "eop_4a8805bce2ff4c79a54e83014b2519f6",
       "optionLabel": "Mon–Wed",
       "status": "waitlisted",
+      "statusLabel": "Waitlist",
+      "whoText": "Ava Patel · parent Sarah Patel",
+      "paymentText": null,
+      "freedText": null,
+      "paidFix": null,
+      "markPaidMethods": [
+        "venmo",
+        "cash"
+      ],
+      "markPaidMethod": "venmo",
       "closed": false,
       "payMethod": "venmo",
       "refundOptions": null,
       "paymentStatus": "due",
       "priceCents": 27000,
       "owedCents": 0,
+      "markPaidConfirm": null,
       "refundDirect": null,
       "refundSent": null,
       "lastRemindedAt": null,
+      "remindedText": null,
+      "admitLabel": "Admit Ava",
+      "admitConfirm": "Mon–Wed is full (1 spot). Admit Ava anyway? That makes 2 kids, and Sarah Patel will be asked to pay $270 by Venmo.",
       "canRemind": false,
       "sentClaim": null,
       "photoConsent": true,
       "waiver": {
         "version": 1,
-        "agreedAt": "2026-11-28T06:48:47.424Z",
+        "agreedAt": "2026-11-30T00:49:43.356Z",
         "agreedByName": "Sarah Patel"
       },
       "attendance": {},
-      "waitlistedAt": "2026-11-28T06:48:47.424Z",
-      "createdAt": "2026-11-28T06:48:47.419Z",
+      "waitlistedAt": "2026-11-30T00:49:43.356Z",
+      "createdAt": "2026-11-30T00:49:43.353Z",
       "actions": {
         "markPaid": false,
         "waive": false,
@@ -162,7 +206,8 @@
         "pair": false,
         "unpair": false,
         "notReceived": false,
-        "refundSent": false
+        "refundSent": false,
+        "admit": true
       },
       "partnerRegistrationId": null,
       "partnerName": null,

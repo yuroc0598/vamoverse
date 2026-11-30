@@ -1,5 +1,6 @@
-import { formatMoney, PAY_METHOD_LABELS } from '@/lib/format'
+import { formatMoney, PAY_METHOD_LABELS, CLAIMS_COPY } from '@/lib/format'
 import type { DirectMethod, PayMethod, SentMethod } from '@/lib/pay-methods'
+import { processingFeeCents } from '@/lib/fees'
 import { formatDateTime } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
@@ -37,6 +38,9 @@ export const claimLeft = (claim: SentClaim): number => Math.max(0, claim.amountC
 
 export const unclaimed = (owedCents: number, claim: SentClaim | null): number => Math.max(0, owedCents - (claim ? claimLeft(claim) : 0))
 
+export const unclaimedSql = (alias: string, owedSql: string, claimCounts = 'true') =>
+  `GREATEST(0, ${owedSql} - CASE WHEN (${claimCounts}) AND ${alias}.sent_method IS NOT NULL AND ${alias}.sent_at IS NOT NULL THEN GREATEST(0, COALESCE(${alias}.sent_cents, 0) - ${alias}.sent_back_cents) ELSE 0 END)`
+
 export async function claimFor(db: Db, table: 'bookings' | 'event_registrations', id: string): Promise<ClaimColumns | null> {
   return maybeOne<ClaimColumns>(db, `SELECT ${claimColumns('x')} FROM ${table} x WHERE x.id = $1`, [id])
 }
@@ -53,25 +57,28 @@ export async function clearClaimIfSettled(t: Db, table: 'bookings' | 'event_regi
 export function paidByCardTooText(playerName: string, claim: SentClaim): { title: string; body: string } {
   return {
     title: `Check for a double payment from ${playerName}`,
-    body: `${playerName} paid by card. ${playerName} also said they sent ${formatMoney(claim.amountCents)} by ${PAY_METHOD_LABELS[claim.method]}. If it arrived, refund them directly.`,
+    body: `${playerName} paid by card and also says they sent ${formatMoney(claim.amountCents)} by ${PAY_METHOD_LABELS[claim.method]}. If it arrived, send it back.`,
   }
 }
 
-export function claimCoachText(playerName: string, claim: SentClaim, backCents: number, rule: 'policy' | 'none' = 'policy'): string {
-  const said = ` ${playerName} said they sent ${formatMoney(claim.amountCents)} by ${PAY_METHOD_LABELS[claim.method]}`
-  if (backCents >= claim.amountCents) return `${said}. Refund them directly.`
-  if (backCents > 0) return `${said}. Refund them ${formatMoney(backCents)} directly.`
-  return rule === 'none' ? `${said}; it’s yours to keep or return.` : `${said}. Under your cancellation policy it’s yours to keep.`
+export function claimCoachText(playerName: string, claim: SentClaim, _backCents: number, _rule: 'policy' | 'none' = 'policy'): string {
+  return CLAIMS_COPY.pendingCoach.replace('{name}', playerName).replace('{amount}', formatMoney(claim.amountCents)).replace('{method}', PAY_METHOD_LABELS[claim.method])
 }
 
 export function claimPreviewText(payeeName: string, claim: SentClaim, backCents: number): string {
-  const said = `You said you sent ${formatMoney(claim.amountCents)}.`
-  if (backCents <= 0) return `${said} Under the cancellation policy, it isn’t refunded.`
-  return `${said} Under the cancellation policy, ${formatMoney(Math.min(backCents, claim.amountCents))} comes back from ${payeeName}.`
+  const coach = payeeName.trim().split(/\s+/)[0] || payeeName
+  if (backCents <= 0) return CLAIMS_COPY.pendingFamilyKept.replace('{coach}', coach).replace('{amount}', formatMoney(claim.amountCents))
+  return CLAIMS_COPY.pendingFamily.replace('{coach}', coach).replace('{amount}', formatMoney(claim.amountCents)).replace('{back}', formatMoney(Math.min(backCents, claim.amountCents)))
 }
 
-export function askBackText(payeeName: string, cents: number): string {
-  return cents > 0 ? ` Ask ${payeeName} for your ${formatMoney(cents)} back.` : ''
+export function sendsBackText(payeeName: string, cents: number, method: string | null = null): string {
+  const first = payeeName.trim().split(/\s+/)[0] || payeeName
+  const how = method === 'cash' ? ' in cash' : method === 'venmo' ? ' by Venmo' : method === 'zelle' ? ' by Zelle' : ''
+  return `${first} will send your ${formatMoney(cents)} back${how}.`
+}
+
+export function askBackText(payeeName: string, cents: number, method: string | null = null): string {
+  return cents > 0 ? ` ${sendsBackText(payeeName, cents, method)}` : ''
 }
 
 export interface Payee { userId: string; name: string; venmoHandle: string | null; venmoQr: string | null; zelleQr: string | null; zelleContact: string | null }
@@ -122,6 +129,14 @@ export function howToPay(input: {
     canMarkSent: !sent && (methods.includes('venmo') || methods.includes('zelle')),
     payNow: amountCents > 0,
   }
+}
+
+export function payLine(amountCents: number, payeeName: string, method: PayMethod | null, keepBy?: string): string {
+  if (amountCents <= 0 || !method) return ''
+  const first = payeeName.trim().split(/\s+/)[0] || payeeName
+  if (method === 'card') return keepBy ? ` Pay ${formatMoney(amountCents + processingFeeCents(amountCents))} by card by ${keepBy} to keep the spot.` : ''
+  if (method === 'cash') return ` Pay ${formatMoney(amountCents)} to ${first} in cash.`
+  return ` Pay ${formatMoney(amountCents)} to ${first} by ${PAY_METHOD_LABELS[method]}.`
 }
 
 export function checkSentMethod(payee: Payee, accepted: readonly PayMethod[], method: SentMethod): void {

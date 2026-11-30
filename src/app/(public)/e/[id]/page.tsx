@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS, EVENT_KIND_LABELS, ageRangeLabel, eventDateRange } from '@/lib/events-format'
+import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS, EVENT_KIND_LABELS, EVENT_OPTION_NOUNS, ageRangeLabel, eventDateRange } from '@/lib/events-format'
 import { PAY_METHOD_LABELS, levelLimitLabel } from '@/lib/format'
 import { formatSessionRange } from '@/lib/time'
 import { currentVisitor, orNotFound } from '@/server/auth/guards'
@@ -34,7 +34,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
         {e.description && <p className="mt-4 whitespace-pre-line text-sm">{e.description}</p>}
       </section>
       <section className="rounded-2xl border bg-white p-6">
-        <h2 className="mb-2 font-semibold">{e.kind === 'match' ? 'Divisions' : 'Options'}</h2>
+        <h2 className="mb-2 font-semibold">{e.kind === 'match' ? 'Divisions' : 'Groups & prices'}</h2>
         <ul className="divide-y text-sm">
           {page.options.map((o) => {
             const d = o.division
@@ -43,14 +43,14 @@ export default async function EventPage({ params, searchParams }: { params: Prom
             return (
               <li key={o.id} className="flex justify-between gap-3 py-2">
                 <span>
-                  {o.label}
+                  {d ? o.label : o.publicLine}
                   {limits && <span className="block text-xs text-muted-foreground">{limits}</span>}
                   {d?.drawStatus === 'published' && <Link className="block text-xs underline" href={`/e/${e.id}/draws/${o.id}`}>See the draw</Link>}
                 </span>
-                <span>
-                  {!e.methods.length ? 'Free' : `${o.priceText}${d?.format === 'doubles' ? ' per player' : ''}`} ·{' '}
-                  {d && d.drawStatus !== 'none' ? 'entries closed' : o.full ? 'full (waitlist)' : `${o.seatsLeft} spots left`}
-                </span>
+                {d && <span>
+                  {!e.methods.length ? 'Free' : `${o.priceText}${d.format === 'doubles' ? ' per player' : ''}`} ·{' '}
+                  {d.drawStatus !== 'none' ? 'entries closed' : o.full ? 'Full, join the waitlist' : o.seatsText}
+                </span>}
               </li>
             )
           })}
@@ -82,7 +82,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
             ))}
             {page.waitlistOpen && (
               <div className="mt-4">
-                <SignupForm eventId={e.id} free={!e.methods.length} options={page.options} family={page.family} waiver={page.waiver}
+                <SignupForm eventId={e.id} optionNoun={EVENT_OPTION_NOUNS[e.kind]} free={!e.methods.length} options={page.options} family={page.family} waiver={page.waiver}
                   partner={invite?.valid && partner ? { optionId: invite.optionId, code: partner, name: invite.partnerName } : null} />
               </div>
             )}

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { command } from '../../commands/define'
 import { profileSlug } from '../../schemas'
-import { clientUpdateInput, contactRow, importInviteText, importInvites, previewInviteText, joinCrew, leaveCrew, listClients, listInvites, listMyCoaches, removeInvite, updateClient } from './clients'
+import { clientUpdateInput, contactRow, getStudent, importInviteText, importInvites, previewInviteText, joinCrew, leaveCrew, listClients, listInvites, listMyCoaches, removeInvite, updateClient } from './clients'
 
 export const clientCommands = {
   'clients.list': command({
@@ -10,6 +10,14 @@ export const clientCommands = {
     mutates: false,
     input: z.object({ search: z.string().max(80).optional(), includeArchived: z.boolean().default(false) }),
     run: ({ actor, db }, input) => listClients(db, actor.providerId, input),
+  }),
+
+  'clients.get': command({
+    summary: 'One student’s page: their upcoming lessons and camps, anything not paid, and who to message.',
+    access: 'provider',
+    mutates: false,
+    input: z.object({ playerId: z.string() }),
+    run: ({ actor, db }, { playerId }) => getStudent(db, actor.providerId, playerId),
   }),
 
   'clients.import': command({
@@ -62,7 +70,7 @@ export const clientCommands = {
   }),
 
   'clients.join': command({
-    summary: 'Join a coach’s crew from their link (yourself, or a junior you manage).',
+    summary: 'Join a coach’s students from their link (yourself, or a junior you manage).',
     access: 'user',
     mutates: true,
     assistant: false,

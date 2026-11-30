@@ -2,60 +2,69 @@
   "data": {
     "items": [
       {
-        "id": "ntf_7d04ff7acdbc4c5295d987b83634167a",
+        "id": "ntf_0c0d34f290454f4b8dfbcec436db1e6f",
         "kind": "event.paired",
         "title": "Partners: Maya Chen & Sarah Patel",
-        "body": "Fall Open · Open doubles.",
-        "link": "/r/reg_26f41859c1404a3c82b61813a38c6f1a?t=66fCGpK118q59CVDktLOTpX5r-YtFghx",
+        "body": "Fremont Open · Open doubles.",
+        "link": "/r/reg_d7b594aa44f34de48ee7e62b14d0dfdb?t=xiuhFV_RzpOEfR5OtoWJbfSLiQGZqMVU",
         "readAt": null,
-        "createdAt": "2026-11-28T06:48:47.593Z"
+        "createdAt": "2026-11-30T00:49:43.466Z"
       },
       {
-        "id": "ntf_fb865bada2384d55962eb10d83feba07",
+        "id": "ntf_8c7de02c0e90492a982a2f85aaf57489",
         "kind": "event.registered",
-        "title": "You’re signed up: Fall Open",
+        "title": "You’re signed up: Fremont Open",
         "body": "Maya Chen · Open doubles.",
-        "link": "/r/reg_26f41859c1404a3c82b61813a38c6f1a?t=66fCGpK118q59CVDktLOTpX5r-YtFghx",
+        "link": "/r/reg_d7b594aa44f34de48ee7e62b14d0dfdb?t=xiuhFV_RzpOEfR5OtoWJbfSLiQGZqMVU",
         "readAt": null,
-        "createdAt": "2026-11-28T06:48:47.575Z"
+        "createdAt": "2026-11-30T00:49:43.454Z"
       },
       {
-        "id": "ntf_602286e023bb4b3b8bbd25eda63fafc6",
+        "id": "ntf_1fb4d48ef75d4420ab41be5ac2985ec6",
         "kind": "message.new",
         "title": "Message from Alex Rivera",
         "body": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
-        "link": "/messages/cnv_b0412e128c1a45b480e5e2847b26efdd",
+        "link": "/messages/cnv_4573ecd5087a4fa0af0934fe4de2d7c7",
         "readAt": null,
-        "createdAt": "2026-11-28T06:48:47.379Z"
+        "createdAt": "2026-11-30T00:49:43.327Z"
       },
       {
-        "id": "ntf_360de65c79b341138169fdc4d92b51a3",
+        "id": "ntf_db46abb3a81e4486a71f5b689f95155d",
         "kind": "event.host_invited",
-        "title": "Alex Rivera invited you to co-host Summer Junior Camp",
+        "title": "Alex Rivera invited you to co-host Junior Camp",
         "body": "Accept to help run sign-ups and the event days.",
-        "link": "/events/evt_be1067791d374993ab92973aecda8dbb",
+        "link": "/events/evt_688fa7d33ee44e329e17b6525a2c155a",
         "readAt": null,
-        "createdAt": "2026-11-28T06:48:47.361Z"
+        "createdAt": "2026-11-30T00:49:43.314Z"
       },
       {
-        "id": "ntf_6e47e50d281e485a8b887e7a2661e133",
+        "id": "ntf_e70f81b8efe74c89836425e0f0c20299",
+        "kind": "booking.invited",
+        "title": "Alex Rivera added you to a private lesson on Wed, Dec 9, 11:00 AM",
+        "body": "$90. Confirm by Tue, Dec 8, 11:00 AM to keep the spot.",
+        "link": "/b/bkg_f0465ed345784c788f80973fef4607cc?t=w3Xtk3VZ6VB7qZj9-kUf8psHbwdsmnfZ",
+        "readAt": null,
+        "createdAt": "2026-11-30T00:49:43.272Z"
+      },
+      {
+        "id": "ntf_c69b839fc6c74fd791280b260561446e",
         "kind": "booking.confirmed",
-        "title": "You’re booked: Private lesson",
-        "body": "Tue, Feb 16, 6:00 PM at Central Park Tennis Center.",
-        "link": "/b/bkg_9733d559fb634613a0d82cf52eb19d13?t=muFB8J_QVHhZ91YFtUbcxTzRxhEaYWY9",
+        "title": "You’re booked: Saturday Match Play",
+        "body": "Sat, Dec 5, 10:00 AM at Fremont Tennis Center.",
+        "link": "/b/bkg_cd35b3b7f94041fc99967c3413fee47e?t=Uru0-_JZuTXuNerzFC5lZ0gimpWwk2as",
         "readAt": null,
-        "createdAt": "2026-11-28T06:48:47.330Z"
+        "createdAt": "2026-11-30T00:49:43.215Z"
       },
       {
-        "id": "ntf_51f42a7d9e084a7d8ed0fdb816b712e7",
+        "id": "ntf_aec00fa6bfde4c1885ea3f40ff58c5d4",
         "kind": "booking.confirmed",
         "title": "You’re booked: 3.5 Doubles Clinic",
-        "body": "Sat, Nov 28, 6:30 PM at Central Park Tennis Center.",
-        "link": "/b/bkg_3103c10c1d88492eb06041fc1f078926?t=xMWDpqT9dTniNbca4k3caqL4WK2f0pHd",
+        "body": "Mon, Nov 30, 6:30 PM at Fremont Tennis Center.",
+        "link": "/b/bkg_8bd2cc9751b74dee857e91255f182ae4?t=pdPl6Z97hcXeeqb0FU3KYD5vacsr7oqL",
         "readAt": null,
-        "createdAt": "2026-11-28T06:48:47.254Z"
+        "createdAt": "2026-11-30T00:49:43.172Z"
       }
     ],
-    "unread": 6
+    "unread": 7
   }
 }

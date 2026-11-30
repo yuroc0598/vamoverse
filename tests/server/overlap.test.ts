@@ -52,7 +52,7 @@ describe('no double-booking', () => {
     expect(await status(held.booking.id)).toEqual({ status: 'expired', payment_status: 'refunded' })
   })
 
-  it('refuses to move a booked session on top of another booked session', async () => {
+  it('refuses a move onto a booked session, and asks before a move onto an empty one', async () => {
     const coach = await makeProvider()
     const { sessionIds: [morning] } = await makeSeries(coach, { startTime: '09:00' })
     const { sessionIds: [evening] } = await makeSeries(coach, { startTime: '18:00' })
@@ -60,7 +60,11 @@ describe('no double-booking', () => {
     const [a, b] = await Promise.all([makeUser('A'), makeUser('B')])
     await as(a)('bookings.create', { sessionId: morning })
     await as(b)('bookings.create', { sessionId: evening })
-    await expect(as(coach)('sessions.update', { sessionId: evening, startTime: '09:30' })).rejects.toThrow('overlaps another booked session')
-    await expect(as(coach)('sessions.update', { sessionId: empty, startTime: '09:30' })).resolves.toMatchObject({ moved: true })
+    await expect(as(coach)('sessions.update', { sessionId: evening, startTime: '09:30' })).rejects.toMatchObject({ details: { reason: 'overlap_booked' } })
+    await expect(as(coach)('sessions.update', { sessionId: empty, startTime: '09:30' })).rejects.toMatchObject({ details: { reason: 'overlap_booked' } })
+    const { sessionIds: [other] } = await makeSeries(coach, { startTime: '15:00' })
+    await expect(as(coach)('sessions.update', { sessionId: empty, startTime: '15:30' })).rejects.toMatchObject({ details: { reason: 'overlap_empty', emptySessionIds: [other] } })
+    await expect(as(coach)('sessions.update', { sessionId: empty, startTime: '15:30', allowOverlap: true, removeEmpty: true })).resolves.toMatchObject({ moved: true })
+    expect((await as(coach)('sessions.get', { sessionId: other })).status).toBe('cancelled')
   })
 })

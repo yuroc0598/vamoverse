@@ -1,3 +1,4 @@
+import { COACH_FREE_SQL } from '../schedule/sessions'
 import { z } from 'zod'
 import type { Db } from '../../db'
 import { SEAT_SQL } from '../bookings/status'
@@ -32,7 +33,8 @@ export interface FoundProvider {
 
 const OPEN_SESSION = `s.status = 'scheduled' AND s.starts_at > now() AND s.starts_at < now() + interval '14 days'
   AND o.status = 'active' AND o.visibility = 'public'
-  AND (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status IN ${SEAT_SQL}) < s.capacity`
+  AND (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status IN ${SEAT_SQL}) < s.capacity
+  AND ${COACH_FREE_SQL}`
 
 export async function findProviders(db: Db, input: z.output<typeof findInput>): Promise<FoundProvider[]> {
   const rows = await db.query<Omit<FoundProvider, 'ratings'> & Parameters<typeof playerRatings>[0]>(

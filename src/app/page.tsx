@@ -5,11 +5,11 @@ import { buttonVariants } from '@/components/ui/button'
 
 const FEATURES = [
   { icon: CreditCard, title: 'Get paid without chasing', body: 'Players pay when they book or after the lesson. Packages, late-cancel and no-show fees run themselves.' },
-  { icon: CalendarCheck, title: 'Weekly schedule on autopilot', body: 'Recurring clinics and privates, open slots students book themselves, waitlists that fill automatically.' },
-  { icon: CloudRain, title: 'Rain-out in one tap', body: 'Cancel a session and everyone is told, refunded, or credited — no group text.' },
-  { icon: Users, title: 'Your crew in one place', body: 'Roster, attendance, who has paid, and juniors managed by their parents.' },
+  { icon: CalendarCheck, title: 'Weekly schedule on autopilot', body: 'Weekly group and private lessons, open times students book themselves, waitlists that fill automatically.' },
+  { icon: CloudRain, title: 'Rain-out in one tap', body: 'Cancel a lesson and everyone is told and gets their money back — no group text.' },
+  { icon: Users, title: 'Your students in one place', body: 'Roster, attendance, who has paid, and juniors managed by their parents.' },
   { icon: MessageCircle, title: 'Messages that reach people', body: 'Reminders and updates by text and email. Parents are copied on everything for juniors.' },
-  { icon: Sparkles, title: 'Just ask', body: '“Book Maya Thursdays at 3” or “who owes me?” — the assistant does it after you confirm.' },
+  { icon: Sparkles, title: 'Just ask', body: '“Book Maya Thursdays at 3” or “who hasn’t paid?” — the assistant does it after you confirm.' },
 ]
 
 export default function LandingPage() {

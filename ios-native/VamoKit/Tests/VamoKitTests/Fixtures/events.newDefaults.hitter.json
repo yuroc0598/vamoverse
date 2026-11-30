@@ -2,7 +2,7 @@
   "data": {
     "canCreate": false,
     "reason": "not_coach",
-    "message": "Only coaches can create camps and matches. Turn on coaching in Settings.",
+    "message": "Only coaches can create camps and tournaments. Turn on coaching in Settings.",
     "audiences": [
       {
         "value": "adults",
@@ -51,7 +51,22 @@
     ],
     "lastWaiverBody": null,
     "timezone": "America/Los_Angeles",
+    "timezoneText": "Pacific time",
+    "camp": {
+      "startDate": "2026-12-14",
+      "endDate": "2026-12-18",
+      "weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "startTime": "09:00",
+      "endTime": "12:00"
+    },
     "courts": [],
+    "defaultCourtId": null,
     "limits": {
       "maxCapacity": 500,
       "maxOptions": 10,

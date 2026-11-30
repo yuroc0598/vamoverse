@@ -17,9 +17,10 @@ interface Props {
   credits: number
   full: boolean
   payOptions: PayOption[]
+  noun: string
 }
 
-export function BookPanel({ sessionId, signedIn, family, credits, full, payOptions }: Props) {
+export function BookPanel({ sessionId, signedIn, family, credits, full, payOptions, noun }: Props) {
   const router = useRouter()
   const book = useCommand('bookings.create')
   const [playerId, setPlayerId] = useState(family[0]?.id ?? '')
@@ -27,7 +28,7 @@ export function BookPanel({ sessionId, signedIn, family, credits, full, payOptio
   const [method, setMethod] = useState<PayMethod | null>(payOptions.length === 1 ? payOptions[0].method : null)
   const creditPays = credits > 0 && useCredit && !full
   const chosen = payOptions.find((o) => o.method === method)
-  const label = full ? 'Join the waitlist' : creditPays ? 'Book with a credit' : chosen?.method === 'card' && chosen.cardTiming === 'at_booking' ? 'Book and pay' : chosen?.method === 'card' ? 'Book (pay after)' : 'Book'
+  const label = full ? 'Join the waitlist' : creditPays ? 'Use your package' : chosen?.method === 'card' && chosen.cardTiming === 'at_booking' ? 'Book and pay' : chosen?.method === 'card' ? 'Book (pay after)' : 'Book'
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -39,7 +40,7 @@ export function BookPanel({ sessionId, signedIn, family, credits, full, payOptio
 
   return (
     <form onSubmit={submit} className="space-y-4 rounded-2xl border bg-white p-6">
-      <h2 className="font-semibold">{full ? 'This session is full' : 'Book your spot'}</h2>
+      <h2 className="font-semibold">{full ? `This ${noun} is full` : 'Book your spot'}</h2>
       {full && <p className="text-sm text-muted-foreground">Join the waitlist. If a spot opens we’ll text and email you right away; nothing is charged until then.</p>}
       {signedIn ? (
         <>
@@ -53,7 +54,7 @@ export function BookPanel({ sessionId, signedIn, family, credits, full, payOptio
               <Link className="underline" href="/settings/family">Add it</Link>
             </p>
           )}
-          {credits > 0 && <CheckboxField label={`Use a package credit (${credits} left)`} checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} />}
+          {credits > 0 && <CheckboxField label={`Use your package (${credits} left)`} checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} />}
           {!creditPays && <PayOptionPicker name="pay-method" options={payOptions} value={method} onChange={setMethod} />}
           {!creditPays && payOptions.length === 1 && <p className="text-xs text-muted-foreground">{feeText(payOptions[0])}</p>}
         </>

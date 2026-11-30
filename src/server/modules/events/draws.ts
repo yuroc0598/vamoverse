@@ -198,8 +198,11 @@ export async function publishDraw(db: Db, d: Division & { event: EventRow }): Pr
 const bookersOf = async (db: Db, keys: (string | null)[]) => {
   const ids = keys.filter((k): k is string => Boolean(k) && k !== 'bye').flatMap((k) => k.split('+'))
   if (!ids.length) return []
-  return (await db.query<{ userId: string }>(`SELECT DISTINCT booked_by_user_id AS "userId" FROM event_registrations WHERE id = ANY($1)`, [ids])).map((r) => r.userId)
+  return db.query<{ userId: string; whose: string; you: boolean }>(
+    `SELECT DISTINCT r.booked_by_user_id AS "userId", r.player_name AS whose, (p.user_id IS NOT DISTINCT FROM r.booked_by_user_id) AS you
+     FROM event_registrations r LEFT JOIN players p ON p.id = r.player_id WHERE r.id = ANY($1)`, [ids])
 }
+const whoseMatch = (b: { whose: string; you: boolean }) => (b.you ? 'Your match' : `${b.whose.trim().split(/\s+/)[0] || b.whose}’s match`)
 
 interface MatchRow { id: string; optionId: string; round: number; position: number; a: string | null; b: string | null; next: string | null; slot: 'a' | 'b' | null; startsAt: Date | null; court: string | null; status: MatchView['status']; outcome: Outcome | null; sets: SetScore[] | null; tb: { a: number; b: number } | null; winner: 'a' | 'b' | null }
 const MATCH_COLUMNS = `id, option_id AS "optionId", round, position, entry_a AS a, entry_b AS b, next_match_id AS next, next_slot AS slot, starts_at AS "startsAt",
@@ -218,9 +221,9 @@ export async function scheduleMatch(db: Db, m: MatchRow, d: Division & { event: 
   const published = await maybeOne(db, `SELECT 1 FROM event_draws WHERE option_id = $1 AND status = 'published'`, [m.optionId])
   if (changed && published && startsAt) {
     const when = `${formatSessionRange(startsAt, new Date(startsAt.getTime() + 90 * 60_000), d.event.timezone).split(' – ')[0]}${court ? ` · ${court}` : ''}`
-    for (const userId of await bookersOf(db, [m.a, m.b])) {
-      await enqueue(db, { userId, kind: 'match.scheduled', title: `${d.event.title}: your match`, body: `${d.label} · ${when}.`,
-        link: `/e/${d.eventId}/draws/${d.id}`, dedupeKey: `match.scheduled:${m.id}:${userId}:${startsAt.toISOString()}:${court ?? ''}` })
+    for (const b of await bookersOf(db, [m.a, m.b])) {
+      await enqueue(db, { userId: b.userId, kind: 'match.scheduled', title: d.event.title, body: `${whoseMatch(b)}: ${d.label} · ${when}.`,
+        link: `/e/${d.eventId}/draws/${d.id}`, dedupeKey: `match.scheduled:${m.id}:${b.userId}:${b.whose}:${startsAt.toISOString()}:${court ?? ''}` })
     }
   }
 }

@@ -20,15 +20,15 @@ struct OnboardingScreen: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { TextField("Your name", text: $name).textContentType(.name) } header: { Text("Your name") } footer: { Text("Two quick questions and you’re in.") }
+                Section { KeypadField(label: "Your name", placeholder: "Your name", text: $name, alignment: .natural, keyboard: .default, contentType: .name, capitalization: .words) } header: { Text("Your name") } footer: { Text("Two quick questions and you’re in.") }
                 Section {
-                    toggle("I coach tennis", "Run lessons and clinics, get paid, manage your students", $coaching)
+                    toggle("I coach tennis", "Run lessons, get paid, manage your students", $coaching)
                     toggle("I’m a paid hitting partner", "Offer hitting sessions by the hour", $hitting)
                     toggle("I book for my kids", "Add juniors to your account after this step", $parent)
                 } header: {
                     Text("What will you use Vamoverse for? (choose any)")
                 } footer: {
-                    Text("Everyone can book lessons, clinics, and hitting sessions.")
+                    Text("Everyone can book lessons and hitting sessions.")
                 }
                 Section {
                     toggle("I’m 18 or older", "Players under 18 are added by a parent or guardian.", $adult)

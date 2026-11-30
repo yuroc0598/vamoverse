@@ -1,0 +1,61 @@
+{
+  "data": {
+    "tabs": [
+      {
+        "key": "calendar",
+        "label": "Calendar",
+        "badge": null
+      },
+      {
+        "key": "lessons",
+        "label": "Lessons",
+        "badge": null
+      },
+      {
+        "key": "events",
+        "label": "Camps & tournaments",
+        "badge": null
+      },
+      {
+        "key": "money",
+        "label": "Money",
+        "badge": 8
+      }
+    ],
+    "add": [
+      {
+        "key": "lesson",
+        "label": "Add a lesson"
+      },
+      {
+        "key": "camp",
+        "label": "New camp"
+      },
+      {
+        "key": "tournament",
+        "label": "New tournament"
+      }
+    ],
+    "menu": [
+      {
+        "key": "students",
+        "label": "Students"
+      },
+      {
+        "key": "settings",
+        "label": "Settings"
+      },
+      {
+        "key": "gettingPaid",
+        "label": "Getting paid"
+      },
+      {
+        "key": "calendarSync",
+        "label": "Calendar sync"
+      }
+    ],
+    "unreadNotifications": 20,
+    "today": "2026-11-29",
+    "moneyNotice": null
+  }
+}

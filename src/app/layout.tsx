@@ -7,7 +7,7 @@ import { LogInit } from "@/components/LogInit";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Vamoverse · Tennis lessons, clinics, and hitting partners",
+  title: "Vamoverse · Tennis lessons, camps, tournaments and hitting partners",
   description: "Coaches and hitting partners run their schedule, payments, and reminders in one place. Players book from one link, no app needed.",
 };
 

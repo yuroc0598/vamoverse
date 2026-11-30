@@ -51,7 +51,7 @@ export function ClientNotes({ playerId, notes }: { playerId: string; notes: stri
   )
 }
 
-export function InviteRow({ invite }: { invite: { id: string; name: string; email: string | null; phone: string | null; subject: string; message: string } }) {
+export function InviteRow({ invite }: { invite: { id: string; name: string; email: string | null; phone: string | null; phoneText: string | null; subject: string; message: string } }) {
   const router = useRouter()
   const remove = useCommand('clients.removeInvite')
   const { subject, message } = invite
@@ -59,7 +59,7 @@ export function InviteRow({ invite }: { invite: { id: string; name: string; emai
     <li className="flex items-center justify-between gap-3 p-3 text-sm">
       <div className="min-w-0">
         <div className="font-medium">{invite.name}</div>
-        <div className="truncate text-xs text-muted-foreground">{[invite.email, invite.phone].filter(Boolean).join(' · ')}</div>
+        <div className="truncate text-xs text-muted-foreground">{[invite.email, invite.phoneText].filter(Boolean).join(' · ')}</div>
       </div>
       <div className="flex shrink-0 gap-3">
         {invite.phone && <a className="text-court-500 underline" href={`sms:${invite.phone}?&body=${encodeURIComponent(message)}`}>Text</a>}

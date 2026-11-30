@@ -1,3 +1,5 @@
+import { answerClaimCheck } from './claim-checks'
+import { familyToPay } from './to-pay'
 import { z } from 'zod'
 import { command } from '../../commands/define'
 import { requireProvider } from '../providers/profile'
@@ -121,6 +123,22 @@ export const paymentCommands = {
     run: ({ actor }, input) => tx((t) => 'bookingId' in input
       ? remindNow(t, actor.providerId, input.bookingId, actor.userId)
       : remindRegistration(t, actor.providerId, input.registrationId, actor.userId)),
+  }),
+
+  'money.claimAnswer': command({
+    summary: 'Answer whether a payment a family said they sent (Venmo/Zelle) actually arrived, for a cancelled lesson or sign-up. Yes records it and sets up any money to send back; No tells the family there is nothing to send back.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ checkId: z.string(), got: z.boolean() }),
+    run: ({ actor }, { checkId, got }) => tx((t) => answerClaimCheck(t, actor.providerId, checkId, got)),
+  }),
+
+  'payments.toPay': command({
+    summary: 'What you (and your juniors) have to pay: lessons once they start, camps and tournaments from sign-up. Each item says how to pay, with a total.',
+    access: 'user',
+    mutates: false,
+    input: z.object({}),
+    run: async ({ actor, db }) => familyToPay(db, actor.userId),
   }),
 
   'payments.mine': command({

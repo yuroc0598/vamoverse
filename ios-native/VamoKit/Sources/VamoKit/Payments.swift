@@ -24,7 +24,111 @@ public struct PayOption: Codable, Sendable, Equatable, Hashable, Identifiable {
     public let processingFeeCents: Int
     public let totalCents: Int
     public let cardTiming: String?
+    public let timingText: String?
     public var id: String { method }
+}
+
+public struct ClaimState: Decodable, Sendable, Equatable {
+    public let text: String
+    public let messageLabel: String?
+    public let providerId: String
+}
+
+public struct ChangeMethodChoice: Decodable, Sendable, Equatable {
+    public let title: String
+    public let options: [PayOption]
+}
+
+public struct ChangeMethodInput: Encodable, Sendable {
+    public let bookingId: String
+    public let token: String?
+    public let method: PayMethod
+    public init(bookingId: String, token: String?, method: PayMethod) { self.bookingId = bookingId; self.token = token; self.method = method }
+}
+
+public struct MethodChanged: Decodable, Sendable, Equatable {
+    public let message: String?
+}
+
+extension Command where Input == ChangeMethodInput, Output == MethodChanged {
+    public static var bookingsChangeMethod: Self { .init("bookings.changeMethod") }
+}
+
+public struct ToPay: Decodable, Sendable, Equatable {
+    public struct Item: Decodable, Sendable, Equatable, Identifiable {
+        public let bookingId: String?
+        public let registrationId: String?
+        public let playerName: String
+        public let title: String
+        public let whenText: String
+        public let amountCents: Int
+        public let amountText: String
+        public let howText: String?
+        public let link: String
+        public var id: String { bookingId ?? registrationId ?? link }
+    }
+    public let title: String
+    public let totalCents: Int
+    public let count: Int
+    public let items: [Item]
+}
+
+extension Command where Input == NoInput, Output == ToPay {
+    public static var paymentsToPay: Self { .init("payments.toPay") }
+}
+
+public struct PaidFix: Decodable, Sendable, Equatable {
+    public struct Target: Decodable, Sendable, Equatable {
+        public let bookingId: String?
+        public let registrationId: String?
+    }
+    public let target: Target
+    public let methods: [PayMethod]
+    public let current: PayMethod?
+    public let changeLabel: String
+    public let notPaidLabel: String
+    public let notPaidConfirm: String
+}
+
+public struct ChangePaidInput: Encodable, Sendable {
+    public let bookingId: String?
+    public let registrationId: String?
+    public let method: PayMethod
+    public init(bookingId: String? = nil, registrationId: String? = nil, method: PayMethod) { self.bookingId = bookingId; self.registrationId = registrationId; self.method = method }
+}
+
+public struct NotPaidInput: Encodable, Sendable {
+    public let bookingId: String?
+    public let registrationId: String?
+    public init(bookingId: String? = nil, registrationId: String? = nil) { self.bookingId = bookingId; self.registrationId = registrationId }
+}
+
+public struct ClaimAnswerInput: Encodable, Sendable {
+    public let checkId: String
+    public let got: Bool
+    public init(checkId: String, got: Bool) { self.checkId = checkId; self.got = got }
+}
+
+public struct ClaimAnswered: Decodable, Sendable, Equatable {
+    public let message: String
+}
+
+extension Command where Input == ClaimAnswerInput, Output == ClaimAnswered {
+    public static var moneyClaimAnswer: Self { .init("money.claimAnswer") }
+}
+
+public struct PaidFixResult: Decodable, Sendable, Equatable {
+    public let message: String?
+}
+
+extension Command where Input == ChangePaidInput, Output == PaidFixResult {
+    public static var bookingsChangePaid: Self { .init("bookings.changePaid") }
+    public static var eventsChangePaid: Self { .init("events.changePaid") }
+}
+
+extension Command where Input == NotPaidInput, Output == PaidFixResult {
+    public static var bookingsMarkNotPaid: Self { .init("bookings.markNotPaid") }
+    public static var eventsMarkNotPaid: Self { .init("events.markNotPaid") }
 }
 
 public struct PayByCard: Decodable, Sendable, Equatable {

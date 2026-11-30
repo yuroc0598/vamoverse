@@ -5,6 +5,13 @@ public struct SessionIdInput: Encodable, Sendable {
     public init(sessionId: String) { self.sessionId = sessionId }
 }
 
+public struct CancelBookingInput: Encodable, Sendable {
+    public let bookingId: String
+    public let token: String?
+    public let allInSeries: Bool?
+    public init(bookingId: String, token: String? = nil, allInSeries: Bool? = nil) { self.bookingId = bookingId; self.token = token; self.allInSeries = allInSeries }
+}
+
 public struct BookingInput: Encodable, Sendable {
     public let bookingId: String
     public let token: String?
@@ -156,7 +163,7 @@ extension Command where Input == BookingsMineInput, Output == [MyBooking] { publ
 extension Command where Input == BookingInput, Output == BookingDetail { public static var bookingsGet: Self { .init("bookings.get") } }
 extension Command where Input == BookingInput, Output == CheckoutLink { public static var bookingsCheckout: Self { .init("bookings.checkout") } }
 extension Command where Input == BookingInput, Output == CheckoutLink { public static var bookingsPayBalance: Self { .init("bookings.payBalance") } }
-extension Command where Input == BookingInput, Output == BookingCancelled { public static var bookingsCancel: Self { .init("bookings.cancel") } }
+extension Command where Input == CancelBookingInput, Output == BookingCancelled { public static var bookingsCancel: Self { .init("bookings.cancel") } }
 extension Command where Input == BookingInput, Output == Ignored { public static var bookingsDeclineInvite: Self { .init("bookings.declineInvite") } }
 extension Command where Input == AcceptInviteInput, Output == InviteAccepted { public static var bookingsAcceptInvite: Self { .init("bookings.acceptInvite") } }
 extension Command where Input == FindInput, Output == [ProviderCard] { public static var findProviders: Self { .init("find.providers") } }

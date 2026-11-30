@@ -69,14 +69,12 @@ struct CertificationsSection: View {
                 FormField("Name", text: $draft.other, prompt: Self.copy("otherPlaceholder"))
             }
             FormField("Level (optional)", text: $draft.level, prompt: "Elite, Professional, Level 2…")
-            FormField("Year earned", text: $draft.yearEarned, prompt: "2019", keyboard: .numberPad)
-                .accessibilityIdentifier("certification.year")
+            FormField("Year earned", text: $draft.yearEarned, prompt: "2019", keyboard: .numberPad, identifier: "certification.year")
             Toggle("Expires", isOn: $draft.hasExpiry)
             if draft.hasExpiry {
                 DatePicker("Expires (optional)", selection: $draft.expiresOn, displayedComponents: .date)
             }
-            FormField("Link to proof (optional)", text: $draft.proofUrl, prompt: "https://", keyboard: .URL)
-                .textInputAutocapitalization(.never)
+            FormField("Link to proof (optional)", text: $draft.proofUrl, prompt: "https://", keyboard: .URL, capitalization: .none, autocorrect: false)
             HStack {
                 Button(draft.id == nil ? "Add certification" : "Save changes", action: save)
                     .disabled(saving || draft.name.isEmpty || draft.year == nil)

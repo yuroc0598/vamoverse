@@ -34,6 +34,21 @@ export const db: Db = {
   },
 }
 
+const ROLLBACK = Symbol('rollback')
+
+export async function dryRun<T>(fn: (db: Db) => Promise<T>): Promise<T> {
+  let out: T | undefined
+  try {
+    await tx(async (t) => {
+      out = await fn(t)
+      throw ROLLBACK
+    })
+  } catch (error) {
+    if (error !== ROLLBACK) throw error
+  }
+  return out as T
+}
+
 export async function tx<T>(fn: (db: Db) => Promise<T>): Promise<T> {
   const client = await getPool().connect()
   const handle: Db = {

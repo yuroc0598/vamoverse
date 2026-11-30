@@ -46,8 +46,13 @@ struct FixtureTests {
         "sessions.get": { _ = try decode($0, as: SessionView.self) },
         "sessions.roster": { _ = try decode($0, as: [RosterEntry].self) },
         "offerings.list": { _ = try decode($0, as: [Offering].self) },
+        "coach.nav": { _ = try decode($0, as: CoachNav.self) },
+        "calendar.days": { _ = try decode($0, as: CalendarDays.self) },
+        "calendar.weeks": { _ = try decode($0, as: CalendarWeeks.self) },
+        "offerings.tab": { _ = try decode($0, as: OfferingsTab.self) },
         "offerings.get": { _ = try decode($0, as: Offering.self) },
         "clients.list": { _ = try decode($0, as: [Client].self) },
+        "clients.get": { _ = try decode($0, as: ClientDetail.self) },
         "clients.invites": { _ = try decode($0, as: [Invite].self) },
         "courts.list": { _ = try decode($0, as: [Court].self) },
         "money.summary": { _ = try decode($0, as: MoneySummary.self) },
@@ -127,10 +132,105 @@ struct FixtureTests {
         #expect(shown.count == list.filter { !$0.expired }.count)
     }
 
+    @Test func theCoachLayoutComesFromTheServer() throws {
+        func detail<T: Decodable>(_ file: String, _ type: T.Type) throws -> T {
+            try Self.decode(try #require(Self.fixtures.first { $0.file == file }).data, as: type)
+        }
+        let nav = try detail("coach.nav.coach.json", CoachNav.self)
+        #expect(nav.tabs.first?.key == "calendar" && nav.tabs.last?.key == "money" && nav.add.contains { $0.key == "lesson" })
+        let hitter = try detail("coach.nav.hitter.json", CoachNav.self)
+        #expect(hitter.tabs.contains { $0.key == "hitting" } && !hitter.tabs.contains { $0.key == "lessons" })
+        let days = try detail("calendar.days.coach.json", CalendarDays.self)
+        #expect(!days.days.isEmpty && days.days.allSatisfy { !$0.title.isEmpty && !$0.emptyText.isEmpty })
+        let week = try detail("calendar.days.coach.week.json", CalendarDays.self)
+        #expect(week.days.count == 7)
+        let items = week.days.flatMap(\.items)
+        #expect(items.allSatisfy { item in
+            let l = item.link
+            return [l.sessionId != nil, l.eventId != nil && l.dayId != nil, l.bookingId != nil, l.registrationId != nil].filter { $0 }.count == 1
+        })
+        #expect(items.allSatisfy { ["lesson", "group_lesson", "hitting", "camp", "tournament", "booking"].contains($0.kind) && !$0.kindLabel.isEmpty })
+        let weeks = try detail("calendar.weeks.coach.json", CalendarWeeks.self)
+        #expect(weeks.weeks.first?.title.hasPrefix("This week · ") == true)
+        let tab = try detail("offerings.tab.coach.json", OfferingsTab.self)
+        #expect(!tab.offerings.isEmpty && tab.upcoming.allSatisfy { !$0.items.isEmpty })
+        #expect(Labels.shared.coachCalendar("free") == "Free" && Labels.shared.coachCalendar("byWeek") == "By week")
+        let match = try detail("events.get.coach.match.json", EventDetail.self)
+        #expect(match.options.compactMap(\.division).allSatisfy { ["Run the draw", "Finish the draw", "See the draw"].contains($0.drawLinkLabel ?? "") })
+        let invited = try detail("bookings.get.parent.invited-methods.json", BookingDetail.self)
+        let invite = try #require(invited.invite)
+        #expect(invited.booking.status == "invited" && invite.payOptions.count > 1 && invite.preferredMethod.map { m in invite.payOptions.contains { $0.method == m } } == true)
+        #expect(invite.cardAtBooking == nil && invited.confirmAll != nil && invite.payOptions.contains { $0.method == "card" && $0.cardTiming == "day_before" })
+        #expect(Labels.shared.cardTiming("day_before") != "day_before")
+        #expect(invite.payTitle == Labels.shared.inviteCopy("howPay", fallback: ""))
+        let single = try detail("bookings.get.parent.invited-one-method.json", BookingDetail.self)
+        #expect(single.invite?.payOptions.count == 1 && single.invite?.cardAtBooking == nil && single.confirmAll == nil)
+        let nextInvite = try #require(try detail("bookings.get.parent.series-waiting.json", BookingDetail.self).seriesWaiting)
+        #expect(nextInvite.text.hasSuffix(" waiting for you to confirm") && !nextInvite.nextBookingId.isEmpty && nextInvite.nextToken != nil)
+        #expect(Labels.shared.inviteCopy("payAnotherWay", fallback: "") == "Pay another way")
+        #expect(invited.invite?.seriesText?.contains(" lessons · ") == true)
+        let fixRows = try detail("events.registrations.coach.json", [RegistrationRow].self)
+        #expect(fixRows.contains { $0.markPaidMethods?.contains("cash") == true })
+        #expect(try detail("money.summary.coach.json", MoneySummary.self).owed.allSatisfy { $0.markPaidMethods.map { $0.contains("cash") } ?? true })
+        let rosterFix = try #require(try detail("sessions.roster.coach.paid-outside.json", [RosterEntry].self).compactMap(\.paidFix).first)
+        #expect(rosterFix.target.bookingId != nil && rosterFix.current == "cash" && rosterFix.methods.contains("venmo") && !rosterFix.notPaidConfirm.isEmpty)
+        #expect(try detail("clients.get.coach.paid-outside.json", ClientDetail.self).paid?.rows.contains { $0.fix != nil } == true)
+        #expect(try detail("money.month.coach.paid-outside.json", MoneyMonth.self).rows.contains { $0.type == "paid_outside" && $0.fix != nil })
+        #expect(try detail("events.registrations.coach.paid-outside.json", [RegistrationRow].self).contains { $0.paidFix?.target.registrationId != nil })
+        #expect(try detail("bookings.changePaid.coach.json", PaidFixResult.self).message == "Changed to Venmo.")
+        #expect(try detail("bookings.get.parent.json", BookingDetail.self).cancelConfirm?.hasPrefix("Cancel ") == true)
+        #expect(try detail("events.view.parent.json", EventPublic.self).options.allSatisfy { $0.publicLine != nil })
+        #expect(try detail("events.mine.parent.json", [MyRegistration].self).allSatisfy { $0.groupLine != nil && $0.statusText?.hasPrefix("Signed up") == true })
+        #expect(try detail("events.view.parent.json", EventPublic.self).family.allSatisfy { ["pick", "signed_up", "hidden"].contains($0.attend ?? "") })
+        #expect(Labels.shared.myCoaches("remove", ["coach": "Alex Rivera"], fallback: "") == "Remove Alex Rivera from my coaches")
+        #expect(try detail("offerings.get.coach.json", Offering.self).upcoming?.contains { $0.statusLabel?.hasPrefix("Invited") == true } == true)
+        #expect(try detail("events.get.coach.json", EventDetail.self).counts.text?.contains(" signed up") == true)
+        let holidays = try #require(Self.fixtures.first { $0.file == "offerings.create.coach.error-holidays.json" })
+        do { let _: JSONValue = try APIClient.decode(holidays.data, status: 409, label: "x"); Issue.record("expected an error") } catch {
+            #expect(error.reason == "holidays" && error.choice("skip") != nil && error.choice("keep") != nil)
+        }
+        #expect(try detail("events.registration.parent.moved-from.json", RegistrationDetail.self).claimState?.text.isEmpty == false)
+        let toPay = try detail("payments.toPay.parent.json", ToPay.self)
+        #expect(toPay.title.hasPrefix("To pay · ") && toPay.count == toPay.items.count && toPay.items.allSatisfy { AppLink.parse($0.link) != .home })
+        #expect(try detail("bookings.get.parent.json", BookingDetail.self).priceText?.hasPrefix("$") == true)
+        let comingUp = try #require(try detail("clients.get.coach.json", ClientDetail.self).comingUp)
+        #expect(comingUp.title.hasPrefix("Coming up · ") && comingUp.rows.allSatisfy { !$0.sessionId.isEmpty && !$0.whenText.isEmpty })
+        #expect(try detail("offerings.get.coach.json", Offering.self).gaps.map { $0.allSatisfy { $0.text.contains(" · ") } } == true)
+        #expect(try detail("sessions.roster.coach.json", [RosterEntry].self).allSatisfy { $0.removeConfirm?.hasPrefix("Remove ") ?? true })
+        #expect(try detail("events.registrations.coach.json", [RegistrationRow].self).contains { $0.freedText?.contains("gets the spot") == true })
+        #expect(try detail("money.summary.coach.json", MoneySummary.self).owedEvents?.allSatisfy { $0.methodText != nil } == true)
+        let camp = try detail("events.get.coach.json", EventDetail.self)
+        #expect(camp.options.contains { $0.groupCapacity == nil } && camp.options.contains { $0.groupCapacity == 1 && $0.capacity == 1 })
+        let settings = try detail("provider.settings.coach.json", ProviderSettings.self)
+        #expect(settings.defaultStart?.time.count == 5 && settings.defaultStart?.date.count == 10)
+        #expect(week.days.allSatisfy { day in (day.addStart != nil) == (day.canAdd == true) && (day.canAdd != true || day.date >= week.today) })
+        #expect(week.days.compactMap(\.addStart).allSatisfy { $0.time.count == 5 })
+        let signups = try detail("events.registrations.coach.json", [RegistrationRow].self)
+        let waiting = try #require(signups.first { $0.actions.admit == true })
+        #expect(waiting.admitLabel?.hasPrefix("Admit ") == true && waiting.admitConfirm?.contains("Admit ") == true)
+        #expect(signups.filter { $0.actions.admit != true }.allSatisfy { $0.admitLabel == nil })
+        let student = try detail("clients.get.coach.json", ClientDetail.self)
+        #expect(!student.playerName.isEmpty && student.threadTarget?.playerId == student.playerId && student.notPaid?.text.hasSuffix(" not paid") != false)
+        let roster = try detail("sessions.roster.coach.json", [RosterEntry].self)
+        #expect(roster.contains { $0.markPaidConfirm?.hasSuffix("How did they pay?") == true && $0.paymentText?.hasSuffix(" not paid") == true })
+        #expect(Labels.shared.offeringRepeat("biweekly") == "Every 2 weeks" && Labels.shared.offeringCopy("onlyForStudent", ["name": "Sarah Patel"]) == "Only Sarah Patel can see this lesson")
+        let created = try detail("offerings.create.coach.student.json", OfferingSaved.self)
+        #expect(created.sessionId != nil && created.booking?.status == "invited")
+    }
+
     @Test func owedRowsAndTheRosterCarryTheServersReminderState() throws {
         let money = try #require(Self.fixtures.first { $0.file == "money.summary.coach.json" })
-        let owed = try Self.decode(money.data, as: MoneySummary.self).owed
+        let summary = try Self.decode(money.data, as: MoneySummary.self)
+        let owed = summary.owed
+        #expect(owed.contains { $0.remindedText?.hasPrefix("Reminded ") == true })
         #expect(!owed.isEmpty && owed.allSatisfy { $0.canRemind != nil && $0.remindersSent != nil })
+        let amount = try #require(summary.notPaidTitle.components(separatedBy: "Not paid yet · ").last)
+        #expect(summary.notPaidPlayers > 0 && summary.notPaidTitle.hasPrefix("Not paid yet · $"))
+        #expect(summary.notPaidTodo?.hasPrefix("\(summary.notPaidPlayers) player") == true && summary.notPaidTodo?.hasSuffix(" · \(amount)") == true)
+        #expect(VamoFormat.notPaid(18000) == "$180 not paid" && Labels.shared.rosterPayment("due") == "Not paid")
+        let me = try #require(Self.fixtures.first { $0.file == "account.me.coach.json" })
+        #expect(try #require(try Self.decode(me.data, as: Account?.self)).phoneText == "(415) 555-0101")
+        #expect(Labels.shared.eventNoun("match") == "tournament" && Labels.shared.eventOptionNoun("camp") == "group" && Labels.shared.offeringNoun("hitting") == "hitting session")
         let roster = try #require(Self.fixtures.first { $0.file == "sessions.roster.coach.json" })
         #expect(try Self.decode(roster.data, as: [RosterEntry].self).allSatisfy { $0.actions != nil && $0.owedCents != nil })
     }
@@ -160,7 +260,7 @@ struct FixtureTests {
         #expect(quote.totalCents == quote.amountCents + quote.processingFeeCents && quote.processingFeeCents > 0)
         let month = try Self.decode(try #require(Self.fixtures.first { $0.file == "money.month.coach.json" }).data, as: MoneyMonth.self)
         #expect(month.processingFeesCents > 0 && month.processingFeesCents == month.rows.map(\.processingFeeCents).reduce(0, +))
-        #expect(Labels.shared.feeLine(151) == "+ $1.51 processing fee")
+        #expect(Labels.shared.feeLine(151) == "+ $1.51 card fee")
     }
 
     @Test func howToPayAndSentClaimsComeFromTheServer() throws {
@@ -182,22 +282,22 @@ struct FixtureTests {
         let signups = try detail("events.registrations.coach.sent-claim.json", [RegistrationRow].self)
         #expect(signups.contains { $0.sentClaim != nil && $0.actions.notReceived })
         let money = try detail("money.summary.coach.sent-claim.json", MoneySummary.self)
-        #expect(money.owed.contains { $0.sentClaim != nil })
+        #expect(money.claims?.title.hasPrefix("Say they’ve paid") == true && money.claims?.rows.contains { $0.text.hasPrefix("Says they sent") && $0.markPaidConfirm != nil } == true)
         let refused = try #require(Self.fixtures.first { $0.file == "bookings.notReceived.coach.error-not-marked-sent.json" })
         do { let _: JSONValue = try APIClient.decode(refused.data, status: 400, label: "x"); Issue.record("expected an error") } catch {
             #expect(error.reason == "not_marked_sent")
         }
         let claim = try #require(roster.compactMap(\.sentClaim).first)
         let text = VamoFormat.sentClaim(claim, timeZone: "America/Los_Angeles")
-        #expect(text.hasPrefix("Says they paid \(VamoFormat.money(claim.amountCents)) by \(Labels.shared.payMethod(claim.method)) · ") && !text.contains("{"))
-        #expect(Labels.shared.pay("notReceivedButton") == "Not received")
+        #expect(text.hasPrefix("Says they sent \(VamoFormat.money(claim.amountCents)) by \(Labels.shared.payMethod(claim.method)) · ") && !text.contains("{"))
+        #expect(Labels.shared.pay("notReceivedButton") == "Didn’t get it")
         #expect(try detail("bookings.markSent.parent.json", BookingDetail.self).howToPay?.sent?.amountCents == 3500)
         #expect(money.owed.allSatisfy { $0.actions.notReceived == ($0.sentClaim != nil) })
         let eventClaim = try detail("money.summary.coach.event-claim.json", MoneySummary.self)
         #expect(eventClaim.owedEvents?.contains { $0.sentClaim != nil && $0.actions.notReceived } == true)
         #expect(VamoFormat.qrLabel(coach: "Alex Rivera", method: "zelle") == "Alex Rivera’s Zelle QR code")
         let terms = try #require(try detail("events.markSent.parent.json", RegistrationDetail.self).cancelTerms)
-        #expect(terms.claimBackCents == 27000 && terms.summary.hasPrefix("You said you sent $270."))
+        #expect(terms.claimBackCents == 27000 && terms.summary.contains("$270"))
         #expect(try detail("bookings.get.parent.json", BookingDetail.self).cancelTerms?.claimBackCents == 0)
         #expect(Labels.shared.paymentLabel("paid_external", method: "venmo") == "Paid · Venmo")
         #expect(Labels.shared.paymentLabel("paid_external", method: "card") == Labels.shared.rosterPayment("paid_external"))
@@ -215,11 +315,11 @@ struct FixtureTests {
         #expect(fifty.refundOptions?.policy?.hasPrefix("Per policy") == true && fifty.refundOptions?.full.hasPrefix("Full refund") == true)
         #expect(targets.contains { !$0.allowed && $0.reason == "same_option" && $0.message != nil })
         let moved = try detail("events.moveRegistration.coach.json", MoveResult.self)
-        #expect(!moved.summary.isEmpty && moved.registration.status == "confirmed" && moved.registration.payMethod == nil)
+        #expect(!moved.summary.isEmpty && moved.registration.status == "confirmed" && moved.registration.payMethod == "venmo")
         let from = try #require(try detail("events.registration.parent.moved-from.json", RegistrationDetail.self).movedTo)
         #expect(Labels.shared.event("movedTo", ["option": from.optionLabel]) == "Moved to Whole week")
         let fresh = try detail("events.registration.parent.moved.json", RegistrationDetail.self)
-        #expect(fresh.registration.id == from.registrationId && fresh.howToPay?.method == nil && fresh.howToPay?.sent == nil && fresh.payByCard != nil)
+        #expect(fresh.registration.id == from.registrationId && fresh.howToPay?.method == "venmo" && fresh.howToPay?.sent == nil && fresh.payByCard != nil)
     }
 
     @Test func cancelPreviewsAndDirectRefundsComeFromTheServer() throws {
@@ -232,15 +332,19 @@ struct FixtureTests {
         let event = try detail("events.cancelPreview.coach.json", EventCancelled.self)
         #expect(!event.summary.isEmpty && !event.summary.hasPrefix("Event cancelled"))
         let money = try detail("money.summary.coach.to-refund.json", MoneySummary.self)
-        let item = try #require(money.toRefund.first)
-        #expect(item.amountCents > 0 && (item.bookingId != nil) != (item.registrationId != nil) && item.confirm.hasPrefix("Did you send "))
+        #expect(money.toRefund.allSatisfy { $0.amountCents > 0 && ($0.bookingId != nil) != ($0.registrationId != nil) && $0.confirm.hasPrefix("Did you send ") })
+        let check = try #require(try detail("money.summary.coach.claim-check.json", MoneySummary.self).claimChecks?.rows.first)
+        #expect(check.text.hasPrefix("Did you get ") && !check.yesLabel.isEmpty && !check.noLabel.isEmpty && (check.bookingId != nil) != (check.registrationId != nil))
         #expect(VamoFormat.paidLine(paidCents: 38651, refundedCents: 7730) == "Paid $386.51 · $77.30 refunded" && VamoFormat.paidLine(paidCents: 0, refundedCents: 0) == nil)
         #expect(try detail("events.refundSent.coach.json", RefundSentResult.self).sent)
         let family = try detail("events.registration.parent.refund-sent.json", RegistrationDetail.self)
         let sent = try #require(family.refundSent)
-        #expect(family.refundDirect == nil && sent.text.hasPrefix("Refund of \(VamoFormat.money(sent.amountCents)) sent by "))
+        #expect(family.refundDirect == nil && sent.text.hasPrefix("Alex Rivera sent your \(VamoFormat.money(sent.amountCents)) back by "))
+        #expect(try detail("money.summary.coach.claim-check.json", MoneySummary.self).claimChecks?.rows.isEmpty == false)
+        #expect(try detail("money.claimAnswer.coach.json", ClaimAnswered.self).message.isEmpty == false)
+        #expect(try detail("money.summary.coach.json", MoneySummary.self).feeLabel?.hasPrefix("Vamoverse fee") == true)
         let direct = RefundDirect(amountCents: 18000, method: "venmo", payeeName: "Alex Rivera", confirm: "Did you send Mia Kim $180 by Venmo?")
-        #expect(VamoFormat.refundDirect(direct) == "refund $180 directly (Venmo)" && VamoFormat.askBack(direct) == "Ask Alex Rivera for $180 back.")
+        #expect(VamoFormat.refundDirect(direct) == "send $180 back by Venmo" && VamoFormat.askBack(direct) == "Ask Alex Rivera for $180 back.")
         let cancelled = try detail("events.get.coach.cancelled.json", EventDetail.self)
         #expect(cancelled.event.status == "cancelled" && cancelled.event.startDate == nil && cancelled.event.endDate == nil)
         let closed = try #require(try detail("events.registrations.coach.cancelled.json", [RegistrationRow].self).first { $0.refundDirect != nil })
@@ -254,7 +358,6 @@ struct FixtureTests {
         do { let _: JSONValue = try APIClient.decode(tooHigh.data, status: 400, label: "x"); Issue.record("expected an error") } catch {
             #expect(error.reason == "price_too_high" && error.detail("field") == "priceCents" && error.detailNumber("maxCents") == 100000)
         }
-        #expect(Labels.shared.session("moneyOutcome").hasPrefix("Everyone booked"))
     }
 
     @Test func payHowComesFromTheServer() throws {

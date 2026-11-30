@@ -243,6 +243,17 @@ export async function refundLateCharge(t: Db, paymentId: string, paymentIntentId
 
 export type ChargeOutcomeHandler = (t: Db, payment: Payment, result: ChargeResult) => Promise<void>
 
+export async function lockTargetFirst(t: Db, payment: Pick<Payment, 'providerId' | 'bookingId' | 'registrationId'>): Promise<void> {
+  if (payment.bookingId) {
+    await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [payment.providerId])
+    await t.query(`SELECT 1 FROM sessions WHERE id = (SELECT session_id FROM bookings WHERE id = $1) FOR UPDATE`, [payment.bookingId])
+    await t.query(`SELECT 1 FROM bookings WHERE id = $1 FOR UPDATE`, [payment.bookingId])
+  } else if (payment.registrationId) {
+    await t.query(`SELECT 1 FROM events WHERE id = (SELECT event_id FROM event_registrations WHERE id = $1) FOR UPDATE`, [payment.registrationId])
+    await t.query(`SELECT 1 FROM event_registrations WHERE id = $1 FOR UPDATE`, [payment.registrationId])
+  }
+}
+
 export async function chargePendingOffSession(db: Db, onOutcome: ChargeOutcomeHandler, paymentIds?: string[]): Promise<number> {
   const pending = await db.query<Payment & { accountId: string }>(
     `SELECT ${PAYMENT_COLUMNS}, pr.stripe_account_id AS "accountId" FROM payments p JOIN providers pr ON pr.id = p.provider_id
@@ -266,6 +277,7 @@ export async function chargePendingOffSession(db: Db, onOutcome: ChargeOutcomeHa
       result = { ok: false, message: 'We couldn’t reach the card processor. Please check your card.' }
     }
     const refundWaived = await tx(async (t) => {
+      await lockTargetFirst(t, payment)
       const applied = await t.query(
         `UPDATE payments SET status = $2, paid_at = CASE WHEN $2 = 'succeeded' THEN now() END,
            payment_intent_id = COALESCE($3, payment_intent_id), failure_message = $4, updated_at = now()

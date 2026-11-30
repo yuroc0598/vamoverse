@@ -35,7 +35,7 @@ export function AddJuniorForm() {
       <LevelFields value={level} onChange={setLevel} junior />
       <div className="rounded-xl bg-gray-50 p-4 text-sm">
         <CheckboxField required checked={form.consent} onChange={(e) => setForm({ ...form, consent: e.target.checked })}
-          label="I am this junior’s parent or legal guardian and consent to Vamoverse storing their name, birth date, and tennis details so coaches can run sessions for them."
+          label="I am this junior’s parent or legal guardian and consent to Vamoverse storing their name, birth date, and tennis details so coaches can run lessons for them."
           hint="For players under 13, your first card payment also verifies this consent. You can remove the junior and their data at any time." />
         <TextField className="mt-3" label="Type your full name to sign" required value={form.signatureName} onChange={(e) => setForm({ ...form, signatureName: e.target.value })} />
       </div>

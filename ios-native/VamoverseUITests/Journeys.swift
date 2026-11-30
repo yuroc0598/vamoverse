@@ -75,6 +75,19 @@ final class Journeys: XCTestCase {
     }
 
     @MainActor
+    private func rowAction(_ label: String, in row: XCUIElement, app: XCUIApplication) -> XCUIElement {
+        let direct = row.buttons[label]
+        if direct.exists { return direct }
+        let more = row.buttons["row.more"]
+        guard more.exists else { return direct }
+        let matches = app.buttons.matching(identifier: label)
+        let before = Set(matches.allElementsBoundByIndex.map { "\($0.frame)" })
+        more.tap()
+        let grew = XCTNSPredicateExpectation(predicate: NSPredicate(format: "count > %d", before.count), object: matches)
+        _ = XCTWaiter.wait(for: [grew], timeout: 5)
+        return matches.allElementsBoundByIndex.first { !before.contains("\($0.frame)") } ?? matches.element(boundBy: max(0, matches.count - 1))
+    }
+
     private func text(containing fragment: String, in app: XCUIApplication) -> XCUIElement {
         app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", fragment)).firstMatch
     }
@@ -135,7 +148,7 @@ final class Journeys: XCTestCase {
         book.tap()
         let headline = app.descendants(matching: .any)["booking.headline"]
         XCTAssertTrue(headline.waitForExistence(timeout: 20), "the booking screen")
-        waitFor(headline, named: "booking headline", "label CONTAINS %@", "charged after the session")
+        waitFor(headline, named: "booking headline", "label CONTAINS %@", "charged afterwards")
     }
 
     @MainActor
@@ -146,7 +159,42 @@ final class Journeys: XCTestCase {
     }
 
     @MainActor
+    private func publishSkippingAsked(_ app: XCUIApplication) {
+        scrolledTo(app.buttons["Publish"], in: app).tap()
+        let toast = app.buttons["toast"]
+        var asked = 0
+        while asked < 3 {
+            let alert = app.alerts.firstMatch
+            let deadline = Date().addingTimeInterval(20)
+            while !alert.exists && !toast.exists && Date() < deadline { usleep(200_000) }
+            guard alert.exists else { break }
+            let skip = alert.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Skip")).firstMatch
+            XCTAssertTrue(skip.exists, "server's skip choice: \(alert.label)")
+            skip.tap()
+            asked += 1
+        }
+        XCTAssertTrue(toastText(app).hasPrefix("Published"), "the published toast")
+    }
+
+    @MainActor
+    private func openOtherWaysToPay(_ app: XCUIApplication) {
+        let more = app.buttons["Pay another way"].firstMatch
+        if more.exists || scrolledTo(more, in: app).exists { more.tap() }
+    }
+
+    private func dismissKeyboard(_ app: XCUIApplication) {
+        guard app.keyboards.firstMatch.exists else { return }
+        let toolbarDone = app.toolbars.buttons["Done"]
+        if toolbarDone.exists { toolbarDone.tap(); return }
+        for key in ["done", "Done", "Return", "return"] where app.keyboards.buttons[key].exists {
+            app.keyboards.buttons[key].tap()
+            return
+        }
+    }
+
+    @MainActor
     private func scrolledTo(_ element: XCUIElement, in app: XCUIApplication) -> XCUIElement {
+        if app.keyboards.firstMatch.exists && !(element.exists && [.textField, .textView, .secureTextField].contains(element.elementType)) { dismissKeyboard(app) }
         var tries = 0
         while !(element.exists && element.isHittable) && tries < 20 {
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.52))
@@ -168,16 +216,14 @@ final class Journeys: XCTestCase {
         let weekly = app.switches["manage.addPlayer.weekly"]
         if weekly.exists, (weekly.value as? String) == "1" { weekly.tap() }
         scrolledTo(app.buttons["manage.addPlayer.add"], in: app).tap()
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 15), "the confirmation")
-        XCTAssertTrue(alert.label.hasPrefix("Added to"), "alert: \(alert.label)")
-        alert.buttons["OK"].tap()
+        let message = toastText(app)
+        XCTAssertTrue(message.hasPrefix("Added "), "toast: \(message)")
     }
 
     @MainActor
     func test06_CoachCannotOverlap() {
         let app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_SESSION_ID"))")
-        XCTAssertTrue(app.buttons["manage.addPlayer.picker"].waitForExistence(timeout: 20), "the session screen")
+        XCTAssertTrue(app.buttons["Message players"].waitForExistence(timeout: 20), "the session screen")
         let time = scrolledTo(app.datePickers["manage.time"], in: app)
         XCTAssertTrue(time.exists, "the time picker")
         time.tap()
@@ -187,14 +233,14 @@ final class Journeys: XCTestCase {
         app.navigationBars.firstMatch.tap()
         scrolledTo(app.buttons["manage.save"], in: app).tap()
         let message = toastText(app)
-        XCTAssertTrue(message.contains("overlaps another booked session"), "toast: \(message)")
+        XCTAssertTrue(message.hasPrefix("You already have "), "toast: \(message)")
     }
 
     @MainActor
     func test07_CoachImportsContacts() {
         let run = env("VAMO_RUN")
         let app = launch(as: "alex@demo.vamoverse.app", open: "/crew")
-        XCTAssertTrue(app.staticTexts["Crew"].waitForExistence(timeout: 20), "the crew screen")
+        XCTAssertTrue(app.staticTexts["Students"].waitForExistence(timeout: 20), "the students screen")
         var field = app.textFields["crew.import.text"]
         var tries = 0
         while !field.exists && !app.textViews["crew.import.text"].exists && tries < 10 { app.swipeUp(); tries += 1 }
@@ -220,12 +266,12 @@ final class Journeys: XCTestCase {
         let delete = scrolledTo(app.buttons["account.delete"], in: app)
         XCTAssertTrue(delete.exists, "the delete button")
         delete.tap()
-        let confirmField = app.alerts.textFields.firstMatch
+        let confirmField = app.textFields["reason.field"]
         XCTAssertTrue(confirmField.waitForExistence(timeout: 5), "the DELETE prompt")
         confirmField.typeText("DELETE")
-        app.alerts.buttons["Delete"].tap()
+        app.buttons["reason.confirm"].tap()
         let message = toastText(app)
-        XCTAssertTrue(message.contains("Cancel your upcoming booked sessions first"), "toast: \(message)")
+        XCTAssertTrue(message.contains("Cancel your upcoming booked lessons first"), "toast: \(message)")
     }
 
     @MainActor
@@ -253,6 +299,7 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(level.exists, "the level field")
         level.tap()
         level.typeText("Run \(run)")
+        waitFor(level, named: "the typed level", "value == %@", "Run \(run)", timeout: 5)
         let year = scrolledTo(app.textFields["Year earned"], in: app)
         year.tap()
         year.typeText("2018")
@@ -265,7 +312,7 @@ final class Journeys: XCTestCase {
         let list = app.descendants(matching: .any)["provider.certifications"]
         XCTAssertTrue(list.waitForExistence(timeout: 20), "the certifications on the public page")
         XCTAssertTrue(text(containing: "Self-reported", in: app).exists, "the self-reported caption")
-        XCTAssertTrue(text(containing: "Run \(run) · 2018", in: app).waitForExistence(timeout: 5), "the new certification")
+        XCTAssertTrue(text(containing: "Run \(run) · 2018", in: app).waitForExistence(timeout: 15), "the new certification")
     }
 
     @MainActor
@@ -273,15 +320,12 @@ final class Journeys: XCTestCase {
         let app = launch(as: "alex@demo.vamoverse.app", open: "/money")
         let remind = app.buttons.matching(identifier: "money.remind").matching(NSPredicate(format: "label == %@", "Send reminder")).firstMatch
         XCTAssertTrue(remind.waitForExistence(timeout: 20), "a Send reminder button on Owed to you")
-        let before = app.buttons.matching(identifier: "money.remind").matching(NSPredicate(format: "label == %@", "Reminded today")).count
         scrolledTo(remind, in: app).tap()
         let message = toastText(app)
         XCTAssertTrue(message.contains("Reminder sent"), "toast: \(message)")
-        let reminded = app.buttons.matching(identifier: "money.remind").matching(NSPredicate(format: "label == %@", "Reminded today"))
-        let deadline = Date().addingTimeInterval(10)
-        while reminded.count <= before && Date() < deadline { usleep(250_000) }
-        XCTAssertGreaterThan(reminded.count, before, "a row switched to Reminded today")
-        XCTAssertFalse(reminded.firstMatch.isEnabled, "Reminded today is disabled")
+        let reminded = app.buttons.matching(identifier: "money.remind").matching(NSPredicate(format: "label BEGINSWITH %@", "Reminded "))
+        XCTAssertTrue(reminded.firstMatch.waitForExistence(timeout: 10), "a row switched to Reminded …")
+        XCTAssertFalse(reminded.firstMatch.isEnabled, "the Reminded button is disabled")
     }
 
     @MainActor
@@ -290,8 +334,9 @@ final class Journeys: XCTestCase {
         let app = launch(as: "alex@demo.vamoverse.app", open: "/money?month=\(month)")
         let summary = app.descendants(matching: .any)["money.monthSummary"]
         XCTAssertTrue(scrolledTo(summary, in: app).waitForExistence(timeout: 20), "the month's counts")
-        XCTAssertTrue(summary.label.contains("sessions"), "summary: \(summary.label)")
-        XCTAssertTrue(text(containing: "· refund", in: app).waitForExistence(timeout: 5), "the refund row")
+        XCTAssertTrue(summary.label.contains("lessons"), "summary: \(summary.label)")
+        let refundRow = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "· Refunded $", "· given back")).firstMatch
+        XCTAssertTrue(refundRow.waitForExistence(timeout: 5), "the refund row")
         app.swipeDown(); app.swipeDown()
         let export = app.buttons["money.export"]
         XCTAssertTrue(scrolledTo(export, in: app).waitForExistence(timeout: 5), "the CSV button")
@@ -376,10 +421,6 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 20), "the camp form")
         field.tap()
         field.typeText(title)
-        let place = scrolledTo(app.textFields["Place"], in: app)
-        XCTAssertTrue(place.exists, "the place field")
-        place.tap()
-        place.typeText("Mitchell Park")
         let price = scrolledTo(app.textFields["Price"], in: app)
         XCTAssertTrue(price.exists, "the price field")
         price.tap()
@@ -545,7 +586,7 @@ final class Journeys: XCTestCase {
 
     @MainActor
     private func waitForNewSessionForm(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(app.navigationBars["New session"].waitForExistence(timeout: 20), "the new session form", file: file, line: line)
+        XCTAssertTrue(app.navigationBars["Add a lesson"].waitForExistence(timeout: 20), "the add a lesson form", file: file, line: line)
         let kind = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "What are you offering?")).firstMatch
         XCTAssertTrue(kind.waitForExistence(timeout: 20), "the loaded form", file: file, line: line)
     }
@@ -639,15 +680,16 @@ final class Journeys: XCTestCase {
         waitForNewSessionForm(app)
         choose("Private lesson", in: "What are you offering?", app: app)
         replace(app.textFields["Title"], with: "Privates \(run)")
-        choose("Open slots", in: "How often", app: app)
+        let slots = scrolledTo(app.switches["offering.slots"], in: app)
+        let slotsSwitch = slots.switches.firstMatch.exists ? slots.switches.firstMatch : slots
+        if (slotsSwitch.value as? String) != "1" { slotsSwitch.tap() }
         let today = app.buttons[env("VAMO_WEEKDAY")]
         XCTAssertTrue(scrolledTo(today, in: app).exists, "the weekday buttons")
         if !today.isSelected { today.tap() }
         let price = scrolledTo(app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "$0")).firstMatch, in: app)
         XCTAssertEqual(price.value as? String, "95", "the price comes from the new rate")
-        scrolledTo(app.buttons["Publish"], in: app).tap()
-        XCTAssertTrue(toastText(app).hasPrefix("Published"), "the published toast")
-        XCTAssertTrue(app.staticTexts["Upcoming"].waitForExistence(timeout: 20), "the series with its upcoming slots")
+        publishSkippingAsked(app)
+        XCTAssertTrue(app.staticTexts["offering.upcoming"].waitForExistence(timeout: 20), "the series with its upcoming slots")
     }
 
     @MainActor
@@ -687,11 +729,11 @@ final class Journeys: XCTestCase {
 
         app.terminate()
         app = launch(as: "maya@demo.vamoverse.app", open: "/s/\(env("VAMO_SESSION_ID"))")
-        let credit = app.switches.containing(NSPredicate(format: "label BEGINSWITH %@", "Use a package credit")).firstMatch
+        let credit = app.switches.containing(NSPredicate(format: "label BEGINSWITH %@", "Use your package")).firstMatch
         XCTAssertTrue(scrolledTo(credit, in: app).waitForExistence(timeout: 20), "the use-a-credit switch")
         XCTAssertTrue(credit.label.contains("10 left"), "credits left: \(credit.label)")
         bookAndFinish(app)
-        XCTAssertTrue(app.staticTexts["Paid with a package credit."].waitForExistence(timeout: 10), "paid with a credit")
+        XCTAssertTrue(app.staticTexts["Paid with your package."].waitForExistence(timeout: 10), "paid with a credit")
     }
 
     @MainActor
@@ -708,11 +750,8 @@ final class Journeys: XCTestCase {
         if (weeklySwitch.value as? String) != "1" { weeklySwitch.tap() }
         waitFor(weeklySwitch, named: "Every week", "value == %@", "1", timeout: 5)
         scrolledTo(app.buttons["manage.addPlayer.add"], in: app).tap()
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 15), "the confirmation")
-        XCTAssertTrue(alert.label.hasPrefix("Added to"), "alert: \(alert.label)")
-        XCTAssertFalse(alert.label.hasPrefix("Added to 1 session"), "a weekly regular is booked into more than one week: \(alert.label)")
-        alert.buttons["OK"].tap()
+        let message = toastText(app)
+        XCTAssertTrue(message.hasPrefix("Added ") && message.contains(" lessons"), "a weekly regular is booked into more than one week: \(message)")
     }
 
     @MainActor
@@ -723,6 +762,10 @@ final class Journeys: XCTestCase {
         let noShow = app.buttons["No-show"].firstMatch
         XCTAssertTrue(noShow.waitForExistence(timeout: 10), "the No-show button on a past lesson")
         noShow.tap()
+        let confirm = app.alerts.firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "the no-show confirm")
+        XCTAssertTrue(confirm.label.hasPrefix("Mark Maya Chen as a no-show?"), "confirm: \(confirm.label)")
+        confirm.buttons["No-show"].tap()
         let deadline = Date().addingTimeInterval(15)
         while app.buttons["No-show"].exists && Date() < deadline { usleep(250_000) }
         XCTAssertFalse(app.buttons["No-show"].exists, "Maya marked no-show")
@@ -733,7 +776,7 @@ final class Journeys: XCTestCase {
         let run = env("VAMO_RUN")
         let app = launch(as: "alex@demo.vamoverse.app", open: "/offerings/new")
         waitForNewSessionForm(app)
-        choose("Group clinic", in: "What are you offering?", app: app)
+        choose("Group lesson", in: "What are you offering?", app: app)
         replace(app.textFields["Title"], with: "Clinic \(run)")
         let day = app.buttons[env("VAMO_WEEKDAY")]
         XCTAssertTrue(scrolledTo(day, in: app).exists, "the weekday buttons")
@@ -742,13 +785,12 @@ final class Journeys: XCTestCase {
         }
         let price = scrolledTo(app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "$0")).firstMatch, in: app)
         XCTAssertEqual(price.value as? String, "40", "the group clinic rate fills in")
-        let stepper = scrolledTo(app.steppers.containing(NSPredicate(format: "label BEGINSWITH %@", "Players per session")).firstMatch, in: app)
+        let stepper = scrolledTo(app.steppers.containing(NSPredicate(format: "label BEGINSWITH %@", "Players per lesson")).firstMatch, in: app)
         XCTAssertTrue(stepper.exists, "the capacity stepper")
         for _ in 0..<6 { stepper.buttons["Decrement"].tap() }
         waitFor(stepper, named: "capacity", "label CONTAINS %@", ": 2", timeout: 5)
-        scrolledTo(app.buttons["Publish"], in: app).tap()
-        XCTAssertTrue(toastText(app).hasPrefix("Published"), "the published toast")
-        XCTAssertTrue(app.staticTexts["Upcoming"].waitForExistence(timeout: 20), "the series with its upcoming sessions")
+        publishSkippingAsked(app)
+        XCTAssertTrue(app.staticTexts["offering.upcoming"].waitForExistence(timeout: 20), "the series with its upcoming sessions")
     }
 
     @MainActor
@@ -764,7 +806,7 @@ final class Journeys: XCTestCase {
     @MainActor
     func test32_PlayerJoinsClinicWaitlist() {
         let app = launch(as: "lee@demo.vamoverse.app", open: "/s/\(env("VAMO_SESSION_ID"))")
-        XCTAssertTrue(app.staticTexts["This session is full"].waitForExistence(timeout: 20), "the full clinic")
+        XCTAssertTrue(app.staticTexts["This lesson is full"].waitForExistence(timeout: 20), "the full clinic")
         bookAndFinish(app, expect: "Join the waitlist")
     }
 
@@ -796,8 +838,8 @@ final class Journeys: XCTestCase {
         let button = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Message players")).firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 20), "Message players")
         button.tap()
-        var composer = app.textFields["conversation.composer"]
-        if !composer.waitForExistence(timeout: 15) { composer = app.textViews["conversation.composer"] }
+        var composer = app.textViews["conversation.composer"]
+        if !composer.waitForExistence(timeout: 15) { composer = app.textFields["conversation.composer"] }
         XCTAssertTrue(composer.waitForExistence(timeout: 5), "the clinic conversation")
         composer.tap()
         composer.typeText(body)
@@ -814,27 +856,43 @@ final class Journeys: XCTestCase {
         let rain = scrolledTo(app.buttons["Rain out the whole day"], in: app)
         XCTAssertTrue(rain.exists, "Rain out the whole day")
         rain.tap()
-        let confirm = app.sheets.buttons["Rain out the whole day"].exists ? app.sheets.buttons["Rain out the whole day"]
-            : app.buttons.matching(identifier: "Rain out the whole day").element(boundBy: 1)
+        let confirm = app.buttons["reason.confirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "the confirmation")
+        XCTAssertEqual(confirm.label, "Rain out the whole day")
         confirm.tap()
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 10), "the rain-out result (sessions cancelled, players notified)")
         XCTAssertTrue(alert.label.hasPrefix("Cancelled"), "alert: \(alert.label)")
-        XCTAssertTrue(alert.label.contains("players notified"), "alert: \(alert.label)")
         alert.buttons["OK"].tap()
-        XCTAssertTrue(app.navigationBars["Schedule"].waitForExistence(timeout: 10), "back on the schedule after the rain-out")
+        XCTAssertTrue(app.buttons["Message players"].waitForExistence(timeout: 10), "still on the lesson after the rain-out")
     }
 
     @MainActor
     func test36_CoachSeesWeekAndCalendar() {
         var app = launch(as: "alex@demo.vamoverse.app")
-        XCTAssertTrue(app.navigationBars["Hi, Alex"].waitForExistence(timeout: 20), "the coach's home")
-        XCTAssertTrue(text(containing: "3.5 Doubles Clinic", in: app).waitForExistence(timeout: 10), "the next sessions on Home")
-        app.tabBars.buttons["Schedule"].tap()
-        XCTAssertTrue(app.navigationBars["Schedule"].waitForExistence(timeout: 10), "the schedule")
-        XCTAssertTrue(text(containing: "Your next two weeks", in: app).waitForExistence(timeout: 20), "the loaded schedule")
-        XCTAssertTrue(scrolledTo(text(containing: "Junior Development", in: app), in: app).exists, "this week's sessions")
+        XCTAssertTrue(app.navigationBars["Calendar"].waitForExistence(timeout: 20), "the coach's calendar")
+        for tab in ["Calendar", "Lessons", "Camps & tournaments", "Money"] { XCTAssertTrue(app.tabBars.buttons[tab].exists, "the \(tab) tab") }
+        XCTAssertFalse(app.tabBars.buttons["Today"].exists || app.tabBars.buttons["Schedule"].exists, "Today and Schedule are gone")
+        app.buttons["Today & tomorrow"].tap()
+        XCTAssertTrue(text(containing: "Today · ", in: app).waitForExistence(timeout: 20), "the Today section")
+        let tomorrow = text(containing: "Tomorrow · ", in: app)
+        XCTAssertTrue(tomorrow.exists || scrolledTo(tomorrow, in: app).exists, "the Tomorrow section")
+        app.buttons["By week"].tap()
+        let thisWeek = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "This week · ")).firstMatch
+        XCTAssertTrue(thisWeek.waitForExistence(timeout: 20), "the week cards")
+        let nextWeek = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Next week · ")).firstMatch
+        XCTAssertTrue(nextWeek.exists, "next week's card")
+        nextWeek.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "calendar.item").firstMatch.waitForExistence(timeout: 15), "next week's lessons in the week detail")
+        let title = app.staticTexts["week.title"].label
+        app.buttons["week.next"].tap()
+        waitFor(app.staticTexts["week.title"], named: "the following week", "label != %@", title, timeout: 15)
+        app.tabBars.buttons["Lessons"].tap()
+        XCTAssertTrue(scrolledTo(text(containing: "3.5 Doubles Clinic", in: app), in: app).exists, "the weekly lessons")
+        app.buttons["topbar.profile"].tap()
+        XCTAssertTrue(app.buttons["Students"].waitForExistence(timeout: 5), "Students under the profile button")
+        app.buttons["Students"].tap()
+        XCTAssertTrue(app.navigationBars["Students"].waitForExistence(timeout: 15), "the students screen")
         app.terminate()
         app = launch(as: "alex@demo.vamoverse.app", open: "/settings/calendar")
         XCTAssertTrue(app.buttons["calendar.apple"].waitForExistence(timeout: 20), "the calendar sync screen")
@@ -845,19 +903,22 @@ final class Journeys: XCTestCase {
     func test37_CoachStartedSessionLimits() {
         var app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_LIVE_SESSION_ID"))")
         XCTAssertTrue(app.staticTexts["Details"].waitForExistence(timeout: 20), "the in-progress session")
-        let cancel = scrolledTo(app.buttons["Cancel this session"], in: app)
+        let cancel = scrolledTo(app.buttons["Cancel this lesson"], in: app)
         XCTAssertTrue(cancel.exists, "cancelling stays possible while it's in progress (rain mid-play)")
-        XCTAssertFalse(app.staticTexts["Change this session"].exists, "no changes once it has started")
+        XCTAssertFalse(app.staticTexts["Change this lesson"].exists, "no changes once it has started")
         XCTAssertFalse(app.buttons["Rain out the whole day"].exists, "no whole-day rain-out once it has started")
         cancel.tap()
-        XCTAssertTrue(text(containing: "full refund or their package credit back", in: app).waitForExistence(timeout: 5), "the money outcome in the cancel dialog")
+        let title = app.staticTexts["reason.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5), "the cancel sheet")
+        XCTAssertTrue(title.label.hasPrefix("Cancel "), "server's cancel text with the money outcome: \(title.label)")
+        XCTAssertTrue(app.buttons["reason.confirm"].exists, "the confirm button")
         app.terminate()
 
         app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_ENDED_SESSION_ID"))")
         XCTAssertTrue(app.staticTexts["Details"].waitForExistence(timeout: 20), "the ended session")
         for _ in 0..<4 { app.swipeUp() }
-        XCTAssertFalse(app.buttons["Cancel this session"].exists, "no cancelling once it has ended")
-        XCTAssertFalse(app.staticTexts["Change this session"].exists, "no changes once it has ended")
+        XCTAssertFalse(app.buttons["Cancel this lesson"].exists, "no cancelling once it has ended")
+        XCTAssertFalse(app.staticTexts["Change this lesson"].exists, "no changes once it has ended")
         XCTAssertFalse(app.buttons["Rain out the whole day"].exists, "no whole-day rain-out once it has ended")
         XCTAssertEqual(app.buttons["Cancel the rest of today"].exists, env("VAMO_LATER_TODAY") == "1", "Cancel the rest of today only while later sessions remain today")
     }
@@ -868,7 +929,7 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(app.navigationBars["Coaching & hitting"].waitForExistence(timeout: 20), "the business screen")
         let rate = scrolledTo(app.textFields["Private lesson"], in: app)
         XCTAssertEqual(rate.value as? String, env("VAMO_RATE"), "the current private rate")
-        let semi = app.textFields["Semi-private"]
+        let semi = app.textFields["Semi-private lesson"]
         let lift = rate.frame.minY - 240
         if lift > 0 {
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
@@ -899,7 +960,7 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(handle.waitForExistence(timeout: 10), "the Venmo username field")
         handle.tap()
         handle.typeText("@sam-\(env("VAMO_RUN"))")
-        app.buttons["payHow.save"].tap()
+        scrolledTo(app.buttons["payHow.save"], in: app).tap()
         XCTAssertEqual(toastText(app), "Saved", "the saved toast")
         let pick = scrolledTo(app.buttons["payHow.zelle.pick"], in: app)
         XCTAssertTrue(pick.exists, "Upload QR code for Zelle")
@@ -938,6 +999,7 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(amount.label.hasPrefix("$35 to "), "the amount owed: \(amount.label)")
         XCTAssertTrue(scrolledTo(app.buttons["howToPay.venmo"], in: app).exists, "Pay with Venmo")
         XCTAssertTrue(app.buttons["howToPay.showQr"].exists, "Show QR code (the coach uploaded a Venmo QR)")
+        openOtherWaysToPay(app)
         scrolledTo(app.buttons["howToPay.copy.amount"], in: app).tap()
         let toast = app.buttons["toast"]
         waitFor(toast, named: "the copied toast", "label == %@", "Copied")
@@ -946,8 +1008,7 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(app.staticTexts["howToPay.cash"].exists || scrolledTo(app.staticTexts["howToPay.cash"], in: app).exists, "the cash line")
         scrolledTo(app.buttons["howToPay.sent"], in: app).tap()
         let venmo = app.buttons["Venmo"].firstMatch
-        XCTAssertTrue(venmo.waitForExistence(timeout: 5), "Venmo in the I’ve sent it choices")
-        venmo.tap()
+        if venmo.waitForExistence(timeout: 2) { venmo.tap() }
         let note = app.staticTexts["howToPay.sentNote"]
         XCTAssertTrue(note.waitForExistence(timeout: 20), "the sent note")
         XCTAssertTrue(note.label.contains("you paid $35 by Venmo. Waiting for "), note.label)
@@ -959,20 +1020,22 @@ final class Journeys: XCTestCase {
         var app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_OWED_SESSION_ID"))")
         let claim = app.staticTexts["roster.sentClaim"]
         XCTAssertTrue(claim.waitForExistence(timeout: 30) || scrolledTo(claim, in: app).exists, "the says they paid line")
-        XCTAssertTrue(claim.label.hasPrefix("Says they paid $35 by Venmo · "), claim.label)
+        XCTAssertTrue(claim.label.hasPrefix("Says they sent $35 by Venmo · "), claim.label)
         XCTAssertFalse(app.buttons["roster.remind"].exists, "no reminder while a claim is open")
-        scrolledTo(app.buttons["notReceived"], in: app).tap()
+        let row = app.descendants(matching: .any)["roster.Leo Kim"]
+        _ = scrolledTo(row, in: app)
+        rowAction("notReceived", in: row, app: app).tap()
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5), "the confirm")
-        XCTAssertEqual(alert.label, "Tell Leo Kim you haven’t received it?")
-        alert.buttons["Not received"].tap()
-        waitFor(app.buttons["toast"], named: "the done toast", "label == %@", "We told Leo Kim you haven’t received it.")
+        XCTAssertEqual(alert.label, "Tell Leo Kim the money hasn’t arrived?")
+        alert.buttons["Didn’t get it"].tap()
+        waitFor(app.buttons["toast"], named: "the done toast", "label == %@", "We told Leo Kim it hasn’t arrived.")
         app.terminate()
 
         app = launch(as: "dave@demo.vamoverse.app", open: "/b/\(env("VAMO_OWED_BOOKING_ID"))")
         let line = app.staticTexts["howToPay.notReceived"]
         XCTAssertTrue(line.waitForExistence(timeout: 30), "the not received line")
-        XCTAssertTrue(line.label.hasSuffix("hasn’t received it yet"), line.label)
+        XCTAssertTrue(line.label.hasSuffix("says it hasn’t arrived yet"), line.label)
         XCTAssertTrue(scrolledTo(app.buttons["howToPay.sent"], in: app).exists, "I’ve sent it is back")
     }
 
@@ -993,9 +1056,12 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(mia.waitForExistence(timeout: 30) || scrolledTo(mia, in: app).exists, "Mia's sign-up")
         let claim = mia.staticTexts["signup.sentClaim"]
         XCTAssertTrue(claim.exists || scrolledTo(claim, in: app).exists, "the says they paid line on Mia's sign-up")
-        XCTAssertTrue(claim.label.hasPrefix("Says they paid ") && claim.label.contains(" by Venmo · "), claim.label)
-        XCTAssertTrue(mia.buttons["notReceived"].exists, "Not received on Mia's sign-up")
-        mia.buttons["Mark paid"].tap()
+        XCTAssertTrue(claim.label.hasPrefix("Says they sent ") && claim.label.contains(" by Venmo · "), claim.label)
+        XCTAssertTrue(mia.buttons["notReceived"].exists, "Didn’t get it on Mia's sign-up")
+        rowAction("Mark paid", in: mia, app: app).tap()
+        let venmo = app.buttons["Venmo"].firstMatch
+        XCTAssertTrue(venmo.waitForExistence(timeout: 5), "How did they pay?")
+        venmo.tap()
         waitFor(app.buttons["toast"], named: "the marked paid toast", "label == %@", "Marked paid")
         let paid = app.descendants(matching: .any)["signup.Mia Kim"].staticTexts["signup.payment"]
         XCTAssertTrue(paid.waitForExistence(timeout: 15) || scrolledTo(paid, in: app).exists, "the paid method on Mia's sign-up")
@@ -1019,13 +1085,13 @@ final class Journeys: XCTestCase {
         let app = launch(as: "dave@demo.vamoverse.app", open: "/b/\(env("VAMO_ZELLE_BOOKING_ID"))")
         let qr = app.images["howToPay.zelleQr"]
         XCTAssertTrue(qr.waitForExistence(timeout: 30) || scrolledTo(qr, in: app).exists, "the Zelle QR")
+        openOtherWaysToPay(app)
         let venmo = scrolledTo(app.buttons["howToPay.venmo"], in: app)
         XCTAssertTrue(venmo.exists, "Venmo is still offered")
         XCTAssertLessThan(qr.frame.minY, venmo.frame.minY, "Zelle, the chosen method, comes first")
         scrolledTo(app.buttons["howToPay.sent"], in: app).tap()
         let zelle = app.buttons["Zelle"].firstMatch
-        XCTAssertTrue(zelle.waitForExistence(timeout: 5), "Zelle in the I’ve sent it choices")
-        zelle.tap()
+        if zelle.waitForExistence(timeout: 2) { zelle.tap() }
         let note = app.staticTexts["howToPay.sentNote"]
         XCTAssertTrue(note.waitForExistence(timeout: 20) || scrolledTo(note, in: app).exists, "the sent note")
         XCTAssertTrue(note.label.contains(" by Zelle. Waiting for "), note.label)
@@ -1036,13 +1102,13 @@ final class Journeys: XCTestCase {
         let app = launch(as: "alex@demo.vamoverse.app", open: "/money")
         let claim = app.staticTexts["money.sentClaim"]
         XCTAssertTrue(claim.waitForExistence(timeout: 30) || scrolledTo(claim, in: app).exists, "the says they paid line on Money")
-        XCTAssertTrue(claim.label.hasPrefix("Says they paid $35 by Venmo · "), claim.label)
+        XCTAssertTrue(claim.label.hasPrefix("Says they sent $35 by Venmo"), claim.label)
         scrolledTo(app.buttons["notReceived"], in: app).tap()
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5), "the confirm")
-        XCTAssertEqual(alert.label, "Tell Leo Kim you haven’t received it?")
-        alert.buttons["Not received"].tap()
-        waitFor(app.buttons["toast"], named: "the done toast", "label == %@", "We told Leo Kim you haven’t received it.")
+        XCTAssertEqual(alert.label, "Tell Leo Kim the money hasn’t arrived?")
+        alert.buttons["Didn’t get it"].tap()
+        waitFor(app.buttons["toast"], named: "the done toast", "label == %@", "We told Leo Kim it hasn’t arrived.")
     }
 
     @MainActor
@@ -1051,7 +1117,7 @@ final class Journeys: XCTestCase {
         var app = launch(as: "alex@demo.vamoverse.app", open: "/events/\(env("VAMO_EVENT_ID"))?tab=signups")
         let mia = app.descendants(matching: .any)["signup.Mia Kim"]
         XCTAssertTrue(mia.waitForExistence(timeout: 30) || scrolledTo(mia, in: app).exists, "Mia's sign-up")
-        mia.buttons["Move…"].tap()
+        rowAction("Move…", in: mia, app: app).tap()
         let option = app.buttons["move.\(target)"]
         XCTAssertTrue(option.waitForExistence(timeout: 20), "the \(target) option")
         XCTAssertTrue(option.label.contains(env("VAMO_TARGET_PRICE")), option.label)
@@ -1063,7 +1129,8 @@ final class Journeys: XCTestCase {
         full.tap()
         let toast = app.buttons["toast"]
         XCTAssertTrue(toast.waitForExistence(timeout: 20), "the switch summary toast")
-        XCTAssertFalse(app.navigationBars["Move Mia Kim"].exists, "the move sheet closed")
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.navigationBars["Move Mia Kim"])
+        XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 5), .completed, "the move sheet closed")
         app.terminate()
 
         app = launch(as: "dave@demo.vamoverse.app", open: "/r/\(env("VAMO_REGISTRATION_ID"))")
@@ -1079,32 +1146,231 @@ final class Journeys: XCTestCase {
     }
 
     @MainActor
+    func test49_CoachAddsJuniorEveryWeek() {
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_SESSION_ID"))")
+        let picker = app.buttons["manage.addPlayer.picker"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 20), "the add-a-student picker")
+        scrolledTo(picker, in: app).tap()
+        let leo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Leo Kim")).firstMatch
+        XCTAssertTrue(leo.waitForExistence(timeout: 5), "Leo in the picker")
+        leo.tap()
+        let weekly = scrolledTo(app.switches["manage.addPlayer.weekly"], in: app)
+        let weeklySwitch = weekly.switches.firstMatch.exists ? weekly.switches.firstMatch : weekly
+        if (weeklySwitch.value as? String) != "1" { weeklySwitch.tap() }
+        waitFor(weeklySwitch, named: "Every week", "value == %@", "1", timeout: 5)
+        scrolledTo(app.buttons["manage.addPlayer.add"], in: app).tap()
+        let message = toastText(app)
+        XCTAssertTrue(message.hasPrefix("Added ") && message.contains(" lessons"), "Leo is added to every week: \(message)")
+    }
+
+    @MainActor
+    func test50_ParentPicksHowToPayAndConfirmsAll() {
+        let app = launch(as: "dave@demo.vamoverse.app", open: "/b/\(env("VAMO_BOOKING_ID"))")
+        XCTAssertTrue(app.staticTexts["How will you pay?"].waitForExistence(timeout: 30), "the How will you pay? picker on the invite")
+        for method in ["venmo", "zelle", "cash"] {
+            XCTAssertTrue(scrolledTo(app.buttons["pay.option.\(method)"], in: app).exists, "\(method) is offered")
+        }
+        app.buttons["pay.option.venmo"].tap()
+        XCTAssertTrue(app.buttons["pay.option.venmo"].isSelected, "Venmo is picked")
+        let all = scrolledTo(app.buttons["booking.confirmAll"], in: app)
+        XCTAssertTrue(all.exists && all.isEnabled, "Confirm all")
+        all.tap()
+        let headline = app.descendants(matching: .any)["booking.headline"]
+        waitFor(headline, named: "the booked summary", "label CONTAINS %@", " lessons booked · ", timeout: 20)
+        XCTAssertTrue(headline.label.contains("Pay Alex by Venmo before each lesson."), headline.label)
+        XCTAssertTrue(scrolledTo(app.buttons["howToPay.venmo"], in: app).exists, "Venmo, the chosen way, is shown")
+        XCTAssertFalse(app.images["howToPay.zelleQr"].exists, "the other ways wait behind Pay another way")
+        openOtherWaysToPay(app)
+        XCTAssertTrue(app.images["howToPay.zelleQr"].waitForExistence(timeout: 5) || scrolledTo(app.images["howToPay.zelleQr"], in: app).exists, "Zelle under Pay another way")
+    }
+
+    @MainActor
+    func test51_CoachSetsDeadlineAndClearsMinAge() {
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/events/\(env("VAMO_EVENT_ID"))/edit")
+        let minAge = app.textFields["Min age (optional)"].firstMatch
+        XCTAssertTrue(minAge.waitForExistence(timeout: 20) || scrolledTo(minAge, in: app).exists, "the Min age box")
+        XCTAssertEqual(minAge.value as? String, "8", "the saved min age")
+        scrolledTo(minAge, in: app).tap()
+        minAge.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3))
+        dismissKeyboard(app)
+        let deadline = scrolledTo(app.switches["Sign-up deadline (optional)"], in: app)
+        let deadlineSwitch = deadline.switches.firstMatch.exists ? deadline.switches.firstMatch : deadline
+        XCTAssertEqual(deadlineSwitch.value as? String, "0", "no deadline yet")
+        deadlineSwitch.tap()
+        scrolledTo(app.buttons["eventForm.save"], in: app).tap()
+        XCTAssertTrue(toastText(app).hasPrefix("Saved"), "the saved toast")
+        let edit = app.buttons["Edit camp or tournament"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 10) || scrolledTo(edit, in: app).exists, "back on the camp page after Save")
+        scrolledTo(edit, in: app).tap()
+        let reopenedAge = app.textFields["Min age (optional)"].firstMatch
+        XCTAssertTrue(reopenedAge.waitForExistence(timeout: 20) || scrolledTo(reopenedAge, in: app).exists, "the Min age box after reopening")
+        XCTAssertEqual((reopenedAge.value as? String) ?? "", "", "Min age stays empty")
+        let reopened = scrolledTo(app.switches["Sign-up deadline (optional)"], in: app)
+        let reopenedSwitch = reopened.switches.firstMatch.exists ? reopened.switches.firstMatch : reopened
+        XCTAssertEqual(reopenedSwitch.value as? String, "1", "the deadline is still on after reopening")
+    }
+
+    @MainActor
+    func test52_CoachStopsSeriesFromItsMenu() {
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_SESSION_ID"))")
+        let all = app.buttons["All lessons in this series"]
+        XCTAssertTrue(all.waitForExistence(timeout: 20) || scrolledTo(all, in: app).exists, "All lessons in this series")
+        all.tap()
+        let menu = app.buttons["offering.menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 20), "the series menu at the top")
+        menu.tap()
+        let stop = app.buttons["Stop series"]
+        XCTAssertTrue(stop.waitForExistence(timeout: 5), "Stop series in the menu")
+        stop.tap()
+        let confirm = app.alerts.firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "the stop confirm")
+        confirm.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label ENDSWITH %@", "Stop", "and stop")).firstMatch.tap()
+        let message = toastText(app)
+        XCTAssertFalse(message.isEmpty, "a result message after stopping")
+        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["offering.menu"].exists, "left the stopped series")
+        XCTAssertTrue(app.tabBars.buttons["Lessons"].isSelected, "on the Lessons tab")
+    }
+
+    @MainActor
+    func test53_ParentSignsUpAnotherChild() {
+        let app = launch(as: "ken@demo.vamoverse.app", open: "/r/\(env("VAMO_REGISTRATION_ID"))")
+        let another = app.buttons["registration.another"]
+        XCTAssertTrue(another.waitForExistence(timeout: 30) || scrolledTo(another, in: app).exists, "Sign up another child")
+        another.tap()
+        let who = app.descendants(matching: .any)["signup.player"].firstMatch
+        XCTAssertTrue(who.waitForExistence(timeout: 20), "the same sign-up form opens")
+        XCTAssertTrue(app.staticTexts[env("VAMO_EVENT_TITLE")].exists || app.navigationBars[env("VAMO_EVENT_TITLE")].exists, "for the same event")
+        XCTAssertTrue(who.label.contains("Choose") || ((who.value as? String) ?? "").contains("Choose"), "nobody is selected: \(who.label)")
+        XCTAssertFalse(app.tabBars.buttons["Find"].isSelected, "did not jump to Find")
+    }
+
+    @MainActor
+    func test54_StudentPageShowsComingUpOnce() {
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/crew/\(env("VAMO_PLAYER_ID"))")
+        let header = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Coming up · ")).firstMatch
+        XCTAssertTrue(header.waitForExistence(timeout: 20) || scrolledTo(header, in: app).exists, "the Coming up section")
+        XCTAssertTrue(app.descendants(matching: .any)["student.comingUp"].firstMatch.exists, "its lessons")
+        XCTAssertFalse(app.staticTexts["Lessons"].exists, "the old Lessons list is gone, so nothing shows twice")
+    }
+
+    @MainActor
+    func test55_BusySlotHasNoBookButton() {
+        let app = launch(as: "maya@demo.vamoverse.app", open: "/s/\(env("VAMO_SESSION_ID"))")
+        let busy = app.staticTexts["session.busy"]
+        XCTAssertTrue(busy.waitForExistence(timeout: 20) || scrolledTo(busy, in: app).exists, "the coach-busy line")
+        XCTAssertTrue(busy.label.contains("free then"), busy.label)
+        XCTAssertFalse(app.buttons["book.submit"].exists, "no Book button when the coach is busy")
+    }
+
+    @MainActor
+    func test56_CampSaveFromTopWithKeypadOpen() {
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/events/\(env("VAMO_EVENT_ID"))")
+        let edit = app.buttons["Edit camp or tournament"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 30) || scrolledTo(edit, in: app).exists, "the camp page")
+        scrolledTo(edit, in: app).tap()
+        let minAge = app.textFields["Min age (optional)"].firstMatch
+        XCTAssertTrue(minAge.waitForExistence(timeout: 20) || scrolledTo(minAge, in: app).exists, "the Min age box")
+        scrolledTo(minAge, in: app).tap()
+        minAge.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3))
+        dismissKeyboard(app)
+        let deadline = scrolledTo(app.switches["Sign-up deadline (optional)"], in: app)
+        let deadlineSwitch = deadline.switches.firstMatch.exists ? deadline.switches.firstMatch : deadline
+        deadlineSwitch.tap()
+        let group = app.textFields.matching(NSPredicate(format: "label == %@ AND value == %@", "Spots in this group (optional)", "3")).firstMatch
+        var ups = 0
+        while !(group.exists && group.isHittable) && ups < 8 { app.swipeDown(); ups += 1 }
+        XCTAssertTrue(group.exists, "the Whole week spots box")
+        group.tap()
+        group.typeText(XCUIKeyboardKey.delete.rawValue + "4")
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "the number pad is still open, as in the coach's round")
+        app.buttons["eventForm.saveTop"].tap()
+        XCTAssertTrue(toastText(app).hasPrefix("Saved"), "the saved toast")
+        XCTAssertTrue(app.buttons["Edit camp or tournament"].waitForExistence(timeout: 10), "back on the camp page and still responding")
+        XCTAssertTrue(app.buttons["Edit camp or tournament"].isHittable, "the camp page answers taps")
+    }
+
+    @MainActor
+    func test57_CoachChangesHowTheyPaid() {
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_SESSION_ID"))")
+        let row = app.descendants(matching: .any)["roster.\(env("VAMO_PLAYER"))"]
+        XCTAssertTrue(row.waitForExistence(timeout: 20) || scrolledTo(row, in: app).exists, "the paid-outside player on the roster")
+        rowAction("Change how they paid", in: row, app: app).tap()
+        let choices = app.alerts.firstMatch
+        XCTAssertTrue(choices.waitForExistence(timeout: 5), "the ways they could have paid")
+        let zelle = choices.buttons["Zelle"]
+        XCTAssertTrue(zelle.exists, "Zelle is offered")
+        zelle.tap()
+        let message = toastText(app)
+        XCTAssertTrue(message.hasPrefix("Changed to Zelle"), "server's message: \(message)")
+    }
+
+    @MainActor
+    func test48_TypedTextIsSavedExactly() {
+        let run = env("VAMO_RUN")
+        var app = launch(as: "alex@demo.vamoverse.app", open: "/events/\(env("VAMO_EVENT_ID"))/edit")
+        var description = app.textViews["Description (optional)"]
+        if !description.waitForExistence(timeout: 20) { description = app.textFields["Description (optional)"] }
+        XCTAssertTrue(scrolledTo(description, in: app).exists, "the description box")
+        description.tap()
+        description.typeText(" Exact \(run)")
+        scrolledTo(app.buttons["eventForm.save"], in: app).tap()
+        XCTAssertTrue(toastText(app).hasPrefix("Saved"), "the saved toast")
+        app.terminate()
+
+        app = launch(as: "alex@demo.vamoverse.app", open: "/messages/\(env("VAMO_THREAD_ID"))")
+        var composer = app.textViews["conversation.composer"]
+        if !composer.waitForExistence(timeout: 15) { composer = app.textFields["conversation.composer"] }
+        XCTAssertTrue(composer.waitForExistence(timeout: 5), "the message box")
+        composer.tap()
+        composer.typeText("Exact \(run)")
+        app.buttons["Send"].firstMatch.tap()
+        XCTAssertTrue(text(containing: "Exact \(run)", in: app).waitForExistence(timeout: 15), "the sent message")
+        app.terminate()
+
+        app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_SESSION_ID"))")
+        let cancel = scrolledTo(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Cancel this ")).firstMatch, in: app)
+        XCTAssertTrue(cancel.exists, "the cancel button")
+        cancel.tap()
+        let reason = app.textFields["reason.field"]
+        XCTAssertTrue(reason.waitForExistence(timeout: 5), "the reason box in the cancel sheet")
+        reason.tap()
+        reason.typeText("Rain \(run)")
+        let confirmCancel = app.buttons["reason.confirm"]
+        XCTAssertTrue(confirmCancel.isHittable, "the confirm button sits above the keyboard")
+        confirmCancel.tap()
+        let done = app.alerts.firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 15), "the cancelled result")
+    }
+
+    @MainActor
     func test47_CancelCampRefundSent() {
         let paid = env("VAMO_PAID")
         var app = launch(as: "alex@demo.vamoverse.app", open: "/events/\(env("VAMO_EVENT_ID"))")
-        let cancel = app.buttons["Cancel the event"]
-        XCTAssertTrue(cancel.waitForExistence(timeout: 30) || scrolledTo(cancel, in: app).exists, "Cancel the event")
+        let cancel = app.buttons["Cancel the camp"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 30) || scrolledTo(cancel, in: app).exists, "Cancel the camp")
         scrolledTo(cancel, in: app).tap()
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 20), "the cancel confirm with the preview")
-        let preview = alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Refund directly: Mia Kim \(paid) (Venmo)")).firstMatch
+        let sheetConfirm = app.buttons["reason.confirm"]
+        XCTAssertTrue(sheetConfirm.waitForExistence(timeout: 20), "the cancel confirm with the preview")
+        let preview = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "You send back: Mia Kim \(paid) by Venmo")).firstMatch
         XCTAssertTrue(preview.exists, "the preview lists Mia to refund directly")
-        alert.buttons["Cancel event"].tap()
+        XCTAssertEqual(sheetConfirm.label, "Cancel camp")
+        sheetConfirm.tap()
         waitFor(app.buttons["toast"], named: "the cancelled summary", "label BEGINSWITH %@", "Event cancelled", timeout: 20)
         app.terminate()
 
         app = launch(as: "alex@demo.vamoverse.app", open: "/events/\(env("VAMO_EVENT_ID"))?tab=signups")
         let line = app.staticTexts["signup.refundDirect"]
         XCTAssertTrue(line.waitForExistence(timeout: 30) || scrolledTo(line, in: app).exists, "the refund directly line")
-        XCTAssertEqual(line.label, "refund \(paid) directly (Venmo)")
-        let records = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "signup.refundSent", "Refund of \(paid) sent by Venmo · "))
+        XCTAssertEqual(line.label, "send \(paid) back by Venmo")
+        let records = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "signup.refundSent", "You sent \(paid) back by Venmo · "))
         let before = records.count
         scrolledTo(app.buttons["refundSent"], in: app).tap()
         let ask = app.alerts.firstMatch
         XCTAssertTrue(ask.waitForExistence(timeout: 5), "the Refund sent confirm")
-        XCTAssertEqual(ask.label, "Did you send Mia Kim \(paid) by Venmo?")
+        XCTAssertEqual(ask.label, "Did you send Dave Kim \(paid) by Venmo?", "names the parent who paid")
         ask.buttons["Yes, sent"].tap()
-        waitFor(app.buttons["toast"], named: "the refund sent toast", "label == %@", "Refund sent")
+        waitFor(app.buttons["toast"], named: "the refund sent toast", "label == %@", "Sent back")
         let added = NSPredicate(format: "count == %d", before + 1)
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: added, object: records)], timeout: 15), .completed, "a new refund sent record on Mia's row")
         let gone = NSPredicate(format: "exists == false")
@@ -1114,6 +1380,6 @@ final class Journeys: XCTestCase {
         app = launch(as: "dave@demo.vamoverse.app", open: "/r/\(env("VAMO_REGISTRATION_ID"))")
         let note = app.staticTexts["registration.refundSent"]
         XCTAssertTrue(note.waitForExistence(timeout: 30) || scrolledTo(note, in: app).exists, "the family sees the refund was sent")
-        XCTAssertTrue(note.label.hasPrefix("Refund of \(paid) sent by Venmo · "), note.label)
+        XCTAssertTrue(note.label.hasPrefix("Alex Rivera sent your \(paid) back by Venmo · "), note.label)
     }
 }

@@ -1,8 +1,8 @@
 {
   "data": {
     "registration": {
-      "registrationId": "reg_7c710cb25b05449485a9664be2729f95",
-      "playerId": "ply_c4129866b0ed4fd3bf186c674e55b0fa",
+      "registrationId": "reg_3ebc51a9dc824a6fb7fbec6ae4dcad73",
+      "playerId": "ply_2b7317d3086f422c9c2d543eb108c0d9",
       "playerName": "Mia Kim",
       "junior": true,
       "age": 8,
@@ -10,29 +10,43 @@
       "tier": "orange_ball",
       "noPhotos": false,
       "bookerName": "Dave Kim",
-      "optionId": "eop_06440ca7a30c492796090e54d330237f",
+      "optionId": "eop_f3b386d087684530ad77affc55dd5a93",
       "optionLabel": "Whole week",
       "status": "confirmed",
+      "statusLabel": "Signed up",
+      "whoText": "Mia Kim · parent Dave Kim",
+      "paymentText": "$375 not paid",
+      "freedText": null,
+      "paidFix": null,
+      "markPaidMethods": [
+        "venmo",
+        "cash"
+      ],
+      "markPaidMethod": "venmo",
       "closed": false,
-      "payMethod": null,
+      "payMethod": "venmo",
       "refundOptions": null,
       "paymentStatus": "due",
       "priceCents": 37500,
       "owedCents": 37500,
+      "markPaidConfirm": "Mark Mia Kim’s $375 for Junior Camp paid? How did they pay?",
       "refundDirect": null,
       "refundSent": null,
       "lastRemindedAt": null,
+      "remindedText": null,
+      "admitLabel": null,
+      "admitConfirm": null,
       "canRemind": true,
       "sentClaim": null,
       "photoConsent": true,
       "waiver": {
         "version": 1,
-        "agreedAt": "2026-11-28T06:48:47.415Z",
+        "agreedAt": "2026-11-30T00:49:43.350Z",
         "agreedByName": "Dave Kim"
       },
       "attendance": {},
       "waitlistedAt": null,
-      "createdAt": "2026-11-28T06:48:58.348Z",
+      "createdAt": "2026-11-30T00:49:52.156Z",
       "actions": {
         "markPaid": true,
         "waive": true,
@@ -45,7 +59,8 @@
         "pair": false,
         "unpair": false,
         "notReceived": false,
-        "refundSent": false
+        "refundSent": false,
+        "admit": false
       },
       "partnerRegistrationId": null,
       "partnerName": null,
@@ -53,6 +68,7 @@
       "seed": null
     },
     "refundedCents": 0,
-    "summary": "Mia Kim switched to Whole week. Give them $270 back directly. They owe $375 for Whole week."
+    "summary": "Mia moved to Whole week. Send Dave Kim $270 back. Dave Kim was told and asked to pay $375. Ava Patel got the Mon–Wed spot.",
+    "message": "Mia moved to Whole week. Send Dave Kim $270 back. Dave Kim was told and asked to pay $375. Ava Patel got the Mon–Wed spot."
   }
 }

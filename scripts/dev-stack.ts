@@ -27,9 +27,9 @@ function listening(port: number): Promise<boolean> {
 
 const serverUp = () => fetch(`${DEV_SERVER_URL}/login`).then((r) => r.ok, () => false)
 
-function start(label: string, script: string, ready: RegExp): Promise<void> {
+function start(label: string, script: string, ready: RegExp, args: string[] = [], env: Record<string, string> = {}): Promise<void> {
   return new Promise((done, fail) => {
-    const child = spawn('npm', ['run', '--silent', script], { cwd: ROOT, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn('npm', ['run', '--silent', script, ...(args.length ? ['--', ...args] : [])], { cwd: ROOT, detached: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, ...env } })
     children.push(child)
     let isReady = false
     const onData = (chunk: Buffer) => {
@@ -52,7 +52,7 @@ function runOnce(script: string): Promise<void> {
   })
 }
 
-export async function ensureDevServer(): Promise<void> {
+export async function ensureDevServer(devArgs: string[] = [], env: Record<string, string> = {}): Promise<void> {
   if (await listening(DB_PORT)) {
     console.log(`✓ dev database already running on :${DB_PORT}`)
     await runOnce('db:migrate')
@@ -66,7 +66,7 @@ export async function ensureDevServer(): Promise<void> {
     console.log(`✓ dev server already running at ${DEV_SERVER_URL}`)
   } else {
     console.log(`▶ starting the dev server at ${DEV_SERVER_URL}`)
-    await start('web', 'dev', /Ready|Local:/)
+    await start('web', 'dev', /Ready|Local:/, devArgs, env)
     const deadline = Date.now() + 120_000
     while (!(await serverUp())) {
       if (Date.now() > deadline) throw new Error('The dev server did not answer within 2 minutes.')

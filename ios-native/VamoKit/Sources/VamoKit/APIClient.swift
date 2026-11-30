@@ -40,12 +40,13 @@ public final class APIClient: Sendable {
         try await run(command, NoInput())
     }
 
-    public func devSignIn(email: String, verify: Bool? = nil) async throws(APIError) -> String {
+    public func devSignIn(email: String, verify: Bool? = nil, devKey: String? = nil) async throws(APIError) -> String {
         struct Body: Encodable { let email: String; let verify: Bool? }
         struct Result: Decodable { let token: String }
         let body: Data
         do { body = try VamoJSON.encoder().encode(Body(email: email, verify: verify)) } catch { throw .decoding("auth.dev", error, status: 0) }
-        let result: Result = try await post(path: "api/auth/dev", body: body, label: "auth.dev", bearer: nil)
+        let headers = devKey.map { ["x-vamo-dev-key": $0] } ?? [:]
+        let result: Result = try await post(path: "api/auth/dev", body: body, label: "auth.dev", bearer: nil, headers: headers)
         return result.token
     }
 
@@ -62,8 +63,9 @@ public final class APIClient: Sendable {
         let error: Body
     }
 
-    private func post<T: Decodable>(path: String, body: Data, label: String, bearer: String?) async throws(APIError) -> T {
+    private func post<T: Decodable>(path: String, body: Data, label: String, bearer: String?, headers: [String: String] = [:]) async throws(APIError) -> T {
         var request = URLRequest(url: baseURL.appending(path: path))
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         request.httpMethod = "POST"
         request.httpBody = body
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

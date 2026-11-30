@@ -2,8 +2,8 @@ import Link from 'next/link'
 import { PageHeader, Section } from '@/components/page'
 import { buttonVariants } from '@/components/ui/button'
 import { ShareButton } from '@/components/share-button'
-import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS, DRAW_STATUS_LABELS, EVENT_KIND_LABELS, EVENT_STATUS_LABELS, ageRangeLabel, eventDateRange, shortDate } from '@/lib/events-format'
-import { levelLimitLabel } from '@/lib/format'
+import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS, DRAW_STATUS_LABELS, EVENT_KIND_LABELS, EVENT_NOUNS, EVENT_OPTION_NOUNS, EVENT_STATUS_LABELS, ageRangeLabel, eventDateRange, shortDate } from '@/lib/events-format'
+import { EVENT_COPY, formatMoney, levelLimitLabel } from '@/lib/format'
 import { formatSessionRange } from '@/lib/time'
 import { orNotFound, requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -37,21 +37,22 @@ export default async function ManageEventPage({ params }: { params: Promise<{ id
             {can.canPublish && <PublishButton eventId={e.id} />}
             {can.canEditEvent && <Link href={`/events/${e.id}/edit`} className={buttonVariants({ variant: 'outline' })}>Edit</Link>}
             {e.status === 'published' && <ShareButton title={e.title} url={d.shareUrl} />}
-            {can.canDelete && <DeleteEventButton eventId={e.id} />}
+            {can.canDelete && <DeleteEventButton eventId={e.id} noun={EVENT_NOUNS[e.kind]} />}
             {d.myRole === 'cohost' && <LeaveEventButton eventId={e.id} />}
           </div>
         } />
-      <div className="grid grid-cols-3 gap-3">
-        {[['Signed up', d.counts.confirmed], ['Paying or offered', d.counts.held], ['Waitlist', d.counts.waitlisted]].map(([label, n]) => (
-          <div key={label} className="rounded-2xl border bg-white p-4"><div className="text-xs text-muted-foreground">{label}</div><div className="text-xl font-bold">{n}</div></div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {([[EVENT_COPY.signedUp, String(d.counts.confirmed)], d.counts.held ? [EVENT_COPY.holding, String(d.counts.held)] : null, d.counts.waitlisted ? [EVENT_COPY.waitlist, String(d.counts.waitlisted)] : null,
+          d.counts.owedCents ? [EVENT_COPY.notPaidTile, formatMoney(d.counts.owedCents)] : null].filter(Boolean) as [string, string][]).map(([label, value]) => (
+          <div key={label} className="rounded-2xl border bg-white p-4"><div className="text-xs text-muted-foreground">{label}</div><div className="text-xl font-bold">{value}</div></div>
         ))}
       </div>
       {d.permissions.canViewSignups && (
         <Section title="Sign-ups" description="Message families in the app; phone numbers and emails aren’t shown.">
-          <Signups eventId={e.id} rows={signups} canExport={can.canExport} canMessage={can.canMessage} timeZone={e.timezone} />
+          <Signups eventId={e.id} optionNoun={EVENT_OPTION_NOUNS[e.kind]} rows={signups} canExport={can.canExport} canMessage={can.canMessage} timeZone={e.timezone} />
         </Section>
       )}
-      <Section title={e.kind === 'match' ? 'Divisions' : 'Options'}>
+      <Section title={e.kind === 'match' ? 'Divisions' : 'Groups & prices'}>
         <ul className="divide-y text-sm">
           {d.options.map((o) => (
             <li key={o.id} className="flex justify-between gap-3 py-2">
@@ -61,13 +62,13 @@ export default async function ManageEventPage({ params }: { params: Promise<{ id
                   {[ageRangeLabel(o.division.ageMin, o.division.ageMax), o.division.level ? levelLimitLabel(o.division.level.system, o.division.level.min, o.division.level.max, o.division.level.tiers) : null].filter(Boolean).map((x) => ` · ${x}`)}
                   <span className="block text-xs text-muted-foreground">
                     {o.division.entries} entered{o.division.unpaired ? ` · ${o.division.unpaired} without a partner` : ''} · {DRAW_STATUS_LABELS[o.division.drawStatus]}
-                    {(can.canRunDraw || o.division.drawStatus === 'published') && <Link className="ml-2 underline" href={`/e/${e.id}/draws/${o.id}`}>{can.canRunDraw ? 'Run the draw' : 'Draw'}</Link>}
+                    {o.division.drawLinkLabel && <Link className="ml-2 underline" href={`/e/${e.id}/draws/${o.id}`}>{o.division.drawLinkLabel}</Link>}
                   </span>
                 </span>
               ) : (
-                <span>{o.label} · {o.dayIds.length} day{o.dayIds.length === 1 ? '' : 's'}</span>
+                <span>{o.line}</span>
               )}
-              <span>{!e.methods.length ? 'Free' : o.priceText} · {o.seatsLeft} left{o.waitlistCount ? ` · ${o.waitlistCount} waiting` : ''}</span>
+              {o.division && <span>{!e.methods.length ? 'Free' : o.priceText} · {o.seatsText}</span>}
             </li>
           ))}
         </ul>
@@ -86,7 +87,7 @@ export default async function ManageEventPage({ params }: { params: Promise<{ id
           ))}
         </ul>
       </Section>
-      <Section title="Hosts" description="Co-hosts help run sign-ups and the event days; money and changes to the event stay with the organizer.">
+      <Section title="Hosts" description={`Co-hosts help run sign-ups and the ${EVENT_NOUNS[e.kind]} days; money and changes stay with the organizer.`}>
         <ul className="mb-4 divide-y text-sm">
           {d.hosts.map((h) => (
             <li key={h.hostId} className="flex items-center justify-between gap-3 py-2">
@@ -99,7 +100,7 @@ export default async function ManageEventPage({ params }: { params: Promise<{ id
       </Section>
       {can.canCancel && (
         <Section title="Cancel">
-          <CancelControls eventId={e.id} days={upcomingDays.map((day) => ({ id: day.id, label: shortDate(day.date) }))} />
+          <CancelControls eventId={e.id} noun={EVENT_NOUNS[e.kind]} days={upcomingDays.map((day) => ({ id: day.id, label: shortDate(day.date) }))} />
         </Section>
       )}
       {can.canEditWaiver ? (

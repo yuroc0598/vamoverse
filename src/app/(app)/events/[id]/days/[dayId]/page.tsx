@@ -5,6 +5,7 @@ import { formatSessionRange } from '@/lib/time'
 import { orNotFound, requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { AttendanceToggle } from '../../signups'
+import { EVENT_NOUNS } from '@/lib/events-format'
 
 export default async function AttendancePage({ params }: { params: Promise<{ id: string; dayId: string }> }) {
   const { id, dayId } = await params
@@ -14,7 +15,7 @@ export default async function AttendancePage({ params }: { params: Promise<{ id:
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader title={detail.event.title} description={formatSessionRange(sheet.day.startsAt, sheet.day.endsAt, detail.event.timezone)}
-        actions={<Link href={`/events/${id}`} className="text-sm underline">Back to the event</Link>} />
+        actions={<Link href={`/events/${id}`} className="text-sm underline">{`Back to the ${EVENT_NOUNS[detail.event.kind]}`}</Link>} />
       {sheet.rows.length === 0 ? <p className="text-sm text-muted-foreground">No one is signed up for this day.</p> : (
         <ul className="divide-y rounded-xl border bg-white">
           {sheet.rows.map((r) => (

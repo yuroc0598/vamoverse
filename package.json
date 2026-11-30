@@ -17,6 +17,7 @@
     "test:ios-native": "tsx scripts/e2e-ios/run-native.ts",
     "ios:sim": "tsx scripts/ios-sim.ts",
     "ios:sim:native": "tsx scripts/ios-sim-native.ts",
+    "ios:phone": "tsx scripts/ios-phone.ts",
     "ios:fixtures": "tsx scripts/record-fixtures.ts",
     "ios:check-inputs": "tsx scripts/check-native-inputs.ts",
     "ios:push": "tsx scripts/ios-push.ts",

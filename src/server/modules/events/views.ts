@@ -1,6 +1,6 @@
 import { todayIn } from '@/lib/time'
-import { formatMoney, type Tier } from '@/lib/format'
-import { shortDate } from '@/lib/events-format'
+import { EVENT_COUNTS_COPY, formatMoney, type Tier } from '@/lib/format'
+import { DRAW_LINK_LABELS, optionDaysText, optionSeatsText, shortDate, OPTION_SEATS_COPY, ATTEND_COPY } from '@/lib/events-format'
 import type { PayMethod } from '@/lib/pay-methods'
 import { processingFeeSql } from '@/lib/fees'
 import { payOptionsFor, type PayOption } from '../payments/payhow'
@@ -104,11 +104,13 @@ export interface DivisionView {
   entries: number
   unpaired: number
   drawStatus: 'none' | 'draft' | 'published'
+  drawLinkLabel: string | null
 }
 
 export interface EventOptionView {
   id: string; label: string; priceCents: number; earlyPriceCents: number | null; earlyUntil: string | null; currentPriceCents: number; priceText: string
-  capacity: number; dayIds: string[]; seatsLeft: number; waitlistCount: number; full: boolean
+  capacity: number; groupCapacity: number | null; dayIds: string[]; seatsLeft: number; waitlistCount: number; full: boolean
+  daysText: string; seatsText: string; summary: string; line: string; publicLine: string
   division: DivisionView | null
 }
 
@@ -136,10 +138,15 @@ export async function listOptions(db: Db, event: Pick<EventRow, 'id' | 'capacity
     const current = afterCancelled(base)
     const early = o.earlyPriceCents !== null && base === o.earlyPriceCents && base !== o.priceCents
     const priceText = current <= 0 ? 'Free' : early ? `${formatMoney(current)} early bird until ${shortDate(o.earlyUntil!)} (then ${formatMoney(afterCancelled(o.priceCents))})` : formatMoney(current)
+    const daysText = optionDaysText(dayList.filter((d) => o.dayIds.includes(d.id) && d.status === 'scheduled').map((d) => d.date), o.label)
+    const seatsText = optionSeatsText(seatsLeft, o.waiting)
     return {
       id: o.id, label: o.label, priceCents: o.priceCents, earlyPriceCents: o.earlyPriceCents, earlyUntil: o.earlyUntil,
-      currentPriceCents: current, priceText, capacity: o.capacity ?? event.capacity ?? 0, dayIds: o.dayIds,
-      seatsLeft, waitlistCount: o.waiting, full: seatsLeft <= 0, division: toDivision(o),
+      currentPriceCents: current, priceText, capacity: o.capacity ?? event.capacity ?? 0, groupCapacity: o.capacity, dayIds: o.dayIds,
+      seatsLeft, waitlistCount: o.waiting, full: seatsLeft <= 0, daysText, seatsText,
+      summary: [daysText, current <= 0 ? 'Free' : formatMoney(current), seatsText].filter(Boolean).join(' · '),
+      line: [o.label, daysText, priceText, seatsText].filter(Boolean).join(' · '),
+      publicLine: [o.label, daysText, priceText, seatsLeft <= 0 ? OPTION_SEATS_COPY.fullJoin : seatsText].filter(Boolean).join(' · '), division: toDivision(o),
     }
   })
 }
@@ -156,12 +163,15 @@ const DIVISION_COLUMNS = `o.format, o.gender, o.age_min AS "divAgeMin", o.age_ma
     WHERE o.format = 'doubles' AND r.option_id = o.id AND r.status = 'confirmed' AND p.id IS NULL)::int AS unpaired,
   (SELECT d.status FROM event_draws d WHERE d.option_id = o.id) AS "drawStatus"`
 
+export const drawLinkLabel = (status: DivisionView['drawStatus'], canRunDraw: boolean): string | null =>
+  canRunDraw ? DRAW_LINK_LABELS[status] : status === 'published' ? DRAW_LINK_LABELS.published : null
+
 function toDivision(o: DivisionRow): DivisionView | null {
   if (!o.format || !o.gender) return null
   return {
     format: o.format, gender: o.gender, ageMin: o.divAgeMin, ageMax: o.divAgeMax,
     level: levelOf({ levelSystem: o.divLevelSystem, levelMin: o.divLevelMin, levelMax: o.divLevelMax, levelTiers: o.divLevelTiers, requireLinkedRating: o.divRequireLinked }),
-    entries: o.entries, unpaired: o.unpaired, drawStatus: o.drawStatus ?? 'none',
+    entries: o.entries, unpaired: o.unpaired, drawStatus: o.drawStatus ?? 'none', drawLinkLabel: drawLinkLabel(o.drawStatus ?? 'none', false),
   }
 }
 
@@ -204,6 +214,12 @@ export interface EventCard {
   signupDeadline: Date | null; open: boolean
 }
 
+function priceFrom(options: { currentPriceCents: number; full: boolean }[]): number {
+  const open = options.filter((o) => !o.full)
+  const pool = open.length ? open : options
+  return pool.length ? Math.min(...pool.map((o) => o.currentPriceCents)) : 0
+}
+
 export async function toEventCard(db: Db, e: EventRow): Promise<EventCard> {
   const [span, days] = [await eventSpan(db, e.id), await listDays(db, e.id)]
   const options = await listOptions(db, e, days)
@@ -216,7 +232,7 @@ export async function toEventCard(db: Db, e: EventRow): Promise<EventCard> {
     id: e.id, kind: e.kind, status: e.status, title: e.title, hosts: await publicHosts(db, e.id), timezone: e.timezone,
     startDate: span?.startDate ?? null, endDate: span?.endDate ?? null, firstStartsAt: span?.firstStartsAt ?? null, dayCount: span?.dayCount ?? 0,
     locationName: e.locationName, audience: e.audience, ageMin: e.ageMin, ageMax: e.ageMax, levels,
-    methods: e.methods, priceFromCents: options.length ? Math.min(...options.map((o) => o.currentPriceCents)) : 0,
+    methods: e.methods, priceFromCents: priceFrom(options),
     spotsLeft: e.kind === 'camp' ? spotsLeft : null, full: spotsLeft <= 0, waitlistOpen: state.open, signupDeadline: e.signupDeadline,
     open: state.open && spotsLeft > 0,
   }
@@ -236,7 +252,7 @@ export interface EventDetail {
   event: EventView; days: EventDayView[]; options: EventOptionView[]; hosts: EventHostView[]
   waiver: { id: string; version: number; body: string; createdAt: Date } | null
   myRole: HostRole | 'invited'; permissions: EventPermissions
-  counts: { confirmed: number; held: number; waitlisted: number; owedCents: number }
+  counts: { confirmed: number; held: number; waitlisted: number; owedCents: number; text: string }
   shareUrl: string
 }
 
@@ -245,11 +261,15 @@ export async function eventDetail(db: Db, eventId: string, access: HostAccess, a
   const days = await listDays(db, eventId)
   const counts = await signupCount(db, eventId)
   const invited = access.status === 'invited'
+  const permissions = permissionsFor(access, e, counts.any)
+  const options = (await listOptions(db, e, days)).map((o) => (o.division ? { ...o, division: { ...o.division, drawLinkLabel: drawLinkLabel(o.division.drawStatus, permissions.canRunDraw) } } : o))
   return {
-    event: await toEventView(db, e), days, options: await listOptions(db, e, days), hosts: await listHosts(db, eventId),
+    event: await toEventView(db, e), days, options, hosts: await listHosts(db, eventId),
     waiver: invited ? null : await currentWaiver(db, eventId), myRole: invited ? 'invited' : access.role,
-    permissions: permissionsFor(access, e, counts.any),
-    counts: { confirmed: counts.confirmed, held: counts.held, waitlisted: counts.waitlisted, owedCents: counts.owedCents },
+    permissions,
+    counts: { confirmed: counts.confirmed, held: counts.held, waitlisted: counts.waitlisted, owedCents: counts.owedCents,
+      text: [EVENT_COUNTS_COPY.signedUp.replace('{n}', String(counts.confirmed)), counts.held ? EVENT_COUNTS_COPY.paying.replace('{n}', String(counts.held)) : null,
+        counts.waitlisted ? EVENT_COUNTS_COPY.waiting.replace('{n}', String(counts.waitlisted)) : null, counts.owedCents ? EVENT_COUNTS_COPY.notPaid.replace('{amount}', formatMoney(counts.owedCents)) : null].filter(Boolean).join(' · ') },
     shareUrl: `${appUrl}/e/${eventId}`,
   }
 }
@@ -298,7 +318,7 @@ export function eligibilityFor(e: LimitSource & Partial<Pick<Limits, 'gender' | 
   if (!junior && e.audience === 'juniors') return no('audience_juniors')
   const genders = e.gender ? GENDER_FITS[e.gender] : null
   if (genders && !genders.includes(player.gender)) return no('gender')
-  if (!hasLevel(player)) return no('rating_or_tier_missing')
+  if (!hasLevel(player) && (e.levelSystem || e.levelTiers?.length)) return no('rating_or_tier_missing')
   if ((e.ageMin !== null || e.ageMax !== null) && opts.ageOnDate) {
     if (!player.birthDate) return no(e.ageMin !== null ? 'too_young' : 'too_old')
     const age = ageOn(player.birthDate, opts.ageOnDate)
@@ -344,7 +364,7 @@ export interface EventPublic {
   event: EventView; hosts: { name: string; slug: string | null }[]; days: EventDayView[]; options: (EventOptionView & { payOptions: PayOption[] })[]
   waiver: { id: string; version: number; body: string } | null; open: boolean; closedReason: string | null; waitlistOpen: boolean
   viewer: { signedIn: boolean; phoneVerified: boolean; isHost: boolean; eligible: boolean; reason: IneligibleReason | null; message: string | null }
-  family: (PlayerView & { lastPhotoConsent: boolean | null; options: ({ optionId: string } & Eligibility)[] })[]
+  family: (PlayerView & { lastPhotoConsent: boolean | null; attend: 'pick' | 'signed_up' | 'hidden'; attendText: string | null; options: ({ optionId: string } & Eligibility)[] })[]
   myRegistrations: RegistrationView[]
 }
 
@@ -374,10 +394,10 @@ export async function eventPublic(db: Db, eventId: string, actor: Actor | null, 
     family = []
     for (const p of players) {
       const last = await maybeOne<{ consent: boolean }>(db, `SELECT photo_consent AS consent FROM event_registrations WHERE player_id = $1 ORDER BY created_at DESC LIMIT 1`, [p.id])
-      family.push({
-        ...p, lastPhotoConsent: last?.consent ?? null,
-        options: options.map((o) => ({ optionId: o.id, ...eligibilityFor(limitsFor(e, o), p, { ageOnDate: ageDate, seatsLeft: o.seatsLeft, open: state.open, alreadyRegistered: open.has(`${o.id}:${p.id}`) }) })),
-      })
+      const choices = options.map((o) => ({ optionId: o.id, ...eligibilityFor(limitsFor(e, o), p, { ageOnDate: ageDate, seatsLeft: o.seatsLeft, open: state.open, alreadyRegistered: open.has(`${o.id}:${p.id}`) }) }))
+      const signedUp = myRegistrations.some((r) => r.playerId === p.id && ['held', 'confirmed', 'waitlisted', 'offered'].includes(r.status))
+      const attend = choices.some((c) => c.eligible) ? 'pick' as const : signedUp ? 'signed_up' as const : 'hidden' as const
+      family.push({ ...p, lastPhotoConsent: last?.consent ?? null, attend, attendText: attend === 'signed_up' ? ATTEND_COPY.signedUp : null, options: choices })
     }
   }
   const viewer = (() => {

@@ -14,12 +14,10 @@ function fold(line: string): string {
   return out.join('\r\n')
 }
 
-export function sessionInvite(session: SessionView, opts: { uid: string; url: string; cancelled?: boolean }): string {
+function sessionEvent(session: SessionView, opts: { uid: string; url: string; cancelled?: boolean }): string[] {
   const location = [session.locationName, session.locationAddress].filter(Boolean).join(', ')
   const description = [session.locationNote, session.note, `Manage: ${opts.url}`].filter(Boolean).join('\n')
-  const lines = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Vamoverse//Sessions//EN', 'CALSCALE:GREGORIAN',
-    `METHOD:${opts.cancelled ? 'CANCEL' : 'PUBLISH'}`,
+  return [
     'BEGIN:VEVENT',
     `UID:${opts.uid}@vamoverse.app`,
     `DTSTAMP:${stamp(new Date())}`,
@@ -31,8 +29,17 @@ export function sessionInvite(session: SessionView, opts: { uid: string; url: st
     `URL:${opts.url}`,
     `STATUS:${opts.cancelled || session.status === 'cancelled' ? 'CANCELLED' : 'CONFIRMED'}`,
     'BEGIN:VALARM', 'TRIGGER:-PT1H', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(session.title)}`, 'END:VALARM',
-    'END:VEVENT', 'END:VCALENDAR',
+    'END:VEVENT',
   ].filter(Boolean) as string[]
+}
+
+export function sessionInvite(session: SessionView, opts: { uid: string; url: string; cancelled?: boolean }): string {
+  return sessionsInvite([{ session, ...opts }], opts.cancelled)
+}
+
+export function sessionsInvite(items: ({ session: SessionView } & { uid: string; url: string; cancelled?: boolean })[], cancelled = false): string {
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Vamoverse//Sessions//EN', 'CALSCALE:GREGORIAN', `METHOD:${cancelled ? 'CANCEL' : 'PUBLISH'}`,
+    ...items.flatMap(({ session, ...opts }) => sessionEvent(session, opts)), 'END:VCALENDAR']
   return lines.map(fold).join('\r\n') + '\r\n'
 }
 

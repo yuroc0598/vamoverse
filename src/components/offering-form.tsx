@@ -3,9 +3,11 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, ChoiceGroup, MoneyField, SelectField, TextAreaField, TextField } from '@/components/ui/field'
-import { useCommand } from '@/lib/client/api'
-import { JUNIOR_TIERS, KIND_LABELS, TIERS, TIER_LABELS, WEEKDAY_LABELS, type OfferingKind, type Tier } from '@/lib/format'
-import type { CardTiming, PayMethod } from '@/lib/pay-methods'
+import { callConfirmingOverlap } from '@/lib/client/api'
+import type { CommandInput } from '@/server/commands/registry'
+import { toast } from 'sonner'
+import { JUNIOR_TIERS, KIND_LABELS, OFFERING_COPY, OFFERING_REPEAT_LABELS, OFFERING_SLOTS_LABEL, TIERS, TIER_LABELS, WEEKDAY_LABELS, type OfferingKind, type Tier } from '@/lib/format'
+import type { OfferingCardTiming as CardTiming, PayMethod } from '@/lib/pay-methods'
 import type { PayHow } from '@/server/modules/payments/payhow'
 import { PayMethodsField } from '@/components/pay-methods-field'
 import { weekdayOf } from '@/lib/time'
@@ -22,24 +24,22 @@ function defaultPrice(kind: OfferingKind, s: ProviderSettings): number | null {
   return { private: s.ratePrivateCents, semi_private: s.rateSemiPrivateCents, group: s.rateGroupCents, hitting: s.rateHittingCents }[kind]
 }
 
-export function OfferingForm({ settings, courts, offering, today }: {
-  settings: ProviderSettings & { payHow: PayHow }; courts: Court[]; offering?: Offering; today: string
+export function OfferingForm({ settings, courts, offering, today, start, fromDay = false, initialKind: wanted, students = [] }: {
+  settings: ProviderSettings & { payHow: PayHow; weeklyCardText?: string }; courts: Court[]; offering?: Offering; today: string; start?: { date: string; time: string }; fromDay?: boolean; initialKind?: OfferingKind; students?: { id: string; name: string }[]
 }) {
   const router = useRouter()
-  const create = useCommand('offerings.create', { success: 'Published' })
-  const update = useCommand('offerings.update', { success: 'Saved' })
   const kinds = (Object.keys(KIND_LABELS) as OfferingKind[]).filter((k) => (k === 'hitting' ? settings.offersHitting : settings.offersCoaching))
-  const initialKind = offering?.kind ?? kinds[0]
+  const initialKind = offering?.kind ?? (wanted && kinds.includes(wanted) ? wanted : kinds[0])
   const [form, setForm] = useState({
     kind: initialKind,
     title: offering?.title ?? KIND_LABELS[initialKind],
     description: offering?.description ?? '',
-    repeat: (offering ? (offering.slotsPerDay > 1 ? 'slots' : offering.repeatWeekdays ? 'weekly' : 'once') : 'weekly') as Repeat,
-    startDate: offering?.startDate ?? today,
-    startTime: offering?.startTime ?? '18:00',
+    repeat: (offering ? (offering.slotsPerDay > 1 ? 'slots' : offering.repeatWeekdays ? 'weekly' : 'once') : fromDay ? 'once' : 'weekly') as Repeat,
+    startDate: offering?.startDate ?? start?.date ?? today,
+    startTime: offering?.startTime ?? start?.time ?? '18:00',
     durationMinutes: offering?.durationMinutes ?? 60,
     slotsPerDay: offering?.slotsPerDay ?? 4,
-    repeatWeekdays: offering?.repeatWeekdays ?? [weekdayOf(today)],
+    repeatWeekdays: offering?.repeatWeekdays ?? [weekdayOf(start?.date ?? today)],
     repeatEveryWeeks: offering?.repeatEveryWeeks ?? 1,
     endDate: offering?.endDate ?? '',
     capacity: offering?.capacity ?? DEFAULT_CAPACITY[initialKind],
@@ -58,9 +58,22 @@ export function OfferingForm({ settings, courts, offering, today }: {
     courtId: offering?.courtId ?? courts[0]?.id ?? '',
     locationName: offering?.locationName ?? '',
     locationNote: offering?.locationNote ?? '',
+    playerId: '',
   })
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }))
   const oneOnOne = form.kind === 'private' || form.kind === 'hitting'
+  const studentName = !offering && form.repeat !== 'slots' && (form.kind === 'private' || form.kind === 'semi_private') && form.playerId ? students.find((x) => x.id === form.playerId)?.name ?? null : null
+  const [publishing, setPublishing] = useState(false)
+  const createConfirmingOverlap = async (input: CommandInput<'offerings.create'>) => {
+    setPublishing(true)
+    try {
+      const result = await callConfirmingOverlap('offerings.create', input)
+      if (result) toast.success(result.message)
+      return result
+    } finally {
+      setPublishing(false)
+    }
+  }
 
   function chooseKind(kind: OfferingKind) {
     setForm((f) => ({
@@ -91,13 +104,17 @@ export function OfferingForm({ settings, courts, offering, today }: {
       repeatEveryWeeks: form.repeatEveryWeeks, endDate: form.endDate || null,
     }
     if (offering) {
-      const result = await update.run({ offeringId: offering.id, ...payload })
+      setPublishing(true)
+      const result = await callConfirmingOverlap('offerings.update', { offeringId: offering.id, ...payload }).finally(() => setPublishing(false))
+      if (result) toast.success(result.message)
       if (!result) return
-      if (result.keptWithBookings) window.alert(`${result.keptWithBookings} booked session(s) kept their original time. Move them individually if needed.`)
+      if (result.keptWithBookings) window.alert(`${result.keptWithBookings} booked one(s) kept their original time. Move them one by one if needed.`)
+      if (result.notice) window.alert(result.notice)
       router.refresh()
     } else {
-      const result = await create.run({ kind: form.kind, ...payload })
-      if (result) router.push(`/offerings/${result.offering.id}`)
+      const pickStudent = !offering && form.repeat !== 'slots' && (form.kind === 'private' || form.kind === 'semi_private') && form.playerId
+      const result = await createConfirmingOverlap({ kind: form.kind, ...payload, playerId: pickStudent ? form.playerId : null })
+      if (result) router.push(result.sessionId ? `/sessions/${result.sessionId}` : `/offerings/${result.offering.id}`)
     }
   }
 
@@ -111,11 +128,15 @@ export function OfferingForm({ settings, courts, offering, today }: {
 
       <fieldset className="space-y-4 rounded-xl border p-4">
         <legend className="px-1 text-sm font-semibold">When</legend>
-        <ChoiceGroup label="How often" value={form.repeat} onChange={(v) => set('repeat', v)} options={[
-          { value: 'once', label: 'One time' },
-          { value: 'weekly', label: 'Every week' },
-          ...(oneOnOne ? [{ value: 'slots' as Repeat, label: 'Open slots', hint: 'Players pick a time inside your window' }] : []),
-        ]} />
+        {oneOnOne && !form.playerId && (
+          <CheckboxField label={OFFERING_SLOTS_LABEL} checked={form.repeat === 'slots'}
+            onChange={(e) => setForm((f) => ({ ...f, repeat: e.target.checked ? 'slots' : 'weekly', repeatEveryWeeks: 1 }))} />
+        )}
+        {form.repeat !== 'slots' && (
+          <ChoiceGroup label="How often" value={form.repeat === 'weekly' && form.repeatEveryWeeks > 1 ? 'biweekly' : form.repeat}
+            onChange={(v) => setForm((f) => ({ ...f, repeat: v === 'biweekly' ? 'weekly' : v as Repeat, repeatEveryWeeks: v === 'biweekly' ? 2 : 1 }))}
+            options={(Object.keys(OFFERING_REPEAT_LABELS) as (keyof typeof OFFERING_REPEAT_LABELS)[]).map((value) => ({ value, label: OFFERING_REPEAT_LABELS[value] }))} />
+        )}
         <div className="grid gap-4 sm:grid-cols-3">
           <TextField label={form.repeat === 'once' ? 'Date' : 'Starting'} type="date" required min={offering ? undefined : today} value={form.startDate} onChange={(e) => set('startDate', e.target.value)} />
           <TextField label={form.repeat === 'slots' ? 'First slot starts' : 'Start time'} type="time" required value={form.startTime} onChange={(e) => set('startTime', e.target.value)} />
@@ -125,6 +146,10 @@ export function OfferingForm({ settings, courts, offering, today }: {
         {form.repeat === 'slots' && (
           <SelectField label="Slots per day" value={String(form.slotsPerDay)} onChange={(e) => set('slotsPerDay', Number(e.target.value))}
             options={Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: `${i + 1}` }))} />
+        )}
+        {!offering && form.repeat !== 'slots' && (form.kind === 'private' || form.kind === 'semi_private') && students.length > 0 && (
+          <SelectField label="Student (optional)" value={form.playerId} onChange={(e) => set('playerId', e.target.value)}
+            options={[{ value: '', label: 'Anyone can book' }, ...students.map((s) => ({ value: s.id, label: s.name }))]} />
         )}
         {form.repeat !== 'once' && (
           <div className="space-y-3">
@@ -137,11 +162,7 @@ export function OfferingForm({ settings, courts, offering, today }: {
                 )
               })}
             </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <SelectField label="Repeats" value={String(form.repeatEveryWeeks)} onChange={(e) => set('repeatEveryWeeks', Number(e.target.value))}
-                options={[1, 2, 3, 4].map((n) => ({ value: String(n), label: n === 1 ? 'Every week' : `Every ${n} weeks` }))} />
-              <TextField label="Ends (optional)" type="date" value={form.endDate} onChange={(e) => set('endDate', e.target.value)} />
-            </div>
+            <TextField label="Ends (optional)" type="date" value={form.endDate} onChange={(e) => set('endDate', e.target.value)} />
           </div>
         )}
       </fieldset>
@@ -152,11 +173,12 @@ export function OfferingForm({ settings, courts, offering, today }: {
         {!form.free && (
           <>
             <div className="grid gap-4 sm:grid-cols-2">
-              <MoneyField label="Price per player" required cents={form.priceCents} onCents={(v) => set('priceCents', v)} />
-              <CheckboxField className="sm:pt-8" label="Package credits can be used" checked={form.acceptsCredits} onChange={(e) => set('acceptsCredits', e.target.checked)} />
+              <MoneyField label={oneOnOne ? 'Price' : 'Price per player'} required cents={form.priceCents} onCents={(v) => set('priceCents', v)} />
+              <CheckboxField className="sm:pt-8" label="Packages can be used" checked={form.acceptsCredits} onChange={(e) => set('acceptsCredits', e.target.checked)} />
             </div>
             <PayMethodsField choices={settings.payHow.methodChoices} methods={form.methods} onMethods={(m) => set('methods', m)}
-              cardTiming={form.cardTiming} onCardTiming={(t) => set('cardTiming', t)} />
+              cardTiming={form.cardTiming} onCardTiming={(t) => set('cardTiming', t)}
+              atBookingLabel={studentName && form.repeat === 'weekly' ? settings.weeklyCardText : undefined} />
           </>
         )}
       </fieldset>
@@ -165,7 +187,7 @@ export function OfferingForm({ settings, courts, offering, today }: {
         <legend className="px-1 text-sm font-semibold">Who</legend>
         <div className="grid gap-4 sm:grid-cols-2">
           {!oneOnOne && form.repeat !== 'slots' && (
-            <TextField label="Players per session" type="number" min={form.kind === 'semi_private' ? 2 : 1} max={form.kind === 'semi_private' ? 4 : 40}
+            <TextField label={form.kind === 'hitting' ? 'Players per hitting session' : 'Players per lesson'} type="number" min={form.kind === 'semi_private' ? 2 : 1} max={form.kind === 'semi_private' ? 4 : 40}
               required value={form.capacity} onChange={(e) => set('capacity', Number(e.target.value))} />
           )}
           {!oneOnOne && (
@@ -174,6 +196,7 @@ export function OfferingForm({ settings, courts, offering, today }: {
               { value: 'womens_doubles', label: 'Women’s doubles' }, { value: 'mens_doubles', label: 'Men’s doubles' }, { value: 'mixed_doubles', label: 'Mixed doubles' },
             ]} />
           )}
+          {studentName ? <p className="text-sm font-medium sm:col-span-2">{OFFERING_COPY.onlyForStudent.replace('{name}', studentName)}</p> : <>
           <SelectField label="Level guide" value={form.levelSystem} onChange={(e) => set('levelSystem', e.target.value as typeof form.levelSystem)}
             hint="Players outside the range can request to join; you approve." options={[
               { value: '', label: 'All levels' }, { value: 'ntrp', label: 'NTRP' }, { value: 'utr', label: 'UTR' }, { value: 'wtn', label: 'WTN' },
@@ -195,27 +218,28 @@ export function OfferingForm({ settings, courts, offering, today }: {
             </div>
           </fieldset>
           <SelectField label="For" value={form.audience} onChange={(e) => set('audience', e.target.value as typeof form.audience)}
-            hint={settings.safetyStatus !== 'verified' ? 'Junior sessions unlock after your safety check.' : undefined}
+            hint={settings.safetyStatus !== 'verified' ? 'Junior lessons unlock after your safety check.' : undefined}
             options={[{ value: 'adults', label: 'Adults' }, { value: 'juniors', label: 'Juniors' }, { value: 'all', label: 'Adults and juniors' }]} />
           <SelectField label="Who can see it" value={form.visibility} onChange={(e) => set('visibility', e.target.value as typeof form.visibility)} options={[
             { value: 'public', label: 'Anyone with my page link' },
             { value: 'clients', label: 'Only my students' },
             { value: 'invite', label: 'Only players I add' },
           ]} />
+          </>}
         </div>
       </fieldset>
 
       <fieldset className="space-y-4 rounded-xl border p-4">
         <legend className="px-1 text-sm font-semibold">Where</legend>
-        <SelectField label="Court" value={form.courtId} onChange={(e) => set('courtId', e.target.value)}
+        <SelectField label="Where" value={form.courtId} onChange={(e) => set('courtId', e.target.value)}
           options={[...courts.map((c) => ({ value: c.id, label: c.name })), { value: '', label: 'Somewhere else' }]} />
-        {!form.courtId && <TextField label="Location" placeholder="Central Park courts" value={form.locationName} onChange={(e) => set('locationName', e.target.value)} />}
+        {!form.courtId && <TextField label="Location" placeholder="Fremont Tennis Center" value={form.locationName} onChange={(e) => set('locationName', e.target.value)} />}
         <TextField label="Note for players (optional)" placeholder="Bring water; balls provided" value={form.locationNote} onChange={(e) => set('locationNote', e.target.value)} />
       </fieldset>
 
       <TextAreaField label="Description (optional)" value={form.description} onChange={(e) => set('description', e.target.value)} />
-      <Button className="w-full sm:w-auto" disabled={create.pending || update.pending}>
-        {offering ? (update.pending ? 'Saving…' : 'Save changes') : create.pending ? 'Publishing…' : 'Publish'}
+      <Button className="w-full sm:w-auto" disabled={publishing}>
+        {offering ? (publishing ? 'Saving…' : 'Save changes') : publishing ? 'Publishing…' : 'Publish'}
       </Button>
     </form>
   )

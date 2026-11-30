@@ -49,6 +49,12 @@ async function getProvider(db: Db, providerId: string): Promise<ProviderSettings
     `SELECT ${PROVIDER_COLUMNS} FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = $1`, [providerId])
 }
 
+export async function providerTimeZone(db: Db, providerId: string): Promise<string> {
+  const row = await maybeOne<{ timezone: string }>(db, `SELECT timezone FROM providers WHERE id = $1`, [providerId])
+  if (!row) throw fail.notFound('Coach')
+  return row.timezone
+}
+
 export async function requireProvider(db: Db, providerId: string): Promise<ProviderSettings> {
   const provider = await getProvider(db, providerId)
   if (!provider) throw fail.notFound('Coach')

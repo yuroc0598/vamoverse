@@ -62,22 +62,22 @@ async function main() {
   await coach('certifications.save', { name: 'USTA High Performance', yearEarned: 2020 })
   await coach('certifications.save', { name: 'PTR', level: 'Professional', yearEarned: 2012, expiresOn: inDays(-40) })
 
-  const court = await coach('courts.save', { name: 'Central Park Tennis Center', address: '40000 Paseo Padre Pkwy, Fremont, CA', bookingNote: 'Opens 7 days ahead at 8am', bookingUrl: 'https://example.com/courts' })
-  const clinic = await coach('offerings.create', {
+  const court = await coach('courts.save', { name: 'Fremont Tennis Center', address: '1801 Stevenson Blvd, Fremont, CA 94538', bookingNote: '7 days ahead at 8 AM', bookingUrl: 'https://example.com/courts' })
+  const clinic = await coach('offerings.create', { holidays: 'keep',
     kind: 'group', title: '3.5 Doubles Clinic', capacity: 8, priceCents: 4000, methods: ['card', 'venmo', 'zelle'], acceptsCredits: true,
     discipline: 'doubles', levelSystem: 'ntrp', levelMin: 3, levelMax: 4, courtId: court.id,
     startDate: inDays(1), startTime: '18:30', durationMinutes: 90, repeatWeekdays: [weekdayOf(inDays(1))],
   })
-  const privateLesson = await coach('offerings.create', {
+  const privateLesson = await coach('offerings.create', { holidays: 'keep',
     kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'after_session', acceptsCredits: true, courtId: court.id,
     startDate: inDays(2), startTime: '16:00', durationMinutes: 60, slotsPerDay: 3, repeatWeekdays: [weekdayOf(inDays(2)), weekdayOf(inDays(4))],
   })
-  const juniors = await coach('offerings.create', {
+  const juniors = await coach('offerings.create', { holidays: 'keep',
     kind: 'group', title: 'Junior Development (10–14)', capacity: 6, priceCents: 3500, methods: ['venmo', 'zelle', 'cash'], audience: 'juniors', courtId: court.id,
     startDate: inDays(3), startTime: '15:30', durationMinutes: 75, repeatWeekdays: [weekdayOf(inDays(3))],
   })
   await coach('packages.save', { name: '10 private lessons', credits: 10, priceCents: 80000, validDays: 180, kinds: ['private'] })
-  await hitter('offerings.create', {
+  await hitter('offerings.create', { holidays: 'keep',
     kind: 'hitting', title: 'Hitting session', capacity: 1, priceCents: 6000, methods: ['card'],
     startDate: inDays(1), startTime: '07:00', durationMinutes: 60, slotsPerDay: 2, repeatWeekdays: [0, 6, weekdayOf(inDays(1))],
   })
@@ -93,6 +93,14 @@ async function main() {
   const refunded = await runAs(sarah)('bookings.create', { sessionId: laterClinic.id, method: 'card' })
   if (refunded.checkoutUrl) await simulate(db, 'checkout', new URL(refunded.checkoutUrl).searchParams.get('id')!)
   await coach('bookings.cancel', { bookingId: refunded.booking.id })
+  const matchPlay = await coach('offerings.create', { holidays: 'keep',
+    kind: 'group', title: 'Saturday Match Play', capacity: 2, priceCents: 3000, methods: ['venmo', 'cash'], courtId: court.id,
+    startDate: inDays(5 + ((6 - weekdayOf(inDays(5)) + 7) % 7)), startTime: '10:00', durationMinutes: 90,
+  })
+  for (const [player, method] of [[maya, 'cash'], [sarah, 'venmo'], [sam, 'cash']] as const) {
+    const placed = await runAs(player)('bookings.create', { sessionId: matchPlay.sessionId!, method })
+    if (player === sarah) await db.query(`UPDATE bookings SET sent_method = 'venmo', sent_at = now(), sent_cents = price_cents WHERE id = $1`, [placed.booking.id])
+  }
   const lastMonth = `date_trunc('month', now() AT TIME ZONE 'America/Los_Angeles') - interval '20 days'`
   await db.query(`UPDATE payments SET created_at = (${lastMonth}) AT TIME ZONE 'America/Los_Angeles', paid_at = (${lastMonth}) AT TIME ZONE 'America/Los_Angeles' WHERE booking_id = $1`, [refunded.booking.id])
   await db.query(`UPDATE payment_refunds SET refunded_at = (${lastMonth} + interval '2 days') AT TIME ZONE 'America/Los_Angeles' WHERE payment_id IN (SELECT id FROM payments WHERE booking_id = $1)`, [refunded.booking.id])
@@ -100,19 +108,35 @@ async function main() {
   const noah = await runAs(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${new Date().getFullYear() - 10}-01-20`, gender: 'male', signatureName: 'Dave Kim', consent: true, level: { tier: 'green_ball' } })
   await db.query(`UPDATE players SET tier = NULL WHERE id = $1`, [noah.id])
   const leo = await runAs(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getFullYear() - 12}-04-02`, gender: 'male', signatureName: 'Dave Kim', consent: true, level: { tier: 'green_ball' } })
+  const coachSlug = (await coach('provider.settings', {})).slug
+  for (const [who, playerId] of [[dave, leo.id], [maya, maya.playerId!]] as const) await runAs(who)('clients.join', { slug: coachSlug, playerId }).catch(() => null)
+  const leoDay = inDays(6)
+  await coach('offerings.create', { holidays: 'keep',
+    kind: 'private', title: 'Leo’s private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'zelle', 'cash'], cardTiming: 'at_booking', courtId: court.id,
+    startDate: leoDay, startTime: '17:00', durationMinutes: 60, repeatWeekdays: [weekdayOf(leoDay)], endDate: addDays(leoDay, 28), playerId: leo.id, allowOverlap: true,
+  })
+  await coach('offerings.create', { holidays: 'keep',
+    kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'cash'], cardTiming: 'at_booking', courtId: court.id,
+    startDate: inDays(10), startTime: '11:00', durationMinutes: 60, playerId: maya.playerId, allowOverlap: true,
+  })
   const [juniorSession, pastJuniorSession] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 2`, [juniors.offering.id])
   await runAs(dave)('bookings.create', { sessionId: juniorSession.id, playerId: leo.id, method: 'zelle' })
   const owed = await runAs(dave)('bookings.create', { sessionId: pastJuniorSession.id, playerId: leo.id, method: 'venmo' })
-  await db.query(`UPDATE sessions SET starts_at = now() - interval '3 days', ends_at = now() - interval '3 days' + interval '75 minutes' WHERE id = $1`, [pastJuniorSession.id])
+  const localDay = (days: number, time: string) => `((date_trunc('day', now() AT TIME ZONE 'America/Los_Angeles') + interval '${days} days' + time '${time}') AT TIME ZONE 'America/Los_Angeles')`
+  const forgetNotices = (sessionId: string) => db.query(
+    `DELETE FROM notifications WHERE kind IN ('booking.new','booking.confirmed','booking.invited') AND (link LIKE '%' || $1 || '%' OR EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = $1 AND notifications.link LIKE '%' || b.id || '%'))`, [sessionId])
+  await db.query(`UPDATE sessions SET starts_at = ${localDay(-3, '15:30')}, ends_at = ${localDay(-3, '16:45')} WHERE id = $1`, [pastJuniorSession.id])
+  await forgetNotices(pastJuniorSession.id)
   await coach('money.remind', { bookingId: owed.booking.id })
   const [pastPrivate] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at DESC LIMIT 1`, [privateLesson.offering.id])
   const failed = await runAs(maya)('bookings.create', { sessionId: pastPrivate.id, method: 'card' })
   if (failed.checkoutUrl) await simulate(db, 'checkout', new URL(failed.checkoutUrl).searchParams.get('id')!)
-  await db.query(`UPDATE sessions SET starts_at = now() - interval '2 days', ends_at = now() - interval '2 days' + interval '1 hour' WHERE id = $1`, [pastPrivate.id])
+  await db.query(`UPDATE sessions SET starts_at = ${localDay(-2, '16:00')}, ends_at = ${localDay(-2, '17:00')} WHERE id = $1`, [pastPrivate.id])
+  await forgetNotices(pastPrivate.id)
   await db.query(`UPDATE bookings SET payment_status = 'failed' WHERE id = $1`, [failed.booking.id])
   const campStart = inDays(21 + ((8 - weekdayOf(inDays(21))) % 7))
   const camp = await coach('events.create', {
-    kind: 'camp', title: 'Summer Junior Camp', description: 'Five mornings of technique, footwork and match play. Bring water and a hat.',
+    kind: 'camp', title: 'Junior Camp', description: 'Five mornings of technique, footwork and match play. Bring water and a hat.',
     audience: 'juniors', courtId: court.id, methods: ['card', 'venmo'], capacity: 12, ageMin: 8, ageMax: 14,
     level: { tiers: ['orange_ball', 'green_ball', 'beginner', 'intermediate'] },
     schedule: { startDate: campStart, endDate: addDays(campStart, 4), weekdays: [1, 2, 3, 4, 5], startTime: '09:00', endTime: '12:00' },
@@ -146,12 +170,12 @@ async function main() {
   await coach('messages.send', { threadId: campThread.threadId, body: 'Welcome to camp! Courts 1–4, bring water and a hat.' })
   const leoSignup = (await coach('events.registrations', { eventId: camp.event.id })).find((r) => r.playerName === 'Leo Kim')!
   const familyThread = await hitter('messages.start', { registrationId: leoSignup.registrationId })
-  await hitter('messages.send', { threadId: familyThread.threadId, body: 'Hi Dave, Leo can bring his own racquet on Friday for the tournament.' })
+  await hitter('messages.send', { threadId: familyThread.threadId, body: 'Leo can bring his own racquet on Friday for the tournament.' })
 
   const ken = await person('ken@demo.vamoverse.app', 'Ken Ito', '+14155550107', { playsTennis: false })
   const matchDay = inDays(28 + ((6 - weekdayOf(inDays(28)) + 7) % 7))
   const fall = await coach('events.create', {
-    kind: 'match', title: 'Fall Open', description: 'Boys 14U singles and open doubles. Check in 20 minutes before your match.',
+    kind: 'match', title: 'Fremont Open', description: 'Boys 14U singles and open doubles. Check in 20 minutes before your match.',
     audience: 'all', courtId: court.id, methods: ['cash'], capacity: 48,
     schedule: { startDate: matchDay, endDate: addDays(matchDay, 1), startTime: '08:00', endTime: '18:00' },
     refund: { fullRefundDaysBefore: 7, lateRefundPct: 0 },
@@ -189,8 +213,8 @@ async function main() {
   alex@demo.vamoverse.app   coach (payouts connected, safety verified)
   sam@demo.vamoverse.app    paid hitting partner
   maya@demo.vamoverse.app   player, booked into the clinic, messaging Alex
-  dave@demo.vamoverse.app   parent of Leo (junior clinic, camp, Fall Open semifinal)
-  ken@demo.vamoverse.app    parent of Kai and Ren (Fall Open)
+  dave@demo.vamoverse.app   parent of Leo (junior clinic, camp, Fremont Open semifinal)
+  ken@demo.vamoverse.app    parent of Kai and Ren (Fremont Open)
   lee@demo.vamoverse.app    plays but hasn't added a rating or level yet (the level step)
   newbie@demo.vamoverse.app hasn't verified a mobile yet (the verify step; the dev code is ${DEV_PHONE_CODE})
 Every other demo account has a verified mobile (+1 415 555 01xx).`)

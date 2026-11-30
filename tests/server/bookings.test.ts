@@ -82,7 +82,7 @@ describe('pay when booking', () => {
     const late = await as(maya)('bookings.create', { sessionId: soon })
     await payCheckout(late.checkoutUrl)
     const lateCancel = await as(maya)('bookings.cancel', { bookingId: late.booking.id })
-    expect(lateCancel.summary).toBe('Late cancellation: $20 back (50% fee). The $1.51 processing fee isn’t refunded.')
+    expect(lateCancel.summary).toBe('Late cancellation: $20 back (50% fee). The $1.51 card fee isn’t given back.')
     expect(await status(late.booking.id)).toMatchObject({ status: 'late_cancelled' })
     expect(await db.query(`SELECT refunded_cents, status FROM payments WHERE booking_id = $1`, [late.booking.id])).toEqual([{ refunded_cents: 2000, status: 'partially_refunded' }])
     expect(await as(maya)('bookings.get', { bookingId: late.booking.id })).toMatchObject({ booking: { paymentStatus: 'paid' }, refundedCents: 2000 })
@@ -164,7 +164,7 @@ describe('pay after the session', () => {
     const c = await as(maya)('bookings.create', { sessionId: sessionIds[2] })
 
     const lateCancel = await as(maya)('bookings.cancel', { bookingId: b.booking.id })
-    expect(lateCancel.summary).toBe('Late cancellation fee: $40 (+ $1.51 processing fee).')
+    expect(lateCancel.summary).toBe('Late cancellation fee: $40 (+ $1.51 card fee).')
     expect(await db.query(`SELECT amount_cents, status FROM payments WHERE booking_id = $1 AND purpose = 'late_cancel_fee'`, [b.booking.id])).toEqual([{ amount_cents: 4000, status: 'succeeded' }])
 
     await startSession(sessionIds[0])
@@ -258,9 +258,11 @@ describe('coach actions', () => {
     const result = await as(coach)('bookings.addPlayer', { sessionId: sessionIds[0], playerId: maya.playerId, allFuture: true })
     expect(result.added).toBe(sessionIds.length)
     const mine = await as(maya)('bookings.mine', {})
-    expect(mine.filter((b) => b.status === 'invited')).toHaveLength(sessionIds.length)
-    expect(await notificationsFor(maya.userId)).toContain('booking.invited')
-    const invite = mine.find((b) => b.status === 'invited')!
+    const grouped = mine.filter((b) => b.status === 'invited')
+    expect(grouped).toHaveLength(1)
+    expect(grouped[0].inviteGroup!.count).toBe(sessionIds.length)
+    expect((await notificationsFor(maya.userId)).filter((k) => k === 'booking.invited')).toHaveLength(1)
+    const invite = grouped[0]
     await as(maya)('bookings.declineInvite', { bookingId: invite.id })
     expect(await status(invite.id)).toMatchObject({ status: 'declined' })
   })
@@ -279,7 +281,7 @@ describe('coach actions', () => {
     const credited = await as(creditUser)('bookings.create', { sessionId: morning })
     await as(freeUser)('bookings.create', { sessionId: evening })
 
-    expect(await as(coach)('sessions.cancelDay', { date: day, reason: 'Rain' })).toEqual({ cancelled: 2, notified: 3 })
+    expect(await as(coach)('sessions.cancelDay', { date: day, reason: 'Rain' })).toEqual({ cancelled: 2, notified: 3, message: 'Cancelled 2 lessons. 3 players were told.' })
     expect(await status(paid.booking.id)).toEqual({ status: 'cancelled', payment_status: 'refunded' })
     expect(await db.query(`SELECT refunded_cents FROM payments WHERE booking_id = $1`, [paid.booking.id])).toEqual([{ refunded_cents: 4000 }])
     expect(await status(credited.booking.id)).toEqual({ status: 'cancelled', payment_status: 'refunded' })
@@ -306,7 +308,7 @@ describe('coach actions', () => {
     const { sessionIds: [overlap] } = await makeSeries(coach, { kind: 'private', capacity: 1, startTime: '16:30' })
     const [a, b] = await Promise.all([makeUser('A'), makeUser('B')])
     await as(a)('bookings.create', { sessionId: slot })
-    await expect(as(b)('bookings.create', { sessionId: overlap })).rejects.toThrow('just taken')
+    await expect(as(b)('bookings.create', { sessionId: overlap })).rejects.toThrow('Sam isn’t free then. Pick another time.')
   })
 })
 

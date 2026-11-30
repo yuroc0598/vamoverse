@@ -7,6 +7,7 @@
     "phoneVerifiedAt": null,
     "notifyEmail": true,
     "notifySms": false,
-    "notifyPush": true
+    "notifyPush": true,
+    "phoneText": null
   }
 }

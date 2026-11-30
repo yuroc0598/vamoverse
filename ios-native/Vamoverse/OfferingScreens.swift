@@ -2,15 +2,41 @@ import SwiftUI
 import VamoKit
 
 struct NewOfferingScreen: View {
+    var kind: String? = nil
+    var date: String? = nil
+    var time: String? = nil
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in (try await session.api.run(.providerSettings), try await session.api.run(.courtsList)) }) { data, _ in
-            OfferingForm(settings: data.0, courts: data.1, offering: nil, saved: { _ in }) {
-                Section { } footer: { Text("Weekly clinics, open slots for privates, or a one-off.") }
+        Loaded(load: { () async throws(APIError) in (try await session.api.run(.providerSettings), try await session.api.run(.courtsList)) }, reloadsOnDataChange: false) { data, _ in
+            OfferingForm(settings: data.0, courts: data.1, offering: nil, initialKind: kind, initialDate: date, initialTime: time, saved: { _ in }) {
+                Section { } footer: { Text("Weekly group lessons, open times for private lessons, or a one-off.") }
             }
         }
-        .navigationTitle("New session")
+        .navigationTitle(kind == "hitting" ? "Add hitting times" : "Add a lesson")
+    }
+}
+
+enum SeriesLine: Identifiable {
+    case session(SessionView)
+    case gap(Offering.Gap)
+
+    var id: String {
+        switch self {
+        case .session(let s): s.id
+        case .gap(let g): "gap-\(g.startsAt.timeIntervalSince1970)"
+        }
+    }
+
+    var date: Date {
+        switch self {
+        case .session(let s): s.startsAt
+        case .gap(let g): g.startsAt
+        }
+    }
+
+    static func merge(_ sessions: [SessionView], _ gaps: [Offering.Gap]) -> [SeriesLine] {
+        (sessions.map(SeriesLine.session) + gaps.map(SeriesLine.gap)).sorted { $0.date < $1.date }
     }
 }
 
@@ -20,7 +46,9 @@ struct OfferingScreen: View {
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
     @State private var confirmStop = false
+    @State private var stopPreview: StopPreview?
     @State private var notice: String?
+    @State private var confirmEmpty = false
 
     struct Data: Sendable {
         let offering: Offering
@@ -30,29 +58,68 @@ struct OfferingScreen: View {
     }
 
     var body: some View {
-        Loaded(load: load) { data, reload in
+        Loaded(load: load, reloadsOnDataChange: false) { data, reload in
+            let once = data.offering.repeatWeekdays == nil && data.offering.slotsPerDay <= 1
             OfferingForm(settings: data.settings, courts: data.courts, offering: data.offering, saved: { kept in
-                if let kept, kept > 0 { notice = "\(kept) booked session(s) kept their original time. Move them individually if needed." }
+                if let kept, kept > 0 { notice = "\(kept) booked time(s) kept their original time. Move each one if needed." }
                 Task { await reload() }
             }) {
                 Section {
-                    if data.upcoming.isEmpty { Text("No upcoming sessions.").font(.subheadline).foregroundStyle(.secondary) }
-                    ForEach(data.upcoming) { s in NavigationLink(value: AppLink.manageSession(id: s.id)) { SessionRow(session: s, showPrice: false) } }
+                    if let status = data.offering.statusText { Text(status).font(.subheadline.weight(.medium)) }
+                    if let invite = data.offering.inviteText { Text(invite).font(.subheadline).foregroundStyle(.secondary) }
+                    if let empty = data.offering.emptyDates, empty.count > 0 {
+                        Button(empty.label, role: .destructive) { confirmEmpty = true }
+                            .accessibilityIdentifier("offering.removeEmpty")
+                            .alert(empty.confirm, isPresented: $confirmEmpty) {
+                                Button("Keep them", role: .cancel) {}
+                                Button(empty.label, role: .destructive) { Task { await removeEmpty(reload) } }
+                            }
+                    }
+                    if data.upcoming.isEmpty { Text("Nothing coming up.").font(.subheadline).foregroundStyle(.secondary) }
+                    ForEach(SeriesLine.merge(data.upcoming, data.offering.gaps ?? [])) { line in
+                        switch line {
+                        case .session(let s): NavigationLink(value: AppLink.manageSession(id: s.id)) { SessionRow(session: s, showPrice: false) }
+                        case .gap(let gap):
+                            HStack {
+                                Text(gap.text).font(.subheadline).foregroundStyle(.secondary)
+                                Spacer()
+                                if let label = gap.addBackLabel, let date = gap.date {
+                                    Button(label) { Task { await addBack(date, reload) } }.buttonStyle(.bordered).controlSize(.small)
+                                }
+                            }
+                            .accessibilityIdentifier("offering.gap")
+                        }
+                    }
                 } header: {
-                    Text("Upcoming")
+                    Text(data.offering.upcomingTitle ?? "Upcoming").accessibilityIdentifier("offering.upcoming")
                 } footer: {
-                    Text(data.offering.status == "archived" ? "This series is stopped." : "Changes apply to future sessions.")
+                    if !once { Text(data.offering.status == "archived" ? "This series is stopped." : "Changes apply from now on.") }
                 }
             }
             .navigationTitle(data.offering.title)
             .toolbar {
-                if data.offering.status == "active" {
-                    ToolbarItem(placement: .topBarLeading) { Button("Stop series") { confirmStop = true } }
+                if data.offering.status == "active" && !once {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Menu {
+                            Button("Stop series", role: .destructive) { Task { await previewStop() } }
+                        } label: { Image(systemName: "ellipsis.circle") }
+                            .accessibilityLabel("Series options")
+                            .accessibilityIdentifier("offering.menu")
+                    }
                 }
             }
-            .confirmationDialog("Stop this series? Future sessions without bookings are removed. Booked sessions stay until you cancel them.",
-                                isPresented: $confirmStop, titleVisibility: .visible) {
-                Button("Stop series", role: .destructive) { Task { await stop() } }
+            .alert(stopPreview?.title ?? "Stop this series?", isPresented: $confirmStop) {
+                if let cancel = stopPreview?.cancelLabel {
+                    Button(cancel, role: .destructive) { Task { await stop(cancelBooked: true, kind: data.offering.kind) } }
+                }
+                if let keep = stopPreview?.keepLabel {
+                    Button(keep) { Task { await stop(cancelBooked: false, kind: data.offering.kind) } }
+                } else if stopPreview?.cancelLabel == nil {
+                    Button("Stop series") { Task { await stop(cancelBooked: false, kind: data.offering.kind) } }
+                }
+                Button(stopPreview?.backLabel ?? "Back", role: .cancel) {}
+            } message: {
+                Text(stopPreview?.body ?? "Future times nobody booked are removed. Booked ones stay until you cancel them.")
             }
         }
         .alert(notice ?? "", isPresented: Binding { notice != nil } set: { if !$0 { notice = nil } }) { Button("OK") {} }
@@ -63,15 +130,42 @@ struct OfferingScreen: View {
         let offering = try await session.api.run(.offeringsGet, OfferingIdInput(offeringId: offeringId))
         let sessions = try await session.api.run(.sessionsList, SessionsListInput(days: 60))
         return Data(offering: offering, settings: try await session.api.run(.providerSettings), courts: try await session.api.run(.courtsList),
-                    upcoming: Array(sessions.filter { $0.offeringId == offering.id }.prefix(8)))
+                    upcoming: offering.upcoming ?? Array(sessions.filter { $0.offeringId == offering.id }.prefix(8)))
     }
 
-    private func stop() async {
-        guard let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.offeringsArchive, OfferingIdInput(offeringId: offeringId)) }) else { return }
-        if result.keptWithBookings > 0 {
-            toasts.success("\(result.keptWithBookings) booked session(s) remain on your schedule. Cancel them individually to notify players.")
+    private func addBack(_ date: String, _ reload: @MainActor () async -> Void) async {
+        guard let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.offeringsAddDate, AddDateInput(offeringId: offeringId, date: date)) }) else { return }
+        if let message = result.message { toasts.success(message) }
+        await reload()
+    }
+
+    private func removeEmpty(_ reload: @MainActor () async -> Void) async {
+        guard let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.offeringsRemoveEmptyDates, OfferingIdInput(offeringId: offeringId)) }) else { return }
+        if let message = result.message { toasts.success(message) }
+        await reload()
+    }
+
+    private func previewStop() async {
+        do throws(APIError) {
+            stopPreview = try await session.api.run(.offeringsStopPreview, OfferingIdInput(offeringId: offeringId))
+            confirmStop = true
+        } catch {
+            session.handle(error)
+            toasts.error(error)
         }
-        navigator.open(.schedule, isProvider: true)
+    }
+
+    private func stop(cancelBooked: Bool, kind: String) async {
+        guard let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.offeringsArchive, ArchiveInput(offeringId: offeringId, cancelBooked: cancelBooked)) }) else { return }
+        if let message = result.message {
+            toasts.success(message)
+        } else if result.keptWithBookings > 0 {
+            toasts.success("\(result.keptWithBookings) booked time(s) stay on your calendar. Cancel each one to tell the players.")
+        } else {
+            toasts.success("Series stopped")
+        }
+        let goTo = result.goTo ?? (kind == "hitting" ? "hitting" : "lessons")
+        navigator.open(goTo == "hitting" ? .hitting() : .lessons(), isProvider: true)
     }
 }
 
@@ -79,6 +173,9 @@ struct OfferingForm<Header: View>: View {
     let settings: ProviderSettings
     let courts: [Court]
     let offering: Offering?
+    var initialKind: String? = nil
+    var initialDate: String? = nil
+    var initialTime: String? = nil
     let saved: (_ keptWithBookings: Int?) -> Void
     @ViewBuilder var header: () -> Header
     @Environment(SessionStore.self) private var session
@@ -86,11 +183,26 @@ struct OfferingForm<Header: View>: View {
     @Environment(Navigator.self) private var navigator
     @State private var form = Draft()
     @State private var filled = false
+    @State private var pristine: Draft?
+    @State private var confirmDiscard = false
+    @Environment(\.dismiss) private var dismiss
+    private var dirty: Bool { pristine != nil && form != pristine }
     @State private var saving = false
     @State private var fieldError: FieldError?
     @State private var tiers: [TierOptions.Option] = []
+    @State private var students: [Client] = []
+    @State private var pastStart = false
+    @State private var overlap: String?
+    @State private var overlapChoices: OverlapChoices?
+    @State private var overlapRequest: OfferingInput?
+    @State private var eventClash: String?
+    @State private var eventClashSkip: String?
+    @State private var eventClashCancel: String?
+    @State private var holidays: String?
+    @State private var holidaysSkip: String?
+    @State private var holidaysKeep: String?
 
-    struct Draft {
+    struct Draft: Equatable {
         var kind = "group"
         var title = ""
         var description = ""
@@ -119,47 +231,129 @@ struct OfferingForm<Header: View>: View {
         var courtId = ""
         var locationName = ""
         var locationNote = ""
+        var playerId = ""
     }
 
     private var kinds: [String] {
         ["private", "semi_private", "group", "hitting"].filter { $0 == "hitting" ? settings.offersHitting : settings.offersCoaching }
     }
     private var oneOnOne: Bool { form.kind == "private" || form.kind == "hitting" }
+    private var canPickStudent: Bool { offering == nil && form.repeatMode != "slots" && (form.kind == "private" || form.kind == "semi_private") }
+    private var forStudent: Bool { canPickStudent && !form.playerId.isEmpty }
+    private var isOnce: Bool { offering.map { $0.repeatWeekdays == nil && $0.slotsPerDay <= 1 } ?? (form.repeatMode == "once") }
+
+    private var howOften: Binding<String> {
+        Binding {
+            form.repeatMode == "weekly" ? "weekly\(form.repeatEveryWeeks)" : form.repeatMode
+        } set: { value in
+            if value.hasPrefix("weekly") {
+                form.repeatMode = "weekly"
+                form.repeatEveryWeeks = Int(value.dropFirst(6)) ?? 1
+            } else {
+                form.repeatMode = value
+                form.repeatEveryWeeks = 1
+            }
+        }
+    }
 
     var body: some View {
         Form {
             header()
-            if offering == nil && kinds.count > 1 {
-                Picker("What are you offering?", selection: Binding { form.kind } set: { choose($0) }) {
-                    ForEach(kinds, id: \.self) { Text(Labels.shared.offeringKind($0)).tag($0) }
+            Section {
+                if offering == nil && kinds.count > 1 {
+                    Picker("What are you offering?", selection: Binding { form.kind } set: { choose($0) }) {
+                        ForEach(kinds, id: \.self) { Text(Labels.shared.offeringKind($0)).tag($0) }
+                    }
                 }
+                FormField("Title", text: $form.title)
+            } header: {
+                if offering != nil { Text(isOnce ? "Edit details" : "Edit series") }
             }
-            Section { FormField("Title", text: $form.title) } header: { Text(offering == nil ? "" : "Edit series") }
             whenSection
             priceSection
             whoSection
             whereSection
-            Section("Description (optional)") { TextField("", text: $form.description, axis: .vertical).lineLimit(3...8) }
+            Section("Description (optional)") { MultilineField(label: "Description (optional)", text: $form.description) }
             Section {
-                Button(offering == nil ? (saving ? "Publishing…" : "Publish") : (saving ? "Saving…" : "Save changes"), action: submit)
-                    .frame(maxWidth: .infinity).disabled(saving)
+                Button(offering == nil ? (saving ? "Publishing…" : "Publish") : (saving ? "Saving…" : "Save changes")) { guard !saving else { return }; endEditingThen { submit() } }
+                    .frame(maxWidth: .infinity).disabled(saving).transaction { $0.animation = nil }
             }
         }
         .environment(\.timeZone, TimeZone(identifier: settings.timezone) ?? .current)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(offering == nil ? "Publish" : "Save") { guard !saving else { return }; endEditingThen { submit() } }
+                    .disabled(saving)
+                    .accessibilityIdentifier("offering.submitTop")
+            }
+        }
         .onAppear(perform: fill)
-        .task { tiers = (try? await session.api.run(.profileTierOptions, TierOptionsInput(junior: true)).tiers) ?? [] }
+        .navigationBarBackButtonHidden(dirty)
+        .toolbar {
+            if dirty {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { confirmDiscard = true } label: { Image(systemName: "chevron.backward") }
+                        .accessibilityLabel("Back")
+                        .accessibilityIdentifier("form.back")
+                }
+            }
+        }
+        .confirmationDialog("Discard changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+            Button("Discard", role: .destructive) { dismiss() }
+            Button("Keep editing", role: .cancel) {}
+        }
+        .alert(holidays ?? "", isPresented: Binding { holidays != nil } set: { if !$0 { holidays = nil } }) {
+            Button(holidaysSkip ?? "Skip them") { resendHolidays("skip") }
+            Button(holidaysKeep ?? "Keep them") { resendHolidays("keep") }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert(eventClash ?? "", isPresented: Binding { eventClash != nil } set: { if !$0 { eventClash = nil } }) {
+            if let skip = eventClashSkip {
+                Button(skip) {
+                    guard var request = overlapRequest else { return }
+                    request.skipEventDays = true
+                    send(request)
+                }
+            }
+            Button(eventClashCancel ?? "Pick another time", role: .cancel) {}
+        }
+        .alert(overlap ?? "", isPresented: Binding { overlap != nil } set: { if !$0 { overlap = nil } }) {
+            if let remove = overlapChoices?.remove {
+                Button(remove, role: .destructive) { retry(removeEmpty: true) }
+            }
+            Button(overlapChoices?.keep ?? (offering == nil ? "Publish anyway" : "Save anyway")) { retry(removeEmpty: false) }
+            Button(overlapChoices?.cancel ?? "Cancel", role: .cancel) {}
+        }
+        .task {
+            tiers = (try? await session.api.run(.profileTierOptions, TierOptionsInput(junior: true)).tiers) ?? []
+            if offering == nil { students = (try? await session.api.run(.clientsList, ClientsListInput())) ?? [] }
+        }
     }
 
     private var whenSection: some View {
         Section("When") {
-            Picker("How often", selection: $form.repeatMode) {
-                Text("One time").tag("once")
-                Text("Every week").tag("weekly")
-                if oneOnOne { Text("Open slots").tag("slots") }
+            if form.repeatMode != "slots" {
+            Picker("How often", selection: howOften) {
+                Text(Labels.shared.offeringRepeat("once")).tag("once")
+                Text(Labels.shared.offeringRepeat("weekly")).tag("weekly1")
+                Text(Labels.shared.offeringRepeat("biweekly")).tag("weekly2")
+                if form.repeatMode == "weekly" && form.repeatEveryWeeks > 2 { Text("Every \(form.repeatEveryWeeks) weeks").tag("weekly\(form.repeatEveryWeeks)") }
+            }
+            .accessibilityIdentifier("offering.howOften")
+            }
+            if oneOnOne {
+                Toggle(Labels.shared.offeringRepeat("slots"), isOn: Binding { form.repeatMode == "slots" } set: { on in
+                    form.repeatMode = on ? "slots" : "weekly"
+                    form.repeatEveryWeeks = 1
+                })
+                .accessibilityIdentifier("offering.slots")
             }
             if form.repeatMode == "slots" { Text("Players pick a time inside your window").font(.caption).foregroundStyle(.secondary) }
             DatePicker(form.repeatMode == "once" ? "Date" : "Starting", selection: $form.startDate, displayedComponents: .date)
             DatePicker(form.repeatMode == "slots" ? "First slot starts" : "Start time", selection: $form.startTime, displayedComponents: .hourAndMinute)
+            if pastStart && form.repeatMode == "once" {
+                Text("Pick a time that hasn’t passed yet.").font(.caption).foregroundStyle(.red).accessibilityIdentifier("offering.pastStart")
+            }
             Picker(form.repeatMode == "slots" ? "Each slot" : "Length", selection: $form.durationMinutes) {
                 ForEach([30, 45, 60, 75, 90, 120, 180], id: \.self) { Text("\($0) minutes").tag($0) }
             }
@@ -181,9 +375,6 @@ struct OfferingForm<Header: View>: View {
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
-                Picker("Repeats", selection: $form.repeatEveryWeeks) {
-                    ForEach(1...4, id: \.self) { Text($0 == 1 ? "Every week" : "Every \($0) weeks").tag($0) }
-                }
                 Toggle("Ends (optional)", isOn: $form.hasEnd)
                 if form.hasEnd { DatePicker("Ends on", selection: $form.endDate, displayedComponents: .date) }
             }
@@ -194,12 +385,13 @@ struct OfferingForm<Header: View>: View {
         Section {
             Toggle("Free", isOn: $form.free)
             if !form.free {
-                LabeledContent("Price per player") {
-                    TextField("$0", text: $form.price).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                LabeledContent(oneOnOne ? "Price" : "Price per player") {
+                    KeypadField(label: oneOnOne ? "Price" : "Price per player", placeholder: "$0", text: $form.price)
                 }
                 FieldErrorText(error: fieldError, field: "priceCents")
-                Toggle("Package credits can be used", isOn: $form.acceptsCredits)
-                PayMethodsFields(choices: settings.payHow.methodChoices, methods: $form.methods, cardTiming: $form.cardTiming)
+                Toggle("Packages can be used", isOn: $form.acceptsCredits)
+                PayMethodsFields(choices: settings.payHow.methodChoices, methods: $form.methods, cardTiming: $form.cardTiming,
+                                 atBookingLabel: form.repeatMode == "weekly" && forStudent ? settings.weeklyCardText : nil)
             }
         } header: {
             Text("Price")
@@ -208,8 +400,18 @@ struct OfferingForm<Header: View>: View {
 
     private var whoSection: some View {
         Section {
+            if canPickStudent && !students.isEmpty {
+                Picker("Student (optional)", selection: $form.playerId) {
+                    Text("Anyone can book").tag("")
+                    ForEach(students) { Text($0.pickerName).tag($0.playerId) }
+                }
+                .accessibilityIdentifier("offering.student")
+            }
+            if forStudent, let name = students.first(where: { $0.playerId == form.playerId })?.playerName {
+                Text(Labels.shared.offeringCopy("onlyForStudent", ["name": name])).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("offering.onlyFor")
+            }
             if !oneOnOne && form.repeatMode != "slots" {
-                Stepper("Players per session: \(form.capacity)", value: $form.capacity, in: (form.kind == "semi_private" ? 2 : 1)...(form.kind == "semi_private" ? 4 : 40))
+                Stepper("Players per \(Labels.shared.offeringNoun(form.kind)): \(form.capacity)", value: $form.capacity, in: (form.kind == "semi_private" ? 2 : 1)...(form.kind == "semi_private" ? 4 : 40))
             }
             if !oneOnOne {
                 Picker("Format", selection: $form.discipline) {
@@ -221,6 +423,7 @@ struct OfferingForm<Header: View>: View {
                     Text("Mixed doubles").tag("mixed_doubles")
                 }
             }
+            if !forStudent {
             Picker("Level guide", selection: $form.levelSystem) {
                 Text("All levels").tag("")
                 Text("NTRP").tag("ntrp")
@@ -255,21 +458,24 @@ struct OfferingForm<Header: View>: View {
                 Text("Only my students").tag("clients")
                 Text("Only players I add").tag("invite")
             }
+            }
         } header: {
             Text("Who")
         } footer: {
-            Text("Players outside the range can request to join; you approve."
-                 + (settings.safetyStatus != "verified" ? " Junior sessions unlock after your safety check." : ""))
+            if !forStudent {
+                Text("Players outside the range can request to join; you approve."
+                     + (settings.safetyStatus != "verified" ? " Junior lessons unlock after your safety check." : ""))
+            }
         }
     }
 
     private var whereSection: some View {
         Section("Where") {
-            Picker("Court", selection: $form.courtId) {
+            Picker("Where", selection: $form.courtId) {
                 ForEach(courts) { Text($0.name).tag($0.id) }
                 Text("Somewhere else").tag("")
             }
-            if form.courtId.isEmpty { FormField("Location", text: $form.locationName, prompt: "Central Park courts") }
+            if form.courtId.isEmpty { FormField("Place", text: $form.locationName, prompt: "Fremont Tennis Center") }
             FormField("Note for players (optional)", text: $form.locationNote, prompt: "Bring water; balls provided")
         }
     }
@@ -285,6 +491,11 @@ struct OfferingForm<Header: View>: View {
 
     private func fill() {
         guard !filled else { return }
+        fillDraft()
+        pristine = form
+    }
+
+    private func fillDraft() {
         filled = true
         let tz = settings.timezone
         if let o = offering {
@@ -301,14 +512,20 @@ struct OfferingForm<Header: View>: View {
             form.discipline = o.discipline ?? ""; form.audience = o.audience; form.visibility = o.visibility
             form.courtId = o.courtId ?? ""; form.locationName = o.locationName ?? ""; form.locationNote = o.locationNote ?? ""
         } else {
-            let kind = kinds.first ?? "group"
+            let kind = initialKind.flatMap { kinds.contains($0) ? $0 : nil } ?? kinds.first ?? "group"
             form.kind = kind
+            if initialDate != nil { form.repeatMode = "once" }
             form.title = Labels.shared.offeringKind(kind)
             form.capacity = offeringDefaultCapacity[kind] ?? 1
             form.price = settings.rate(for: kind).map(dollars) ?? ""
             form.methods = settings.payHow.methodChoices.filter(\.allowed).map(\.value)
             let today = Zoned.today(tz)
-            if let six = Zoned.date(today, "18:00", timeZone: tz) { form.startDate = six; form.startTime = six }
+            let tomorrow = Zoned.strings(Date.now.addingTimeInterval(86_400), timeZone: tz).date
+            let fallback = Zoned.date(today, "18:00", timeZone: tz).map { $0.timeIntervalSinceNow >= 3_600 } == true ? today : tomorrow
+            let start = settings.defaultStart ?? ProviderSettings.DefaultStart(date: fallback, time: "18:00")
+            let picked = initialDate.flatMap { day in initialTime.flatMap { Zoned.date(day, $0, timeZone: tz) } }
+            let day = initialDate.flatMap { $0 > start.date ? $0 : nil } ?? start.date
+            if let first = picked ?? Zoned.date(day, start.time, timeZone: tz) { form.startDate = first; form.startTime = first }
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = TimeZone(identifier: tz) ?? .current
             form.repeatWeekdays = [calendar.component(.weekday, from: form.startDate) - 1]
@@ -324,6 +541,12 @@ struct OfferingForm<Header: View>: View {
     }
 
     private func submit() {
+        if !form.free && (cents(form.price) ?? 0) <= 0 {
+            let message = "Add a price, or make it free."
+            fieldError = FieldError(field: "priceCents", message: message)
+            toasts.error(APIError(code: "invalid_input", message: message, status: 400))
+            return
+        }
         let tz = settings.timezone
         let day = Zoned.strings(form.startDate, timeZone: tz).date
         let time = Zoned.strings(form.startTime, timeZone: tz).time
@@ -346,21 +569,77 @@ struct OfferingForm<Header: View>: View {
             repeatWeekdays: form.repeatMode == "once" ? nil : form.repeatWeekdays.sorted(),
             repeatEveryWeeks: form.repeatEveryWeeks,
             endDate: form.repeatMode != "once" && form.hasEnd ? Zoned.strings(form.endDate, timeZone: tz).date : nil)
+        var request = input
+        request.playerId = canPickStudent && !form.playerId.isEmpty ? form.playerId : nil
+        if offering == nil && form.repeatMode == "once", let start = Zoned.date(day, time, timeZone: tz), start <= .now {
+            pastStart = true
+            return
+        }
+        pastStart = false
+        send(request)
+    }
+
+    private func resendHolidays(_ choice: String) {
+        guard var request = overlapRequest else { return }
+        request.holidays = choice
+        send(request)
+    }
+
+    private func retry(removeEmpty: Bool) {
+        guard var request = overlapRequest else { return }
+        request.allowOverlap = true
+        request.removeEmpty = removeEmpty ? true : nil
+        send(request)
+    }
+
+    private func send(_ request: OfferingInput) {
         saving = true
         fieldError = nil
         Task {
             defer { saving = false }
             let api = session.api
             let isNew = offering == nil
-            guard let result = await perform(session, toasts, onError: { fieldError = FieldError($0) }, { () async throws(APIError) in
-                try await (isNew ? api.run(.offeringsCreate, input) : api.run(.offeringsUpdate, input))
-            }) else { return }
+            let result: OfferingSaved
+            do throws(APIError) {
+                result = isNew ? try await api.run(.offeringsCreate, request) : try await api.run(.offeringsUpdate, request)
+                session.dataChanged()
+            } catch {
+                if error.reason == "holidays" {
+                    overlapRequest = request
+                    holidaysSkip = error.choice("skip")
+                    holidaysKeep = error.choice("keep")
+                    holidays = error.message
+                    return
+                }
+                if error.reason == "overlap_event" {
+                    overlapRequest = request
+                    eventClashSkip = error.choice("skip")
+                    eventClashCancel = error.choice("cancel")
+                    eventClash = error.message
+                    return
+                }
+                if error.reason == "overlap_empty" {
+                    overlapRequest = request
+                    overlapChoices = error.overlapChoices
+                    overlap = error.message
+                    return
+                }
+                session.handle(error)
+                fieldError = FieldError(error)
+                toasts.error(error)
+                return
+            }
             if let overlaps = result.eventOverlaps, !overlaps.isEmpty {
                 toasts.success((isNew ? "Published" : "Saved") + ". Heads-up: it overlaps " + overlaps.map { "\($0.title) on \(VamoFormat.eventDateRange($0.date, $0.date))" }.joined(separator: ", ") + ".")
             } else {
-                toasts.success(isNew ? "Published" : "Saved")
+                toasts.success([result.message, result.notice].compactMap { $0 }.joined(separator: " ").nonEmpty ?? (isNew ? "Published" : "Saved"))
             }
-            if isNew { navigator.open(.offering(id: result.offering.id), isProvider: true) } else { saved(result.keptWithBookings) }
+            pristine = form
+            if isNew {
+                navigator.replaceTop(with: result.sessionId.map { .manageSession(id: $0) } ?? .offering(id: result.offering.id), isProvider: true)
+            } else {
+                saved(result.keptWithBookings)
+            }
         }
     }
 }
@@ -371,4 +650,8 @@ extension OfferingForm where Header == EmptyView {
     init(settings: ProviderSettings, courts: [Court], offering: Offering?, saved: @escaping (Int?) -> Void) {
         self.init(settings: settings, courts: courts, offering: offering, saved: saved) { EmptyView() }
     }
+}
+
+private extension String {
+    var nonEmpty: String? { isEmpty ? nil : self }
 }

@@ -2,7 +2,7 @@ import { logger } from '@/lib/logger'
 import { db, tx } from './db'
 import { expireRegistrationHolds } from './modules/events/registrations'
 import { enqueueEventStartingReminders, enqueueRegistrationReminders } from './modules/events/signups'
-import { completeSessions, expireHolds, remindUnconfirmedInvites } from './modules/bookings/engine'
+import { chargeDayBefore, completeSessions, expireHolds, remindUnconfirmedInvites } from './modules/bookings/engine'
 import { deliverPending } from './modules/notifications/dispatcher'
 import { enqueueReminders } from './modules/notifications/reminders'
 import { runEffects, runPaymentJobs } from './modules/payments/settlement'
@@ -18,6 +18,11 @@ export const JOBS: Record<'frequent' | 'hourly', Job> = {
   frequent: async () => ({
     expiredHolds: await isolatedStep('frequent', 'expireHolds', () => expireHolds(db)),
     expiredEventHolds: await isolatedStep('frequent', 'expireEventHolds', () => expireRegistrationHolds(db, tx)),
+    dayBefore: await isolatedStep('frequent', 'chargeDayBefore', async () => {
+      const effects = await chargeDayBefore(db)
+      await runEffects(db, effects)
+      return effects.charges.length
+    }),
     payments: await isolatedStep('frequent', 'payments', () => runPaymentJobs(db)),
     reminders: await isolatedStep('frequent', 'reminders', () => enqueueReminders(db)),
     delivered: await isolatedStep('frequent', 'delivery', () => deliverPending(db, 200)),

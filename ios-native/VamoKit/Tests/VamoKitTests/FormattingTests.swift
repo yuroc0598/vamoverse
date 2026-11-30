@@ -14,6 +14,7 @@ struct FormattingTests {
         let priceLabel: [Vector]
         let levelLabel: [Vector]
         let seatsLabel: [Vector]
+        let coachSeatsLabel: [Vector]
         let policyLabel: [Vector]
         let certificationLabel: [Vector]
         let monthLabel: [Vector]
@@ -83,6 +84,13 @@ struct FormattingTests {
         }
     }
 
+    @Test func coachSeatsLabels() {
+        #expect(!Self.vectors.coachSeatsLabel.isEmpty)
+        for v in Self.vectors.coachSeatsLabel {
+            #expect(VamoFormat.coachSeatsLabel(taken: int(v.args[0]), capacity: int(v.args[1]), waitlist: int(v.args[2]), invited: int(v.args[3])) == string(v.out), "\(v.args)")
+        }
+    }
+
     @Test func certificationLabels() {
         #expect(!Self.vectors.certificationLabel.isEmpty)
         for v in Self.vectors.certificationLabel {
@@ -142,8 +150,8 @@ struct FormattingTests {
 
     @Test func labelMapsFallBackToTheRawKeyLikeTheWeb() {
         let labels = Labels.shared
-        #expect(labels.offeringKind("group") == "Group clinic")
-        #expect(labels.bookingStatus("held") == "Finish payment")
+        #expect(labels.offeringKind("group") == "Group lesson")
+        #expect(labels.bookingStatus("held") == "Pay to keep your spot")
         #expect(labels.rosterStatus("requested") == .init(label: "Asking to join", variant: "warning"))
         #expect(labels.rosterPayment("none") == "")
         #expect(labels.bookingStatus("brand_new") == "brand_new")

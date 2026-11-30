@@ -11,7 +11,6 @@ export function RegistrationActions({ registrationId, token, status, cancelSumma
 }) {
   const router = useRouter()
   const checkout = useCommand('events.checkout')
-  const pay = useCommand('events.payBalance')
   const cancel = useCommand('events.cancelRegistration', { success: 'Cancelled' })
   return (
     <div className="space-y-3">
@@ -20,12 +19,7 @@ export function RegistrationActions({ registrationId, token, status, cancelSumma
           {status === 'offered' ? 'Claim the spot and pay' : 'Pay to confirm'}
         </Button>
       )}
-      {payByCard && (
-        <div className="space-y-1">
-          <Button className="w-full" disabled={pay.pending} onClick={async () => { const r = await pay.run({ registrationId, token }); if (r) window.location.assign(r.checkoutUrl) }}>Pay {formatMoney(payByCard.totalCents)} now</Button>
-          <FeeNote quote={payByCard} />
-        </div>
-      )}
+      {payByCard && <RegistrationPayByCard registrationId={registrationId} token={token} quote={payByCard} />}
       {canCancel && (
         <div className="rounded-xl border bg-white p-4">
           <p className="mb-3 text-sm text-muted-foreground">{cancelSummary}</p>
@@ -34,6 +28,16 @@ export function RegistrationActions({ registrationId, token, status, cancelSumma
           }}>{status === 'waitlisted' ? 'Leave the waitlist' : 'Cancel sign-up'}</Button>
         </div>
       )}
+    </div>
+  )
+}
+
+export function RegistrationPayByCard({ registrationId, token, quote }: { registrationId: string; token: string | null; quote: CardQuote }) {
+  const pay = useCommand('events.payBalance')
+  return (
+    <div className="space-y-1">
+      <Button className="w-full" variant="outline" disabled={pay.pending} onClick={async () => { const r = await pay.run({ registrationId, token }); if (r) window.location.assign(r.checkoutUrl) }}>Pay {formatMoney(quote.totalCents)} now</Button>
+      <FeeNote quote={quote} />
     </div>
   )
 }

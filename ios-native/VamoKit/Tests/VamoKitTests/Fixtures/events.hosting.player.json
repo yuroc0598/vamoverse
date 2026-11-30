@@ -3,10 +3,10 @@
     "events": [],
     "invites": [
       {
-        "id": "evt_be1067791d374993ab92973aecda8dbb",
+        "id": "evt_688fa7d33ee44e329e17b6525a2c155a",
         "kind": "camp",
         "status": "published",
-        "title": "Summer Junior Camp",
+        "title": "Junior Camp",
         "hosts": [
           {
             "name": "Alex Rivera",
@@ -22,7 +22,7 @@
         "endDate": "2026-12-25",
         "firstStartsAt": "2026-12-21T17:00:00.000Z",
         "dayCount": 5,
-        "locationName": "Central Park Tennis Center",
+        "locationName": "Fremont Tennis Center",
         "audience": "juniors",
         "ageMin": 8,
         "ageMax": 14,
@@ -44,7 +44,7 @@
           "card",
           "venmo"
         ],
-        "priceFromCents": 27000,
+        "priceFromCents": 37500,
         "spotsLeft": 10,
         "full": false,
         "waitlistOpen": true,

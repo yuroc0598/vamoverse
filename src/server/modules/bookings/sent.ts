@@ -2,13 +2,13 @@ import { formatMoney, PAY_METHOD_LABELS } from '@/lib/format'
 import type { SentMethod } from '@/lib/pay-methods'
 import { formatDateTime } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
-import { fail } from '../../errors'
 import { enqueue } from '../notifications/outbox'
 import { checkSentMethod, getPayee, howToPay, notMarkedSent, notReceivedText, payNote, sentText, type HowToPay } from '../payments/direct'
 import { lockOwnBooking, requireBooking, type Booking } from './engine'
 import { bookingPath } from './links'
 import { markRefundSent, refundSentText, voidClaimRefunds } from '../payments/refunds-due'
 import { getOwed, type OwedBooking } from './owed'
+import { fail } from '../../errors'
 
 const day = (o: OwedBooking) => formatDateTime(o.startsAt, o.timezone, { hour: undefined, minute: undefined })
 
@@ -23,7 +23,7 @@ export async function bookingHowToPay(db: Db, booking: Pick<Booking, 'payMethod'
 export async function markBookingSent(t: Db, bookingId: string, method: SentMethod): Promise<void> {
   await requireBooking(t, bookingId, { forUpdate: true })
   const owed = await getOwed(t, bookingId)
-  if (!owed) throw fail.conflict('Nothing is owed on this booking.', { reason: 'nothing_owed' })
+  if (!owed) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
   if (owed.sentAt) return
   const payee = await getPayee(t, owed.providerId)
   checkSentMethod(payee, owed.acceptedMethods, method)
@@ -41,9 +41,9 @@ export async function bookingNotReceived(t: Db, providerId: string, bookingId: s
   await lockOwnBooking(t, providerId, bookingId)
   const owed = await getOwed(t, bookingId)
   if (!owed?.sentAt) notMarkedSent()
+  await voidClaimRefunds(t, { bookingId }, owed.sentAt)
   const [{ at }] = await t.query<{ at: Date }>(
     `UPDATE bookings SET sent_method = NULL, sent_at = NULL, sent_cents = NULL, sent_back_cents = 0, not_received_at = now(), updated_at = now() WHERE id = $1 RETURNING not_received_at AS at`, [bookingId])
-  await voidClaimRefunds(t, { bookingId })
   await enqueue(t, {
     userId: owed.bookedByUserId, kind: 'payment.not_received', title: notReceivedText(owed.providerName),
     body: `${owed.sessionTitle} · ${day(owed)} · ${formatMoney(owed.amountCents)}. Check that it went to ${owed.providerName}, or pay another way.`,

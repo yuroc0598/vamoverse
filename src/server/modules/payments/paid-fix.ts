@@ -1,0 +1,46 @@
+import { lessonWhat, PAID_FIX_COPY } from '@/lib/format'
+import type { Db } from '../../db'
+
+export type OutsideMethod = 'cash' | 'venmo' | 'zelle'
+
+export const outsideMethods = (methods: readonly string[]): OutsideMethod[] => [...(['venmo', 'zelle'] as const).filter((m) => methods.includes(m)), 'cash']
+
+export interface PaidFix {
+  target: { bookingId: string } | { registrationId: string }
+  methods: OutsideMethod[]
+  current: OutsideMethod | null
+  changeLabel: string
+  notPaidLabel: string
+  notPaidConfirm: string
+}
+
+interface Row { id: string; methods: string[]; current: string | null; what: string; startsAt: Date | null; timezone: string; payer: string; reminds: boolean }
+
+const view = (target: PaidFix['target'], r: Row): PaidFix => ({
+  target,
+  methods: outsideMethods(r.methods),
+  current: r.current === 'cash' || r.current === 'venmo' || r.current === 'zelle' ? r.current : null,
+  changeLabel: PAID_FIX_COPY.change,
+  notPaidLabel: PAID_FIX_COPY.notPaid,
+  notPaidConfirm: (r.reminds ? PAID_FIX_COPY.notPaidConfirmReminders : PAID_FIX_COPY.notPaidConfirm).replace('{what}', r.startsAt ? lessonWhat(r.what, r.startsAt, r.timezone) : r.what).replace('{name}', r.payer),
+})
+
+export async function paidFixes(db: Db, ids: { bookingIds?: string[]; registrationIds?: string[] }): Promise<Map<string, PaidFix>> {
+  const out = new Map<string, PaidFix>()
+  if (ids.bookingIds?.length) {
+    const rows = await db.query<Row>(
+      `SELECT b.id, o.pay_methods AS methods, b.pay_method AS current, b.player_name || '’s ' || o.title AS what, s.starts_at AS "startsAt", o.timezone, u.display_name AS payer,
+         (s.starts_at - make_interval(hours => pr.cancel_window_hours) <= now()) AS reminds
+       FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN users u ON u.id = b.booked_by_user_id JOIN providers pr ON pr.id = b.provider_id
+       WHERE b.id = ANY($1) AND b.payment_status = 'paid_external' AND NOT EXISTS (SELECT 1 FROM refunds_due d WHERE d.booking_id = b.id)`, [ids.bookingIds])
+    for (const r of rows) out.set(r.id, view({ bookingId: r.id }, r))
+  }
+  if (ids.registrationIds?.length) {
+    const rows = await db.query<Row>(
+      `SELECT r.id, e.pay_methods AS methods, r.pay_method AS current, r.player_name || '’s ' || e.title AS what, NULL AS "startsAt", e.timezone, u.display_name AS payer, false AS reminds
+       FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN users u ON u.id = r.booked_by_user_id
+       WHERE r.id = ANY($1) AND r.payment_status = 'paid_external' AND NOT EXISTS (SELECT 1 FROM refunds_due d WHERE d.registration_id = r.id)`, [ids.registrationIds])
+    for (const r of rows) out.set(r.id, view({ registrationId: r.id }, r))
+  }
+  return out
+}

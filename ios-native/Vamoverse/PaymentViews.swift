@@ -90,7 +90,7 @@ struct PayOptionPicker: View {
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(Labels.shared.payMethod(option.method)).foregroundStyle(.primary)
-                            Text((option.cardTiming == "after_session" ? "\(Labels.shared.cardTiming("after_session")) · " : "") + PayText.fee(option.processingFeeCents))
+                            Text((option.timingText.map { "\($0) · " } ?? option.cardTiming.map { $0 == "at_booking" ? "" : "\(Labels.shared.cardTiming($0)) · " } ?? "") + PayText.fee(option.processingFeeCents))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
@@ -110,6 +110,7 @@ struct PayMethodsFields: View {
     let choices: [MethodChoice]
     @Binding var methods: [PayMethod]
     var cardTiming: Binding<String>?
+    var atBookingLabel: String? = nil
 
     var body: some View {
         Text("How players can pay").font(.subheadline.weight(.medium))
@@ -130,7 +131,7 @@ struct PayMethodsFields: View {
         }
         if methods.contains("card"), let cardTiming {
             Picker("Card is charged", selection: cardTiming) {
-                ForEach(["at_booking", "after_session"], id: \.self) { Text(Labels.shared.cardTiming($0)).tag($0) }
+                ForEach(["at_booking", "after_session"], id: \.self) { Text($0 == "at_booking" ? atBookingLabel ?? Labels.shared.cardTiming($0) : Labels.shared.cardTiming($0)).tag($0) }
             }
         }
     }
@@ -182,8 +183,31 @@ struct PayByCardButton: View {
     }
 }
 
+struct ToPayRows: View {
+    let toPay: ToPay
+
+    var body: some View {
+        ForEach(toPay.items) { item in
+            NavigationLink(value: AppLink.parse(item.link)) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.title).fontWeight(.medium)
+                        Text("\(item.playerName) · \(item.whenText)").font(.caption).foregroundStyle(.secondary)
+                        if let how = item.howText { Text(how).font(.caption) }
+                    }
+                    Spacer()
+                    Text(item.amountText).fontWeight(.medium)
+                }
+            }
+            .accessibilityIdentifier("toPay.item")
+        }
+    }
+}
+
 struct HowToPayCard: View {
     let how: HowToPay
+    var othersBehindDisclosure = false
+    var anotherWay: AnyView? = nil
     let markSent: (PayMethod) async -> Void
     @Environment(\.openURL) private var openURL
     @Environment(Toasts.self) private var toasts
@@ -198,6 +222,24 @@ struct HowToPayCard: View {
         return [first] + all.filter { $0 != first }
     }
     private var sendable: [PayMethod] { order.filter { $0 != "cash" } }
+
+    private func sentButton(_ method: PayMethod, id: String) -> some View {
+        Button { send(method) } label: { Text(Labels.shared.pay("sentButton")).frame(maxWidth: .infinity) }
+            .buttonStyle(.bordered)
+            .controlSize(.large)
+            .disabled(busy)
+            .accessibilityIdentifier(id)
+    }
+
+    @ViewBuilder
+    private func methodBlock(_ method: PayMethod) -> some View {
+        switch method {
+        case "venmo": if let venmo = how.venmo { venmoBlock(venmo) }
+        case "zelle": if let zelle = how.zelle { zelleBlock(zelle) }
+        default:
+            Text(Labels.shared.pay("cashLine", ["coach": how.payeeName])).font(.subheadline).accessibilityIdentifier("howToPay.cash")
+        }
+    }
 
     var body: some View {
         Card {
@@ -218,16 +260,25 @@ struct HowToPayCard: View {
                     .background(Color.orange.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
                     .accessibilityIdentifier("howToPay.notReceived")
             }
-            ForEach(how.payNow ? order : [], id: \.self) { method in
+            let collapse = othersBehindDisclosure && how.method != nil && order.first == how.method && order.count > 1
+            ForEach(how.payNow ? (collapse ? Array(order.prefix(1)) : order) : [], id: \.self) { method in
                 Divider()
-                switch method {
-                case "venmo": if let venmo = how.venmo { venmoBlock(venmo) }
-                case "zelle": if let zelle = how.zelle { zelleBlock(zelle) }
-                default:
-                    Text(Labels.shared.pay("cashLine", ["coach": how.payeeName])).font(.subheadline).accessibilityIdentifier("howToPay.cash")
-                }
+                methodBlock(method)
             }
-            if how.canMarkSent && !sendable.isEmpty {
+            if how.payNow && collapse, let chosen = order.first {
+                if how.canMarkSent && chosen != "cash" { sentButton(chosen, id: "howToPay.sent") }
+                Divider()
+                DisclosureGroup(Labels.shared.inviteCopy("payAnotherWay", fallback: "Pay another way")) {
+                    ForEach(order.dropFirst(), id: \.self) { method in
+                        methodBlock(method).padding(.top, 8)
+                        if how.canMarkSent && method != "cash" { sentButton(method, id: "howToPay.sent.\(method)") }
+                    }
+                    if let anotherWay { anotherWay.padding(.top, 8) }
+                }
+            } else if let anotherWay {
+                anotherWay
+            }
+            if !(how.payNow && collapse) && how.canMarkSent && !sendable.isEmpty {
                 Divider()
                 Button {
                     if sendable.count == 1 { send(sendable[0]) } else { choosingSentMethod = true }

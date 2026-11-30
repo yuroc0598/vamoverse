@@ -2,24 +2,24 @@
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { useCommand } from '@/lib/client/api'
-import { FEE_COPY, formatMoney } from '@/lib/format'
+import { FEE_COPY, formatMoney, MY_COACHES_COPY } from '@/lib/format'
 import type { Package } from '@/server/modules/packages/packages'
 
-export function JoinCrewButton({ slug, providerId, signedIn, joined, isSelf }: { slug: string; providerId: string; signedIn: boolean; joined: boolean; isSelf: boolean }) {
+export function JoinCrewButton({ coachName, slug, providerId, signedIn, joined, isSelf }: { coachName: string; slug: string; providerId: string; signedIn: boolean; joined: boolean; isSelf: boolean }) {
   const router = useRouter()
-  const join = useCommand('clients.join', { success: 'You’re in the crew' })
-  const leave = useCommand('clients.leave', { success: 'You left the crew' })
+  const join = useCommand('clients.join', { success: 'You’re one of their students' })
+  const leave = useCommand('clients.leave', { success: MY_COACHES_COPY.removed.replace('{coach}', coachName) })
   if (isSelf) return null
   if (joined) {
-    return <Button variant="ghost" size="sm" disabled={leave.pending} onClick={async () => {
-      if (window.confirm('Leave this crew? You won’t get their messages or invites.') && await leave.run({ providerId })) router.refresh()
-    }}>Leave crew</Button>
+    return <Button variant="ghost" size="sm" className="text-red-700" disabled={leave.pending} onClick={async () => {
+      if (window.confirm(MY_COACHES_COPY.confirm.replace('{coach}', coachName)) && await leave.run({ providerId })) router.refresh()
+    }}>{MY_COACHES_COPY.remove.replace('{coach}', coachName)}</Button>
   }
   return (
     <Button variant="outline" size="sm" disabled={join.pending} onClick={async () => {
       if (!signedIn) return router.push(`/login?next=/p/${slug}`)
       if (await join.run({ slug })) router.refresh()
-    }}>Join crew</Button>
+    }}>Join {coachName}’s students</Button>
   )
 }
 

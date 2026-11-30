@@ -15,10 +15,14 @@
 			</array>
 		</dict>
 	</array>
+	<key>VamoDevKey</key>
+	<string>$(VAMO_DEV_KEY)</string>
 	<key>VamoSupabaseURL</key>
 	<string>$(VAMO_SUPABASE_URL)</string>
 	<key>VamoSupabaseAnonKey</key>
 	<string>$(VAMO_SUPABASE_ANON_KEY)</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Vamoverse Dev connects to the dev server on your Mac.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

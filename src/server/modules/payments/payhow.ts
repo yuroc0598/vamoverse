@@ -1,10 +1,11 @@
+import { ERROR_REASONS } from '@/lib/format'
 import jsQR from 'jsqr'
 import sharp, { type Metadata } from 'sharp'
 import { maybeOne, type Db } from '../../db'
 import { canDrawQr } from '../../qr-svg'
 import { fail } from '../../errors'
 import { normalizePhone } from '../users/accounts'
-import { PAY_METHODS, type CardTiming, type PayMethod } from '@/lib/pay-methods'
+import { PAY_METHODS, type CardTiming, type PayMethod, type OfferingCardTiming } from '@/lib/pay-methods'
 import { processingFeeCents } from '@/lib/fees'
 
 export type QrKind = 'venmo' | 'zelle'
@@ -90,8 +91,11 @@ async function titlesUsing(db: Db, providerId: string, method: PayMethod): Promi
   return { titles: [...new Set(rows.map((r) => r.title))], owedCount: owed }
 }
 
-export async function checkMethods(db: Db, providerId: string, priceCents: number, methods: PayMethod[], cardTiming?: CardTiming | null): Promise<{ methods: PayMethod[]; cardTiming: CardTiming | null }> {
-  if (priceCents <= 0) return { methods: [], cardTiming: null }
+export async function checkMethods(db: Db, providerId: string, priceCents: number, methods: PayMethod[], cardTiming?: OfferingCardTiming | null): Promise<{ methods: PayMethod[]; cardTiming: OfferingCardTiming | null }> {
+  if (priceCents <= 0) {
+    if (methods.length) throw fail.badRequest(ERROR_REASONS.price_required, { reason: 'price_required' })
+    return { methods: [], cardTiming: null }
+  }
   const chosen = PAY_METHODS.filter((m) => methods.includes(m))
   if (!chosen.length) throw fail.badRequest('Choose at least one way to pay, or make it free.', { reason: 'no_payment_method' })
   const choices = methodChoicesFor(await row(db, providerId))
@@ -108,7 +112,7 @@ async function refuseIfInUse(db: Db, providerId: string, method: PayMethod) {
   if (titles.length || owedCount) {
     const label = method === 'venmo' ? 'Venmo' : 'Zelle'
     const offered = titles.length ? `${titles.slice(0, 3).join(', ')}${titles.length > 3 ? ` and ${titles.length - 3} more` : ''} still take${titles.length === 1 ? 's' : ''} ${label}. Remove ${label} there first.` : ''
-    const owed = owedCount ? `${owedCount} ${owedCount === 1 ? 'player still owes' : 'players still owe'} you by ${label}. Mark them paid or waive first.` : ''
+    const owed = owedCount ? `${owedCount} ${owedCount === 1 ? 'player hasn’t' : 'players haven’t'} paid you by ${label} yet. Mark them paid or drop the charge first.` : ''
     throw fail.conflict([offered, owed].filter(Boolean).join(' '), { reason: 'method_in_use', method, titles, owedCount })
   }
 }

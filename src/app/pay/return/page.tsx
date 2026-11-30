@@ -12,7 +12,7 @@ export default async function PaymentReturnPage({ searchParams }: { searchParams
   const { to, status } = await searchParams
   const path = safeReturnPath(to)
   if (await currentActor()) redirect(path)
-  const copy = status === 'paid' ? RETURN_COPY.paid : status === 'cancelled' ? RETURN_COPY.cancelled : RETURN_COPY.done
+  const copy = status === 'paid' ? RETURN_COPY.paid : status === 'card_saved' ? RETURN_COPY.card_saved : status === 'cancelled' ? RETURN_COPY.cancelled : RETURN_COPY.done
   const appLink = appLinkFor(path)
   return (
     <CenteredPage>

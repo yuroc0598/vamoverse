@@ -22,7 +22,7 @@ struct AssistantSheet: View {
 
     private var suggestions: [String] {
         isProvider
-            ? ["What do I have today?", "Who owes me money?", "Rain tomorrow: cancel my sessions and tell everyone", "Book Maya every Thursday at 3pm"]
+            ? ["What do I have today?", "Who hasn’t paid me?", "Rain tomorrow: cancel my lessons and tell everyone", "Book Maya every Thursday at 3pm"]
             : ["What do I have coming up?", "Find a hitting partner this weekend", "Cancel my next booking", "Which coaches have openings Saturday?"]
     }
 
@@ -99,7 +99,7 @@ struct AssistantSheet: View {
 
     private var composer: some View {
         HStack(spacing: 8) {
-            TextField("e.g. Move Tuesday’s clinic to 7pm", text: $draft)
+            TextField("e.g. Move Tuesday’s group lesson to 7pm", text: $draft)
                 .padding(.horizontal, 12).padding(.vertical, 10)
                 .background(RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary))
                 .submitLabel(.send)

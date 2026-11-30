@@ -41,7 +41,7 @@ struct EventRow: View {
             let limits = ([EventText.ages(event.ageMin, event.ageMax)] + levels.map { Optional($0) }).compactMap { $0 }
             if !limits.isEmpty { Text(limits.joined(separator: " · ")).font(.caption) }
             Text(VamoFormat.priceFromLabel(cents: event.priceFromCents, methods: event.methods)
-                 + (event.full ? (event.waitlistOpen ? " · full, waitlist open" : " · full") : event.spotsLeft.map { " · \($0) spots left" } ?? ""))
+                 + (event.spotsText.map { " · \($0)" } ?? (event.full ? (event.waitlistOpen ? " · full, waitlist open" : " · full") : "")))
                 .font(.caption).foregroundStyle(.secondary)
         }
         .padding(.vertical, 2)
@@ -88,7 +88,7 @@ struct EventScreen: View {
                     if let note = e.locationNote { Text(note).font(.caption).foregroundStyle(.secondary) }
                 }
                 if page.viewer.isHost {
-                    Section { NavigationLink(value: AppLink.manageEvent(id: e.id)) { Text("Manage this event").fontWeight(.medium) } }
+                    Section { NavigationLink(value: AppLink.manageEvent(id: e.id)) { Text("Manage this \(Labels.shared.eventNoun(e.kind))").fontWeight(.medium) } }
                 }
                 if let invite = page.partnerInvite {
                     Section {
@@ -96,17 +96,21 @@ struct EventScreen: View {
                             .font(.subheadline)
                     }
                 }
-                Section(e.kind == "match" ? "Divisions" : "Options") {
+                Section(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(e.kind)) + "s") {
                     ForEach(page.options) { option in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(option.label).fontWeight(.medium)
                             if let division = option.division {
                                 Text(EventText.division(division)).font(.caption)
                             }
-                            Text(option.priceText).font(.subheadline)
-                            Text(EventText.seats(option)).font(.caption).foregroundStyle(.secondary)
-                            if let division = option.division, division.drawStatus == "published" || (page.viewer.isHost && division.drawStatus == "draft") {
-                                NavigationLink(value: AppLink.draw(eventId: e.id, optionId: option.id)) { Text("See the draw").font(.subheadline) }
+                            if let line = option.publicLine {
+                                Text(line).font(.subheadline)
+                            } else {
+                                Text(option.priceText).font(.subheadline)
+                                Text(option.seatsText ?? EventText.seats(option)).font(.caption).foregroundStyle(.secondary)
+                            }
+                            if let label = option.division?.drawLinkLabel {
+                                NavigationLink(value: AppLink.draw(eventId: e.id, optionId: option.id)) { Text(label).font(.subheadline) }
                                     .accessibilityIdentifier("event.draw.\(option.label)")
                             }
                         }
@@ -116,7 +120,7 @@ struct EventScreen: View {
                     if !page.myRegistrations.isEmpty {
                         ForEach(page.myRegistrations) { r in
                             NavigationLink(value: AppLink.registration(id: r.id, token: nil)) {
-                                Text("\(r.playerName) · \(r.optionLabel) · \(r.status)").font(.subheadline)
+                                Text("\(r.playerName) · \(r.optionLabel) · \(r.statusLabel ?? Labels.shared.bookingStatus(r.status))").font(.subheadline)
                             }
                         }
                     }
@@ -176,6 +180,7 @@ struct HostingScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var scope = "upcoming"
+    @AppStorage(CoachPrefs.eventsKind) private var kind = "camp"
 
     struct Data: Sendable {
         let list: HostingList
@@ -184,9 +189,17 @@ struct HostingScreen: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            Data(list: try await session.api.run(.eventsHosting, HostingInput(scope: scope)), defaults: try await session.api.run(.eventsNewDefaults))
+            Data(list: try await session.api.run(.eventsHosting, HostingInput(scope: scope, kind: kind)), defaults: try await session.api.run(.eventsNewDefaults))
         }) { data, reload in
             List {
+                Section {
+                    Picker("Kind", selection: $kind) {
+                        Text(Labels.shared.eventKind("camp") + "s").tag("camp")
+                        Text(Labels.shared.eventKind("match") + "s").tag("match")
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("hosting.kind")
+                }
                 if !data.list.invites.isEmpty {
                     Section("Invitations to co-host") {
                         ForEach(data.list.invites) { invite in
@@ -218,23 +231,22 @@ struct HostingScreen: View {
                 }
             }
             .safeAreaInset(edge: .top) {
-                Text("Camps and matches you organize or help run.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal).frame(maxWidth: .infinity, alignment: .leading)
+                Text("Your camps and tournaments.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal).frame(maxWidth: .infinity, alignment: .leading)
             }
             .refreshable { await reload() }
             .toolbar {
                 if data.defaults.canCreate {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Menu {
-                            NavigationLink(value: AppLink.newEvent(kind: "camp")) { Text("New camp") }
-                            NavigationLink(value: AppLink.newEvent(kind: "match")) { Text("New match") }
-                        } label: { Label("New event", systemImage: "plus") }
+                        NavigationLink(value: AppLink.newEvent(kind: kind)) {
+                            Label(kind == "match" ? "New tournament" : "New camp", systemImage: "plus")
+                        }
                         .accessibilityIdentifier("hosting.new")
                     }
                 }
             }
         }
-        .id(scope)
-        .navigationTitle("Hosting")
+        .id("\(scope).\(kind)")
+        .navigationTitle("Camps & tournaments")
     }
 
     private func respond(_ eventId: String, _ accept: Bool, _ reload: @escaping @MainActor () async -> Void) async {
@@ -252,6 +264,7 @@ struct EventManageScreen: View {
     var body: some View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.eventsGet, EventIdInput(eventId: eventId)) }) { detail, reload in
             EventManageContent(detail: detail, reload: reload)
+                .navigationTitle(detail.event.title)
         }
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -285,14 +298,14 @@ private struct EventManageContent: View {
                     StatusBadge(text: EventText.status(e.status), variant: e.status == "published" ? "success" : e.status == "cancelled" ? "error" : "muted")
                 }
                 if detail.myRole == "invited" {
-                    Text("You’re invited to co-host this event.").font(.subheadline)
+                    Text("You’re invited to co-host this \(Labels.shared.eventNoun(e.kind)).").font(.subheadline)
                     HStack {
                         Button("Accept") { Task { await respond(true) } }.buttonStyle(.borderedProminent)
                         Button("Decline") { Task { await respond(false) } }.buttonStyle(.bordered)
                     }
                 } else {
-                    Text("\(detail.counts.confirmed) signed up · \(detail.counts.held) holding · \(detail.counts.waitlisted) waiting"
-                         + (detail.counts.owedCents > 0 ? " · \(VamoFormat.money(detail.counts.owedCents)) owed" : ""))
+                    Text(detail.counts.text ?? ("\(detail.counts.confirmed) signed up · \(detail.counts.held) holding · \(detail.counts.waitlisted) waiting"
+                         + (detail.counts.owedCents > 0 ? " · \(VamoFormat.money(detail.counts.owedCents)) not paid yet" : "")))
                         .font(.subheadline)
                 }
                 HStack {
@@ -306,7 +319,7 @@ private struct EventManageContent: View {
                         .buttonStyle(.borderedProminent).accessibilityIdentifier("event.publish")
                 }
                 if can.canEditEvent {
-                    NavigationLink(value: AppLink.editEvent(id: e.id)) { Text("Edit event") }
+                    NavigationLink(value: AppLink.editEvent(id: e.id)) { Text("Edit camp or tournament") }
                 }
                 if can.canMessage {
                     Button { Task { await messageEveryone() } } label: { Label("Message everyone", systemImage: "message") }
@@ -316,16 +329,16 @@ private struct EventManageContent: View {
                         .accessibilityIdentifier("event.signups")
                 }
             }
-            Section(e.kind == "match" ? "Divisions" : "Options") {
+            Section(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(e.kind)) + "s") {
                 ForEach(detail.options) { option in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(option.label).fontWeight(.medium)
+                        Text(option.line ?? option.label).fontWeight(.medium)
                         if let division = option.division {
                             Text(EventText.division(division) + " · \(division.entries) entries" + (division.unpaired > 0 ? ", \(division.unpaired) unpaired" : "")).font(.caption)
                         }
-                        Text("\(option.priceText) · \(EventText.seats(option))").font(.caption).foregroundStyle(.secondary)
-                        if option.division != nil && (can.canRunDraw == true || can.canScore == true) {
-                            NavigationLink(value: AppLink.draw(eventId: e.id, optionId: option.id)) { Text("Draw and results").font(.subheadline) }
+                        if option.line == nil { Text(option.summary ?? "\(option.priceText) · \(EventText.seats(option))").font(.caption).foregroundStyle(.secondary) }
+                        if let label = option.division?.drawLinkLabel {
+                            NavigationLink(value: AppLink.draw(eventId: e.id, optionId: option.id)) { Text(label).font(.subheadline) }
                                 .accessibilityIdentifier("manage.draw.\(option.label)")
                         }
                     }
@@ -357,11 +370,11 @@ private struct EventManageContent: View {
             waiverSection
             if can.canCancel && e.status == "published" {
                 Section {
-                    Button("Cancel the event", role: .destructive) { Task { await previewEvent() } }
+                    Button("Cancel the \(Labels.shared.eventNoun(e.kind))", role: .destructive) { Task { await previewEvent() } }
                 }
             }
             if can.canDelete {
-                Section { Button("Delete event", role: .destructive) { confirmDelete = true } }
+                Section { Button("Delete \(Labels.shared.eventNoun(e.kind))", role: .destructive) { confirmDelete = true } }
             }
             if detail.myRole == "cohost" {
                 Section { Button("Stop co-hosting", role: .destructive) { Task { await leave() } } }
@@ -369,21 +382,21 @@ private struct EventManageContent: View {
         }
         .disabled(busy)
         .refreshable { await reload() }
-        .alert("Cancel this day?", isPresented: Binding { cancellingDay != nil } set: { if !$0 { cancellingDay = nil } }) {
-            TextField("Rain, illness…", text: $reason)
-            Button("Keep it", role: .cancel) {}
-            Button("Cancel day", role: .destructive) { if let day = cancellingDay { Task { await cancelDay(day) } } }
-        } message: {
-            Text(preview + "\n\nReason (shared with everyone)")
+        .sheet(isPresented: Binding { cancellingDay != nil } set: { if !$0 { cancellingDay = nil } }) {
+            ReasonSheet(title: "Cancel this day?", message: preview, fieldLabel: "Reason (shared with everyone)", confirmLabel: "Cancel day", text: $reason) {
+                guard let day = cancellingDay else { return }
+                cancellingDay = nil
+                Task { await cancelDay(day) }
+            }
         }
-        .alert("Cancel the event?", isPresented: $confirmCancel) {
-            TextField("Rain, illness…", text: $reason)
-            Button("Keep it", role: .cancel) {}
-            Button("Cancel event", role: .destructive) { Task { await cancelEvent() } }
-        } message: {
-            Text(preview + "\n\nReason (shared with everyone)")
+        .sheet(isPresented: $confirmCancel) {
+            ReasonSheet(title: "Cancel the \(Labels.shared.eventNoun(e.kind))?", message: preview, fieldLabel: "Reason (shared with everyone)",
+                        confirmLabel: "Cancel \(Labels.shared.eventNoun(e.kind))", text: $reason) {
+                confirmCancel = false
+                Task { await cancelEvent() }
+            }
         }
-        .alert("Delete this event?", isPresented: $confirmDelete) {
+        .alert("Delete this \(Labels.shared.eventNoun(e.kind))?", isPresented: $confirmDelete) {
             Button("Keep it", role: .cancel) {}
             Button("Delete", role: .destructive) { Task { await delete() } }
         }
@@ -405,14 +418,13 @@ private struct EventManageContent: View {
                 }
             }
             if can.canManageHosts {
-                FormField("Invite a co-host by email or mobile", text: $inviteContact, prompt: "name@example.com or (415) 555-0100")
-                    .textInputAutocapitalization(.never)
+                FormField("Invite a co-host by email or mobile", text: $inviteContact, prompt: "name@example.com or (415) 555-0100", keyboard: .emailAddress, capitalization: .none, autocorrect: false)
                 Button("Invite co-host") { Task { await invite() } }.disabled(inviteContact.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         } header: {
             Text("Hosts")
         } footer: {
-            Text("Co-hosts help run sign-ups and the event days; money and changes to the event stay with the organizer. Message families in the app; phone numbers and emails aren’t shown.")
+            Text("Co-hosts help run sign-ups and the \(Labels.shared.eventNoun(e.kind)) days; money and changes stay with the organizer. Message families in the app; phone numbers and emails aren’t shown.")
         }
     }
 
@@ -421,8 +433,8 @@ private struct EventManageContent: View {
         if detail.waiver != nil || can.canEditWaiver {
             Section {
                 if editingWaiver {
-                    TextField("Waiver", text: $waiver, axis: .vertical).lineLimit(5...20)
-                    Button("Save as a new version") { Task { await saveWaiver() } }.disabled(waiver.trimmingCharacters(in: .whitespaces).isEmpty)
+                    MultilineField(label: "Waiver", placeholder: "Waiver", text: $waiver, lines: 5...20)
+                    Button("Save as a new version") { endEditingThen { Task { await saveWaiver() } } }.disabled(waiver.trimmingCharacters(in: .whitespaces).isEmpty)
                 } else if let w = detail.waiver {
                     Text(w.body).font(.subheadline).lineLimit(6)
                     if can.canEditWaiver { Button("Edit waiver") { waiver = w.body; editingWaiver = true } }
@@ -473,7 +485,7 @@ private struct EventManageContent: View {
     private func previewDay(_ day: EventDayView) async {
         busy = true
         defer { busy = false }
-        if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsCancelDayPreview, EventDayInput(eventId: e.id, dayId: day.id)) }) {
+        if let result = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.eventsCancelDayPreview, EventDayInput(eventId: e.id, dayId: day.id)) }) {
             preview = result.summary
             reason = ""
             cancellingDay = day
@@ -483,7 +495,7 @@ private struct EventManageContent: View {
     private func previewEvent() async {
         busy = true
         defer { busy = false }
-        if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsCancelPreview, EventIdInput(eventId: e.id)) }) {
+        if let result = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.eventsCancelPreview, EventIdInput(eventId: e.id)) }) {
             preview = result.summary
             reason = ""
             confirmCancel = true
@@ -515,7 +527,7 @@ private struct EventManageContent: View {
         defer { busy = false }
         if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsDelete, EventIdInput(eventId: e.id)) }) != nil {
             toasts.success("Deleted")
-            navigator.open(.hosting, isProvider: session.account?.isProvider ?? false)
+            navigator.open(.hosting(), isProvider: session.account?.isProvider ?? false)
         }
     }
 
@@ -523,8 +535,8 @@ private struct EventManageContent: View {
         busy = true
         defer { busy = false }
         if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsLeave, EventIdInput(eventId: e.id)) }) != nil {
-            toasts.success("You left this event")
-            navigator.open(.hosting, isProvider: session.account?.isProvider ?? false)
+            toasts.success("You left this \(Labels.shared.eventNoun(e.kind))")
+            navigator.open(.hosting(), isProvider: session.account?.isProvider ?? false)
         }
     }
 

@@ -1,5 +1,8 @@
-import { EVENT_KIND_LABELS } from '@/lib/events-format'
-import { formatMoney, PAY_METHOD_LABELS } from '@/lib/format'
+import { EVENT_KIND_LABELS, optionSeatsText } from '@/lib/events-format'
+import { ADMIT_COPY, moveFullText, movedPayText } from '@/lib/format'
+import { admitNoticeTitle } from '../bookings/engine'
+import { outsideMethods } from '../payments/paid-fix'
+import { CANCEL_SIGNUP_COPY, CLAIMS_COPY, formatMoney, PAY_METHOD_LABELS, refundResultText } from '@/lib/format'
 import type { DirectMethod, PayMethod } from '@/lib/pay-methods'
 import { choosePayMethod } from '../payments/payhow'
 import { formatDateTime } from '@/lib/time'
@@ -7,17 +10,19 @@ import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
+import { addClient } from '../clients/clients'
 import { createCheckoutPayment, requestRefund } from '../payments/core'
 import type { Effects } from '../bookings/engine'
 import type { Actor } from '../users/accounts'
 import { assertJuniorBookable } from '../users/guardians'
 import { requireManagedPlayer } from '../users/players'
-import { eventSpan, getEventRow, requireEventRow, REG_OPEN_SQL, type EventRow } from './events'
+import { eventSpan, getEventRow, requireEventRow, REG_OPEN_SQL, REG_SEAT_SQL, type EventRow } from './events'
 import { registrationPath } from './links'
 import { entryForCode, newPartnerCode, onEntryClosing, pairRegistrations, pairWaitingPartner } from './pairing'
-import { currentWaiver, eligibilityFor, INELIGIBLE_MESSAGES, limitsFor, listOptions, signupState, REGISTRATION_COLUMNS, REGISTRATION_FROM, type RegistrationView } from './views'
-import { addRefundDue } from '../payments/refunds-due'
-import { claimCoachText, claimLeft, claimPreviewText, claimColumns, clearClaimIfSettled, CLEAR_CLAIM, PAID_WITH_CLAIMED_METHOD, paidByCardTooText, sentClaimOf, type ClaimColumns, type SentClaim } from '../payments/direct'
+import { currentWaiver, eligibilityFor, INELIGIBLE_MESSAGES, limitsFor, listDays, listOptions, signupState, REGISTRATION_COLUMNS, REGISTRATION_FROM, type RegistrationView } from './views'
+import { addRefundDue, paidYouText } from '../payments/refunds-due'
+import { cancelOpenPayments, claimKey, recordReceipt, SNAPSHOT_COLUMNS, undoCheck, type MarkPaidUndo, changeReceiptMethod, fixCheck, reverseAllReceipts } from '../payments/receipts'
+import { payLine, claimCoachText, claimLeft, claimPreviewText, claimColumns, clearClaimIfSettled, CLEAR_CLAIM, PAID_WITH_CLAIMED_METHOD, paidByCardTooText, sentClaimOf, type ClaimColumns, type SentClaim, askBackText } from '../payments/direct'
 
 const HOLD_MS = 30 * 60_000
 const OFFER_MS = 12 * 3_600_000
@@ -67,6 +72,10 @@ async function notifyHosts(t: Db, event: EventRow, kind: string, title: string, 
   const hosts = await t.query<{ userId: string }>(
     `SELECT user_id AS "userId" FROM event_hosts WHERE event_id = $1 AND status = 'accepted' AND user_id IS NOT NULL${opts.coHostsOnly ? ` AND role = 'cohost'` : ''}`, [event.id])
   for (const h of hosts) await enqueue(t, { userId: h.userId, kind, title, body, link: opts.link ?? `/events/${event.id}?tab=signups`, dedupeKey: opts.dedupe ? `${opts.dedupe}:${h.userId}` : null })
+}
+
+async function addCampStudent(t: Db, event: Pick<EventRow, 'kind' | 'creatorProviderId'>, playerId: string | null) {
+  if (event.kind === 'camp' && playerId) await addClient(t, event.creatorProviderId, playerId, 'booking')
 }
 
 async function announceConfirmed(t: Db, event: EventRow, reg: Pick<RegistrationRow, 'id' | 'bookedByUserId' | 'playerName' | 'photoConsent'>, optionLabel: string) {
@@ -126,6 +135,7 @@ export async function register(t: Db, actor: Actor, input: RegisterInput, ip: st
       status === 'held' ? new Date(Date.now() + HOLD_MS) : null, waitlist ? new Date() : null, input.photoConsent,
       waiver?.id ?? null, waiver ? input.waiver!.signatureName : null, waiver ? actor.userId : null, waiver ? new Date() : null, waiver ? ip : null,
       doubles && looking, doubles ? newPartnerCode() : null, partnerOf && waitlist ? partnerOf : null])
+  if (status === 'confirmed') await addCampStudent(t, event, player.id)
   const paired = Boolean(partnerOf) && !waitlist
   if (partnerOf && !waitlist) await pairRegistrations(t, partnerOf, id, 'link')
   let paymentId: string | null = null
@@ -133,13 +143,15 @@ export async function register(t: Db, actor: Actor, input: RegisterInput, ip: st
     paymentId = await createCheckoutPayment(t, { providerId: event.creatorProviderId, payerUserId: actor.userId, purpose: 'event', amountCents: price, registrationId: id })
   } else if (status === 'confirmed') {
     await announceConfirmed(t, event, { id, bookedByUserId: actor.userId, playerName: player.displayName, photoConsent: input.photoConsent }, option.label)
+  } else if (waitlist) {
+    await notifyHosts(t, event, 'event.waitlisted', ADMIT_COPY.waitingNotice.replace('{name}', player.displayName).replace('{what}', `${option.label} in ${event.title}`), '', { dedupe: `event.waitlisted:${id}` })
   }
-  const message = waitlist ? `Full right now, so you’re on the waitlist. We’ll let you know the moment a spot opens.${partnerOf ? ' You’ll be paired with your partner when you get a spot, if they’re still free.' : ''}`
+  const message = waitlist ? `Full right now, so you’re on the waitlist. Nothing is charged unless a spot opens, and we’ll let you know the moment one does.${partnerOf ? ' You’ll be paired with your partner when you get a spot, if they’re still free.' : ''}`
     : status === 'held' ? 'Complete payment to confirm the spot.' : `${player.displayName} is signed up.${paired ? ' Partner confirmed.' : ''}`
   return { registrationId: id, paymentId, message }
 }
 
-async function promoteEventWaitlist(t: Db, event: EventRow): Promise<void> {
+export async function promoteEventWaitlist(t: Db, event: EventRow): Promise<void> {
   const span = await eventSpan(t, event.id)
   if (!signupState({ status: event.status, signupDeadline: null }, span?.firstStartsAt ?? null).open) return
   const waiting = await t.query<RegistrationRow>(
@@ -148,19 +160,59 @@ async function promoteEventWaitlist(t: Db, event: EventRow): Promise<void> {
   for (const reg of waiting) {
     const option = (await listOptions(t, event)).find((o) => o.id === reg.optionId)
     if (!option || option.seatsLeft <= 0 || (option.division && option.division.drawStatus !== 'none')) continue
-    const price = option.currentPriceCents
-    if (reg.payMethod === 'card') {
-      const latest = new Date(span!.firstStartsAt).getTime() - 3_600_000
-      const expires = new Date(Math.max(Date.now() + HOLD_MS, Math.min(Date.now() + OFFER_MS, latest)))
-      await t.query(`UPDATE event_registrations SET status = 'offered', price_cents = $2, offer_expires_at = $3, updated_at = now() WHERE id = $1`, [reg.id, price, expires])
-      await notifyBooker(t, reg, 'event.waitlist_offered', `A spot opened: ${event.title}`, `${reg.playerName} · ${option.label}. Claim it by ${formatDateTime(expires, event.timezone)}.`, `event.offered:${reg.id}`)
-    } else {
-      await t.query(`UPDATE event_registrations SET status = 'confirmed', price_cents = $2, updated_at = now() WHERE id = $1`, [reg.id, price])
-      await pairWaitingPartner(t, reg.id)
-      await notifyBooker(t, reg, 'event.waitlist_confirmed', `You’re in: ${event.title}`, `${reg.playerName} · ${option.label}. A spot opened.`, `event.waitlist_confirmed:${reg.id}`)
-      await notifyHosts(t, event, 'event.signup', `${reg.playerName} signed up for ${event.title}`, `${option.label} (from the waitlist).${reg.photoConsent ? '' : ' No photos.'}`, { dedupe: `event.signup:${reg.id}` })
-    }
+    await giveEventSpot(t, event, reg, option, span!)
   }
+}
+
+async function giveEventSpot(t: Db, event: EventRow, reg: RegistrationRow, option: { label: string; currentPriceCents: number }, span: { firstStartsAt: Date | string }, admitted = false): Promise<{ expires: Date | null }> {
+  const price = option.currentPriceCents
+  const coach = firstName(event.creatorName)
+  const self = !reg.playerId || (await maybeOne<{ userId: string | null }>(t, `SELECT user_id AS "userId" FROM players WHERE id = $1`, [reg.playerId]))?.userId === reg.bookedByUserId
+  const kid = firstName(reg.playerName)
+  if (reg.payMethod === 'card') {
+    const start = new Date(span.firstStartsAt).getTime()
+    const expires = new Date(Math.min(start, Math.max(Date.now() + HOLD_MS, Math.min(Date.now() + OFFER_MS, start - 3_600_000))))
+    await t.query(`UPDATE event_registrations SET status = 'offered', price_cents = $2, offer_expires_at = $3, updated_at = now() WHERE id = $1`, [reg.id, price, expires])
+    await addCampStudent(t, event, reg.playerId)
+    await notifyBooker(t, reg, 'event.waitlist_offered', admitted ? ADMIT_COPY.noticeOffered.replace('{coach}', coach).replace('{title}', event.title) : `A spot opened: ${event.title}`, `${reg.playerName} · ${option.label}.${payLine(price, event.creatorName, 'card', formatDateTime(expires, event.timezone)) || ` Take it by ${formatDateTime(expires, event.timezone)}.`}`, `event.offered:${reg.id}`)
+    return { expires }
+  }
+  await t.query(`UPDATE event_registrations SET status = 'confirmed', price_cents = $2, updated_at = now() WHERE id = $1`, [reg.id, price])
+  await pairWaitingPartner(t, reg.id)
+  await addCampStudent(t, event, reg.playerId)
+  await notifyBooker(t, reg, 'event.waitlist_confirmed', admitted ? `${admitNoticeTitle(coach, kid, self, event.title)} · ${option.label}.` : `${(self ? ADMIT_COPY.openedYou : ADMIT_COPY.openedKid).replace(/\{kid\}/g, kid).replace('{title}', event.title)} · ${option.label}.`, payLine(price, event.creatorName, reg.payMethod).trim() || `${reg.playerName} · ${option.label}.`, `event.waitlist_confirmed:${reg.id}`)
+  await notifyHosts(t, event, 'event.signup', `${reg.playerName} signed up for ${event.title}`, `${option.label} (from the waitlist).${reg.photoConsent ? '' : ' No photos.'}`, { dedupe: `event.signup:${reg.id}` })
+  return { expires: null }
+}
+
+export interface AdmitSize { option: number | null; event: number | null; size: number; limit: number; taken: number }
+
+export async function admitSize(t: Db, event: Pick<EventRow, 'id' | 'capacity'>, optionId: string, freed: ReadonlySet<string> = new Set(), daily = false): Promise<AdmitSize> {
+  const raw = await maybeOne<{ capacity: number | null; taken: number; dayIds: string[] }>(t,
+    `SELECT o.capacity, o.day_ids AS "dayIds", (SELECT count(*) FROM event_registrations r WHERE r.option_id = o.id AND r.status IN ${REG_SEAT_SQL})::int AS taken
+     FROM event_options o WHERE o.id = $1`, [optionId])
+  if (!raw) throw fail.notFound('Option')
+  const days = (await listDays(t, event.id)).filter((d) => raw.dayIds.includes(d.id) && d.status === 'scheduled')
+  const busiest = days.length ? Math.max(...days.map((d) => d.seatsTaken - (freed.has(d.id) ? 1 : 0))) : 0
+  const optionCap = raw.capacity !== null && raw.taken >= raw.capacity ? raw.taken + 1 : null
+  const eventCap = event.capacity !== null && busiest >= event.capacity ? busiest + 1 : null
+  const size = raw.capacity !== null ? Math.max(raw.capacity, raw.taken + 1) : Math.max(event.capacity ?? 0, busiest + 1)
+  const byOption = raw.capacity !== null && (optionCap !== null || eventCap === null) && !(daily && eventCap !== null)
+  return { option: optionCap, event: eventCap, size, limit: byOption ? raw.capacity! : event.capacity ?? busiest, taken: byOption ? raw.taken : busiest }
+}
+
+export async function admitRegistration(t: Db, registrationId: string): Promise<{ message: string }> {
+  const { event, reg } = await lockRegistration(t, registrationId)
+  const name = reg.playerName.trim().split(/\s+/)[0] || reg.playerName
+  if (reg.status !== 'waitlisted') throw fail.conflict(ADMIT_COPY.notWaiting.replace('{name}', name), { reason: 'not_waiting' })
+  const span = await eventSpan(t, event.id)
+  if (event.status !== 'published' || !span || new Date(span.lastEndsAt).getTime() <= Date.now()) throw fail.conflict('This has ended or isn’t open.', { reason: 'not_open' })
+  const before = (await listOptions(t, event)).find((o) => o.id === reg.optionId)
+  if (!before) throw fail.notFound('Option')
+  if (before.division && before.division.drawStatus !== 'none') throw fail.conflict('The draw is already made for this division.', { reason: 'draw_made' })
+  const { expires } = await giveEventSpot(t, event, reg, before, span, true)
+  const payer = await payerName(t, reg)
+  return { message: expires ? ADMIT_COPY.untilToPay.replace('{name}', name).replace('{when}', formatDateTime(expires, event.timezone)) : ADMIT_COPY.inTold.replace('{name}', name).replace('{payer}', payer) }
 }
 
 async function cancelPendingCheckouts(t: Db, registrationId: string) {
@@ -207,7 +259,7 @@ const directMethodOf = (reg: Pick<RegistrationRow, 'payMethod'>, claim: SentClai
 async function owesBack(t: Db, reg: Pick<RegistrationRow, 'id' | 'providerId' | 'payMethod'>, outsideCents: number, claim: SentClaim | null, claimCents: number, reason: string): Promise<void> {
   const target = { registrationId: reg.id }
   await addRefundDue(t, { providerId: reg.providerId, target, cents: outsideCents, method: directMethodOf(reg, null), reason })
-  if (claim) await addRefundDue(t, { providerId: reg.providerId, target, cents: claimCents, method: claim.method, reason, fromClaim: true })
+  if (claim) await addRefundDue(t, { providerId: reg.providerId, target, cents: claimCents, method: claim.method, reason, fromClaim: true, claim })
 }
 
 interface Settled { refundedCents: number; balanceDueCents: number; outsideBackCents: number }
@@ -226,7 +278,7 @@ async function settleToPrice(t: Db, reg: RegistrationRow, newPrice: number, effe
   return { refundedCents, balanceDueCents: owed, outsideBackCents }
 }
 
-const askBack = (event: Pick<EventRow, 'creatorName'>, cents: number) => cents > 0 ? ` Ask ${event.creatorName} for ${formatMoney(cents)} back.` : ''
+const askBack = (event: Pick<EventRow, 'creatorName'>, cents: number, method: string | null = null) => askBackText(event.creatorName, cents, method)
 
 export function registrationOwed(reg: Pick<RegistrationRow, 'status' | 'paymentStatus' | 'balanceDueCents' | 'priceCents'>): number {
   return reg.status === 'confirmed' && (reg.paymentStatus === 'due' || reg.paymentStatus === 'failed') ? reg.balanceDueCents ?? reg.priceCents : 0
@@ -254,20 +306,20 @@ const claimBackFor = (claim: SentClaim | null, pctBack: number): number => claim
 const claimBackAt = (claim: SentClaim | null, pctBack: number, rule: 'policy' | 'none' = 'policy'): ClaimBack =>
   ({ claim, backCents: claimBackFor(claim, pctBack), rule })
 
-async function moneyBackOnClose(t: Db, event: EventRow, reg: Pick<RegistrationRow, 'id' | 'playerName'>, outside: number, c: ClaimBack, why: string, dedupe: string): Promise<string> {
+async function moneyBackOnClose(t: Db, event: EventRow, reg: Pick<RegistrationRow, 'id' | 'playerName' | 'payMethod'>, outside: number, c: ClaimBack, why: string, dedupe: string, skipClaimNotice = false): Promise<string> {
   await tellOrganizerToPayBack(t, event, reg, outside, why, `event.money_back:${dedupe}`)
-  if (c.claim) {
-    const title = c.backCents > 0 ? `Refund ${reg.playerName} directly` : `${reg.playerName} said they paid you`
-    await enqueue(t, { userId: event.creatorUserId, kind: 'payment.refund_directly', title, body: `${event.title}: ${why}${claimCoachText(reg.playerName, c.claim, c.backCents, c.rule)}`, link: `/events/${event.id}?tab=signups`, dedupeKey: `payment.refund_directly:${dedupe}` })
+  if (c.claim && !skipClaimNotice) {
+    const payer = (await maybeOne<{ name: string }>(t, `SELECT u.display_name AS name FROM event_registrations r JOIN users u ON u.id = r.booked_by_user_id WHERE r.id = $1`, [reg.id]))?.name ?? reg.playerName
+    await enqueue(t, { userId: event.creatorUserId, kind: 'payment.claim_check', title: `${payer} says they paid you`, body: `${event.title}: ${why}${claimCoachText(payer.trim().split(/\s+/)[0] || payer, c.claim, c.backCents, c.rule)}`, link: '/money#claim-checks', dedupeKey: `payment.claim_check:${dedupe}` })
   }
-  return askBack(event, outside + c.backCents)
+  return `${askBack(event, outside, reg.payMethod)}${c.claim ? ` ${claimPreviewText(event.creatorName, c.claim, c.backCents)}` : ''}`
 }
 
-async function tellOrganizerToPayBack(t: Db, event: EventRow, reg: Pick<RegistrationRow, 'id' | 'playerName'>, cents: number, why: string, dedupe: string) {
+async function tellOrganizerToPayBack(t: Db, event: EventRow, reg: Pick<RegistrationRow, 'id' | 'playerName' | 'payMethod'>, cents: number, why: string, dedupe: string) {
   if (cents <= 0) return
   await enqueue(t, {
-    userId: event.creatorUserId, kind: 'event.money_back', title: `Give ${reg.playerName} ${formatMoney(cents)} back`,
-    body: `${event.title}: ${why} They paid you outside the app, so ${formatMoney(cents)} goes back to them.`, link: `/events/${event.id}?tab=signups`, dedupeKey: dedupe,
+    userId: event.creatorUserId, kind: 'event.money_back', title: `Send ${reg.playerName} ${formatMoney(cents)} back`,
+    body: `${event.title}: ${why} ${paidYouText(reg.playerName, reg.payMethod)}. Send them ${formatMoney(cents)} back.`, link: `/events/${event.id}?tab=signups`, dedupeKey: dedupe,
   })
 }
 
@@ -275,7 +327,7 @@ export interface CancelTerms { refundCents: number; summary: string }
 
 export interface CancelTermsFull extends CancelTerms { outsideBackCents: number; claimBackCents: number }
 
-type TermsReg = Pick<RegistrationRow, 'status' | 'paidCents' | 'paidExternalCents'> & Partial<ClaimColumns> & { feeLeftCents?: number }
+type TermsReg = Pick<RegistrationRow, 'status' | 'paidCents' | 'paidExternalCents'> & Partial<ClaimColumns> & { feeLeftCents?: number; payMethod?: string | null }
 type TermsEvent = Pick<EventRow, 'refundFullDaysBefore' | 'lateRefundPct' | 'creatorName'>
 
 export function cancelTermsFor(reg: TermsReg, event: TermsEvent, firstStartsAt: Date | null, now = Date.now()): CancelTermsFull | null {
@@ -294,16 +346,16 @@ function baseCancelTerms(reg: TermsReg, event: TermsEvent, firstStartsAt: Date |
   const outside = reg.paidExternalCents
   if (reg.status !== 'confirmed' || reg.paidCents + outside <= 0) return { refundCents: 0, outsideBackCents: 0, summary: reg.status === 'waitlisted' ? 'Leave the waitlist, free.' : 'Cancel for free.' }
   const daysBefore = (new Date(firstStartsAt).getTime() - now) / 86_400_000
-  const keptFee = reg.paidCents > 0 ? ' The processing fee isn’t refunded.' : ''
+  const keptFee = reg.paidCents > 0 ? ' The card fee isn’t given back.' : ''
   if (daysBefore >= event.refundFullDaysBefore || event.lateRefundPct >= 100) {
     const card = reg.paidCents > 0 ? `Full refund: ${formatMoney(reg.paidCents + (reg.feeLeftCents ?? 0))} back to your card.` : 'Full refund.'
-    return { refundCents: reg.paidCents, outsideBackCents: outside, summary: `${card}${askBack(event, outside)}` }
+    return { refundCents: reg.paidCents, outsideBackCents: outside, summary: `${card}${askBack(event, outside, reg.payMethod)}` }
   }
   const refund = Math.round((reg.paidCents * event.lateRefundPct) / 100)
   const outsideBack = Math.round((outside * event.lateRefundPct) / 100)
   if (!refund && !outsideBack) return { refundCents: 0, outsideBackCents: 0, summary: 'Late cancellation: no refund.' }
   const card = refund ? ` ${formatMoney(refund)} back (${event.lateRefundPct}%).${keptFee}` : ` ${event.lateRefundPct}% back.`
-  return { refundCents: refund, outsideBackCents: outsideBack, summary: `Late cancellation:${card}${askBack(event, outsideBack)}` }
+  return { refundCents: refund, outsideBackCents: outsideBack, summary: `Late cancellation:${card}${askBack(event, outsideBack, reg.payMethod)}` }
 }
 
 export async function cancelRegistration(t: Db, id: string): Promise<{ reg: RegistrationRow; summary: string; effects: Effects }> {
@@ -321,8 +373,18 @@ export async function cancelRegistration(t: Db, id: string): Promise<{ reg: Regi
   await t.query(`UPDATE event_registrations SET status = 'cancelled', payment_status = $2, cancelled_at = now(), cancelled_by_user_id = booked_by_user_id,
     hold_expires_at = NULL, offer_expires_at = NULL, ${CLEAR_CLAIM}, updated_at = now() WHERE id = $1`, [id, paymentStatus])
   await onEntryClosing(t, id)
-  if (reg.status === 'confirmed') await notifyHosts(t, event, 'event.signup_cancelled', `${reg.playerName} cancelled`, `${event.title}.`, { dedupe: `event.signup_cancelled:${id}` })
-  await moneyBackOnClose(t, event, reg, terms.outsideBackCents, claimBack, `${reg.playerName} cancelled.`, `${id}:cancel`)
+  const who = (await maybeOne<{ payer: string; you: boolean }>(t,
+    `SELECT u.display_name AS payer, (p.user_id IS NOT DISTINCT FROM r.booked_by_user_id) AS you FROM event_registrations r JOIN users u ON u.id = r.booked_by_user_id LEFT JOIN players p ON p.id = r.player_id WHERE r.id = $1`, [id]))!
+  const firstOf = (name: string) => name.trim().split(/\s+/)[0] || name
+  const cardBack = refunded.backCents > 0 ? formatMoney(refunded.backCents) : null
+  if (reg.status === 'confirmed') {
+    const coachTitle = (who.you ? CANCEL_SIGNUP_COPY.coachTitleSelf : CANCEL_SIGNUP_COPY.coachTitle).replace('{payer}', who.payer).replace('{kid}', firstOf(reg.playerName)).replace('{title}', event.title)
+    const coachBody = claim ? claimCoachText(firstOf(who.payer), claim, terms.claimBackCents).trim() : cardBack ? CANCEL_SIGNUP_COPY.coachCard.replace('{amount}', cardBack).replace('{payer}', firstOf(who.payer)) : ''
+    await notifyHosts(t, event, claim ? 'payment.claim_check' : 'event.signup_cancelled', coachTitle, coachBody, { dedupe: `event.signup_cancelled:${id}`, link: claim ? '/money#claim-checks' : undefined })
+    await notifyBooker(t, reg, 'event.signup_cancelled', CANCEL_SIGNUP_COPY.familyTitle.replace('{whose}', who.you ? 'your' : `${firstOf(reg.playerName)}’s`).replace('{title}', event.title),
+      cardBack ? CANCEL_SIGNUP_COPY.familyCard.replace('{amount}', cardBack) : terms.summary, `event.signup_cancelled:${id}:family`)
+  }
+  await moneyBackOnClose(t, event, reg, terms.outsideBackCents, claimBack, `${reg.playerName} cancelled.`, `${id}:cancel`, reg.status === 'confirmed')
   await promoteEventWaitlist(t, event)
   const summary = terms.summary
   return { reg: (await getRegistration(t, id))!, summary, effects }
@@ -330,7 +392,7 @@ export async function cancelRegistration(t: Db, id: string): Promise<{ reg: Regi
 
 type Refund = 'full' | 'policy' | 'none'
 
-async function closeWithRefund(t: Db, event: EventRow, reg: RegistrationRow, refund: Refund, byUserId: string, why: string, dedupe: string, effects: Effects, reason: string): Promise<{ refundedCents: number; directBackCents: number; askBack: string }> {
+async function closeWithRefund(t: Db, event: EventRow, reg: RegistrationRow, refund: Refund, byUserId: string, why: string, dedupe: string, effects: Effects, reason: string): Promise<{ refundedCents: number; baseCents: number; directBackCents: number; askBack: string }> {
   const span = await eventSpan(t, event.id)
   const policyTerms = cancelTermsFor({ ...reg, status: 'confirmed' }, event, span?.firstStartsAt ?? null)
   if (refund === 'policy' && refundPctFor(event, span?.firstStartsAt ?? null) >= 100) refund = 'full'
@@ -346,18 +408,20 @@ async function closeWithRefund(t: Db, event: EventRow, reg: RegistrationRow, ref
     hold_expires_at = NULL, offer_expires_at = NULL, ${CLEAR_CLAIM}, updated_at = now() WHERE id = $1`, [reg.id, paymentStatus, byUserId])
   await onEntryClosing(t, reg.id)
   const askBack = await moneyBackOnClose(t, event, reg, outside, claimBack, why, dedupe)
-  return { refundedCents: refunded.backCents, directBackCents: outside + claimBack.backCents, askBack }
+  return { refundedCents: refunded.backCents, baseCents: refunded.cents, directBackCents: outside + claimBack.backCents, askBack }
 }
 
-export async function removeRegistration(t: Db, id: string, refund: Refund, byUserId: string): Promise<{ reg: RegistrationRow; refundedCents: number; effects: Effects }> {
+export async function removeRegistration(t: Db, id: string, refund: Refund, byUserId: string): Promise<{ reg: RegistrationRow; refundedCents: number; message: string; effects: Effects }> {
   const { event, reg } = await lockRegistration(t, id)
   if (!['held', 'confirmed', 'waitlisted', 'offered', 'withdrawn'].includes(reg.status)) throw fail.conflict('This sign-up is already closed.', { reason: 'already_closed' })
   const effects = noEffects()
-  const { refundedCents: refunded, askBack: back } = await closeWithRefund(t, event, reg, refund, byUserId, `${reg.playerName} was removed.`, `${id}:removed`, effects, 'Removed')
+  const { refundedCents: refunded, baseCents, directBackCents, askBack: back } = await closeWithRefund(t, event, reg, refund, byUserId, `${reg.playerName} was removed.`, `${id}:removed`, effects, 'Removed')
   const money = refunded ? `${formatMoney(refunded)} is on its way back to you.${back}` : back ? back.trim() : 'No refund.'
   await notifyBooker(t, reg, 'event.removed', `${reg.playerName} was removed from ${event.title}`, money, `event.removed:${id}`)
   if (['held', 'confirmed', 'offered'].includes(reg.status)) await promoteEventWaitlist(t, event)
-  return { reg: (await getRegistration(t, id))!, refundedCents: refunded, effects }
+  const payer = (await maybeOne<{ name: string }>(t, `SELECT u.display_name AS name FROM users u WHERE u.id = $1`, [reg.bookedByUserId]))?.name ?? reg.playerName
+  const message = refundResultText({ name: reg.playerName, cardBackCents: refunded, baseCents, directBackCents, payer, method: reg.payMethod })
+  return { reg: (await getRegistration(t, id))!, refundedCents: refunded, message, effects }
 }
 
 export async function withdrawRegistration(t: Db, id: string, byUserId: string, reason: string | null): Promise<RegistrationRow> {
@@ -398,6 +462,7 @@ export async function onRegistrationPaid(t: Db, payment: { id: string; registrat
   await t.query(`UPDATE payments SET status = 'canceled', updated_at = now() WHERE registration_id = $1 AND id <> $2 AND status IN ('pending','failed')`, [reg.id, payment.id])
   await t.query(`UPDATE event_registrations SET status = 'confirmed', payment_status = $2, balance_due_cents = $3, hold_expires_at = NULL, offer_expires_at = NULL, updated_at = now() WHERE id = $1`,
     [reg.id, paymentStatus, balance > 0 ? balance : null])
+  await addCampStudent(t, event, reg.playerId)
   await reconcileRegistrationClaim(t, reg.id, { byCard: true })
   if (holding) {
     await announceConfirmed(t, event, reg, label)
@@ -405,7 +470,7 @@ export async function onRegistrationPaid(t: Db, payment: { id: string; registrat
   } else {
     await notifyHosts(t, event, 'payment.received', `${reg.playerName} paid ${formatMoney(payment.amountCents)}`, `${event.title}.`, { dedupe: `payment.received:${payment.id}`, coHostsOnly: false })
   }
-  if (balance > 0) await notifyBooker(t, reg, 'event.balance_due', `${formatMoney(balance)} still to pay: ${event.title}`, `${reg.playerName} · ${label}. The price changed before your payment finished.`, `event.balance_due:${payment.id}`)
+  if (balance > 0) await notifyBooker(t, reg, 'event.balance_due', `${event.title}: ${formatMoney(balance)} left to pay`, `${reg.playerName} · ${label}. The price changed before your payment finished.`, `event.balance_due:${payment.id}`)
   return effects
 }
 
@@ -430,12 +495,12 @@ export async function expireRegistrationHolds(db: Db, tx: <T>(fn: (t: Db) => Pro
 
 export interface DirectRefund { registrationId: string; playerName: string; amountCents: number; method: 'venmo' | 'zelle' | 'cash' }
 
-const DIRECT_LABELS = { venmo: 'Venmo', zelle: 'Zelle', cash: 'cash' } as const
+const DIRECT_BY = { venmo: 'by Venmo', zelle: 'by Zelle', cash: 'in cash' } as const
 
 function refundsLine(refundedCents: number, direct: DirectRefund[]): string {
-  const card = refundedCents ? `Card refunds: ${formatMoney(refundedCents)} in total.` : ''
-  const outside = direct.length ? `Refund directly: ${direct.map((d) => `${d.playerName} ${formatMoney(d.amountCents)} (${DIRECT_LABELS[d.method]})`).join(', ')}.` : ''
-  return [card, outside].filter(Boolean).join(' ') || 'No refunds.'
+  const card = refundedCents ? `Back to cards: ${formatMoney(refundedCents)}.` : ''
+  const outside = direct.length ? `You send back: ${direct.map((d) => `${d.playerName} ${formatMoney(d.amountCents)} ${DIRECT_BY[d.method]}`).join(', ')}.` : ''
+  return [card, outside].filter(Boolean).join(' ') || 'Nobody gets money back.'
 }
 
 export async function cancelEventDay(t: Db, event: EventRow, dayId: string, reason: string | null): Promise<{ notified: number; refundedCents: number; owedReducedCents: number; directRefunds: DirectRefund[]; refundsLine: string; effects: Effects }> {
@@ -466,15 +531,15 @@ export async function cancelEventDay(t: Db, event: EventRow, dayId: string, reas
     let money = ''
     if (settled.refundedCents) money = ` ${formatMoney(settled.refundedCents)} is on its way back to you.`
     else if (reg.status === 'held' || reg.status === 'offered') money = ` The price is now ${formatMoney(Math.max(0, reg.priceCents - share))}.`
-    else if (owedBefore > settled.balanceDueCents && !claimBack) money = ` You owe ${formatMoney(owedBefore - settled.balanceDueCents)} less.`
-    money += askBack(event, settled.outsideBackCents + claimBack)
+    else if (owedBefore > settled.balanceDueCents && !claimBack) money = ` You now pay ${formatMoney(owedBefore - settled.balanceDueCents)} less.`
+    money += `${askBack(event, settled.outsideBackCents, reg.payMethod)}${claim && claimBack ? ` ${claimPreviewText(event.creatorName, claim, claimBack)}` : ''}`
     await tellOrganizerToPayBack(t, event, reg, settled.outsideBackCents, `${dayLabel} is cancelled.`, `event.money_back:${dayId}:${reg.id}`)
     if (settled.outsideBackCents) directRefunds.push({ registrationId: reg.id, playerName: reg.playerName, amountCents: settled.outsideBackCents, method: directMethodOf(reg, null) })
     await owesBack(t, reg, settled.outsideBackCents, claim, claimBack, `${dayLabel} cancelled`)
     if (claim && claimBack) {
       directRefunds.push({ registrationId: reg.id, playerName: reg.playerName, amountCents: claimBack, method: claim.method })
       await t.query(`UPDATE event_registrations SET sent_back_cents = sent_back_cents + $2 WHERE id = $1 AND sent_at IS NOT NULL`, [reg.id, claimBack])
-      await enqueue(t, { userId: event.creatorUserId, kind: 'payment.refund_directly', title: `Refund ${reg.playerName} directly`, body: `${event.title}: ${dayLabel} is cancelled.${claimCoachText(reg.playerName, claim, claimBack)}`, link: `/events/${event.id}?tab=signups`, dedupeKey: `payment.refund_directly:${dayId}:${reg.id}` })
+      await enqueue(t, { userId: event.creatorUserId, kind: 'payment.refund_directly', title: `Send ${reg.playerName} money back`, body: `${event.title}: ${dayLabel} is cancelled.${claimCoachText(reg.playerName, claim, claimBack)}`, link: `/events/${event.id}?tab=signups`, dedupeKey: `payment.refund_directly:${dayId}:${reg.id}` })
     }
     await notifyBooker(t, reg, 'event.day_cancelled', `${event.title}: ${dayLabel} is cancelled`, `${reg.playerName} · ${when}.${money}`, `event.day_cancelled:${dayId}:${reg.id}`)
   }
@@ -511,29 +576,73 @@ export async function cancelWholeEvent(t: Db, event: EventRow, reason: string | 
   return { notified: regs.length, refundedCents, directRefunds, refundsLine: refundsLine(refundedCents, directRefunds), effects }
 }
 
-export async function settleOutside(t: Db, id: string, how: 'paid' | 'waived'): Promise<RegistrationRow> {
-  const reg = (await getRegistration(t, id, { forUpdate: true }))
-  if (!reg) throw fail.notFound('Sign-up')
-  if (reg.status !== 'confirmed' || (reg.paymentStatus !== 'due' && reg.paymentStatus !== 'failed')) throw fail.conflict('Nothing is owed on this sign-up.', { reason: 'nothing_owed' })
-  await t.query(`UPDATE payments SET status = 'canceled', updated_at = now() WHERE registration_id = $1 AND status IN ('pending','failed')`, [id])
+export async function settleOutside(t: Db, id: string, how: 'paid' | 'waived', method: 'cash' | 'venmo' | 'zelle' | null = null): Promise<RegistrationRow> {
+  const { reg } = await lockRegistration(t, id)
+  if (reg.status !== 'confirmed' || (reg.paymentStatus !== 'due' && reg.paymentStatus !== 'failed')) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
+  const before = (await maybeOne<Omit<MarkPaidUndo, 'receiptId' | 'payments'>>(t, `SELECT ${SNAPSHOT_COLUMNS}, paid_external_cents AS "paidExternalCents" FROM event_registrations WHERE id = $1`, [id]))!
+  const payments = await cancelOpenPayments(t, 'registration_id', id)
   const owed = reg.balanceDueCents ?? Math.max(0, reg.priceCents - reg.paidCents - reg.paidExternalCents)
+  let receiptId: string | null = null
+  let claimed: { at: Date | null; method: string | null } | null = null
+  if (how === 'paid') {
+    const claimAt = (await maybeOne<{ at: Date | null; method: string | null }>(t, `SELECT sent_at AS at, COALESCE(sent_method, pay_method) AS method FROM event_registrations WHERE id = $1`, [id]))!
+    receiptId = await recordReceipt(t, { providerId: reg.providerId, target: { registrationId: id }, amountCents: owed, method: method ?? claimAt.method, claimKey: claimAt.at ? claimKey({ registrationId: id }, claimAt.at) : null })
+    claimed = claimAt
+  }
+  const undo: MarkPaidUndo | null = how === 'paid' ? { ...before, receiptId, payments } : null
   await t.query(`UPDATE event_registrations SET payment_status = $2, paid_external_at = CASE WHEN $2 = 'paid_external' THEN now() END,
-      paid_external_cents = paid_external_cents + CASE WHEN $2 = 'paid_external' THEN $3::int ELSE 0 END, balance_due_cents = NULL, ${how === 'paid' ? `${PAID_WITH_CLAIMED_METHOD}, ` : ''}${CLEAR_CLAIM}, updated_at = now() WHERE id = $1`,
-    [id, how === 'paid' ? 'paid_external' : 'waived', owed])
+      paid_external_cents = paid_external_cents + CASE WHEN $2 = 'paid_external' THEN $3::int ELSE 0 END, balance_due_cents = NULL, ${how === 'paid' ? `${PAID_WITH_CLAIMED_METHOD}, ` : ''}${CLEAR_CLAIM}, mark_paid_undo = $4, updated_at = now() WHERE id = $1`,
+    [id, how === 'paid' ? 'paid_external' : 'waived', owed, undo ? JSON.stringify(undo) : null])
+  if (how === 'paid' && method) await t.query(`UPDATE event_registrations SET pay_method = $2 WHERE id = $1`, [id, method])
+  if (how === 'paid' && claimed?.at && (method ?? claimed.method) && (method ?? claimed.method) !== 'card') {
+    const event = (await maybeOne<{ title: string; coach: string }>(t, `SELECT e.title, u.display_name AS coach FROM events e JOIN providers p ON p.id = e.creator_provider_id JOIN users u ON u.id = p.user_id WHERE e.id = $1`, [reg.eventId]))!
+    const { enqueue } = await import('../notifications/outbox')
+    const { registrationPath } = await import('./links')
+    await enqueue(t, { userId: reg.bookedByUserId, kind: 'payment.received', title: `Payment received: ${event.title}`, link: registrationPath(id), dedupeKey: `payment.got:${receiptId}`,
+      body: CLAIMS_COPY.gotIt.replace('{coach}', event.coach.trim().split(/\s+/)[0] || event.coach).replace('{amount}', formatMoney(owed)).replace('{method}', PAY_METHOD_LABELS[(method ?? claimed.method) as 'venmo']).replace('{what}', event.title) })
+  }
+  return (await getRegistration(t, id))!
+}
+
+export async function unsettleOutside(t: Db, id: string): Promise<RegistrationRow> {
+  const { reg } = await lockRegistration(t, id)
+  const row = (await maybeOne<{ undo: MarkPaidUndo | null; paidExternalAt: Date | null }>(t, `SELECT mark_paid_undo AS undo, paid_external_at AS "paidExternalAt" FROM event_registrations WHERE id = $1`, [id]))!
+  const undo = await undoCheck(t, 'registration_id', { id, status: reg.status, paymentStatus: reg.paymentStatus, paidExternalAt: row.paidExternalAt, undo: row.undo })
+  await t.query(
+    `UPDATE event_registrations SET payment_status = $2, pay_method = $3, sent_method = $4, sent_at = $5, sent_cents = $6, sent_back_cents = $7, not_received_at = $8, balance_due_cents = $9,
+       paid_external_cents = $10, paid_external_at = NULL, mark_paid_undo = NULL, updated_at = now() WHERE id = $1`,
+    [id, undo.paymentStatus, undo.payMethod, undo.sentMethod, undo.sentAt, undo.sentCents, undo.sentBackCents, undo.notReceivedAt, undo.balanceDueCents, undo.paidExternalCents ?? 0])
+  return (await getRegistration(t, id))!
+}
+
+export async function changeRegistrationPaidMethod(t: Db, id: string, method: 'cash' | 'venmo' | 'zelle'): Promise<RegistrationRow> {
+  const { event, reg } = await lockRegistration(t, id)
+  await fixCheck(t, 'registration_id', id, reg.paymentStatus)
+  if (!outsideMethods(event.methods).includes(method)) throw fail.badRequest('That way to pay isn’t offered here.', { reason: 'method_not_accepted' })
+  await changeReceiptMethod(t, 'registration_id', id, method)
+  await t.query(`UPDATE event_registrations SET pay_method = $2, mark_paid_undo = NULL, updated_at = now() WHERE id = $1`, [id, method])
+  return (await getRegistration(t, id))!
+}
+
+export async function markRegistrationNotPaid(t: Db, id: string): Promise<RegistrationRow> {
+  const { reg } = await lockRegistration(t, id)
+  await fixCheck(t, 'registration_id', id, reg.paymentStatus)
+  const reversed = await reverseAllReceipts(t, 'registration_id', id)
+  await t.query(`UPDATE event_registrations SET payment_status = 'due', paid_external_at = NULL, paid_external_cents = GREATEST(0, paid_external_cents - $2), mark_paid_undo = NULL, updated_at = now() WHERE id = $1`, [id, reversed])
   return (await getRegistration(t, id))!
 }
 
 export interface MoveTarget {
-  optionId: string; label: string; dayIds: string[]; priceCents: number; seatsLeft: number; allowed: boolean
+  optionId: string; label: string; dayIds: string[]; priceCents: number; seatsLeft: number; seatsText: string; allowed: boolean
   reason: 'organizer_only' | 'full' | 'ineligible' | 'same_option' | 'started' | 'draw_made' | null; message: string | null
-  refundChoice: boolean; refundOptions: RefundOptions | null; confirm: string
+  refundChoice: boolean; refundOptions: RefundOptions | null; confirm: string; full: boolean
 }
 
 export interface RefundOptions { full: string; policy: string | null; none: string }
 
 const MOVE_MESSAGES = {
-  organizer_only: 'Switching cancels the current spot and its refund, so only the organizer can do it.', full: 'Full.', ineligible: 'Not eligible for this option.',
-  same_option: 'Already in this option.', started: 'It has already started.', draw_made: 'The draw is made, so divisions are set.',
+  organizer_only: 'Switching cancels the current spot and its refund, so only {name} can do it.', full: 'Full.', ineligible: 'Not eligible for this one.',
+  same_option: 'Already in this one.', started: 'It has already started.', draw_made: 'The draw is made, so divisions are set.',
 } as const
 
 function notConfirmed(): never {
@@ -564,6 +673,28 @@ export function refundOptionsFor(reg: Pick<RegistrationRow, 'status' | 'paidCent
   }
 }
 
+export async function freedSpotText(t: Db, event: EventRow, reg: Pick<RegistrationRow, 'id' | 'optionId' | 'dayIds' | 'status'>, takingDayIds: readonly string[] = []): Promise<string | null> {
+  if (!['held', 'confirmed', 'offered'].includes(reg.status)) return null
+  const waiter = await maybeOne<{ playerName: string; payer: string; payMethod: string | null }>(t,
+    `SELECT r.player_name AS "playerName", u.display_name AS payer, r.pay_method AS "payMethod" FROM event_registrations r JOIN users u ON u.id = r.booked_by_user_id
+     WHERE r.option_id = $1 AND r.status = 'waitlisted' ORDER BY r.waitlisted_at, r.created_at LIMIT 1`, [reg.optionId])
+  if (!waiter) return null
+  const freed = new Set(reg.dayIds.filter((d) => !takingDayIds.includes(d)))
+  const option = (await listOptions(t, event, undefined, freed)).find((o) => o.id === reg.optionId)
+  if (!option) return null
+  const days = await listDays(t, event.id)
+  const eventCap = event.capacity ?? Number.MAX_SAFE_INTEGER
+  const covered = days.filter((d) => option.dayIds.includes(d.id) && d.status === 'scheduled')
+  const dayRoom = covered.length ? Math.min(...covered.map((d) => eventCap - d.seatsTaken + (freed.has(d.id) ? 1 : 0) - (takingDayIds.includes(d.id) && !reg.dayIds.includes(d.id) ? 1 : 0))) : 0
+  const optionRoom = option.groupCapacity !== null ? option.groupCapacity - (option.capacity - option.seatsLeft) : Number.MAX_SAFE_INTEGER
+  const taken = (await maybeOne<{ n: number }>(t, `SELECT count(*)::int AS n FROM event_registrations WHERE option_id = $1 AND status IN ${REG_SEAT_SQL} AND id <> $2`, [reg.optionId, reg.id]))!.n
+  const room = Math.min(dayRoom, option.groupCapacity !== null ? option.groupCapacity - taken : optionRoom)
+  if (room <= 0) return null
+  const price = option.currentPriceCents
+  const text = price <= 0 ? ADMIT_COPY.freedFree : waiter.payMethod === 'card' ? ADMIT_COPY.freedOffered : waiter.payer === waiter.playerName ? ADMIT_COPY.freedPaySelf : ADMIT_COPY.freedPay
+  return text.replace('{name}', waiter.playerName).replace('{group}', option.label).replace('{payer}', waiter.payer).replace('{amount}', formatMoney(price))
+}
+
 export async function moveTargets(t: Db, event: EventRow, reg: RegistrationRow, canRefund: boolean): Promise<MoveTarget[]> {
   if (reg.status !== 'confirmed') notConfirmed()
   const span = await eventSpan(t, event.id)
@@ -577,19 +708,42 @@ export async function moveTargets(t: Db, event: EventRow, reg: RegistrationRow, 
   const from = options.find((o) => o.id === reg.optionId)
   const refundOptions = started || !canRefund ? null : refundOptionsFor(reg, event, span?.firstStartsAt ?? null)
   const claim = sentClaimOf(reg)
-  const said = claim ? `${reg.playerName} says they sent ${formatMoney(claim.amountCents)} by ${PAY_METHOD_LABELS[claim.method]}. ` : ''
-  return options.map((o) => {
+  const payer = await payerName(t, reg)
+  const name = firstName(reg.playerName)
+  const said = claim ? `${payer} says they sent ${formatMoney(claim.amountCents)} by ${PAY_METHOD_LABELS[claim.method]}. ` : ''
+  const freed = new Set(reg.dayIds)
+  const paidSomething = Boolean(claim) || ['paid', 'paid_external', 'partially_refunded'].includes(reg.paymentStatus)
+  const groupCount = options.length
+  const out: MoveTarget[] = []
+  for (const o of options) {
     const seatsLeft = o.seatsLeft
-    const fits = player ? eligibilityFor({ ...limitsFor(event, o), drawMade: false }, player, { ageOnDate: ageDate, seatsLeft, open: true, alreadyRegistered: false }) : null
+    const fits = player ? eligibilityFor({ ...limitsFor(event, o), drawMade: false }, player, { ageOnDate: ageDate, seatsLeft: Math.max(1, seatsLeft), open: true, alreadyRegistered: false }) : null
     const drawMade = Boolean((o.division && o.division.drawStatus !== 'none') || (from?.division && from.division.drawStatus !== 'none'))
     const reason: MoveTarget['reason'] = o.id === reg.optionId ? 'same_option' : started ? 'started' : drawMade ? 'draw_made' : !canRefund ? 'organizer_only'
-      : seatsLeft <= 0 ? 'full' : fits && !fits.eligible ? 'ineligible' : null
+      : fits && !fits.eligible ? 'ineligible' : null
+    const full = reason === null && seatsLeft <= 0
+    let fullText = ''
+    if (full) {
+      const size = await admitSize(t, event, o.id, freed, groupCount > 1)
+      const daily = size.event !== null && groupCount > 1
+      const waiting = (await t.query<{ name: string }>(`SELECT player_name AS name FROM event_registrations WHERE option_id = $1 AND status = 'waitlisted' ORDER BY waitlisted_at, created_at`, [o.id])).map((r) => r.name)
+      fullText = `${moveFullText({ group: o.label, capacity: size.limit, taken: size.taken, name, count: daily ? size.event! : size.size, kids: event.audience === 'juniors', daily, waiting })} `
+    }
     const price = o.currentPriceCents
-    const owe = price > 0 ? `${refundOptions ? 'They then owe' : 'They’ll owe'} ${formatMoney(price)} for ${o.label}.` : `${o.label} is free.`
-    const confirm = `${said}${reg.playerName}’s ${from?.label ?? ''} spot is cancelled.${refundOptions ? '' : ' Nothing to refund.'} ${owe}`
-    return { optionId: o.id, label: o.label, dayIds: o.dayIds, priceCents: price, seatsLeft: shown.get(o.id) ?? seatsLeft, allowed: reason === null, reason, message: reason ? MOVE_MESSAGES[reason] : null,
-      refundChoice: Boolean(refundOptions), refundOptions, confirm }
-  })
+    const owe = price > 0 ? `Then ${payer} pays ${formatMoney(price)} for ${o.label}.` : `${o.label} is free.`
+    const nothingBack = paidSomething ? ` ${ADMIT_COPY.noMoneyBack}` : ` ${ADMIT_COPY.nothingPaidFor.replace('{group}', from?.label ?? '')}`
+    const freedLine = reason === null ? await freedSpotText(t, event, reg, o.dayIds) : null
+    const confirm = `${fullText}${said}${name}’s ${from?.label ?? ''} spot is cancelled.${refundOptions ? '' : nothingBack} ${owe}${freedLine ? ` ${freedLine}` : ''}`
+    out.push({ optionId: o.id, label: o.label, dayIds: o.dayIds, priceCents: price, seatsLeft: shown.get(o.id) ?? seatsLeft, seatsText: optionSeatsText(shown.get(o.id) ?? seatsLeft, o.waitlistCount), allowed: reason === null, reason, message: reason ? MOVE_MESSAGES[reason].replace('{name}', event.creatorName || 'the organizer') : null,
+      refundChoice: Boolean(refundOptions), refundOptions, confirm, full })
+  }
+  return out
+}
+
+const firstName = (name: string) => name.trim().split(/\s+/)[0] || name
+
+async function payerName(t: Db, reg: Pick<RegistrationRow, 'bookedByUserId' | 'playerName'>): Promise<string> {
+  return (await maybeOne<{ name: string }>(t, `SELECT display_name AS name FROM users WHERE id = $1`, [reg.bookedByUserId]))?.name ?? reg.playerName
 }
 
 interface SwitchDone { registrationId: string; refundedCents: number; summary: string }
@@ -629,17 +783,26 @@ export async function moveRegistration(t: Db, id: string, toOptionId: string, ca
   await t.query(
     `INSERT INTO event_registrations (id, event_id, option_id, provider_id, player_id, player_name, booked_by_user_id, status, pay_method, price_cents, payment_status,
        photo_consent, waiver_id, waiver_signature_name, waiver_agreed_by_user_id, waiver_agreed_at, waiver_ip, looking_for_partner, partner_invite_code)
-     SELECT $2, event_id, $3, provider_id, player_id, player_name, booked_by_user_id, 'confirmed', NULL, $4, $5,
+     SELECT $2, event_id, $3, provider_id, player_id, player_name, booked_by_user_id, 'confirmed', $7::text, $4, $5,
        photo_consent, waiver_id, waiver_signature_name, waiver_agreed_by_user_id, waiver_agreed_at, waiver_ip, false,
        CASE WHEN (SELECT format FROM event_options WHERE id = $3) = 'doubles' THEN $6 END
      FROM event_registrations WHERE id = $1`,
-    [id, nextId, toOptionId, price, price > 0 ? 'due' : 'none', newPartnerCode()])
-  const summary = `${reg.playerName} switched to ${target.label}.${closed.refundedCents ? ` ${formatMoney(closed.refundedCents)} refunded.` : ''}${closed.directBackCents ? ` Give them ${formatMoney(closed.directBackCents)} back directly.` : ''}${price > 0 ? ` They owe ${formatMoney(price)} for ${target.label}.` : ''}`
+    [id, nextId, toOptionId, price, price > 0 ? 'due' : 'none', newPartnerCode(), price > 0 && reg.payMethod && reg.payMethod !== 'card' && event.methods.includes(reg.payMethod) ? reg.payMethod : null])
+  const payer = await payerName(t, reg)
+  const summary = [
+    ADMIT_COPY.moved.replace('{name}', firstName(reg.playerName)).replace('{group}', target.label),
+    closed.refundedCents ? `${formatMoney(closed.refundedCents)} refunded to their card.` : '',
+    closed.directBackCents ? `Send ${payer} ${formatMoney(closed.directBackCents)} back.` : '',
+    (price > 0 ? ADMIT_COPY.movedToldPay.replace('{amount}', formatMoney(price)) : ADMIT_COPY.movedTold).replace('{payer}', payer),
+  ].filter(Boolean).join(' ')
   await t.query(`INSERT INTO event_registration_changes (id, registration_id, by_user_id, kind, before, after) VALUES ($1, $2, $3, 'move', $4, $5)`,
     [newId('erc'), id, byUserId, JSON.stringify({ optionId: reg.optionId, priceCents: reg.priceCents }), JSON.stringify({ optionId: toOptionId, priceCents: price, registrationId: nextId, refundedCents: closed.refundedCents, summary })])
-  const money = `${closed.refundedCents ? ` ${formatMoney(closed.refundedCents)} is on its way back to you.` : ''}${closed.askBack}${price > 0 ? ` ${formatMoney(price)} to pay for ${target.label}.` : ''}`
-  await notifyBooker(t, { id: nextId, bookedByUserId: reg.bookedByUserId }, 'event.moved', `${event.title}: ${reg.playerName} switched`, `From ${from} to ${target.label}.${money}`, `event.moved:${id}`)
+  const money = `${closed.refundedCents ? ` ${formatMoney(closed.refundedCents)} is on its way back to you.` : ''}${closed.askBack}${price > 0 ? ` ${movedPayText(price, target.label, price > 0 && reg.payMethod && reg.payMethod !== 'card' && event.methods.includes(reg.payMethod) ? reg.payMethod : null)}` : ''}`
+  await notifyBooker(t, { id: nextId, bookedByUserId: reg.bookedByUserId }, 'event.moved', ADMIT_COPY.movedNotice.replace('{coach}', firstName(event.creatorName)).replace('{kid}', firstName(reg.playerName)).replace('{from}', from).replace('{to}', target.label), `${event.title}.${money}`, `event.moved:${id}`)
+  const waitingBefore = new Set((await t.query<{ id: string }>(`SELECT id FROM event_registrations WHERE option_id = $1 AND status = 'waitlisted'`, [reg.optionId])).map((r) => r.id))
   await promoteEventWaitlist(t, event)
-  return { registrationId: nextId, refundedCents: closed.refundedCents, summary, effects }
+  const got = waitingBefore.size ? await t.query<{ name: string }>(`SELECT player_name AS name FROM event_registrations WHERE id = ANY($1) AND status IN ('confirmed','offered') ORDER BY updated_at`, [[...waitingBefore]]) : []
+  const fullSummary = got.length ? `${summary} ${got.map((g) => ADMIT_COPY.movedFreed.replace('{name}', g.name).replace('{group}', from)).join(' ')}` : summary
+  return { registrationId: nextId, refundedCents: closed.refundedCents, summary: fullSummary, effects }
 }
 

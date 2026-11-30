@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useCommand } from '@/lib/client/api'
-import { FEE_COPY, PAY_COPY, PAY_METHOD_LABELS, formatMoney } from '@/lib/format'
+import { FEE_COPY, INVITE_COPY, PAY_COPY, PAY_METHOD_LABELS, formatMoney } from '@/lib/format'
 import type { DirectMethod, SentMethod } from '@/lib/pay-methods'
 import type { HowToPay } from '@/server/modules/payments/direct'
 
@@ -60,8 +60,8 @@ function openVenmo(appUrl: string, webUrl: string) {
   window.location.assign(appUrl)
 }
 
-export function HowToPayCard({ howToPay: h, target, token, qr }: {
-  howToPay: HowToPay; target: Target; token: string | null; qr: { venmo: string | null; zelle: string | null }
+export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null }: {
+  howToPay: HowToPay; target: Target; token: string | null; qr: { venmo: string | null; zelle: string | null }; otherWays?: React.ReactNode
 }) {
   const router = useRouter()
   const markBooking = useCommand('bookings.markSent')
@@ -76,6 +76,9 @@ export function HowToPayCard({ howToPay: h, target, token, qr }: {
   const available: DirectMethod[] = [...(h.venmo ? ['venmo' as const] : []), ...(h.zelle ? ['zelle' as const] : []), ...(h.cash ? ['cash' as const] : [])]
   const order = h.method ? [h.method, ...available.filter((m) => m !== h.method)] : available
   const sendable = available.filter((m): m is SentMethod => m !== 'cash')
+  const [others, setOthers] = useState(false)
+  const shown = h.method && !others ? order.slice(0, 1) : order
+  const sentShown = h.method && !others ? sendable.filter((m) => m === h.method) : sendable
 
   return (
     <section className="space-y-4 rounded-2xl border bg-white p-6">
@@ -92,7 +95,7 @@ export function HowToPayCard({ howToPay: h, target, token, qr }: {
       {!h.sent && h.notReceivedAt && (
         <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{PAY_COPY.notReceived.replace('{coach}', h.payeeName)}</p>
       )}
-      {h.payNow && order.map((m) => {
+      {h.payNow && shown.map((m) => {
         if (m === 'venmo' && h.venmo) {
           const venmo = h.venmo
           return (
@@ -119,14 +122,18 @@ export function HowToPayCard({ howToPay: h, target, token, qr }: {
         if (m === 'cash') return <p key="cash" className="rounded-xl border p-4 text-sm">{PAY_COPY.cashLine.replace('{coach}', h.payeeName)}</p>
         return null
       })}
-      {h.canMarkSent && (
+      {h.canMarkSent && sentShown.length > 0 && (
         <div className="grid gap-2 sm:grid-cols-2">
-          {sendable.map((m) => (
+          {sentShown.map((m) => (
             <Button key={m} variant="outline" disabled={pending} onClick={() => markSent(m)}>
               {sendable.length > 1 ? PAY_COPY.sentWith.replace('{method}', PAY_METHOD_LABELS[m]) : PAY_COPY.sentButton}
             </Button>
           ))}
         </div>
+      )}
+      {(!h.method || others) && otherWays}
+      {h.payNow && h.method && !others && (shown.length < order.length || otherWays || sentShown.length < sendable.length) && (
+        <button type="button" className="text-sm text-court-500 underline" onClick={() => setOthers(true)}>{INVITE_COPY.payAnotherWay}</button>
       )}
     </section>
   )

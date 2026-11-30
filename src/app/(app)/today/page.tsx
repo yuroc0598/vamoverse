@@ -1,89 +1,69 @@
+import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState, PageHeader, Section } from '@/components/page'
-import { SessionRow, groupByDay } from '@/components/session-row'
-import { BOOKING_STATUS_LABELS, formatMoney } from '@/lib/format'
+import { SessionRow } from '@/components/session-row'
+import { ToPayList } from '@/components/to-pay'
+import { BOOKING_STATUS_LABELS } from '@/lib/format'
 import { DEFAULT_TIME_ZONE, formatDateTime } from '@/lib/time'
 import { requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
-import type { ProviderActor } from '@/server/commands/define'
 import type { Actor } from '@/server/modules/users/accounts'
 import { bookingPath } from '@/server/modules/bookings/links'
+import { registrationPath } from '@/server/modules/events/links'
 
 export default async function TodayPage() {
   const actor = await requireOnboarded()
+  if (actor.providerId) redirect('/calendar')
   const first = actor.displayName.split(' ')[0]
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader title={`Hi, ${first}`} />
-      {actor.providerId && <ProviderToday actor={actor as ProviderActor} />}
-      <PlayerToday actor={actor} compact={Boolean(actor.providerId)} />
+      <PlayerToday actor={actor} compact={false} />
     </div>
-  )
-}
-
-async function ProviderToday({ actor }: { actor: ProviderActor }) {
-  const run = runAs(actor)
-  const [week, money, settings] = await Promise.all([run('sessions.list', { days: 7 }), run('money.summary', {}), run('provider.settings', {})])
-  const soon = week.filter((s) => s.status === 'scheduled').slice(0, 30)
-  const upcomingTwoDays = soon.filter((s) => new Date(s.startsAt).getTime() < new Date(soon[0]?.startsAt ?? 0).getTime() + 2 * 86_400_000)
-  const requests = soon.filter((s) => s.requestedCount > 0)
-  const courts = soon.filter((s) => s.courtStatus === 'needs_booking')
-  const todos = [
-    !settings.chargesEnabled && { href: '/settings/payouts', text: 'Connect payouts to take card payments and packages' },
-    ...requests.map((s) => ({ href: `/sessions/${s.id}`, text: `${s.requestedCount} asking to join ${s.title} (${formatDateTime(s.startsAt, s.timezone)})` })),
-    ...courts.map((s) => ({ href: `/sessions/${s.id}`, text: `Book a court for ${s.title} (${formatDateTime(s.startsAt, s.timezone)})` })),
-    money.owedCents > 0 && { href: '/money', text: `${formatMoney(money.owedCents)} owed to you` },
-  ].filter(Boolean) as { href: string; text: string }[]
-
-  return (
-    <>
-      {todos.length > 0 && (
-        <Section title="Needs you">
-          <ul className="space-y-2">
-            {todos.map((t) => <li key={t.text}><Link href={t.href} className="block rounded-xl bg-amber-50 p-3 text-sm hover:bg-amber-100">{t.text} →</Link></li>)}
-          </ul>
-        </Section>
-      )}
-      <Section title="Coming up" actions={<Link href="/offerings/new" className="text-sm font-medium text-court-500 hover:underline">+ New session</Link>}>
-        {upcomingTwoDays.length === 0 ? (
-          <EmptyState title="Nothing scheduled this week" description="Set up a weekly clinic or open slots and share your page." action={{ href: '/offerings/new', label: 'Create a session' }} />
-        ) : (
-          <div className="space-y-4">
-            {groupByDay(upcomingTwoDays).map(({ day, items }) => (
-              <div key={day}>
-                <h3 className="mb-2 text-sm font-semibold text-muted-foreground">{day}</h3>
-                <div className="space-y-2">{items.map((s) => <SessionRow key={s.id} session={s} href={`/sessions/${s.id}`} showPrice={false} />)}</div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Section>
-    </>
   )
 }
 
 async function PlayerToday({ actor, compact }: { actor: Actor; compact: boolean }) {
   const run = runAs(actor)
-  const [bookings, credits, coaches] = await Promise.all([run('bookings.mine', {}), run('credits.mine', {}), run('coaches.mine', {})])
+  const [bookings, credits, coaches, toPay, signUps] = await Promise.all([run('bookings.mine', {}), run('credits.mine', {}), run('coaches.mine', {}), run('payments.toPay', {}), run('events.mine', {})])
   const activeCredits = credits.filter((c) => c.status === 'active' && c.creditsUsed < c.creditsTotal)
-  if (compact && !bookings.length && !activeCredits.length) return null
+  if (compact && !bookings.length && !signUps.length && !activeCredits.length) return null
   return (
     <>
+      {!compact && toPay && (
+        <Section title={toPay.title}>
+          <ToPayList toPay={toPay} />
+        </Section>
+      )}
       <Section title={compact ? 'Your own bookings' : 'Your bookings'}>
-        {bookings.length === 0 ? (
-          <EmptyState title="Nothing booked yet" description="Find a coach, clinic, or hitting partner." action={{ href: '/find', label: 'Find sessions' }} />
+        {bookings.length === 0 && signUps.length === 0 ? (
+          <EmptyState title="Nothing booked yet" description="Find a coach, a group lesson, or a hitting partner." action={{ href: '/find', label: 'Find lessons' }} />
         ) : (
           <div className="space-y-2">
-            {bookings.map((b) => (
-              <SessionRow key={b.id} session={b.session} href={bookingPath(b.id)}
-                aside={<Badge variant={b.status === 'confirmed' ? 'success' : 'warning'}>{b.playerName === actor.displayName ? '' : `${b.playerName} · `}{BOOKING_STATUS_LABELS[b.status] ?? b.status}</Badge>} />
-            ))}
+            {[
+              ...bookings.map((b) => ({ at: new Date(b.session.startsAt).getTime(), node: b.inviteGroup ? (
+                <Link key={b.id} href={bookingPath(b.id)} className="flex items-center justify-between gap-3 rounded-xl border bg-white p-3 text-sm hover:border-clay-500">
+                  <span className="font-medium">{b.inviteGroup.text}</span>
+                  <span className="shrink-0 font-medium text-court-500">{b.inviteGroup.actionLabel}</span>
+                </Link>
+              ) : (
+                <SessionRow key={b.id} session={b.session} href={bookingPath(b.id)} priceText={b.priceText}
+                  aside={<Badge variant={b.status === 'confirmed' ? 'success' : 'warning'}>{b.playerName === actor.displayName ? '' : `${b.playerName} · `}{BOOKING_STATUS_LABELS[b.status] ?? b.status}</Badge>} />
+              ) })),
+              ...signUps.map((r) => ({ at: r.days[0] ? new Date(r.days[0].startsAt).getTime() : Number.MAX_SAFE_INTEGER, node: (
+                <Link key={r.id} href={registrationPath(r.id)} className="block rounded-xl border bg-white p-3 text-sm hover:border-clay-500">
+                  <span className="font-medium">{r.event.title}</span>
+                  <span className="block text-muted-foreground">{[r.playerName === actor.displayName ? null : r.playerName, r.groupLine].filter(Boolean).join(' · ')}</span>
+                  <span className="block">{r.statusText}</span>
+                </Link>
+              ) })),
+            ].sort((a, b) => a.at - b.at).map((x) => x.node)}
           </div>
         )}
       </Section>
       {activeCredits.length > 0 && (
-        <Section title="Package credits">
+        <Section title="Packages">
           <ul className="space-y-1 text-sm">
             {activeCredits.map((c) => <li key={c.id}>{c.creditsTotal - c.creditsUsed} left · {c.name} with {c.providerName}{c.expiresAt ? ` · until ${formatDateTime(c.expiresAt, DEFAULT_TIME_ZONE, { hour: undefined, minute: undefined })}` : ''}</li>)}
           </ul>

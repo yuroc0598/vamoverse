@@ -33,13 +33,15 @@ public struct UpdateSessionInput: Encodable, Sendable {
     public let note: String?
     public let courtStatus: String
     public let courtConfirmation: String?
+    public var allowOverlap: Bool?
+    public var removeEmpty: Bool?
 
     public init(sessionId: String, date: String, startTime: String, durationMinutes: Int, capacity: Int, note: String?, courtStatus: String, courtConfirmation: String?) {
         self.sessionId = sessionId; self.date = date; self.startTime = startTime; self.durationMinutes = durationMinutes
         self.capacity = capacity; self.note = note; self.courtStatus = courtStatus; self.courtConfirmation = courtConfirmation
     }
 
-    private enum Keys: String, CodingKey { case sessionId, date, startTime, durationMinutes, capacity, note, courtStatus, courtConfirmation }
+    private enum Keys: String, CodingKey { case sessionId, date, startTime, durationMinutes, capacity, note, courtStatus, courtConfirmation, allowOverlap, removeEmpty }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
@@ -51,6 +53,8 @@ public struct UpdateSessionInput: Encodable, Sendable {
         try c.encode(note, forKey: .note)
         try c.encode(courtStatus, forKey: .courtStatus)
         try c.encode(courtConfirmation, forKey: .courtConfirmation)
+        try c.encodeIfPresent(allowOverlap, forKey: .allowOverlap)
+        try c.encodeIfPresent(removeEmpty, forKey: .removeEmpty)
     }
 }
 
@@ -93,6 +97,11 @@ public struct OfferingInput: Encodable, Sendable {
     public var repeatWeekdays: [Int]?
     public var repeatEveryWeeks: Int
     public var endDate: String?
+    public var playerId: String?
+    public var allowOverlap: Bool?
+    public var removeEmpty: Bool?
+    public var skipEventDays: Bool?
+    public var holidays: String?
 
     public init(offeringId: String? = nil, kind: String? = nil, title: String, description: String?, discipline: String?, audience: String,
                 capacity: Int, priceCents: Int, methods: [PayMethod], cardTiming: String?, acceptsCredits: Bool, levelSystem: String?, levelMin: Double?, levelMax: Double?,
@@ -110,12 +119,13 @@ public struct OfferingInput: Encodable, Sendable {
     private enum Keys: String, CodingKey {
         case offeringId, kind, title, description, discipline, audience, capacity, priceCents, methods, cardTiming, acceptsCredits, levelSystem,
              levelMin, levelMax, visibility, courtId, locationName, locationNote, startDate, startTime, durationMinutes, slotsPerDay,
-             repeatWeekdays, repeatEveryWeeks, endDate, levelTiers
+             repeatWeekdays, repeatEveryWeeks, endDate, levelTiers, playerId, allowOverlap, removeEmpty, skipEventDays, holidays
     }
 
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
         try c.encodeIfPresent(offeringId, forKey: .offeringId)
+        try c.encodeIfPresent(playerId, forKey: .playerId)
         try c.encodeIfPresent(kind, forKey: .kind)
         try c.encode(title, forKey: .title)
         try c.encode(description, forKey: .description)
@@ -141,8 +151,159 @@ public struct OfferingInput: Encodable, Sendable {
         try c.encode(repeatWeekdays, forKey: .repeatWeekdays)
         try c.encode(repeatEveryWeeks, forKey: .repeatEveryWeeks)
         try c.encode(endDate, forKey: .endDate)
+        try c.encodeIfPresent(allowOverlap, forKey: .allowOverlap)
+        try c.encodeIfPresent(removeEmpty, forKey: .removeEmpty)
+        try c.encodeIfPresent(skipEventDays, forKey: .skipEventDays)
+        try c.encodeIfPresent(holidays, forKey: .holidays)
     }
 }
+
+public struct MarkPaidInput: Encodable, Sendable {
+    public let bookingId: String?
+    public let registrationId: String?
+    public let method: PayMethod?
+    public init(bookingId: String? = nil, registrationId: String? = nil, method: PayMethod?) {
+        self.bookingId = bookingId; self.registrationId = registrationId; self.method = method
+    }
+}
+
+public struct ClientDetail: Decodable, Sendable, Equatable {
+    public struct Lesson: Decodable, Sendable, Equatable, Identifiable {
+        public let sessionId: String?
+        public let title: String
+        public let whenText: String
+        public let statusLabel: String?
+        public var id: String { sessionId ?? "\(title)·\(whenText)" }
+    }
+
+    public struct Camp: Decodable, Sendable, Equatable, Identifiable {
+        public let eventId: String
+        public let registrationId: String?
+        public let title: String
+        public let dateText: String
+        public let statusLabel: String?
+        public var id: String { registrationId ?? eventId }
+    }
+
+    public struct NotPaid: Decodable, Sendable, Equatable {
+        public struct Row: Decodable, Sendable, Equatable, Identifiable {
+            public let bookingId: String?
+            public let registrationId: String?
+            public let title: String
+            public let whenText: String
+            public let amountCents: Int
+            public let markPaidConfirm: String?
+            public var id: String { bookingId ?? registrationId ?? title }
+        }
+        public let amountCents: Int
+        public let text: String
+        public let rows: [Row]?
+    }
+
+    public struct ThreadTarget: Decodable, Sendable, Equatable {
+        public let playerId: String
+    }
+
+    public struct ComingUp: Decodable, Sendable, Equatable {
+        public struct Row: Decodable, Sendable, Equatable, Identifiable {
+            public let sessionId: String
+            public let bookingId: String?
+            public let title: String
+            public let whenText: String
+            public let statusLabel: String?
+            public let paymentText: String?
+            public let methodText: String?
+            public let amountCents: Int
+            public let markPaidConfirm: String?
+            public var id: String { bookingId ?? sessionId }
+        }
+        public let title: String
+        public let amountCents: Int
+        public let rows: [Row]
+    }
+    public let comingUp: ComingUp?
+
+    public let playerId: String
+    public let playerName: String
+    public let junior: Bool
+    public let contactName: String
+    public let notes: String?
+    public let lessons: [Lesson]
+    public struct Paid: Decodable, Sendable, Equatable {
+        public struct Row: Decodable, Sendable, Equatable, Identifiable {
+            public let bookingId: String?
+            public let registrationId: String?
+            public let title: String
+            public let whenText: String
+            public let amountCents: Int
+            public let text: String?
+            public let fix: PaidFix?
+            public var id: String { bookingId ?? registrationId ?? "\(title)·\(whenText)" }
+        }
+        public let title: String
+        public let rows: [Row]
+    }
+
+    public let camps: [Camp]
+    public let campsTitle: String?
+    public let paid: Paid?
+    public let whoText: String?
+    public let notPaid: NotPaid?
+    public let threadTarget: ThreadTarget?
+}
+
+extension Command where Input == PlayerIdInput, Output == ClientDetail { public static var clientsGet: Self { .init("clients.get") } }
+public struct MarkPaidResult: Decodable, Sendable, Equatable {
+    public let message: String?
+    public let undoLabel: String?
+    public let undoUntil: Date?
+}
+
+public struct UnmarkPaidResult: Decodable, Sendable, Equatable {
+    public let message: String?
+}
+
+public struct StopPreview: Decodable, Sendable, Equatable {
+    public let title: String
+    public let body: String
+    public let bookedCount: Int
+    public let cancelLabel: String?
+    public let keepLabel: String?
+    public let backLabel: String
+}
+
+public struct ArchiveInput: Encodable, Sendable {
+    public let offeringId: String
+    public let cancelBooked: Bool
+    public init(offeringId: String, cancelBooked: Bool) { self.offeringId = offeringId; self.cancelBooked = cancelBooked }
+}
+
+extension Command where Input == MarkPaidInput, Output == MarkPaidResult {
+    public static var bookingsMarkPaid: Self { .init("bookings.markPaid") }
+    public static var eventsMarkPaid: Self { .init("events.markPaid") }
+}
+extension Command where Input == BookingInput, Output == UnmarkPaidResult { public static var bookingsUnmarkPaid: Self { .init("bookings.unmarkPaid") } }
+extension Command where Input == RegistrationIdInput, Output == UnmarkPaidResult { public static var eventsUnmarkPaid: Self { .init("events.unmarkPaid") } }
+public struct AddDateInput: Encodable, Sendable {
+    public let offeringId: String
+    public let date: String
+    public init(offeringId: String, date: String) { self.offeringId = offeringId; self.date = date }
+}
+
+public struct DateAdded: Decodable, Sendable, Equatable {
+    public let sessionId: String?
+    public let message: String?
+}
+
+extension Command where Input == AddDateInput, Output == DateAdded { public static var offeringsAddDate: Self { .init("offerings.addDate") } }
+
+public struct EmptyDatesRemoved: Decodable, Sendable, Equatable {
+    public let removed: Int
+    public let message: String?
+}
+
+extension Command where Input == OfferingIdInput, Output == EmptyDatesRemoved { public static var offeringsRemoveEmptyDates: Self { .init("offerings.removeEmptyDates") } }
+extension Command where Input == OfferingIdInput, Output == StopPreview { public static var offeringsStopPreview: Self { .init("offerings.stopPreview") } }
 
 public struct ClientsListInput: Encodable, Sendable {
     public let search: String?
@@ -325,13 +486,14 @@ extension Command where Input == SessionsListInput, Output == [SessionView] { pu
 extension Command where Input == SessionIdInput, Output == SessionView { public static var sessionsGet: Self { .init("sessions.get") } }
 extension Command where Input == SessionIdInput, Output == [RosterEntry] { public static var sessionsRoster: Self { .init("sessions.roster") } }
 extension Command where Input == UpdateSessionInput, Output == Notified { public static var sessionsUpdate: Self { .init("sessions.update") } }
+extension Command where Input == UpdateSessionInput, Output == UpdatePreview { public static var sessionsUpdatePreview: Self { .init("sessions.updatePreview") } }
+extension Command where Input == BookingInput, Output == AdmitResult { public static var bookingsAdmit: Self { .init("bookings.admit") } }
 extension Command where Input == CancelSessionInput, Output == DayCancelled { public static var sessionsCancel: Self { .init("sessions.cancel") } }
 extension Command where Input == CancelDayInput, Output == DayCancelled { public static var sessionsCancelDay: Self { .init("sessions.cancelDay") } }
 extension Command where Input == AddPlayerInput, Output == PlayersAdded { public static var bookingsAddPlayer: Self { .init("bookings.addPlayer") } }
 extension Command where Input == BookingInput, Output == Ignored {
     public static var bookingsApprove: Self { .init("bookings.approve") }
     public static var bookingsDecline: Self { .init("bookings.decline") }
-    public static var bookingsMarkPaid: Self { .init("bookings.markPaid") }
     public static var bookingsWaiveFee: Self { .init("bookings.waiveFee") }
 }
 extension Command where Input == AttendanceInput, Output == Ignored { public static var bookingsAttendance: Self { .init("bookings.attendance") } }
@@ -341,7 +503,7 @@ extension Command where Input == OfferingInput, Output == OfferingSaved {
     public static var offeringsCreate: Self { .init("offerings.create") }
     public static var offeringsUpdate: Self { .init("offerings.update") }
 }
-extension Command where Input == OfferingIdInput, Output == SeriesStopped { public static var offeringsArchive: Self { .init("offerings.archive") } }
+extension Command where Input == ArchiveInput, Output == SeriesStopped { public static var offeringsArchive: Self { .init("offerings.archive") } }
 extension Command where Input == ClientsListInput, Output == [Client] { public static var clientsList: Self { .init("clients.list") } }
 extension Command where Input == NoInput, Output == [Invite] { public static var clientsInvites: Self { .init("clients.invites") } }
 extension Command where Input == ImportInvitesInput, Output == ImportResult { public static var clientsImport: Self { .init("clients.import") } }

@@ -41,8 +41,14 @@ public enum VamoFormat {
         return refundedCents > 0 ? paid + " · " + Labels.shared.pay("refundedLine", ["amount": money(refundedCents)]) : paid
     }
 
+    public static func upperFirst(_ text: String) -> String { text.prefix(1).uppercased() + text.dropFirst() }
+
+    public static func notPaid(_ cents: Int) -> String {
+        Labels.shared.moneyCopy("notPaidAmount").replacingOccurrences(of: "{amount}", with: money(cents))
+    }
+
     public static func refundDirect(_ refund: RefundDirect) -> String {
-        Labels.shared.pay("claimRefundDirect", ["amount": money(refund.amountCents)]) + " (\(Labels.shared.payMethod(refund.method)))"
+        Labels.shared.pay("claimRefundDirect", ["amount": money(refund.amountCents)]) + " by \(Labels.shared.payMethod(refund.method))"
     }
 
     public static func askBack(_ refund: RefundDirect) -> String {
@@ -87,6 +93,13 @@ public enum VamoFormat {
         let left = Swift.max(0, capacity - taken)
         if left == 0 { return waitlist > 0 ? "Full · \(waitlist) waiting" : "Full · join the waitlist" }
         return "\(left) of \(capacity) spots left"
+    }
+
+    public static func coachSeatsLabel(taken: Int, capacity: Int, waitlist: Int = 0, invited: Int = 0) -> String {
+        let waiting = waitlist > 0 ? " · \(waitlist) waiting" : ""
+        if taken > capacity { return "\(taken) booked · limit \(capacity)" + waiting }
+        if invited > 0 && invited >= taken { return "\(taken) of \(capacity) · not confirmed" + waiting }
+        return "\(taken - invited) of \(capacity) booked" + (invited > 0 ? " · \(invited) not confirmed" : "") + waiting
     }
 
     public static func policyLabel(windowHours: Int, lateFeePct: Int, noShowPct: Int) -> String {

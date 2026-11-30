@@ -1,10 +1,10 @@
 {
   "data": {
     "session": {
-      "id": "ses_e8c4d0d702b44fc08b6650a0bafd7b76",
-      "offeringId": "off_2236b3c7b7c3453db2fae8a7f256dccd",
-      "providerId": "pro_d398b5dfb7254bb9bac5a3705e1e9446",
-      "providerUserId": "usr_b2c07e9fa1af40058ca0483617989e49",
+      "id": "ses_5cfd711a2a7c43989c5f20355009d71b",
+      "offeringId": "off_0961b13b3a964ac6a24ef270870878c1",
+      "providerId": "pro_de7f81c41cd24006b679019a3796d3dd",
+      "providerUserId": "usr_ae1c3a8ce1ae40ca94d9237423540117",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -13,8 +13,8 @@
       "discipline": "doubles",
       "audience": "adults",
       "visibility": "public",
-      "startsAt": "2026-11-29T02:30:00.000Z",
-      "endsAt": "2026-11-29T04:00:00.000Z",
+      "startsAt": "2026-12-01T02:30:00.000Z",
+      "endsAt": "2026-12-01T04:00:00.000Z",
       "timezone": "America/Los_Angeles",
       "capacity": 8,
       "priceCents": 4000,
@@ -31,20 +31,22 @@
       "levelMax": 4,
       "levelTiers": null,
       "status": "scheduled",
+      "oneTime": false,
       "offeringStatus": "active",
       "started": false,
       "cancelReason": null,
       "courtStatus": "unknown",
       "courtConfirmation": null,
-      "locationName": "Central Park Tennis Center",
-      "locationAddress": "40000 Paseo Padre Pkwy, Fremont, CA",
+      "locationName": "Fremont Tennis Center",
+      "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
       "locationNote": "",
       "courtBookingUrl": "https://example.com/courts",
-      "courtBookingNote": "Opens 7 days ahead at 8am",
+      "courtBookingNote": "7 days ahead at 8 AM",
       "note": null,
       "seatsTaken": 2,
       "waitlistCount": 0,
       "requestedCount": 0,
+      "invitedCount": 0,
       "cancelWindowHours": 24,
       "lateCancelFeePct": 50,
       "noShowFeePct": 100,
@@ -74,8 +76,8 @@
     },
     "family": [
       {
-        "id": "ply_ebfb20d3b44444168a18fca911de4be6",
-        "userId": "usr_300d07a8bb9748a9a2f8e49c53c19f51",
+        "id": "ply_08d31a8089314d5095cbe114e9e76c44",
+        "userId": "usr_4f23836b4f0b4cf8a12fe6ffc550fed3",
         "guardianUserId": null,
         "displayName": "Maya Chen",
         "birthDate": null,
@@ -104,13 +106,14 @@
     ],
     "bookings": [
       {
-        "id": "bkg_3103c10c1d88492eb06041fc1f078926",
-        "playerId": "ply_ebfb20d3b44444168a18fca911de4be6",
+        "id": "bkg_8bd2cc9751b74dee857e91255f182ae4",
+        "playerId": "ply_08d31a8089314d5095cbe114e9e76c44",
         "status": "confirmed"
       }
     ],
     "credits": 0,
     "isOwner": false,
-    "bookable": true
+    "bookable": true,
+    "busyText": null
   }
 }

@@ -5,41 +5,43 @@ import { ExternalLink } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, SelectField, TextField } from '@/components/ui/field'
-import { useCommand } from '@/lib/client/api'
+import { callConfirmingOverlap, useCommand } from '@/lib/client/api'
 import { toast } from 'sonner'
-import { PAY_COPY, PAY_METHOD_LABELS, ROSTER_PAYMENT_LABELS, ROSTER_STATUS_LABELS, SESSION_COPY, formatMoney, paymentLabel } from '@/lib/format'
+import { PAY_COPY, PAYMENT_REMINDER_COPY, ROSTER_STATUS_LABELS, SESSION_COPY } from '@/lib/format'
 import type { RosterEntry } from '@/server/modules/bookings/queries'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { RefundSentButton } from '@/app/(app)/money/remind-button'
 import { SentClaimLine } from '@/components/sent-claim'
+import { FixPaidButton, MarkPaidButton } from '../../money/remind-button'
 
-export function Roster({ entries, timeZone }: { entries: RosterEntry[]; started?: boolean; timeZone: string }) {
+export function Roster({ entries, timeZone, noun = 'lesson' }: { entries: RosterEntry[]; started?: boolean; timeZone: string; noun?: string }) {
   const router = useRouter()
   const approve = useCommand('bookings.approve')
   const decline = useCommand('bookings.decline')
   const attendance = useCommand('bookings.attendance')
-  const cancel = useCommand('bookings.cancel', { success: 'Removed and refunded' })
-  const markPaid = useCommand('bookings.markPaid', { success: 'Marked paid' })
-  const waive = useCommand('bookings.waiveFee', { success: 'Fee waived' })
+  const cancel = useCommand('bookings.cancel')
+  const waive = useCommand('bookings.waiveFee', { success: 'No charge' })
   const remind = useCommand('money.remind', { success: 'Reminder sent' })
   const notReceived = useCommand('bookings.notReceived')
+  const admit = useCommand('bookings.admit')
   const act = async (promise: Promise<unknown>) => { if (await promise) router.refresh() }
 
-  if (!entries.length) return <p className="mb-4 text-sm text-muted-foreground">No one yet. Share the session link or add a student below.</p>
-  return (
-    <ul className="mb-4 divide-y rounded-xl border">
-      {entries.map((e) => {
+  if (!entries.length) return <p className="mb-4 text-sm text-muted-foreground">{`No one yet. Share the ${noun} link or add a student below.`}</p>
+  const gone = ['cancelled', 'late_cancelled', 'declined']
+  const active = entries.filter((e) => !gone.includes(e.status))
+  const cancelled = entries.filter((e) => gone.includes(e.status))
+  const row = (e: RosterEntry) => {
         const status = ROSTER_STATUS_LABELS[e.status] ?? { label: e.status, variant: 'muted' as const }
         return (
           <li key={e.bookingId} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <div className="font-medium">{e.playerName}{e.junior && <span className="text-muted-foreground"> · junior (parent: {e.contactName})</span>}</div>
+              <div className="font-medium">{e.playerName}{e.junior && <span className="text-muted-foreground"> · parent {e.contactName}</span>}</div>
               <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
                 <Badge variant={status.variant}>{status.label}</Badge>
-                {ROSTER_PAYMENT_LABELS[e.paymentStatus] && !(e.sentClaim && !e.owedCents) && <span>{paymentLabel(e.paymentStatus, e.payMethod)}{e.owedCents > 0 ? ` ${formatMoney(e.owedCents)}` : ''}</span>}
+                {e.paymentText && <span>{e.paymentText}</span>}
                 <SentClaimLine claim={e.sentClaim} timeZone={timeZone} />
                 {e.refundSent && <span className="text-xs text-muted-foreground">{e.refundSent.text}</span>}
-                {e.refundDirect && <span className="flex items-center gap-2 text-xs font-medium text-amber-700">{PAY_COPY.claimRefundDirect.replace('{amount}', formatMoney(e.refundDirect.amountCents))} ({PAY_METHOD_LABELS[e.refundDirect.method]}){e.actions.refundSent && <RefundSentButton confirm={e.refundDirect.confirm} target={{ bookingId: e.bookingId }} />}</span>}
+                {e.refundDirect && e.actions.refundSent && <RefundSentButton confirm={e.refundDirect.confirm} target={{ bookingId: e.bookingId }} />}
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -48,51 +50,61 @@ export function Roster({ entries, timeZone }: { entries: RosterEntry[]; started?
               {e.actions.decline && <Button size="sm" variant="outline" onClick={() => act(decline.run({ bookingId: e.bookingId }))}>Decline</Button>}
               {e.actions.attendance && <>
                 {e.status !== 'attended' && <Button size="sm" variant="outline" onClick={() => act(attendance.run({ bookingId: e.bookingId, outcome: 'attended' }))}>Attended</Button>}
-                {e.status !== 'no_show' && <Button size="sm" variant="outline" onClick={() => act(attendance.run({ bookingId: e.bookingId, outcome: 'no_show' }))}>No-show</Button>}
+                {e.status !== 'no_show' && <Button size="sm" variant="outline" onClick={() => { if (!e.noShowConfirm || window.confirm(e.noShowConfirm)) void act(attendance.run({ bookingId: e.bookingId, outcome: 'no_show' })) }}>No-show</Button>}
               </>}
-              {e.actions.markPaid && <Button size="sm" variant="outline" onClick={() => void act(markPaid.run({ bookingId: e.bookingId }))}>{PAY_COPY.markPaidButton}</Button>}
+              {e.actions.admit && e.admitLabel && <Button size="sm" variant="outline" disabled={admit.pending} onClick={() => { if (window.confirm(e.admitConfirm ?? e.admitLabel!)) void act(admit.run({ bookingId: e.bookingId }).then((r) => { if (r) toast.success(r.message); return r })) }}>{e.admitLabel}</Button>}
+              {e.actions.markPaid && e.markPaidConfirm && <MarkPaidButton target={{ bookingId: e.bookingId }} confirm={e.markPaidConfirm} methods={e.markPaidMethods} preferred={e.markPaidMethod} />}
+              {e.paidFix && <FixPaidButton fix={e.paidFix} />}
               {e.actions.notReceived && (
                 <Button size="sm" variant="outline" disabled={notReceived.pending} onClick={() => {
                   if (!window.confirm(PAY_COPY.notReceivedConfirm.replace('{player}', e.playerName))) return
                   void act(notReceived.run({ bookingId: e.bookingId }).then((r) => { if (r) toast.success(PAY_COPY.notReceivedDone.replace('{player}', e.playerName)); return r }))
                 }}>{PAY_COPY.notReceivedButton}</Button>
               )}
-              {e.owedCents > 0 && !e.sentClaim && (
+              {e.owedCents > 0 && !e.sentClaim && (e.actions.remind || e.remindedText) && (
                 <Button size="sm" variant="outline" disabled={!e.actions.remind || remind.pending} onClick={() => act(remind.run({ bookingId: e.bookingId }))}>
-                  {e.actions.remind ? 'Send reminder' : 'Reminded today'}
+                  {e.actions.remind ? PAYMENT_REMINDER_COPY.sendReminder : e.remindedText ?? PAYMENT_REMINDER_COPY.remindedToday}
                 </Button>
               )}
-              {e.actions.waive && <Button size="sm" variant="ghost" onClick={() => act(waive.run({ bookingId: e.bookingId }))}>Waive</Button>}
+              {e.actions.waive && <Button size="sm" variant="ghost" onClick={() => act(waive.run({ bookingId: e.bookingId }))}>Don’t charge</Button>}
               {e.actions.remove && (
                 <Button size="sm" variant="ghost" onClick={() => {
-                  if (window.confirm(`Remove ${e.playerName}? They’ll be notified and refunded in full.`)) void act(cancel.run({ bookingId: e.bookingId }))
+                  if (window.confirm(e.removeConfirm ?? `Remove ${e.playerName}?`)) void act(cancel.run({ bookingId: e.bookingId }).then((r) => { if (r) toast.success(r.message); return r }))
                 }}>Remove</Button>
               )}
             </div>
           </li>
         )
-      })}
-    </ul>
+  }
+  return (
+    <>
+      {active.length > 0 && <ul className="mb-4 divide-y rounded-xl border">{active.map(row)}</ul>}
+      {cancelled.length > 0 && (
+        <>
+          <h3 className="mb-2 text-sm font-semibold text-muted-foreground">{SESSION_COPY.cancelledHeading}</h3>
+          <ul className="mb-4 divide-y rounded-xl border opacity-75">{cancelled.map(row)}</ul>
+        </>
+      )}
+    </>
   )
 }
 
-export function AddStudent({ sessionId, clients }: { sessionId: string; clients: { id: string; name: string }[] }) {
+export function AddStudent({ sessionId, clients, everyWeek }: { sessionId: string; clients: { id: string; name: string }[]; everyWeek: boolean }) {
   const router = useRouter()
   const add = useCommand('bookings.addPlayer')
   const [playerId, setPlayerId] = useState(clients[0]?.id ?? '')
   const [allFuture, setAllFuture] = useState(false)
-  if (!clients.length) return <p className="text-sm text-muted-foreground">Add students in Crew to book them here.</p>
+  if (!clients.length) return <p className="text-sm text-muted-foreground">Add students in Students to book them here.</p>
   return (
     <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={async (e) => {
       e.preventDefault()
-      const result = await add.run({ sessionId, playerId, allFuture })
+      const result = await add.run({ sessionId, playerId, allFuture: everyWeek && allFuture })
       if (!result) return
-      const skipped = result.results.filter((r) => r.status === 'skipped').length
-      window.alert(`Added to ${result.added} session${result.added === 1 ? '' : 's'}.${skipped ? ` ${skipped} skipped (full or not eligible).` : ''}`)
+      toast.success(result.message)
       router.refresh()
     }}>
       <SelectField className="flex-1" label="Add a student" value={playerId} onChange={(e) => setPlayerId(e.target.value)} options={clients.map((c) => ({ value: c.id, label: c.name }))} />
-      <CheckboxField label="Every week" checked={allFuture} onChange={(e) => setAllFuture(e.target.checked)} />
+      {everyWeek && <CheckboxField label="Every week" checked={allFuture} onChange={(e) => setAllFuture(e.target.checked)} />}
       <Button variant="outline" disabled={add.pending}>Add</Button>
     </form>
   )
@@ -103,15 +115,21 @@ export function EditSession(props: {
   courtStatus: string; courtConfirmation: string; courtBookingUrl: string | null; courtBookingNote: string | null
 }) {
   const router = useRouter()
-  const save = useCommand('sessions.update')
+  const preview = useCommand('sessions.updatePreview')
   const [form, setForm] = useState({ date: props.date, time: props.time, duration: props.duration, capacity: props.capacity, note: props.note, courtStatus: props.courtStatus, courtConfirmation: props.courtConfirmation })
   return (
     <form className="space-y-4" onSubmit={async (e) => {
       e.preventDefault()
-      const result = await save.run({
+      const input = {
         sessionId: props.sessionId, date: form.date, startTime: form.time, durationMinutes: form.duration, capacity: form.capacity,
         note: form.note || null, courtStatus: form.courtStatus as 'unknown', courtConfirmation: form.courtConfirmation || null,
-      })
+      }
+      if (form.capacity > props.capacity) {
+        const moving = await preview.run(input)
+        if (!moving) return
+        if (moving.text && !window.confirm(moving.text)) return
+      }
+      const result = await callConfirmingOverlap('sessions.update', input)
       if (!result) return
       if (result.notified) window.alert(`${result.notified} player${result.notified === 1 ? '' : 's'} notified of the new time.`)
       router.refresh()
@@ -123,7 +141,7 @@ export function EditSession(props: {
         <TextField label="Spots" type="number" min={1} max={40} value={form.capacity} onChange={(e) => setForm({ ...form, capacity: Number(e.target.value) })} />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField label="Court" value={form.courtStatus} onChange={(e) => setForm({ ...form, courtStatus: e.target.value })} options={[
+        <SelectField label="Court booking" value={form.courtStatus} onChange={(e) => setForm({ ...form, courtStatus: e.target.value })} options={[
           { value: 'unknown', label: 'Not set' }, { value: 'needs_booking', label: 'Needs booking' }, { value: 'booked', label: 'Booked' }, { value: 'walk_up', label: 'First-come courts' },
         ]} hint={props.courtBookingNote ? `Booking opens: ${props.courtBookingNote}` : undefined} />
         {form.courtStatus === 'booked' && <TextField label="Confirmation #" value={form.courtConfirmation} onChange={(e) => setForm({ ...form, courtConfirmation: e.target.value })} />}
@@ -134,31 +152,30 @@ export function EditSession(props: {
         </a>
       )}
       <TextField label="Note for players" placeholder="Bring water; we’re on court 4 today" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
-      <Button disabled={save.pending}>{save.pending ? 'Saving…' : 'Save'}</Button>
+      <Button disabled={preview.pending}>Save</Button>
     </form>
   )
 }
 
-export function CancelSession({ sessionId, date, canCancel, canRainOut, started }: { sessionId: string; date: string; canCancel: boolean; canRainOut: boolean; started: boolean }) {
+export function CancelSession({ sessionId, date, canCancel, canRainOut, started, noun, cancelConfirm, rainOutConfirm }: { sessionId: string; date: string; canCancel: boolean; canRainOut: boolean; started: boolean; noun: string; cancelConfirm: string | null; rainOutConfirm: string | null }) {
   const router = useRouter()
   const cancelOne = useCommand('sessions.cancel')
   const cancelDay = useCommand('sessions.cancelDay')
-  const [reason, setReason] = useState('Rain')
+  const [reason, setReason] = useState('')
   const dayLabel = started ? SESSION_COPY.cancelRestOfToday : SESSION_COPY.rainOut
   return (
     <div className="space-y-3">
-      <TextField label="Reason (shared with players)" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <TextField label="Reason (shared with players)" placeholder="e.g. Rain" value={reason} onChange={(e) => setReason(e.target.value)} />
       <div className="flex flex-wrap gap-2">
         {canCancel && <Button variant="destructive" disabled={cancelOne.pending} onClick={async () => {
-          if (!window.confirm(`Cancel this session and notify everyone? ${SESSION_COPY.moneyOutcome}`)) return
+          if (!window.confirm(cancelConfirm ?? `Cancel this ${noun}?`)) return
           const result = await cancelOne.run({ sessionId, reason })
-          if (result) { window.alert(`Cancelled. ${result.notified} notified.`); router.refresh() }
-        }}>Cancel this session</Button>}
+          if (result) { toast.success(result.message); router.refresh() }
+        }}>{`Cancel this ${noun}`}</Button>}
         {canRainOut && <Button variant="outline" disabled={cancelDay.pending} onClick={async () => {
-          const what = started ? `Cancel your sessions later on ${date}?` : `Cancel ALL your sessions on ${date}?`
-          if (!window.confirm(`${what} ${SESSION_COPY.moneyOutcome}`)) return
+          if (!window.confirm(rainOutConfirm ?? SESSION_COPY.rainOut)) return
           const result = await cancelDay.run({ date, reason })
-          if (result) { window.alert(`Cancelled ${result.cancelled} sessions. ${result.notified} players notified.`); router.push('/schedule') }
+          if (result) { toast.success(result.message); router.push('/schedule') }
         }}>{dayLabel}</Button>}
       </div>
     </div>

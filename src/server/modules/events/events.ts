@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { TIERS, type LevelSystem, type Tier } from '@/lib/format'
+import { nameList, PAY_METHOD_LABELS, SERIES_MOVE_COPY, TIERS, type LevelSystem, type Tier } from '@/lib/format'
 import { addDays, weekdayOf, zonedToUtc } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
@@ -16,6 +16,7 @@ export type HostRole = 'creator' | 'cohost'
 
 export const REG_SEAT_SQL = `('held','confirmed','offered')`
 export const REG_OPEN_SQL = `('held','confirmed','waitlisted','offered')`
+export const REG_OWED_SQL = `r.status = 'confirmed' AND r.payment_status IN ('due','failed')`
 
 const LEVEL_RANGES: Record<LevelSystem, [number, number]> = { utr: [1, 16.5], ntrp: [1, 7], wtn: [1, 40] }
 export const MAX_EVENT_CAPACITY = 500
@@ -117,12 +118,29 @@ export const eventInput = z.object({
 })
 export type EventInput = z.output<typeof eventInput>
 
-export const eventUpdateInput = z.object({ eventId: z.string(), ...updateShape(detailFields), options: z.array(optionInput).min(1).max(MAX_OPTIONS).optional() })
+const optionUpdateInput = optionInput.extend({
+  capacity: z.number().int().min(1).max(MAX_EVENT_CAPACITY).nullish(),
+  dates: z.array(isoDate).max(MAX_DAYS).nullish().transform((v) => (v === undefined ? undefined : v?.length ? [...new Set(v)].sort() : null)),
+})
+
+export const eventUpdateInput = z.object({ eventId: z.string(), ...updateShape(detailFields), options: z.array(optionUpdateInput).min(1).max(MAX_OPTIONS).optional() })
+
+async function keepCapacities(db: Db, eventId: string, options: z.output<typeof optionUpdateInput>[]): Promise<z.output<typeof optionInput>[]> {
+  const rows = await db.query<{ id: string; capacity: number | null; dates: string[]; allDays: boolean }>(
+    `SELECT o.id, o.capacity, ARRAY(SELECT d.date::text FROM event_days d WHERE d.id = ANY(o.day_ids) ORDER BY d.date) AS dates,
+       NOT EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = o.event_id AND NOT (d.id = ANY(o.day_ids))) AS "allDays"
+     FROM event_options o WHERE o.event_id = $1`, [eventId])
+  const current = new Map(rows.map((o) => [o.id, o]))
+  return options.map((o) => {
+    const was = o.id ? current.get(o.id) : undefined
+    return { ...o, capacity: o.capacity !== undefined ? o.capacity : was?.capacity ?? null, dates: o.dates !== undefined ? o.dates : was && !was.allDays ? was.dates : null }
+  })
+}
 export type EventUpdateInput = z.output<typeof eventUpdateInput>
 
 export function createBlocker(provider: ProviderSettings | null): { reason: 'not_provider' | 'not_coach'; message: string } | null {
   if (!provider) return { reason: 'not_provider', message: 'Set up your coaching profile first.' }
-  if (!provider.offersCoaching) return { reason: 'not_coach', message: 'Only coaches can create camps and matches. Turn on coaching in Settings.' }
+  if (!provider.offersCoaching) return { reason: 'not_coach', message: 'Only coaches can create camps and tournaments. Turn on coaching in Settings.' }
   return null
 }
 export const audienceBlocker = (provider: ProviderSettings, audience: string) =>
@@ -151,16 +169,16 @@ async function validate(db: Db, provider: ProviderSettings, e: Checked): Promise
   if (e.level) checkLevel(e.level)
   for (const o of e.options) {
     if (!e.methods.length && (o.priceCents !== 0 || o.earlyPriceCents)) throw fail.badRequest('Free events have no price.', { reason: 'price_invalid' })
-    if (e.methods.length && o.priceCents < 100) throw fail.badRequest('Set a price of at least $1, or make the event free.', { reason: 'price_invalid' })
+    if (e.methods.length && o.priceCents < 100) throw fail.badRequest('Set a price of at least $1, or make it free.', { reason: 'price_invalid' })
     if ((o.earlyPriceCents === null) !== (o.earlyUntil === null)) throw fail.badRequest('An early-bird price needs an end date (and the other way round).', { reason: 'option_invalid' })
     if (o.earlyPriceCents !== null && (o.earlyPriceCents >= o.priceCents || o.earlyPriceCents < 100)) {
       throw fail.badRequest('The early-bird price must be at least $1 and below the regular price.', { reason: 'option_invalid' })
     }
-    if (o.capacity !== null && o.capacity > e.capacity) throw fail.badRequest('An option can’t hold more people than the event.', { reason: 'option_invalid' })
+    if (o.capacity !== null && o.capacity > e.capacity) throw fail.badRequest('A group can’t hold more people than the whole camp.', { reason: 'option_invalid' })
     if (e.kind === 'camp' && o.division) throw fail.badRequest('Divisions are for matches.', { reason: 'option_invalid' })
     if (e.kind === 'match') {
       const d = o.division
-      if (!d) throw fail.badRequest('Each match option is a division: choose singles or doubles and who it’s for.', { reason: 'division_invalid' })
+      if (!d) throw fail.badRequest('Each division needs singles or doubles and who it’s for.', { reason: 'division_invalid' })
       if (o.capacity === null || o.capacity > MAX_DIVISION_CAPACITY) throw fail.badRequest(`Give each division a player limit of ${MAX_DIVISION_CAPACITY} or fewer.`, { reason: 'division_invalid' })
       if (d.format === 'doubles' && o.capacity % 2) throw fail.badRequest('A doubles division needs an even player limit.', { reason: 'division_invalid' })
       if (d.ageMin !== null && d.ageMax !== null && d.ageMin > d.ageMax) throw fail.badRequest('The division’s minimum age is above its maximum.', { reason: 'age_invalid' })
@@ -197,7 +215,7 @@ async function saveOptions(db: Db, eventId: string, options: z.output<typeof opt
   for (const [position, o] of options.entries()) {
     const dayIds = o.dates ? o.dates.map((date) => {
       const id = byDate.get(date)
-      if (!id) throw fail.badRequest(`${date} isn’t one of the event’s days.`, { reason: 'option_invalid' })
+      if (!id) throw fail.badRequest(`${date} isn’t one of its days.`, { reason: 'option_invalid' })
       return id
     }) : days.map((d) => d.id)
     const d = o.division
@@ -258,11 +276,44 @@ export async function createEvent(db: Db, providerId: string, userId: string, ra
   return id
 }
 
+interface SeatLoad { busiest: number; groups: Map<string, number | null> }
+
+const BUSIEST_SQL = `SELECT COALESCE(max(n), 0)::int AS n FROM (SELECT count(*) AS n FROM event_days d JOIN event_options o ON d.id = ANY(o.day_ids)
+  JOIN event_registrations r ON r.option_id = o.id AND r.status IN ${REG_SEAT_SQL} WHERE d.event_id = $1 AND d.status = 'scheduled' GROUP BY d.id) t`
+
+async function busiestDay(db: Db, eventId: string): Promise<number> {
+  return (await maybeOne<{ n: number }>(db, BUSIEST_SQL, [eventId]))?.n ?? 0
+}
+
+async function seatLoad(db: Db, eventId: string): Promise<SeatLoad> {
+  const rows = await db.query<{ id: string; capacity: number | null }>(`SELECT id, capacity FROM event_options WHERE event_id = $1`, [eventId])
+  return { busiest: await busiestDay(db, eventId), groups: new Map(rows.map((r) => [r.id, r.capacity])) }
+}
+
+async function checkDaily(db: Db, eventId: string, capacity: number, busiestBefore: number | null): Promise<void> {
+  const busiest = await busiestDay(db, eventId)
+  if (busiest <= capacity || (busiestBefore !== null && busiest <= busiestBefore)) return
+  if (busiestBefore === null) throw fail.conflict(`${busiest} people are signed up on the busiest day; capacity can’t go below that.`, { reason: 'capacity_below_taken' })
+  throw fail.conflict(`With those days, ${busiest} people would be there on the busiest day. The daily limit is ${capacity}.`, { reason: 'capacity_below_taken' })
+}
+
+async function checkGroups(db: Db, eventId: string, before: SeatLoad): Promise<void> {
+  const rows = await db.query<{ id: string; label: string; capacity: number | null; taken: number }>(
+    `SELECT o.id, o.label, o.capacity, (SELECT count(*) FROM event_registrations r WHERE r.option_id = o.id AND r.status IN ${REG_SEAT_SQL})::int AS taken
+     FROM event_options o WHERE o.event_id = $1 AND o.capacity IS NOT NULL`, [eventId])
+  for (const o of rows) {
+    const was = before.groups.get(o.id)
+    if (o.taken <= o.capacity! || (was !== undefined && was !== null && o.capacity! >= was)) continue
+    throw fail.conflict(`${o.taken} ${o.taken === 1 ? 'person is' : 'people are'} in ${o.label}; its limit can’t go below that.`, { reason: 'capacity_below_taken' })
+  }
+}
+
 export async function updateEvent(db: Db, event: EventRow, input: EventUpdateInput): Promise<number> {
   const provider = await requireProvider(db, event.creatorProviderId)
   const level = input.level !== undefined ? input.level : event.levelSystem || event.levelTiers
     ? { system: event.levelSystem, min: event.levelMin, max: event.levelMax, tiers: event.levelTiers, requireLinkedRating: event.requireLinkedRating } : null
-  const options = input.options ?? (await db.query<z.output<typeof optionInput>>(
+  const given = input.options ? await keepCapacities(db, event.id, input.options) : null
+  const options = given ?? (await db.query<z.output<typeof optionInput>>(
     `SELECT id, label, price_cents AS "priceCents", early_price_cents AS "earlyPriceCents", early_until AS "earlyUntil", capacity, NULL::text[] AS dates,
        CASE WHEN format IS NULL THEN NULL ELSE jsonb_build_object('format', format, 'gender', gender, 'ageMin', age_min, 'ageMax', age_max,
          'level', CASE WHEN level_system IS NULL AND level_tiers IS NULL THEN NULL ELSE jsonb_build_object('system', level_system, 'min', level_min,
@@ -279,12 +330,9 @@ export async function updateEvent(db: Db, event: EventRow, input: EventUpdateInp
   if (signedUp?.n && Boolean(next.methods.length) !== Boolean(event.methods.length)) {
     throw fail.conflict('An event can’t switch between free and paid once people have signed up.', { reason: 'free_locked' })
   }
-  if (input.capacity !== undefined) {
-    const busiest = await maybeOne<{ n: number }>(db,
-      `SELECT COALESCE(max(n), 0)::int AS n FROM (SELECT count(*) AS n FROM event_days d JOIN event_options o ON d.id = ANY(o.day_ids)
-         JOIN event_registrations r ON r.option_id = o.id AND r.status IN ${REG_SEAT_SQL} WHERE d.event_id = $1 GROUP BY d.id) t`, [event.id])
-    if (busiest && input.capacity < busiest.n) throw fail.conflict(`${busiest.n} people are signed up on the busiest day; capacity can’t go below that.`, { reason: 'capacity_below_taken' })
-  }
+  const before = given ? await seatLoad(db, event.id) : null
+  const lowering = input.capacity !== undefined && event.capacity !== null && input.capacity < event.capacity
+  if (lowering && !given) await checkDaily(db, event.id, next.capacity, null)
   await db.query(
     `UPDATE events SET title = $2, description = $3, audience = $4, court_id = $5, location_name = $6, location_note = $7, pay_methods = $8,
        capacity = $9, age_min = $10, age_max = $11, level_system = $12, level_min = $13, level_max = $14, level_tiers = $15,
@@ -296,30 +344,50 @@ export async function updateEvent(db: Db, event: EventRow, input: EventUpdateInp
       level?.system ?? null, level?.min ?? null, level?.max ?? null, level?.tiers ?? null, level?.requireLinkedRating ?? false,
       input.signupDeadline !== undefined ? input.signupDeadline : event.signupDeadline,
       input.refund?.fullRefundDaysBefore ?? event.refundFullDaysBefore, input.refund?.lateRefundPct ?? event.lateRefundPct, input.listed ?? event.listed])
-  if (input.options) await saveOptions(db, event.id, input.options)
+  if (given && before) {
+    await saveOptions(db, event.id, given)
+    await checkGroups(db, event.id, before)
+    await checkDaily(db, event.id, next.capacity, lowering ? null : before.busiest)
+  }
   const nextCourt = next.courtId
   const nextPlace = next.courtId ? null : input.locationName !== undefined ? input.locationName : event.courtId ? null : event.locationName
   const movedPlace = nextCourt !== event.courtId || (!nextCourt && nextPlace !== (event.courtId ? null : event.locationName))
+  let told = 0
   if (movedPlace && event.status === 'published') {
     const where = nextCourt ? (await maybeOne<{ name: string }>(db, `SELECT name FROM courts WHERE id = $1`, [nextCourt]))?.name : nextPlace
     const people = await db.query<{ id: string; userId: string }>(
-      `SELECT id, booked_by_user_id AS "userId" FROM event_registrations WHERE event_id = $1 AND status IN ${REG_OPEN_SQL}`, [event.id])
+      `SELECT DISTINCT ON (booked_by_user_id) id, booked_by_user_id AS "userId" FROM event_registrations WHERE event_id = $1 AND status IN ${REG_OPEN_SQL} ORDER BY booked_by_user_id, created_at`, [event.id])
     const { registrationPath } = await import('./links')
     const { enqueue } = await import('../notifications/outbox')
     for (const p of people) {
       await enqueue(db, { userId: p.userId, kind: 'event.location_changed', title: `${event.title}: new location`, body: `Now at ${where ?? 'a new place'}.`,
-        link: registrationPath(p.id), dedupeKey: `location:${event.id}:${p.id}:${nextCourt ?? nextPlace}` })
+        link: registrationPath(p.id), dedupeKey: `location:${event.id}:${p.userId}:${nextCourt ?? nextPlace}` })
     }
-    return people.length
+    told += people.length
   }
-  return 0
+  const gone = event.methods.filter((m) => m !== 'card' && !next.methods.includes(m))
+  if (gone.length && event.status === 'published') told += await tellEventMethodsGone(db, event, gone, next.methods)
+  return told
 }
 
-export async function addDay(db: Db, event: EventRow, date: string, startTime: string, endTime: string): Promise<void> {
-  if (endTime <= startTime) throw fail.badRequest('The end time must be after the start time.', { reason: 'schedule_invalid' })
-  if (await maybeOne(db, `SELECT 1 FROM event_days WHERE event_id = $1 AND date = $2`, [event.id, date])) throw fail.conflict('That date is already one of the event’s days.', { reason: 'schedule_invalid' })
-  const dayId = await insertDay(db, event.id, event.timezone, date, startTime, endTime)
-  await db.query(`UPDATE event_options SET day_ids = array_append(day_ids, $2) WHERE event_id = $1 AND NOT ($2 = ANY(day_ids))`, [event.id, dayId])
+async function tellEventMethodsGone(db: Db, event: EventRow, gone: PayMethod[], methods: PayMethod[]): Promise<number> {
+  const rows = await db.query<{ id: string; userId: string; coach: string }>(
+    `SELECT DISTINCT ON (r.booked_by_user_id) r.id, r.booked_by_user_id AS "userId", u.display_name AS coach
+     FROM event_registrations r JOIN providers pr ON pr.id = r.provider_id JOIN users u ON u.id = pr.user_id
+     WHERE r.event_id = $1 AND r.pay_method = ANY($2) AND r.payment_status IN ('due','failed') AND r.sent_at IS NULL AND r.status IN ${REG_OPEN_SQL}
+     ORDER BY r.booked_by_user_id, r.created_at`, [event.id, gone])
+  const { registrationPath } = await import('./links')
+  const { enqueue } = await import('../notifications/outbox')
+  const how: Record<PayMethod, string> = { card: 'by card', venmo: 'by Venmo', zelle: 'by Zelle', cash: 'in cash' }
+  for (const r of rows) {
+    const coach = r.coach.trim().split(/\s+/)[0] || r.coach
+    await enqueue(db, {
+      userId: r.userId, kind: 'event.location_changed', link: registrationPath(r.id), dedupeKey: `methods:${event.id}:${gone.join(',')}:${r.userId}`,
+      title: SERIES_MOVE_COPY.methodGoneTitle.replace('{title}', event.title),
+      body: (methods.length ? SERIES_MOVE_COPY.methodGoneBody.replace('{how}', nameList(methods.map((m) => how[m]), 'or')) : SERIES_MOVE_COPY.methodGoneNone).replaceAll('{coach}', coach).replace('{methods}', nameList(gone.map((m) => PAY_METHOD_LABELS[m]), 'or')),
+    })
+  }
+  return rows.length
 }
 
 export async function eventSpan(db: Db, eventId: string): Promise<{ startDate: string; endDate: string; firstStartsAt: Date; lastEndsAt: Date; dayCount: number } | null> {

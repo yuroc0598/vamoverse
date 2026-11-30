@@ -49,6 +49,35 @@
       ]
     },
     {
+      "pattern": "/calendar",
+      "screen": "calendar",
+      "target": "native",
+      "query": [
+        "view"
+      ]
+    },
+    {
+      "pattern": "/calendar/week/:start",
+      "screen": "calendarWeek",
+      "target": "native"
+    },
+    {
+      "pattern": "/lessons",
+      "screen": "lessons",
+      "target": "native",
+      "query": [
+        "schedule"
+      ]
+    },
+    {
+      "pattern": "/hitting",
+      "screen": "hitting",
+      "target": "native",
+      "query": [
+        "schedule"
+      ]
+    },
+    {
       "pattern": "/find",
       "screen": "find",
       "target": "native",
@@ -100,7 +129,12 @@
     {
       "pattern": "/offerings/new",
       "screen": "offeringNew",
-      "target": "native"
+      "target": "native",
+      "query": [
+        "kind",
+        "date",
+        "time"
+      ]
     },
     {
       "pattern": "/offerings/:id",
@@ -116,11 +150,17 @@
       ]
     },
     {
+      "pattern": "/crew/:id",
+      "screen": "student",
+      "target": "native"
+    },
+    {
       "pattern": "/events",
       "screen": "hosting",
       "target": "native",
       "query": [
-        "scope"
+        "scope",
+        "kind"
       ]
     },
     {
@@ -128,7 +168,8 @@
       "screen": "eventNew",
       "target": "native",
       "query": [
-        "kind"
+        "kind",
+        "date"
       ]
     },
     {

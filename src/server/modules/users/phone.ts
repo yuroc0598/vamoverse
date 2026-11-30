@@ -7,7 +7,7 @@ import { consume } from '../../ratelimit'
 import { sendSms } from '../notifications/channels'
 import { normalizePhone, type Actor } from './accounts'
 import { attachPendingInvites } from '../events/hosts'
-import { PHONE_NOT_SUPPORTED, toNorthAmericanPhone } from '@/lib/phone'
+import { PHONE_NOT_SUPPORTED, formatPhone, toNorthAmericanPhone } from '@/lib/phone'
 
 const CODE_TTL_MS = 10 * 60_000
 const RESEND_MS = 30_000
@@ -38,7 +38,7 @@ async function assertNotTaken(db: Db, userId: string, phone: string): Promise<vo
   if (owner) throw fail.conflict('That number is already verified on another account. Sign in with it instead.', { reason: 'phone_taken' })
 }
 
-export interface CodeSent { phone: string; expiresAt: Date; resendAt: Date; attemptsLeft: number }
+export interface CodeSent { phone: string; phoneText: string; expiresAt: Date; resendAt: Date; attemptsLeft: number }
 
 export async function sendPhoneCode(db: Db, actor: Actor, rawPhone: string, ip: string | null = null): Promise<CodeSent> {
   const phone = requirePhone(rawPhone)
@@ -66,7 +66,7 @@ export async function sendPhoneCode(db: Db, actor: Actor, rawPhone: string, ip: 
     [actor.userId, phone, hash(actor.userId, phone, code), expiresAt, resendAt])
   if (dev) logger.info('auth.phone_code_dev', { code })
   await sendSms(phone, `Your Vamoverse code is ${code}. It expires in 10 minutes.`)
-  return { phone, expiresAt, resendAt, attemptsLeft: MAX_ATTEMPTS }
+  return { phone, phoneText: formatPhone(phone)!, expiresAt, resendAt, attemptsLeft: MAX_ATTEMPTS }
 }
 
 export async function claimUnverifiedPhone(db: Db, userId: string, phone: string): Promise<void> {
@@ -75,7 +75,7 @@ export async function claimUnverifiedPhone(db: Db, userId: string, phone: string
      WHERE phone = $1 AND id <> $2 AND phone_verified_at IS NULL`, [phone, userId])
 }
 
-export async function verifyPhone(db: Db, actor: Actor, rawPhone: string, code: string): Promise<{ phone: string; phoneVerified: true; phoneVerifiedAt: Date }> {
+export async function verifyPhone(db: Db, actor: Actor, rawPhone: string, code: string): Promise<{ phone: string; phoneText: string; phoneVerified: true; phoneVerifiedAt: Date }> {
   const phone = requirePhone(rawPhone)
   const [claimed] = await db.query<{ codeHash: string; attempts: number }>(
     `UPDATE phone_verifications SET attempts = attempts + 1
@@ -101,7 +101,7 @@ export async function verifyPhone(db: Db, actor: Actor, rawPhone: string, code: 
     const [done] = await t.query<{ at: Date }>(
       `UPDATE users SET phone = $2, phone_verified_at = now(), updated_at = now() WHERE id = $1 RETURNING phone_verified_at AS at`, [actor.userId, phone])
     await attachPendingInvites(t, actor.userId)
-    return { phone, phoneVerified: true as const, phoneVerifiedAt: done.at }
+    return { phone, phoneText: formatPhone(phone)!, phoneVerified: true as const, phoneVerifiedAt: done.at }
   })
 }
 

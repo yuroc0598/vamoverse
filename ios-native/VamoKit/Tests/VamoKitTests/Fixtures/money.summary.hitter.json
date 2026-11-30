@@ -4,11 +4,19 @@
     "refundedCents": 0,
     "feesCents": 0,
     "processingFeesCents": 0,
+    "paidOutsideCents": 0,
+    "rows": [],
     "owedCents": 0,
     "owed": [],
     "recent": [],
     "owedEvents": [],
     "toRefund": [],
-    "refundedDirectCents": 0
+    "notPaidPlayers": 0,
+    "notPaidTodo": null,
+    "notPaidTitle": "Not paid yet · $0",
+    "claims": null,
+    "claimChecks": null,
+    "feeLabel": "Vamoverse fee (2% of card payments)",
+    "comingUp": null
   }
 }

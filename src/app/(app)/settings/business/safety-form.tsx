@@ -10,7 +10,7 @@ export function SafetyForm({ status }: { status: 'none' | 'pending' | 'verified'
   const submit = useCommand('safety.submit', { success: 'Submitted for review' })
   const [method, setMethod] = useState<'usta_safe_play' | 'background_check'>('usta_safe_play')
   const [reference, setReference] = useState('')
-  if (status === 'verified') return <p className="text-sm text-green-800">Approved. You can offer sessions for juniors.</p>
+  if (status === 'verified') return <p className="text-sm text-green-800">Approved. You can offer lessons for juniors.</p>
   if (status === 'pending') return <p className="text-sm">Submitted. We’ll notify you once it’s reviewed, usually within a business day.</p>
   return (
     <form className="space-y-3" onSubmit={async (e) => {

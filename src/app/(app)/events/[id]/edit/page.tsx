@@ -22,7 +22,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
         ageMin: event.ageMin, ageMax: event.ageMax, level: event.level, signupDeadline: event.signupDeadline ? new Date(event.signupDeadline).toISOString() : null,
         refund: event.refund, listed: event.listed, days: days.map((d) => d.date),
         options: options.map((o) => ({ id: o.id, label: o.label, priceCents: o.priceCents, earlyPriceCents: o.earlyPriceCents, earlyUntil: o.earlyUntil, dates: o.dayIds.map((d) => dateOf.get(d)!).sort(),
-          capacity: o.capacity === event.capacity && !o.division ? null : o.capacity, division: o.division })),
+          capacity: o.groupCapacity, division: o.division })),
       }} />
     </div>
   )

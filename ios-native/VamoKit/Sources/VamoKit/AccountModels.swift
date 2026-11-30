@@ -2,17 +2,19 @@ import Foundation
 
 public struct PhoneCodeSent: Codable, Sendable, Equatable {
     public let phone: String
+    public let phoneText: String?
     public let expiresAt: Date
     public let resendAt: Date
     public let attemptsLeft: Int
 
-    public init(phone: String, expiresAt: Date, resendAt: Date, attemptsLeft: Int) {
-        self.phone = phone; self.expiresAt = expiresAt; self.resendAt = resendAt; self.attemptsLeft = attemptsLeft
+    public init(phone: String, phoneText: String? = nil, expiresAt: Date, resendAt: Date, attemptsLeft: Int) {
+        self.phone = phone; self.phoneText = phoneText; self.expiresAt = expiresAt; self.resendAt = resendAt; self.attemptsLeft = attemptsLeft
     }
 }
 
 public struct PhoneVerified: Codable, Sendable, Equatable {
     public let phone: String
+    public let phoneText: String?
     public let phoneVerified: Bool
     public let phoneVerifiedAt: Date
 }

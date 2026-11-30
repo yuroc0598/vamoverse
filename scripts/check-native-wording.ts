@@ -4,6 +4,7 @@ import { join, relative, resolve } from 'node:path'
 const ROOT = resolve(__dirname, '..')
 
 const EXPECTED = new Set([
+  "Saved as a draft; publish it when it’s ready.",
   "Search students",
   "Back to the event",
   "Payment received. Confirming… refresh in a moment.",
@@ -27,6 +28,17 @@ const EXPECTED = new Set([
   "Verify your mobile · Vamoverse",
   "Promise",
   "Vamoverse home",
+  "Later weeks ↓",
+  "{`Co-hosts help run sign-ups and the ${EVENT_NOUNS[e.kind]} days; money and changes stay with the organizer.`}",
+  "Tournaments",
+  "Coming up",
+  "Group lesson",
+  "Hitting session",
+  "Private lesson",
+  "Semi-private lesson",
+  "Switch any time. On both plans, players pay the card fee.",
+  "You’re one of their students",
+  "See the draw",
 ])
 
 function files(dir: string, keep: (path: string) => boolean): string[] {

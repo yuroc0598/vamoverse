@@ -44,7 +44,14 @@ struct EventSignUpSheet: View {
                 Section("Who’s attending?") {
                     Picker("Who’s attending?", selection: $playerId) {
                         Text("Choose…").tag("")
-                        ForEach(family) { m in Text(m.junior ? m.displayName : "\(m.displayName) (me)").tag(m.playerId) }
+                        ForEach(family.filter { $0.attend != "hidden" }) { m in
+                            let name = m.junior ? m.displayName : "\(m.displayName) (me)"
+                            if m.attend == "signed_up" {
+                                Text("\(name) · \(m.attendText ?? "Already signed up")").foregroundStyle(.secondary).tag(m.playerId).selectionDisabled(true)
+                            } else {
+                                Text(name).tag(m.playerId)
+                            }
+                        }
                     }
                     .accessibilityIdentifier("signup.player")
                     HStack {
@@ -58,14 +65,14 @@ struct EventSignUpSheet: View {
                     }
                 }
                 if let member {
-                    Section("Option") {
+                    Section(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(page.event.kind))) {
                         ForEach(page.options) { option in
                             let e = member.options.first { $0.optionId == option.id }
                             Button { if e?.eligible == true || e?.waitlist == true { optionId = option.id } } label: {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(option.label).foregroundStyle(.primary)
-                                        Text(option.priceText + " · " + EventText.seats(option)).font(.caption).foregroundStyle(.secondary)
+                                        Text(option.publicLine ?? option.line ?? option.label).foregroundStyle(.primary)
+                                        if option.publicLine == nil && option.line == nil { Text(option.priceText + " · " + EventText.seats(option)).font(.caption).foregroundStyle(.secondary) }
                                         if let e, !e.eligible, let message = e.message { Text(message).font(.caption).foregroundStyle(.orange) }
                                     }
                                     Spacer()
@@ -77,7 +84,7 @@ struct EventSignUpSheet: View {
                         }
                     }
                     if let e = eligibility, e.waitlist {
-                        Text("This option is full: you’ll join the waitlist and we’ll tell you when a spot opens.").font(.subheadline).foregroundStyle(.orange)
+                        Text("This \(Labels.shared.eventOptionNoun(page.event.kind)) is full: you’ll join the waitlist and we’ll tell you when a spot opens.").font(.subheadline).foregroundStyle(.orange)
                     }
                     if isDoubles {
                         Section {
@@ -87,7 +94,7 @@ struct EventSignUpSheet: View {
                                 if !partnerCode.isEmpty { Text("Play with the partner who invited me").tag("code") }
                             }
                             .pickerStyle(.inline).labelsHidden()
-                            if partnerMode == "code" { FormField("Partner code", text: $partnerCode).textInputAutocapitalization(.never) }
+                            if partnerMode == "code" { FormField("Partner code", text: $partnerCode, capitalization: .none, autocorrect: false) }
                         } header: {
                             Text("Doubles partner")
                         } footer: {
@@ -114,13 +121,13 @@ struct EventSignUpSheet: View {
                     } header: {
                         Text("Photo consent: may the organizers photograph this player?")
                     } footer: {
-                        Text("Organizers may take photos at the event. If you say no, they’re told and \(member.junior ? member.displayName : "you") won’t be photographed.")
+                        Text("Organizers may take photos at the \(Labels.shared.eventNoun(page.event.kind)). If you say no, they’re told and \(member.junior ? member.displayName : "you") won’t be photographed.")
                     }
                     if let waiver = page.waiver {
                         Section("Waiver (version \(waiver.version))") {
                             ScrollView { Text(waiver.body).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 220)
                             Toggle("I agree to the waiver", isOn: $agree).accessibilityIdentifier("signup.agree")
-                            FormField("Type your full name to sign", text: $signature).textContentType(.name)
+                            FormField("Type your full name to sign", text: $signature, contentType: .name, capitalization: .words)
                         }
                     }
                 }
@@ -142,7 +149,8 @@ struct EventSignUpSheet: View {
                 }
             }
             .onAppear {
-                if playerId.isEmpty, family.count == 1 { playerId = family[0].playerId }
+                let pickable = family.filter { $0.attend == nil || $0.attend == "pick" }
+                if playerId.isEmpty, pickable.count == 1 { playerId = pickable[0].playerId }
                 if signature.isEmpty { signature = session.account?.displayName ?? "" }
             }
             .onChange(of: playerId) { _, _ in
@@ -202,6 +210,11 @@ struct RegistrationScreen: View {
     @State private var checkout: HostedPage?
     @State private var confirmCancel = false
     @State private var busy = false
+    @State private var another: EventPublic?
+    @State private var anotherResult: Registered?
+    @State private var anotherCheckout: HostedPage?
+    @State private var anotherLink: AppLink?
+    @Environment(Navigator.self) private var navigator
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.eventsRegistration, RegistrationInput(registrationId: registrationId, token: token)) },
@@ -209,6 +222,14 @@ struct RegistrationScreen: View {
             List {
                 if let notice = d.notice {
                     Text(notice).font(.subheadline).listRowBackground(Color.green.opacity(0.12)).accessibilityIdentifier("registration.notice")
+                }
+                if let claim = d.claimState {
+                    Section {
+                        Text(claim.text).font(.subheadline).accessibilityIdentifier("registration.claimState")
+                        if let label = claim.messageLabel {
+                            Button(label) { Task { await messageCoach(claim.providerId) } }
+                        }
+                    }
                 }
                 Section {
                     Text(d.headline.title).font(.title3.bold()).accessibilityIdentifier("registration.headline")
@@ -218,7 +239,7 @@ struct RegistrationScreen: View {
                         }
                         .accessibilityIdentifier("registration.movedTo")
                     }
-                    Text("\(d.registration.playerName) · \(d.registration.optionLabel)").font(.subheadline)
+                    Text("\(d.registration.playerName) · \(d.groupLine ?? d.registration.optionLabel)").font(.subheadline)
                     if d.registration.paymentStatus == "paid_external" {
                         Text(Labels.shared.paymentLabel(d.registration.paymentStatus, method: d.registration.payMethod)).font(.subheadline).foregroundStyle(.secondary)
                             .accessibilityIdentifier("registration.payment")
@@ -232,25 +253,26 @@ struct RegistrationScreen: View {
                     if !d.photoConsent { StatusBadge(text: Labels.shared.photoNo, variant: "warning") }
                 }
                 Section {
-                    if d.access == "owner" && ["held", "offered"].contains(d.registration.status) {
-                        Button(d.registration.status == "offered" ? "Claim the spot and pay" : "Pay to confirm") { Task { await pay(.eventsCheckout) } }
+                    if d.registration.paymentStatus == "charging" {
+                        Text("Charging your card…").font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("registration.charging")
+                    } else if d.access == "owner" && ["held", "offered"].contains(d.registration.status) {
+                        Button(d.registration.status == "offered" ? "Take the spot and pay" : "Pay to confirm") { Task { await pay(.eventsCheckout) } }
                             .buttonStyle(.borderedProminent).accessibilityIdentifier("registration.pay")
                     }
-                    if let how = d.howToPay, d.access == "owner" {
+                    if d.registration.paymentStatus == "charging" {
+                    } else if let how = d.howToPay, d.access == "owner" {
                         if how.method == nil, let quote = d.payByCard {
                             PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance) } }
                         }
-                        HowToPayCard(how: how) { await markSent($0, reload) }
+                        HowToPayCard(how: how, othersBehindDisclosure: true,
+                                     anotherWay: how.method != nil ? d.payByCard.map { quote in AnyView(PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance) } }) } : nil) { await markSent($0, reload) }
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
-                        if how.method != nil, let quote = d.payByCard {
-                            PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance) } }
-                        }
                     } else if d.balanceDueCents > 0 {
                         if let quote = d.payByCard {
                             PayByCardButton(quote: quote, id: "registration.payBalance") { Task { await pay(.eventsPayBalance) } }
                         } else {
-                            Text("\(VamoFormat.money(d.balanceDueCents)) is still owed. Please pay the organizer directly.").font(.subheadline).foregroundStyle(.secondary)
+                            Text("\(VamoFormat.money(d.balanceDueCents)) left to pay. Please pay by cash, Venmo or Zelle.").font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
                     if let paid = VamoFormat.paidLine(paidCents: d.paidCents, refundedCents: d.refundedCents) {
@@ -263,7 +285,9 @@ struct RegistrationScreen: View {
                         Text(Labels.shared.draw("partnerLinkHint")).font(.caption).foregroundStyle(.secondary)
                     }
                     if d.access == "owner" {
-                        NavigationLink(value: AppLink.event(id: d.event.id)) { Text("Sign up another child") }
+                        Button("Sign up another child") { Task { await signUpAnother(eventId: d.event.id) } }
+                            .disabled(busy)
+                            .accessibilityIdentifier("registration.another")
                     }
                 }
                 Section("Days") {
@@ -289,8 +313,40 @@ struct RegistrationScreen: View {
             .disabled(busy)
             .refreshable { await reload() }
             .checkoutSession($checkout) { _ in Task { await reload() } }
+            .sheet(item: $another, onDismiss: {
+                guard let result = anotherResult else { return }
+                anotherResult = nil
+                let link = AppLink.parse(result.manageUrl)
+                if let url = result.checkoutUrl {
+                    anotherLink = link
+                    anotherCheckout = HostedPage(url: url)
+                } else {
+                    navigator.replaceTop(with: link, isProvider: session.account?.isProvider ?? false)
+                }
+            }) { page in
+                EventSignUpSheet(page: page) { result in
+                    anotherResult = result
+                    another = nil
+                }
+            }
+            .checkoutSession($anotherCheckout) { _ in
+                if let link = anotherLink { navigator.replaceTop(with: link, isProvider: session.account?.isProvider ?? false) }
+                anotherLink = nil
+            }
         }
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func messageCoach(_ providerId: String) async {
+        if let started = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(providerId: providerId)) }) {
+            navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
+        }
+    }
+
+    private func signUpAnother(eventId: String) async {
+        busy = true
+        defer { busy = false }
+        another = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.eventsView, EventIdInput(eventId: eventId)) })
     }
 
     private func pay(_ command: Command<RegistrationInput, CheckoutLink>) async {
@@ -364,6 +420,7 @@ struct EventSignupsScreen: View {
                 }
             }
             .refreshable { await reload() }
+            .navigationTitle("Sign-ups")
             .toolbar {
                 if data.detail.permissions.canExport {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -372,7 +429,7 @@ struct EventSignupsScreen: View {
                 }
             }
             .sheet(item: $moving) { row in MoveSheet(row: row) { moving = nil; Task { await reload() } } }
-            .confirmationDialog(removing.map { "Remove \($0.playerName)?" } ?? "", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, titleVisibility: .visible) {
+            .confirmationDialog(removing.map { "Remove \($0.playerName)?" + ($0.freedText.map { " " + $0 } ?? "") } ?? "", isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, titleVisibility: .visible) {
                 if let row = removing {
                     if let options = row.refundOptions {
                         Button(options.full, role: .destructive) { Task { await remove(row, "full", reload) } }
@@ -385,7 +442,7 @@ struct EventSignupsScreen: View {
             }
         }
         .sheet(item: $csv) { ActivitySheet(items: [$0.url]).ignoresSafeArea() }
-        .navigationTitle("Sign-ups")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func pair(_ row: RegistrationRow, _ other: RegistrationRow, _ reload: @escaping @MainActor () async -> Void) async {
@@ -402,7 +459,7 @@ struct EventSignupsScreen: View {
 
     private func remove(_ row: RegistrationRow, _ refund: String, _ reload: @escaping @MainActor () async -> Void) async {
         if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsRemoveRegistration, RemoveRegistrationInput(registrationId: row.registrationId, refund: refund)) }) {
-            toasts.success("Removed" + ((result.refundedCents ?? 0) > 0 ? " and refunded \(VamoFormat.money(result.refundedCents ?? 0))" : ""))
+            toasts.success(result.message ?? ("Removed" + ((result.refundedCents ?? 0) > 0 ? " and refunded \(VamoFormat.money(result.refundedCents ?? 0))" : "")))
             await reload()
         }
     }
@@ -424,14 +481,14 @@ private struct SignupRow: View {
                 Text(row.playerName).fontWeight(.medium)
                 if row.noPhotos { StatusBadge(text: Labels.shared.photoNo, variant: "warning").accessibilityIdentifier("signup.noPhotos") }
             }
-            Text([row.junior ? "junior · parent \(row.bookerName)" : nil, row.age.map { "age \($0)" },
+            Text([row.whoText == nil && row.junior ? "parent \(row.bookerName)" : nil, row.age.map { "age \($0)" },
                   VamoFormat.levelSummary(ratings: row.ratings, tier: row.tier)].compactMap { $0 }.joined(separator: " · "))
                 .font(.caption).foregroundStyle(.secondary)
             if row.paymentStatus == "paid_external" {
                 Text(Labels.shared.paymentLabel(row.paymentStatus, method: row.payMethod)).font(.caption).foregroundStyle(.green).accessibilityIdentifier("signup.payment")
             }
-            Text("\(row.optionLabel) · \(row.status)" + (row.owedCents > 0 ? " · owes \(VamoFormat.money(row.owedCents))" : "")
-                 + (row.waiver.map { " · waiver v\($0.version)" } ?? "")
+            Text("\(row.optionLabel) · \(row.statusLabel ?? row.status)" + (row.paymentText.map { " · \($0)" } ?? (row.owedCents > 0 ? " · \(VamoFormat.notPaid(row.owedCents))" : ""))
+                 + (row.waiver != nil ? " · \(Labels.shared.event("waiverSigned"))" : "")
                  + (row.partnerName.map { " · with \($0)" } ?? (row.lookingForPartner == true ? " · looking for a partner" : "")))
                 .font(.caption)
             SentClaimLine(claim: row.sentClaim, timeZone: timeZone, id: "signup.sentClaim")
@@ -439,45 +496,69 @@ private struct SignupRow: View {
                 Text(VamoFormat.refundDirect(refund)).font(.caption.weight(.medium)).foregroundStyle(.orange).accessibilityIdentifier("signup.refundDirect")
             }
             RefundSentLine(sent: row.refundSent, id: "signup")
-            HStack(spacing: 8) {
-                if row.actions.message { Button("Message family") { Task { await message() } } }
-                if row.actions.move { Button("Move…", action: move) }
-                if row.actions.markPaid {
-                    Button("Mark paid") { Task { await act("Marked paid") { () async throws(APIError) in _ = try await session.api.run(.eventsMarkPaid, RegistrationIdInput(registrationId: row.registrationId)) } } }
-                }
-                if row.actions.refundSent, let refund = row.refundDirect {
-                    RefundSentButton(confirm: refund.confirm ?? VamoFormat.refundDirect(refund)) {
-                        let done = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsRefundSent, RegistrationIdInput(registrationId: row.registrationId)) }) != nil
-                        if done { toasts.success(Labels.shared.pay("refundSentButton")); await reload() }
-                        return done
-                    }
-                }
-                if row.actions.notReceived {
-                    NotReceivedButton(player: row.playerName) {
-                        let done = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsNotReceived, RegistrationIdInput(registrationId: row.registrationId)) }) != nil
-                        if done { await reload() }
-                        return done
-                    }
-                }
-                if row.owedCents > 0 && row.sentClaim == nil {
-                    Button(Labels.shared.paymentReminderCopy(row.actions.remind ? "sendReminder" : "remindedToday")) {
-                        Task { await act("Reminder sent") { () async throws(APIError) in _ = try await session.api.run(.moneyRemind, RemindInput(registrationId: row.registrationId)) } }
-                    }
-                    .disabled(!row.actions.remind)
-                }
-                if row.actions.waive { Button("Waive") { Task { await act("Waived") { () async throws(APIError) in _ = try await session.api.run(.eventsWaive, RegistrationIdInput(registrationId: row.registrationId)) } } } }
-                if row.actions.withdraw { Button("Withdraw") { Task { await act("Withdrawn") { () async throws(APIError) in _ = try await session.api.run(.eventsWithdraw, RegistrationIdInput(registrationId: row.registrationId)) } } } }
-                if row.actions.unpair == true {
-                    Button("Unpair") { Task { await act("Unpaired") { () async throws(APIError) in _ = try await session.api.run(.eventsUnpair, RegistrationIdInput(registrationId: row.registrationId)) } } }
-                }
-                if row.actions.remove { Button("Remove", role: .destructive, action: remove) }
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            RowActionBar(actions: rowActions)
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("signup.\(row.playerName)")
+    }
+
+    private var rowActions: [RowAction] {
+        let id = row.registrationId
+        let api = session.api
+        var list: [RowAction] = []
+        if row.actions.refundSent, let refund = row.refundDirect {
+            list.append(RowAction(id: "refundSent", label: Labels.shared.pay("refundSentButton"),
+                                  confirm: .init(title: refund.confirm ?? VamoFormat.refundDirect(refund), yes: Labels.shared.pay("refundSentYes"))) {
+                await act(Labels.shared.pay("refundSentButton")) { () async throws(APIError) in _ = try await api.run(.eventsRefundSent, RegistrationIdInput(registrationId: id)) }
+            })
+        }
+        if row.actions.notReceived {
+            list.append(RowAction(id: "notReceived", label: Labels.shared.pay("notReceivedButton"),
+                                  confirm: .init(title: Labels.shared.pay("notReceivedConfirm", ["player": row.playerName]), yes: Labels.shared.pay("notReceivedButton"))) {
+                await act(Labels.shared.pay("notReceivedDone", ["player": row.playerName])) { () async throws(APIError) in _ = try await api.run(.eventsNotReceived, RegistrationIdInput(registrationId: id)) }
+            })
+        }
+        if row.actions.markPaid {
+            list.append(.markPaid(row.markPaidConfirm ?? "Mark \(row.playerName) paid?", methods: row.markPaidMethods, preferred: row.markPaidMethod) { method in
+                if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.eventsMarkPaid, MarkPaidInput(registrationId: id, method: method)) }) {
+                    toasts.markedPaid(result, session: session) { () async throws(APIError) in try await api.run(.eventsUnmarkPaid, RegistrationIdInput(registrationId: id)) }
+                }
+                await reload()
+            })
+        }
+        if row.actions.admit == true, let label = row.admitLabel {
+            list.append(RowAction(id: "admit", label: label, confirm: row.admitConfirm.map { .init(title: $0, yes: label) }) {
+                if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.eventsAdmit, RegistrationIdInput(registrationId: id)) }) { toasts.success(result.message) }
+                await reload()
+            })
+        }
+        if row.owedCents > 0 && row.sentClaim == nil && (row.actions.remind || row.remindedText != nil) {
+            list.append(RowAction(id: "signup.remind", label: row.actions.remind ? Labels.shared.paymentReminderCopy("sendReminder") : row.remindedText ?? "",
+                                  disabled: !row.actions.remind) {
+                await act("Reminder sent") { () async throws(APIError) in _ = try await api.run(.moneyRemind, RemindInput(registrationId: id)) }
+            })
+        }
+        if row.actions.message { list.append(RowAction(id: "Message family", label: "Message family") { await message() }) }
+        if row.actions.move { list.append(RowAction(id: "Move…", label: "Move…") { move() }) }
+        if row.actions.waive {
+            list.append(RowAction(id: "Don’t charge", label: "Don’t charge") {
+                await act("No charge") { () async throws(APIError) in _ = try await api.run(.eventsWaive, RegistrationIdInput(registrationId: id)) }
+            })
+        }
+        if row.actions.unpair == true {
+            list.append(RowAction(id: "Unpair", label: "Unpair") {
+                await act("Unpaired") { () async throws(APIError) in _ = try await api.run(.eventsUnpair, RegistrationIdInput(registrationId: id)) }
+            })
+        }
+        if row.actions.withdraw {
+            list.append(RowAction(id: "Remove", label: "Remove", role: .destructive) {
+                await act("Removed") { () async throws(APIError) in _ = try await api.run(.eventsWithdraw, RegistrationIdInput(registrationId: id)) }
+            })
+        }
+        if row.actions.remove { list.append(RowAction(id: "Remove", label: "Remove", role: .destructive) { remove() }) }
+        if let fix = row.paidFix { list += paidFixActions(fix, session: session, toasts: toasts, reload: reload) }
+        return list
     }
 
     private func act(_ success: String, _ action: @MainActor () async throws(APIError) -> Void) async {
@@ -509,7 +590,7 @@ private struct MoveSheet: View {
                     Button { choosing = target } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(target.label).foregroundStyle(target.allowed ? .primary : .secondary)
-                            Text("\(VamoFormat.money(target.priceCents)) · \(target.seatsLeft) spots left").font(.caption).foregroundStyle(.secondary)
+                            Text("\(VamoFormat.money(target.priceCents)) · \(target.seatsText ?? "")").font(.caption).foregroundStyle(.secondary)
                             if let message = target.message { Text(message).font(.caption).foregroundStyle(.orange) }
                         }
                     }
@@ -544,7 +625,7 @@ private struct MoveSheet: View {
             if let result = await perform(session, toasts, { () async throws(APIError) in
                 try await session.api.run(.eventsMoveRegistration, MoveRegistrationInput(registrationId: row.registrationId, toOptionId: target.optionId, refund: refund))
             }) {
-                toasts.success(result.summary)
+                toasts.success(result.message ?? result.summary)
                 done()
             }
         }

@@ -1,12 +1,12 @@
 import Link from 'next/link'
 import { MapPin } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { KIND_LABELS, levelLabel, priceLabel, seatsLabel } from '@/lib/format'
+import { KIND_LABELS, levelLabel, priceLabel, seatsLabel, SERIES_GAP_COPY } from '@/lib/format'
 import { formatDayHeading, formatSessionRange } from '@/lib/time'
 import type { SessionView } from '@/server/modules/schedule/sessions'
 
-export function SessionRow({ session, href, showPrice = true, aside }: {
-  session: SessionView; href: string; showPrice?: boolean; aside?: React.ReactNode
+export function SessionRow({ session, href, showPrice = true, aside, priceText = null }: {
+  session: SessionView; href: string; showPrice?: boolean; aside?: React.ReactNode; priceText?: string | null
 }) {
   const level = levelLabel(session.levelSystem, session.levelMin, session.levelMax)
   const cancelled = session.status === 'cancelled'
@@ -16,16 +16,16 @@ export function SessionRow({ session, href, showPrice = true, aside }: {
         <div className="text-sm text-muted-foreground">{formatSessionRange(session.startsAt, session.endsAt, session.timezone)}</div>
         <div className={`font-semibold ${cancelled ? 'line-through' : ''}`}>{session.title}</div>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span>{KIND_LABELS[session.kind]}</span>
+          {KIND_LABELS[session.kind] !== session.title && <span>{KIND_LABELS[session.kind]}</span>}
           {level && <span>{level}</span>}
           {session.locationName && <span className="flex items-center gap-1"><MapPin className="h-3 w-3" aria-hidden />{session.locationName}</span>}
-          {showPrice && <span>{priceLabel(session.priceCents, session.methods)}</span>}
+          {showPrice && <span>{priceText ?? priceLabel(session.priceCents, session.methods)}</span>}
         </div>
       </div>
       <div className="shrink-0 text-right">
         {cancelled ? <Badge variant="error">Cancelled</Badge> : aside ?? (
           <Badge variant={session.seatsTaken >= session.capacity ? 'muted' : 'success'}>
-            {seatsLabel(session.seatsTaken, session.capacity, session.waitlistCount)}
+            {session.offeringStatus !== 'active' && session.status === 'scheduled' ? SERIES_GAP_COPY.stoppedSeats : seatsLabel(session.seatsTaken, session.capacity, session.waitlistCount)}
           </Badge>
         )}
       </div>

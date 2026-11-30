@@ -22,12 +22,12 @@ export function PublishButton({ eventId }: { eventId: string }) {
   return <Button disabled={publish.pending} onClick={async () => { if (await publish.run({ eventId })) router.refresh() }}>Publish</Button>
 }
 
-export function DeleteEventButton({ eventId }: { eventId: string }) {
+export function DeleteEventButton({ eventId, noun }: { eventId: string; noun: string }) {
   const router = useRouter()
   const remove = useCommand('events.delete', { success: 'Deleted' })
   return (
     <Button variant="ghost" disabled={remove.pending} onClick={async () => {
-      if (window.confirm('Delete this event?') && (await remove.run({ eventId }))) router.push('/events')
+      if (window.confirm(`Delete this ${noun}?`) && (await remove.run({ eventId }))) router.push('/events')
     }}>Delete</Button>
   )
 }

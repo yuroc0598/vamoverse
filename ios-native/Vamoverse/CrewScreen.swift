@@ -23,10 +23,11 @@ struct CrewScreen: View {
             CrewContent(data: data, search: query, reload: reload)
         }
         .id(query)
+        .contentMargins(.bottom, 96, for: .scrollContent)
         .searchable(text: $search, prompt: "Search by name")
         .onSubmit(of: .search) { query = search }
         .onChange(of: search) { _, text in if text.isEmpty { query = "" } }
-        .navigationTitle("Crew")
+        .navigationTitle("Students")
     }
 }
 
@@ -54,7 +55,7 @@ private struct CrewContent: View {
             Section {
                 if data.clients.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(search.isEmpty ? "Your crew is empty" : "No matches").font(.headline)
+                        Text(search.isEmpty ? "No students yet" : "No matches").font(.headline)
                         if search.isEmpty { Text("Invite your students below or share your page link. Anyone who books or joins is added automatically.").foregroundStyle(.secondary) }
                     }
                 }
@@ -76,23 +77,19 @@ private struct CrewContent: View {
                 } header: {
                     Text("Not joined yet (\(data.invites.count))")
                 } footer: {
-                    Text("Tap Text or Email to send the invite from your own phone. They appear in your crew once they join or book.")
+                    Text("Tap Text or Email to send the invite from your own phone. They show up here once they join or book.")
                 }
             }
 
             Section {
-                TextField("Maya Chen, maya@example.com\nSam Lee, (415) 555-0100", text: $pasted, axis: .vertical)
-                    .lineLimit(3...10)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .accessibilityLabel("Students")
-                    .accessibilityIdentifier("crew.import.text")
+                MultilineField(label: "Students", placeholder: "Maya Chen, maya@example.com\nSam Lee, (415) 555-0100", text: $pasted, lines: 3...10,
+                               identifier: "crew.import.text", capitalization: .none, autocorrect: false)
                 if let preview, !pasted.isEmpty {
                     Text("\(preview.rows.count) ready to add\(preview.skipped.isEmpty ? "" : " · \(preview.skipped.count) line(s) need an email or phone")")
                         .font(.caption).foregroundStyle(.secondary)
                         .accessibilityIdentifier("crew.import.preview")
                 }
-                Button(importing ? "Saving…" : saveLabel) { Task { await importText() } }
+                Button(importing ? "Saving…" : saveLabel) { endEditingThen { Task { await importText() } } }
                     .disabled(importing || (preview?.rows.isEmpty ?? true))
                     .accessibilityIdentifier("crew.import.save")
                 Button { pickingContacts = true } label: { Label("Choose from Contacts", systemImage: "person.crop.circle.badge.plus") }
@@ -122,7 +119,7 @@ private struct CrewContent: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(invite.name).fontWeight(.medium)
-                Text([invite.email, invite.phone].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                Text([invite.email, invite.phoneText ?? invite.phone].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             HStack(spacing: 14) {
@@ -181,19 +178,28 @@ private struct ClientRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(client.playerName).fontWeight(.medium) + Text(client.junior ? " · junior · parent \(client.contactName)" : "").foregroundStyle(.secondary)
-                    (Text(client.upcoming > 0 ? "\(client.upcoming) upcoming" : "Nothing booked")
-                     + Text(client.lastSessionAt.map { " · last played \(VamoFormat.date($0, timeZone: timeZone))" } ?? "")
-                     + Text(client.owedCents > 0 ? " · owes \(VamoFormat.money(client.owedCents))" : "").foregroundStyle(.red))
-                        .font(.caption).foregroundStyle(.secondary)
+                NavigationLink(value: AppLink.student(id: client.playerId)) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let who = client.whoText {
+                            Text(who).fontWeight(.medium)
+                        } else {
+                            Text(client.playerName).fontWeight(.medium) + Text(client.junior ? " · parent \(client.contactName)" : "").foregroundStyle(.secondary)
+                        }
+                        (Text(client.upcomingText ?? (client.upcoming > 0 ? "\(client.upcoming) upcoming" : "Nothing booked"))
+                         + Text(client.lastSessionAt.map { " · last played \(VamoFormat.date($0, timeZone: timeZone))" } ?? "")
+                         + Text(client.owedCents > 0 ? " · \(VamoFormat.notPaid(client.owedCents))" : "").foregroundStyle(.red))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("student.\(client.playerName)")
                 Spacer()
                 Button { Task { await message() } } label: { Image(systemName: "message") }.buttonStyle(.borderless).accessibilityLabel("Message \(client.playerName)")
             }
             if editing {
                 HStack {
-                    TextField("Only you can see this", text: $notes).textFieldStyle(.roundedBorder)
+                    KeypadField(label: "Private notes", placeholder: "Only you can see this", text: $notes, alignment: .natural, keyboard: .default)
                     Button("Save") { Task { await save() } }.buttonStyle(.borderless)
                 }
             } else {

@@ -1,17 +1,17 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_ffc02c9d80f7431aa7bcbbcb70f8dd95",
-      "title": "Summer Junior Camp · Dave Kim",
+      "id": "cnv_8999e0dc5b5346f5acfb16b1ae6bfe69",
+      "title": "Junior Camp · Dave Kim",
       "kind": "event_direct"
     },
     "messages": [
       {
-        "id": "msg_b82048a8ace845bf800fbb7aec8e3f2f",
-        "senderUserId": "usr_346eb887d6ed4f748eb5e7822375d8fb",
+        "id": "msg_2b79c0a2af324b39aa71afb681b0fbb7",
+        "senderUserId": "usr_866dffa3c19f45c8b542ba7601094625",
         "senderName": "Sam Okafor",
-        "body": "Hi Dave, Leo can bring his own racquet on Friday for the tournament.",
-        "createdAt": "2026-11-28T06:48:47.444Z",
+        "body": "Leo can bring his own racquet on Friday for the tournament.",
+        "createdAt": "2026-11-30T00:49:43.373Z",
         "mine": true
       }
     ]

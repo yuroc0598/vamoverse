@@ -1,9 +1,12 @@
 import { z } from 'zod'
-import { addDays, zonedParts, zonedToUtc } from '@/lib/time'
+import { addDays, formatDateTime, zonedParts, zonedToUtc } from '@/lib/time'
+import { coachSeatsLabel, ERROR_REASONS, queueText, ROSTER_STATUS_LABELS, SERIES_GAP_COPY, SESSION_STATUS_COPY } from '@/lib/format'
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import { isoDate, optionalText, sessionPrice, wallTime } from '../../schemas'
 import { SEAT_SQL } from '../bookings/status'
+import { inviteText, sessionWho } from './series-status'
+import { cancelConfirmText, rainOutConfirmText } from '../bookings/confirm-texts'
 import type { LevelSystem, OfferingKind, Tier } from '@/lib/format'
 import type { CardTiming, PayMethod } from '@/lib/pay-methods'
 
@@ -34,6 +37,7 @@ export interface SessionView {
   levelMax: number | null
   levelTiers: Tier[] | null
   status: 'scheduled' | 'cancelled' | 'completed'
+  oneTime: boolean
   offeringStatus: 'active' | 'archived'
   started: boolean
   cancelReason: string | null
@@ -48,6 +52,7 @@ export interface SessionView {
   seatsTaken: number
   waitlistCount: number
   requestedCount: number
+  invitedCount: number
   cancelWindowHours: number
   lateCancelFeePct: number
   noShowFeePct: number
@@ -58,14 +63,15 @@ export const SESSION_SELECT = `
     u.display_name AS "providerName", o.kind, o.title, o.description, o.discipline, o.audience, o.visibility,
     s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone, s.capacity, s.price_cents AS "priceCents",
     o.pay_methods AS methods, o.card_timing AS "cardTiming", (pr.charges_enabled AND pr.stripe_account_id IS NOT NULL) AS "takesCards", o.accepts_credits AS "acceptsCredits", o.level_system AS "levelSystem",
-    o.level_min AS "levelMin", o.level_max AS "levelMax", o.level_tiers AS "levelTiers", s.status, o.status AS "offeringStatus", s.starts_at <= now() AS started, s.cancel_reason AS "cancelReason",
+    o.level_min AS "levelMin", o.level_max AS "levelMax", o.level_tiers AS "levelTiers", s.status, (o.repeat_weekdays IS NULL AND o.slots_per_day = 1) AS "oneTime", o.status AS "offeringStatus", s.starts_at <= now() AS started, s.cancel_reason AS "cancelReason",
     s.court_status AS "courtStatus", s.court_confirmation AS "courtConfirmation",
     COALESCE(c.name, o.location_name) AS "locationName", c.address AS "locationAddress",
     concat_ws(' · ', c.notes, o.location_note) AS "locationNote", c.booking_url AS "courtBookingUrl",
-    c.booking_note AS "courtBookingNote", s.note,
+    CASE WHEN o.visibility = 'invite' THEN NULL ELSE c.booking_note END AS "courtBookingNote", s.note,
     (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status IN ${SEAT_SQL})::int AS "seatsTaken",
     (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status = 'waitlisted')::int AS "waitlistCount",
     (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status = 'requested')::int AS "requestedCount",
+    (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status = 'invited')::int AS "invitedCount",
     pr.cancel_window_hours AS "cancelWindowHours", pr.late_cancel_fee_pct AS "lateCancelFeePct", pr.no_show_fee_pct AS "noShowFeePct"
   FROM sessions s
   JOIN offerings o ON o.id = s.offering_id
@@ -94,8 +100,8 @@ export async function requireOwnSession(db: Db, providerId: string, sessionId: s
   return session
 }
 
-interface SessionActions { change: boolean; cancel: boolean; rainOut: boolean }
-export interface ManagedSession extends SessionView { ended: boolean; actions: SessionActions }
+interface SessionActions { change: boolean; cancel: boolean; rainOut: boolean; addStudent: boolean; addEveryWeek: boolean; editSeries: boolean }
+export interface ManagedSession extends SessionView { ended: boolean; seatsText: string; queueText: string | null; whoText: string | null; inviteText: string | null; cancelConfirm: string | null; rainOutConfirm: string | null; actions: SessionActions }
 
 export async function managedSession(db: Db, providerId: string, sessionId: string): Promise<ManagedSession> {
   const session = await requireOwnSession(db, providerId, sessionId)
@@ -109,9 +115,22 @@ export async function managedSession(db: Db, providerId: string, sessionId: stri
       `SELECT 1 FROM sessions WHERE provider_id = $1 AND status = 'scheduled' AND starts_at > now() AND starts_at < $2 LIMIT 1`,
       [providerId, zonedToUtc(addDays(day, 1), '00:00', tz)]))
   }
+  const rainOut = scheduled && (!session.started || laterToday)
+  const tz = (await maybeOne<{ tz: string }>(db, `SELECT timezone AS tz FROM providers WHERE id = $1`, [providerId]))!.tz
+  const dayText = formatDateTime(session.startsAt, tz, { hour: undefined, minute: undefined })
+  const date = zonedParts(new Date(session.startsAt), tz).date
+  const dayIds = rainOut ? (await db.query<{ id: string }>(
+    `SELECT id FROM sessions WHERE provider_id = $1 AND status = 'scheduled' AND starts_at >= $2 AND starts_at < $3 AND starts_at > now() ORDER BY starts_at`,
+    [providerId, zonedToUtc(date, '00:00', tz), zonedToUtc(addDays(date, 1), '00:00', tz)])).map((r) => r.id) : []
+  const stopped = session.offeringStatus !== 'active'
+  const names = stopped && session.seatsTaken ? (await maybeOne<{ names: string }>(db, `SELECT string_agg(player_name, ', ' ORDER BY created_at) AS names FROM bookings WHERE session_id = $1 AND status IN ('held','confirmed','offered','attended')`, [sessionId]))?.names ?? null : null
   return {
-    ...session, ended,
-    actions: { change: scheduled && !session.started, cancel: scheduled && !ended, rainOut: scheduled && (!session.started || laterToday) },
+    ...session, ended, seatsText: session.status === 'cancelled' ? SESSION_STATUS_COPY.cancelled : stopped ? (names ? SERIES_GAP_COPY.stoppedBooked.replace('{names}', names) : SERIES_GAP_COPY.stoppedSeats) : coachSeatsLabel(session.seatsTaken, session.capacity, session.waitlistCount, session.invitedCount), queueText: queueText(session.waitlistCount, session.requestedCount), rainOutConfirm: rainOut ? await rainOutConfirmText(db, dayIds, dayText, session.started) : null, whoText: (await sessionWho(db, [sessionId])).get(sessionId) ?? null, inviteText: scheduled ? await inviteText(db, { sessionId }) : null,
+    cancelConfirm: scheduled && !ended ? await cancelConfirmText(db, session) : null,
+    actions: {
+      change: scheduled && !session.started, cancel: scheduled && !ended, rainOut: scheduled && (!session.started || laterToday),
+      addStudent: scheduled && !session.started && session.seatsTaken < session.capacity && !stopped, addEveryWeek: !session.oneTime && !stopped, editSeries: !stopped,
+    },
   }
 }
 
@@ -121,16 +140,36 @@ export async function listProviderSessions(db: Db, providerId: string, from: Dat
     [providerId, from, to])
 }
 
+export async function listOfferingSessions(db: Db, offeringId: string): Promise<(SessionView & { whoText: string | null; statusLabel: string | null })[]> {
+  const rows = await db.query<SessionView>(`${SESSION_SELECT} WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.ends_at > now() ORDER BY s.starts_at`, [offeringId])
+  const who = await sessionWho(db, rows.map((r) => r.id))
+  return rows.map((r) => ({ ...r, whoText: who.get(r.id) ?? null, statusLabel: sessionStatusLabel(r) }))
+}
+
+function sessionStatusLabel(s: Pick<SessionView, 'seatsTaken' | 'invitedCount' | 'offeringStatus' | 'status'>): string | null {
+  if (s.status === 'cancelled') return SESSION_STATUS_COPY.cancelled
+  if (s.offeringStatus !== 'active') return SERIES_GAP_COPY.stoppedSeats
+  const confirmed = s.seatsTaken - s.invitedCount
+  if (s.invitedCount && !confirmed) return ROSTER_STATUS_LABELS.invited.label
+  return confirmed ? ROSTER_STATUS_LABELS.confirmed.label : null
+}
+
+export const COACH_FREE_SQL = `NOT (s.capacity = 1 AND EXISTS (
+         SELECT 1 FROM sessions s2 JOIN bookings b2 ON b2.session_id = s2.id AND b2.status IN ${SEAT_SQL}
+         WHERE s2.provider_id = s.provider_id AND s2.id <> s.id AND s2.status = 'scheduled'
+           AND s2.starts_at < s.ends_at AND s2.ends_at > s.starts_at))
+       AND NOT (s.capacity = 1 AND EXISTS (${HOSTED_EVENT_DAY_SQL('s.provider_id', 's.starts_at', 's.ends_at')}))`
+
+export async function coachBusyAt(db: Db, sessionId: string): Promise<boolean> {
+  return !(await maybeOne(db, `SELECT 1 FROM sessions s WHERE s.id = $1 AND ${COACH_FREE_SQL}`, [sessionId]))
+}
+
 export async function listPublicSessions(db: Db, providerId: string, days = 28): Promise<SessionView[]> {
   return db.query<SessionView>(
     `${SESSION_SELECT}
      WHERE s.provider_id = $1 AND s.status = 'scheduled' AND o.status = 'active' AND o.visibility = 'public'
        AND s.starts_at > now() AND s.starts_at < now() + make_interval(days => $2)
-       AND NOT (s.capacity = 1 AND EXISTS (
-         SELECT 1 FROM sessions s2 JOIN bookings b2 ON b2.session_id = s2.id AND b2.status IN ${SEAT_SQL}
-         WHERE s2.provider_id = s.provider_id AND s2.status = 'scheduled'
-           AND s2.starts_at < s.ends_at AND s2.ends_at > s.starts_at))
-       AND NOT (s.capacity = 1 AND EXISTS (${HOSTED_EVENT_DAY_SQL('s.provider_id', 's.starts_at', 's.ends_at')}))
+       AND ${COACH_FREE_SQL}
      ORDER BY s.starts_at`,
     [providerId, days])
 }
@@ -145,6 +184,8 @@ export const sessionUpdateInput = z.object({
   note: optionalText(500).optional(),
   courtStatus: z.enum(['unknown', 'walk_up', 'booked', 'needs_booking']).optional(),
   courtConfirmation: optionalText(120).optional(),
+  allowOverlap: z.boolean().default(false),
+  removeEmpty: z.boolean().default(false),
 })
 
 export async function updateSession(db: Db, providerId: string, input: z.output<typeof sessionUpdateInput>): Promise<{ session: SessionView; moved: boolean }> {
@@ -152,17 +193,21 @@ export async function updateSession(db: Db, providerId: string, input: z.output<
   if (current.status !== 'scheduled') throw fail.conflict('This session is no longer scheduled.')
   if (current.started) throw fail.conflict('This session has started, so it can’t be changed.', { reason: 'session_started' })
   if (input.priceCents && !current.methods.length) throw fail.badRequest('Choose the ways to pay for the series first.', { reason: 'no_payment_method' })
+  if (input.priceCents === 0 && current.methods.length) throw fail.badRequest(ERROR_REASONS.price_required, { reason: 'price_required' })
   const local = zonedParts(new Date(current.startsAt), current.timezone)
   const startsAt = zonedToUtc(input.date ?? local.date, input.startTime ?? local.time, current.timezone)
   const duration = input.durationMinutes ?? Math.round((new Date(current.endsAt).getTime() - new Date(current.startsAt).getTime()) / 60_000)
   const endsAt = new Date(startsAt.getTime() + duration * 60_000)
   const moved = startsAt.getTime() !== new Date(current.startsAt).getTime() || endsAt.getTime() !== new Date(current.endsAt).getTime()
   if (moved && startsAt.getTime() <= Date.now()) throw fail.badRequest('Pick a time in the future.')
-  if (input.capacity !== undefined && input.capacity < current.seatsTaken) {
-    throw fail.conflict(`${current.seatsTaken} players are already booked; capacity can’t go below that.`)
+  if (moved && await maybeOne(db, `SELECT 1 FROM sessions WHERE offering_id = $1 AND starts_at = $2 AND id <> $3 AND status <> 'cancelled'`, [current.offeringId, startsAt, current.id])) {
+    throw fail.conflict('This series already has a session at that time.', { reason: 'series_time_taken' })
+  }
+  if (input.capacity !== undefined && input.capacity < current.capacity && input.capacity < current.seatsTaken) {
+    throw fail.conflict(`${current.seatsTaken} players are booked; the limit can’t go below that.`, { reason: 'capacity_below_taken' })
   }
   await db.query(
-    `UPDATE sessions SET starts_at = $2, ends_at = $3, capacity = COALESCE($4, capacity), price_cents = COALESCE($5, price_cents),
+    `UPDATE sessions SET original_starts_at = CASE WHEN starts_at <> $2 THEN COALESCE(original_starts_at, starts_at) ELSE original_starts_at END, starts_at = $2, ends_at = $3, capacity = COALESCE($4, capacity), price_cents = COALESCE($5, price_cents),
        note = CASE WHEN $6::boolean THEN $7 ELSE note END, court_status = COALESCE($8, court_status),
        court_confirmation = CASE WHEN $9::boolean THEN $10 ELSE court_confirmation END, detached = true, updated_at = now()
      WHERE id = $1`,

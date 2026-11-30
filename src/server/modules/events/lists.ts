@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
 import { getEventRow, REG_OPEN_SQL, type EventKind, type HostRole } from './events'
-import { toEventCard, type EventCard } from './views'
+import { listOptions, toEventCard, type EventCard } from './views'
 
 const DAY_MS = 86_400_000
 
@@ -26,18 +26,28 @@ async function cards(db: Db, ids: string[]): Promise<EventCard[]> {
   return out
 }
 
-export async function hostingEvents(db: Db, actor: Actor, scope: 'upcoming' | 'past' | 'drafts'): Promise<{ events: (EventCard & { role: HostRole })[]; invites: EventCard[] }> {
+export async function hostingEvents(db: Db, actor: Actor, scope: 'upcoming' | 'past' | 'drafts', kind: EventKind | null = null): Promise<{ events: (EventCard & { role: HostRole; roleLabel: string; spotsText: string | null })[]; invites: EventCard[] }> {
   const where = scope === 'drafts' ? `e.status = 'draft'`
     : scope === 'upcoming' ? `e.status = 'published' AND EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.ends_at > now())`
       : `(e.status IN ('cancelled','completed') OR (e.status = 'published' AND NOT EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.ends_at > now())))`
   const rows = await db.query<{ id: string; role: HostRole }>(
     `SELECT e.id, h.role FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status = 'accepted'
-     WHERE ${where} ORDER BY (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) ${scope === 'past' ? 'DESC' : 'ASC'} LIMIT 100`, [actor.userId])
+     WHERE ${where} AND ($2::text IS NULL OR e.kind = $2) ORDER BY (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) ${scope === 'past' ? 'DESC' : 'ASC'} LIMIT 100`, [actor.userId, kind])
   const invites = await db.query<{ id: string }>(
     `SELECT e.id FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status = 'invited'
-     WHERE e.status IN ('draft','published') ORDER BY h.invited_at DESC`, [actor.userId])
+     WHERE e.status IN ('draft','published') AND ($2::text IS NULL OR e.kind = $2) ORDER BY h.invited_at DESC`, [actor.userId, kind])
   const list = await cards(db, rows.map((r) => r.id))
-  return { events: list.map((c, i) => ({ ...c, role: rows[i].role })), invites: await cards(db, invites.map((r) => r.id)) }
+  const events = []
+  for (const [i, c] of list.entries()) {
+    const row = (await getEventRow(db, c.id))!
+    const options = await listOptions(db, row)
+    const full = options.filter((o) => o.full).map((o) => o.label)
+    const open = options.filter((o) => !o.full).reduce((n, o) => n + o.seatsLeft, 0)
+    const spotsText = row.status !== 'published' ? null
+      : [full.length ? `${full.join(', ')} full` : null, open > 0 ? `${open} ${open === 1 ? 'spot' : 'spots'} left` : null].filter(Boolean).join(' · ') || null
+    events.push({ ...c, role: rows[i].role, roleLabel: rows[i].role === 'creator' ? 'You organize' : 'Co-host', spotsText })
+  }
+  return { events, invites: await cards(db, invites.map((r) => r.id)) }
 }
 
 export interface EventDaySlot {

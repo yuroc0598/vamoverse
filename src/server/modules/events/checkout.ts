@@ -39,12 +39,12 @@ export async function registrationCheckoutUrl(db: Db, regId: string): Promise<st
 export async function registrationBalanceUrl(db: Db, regId: string): Promise<string> {
   const reg = await getRegistration(db, regId)
   if (!reg) throw fail.notFound('Sign-up')
-  if (reg.status !== 'confirmed' || (reg.paymentStatus !== 'due' && reg.paymentStatus !== 'failed')) throw fail.conflict('Nothing is owed on this sign-up.', { reason: 'nothing_owed' })
+  if (reg.status !== 'confirmed' || (reg.paymentStatus !== 'due' && reg.paymentStatus !== 'failed')) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
   const takesCards = await maybeOne<{ ok: boolean; card: boolean }>(db,
     `SELECT pr.charges_enabled AND pr.stripe_account_id IS NOT NULL AS ok, 'card' = ANY(e.pay_methods) AS card
      FROM providers pr JOIN events e ON e.id = $2 WHERE pr.id = $1`, [reg.providerId, reg.eventId])
-  if (!takesCards?.card) throw fail.badRequest('This event doesn’t take card payments. Please pay the organizer directly.', { reason: 'method_not_accepted', method: 'card' })
-  if (!takesCards.ok) throw fail.conflict('The organizer doesn’t take card payments in the app. Please pay them directly.', { reason: 'coach_cannot_take_cards' })
+  if (!takesCards?.card) throw fail.badRequest('This doesn’t take cards. Pay the organizer another way.', { reason: 'method_not_accepted', method: 'card' })
+  if (!takesCards.ok) throw fail.conflict('The organizer doesn’t take cards. Pay them another way.', { reason: 'coach_cannot_take_cards' })
   const amount = reg.balanceDueCents ?? reg.priceCents
   let pending = await maybeOne<{ id: string }>(db,
     `SELECT id FROM payments WHERE registration_id = $1 AND status = 'pending' AND mode = 'checkout' AND amount_cents = $2 ORDER BY created_at DESC LIMIT 1`, [regId, amount])

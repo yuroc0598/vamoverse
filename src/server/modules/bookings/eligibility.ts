@@ -23,7 +23,7 @@ export function checkEligibility(session: SessionView, player: Player, sameGende
   const format = session.discipline
   if (format === 'mens_doubles' || format === 'womens_doubles' || format === 'mixed_doubles') {
     if (!player.gender || player.gender === 'nonbinary') {
-      return { ok: false, reason: player.gender ? 'This format is for men’s and women’s spots; choose an open session.' : 'Add your gender in your profile to join men’s, women’s, or mixed sessions.' }
+      return { ok: false, reason: player.gender ? 'This format is for men’s and women’s spots; choose an open lesson.' : 'Add your gender in your profile to join men’s, women’s, or mixed sessions.' }
     }
     if (format === 'mens_doubles' && player.gender !== 'male') return { ok: false, reason: 'This is a men’s session.' }
     if (format === 'womens_doubles' && player.gender !== 'female') return { ok: false, reason: 'This is a women’s session.' }
@@ -41,7 +41,7 @@ export function checkEligibility(session: SessionView, player: Player, sameGende
     if (!inRange && !tierFits) {
       const name = session.levelSystem?.toUpperCase()
       const reason = name && rating !== null
-        ? `Your ${name} ${rating} is outside this session’s range, so the coach will confirm your spot.`
+        ? `Your ${name} ${rating} is outside this lesson’s range, so the coach will confirm your spot.`
         : tiers && player.tier
           ? `This session is for ${tiers.map((t) => TIER_LABELS[t]).join(', ')}, so the coach will confirm your spot.`
           : name

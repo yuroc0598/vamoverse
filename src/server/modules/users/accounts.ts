@@ -5,6 +5,7 @@ import { newId } from '../../ids'
 import { UNSETTLED_NOTE, UNSETTLED_SQL } from '../bookings/status'
 import { forgetPlayersInBookings } from './players'
 import { CLEAR_CLAIM } from '../payments/direct'
+import { formatPhone } from '@/lib/phone'
 
 export interface Identity {
   id: string
@@ -118,6 +119,7 @@ export interface AccountDetails {
   displayName: string
   email: string | null
   phone: string | null
+  phoneText: string | null
   phoneVerified: boolean
   phoneVerifiedAt: Date | null
   notifyEmail: boolean
@@ -132,14 +134,15 @@ export async function getAccount(db: Db, userId: string): Promise<AccountDetails
        notify_push AS "notifyPush"
      FROM users WHERE id = $1`, [userId])
   if (!row) throw fail.notFound('Account')
-  return row
+  return { ...row, phoneText: formatPhone(row.phone) }
 }
 
 const DELETION_BLOCKERS = {
   booking: `Cancel your upcoming bookings first. ${UNSETTLED_NOTE}`,
-  teaching: `Cancel your upcoming booked sessions first so your players are told and refunded. ${UNSETTLED_NOTE}`,
-  owing: 'Settle what you owe first: pay from the booking, or ask your coach to mark it paid or waive it.',
-  hosting: 'Cancel the camps and matches you organize first, so everyone signed up is told and refunded.',
+  teaching: `Cancel your upcoming booked lessons first so your players are told and refunded. ${UNSETTLED_NOTE}`,
+  charging: 'A card payment is going through. Try again in a few minutes.',
+  owing: 'Pay what’s left first: pay from the booking, or ask your coach to mark it paid or drop the charge.',
+  hosting: 'Cancel the camps and tournaments you organize first, so everyone signed up is told and refunded.',
 }
 
 async function deletionBlocker(t: Db, userId: string): Promise<string | null> {
@@ -149,6 +152,9 @@ async function deletionBlocker(t: Db, userId: string): Promise<string | null> {
      UNION ALL
      SELECT 'teaching' FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN providers pr ON pr.id = b.provider_id
        WHERE pr.user_id = $1 AND ${UNSETTLED_SQL}
+     UNION ALL
+     SELECT 'charging' FROM bookings b JOIN providers pr ON pr.id = b.provider_id
+       WHERE b.payment_status = 'charging' AND (b.booked_by_user_id = $1 OR pr.user_id = $1)
      UNION ALL
      SELECT 'owing' FROM bookings b WHERE b.booked_by_user_id = $1 AND b.payment_status IN ('due','failed')
      UNION ALL

@@ -10,13 +10,15 @@ import type { PayHow } from '@/server/modules/payments/payhow'
 import { PayMethodsField } from '@/components/pay-methods-field'
 import { TIERS, TIER_LABELS, WEEKDAY_LABELS, type Tier } from '@/lib/format'
 import { addDays, weekdayOf } from '@/lib/time'
+import { optionDates } from '@/lib/event-option-dates'
 
 interface Choice { value: string; allowed: boolean; message: string | null }
 export interface EventFormDefaults {
-  audiences: Choice[]; methodChoices: PayHow['methodChoices']; courts: { id: string; name: string }[]; lastWaiverBody: string | null; timezone: string
+  audiences: Choice[]; methodChoices: PayHow['methodChoices']; courts: { id: string; name: string }[]; defaultCourtId?: string | null; lastWaiverBody: string | null; timezone: string
+  timezoneText?: string; camp?: { startDate: string; endDate: string }
 }
 interface DivisionDraft { format: 'singles' | 'doubles'; gender: keyof typeof DIVISION_GENDER_LABELS; ageMin: string; ageMax: string; levelSystem: string; levelMin: string; levelMax: string }
-interface OptionDraft { id?: string; label: string; priceCents: number | null; earlyPriceCents: number | null; earlyUntil: string; from: string; to: string; capacity: string; division: DivisionDraft | null }
+interface OptionDraft { id?: string; label: string; priceCents: number | null; earlyPriceCents: number | null; earlyUntil: string; from: string; to: string; loaded?: { from: string; to: string }; capacity: string; division: DivisionDraft | null }
 interface DivisionInitial {
   format: 'singles' | 'doubles'; gender: keyof typeof DIVISION_GENDER_LABELS; ageMin: number | null; ageMax: number | null
   level: { system: string | null; min: number | null; max: number | null } | null
@@ -33,16 +35,17 @@ const num = (v: string) => (v.trim() === '' ? null : Number(v))
 const newDivision = (): DivisionDraft => ({ format: 'singles', gender: 'open', ageMin: '', ageMax: '', levelSystem: '', levelMin: '', levelMax: '' })
 const str = (v: number | null | undefined) => (v === null || v === undefined ? '' : String(v))
 
-export function EventForm({ defaults, initial, today, kind: newKind = 'camp' }: { defaults: EventFormDefaults; initial?: EventFormInitial; today: string; kind?: 'camp' | 'match' }) {
+export function EventForm({ defaults, initial, today, kind: newKind = 'camp', startOn }: { defaults: EventFormDefaults; initial?: EventFormInitial; today: string; kind?: 'camp' | 'match'; startOn?: string }) {
   const kind = initial?.kind ?? newKind
   const isMatch = kind === 'match'
   const router = useRouter()
   const create = useCommand('events.create', { success: 'Draft saved' })
   const update = useCommand('events.update', { success: 'Saved' })
-  const pending = create.pending || update.pending
+  const preview = useCommand('events.updatePreview')
+  const pending = create.pending || update.pending || preview.pending
   const [f, setF] = useState({
     title: initial?.title ?? '', description: initial?.description ?? '', audience: initial?.audience ?? 'adults',
-    courtId: initial?.courtId ?? defaults.courts[0]?.id ?? '', locationName: initial?.locationName ?? '', locationNote: initial?.locationNote ?? '',
+    courtId: initial?.courtId ?? defaults.defaultCourtId ?? defaults.courts[0]?.id ?? '', locationName: initial?.locationName ?? '', locationNote: initial?.locationNote ?? '',
     free: initial ? !initial.methods.length : false,
     methods: initial?.methods ?? defaults.methodChoices.filter((c) => c.allowed).map((c) => c.value),
     capacity: String(initial?.capacity ?? 20), ageMin: initial?.ageMin?.toString() ?? '', ageMax: initial?.ageMax?.toString() ?? '',
@@ -51,7 +54,7 @@ export function EventForm({ defaults, initial, today, kind: newKind = 'camp' }: 
     deadline: initial?.signupDeadline ? initial.signupDeadline.slice(0, 16) : '',
     fullRefundDaysBefore: String(initial?.refund.fullRefundDaysBefore ?? 7), lateRefundPct: String(initial?.refund.lateRefundPct ?? 50),
     listed: initial?.listed ?? true,
-    startDate: initial?.days[0] ?? addDays(today, 30), endDate: initial?.days.at(-1) ?? addDays(today, 34),
+    startDate: initial?.days[0] ?? startOn ?? defaults.camp?.startDate ?? addDays(today, 30), endDate: initial?.days.at(-1) ?? (startOn ? addDays(startOn, 4) : defaults.camp?.endDate ?? addDays(today, 34)),
     weekdays: [1, 2, 3, 4, 5] as number[], startTime: '09:00', endTime: '12:00',
     waiverBody: defaults.lastWaiverBody ?? '',
   })
@@ -63,7 +66,7 @@ export function EventForm({ defaults, initial, today, kind: newKind = 'camp' }: 
     return out
   }, [initial, f.startDate, f.endDate, f.weekdays])
   const [options, setOptions] = useState<OptionDraft[]>(initial?.options.map((o) => ({
-    id: o.id, label: o.label, priceCents: o.priceCents, earlyPriceCents: o.earlyPriceCents, earlyUntil: o.earlyUntil ?? '', from: o.dates[0] ?? '', to: o.dates.at(-1) ?? '',
+    id: o.id, label: o.label, priceCents: o.priceCents, earlyPriceCents: o.earlyPriceCents, earlyUntil: o.earlyUntil ?? '', from: o.dates[0] ?? '', to: o.dates.at(-1) ?? '', loaded: { from: o.dates[0] ?? '', to: o.dates.at(-1) ?? '' },
     capacity: str(o.capacity),
     division: o.division ? { format: o.division.format, gender: o.division.gender, ageMin: str(o.division.ageMin), ageMax: str(o.division.ageMax),
       levelSystem: o.division.level?.system ?? '', levelMin: str(o.division.level?.min), levelMax: str(o.division.level?.max) } : null,
@@ -86,7 +89,7 @@ export function EventForm({ defaults, initial, today, kind: newKind = 'camp' }: 
       options: options.map((o) => ({
         id: o.id, label: o.label, priceCents: free ? 0 : o.priceCents ?? 0, earlyPriceCents: free ? null : o.earlyPriceCents,
         earlyUntil: !free && o.earlyPriceCents ? o.earlyUntil || null : null,
-        dates: o.from || o.to ? days.filter((d) => (!o.from || d >= o.from) && (!o.to || d <= o.to)) : null,
+        dates: optionDates(o, days),
         capacity: num(o.capacity),
         division: o.division ? {
           format: o.division.format, gender: o.division.gender, ageMin: num(o.division.ageMin), ageMax: num(o.division.ageMax),
@@ -95,7 +98,11 @@ export function EventForm({ defaults, initial, today, kind: newKind = 'camp' }: 
       })),
     }
     if (initial) {
-      if (await update.run({ eventId: initial.eventId, ...payload })) router.push(`/events/${initial.eventId}`)
+      const input = { eventId: initial.eventId, ...payload }
+      const moving = await preview.run(input)
+      if (!moving) return
+      if (moving.text && !window.confirm(moving.text)) return
+      if (await update.run(input)) router.push(`/events/${initial.eventId}`)
     } else {
       const created = await create.run({ kind, ...payload, schedule: { startDate: f.startDate, endDate: f.endDate, weekdays: f.weekdays, startTime: f.startTime, endTime: f.endTime }, waiverBody: f.waiverBody || null })
       if (created) router.push(`/events/${created.event.id}`)
@@ -105,13 +112,13 @@ export function EventForm({ defaults, initial, today, kind: newKind = 'camp' }: 
   return (
     <form onSubmit={submit} className="space-y-6">
       <section className="space-y-4 rounded-2xl border bg-white p-6">
-        <TextField label="Title" required placeholder={isMatch ? 'Fall Junior Open' : 'Summer Junior Camp'} value={f.title} onChange={(e) => set('title', e.target.value)} />
+        <TextField label="Title" required placeholder={isMatch ? 'Fremont Junior Open' : 'Junior Camp'} value={f.title} onChange={(e) => set('title', e.target.value)} />
         <TextAreaField label="Description" rows={4} value={f.description} onChange={(e) => set('description', e.target.value)} />
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectField label="For" value={f.audience} onChange={(e) => set('audience', e.target.value)}
             hint={defaults.audiences.find((a) => !a.allowed)?.message ?? undefined}
             options={defaults.audiences.filter((a) => a.allowed || a.value === f.audience).map((a) => ({ value: a.value, label: a.value === 'adults' ? 'Adults' : a.value === 'juniors' ? 'Juniors' : 'Adults and juniors' }))} />
-          <SelectField label="Court" value={f.courtId} onChange={(e) => set('courtId', e.target.value)}
+          <SelectField label="Where" value={f.courtId} onChange={(e) => set('courtId', e.target.value)}
             options={[...defaults.courts.map((c) => ({ value: c.id, label: c.name })), { value: '', label: 'Somewhere else' }]} />
           {!f.courtId && <TextField label="Location" value={f.locationName} onChange={(e) => set('locationName', e.target.value)} />}
           <TextField label="Location notes (optional)" value={f.locationNote} onChange={(e) => set('locationNote', e.target.value)} />
@@ -132,12 +139,12 @@ export function EventForm({ defaults, initial, today, kind: newKind = 'camp' }: 
               <CheckboxField key={label} label={label} checked={f.weekdays.includes(i)} onChange={(e) => set('weekdays', e.target.checked ? [...f.weekdays, i] : f.weekdays.filter((d) => d !== i))} />
             ))}
           </div>
-          <p className="text-sm text-muted-foreground">{days.length} day{days.length === 1 ? '' : 's'} ({defaults.timezone}).</p>
+          <p className="text-sm text-muted-foreground">{days.length} day{days.length === 1 ? '' : 's'} ({defaults.timezoneText ?? defaults.timezone}).</p>
         </section>
       )}
 
       <section className="space-y-4 rounded-2xl border bg-white p-6">
-        <h2 className="font-semibold">{isMatch ? 'Divisions, price and spots' : 'Price and spots'}</h2>
+        <h2 className="font-semibold">{isMatch ? 'Divisions, price and spots' : 'Groups & prices'}</h2>
         <div className="grid gap-4 sm:grid-cols-3">
           <CheckboxField className="sm:pt-8" label="Free" checked={f.free} onChange={(e) => set('free', e.target.checked)} />
           <TextField label={isMatch ? 'Players in all (per day)' : 'Spots (per day)'} inputMode="numeric" required value={f.capacity} onChange={(e) => set('capacity', e.target.value)} />
@@ -146,9 +153,9 @@ export function EventForm({ defaults, initial, today, kind: newKind = 'camp' }: 
         {!free && <PayMethodsField choices={defaults.methodChoices} methods={f.methods} onMethods={(m) => set('methods', m)} />}
         {options.map((o, i) => (
           <div key={o.id ?? i} className="grid gap-3 rounded-xl bg-gray-50 p-4 sm:grid-cols-3">
-            <TextField label={isMatch ? 'Division' : 'Option'} required value={o.label} onChange={(e) => setOption(i, { label: e.target.value })} />
+            <TextField label={isMatch ? 'Division' : 'Group'} required value={o.label} onChange={(e) => setOption(i, { label: e.target.value })} />
             {!free && <MoneyField label={o.division?.format === 'doubles' ? 'Price per player' : 'Price'} cents={o.priceCents} onCents={(c) => setOption(i, { priceCents: c })} />}
-            <TextField label={isMatch ? 'Players (up to 128)' : 'Spots for this option (optional)'} inputMode="numeric" required={isMatch} value={o.capacity} onChange={(e) => setOption(i, { capacity: e.target.value })} />
+            <TextField label={isMatch ? 'Players (up to 128)' : 'Spots in this group (optional)'} inputMode="numeric" required={isMatch} value={o.capacity} onChange={(e) => setOption(i, { capacity: e.target.value })} />
             {o.division && (
               <>
                 <SelectField label="Format" value={o.division.format} onChange={(e) => setDivision(i, { format: e.target.value as 'singles' })}
@@ -160,7 +167,7 @@ export function EventForm({ defaults, initial, today, kind: newKind = 'camp' }: 
                   <TextField label="Max age (Dec 31)" inputMode="numeric" value={o.division.ageMax} onChange={(e) => setDivision(i, { ageMax: e.target.value })} />
                 </div>
                 <SelectField label="Rating (seeding uses it)" value={o.division.levelSystem} onChange={(e) => setDivision(i, { levelSystem: e.target.value })}
-                  options={[{ value: '', label: 'Event’s level' }, { value: 'utr', label: 'UTR' }, { value: 'ntrp', label: 'NTRP' }, { value: 'wtn', label: 'WTN' }]} />
+                  options={[{ value: '', label: isMatch ? 'Tournament level' : 'Camp level' }, { value: 'utr', label: 'UTR' }, { value: 'ntrp', label: 'NTRP' }, { value: 'wtn', label: 'WTN' }]} />
                 {o.division.levelSystem && (
                   <div className="grid grid-cols-2 gap-2">
                     <TextField label="From" inputMode="decimal" value={o.division.levelMin} onChange={(e) => setDivision(i, { levelMin: e.target.value })} />
@@ -173,18 +180,18 @@ export function EventForm({ defaults, initial, today, kind: newKind = 'camp' }: 
             {!free && o.earlyPriceCents ? <TextField label="Early bird until" type="date" value={o.earlyUntil} onChange={(e) => setOption(i, { earlyUntil: e.target.value })} /> : null}
             {!isMatch && <TextField label="From day (optional)" type="date" value={o.from} onChange={(e) => setOption(i, { from: e.target.value })} />}
             {!isMatch && <TextField label="To day (optional)" type="date" value={o.to} onChange={(e) => setOption(i, { to: e.target.value })} />}
-            {options.length > 1 && <Button type="button" variant="ghost" size="sm" onClick={() => setOptions((l) => l.filter((_, j) => j !== i))}>{isMatch ? 'Remove division' : 'Remove option'}</Button>}
+            {options.length > 1 && <Button type="button" variant="ghost" size="sm" onClick={() => setOptions((l) => l.filter((_, j) => j !== i))}>{isMatch ? 'Remove division' : 'Remove group'}</Button>}
           </div>
         ))}
         {options.length < 10 && (
           <Button type="button" variant="outline" size="sm" onClick={() => setOptions((l) => [...l, { label: '', priceCents: null, earlyPriceCents: null, earlyUntil: '', from: '', to: '', capacity: isMatch ? '32' : '', division: isMatch ? newDivision() : null }])}>
-            {isMatch ? 'Add a division' : 'Add an option (e.g. one week)'}
+            {isMatch ? 'Add a division' : 'Add a group (e.g. one week)'}
           </Button>
         )}
         {!free && (
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField label="Full refund until (days before the first day)" inputMode="numeric" value={f.fullRefundDaysBefore} onChange={(e) => set('fullRefundDaysBefore', e.target.value)} />
-            <TextField label="Refund after that (%)" inputMode="numeric" value={f.lateRefundPct} onChange={(e) => set('lateRefundPct', e.target.value)} />
+            <TextField label="Money back after that (%)" inputMode="numeric" value={f.lateRefundPct} onChange={(e) => set('lateRefundPct', e.target.value)} />
           </div>
         )}
       </section>

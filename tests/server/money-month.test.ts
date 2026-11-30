@@ -75,21 +75,21 @@ describe('money by month', () => {
     expect(ledger.every((r) => r.source === 'processor')).toBe(true)
   })
 
-  it('shows disputes and paid-outside amounts as separate lines, not in net', async () => {
+  it('counts money marked paid outside the app as money in, and disputes as a separate line', async () => {
     const { coach, paymentId } = await paidBooking()
     const [p] = await db.query<{ intent: string }>(`SELECT payment_intent_id AS intent FROM payments WHERE id = $1`, [paymentId])
     await applyProcessorEvent(db, 'evt_dispute', { type: 'payment.disputed', paymentIntentId: p.intent }, 'dev')
-    const { sessionIds: [sessionId] } = await makeSeries(coach, { methods: ['cash'], priceCents: 3500, title: 'Cash clinic' })
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { methods: ['cash'], priceCents: 3500, title: 'Cash clinic', startTime: '08:00' })
     const sam = await makeUser('Sam')
     const { booking } = await as(sam)('bookings.create', { sessionId })
     await as(coach)('bookings.markPaid', { bookingId: booking.id })
     const month = (await db.query<{ m: string }>(`SELECT to_char(now() AT TIME ZONE '${TZ}', 'YYYY-MM') AS m`))[0].m
     const report = await as(coach)('money.month', { month })
-    expect(report).toMatchObject({ collectedCents: 4000, disputedCents: 4000, paidOutsideCents: 3500, netCents: 3920 })
+    expect(report).toMatchObject({ collectedCents: 7500, disputedCents: 4000, paidOutsideCents: 3500, netCents: 7420 })
     expect(report.rows.map((r) => r.type).sort()).toEqual(['dispute', 'paid_outside', 'payment'])
   })
 
-  it('counts sessions that took place with someone attending or missing it', async () => {
+  it('counts lessons someone was booked into, attended or missed', async () => {
     const coach = await makeProvider()
     const { sessionIds } = await makeSeries(coach, { repeatWeekdays: [0, 1, 2, 3, 4, 5, 6], capacity: 4 })
     const maya = await makeUser('Maya')
@@ -99,7 +99,7 @@ describe('money by month', () => {
     await as(coach)('bookings.attendance', { bookingId: a.id, outcome: 'attended' })
     await as(coach)('bookings.attendance', { bookingId: b.id, outcome: 'no_show' })
     const month = (await db.query<{ m: string }>(`SELECT to_char((now() - interval '30 hours') AT TIME ZONE '${TZ}', 'YYYY-MM') AS m`))[0].m
-    expect((await as(coach)('money.month', { month })).sessionsCount).toBe(2)
+    expect((await as(coach)('money.month', { month })).sessionsCount).toBe(3)
   })
 
   it('exports the same rows as CSV, adding up to the totals, with formulas defused', async () => {

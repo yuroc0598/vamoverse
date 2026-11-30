@@ -1,3 +1,5 @@
+import { coachTodo } from './todo'
+import { INVITE_COPY, windowText } from '@/lib/format'
 import { z } from 'zod'
 import { command } from '../../commands/define'
 import { profileSlug } from '../../schemas'
@@ -7,6 +9,7 @@ import { courtInput, deleteCourt, listCourts, saveCourt } from './courts'
 import { listPendingSafety, reviewSafetyCheck, safetySubmission, submitSafetyCheck } from './safety'
 import { createProvider, providerSetupInput, requirePublicProvider, providerUpdateInput, requireProvider, updateProvider } from './profile'
 import { getPayHow } from '../payments/payhow'
+import { busyBetween, defaultStart, usualStart } from '../schedule/offerings'
 
 export const providerCommands = {
   'provider.setup': command({
@@ -18,12 +21,25 @@ export const providerCommands = {
     run: async ({ actor, db }, input) => requireProvider(db, await createProvider(db, actor, input)),
   }),
 
+  'coach.todo': command({
+    summary: 'What is waiting on you: payments to check, players waiting for a spot, who hasn’t paid, and money to send back. Null when there is nothing.',
+    access: 'provider',
+    mutates: false,
+    input: z.object({}),
+    run: ({ actor, db }) => coachTodo(db, actor.providerId),
+  }),
+
   'provider.settings': command({
     summary: 'Get your coaching/hitting business settings: rates, policies, payouts, plan, and how players pay you (payHow: Venmo, Zelle, and which methods you can offer).',
     access: 'provider',
     mutates: false,
     input: z.object({}),
-    run: async ({ actor, db }) => ({ ...(await requireProvider(db, actor.providerId)), payHow: await getPayHow(db, actor.providerId) }),
+    run: async ({ actor, db }) => {
+      const settings = await requireProvider(db, actor.providerId)
+      const now = new Date()
+      const busy = await busyBetween(db, actor.providerId, now, new Date(now.getTime() + 2 * 86_400_000))
+      return { ...settings, payHow: await getPayHow(db, actor.providerId), defaultStart: defaultStart(settings.timezone, now, busy, await usualStart(db, actor.providerId)), weeklyCardText: INVITE_COPY.formDayBefore.replace('{window}', windowText(settings.cancelWindowHours)) }
+    },
   }),
 
   'provider.update': command({

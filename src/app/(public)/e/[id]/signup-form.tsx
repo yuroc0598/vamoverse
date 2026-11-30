@@ -11,9 +11,10 @@ import type { PayOption } from '@/server/modules/payments/payhow'
 import { PayOptionPicker, feeText } from '@/components/pay-option-picker'
 
 interface Option { id: string; label: string; currentPriceCents: number; full: boolean; division: { format: 'singles' | 'doubles' } | null; payOptions: PayOption[] }
-interface Member { id: string; displayName: string; guardianUserId: string | null; lastPhotoConsent: boolean | null; options: { optionId: string; eligible: boolean; waitlist: boolean; message: string | null }[] }
+interface Member { id: string; displayName: string; guardianUserId: string | null; lastPhotoConsent: boolean | null; attend: 'pick' | 'signed_up' | 'hidden'; attendText: string | null; options: { optionId: string; eligible: boolean; waitlist: boolean; message: string | null }[] }
 
-export function SignupForm({ eventId, free, options, family, waiver, partner }: {
+export function SignupForm({ eventId, free, options, family, waiver, partner, optionNoun }: {
+  optionNoun: string
   eventId: string; free: boolean; options: Option[]; family: Member[]; waiver: { id: string; version: number; body: string } | null
   partner: { optionId: string; code: string; name: string } | null
 }) {
@@ -48,11 +49,11 @@ export function SignupForm({ eventId, free, options, family, waiver, partner }: 
       if (result.checkoutUrl) window.location.assign(result.checkoutUrl)
       else router.push(result.manageUrl)
     }}>
-      {members.length > 1 && (
+      {(members.length > 1 || family.some((m) => m.attend === 'signed_up')) && (
         <SelectField label="Who’s attending?" value={playerId} onChange={(e) => { setPlayerId(e.target.value); setOptionId('') }}
-          options={members.map((m) => ({ value: m.id, label: m.guardianUserId ? m.displayName : `${m.displayName} (me)` }))} />
+          options={family.filter((m) => m.attend !== 'hidden').map((m) => ({ value: m.id, label: `${m.guardianUserId ? m.displayName : `${m.displayName} (me)`}${m.attendText ? ` · ${m.attendText}` : ''}`, disabled: m.attend !== 'pick' }))} />
       )}
-      <SelectField label="Option" required value={optionId} onChange={(e) => setOptionId(e.target.value)}
+      <SelectField label={optionNoun === 'division' ? 'Division' : 'Group'} required value={optionId} onChange={(e) => setOptionId(e.target.value)}
         options={[{ value: '', label: 'Choose' }, ...choices.map((o) => ({ value: o.id, label: `${o.label}${free ? '' : ` · ${formatMoney(o.currentPriceCents)}`}${o.full ? ' · waitlist' : ''}` }))]} />
       {doubles && (
         <ChoiceGroup label="Partner" value={withLink ? 'link' : pairing === 'link' ? 'invite' : pairing} onChange={(v) => setPairing(v as 'link')}
@@ -74,7 +75,7 @@ export function SignupForm({ eventId, free, options, family, waiver, partner }: 
           <TextField label="Type your full name to sign" required value={signature} onChange={(e) => setSignature(e.target.value)} />
         </div>
       )}
-      {chosen?.waitlist && <p className="text-sm text-muted-foreground">This option is full: you’ll join the waitlist and we’ll tell you when a spot opens.</p>}
+      {chosen?.waitlist && <p className="text-sm text-muted-foreground">{`This ${optionNoun} is full: you’ll join the waitlist and we’ll tell you when a spot opens.`}</p>}
       <Button className="w-full" disabled={register.pending || !optionId || !consent || (!free && payOptions.length > 1 && !payWith)}>
         {register.pending ? 'Signing up…' : chosen?.waitlist ? 'Join the waitlist' : free || payWith !== 'card' ? 'Sign up' : 'Sign up and pay'}
       </Button>

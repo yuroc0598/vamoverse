@@ -14,11 +14,11 @@ export function PageHeader({ title, description, actions }: { title: string; des
   )
 }
 
-export function Section({ title, description, actions, children, className }: {
-  title: string; description?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; className?: string
+export function Section({ title, description, actions, children, className, id }: {
+  title: string; description?: React.ReactNode; actions?: React.ReactNode; children: React.ReactNode; className?: string; id?: string
 }) {
   return (
-    <section className={cn('rounded-2xl border bg-white p-5 shadow-sm', className)}>
+    <section id={id} className={cn('rounded-2xl border bg-white p-5 shadow-sm', className)}>
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
           <h2 className="font-semibold">{title}</h2>

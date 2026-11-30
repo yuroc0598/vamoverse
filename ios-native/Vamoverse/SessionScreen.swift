@@ -25,7 +25,7 @@ struct SessionScreen: View {
                         SessionDetails(session: page.session)
                     }
                     if page.isOwner {
-                        NavigationLink(value: AppLink.manageSession(id: page.session.id)) { linkCard("Manage this session") }
+                        NavigationLink(value: AppLink.manageSession(id: page.session.id)) { linkCard("Manage this \(Labels.shared.offeringNoun(page.session.kind))") }
                     } else if let active = page.activeBooking {
                         NavigationLink(value: AppLink.booking(id: active.id, token: nil)) {
                             linkCard("You have a booking here (\(active.status)). View or change it →")
@@ -33,13 +33,15 @@ struct SessionScreen: View {
                         .accessibilityIdentifier("session.existingBooking")
                     } else if page.bookable {
                         BookPanel(page: page, reload: reload)
+                    } else if let busy = page.busyText {
+                        Text(busy).font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity).accessibilityIdentifier("session.busy")
                     } else {
-                        Text("This session is no longer open for booking.").font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                        Text("This \(Labels.shared.offeringNoun(page.session.kind)) is no longer open for booking.").font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity)
                     }
                 }
                 .padding()
             }
-            .background(Color(.systemGroupedBackground))
+            .background(Color(.systemGroupedBackground).ignoresSafeArea())
             .refreshable { await reload() }
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -73,14 +75,14 @@ private struct BookPanel: View {
 
     private var label: String {
         if full { return "Join the waitlist" }
-        if creditPays { return "Book with a credit" }
+        if creditPays { return "Use your package" }
         if chosen?.method == "card" { return chosen?.cardTiming == "at_booking" ? "Book and pay" : "Book (pay after)" }
         return "Book"
     }
 
     var body: some View {
         Card {
-            Text(full ? "This session is full" : "Book your spot").font(.headline)
+            Text(full ? "This \(Labels.shared.offeringNoun(page.session.kind)) is full" : "Book your spot").font(.headline)
             if full {
                 Text("Join the waitlist. If a spot opens we’ll text and email you right away; nothing is charged until then.")
                     .font(.subheadline).foregroundStyle(.secondary)
@@ -98,7 +100,7 @@ private struct BookPanel: View {
                 Text(message).font(.subheadline).foregroundStyle(.secondary)
             }
             if page.credits > 0 {
-                Toggle("Use a package credit (\(page.credits) left)", isOn: $useCredit)
+                Toggle("Use your package (\(page.credits) left)", isOn: $useCredit)
             }
             if !creditPays && payOptions.count > 1 {
                 Text("How you’ll pay").font(.subheadline.weight(.medium))

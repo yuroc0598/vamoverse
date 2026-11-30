@@ -1,0 +1,58 @@
+{
+  "data": {
+    "timezone": "America/Los_Angeles",
+    "today": "2026-11-29",
+    "title": "Nov 29 – 30",
+    "days": [
+      {
+        "date": "2026-11-29",
+        "isToday": true,
+        "canAdd": true,
+        "addStart": {
+          "date": "2026-11-29",
+          "time": "18:00"
+        },
+        "title": "Today · Sun, Nov 29",
+        "emptyText": "Nothing on today.",
+        "items": []
+      },
+      {
+        "date": "2026-11-30",
+        "isToday": false,
+        "canAdd": true,
+        "addStart": {
+          "date": "2026-11-30",
+          "time": "20:00"
+        },
+        "title": "Tomorrow · Mon, Nov 30",
+        "emptyText": "Nothing on tomorrow.",
+        "items": [
+          {
+            "id": "session:ses_5cfd711a2a7c43989c5f20355009d71b",
+            "kind": "group_lesson",
+            "kindLabel": "Group lesson",
+            "title": "3.5 Doubles Clinic",
+            "startsAt": "2026-12-01T02:30:00.000Z",
+            "endsAt": "2026-12-01T04:00:00.000Z",
+            "timeText": "6:30 – 8:00 PM",
+            "place": "Fremont Tennis Center",
+            "who": "2 of 8",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": false,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_5cfd711a2a7c43989c5f20355009d71b",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -7,7 +7,7 @@
         "label": "Free",
         "monthlyCents": 0,
         "feeBps": 200,
-        "summary": "$0/month · 2% per payment"
+        "summary": "$0/month · 2% of each card payment"
       },
       "pro": {
         "label": "Pro",

@@ -4,6 +4,7 @@ public struct Account: Codable, Sendable, Equatable {
     public let userId: String
     public let email: String?
     public let phone: String?
+    public let phoneText: String?
     public let displayName: String
     public let isAdmin: Bool
     public let adultConfirmed: Bool

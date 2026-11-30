@@ -41,6 +41,15 @@ public struct SessionView: Codable, Sendable, Equatable, Identifiable, Hashable 
     public let courtBookingUrl: String?
     public let courtBookingNote: String?
     public let cancelWindowHours: Int
+    public let oneTime: Bool?
+    public let invitedCount: Int?
+    public let queueText: String?
+    public let seatsText: String?
+    public let statusLabel: String?
+    public let cancelConfirm: String?
+    public let rainOutConfirm: String?
+    public let whoText: String?
+    public let inviteText: String?
     public let lateCancelFeePct: Int
     public let noShowFeePct: Int
 
@@ -52,6 +61,9 @@ public struct SessionActions: Codable, Sendable, Equatable, Hashable {
     public let change: Bool
     public let cancel: Bool
     public let rainOut: Bool
+    public let addStudent: Bool?
+    public let addEveryWeek: Bool?
+    public let editSeries: Bool?
 }
 
 public struct Player: Codable, Sendable, Equatable, Identifiable, Hashable {
@@ -103,19 +115,73 @@ public struct Booking: Codable, Sendable, Equatable, Identifiable, Hashable {
 }
 
 public struct MyBooking: Decodable, Sendable, Equatable, Identifiable {
+    public struct InviteGroup: Decodable, Sendable, Equatable {
+        public let text: String
+        public let count: Int
+        public let actionLabel: String?
+    }
     public let booking: Booking
+    public let priceText: String?
+    public let inviteGroup: InviteGroup?
     public let session: SessionView
     public var id: String { booking.id }
 
-    private enum Keys: String, CodingKey { case session }
+    private enum Keys: String, CodingKey { case session, priceText, inviteGroup }
 
     public init(from decoder: Decoder) throws {
         booking = try Booking(from: decoder)
-        session = try decoder.container(keyedBy: Keys.self).decode(SessionView.self, forKey: .session)
+        let c = try decoder.container(keyedBy: Keys.self)
+        session = try c.decode(SessionView.self, forKey: .session)
+        priceText = try c.decodeIfPresent(String.self, forKey: .priceText)
+        inviteGroup = try c.decodeIfPresent(InviteGroup.self, forKey: .inviteGroup)
     }
 }
 
 public struct BookingDetail: Decodable, Sendable, Equatable {
+    public struct ConfirmAll: Decodable, Sendable, Equatable {
+        public let count: Int
+        public let allLabel: String
+        public let oneLabel: String
+    }
+
+    public let confirmAll: ConfirmAll?
+    public struct Invite: Decodable, Sendable, Equatable {
+        public struct CardAtBooking: Decodable, Sendable, Equatable {
+            public let label: String
+            public let note: String?
+        }
+        public let payOptions: [PayOption]
+        public let preferredMethod: PayMethod?
+        public let payTitle: String?
+        public let cardAtBooking: CardAtBooking?
+        public let seriesText: String?
+        public struct SaveCard: Decodable, Sendable, Equatable {
+            public let allLabel: String
+            public let oneLabel: String
+        }
+        public let saveCard: SaveCard?
+    }
+    public let priceText: String?
+    public let cancelLabel: String?
+    public let cancelConfirm: String?
+    public let calendarUrl: String?
+    public let claimState: ClaimState?
+    public let changeMethod: ChangeMethodChoice?
+    public struct CancelAll: Decodable, Sendable, Equatable {
+        public let label: String
+        public let count: Int
+        public let confirm: String
+    }
+    public let cancelAll: CancelAll?
+    public let invite: Invite?
+    public struct SeriesWaiting: Decodable, Sendable, Equatable {
+        public let text: String
+        public let nextBookingId: String
+        public let nextLabel: String
+        public let nextToken: String?
+    }
+    public let seriesWaiting: SeriesWaiting?
+    public let summaryText: String?
     public struct CancelTerms: Decodable, Sendable, Equatable {
         public let late: Bool
         public let refundCents: Int
@@ -160,6 +226,7 @@ public struct SessionPage: Decodable, Sendable, Equatable {
     public let credits: Int
     public let isOwner: Bool
     public let bookable: Bool
+    public let busyText: String?
 
     public var activeBooking: ExistingBooking? { bookings.first { Booking.openStatuses.contains($0.status) } }
 }
@@ -295,6 +362,7 @@ public struct InviteAccepted: Decodable, Sendable, Equatable {
 
 public struct BookingCancelled: Decodable, Sendable, Equatable {
     public let summary: String
+    public let message: String?
 }
 
 public struct ThreadStarted: Decodable, Sendable, Equatable {

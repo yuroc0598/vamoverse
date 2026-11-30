@@ -1,7 +1,8 @@
+import { timingSafeEqual } from 'crypto'
 import { NextResponse, type NextRequest } from 'next/server'
 import { z } from 'zod'
 import { DEV_SESSION_COOKIE, createDevSession } from '@/server/auth/dev-session'
-import { authMode } from '@/server/config'
+import { authMode, devKey } from '@/server/config'
 import { db } from '@/server/db'
 import { fail } from '@/server/errors'
 import { errorResponse, isSameOrigin, requestMeta } from '@/server/http'
@@ -15,10 +16,18 @@ const input = z.union([
   z.object({ phone: z.string().trim().min(7).max(32), ...options }),
 ])
 
+function devKeyMatches(req: NextRequest): boolean {
+  const key = devKey()
+  if (!key) return true
+  const sent = Buffer.from(req.headers.get('x-vamo-dev-key') ?? '')
+  const want = Buffer.from(key)
+  return sent.length === want.length && timingSafeEqual(sent, want)
+}
+
 export async function POST(req: NextRequest) {
   const meta = requestMeta(req)
   try {
-    if (authMode() !== 'dev' || !isSameOrigin(req)) throw fail.notFound('Page')
+    if (authMode() !== 'dev' || !isSameOrigin(req) || !devKeyMatches(req)) throw fail.notFound('Page')
     const parsed = input.safeParse(await req.json().catch(() => ({})))
     if (!parsed.success) throw fail.badRequest('Enter a valid email or phone number.')
     const { name, verify } = parsed.data

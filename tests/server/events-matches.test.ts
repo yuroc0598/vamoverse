@@ -56,7 +56,7 @@ describe('match divisions', () => {
     ], { coach })
     expect(m.options[0].division).toEqual({
       format: 'singles', gender: 'men', ageMin: null, ageMax: null, level: { system: 'ntrp', min: 3.5, max: 4, tiers: null, requireLinkedRating: false },
-      entries: 0, unpaired: 0, drawStatus: 'none',
+      entries: 0, unpaired: 0, drawStatus: 'none', drawLinkLabel: 'Run the draw',
     })
     const card = (await as(null)('find.events', { kind: 'match' }))[0]
     expect(card).toMatchObject({ kind: 'match', spotsLeft: null, levels: [{ system: 'ntrp', min: 3.5, max: 4 }] })
@@ -236,6 +236,7 @@ describe('draws and results', () => {
     expect(scheduled).toMatchObject({ status: 'scheduled', courtLabel: 'Court 4' })
     const [n] = await notes(ps[3].userId, 'match.scheduled')
     expect(n.body).toContain('Court 4')
+    expect(n.body).toMatch(/^Your match: .+ · Court 4\.$/)
     expect(await notes(ps[4].userId, 'match.scheduled')).toHaveLength(1)
     expect((await as(null)('draws.view', { eventId, optionId: div })).permissions).toEqual({ canRunDraw: false, canScore: false })
     await expect(as(coach)('draws.generate', { optionId: div, format: 'round_robin', seeding: 'random' })).rejects.toMatchObject({ details: { reason: 'draw_published' } })

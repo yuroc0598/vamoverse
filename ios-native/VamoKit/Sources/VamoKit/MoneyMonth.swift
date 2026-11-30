@@ -6,6 +6,7 @@ public struct MoneyMonth: Decodable, Sendable, Equatable {
     public let collectedCents: Int
     public let refundedCents: Int
     public let platformFeesCents: Int
+    public let feeLabel: String?
     public let netCents: Int
     public let disputedCents: Int
     public let paidOutsideCents: Int
@@ -14,6 +15,8 @@ public struct MoneyMonth: Decodable, Sendable, Equatable {
     public let eventDaysCount: Int
     public let firstMonth: String
     public let rows: [MoneyRow]
+    public let monthText: String?
+    public let paidOutsideCount: Int?
 }
 
 public struct MoneyRow: Decodable, Sendable, Equatable, Identifiable {
@@ -27,6 +30,9 @@ public struct MoneyRow: Decodable, Sendable, Equatable, Identifiable {
     public let processingFeeCents: Int
     public let platformFeeCents: Int
     public let netCents: Int
+    public let detail: String?
+    public let whoText: String?
+    public let fix: PaidFix?
     public var id: String { "\(type)-\(paymentId ?? "")-\(at.timeIntervalSince1970)-\(amountCents)" }
 }
 

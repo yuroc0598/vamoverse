@@ -26,7 +26,7 @@ async function viewer(providerId: string) {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { provider } = await load((await params).slug)
   const title = `${provider.displayName} · ${provider.offersCoaching ? 'Tennis coach' : 'Hitting partner'}`
-  const description = provider.headline ?? `Book lessons and sessions with ${provider.displayName}${provider.homeArea ? ` in ${provider.homeArea}` : ''}.`
+  const description = provider.headline ?? `Book lessons with ${provider.displayName}${provider.homeArea ? ` in ${provider.homeArea}` : ''}.`
   return { title, description, openGraph: { title, description, type: 'profile' } }
 }
 
@@ -46,7 +46,7 @@ export default async function ProviderPublicPage({ params }: { params: Promise<{
           </div>
           <div className="flex shrink-0 flex-col gap-2">
             <ShareButton title={provider.displayName} />
-            <JoinCrewButton slug={provider.slug} providerId={provider.id} signedIn={me.signedIn} joined={me.joined} isSelf={me.isSelf} />
+            <JoinCrewButton coachName={provider.displayName} slug={provider.slug} providerId={provider.id} signedIn={me.signedIn} joined={me.joined} isSelf={me.isSelf} />
             {me.joined && !me.isSelf && <StartThreadButton target={{ providerId: provider.id }} />}
           </div>
         </div>
@@ -83,7 +83,7 @@ export default async function ProviderPublicPage({ params }: { params: Promise<{
 
       {events.length > 0 && (
         <section>
-          <h2 className="mb-3 font-semibold">Camps and matches</h2>
+          <h2 className="mb-3 font-semibold">Camps and tournaments</h2>
           <div className="space-y-2">
             {events.map((e) => (
               <Link key={e.id} href={`/e/${e.id}`} className="flex justify-between gap-3 rounded-xl border bg-white p-4 text-sm hover:border-clay-500">
@@ -96,9 +96,9 @@ export default async function ProviderPublicPage({ params }: { params: Promise<{
       )}
 
       <section>
-        <h2 className="mb-3 font-semibold">Book a session</h2>
+        <h2 className="mb-3 font-semibold">Book a lesson</h2>
         {sessions.length === 0 ? (
-          <EmptyState title="No open sessions right now" description="Check back soon, or message the coach after signing in." />
+          <EmptyState title="No open lessons right now" description="Check back soon, or message the coach after signing in." />
         ) : (
           <div className="space-y-5">
             {groupByDay(sessions).map(({ day, items }) => (

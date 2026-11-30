@@ -21,6 +21,10 @@ export function authMode(): AuthMode {
   return 'dev'
 }
 
+export function devKey(): string | undefined {
+  return env('VAMO_DEV_KEY')
+}
+
 export type PaymentsMode = 'stripe' | 'dev'
 export function paymentsMode(): PaymentsMode {
   if (env('STRIPE_SECRET_KEY')) return 'stripe'

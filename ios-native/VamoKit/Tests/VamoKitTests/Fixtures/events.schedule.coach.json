@@ -1,95 +1,95 @@
 {
   "data": [
     {
-      "eventId": "evt_be1067791d374993ab92973aecda8dbb",
-      "dayId": "evd_21b7f8340b134aa490afe2332a5b9ce8",
+      "eventId": "evt_688fa7d33ee44e329e17b6525a2c155a",
+      "dayId": "evd_3faa3b794c2649398f812e769e6de26f",
       "kind": "camp",
-      "title": "Summer Junior Camp",
+      "title": "Junior Camp",
       "startsAt": "2026-12-21T17:00:00.000Z",
       "endsAt": "2026-12-21T20:00:00.000Z",
       "timezone": "America/Los_Angeles",
       "status": "scheduled",
       "role": "creator",
       "seatsTaken": 2,
-      "locationName": "Central Park Tennis Center"
+      "locationName": "Fremont Tennis Center"
     },
     {
-      "eventId": "evt_be1067791d374993ab92973aecda8dbb",
-      "dayId": "evd_48435d9097dc4fa7a4a92f814024373d",
+      "eventId": "evt_688fa7d33ee44e329e17b6525a2c155a",
+      "dayId": "evd_8877823a1ea4489e9d0c0a289cb39d75",
       "kind": "camp",
-      "title": "Summer Junior Camp",
+      "title": "Junior Camp",
       "startsAt": "2026-12-22T17:00:00.000Z",
       "endsAt": "2026-12-22T20:00:00.000Z",
       "timezone": "America/Los_Angeles",
       "status": "scheduled",
       "role": "creator",
       "seatsTaken": 2,
-      "locationName": "Central Park Tennis Center"
+      "locationName": "Fremont Tennis Center"
     },
     {
-      "eventId": "evt_be1067791d374993ab92973aecda8dbb",
-      "dayId": "evd_6d72a80811e9410a870664bee0b4d3f7",
+      "eventId": "evt_688fa7d33ee44e329e17b6525a2c155a",
+      "dayId": "evd_954c6863a4c84f66b6df00bc32807dee",
       "kind": "camp",
-      "title": "Summer Junior Camp",
+      "title": "Junior Camp",
       "startsAt": "2026-12-23T17:00:00.000Z",
       "endsAt": "2026-12-23T20:00:00.000Z",
       "timezone": "America/Los_Angeles",
       "status": "scheduled",
       "role": "creator",
       "seatsTaken": 2,
-      "locationName": "Central Park Tennis Center"
+      "locationName": "Fremont Tennis Center"
     },
     {
-      "eventId": "evt_be1067791d374993ab92973aecda8dbb",
-      "dayId": "evd_c5ab8a68b0ab43f5ae2c113f98690a7e",
+      "eventId": "evt_688fa7d33ee44e329e17b6525a2c155a",
+      "dayId": "evd_581a9096806b49969c0e241e46a32d1e",
       "kind": "camp",
-      "title": "Summer Junior Camp",
+      "title": "Junior Camp",
       "startsAt": "2026-12-24T17:00:00.000Z",
       "endsAt": "2026-12-24T20:00:00.000Z",
       "timezone": "America/Los_Angeles",
       "status": "scheduled",
       "role": "creator",
       "seatsTaken": 1,
-      "locationName": "Central Park Tennis Center"
+      "locationName": "Fremont Tennis Center"
     },
     {
-      "eventId": "evt_be1067791d374993ab92973aecda8dbb",
-      "dayId": "evd_33d6d9a06ac2420987bcbe8ed210df1e",
+      "eventId": "evt_688fa7d33ee44e329e17b6525a2c155a",
+      "dayId": "evd_aea008a9d2404cd8bb476d25325d1e40",
       "kind": "camp",
-      "title": "Summer Junior Camp",
+      "title": "Junior Camp",
       "startsAt": "2026-12-25T17:00:00.000Z",
       "endsAt": "2026-12-25T20:00:00.000Z",
       "timezone": "America/Los_Angeles",
       "status": "scheduled",
       "role": "creator",
       "seatsTaken": 1,
-      "locationName": "Central Park Tennis Center"
+      "locationName": "Fremont Tennis Center"
     },
     {
-      "eventId": "evt_eac2cf5f52d444c8ab553d0c1cc53be5",
-      "dayId": "evd_431c5bb6e7534d83a2c376030b22e2f7",
+      "eventId": "evt_57fa6bfc757e498db1415d20351786ba",
+      "dayId": "evd_cec45634b91745d8bbf1c675e3ecf0d5",
       "kind": "match",
-      "title": "Fall Open",
-      "startsAt": "2026-12-26T16:00:00.000Z",
-      "endsAt": "2026-12-27T02:00:00.000Z",
+      "title": "Fremont Open",
+      "startsAt": "2027-01-02T16:00:00.000Z",
+      "endsAt": "2027-01-03T02:00:00.000Z",
       "timezone": "America/Los_Angeles",
       "status": "scheduled",
       "role": "creator",
       "seatsTaken": 7,
-      "locationName": "Central Park Tennis Center"
+      "locationName": "Fremont Tennis Center"
     },
     {
-      "eventId": "evt_eac2cf5f52d444c8ab553d0c1cc53be5",
-      "dayId": "evd_6cf7a6d8d39a47ce887b9d30edc33b11",
+      "eventId": "evt_57fa6bfc757e498db1415d20351786ba",
+      "dayId": "evd_6fd2c59de8824e488ff3317e97be12f1",
       "kind": "match",
-      "title": "Fall Open",
-      "startsAt": "2026-12-27T16:00:00.000Z",
-      "endsAt": "2026-12-28T02:00:00.000Z",
+      "title": "Fremont Open",
+      "startsAt": "2027-01-03T16:00:00.000Z",
+      "endsAt": "2027-01-04T02:00:00.000Z",
       "timezone": "America/Los_Angeles",
       "status": "scheduled",
       "role": "creator",
       "seatsTaken": 7,
-      "locationName": "Central Park Tennis Center"
+      "locationName": "Fremont Tennis Center"
     }
   ]
 }

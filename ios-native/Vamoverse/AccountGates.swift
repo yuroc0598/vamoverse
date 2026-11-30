@@ -11,7 +11,6 @@ struct PhoneVerifyForm: View {
     @State private var code = ""
     @State private var error: String?
     @State private var busy = false
-    @FocusState private var codeFocused: Bool
 
     var body: some View {
         Group {
@@ -29,9 +28,7 @@ struct PhoneVerifyForm: View {
 
     private var numberStep: some View {
         Group {
-            FormField(Labels.shared.phoneVerify("phoneLabel"), text: $phone, prompt: "(415) 555-0100", keyboard: .phonePad)
-                .textContentType(.telephoneNumber)
-                .accessibilityIdentifier("phone.number")
+            FormField(Labels.shared.phoneVerify("phoneLabel"), text: $phone, prompt: "(415) 555-0100", keyboard: .phonePad, contentType: .telephoneNumber, identifier: "phone.number")
             Button(busy ? "Sending…" : Labels.shared.phoneVerify("sendCode")) { Task { await sendCode() } }
                 .buttonStyle(.borderedProminent)
                 .disabled(busy || phone.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -41,11 +38,13 @@ struct PhoneVerifyForm: View {
 
     private func codeStep(_ sent: PhoneCodeSent) -> some View {
         Group {
-            Text(Labels.shared.phoneVerify("codeSentTo", ["phone": sent.phone])).font(.subheadline)
-            FormField(Labels.shared.phoneVerify("codeLabel"), text: $code, prompt: "123456", keyboard: .numberPad)
-                .textContentType(.oneTimeCode)
-                .focused($codeFocused)
-                .accessibilityIdentifier("phone.code")
+            Text(Labels.shared.phoneVerify("codeSentTo", ["phone": sent.phoneText ?? sent.phone])).font(.subheadline)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(Labels.shared.phoneVerify("codeLabel")).font(.subheadline).foregroundStyle(.secondary)
+                KeypadField(label: Labels.shared.phoneVerify("codeLabel"), placeholder: "123456", text: $code, alignment: .natural,
+                            keyboard: .numberPad, contentType: .oneTimeCode, focusOnAppear: true)
+                    .accessibilityIdentifier("phone.code")
+            }
                 .onChange(of: code) { _, value in
                     if value.count == 6, value.allSatisfy(\.isNumber), !busy { Task { await confirm() } }
                 }
@@ -65,7 +64,6 @@ struct PhoneVerifyForm: View {
                 .font(.subheadline)
             }
         }
-        .onAppear { codeFocused = true }
     }
 
     private func sendCode() async {
@@ -162,7 +160,7 @@ struct LevelFields: View {
     }
 
     private func row(_ label: String, prompt: String, _ text: Binding<String>, id: String) -> some View {
-        FormField(label, text: text, prompt: prompt, keyboard: .decimalPad).accessibilityIdentifier(id)
+        FormField(label, text: text, prompt: prompt, keyboard: .decimalPad, identifier: id)
     }
 }
 

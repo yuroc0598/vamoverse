@@ -21,6 +21,9 @@ final class SessionStore {
     private(set) var phase: Phase = .loading
     private(set) var signedOutNotice: String?
     private(set) var unread = 0
+    private(set) var dataVersion = 0
+
+    func dataChanged() { dataVersion += 1 }
     private(set) var assistantEnabled = false
     let api: APIClient
     let mode: Mode
@@ -84,7 +87,7 @@ final class SessionStore {
 
     func devSignIn(email: String) async throws(APIError) {
         guard case .dev(let tokens) = mode else { throw APIError(code: "forbidden", message: "Development sign-in is off in this build.", status: 403) }
-        let token = try await api.devSignIn(email: email.trimmingCharacters(in: .whitespaces), verify: AppConfig.devAutoVerify)
+        let token = try await api.devSignIn(email: email.trimmingCharacters(in: .whitespaces), verify: AppConfig.devAutoVerify, devKey: AppConfig.devKey)
         tokens.save(token)
         guard let account = try await api.run(.accountMe) else {
             tokens.clear()

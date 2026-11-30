@@ -2,13 +2,13 @@
   "data": {
     "payments": [
       {
-        "id": "pay_443c03ea126e49d78b6fa6541b199714",
-        "providerId": "pro_d398b5dfb7254bb9bac5a3705e1e9446",
-        "payerUserId": "usr_abc87cff4e1244caafd711d352d370dc",
+        "id": "pay_fb298ebb86ef4e3b96492fdcc16f4cc5",
+        "providerId": "pro_de7f81c41cd24006b679019a3796d3dd",
+        "payerUserId": "usr_238395cacca648688eabe8be09b5c9e2",
         "purpose": "event",
         "bookingId": null,
         "packagePurchaseId": null,
-        "registrationId": "reg_a4350559167e4f5d996f79183a48b5cf",
+        "registrationId": "reg_000df59d7c0a4a60b52e9e548d66123d",
         "amountCents": 37500,
         "processingFeeCents": 1151,
         "totalCents": 38651,
@@ -21,15 +21,15 @@
         "paymentMethodId": null,
         "attempts": 0,
         "status": "succeeded",
-        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_443c03ea126e49d78b6fa6541b199714",
-        "paymentIntentId": "pi_dev_pay_443c03ea126e49d78b6fa6541b199714",
+        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_fb298ebb86ef4e3b96492fdcc16f4cc5",
+        "paymentIntentId": "pi_dev_pay_fb298ebb86ef4e3b96492fdcc16f4cc5",
         "failureMessage": null,
-        "createdAt": "2026-11-28T06:48:47.387Z",
+        "createdAt": "2026-11-30T00:49:43.333Z",
         "providerName": "Alex Rivera"
       }
     ],
     "card": {
-      "id": "pm_dev_52d370dc4242",
+      "id": "pm_dev_09b5c9e24242",
       "brand": "visa",
       "last4": "4242"
     }

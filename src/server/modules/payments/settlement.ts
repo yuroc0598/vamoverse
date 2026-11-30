@@ -1,13 +1,13 @@
 import { logger } from '@/lib/logger'
 import { formatMoney } from '@/lib/format'
-import { tx, type Db } from '../../db'
-import { onBookingPaid, onChargeResult, type Effects } from '../bookings/engine'
+import { maybeOne, tx, type Db } from '../../db'
+import { lockSession, onBookingPaid, onChargeResult, type Effects } from '../bookings/engine'
 import { enqueue } from '../notifications/outbox'
 import { activatePurchase } from '../packages/packages'
 import { onRegistrationPaid } from '../events/registrations'
 import { markGuardianVerified } from '../users/guardians'
 import { CLEAR_CLAIM } from './direct'
-import { chargePendingOffSession, executeRefunds, getPayment, PAYMENT_COLUMNS, recordRefund, refundLateCharge, saveCard, splitRefundedTotal, type Payment } from './core'
+import { chargePendingOffSession, executeRefunds, getPayment, lockTargetFirst, PAYMENT_COLUMNS, recordRefund, refundLateCharge, saveCard, splitRefundedTotal, type Payment } from './core'
 import type { CardDetails, ProcessorEvent } from './processor'
 
 export async function runEffects(db: Db, effects: Effects): Promise<void> {
@@ -32,7 +32,11 @@ export async function runPaymentJobs(db: Db): Promise<{ refunds: number; charges
   return { refunds: await executeRefunds(db), charges: await processCharges(db) }
 }
 
-async function settleCheckout(t: Db, paymentId: string, paymentIntentId: string | null, card: CardDetails | null): Promise<Effects | null> {
+export async function settleCheckout(t: Db, paymentId: string, paymentIntentId: string | null, card: CardDetails | null): Promise<Effects | null> {
+  const target = await maybeOne<{ sessionId: string | null; eventId: string | null }>(t,
+    `SELECT b.session_id AS "sessionId", r.event_id AS "eventId" FROM payments p LEFT JOIN bookings b ON b.id = p.booking_id LEFT JOIN event_registrations r ON r.id = p.registration_id WHERE p.id = $1`, [paymentId])
+  if (target?.sessionId) await lockSession(t, target.sessionId)
+  if (target?.eventId) await t.query(`SELECT 1 FROM events WHERE id = $1 FOR UPDATE`, [target.eventId])
   const payment = await getPayment(t, paymentId, { forUpdate: true })
   if (!payment || (payment.status !== 'pending' && payment.status !== 'canceled')) return null
   await t.query(`UPDATE payments SET status = 'succeeded', paid_at = now(), payment_intent_id = COALESCE($2, payment_intent_id), updated_at = now() WHERE id = $1`, [paymentId, paymentIntentId])
@@ -59,6 +63,8 @@ async function expireCheckout(db: Db, paymentId: string): Promise<void> {
 }
 
 async function reconcileCharge(t: Db, paymentId: string, paymentIntentId: string): Promise<Effects | null> {
+  const target = await getPayment(t, paymentId)
+  if (target) await lockTargetFirst(t, target)
   const payment = await getPayment(t, paymentId, { forUpdate: true })
   if (!payment || payment.mode !== 'off_session') return null
   if (payment.status === 'canceled') {

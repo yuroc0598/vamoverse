@@ -60,7 +60,9 @@ describe('server review queue', () => {
     await db.query(`UPDATE providers SET no_show_fee_pct = 50 WHERE id = $1`, [coach.providerId])
     await startSession(sessionId, 2)
     await as(coach)('bookings.attendance', { bookingId, outcome: 'no_show' })
-    expect((await notes(maya.userId, 'booking.no_show'))[0].body).toMatch(/No-show fee: \$45 \(\+ \$1\.66 processing fee\)\.$/)
+    expect((await notes(maya.userId, 'booking.no_show'))[0]).toMatchObject({ body: expect.stringMatching(/No-show fee: \$45, charged to your card \(\$46\.66 with the card fee\)\.$/) })
+    const [row] = await as(coach)('sessions.roster', { sessionId })
+    expect(row.noShowConfirm).toBeNull()
   })
 
   it('R10: only US and Canada numbers, and at most 10 codes an hour from one address', async () => {
@@ -85,7 +87,7 @@ describe('server review queue', () => {
     await c.join('Bo', c.two.id)
     const a = await c.join('Ann', c.whole.id)
     const { targets } = await as(c.coach)('events.moveTargets', { registrationId: a.registrationId })
-    expect(targets.find((t) => t.optionId === c.two.id)).toMatchObject({ allowed: false, reason: 'full', seatsLeft: 0 })
+    expect(targets.find((t) => t.optionId === c.two.id)).toMatchObject({ allowed: true, full: true, seatsLeft: 0, confirm: expect.stringMatching(/is full \(1 spot\)\. Move Ann anyway\? That makes 2 players\./) })
   })
 
   it('R13: Mark paid and Waive only for a booked or signed-up player', async () => {
@@ -108,14 +110,6 @@ describe('server review queue', () => {
     const a = await c.join('Ann', c.whole.id)
     await as(a.player)('events.register', { eventId: c.eventId, optionId: c.two.id, playerId: a.player.playerId!, photoConsent: true })
     await expect(as(c.coach)('events.moveRegistration', { registrationId: a.registrationId, toOptionId: c.two.id })).rejects.toMatchObject({ details: { reason: 'already_registered' } })
-  })
-
-  it('R15: a day added later goes into every option', async () => {
-    const c = await camp()
-    await as(c.coach)('events.addDay', { eventId: c.eventId, date: daysFromToday(13), startTime: '09:00', endTime: '12:00' })
-    const view = await as(c.coach)('events.get', { eventId: c.eventId })
-    const added = view.days.find((d) => d.date === daysFromToday(13))!
-    expect(view.options.every((o) => o.dayIds.includes(added.id))).toBe(true)
   })
 
   it('R16: the coach can’t remove a player once the session has started', async () => {

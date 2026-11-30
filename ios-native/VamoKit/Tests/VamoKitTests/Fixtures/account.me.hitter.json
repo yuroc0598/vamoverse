@@ -1,17 +1,18 @@
 {
   "data": {
-    "userId": "usr_346eb887d6ed4f748eb5e7822375d8fb",
+    "userId": "usr_866dffa3c19f45c8b542ba7601094625",
     "email": "sam@demo.vamoverse.app",
     "phone": "+14155550102",
     "displayName": "Sam Okafor",
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_f82677ddf50245d9ac76358ceb86afb9",
-    "providerId": "pro_9d4d60a7ddfe4074bca2dcf7f20a7bc7",
+    "playerId": "ply_96f8034e6fe745db98d21e1d6f48348a",
+    "providerId": "pro_a17c66a02145451babf491f5706c0819",
     "phoneVerified": true,
     "askTexts": false,
     "needsRatingOrTier": false,
-    "canSkipLevel": true
+    "canSkipLevel": false,
+    "phoneText": "(415) 555-0102"
   }
 }

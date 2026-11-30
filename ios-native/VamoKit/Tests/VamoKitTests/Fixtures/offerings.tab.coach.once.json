@@ -1,0 +1,71 @@
+{
+  "data": {
+    "upcoming": [
+      {
+        "date": "2026-12-05",
+        "title": "Sat, Dec 5",
+        "items": [
+          {
+            "id": "session:ses_7c7ceb476b034742a6394b627b3d5b5c",
+            "kind": "group_lesson",
+            "kindLabel": "Group lesson",
+            "title": "Saturday Match Play",
+            "startsAt": "2026-12-05T18:00:00.000Z",
+            "endsAt": "2026-12-05T19:30:00.000Z",
+            "timeText": "10:00 – 11:30 AM",
+            "place": "Fremont Tennis Center",
+            "who": "2 of 2",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": false,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_7c7ceb476b034742a6394b627b3d5b5c",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          }
+        ]
+      },
+      {
+        "date": "2026-12-09",
+        "title": "Wed, Dec 9",
+        "items": [
+          {
+            "id": "session:ses_26d355423a904169b3e6b3a199d4c88d",
+            "kind": "lesson",
+            "kindLabel": "Lesson",
+            "title": "Private lesson",
+            "startsAt": "2026-12-09T19:00:00.000Z",
+            "endsAt": "2026-12-09T20:00:00.000Z",
+            "timeText": "11:00 AM – 12:00 PM",
+            "place": "Fremont Tennis Center",
+            "who": "Maya Chen · invited · not confirmed yet",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": false,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_26d355423a904169b3e6b3a199d4c88d",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          }
+        ]
+      }
+    ],
+    "offerings": [],
+    "upcomingEmpty": "Nothing coming up.",
+    "offeringsEmpty": null,
+    "emptyText": null,
+    "addLabel": "Add a lesson"
+  }
+}

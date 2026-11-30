@@ -1,0 +1,1 @@
+ALTER TABLE outside_receipts ENABLE ROW LEVEL SECURITY;

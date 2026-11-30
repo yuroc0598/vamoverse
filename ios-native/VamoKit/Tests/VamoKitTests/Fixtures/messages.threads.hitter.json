@@ -1,20 +1,20 @@
 {
   "data": [
     {
-      "id": "cnv_ffc02c9d80f7431aa7bcbbcb70f8dd95",
+      "id": "cnv_8999e0dc5b5346f5acfb16b1ae6bfe69",
       "kind": "event_direct",
-      "providerId": "pro_d398b5dfb7254bb9bac5a3705e1e9446",
-      "lastMessageAt": "2026-11-28T06:48:47.444Z",
-      "title": "Summer Junior Camp · Dave Kim",
-      "lastMessage": "Hi Dave, Leo can bring his own racquet on Friday for the tournament.",
+      "providerId": "pro_de7f81c41cd24006b679019a3796d3dd",
+      "lastMessageAt": "2026-11-30T00:49:43.373Z",
+      "title": "Junior Camp · Dave Kim",
+      "lastMessage": "Leo can bring his own racquet on Friday for the tournament.",
       "unread": 0
     },
     {
-      "id": "cnv_f3cc59e32a6e46bfbc8df03e5b6f11b3",
+      "id": "cnv_1ea45c0e2fc54eb0a20604cf07568367",
       "kind": "event",
-      "providerId": "pro_d398b5dfb7254bb9bac5a3705e1e9446",
-      "lastMessageAt": "2026-11-28T06:48:47.432Z",
-      "title": "Summer Junior Camp",
+      "providerId": "pro_de7f81c41cd24006b679019a3796d3dd",
+      "lastMessageAt": "2026-11-30T00:49:43.360Z",
+      "title": "Junior Camp",
       "lastMessage": "Welcome to camp! Courts 1–4, bring water and a hat.",
       "unread": 1
     }

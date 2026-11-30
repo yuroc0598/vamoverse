@@ -39,13 +39,13 @@ export function TextAreaField({ label, hint, className, ...props }: Omit<React.T
 }
 
 export function SelectField({ label, hint, className, options, ...props }: Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'id'> & {
-  label: string; hint?: string; options: { value: string; label: string }[]
+  label: string; hint?: string; options: { value: string; label: string; disabled?: boolean }[]
 }) {
   return (
     <Field label={label} hint={hint} className={className}>
       {(id, d) => (
         <select id={id} aria-describedby={d} className={cn(controlClass, 'h-11')} {...props}>
-          {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          {options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
         </select>
       )}
     </Field>

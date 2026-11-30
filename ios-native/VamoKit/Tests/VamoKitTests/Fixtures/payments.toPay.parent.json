@@ -1,0 +1,42 @@
+{
+  "data": {
+    "title": "To pay · 3 items · $350",
+    "totalCents": 35000,
+    "count": 3,
+    "items": [
+      {
+        "bookingId": "bkg_aa007b556fc940189694587eb966147d",
+        "registrationId": null,
+        "playerName": "Leo Kim",
+        "title": "Junior Development (10–14)",
+        "whenText": "Thu, Nov 26, 3:30 PM",
+        "amountCents": 3500,
+        "amountText": "$35",
+        "howText": "Pay Alex by Venmo",
+        "link": "/b/bkg_aa007b556fc940189694587eb966147d?t=4nfsEfpk8bB8g0fZh4JtOcdwZ4Sc_aX0"
+      },
+      {
+        "bookingId": null,
+        "registrationId": "reg_1b59342dedd3491fbba4fd9418902c81",
+        "playerName": "Leo Kim",
+        "title": "Fremont Open · Boys 14U singles",
+        "whenText": "Jan 2–3",
+        "amountCents": 4500,
+        "amountText": "$45",
+        "howText": "Pay Alex in cash",
+        "link": "/r/reg_1b59342dedd3491fbba4fd9418902c81?t=veuXDFRFwKiZ8RXsBUCXKYj9-i-tUBQl"
+      },
+      {
+        "bookingId": null,
+        "registrationId": "reg_ddb7d629038440d6af3078152dd46ff1",
+        "playerName": "Mia Kim",
+        "title": "Junior Camp · Mon–Wed",
+        "whenText": "Dec 21–23",
+        "amountCents": 27000,
+        "amountText": "$270",
+        "howText": "Pay Alex by Venmo",
+        "link": "/r/reg_ddb7d629038440d6af3078152dd46ff1?t=7VH2ZW5z0Qhm87gzfvgCaFb8FBe-puXk"
+      }
+    ]
+  }
+}

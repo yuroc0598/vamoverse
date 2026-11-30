@@ -32,8 +32,8 @@ export function OnboardingForm({ defaultName, next }: { defaultName: string; nex
       <TextField label="Your name" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} />
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium">What will you use Vamoverse for? (choose any)</legend>
-        <p className="text-xs text-muted-foreground">Everyone can book lessons, clinics, and hitting sessions.</p>
-        <CheckboxField label="I coach tennis" hint="Run lessons and clinics, get paid, manage your students" checked={coaching} onChange={(e) => setCoaching(e.target.checked)} />
+        <p className="text-xs text-muted-foreground">Everyone can book lessons and hitting sessions.</p>
+        <CheckboxField label="I coach tennis" hint="Run lessons, get paid, manage your students" checked={coaching} onChange={(e) => setCoaching(e.target.checked)} />
         <CheckboxField label="I’m a paid hitting partner" hint="Offer hitting sessions by the hour" checked={hitting} onChange={(e) => setHitting(e.target.checked)} />
         <CheckboxField label="I book for my kids" hint="Add juniors to your account after this step" checked={parent} onChange={(e) => setParent(e.target.checked)} />
       </fieldset>

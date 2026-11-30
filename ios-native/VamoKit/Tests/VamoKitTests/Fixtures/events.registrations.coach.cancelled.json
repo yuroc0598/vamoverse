@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "registrationId": "reg_c2096c228396499c94e22843558a17ca",
-      "playerId": "ply_abc72eb664e247018c75ff947c652c20",
+      "registrationId": "reg_e758dc4793bb45fe8257c9d9eaeec763",
+      "playerId": "ply_3e25bc27a9804ba38e09eeea03df96b9",
       "playerName": "Leo Kim",
       "junior": true,
       "age": null,
@@ -10,30 +10,43 @@
       "tier": "green_ball",
       "noPhotos": false,
       "bookerName": "Dave Kim",
-      "optionId": "eop_637edf204dba48e7accee20d85f42cf9",
+      "optionId": "eop_f1a7532683ac4d28bdb388a7c1469615",
       "optionLabel": "Both days",
       "status": "cancelled",
+      "statusLabel": "Cancelled",
+      "whoText": "Leo Kim · parent Dave Kim",
+      "paymentText": "$100 to send back in cash",
+      "freedText": null,
+      "paidFix": null,
+      "markPaidMethods": [
+        "cash"
+      ],
+      "markPaidMethod": "cash",
       "closed": true,
       "payMethod": "cash",
       "refundOptions": null,
       "paymentStatus": "paid_external",
       "priceCents": 10000,
       "owedCents": 0,
+      "markPaidConfirm": null,
       "refundDirect": {
         "amountCents": 10000,
         "method": "cash",
         "payeeName": "Alex Rivera",
-        "confirm": "Did you send Leo Kim $100 in cash?"
+        "confirm": "Did you send Dave Kim $100 in cash?"
       },
       "refundSent": null,
       "lastRemindedAt": null,
+      "remindedText": null,
+      "admitLabel": null,
+      "admitConfirm": null,
       "canRemind": false,
       "sentClaim": null,
       "photoConsent": true,
       "waiver": null,
       "attendance": {},
       "waitlistedAt": null,
-      "createdAt": "2026-11-28T06:48:58.538Z",
+      "createdAt": "2026-11-30T00:49:52.386Z",
       "actions": {
         "markPaid": false,
         "waive": false,
@@ -46,7 +59,8 @@
         "pair": false,
         "unpair": false,
         "notReceived": false,
-        "refundSent": true
+        "refundSent": true,
+        "admit": false
       },
       "partnerRegistrationId": null,
       "partnerName": null,

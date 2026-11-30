@@ -80,12 +80,12 @@ struct MessagesScreen: View {
                         }
                     }
                 } footer: {
-                    Text(session.account?.isProvider == true ? "Message a student from Crew, or everyone in a series below." : "Talk to your coaches. Parents receive every message about their juniors.")
+                    Text(session.account?.isProvider == true ? "Message a student from Students, or everyone in a series below." : "Talk to your coaches. Parents receive every message about their juniors.")
                 }
                 if !data.offerings.isEmpty {
                     Section("Message a whole series") {
                         ForEach(data.offerings) { offering in
-                            Button { Task { await start(StartThreadInput(offeringId: offering.id)) } } label: { Label(offering.title, systemImage: "message") }
+                            Button { Task { await start(StartThreadInput(offeringId: offering.id)) } } label: { Label(offering.label ?? offering.title, systemImage: "message") }
                         }
                     }
                 }
@@ -119,8 +119,6 @@ struct ConversationScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var conversation: Conversation?
-    @State private var draft = ""
-    @State private var sending = false
     @State private var failed: APIError?
 
     var body: some View {
@@ -139,7 +137,7 @@ struct ConversationScreen: View {
                         .onAppear { proxy.scrollTo("bottom") }
                         .onChange(of: conversation.messages.count) { _, _ in withAnimation { proxy.scrollTo("bottom") } }
                     }
-                    composer
+                    MessageComposer(threadId: threadId) { await refresh() }.equatable()
                 }
                 .navigationTitle(conversation.thread.displayTitle)
             } else if let failed {
@@ -168,29 +166,45 @@ struct ConversationScreen: View {
         .frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)
     }
 
-    private var composer: some View {
+    private func refresh() async {
+        do {
+            let fresh = try await session.api.run(.messagesRead, ThreadIdInput(threadId: threadId))
+            if fresh != conversation { conversation = fresh }
+            if failed != nil { failed = nil }
+        } catch {
+            session.handle(error)
+            if conversation == nil { failed = error }
+        }
+    }
+}
+
+private struct MessageComposer: View, Equatable {
+    let threadId: String
+    let sent: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var draft = ""
+    @State private var sending = false
+    @State private var focusRequest = 0
+
+    nonisolated static func == (lhs: MessageComposer, rhs: MessageComposer) -> Bool { lhs.threadId == rhs.threadId }
+
+    var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            TextField("Message", text: $draft, axis: .vertical)
-                .lineLimit(1...5)
+            MultilineField(label: "Message", placeholder: "Message", text: $draft, lines: 1...5, doneBar: false, identifier: "conversation.composer", focusRequest: focusRequest)
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(RoundedRectangle(cornerRadius: 18).strokeBorder(.quaternary))
-                .accessibilityIdentifier("conversation.composer")
-            Button(action: send) { Image(systemName: "arrow.up.circle.fill").font(.title) }
+            Button {
+                endEditingThen {
+                    send()
+                    focusRequest += 1
+                }
+            } label: { Image(systemName: "arrow.up.circle.fill").font(.title) }
                 .disabled(sending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityLabel("Send")
         }
         .padding(.horizontal).padding(.vertical, 8)
         .background(.bar)
-    }
-
-    private func refresh() async {
-        do {
-            conversation = try await session.api.run(.messagesRead, ThreadIdInput(threadId: threadId))
-            failed = nil
-        } catch {
-            session.handle(error)
-            if conversation == nil { failed = error }
-        }
     }
 
     private func send() {
@@ -201,7 +215,7 @@ struct ConversationScreen: View {
             defer { sending = false }
             if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesSend, SendMessageInput(threadId: threadId, body: body)) }) != nil {
                 draft = ""
-                await refresh()
+                await sent()
             }
         }
     }

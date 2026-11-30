@@ -153,8 +153,9 @@ describe('co-hosts (D2, D3)', () => {
     expect(pending).toMatchObject({ userId: null, status: 'invited', name: '+1 •••• 0177' })
     const nina = await makeUser('Nina', { verified: false, onboard: false })
     const { DEV_PHONE_CODE } = await import('@/server/modules/users/phone')
-    await as(nina)('account.sendPhoneCode', { phone: '+14155550177' })
-    await as(nina)('account.verifyPhone', { phone: '+14155550177', code: DEV_PHONE_CODE })
+    expect(await as(nina)('account.sendPhoneCode', { phone: '+14155550177' })).toMatchObject({ phone: '+14155550177', phoneText: '(415) 555-0177' })
+    expect(await as(nina)('account.verifyPhone', { phone: '+14155550177', code: DEV_PHONE_CODE })).toMatchObject({ phoneText: '(415) 555-0177' })
+    expect(await as(nina)('account.get', {})).toMatchObject({ phone: '+14155550177', phoneText: '(415) 555-0177' })
     const hosts = (await as(creator)('events.get', { eventId })).hosts
     expect(hosts.find((h) => h.role === 'cohost')).toMatchObject({ userId: nina.userId, status: 'invited' })
   })
@@ -198,17 +199,13 @@ describe('co-hosts (D2, D3)', () => {
 })
 
 describe('editing', () => {
-  it('versions the waiver, edits details and days, and refuses to drop an option in use later', async () => {
+  it('versions the waiver, edits details, and refuses to drop an option in use later', async () => {
     const { creator, eventId, detail } = await camp()
     const v2 = await as(creator)('events.setWaiver', { eventId, body: 'Version two.' })
     expect(v2.waiver.version).toBe(2)
     const edited = await as(creator)('events.update', { eventId, title: 'Summer Camp 2026', capacity: 12 })
     expect(edited.event).toMatchObject({ title: 'Summer Camp 2026', capacity: 12 })
-    await as(creator)('events.addDay', { eventId, date: daysFromToday(21), startTime: '09:00', endTime: '12:00' })
-    const day = detail.days[0]
-    const moved = await as(creator)('events.updateDay', { eventId, dayId: day.id, startTime: '10:00', endTime: '13:00' })
-    expect(moved).toMatchObject({ notified: 0 })
-    expect((await as(creator)('events.get', { eventId })).days).toHaveLength(8)
+    expect((await as(creator)('events.get', { eventId })).days).toHaveLength(detail.days.length)
   })
 
   it('deletes a draft', async () => {

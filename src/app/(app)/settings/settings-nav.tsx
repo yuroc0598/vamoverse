@@ -6,11 +6,11 @@ const ITEMS = [
   { href: '/settings/account', label: 'Profile' },
   { href: '/settings/family', label: 'Family' },
   { href: '/settings/business', label: 'Coaching & hitting' },
-  { href: '/settings/payouts', label: 'Payouts & plan' },
+  { href: '/settings/payouts', label: 'Card payments & plan' },
   { href: '/settings/getting-paid', label: 'Getting paid' },
   { href: '/settings/payments', label: 'Payments' },
   { href: '/settings/calendar', label: 'Calendar' },
-  { href: '/events', label: 'Hosting' },
+  { href: '/events', label: 'Camps & tournaments' },
 ]
 
 export function SettingsNav({ isProvider }: { isProvider: boolean }) {

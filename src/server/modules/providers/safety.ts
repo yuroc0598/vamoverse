@@ -33,11 +33,11 @@ export async function reviewSafetyCheck(db: Db, adminUserId: string, providerId:
   const row = await maybeOne<{ userId: string }>(db,
     `UPDATE providers SET safety_status = $3, safety_reviewed_at = now(), safety_reviewed_by = $2, updated_at = now()
      WHERE id = $1 AND safety_status = 'pending' RETURNING user_id AS "userId"`, [providerId, adminUserId, approve ? 'verified' : 'rejected'])
-  if (!row) throw fail.notFound('Pending safety check')
+  if (!row) throw fail.notFound('Safety check in progress')
   await enqueue(db, {
     userId: row.userId, kind: 'provider.safety_reviewed',
     title: approve ? 'Safety check approved' : 'Safety check needs another look',
-    body: approve ? 'You can now offer sessions for juniors.' : 'We couldn’t verify the details you sent. Check them and submit again from Settings.',
+    body: approve ? 'You can now offer lessons for juniors.' : 'We couldn’t verify the details you sent. Check them and submit again from Settings.',
     link: '/settings/business',
   })
 }

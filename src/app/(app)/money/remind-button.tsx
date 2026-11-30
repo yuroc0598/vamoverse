@@ -1,19 +1,22 @@
 "use client"
+import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useCommand } from '@/lib/client/api'
-import { PAY_COPY } from '@/lib/format'
+import { PAY_COPY, PAY_METHOD_LABELS, PAYMENT_REMINDER_COPY } from '@/lib/format'
+
+import type { PaidFix } from '@/server/modules/payments/paid-fix'
 
 type Target = { bookingId: string } | { registrationId: string }
 
-export function RemindButton({ target, canRemind }: { target: Target; canRemind: boolean }) {
+export function RemindButton({ target, canRemind, remindedText }: { target: Target; canRemind: boolean; remindedText: string | null }) {
   const router = useRouter()
   const remind = useCommand('money.remind', { success: 'Reminder sent' })
   return (
     <Button size="sm" variant="outline" disabled={!canRemind || remind.pending}
       onClick={async () => { if (await remind.run(target)) router.refresh() }}>
-      {canRemind ? 'Send reminder' : 'Reminded today'}
+      {canRemind ? PAYMENT_REMINDER_COPY.sendReminder : remindedText ?? PAYMENT_REMINDER_COPY.remindedToday}
     </Button>
   )
 }
@@ -47,14 +50,81 @@ export function RefundSentButton({ target, confirm }: { target: Target; confirm:
   )
 }
 
-export function MarkPaidButton({ target }: { target: Target }) {
+type Way = 'cash' | 'venmo' | 'zelle'
+
+export function MarkPaidButton({ target, confirm, onDone, methods = ['cash', 'venmo', 'zelle'], preferred = null }: { target: Target; confirm: string; onDone?: () => void; methods?: Way[]; preferred?: Way | null }) {
   const router = useRouter()
-  const booking = useCommand('bookings.markPaid', { success: 'Marked paid' })
-  const event = useCommand('events.markPaid', { success: 'Marked paid' })
+  const booking = useCommand('bookings.markPaid')
+  const event = useCommand('events.markPaid')
+  const undoBooking = useCommand('bookings.unmarkPaid')
+  const undoEvent = useCommand('events.unmarkPaid')
+  const [asking, setAsking] = useState(false)
+  const pending = booking.pending || event.pending
+  if (!asking) return <Button size="sm" variant="outline" onClick={() => setAsking(true)}>{PAY_COPY.markPaidButton}</Button>
   return (
-    <Button size="sm" variant="outline" disabled={booking.pending || event.pending} onClick={async () => {
-      const done = 'bookingId' in target ? await booking.run(target) : await event.run(target)
-      if (done) router.refresh()
-    }}>{PAY_COPY.markPaidButton}</Button>
+    <span className="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 p-2 text-sm">
+      <span className="w-full">{confirm}</span>
+      {(preferred ? [preferred, ...methods.filter((m) => m !== preferred)] : methods).map((method) => (
+        <Button key={method} size="sm" variant={method === preferred ? 'default' : 'outline'} disabled={pending} onClick={async () => {
+          const done = 'bookingId' in target ? await booking.run({ ...target, method }) : await event.run({ ...target, method })
+          if (!done) return
+          setAsking(false)
+          const refresh = () => (onDone ? onDone() : router.refresh())
+          toast.success(done.message, {
+            duration: Math.min(15_000, Math.max(1000, new Date(done.undoUntil).getTime() - Date.now())),
+            action: { label: done.undoLabel, onClick: async () => {
+              const undone = 'bookingId' in target ? await undoBooking.run(target) : await undoEvent.run(target)
+              if (undone) { toast.success(undone.message); refresh() }
+            } },
+          })
+          refresh()
+        }}>{PAY_METHOD_LABELS[method]}</Button>
+      ))}
+      <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>Cancel</Button>
+    </span>
+  )
+}
+
+export function FixPaidButton({ fix, onDone }: { fix: PaidFix; onDone?: () => void }) {
+  const router = useRouter()
+  const changeBooking = useCommand('bookings.changePaid')
+  const changeEvent = useCommand('events.changePaid')
+  const notPaidBooking = useCommand('bookings.markNotPaid')
+  const notPaidEvent = useCommand('events.markNotPaid')
+  const [open, setOpen] = useState(false)
+  const pending = changeBooking.pending || changeEvent.pending || notPaidBooking.pending || notPaidEvent.pending
+  const refresh = () => (onDone ? onDone() : router.refresh())
+  const target = fix.target
+  if (!open) return <button type="button" className="text-xs text-court-500 underline" onClick={() => setOpen(true)}>{fix.changeLabel}</button>
+  return (
+    <span className="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 p-2 text-sm">
+      {fix.methods.filter((m) => m !== fix.current).map((method) => (
+        <Button key={method} size="sm" variant="outline" disabled={pending} onClick={async () => {
+          const done = 'bookingId' in target ? await changeBooking.run({ bookingId: target.bookingId, method }) : await changeEvent.run({ registrationId: target.registrationId, method })
+          if (done) { toast.success(done.message); setOpen(false); refresh() }
+        }}>{PAY_METHOD_LABELS[method]}</Button>
+      ))}
+      <Button size="sm" variant="ghost" className="text-red-700" disabled={pending} onClick={async () => {
+        if (!window.confirm(fix.notPaidConfirm)) return
+        const done = 'bookingId' in target ? await notPaidBooking.run({ bookingId: target.bookingId }) : await notPaidEvent.run({ registrationId: target.registrationId })
+        if (done) { toast.success(done.message); setOpen(false); refresh() }
+      }}>{fix.notPaidLabel}</Button>
+      <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
+    </span>
+  )
+}
+
+export function ClaimAnswerButtons({ checkId, yesLabel, noLabel }: { checkId: string; yesLabel: string; noLabel: string }) {
+  const router = useRouter()
+  const answer = useCommand('money.claimAnswer')
+  const run = async (got: boolean) => {
+    const done = await answer.run({ checkId, got })
+    if (done) { toast.success(done.message); router.refresh() }
+  }
+  return (
+    <span className="flex gap-2">
+      <Button size="sm" variant="outline" disabled={answer.pending} onClick={() => run(true)}>{yesLabel}</Button>
+      <Button size="sm" variant="ghost" disabled={answer.pending} onClick={() => run(false)}>{noLabel}</Button>
+    </span>
   )
 }

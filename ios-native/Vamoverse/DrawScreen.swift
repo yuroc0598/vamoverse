@@ -188,7 +188,7 @@ private struct ScheduleMatchSheet: View {
             Form {
                 Toggle("Set a time", isOn: $hasTime)
                 if hasTime { DatePicker("Starts", selection: $when).environment(\.timeZone, TimeZone(identifier: timeZone) ?? .current) }
-                FormField("Court (optional)", text: $court, prompt: "Court 3").autocorrectionDisabled().textInputAutocapitalization(.never)
+                FormField("Court (optional)", text: $court, prompt: "Court 3", capitalization: .none, autocorrect: false)
             }
             .navigationTitle("Time and court")
             .navigationBarTitleDisplayMode(.inline)
@@ -248,19 +248,19 @@ private struct ResultSheet: View {
                     Section("Sets (\(match.a?.label ?? "A") – \(match.b?.label ?? "B"))") {
                         ForEach(sets.indices, id: \.self) { i in
                             HStack {
-                                TextField("A", text: $sets[i].a).keyboardType(.numberPad)
+                                KeypadField(label: "A", placeholder: "A", text: $sets[i].a, alignment: .natural, keyboard: .numberPad)
                                 Text("–")
-                                TextField("B", text: $sets[i].b).keyboardType(.numberPad)
-                                TextField("Tiebreak", text: $sets[i].tb).keyboardType(.numberPad)
+                                KeypadField(label: "B", placeholder: "B", text: $sets[i].b, alignment: .natural, keyboard: .numberPad)
+                                KeypadField(label: "Tiebreak", placeholder: "Tiebreak", text: $sets[i].tb, alignment: .natural, keyboard: .numberPad)
                             }
                         }
                         Button("Add a set") { sets.append(("", "", "")) }
                         Toggle("Match tiebreak", isOn: $matchTiebreak)
                         if matchTiebreak {
                             HStack {
-                                TextField("A", text: $mtbA).keyboardType(.numberPad)
+                                KeypadField(label: "A", placeholder: "A", text: $mtbA, alignment: .natural, keyboard: .numberPad)
                                 Text("–")
-                                TextField("B", text: $mtbB).keyboardType(.numberPad)
+                                KeypadField(label: "B", placeholder: "B", text: $mtbB, alignment: .natural, keyboard: .numberPad)
                             }
                         }
                     }

@@ -131,10 +131,10 @@ private struct SupabaseSignInForm: View {
                 .pickerStyle(.segmented)
                 .onChange(of: method) { _, _ in sent = false; code = "" }
                 if method == "email" {
-                    FormField("Email", text: $contact).textContentType(.emailAddress).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+                    FormField("Email", text: $contact, keyboard: .emailAddress, contentType: .emailAddress, capitalization: .none, autocorrect: false)
                 } else {
-                    FormField("Mobile number", text: $contact, prompt: "+1 415 555 0100", keyboard: .phonePad).textContentType(.telephoneNumber).disabled(sent)
-                    if sent { FormField("6-digit code", text: $code, keyboard: .numberPad).textContentType(.oneTimeCode) }
+                    FormField("Mobile number", text: $contact, prompt: "+1 415 555 0100", keyboard: .phonePad, contentType: .telephoneNumber).disabled(sent)
+                    if sent { FormField("6-digit code", text: $code, keyboard: .numberPad, contentType: .oneTimeCode) }
                 }
                 Button(action: submit) {
                     Text(pending ? "Please wait…" : sent ? "Verify and continue" : method == "email" ? "Email me a link" : "Text me a code").frame(maxWidth: .infinity)

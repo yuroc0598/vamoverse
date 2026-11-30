@@ -5,7 +5,7 @@ import type { PayMethod } from '@/lib/pay-methods'
 import { enqueuePaymentReminders, reminderTime } from '@/server/modules/bookings/owed'
 import { enqueueRegistrationReminders } from '@/server/modules/events/signups'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, startSession } from '../helpers/factories'
+import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, startSession, openPayWindow } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -29,11 +29,12 @@ async function venmoBooking(methods: PayMethod[] = ['card', 'venmo', 'zelle', 'c
   const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Private lesson', kind: 'private', capacity: 1, priceCents: 6000, methods })
   const ravi = await makeUser('Ravi Patel')
   const { booking } = await as(ravi)('bookings.create', { sessionId, method: methods.includes('venmo') ? 'venmo' : methods[0] })
+  await openPayWindow(sessionId)
   return { coach, ravi, sessionId, bookingId: booking.id }
 }
 
 describe('how to pay a coach directly (P3)', () => {
-  it('shows every direct way the session takes, right after booking, with links built for the amount', async () => {
+  it('shows every direct way the session takes once free cancelling ends, with links built for the amount', async () => {
     const { coach, ravi, bookingId } = await venmoBooking()
     const { howToPay } = await as(ravi)('bookings.get', { bookingId })
     const day = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric' })
@@ -90,8 +91,10 @@ describe('“I’ve sent it” and “Not received” on bookings (D6)', () => {
     expect(told).toEqual([expect.objectContaining({ title: 'Ravi Patel says they paid $60 by Zelle', link: `/sessions/${sessionId}` })])
     const [entry] = await as(coach)('sessions.roster', { sessionId })
     expect(entry).toMatchObject({ sentClaim: { method: 'zelle', amountCents: 6000 }, actions: { notReceived: true, markPaid: true } })
+    await db.query(`UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1`, [sessionId])
     const money = await as(coach)('money.summary', {})
-    expect(money.owed[0]).toMatchObject({ amountCents: 0, sentClaim: { method: 'zelle', amountCents: 6000 }, actions: { notReceived: true, markPaid: true } })
+    expect(money.owed).toHaveLength(0)
+    expect(money.claims).toMatchObject({ title: 'Say they’ve paid · 1', rows: [{ bookingId, text: 'Says they sent $60 by Zelle', markPaidMethod: 'zelle' }] })
     expect(money.owedCents).toBe(0)
     expect(entry.owedCents).toBe(0)
 

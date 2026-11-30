@@ -1,3 +1,4 @@
+import { cardQuote } from '../../src/lib/fees'
 import type { Surface } from './surface'
 
 export interface Step {
@@ -59,11 +60,13 @@ export function journeys({ ui, db }: Ctx): Step[] {
         check(checkout.startsWith('/dev/simulate'), `Expected the checkout page, got ${checkout}`)
         bookingPath = await ui.tapAndWait('Complete', 'the booking page')
         check(bookingPath.startsWith('/b/'), `Expected the booking page, got ${bookingPath}`)
-        await ui.waitFor('the confirmation', `return text().includes('You’re booked') && text().includes('Paid $60')`)
-        const row = await one<{ status: string; paymentStatus: string; payment: string; playerName: string }>(db, `
-          SELECT b.status, b.payment_status AS "paymentStatus", p.status AS payment, b.player_name AS "playerName"
+        await ui.waitFor('the confirmation', `return text().includes('You’re booked') && /Paid \\$\\d/.test(text())`)
+        const row = await one<{ status: string; paymentStatus: string; payment: string; playerName: string; price: number; amount: number; fee: number }>(db, `
+          SELECT b.status, b.payment_status AS "paymentStatus", p.status AS payment, b.player_name AS "playerName",
+                 b.price_cents AS price, p.amount_cents AS amount, p.processing_fee_cents AS fee
           FROM bookings b JOIN payments p ON p.booking_id = b.id WHERE b.session_id = $1`, [session.id])
         check(row.status === 'confirmed' && row.paymentStatus === 'paid' && row.payment === 'succeeded', `Booking/payment out of sync: ${JSON.stringify(row)}`)
+        check(row.amount === row.price && row.fee === cardQuote(row.price).processingFeeCents, `Charged ${row.amount} + ${row.fee} fee, expected ${row.price} + ${cardQuote(row.price).processingFeeCents}`)
         check(row.playerName === 'Maya Chen', `Booking name snapshot is ${row.playerName}`)
         return `${session.id}: confirmed, paid`
       },
@@ -100,9 +103,12 @@ export function journeys({ ui, db }: Ctx): Step[] {
             AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id IN (s1.id, s2.id))
           ORDER BY s1.starts_at LIMIT 1`)
         await ui.goto(`/s/${pair.id}`)
+        await ui.waitFor('the pay choices', `return $$('label').some((l) => norm(l.innerText).startsWith('Card'))`)
+        await ui.run(`$$('label').find((l) => norm(l.innerText).startsWith('Card')).querySelector('input').click(); return true`)
+        await ui.waitFor('the pay-after button', `return $$('button').some((b) => norm(b.innerText) === 'Book (pay after)' && !b.disabled)`)
         const page = await ui.tapAndWait('Book (pay after)', 'the booking page')
         check(page.startsWith('/b/'), `Expected the booking page, got ${page}`)
-        await ui.waitFor('the confirmation', `return text().includes('charged after the session')`)
+        await ui.waitFor('the confirmation', `return text().includes('charged afterwards')`)
         const row = await one<{ status: string }>(db, `SELECT status FROM bookings WHERE session_id = $1`, [pair.id])
         check(row.status === 'confirmed', `Booking is ${row.status}`)
         lesson = pair
@@ -121,7 +127,7 @@ export function journeys({ ui, db }: Ctx): Step[] {
           const weekly = $$('input[type=checkbox]')[0];
           if (weekly && weekly.checked) weekly.click();
           return tap('Add')`)
-        await ui.waitFor('the confirmation', `return e2e.dialogs.some((d) => d.startsWith('Added to'))`)
+        await ui.waitFor('the confirmation', `return toasts().some((t) => t.startsWith('Added '))`)
         const row = await one<{ status: string }>(db, `SELECT status FROM bookings WHERE session_id = $1 AND player_id = $2`, [lesson.next, sarah.id])
         return `Sarah ${row.status}`
       },
@@ -140,8 +146,8 @@ export function journeys({ ui, db }: Ctx): Step[] {
           setTimeout(() => tap('Save'), 50);
           return true`)
         const result = await ui.waitFor<{ status: number; body: string }>('the save result', `return call('sessions.update')`)
-        check(result.status === 409 && result.body.includes('overlaps'), `Expected a 409 overlap refusal, got ${result.status} ${result.body}`)
-        await ui.waitFor('the error toast', `return toasts().some((t) => t.includes('overlaps another booked session'))`, { timeoutMs: 10_000 })
+        check(result.status === 409 && result.body.includes('"reason":"overlap_booked"'), `Expected a 409 overlap refusal, got ${result.status} ${result.body}`)
+        await ui.waitFor('the error toast', `return toasts().some((t) => t.startsWith('You already have '))`, { timeoutMs: 10_000 })
         const after = await one<{ startsAt: Date }>(db, `SELECT starts_at AS "startsAt" FROM sessions WHERE id = $1`, [lesson.id])
         check(after.startsAt.getTime() === before.startsAt.getTime(), 'The session moved anyway')
         return 'refused with a toast'
@@ -171,8 +177,8 @@ export function journeys({ ui, db }: Ctx): Step[] {
         await ui.goto('/settings/account')
         await ui.run(`return tap('Delete my account')`)
         const result = await ui.waitFor<{ status: number; body: string }>('the delete result', `return call('account.delete')`)
-        check(result.status === 409 && result.body.includes('Cancel your upcoming booked sessions first'), `Expected a 409 refusal, got ${result.status} ${result.body}`)
-        await ui.waitFor('the error toast', `return toasts().some((t) => t.includes('Cancel your upcoming booked sessions first'))`, { timeoutMs: 10_000 })
+        check(result.status === 409 && result.body.includes('Cancel your upcoming booked lessons first'), `Expected a 409 refusal, got ${result.status} ${result.body}`)
+        await ui.waitFor('the error toast', `return toasts().some((t) => t.includes('Cancel your upcoming booked lessons first'))`, { timeoutMs: 10_000 })
         await userIdOf(db, 'alex@demo.vamoverse.app')
         return 'refused with a toast'
       },
@@ -192,6 +198,38 @@ export function journeys({ ui, db }: Ctx): Step[] {
         check(result.status === 409, `Expected a 409 refusal, got ${result.status} ${result.body}`)
         await one(db, `SELECT 1 FROM players WHERE id = $1`, [leo.id])
         return 'refused; junior kept'
+      },
+    },
+    {
+      name: 'Parent picks Venmo and confirms all invited lessons',
+      run: async () => {
+        const leo = await one<{ id: string }>(db, `SELECT id FROM players WHERE display_name = 'Leo Kim'`)
+        const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date(Date.now() + 9 * 86_400_000))
+        const input = {
+          kind: 'private', title: `Invite ${run}`, capacity: 1, priceCents: 9000, methods: ['venmo', 'cash'], startDate: day, startTime: '06:00', durationMinutes: 60,
+          repeatWeekdays: [new Date(`${day}T12:00:00Z`).getUTCDay()], endDate: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date(Date.now() + 30 * 86_400_000)),
+          playerId: leo.id, allowOverlap: true,
+        }
+        await ui.signInAs('alex@demo.vamoverse.app')
+        await ui.waitFor('the coach home', `return ['/today', '/calendar'].includes(location.pathname)`)
+        await ui.run(`window.__inv = null; fetch('/api/commands/offerings.create', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(${JSON.stringify(input)}) })
+          .then((r) => r.json()).then((b) => { window.__inv = b }); return true`)
+        const created = await ui.waitFor<{ data?: { booking?: { id: string }; offering?: { id: string } }; error?: { message: string } }>('the invite series', `return window.__inv`)
+        const bookingId = created.data?.booking?.id
+        check(bookingId && created.data?.offering, `Could not invite Leo: ${created.error?.message ?? JSON.stringify(created)}`)
+        await ui.signInAs('dave@demo.vamoverse.app')
+        await ui.waitFor('the parent home', `return ['/today', '/calendar'].includes(location.pathname) && !text().includes('Calendar')`)
+        await ui.goto(`/b/${bookingId}`)
+        await ui.waitFor('the pay choices', `return text().includes('How will you pay?') && $$('label').some((l) => norm(l.innerText).startsWith('Venmo'))`)
+        await ui.run(`$$('label').find((l) => norm(l.innerText).startsWith('Venmo')).querySelector('input').click(); return true`)
+        const label = await ui.waitFor<string>('the Confirm all button', `const b = $$('button').find((x) => /^Confirm all \\d+ lessons$/.test(norm(x.innerText)) && !x.disabled); return b ? norm(b.innerText) : null`)
+        await ui.run(`return tap(${JSON.stringify(label)})`)
+        await ui.waitFor('the booked summary', `return /\\d+ lessons booked · .+ · \\$90 each\\. Pay Alex by Venmo before each lesson\\./.test(text())`)
+        const rows = await db.query<{ status: string; method: string | null }>(`SELECT status, pay_method AS method FROM bookings WHERE offering_id = $1`, [created.data!.offering!.id])
+        const confirmed = rows.rows.filter((r) => r.status === 'confirmed' && r.method === 'venmo').length
+        check(rows.rows.length > 1 && confirmed === rows.rows.length, `Expected every invite confirmed by Venmo: ${JSON.stringify(rows.rows)}`)
+        check(label === `Confirm all ${confirmed} lessons`, `Button said ${label} for ${confirmed} lessons`)
+        return `${confirmed} lessons confirmed by Venmo`
       },
     },
   ]

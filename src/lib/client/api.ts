@@ -1,6 +1,7 @@
 "use client"
 import { useCallback, useState } from 'react'
 import { toast } from 'sonner'
+import { choose } from './choose'
 import type { CommandInput, CommandName, CommandOutput } from '@/server/commands/registry'
 
 export class CommandError extends Error {
@@ -29,6 +30,32 @@ export async function call<N extends CommandName>(name: N, input: CommandInput<N
     throw new CommandError(payload.error?.message || 'Something went wrong.', payload.error?.code || 'internal', response.status, payload.error?.details)
   }
   return payload.data as CommandOutput<N>
+}
+
+export async function callConfirmingOverlap<N extends CommandName>(name: N, input: CommandInput<N>): Promise<CommandOutput<N> | undefined> {
+  const fail = (error: unknown) => { toast.error(error instanceof Error ? error.message : 'Something went wrong.'); return undefined }
+  let next = { ...input } as Record<string, unknown>
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      return await call(name, next as CommandInput<N>)
+    } catch (error) {
+      if (!(error instanceof CommandError)) return fail(error)
+      if (error.reason === 'holidays') {
+        const picked = await choose(error.message, (error.details?.choices ?? {}) as Partial<Record<'skip' | 'keep', string>>, ['skip', 'keep'])
+        if (picked !== 'skip' && picked !== 'keep') return undefined
+        next = { ...next, holidays: picked }
+      } else if (error.reason === 'overlap_event') {
+        const picked = await choose(error.message, (error.details?.choices ?? {}) as Partial<Record<'skip' | 'cancel', string>>, ['skip', 'cancel'])
+        if (picked !== 'skip') return undefined
+        next = { ...next, skipEventDays: true }
+      } else if (error.reason === 'overlap_empty') {
+        const picked = await choose(error.message, (error.details?.choices ?? {}) as Partial<Record<'remove' | 'keep' | 'cancel', string>>, ['remove', 'keep', 'cancel'])
+        if (picked !== 'remove' && picked !== 'keep') return undefined
+        next = { ...next, allowOverlap: true, removeEmpty: picked === 'remove' }
+      } else return fail(error)
+    }
+  }
+  return undefined
 }
 
 export function useCommand<N extends CommandName>(name: N, options: { success?: string } = {}) {

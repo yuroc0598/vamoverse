@@ -5,6 +5,8 @@ function sign(bookingId: string): string {
   return createHmac('sha256', secret('LINK_SECRET')).update(`booking:${bookingId}`).digest('base64url').slice(0, 32)
 }
 
+export const bookingToken = (bookingId: string) => sign(bookingId)
+
 export function bookingPath(bookingId: string): string {
   return `/b/${bookingId}?t=${sign(bookingId)}`
 }

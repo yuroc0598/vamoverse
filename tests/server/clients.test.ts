@@ -111,6 +111,6 @@ describe('crew import from pasted text (native app and assistant)', () => {
     await as(coach)('clients.import', { contacts: [{ name: 'Maya Chen', email: 'maya@example.com' }] })
     const [invite] = await as(coach)('clients.invites', {})
     expect(invite.subject).toBe('Book with Alex Rivera')
-    expect(invite.message).toBe('Hi Maya, it’s Alex Rivera. I’m using Vamoverse for lessons and clinics now. Book and pay here: http://localhost:3000/p/alex-rivera')
+    expect(invite.message).toBe('Hi Maya, it’s Alex Rivera. I’m using Vamoverse for lessons now. Book and pay here: http://localhost:3000/p/alex-rivera')
   })
 })

@@ -118,4 +118,23 @@ describe('dev sign-in', () => {
     await ensureActor(db, { id: 'usr_owner', email: 'taken@example.com', name: 'Owner' })
     await expect(ensureActor(db, { id: 'usr_other', email: 'taken@example.com', name: 'Other' })).rejects.toMatchObject({ status: 409, details: { reason: 'identity_conflict' } })
   })
+
+  it('needs the x-vamo-dev-key header when VAMO_DEV_KEY is set, checked before the body', async () => {
+    const signIn = (headers: Record<string, string>, body: unknown = { email: 'keyed@example.com' }) =>
+      devSignIn(new NextRequest('http://localhost:3000/api/auth/dev', { method: 'POST', headers, body: JSON.stringify(body) }))
+    vi.stubEnv('VAMO_DEV_KEY', 'k3y-for-this-run')
+    try {
+      expect((await signIn({})).status).toBe(404)
+      expect((await signIn({ 'x-vamo-dev-key': 'wrong' })).status).toBe(404)
+      expect((await signIn({ 'x-vamo-dev-key': 'k3y-for-this-run-and-more' })).status).toBe(404)
+      expect((await signIn({}, {})).status).toBe(404)
+      expect((await signIn({ 'x-vamo-dev-key': 'k3y-for-this-run' }, {})).status).toBe(400)
+      const ok = await signIn({ 'x-vamo-dev-key': 'k3y-for-this-run' })
+      expect(ok.status).toBe(200)
+      expect((await ok.json()).data).toMatchObject({ ok: true, token: expect.any(String) })
+    } finally {
+      vi.unstubAllEnvs()
+    }
+    expect((await signIn({})).status).toBe(200)
+  })
 })

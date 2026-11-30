@@ -27,13 +27,13 @@ struct ProviderScreen: View {
                     Section("Packages") { ForEach(data.packages) { packageRow($0) } }
                 }
                 if let events = data.schedule.events, !events.isEmpty {
-                    Section("Camps and matches") {
+                    Section("Camps and tournaments") {
                         ForEach(events) { event in NavigationLink(value: AppLink.event(id: event.id)) { EventRow(event: event) } }
                     }
                 }
-                Section("Book a session") {
+                Section("Book a lesson") {
                     if data.schedule.sessions.isEmpty {
-                        ContentUnavailableView("No open sessions right now", systemImage: "calendar", description: Text("Check back soon, or message the coach after signing in."))
+                        ContentUnavailableView("No open lessons right now", systemImage: "calendar", description: Text("Check back soon, or message the coach after signing in."))
                     }
                 }
                 ForEach(VamoFormat.groupByDay(data.schedule.sessions), id: \.day) { group in
@@ -43,8 +43,10 @@ struct ProviderScreen: View {
                 }
             }
             .refreshable { await reload() }
-            .confirmationDialog("Leave this crew? You won’t get their messages or invites.", isPresented: $confirmLeave, titleVisibility: .visible) {
-                Button("Leave crew", role: .destructive) { Task { await leave(provider.id, reload: reload) } }
+            .confirmationDialog(Labels.shared.myCoaches("confirm", ["coach": provider.displayName], fallback: "Remove \(provider.displayName) from your coaches? You won’t get their messages or invites."),
+                                isPresented: $confirmLeave, titleVisibility: .visible) {
+                Button(Labels.shared.myCoaches("confirmButton", fallback: "Remove"), role: .destructive) { Task { await leave(provider.id, name: provider.displayName, reload: reload) } }
+                Button(Labels.shared.myCoaches("keepButton", fallback: "Keep"), role: .cancel) {}
             }
             .checkoutSession($checkout) { _ in Task { await reload() } }
             .navigationTitle(provider.displayName)
@@ -81,10 +83,15 @@ struct ProviderScreen: View {
                     .accessibilityLabel("Share")
                 if !isSelf {
                     if joined {
-                        Button("Leave crew") { confirmLeave = true }.disabled(busy)
                         Button { Task { await message(provider.id) } } label: { Label("Message", systemImage: "message") }.disabled(busy)
+                        Menu {
+                            Button(Labels.shared.myCoaches("remove", ["coach": provider.displayName], fallback: "Remove \(provider.displayName) from my coaches"), role: .destructive) { confirmLeave = true }
+                        } label: { Image(systemName: "ellipsis") }
+                            .accessibilityLabel("More")
+                            .accessibilityIdentifier("provider.more")
+                            .disabled(busy)
                     } else {
-                        Button("Join crew") { Task { await join(reload: reload) } }.buttonStyle(.borderedProminent).disabled(busy)
+                        Button("Join \(provider.displayName)’s students") { Task { await join(reload: reload) } }.buttonStyle(.borderedProminent).disabled(busy)
                     }
                 }
             }
@@ -126,16 +133,16 @@ struct ProviderScreen: View {
         busy = true
         defer { busy = false }
         if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsJoin, SlugInput(slug: slug)) }) != nil {
-            toasts.success("You’re in the crew")
+            toasts.success("Joined")
             await reload()
         }
     }
 
-    private func leave(_ providerId: String, reload: @escaping @MainActor () async -> Void) async {
+    private func leave(_ providerId: String, name: String, reload: @escaping @MainActor () async -> Void) async {
         busy = true
         defer { busy = false }
         if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsLeave, ProviderIdInput(providerId: providerId)) }) != nil {
-            toasts.success("You left the crew")
+            toasts.success(Labels.shared.myCoaches("removed", ["coach": name], fallback: "\(name) was removed from your coaches."))
             await reload()
         }
     }

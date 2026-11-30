@@ -19,7 +19,7 @@ async function hostPerms(db: Db, actor: Actor | null, eventId: string) {
 async function requireDrawPerm(db: Db, actor: Actor, eventId: string, can: keyof EventPermissions) {
   const p = await hostPerms(db, actor, eventId)
   if (!p.isHost) throw fail.notFound('Event')
-  if (!p.perms[can]) throw fail.forbidden('That isn’t possible for this event right now.', { reason: 'not_allowed' })
+  if (!p.perms[can]) throw fail.forbidden('That isn’t possible right now.', { reason: 'not_allowed' })
   return p
 }
 
@@ -51,7 +51,7 @@ export const drawCommands = {
     run: async ({ actor, db }, input) => {
       const reg = await requireRegistration(db, input.registrationId)
       await requireDrawPerm(db, actor, reg.eventId, 'canRunDraw')
-      await tx((t) => pairRegistrations(t, input.registrationId, input.partnerRegistrationId, 'host'))
+      await tx(async (t) => { await requireEventRow(t, reg.eventId, { forUpdate: true }); await pairRegistrations(t, input.registrationId, input.partnerRegistrationId, 'host') })
       return { paired: true as const }
     },
   }),
@@ -63,7 +63,7 @@ export const drawCommands = {
     run: async ({ actor, db }, { registrationId }) => {
       const reg = await requireRegistration(db, registrationId)
       await requireDrawPerm(db, actor, reg.eventId, 'canRunDraw')
-      await tx((t) => unpairRegistration(t, registrationId, { notify: true }))
+      await tx(async (t) => { await requireEventRow(t, reg.eventId, { forUpdate: true }); await unpairRegistration(t, registrationId, { notify: true }) })
       return { unpaired: true as const }
     },
   }),

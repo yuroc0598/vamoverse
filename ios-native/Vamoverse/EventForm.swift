@@ -4,6 +4,7 @@ import VamoKit
 struct EventFormScreen: View {
     let eventId: String?
     var kind: String? = nil
+    var date: String? = nil
     @Environment(SessionStore.self) private var session
 
     struct Data: Sendable {
@@ -19,15 +20,15 @@ struct EventFormScreen: View {
             if let eventId { detail = try await session.api.run(.eventsGet, EventIdInput(eventId: eventId)) }
             let tiers = try await session.api.run(.profileTierOptions, TierOptionsInput(junior: true)).tiers
             return Data(defaults: defaults, detail: detail, tiers: tiers)
-        }) { data, _ in
+        }, reloadsOnDataChange: false) { data, _ in
             if eventId == nil && !data.defaults.canCreate {
-                ContentUnavailableView("You can’t create events yet", systemImage: "calendar.badge.exclamationmark",
+                ContentUnavailableView("You can’t create camps or tournaments yet", systemImage: "calendar.badge.exclamationmark",
                                        description: Text(data.defaults.message ?? ""))
             } else {
-                EventForm(defaults: data.defaults, detail: data.detail, tiers: data.tiers, initialKind: kind)
+                EventForm(defaults: data.defaults, detail: data.detail, tiers: data.tiers, initialKind: kind, initialDate: date)
             }
         }
-        .navigationTitle(eventId == nil ? "New event" : "Edit event")
+        .navigationTitle(eventId == nil ? (kind == "match" ? "New tournament" : "New camp") : "Edit")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -37,12 +38,20 @@ private struct EventForm: View {
     let detail: EventDetail?
     let tiers: [TierOptions.Option]
     var initialKind: String?
+    var initialDate: String? = nil
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
     @State private var d = Draft()
     @State private var filled = false
+    @State private var pristine: Draft?
+    @State private var confirmDiscard = false
+    @Environment(\.dismiss) private var dismiss
+    private var dirty: Bool { pristine != nil && d != pristine }
     @State private var saving = false
+    @State private var moveIn: String?
+    @State private var publishAfterSave = false
+    @State private var confirmedMoveIn = false
     @State private var fieldError: FieldError?
 
     struct OptionDraft: Identifiable, Equatable {
@@ -59,6 +68,8 @@ private struct EventForm: View {
         var format = "singles"
         var gender = "open"
         var divisionCapacity = 16
+        var groupCapacity = ""
+        var savedGroupCapacity: Int?
         var divAgeMin = ""
         var divAgeMax = ""
         var divLevelSystem = ""
@@ -66,7 +77,7 @@ private struct EventForm: View {
         var divLevelMax = ""
     }
 
-    struct Draft {
+    struct Draft: Equatable {
         var kind = "camp"
         var title = ""
         var description = ""
@@ -111,7 +122,7 @@ private struct EventForm: View {
                 .accessibilityIdentifier("eventForm.kind")
             }
             Section {
-                FormField("Title", text: $d.title, prompt: d.kind == "match" ? "Fall Open" : "Summer Junior Camp").accessibilityIdentifier("eventForm.title")
+                FormField("Title", text: $d.title, prompt: d.kind == "match" ? "Fremont Junior Open" : "Junior Camp", capitalization: .words, identifier: "eventForm.title")
                 FormField("Description (optional)", text: $d.description, multiline: true)
             }
             Section("Who can sign up") {
@@ -125,7 +136,7 @@ private struct EventForm: View {
                     FormField("Min age (optional)", text: $d.ageMin, keyboard: .numberPad)
                     FormField("Max age (optional)", text: $d.ageMax, keyboard: .numberPad)
                 }
-                Picker(d.kind == "match" ? "Event’s level" : "Rating range", selection: $d.levelSystem) {
+                Picker(d.kind == "match" ? "\(VamoFormat.upperFirst(Labels.shared.eventNoun(d.kind))) level" : "Rating range", selection: $d.levelSystem) {
                     Text("None").tag("")
                     Text("UTR").tag("utr")
                     Text("NTRP").tag("ntrp")
@@ -169,7 +180,7 @@ private struct EventForm: View {
                 } header: {
                     Text("Days and times")
                 } footer: {
-                    Text("\(campDates.count) days, \(tz) time. Add or move single days after creating it.")
+                    Text("\(campDates.count) days, \(tz) time.")
                 }
             }
             Section {
@@ -183,7 +194,7 @@ private struct EventForm: View {
             }
             ForEach($d.options) { $option in
                 Section {
-                    FormField(d.kind == "match" ? "Division name" : "Option name", text: $option.label, prompt: d.kind == "match" ? "Open singles" : "Whole camp, Week 1…")
+                    FormField("\(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(d.kind))) name", text: $option.label, prompt: d.kind == "match" ? "Open singles" : "Whole camp, Week 1…")
                     if d.kind == "match" {
                         Picker("Format", selection: $option.format) {
                             Text(Labels.shared.divisionFormat("singles")).tag("singles")
@@ -221,6 +232,10 @@ private struct EventForm: View {
                             DatePicker("Early bird until", selection: $option.earlyUntil, displayedComponents: .date)
                         }
                     }
+                    if d.kind == "camp" {
+                        FormField("Spots in this group (optional)", text: $option.groupCapacity, keyboard: .numberPad)
+                        FieldErrorText(error: fieldError, field: "options.\(d.options.firstIndex { $0.id == option.id } ?? 0).capacity")
+                    }
                     if isNew && d.kind == "camp" {
                         Toggle("Every day of the camp", isOn: $option.allDays)
                         if !option.allDays {
@@ -229,15 +244,15 @@ private struct EventForm: View {
                         }
                     }
                     if d.options.count > 1 {
-                        Button("Remove option", role: .destructive) { d.options.removeAll { $0.id == option.id } }
+                        Button("Remove \(Labels.shared.eventOptionNoun(d.kind))", role: .destructive) { d.options.removeAll { $0.id == option.id } }
                     }
                 } header: {
-                    Text(d.kind == "match" ? "Division" : "Price option")
+                    Text(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(d.kind)))
                 }
             }
             if d.options.count < defaults.limits.maxOptions {
                 Section {
-                    Button(d.kind == "match" ? "Add a division" : "Add an option (e.g. one week)") {
+                    Button(d.kind == "match" ? "Add a \(Labels.shared.eventOptionNoun(d.kind))" : "Add a \(Labels.shared.eventOptionNoun(d.kind)) (e.g. one week)") {
                         d.options.append(OptionDraft(label: "", allDays: d.kind == "match", from: d.startDate, to: d.endDate))
                     }
                 }
@@ -246,30 +261,69 @@ private struct EventForm: View {
                 Toggle("Sign-up deadline (optional)", isOn: $d.hasDeadline)
                 if d.hasDeadline { DatePicker("Deadline", selection: $d.deadline, displayedComponents: [.date, .hourAndMinute]) }
                 Stepper("Full refund until (days before the first day): \(d.fullRefundDaysBefore)", value: $d.fullRefundDaysBefore, in: 0...60)
-                Stepper("Refund after that (%): \(d.lateRefundPct)", value: $d.lateRefundPct, in: 0...100, step: 5)
+                Stepper("Money back after that (%): \(d.lateRefundPct)", value: $d.lateRefundPct, in: 0...100, step: 5)
                 Toggle("Show in Find", isOn: $d.listed)
             } header: {
-                Text("Sign-ups and refunds")
+                Text("Sign-ups and money back")
             } footer: {
-                Text("Nothing is refunded once the event starts. Unlisted events are open to anyone with the link.")
+                Text("No money goes back once the \(Labels.shared.eventNoun(d.kind)) starts. If it isn’t shown in Find, anyone with the link can still sign up.")
             }
             if isNew {
                 Section {
-                    TextField("The waiver parents (or adult players) agree to at sign-up", text: $d.waiver, axis: .vertical).lineLimit(4...16)
+                    MultilineField(label: "Waiver", placeholder: "The waiver parents (or adult players) agree to at sign-up", text: $d.waiver, lines: 4...16)
                 } header: {
                     Text("Waiver (each parent or adult agrees when signing up)")
                 }
             }
             Section {
-                Button(saving ? "Saving…" : isNew ? "Save as draft" : "Save changes", action: save)
-                    .frame(maxWidth: .infinity).disabled(saving || d.title.trimmingCharacters(in: .whitespaces).isEmpty)
+                if isNew {
+                    Button { startSave(publish: true) } label: { Text(saving ? "Saving…" : "Publish").frame(maxWidth: .infinity).transaction { $0.animation = nil } }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(saving || d.title.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .accessibilityIdentifier("eventForm.publish")
+                }
+                Button { startSave(publish: false) } label: { Text(saving ? "Saving…" : isNew ? "Save as draft" : "Save changes").frame(maxWidth: .infinity).transaction { $0.animation = nil } }
+                    .buttonStyle(.bordered)
+                    .disabled(saving || d.title.trimmingCharacters(in: .whitespaces).isEmpty)
                     .accessibilityIdentifier("eventForm.save")
-            } footer: {
-                if isNew { Text("Saved as a draft; publish it when it’s ready.") }
             }
+            .listRowBackground(Color.clear)
         }
         .environment(\.timeZone, TimeZone(identifier: tz) ?? .current)
+        .toolbar {
+            if !isNew {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { startSave(publish: false) }
+                        .disabled(saving || d.title.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .accessibilityIdentifier("eventForm.saveTop")
+                }
+            }
+        }
         .onAppear(perform: fill)
+        .navigationBarBackButtonHidden(dirty)
+        .toolbar {
+            if dirty {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { confirmDiscard = true } label: { Image(systemName: "chevron.backward") }
+                        .accessibilityLabel("Back")
+                        .accessibilityIdentifier("form.back")
+                }
+            }
+        }
+        .confirmationDialog("Discard changes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+            Button("Discard", role: .destructive) { dismiss() }
+            Button("Keep editing", role: .cancel) {}
+        }
+        .onChange(of: d.hasDeadline) { _, on in
+            if on && detail?.event.signupDeadline == nil, let deadline = defaultDeadline { d.deadline = deadline }
+        }
+        .alert(moveIn ?? "", isPresented: Binding { moveIn != nil } set: { if !$0 { moveIn = nil } }) {
+            Button("Cancel", role: .cancel) {}
+            Button("Save") {
+                confirmedMoveIn = true
+                save()
+            }
+        }
     }
 
     private func audienceLabel(_ value: String) -> String {
@@ -295,9 +349,27 @@ private struct EventForm: View {
 
     private func fill() {
         guard !filled else { return }
+        fillDraft()
+        pristine = d
+    }
+
+    private func fillDraft() {
         filled = true
         d.waiver = defaults.lastWaiverBody ?? ""
         if let initialKind { d.kind = initialKind }
+        if detail == nil, let court = defaults.defaultCourtId { d.courtId = court }
+        if detail == nil, initialDate == nil, d.kind != "match", let camp = defaults.camp,
+           let start = Zoned.date(camp.startDate, camp.startTime, timeZone: tz), let end = Zoned.date(camp.endDate, camp.endTime, timeZone: tz) {
+            d.startDate = start
+            d.endDate = end
+            d.weekdays = Set(camp.weekdays)
+            d.startTime = start
+            if let endTime = Zoned.date(camp.startDate, camp.endTime, timeZone: tz) { d.endTime = endTime }
+        }
+        if let day = initialDate, day >= Zoned.today(tz), let first = Zoned.date(day, "12:00", timeZone: tz) {
+            d.startDate = first
+            d.endDate = d.kind == "match" ? first : first.addingTimeInterval(4 * 86_400)
+        }
         if let first = defaults.audiences.first(where: { $0.allowed && $0.value == "juniors" }) ?? defaults.audiences.first(where: \.allowed) { d.audience = first.value }
         d.methods = defaults.methodChoices.filter(\.allowed).map(\.value)
         guard let detail else { return }
@@ -316,6 +388,7 @@ private struct EventForm: View {
             draft.serverId = o.id; draft.label = o.label; draft.price = cents(o.priceCents)
             if let early = o.earlyPriceCents { draft.early = true; draft.earlyPrice = cents(early); draft.earlyUntil = o.earlyUntil.flatMap(dateFromCalendarString) ?? .now }
             draft.allDays = o.dayIds.count == detail.days.count
+            if o.division == nil { draft.savedGroupCapacity = o.groupCapacity; draft.groupCapacity = o.groupCapacity.map(String.init) ?? "" }
             if let division = o.division {
                 draft.format = division.format; draft.gender = division.gender; draft.divisionCapacity = o.capacity
                 draft.divAgeMin = division.ageMin.map(String.init) ?? ""; draft.divAgeMax = division.ageMax.map(String.init) ?? ""
@@ -329,7 +402,49 @@ private struct EventForm: View {
     private func cents(_ value: Int) -> String { value % 100 == 0 ? String(value / 100) : String(format: "%.2f", Double(value) / 100) }
     private func parseCents(_ text: String) -> Int? { Double(text.replacingOccurrences(of: "$", with: "").trimmingCharacters(in: .whitespaces)).map { Int(($0 * 100).rounded()) } }
 
+    private func groupLimit(_ o: OptionDraft) -> EventInput.GroupLimit {
+        if d.kind == "match" { return .spots(o.divisionCapacity) }
+        let text = o.groupCapacity.trimmingCharacters(in: .whitespaces)
+        if text.isEmpty { return o.serverId == nil || o.savedGroupCapacity == nil ? .keep : .unlimited }
+        guard let typed = Int(text) else { return .keep }
+        if o.serverId != nil && typed == o.savedGroupCapacity { return .keep }
+        return .spots(typed)
+    }
+
+    private var defaultDeadline: Date? {
+        let first = detail?.days.map(\.date).min() ?? Zoned.strings(d.startDate, timeZone: tz).date
+        guard let lastMinute = Zoned.date(first, "23:59", timeZone: tz) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: tz) ?? .current
+        return calendar.date(byAdding: .day, value: -1, to: lastMinute)
+    }
+
+    private func startSave(publish: Bool) {
+        guard !saving else { return }
+        saving = true
+        publishAfterSave = publish
+        endEditingThen {
+            saving = false
+            save()
+        }
+    }
+
     private func save() {
+        if !d.free, let bad = d.options.firstIndex(where: { (parseCents($0.price) ?? 0) <= 0 }) {
+            let message = "Add a price, or make it free."
+            fieldError = FieldError(field: "options.\(bad).priceCents", message: message)
+            toasts.error(APIError(code: "invalid_input", message: message, status: 400))
+            return
+        }
+        if d.kind == "camp", let bad = d.options.firstIndex(where: { o in
+            let text = o.groupCapacity.trimmingCharacters(in: .whitespaces)
+            return !text.isEmpty && (Int(text) ?? 0) < 1
+        }) {
+            let message = "Enter a number of spots, or leave it empty for no limit"
+            fieldError = FieldError(field: "options.\(bad).capacity", message: message)
+            toasts.error(APIError(code: "invalid_input", message: message, status: 400))
+            return
+        }
         let dates = campDates
         let options = d.options.map { o -> EventInput.Option in
             let from = Zoned.strings(o.from, timeZone: tz).date, to = Zoned.strings(o.to, timeZone: tz).date
@@ -337,7 +452,7 @@ private struct EventForm: View {
                                      earlyPriceCents: o.early && !d.free ? parseCents(o.earlyPrice) : nil,
                                      earlyUntil: o.early && !d.free ? Zoned.strings(o.earlyUntil, timeZone: tz).date : nil,
                                      dates: isNew && d.kind == "camp" && !o.allDays ? dates.filter { $0 >= from && $0 <= to } : nil,
-                                     capacity: d.kind == "match" ? o.divisionCapacity : nil,
+                                     capacity: groupLimit(o),
                                      division: d.kind == "match" ? EventInput.Division(
                                         format: o.format, gender: o.gender, ageMin: Int(o.divAgeMin), ageMax: Int(o.divAgeMax),
                                         level: o.divLevelSystem.isEmpty ? nil : EventInput.Level(system: o.divLevelSystem, min: Double(o.divLevelMin), max: Double(o.divLevelMax), tiers: nil)) : nil)
@@ -362,11 +477,29 @@ private struct EventForm: View {
         Task {
             defer { saving = false }
             let api = session.api
+            if !isNew && !confirmedMoveIn {
+                guard let preview = await perform(session, toasts, onError: { fieldError = FieldError($0) }, refresh: false, { () async throws(APIError) in try await api.run(.eventsUpdatePreview, input) }) else { return }
+                if let text = preview.text {
+                    moveIn = text
+                    return
+                }
+            }
+            confirmedMoveIn = false
+            let publish = isNew && publishAfterSave
             guard let saved = await perform(session, toasts, onError: { fieldError = FieldError($0) }, { () async throws(APIError) in
                 try await (isNew ? api.run(.eventsCreate, input) : api.run(.eventsUpdate, input))
             }) else { return }
-            toasts.success(isNew ? "Draft saved" : "Saved")
-            navigator.open(.manageEvent(id: saved.event.id), isProvider: session.account?.isProvider ?? false)
+            pristine = d
+            if !publish { toasts.success(isNew ? "Draft saved" : "Saved") }
+            if publish, await perform(session, toasts, { () async throws(APIError) in _ = try await api.run(.eventsPublish, EventIdInput(eventId: saved.event.id)) }) != nil {
+                toasts.success("Published")
+            }
+            if isNew {
+                navigator.replaceTop(with: .manageEvent(id: saved.event.id), isProvider: session.account?.isProvider ?? false)
+            } else {
+                let id = saved.event.id
+                navigator.pop(showing: .manageEvent(id: id)) { if case .manageEvent(id, _) = $0 { true } else { false } }
+            }
         }
     }
 }

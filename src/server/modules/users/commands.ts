@@ -9,6 +9,7 @@ import { addJunior, addJuniorInput, removeJunior } from './guardians'
 import { JUNIOR_TIERS, TIERS, TIER_LABELS } from '@/lib/format'
 import { requireManagedPlayer, getPlayer, levelInput, listFamily, playerUpdateInput, renamePlayer, resolveLevel, updatePlayer, type LevelInput } from './players'
 import { sendPhoneCode, setTexts, verifyPhone } from './phone'
+import { formatPhone } from '@/lib/phone'
 
 async function saveOwnLevel(t: Db, actor: Actor, playsTennis: boolean, level: LevelInput | undefined): Promise<void> {
   if (playsTennis) {
@@ -27,7 +28,7 @@ export const userCommands = {
     access: 'public',
     mutates: false,
     input: z.object({}),
-    run: async ({ actor }) => actor,
+    run: async ({ actor }) => actor && { ...actor, phoneText: formatPhone(actor.phone) },
   }),
 
   'account.get': command({

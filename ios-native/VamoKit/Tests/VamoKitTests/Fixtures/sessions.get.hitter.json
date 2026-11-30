@@ -1,9 +1,9 @@
 {
   "data": {
-    "id": "ses_3ca56ac120bc43ac81de518690dde0c2",
-    "offeringId": "off_01a99d47d9d2423f83cf981c2e79a1ce",
-    "providerId": "pro_9d4d60a7ddfe4074bca2dcf7f20a7bc7",
-    "providerUserId": "usr_346eb887d6ed4f748eb5e7822375d8fb",
+    "id": "ses_7318fb06cc4e4ec1a365fd661752f5b0",
+    "offeringId": "off_00c2f9809976453ab67fa231e988fdbe",
+    "providerId": "pro_a17c66a02145451babf491f5706c0819",
+    "providerUserId": "usr_866dffa3c19f45c8b542ba7601094625",
     "providerSlug": "sam-okafor",
     "providerName": "Sam Okafor",
     "kind": "hitting",
@@ -12,8 +12,8 @@
     "discipline": null,
     "audience": "adults",
     "visibility": "public",
-    "startsAt": "2026-11-28T15:00:00.000Z",
-    "endsAt": "2026-11-28T16:00:00.000Z",
+    "startsAt": "2026-11-30T15:00:00.000Z",
+    "endsAt": "2026-11-30T16:00:00.000Z",
     "timezone": "America/Los_Angeles",
     "capacity": 1,
     "priceCents": 6000,
@@ -28,6 +28,7 @@
     "levelMax": null,
     "levelTiers": null,
     "status": "scheduled",
+    "oneTime": false,
     "offeringStatus": "active",
     "started": false,
     "cancelReason": null,
@@ -42,14 +43,24 @@
     "seatsTaken": 0,
     "waitlistCount": 0,
     "requestedCount": 0,
+    "invitedCount": 0,
     "cancelWindowHours": 24,
     "lateCancelFeePct": 50,
     "noShowFeePct": 100,
     "ended": false,
+    "seatsText": "0 of 1 booked",
+    "queueText": null,
+    "rainOutConfirm": "Cancel both lessons on Mon, Nov 30? No one is booked.",
+    "whoText": null,
+    "inviteText": null,
+    "cancelConfirm": "Cancel Hitting session on Mon, Nov 30? No one is booked.",
     "actions": {
       "change": true,
       "cancel": true,
-      "rainOut": true
+      "rainOut": true,
+      "addStudent": true,
+      "addEveryWeek": true,
+      "editSeries": true
     }
   }
 }

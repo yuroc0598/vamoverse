@@ -3,7 +3,7 @@ import { PageHeader, Section } from '@/components/page'
 import { SessionDetails } from '@/components/session-details'
 import { ShareButton } from '@/components/share-button'
 import { StartThreadButton } from '@/components/start-thread-button'
-import { SESSION_COPY } from '@/lib/format'
+import { OFFERING_NOUNS, overLimitText, SERIES_GAP_COPY } from '@/lib/format'
 import { zonedParts } from '@/lib/time'
 import { orNotFound, requireProviderPage } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -18,32 +18,31 @@ export default async function ManageSessionPage({ params }: { params: Promise<{ 
   const [roster, clients] = await Promise.all([run('sessions.roster', { sessionId: id }), run('clients.list', {})])
   const local = zonedParts(new Date(session.startsAt), session.timezone)
   const duration = Math.round((new Date(session.endsAt).getTime() - new Date(session.startsAt).getTime()) / 60_000)
-  const scheduled = session.status === 'scheduled'
   const bookedIds = new Set(roster.filter((r) => !['cancelled', 'late_cancelled', 'declined'].includes(r.status)).map((r) => r.playerId))
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader title={session.title}
-        description={<Link className="text-court-500 hover:underline" href={`/offerings/${session.offeringId}`}>Edit the whole series</Link>}
+        description={session.actions.editSeries ? <Link className="text-court-500 hover:underline" href={`/offerings/${session.offeringId}`}>{session.oneTime ? 'Edit details' : 'Edit the whole series'}</Link> : SERIES_GAP_COPY.stopped}
         actions={<>
           <StartThreadButton target={{ offeringId: session.offeringId }} label="Message players" />
           <ShareButton title={session.title} url={`${appUrl()}/s/${session.id}`} />
         </>} />
-      <Section title="Details"><SessionDetails session={session} /></Section>
-      <Section title={`Players (${session.seatsTaken}/${session.capacity})`}
-        description={session.waitlistCount || session.requestedCount ? `${session.waitlistCount} waiting · ${session.requestedCount} asking to join` : undefined}>
-        <Roster entries={roster} started={session.started} timeZone={session.timezone} />
-        {scheduled && <AddStudent sessionId={session.id} clients={clients.filter((c) => !bookedIds.has(c.playerId)).map((c) => ({ id: c.playerId, name: c.playerName }))} />}
+      <Section title="Details"><SessionDetails session={session} coach /></Section>
+      <Section title={session.seatsTaken > session.capacity ? `Players (${overLimitText(session.seatsTaken, session.capacity)})` : `Players (${session.seatsTaken}/${session.capacity})`}
+        description={[session.inviteText, session.queueText].filter(Boolean).join(' · ') || undefined}>
+        <Roster entries={roster} started={session.started} timeZone={session.timezone} noun={OFFERING_NOUNS[session.kind]} />
+        {session.actions.addStudent && <AddStudent sessionId={session.id} everyWeek={session.actions.addEveryWeek} clients={clients.filter((c) => !bookedIds.has(c.playerId) && (session.audience === 'juniors' ? c.junior : session.audience === 'adults' ? !c.junior : true)).map((c) => ({ id: c.playerId, name: c.junior && c.age !== null ? `${c.playerName} · ${c.age}` : c.playerName }))} />}
       </Section>
       {session.actions.change && (
-        <Section title="Change this session" description="Booked players are notified automatically if the time changes.">
+        <Section title={`Change this ${OFFERING_NOUNS[session.kind]}`} description="Booked players are notified automatically if the time changes.">
           <EditSession sessionId={session.id} date={local.date} time={local.time} duration={duration} capacity={session.capacity}
             note={session.note ?? ''} courtStatus={session.courtStatus} courtConfirmation={session.courtConfirmation ?? ''}
             courtBookingUrl={session.courtBookingUrl} courtBookingNote={session.courtBookingNote} />
         </Section>
       )}
       {(session.actions.cancel || session.actions.rainOut) && (
-        <Section title="Cancel" description={SESSION_COPY.moneyOutcome}>
-          <CancelSession sessionId={session.id} date={local.date} canCancel={session.actions.cancel} canRainOut={session.actions.rainOut} started={session.started} />
+        <Section title="Cancel">
+          <CancelSession sessionId={session.id} date={local.date} canCancel={session.actions.cancel} canRainOut={session.actions.rainOut} started={session.started} noun={OFFERING_NOUNS[session.kind]} cancelConfirm={session.cancelConfirm} rainOutConfirm={session.rainOutConfirm} />
         </Section>
       )}
     </div>

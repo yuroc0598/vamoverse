@@ -48,7 +48,7 @@ export async function payCheckout(checkoutUrl: string | null): Promise<void> {
 export async function makeSeries(provider: ProviderActor, overrides: Record<string, unknown> = {}) {
   const { offering } = await as(provider)('offerings.create', {
     kind: 'group', title: 'Clinic', capacity: 2, priceCents: 0, methods: [],
-    startDate: inDays(2), startTime: '18:00', durationMinutes: 60, ...overrides,
+    startDate: inDays(2), startTime: '18:00', durationMinutes: 60, allowOverlap: true, holidays: 'keep', ...overrides,
   } as never)
   const sessions = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at`, [offering.id])
   return { offering, sessionIds: sessions.map((s) => s.id) }
@@ -97,3 +97,17 @@ export async function verifySafety(provider: ProviderActor): Promise<void> {
 }
 
 export const inDays = (days: number): string => daysFromToday(days)
+
+export async function answerClaimChecks(coach: ProviderActor, got = true): Promise<number> {
+  const open = await db.query<{ id: string }>(`SELECT id FROM claim_checks WHERE provider_id = $1 AND answered_at IS NULL ORDER BY created_at`, [coach.providerId])
+  for (const c of open) await as(coach)('money.claimAnswer', { checkId: c.id, got })
+  return open.length
+}
+
+export async function openPayWindow(sessionId: string): Promise<void> {
+  await db.query(`UPDATE providers SET cancel_window_hours = 168, late_cancel_fee_pct = 0 WHERE id = (SELECT provider_id FROM sessions WHERE id = $1)`, [sessionId])
+}
+
+export async function openPayWindowKeepFee(sessionId: string): Promise<void> {
+  await db.query(`UPDATE providers SET cancel_window_hours = 168 WHERE id = (SELECT provider_id FROM sessions WHERE id = $1)`, [sessionId])
+}

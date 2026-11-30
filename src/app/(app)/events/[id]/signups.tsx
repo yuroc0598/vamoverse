@@ -7,23 +7,21 @@ import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { call, useCommand } from '@/lib/client/api'
-import { PAY_COPY, PAY_METHOD_LABELS, TIER_LABELS, formatMoney, paymentLabel, ratingLabel } from '@/lib/format'
+import { EVENT_COPY, PAY_COPY, PAYMENT_REMINDER_COPY, PAY_METHOD_LABELS, TIER_LABELS, formatMoney, ratingLabel } from '@/lib/format'
 import { SentClaimLine } from '@/components/sent-claim'
 import type { RegistrationRowView } from '@/server/modules/events/signups'
-import { RefundSentButton } from '@/app/(app)/money/remind-button'
+import { FixPaidButton, MarkPaidButton, RefundSentButton } from '@/app/(app)/money/remind-button'
 import type { MoveTarget } from '@/server/modules/events/registrations'
 
-const STATUS: Record<string, string> = { confirmed: 'Signed up', held: 'Paying', offered: 'Spot offered', waitlisted: 'Waitlist', cancelled: 'Cancelled', withdrawn: 'Withdrawn' }
-const PAID = new Set(['due', 'failed', 'paid', 'paid_external', 'refunded', 'waived'])
 
-export function Signups({ eventId, rows, canExport, canMessage, timeZone }: { eventId: string; rows: RegistrationRowView[]; canExport: boolean; canMessage: boolean; timeZone: string }) {
+export function Signups({ eventId, rows, canExport, canMessage, timeZone, optionNoun }: { eventId: string; rows: RegistrationRowView[]; canExport: boolean; canMessage: boolean; timeZone: string; optionNoun: string }) {
   const router = useRouter()
   const notReceived = useCommand('events.notReceived')
-  const markPaid = useCommand('events.markPaid', { success: 'Marked paid' })
-  const waive = useCommand('events.waive', { success: 'Waived' })
+  const admit = useCommand('events.admit')
+  const waive = useCommand('events.waive', { success: 'No charge' })
   const remind = useCommand('money.remind', { success: 'Reminder sent' })
-  const remove = useCommand('events.removeRegistration', { success: 'Removed' })
-  const withdraw = useCommand('events.withdraw', { success: 'Withdrawn' })
+  const remove = useCommand('events.removeRegistration')
+  const withdraw = useCommand('events.withdraw', { success: 'Removed' })
   const move = useCommand('events.moveRegistration')
   const pair = useCommand('events.pair', { success: 'Paired' })
   const unpair = useCommand('events.unpair', { success: 'Unpaired' })
@@ -42,24 +40,25 @@ export function Signups({ eventId, rows, canExport, canMessage, timeZone }: { ev
             <li key={r.registrationId} className="space-y-2 p-3 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <span className="font-medium">{r.playerName}</span>
+                  <span className="font-medium">{r.whoText}</span>
                   {r.age !== null && <span className="text-muted-foreground"> · {r.age}</span>}
                   <span className="text-muted-foreground"> · {r.ratings.length ? r.ratings.map(ratingLabel).join(', ') : r.tier ? TIER_LABELS[r.tier] : 'no level'}</span>
-                  {r.junior && <span className="text-muted-foreground"> · parent {r.bookerName}</span>}
                 </div>
                 <div className="flex flex-wrap gap-1">
-                  <Badge variant="muted">{STATUS[r.status] ?? r.status}</Badge>
-                  {PAID.has(r.paymentStatus) && !(r.status === 'waitlisted' && r.paymentStatus === 'due') && !(r.sentClaim && !r.owedCents) && <Badge variant={r.owedCents ? 'warning' : 'success'}>{paymentLabel(r.paymentStatus, r.payMethod)}{r.owedCents ? ` ${formatMoney(r.owedCents)}` : ''}</Badge>}
-                  {r.noPhotos && <Badge variant="error">No photos</Badge>}
+                  <Badge variant="muted">{r.statusLabel}</Badge>
+                  {r.paymentText && <Badge variant={r.owedCents ? 'warning' : r.closed ? 'muted' : 'success'}>{r.paymentText}</Badge>}
+                  {r.noPhotos && <Badge variant="error">{r.junior ? EVENT_COPY.noPhotosJunior : EVENT_COPY.noPhotos}</Badge>}
                 </div>
               </div>
-              <div className="text-xs text-muted-foreground">{r.optionLabel}{r.seed ? ` · seed ${r.seed}` : ''}{r.partnerName ? ` · partner ${r.partnerName}` : r.lookingForPartner ? ' · looking for a partner' : ''}{r.waiver ? ` · waiver v${r.waiver.version} signed by ${r.waiver.agreedByName}` : ''}</div>
+              <div className="text-xs text-muted-foreground">{r.optionLabel}{r.seed ? ` · seed ${r.seed}` : ''}{r.partnerName ? ` · partner ${r.partnerName}` : r.lookingForPartner ? ' · looking for a partner' : ''}{r.waiver ? ` · ${EVENT_COPY.waiverSigned}` : ''}</div>
               <SentClaimLine claim={r.sentClaim} timeZone={timeZone} />
               {r.refundSent && <span className="text-xs text-muted-foreground">{r.refundSent.text}</span>}
               {r.refundDirect && <span className="flex items-center gap-2 text-xs font-medium text-amber-700">{PAY_COPY.claimRefundDirect.replace('{amount}', formatMoney(r.refundDirect.amountCents))} ({PAY_METHOD_LABELS[r.refundDirect.method]}){r.actions.refundSent && <RefundSentButton confirm={r.refundDirect.confirm} target={{ registrationId: r.registrationId }} />}</span>}
               <div className="flex flex-wrap gap-2">
                 {r.actions.message && <StartThreadButton target={{ registrationId: r.registrationId }} label="Message family" variant="ghost" />}
-                {r.actions.markPaid && <Button size="sm" variant="outline" onClick={() => void act(markPaid.run({ registrationId: r.registrationId }))}>{PAY_COPY.markPaidButton}</Button>}
+                {r.actions.admit && r.admitLabel && <Button size="sm" variant="outline" disabled={admit.pending} onClick={() => { if (window.confirm(r.admitConfirm ?? r.admitLabel!)) void act(admit.run({ registrationId: r.registrationId }).then((x) => { if (x) toast.success(x.message); return x })) }}>{r.admitLabel}</Button>}
+                {r.actions.markPaid && r.markPaidConfirm && <MarkPaidButton target={{ registrationId: r.registrationId }} confirm={r.markPaidConfirm} methods={r.markPaidMethods} preferred={r.markPaidMethod} />}
+                {r.paidFix && <FixPaidButton fix={r.paidFix} />}
                 {r.actions.notReceived && (
                   <Button size="sm" variant="outline" disabled={notReceived.pending} onClick={() => {
                     if (!window.confirm(PAY_COPY.notReceivedConfirm.replace('{player}', r.playerName))) return
@@ -67,30 +66,30 @@ export function Signups({ eventId, rows, canExport, canMessage, timeZone }: { ev
                   }}>{PAY_COPY.notReceivedButton}</Button>
                 )}
                 {r.owedCents > 0 && r.actions.markPaid && !r.sentClaim && (
-                  <Button size="sm" variant="outline" disabled={!r.actions.remind} onClick={() => act(remind.run({ registrationId: r.registrationId }))}>{r.actions.remind ? 'Send reminder' : 'Reminded today'}</Button>
+                  <Button size="sm" variant="outline" disabled={!r.actions.remind} onClick={() => act(remind.run({ registrationId: r.registrationId }))}>{r.actions.remind ? PAYMENT_REMINDER_COPY.sendReminder : r.remindedText ?? PAYMENT_REMINDER_COPY.remindedToday}</Button>
                 )}
-                {r.actions.waive && <Button size="sm" variant="ghost" onClick={() => act(waive.run({ registrationId: r.registrationId }))}>Waive</Button>}
+                {r.actions.waive && <Button size="sm" variant="ghost" onClick={() => act(waive.run({ registrationId: r.registrationId }))}>Don’t charge</Button>}
                 {r.actions.move && (
                   <Button size="sm" variant="ghost" onClick={async () => {
                     try { setMoving({ id: r.registrationId, picked: null, ...(await call('events.moveTargets', { registrationId: r.registrationId })) }) } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not load.') }
-                  }}>Move</Button>
+                  }}>{`Move to another ${optionNoun}`}</Button>
                 )}
                 {r.actions.pair && <Button size="sm" variant="outline" onClick={() => setPairing(pairing === r.registrationId ? null : r.registrationId)}>Pair</Button>}
                 {r.actions.unpair && <Button size="sm" variant="ghost" onClick={() => act(unpair.run({ registrationId: r.registrationId }))}>Unpair</Button>}
-                {r.actions.withdraw && <Button size="sm" variant="ghost" onClick={() => { if (window.confirm(`Withdraw ${r.playerName}? No refund.`)) void act(withdraw.run({ registrationId: r.registrationId, reason: null })) }}>Withdraw</Button>}
+                {r.actions.withdraw && !r.actions.remove && <Button size="sm" variant="ghost" onClick={() => { if (window.confirm(`Remove ${r.playerName}? The organizer handles any refund.`)) void act(withdraw.run({ registrationId: r.registrationId, reason: null })) }}>Remove</Button>}
                 {r.actions.remove && (
                   <Button size="sm" variant="ghost" onClick={() => {
                     if (r.refundOptions) setRemoving(removing === r.registrationId ? null : r.registrationId)
-                    else if (window.confirm(`Remove ${r.playerName}? Nothing to refund.`)) void act(remove.run({ registrationId: r.registrationId, refund: 'none' }))
+                    else if (window.confirm(`Remove ${r.playerName}? Nothing was paid, so there’s nothing to refund.${r.freedText ? ` ${r.freedText}` : ''}`)) void act(remove.run({ registrationId: r.registrationId, refund: 'none' }).then((x) => { if (x) toast.success(x.message); return x }))
                   }}>Remove</Button>
                 )}
               </div>
               {removing === r.registrationId && r.refundOptions && (
                 <div className="flex flex-wrap gap-2 rounded-lg bg-gray-50 p-2">
-                  <p className="w-full text-sm">Remove {r.playerName}?</p>
+                  <p className="w-full text-sm">Remove {r.playerName}?{r.freedText ? ` ${r.freedText}` : ''}</p>
                   {(['full', 'policy', 'none'] as const).filter((k) => r.refundOptions![k]).map((k) => (
                     <Button key={k} size="sm" variant="outline" disabled={remove.pending}
-                      onClick={async () => { if (await remove.run({ registrationId: r.registrationId, refund: k })) { setRemoving(null); router.refresh() } }}>{r.refundOptions![k]}</Button>
+                      onClick={async () => { const x = await remove.run({ registrationId: r.registrationId, refund: k }); if (x) { toast.success(x.message); setRemoving(null); router.refresh() } }}>{r.refundOptions![k]}</Button>
                   ))}
                   <Button size="sm" variant="ghost" onClick={() => setRemoving(null)}>Close</Button>
                 </div>
@@ -162,14 +161,14 @@ export function Signups({ eventId, rows, canExport, canMessage, timeZone }: { ev
   )
 }
 
-export function CancelControls({ eventId, days }: { eventId: string; days: { id: string; label: string }[] }) {
+export function CancelControls({ eventId, days, noun }: { eventId: string; days: { id: string; label: string }[]; noun: string }) {
   const router = useRouter()
   const cancelDay = useCommand('events.cancelDay')
   const cancelAll = useCommand('events.cancel')
   const [reason, setReason] = useState('')
   return (
     <div className="space-y-3">
-      <TextField label="Reason (shared with everyone)" placeholder="Rain, illness…" value={reason} onChange={(e) => setReason(e.target.value)} />
+      <TextField label="Reason (shared with everyone)" placeholder="e.g. Rain" value={reason} onChange={(e) => setReason(e.target.value)} />
       <div className="flex flex-wrap gap-2">
         {days.map((d) => (
           <Button key={d.id} size="sm" variant="outline" disabled={cancelDay.pending}
@@ -185,10 +184,10 @@ export function CancelControls({ eventId, days }: { eventId: string; days: { id:
           onClick={async () => {
             let preview: string
             try { preview = (await call('events.cancelPreview', { eventId })).summary } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not load.'); return }
-            if (!window.confirm(`Cancel the whole event? ${preview}`)) return
+            if (!window.confirm(`Cancel the whole ${noun}? ${preview}`)) return
             const done = await cancelAll.run({ eventId, reason: reason || null })
             if (done) { toast.success(done.summary); router.refresh() }
-          }}>Cancel the event</Button>
+          }}>{`Cancel the ${noun}`}</Button>
       </div>
     </div>
   )

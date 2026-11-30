@@ -411,6 +411,24 @@
       }
     },
     {
+      "name": "bookings.admit",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Admit a player from the waitlist into a full session: adds one place and gives it to them, the same way as when a spot opens.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bookingId"
+        ]
+      }
+    },
+    {
       "name": "bookings.approve",
       "access": "provider",
       "mutates": true,
@@ -484,10 +502,79 @@
           "waiveFee": {
             "default": false,
             "type": "boolean"
+          },
+          "allInSeries": {
+            "default": false,
+            "type": "boolean"
           }
         },
         "required": [
           "bookingId"
+        ]
+      }
+    },
+    {
+      "name": "bookings.changeMethod",
+      "access": "user",
+      "mutates": true,
+      "summary": "Pick a different way to pay a booking you haven’t paid yet (for example after the coach stopped taking the one you chose).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "venmo",
+              "zelle",
+              "cash"
+            ]
+          }
+        },
+        "required": [
+          "bookingId",
+          "method"
+        ]
+      }
+    },
+    {
+      "name": "bookings.changePaid",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Fix how a player paid you outside the app (any time after Mark paid). Writes a correcting entry; refused once money was sent back. The family isn’t told.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "venmo",
+              "zelle"
+            ]
+          }
+        },
+        "required": [
+          "bookingId",
+          "method"
         ]
       }
     },
@@ -638,16 +725,49 @@
       }
     },
     {
-      "name": "bookings.markPaid",
+      "name": "bookings.markNotPaid",
       "access": "provider",
       "mutates": true,
-      "summary": "Record that a player paid you outside the app (cash, Venmo, Zelle).",
+      "summary": "Put a lesson you marked paid back to not paid (any time). Writes a correcting entry; refused once money was sent back. The family isn’t told.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "bookingId": {
             "type": "string"
+          }
+        },
+        "required": [
+          "bookingId"
+        ]
+      }
+    },
+    {
+      "name": "bookings.markPaid",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Record that a player paid you outside the app, and how (cash, Venmo, Zelle).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cash",
+                  "venmo",
+                  "zelle"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -778,6 +898,24 @@
       }
     },
     {
+      "name": "bookings.unmarkPaid",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Undo Mark paid within 10 minutes, if nothing else happened to that money since (no refund or money sent back). The lesson shows as not paid again.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bookingId"
+        ]
+      }
+    },
+    {
       "name": "bookings.waiveFee",
       "access": "provider",
       "mutates": true,
@@ -792,6 +930,32 @@
         },
         "required": [
           "bookingId"
+        ]
+      }
+    },
+    {
+      "name": "calendar.days",
+      "access": "provider",
+      "mutates": false,
+      "summary": "Your calendar for a date range (YYYY-MM-DD, your time zone, up to 42 days): every day with its title and everything on it in time order (lessons, group lessons, hitting, camp and tournament days) with who is coming, who hasn’t paid, and alerts.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          }
+        },
+        "required": [
+          "from",
+          "to"
         ]
       }
     },
@@ -815,6 +979,38 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {}
+      }
+    },
+    {
+      "name": "calendar.weeks",
+      "access": "provider",
+      "mutates": false,
+      "summary": "Week summaries starting at the week that contains `from` (weekStart: 0 = Sunday … 6 = Saturday): hours on court, how many lessons of each kind, and the camps and tournaments that week.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "count": {
+            "default": 8,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 26
+          },
+          "weekStart": {
+            "default": 0,
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6
+          }
+        },
+        "required": [
+          "from"
+        ]
       }
     },
     {
@@ -911,6 +1107,24 @@
       }
     },
     {
+      "name": "clients.get",
+      "access": "provider",
+      "mutates": false,
+      "summary": "One student’s page: their upcoming lessons and camps, anything not paid, and who to message.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "playerId"
+        ]
+      }
+    },
+    {
       "name": "clients.import",
       "access": "provider",
       "mutates": true,
@@ -983,7 +1197,7 @@
       "name": "clients.join",
       "access": "user",
       "mutates": true,
-      "summary": "Join a coach’s crew from their link (yourself, or a junior you manage).",
+      "summary": "Join a coach’s students from their link (yourself, or a junior you manage).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1111,6 +1325,28 @@
         "required": [
           "playerId"
         ]
+      }
+    },
+    {
+      "name": "coach.nav",
+      "access": "provider",
+      "mutates": false,
+      "summary": "The coach app layout: which tabs to show (Calendar, Lessons, Hitting, Camps & tournaments, Money) with badges, the add menu, the profile menu, unread notifications, and a note for Money when card payments are not set up.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "coach.todo",
+      "access": "provider",
+      "mutates": false,
+      "summary": "What is waiting on you: payments to check, players waiting for a spot, who hasn’t paid, and money to send back. Null when there is nothing.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
       }
     },
     {
@@ -1390,36 +1626,20 @@
       }
     },
     {
-      "name": "events.addDay",
+      "name": "events.admit",
       "access": "user",
       "mutates": true,
-      "summary": "Add a day to an event (creator only).",
+      "summary": "Admit a player from the waitlist into a full camp group or division (organizer only): adds one place and gives it to them, the same way as when a spot opens.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "eventId": {
+          "registrationId": {
             "type": "string"
-          },
-          "date": {
-            "type": "string",
-            "format": "date",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
-          },
-          "startTime": {
-            "type": "string",
-            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
-          },
-          "endTime": {
-            "type": "string",
-            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
           }
         },
         "required": [
-          "eventId",
-          "date",
-          "startTime",
-          "endTime"
+          "registrationId"
         ]
       }
     },
@@ -1573,6 +1793,33 @@
         },
         "required": [
           "registrationId"
+        ]
+      }
+    },
+    {
+      "name": "events.changePaid",
+      "access": "user",
+      "mutates": true,
+      "summary": "Fix how a sign-up was paid outside the app (any time after Mark paid; organizer only). Refused once money was sent back.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "registrationId": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "venmo",
+              "zelle"
+            ]
+          }
+        },
+        "required": [
+          "registrationId",
+          "method"
         ]
       }
     },
@@ -2130,7 +2377,7 @@
       "name": "events.hosting",
       "access": "user",
       "mutates": false,
-      "summary": "Camps and matches you host (upcoming, past or drafts), and invitations to co-host.",
+      "summary": "Camps and tournaments you host (upcoming, past or drafts), and invitations to co-host. Give kind (camp or match) to list only one kind.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2142,6 +2389,20 @@
               "upcoming",
               "past",
               "drafts"
+            ]
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "camp",
+                  "match"
+                ]
+              },
+              {
+                "type": "null"
+              }
             ]
           }
         }
@@ -2244,6 +2505,24 @@
       }
     },
     {
+      "name": "events.markNotPaid",
+      "access": "user",
+      "mutates": true,
+      "summary": "Put a sign-up you marked paid back to not paid (any time; organizer only). Refused once money was sent back.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "registrationId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "registrationId"
+        ]
+      }
+    },
+    {
       "name": "events.markPaid",
       "access": "user",
       "mutates": true,
@@ -2254,6 +2533,21 @@
         "properties": {
           "registrationId": {
             "type": "string"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "cash",
+                  "venmo",
+                  "zelle"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2791,6 +3085,24 @@
       }
     },
     {
+      "name": "events.unmarkPaid",
+      "access": "user",
+      "mutates": true,
+      "summary": "Undo Mark paid on a sign-up within 10 minutes, if nothing else happened to that money since (organizer only).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "registrationId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "registrationId"
+        ]
+      }
+    },
+    {
       "name": "events.unpair",
       "access": "user",
       "mutates": true,
@@ -3226,10 +3538,10 @@
       }
     },
     {
-      "name": "events.updateDay",
+      "name": "events.updatePreview",
       "access": "user",
-      "mutates": true,
-      "summary": "Move one event day or change its times (creator only); everyone signed up for that day is told.",
+      "mutates": false,
+      "summary": "Before saving an event change, see who on the waitlist would get a spot (for a confirm step).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3237,26 +3549,408 @@
           "eventId": {
             "type": "string"
           },
-          "dayId": {
-            "type": "string"
-          },
-          "date": {
+          "title": {
             "type": "string",
-            "format": "date",
-            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            "minLength": 1,
+            "maxLength": 120
           },
-          "startTime": {
-            "type": "string",
-            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
-          "endTime": {
+          "audience": {
             "type": "string",
-            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+            "enum": [
+              "adults",
+              "juniors",
+              "all"
+            ]
+          },
+          "courtId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "locationName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "locationNote": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "methods": {
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "card",
+                "venmo",
+                "zelle",
+                "cash"
+              ]
+            }
+          },
+          "capacity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "ageMin": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 3,
+                "maximum": 99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ageMax": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 3,
+                "maximum": 99
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "system": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "utr",
+                          "ntrp",
+                          "wtn"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "min": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "max": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "tiers": {
+                    "anyOf": [
+                      {
+                        "maxItems": 8,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "red_ball",
+                            "orange_ball",
+                            "green_ball",
+                            "new",
+                            "beginner",
+                            "advanced_beginner",
+                            "intermediate",
+                            "advanced"
+                          ]
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "requireLinkedRating": {
+                    "default": false,
+                    "type": "boolean"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "signupDeadline": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "refund": {
+            "type": "object",
+            "properties": {
+              "fullRefundDaysBefore": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 60
+              },
+              "lateRefundPct": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              }
+            },
+            "required": [
+              "fullRefundDaysBefore",
+              "lateRefundPct"
+            ]
+          },
+          "listed": {
+            "type": "boolean"
+          },
+          "options": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "priceCents": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "earlyPriceCents": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "earlyUntil": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "dates": {
+                  "anyOf": [
+                    {
+                      "maxItems": 120,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "format": "date",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "capacity": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 500
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "division": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "format": {
+                          "type": "string",
+                          "enum": [
+                            "singles",
+                            "doubles"
+                          ]
+                        },
+                        "gender": {
+                          "type": "string",
+                          "enum": [
+                            "boys",
+                            "girls",
+                            "men",
+                            "women",
+                            "mixed",
+                            "open"
+                          ]
+                        },
+                        "ageMin": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 3,
+                              "maximum": 99
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "ageMax": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 3,
+                              "maximum": 99
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "level": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "system": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "enum": [
+                                        "utr",
+                                        "ntrp",
+                                        "wtn"
+                                      ]
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "min": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "max": {
+                                  "type": [
+                                    "number",
+                                    "null"
+                                  ]
+                                },
+                                "tiers": {
+                                  "anyOf": [
+                                    {
+                                      "maxItems": 8,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string",
+                                        "enum": [
+                                          "red_ball",
+                                          "orange_ball",
+                                          "green_ball",
+                                          "new",
+                                          "beginner",
+                                          "advanced_beginner",
+                                          "intermediate",
+                                          "advanced"
+                                        ]
+                                      }
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "requireLinkedRating": {
+                                  "default": false,
+                                  "type": "boolean"
+                                }
+                              }
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "format",
+                        "gender"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "label",
+                "priceCents"
+              ]
+            }
           }
         },
         "required": [
-          "eventId",
-          "dayId"
+          "eventId"
         ]
       }
     },
@@ -3834,6 +4528,28 @@
       }
     },
     {
+      "name": "money.claimAnswer",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Answer whether a payment a family said they sent (Venmo/Zelle) actually arrived, for a cancelled lesson or sign-up. Yes records it and sets up any money to send back; No tells the family there is nothing to send back.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "checkId": {
+            "type": "string"
+          },
+          "got": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "checkId",
+          "got"
+        ]
+      }
+    },
+    {
       "name": "money.month",
       "access": "provider",
       "mutates": false,
@@ -3952,16 +4668,52 @@
       }
     },
     {
-      "name": "offerings.archive",
+      "name": "offerings.addDate",
       "access": "provider",
       "mutates": true,
-      "summary": "Stop a session series. Future sessions without bookings are removed.",
+      "summary": "Put a skipped, removed or cancelled date of your series back on the schedule (students in an invite series are invited to it).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "offeringId": {
             "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "allowOverlap": {
+            "default": false,
+            "type": "boolean"
+          },
+          "removeEmpty": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "offeringId",
+          "date"
+        ]
+      }
+    },
+    {
+      "name": "offerings.archive",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Stop a session series. Future sessions without bookings are removed. With cancelBooked, booked lessons are cancelled too (full refunds, one message per family). Returns a message to show.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "offeringId": {
+            "type": "string"
+          },
+          "cancelBooked": {
+            "default": false,
+            "type": "boolean"
           }
         },
         "required": [
@@ -3973,7 +4725,7 @@
       "name": "offerings.create",
       "access": "provider",
       "mutates": true,
-      "summary": "Create a clinic, private lesson, semi-private, or hitting session — one-off or weekly (choose weekdays), or open slots players book themselves.",
+      "summary": "Create a group lesson, private lesson, semi-private lesson, or hitting session — one-time or weekly (choose weekdays), or open slots players book themselves. For a private or semi-private lesson, give playerId (one of your students) to book them into every session; only they can see it. Returns sessionId for a one-time lesson.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4212,6 +4964,38 @@
                 "type": "null"
               }
             ]
+          },
+          "playerId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allowOverlap": {
+            "default": false,
+            "type": "boolean"
+          },
+          "removeEmpty": {
+            "default": false,
+            "type": "boolean"
+          },
+          "skipEventDays": {
+            "default": false,
+            "type": "boolean"
+          },
+          "holidays": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "skip",
+                  "keep"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -4247,11 +5031,77 @@
       "name": "offerings.list",
       "access": "provider",
       "mutates": false,
-      "summary": "List your active session series.",
+      "summary": "List your active weekly series (for messaging everyone in one). One-time lessons are not included.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {}
+      }
+    },
+    {
+      "name": "offerings.removeEmptyDates",
+      "access": "provider",
+      "mutates": true,
+      "summary": "For a series only for invited students: take the future dates no one is booked for off your schedule (for example after the student cancelled them).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "offeringId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "offeringId"
+        ]
+      }
+    },
+    {
+      "name": "offerings.stopPreview",
+      "access": "provider",
+      "mutates": false,
+      "summary": "Before stopping a series, see how many booked lessons it has and who would be told (for a three-way confirm: cancel them all and stop, stop and keep them, or back).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "offeringId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "offeringId"
+        ]
+      }
+    },
+    {
+      "name": "offerings.tab",
+      "access": "provider",
+      "mutates": false,
+      "summary": "The Lessons or Hitting tab: what is coming up in the next 14 days, and your weekly or one-time lesson types, each with a one-line summary.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "lessons",
+              "hitting"
+            ]
+          },
+          "schedule": {
+            "default": "weekly",
+            "type": "string",
+            "enum": [
+              "weekly",
+              "once"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ]
       }
     },
     {
@@ -4480,6 +5330,32 @@
                 "type": "string",
                 "format": "date",
                 "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allowOverlap": {
+            "default": false,
+            "type": "boolean"
+          },
+          "removeEmpty": {
+            "default": false,
+            "type": "boolean"
+          },
+          "skipEventDays": {
+            "default": false,
+            "type": "boolean"
+          },
+          "holidays": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "skip",
+                  "keep"
+                ]
               },
               {
                 "type": "null"
@@ -4829,6 +5705,17 @@
       "access": "user",
       "mutates": false,
       "summary": "Your payments and receipts, and the card on file.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "payments.toPay",
+      "access": "user",
+      "mutates": false,
+      "summary": "What you (and your juniors) have to pay: lessons once they start, camps and tournaments from sign-up. Each item says how to pay, with a total.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5459,6 +6346,95 @@
                 "type": "null"
               }
             ]
+          },
+          "allowOverlap": {
+            "default": false,
+            "type": "boolean"
+          },
+          "removeEmpty": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sessionId"
+        ]
+      }
+    },
+    {
+      "name": "sessions.updatePreview",
+      "access": "provider",
+      "mutates": false,
+      "summary": "Before saving a session change, see who on the waitlist would get a spot (for a confirm step).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "startTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 15,
+            "maximum": 480
+          },
+          "capacity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 40
+          },
+          "priceCents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "courtStatus": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "walk_up",
+              "booked",
+              "needs_booking"
+            ]
+          },
+          "courtConfirmation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "allowOverlap": {
+            "default": false,
+            "type": "boolean"
+          },
+          "removeEmpty": {
+            "default": false,
+            "type": "boolean"
           }
         },
         "required": [

@@ -57,11 +57,11 @@ export function BusinessForm({ settings }: { settings: ProviderSettings }) {
       <TextAreaField label="About you" value={form.bio} onChange={text('bio')} />
 
       <fieldset className="grid gap-4 sm:grid-cols-2">
-        <legend className="mb-2 text-sm font-semibold">Rates (per player, per session)</legend>
+        <legend className="mb-2 text-sm font-semibold">Rates (per player, per lesson)</legend>
         {form.offersCoaching && <>
           <MoneyField label="Private lesson" cents={form.ratePrivateCents} onCents={(v) => setForm({ ...form, ratePrivateCents: v })} />
-          <MoneyField label="Semi-private" cents={form.rateSemiPrivateCents} onCents={(v) => setForm({ ...form, rateSemiPrivateCents: v })} />
-          <MoneyField label="Group clinic" cents={form.rateGroupCents} onCents={(v) => setForm({ ...form, rateGroupCents: v })} />
+          <MoneyField label="Semi-private lesson" cents={form.rateSemiPrivateCents} onCents={(v) => setForm({ ...form, rateSemiPrivateCents: v })} />
+          <MoneyField label="Group lesson" cents={form.rateGroupCents} onCents={(v) => setForm({ ...form, rateGroupCents: v })} />
         </>}
         {form.offersHitting && <MoneyField label="Hitting session" cents={form.rateHittingCents} onCents={(v) => setForm({ ...form, rateHittingCents: v })} />}
       </fieldset>
@@ -75,7 +75,7 @@ export function BusinessForm({ settings }: { settings: ProviderSettings }) {
         <SelectField label="No-show" value={String(form.noShowFeePct)} options={pctOptions}
           onChange={(e) => setForm({ ...form, noShowFeePct: Number(e.target.value) })} />
       </fieldset>
-      <p className="text-xs text-muted-foreground">Late cancels use a package credit, or charge the card on file. You can waive any fee with one tap.</p>
+      <p className="text-xs text-muted-foreground">Late cancels use one from their package, or charge the card on file. You can drop any fee with one tap.</p>
 
       <CheckboxField label="Show me in Find (players searching for coaches and hitters)" checked={form.listed}
         onChange={(e) => setForm({ ...form, listed: e.target.checked })} />
@@ -119,7 +119,7 @@ export function CourtsManager({ courts }: { courts: Court[] }) {
         <TextField label="Address" value={form.address} onChange={set('address')} />
         <TextField label="Notes for players" placeholder="Park in the back lot" value={form.notes} onChange={set('notes')} />
         <TextField label="Court booking link (optional)" type="url" placeholder="https://" value={form.bookingUrl} onChange={set('bookingUrl')} />
-        <TextField label="When booking opens (optional)" placeholder="7 days ahead at 8am" value={form.bookingNote} onChange={set('bookingNote')} />
+        <TextField label="When booking opens (optional)" placeholder="7 days ahead at 8 AM" value={form.bookingNote} onChange={set('bookingNote')} />
         <div className="flex items-end"><Button variant="outline" disabled={save.pending}>Add court</Button></div>
       </form>
     </div>

@@ -51,13 +51,28 @@
     ],
     "lastWaiverBody": "I understand tennis involves physical activity and some risk of injury. I allow my child to take part and agree to follow the coaches’ instructions.",
     "timezone": "America/Los_Angeles",
+    "timezoneText": "Pacific time",
+    "camp": {
+      "startDate": "2026-12-14",
+      "endDate": "2026-12-18",
+      "weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "startTime": "09:00",
+      "endTime": "12:00"
+    },
     "courts": [
       {
-        "id": "crt_a393fa971d094f269387249027a42636",
-        "name": "Central Park Tennis Center",
-        "address": "40000 Paseo Padre Pkwy, Fremont, CA"
+        "id": "crt_ee6832c2f8b649eeaa617d38414b99cf",
+        "name": "Fremont Tennis Center",
+        "address": "1801 Stevenson Blvd, Fremont, CA 94538"
       }
     ],
+    "defaultCourtId": "crt_ee6832c2f8b649eeaa617d38414b99cf",
     "limits": {
       "maxCapacity": 500,
       "maxOptions": 10,

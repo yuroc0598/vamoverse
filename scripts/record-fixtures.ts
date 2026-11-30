@@ -108,12 +108,23 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
     const offerings = await record(who, token, 'offerings.list')
     const offeringId = firstId(offerings.body.data, 'id')
     if (offeringId) await record(who, token, 'offerings.get', { offeringId })
+    const day = (offset: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date(Date.now() + offset * 86_400_000))
+    await record(who, token, 'coach.nav')
+    await record(who, token, 'calendar.days', { from: day(0), to: day(1) })
+    await record(who, token, 'calendar.days', { from: day(0), to: day(6) }, '.week')
+    await record(who, token, 'calendar.weeks', { from: day(0), count: 8, weekStart: 0 })
+    await record(who, token, 'calendar.days', { from: day(0), to: day(90) }, '.error-range-invalid')
+    if (who === 'coach') {
+      await record(who, token, 'offerings.tab', { kind: 'lessons', schedule: 'weekly' })
+      await record(who, token, 'offerings.tab', { kind: 'lessons', schedule: 'once' }, '.once')
+    } else await record(who, token, 'offerings.tab', { kind: 'hitting', schedule: 'weekly' })
     if (settings?.slug) {
       for (const name of ['provider.public', 'schedule.public', 'packages.public']) await record('guest', null, name, { slug: settings.slug }, `.${who}`)
     }
   }
 
   for (const who of ['coach', 'hitter', 'player'] as const) await record(who, tokens[who], 'events.hosting')
+  await record('coach', tokens.coach, 'events.hosting', { kind: 'match' }, '.tournaments')
   for (const who of ['coach', 'hitter'] as const) await record(who, tokens[who], 'events.newDefaults')
   const hosting = await fetch(`${BASE_URL}/api/commands/events.hosting`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${tokens.coach}` }, body: '{}' })
     .then((r) => r.json() as Promise<{ data?: { events: { id: string; kind: string }[] } }>)
@@ -139,6 +150,7 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
       await record('hitter', tokens.hitter, 'events.removeRegistration', { registrationId, refund: 'none' }, '.error-creator-only')
     }
     await record('parent', tokens.parent, 'events.mine')
+    await record('parent', tokens.parent, 'payments.toPay')
     await record('player', tokens.player, 'calendar.feed')
   }
   await record('guest', null, 'find.events')
@@ -206,9 +218,9 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
     await record('coach', tokens.coach, 'bookings.notReceived', { bookingId: venmoOwed })
     await record('parent', tokens.parent, 'bookings.get', { bookingId: venmoOwed }, '.not-received')
   }
-  const cashOnly = money?.owedEvents.find((o) => o.eventTitle === 'Fall Open' && o.playerName === 'Leo Kim')?.registrationId
+  const cashOnly = money?.owedEvents.find((o) => o.eventTitle === 'Fremont Open' && o.playerName === 'Leo Kim')?.registrationId
   if (cashOnly) await record('parent', tokens.parent, 'events.registration', { registrationId: cashOnly }, '.cash-only')
-  const campOwed = money?.owedEvents.find((o) => o.eventTitle === 'Summer Junior Camp' && o.playerName === 'Mia Kim')?.registrationId
+  const campOwed = money?.owedEvents.find((o) => o.eventTitle === 'Junior Camp' && o.playerName === 'Mia Kim')?.registrationId
   if (campOwed && campId) {
     await record('parent', tokens.parent, 'events.registration', { registrationId: campOwed }, '.how-to-pay')
     await record('parent', tokens.parent, 'events.markSent', { registrationId: campOwed, method: 'venmo' })
@@ -232,6 +244,10 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
     if (!newId) throw new Error('The switch didn’t return the new sign-up.')
     await record('parent', tokens.parent, 'events.registration', { registrationId: newId }, '.moved')
     await record('parent', tokens.parent, 'events.registration', { registrationId: campOwed }, '.moved-from')
+    const checks = await record('coach', tokens.coach, 'money.summary', {}, '.claim-check')
+    const check = (checks.body.data as { claimChecks?: { rows: { id: string; registrationId: string | null }[] } | null } | undefined)?.claimChecks?.rows.find((r) => r.registrationId === campOwed)
+    if (!check) throw new Error('Mia’s Venmo claim didn’t open a “Did you get it?” check; check the seed.')
+    await record('coach', tokens.coach, 'money.claimAnswer', { checkId: check.id, got: true })
     await record('coach', tokens.coach, 'money.summary', {}, '.to-refund')
     await record('coach', tokens.coach, 'events.refundSent', { registrationId: campOwed })
     await record('parent', tokens.parent, 'events.registration', { registrationId: campOwed }, '.refund-sent')
@@ -261,6 +277,65 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   await call(tokens.coach, 'events.cancel', { eventId: soon.event.id, reason: 'Courts closed' })
   await record('coach', tokens.coach, 'events.get', { eventId: soon.event.id }, '.cancelled')
   await record('coach', tokens.coach, 'events.registrations', { eventId: soon.event.id }, '.cancelled')
+  const students = await call<{ playerId: string; playerName: string }[]>(tokens.coach, 'clients.list', {})
+  const student = students.find((c) => c.playerName === 'Maya Chen')
+  if (!student) throw new Error('Maya Chen is missing from the coach’s students.')
+  await record('coach', tokens.coach, 'clients.get', { playerId: student.playerId })
+  const lessonDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date(Date.now() + 5 * 86_400_000))
+  await record('coach', tokens.coach, 'offerings.create', { holidays: 'keep', kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: lessonDay, startTime: '07:00', durationMinutes: 60, playerId: student.playerId }, '.student')
+
+  const nextChristmas = [new Date().getUTCFullYear(), new Date().getUTCFullYear() + 1].map((y) => `${y}-12-25`).find((d) => Date.parse(`${d}T12:00:00Z`) > Date.now() + 2 * 86_400_000)!
+  if (Date.parse(`${nextChristmas}T12:00:00Z`) - Date.now() < 80 * 86_400_000) {
+    await record('coach', tokens.coach, 'offerings.create', {
+      kind: 'group', title: 'Holiday clinic', capacity: 6, priceCents: 3000, methods: ['cash'], startDate: dayOut(1), startTime: '06:30', durationMinutes: 60,
+      repeatWeekdays: [new Date(`${nextChristmas}T12:00:00Z`).getUTCDay()], endDate: nextChristmas, allowOverlap: true,
+    }, '.error-holidays')
+  }
+  const leoKid = kids.find((k) => k.displayName === 'Leo Kim')!
+  const inviteDay = (n: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date(Date.now() + n * 86_400_000))
+  const weekday = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay()
+  const many = await call<{ booking: { id: string } | null }>(tokens.coach, 'offerings.create', { holidays: 'keep',
+    kind: 'private', title: 'Saturday private', capacity: 1, priceCents: 9000, methods: ['venmo', 'zelle', 'card'], cardTiming: 'at_booking',
+    startDate: inviteDay(6), startTime: '08:00', durationMinutes: 60, repeatWeekdays: [weekday(inviteDay(6))], endDate: inviteDay(27), playerId: leoKid.id, allowOverlap: true,
+  })
+  if (!many.booking) throw new Error('The invite series made no booking.')
+  await record('parent', tokens.parent, 'bookings.get', { bookingId: many.booking.id }, '.invited-methods')
+  const one = await call<{ booking: { id: string } | null }>(tokens.coach, 'offerings.create', { holidays: 'keep',
+    kind: 'private', title: 'One-time lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: inviteDay(8), startTime: '08:00', durationMinutes: 60, playerId: leoKid.id, allowOverlap: true,
+  })
+  if (!one.booking) throw new Error('The one-time invite made no booking.')
+  await record('parent', tokens.parent, 'bookings.get', { bookingId: one.booking.id }, '.invited-one-method')
+  await call(tokens.parent, 'bookings.acceptInvite', { bookingId: many.booking.id, allInSeries: false, method: 'venmo' })
+  await record('parent', tokens.parent, 'bookings.get', { bookingId: many.booking.id }, '.series-waiting')
+
+  const leoStudent = (await call<{ playerId: string; playerName: string }[]>(tokens.coach, 'clients.list', {})).find((c) => c.playerName === 'Leo Kim')
+  if (!leoStudent) throw new Error('Leo Kim is missing from the coach’s students.')
+  const leoPage = await call<{ notPaid: { rows: { bookingId: string | null; registrationId: string | null }[] } | null }>(tokens.coach, 'clients.get', { playerId: leoStudent.playerId })
+  const leoOwed = leoPage.notPaid?.rows.find((r) => r.bookingId)?.bookingId
+  if (!leoOwed) throw new Error('Leo has no started lesson left to pay; check the seed.')
+  const leoBooking = await call<{ booking: { sessionId: string } }>(tokens.coach, 'bookings.get', { bookingId: leoOwed })
+  await call(tokens.coach, 'bookings.markPaid', { bookingId: leoOwed, method: 'cash' })
+  await record('coach', tokens.coach, 'sessions.roster', { sessionId: leoBooking.booking.sessionId }, '.paid-outside')
+  await record('coach', tokens.coach, 'clients.get', { playerId: leoStudent.playerId }, '.paid-outside')
+  await record('coach', tokens.coach, 'money.month', { month: new Date().toISOString().slice(0, 7) }, '.paid-outside')
+  await record('coach', tokens.coach, 'bookings.changePaid', { bookingId: leoOwed, method: 'venmo' })
+  if (campId) {
+    const campRows = await call<{ registrationId: string; actions: { markPaid: boolean } }[]>(tokens.coach, 'events.registrations', { eventId: campId })
+    const owedCamp = campRows.find((r) => r.actions.markPaid)
+    if (owedCamp) {
+      await call(tokens.coach, 'events.markPaid', { registrationId: owedCamp.registrationId, method: 'cash' })
+      await record('coach', tokens.coach, 'events.registrations', { eventId: campId }, '.paid-outside')
+    }
+  }
+  const drop = await call<{ offering: { id: string } }>(tokens.coach, 'offerings.create', { holidays: 'keep',
+    kind: 'group', title: 'Drop-in clinic', capacity: 6, priceCents: 3000, methods: ['cash'], startDate: dayOut(9), startTime: '06:00', durationMinutes: 60, allowOverlap: true,
+  })
+  const dropView = await call<{ upcoming: { id: string }[] }>(tokens.coach, 'offerings.get', { offeringId: drop.offering.id })
+  const dropBooking = await call<{ booking: { id: string } }>(tokens.player, 'bookings.create', { sessionId: dropView.upcoming[0].id, method: 'cash' })
+  await call(tokens.coach, 'bookings.markPaid', { bookingId: dropBooking.booking.id, method: 'cash' })
+  await call(tokens.coach, 'bookings.cancel', { bookingId: dropBooking.booking.id })
+  await call(tokens.coach, 'bookings.refundSent', { bookingId: dropBooking.booking.id })
+  await record('coach', tokens.coach, 'bookings.markNotPaid', { bookingId: dropBooking.booking.id }, '.error-money-sent-back')
 
   log(`Recorded ${written} responses from ${BASE_URL} → ${relative(ROOT, OUT) || OUT}/`)
   return written

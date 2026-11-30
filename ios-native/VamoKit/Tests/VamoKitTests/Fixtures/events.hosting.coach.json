@@ -2,10 +2,10 @@
   "data": {
     "events": [
       {
-        "id": "evt_be1067791d374993ab92973aecda8dbb",
+        "id": "evt_688fa7d33ee44e329e17b6525a2c155a",
         "kind": "camp",
         "status": "published",
-        "title": "Summer Junior Camp",
+        "title": "Junior Camp",
         "hosts": [
           {
             "name": "Alex Rivera",
@@ -21,7 +21,7 @@
         "endDate": "2026-12-25",
         "firstStartsAt": "2026-12-21T17:00:00.000Z",
         "dayCount": 5,
-        "locationName": "Central Park Tennis Center",
+        "locationName": "Fremont Tennis Center",
         "audience": "juniors",
         "ageMin": 8,
         "ageMax": 14,
@@ -43,19 +43,21 @@
           "card",
           "venmo"
         ],
-        "priceFromCents": 27000,
+        "priceFromCents": 37500,
         "spotsLeft": 10,
         "full": false,
         "waitlistOpen": true,
         "signupDeadline": null,
         "open": true,
-        "role": "creator"
+        "role": "creator",
+        "roleLabel": "You organize",
+        "spotsText": "Mon–Wed full · 10 spots left"
       },
       {
-        "id": "evt_eac2cf5f52d444c8ab553d0c1cc53be5",
+        "id": "evt_57fa6bfc757e498db1415d20351786ba",
         "kind": "match",
         "status": "published",
-        "title": "Fall Open",
+        "title": "Fremont Open",
         "hosts": [
           {
             "name": "Alex Rivera",
@@ -63,11 +65,11 @@
           }
         ],
         "timezone": "America/Los_Angeles",
-        "startDate": "2026-12-26",
-        "endDate": "2026-12-27",
-        "firstStartsAt": "2026-12-26T16:00:00.000Z",
+        "startDate": "2027-01-02",
+        "endDate": "2027-01-03",
+        "firstStartsAt": "2027-01-02T16:00:00.000Z",
         "dayCount": 2,
-        "locationName": "Central Park Tennis Center",
+        "locationName": "Fremont Tennis Center",
         "audience": "all",
         "ageMin": null,
         "ageMax": null,
@@ -89,7 +91,9 @@
         "waitlistOpen": true,
         "signupDeadline": null,
         "open": true,
-        "role": "creator"
+        "role": "creator",
+        "roleLabel": "You organize",
+        "spotsText": "25 spots left"
       }
     ],
     "invites": []

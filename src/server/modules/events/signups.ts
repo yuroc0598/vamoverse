@@ -1,4 +1,6 @@
-import { formatMoney, paymentLabel } from '@/lib/format'
+import { claimStateFor, type ClaimState } from '../payments/claim-checks'
+import { ADMIT_COPY, admitConfirmText, PAY_COPY, PAY_METHOD_LABELS, formatMoney, markPaidConfirm, MONEY_FATE_COPY, moneyFateText, notPaidAmount, paymentLabel, PAYMENT_REMINDER_COPY } from '@/lib/format'
+import type { PayMethod } from '@/lib/pay-methods'
 import { cardQuote, type CardQuote } from '@/lib/fees'
 import { addDays, formatDateTime, zonedParts, zonedToUtc } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
@@ -8,28 +10,32 @@ import { enqueue } from '../notifications/outbox'
 import type { Actor } from '../users/accounts'
 import { ageOn, playerRatings, type Rating } from '../users/players'
 import type { Tier } from '@/lib/format'
-import { eventSpan, type EventRow } from './events'
+import { eventSpan, REG_OWED_SQL, type EventRow } from './events'
 import { registrationPath, verifyRegistrationToken } from './links'
 import { partnerLinkFor } from './pairing'
-import { cancelTermsFor, FEE_LEFT_SQL, getRegistration, movedTo, refundOptionsFor, registrationOwed, type CancelTerms, type RefundOptions } from './registrations'
+import { outsideMethods, paidFixes, type OutsideMethod, type PaidFix } from '../payments/paid-fix'
+import { admitSize, cancelTermsFor, freedSpotText, FEE_LEFT_SQL, getRegistration, movedTo, refundOptionsFor, registrationOwed, type CancelTerms, type RefundOptions } from './registrations'
 import { refundsFor, refundSumsSql, refundViews, type RefundDue, type RefundSent, type RefundSums } from '../payments/refunds-due'
 import { claimColumns, sentClaimOf, unclaimed, type ClaimColumns, type HowToPay, type SentClaim } from '../payments/direct'
 import { registrationHowToPay } from './sent'
+import { remindedText, remindedTodayError, whoText } from '../bookings/owed'
+import { startsDayWord } from '../notifications/reminders'
+import { REGISTRATION_STATUS_LABELS, eventDateRange } from '@/lib/events-format'
 import { listDays, publicHosts, REGISTRATION_COLUMNS, REGISTRATION_FROM, toEventView, type EventDayView, type EventView, type RegistrationView } from './views'
 
 const MANUAL_GAP_MS = 24 * 3_600_000
 
 interface RegistrationActions {
   markPaid: boolean; waive: boolean; remind: boolean; remove: boolean; move: boolean; withdraw: boolean; attendance: boolean; message: boolean
-  pair: boolean; unpair: boolean; notReceived: boolean; refundSent: boolean
+  pair: boolean; unpair: boolean; notReceived: boolean; refundSent: boolean; admit: boolean
 }
 
 export interface RegistrationRowView {
   registrationId: string; playerId: string | null; playerName: string; junior: boolean; age: number | null
   ratings: Rating[]; tier: Tier | null; noPhotos: boolean; bookerName: string
-  optionId: string; optionLabel: string; status: RegistrationView['status']; closed: boolean; payMethod: string | null; paymentStatus: string; refundOptions: RefundOptions | null
+  optionId: string; optionLabel: string; status: RegistrationView['status']; statusLabel: string; whoText: string; paymentText: string | null; freedText: string | null; paidFix: PaidFix | null; markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null; closed: boolean; payMethod: string | null; paymentStatus: string; refundOptions: RefundOptions | null
   refundDirect: RefundDue | null; refundSent: RefundSent | null
-  priceCents: number; owedCents: number; lastRemindedAt: Date | null; canRemind: boolean; sentClaim: SentClaim | null; photoConsent: boolean
+  priceCents: number; owedCents: number; markPaidConfirm: string | null; lastRemindedAt: Date | null; remindedText: string | null; admitLabel: string | null; admitConfirm: string | null; canRemind: boolean; sentClaim: SentClaim | null; photoConsent: boolean
   waiver: { version: number; agreedAt: Date; agreedByName: string } | null
   attendance: Record<string, 'present' | 'absent'>
   waitlistedAt: Date | null; createdAt: Date
@@ -44,10 +50,10 @@ interface RawRow extends ClaimColumns, RefundSums {
   priceCents: number; balanceDueCents: number | null; paidCents: number; paidExternalCents: number; feeLeftCents: number;  lastRemindedAt: Date | null; waiverVersion: number | null; waiverAgreedAt: Date | null
   waiverName: string | null; waitlistedAt: Date | null; createdAt: Date
   partnerRegistrationId: string | null; partnerName: string | null; lookingForPartner: boolean; seed: number | null
-  format: 'singles' | 'doubles' | null; drawMade: boolean
+  format: 'singles' | 'doubles' | null; drawMade: boolean; cardBackCents: number; cardFeeBackCents: number; movedToLabel: string | null
 }
 
-const owedSql = `r.status = 'confirmed' AND r.payment_status IN ('due','failed')`
+const owedSql = REG_OWED_SQL
 
 const CLOSED_STATUSES: readonly string[] = ['cancelled', 'withdrawn', 'expired', 'declined']
 
@@ -65,7 +71,11 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
        w.version AS "waiverVersion", r.waiver_agreed_at AS "waiverAgreedAt", r.waiver_signature_name AS "waiverName",
        r.waitlisted_at AS "waitlistedAt", r.created_at AS "createdAt",
        r.partner_registration_id AS "partnerRegistrationId", pr.player_name AS "partnerName", r.looking_for_partner AS "lookingForPartner", r.seed,
-       o.format, EXISTS (SELECT 1 FROM event_draws dr WHERE dr.option_id = r.option_id) AS "drawMade"
+       o.format, EXISTS (SELECT 1 FROM event_draws dr WHERE dr.option_id = r.option_id) AS "drawMade",
+       (SELECT COALESCE(sum(p.refund_requested_cents + p.fee_refund_requested_cents), 0) FROM payments p WHERE p.registration_id = r.id)::int AS "cardBackCents",
+       (SELECT COALESCE(sum(p.fee_refund_requested_cents), 0) FROM payments p WHERE p.registration_id = r.id)::int AS "cardFeeBackCents",
+       (SELECT mo.label FROM event_registration_changes c JOIN event_registrations n ON n.id = c.after->>'registrationId' JOIN event_options mo ON mo.id = n.option_id
+          WHERE c.registration_id = r.id AND c.kind = 'move' ORDER BY c.at DESC LIMIT 1) AS "movedToLabel"
      FROM event_registrations r JOIN event_options o ON o.id = r.option_id LEFT JOIN players p ON p.id = r.player_id
      LEFT JOIN event_registrations pr ON pr.id = r.partner_registration_id
      JOIN users u ON u.id = r.booked_by_user_id LEFT JOIN event_waivers w ON w.id = r.waiver_id
@@ -77,6 +87,32 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
      JOIN event_registrations r ON r.id = a.registration_id WHERE r.event_id = $1`, [event.id])
   const ageDate = event.kind === 'match' && span ? `${span.startDate.slice(0, 4)}-12-31` : span?.startDate ?? null
   const open = ['held', 'confirmed', 'offered', 'waitlisted']
+  const admittable = (r: { status: string; drawMade: boolean }) => opts.canManageMoney && event.status === 'published' && r.status === 'waitlisted' && !r.drawMade
+  const sizes = new Map<string, Awaited<ReturnType<typeof admitSize>>>()
+  const groupCount = (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM event_options WHERE event_id = $1`, [event.id]))[0].n
+  for (const r of rows) if (admittable(r) && !sizes.has(r.optionId)) sizes.set(r.optionId, await admitSize(db, event, r.optionId, new Set(), groupCount > 1))
+  const admitTexts = (r: { status: string; drawMade: boolean; optionId: string; optionLabel: string; playerName: string; bookerName: string; priceCents: number; payMethod: string | null }) => {
+    if (!admittable(r)) return { admitLabel: null, admitConfirm: null }
+    const name = r.playerName.trim().split(/\s+/)[0] || r.playerName
+    const size = sizes.get(r.optionId)!
+    const daily = size.event !== null && groupCount > 1
+    return {
+      admitLabel: ADMIT_COPY.button.replace('{name}', name),
+      admitConfirm: admitConfirmText({ group: r.optionLabel, capacity: size.limit, taken: size.taken, name, count: daily ? size.event! : size.size, kids: event.audience === 'juniors', daily,
+        payer: r.bookerName, amountCents: r.priceCents, method: r.payMethod }),
+    }
+  }
+  const fixes = opts.canManageMoney ? await paidFixes(db, { registrationIds: rows.map((r) => r.registrationId) }) : new Map<string, PaidFix>()
+  const payWays = outsideMethods(event.methods)
+  const freedTexts = new Map<string, string | null>()
+  if (opts.canManageMoney) {
+    const waitingIn = new Set(rows.filter((r) => r.status === 'waitlisted').map((r) => r.optionId))
+    for (const r of rows) {
+      if (!waitingIn.has(r.optionId) || !['held', 'confirmed', 'offered'].includes(r.status)) continue
+      const full = await getRegistration(db, r.registrationId)
+      if (full) freedTexts.set(r.registrationId, await freedSpotText(db, event, full))
+    }
+  }
   return rows.map((r) => {
     const owed = r.status === 'confirmed' && (r.paymentStatus === 'due' || r.paymentStatus === 'failed')
     const remindable = owed && opts.canManageMoney && (!r.lastRemindedAt || Date.now() - new Date(r.lastRemindedAt).getTime() >= MANUAL_GAP_MS)
@@ -87,26 +123,38 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
     return {
       registrationId: r.registrationId, playerId: r.playerId, playerName: r.playerName, junior: r.junior,
       age: r.birthDate && ageDate ? ageOn(r.birthDate, ageDate) : null, ratings: playerRatings(r), tier: r.tier, noPhotos: !r.photoConsent,
-      bookerName: r.bookerName, optionId: r.optionId, optionLabel: r.optionLabel, status: r.status, closed: CLOSED_STATUSES.includes(r.status), payMethod: r.payMethod,
+      bookerName: r.bookerName, optionId: r.optionId, optionLabel: r.optionLabel, status: r.status, statusLabel: REGISTRATION_STATUS_LABELS[r.status] ?? r.status, whoText: whoText(r.playerName, r.junior ? r.bookerName : null),
+      paymentText: signupPaymentText(r, owed, owed ? unclaimed(r.balanceDueCents ?? r.priceCents, sentClaim) : 0),
+      freedText: removable ? freedTexts.get(r.registrationId) ?? null : null,
+      paidFix: fixes.get(r.registrationId) ?? null, markPaidMethods: payWays, markPaidMethod: payWays.find((m) => m === (r.sentMethod ?? r.payMethod)) ?? null, closed: CLOSED_STATUSES.includes(r.status), payMethod: r.payMethod,
       refundOptions: removable ? refundOptionsFor({ ...r, payMethod: r.payMethod as RegistrationView['payMethod'] }, event, span?.firstStartsAt ?? null) : null,
       paymentStatus: r.paymentStatus, priceCents: r.priceCents, owedCents: owed ? unclaimed(r.balanceDueCents ?? r.priceCents, sentClaim) : 0,
-      ...refundViews(r, { playerName: r.playerName, payeeName: event.creatorName, timeZone: event.timezone }),
-      lastRemindedAt: r.lastRemindedAt, canRemind: remindable, sentClaim, photoConsent: r.photoConsent,
+      markPaidConfirm: opts.canManageMoney && owed ? markPaidConfirm(r.playerName, unclaimed(r.balanceDueCents ?? r.priceCents, sentClaim) || (r.balanceDueCents ?? r.priceCents), event.title) : null,
+      ...refundViews(r, { playerName: r.bookerName, payeeName: event.creatorName, timeZone: event.timezone }),
+      lastRemindedAt: r.lastRemindedAt, remindedText: remindedText(r.lastRemindedAt, event.timezone), ...admitTexts(r), canRemind: remindable, sentClaim, photoConsent: r.photoConsent,
       waiver: r.waiverVersion !== null ? { version: r.waiverVersion, agreedAt: r.waiverAgreedAt!, agreedByName: r.waiverName ?? '' } : null,
       attendance, waitlistedAt: r.waitlistedAt, createdAt: r.createdAt,
       actions: {
         markPaid: opts.canManageMoney && owed, waive: opts.canManageMoney && owed, remind: remindable,
         remove: removable,
-        move: opts.canMove && opts.canManageMoney && r.status === 'confirmed', withdraw: opts.canWithdraw && open.includes(r.status),
+        move: opts.canMove && opts.canManageMoney && r.status === 'confirmed', withdraw: opts.canWithdraw && !opts.canManageMoney && open.includes(r.status),
         attendance: opts.canAttendance && r.status === 'confirmed', message: r.playerId !== null,
         pair: Boolean(opts.canRunDraw) && r.format === 'doubles' && !r.drawMade && !r.partnerRegistrationId && ['held', 'confirmed'].includes(r.status),
         unpair: Boolean(opts.canRunDraw) && !r.drawMade && Boolean(r.partnerRegistrationId),
         notReceived: opts.canManageMoney && Boolean(sentClaim),
         refundSent: opts.canManageMoney && r.refundOpenCents > 0,
+        admit: admittable(r),
       },
       partnerRegistrationId: r.partnerRegistrationId, partnerName: r.partnerName, lookingForPartner: r.lookingForPartner, seed: r.seed,
     }
   })
+}
+
+function signupPaymentText(r: RawRow, owed: boolean, owedCents: number): string | null {
+  if (CLOSED_STATUSES.includes(r.status)) return moneyFateText({ movedTo: r.status === 'cancelled' ? r.movedToLabel : null, cardBackCents: r.cardBackCents, cardFeeBackCents: r.cardFeeBackCents, sentBackCents: r.refundSentCents, openBackCents: r.refundOpenCents, openBackMethod: r.refundOpenMethod })
+  if (r.status !== 'confirmed') return null
+  if (owed) return r.sentAt ? null : owedCents > 0 ? notPaidAmount(owedCents) : MONEY_FATE_COPY.notPaidYet
+  return paymentLabel(r.paymentStatus, r.payMethod) || null
 }
 
 function cell(value: string): string {
@@ -114,12 +162,12 @@ function cell(value: string): string {
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
 }
 
-const STATUS_LABELS: Record<string, string> = { confirmed: 'Signed up', held: 'Paying', offered: 'Spot offered', waitlisted: 'Waitlist', cancelled: 'Cancelled', withdrawn: 'Withdrawn', declined: 'Declined', expired: 'Expired' }
+const STATUS_LABELS = REGISTRATION_STATUS_LABELS
 
 export async function registrationsCsv(db: Db, event: EventRow): Promise<{ filename: string; csv: string }> {
   const rows = await listRegistrations(db, event, { canManageMoney: false, canMove: false, canWithdraw: false, canAttendance: false })
   const days = await listDays(db, event.id)
-  const header = ['Name', 'Age', 'Rating or level', 'Option', 'Status', 'Paid status', 'Price', 'No photos', 'Waiver version', 'Waiver agreed', ...days.map((d) => d.date)]
+  const header = ['Name', 'Age', 'Rating or level', 'Option', 'Status', 'Paid?', 'Price', 'No photos', 'Waiver version', 'Waiver agreed', ...days.map((d) => d.date)]
   const lines = [header.map(cell).join(',')]
   for (const r of rows) {
     const level = r.ratings.length ? r.ratings.map((x) => `${x.system.toUpperCase()} ${x.value}`).join(' / ') : r.tier ?? ''
@@ -177,16 +225,16 @@ export interface RegistrationDetail {
   access: RegistrationAccess; pendingPayment: boolean; refundedCents: number; balanceDueCents: number; canPayBalance: boolean; refundDirect: RefundDue | null; refundSent: RefundSent | null; paidCents: number
   payByCard: CardQuote | null
   howToPay: HowToPay | null
-  cancelTerms: CancelTerms | null; movedTo: { registrationId: string; optionLabel: string } | null; headline: { title: string; tone: 'success' | 'warning' | 'muted' | 'danger' }; calendarUrl: string | null; notice: string | null
+  cancelTerms: CancelTerms | null; movedTo: { registrationId: string; optionLabel: string } | null; headline: { title: string; tone: 'success' | 'warning' | 'muted' | 'danger' }; groupLine: string; calendarUrl: string | null; notice: string | null; claimState: ClaimState | null
   partnerLink: string | null; partnerName: string | null; lookingForPartner: boolean
 }
 
-function headlineFor(r: RegistrationView): RegistrationDetail['headline'] {
+function headlineFor(r: RegistrationView, organizer: string, paidCents = 0): RegistrationDetail['headline'] {
   switch (r.status) {
-    case 'confirmed': return { title: r.paymentStatus === 'due' ? 'Signed up · pay the organizer' : 'You’re signed up', tone: r.paymentStatus === 'due' || r.paymentStatus === 'failed' ? 'warning' : 'success' }
+    case 'confirmed': return { title: r.paymentStatus === 'due' ? `Signed up · pay ${organizer}` : r.paymentStatus === 'paid' && paidCents > 0 ? PAY_COPY.signedUpPaid.replace('{amount}', formatMoney(paidCents)) : 'You’re signed up', tone: r.paymentStatus === 'due' || r.paymentStatus === 'failed' ? 'warning' : 'success' }
     case 'held': return { title: 'Finish paying to keep the spot', tone: 'warning' }
-    case 'offered': return { title: 'A spot opened: claim it', tone: 'warning' }
-    case 'waitlisted': return { title: 'On the waitlist', tone: 'muted' }
+    case 'offered': return { title: 'A spot opened: take it', tone: 'warning' }
+    case 'waitlisted': return { title: 'On the waitlist · Nothing is charged unless a spot opens', tone: 'muted' }
     case 'withdrawn': return { title: 'Withdrawn', tone: 'danger' }
     case 'expired': return { title: 'Spot released', tone: 'muted' }
     default: return { title: 'Cancelled', tone: 'muted' }
@@ -199,6 +247,8 @@ export async function registrationDetail(db: Db, actor: Actor, id: string, token
   const reg = (await getRegistration(db, id))!
   const days = (await listDays(db, event.id)).filter((d) => reg.dayIds.includes(d.id))
   const span = await eventSpan(db, event.id)
+  const live = days.filter((d) => d.status === 'scheduled').map((d) => d.date)
+  const groupLine = [event.title, registration.optionLabel, live.length ? eventDateRange(live[0], live.at(-1)!) : null].filter(Boolean).join(' · ')
   const pending = await maybeOne(db, `SELECT 1 FROM payments WHERE registration_id = $1 AND status = 'pending' AND mode = 'checkout'`, [id])
   const refunded = await maybeOne<{ n: number }>(db, `SELECT COALESCE(sum(refund_requested_cents + fee_refund_requested_cents), 0)::int AS n FROM payments WHERE registration_id = $1`, [id])
   const owed = registrationOwed(reg)
@@ -216,8 +266,9 @@ export async function registrationDetail(db: Db, actor: Actor, id: string, token
     pendingPayment: Boolean(pending), refundedCents: refunded?.n ?? 0, balanceDueCents: unclaimed(owed, sentClaimOf(reg)), canPayBalance,
     ...refunds, paidCents: paid?.n ?? 0, payByCard: canPayBalance ? cardQuote(owed) : null,
     howToPay: access === 'owner' ? await registrationHowToPay(db, event, reg) : null,
-    cancelTerms: access === 'owner' ? cancelTermsFor(reg, event, span?.firstStartsAt ?? null) : null, movedTo: reg.status === 'cancelled' ? await movedTo(db, id) : null, headline: headlineFor(registration),
-    calendarUrl: CLOSED_STATUSES.includes(reg.status) ? null : `/api/registrations/${id}/calendar`, notice: null,
+    cancelTerms: access === 'owner' ? cancelTermsFor(reg, event, span?.firstStartsAt ?? null) : null, movedTo: reg.status === 'cancelled' ? await movedTo(db, id) : null, headline: headlineFor(registration, event.creatorName, paid?.n ?? 0), groupLine,
+    claimState: access === 'owner' ? await claimStateFor(db, { registrationId: id }) : null,
+    calendarUrl: CLOSED_STATUSES.includes(reg.status) || !days.some((d) => d.status === 'scheduled' && new Date(d.endsAt).getTime() > Date.now()) ? null : `/api/registrations/${id}/calendar`, notice: null,
     partnerLink: access === 'owner' && pair ? partnerLinkFor(pair) : null, partnerName: pair?.partnerName ?? null, lookingForPartner: pair?.lookingForPartner ?? false,
   }
 }
@@ -235,50 +286,52 @@ export async function myRegistrations(db: Db, actor: Actor, scope: 'upcoming' | 
   })
 }
 
-export interface OwedRegistration { registrationId: string; eventId: string; playerName: string; eventTitle: string; firstDay: string; amountCents: number; lastRemindedAt: Date | null; remindersSent: number; canRemind: boolean; sentClaim: SentClaim | null; actions: { notReceived: boolean; markPaid: boolean } }
+export interface OwedRegistration { registrationId: string; eventId: string; playerName: string; whoText: string; markPaidConfirm: string; payMethod: PayMethod | null; methodText: string | null; markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null; eventTitle: string; firstDay: string; amountCents: number; lastRemindedAt: Date | null; remindedText: string | null; remindersSent: number; canRemind: boolean; sentClaim: SentClaim | null; actions: { notReceived: boolean; markPaid: boolean } }
 
 export async function listOwedRegistrations(db: Db, providerId: string): Promise<OwedRegistration[]> {
-  const rows = await db.query<Omit<OwedRegistration, 'canRemind' | 'sentClaim' | 'actions'> & ClaimColumns>(
-    `SELECT r.id AS "registrationId", r.event_id AS "eventId", r.player_name AS "playerName", e.title AS "eventTitle", ${claimColumns('r')},
+  const rows = await db.query<Omit<OwedRegistration, 'canRemind' | 'sentClaim' | 'actions' | 'remindedText' | 'whoText' | 'markPaidConfirm' | 'methodText' | 'markPaidMethods' | 'markPaidMethod'> & ClaimColumns & { timezone: string; payerName: string | null; methods: string[] }>(
+    `SELECT r.id AS "registrationId", r.event_id AS "eventId", r.player_name AS "playerName", e.title AS "eventTitle", e.timezone, e.pay_methods AS methods, ${claimColumns('r')},
+       r.pay_method AS "payMethod", CASE WHEN pl.guardian_user_id IS NOT NULL THEN ub.display_name END AS "payerName",
        (SELECT min(date)::text FROM event_days d WHERE d.event_id = e.id) AS "firstDay", COALESCE(r.balance_due_cents, r.price_cents) AS "amountCents",
        (SELECT max(sent_at) FROM payment_reminders p WHERE p.registration_id = r.id AND NOT p.skipped) AS "lastRemindedAt",
        (SELECT count(*) FROM payment_reminders p WHERE p.registration_id = r.id AND NOT p.skipped)::int AS "remindersSent"
      FROM event_registrations r JOIN events e ON e.id = r.event_id
+       LEFT JOIN players pl ON pl.id = r.player_id JOIN users ub ON ub.id = r.booked_by_user_id
      WHERE r.provider_id = $1 AND ${owedSql} ORDER BY "firstDay" DESC LIMIT 100`, [providerId])
-  return rows.map(({ sentMethod, sentAt, sentCents, sentBackCents, notReceivedAt, ...r }) => {
+  return rows.map(({ sentMethod, sentAt, sentCents, sentBackCents, notReceivedAt, timezone, payerName, methods, ...r }) => {
     const claim = { sentMethod, sentAt, sentCents, sentBackCents, notReceivedAt }
     const sentClaim = sentClaimOf(claim)
     return {
-      ...r, amountCents: unclaimed(r.amountCents, sentClaim), canRemind: !r.lastRemindedAt || Date.now() - new Date(r.lastRemindedAt).getTime() >= MANUAL_GAP_MS,
-      sentClaim, actions: { notReceived: Boolean(sentClaim), markPaid: true },
+      ...r, amountCents: unclaimed(r.amountCents, sentClaim), remindedText: remindedText(r.lastRemindedAt, timezone), whoText: whoText(r.playerName, payerName), markPaidConfirm: markPaidConfirm(r.playerName, unclaimed(r.amountCents, sentClaim) || r.amountCents, r.eventTitle), canRemind: !r.lastRemindedAt || Date.now() - new Date(r.lastRemindedAt).getTime() >= MANUAL_GAP_MS,
+      sentClaim, actions: { notReceived: Boolean(sentClaim), markPaid: true }, methodText: r.payMethod ? PAY_METHOD_LABELS[r.payMethod] : null, markPaidMethods: outsideMethods(methods), markPaidMethod: outsideMethods(methods).find((m) => m === (sentMethod ?? r.payMethod)) ?? null,
     }
   })
 }
 
-interface OwedForReminder { sentAt: Date | null; registrationId: string; bookedByUserId: string; playerName: string; title: string; firstStartsAt: Date; firstEndsAt: Date; timezone: string; organizer: string; amountCents: number; canPayByCard: boolean; lastRemindedAt: Date | null }
+interface OwedForReminder { sentAt: Date | null; registrationId: string; bookedByUserId: string; playerName: string; title: string; firstStartsAt: Date; lastEndsAt: Date; timezone: string; organizer: string; amountCents: number; canPayByCard: boolean; lastRemindedAt: Date | null }
+
+const LAST_ENDS_SQL = `COALESCE((SELECT max(ends_at) FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled'), (SELECT max(ends_at) FROM event_days d WHERE d.event_id = e.id))`
 
 const OWED_REMINDER_SELECT = `
   SELECT r.id AS "registrationId", r.sent_at AS "sentAt", r.booked_by_user_id AS "bookedByUserId", r.player_name AS "playerName", e.title, e.timezone, u.display_name AS organizer,
     (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) AS "firstStartsAt",
-    (SELECT ends_at FROM event_days d WHERE d.event_id = e.id ORDER BY starts_at LIMIT 1) AS "firstEndsAt",
+    ${LAST_ENDS_SQL} AS "lastEndsAt",
     COALESCE(r.balance_due_cents, r.price_cents) AS "amountCents", (pr.charges_enabled AND pr.stripe_account_id IS NOT NULL AND 'card' = ANY(e.pay_methods)) AS "canPayByCard",
     (SELECT max(sent_at) FROM payment_reminders p WHERE p.registration_id = r.id AND NOT p.skipped) AS "lastRemindedAt"
   FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN providers pr ON pr.id = r.provider_id JOIN users u ON u.id = pr.user_id`
 
 function reminderText(o: OwedForReminder) {
   const when = formatDateTime(o.firstStartsAt, o.timezone, { hour: undefined, minute: undefined })
-  const how = o.canPayByCard ? `Pay by card from the link, or pay ${o.organizer} directly.` : `Please pay ${o.organizer} directly.`
-  return { title: `Payment reminder: ${o.title}`, body: `${o.playerName} · ${when} · ${formatMoney(o.amountCents)}. ${how}` }
+  const how = o.canPayByCard ? `Pay by card here, or pay ${o.organizer} another way.` : `Please pay ${o.organizer}.`
+  return { title: PAYMENT_REMINDER_COPY.title.replace('{title}', o.title).replace('{date}', formatDateTime(o.firstStartsAt, o.timezone)), body: `${o.playerName} · ${when} · ${formatMoney(o.amountCents)}. ${how}` }
 }
 
 export async function remindRegistration(db: Db, providerId: string, registrationId: string, byUserId: string): Promise<{ remindedAt: Date; nextAllowedAt: Date }> {
   const reg = await getRegistration(db, registrationId)
   if (!reg || reg.providerId !== providerId) throw fail.notFound('Sign-up')
   const o = await maybeOne<OwedForReminder>(db, `${OWED_REMINDER_SELECT} WHERE r.id = $1 AND ${owedSql}`, [registrationId])
-  if (!o) throw fail.conflict('Nothing is owed on this sign-up.', { reason: 'nothing_owed' })
-  if (o.lastRemindedAt && Date.now() - new Date(o.lastRemindedAt).getTime() < MANUAL_GAP_MS) {
-    throw fail.conflict('You already reminded them today.', { reason: 'reminded_today', nextAllowedAt: new Date(new Date(o.lastRemindedAt).getTime() + MANUAL_GAP_MS) })
-  }
+  if (!o) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
+  if (o.lastRemindedAt && Date.now() - new Date(o.lastRemindedAt).getTime() < MANUAL_GAP_MS) throw remindedTodayError(o.lastRemindedAt, o.timezone)
   const id = newId('prm')
   const [{ sentAt }] = await db.query<{ sentAt: Date }>(`INSERT INTO payment_reminders (id, registration_id, kind, sent_by_user_id) VALUES ($1, $2, 'manual', $3) RETURNING sent_at AS "sentAt"`, [id, registrationId, byUserId])
   await enqueue(db, { userId: o.bookedByUserId, kind: 'payment.reminder', ...reminderText(o), link: registrationPath(registrationId), dedupeKey: `unpaid-manual:${id}` })
@@ -287,9 +340,8 @@ export async function remindRegistration(db: Db, providerId: string, registratio
 
 export async function enqueueRegistrationReminders(db: Db, now = new Date()): Promise<number> {
   const candidates = await db.query<OwedForReminder>(
-    `${OWED_REMINDER_SELECT} WHERE ${owedSql} AND (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) < now()
-       AND (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) > now() - interval '9 days'`)
-  const at = (o: OwedForReminder, n: number) => zonedToUtc(addDays(zonedParts(new Date(o.firstEndsAt), o.timezone).date, n), '09:00', o.timezone)
+    `${OWED_REMINDER_SELECT} WHERE ${owedSql} AND ${LAST_ENDS_SQL} < now() AND ${LAST_ENDS_SQL} > now() - interval '9 days'`)
+  const at = (o: OwedForReminder, n: number) => zonedToUtc(addDays(zonedParts(new Date(o.lastEndsAt), o.timezone).date, n), '09:00', o.timezone)
   let sent = 0
   for (const o of candidates) {
     const steps = [1, 3, 7]
@@ -315,7 +367,7 @@ export async function enqueueEventStartingReminders(db: Db): Promise<number> {
      JOIN LATERAL (SELECT starts_at FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled' ORDER BY starts_at LIMIT 1) d ON true
      WHERE r.status = 'confirmed' AND e.status = 'published' AND d.starts_at > now() AND d.starts_at <= now() + interval '24 hours'`)
   for (const r of rows) {
-    await enqueue(db, { userId: r.userId, kind: 'event.starting', title: `Tomorrow: ${r.title}`,
+    await enqueue(db, { userId: r.userId, kind: 'event.starting', title: `${startsDayWord(r.startsAt, r.timezone)}: ${r.title}`,
       body: `${r.playerName} · ${formatDateTime(r.startsAt, r.timezone)}${r.location ? ` at ${r.location}` : ''}.`, link: registrationPath(r.id), dedupeKey: `event.starting:${r.id}` })
   }
   return rows.length

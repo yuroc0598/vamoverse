@@ -13,7 +13,7 @@ struct AccountScreen: View {
     var body: some View {
         Loaded(load: { () async throws(APIError) in
             Data(details: try await session.api.run(.accountGet), me: try await session.api.run(.familyList).first { $0.id == account.playerId })
-        }) { data, reload in
+        }, reloadsOnDataChange: false) { data, reload in
             Form {
                 AccountSection(account: account, details: data.details, reload: reload)
                 if let me = data.me {
@@ -49,7 +49,7 @@ private struct AccountSection: View {
 
     var body: some View {
         Section {
-            FormField("Name", text: $name).textContentType(.name)
+            FormField("Name", text: $name, contentType: .name, capitalization: .words)
             Toggle("Email", isOn: $email)
             Toggle(isOn: $sms) {
                 VStack(alignment: .leading) {
@@ -78,7 +78,7 @@ private struct AccountSection: View {
         } header: {
             Text("Account")
         } footer: {
-            Text((details.email ?? details.phone ?? "") + " · Reminders and updates: choose how you want to hear from Vamoverse.")
+            Text((details.email ?? details.phoneText ?? details.phone ?? "") + " · Reminders and updates: choose how you want to hear from Vamoverse.")
         }
         .onAppear {
             guard !filled else { return }
@@ -110,15 +110,17 @@ private struct DeleteAccountSection: View {
         Section {
             Button("Delete my account", role: .destructive) { typed = ""; asking = true }
                 .accessibilityIdentifier("account.delete")
+                .sheet(isPresented: $asking) {
+                    ReasonSheet(title: "This permanently deletes your account and your juniors’ data. Type DELETE to confirm.", fieldLabel: "Type DELETE", placeholder: "DELETE",
+                                confirmLabel: "Delete", keepLabel: "Cancel", capitalization: .allCharacters, canConfirm: { $0 == "DELETE" }, text: $typed) {
+                        asking = false
+                        Task { await delete() }
+                    }
+                }
         } header: {
             Text("Delete account")
         } footer: {
             Text("Cancel upcoming bookings first. Payment records are kept for accounting, without your details.")
-        }
-        .alert("This permanently deletes your account and your juniors’ data. Type DELETE to confirm.", isPresented: $asking) {
-            TextField("DELETE", text: $typed).textInputAutocapitalization(.characters).accessibilityIdentifier("account.delete.confirm")
-            Button("Cancel", role: .cancel) {}
-            Button("Delete", role: .destructive) { Task { await delete() } }
         }
     }
 
@@ -140,7 +142,7 @@ struct BusinessScreen: View {
             if account.isProvider {
                 Loaded(load: { () async throws(APIError) in
                     (try await session.api.run(.providerSettings), try await session.api.run(.courtsList), try await session.api.run(.certificationsList))
-                }) { data, reload in
+                }, reloadsOnDataChange: false) { data, reload in
                     Form {
                         if welcome {
                             Text("Welcome! Set your rates and cancellation policy once, then connect payouts to take payments.").foregroundStyle(.green)
@@ -195,7 +197,7 @@ private struct ProviderSetupForm: View {
             } header: {
                 Text("Coach or hit with Vamoverse")
             } footer: {
-                Text("Run lessons, clinics, and hitting sessions; get paid automatically.")
+                Text("Run lessons and hitting sessions; get paid automatically.")
             }
         }
     }
@@ -221,7 +223,7 @@ private struct BusinessForm: View {
                 Toggle("I offer paid hitting", isOn: binding.offersHitting)
                 FormField("Headline", text: binding.headline, prompt: "USPTA pro · adult & junior development")
                 FormField("Area", text: binding.homeArea, prompt: "Fremont & San Jose")
-                FormField("Profile link", text: binding.slug, hint: "vamoverse.app/p/your-link").textInputAutocapitalization(.never).autocorrectionDisabled()
+                FormField("Profile link", text: binding.slug, hint: "vamoverse.app/p/your-link", capitalization: .none, autocorrect: false)
                 Picker("Time zone", selection: binding.timezone) {
                     ForEach(Labels.shared.timeZones, id: \.value) { Text($0.label).tag($0.value) }
                 }
@@ -229,15 +231,15 @@ private struct BusinessForm: View {
             } header: {
                 Text("Business settings")
             } footer: {
-                Text("Rates fill in automatically when you create sessions. Policies are shown to players before they book.")
+                Text("Rates fill in automatically when you add lessons. Policies are shown to players before they book.")
             }
-            Section("Rates (per player, per session)") {
+            Section("Rates (per player, per lesson)") {
                 if binding.wrappedValue.offersCoaching {
-                    rate("Private lesson", "private")
-                    rate("Semi-private", "semi_private")
-                    rate("Group clinic", "group")
+                    rate(Labels.shared.offeringKind("private"), "private")
+                    rate(Labels.shared.offeringKind("semi_private"), "semi_private")
+                    rate(Labels.shared.offeringKind("group"), "group")
                 }
-                if binding.wrappedValue.offersHitting { rate("Hitting session", "hitting") }
+                if binding.wrappedValue.offersHitting { rate(Labels.shared.offeringKind("hitting"), "hitting") }
             }
             Section {
                 Picker("Free cancellation until", selection: binding.cancelWindowHours) {
@@ -250,11 +252,11 @@ private struct BusinessForm: View {
                     ForEach(Self.percents, id: \.self) { Text($0 == 0 ? "No fee" : "\($0)% of the price").tag($0) }
                 }
                 Toggle("Show me in Find (players searching for coaches and hitters)", isOn: binding.listed)
-                Button(saving ? "Saving…" : "Save settings", action: save).disabled(saving)
+                Button(saving ? "Saving…" : "Save settings") { endEditingThen { save() } }.disabled(saving)
             } header: {
                 Text("Cancellation policy")
             } footer: {
-                Text("Late cancels use a package credit, or charge the card on file. You can waive any fee with one tap.")
+                Text("Late cancels use one from their package, or charge the card on file. You can drop any fee with one tap.")
             }
         } else {
             Section { ProgressView() }.onAppear(perform: fill)
@@ -264,7 +266,7 @@ private struct BusinessForm: View {
     private func rate(_ label: String, _ kind: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             LabeledContent(label) {
-                TextField("$", text: Binding { rates[kind] ?? "" } set: { rates[kind] = $0 }).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                KeypadField(label: label, text: Binding { rates[kind] ?? "" } set: { rates[kind] = $0 })
             }
             FieldErrorText(error: fieldError, field: Self.rateField[kind] ?? kind)
         }
@@ -319,7 +321,7 @@ private struct CourtsSection: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(court.name).fontWeight(.medium)
                         if let address = court.address { Text(address).font(.subheadline).foregroundStyle(.secondary) }
-                        if let note = court.bookingNote { Text("Booking: \(note)").font(.caption).foregroundStyle(.secondary) }
+                        if let note = court.bookingNote { Text("Booking opens: \(note)").font(.caption).foregroundStyle(.secondary) }
                     }
                     Spacer()
                     Button("Remove") { Task { await remove(court) } }.buttonStyle(.borderless).font(.subheadline)
@@ -328,13 +330,13 @@ private struct CourtsSection: View {
             FormField("Court name", text: $name, prompt: "Mitchell Park, courts 1–4")
             FormField("Address", text: $address)
             FormField("Notes for players", text: $notes, prompt: "Park in the back lot")
-            FormField("Court booking link (optional)", text: $bookingUrl, prompt: "https://", keyboard: .URL).textInputAutocapitalization(.never)
-            FormField("When booking opens (optional)", text: $bookingNote, prompt: "7 days ahead at 8am")
+            FormField("Court booking link (optional)", text: $bookingUrl, prompt: "https://", keyboard: .URL, capitalization: .none, autocorrect: false)
+            FormField("When booking opens (optional)", text: $bookingNote, prompt: "7 days ahead at 8 AM")
             Button("Add court", action: add).disabled(saving || name.trimmingCharacters(in: .whitespaces).isEmpty)
         } header: {
             Text("Your courts")
         } footer: {
-            Text("Save the courts you use so sessions, reminders, and directions are one tap.")
+            Text("Save the courts you use so lessons, reminders, and directions are one tap.")
         }
     }
 
@@ -370,7 +372,7 @@ private struct SafetySection: View {
     var body: some View {
         Section {
             switch status {
-            case "verified": Text("Approved. You can offer sessions for juniors.").foregroundStyle(.green)
+            case "verified": Text("Approved. You can offer lessons for juniors.").foregroundStyle(.green)
             case "pending": Text("Submitted. We’ll notify you once it’s reviewed, usually within a business day.")
             default:
                 if status == "rejected" { Text("We couldn’t verify the last submission. Check the details and try again.").foregroundStyle(.red) }
@@ -382,9 +384,9 @@ private struct SafetySection: View {
                 Button("Submit for review", action: submit).disabled(saving || reference.isEmpty)
             }
         } header: {
-            Text("Safety check for junior sessions")
+            Text("Safety check for junior lessons")
         } footer: {
-            Text("Required before you can offer sessions for players under 18. Parents see a verified badge on your page.")
+            Text("Required before you can offer lessons for players under 18. Parents see a verified badge on your page.")
         }
     }
 
@@ -404,15 +406,19 @@ struct PaymentsScreen: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.paymentsMine) }) { data, reload in
+        Loaded(load: { () async throws(APIError) in (try await session.api.run(.paymentsMine), try? await session.api.run(.paymentsToPay)) }) { loaded, reload in
+            let (data, toPay) = loaded
             List {
+                if let toPay, toPay.count > 0 {
+                    Section(toPay.title) { ToPayRows(toPay: toPay) }
+                }
                 Section {
-                    Text(data.card.map { "\($0.brand ?? "Card") •••• \($0.last4)" } ?? "No card saved yet. You’ll add one the first time you book a pay-after session.")
+                    Text(data.card.map { "\($0.brand ?? "Card") •••• \($0.last4)" } ?? "No card saved yet. You’ll add one the first time you book a lesson that’s paid after it happens.")
                         .font(.subheadline)
                 } header: {
                     Text("Card on file")
                 } footer: {
-                    Text("Used for sessions charged after they happen and for any fees, per each coach’s policy.")
+                    Text("Used for lessons charged after they happen and for any fees, per each coach’s policy.")
                 }
                 Section("Receipts") { PaymentRows(payments: data.payments, timeZone: defaultTimeZone, side: .player) { $0.providerName ?? "" } }
             }
@@ -440,15 +446,15 @@ struct PayoutsScreen: View {
             Form {
                 Section {
                     let s = data.settings
-                    StatusBadge(text: s.chargesEnabled ? (s.payoutsEnabled ? "Taking payments · payouts on" : "Taking payments · finish bank details")
+                    StatusBadge(text: s.chargesEnabled ? (s.payoutsEnabled ? "Card payments on: money goes to your bank" : "Finish card setup to get paid")
                                 : s.stripeAccountId != nil ? "Setup not finished" : "Not connected",
                                 variant: s.chargesEnabled ? "success" : "warning")
-                    Button(s.chargesEnabled && s.payoutsEnabled ? "Update bank details" : "Connect payouts") { Task { await connect() } }
+                    Button(s.chargesEnabled && s.payoutsEnabled ? "Update bank details" : "Set up card payments") { Task { await connect() } }
                         .disabled(connecting)
                 } header: {
                     Text("Payouts")
                 } footer: {
-                    Text("Card payments go straight to your bank through Stripe. Players pay the card processing fee on top of your price.")
+                    Text("Card payments go straight to your bank through Stripe. Players pay the card fee on top of your price.")
                 }
                 Section {
                     ForEach([("free", data.plan.plans.free), ("pro", data.plan.plans.pro)], id: \.0) { id, plan in
@@ -468,7 +474,7 @@ struct PayoutsScreen: View {
             .refreshable { await reload() }
             .checkoutSession($onboarding) { _ in Task { _ = try? await session.api.run(.payoutsRefresh); await reload() } }
         }
-        .navigationTitle("Payouts & plan")
+        .navigationTitle("Card payments & plan")
     }
 
     private func load() async throws(APIError) -> Data {
@@ -509,10 +515,10 @@ private struct PackagesSection: View {
                     Button(p.active ? "Stop selling" : "Sell again") { Task { await toggle(p) } }.buttonStyle(.borderless).font(.subheadline)
                 }
             }
-            if !canSell { Text("Connect payouts to sell packages.").font(.subheadline).foregroundStyle(.secondary) }
+            if !canSell { Text("Set up card payments to sell packages.").font(.subheadline).foregroundStyle(.secondary) }
             FormField("Name", text: $name, prompt: "10 private lessons")
             Stepper("Credits: \(credits)", value: $credits, in: 1...100)
-            LabeledContent("Price") { TextField("$", text: $price).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+            LabeledContent("Price") { KeypadField(label: "Price", text: $price) }
             FieldErrorText(error: fieldError, field: "priceCents")
             Picker("Expires", selection: $validDays) {
                 Text("After 3 months").tag(Optional(90))
@@ -527,7 +533,7 @@ private struct PackagesSection: View {
         } header: {
             Text("Packages")
         } footer: {
-            Text("Sell prepaid credits (e.g. 10 privates). Credits apply automatically when students book, and late cancels use up the credit.")
+            Text("Sell packages (e.g. 10 private lessons). Packages apply automatically when students book, and a late cancel uses one up.")
         }
     }
 

@@ -1,0 +1,51 @@
+{
+  "data": {
+    "offering": {
+      "id": "off_a90768734e174c2788c1245ac73d085f",
+      "providerId": "pro_de7f81c41cd24006b679019a3796d3dd",
+      "kind": "private",
+      "title": "Private lesson",
+      "description": null,
+      "discipline": null,
+      "audience": "adults",
+      "capacity": 1,
+      "priceCents": 9000,
+      "methods": [
+        "cash"
+      ],
+      "cardTiming": null,
+      "acceptsCredits": false,
+      "levelSystem": null,
+      "levelMin": null,
+      "levelMax": null,
+      "levelTiers": null,
+      "visibility": "invite",
+      "courtId": null,
+      "locationName": null,
+      "locationNote": null,
+      "timezone": "America/Los_Angeles",
+      "startDate": "2026-12-04",
+      "startTime": "07:00",
+      "durationMinutes": 60,
+      "slotsPerDay": 1,
+      "repeatWeekdays": null,
+      "repeatEveryWeeks": 1,
+      "endDate": null,
+      "status": "active"
+    },
+    "sessionsCreated": 1,
+    "eventOverlaps": [],
+    "sessionId": "ses_1510fdfee6b14f1185255e0a904c0804",
+    "booking": {
+      "id": "bkg_12d4f0b8cabc42e4828751fce76c0ca9",
+      "status": "invited"
+    },
+    "booked": 1,
+    "onlyFor": {
+      "playerId": "ply_08d31a8089314d5095cbe114e9e76c44",
+      "name": "Maya Chen",
+      "text": "Only Maya Chen can see this lesson"
+    },
+    "message": "Published. Maya Chen was invited."
+  }
+}

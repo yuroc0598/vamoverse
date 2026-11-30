@@ -18,14 +18,19 @@ public enum AppLink: Hashable, Sendable {
     case gettingPaid
     case onboarding
     case schedule
+    case coachCalendar(view: String? = nil)
+    case calendarWeek(start: String)
+    case lessons(schedule: String? = nil)
+    case hitting(schedule: String? = nil)
     case manageSession(id: String)
-    case newOffering
+    case newOffering(kind: String? = nil, date: String? = nil, time: String? = nil)
     case offering(id: String)
     case crew
+    case student(id: String)
     case money(month: String? = nil)
     case calendar
-    case hosting
-    case newEvent(kind: String? = nil)
+    case hosting(kind: String? = nil)
+    case newEvent(kind: String? = nil, date: String? = nil)
     case editEvent(id: String)
     case manageEvent(id: String, tab: String? = nil)
     case eventAttendance(eventId: String, dayId: String)
@@ -88,15 +93,21 @@ public enum AppLink: Hashable, Sendable {
         case "settingsPayouts": return .payouts(returned: query["returned"] != nil || query["refresh"] != nil)
         case "onboarding": return .onboarding
         case "schedule": return .schedule
+        case "calendar": return .coachCalendar(view: query["view"].flatMap { $0.isEmpty ? nil : $0 })
+        case "calendarWeek": return params["start"].map { .calendarWeek(start: $0) }
+        case "lessons": return .lessons(schedule: query["schedule"].flatMap { $0.isEmpty ? nil : $0 })
+        case "hitting": return .hitting(schedule: query["schedule"].flatMap { $0.isEmpty ? nil : $0 })
         case "sessionManage": return params["id"].map { .manageSession(id: $0) }
-        case "offeringNew": return .newOffering
+        case "offeringNew": return .newOffering(kind: query["kind"].flatMap { $0.isEmpty ? nil : $0 }, date: query["date"].flatMap { $0.isEmpty ? nil : $0 },
+                                                time: query["time"].flatMap { $0.isEmpty ? nil : $0 })
         case "offering": return params["id"].map { .offering(id: $0) }
         case "crew": return .crew
+        case "student": return params["id"].map { .student(id: $0) }
         case "money": return .money(month: query["month"].flatMap { $0.isEmpty ? nil : $0 })
         case "verifyPhone", "levelGate": return .account
         case "settingsCalendar": return .calendar
-        case "hosting": return .hosting
-        case "eventNew": return .newEvent(kind: query["kind"].flatMap { $0.isEmpty ? nil : $0 })
+        case "hosting": return .hosting(kind: query["kind"].flatMap { $0.isEmpty ? nil : $0 })
+        case "eventNew": return .newEvent(kind: query["kind"].flatMap { $0.isEmpty ? nil : $0 }, date: query["date"].flatMap { $0.isEmpty ? nil : $0 })
         case "eventEdit": return params["id"].map { .editEvent(id: $0) }
         case "eventManage": return params["id"].map { .manageEvent(id: $0, tab: query["tab"].flatMap { $0.isEmpty ? nil : $0 }) }
         case "eventAttendance": return params["id"].flatMap { id in params["dayId"].map { .eventAttendance(eventId: id, dayId: $0) } }
@@ -126,14 +137,19 @@ public enum AppLink: Hashable, Sendable {
         case .gettingPaid: "/settings/getting-paid"
         case .onboarding: "/onboarding"
         case .schedule: "/schedule"
+        case .coachCalendar(let view): "/calendar" + (view.map { "?view=\($0)" } ?? "")
+        case .calendarWeek(let start): "/calendar/week/\(start)"
+        case .lessons(let schedule): "/lessons" + (schedule.map { "?schedule=\($0)" } ?? "")
+        case .hitting(let schedule): "/hitting" + (schedule.map { "?schedule=\($0)" } ?? "")
         case .manageSession(let id): "/sessions/\(id)"
-        case .newOffering: "/offerings/new"
+        case .newOffering(let kind, let date, let time): "/offerings/new" + Self.query(["kind": kind, "date": date, "time": time])
         case .offering(let id): "/offerings/\(id)"
         case .crew: "/crew"
+        case .student(let id): "/crew/\(id)"
         case .money(let month): "/money" + (month.map { "?month=\($0)" } ?? "")
         case .calendar: "/settings/calendar"
-        case .hosting: "/events"
-        case .newEvent(let kind): "/events/new" + (kind.map { "?kind=\($0)" } ?? "")
+        case .hosting(let kind): "/events" + (kind.map { "?kind=\($0)" } ?? "")
+        case .newEvent(let kind, let date): "/events/new" + Self.query(["kind": kind, "date": date])
         case .editEvent(let id): "/events/\(id)/edit"
         case .manageEvent(let id, let tab): "/events/\(id)" + (tab.map { "?tab=\($0)" } ?? "")
         case .eventAttendance(let eventId, let dayId): "/events/\(eventId)/days/\(dayId)"
@@ -143,6 +159,13 @@ public enum AppLink: Hashable, Sendable {
         case .registration(let id, let token): "/r/\(id)" + (token.map { "?t=\($0)" } ?? "")
         case .web(let path): path
         }
+    }
+}
+
+extension AppLink {
+    static func query(_ items: KeyValuePairs<String, String?>) -> String {
+        let parts = items.compactMap { key, value in value.map { "\(key)=\($0)" } }
+        return parts.isEmpty ? "" : "?" + parts.joined(separator: "&")
     }
 }
 

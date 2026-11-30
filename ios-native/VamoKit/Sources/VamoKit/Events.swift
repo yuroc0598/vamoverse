@@ -34,6 +34,7 @@ public struct EventCard: Codable, Sendable, Equatable, Identifiable, Hashable {
     public let methods: [PayMethod]
     public let priceFromCents: Int
     public let spotsLeft: Int?
+    public let spotsText: String?
     public let full: Bool
     public let waitlistOpen: Bool
     public let signupDeadline: Date?
@@ -55,12 +56,18 @@ public struct EventDayView: Codable, Sendable, Equatable, Identifiable, Hashable
 public struct EventOptionView: Codable, Sendable, Equatable, Identifiable, Hashable {
     public let id: String
     public let label: String
+    public let daysText: String?
+    public let seatsText: String?
+    public let summary: String?
+    public let line: String?
+    public let publicLine: String?
     public let priceCents: Int
     public let earlyPriceCents: Int?
     public let earlyUntil: String?
     public let currentPriceCents: Int
     public let priceText: String
     public let capacity: Int
+    public let groupCapacity: Int?
     public let dayIds: [String]
     public let seatsLeft: Int
     public let waitlistCount: Int
@@ -141,6 +148,7 @@ public struct EventDetail: Codable, Sendable, Equatable {
         public let held: Int
         public let waitlisted: Int
         public let owedCents: Int
+        public let text: String?
     }
 
     public let event: EventView
@@ -175,6 +183,16 @@ public struct EventDaySlot: Codable, Sendable, Equatable, Identifiable, Hashable
 }
 
 public struct EventNewDefaults: Codable, Sendable, Equatable {
+    public struct CampDefaults: Codable, Sendable, Equatable {
+        public let startDate: String
+        public let endDate: String
+        public let weekdays: [Int]
+        public let startTime: String
+        public let endTime: String
+    }
+
+    public let timezoneText: String?
+    public let camp: CampDefaults?
     public struct Choice: Codable, Sendable, Equatable, Hashable, Identifiable {
         public let value: String
         public let allowed: Bool
@@ -195,6 +213,7 @@ public struct EventNewDefaults: Codable, Sendable, Equatable {
     }
 
     public let canCreate: Bool
+    public let defaultCourtId: String?
     public let reason: String?
     public let message: String?
     public let audiences: [Choice]
@@ -221,6 +240,7 @@ public struct RegistrationView: Codable, Sendable, Equatable, Identifiable, Hash
     public let playerId: String?
     public let playerName: String
     public let status: String
+    public let statusLabel: String?
     public let payMethod: PayMethod?
     public let processingFeeCents: Int
     public let priceCents: Int
@@ -246,18 +266,22 @@ public struct EventPublic: Decodable, Sendable, Equatable {
         public let player: Player
         public let lastPhotoConsent: Bool?
         public let options: [EventEligibility]
+        public let attend: String?
+        public let attendText: String?
         public var id: String { player.id }
         public var playerId: String { player.id }
         public var displayName: String { player.displayName }
         public var junior: Bool { player.isJunior }
         public var needsRatingOrTier: Bool { player.needsRatingOrTier == true }
 
-        private enum Keys: String, CodingKey { case lastPhotoConsent, options }
+        private enum Keys: String, CodingKey { case lastPhotoConsent, options, attend, attendText }
         public init(from decoder: Decoder) throws {
             player = try Player(from: decoder)
             let c = try decoder.container(keyedBy: Keys.self)
             lastPhotoConsent = try c.decodeIfPresent(Bool.self, forKey: .lastPhotoConsent)
             options = try c.decode([EventEligibility].self, forKey: .options)
+            attend = try c.decodeIfPresent(String.self, forKey: .attend)
+            attendText = try c.decodeIfPresent(String.self, forKey: .attendText)
         }
     }
 
@@ -290,7 +314,8 @@ public struct EventIdInput: Encodable, Sendable {
 
 public struct HostingInput: Encodable, Sendable {
     public let scope: String
-    public init(scope: String = "upcoming") { self.scope = scope }
+    public let kind: String?
+    public init(scope: String = "upcoming", kind: String? = nil) { self.scope = scope; self.kind = kind }
 }
 
 public struct FindEventsInput: Encodable, Sendable {
@@ -329,6 +354,13 @@ public struct EventInput: Encodable, Sendable {
         public init(fullRefundDaysBefore: Int, lateRefundPct: Int) { self.fullRefundDaysBefore = fullRefundDaysBefore; self.lateRefundPct = lateRefundPct }
     }
 
+    public enum GroupLimit: Sendable, Equatable, ExpressibleByIntegerLiteral {
+        case keep
+        case unlimited
+        case spots(Int)
+        public init(integerLiteral value: Int) { self = .spots(value) }
+    }
+
     public struct Option: Encodable, Sendable, Equatable {
         public var id: String?
         public var label: String
@@ -336,11 +368,29 @@ public struct EventInput: Encodable, Sendable {
         public var earlyPriceCents: Int?
         public var earlyUntil: String?
         public var dates: [String]?
-        public var capacity: Int?
+        public var capacity: GroupLimit
         public var division: Division?
-        public init(id: String? = nil, label: String, priceCents: Int, earlyPriceCents: Int? = nil, earlyUntil: String? = nil, dates: [String]? = nil, capacity: Int? = nil, division: Division? = nil) {
+        public init(id: String? = nil, label: String, priceCents: Int, earlyPriceCents: Int? = nil, earlyUntil: String? = nil, dates: [String]? = nil, capacity: GroupLimit = .keep, division: Division? = nil) {
             self.id = id; self.label = label; self.priceCents = priceCents; self.earlyPriceCents = earlyPriceCents; self.earlyUntil = earlyUntil
             self.dates = dates; self.capacity = capacity; self.division = division
+        }
+
+        private enum Keys: String, CodingKey { case id, label, priceCents, earlyPriceCents, earlyUntil, dates, capacity, division }
+
+        public func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: Keys.self)
+            try c.encodeIfPresent(id, forKey: .id)
+            try c.encode(label, forKey: .label)
+            try c.encode(priceCents, forKey: .priceCents)
+            try c.encodeIfPresent(earlyPriceCents, forKey: .earlyPriceCents)
+            try c.encodeIfPresent(earlyUntil, forKey: .earlyUntil)
+            try c.encodeIfPresent(dates, forKey: .dates)
+            switch capacity {
+            case .keep: break
+            case .unlimited: try c.encodeNil(forKey: .capacity)
+            case .spots(let n): try c.encode(n, forKey: .capacity)
+            }
+            try c.encodeIfPresent(division, forKey: .division)
         }
     }
 
@@ -382,6 +432,38 @@ public struct EventInput: Encodable, Sendable {
         self.courtId = courtId; self.locationName = locationName; self.locationNote = locationNote; self.schedule = schedule
         self.methods = methods; self.capacity = capacity; self.ageMin = ageMin; self.ageMax = ageMax; self.level = level
         self.signupDeadline = signupDeadline; self.refund = refund; self.listed = listed; self.options = options; self.waiverBody = waiverBody
+    }
+
+    private enum Keys: String, CodingKey {
+        case eventId, kind, title, description, audience, courtId, locationName, locationNote, schedule, methods, capacity, ageMin, ageMax, level, signupDeadline
+        case refund, listed, options, waiverBody
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        let editing = eventId != nil
+        func clearable<T: Encodable>(_ value: T?, _ key: Keys) throws {
+            if let value { try c.encode(value, forKey: key) } else if editing { try c.encodeNil(forKey: key) }
+        }
+        try c.encodeIfPresent(eventId, forKey: .eventId)
+        try c.encodeIfPresent(kind, forKey: .kind)
+        try c.encode(title, forKey: .title)
+        try clearable(description, .description)
+        try c.encode(audience, forKey: .audience)
+        try clearable(courtId, .courtId)
+        try clearable(locationName, .locationName)
+        try clearable(locationNote, .locationNote)
+        try c.encodeIfPresent(schedule, forKey: .schedule)
+        try c.encode(methods, forKey: .methods)
+        try c.encode(capacity, forKey: .capacity)
+        try clearable(ageMin, .ageMin)
+        try clearable(ageMax, .ageMax)
+        try clearable(level, .level)
+        try clearable(signupDeadline, .signupDeadline)
+        try c.encode(refund, forKey: .refund)
+        try c.encode(listed, forKey: .listed)
+        try c.encode(options, forKey: .options)
+        try c.encodeIfPresent(waiverBody, forKey: .waiverBody)
     }
 }
 
@@ -438,6 +520,17 @@ public struct EventCancelled: Decodable, Sendable, Equatable {
 }
 
 extension Command where Input == NoInput, Output == EventNewDefaults { public static var eventsNewDefaults: Self { .init("events.newDefaults") } }
+public struct UpdatePreview: Decodable, Sendable, Equatable {
+    public let names: [String]
+    public let text: String?
+}
+
+public struct AdmitResult: Decodable, Sendable, Equatable {
+    public let message: String
+}
+
+extension Command where Input == EventInput, Output == UpdatePreview { public static var eventsUpdatePreview: Self { .init("events.updatePreview") } }
+extension Command where Input == RegistrationIdInput, Output == AdmitResult { public static var eventsAdmit: Self { .init("events.admit") } }
 extension Command where Input == EventInput, Output == EventDetail {
     public static var eventsCreate: Self { .init("events.create") }
     public static var eventsUpdate: Self { .init("events.update") }
@@ -546,6 +639,8 @@ public struct RegistrationDetail: Decodable, Sendable, Equatable {
         public let tone: String
     }
     public let registration: RegistrationView
+    public let groupLine: String?
+    public let claimState: ClaimState?
     public let event: EventView
     public let hosts: [EventHostName]
     public let days: [EventDayView]
@@ -580,15 +675,19 @@ public struct MyRegistration: Decodable, Sendable, Equatable, Identifiable {
     public let event: EventCard
     public let days: [EventDayView]
     public let nextMatch: MatchView?
+    public let groupLine: String?
+    public let statusText: String?
     public var id: String { registration.id }
 
-    private enum Keys: String, CodingKey { case event, days, nextMatch }
+    private enum Keys: String, CodingKey { case event, days, nextMatch, groupLine, statusText }
     public init(from decoder: Decoder) throws {
         registration = try RegistrationView(from: decoder)
         let c = try decoder.container(keyedBy: Keys.self)
         event = try c.decode(EventCard.self, forKey: .event)
         days = try c.decode([EventDayView].self, forKey: .days)
         nextMatch = try c.decodeIfPresent(MatchView.self, forKey: .nextMatch)
+        groupLine = try c.decodeIfPresent(String.self, forKey: .groupLine)
+        statusText = try c.decodeIfPresent(String.self, forKey: .statusText)
     }
 }
 
@@ -603,6 +702,7 @@ public struct RegistrationCancelled: Decodable, Sendable, Equatable {
 
 public struct RegistrationRow: Decodable, Sendable, Equatable, Identifiable {
     public struct Actions: Decodable, Sendable, Equatable {
+        public let admit: Bool?
         public let markPaid: Bool
         public let waive: Bool
         public let remind: Bool
@@ -638,6 +738,17 @@ public struct RegistrationRow: Decodable, Sendable, Equatable, Identifiable {
     public let priceCents: Int
     public let owedCents: Int
     public let lastRemindedAt: Date?
+    public let remindedText: String?
+    public let statusLabel: String?
+    public let whoText: String?
+    public let paymentText: String?
+    public let markPaidConfirm: String?
+    public let admitLabel: String?
+    public let admitConfirm: String?
+    public let freedText: String?
+    public let markPaidMethods: [PayMethod]?
+    public let markPaidMethod: PayMethod?
+    public let paidFix: PaidFix?
     public let canRemind: Bool
     public let photoConsent: Bool
     public let waiver: WaiverAgreement?
@@ -697,6 +808,7 @@ public struct MoveTarget: Decodable, Sendable, Equatable, Identifiable {
     public let dayIds: [String]
     public let priceCents: Int
     public let seatsLeft: Int
+    public let seatsText: String?
     public let allowed: Bool
     public let reason: String?
     public let message: String?
@@ -724,6 +836,7 @@ public struct MoveResult: Decodable, Sendable, Equatable {
     public let registration: RegistrationRow
     public let refundedCents: Int
     public let summary: String
+    public let message: String?
 }
 
 public struct RemoveRegistrationInput: Encodable, Sendable {
@@ -735,6 +848,7 @@ public struct RemoveRegistrationInput: Encodable, Sendable {
 public struct RegistrationMoneyResult: Decodable, Sendable, Equatable {
     public let refundedCents: Int?
     public let balanceDueCents: Int?
+    public let message: String?
 }
 
 extension Command where Input == RegisterInput, Output == Registered { public static var eventsRegister: Self { .init("events.register") } }
@@ -753,7 +867,6 @@ extension Command where Input == RegistrationIdInput, Output == MoveTargets { pu
 extension Command where Input == MoveRegistrationInput, Output == MoveResult { public static var eventsMoveRegistration: Self { .init("events.moveRegistration") } }
 extension Command where Input == RemoveRegistrationInput, Output == RegistrationMoneyResult { public static var eventsRemoveRegistration: Self { .init("events.removeRegistration") } }
 extension Command where Input == RegistrationIdInput, Output == Ignored {
-    public static var eventsMarkPaid: Self { .init("events.markPaid") }
     public static var eventsWaive: Self { .init("events.waive") }
     public static var eventsWithdraw: Self { .init("events.withdraw") }
 }
@@ -781,6 +894,7 @@ public struct DivisionView: Codable, Sendable, Equatable, Hashable {
     public let entries: Int
     public let unpaired: Int
     public let drawStatus: String
+    public let drawLinkLabel: String?
 }
 
 public struct DrawEntry: Decodable, Sendable, Equatable, Hashable, Identifiable {

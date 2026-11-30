@@ -1,11 +1,11 @@
 {
   "data": {
     "registration": {
-      "id": "reg_a4350559167e4f5d996f79183a48b5cf",
-      "eventId": "evt_be1067791d374993ab92973aecda8dbb",
-      "optionId": "eop_06440ca7a30c492796090e54d330237f",
+      "id": "reg_000df59d7c0a4a60b52e9e548d66123d",
+      "eventId": "evt_688fa7d33ee44e329e17b6525a2c155a",
+      "optionId": "eop_f3b386d087684530ad77affc55dd5a93",
       "optionLabel": "Whole week",
-      "playerId": "ply_abc72eb664e247018c75ff947c652c20",
+      "playerId": "ply_3e25bc27a9804ba38e09eeea03df96b9",
       "playerName": "Leo Kim",
       "status": "confirmed",
       "payMethod": "card",
@@ -17,19 +17,19 @@
       "waitlistedAt": null,
       "waiverVersion": 1,
       "photoConsent": false,
-      "createdAt": "2026-11-28T06:48:47.387Z"
+      "createdAt": "2026-11-30T00:49:43.333Z"
     },
     "event": {
-      "id": "evt_be1067791d374993ab92973aecda8dbb",
+      "id": "evt_688fa7d33ee44e329e17b6525a2c155a",
       "kind": "camp",
       "status": "published",
-      "title": "Summer Junior Camp",
+      "title": "Junior Camp",
       "description": "Five mornings of technique, footwork and match play. Bring water and a hat.",
       "audience": "juniors",
       "timezone": "America/Los_Angeles",
-      "courtId": "crt_a393fa971d094f269387249027a42636",
-      "locationName": "Central Park Tennis Center",
-      "locationAddress": "40000 Paseo Padre Pkwy, Fremont, CA",
+      "courtId": "crt_ee6832c2f8b649eeaa617d38414b99cf",
+      "locationName": "Fremont Tennis Center",
+      "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
       "locationNote": null,
       "methods": [
         "card",
@@ -73,7 +73,7 @@
     ],
     "days": [
       {
-        "id": "evd_21b7f8340b134aa490afe2332a5b9ce8",
+        "id": "evd_3faa3b794c2649398f812e769e6de26f",
         "date": "2026-12-21",
         "startsAt": "2026-12-21T17:00:00.000Z",
         "endsAt": "2026-12-21T20:00:00.000Z",
@@ -83,7 +83,7 @@
         "seatsTaken": 2
       },
       {
-        "id": "evd_48435d9097dc4fa7a4a92f814024373d",
+        "id": "evd_8877823a1ea4489e9d0c0a289cb39d75",
         "date": "2026-12-22",
         "startsAt": "2026-12-22T17:00:00.000Z",
         "endsAt": "2026-12-22T20:00:00.000Z",
@@ -93,7 +93,7 @@
         "seatsTaken": 2
       },
       {
-        "id": "evd_6d72a80811e9410a870664bee0b4d3f7",
+        "id": "evd_954c6863a4c84f66b6df00bc32807dee",
         "date": "2026-12-23",
         "startsAt": "2026-12-23T17:00:00.000Z",
         "endsAt": "2026-12-23T20:00:00.000Z",
@@ -103,7 +103,7 @@
         "seatsTaken": 2
       },
       {
-        "id": "evd_c5ab8a68b0ab43f5ae2c113f98690a7e",
+        "id": "evd_581a9096806b49969c0e241e46a32d1e",
         "date": "2026-12-24",
         "startsAt": "2026-12-24T17:00:00.000Z",
         "endsAt": "2026-12-24T20:00:00.000Z",
@@ -113,7 +113,7 @@
         "seatsTaken": 1
       },
       {
-        "id": "evd_33d6d9a06ac2420987bcbe8ed210df1e",
+        "id": "evd_aea008a9d2404cd8bb476d25325d1e40",
         "date": "2026-12-25",
         "startsAt": "2026-12-25T17:00:00.000Z",
         "endsAt": "2026-12-25T20:00:00.000Z",
@@ -142,10 +142,12 @@
     },
     "movedTo": null,
     "headline": {
-      "title": "You’re signed up",
+      "title": "You’re signed up · Paid $386.51",
       "tone": "success"
     },
-    "calendarUrl": "/api/registrations/reg_a4350559167e4f5d996f79183a48b5cf/calendar",
+    "groupLine": "Junior Camp · Whole week · Dec 21–25",
+    "claimState": null,
+    "calendarUrl": "/api/registrations/reg_000df59d7c0a4a60b52e9e548d66123d/calendar",
     "notice": null,
     "partnerLink": null,
     "partnerName": null,

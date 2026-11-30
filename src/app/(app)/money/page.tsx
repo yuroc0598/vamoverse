@@ -1,15 +1,30 @@
 import Link from 'next/link'
 import { PageHeader, Section } from '@/components/page'
 import { sentClaimText } from '@/components/sent-claim'
-import { PaymentRows } from '@/components/payment-rows'
 import { FEE_COPY, MONEY_COPY, MONEY_LINE_LABELS, PAY_COPY, PAY_METHOD_LABELS, formatMoney, monthLabel } from '@/lib/format'
 import { formatDateTime, todayIn } from '@/lib/time'
 import { eventDateRange } from '@/lib/events-format'
 import { requireProviderPage } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
-import { MarkPaidButton, NotReceivedButton, RefundSentButton, RemindButton } from './remind-button'
+import { ClaimAnswerButtons, FixPaidButton, MarkPaidButton, NotReceivedButton, RefundSentButton, RemindButton } from './remind-button'
+import type { PaidFix } from '@/server/modules/payments/paid-fix'
 import { MonthControls } from './month-controls'
+import { MONEY_NOTICE } from '@/lib/calendar-format'
 import { MONTH_PATTERN, monthOf, previousMonthOf } from '@/server/modules/payments/month'
+
+function MoneyRowList({ rows, timeZone, empty }: { rows: { at: Date; type: string; paymentId: string | null; whoText: string; description: string; detail: string | null; amountCents: number; fix: PaidFix | null }[]; timeZone: string; empty: string }) {
+  if (!rows.length) return <p className="text-sm text-muted-foreground">{empty}</p>
+  return (
+    <ul className="divide-y text-sm">
+      {[...rows].reverse().map((r, i) => (
+        <li key={`${r.type}-${r.paymentId ?? i}-${i}`} className="flex justify-between gap-3 py-2">
+          <span>{formatDateTime(r.at, timeZone, { weekday: undefined })} · {r.whoText} · {r.description}{r.detail ? ` · ${r.detail}` : ''}{r.fix && <span className="ml-2"><FixPaidButton fix={r.fix} /></span>}</span>
+          <span className={`shrink-0 font-medium ${r.type === 'dispute' ? 'text-muted-foreground' : ''}`}>{formatMoney(r.amountCents)}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
 function monthsSince(first: string, current: string): string[] {
   const out: string[] = []
@@ -22,13 +37,13 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   const run = runAs(actor)
   const requested = (await searchParams).month
   const selected = requested && MONTH_PATTERN.test(requested) ? requested : null
-  const [money, settings, plan, sold] = await Promise.all([run('money.summary', {}), run('provider.settings', {}), run('plan.get', {}), run('credits.sold', {})])
+  const [money, settings, sold] = await Promise.all([run('money.summary', {}), run('provider.settings', {}), run('credits.sold', {})])
   const tz = settings.timezone
   const current = monthOf(todayIn(tz))
   const report = await run('money.month', { month: selected ?? current })
   const months = monthsSince(report.firstMonth, current)
   const net = money.collectedCents - money.refundedCents - money.feesCents
-  const feeLabel = plan.current === 'pro' ? 'Platform fees (Pro: none)' : `Platform fees (${plan.plans.free.feeBps / 100}%)`
+  const feeLabel = money.feeLabel
   const tiles: [string, number][] = selected
     ? [[MONEY_LINE_LABELS.collected, report.collectedCents], [MONEY_LINE_LABELS.refunded, report.refundedCents], [feeLabel, report.platformFeesCents], [MONEY_LINE_LABELS.net, report.netCents]]
     : [[MONEY_LINE_LABELS.collected, money.collectedCents], [MONEY_LINE_LABELS.refunded, money.refundedCents], [feeLabel, money.feesCents], [MONEY_LINE_LABELS.net, net]]
@@ -36,8 +51,9 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader title="Money" description={`${selected ? monthLabel(selected) : MONEY_LINE_LABELS.last30Days}. ${MONEY_COPY.cardProcessing}`} />
       <MonthControls months={months} selected={selected} />
+      {money.notPaidTodo && <a href="#not-paid" className="block rounded-xl bg-amber-50 p-4 text-sm font-medium hover:bg-amber-100">{money.notPaidTodo} →</a>}
       {!settings.chargesEnabled && (
-        <Link href="/settings/payouts" className="block rounded-xl bg-amber-50 p-4 text-sm hover:bg-amber-100">Connect payouts to take card payments →</Link>
+        <Link href="/settings/payouts" className="block rounded-xl bg-amber-50 p-4 text-sm hover:bg-amber-100">{MONEY_NOTICE} →</Link>
       )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {tiles.map(([label, cents]) => (
@@ -47,19 +63,39 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
           </div>
         ))}
       </div>
-      {!selected && money.refundedDirectCents > 0 && <p className="text-sm text-muted-foreground">{MONEY_LINE_LABELS.refundedDirect}: {formatMoney(money.refundedDirectCents)}</p>}
       {selected && (
-        <Section title={monthLabel(selected)} description={`${report.sessionsCount} ${MONEY_LINE_LABELS.sessions.toLowerCase()}${report.disputedCents ? ` · ${MONEY_LINE_LABELS.disputed} ${formatMoney(report.disputedCents)}` : ''}${report.paidOutsideCents ? ` · ${MONEY_LINE_LABELS.paidOutside} ${formatMoney(report.paidOutsideCents)}` : ''}${report.processingFeesCents ? ` · ${FEE_COPY.paidByPlayers} ${formatMoney(report.processingFeesCents)}` : ''}`}>
-          {report.rows.length === 0 ? <p className="text-sm text-muted-foreground">No money moved this month.</p> : (
-            <ul className="divide-y text-sm">
-              {report.rows.map((r, i) => (
-                <li key={`${r.type}-${r.paymentId ?? i}-${i}`} className="flex justify-between gap-3 py-2">
-                  <span>{formatDateTime(r.at, tz, { weekday: undefined })} · {r.payerName} · {r.description}{r.type === 'payment' ? '' : ` · ${r.type === 'refund' ? 'refund' : r.type === 'dispute' ? 'disputed' : 'paid outside the app'}`}</span>
-                  <span className={`font-medium ${r.type === 'dispute' || r.type === 'paid_outside' ? 'text-muted-foreground' : ''}`}>{formatMoney(r.amountCents)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+        <Section title={monthLabel(selected)} description={`${report.monthText}${report.disputedCents ? ` · ${MONEY_LINE_LABELS.disputed} ${formatMoney(report.disputedCents)}` : ''}${report.processingFeesCents ? ` · ${FEE_COPY.paidByPlayers} ${formatMoney(report.processingFeesCents)}` : ''}`}>
+          <MoneyRowList rows={report.rows} timeZone={tz} empty="No money moved this month." />
+        </Section>
+      )}
+      {money.claimChecks && (
+        <Section id="claim-checks" className="scroll-mt-20" title={money.claimChecks.title}>
+          <ul className="divide-y text-sm">
+            {money.claimChecks.rows.map((c) => (
+              <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+                <span>{c.text}</span>
+                <ClaimAnswerButtons checkId={c.id} yesLabel={c.yesLabel} noLabel={c.noLabel} />
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {money.claims && (
+        <Section id="claims" className="scroll-mt-20" title={money.claims.title}>
+          <ul className="divide-y text-sm">
+            {money.claims.rows.map((c) => (
+              <li key={c.bookingId ?? c.registrationId} className="flex items-center justify-between gap-3 py-2">
+                <span>
+                  <Link href={c.sessionId ? `/sessions/${c.sessionId}` : `/events/${c.eventId}?tab=signups`} className="hover:underline">{c.whoText} · {c.title}</Link> · {c.whenText}
+                  <span className="block text-xs font-medium text-blue-700">{c.text}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-2">
+                  <MarkPaidButton target={c.bookingId ? { bookingId: c.bookingId } : { registrationId: c.registrationId! }} confirm={c.markPaidConfirm} methods={c.markPaidMethods} preferred={c.markPaidMethod} />
+                  <NotReceivedButton target={c.bookingId ? { bookingId: c.bookingId } : { registrationId: c.registrationId! }} playerName={c.playerName} />
+                </span>
+              </li>
+            ))}
+          </ul>
         </Section>
       )}
       {money.toRefund.length > 0 && (
@@ -69,7 +105,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
               <li key={r.bookingId ?? r.registrationId} className="flex items-center justify-between gap-3 py-2">
                 <span>
                   {r.playerName} · {r.title}
-                  <span className="block text-xs text-muted-foreground">{r.reasons.join(' · ')}</span>
+                  <span className="block text-xs text-muted-foreground">{r.reasonText}</span>
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
                   <span className="font-medium">{formatMoney(r.amountCents)} · {PAY_METHOD_LABELS[r.method]}</span>
@@ -80,45 +116,62 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
           </ul>
         </Section>
       )}
-      <Section title={`Owed to you (${formatMoney(money.owedCents)})`} description="Mark cash, Venmo and Zelle payments as paid from the session or sign-up list. We remind people automatically the day after, then after 3 and 7 days.">
-        {money.owed.length + money.owedEvents.length === 0 ? <p className="text-sm text-muted-foreground">Everyone’s paid up.</p> : (
+      <Section id="not-paid" className="scroll-mt-20" title={money.notPaidTitle} description={MONEY_COPY.notPaidHelp}>
+        {money.owed.length + money.owedEvents.length === 0 ? <p className="text-sm text-muted-foreground">{MONEY_COPY.allPaid}</p> : (
           <ul className="divide-y text-sm">
             {money.owed.map((o) => (
               <li key={o.bookingId} className="flex items-center justify-between gap-3 py-2">
                 <span>
-                  <Link href={`/sessions/${o.sessionId}`} className="hover:underline">{o.playerName} · {o.sessionTitle}</Link> · {formatDateTime(o.startsAt, tz)}{o.paymentStatus === 'failed' ? ' · card failed' : o.payMethod && o.payMethod !== 'card' ? ` · ${PAY_METHOD_LABELS[o.payMethod as 'cash']}` : ''}
-                  {o.lastRemindedAt && <span className="text-muted-foreground"> · reminded {formatDateTime(o.lastRemindedAt, tz)}</span>}
+                  <Link href={`/sessions/${o.sessionId}`} className="hover:underline">{o.whoText} · {o.sessionTitle}</Link> · {formatDateTime(o.startsAt, tz)}{o.paymentStatus === 'failed' ? ' · card failed' : o.payMethod && o.payMethod !== 'card' ? ` · ${PAY_METHOD_LABELS[o.payMethod as 'cash']}` : ''}
+                  {o.canRemind && o.remindedText && <span className="text-muted-foreground"> · {o.remindedText}</span>}
                   {o.sentClaim && <span className="block text-xs font-medium text-blue-700">{sentClaimText(o.sentClaim, tz)}</span>}
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
                   {(o.amountCents > 0 || !o.sentClaim) && <span className="font-medium">{formatMoney(o.amountCents)}</span>}
-                  {o.sentClaim && o.actions.markPaid && <MarkPaidButton target={{ bookingId: o.bookingId }} />}
+                  {o.actions.markPaid && <MarkPaidButton target={{ bookingId: o.bookingId }} confirm={o.markPaidConfirm} methods={o.markPaidMethods} preferred={o.markPaidMethod} />}
                   {o.actions.notReceived && <NotReceivedButton target={{ bookingId: o.bookingId }} playerName={o.playerName} />}
-                  {!o.sentClaim && <RemindButton target={{ bookingId: o.bookingId }} canRemind={o.canRemind} />}
+                  {!o.sentClaim && <RemindButton target={{ bookingId: o.bookingId }} canRemind={o.canRemind} remindedText={o.remindedText} />}
                 </span>
               </li>
             ))}
             {money.owedEvents.map((o) => (
               <li key={o.registrationId} className="flex items-center justify-between gap-3 py-2">
                 <span>
-                  <Link href={`/events/${o.eventId}?tab=signups`} className="hover:underline">{o.playerName} · {o.eventTitle}</Link> · {eventDateRange(o.firstDay, o.firstDay)}
-                  {o.lastRemindedAt && <span className="text-muted-foreground"> · reminded {formatDateTime(o.lastRemindedAt, tz)}</span>}
+                  <Link href={`/events/${o.eventId}?tab=signups`} className="hover:underline">{o.whoText} · {o.eventTitle}</Link> · {eventDateRange(o.firstDay, o.firstDay)}{o.methodText ? ` · ${o.methodText}` : ''}
+                  {o.canRemind && o.remindedText && <span className="text-muted-foreground"> · {o.remindedText}</span>}
                   {o.sentClaim && <span className="block text-xs font-medium text-blue-700">{sentClaimText(o.sentClaim, tz)}</span>}
                 </span>
                 <span className="flex shrink-0 items-center gap-2">
                   {(o.amountCents > 0 || !o.sentClaim) && <span className="font-medium">{formatMoney(o.amountCents)}</span>}
-                  {o.sentClaim && o.actions.markPaid && <MarkPaidButton target={{ registrationId: o.registrationId }} />}
+                  {o.actions.markPaid && <MarkPaidButton target={{ registrationId: o.registrationId }} confirm={o.markPaidConfirm} methods={o.markPaidMethods} preferred={o.markPaidMethod} />}
                   {o.actions.notReceived && <NotReceivedButton target={{ registrationId: o.registrationId }} playerName={o.playerName} />}
-                  {!o.sentClaim && <RemindButton target={{ registrationId: o.registrationId }} canRemind={o.canRemind} />}
+                  {!o.sentClaim && <RemindButton target={{ registrationId: o.registrationId }} canRemind={o.canRemind} remindedText={o.remindedText} />}
                 </span>
               </li>
             ))}
           </ul>
         )}
       </Section>
-      <Section title="Recent payments">
-        <PaymentRows payments={money.recent} who={(p) => p.payerName} timeZone={tz} side="coach" />
-      </Section>
+      {money.comingUp && (
+        <Section title={money.comingUp.title}>
+          <ul className="divide-y text-sm">
+            {money.comingUp.rows.map((o) => (
+              <li key={o.bookingId} className="flex items-center justify-between gap-3 py-2">
+                <span><Link href={`/sessions/${o.sessionId}`} className="hover:underline">{o.whoText} · {o.sessionTitle}</Link> · {formatDateTime(o.startsAt, tz)}{o.methodText ? ` · ${o.methodText}` : ''}</span>
+                <span className="flex shrink-0 items-center gap-2">
+                  <span className="font-medium">{formatMoney(o.amountCents)}</span>
+                  {o.actions.markPaid && <MarkPaidButton target={{ bookingId: o.bookingId }} confirm={o.markPaidConfirm} methods={o.markPaidMethods} preferred={o.markPaidMethod} />}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {!selected && (
+        <Section title={MONEY_LINE_LABELS.last30Days} description={money.paidOutsideCents ? `${MONEY_LINE_LABELS.paidOutside} ${formatMoney(money.paidOutsideCents)}` : undefined}>
+          <MoneyRowList rows={money.rows} timeZone={tz} empty="No money moved in the last 30 days." />
+        </Section>
+      )}
       {sold.length > 0 && (
         <Section title="Packages sold">
           <ul className="divide-y text-sm">

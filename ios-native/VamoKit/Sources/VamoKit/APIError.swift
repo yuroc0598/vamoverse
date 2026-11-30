@@ -24,6 +24,28 @@ public struct APIError: Error, Sendable, Equatable, LocalizedError {
         return nil
     }
 
+    public func choice(_ key: String) -> String? {
+        guard case .object(let choices)? = details?["choices"] else { return nil }
+        switch choices[key] {
+        case .string(let text)?: return text
+        case .object(let object)?: if case .string(let text)? = object["label"] { return text }; return nil
+        default: return nil
+        }
+    }
+
+    public var overlapChoices: OverlapChoices? {
+        guard case .object(let choices)? = details?["choices"] else { return nil }
+        func label(_ value: JSONValue?) -> String? {
+            switch value {
+            case .string(let text)?: return text
+            case .object(let object)?: if case .string(let text)? = object["label"] { return text }; return nil
+            default: return nil
+            }
+        }
+        guard let keep = label(choices["keep"]) else { return nil }
+        return OverlapChoices(remove: label(choices["remove"]), keep: keep, cancel: label(choices["cancel"]) ?? "Cancel")
+    }
+
     public func detailNumber(_ key: String) -> Int? {
         if case .number(let value)? = details?[key] { return Int(value) }
         return nil
@@ -39,4 +61,10 @@ public struct APIError: Error, Sendable, Equatable, LocalizedError {
     static func decoding(_ command: String, _ error: Error, status: Int) -> APIError {
         APIError(code: "decoding", message: fallbackMessage, status: status, details: .string("\(command): \(error)"))
     }
+}
+
+public struct OverlapChoices: Sendable, Equatable {
+    public let remove: String?
+    public let keep: String
+    public let cancel: String
 }

@@ -25,6 +25,14 @@ enum AppConfig {
         #endif
     }
 
+    static var devKey: String? {
+        #if DEBUG
+        (Bundle.main.object(forInfoDictionaryKey: "VamoDevKey") as? String).flatMap { $0.isEmpty ? nil : $0 }
+        #else
+        nil
+        #endif
+    }
+
     static var resetSessionOnLaunch: Bool {
         #if DEBUG
         UserDefaults.standard.bool(forKey: "VamoResetSession")

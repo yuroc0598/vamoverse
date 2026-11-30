@@ -1,17 +1,28 @@
 import { OfferingForm } from '@/components/offering-form'
+import { OFFERING_KINDS, type OfferingKind } from '@/lib/format'
 import { PageHeader } from '@/components/page'
-import { todayIn } from '@/lib/time'
+import { todayIn, zonedToUtc } from '@/lib/time'
 import { requireProviderPage } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 
-export default async function NewOfferingPage() {
+const startFor = (addStart: { date: string; time: string } | null, time: string | undefined, timeZone: string, fallback: { date: string; time: string }) => {
+  if (!addStart) return fallback
+  const wanted = time && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : null
+  return { date: addStart.date, time: wanted && zonedToUtc(addStart.date, wanted, timeZone).getTime() > Date.now() ? wanted : addStart.time }
+}
+
+export default async function NewOfferingPage({ searchParams }: { searchParams: Promise<{ kind?: string; date?: string; time?: string }> }) {
   const actor = await requireProviderPage()
+  const query = await searchParams
+  const kind = query.kind
   const run = runAs(actor)
-  const [settings, courts] = await Promise.all([run('provider.settings', {}), run('courts.list', {})])
+  const [settings, courts, clients] = await Promise.all([run('provider.settings', {}), run('courts.list', {}), run('clients.list', {})])
+  const day = query.date && /^\d{4}-\d{2}-\d{2}$/.test(query.date) ? await run('calendar.days', { from: query.date, to: query.date }).catch(() => null) : null
+  const dayStart = day?.days[0]?.addStart ?? null
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title="New session" description="Weekly clinics, open slots for privates, or a one-off." />
-      <OfferingForm settings={settings} courts={courts} today={todayIn(settings.timezone)} />
+      <PageHeader title="Add a lesson" description="Weekly group lessons, open times for private lessons, or a one-off." />
+      <OfferingForm settings={settings} courts={courts} today={todayIn(settings.timezone)} start={startFor(dayStart, query.time, settings.timezone, settings.defaultStart)} fromDay={Boolean(query.date)} students={clients.map((c) => ({ id: c.playerId, name: c.junior && c.age !== null ? `${c.playerName} · ${c.age}` : c.playerName }))} initialKind={kind && (OFFERING_KINDS as readonly string[]).includes(kind) ? kind as OfferingKind : undefined} />
     </div>
   )
 }

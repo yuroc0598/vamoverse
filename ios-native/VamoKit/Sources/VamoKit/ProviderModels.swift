@@ -1,6 +1,14 @@
 import Foundation
 
 public struct ProviderSettings: Decodable, Sendable, Equatable {
+    public let weeklyCardText: String?
+    public struct DefaultStart: Decodable, Sendable, Equatable, Hashable {
+        public let date: String
+        public let time: String
+        public init(date: String, time: String) { self.date = date; self.time = time }
+    }
+
+    public let defaultStart: DefaultStart?
     public let id: String
     public let slug: String
     public let displayName: String
@@ -41,6 +49,10 @@ public struct RosterEntry: Decodable, Sendable, Equatable, Identifiable {
     public let playerName: String
     public let junior: Bool
     public let contactName: String?
+    public let whoText: String?
+    public let noShowConfirm: String?
+    public let removeConfirm: String?
+    public let cancelConfirm: String?
     public let ratings: [Rating]?
     public let tier: String?
     public let status: String
@@ -49,8 +61,16 @@ public struct RosterEntry: Decodable, Sendable, Equatable, Identifiable {
     public let priceCents: Int
     public let owedCents: Int?
     public let lastRemindedAt: Date?
+    public let remindedText: String?
     public let canRemind: Bool?
     public let actions: RosterActions?
+    public let paymentText: String?
+    public let markPaidConfirm: String?
+    public let markPaidMethods: [PayMethod]?
+    public let markPaidMethod: PayMethod?
+    public let paidFix: PaidFix?
+    public let admitLabel: String?
+    public let admitConfirm: String?
     public let sentClaim: SentClaim?
     public let refundDirect: RefundDirect?
     public let refundSent: RefundSent?
@@ -58,6 +78,7 @@ public struct RosterEntry: Decodable, Sendable, Equatable, Identifiable {
 }
 
 public struct RosterActions: Decodable, Sendable, Equatable {
+    public let admit: Bool?
     public let markPaid: Bool
     public let waive: Bool
     public let remind: Bool
@@ -73,6 +94,24 @@ public struct Offering: Decodable, Sendable, Equatable, Identifiable, Hashable {
     public let id: String
     public let kind: String
     public let title: String
+    public let label: String?
+    public let upcoming: [SessionView]?
+    public let upcomingTitle: String?
+    public struct Gap: Decodable, Sendable, Equatable, Hashable {
+        public let startsAt: Date
+        public let text: String
+        public let date: String?
+        public let addBackLabel: String?
+    }
+    public let gaps: [Gap]?
+    public struct EmptyDates: Decodable, Sendable, Equatable, Hashable {
+        public let count: Int
+        public let label: String
+        public let confirm: String
+    }
+    public let emptyDates: EmptyDates?
+    public let statusText: String?
+    public let inviteText: String?
     public let description: String?
     public let discipline: String?
     public let audience: String
@@ -104,7 +143,10 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
     public let playerId: String
     public let playerName: String
     public let junior: Bool
+    public let age: Int?
+    public let upcomingText: String?
     public let contactName: String
+    public let whoText: String?
     public let status: String
     public let notes: String?
     public let upcoming: Int
@@ -118,6 +160,7 @@ public struct Invite: Decodable, Sendable, Equatable, Identifiable {
     public let name: String
     public let email: String?
     public let phone: String?
+    public let phoneText: String?
     public let subject: String
     public let message: String
 }
@@ -154,6 +197,11 @@ public struct MoneySummary: Decodable, Sendable, Equatable {
         public let payMethod: PayMethod?
         public let paymentStatus: String
         public let lastRemindedAt: Date?
+        public let remindedText: String?
+        public let whoText: String?
+        public let markPaidConfirm: String?
+        public let markPaidMethods: [PayMethod]?
+        public let markPaidMethod: PayMethod?
         public let remindersSent: Int?
         public let canRemind: Bool?
         public let canPayByCard: Bool?
@@ -165,12 +213,76 @@ public struct MoneySummary: Decodable, Sendable, Equatable {
     public let collectedCents: Int
     public let refundedCents: Int
     public let feesCents: Int
+    public let feeLabel: String?
     public let owedCents: Int
     public let owed: [Owed]
     public let recent: [PaymentRecord]
     public let owedEvents: [OwedRegistration]?
     public let toRefund: [ToRefund]
-    public let refundedDirectCents: Int
+    public let rows: [MoneyRow]?
+    public let paidOutsideCents: Int?
+    public let notPaidPlayers: Int
+    public let notPaidTodo: String?
+    public let notPaidTitle: String
+    public struct ComingUp: Decodable, Sendable, Equatable {
+        public struct Row: Decodable, Sendable, Equatable, Identifiable {
+            public struct Actions: Decodable, Sendable, Equatable {
+                public let markPaid: Bool?
+            }
+            public let bookingId: String
+            public let sessionId: String
+            public let whoText: String
+            public let sessionTitle: String
+            public let startsAt: Date
+            public let amountCents: Int
+            public let payMethod: PayMethod?
+            public let methodText: String?
+            public let markPaidConfirm: String?
+            public let markPaidMethods: [PayMethod]?
+            public let markPaidMethod: PayMethod?
+            public let actions: Actions?
+            public var id: String { bookingId }
+        }
+        public let title: String
+        public let amountCents: Int
+        public let rows: [Row]
+    }
+    public let comingUp: ComingUp?
+    public struct Claims: Decodable, Sendable, Equatable {
+        public struct Row: Decodable, Sendable, Equatable, Identifiable {
+            public let bookingId: String?
+            public let registrationId: String?
+            public let sessionId: String?
+            public let eventId: String?
+            public let playerName: String
+            public let payerName: String?
+            public let whoText: String
+            public let title: String
+            public let whenText: String
+            public let text: String
+            public let amountCents: Int
+            public let markPaidConfirm: String?
+            public let markPaidMethods: [PayMethod]?
+            public let markPaidMethod: PayMethod?
+            public var id: String { bookingId ?? registrationId ?? text }
+        }
+        public let title: String
+        public let rows: [Row]
+    }
+    public let claims: Claims?
+    public struct ClaimChecks: Decodable, Sendable, Equatable {
+        public struct Row: Decodable, Sendable, Equatable, Identifiable {
+            public let id: String
+            public let bookingId: String?
+            public let registrationId: String?
+            public let text: String
+            public let yesLabel: String
+            public let noLabel: String
+        }
+        public let title: String
+        public let rows: [Row]
+    }
+    public let claimChecks: ClaimChecks?
 
     public struct ToRefund: Decodable, Sendable, Equatable, Identifiable {
         public let bookingId: String?
@@ -180,6 +292,8 @@ public struct MoneySummary: Decodable, Sendable, Equatable {
         public let amountCents: Int
         public let method: PayMethod
         public let reasons: [String]
+        public let reasonText: String?
+        public let payerName: String?
         public let since: Date
         public let confirm: String
         public var id: String { bookingId ?? registrationId ?? "\(playerName)\(title)" }
@@ -191,8 +305,15 @@ public struct MoneySummary: Decodable, Sendable, Equatable {
         public let playerName: String
         public let eventTitle: String
         public let firstDay: String
+        public let payMethod: PayMethod?
+        public let methodText: String?
         public let amountCents: Int
         public let lastRemindedAt: Date?
+        public let remindedText: String?
+        public let whoText: String?
+        public let markPaidConfirm: String?
+        public let markPaidMethods: [PayMethod]?
+        public let markPaidMethod: PayMethod?
         public let remindersSent: Int?
         public let canRemind: Bool?
         public let sentClaim: SentClaim?
@@ -263,6 +384,7 @@ public struct AccountDetails: Decodable, Sendable, Equatable {
     public let displayName: String
     public let email: String?
     public let phone: String?
+    public let phoneText: String?
     public let notifyEmail: Bool
     public let notifySms: Bool
     public let notifyPush: Bool
@@ -274,11 +396,13 @@ public struct HostedLink: Decodable, Sendable, Equatable {
 
 public struct Notified: Decodable, Sendable, Equatable {
     public let notified: Int?
+    public let message: String?
 }
 
 public struct DayCancelled: Decodable, Sendable, Equatable {
     public let cancelled: Int
     public let notified: Int
+    public let message: String?
 }
 
 public struct PlayersAdded: Decodable, Sendable, Equatable {
@@ -289,6 +413,7 @@ public struct PlayersAdded: Decodable, Sendable, Equatable {
 
     public let added: Int
     public let results: [Result]
+    public let message: String?
 }
 
 public struct OfferingSaved: Decodable, Sendable, Equatable {
@@ -297,13 +422,31 @@ public struct OfferingSaved: Decodable, Sendable, Equatable {
         public let title: String
         public let date: String
     }
+    public struct CreatedBooking: Decodable, Sendable, Equatable {
+        public let id: String
+        public let status: String
+    }
     public let offering: Offering
     public let keptWithBookings: Int?
     public let eventOverlaps: [EventOverlap]?
+    public struct OnlyFor: Decodable, Sendable, Equatable {
+        public let playerId: String
+        public let name: String
+        public let text: String
+    }
+    public let sessionId: String?
+    public let booking: CreatedBooking?
+    public let booked: Int?
+    public let onlyFor: OnlyFor?
+    public let notice: String?
+    public let message: String?
 }
 
 public struct SeriesStopped: Decodable, Sendable, Equatable {
     public let keptWithBookings: Int
+    public let cancelledCount: Int?
+    public let message: String?
+    public let goTo: String?
 }
 
 public struct RemindInput: Encodable, Sendable {

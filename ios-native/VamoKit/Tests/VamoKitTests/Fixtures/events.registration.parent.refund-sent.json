@@ -1,11 +1,11 @@
 {
   "data": {
     "registration": {
-      "id": "reg_b3f10aeaad274596b5b2c22795e3e4c1",
-      "eventId": "evt_be1067791d374993ab92973aecda8dbb",
-      "optionId": "eop_65e83c1b70c043adbee66dbe099a868c",
+      "id": "reg_ddb7d629038440d6af3078152dd46ff1",
+      "eventId": "evt_688fa7d33ee44e329e17b6525a2c155a",
+      "optionId": "eop_4a8805bce2ff4c79a54e83014b2519f6",
       "optionLabel": "Mon–Wed",
-      "playerId": "ply_c4129866b0ed4fd3bf186c674e55b0fa",
+      "playerId": "ply_2b7317d3086f422c9c2d543eb108c0d9",
       "playerName": "Mia Kim",
       "status": "cancelled",
       "payMethod": "venmo",
@@ -17,19 +17,19 @@
       "waitlistedAt": null,
       "waiverVersion": 1,
       "photoConsent": true,
-      "createdAt": "2026-11-28T06:48:47.411Z"
+      "createdAt": "2026-11-30T00:49:43.348Z"
     },
     "event": {
-      "id": "evt_be1067791d374993ab92973aecda8dbb",
+      "id": "evt_688fa7d33ee44e329e17b6525a2c155a",
       "kind": "camp",
       "status": "published",
-      "title": "Summer Junior Camp",
+      "title": "Junior Camp",
       "description": "Five mornings of technique, footwork and match play. Bring water and a hat.",
       "audience": "juniors",
       "timezone": "America/Los_Angeles",
-      "courtId": "crt_a393fa971d094f269387249027a42636",
-      "locationName": "Central Park Tennis Center",
-      "locationAddress": "40000 Paseo Padre Pkwy, Fremont, CA",
+      "courtId": "crt_ee6832c2f8b649eeaa617d38414b99cf",
+      "locationName": "Fremont Tennis Center",
+      "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
       "locationNote": null,
       "methods": [
         "card",
@@ -73,7 +73,7 @@
     ],
     "days": [
       {
-        "id": "evd_21b7f8340b134aa490afe2332a5b9ce8",
+        "id": "evd_3faa3b794c2649398f812e769e6de26f",
         "date": "2026-12-21",
         "startsAt": "2026-12-21T17:00:00.000Z",
         "endsAt": "2026-12-21T20:00:00.000Z",
@@ -83,7 +83,7 @@
         "seatsTaken": 3
       },
       {
-        "id": "evd_48435d9097dc4fa7a4a92f814024373d",
+        "id": "evd_8877823a1ea4489e9d0c0a289cb39d75",
         "date": "2026-12-22",
         "startsAt": "2026-12-22T17:00:00.000Z",
         "endsAt": "2026-12-22T20:00:00.000Z",
@@ -93,7 +93,7 @@
         "seatsTaken": 3
       },
       {
-        "id": "evd_6d72a80811e9410a870664bee0b4d3f7",
+        "id": "evd_954c6863a4c84f66b6df00bc32807dee",
         "date": "2026-12-23",
         "startsAt": "2026-12-23T17:00:00.000Z",
         "endsAt": "2026-12-23T20:00:00.000Z",
@@ -114,21 +114,23 @@
       "amountCents": 27000,
       "method": "venmo",
       "payeeName": "Alex Rivera",
-      "at": "2026-11-28T06:48:58.434Z",
-      "text": "Refund of $270 sent by Venmo · Nov 27"
+      "at": "2026-11-30T00:49:52.302Z",
+      "text": "Alex Rivera sent your $270 back by Venmo · Nov 29"
     },
     "paidCents": 0,
     "payByCard": null,
     "howToPay": null,
     "cancelTerms": null,
     "movedTo": {
-      "registrationId": "reg_7c710cb25b05449485a9664be2729f95",
+      "registrationId": "reg_3ebc51a9dc824a6fb7fbec6ae4dcad73",
       "optionLabel": "Whole week"
     },
     "headline": {
       "title": "Cancelled",
       "tone": "muted"
     },
+    "groupLine": "Junior Camp · Mon–Wed · Dec 21–23",
+    "claimState": null,
     "calendarUrl": null,
     "notice": null,
     "partnerLink": null,

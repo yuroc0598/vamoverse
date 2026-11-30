@@ -14,15 +14,15 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
   return (
     <>
       {params.subscribed && <p className="rounded-xl bg-green-50 p-4 text-sm text-green-900">You’re on Pro. No more per-payment platform fees.</p>}
-      <Section title="Payouts" description="Card payments go straight to your bank through Stripe. Players pay the card processing fee on top of your price.">
+      <Section title="Card payments" description="Card payments go straight to your bank through Stripe. Players pay the card fee on top of your price.">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Badge variant={settings.chargesEnabled ? 'success' : 'warning'}>
-            {settings.chargesEnabled ? (settings.payoutsEnabled ? 'Taking payments · payouts on' : 'Taking payments · finish bank details') : settings.stripeAccountId ? 'Setup not finished' : 'Not connected'}
+            {settings.chargesEnabled ? (settings.payoutsEnabled ? 'Card payments on: money goes to your bank' : 'Taking payments · finish bank details') : settings.stripeAccountId ? 'Setup not finished' : 'Not connected'}
           </Badge>
           <PayoutsButton connected={settings.chargesEnabled && settings.payoutsEnabled} />
         </div>
       </Section>
-      <Section title="Plan" description="Switch any time. On both plans, players pay the card processing fee.">
+      <Section title="Plan" description="Switch any time. On both plans, players pay the card fee.">
         <div className="grid gap-3 sm:grid-cols-2">
           {(['free', 'pro'] as const).map((id) => (
             <div key={id} className={`rounded-xl border p-4 ${plan.current === id ? 'border-clay-500 ring-1 ring-clay-500' : ''}`}>
@@ -39,7 +39,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
         </div>
         <div className="mt-4"><PlanButtons current={plan.current} /></div>
       </Section>
-      <Section title="Packages" description="Sell prepaid credits (e.g. 10 privates). Credits apply automatically when students book, and late cancels use up the credit.">
+      <Section title="Packages" description="Sell packages (e.g. 10 private lessons). Packages apply automatically when students book, and a late cancel uses one up.">
         <PackagesManager packages={packages} canSell={settings.chargesEnabled} />
       </Section>
     </>

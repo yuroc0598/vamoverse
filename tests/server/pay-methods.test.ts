@@ -26,8 +26,13 @@ describe('ways to pay on offerings (P2)', () => {
     await expect(makeSeries(coach, { priceCents: 4000, methods: ['card'] })).rejects.toMatchObject({ details: { reason: 'method_not_set_up', method: 'card' } })
     const cash = await makeSeries(coach, { priceCents: 4000, methods: ['cash'] })
     expect(cash.offering).toMatchObject({ methods: ['cash'], cardTiming: null })
-    const free = await makeSeries(coach, { priceCents: 0, methods: ['cash'] })
+    await expect(makeSeries(coach, { priceCents: 0, methods: ['cash'] })).rejects.toMatchObject({ message: 'Add a price, or make it free.', details: { reason: 'price_required' } })
+    const free = await makeSeries(coach, { priceCents: 0, methods: [] })
     expect(free.offering).toMatchObject({ methods: [], cardTiming: null })
+    await expect(as(coach)('offerings.update', { offeringId: cash.offering.id, priceCents: 0 })).rejects.toMatchObject({ details: { reason: 'price_required' } })
+    const [session] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 1`, [cash.offering.id])
+    await expect(as(coach)('sessions.update', { sessionId: session.id, priceCents: 0 })).rejects.toMatchObject({ details: { reason: 'price_required' } })
+    expect((await as(coach)('offerings.update', { offeringId: cash.offering.id, priceCents: 0, methods: [] })).offering).toMatchObject({ priceCents: 0, methods: [] })
   })
 
   it('keeps card timing with card, and leaves other fields alone on a partial update', async () => {

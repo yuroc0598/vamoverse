@@ -81,7 +81,7 @@ describe('assistant conversations', () => {
     const stranger = await makeProvider('Other')
     await expect(as(stranger)('assistant.resolve', { actionId: reply.pendingAction!.id, decision: 'confirm' })).rejects.toMatchObject({ code: 'conflict' })
     const { outcomes } = await as(coach)('assistant.resolve', { actionId: reply.pendingAction!.id, decision: 'confirm' })
-    expect(outcomes).toEqual([{ summary: expect.stringContaining('Cancel one session'), ok: true, message: 'Done' }])
+    expect(outcomes).toEqual([{ summary: expect.stringContaining('Cancel one session'), ok: true, message: 'Cancelled 1 lesson. No one was booked.' }])
     expect(await db.query(`SELECT status FROM sessions WHERE id = $1`, [sessionId])).toEqual([{ status: 'cancelled' }])
     await expect(as(coach)('assistant.resolve', { actionId: reply.pendingAction!.id, decision: 'confirm' })).rejects.toMatchObject({ code: 'conflict' })
   })

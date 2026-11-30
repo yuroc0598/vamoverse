@@ -71,19 +71,19 @@ private struct AddJuniorSection: View {
 
     var body: some View {
         Section {
-            FormField("Junior’s name", text: $name).textContentType(.name)
+            FormField("Junior’s name", text: $name, contentType: .name, capitalization: .words)
             DatePicker("Birth date", selection: $birthDate, in: ...Date.now, displayedComponents: .date)
             GenderPicker(selection: $gender)
             LevelFields(draft: $level, tiers: tiers)
             Toggle(isOn: $consent) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("I am this junior’s parent or legal guardian and consent to Vamoverse storing their name, birth date, and tennis details so coaches can run sessions for them.")
+                    Text("I am this junior’s parent or legal guardian and consent to Vamoverse storing their name, birth date, and tennis details so coaches can run lessons for them.")
                         .font(.subheadline)
                     Text("For players under 13, your first card payment also verifies this consent. You can remove the junior and their data at any time.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            FormField("Type your full name to sign", text: $signature).textContentType(.name)
+            FormField("Type your full name to sign", text: $signature, contentType: .name, capitalization: .words)
             Button(adding ? "Adding…" : "Add junior", action: add).disabled(adding || !level.invalidFields.isEmpty)
         } header: {
             Text("Add a junior")
@@ -147,7 +147,7 @@ struct PlayerProfileForm: View {
                 }
                 .accessibilityIdentifier("profile.tier")
             }
-            Text("Ratings are self-reported. Players need a rating, or a level if they have none. Coaches can always approve players outside a session’s level range.").font(.caption).foregroundStyle(.secondary)
+            Text("Ratings are self-reported. Players need a rating, or a level if they have none. Coaches can always approve players outside a lesson’s level range.").font(.caption).foregroundStyle(.secondary)
             Button(saving ? "Saving…" : "Save", action: save).disabled(saving)
         }
         .onAppear(perform: fill)
@@ -157,11 +157,7 @@ struct PlayerProfileForm: View {
     private var hasRating: Bool { [ntrp, utrSingles, utrDoubles, wtn].contains { !$0.trimmingCharacters(in: .whitespaces).isEmpty } }
 
     private func field(_ label: String, prompt: String = "", _ text: Binding<String>, keyboard: UIKeyboardType, hint: String? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.subheadline).foregroundStyle(.secondary)
-            TextField(prompt, text: text).keyboardType(keyboard).accessibilityLabel(label)
-            if let hint { Text(hint).font(.caption).foregroundStyle(.secondary) }
-        }
+        FormField(label, text: text, prompt: prompt, keyboard: keyboard, hint: hint)
     }
 
     private func fill() {
@@ -208,7 +204,7 @@ struct GenderPicker: View {
         } label: {
             VStack(alignment: .leading) {
                 Text("Gender")
-                Text("Only used for men’s, women’s, and mixed sessions.").font(.caption).foregroundStyle(.secondary)
+                Text("Only used for men’s, women’s, and mixed lessons.").font(.caption).foregroundStyle(.secondary)
             }
         }
     }

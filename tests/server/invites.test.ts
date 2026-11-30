@@ -66,6 +66,6 @@ describe('coach-added students confirm in time (F4)', () => {
     const [entry] = await as(coach)('sessions.roster', { sessionId })
     expect(entry.status).toBe('invited')
     const { ROSTER_STATUS_LABELS } = await import('@/lib/format')
-    expect(ROSTER_STATUS_LABELS.invited.label).toBe('Not confirmed yet')
+    expect(ROSTER_STATUS_LABELS.invited.label).toBe('Invited · not confirmed yet')
   })
 })
