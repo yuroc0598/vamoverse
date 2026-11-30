@@ -71,7 +71,7 @@ describe('offerings', () => {
     expect(priced.keptWithBookings).toBe(0)
     expect(await db.query(`SELECT DISTINCT price_cents FROM sessions WHERE offering_id = $1`, [offering.id])).toEqual([{ price_cents: 4500 }])
 
-    const moved = await as(coach)('offerings.update', { offeringId: offering.id, startTime: '19:00' })
+    const moved = await as(coach)('offerings.move', { offeringId: offering.id, startTime: '19:00' })
     expect(moved.keptWithBookings).toBe(0)
     const times = await db.query<{ id: string; local: string }>(
       `SELECT id, to_char(starts_at AT TIME ZONE 'America/Los_Angeles', 'HH24:MI') AS local FROM sessions WHERE offering_id = $1 ORDER BY starts_at`, [offering.id])
@@ -83,7 +83,7 @@ describe('offerings', () => {
     const coach = await makeProvider()
     const { offering } = await as(coach)('offerings.create', clinic({ methods: ['cash'] }))
     const [first, second] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 2`, [offering.id])
-    const { session, moved } = await as(coach)('sessions.update', { sessionId: first.id, startTime: '17:30', note: 'Bring water', courtStatus: 'booked', courtConfirmation: 'R-1234' })
+    const { session, moved } = await as(coach)('sessions.move', { sessionId: first.id, startTime: '17:30', note: 'Bring water', courtStatus: 'booked', courtConfirmation: 'R-1234' })
     expect(moved).toBe(true)
     expect(session).toMatchObject({ note: 'Bring water', courtStatus: 'booked', courtConfirmation: 'R-1234' })
     await as(coach)('offerings.update', { offeringId: offering.id, priceCents: 5000 })

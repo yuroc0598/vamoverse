@@ -26,6 +26,7 @@ export const devPaymentsEnabled = (): boolean => !isProduction() && !env('STRIPE
 export const emailMode = (): 'resend' | 'log' => (env('RESEND_API_KEY') ? 'resend' : 'log')
 export const smsMode = (): 'twilio' | 'log' | 'off' =>
   env('TWILIO_ACCOUNT_SID') && env('TWILIO_AUTH_TOKEN') && env('TWILIO_FROM') ? 'twilio' : isProduction() ? 'off' : 'log'
+export const smsDailyBudget = (): number => Math.max(1, Number(env('SMS_DAILY_BUDGET')) || 1000)
 export const devCodes = (): boolean => !isProduction() && smsMode() !== 'twilio'
 export const aiEnabled = (): boolean => Boolean(env('ANTHROPIC_API_KEY'))
 

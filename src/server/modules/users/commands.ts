@@ -236,14 +236,14 @@ export const userCommands = {
   }),
 
   'account.setPassword': command({
-    summary: 'Set or change your password (at least 8 characters). Returns the next step.',
+    summary: 'Set or change your password (at least 8 characters). Changing a password you already have needs currentPassword, except right after a reset code. This device stays signed in; others are signed out. Returns the next step.',
     access: 'user',
     verifiedPhone: 'exempt',
     levelGate: 'exempt',
     mutates: true,
     assistant: false,
-    input: z.object({ password: z.string().max(200) }),
-    run: async ({ actor, db, token }, { password }) => ({ next: (await setPassword(db, actor, password, token ?? null)).next }),
+    input: z.object({ password: z.string().max(200), currentPassword: z.string().max(200).nullish() }),
+    run: async ({ actor, db, token }, { password, currentPassword }) => ({ next: (await setPassword(db, actor, password, token ?? null, currentPassword)).next }),
   }),
 
   'account.setLevel': command({

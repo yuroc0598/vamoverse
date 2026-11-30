@@ -255,6 +255,32 @@ export const SERIES_MOVE_COPY = {
   methodGoneNone: '{coach} no longer takes {methods}. Ask {coach} how to pay.',
 } as const
 
+export const PICK_TIME_COPY = {
+  askCoach: 'Ask {coach} for a time',
+  draft: 'Hi {coach}, I can’t make {when}. Could we find another time?',
+  until: 'You can switch until {when}.',
+  tooLate: 'It’s too close to the lesson to switch now. Ask {coach} for a time instead.',
+  notBooked: 'Only a booked lesson can move to another time.',
+  gone: 'That time isn’t open any more. Pick another one.',
+  spots: '{n} {spots} left',
+  alreadyThere: 'You’re already booked at that time.',
+  done: 'Moved to {when}. {coach} has been told.',
+  coachTitle: '{name} moved to {when}',
+  coachBody: 'From {title}, {when}.',
+} as const
+
+export const MOVE_COPY = {
+  reminderTitle: 'Reminder: {title} is now {when}',
+  reminderBody: 'Can you make it? Tap OK, or cancel free any time before it starts.',
+  okDone: 'Thanks. See you then.',
+  nothingToAnswer: 'There’s no change to answer here.',
+  needPreview: 'People are booked, so check who will be told first.',
+  willBeTold: '{names} will be told. They can cancel free until it starts.',
+  paidByCard: '{names} paid by card. They get a full refund only if they cancel.',
+  cantMove: '{dates} can’t move, so {they} cancelled and everyone booked is told.',
+  noOneBooked: 'No one is booked, so no one needs to be told.',
+} as const
+
 export const STOP_SERIES_COPY = {
   title: 'Stop {series}?',
   titlePlain: 'Stop this series?',
@@ -563,6 +589,19 @@ export function cancelDoneText(cancelled: number, notified: number): string {
     notified ? CANCEL_COPY.told.replace('{count}', count(notified, 'player', 'players')).replace('{was}', notified === 1 ? 'was' : 'were') : CANCEL_COPY.noneTold].join(' ')
 }
 
+export const DAY_CANCEL_COPY = {
+  told: '{count} will be told.',
+  noOneTold: 'No one is booked, so no one needs to be told.',
+  cardFull: '{count} paid by card get a full refund.',
+  cardDay: '{count} paid by card get their money for the day back.',
+  cardMixed: '{count} paid by card get their money back.',
+  direct: '{count} paid by {methods}: you’ll refund them yourself.',
+  nothing: 'There’s nothing left to cancel that day.',
+  defaultReason: 'Rained out',
+  done: 'Cancelled {what}. {told}',
+  toldDone: '{count} {was} told.',
+} as const
+
 export const MARK_PAID_COPY = {
   done: 'Marked paid',
   undo: 'Undo',
@@ -596,6 +635,14 @@ export const SESSION_STATUS_COPY = { cancelled: 'Cancelled' } as const
 export const REFUND_REASON_COPY = {
   'You removed them': 'Removed by you',
   toSend: '{amount} to send back {how}',
+} as const
+
+export const HOLD_COPY = {
+  held: 'You didn’t finish paying. Your spot is held until {time}.',
+  payNow: 'Pay now',
+  letGo: 'Let it go',
+  letGoDone: 'Done. The spot is free for someone else.',
+  notHeld: 'This spot isn’t held any more.',
 } as const
 
 export const ORDER_COPY = {
@@ -738,6 +785,7 @@ export const ERROR_REASONS: Record<string, string> = {
   code_wrong: 'That code isn’t right.',
   code_expired: 'That code has expired. Send a new one.',
   too_many_attempts: 'Too many wrong codes. Send a new one.',
+  code_locked: 'Too many wrong codes for this number. Try again tomorrow.',
   no_code: 'Send a code to this number first.',
   identity_conflict: 'This email or phone is already used by another account. Sign in with your mobile number instead.',
   sign_in_required: 'Sign in to book. It takes a minute with your mobile number.',
@@ -964,6 +1012,8 @@ export const AUTH_COPY = {
   setPasswordWhy: 'You’ll use your number and this password to sign in.',
   newPasswordLabel: 'Password',
   passwordRule: 'At least 8 characters.',
+  commonPassword: 'That password is too easy to guess. Pick another one.',
+  currentPasswordNeeded: 'Enter your current password.',
   savePassword: 'Save password',
   passwordChanged: 'Password changed',
   signInAgain: 'Sign in again',

@@ -2,6 +2,10 @@ import type { Db } from './db'
 import { fail } from './errors'
 
 export async function consume(db: Db, key: string, limit: number, windowSeconds: number): Promise<boolean> {
+  return (await bump(db, key, windowSeconds)) <= limit
+}
+
+export async function bump(db: Db, key: string, windowSeconds: number): Promise<number> {
   const rows = await db.query<{ count: number }>(
     `INSERT INTO rate_limits (key, window_start, count) VALUES ($1, now(), 1)
      ON CONFLICT (key) DO UPDATE SET
@@ -10,7 +14,7 @@ export async function consume(db: Db, key: string, limit: number, windowSeconds:
      RETURNING count`,
     [key, windowSeconds],
   )
-  return rows[0].count <= limit
+  return rows[0].count
 }
 
 export async function isLimited(db: Db, key: string, limit: number, windowSeconds: number): Promise<boolean> {

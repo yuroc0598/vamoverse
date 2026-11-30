@@ -1,10 +1,10 @@
 import { z } from 'zod'
 import { addDays, formatDateTime, zonedParts, zonedToUtc } from '@/lib/time'
-import { coachSeatsLabel, ERROR_REASONS, queueText, ROSTER_STATUS_LABELS, SERIES_GAP_COPY, SESSION_STATUS_COPY } from '@/lib/format'
+import { coachSeatsLabel, ERROR_REASONS, MOVE_COPY, queueText, ROSTER_STATUS_LABELS, SERIES_GAP_COPY, SESSION_STATUS_COPY } from '@/lib/format'
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import { isoDate, optionalText, sessionPrice, wallTime } from '../../schemas'
-import { SEAT_SQL } from '../bookings/status'
+import { OPEN_STATUSES, SEAT_SQL } from '../bookings/status'
 import { inviteText, sessionWho } from './series-status'
 import { cancelConfirmText, rainOutConfirmText } from '../bookings/confirm-texts'
 import type { LevelSystem, OfferingKind, Tier } from '@/lib/format'
@@ -188,7 +188,7 @@ export const sessionUpdateInput = z.object({
   removeEmpty: z.boolean().default(false),
 })
 
-export async function updateSession(db: Db, providerId: string, input: z.output<typeof sessionUpdateInput>): Promise<{ session: SessionView; moved: boolean }> {
+export async function updateSession(db: Db, providerId: string, input: z.output<typeof sessionUpdateInput>, opts: { allowMove?: boolean } = {}): Promise<{ session: SessionView; moved: boolean }> {
   const current = await requireOwnSession(db, providerId, input.sessionId)
   if (current.status !== 'scheduled') throw fail.conflict('This session is no longer scheduled.')
   if (current.started) throw fail.conflict('This session has started, so it can’t be changed.', { reason: 'session_started' })
@@ -200,6 +200,9 @@ export async function updateSession(db: Db, providerId: string, input: z.output<
   const endsAt = new Date(startsAt.getTime() + duration * 60_000)
   const moved = startsAt.getTime() !== new Date(current.startsAt).getTime() || endsAt.getTime() !== new Date(current.endsAt).getTime()
   if (moved && startsAt.getTime() <= Date.now()) throw fail.badRequest('Pick a time in the future.')
+  if (moved && !opts.allowMove && await maybeOne(db, `SELECT 1 FROM bookings WHERE session_id = $1 AND status = ANY($2)`, [current.id, OPEN_STATUSES])) {
+    throw fail.conflict(MOVE_COPY.needPreview, { reason: 'move_needed', preview: 'session', id: current.id })
+  }
   if (moved && await maybeOne(db, `SELECT 1 FROM sessions WHERE offering_id = $1 AND starts_at = $2 AND id <> $3 AND status <> 'cancelled'`, [current.offeringId, startsAt, current.id])) {
     throw fail.conflict('This series already has a session at that time.', { reason: 'series_time_taken' })
   }

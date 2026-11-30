@@ -24,6 +24,7 @@ import { refundsFor, refundSumsSql, refundViews, type RefundDue, type RefundSent
 import { bookingHowToPay } from './sent'
 import { outsideMethods, paidFixes, type OutsideMethod, type PaidFix } from '../payments/paid-fix'
 import { bookedTexts, inviteTexts, seriesCancelTexts, type CancelAll, type InvitePicker, type SeriesWaiting } from './invite-texts'
+import { heldNotice, type HeldNotice } from '../payments/holds'
 
 export type BookingAccess = 'owner' | 'provider'
 
@@ -40,6 +41,7 @@ export async function bookingAccess(db: Db, actor: Actor, booking: Booking, toke
 
 export interface BookingDetail {
   booking: Booking
+  hold: HeldNotice | null
   session: SessionView
   playerName: string
   pendingPayment: boolean
@@ -111,6 +113,7 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
     howToPay: access === 'provider' ? null : await bookingHowToPay(db, together ? { ...booking, playerName: together.players } : booking, owedNow),
     ...(access === 'provider' ? { refundDirect: null, refundSent: null } : await refundsFor(db, { bookingId: booking.id }, { playerName: booking.playerName, payeeName: session!.providerName, timeZone: session!.timezone })),
     paidCents: paid?.n ?? 0,
+    hold: access !== 'provider' && booking.status === 'held' ? heldNotice(booking.holdExpiresAt ?? null, session!.timezone) : null,
     booking, session: session!, playerName: booking.playerName, pendingPayment: Boolean(pending), refundedCents: payment?.n ?? 0, access,
     cancelTerms: open ? cancellationTerms(booking, session!, { byProvider: access === 'provider', claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!) }) : null,
     headline: closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker }),

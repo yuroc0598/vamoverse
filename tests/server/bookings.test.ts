@@ -295,7 +295,7 @@ describe('coach actions', () => {
     const maya = await makeUser('Maya')
     const booked = await as(maya)('bookings.create', { sessionId })
     expect(booked.booking.paymentStatus).toBe('due')
-    const moved = await as(coach)('sessions.update', { sessionId, startTime: '19:30' })
+    const moved = await as(coach)('sessions.move', { sessionId, startTime: '19:30' })
     expect(moved).toMatchObject({ moved: true, notified: 1 })
     expect(await notificationsFor(maya.userId)).toContain('session.moved')
     await as(coach)('bookings.markPaid', { bookingId: booked.booking.id })

@@ -113,13 +113,13 @@ describe('double booking when a whole series changes', () => {
     const moving = await series('Moving private', 2)
     const booked = await series('Booked private', 3)
     await as(await makeUser('Maya Chen'))('bookings.create', { sessionId: booked.sessionIds[0], method: 'cash' })
-    await expect(as(coach)('offerings.update', { offeringId: moving.offering.id, repeatWeekdays: [day(3)], startDate: daysFromToday(3) })).rejects.toMatchObject({
+    await expect(as(coach)('offerings.move', { offeringId: moving.offering.id, repeatWeekdays: [day(3)], startDate: daysFromToday(3) })).rejects.toMatchObject({
       message: expect.stringMatching(/^You already have Booked private with Maya Chen at 6:00 – 7:00\sPM on [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}\. Pick another time\.$/), details: { reason: 'overlap_booked' },
     })
     expect((await db.query<{ days: number[] }>(`SELECT repeat_weekdays AS days FROM offerings WHERE id = $1`, [moving.offering.id]))[0].days).toEqual([day(2)])
     const empty = await series('Empty private', 4)
-    await expect(as(coach)('offerings.update', { offeringId: moving.offering.id, repeatWeekdays: [day(4)], startDate: daysFromToday(4) })).rejects.toMatchObject({ details: { reason: 'overlap_empty' } })
-    await as(coach)('offerings.update', { offeringId: moving.offering.id, repeatWeekdays: [day(4)], startDate: daysFromToday(4), allowOverlap: true, removeEmpty: true })
+    await expect(as(coach)('offerings.move', { offeringId: moving.offering.id, repeatWeekdays: [day(4)], startDate: daysFromToday(4) })).rejects.toMatchObject({ details: { reason: 'overlap_empty' } })
+    await as(coach)('offerings.move', { offeringId: moving.offering.id, repeatWeekdays: [day(4)], startDate: daysFromToday(4), allowOverlap: true, removeEmpty: true })
     const left = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM sessions WHERE offering_id = $1 AND status = 'scheduled'`, [empty.offering.id])
     expect(left[0].n).toBe(0)
   })
@@ -175,7 +175,7 @@ describe('overlap review fixes', () => {
     const { offering, sessionIds } = await makeSeries(coach, { title: 'Group', capacity: 6, methods: ['cash'], priceCents: 3000, startDate: daysFromToday(2), startTime: '17:00', repeatWeekdays: [day] })
     const maya = await makeUser('Maya Chen')
     await as(maya)('bookings.create', { sessionId: sessionIds[0], method: 'cash' })
-    const moved = await as(coach)('offerings.update', { offeringId: offering.id, startTime: '17:30' })
+    const moved = await as(coach)('offerings.move', { offeringId: offering.id, startTime: '17:30' })
     expect(moved.keptWithBookings).toBe(0)
     const rows = await db.query<{ local: string; date: string }>(
       `SELECT to_char(starts_at AT TIME ZONE 'America/Los_Angeles', 'HH24:MI') AS local, to_char(starts_at AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD') AS date
@@ -197,7 +197,7 @@ describe('overlap review fixes', () => {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60,
       repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: maya.playerId,
     } as never)
-    const result = await as(coach)('offerings.update', { offeringId: created.offering.id, startTime: '17:30' })
+    const result = await as(coach)('offerings.move', { offeringId: created.offering.id, startTime: '17:30' })
     expect(result.keptWithBookings).toBe(0)
     const rows = await db.query<{ local: string; invited: number }>(
       `SELECT to_char(s.starts_at AT TIME ZONE 'America/Los_Angeles', 'HH24:MI') AS local,
@@ -208,11 +208,11 @@ describe('overlap review fixes', () => {
     const told = await db.query<{ title: string }>(`SELECT title FROM notifications WHERE user_id = $1 AND kind = 'session.moved'`, [maya.userId])
     const dayName = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${daysFromToday(2)}T12:00:00Z`))
     expect(told).toEqual([{ title: expect.stringMatching(new RegExp(`^Your ${dayName} private lessons now start at 5:30 PM, from [A-Z][a-z]{2}, [A-Z][a-z]{2} \\d{1,2}\\. Still waiting for you to confirm\\.$`)) }])
-    await as(coach)('offerings.update', { offeringId: created.offering.id, startTime: '17:30', title: 'Private lesson' })
+    await as(coach)('offerings.move', { offeringId: created.offering.id, startTime: '17:30', title: 'Private lesson' })
     expect(await db.query(`SELECT 1 FROM notifications WHERE user_id = $1 AND kind = 'session.moved'`, [maya.userId])).toHaveLength(1)
   })
 
-  it('invites the student to the new days when a student series changes days, with one notice', async () => {
+  it('moves a student’s lessons to the new days when a student series changes days, with one notice', async () => {
     const coach = await makeProvider('Alex Rivera')
     const maya = await makeUser('Maya Chen')
     await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
@@ -220,24 +220,22 @@ describe('overlap review fixes', () => {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60,
       repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: maya.playerId,
     } as never)
-    const invites = await db.query<{ title: string }>(`SELECT title FROM notifications WHERE user_id = $1 AND kind = 'booking.invited'`, [maya.userId])
-    expect(invites).toEqual([{ title: expect.stringMatching(/^Alex Rivera added you to weekly private lessons on [A-Z][a-z]+days at 5 PM, from .+\.$/) }])
     const newDay = weekdayOf(daysFromToday(4))
-    await as(coach)('offerings.update', { offeringId: created.offering.id, repeatWeekdays: [newDay], startDate: daysFromToday(4), startTime: '18:00' })
-    const fresh = await db.query<{ invited: number }>(
-      `SELECT (SELECT count(*)::int FROM bookings b WHERE b.session_id = s.id AND b.status = 'invited' AND b.player_id = $2) AS invited
-       FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' AND NOT s.detached`, [created.offering.id, maya.playerId])
-    expect(fresh.length).toBeGreaterThan(0)
-    expect(fresh.every((r) => r.invited === 1)).toBe(true)
-    const kept = await db.query(`SELECT 1 FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at < $2`, [created.offering.id, new Date(Date.now() + 86_400_000 * 3)])
-    expect(kept).toHaveLength(0)
-    const cancelled = await db.query(`SELECT 1 FROM sessions WHERE offering_id = $1 AND status = 'cancelled'`, [created.offering.id])
-    expect(cancelled).toHaveLength(created.sessionsCreated)
-    expect(await db.query(`SELECT 1 FROM notifications WHERE user_id = $1 AND kind = 'session.cancelled'`, [maya.userId])).toHaveLength(0)
+    await expect(as(coach)('offerings.update', { offeringId: created.offering.id, repeatWeekdays: [newDay], startDate: daysFromToday(4), startTime: '18:00' }))
+      .rejects.toMatchObject({ code: 'conflict', details: { reason: 'move_needed', preview: 'offering', id: created.offering.id } })
+    const preview = await as(coach)('offerings.movePreview', { offeringId: created.offering.id, repeatWeekdays: [newDay], startDate: daysFromToday(4), startTime: '18:00' })
+    expect(preview.text).toMatch(/^Maya will be told\. They can cancel free until it starts\./)
+    expect(await db.query(`SELECT 1 FROM notifications WHERE user_id = $1 AND kind = 'session.moved'`, [maya.userId])).toHaveLength(0)
+    await as(coach)('offerings.move', { offeringId: created.offering.id, repeatWeekdays: [newDay], startDate: daysFromToday(4), startTime: '18:00' })
+    const rows = await db.query<{ weekday: number; local: string; invited: number }>(
+      `SELECT extract(dow FROM s.starts_at AT TIME ZONE 'America/Los_Angeles')::int AS weekday, to_char(s.starts_at AT TIME ZONE 'America/Los_Angeles', 'HH24:MI') AS local,
+         (SELECT count(*)::int FROM bookings b WHERE b.session_id = s.id AND b.status = 'invited' AND b.player_id = $2) AS invited
+       FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled'`, [created.offering.id, maya.playerId])
+    expect(rows.length).toBeGreaterThan(0)
+    expect(rows.every((r) => r.weekday === newDay && r.local === '18:00' && r.invited === 1)).toBe(true)
     const newName = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${daysFromToday(4)}T12:00:00Z`))
     const moved = await db.query<{ title: string }>(`SELECT title FROM notifications WHERE user_id = $1 AND kind = 'session.moved'`, [maya.userId])
-    expect(moved).toEqual([{ title: expect.stringMatching(new RegExp(`^Your private lessons with Alex Rivera are now on ${newName}s at 6 PM, from [A-Z][a-z]{2}, [A-Z][a-z]{2} \\d{1,2}\\. Confirm all \\d+ lessons\\.$`)) }])
-    expect(await db.query(`SELECT 1 FROM notifications WHERE user_id = $1 AND kind = 'booking.invited'`, [maya.userId])).toHaveLength(1)
+    expect(moved).toEqual([{ title: `Your private lessons with Alex Rivera are now on ${newName}s at 6 PM.` }])
   })
 })
 
@@ -257,7 +255,7 @@ describe('overlap recheck fixes', () => {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: '2027-01-12', startTime: '18:00', durationMinutes: 60,
       repeatWeekdays: [2], holidays: 'keep', playerId: maya.playerId,
     } as never)
-    const result = await as(coach)('offerings.update', { offeringId: created.offering.id, startTime: '10:00' })
+    const result = await as(coach)('offerings.move', { offeringId: created.offering.id, startTime: '10:00' })
     expect(result.notice?.replace(/\u202f/g, ' ')).toBe('Today’s lesson stays at 6:00 PM because 10:00 AM has already passed.')
     const times = await db.query<{ date: string; time: string }>(
       `SELECT to_char(starts_at AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD') AS date, to_char(starts_at AT TIME ZONE 'America/Los_Angeles', 'HH24:MI') AS time
@@ -292,8 +290,8 @@ describe('overlap recheck fixes', () => {
     await as(await makeUser('Maya Chen'))('bookings.create', { sessionId: second })
     await as(coach)('sessions.update', { sessionId: second, note: 'Court 4' })
     expect((await db.query<{ detached: boolean }>(`SELECT detached FROM sessions WHERE id = $1`, [second]))[0].detached).toBe(true)
-    await expect(as(coach)('sessions.update', { sessionId: first, date: daysFromToday(4) })).rejects.toMatchObject({ details: { reason: 'series_time_taken' } })
-    await expect(as(coach)('sessions.update', { sessionId: first, date: daysFromToday(4), startTime: '18:30' })).rejects.toMatchObject({ details: { reason: 'overlap_booked' } })
+    await expect(as(coach)('sessions.move', { sessionId: first, date: daysFromToday(4) })).rejects.toMatchObject({ details: { reason: 'series_time_taken' } })
+    await expect(as(coach)('sessions.move', { sessionId: first, date: daysFromToday(4), startTime: '18:30' })).rejects.toMatchObject({ details: { reason: 'overlap_booked' } })
   })
 })
 
@@ -337,7 +335,7 @@ describe('student series day changes and taken slots', () => {
     const { payCheckout } = await import('../helpers/factories')
     await payCheckout(accepted.checkoutUrl)
     const thu = weekdayOf(daysFromToday(4))
-    await as(coach)('offerings.update', { offeringId: created.offering.id, repeatWeekdays: [tue, thu], startDate: daysFromToday(2), startTime: '17:30' })
+    await as(coach)('offerings.move', { offeringId: created.offering.id, repeatWeekdays: [tue, thu], startDate: daysFromToday(2), startTime: '17:30' })
     const [pay] = await db.query<{ amount: number; requested: number }>(`SELECT amount_cents AS amount, refund_requested_cents AS requested FROM payments WHERE booking_id = $1 AND status <> 'canceled'`, [created.booking!.id])
     expect(pay.requested).toBe(pay.amount)
     const times = await db.query<{ time: string }>(`SELECT DISTINCT to_char(starts_at AT TIME ZONE 'America/Los_Angeles', 'HH24:MI') AS time FROM sessions WHERE offering_id = $1 AND status = 'scheduled'`, [created.offering.id])
@@ -358,7 +356,7 @@ describe('student series day changes and taken slots', () => {
     await db.query(`UPDATE sessions SET starts_at = $2::timestamptz + interval '30 minutes', ends_at = $2::timestamptz + interval '60 minutes' WHERE id = $1`, [extra.id, second.startsAt])
     await db.query(`INSERT INTO sessions (id, offering_id, provider_id, starts_at, ends_at, capacity, price_cents, status)
       SELECT 'ses_cancelled', offering_id, provider_id, starts_at + interval '30 minutes', ends_at + interval '30 minutes', capacity, price_cents, 'cancelled' FROM sessions WHERE id = $1`, [sessions[0].id])
-    const result = await as(coach)('offerings.update', { offeringId: created.offering.id, startTime: '17:30' })
+    const result = await as(coach)('offerings.move', { offeringId: created.offering.id, startTime: '17:30' })
     expect(result.notice).toMatch(/stays at 5:00\sPM because 5:30\sPM is already taken that day\./)
     const after = await db.query<{ id: string; time: string }>(`SELECT id, to_char(starts_at AT TIME ZONE 'America/Los_Angeles', 'HH24:MI') AS time FROM sessions WHERE offering_id = $1 AND status = 'scheduled' ORDER BY starts_at`, [created.offering.id])
     expect(after.find((r) => r.id === sessions[0].id)!.time).toBe('17:30')
@@ -610,7 +608,7 @@ describe('series review fixes, round 3', () => {
 
   it('refuses a day change that leaves no dates, cancelling nothing', async () => {
     const { coach, created } = await student(['cash'], undefined, daysFromToday(3))
-    await expect(as(coach)('offerings.update', { offeringId: created.offering.id, repeatWeekdays: [weekdayOf(daysFromToday(5))] })).rejects.toMatchObject({ details: { reason: 'no_upcoming_dates' } })
+    await expect(as(coach)('offerings.move', { offeringId: created.offering.id, repeatWeekdays: [weekdayOf(daysFromToday(5))] })).rejects.toMatchObject({ details: { reason: 'no_upcoming_dates' } })
     expect(await db.query(`SELECT 1 FROM sessions WHERE offering_id = $1 AND status = 'cancelled'`, [created.offering.id])).toHaveLength(0)
   })
 
@@ -619,7 +617,7 @@ describe('series review fixes, round 3', () => {
     const day = weekdayOf(daysFromToday(2))
     const { offering, sessionIds } = await makeSeries(coach, { title: 'Group', capacity: 6, startDate: daysFromToday(2), startTime: '17:00', repeatWeekdays: [day] })
     await as(coach)('sessions.cancel', { sessionId: sessionIds[2], reason: 'Holiday' })
-    await as(coach)('offerings.update', { offeringId: offering.id, repeatWeekdays: [day, weekdayOf(daysFromToday(4))] })
+    await as(coach)('offerings.move', { offeringId: offering.id, repeatWeekdays: [day, weekdayOf(daysFromToday(4))] })
     const holiday = (await db.query<{ startsAt: Date }>(`SELECT starts_at AS "startsAt" FROM sessions WHERE id = $1`, [sessionIds[2]]))[0].startsAt
     const back = await db.query(`SELECT 1 FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at = $2`, [offering.id, holiday])
     expect(back).toHaveLength(0)
@@ -627,24 +625,23 @@ describe('series review fixes, round 3', () => {
     const s = await student(['cash'])
     const ids = (await db.query<{ id: string; startsAt: Date }>(`SELECT id, starts_at AS "startsAt" FROM sessions WHERE offering_id = $1 ORDER BY starts_at`, [s.created.offering.id]))
     await as(s.coach)('sessions.cancel', { sessionId: ids[2].id, reason: 'Holiday' })
-    await as(s.coach)('offerings.update', { offeringId: s.created.offering.id, repeatWeekdays: [weekdayOf(daysFromToday(2)), weekdayOf(daysFromToday(4))] })
+    await as(s.coach)('offerings.move', { offeringId: s.created.offering.id, repeatWeekdays: [weekdayOf(daysFromToday(2)), weekdayOf(daysFromToday(4))] })
     const revived = await db.query(`SELECT 1 FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at = $2`, [s.created.offering.id, ids[2].startsAt])
     expect(revived).toHaveLength(0)
   })
 
-  it('sends the refund for a paid old lesson right away when a student series changes days', async () => {
+  it('a paid lesson moves with the series, and the coach is told who paid by card; nothing is refunded unless they cancel', async () => {
     const { payCheckout } = await import('../helpers/factories')
     const { maya, coach, created } = await student(['card'], 'at_booking')
     const accepted = await as(maya)('bookings.acceptInvite', { bookingId: created.booking!.id })
     await payCheckout(accepted.checkoutUrl)
     await db.query(`UPDATE sessions SET starts_at = now() + interval '20 hours', ends_at = now() + interval '21 hours' WHERE id = (SELECT session_id FROM bookings WHERE id = $1)`, [created.booking!.id])
     await runEffects(db, await chargeDayBefore(db))
-    await as(coach)('offerings.update', { offeringId: created.offering.id, repeatWeekdays: [weekdayOf(daysFromToday(4))], startDate: daysFromToday(4) })
-    const [pay] = await db.query<{ amount: number; refunded: number }>(`SELECT amount_cents AS amount, refunded_cents AS refunded FROM payments WHERE booking_id = $1 AND status <> 'canceled' AND purpose = 'booking'`, [created.booking!.id])
-    expect(pay.refunded).toBe(pay.amount)
-    const [note] = await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'session.moved'`, [maya.userId])
-    expect(note.body).toMatch(/^\$\d+(\.\d{2})? is being refunded to your card\. The old times are cancelled\.$/)
-    expect(await db.query(`SELECT 1 FROM notifications WHERE user_id = $1 AND kind = 'session.cancelled'`, [maya.userId])).toHaveLength(0)
+    const preview = await as(coach)('offerings.movePreview', { offeringId: created.offering.id, startTime: '18:30' })
+    expect(preview).toMatchObject({ paidByCard: ['Maya Chen'], text: 'Maya will be told. They can cancel free until it starts. Maya paid by card. They get a full refund only if they cancel.' })
+    await as(coach)('offerings.move', { offeringId: created.offering.id, startTime: '18:30' })
+    const refunded = () => db.query<{ r: number }>(`SELECT refund_requested_cents AS r FROM payments WHERE booking_id = $1 AND paid_at IS NOT NULL AND purpose = 'booking'`, [created.booking!.id])
+    expect(await refunded()).toEqual([{ r: 0 }])
   })
 })
 
@@ -669,15 +666,15 @@ describe('series review fixes, round 4', () => {
     await as(coach)('offerings.update', { offeringId: created.offering.id, endDate: null })
     expect(await scheduled(created.offering.id)).toBe(full)
     const tue = weekdayOf(daysFromToday(2))
-    await as(coach)('offerings.update', { offeringId: created.offering.id, repeatWeekdays: [weekdayOf(daysFromToday(4))] })
-    await as(coach)('offerings.update', { offeringId: created.offering.id, repeatWeekdays: [tue] })
+    await as(coach)('offerings.move', { offeringId: created.offering.id, repeatWeekdays: [weekdayOf(daysFromToday(4))] })
+    await as(coach)('offerings.move', { offeringId: created.offering.id, repeatWeekdays: [tue] })
     expect(await scheduled(created.offering.id)).toBeGreaterThan(0)
   })
 
   it('does not re-create the original date of a moved lesson when the series is extended', async () => {
     const { coach, created } = await confirmedSeries(daysFromToday(2 + 7 * 2))
     const ids = await db.query<{ id: string; startsAt: Date }>(`SELECT id, starts_at AS "startsAt" FROM sessions WHERE offering_id = $1 ORDER BY starts_at`, [created.offering.id])
-    await as(coach)('sessions.update', { sessionId: ids[1].id, date: daysFromToday(2 + 7 + 1), allowOverlap: true })
+    await as(coach)('sessions.move', { sessionId: ids[1].id, date: daysFromToday(2 + 7 + 1), allowOverlap: true })
     await as(coach)('offerings.update', { offeringId: created.offering.id, endDate: daysFromToday(2 + 7 * 5) })
     const original = await db.query(`SELECT 1 FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at = $2`, [created.offering.id, ids[1].startsAt])
     expect(original).toHaveLength(0)

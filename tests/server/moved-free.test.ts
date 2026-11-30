@@ -13,7 +13,7 @@ const FREE = 'Coach moved this lesson, so cancelling is free.'
 
 async function moveThenSoon(coach: ProviderActor, sessionId: string) {
   await db.query(`UPDATE providers SET late_cancel_fee_pct = 50 WHERE id = $1`, [coach.providerId])
-  await as(coach)('sessions.update', { sessionId, date: daysFromToday(5), startTime: '07:00' })
+  await as(coach)('sessions.move', { sessionId, date: daysFromToday(5), startTime: '07:00' })
   await db.query(`UPDATE sessions SET starts_at = now() + interval '3 hours', ends_at = now() + interval '4 hours' WHERE id = $1`, [sessionId])
 }
 

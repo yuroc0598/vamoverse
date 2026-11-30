@@ -223,6 +223,22 @@ describe('dev sign-in', () => {
     expect((await signIn({})).status).toBe(200)
   })
 
+  it('with no dev key set, only answers requests from this machine', async () => {
+    const signIn = (headers: Record<string, string>, url = 'http://localhost:3000/api/auth/dev') =>
+      devSignIn(new NextRequest(url, { method: 'POST', headers, body: JSON.stringify({ email: 'lan@example.com' }) }))
+    expect((await signIn({ host: '192.168.1.5:3000' }, 'http://192.168.1.5:3000/api/auth/dev')).status).toBe(404)
+    expect((await signIn({ host: 'localhost:3000', 'x-forwarded-for': '192.168.1.20' })).status).toBe(404)
+    expect((await signIn({ host: 'localhost:3000', 'x-forwarded-for': '127.0.0.1, 10.0.0.8' })).status).toBe(404)
+    expect((await signIn({ host: 'localhost:3000', 'x-forwarded-for': '::1' })).status).toBe(200)
+    expect((await signIn({ host: '127.0.0.1:3000', 'x-forwarded-for': '127.0.0.1' })).status).toBe(200)
+    vi.stubEnv('VAMO_DEV_KEY', 'phone-key')
+    try {
+      expect((await signIn({ host: '192.168.1.5:3000', 'x-vamo-dev-key': 'phone-key' }, 'http://192.168.1.5:3000/api/auth/dev')).status).toBe(200)
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('gives a short-lived token on request, and auth.refresh swaps the refresh token for a new one it counts', async () => {
     const signedIn = await dev(devSignIn, { email: 'short@example.com', name: 'Short', ttlSeconds: 5 })
     expect(signedIn.data).toMatchObject({ ok: true, token: expect.any(String), refreshToken: expect.any(String), expiresAt: expect.any(String) })

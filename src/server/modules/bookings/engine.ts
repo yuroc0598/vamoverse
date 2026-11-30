@@ -1,7 +1,7 @@
 import { openClaimCheck } from '../payments/claim-checks'
 import { processingFeeCents, processingFeeSql } from '@/lib/fees'
 import { collectionOf, type CardTiming, type PayMethod } from '@/lib/pay-methods'
-import { ADMIT_COPY, BOOKING_COPY, CLAIMS_COPY, ERROR_REASONS, formatMoney, INVITE_COPY, KIND_LABELS, nameList, NO_SHOW_COPY, OFFERING_NOUNS, ORDER_COPY, PAY_METHOD_LABELS } from '@/lib/format'
+import { ADMIT_COPY, BOOKING_COPY, CLAIMS_COPY, ERROR_REASONS, formatMoney, HOLD_COPY, INVITE_COPY, MOVE_COPY, KIND_LABELS, nameList, NO_SHOW_COPY, OFFERING_NOUNS, ORDER_COPY, PAY_METHOD_LABELS } from '@/lib/format'
 import { formatDateTime, formatTime } from '@/lib/time'
 import { maybeOne, tx, type Db } from '../../db'
 import { forEachIsolated } from '../../isolate'
@@ -604,7 +604,32 @@ export async function refreshOfferDeadlines(t: Db, session: SessionView): Promis
 }
 
 export async function markMovedByCoach(t: Db, sessionIds: string[]): Promise<void> {
-  if (sessionIds.length) await t.query(`UPDATE bookings SET moved_by_coach = true WHERE session_id = ANY($1) AND status = ANY($2)`, [sessionIds, OPEN_STATUSES])
+  if (sessionIds.length) {
+    await t.query(`UPDATE bookings SET moved_by_coach = true, moved_at = now(), move_answered_at = NULL, move_reminded_at = NULL WHERE session_id = ANY($1) AND status = ANY($2)`,
+      [sessionIds, OPEN_STATUSES])
+  }
+}
+
+export async function answerMove(t: Db, bookingId: string): Promise<void> {
+  const rows = await t.query(`UPDATE bookings SET move_answered_at = now() WHERE id = $1 AND moved_at IS NOT NULL AND move_answered_at IS NULL AND status = ANY($2) RETURNING id`,
+    [bookingId, OPEN_STATUSES])
+  if (!rows.length) throw fail.conflict(MOVE_COPY.nothingToAnswer, { reason: 'nothing_to_answer' })
+}
+
+export async function remindMoved(db: Db): Promise<number> {
+  const due = await db.query<Booking & { title: string; startsAt: Date; timezone: string }>(
+    `SELECT ${BOOKING_COLUMNS}, o.title, s.starts_at AS "startsAt", o.timezone FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = s.offering_id
+     WHERE b.moved_at IS NOT NULL AND b.move_answered_at IS NULL AND b.move_reminded_at IS NULL AND b.status = ANY($1)
+       AND s.status = 'scheduled' AND s.starts_at > now() AND s.starts_at <= now() + interval '24 hours' AND b.moved_at < s.starts_at - interval '24 hours'
+     LIMIT 500`, [OPEN_STATUSES])
+  for (const b of due) {
+    await tx(async (t) => {
+      const claimed = await t.query(`UPDATE bookings SET move_reminded_at = now() WHERE id = $1 AND move_reminded_at IS NULL AND move_answered_at IS NULL RETURNING id`, [b.id])
+      if (!claimed.length) return
+      await notifyBooker(t, b, 'session.move_reminder', MOVE_COPY.reminderTitle.replace('{title}', b.title).replace('{when}', formatDateTime(b.startsAt, b.timezone)), MOVE_COPY.reminderBody, `move_reminder:${b.id}`)
+    })
+  }
+  return due.length
 }
 
 export async function notifySessionMoved(t: Db, session: SessionView): Promise<number> {
@@ -877,6 +902,19 @@ export async function markNotPaid(t: Db, providerId: string, bookingId: string):
   await reverseAllReceipts(t, 'booking_id', bookingId)
   await t.query(`UPDATE bookings SET payment_status = 'due', paid_external_at = NULL, mark_paid_undo = NULL, updated_at = now() WHERE id = $1`, [bookingId])
   return (await getBooking(t, bookingId))!
+}
+
+export async function letGoHeldBooking(t: Db, userId: string, bookingId: string): Promise<Effects> {
+  const { session, booking } = await lockBooking(t, bookingId)
+  if (booking.bookedByUserId !== userId) throw fail.notFound('Booking')
+  if (booking.status !== 'held') throw fail.conflict(HOLD_COPY.notHeld, { reason: 'not_held' })
+  const released = await t.query<{ id: string }>(
+    `UPDATE bookings SET status = 'expired', hold_expires_at = NULL, updated_at = now()
+     WHERE status = 'held' AND (id = $1 OR ($2::text IS NOT NULL AND order_id = $2)) RETURNING id`, [booking.id, booking.orderId])
+  const effects: Effects = { ...noEffects(), checkouts: [] }
+  for (const r of released) effects.checkouts!.push(...(await cancelPendingCheckouts(t, r.id)))
+  await promoteWaitlist(t, session)
+  return effects
 }
 
 export async function expireHolds(db: Db): Promise<number> {
