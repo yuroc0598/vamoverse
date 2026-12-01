@@ -296,7 +296,7 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   if (!student) throw new Error('Maya Chen is missing from the coach’s students.')
   await record('coach', tokens.coach, 'clients.get', { playerId: student.playerId })
   const lessonDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date(Date.now() + 5 * 86_400_000))
-  await record('coach', tokens.coach, 'offerings.create', { holidays: 'keep', kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: lessonDay, startTime: '12:30', durationMinutes: 60, playerId: student.playerId }, '.student')
+  await record('coach', tokens.coach, 'offerings.create', { holidays: 'keep', kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: lessonDay, startTime: '07:00', durationMinutes: 60, playerId: student.playerId }, '.student')
 
   const nextChristmas = [new Date().getUTCFullYear(), new Date().getUTCFullYear() + 1].map((y) => `${y}-12-25`).find((d) => Date.parse(`${d}T12:00:00Z`) > Date.now() + 2 * 86_400_000)!
   if (Date.parse(`${nextChristmas}T12:00:00Z`) - Date.now() < 80 * 86_400_000) {
@@ -310,12 +310,12 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   const weekday = (date: string) => new Date(`${date}T12:00:00Z`).getUTCDay()
   const many = await call<{ booking: { id: string } | null }>(tokens.coach, 'offerings.create', { holidays: 'keep',
     kind: 'private', title: 'Saturday private', capacity: 1, priceCents: 9000, methods: ['venmo', 'zelle', 'card'], cardTiming: 'at_booking',
-    startDate: inviteDay(6), startTime: '13:30', durationMinutes: 60, repeatWeekdays: [weekday(inviteDay(6))], endDate: inviteDay(27), playerId: leoKid.id, allowOverlap: true,
+    startDate: inviteDay(6), startTime: '08:00', durationMinutes: 60, repeatWeekdays: [weekday(inviteDay(6))], endDate: inviteDay(27), playerId: leoKid.id, allowOverlap: true,
   })
   if (!many.booking) throw new Error('The invite series made no booking.')
   await record('parent', tokens.parent, 'bookings.get', { bookingId: many.booking.id }, '.invited-methods')
   const one = await call<{ booking: { id: string } | null }>(tokens.coach, 'offerings.create', { holidays: 'keep',
-    kind: 'private', title: 'One-time lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: inviteDay(8), startTime: '15:30', durationMinutes: 60, playerId: leoKid.id, allowOverlap: true,
+    kind: 'private', title: 'One-time lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: inviteDay(8), startTime: '08:00', durationMinutes: 60, playerId: leoKid.id, allowOverlap: true,
   })
   if (!one.booking) throw new Error('The one-time invite made no booking.')
   await record('parent', tokens.parent, 'bookings.get', { bookingId: one.booking.id }, '.invited-one-method')
