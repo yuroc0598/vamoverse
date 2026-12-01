@@ -331,7 +331,7 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   await call(tokens.coach, 'bookings.markPaid', { bookingId: leoOwed, method: 'cash' })
   await record('coach', tokens.coach, 'sessions.roster', { sessionId: leoBooking.booking.sessionId }, '.paid-outside')
   await record('coach', tokens.coach, 'clients.get', { playerId: leoStudent.playerId }, '.paid-outside')
-  await record('coach', tokens.coach, 'money.month', { month: new Date().toISOString().slice(0, 7) }, '.paid-outside')
+  await record('coach', tokens.coach, 'money.month', { month: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7) }, '.paid-outside')
   await record('coach', tokens.coach, 'bookings.changePaid', { bookingId: leoOwed, method: 'venmo' })
   if (campId) {
     const campRows = await call<{ registrationId: string; actions: { markPaid: boolean } }[]>(tokens.coach, 'events.registrations', { eventId: campId })

@@ -17,9 +17,9 @@
     "firstMonth": "2026-10",
     "rows": [
       {
-        "at": "2026-11-30T22:43:24.808Z",
+        "at": "2026-12-01T00:11:13.456Z",
         "type": "payment",
-        "paymentId": "pay_39bed264b59c4f62956b7caa95c24e37",
+        "paymentId": "pay_9d7bf49adad34ce78977c7476e64325a",
         "purpose": "booking",
         "description": "3.5 Doubles Clinic · Dec 1",
         "payerName": "Maya Chen",
@@ -32,9 +32,9 @@
         "detail": null
       },
       {
-        "at": "2026-11-30T22:43:25.001Z",
+        "at": "2026-12-01T00:11:13.957Z",
         "type": "payment",
-        "paymentId": "pay_b5f6bd84eef545a7b7e6bbd50f111fc7",
+        "paymentId": "pay_996709267fae4b9097bb5c4fde57e6e0",
         "purpose": "event",
         "description": "Junior Camp",
         "payerName": "Dave Kim",
@@ -47,7 +47,7 @@
         "detail": null
       },
       {
-        "at": "2026-11-30T22:43:35.857Z",
+        "at": "2026-12-01T00:12:13.019Z",
         "type": "paid_outside",
         "paymentId": null,
         "purpose": "event",
@@ -62,7 +62,7 @@
         "detail": "Marked paid · Venmo"
       },
       {
-        "at": "2026-11-30T22:43:36.129Z",
+        "at": "2026-12-01T00:12:13.880Z",
         "type": "sent_back",
         "paymentId": null,
         "purpose": "event",
@@ -77,7 +77,7 @@
         "detail": "Sent back by Venmo"
       },
       {
-        "at": "2026-11-30T22:43:36.254Z",
+        "at": "2026-12-01T00:12:14.124Z",
         "type": "paid_outside",
         "paymentId": null,
         "purpose": "event",
@@ -92,7 +92,7 @@
         "detail": "Marked paid · Cash"
       },
       {
-        "at": "2026-11-30T22:43:36.623Z",
+        "at": "2026-12-01T00:12:15.186Z",
         "type": "paid_outside",
         "paymentId": null,
         "purpose": "booking",
@@ -104,7 +104,7 @@
         "netCents": 3500,
         "fix": {
           "target": {
-            "bookingId": "bkg_2ec0dd6cfc7f40d49abbc22b90f349dc"
+            "bookingId": "bkg_78e4d7f785ba4a71a97f1d3a5f1d72a6"
           },
           "methods": [
             "venmo",

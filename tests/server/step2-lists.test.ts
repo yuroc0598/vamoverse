@@ -1,0 +1,157 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { db } from '@/server/db'
+import { addDays, daysFromToday, todayIn } from '@/lib/time'
+import { loadActor } from '@/server/modules/users/accounts'
+import { resetDb } from '../helpers/db'
+import { connectPayouts, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { as } from '../helpers/run'
+
+beforeEach(resetDb)
+
+const NY = 'America/New_York'
+const y = new Date().getUTCFullYear()
+
+async function busyParentCoach() {
+  const alex = await makeProvider('Alex Rivera')
+  await connectPayouts(alex)
+  await verifySafety(alex)
+  await as(alex)('payHow.update', { venmoHandle: 'alex-tennis' })
+  const dave = await makeProvider('Dave Kim')
+  await verifySafety(dave)
+  await db.query(`UPDATE players SET tier = 'intermediate' WHERE id = $1`, [dave.playerId])
+  const mia = (await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${y - 11}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+  const own = await makeSeries(alex, { title: 'Adult Clinic', capacity: 4, methods: ['cash'], priceCents: 3000, startDate: daysFromToday(5), startTime: '17:00', repeatWeekdays: null })
+  const kids = await makeSeries(alex, { title: 'Junior Clinic', audience: 'all', capacity: 4, methods: ['venmo'], priceCents: 2500, startDate: daysFromToday(5), startTime: '17:30', repeatWeekdays: null })
+  const teach = await makeSeries(dave, { title: 'Dave’s Group', capacity: 6, startDate: daysFromToday(6), startTime: '09:00', repeatWeekdays: null })
+  const ownBooking = (await as(dave)('bookings.create', { sessionId: own.sessionIds[0], method: 'cash' })).booking
+  const miaBooking = (await as(dave)('bookings.create', { sessionId: kids.sessionIds[0], playerIds: [mia], method: 'venmo', requestId: 'req-mia-step2' })).bookings[0]
+  return { alex, dave: (await loadActor(db, dave.userId))!, mia, own, kids, teach, ownBooking, miaBooking }
+}
+
+describe('calendar.list', () => {
+  it('shows everything across roles, with chips, colours, pay tags, a clash line, the device’s zone and the page to open', async () => {
+    const r = await busyParentCoach()
+    const from = todayIn(NY)
+    const list = await as(r.dave)('calendar.list', { from, to: addDays(from, 13), timezone: NY })
+    expect(list.chips).toEqual([
+      { key: 'all', label: 'All', color: null }, { key: 'teach', label: 'I teach', color: 0 }, { key: 'me', label: 'I play', color: 1 }, { key: r.mia, label: 'Mia', color: 2 },
+    ])
+    const byPath = new Map(list.items.map((i) => [i.path, i]))
+    const mine = byPath.get(`/b/${r.ownBooking.id}`)!
+    const kid = byPath.get(`/b/${r.miaBooking.id}`)!
+    const teach = byPath.get(`/sessions/${r.teach.sessionIds[0]}`)!
+    expect(mine).toMatchObject({ kind: 'group', title: 'Adult Clinic', who: 'Alex Rivera', whose: { key: 'me', color: 1 }, pay: { key: 'pay_at_court', label: 'Pay at court' }, timeText: '8:00 – 9:00 PM', zoneNote: 'Pacific Time', clash: 'Clashes with Mia’s group lesson at 8:30 PM' })
+    expect(kid).toMatchObject({ who: 'Mia · Alex Rivera', whose: { key: r.mia, label: 'Mia', color: 2 }, pay: { key: 'not_paid', label: 'Not paid' }, clash: 'Clashes with your group lesson at 8 PM' })
+    expect(teach).toMatchObject({ title: 'Dave’s Group', whose: { key: 'teach', color: 0 }, pay: null, clash: null })
+    expect(list.empty).toBeNull()
+  })
+
+  it('includes invites and requests, with a status line', async () => {
+    const r = await busyParentCoach()
+    const { sessionIds: [privateId] } = await makeSeries(r.alex, { kind: 'private', title: 'Private lesson', capacity: 1, methods: ['cash'], priceCents: 9000, startDate: daysFromToday(8), startTime: '10:00', repeatWeekdays: null })
+    await as(r.alex)('bookings.addPlayer', { sessionId: privateId, playerId: r.dave.playerId } as never).catch(async () => {
+      await db.query(`INSERT INTO bookings (id, session_id, offering_id, provider_id, player_id, player_name, booked_by_user_id, status, pay_method, price_cents)
+        SELECT 'bkg_invite1', s.id, s.offering_id, s.provider_id, $2, 'Dave Kim', $3, 'invited', 'cash', s.price_cents FROM sessions s WHERE s.id = $1`, [privateId, r.dave.playerId, r.dave.userId])
+    })
+    const from = todayIn(NY)
+    const items = (await as(r.dave)('calendar.list', { from, to: addDays(from, 13), timezone: NY })).items
+    expect(items.find((i) => i.title === 'Private lesson')).toMatchObject({ status: { key: 'invited', label: 'Invited' } })
+  })
+
+  it('refuses more than 92 days, says what to do when there is nothing at all, and points to the next date', async () => {
+    const r = await busyParentCoach()
+    const from = todayIn(NY)
+    await expect(as(r.dave)('calendar.list', { from, to: addDays(from, 100), timezone: NY })).rejects.toMatchObject({ details: { reason: 'range_invalid' } })
+    const soon = await as(r.dave)('calendar.list', { from, to: addDays(from, 1), timezone: NY })
+    expect(soon).toMatchObject({ items: [], empty: null, nextDate: daysFromToday(5) })
+    const nobody = await makeUser('New Player')
+    expect((await as(nobody)('calendar.list', { from, to: addDays(from, 6), timezone: NY })).empty).toEqual({ text: 'Nothing booked yet.', action: { label: 'Find a coach', path: '/find' } })
+    const coach = await makeProvider('New Coach')
+    expect((await as(coach)('calendar.list', { from, to: addDays(from, 6), timezone: NY })).empty).toEqual({ text: 'Add your first lesson time.', action: { label: 'Add your first lesson time', path: '/offerings/new' } })
+  })
+})
+
+describe('todo.list', () => {
+  it('a coach’s move asks the family once; OK clears the card and the booking page', async () => {
+    const r = await busyParentCoach()
+    await as(r.alex)('sessions.move', { sessionId: r.own.sessionIds[0], startTime: '15:00' })
+    const todo = await as(r.dave)('todo.list', {})
+    const card = todo.cards.find((c) => c.kind === 'move_ok')!
+    expect(card).toMatchObject({ badge: true, text: expect.stringMatching(/^Alex moved your Adult Clinic to .+\. OK\?$/), path: `/b/${r.ownBooking.id}` })
+    expect(card.actions.map((a) => [a.label, a.command ?? a.path])).toEqual([['OK', 'bookings.moveAnswer'], ['Can’t go', `/b/${r.ownBooking.id}`]])
+    expect((await as(r.dave)('bookings.get', { bookingId: r.ownBooking.id })).moveAsk).toMatchObject({ okLabel: 'OK', cantLabel: 'Can’t go', text: expect.stringMatching(/^Alex moved this to .+\. Can you make it\?$/) })
+    expect(todo.badge).toBe(todo.cards.filter((c) => c.badge).length)
+    await as(r.dave)(card.actions[0].command as never, card.actions[0].input as never)
+    expect((await as(r.dave)('todo.list', {})).cards.find((c) => c.kind === 'move_ok')).toBeUndefined()
+    expect((await as(r.dave)('bookings.get', { bookingId: r.ownBooking.id })).moveAsk).toBeNull()
+  })
+
+  it('“Pay” cards never count; a Venmo claim gives the coach Got it / Not yet that work as they are', async () => {
+    const r = await busyParentCoach()
+    await db.query(`UPDATE sessions SET starts_at = now() + interval '3 hours', ends_at = now() + interval '4 hours' WHERE id = $1`, [r.kids.sessionIds[0]])
+    const pay = (await as(r.dave)('todo.list', {})).cards.filter((c) => c.kind === 'pay')
+    expect(pay.length).toBeGreaterThan(0)
+    expect(pay.every((c) => !c.badge && c.actions[0].label === 'Pay')).toBe(true)
+    await as(r.dave)('bookings.markSent', { bookingId: r.miaBooking.id, method: 'venmo' })
+    const coach = await as(r.alex)('todo.list', {})
+    const claim = coach.cards.find((c) => c.kind === 'claim')!
+    expect(claim).toMatchObject({ badge: true, text: expect.stringMatching(/Venmo/) })
+    expect(claim.actions.map((a) => a.label)).toEqual(['Got it', 'Not yet'])
+    await as(r.alex)(claim.actions[0].command as never, claim.actions[0].input as never)
+    expect((await as(r.alex)('todo.list', {})).cards.find((c) => c.kind === 'claim')).toBeUndefined()
+    expect((await db.query<{ p: string }>(`SELECT payment_status AS p FROM bookings WHERE id = $1`, [r.miaBooking.id]))[0].p).toBe('paid_external')
+  })
+
+  it('after a lesson ends the coach gets “Who came?”; All came marks everyone in one step', async () => {
+    const r = await busyParentCoach()
+    await db.query(`UPDATE sessions SET starts_at = now() - interval '90 minutes', ends_at = now() - interval '30 minutes' WHERE id = $1`, [r.own.sessionIds[0]])
+    const card = (await as(r.alex)('todo.list', {})).cards.find((c) => c.kind === 'attendance')!
+    expect(card.actions.map((a) => [a.label, a.command ?? a.path])).toEqual([['All came', 'attendance.everyoneCame'], ['Attendance', `/sessions/${r.own.sessionIds[0]}`]])
+    expect(await as(r.alex)(card.actions[0].command as never, card.actions[0].input as never)).toEqual({ marked: 1, message: 'Marked 1 as there.' })
+    expect(await db.query(`SELECT status FROM bookings WHERE id = $1`, [r.ownBooking.id])).toEqual([{ status: 'attended' }])
+    expect((await as(r.alex)('todo.list', {})).cards.find((c) => c.kind === 'attendance')).toBeUndefined()
+    await expect(as(r.alex)('attendance.everyoneCame', { sessionId: r.kids.sessionIds[0] })).rejects.toMatchObject({ details: { reason: 'not_started' } })
+  })
+})
+
+describe('tabs, the + menu, the Me page and account settings', () => {
+  it('gives each person their tabs and the coach’s + menu', async () => {
+    const r = await busyParentCoach()
+    const me = (await as(r.dave)('account.me', {}))!
+    expect(me.tabs.map((t) => [t.key, t.label, t.path])).toEqual([['calendar', 'Calendar', '/calendar'], ['students', 'Students', '/crew'], ['chat', 'Chat', '/messages'], ['find', 'Find', '/find'], ['me', 'Me', '/settings']])
+    expect(me.add).toEqual([{ key: 'lesson', label: 'Lesson', path: '/offerings/new' }, { key: 'camp', label: 'Camp', path: '/events/new' }])
+    const player = (await as(await makeUser('Sam Park'))('account.me', {}))!
+    expect(player.tabs.map((t) => t.key)).toEqual(['calendar', 'find', 'chat', 'me'])
+    expect(player.add).toEqual([])
+    const hitter = await makeProvider('Hit Partner')
+    await db.query(`UPDATE providers SET offers_coaching = false, offers_hitting = true WHERE id = $1`, [hitter.providerId])
+    const h = (await as(hitter)('account.me', {}))!
+    expect(h.tabs.map((t) => t.key)).toEqual(['calendar', 'find', 'chat', 'me'])
+    expect(h.add).toEqual([{ key: 'lesson', label: 'Lesson', path: '/offerings/new?kind=hitting' }])
+  })
+
+  it('saves the time zone, and email notifications only work with an email saved', async () => {
+    const sam = await makeUser('Sam Park')
+    await db.query(`UPDATE users SET email = NULL WHERE id = $1`, [sam.userId])
+    await expect(as(sam)('account.update', { timezone: 'Mars/Olympus' })).rejects.toMatchObject({ code: 'bad_request' })
+    await as(sam)('account.update', { timezone: NY })
+    expect(await as(sam)('account.get', {})).toMatchObject({ timezone: NY, emailNotifications: { available: false, on: false, hint: 'Add an email to get emails.' } })
+    await expect(as(sam)('account.update', { notifyEmail: true })).rejects.toMatchObject({ details: { reason: 'email_required' } })
+    await as(sam)('account.update', { email: 'sam@example.com', notifyEmail: true })
+    expect((await as(sam)('account.get', {})).emailNotifications).toEqual({ available: true, on: true, hint: null })
+    await as(sam)('account.update', { email: null })
+    expect((await as(sam)('account.get', {})).emailNotifications).toMatchObject({ available: false, on: false })
+  })
+
+  it('returns the Me page as five groups, with no Plan row', async () => {
+    const r = await busyParentCoach()
+    const page = await as(r.dave)('me.get', {})
+    expect(page.groups.map((g) => g.key)).toEqual(['you', 'family', 'money', 'coaching', 'settings'])
+    expect(page.groups[0].rows.map((x) => x.title)).toEqual(['Dave Kim', 'Public page', 'Share'])
+    expect(page.groups[1].rows.map((x) => x.title)).toEqual(['Mia Kim', 'Add a child'])
+    expect(page.groups[3].rows.map((x) => x.title)).toEqual(['What you offer', 'Prices and cancel rules', 'Bio', 'Where you teach', 'Certifications'])
+    expect(JSON.stringify(page)).not.toMatch(/Plan/)
+    const player = await as(await makeUser('Sam Park'))('me.get', {})
+    expect(player.groups[3].rows).toEqual([expect.objectContaining({ key: 'start', title: 'Start coaching or hitting' })])
+  })
+})

@@ -89,7 +89,7 @@ async function unpaidBy(db: Db, providerId: string): Promise<{ sessions: Map<str
 
 const notPaidText = (names: Set<string> | undefined) => (names?.size ? `${names.size} ${names.size === 1 ? 'hasn’t' : 'haven’t'} paid` : null)
 
-async function loadEntries(db: Db, providerId: string, userId: string, from: string, toInclusive: string, timeZone: string): Promise<Entry[]> {
+export async function loadEntries(db: Db, providerId: string, userId: string, from: string, toInclusive: string, timeZone: string): Promise<Entry[]> {
   const start = zonedToUtc(from, '00:00', timeZone)
   const end = zonedToUtc(addDays(toInclusive, 1), '00:00', timeZone)
   const unpaid = await unpaidBy(db, providerId)

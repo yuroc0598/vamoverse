@@ -13,7 +13,7 @@ import { BOOKING_COLUMNS, cancellationTerms, payable, requireBooking, type Booki
 import { bookingHeadline, type BookingHeadline } from './headline'
 import { verifyBookingToken } from './links'
 import { OPEN_STATUSES } from './status'
-import { ADMIT_COPY, admitConfirmText, BOOKING_COPY, INVITE_COPY, formatMoney, OFFERING_NOUNS, PAY_METHOD_LABELS, lessonWhat, markPaidConfirm, moneyFateText, notPaidAmount, paymentLabel, ROSTER_PAYMENT_LABELS, type Tier } from '@/lib/format'
+import { ADMIT_COPY, admitConfirmText, BOOKING_COPY, INVITE_COPY, formatMoney, MOVE_COPY, OFFERING_NOUNS, PAY_METHOD_LABELS, lessonWhat, markPaidConfirm, moneyFateText, notPaidAmount, paymentLabel, ROSTER_PAYMENT_LABELS, type Tier } from '@/lib/format'
 import { playerRatings, type Rating } from '../users/players'
 import { admitMax, clashText } from './engine'
 import { CARD_LEFT_SQL, noShowConfirmText, removeConfirmText } from './confirm-texts'
@@ -42,6 +42,7 @@ export async function bookingAccess(db: Db, actor: Actor, booking: Booking, toke
 export interface BookingDetail {
   booking: Booking
   hold: HeldNotice | null
+  moveAsk: { text: string; okLabel: string; cantLabel: string } | null
   session: SessionView
   playerName: string
   pendingPayment: boolean
@@ -114,6 +115,10 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
     ...(access === 'provider' ? { refundDirect: null, refundSent: null } : await refundsFor(db, { bookingId: booking.id }, { playerName: booking.playerName, payeeName: session!.providerName, timeZone: session!.timezone })),
     paidCents: paid?.n ?? 0,
     hold: access !== 'provider' && booking.status === 'held' ? heldNotice(booking.holdExpiresAt ?? null, session!.timezone) : null,
+    moveAsk: access !== 'provider' && booking.status === 'confirmed' && new Date(session!.startsAt).getTime() > Date.now()
+      && (await maybeOne(db, `SELECT 1 FROM bookings WHERE id = $1 AND moved_at IS NOT NULL AND move_answered_at IS NULL`, [booking.id]))
+      ? { text: MOVE_COPY.ask.replace('{coach}', session!.providerName.trim().split(/\s+/)[0]).replace('{when}', formatDateTime(session!.startsAt, session!.timezone)), okLabel: MOVE_COPY.okLabel, cantLabel: MOVE_COPY.cantLabel }
+      : null,
     booking, session: session!, playerName: booking.playerName, pendingPayment: Boolean(pending), refundedCents: payment?.n ?? 0, access,
     cancelTerms: open ? cancellationTerms(booking, session!, { byProvider: access === 'provider', claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!) }) : null,
     headline: closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker }),

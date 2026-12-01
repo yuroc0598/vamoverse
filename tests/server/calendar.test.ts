@@ -130,6 +130,17 @@ describe('adding a one-time lesson for a student', () => {
     expect(plain).toMatchObject({ sessionId: expect.any(String), booking: null })
   })
 
+  it('“For” works for a hitting session too, under the name forPlayerId; a group lesson can’t be for one student', async () => {
+    const coach = await makeProvider()
+    await db.query(`UPDATE providers SET offers_hitting = true WHERE id = $1`, [coach.providerId])
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
+    const hit = await as(coach)('offerings.create', { ...(lesson({ kind: 'hitting', title: 'Hitting', startTime: '11:00' }) as object), forPlayerId: maya.playerId } as never)
+    expect(hit).toMatchObject({ booking: { status: 'invited' }, offering: { visibility: 'invite' } })
+    await expect(as(coach)('offerings.create', { ...(lesson({ kind: 'group', title: 'Group', capacity: 6, startTime: '12:00' }) as object), forPlayerId: maya.playerId } as never))
+      .rejects.toMatchObject({ details: { reason: 'student_kind' } })
+  })
+
   it('refuses a stranger or open slots, and leaves nothing behind', async () => {
     const coach = await makeProvider()
     const stranger = await makeUser('Sam')
