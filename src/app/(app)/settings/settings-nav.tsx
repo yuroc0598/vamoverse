@@ -12,8 +12,8 @@ const ITEMS = [
   { href: '/events', label: 'Camps & tournaments' },
 ]
 
-export function SettingsNav({ isProvider }: { isProvider: boolean }) {
+export function SettingsNav({ isProvider, hasKids }: { isProvider: boolean; hasKids: boolean }) {
   const pathname = usePathname()
-  const items = isProvider ? ITEMS : ITEMS.filter((i) => i.href !== '/settings/payouts' && i.href !== '/settings/business')
+  const items = (isProvider ? ITEMS : ITEMS.filter((i) => i.href !== '/settings/payouts' && i.href !== '/settings/business')).filter((i) => hasKids || i.href !== '/settings/family')
   return <SubNav items={items} active={pathname} />
 }

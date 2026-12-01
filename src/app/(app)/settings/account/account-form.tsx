@@ -47,7 +47,7 @@ export function NotificationsForm(props: { hasEmail: boolean; notifyEmail: boole
   )
 }
 
-export function ChangePasswordForm() {
+export function ChangePasswordForm({ username }: { username: string }) {
   const [form, setForm] = useState({ currentPassword: '', password: '' })
   const [error, setError] = useState<{ field: 'currentPassword' | 'password' | null; message: string } | null>(null)
   const [done, setDone] = useState(false)
@@ -72,6 +72,7 @@ export function ChangePasswordForm() {
         setPending(false)
       }
     }}>
+      <input type="hidden" name="username" autoComplete="username" value={username} readOnly />
       <TextField label={ACCOUNT_COPY.currentPassword} type="password" autoComplete="current-password" value={form.currentPassword}
         onChange={(e) => { setDone(false); setForm({ ...form, currentPassword: e.target.value }) }} />
       {errorFor('currentPassword')}

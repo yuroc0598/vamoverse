@@ -1,5 +1,6 @@
 "use client"
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useResetOnReturn } from '@/lib/client/use-reset-on-return'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
@@ -24,8 +25,12 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
   const here = useHere()
   const router = useRouter()
   const register = useCommand('events.register')
-  const [leaving, setLeaving] = useState(false)
+  const [leaving, setLeavingState] = useState(false)
+  const leavingRef = useRef(false)
+  const setLeaving = useCallback((on: boolean) => { leavingRef.current = on; setLeavingState(on) }, [])
+  const stopLeaving = useCallback(() => { if (!leavingRef.current) return; setLeaving(false); router.refresh() }, [router, setLeaving])
   const busy = register.pending || leaving
+  useResetOnReturn(stopLeaving)
   const members = family.filter((m) => m.state === 'pick' && m.options.some((o) => o.eligible))
   const firstOption = (m: Member) => {
     const eligible = options.filter((o) => m.options.find((x) => x.optionId === o.id)?.eligible)

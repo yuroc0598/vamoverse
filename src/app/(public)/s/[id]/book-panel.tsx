@@ -1,5 +1,6 @@
 "use client"
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useResetOnReturn } from '@/lib/client/use-reset-on-return'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
@@ -48,8 +49,12 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
     return () => { live = false }
   }, [signedIn, several, full, sessionId, playerIds, method])
 
-  const [leaving, setLeaving] = useState(false)
+  const [leaving, setLeavingState] = useState(false)
+  const leavingRef = useRef(false)
+  const setLeaving = useCallback((on: boolean) => { leavingRef.current = on; setLeavingState(on) }, [])
+  const stopLeaving = useCallback(() => { if (!leavingRef.current) return; setLeaving(false); router.refresh() }, [router, setLeaving])
   const busy = book.pending || leaving
+  useResetOnReturn(stopLeaving)
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
