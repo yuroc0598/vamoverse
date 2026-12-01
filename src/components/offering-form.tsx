@@ -32,7 +32,7 @@ export function OfferingForm({ settings, courts, offering, today, start, fromDay
   const initialKind = offering?.kind ?? (wanted && kinds.includes(wanted) ? wanted : kinds[0])
   const [form, setForm] = useState({
     kind: initialKind,
-    title: offering?.title ?? KIND_LABELS[initialKind],
+    title: offering?.title ?? '',
     description: offering?.description ?? '',
     repeat: (offering ? (offering.slotsPerDay > 1 ? 'slots' : offering.repeatWeekdays ? 'weekly' : 'once') : fromDay ? 'once' : 'weekly') as Repeat,
     startDate: offering?.startDate ?? start?.date ?? today,
@@ -80,7 +80,7 @@ export function OfferingForm({ settings, courts, offering, today, start, fromDay
   function chooseKind(kind: OfferingKind) {
     setForm((f) => ({
       ...f, kind, capacity: DEFAULT_CAPACITY[kind], priceCents: defaultPrice(kind, settings),
-      title: Object.values(KIND_LABELS).includes(f.title) ? KIND_LABELS[kind] : f.title,
+      title: Object.values(KIND_LABELS).includes(f.title) ? '' : f.title,
       repeat: f.repeat === 'slots' && !(kind === 'private' || kind === 'hitting') ? 'weekly' : f.repeat,
     }))
   }
@@ -89,7 +89,7 @@ export function OfferingForm({ settings, courts, offering, today, start, fromDay
     e.preventDefault()
     const num = (v: string) => (v.trim() === '' ? null : Number(v))
     const payload = {
-      title: form.title, description: form.description || null,
+      title: form.title.trim() || KIND_LABELS[form.kind], description: form.description || null,
       discipline: (form.discipline || null) as Offering['discipline'], audience: form.audience,
       capacity: form.repeat === 'slots' ? 1 : form.capacity,
       priceCents: form.free ? 0 : form.priceCents ?? 0, methods: form.free ? [] : form.methods,
@@ -139,7 +139,7 @@ export function OfferingForm({ settings, courts, offering, today, start, fromDay
         <ChoiceGroup label="What are you offering?" value={form.kind} onChange={chooseKind}
           options={kinds.map((k) => ({ value: k, label: KIND_LABELS[k] }))} />
       )}
-      <TextField label="Title" required value={form.title} onChange={(e) => set('title', e.target.value)} />
+      <TextField label="Title" placeholder={KIND_LABELS[form.kind]} value={form.title} onChange={(e) => set('title', e.target.value)} />
 
       <fieldset className="space-y-4 rounded-xl border p-4">
         <legend className="px-1 text-sm font-semibold">When</legend>

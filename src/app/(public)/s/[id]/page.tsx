@@ -52,7 +52,7 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
           You have a booking here ({active.status}). View or change it →
         </Link>
       ) : view.bookable ? (
-        <BookPanel sessionId={session.id} signedIn={Boolean(actor)} family={(view.family.some((p) => p.eligibility.eligible) ? [...view.family.filter((p) => p.eligibility.eligible), ...view.family.filter((p) => !p.eligibility.eligible && p.eligibility.reason === 'rating_or_tier_missing')] : view.family).map((p) => ({ id: p.id, name: p.displayName, junior: Boolean(p.guardianUserId), needsRatingOrTier: p.needsRatingOrTier }))}
+        <BookPanel sessionId={session.id} signedIn={Boolean(actor)} family={view.family.map((p) => ({ id: p.id, name: p.displayName, junior: Boolean(p.guardianUserId), needsRatingOrTier: p.needsRatingOrTier, blocked: p.eligibility.eligible || p.eligibility.reason === 'rating_or_tier_missing' ? null : p.eligibility.message, note: p.eligibility.eligible ? p.eligibility.message : null }))}
           picked={query.players?.split(',').filter(Boolean) ?? []} noun={OFFERING_NOUNS[session.kind]} credits={view.credits} full={session.seatsTaken >= session.capacity} payOptions={session.payOptions} />
       ) : (
         <p className="text-center text-sm text-muted-foreground">{view.busyText ?? `This ${OFFERING_NOUNS[session.kind]} is no longer open for booking.`}</p>

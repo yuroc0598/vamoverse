@@ -981,7 +981,7 @@ export const PAY_HOW_COPY = {
   intro: 'Your Venmo, Zelle and cash details. Only people paying you see these, on their booking.',
   venmoTitle: 'Venmo',
   venmoHandleLabel: 'Venmo username',
-  venmoHandlePlaceholder: '@alex-rivera',
+  venmoHandlePlaceholder: '@your-venmo-name',
   venmoQrLabel: 'Venmo QR code (optional)',
   venmoQrHelp: 'In Venmo, tap your QR code, take a screenshot, and upload it here.',
   zelleTitle: 'Zelle',
@@ -1325,4 +1325,10 @@ export const LEVEL_FIELDS_COPY = {
   adultLevel: 'No rating yet? Pick a level',
   choose: 'Choose a level',
   addRating: 'Add a rating',
+} as const
+
+export const NEW_OFFERING_COPY = {
+  lesson: 'Add a lesson',
+  lessonHint: 'Weekly group lessons, open times for private lessons, or a one-off.',
+  hitting: 'Add hitting time',
 } as const
