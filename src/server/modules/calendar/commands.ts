@@ -62,7 +62,10 @@ export const calendarCommands = {
       } else {
         marked = await everyoneCameToDay(db, (await requirePerms(db, actor, eventId!, 'canAttendance')).event, dayId!, actor.userId)
       }
-      return { marked, message: marked ? ATTENDANCE_COPY.done.replace('{n}', String(marked)) : ATTENDANCE_COPY.nobody }
+      const already = marked ? 0 : sessionId
+        ? (await db.query(`SELECT 1 FROM bookings WHERE session_id = $1 AND status IN ('attended','no_show')`, [sessionId])).length
+        : (await db.query(`SELECT 1 FROM event_attendance WHERE event_day_id = $1`, [dayId])).length
+      return { marked, message: marked ? ATTENDANCE_COPY.done.replace('{n}', String(marked)) : already ? ATTENDANCE_COPY.already : ATTENDANCE_COPY.nobody }
     },
   }),
 

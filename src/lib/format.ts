@@ -292,6 +292,7 @@ export const ATTENDANCE_COPY = {
   notStarted: 'It hasn’t started yet.',
   done: 'Marked {n} as there.',
   nobody: 'No one was booked.',
+  already: 'Everyone was already marked.',
 } as const
 
 export const TODO_LIST_COPY = {
@@ -570,8 +571,13 @@ export const ADMIT_COPY = {
   untilToPay: '{name} has until {when} to pay.',
 } as const
 
-export function admitConfirmText(o: { group: string; capacity: number; taken: number; name: string; count: number; kids: boolean; daily: boolean; payer: string | null; amountCents: number; method: string | null }): string {
-  const how = o.method === 'card' ? 'by card' : o.method === 'cash' ? 'in cash' : o.method ? `by ${PAY_METHOD_LABELS[o.method as PayMethod] ?? o.method}` : ''
+const methodWord = (m: string) => (m === 'card' || m === 'cash' ? m : PAY_METHOD_LABELS[m as PayMethod] ?? m)
+
+const orList = (words: string[]) => (words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} or ${words.at(-1)}`)
+
+export function admitConfirmText(o: { group: string; capacity: number; taken: number; name: string; count: number; kids: boolean; daily: boolean; payer: string | null; amountCents: number; method: string | null; methods?: readonly string[] }): string {
+  const how = o.methods && o.methods.length > 1 ? `(${orList(o.methods.map(methodWord))})`
+    : o.method === 'card' ? 'by card' : o.method === 'cash' ? 'in cash' : o.method ? `by ${PAY_METHOD_LABELS[o.method as PayMethod] ?? o.method}` : ''
   const pay = o.payer && o.amountCents > 0 && how ? ADMIT_COPY.pay.replace('{payer}', o.payer).replace('{amount}', formatMoney(o.amountCents)).replace('{how}', how) : ''
   const over = o.taken > o.capacity
   const text = over ? (o.daily ? ADMIT_COPY.confirmDailyOver : ADMIT_COPY.confirmOver) : o.daily ? ADMIT_COPY.confirmDaily : ADMIT_COPY.confirm
@@ -702,10 +708,11 @@ export function cancelDoneText(cancelled: number, notified: number): string {
 export const DAY_CANCEL_COPY = {
   told: '{count} will be told.',
   noOneTold: 'No one is booked, so no one needs to be told.',
-  cardFull: '{count} paid by card get a full refund.',
-  cardDay: '{count} paid by card get their money for the day back.',
-  cardMixed: '{count} paid by card get their money back.',
-  direct: '{count} paid by {methods}: you’ll refund them yourself.',
+  cardFull: '{count} who paid by card {get} a full refund.',
+  cardDay: '{count} who paid by card {get} their money for the day back.',
+  cardMixed: '{count} who paid by card {get} their money back.',
+  direct: 'You’ll refund {count} who paid by {methods} yourself.',
+  noOne: 'No one booked',
   nothing: 'There’s nothing left to cancel that day.',
   defaultReason: 'Rained out',
   done: 'Cancelled {what}. {told}',

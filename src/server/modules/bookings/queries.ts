@@ -274,13 +274,13 @@ function rosterPaymentText(status: string, paymentStatus: string, payMethod: str
   return owedCents > 0 ? notPaidAmount(owedCents) : paymentLabel(paymentStatus, payMethod)
 }
 
-export function admitTexts(row: { playerName: string; contactName: string; payMethod: string | null } | null, session: { title: string; capacity: number; seatsTaken: number; priceCents: number } | null): { admitLabel: string | null; admitConfirm: string | null } {
+export function admitTexts(row: { playerName: string; contactName: string; payMethod: string | null } | null, session: { title: string; capacity: number; seatsTaken: number; priceCents: number; methods?: readonly string[] } | null): { admitLabel: string | null; admitConfirm: string | null } {
   if (!row || !session) return { admitLabel: null, admitConfirm: null }
   const name = row.playerName.trim().split(/\s+/)[0] || row.playerName
   return {
     admitLabel: ADMIT_COPY.button.replace('{name}', name),
     admitConfirm: admitConfirmText({ group: session.title, capacity: session.capacity, taken: session.seatsTaken, name, count: Math.max(session.capacity, session.seatsTaken + 1), kids: false, daily: false,
-      payer: row.contactName, amountCents: session.priceCents, method: row.payMethod }),
+      payer: row.contactName, amountCents: session.priceCents, method: row.payMethod, methods: session.methods }),
   }
 }
 

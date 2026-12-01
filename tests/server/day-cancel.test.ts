@@ -42,8 +42,9 @@ describe('cancel this day (rain)', () => {
     expect(preview).toMatchObject({
       lessons: 2, campDays: 1, told: 4, names: ['Maya Chen', 'Sam Park', 'Dave Kim', 'Lee Wong'],
       cardRefunds: { count: 3 }, directRefunds: [{ name: 'Lee Wong', method: 'venmo', amountText: '$30' }],
-      text: '4 players will be told. 3 paid by card get their money back. 1 paid by Venmo: you’ll refund them yourself.',
+      text: '4 players will be told. 3 players who paid by card get their money back. You’ll refund 1 player who paid by Venmo yourself.',
     })
+    expect(preview.items.map((i) => i.text)).toEqual(['Morning Clinic 9:00 AM · Maya, Sam', 'Winter Camp 12:00 PM · Dave', 'Evening Clinic 6:00 PM · Lee'])
     expect(await db.query(`SELECT status FROM sessions WHERE id = ANY($1)`, [[r.card.sessionIds[0], r.venmo.sessionIds[0]]])).toEqual([{ status: 'scheduled' }, { status: 'scheduled' }])
     expect(await db.query(`SELECT 1 FROM notifications WHERE kind IN ('session.cancelled','event.day_cancelled')`)).toEqual([])
 
