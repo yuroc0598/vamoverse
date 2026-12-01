@@ -188,12 +188,6 @@ export async function requestRefund(db: Db, paymentId: string, amountCents: numb
   return row?.added ?? 0
 }
 
-export async function bookingPayment(db: Db, bookingId: string): Promise<Payment | null> {
-  return maybeOne<Payment>(db,
-    `SELECT ${PAYMENT_COLUMNS} FROM payments p WHERE p.booking_id = $1 AND p.purpose = 'booking'
-       AND p.status IN ('succeeded','partially_refunded') ORDER BY p.created_at DESC LIMIT 1`, [bookingId])
-}
-
 const COACH_SHARE_SQL = `refund_requested_cents - CASE WHEN amount_cents > 0 THEN round(platform_fee_cents::numeric * refund_requested_cents / amount_cents)::int ELSE 0 END`
 
 interface RefundRow { id: string; intent: string | null; requested: number; refunded: number; feeRequested: number; feeRefunded: number; coachShare: number; reversed: number }
