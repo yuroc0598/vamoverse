@@ -74,7 +74,7 @@ export function AppShell({ user, assistant, children }: { user: ShellUser; assis
       <div className="flex min-w-0 flex-1 flex-col">
         <header className={cn('sticky top-0 z-20 flex items-center justify-between border-b bg-white/95 px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur', !user.coachNav && 'md:justify-end')}>
           {user.coachNav ? (
-            <details className="relative">
+            <details key={pathname} className="relative">
               <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg p-1.5 text-sm font-medium hover:bg-gray-100" aria-label="Profile menu">
                 <CircleUser className="h-6 w-6" aria-hidden /> <span className="hidden sm:inline">{user.displayName}</span>
               </summary>

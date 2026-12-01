@@ -34,8 +34,9 @@ export function BookingActions({ bookingId, token, status, card, cancelSummary, 
   const acceptInvite = async (allInSeries: boolean) => {
     const result = await accept.run({ bookingId, token, allInSeries, method: picked?.method ?? null })
     if (!result) return
-    if (result.checkoutUrl) window.location.assign(result.checkoutUrl)
-    else router.refresh()
+    if (result.checkoutUrl) return window.location.assign(result.checkoutUrl)
+    router.refresh()
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const needsPayment = status === 'held' || status === 'offered' || status === 'invited'
   const calendarHref = calendarUrl ? apiUrl(calendarUrl) : null

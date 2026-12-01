@@ -34,8 +34,8 @@ export default async function ManageSessionPage({ params }: { params: Promise<{ 
       <Section title={session.seatsTaken > session.capacity ? `Players (${overLimitText(session.seatsTaken, session.capacity)})` : `Players (${session.seatsTaken}/${session.capacity})`}
         description={[session.inviteText, session.queueText].filter(Boolean).join(' · ') || undefined}
         actions={session.started && session.status !== 'cancelled' && bookedIds.size > 0 ? <AllCameButton target={{ sessionId: session.id }} /> : undefined}>
-        <Roster entries={roster} started={session.started} timeZone={session.timezone} noun={OFFERING_NOUNS[session.kind]} />
-        {session.actions.addStudent && <AddStudent sessionId={session.id} everyWeek={session.actions.addEveryWeek} clients={studentOptions(clients.filter((c) => !bookedIds.has(c.playerId) && (session.audience === 'juniors' ? c.junior : session.audience === 'adults' ? !c.junior : true)))} />}
+        <Roster entries={roster} started={session.started} timeZone={session.timezone} noun={OFFERING_NOUNS[session.kind]} hitting={session.kind === 'hitting'} />
+        {session.actions.addStudent && <AddStudent sessionId={session.id} hitting={session.kind === 'hitting'} everyWeek={session.actions.addEveryWeek} clients={studentOptions(clients.filter((c) => !bookedIds.has(c.playerId) && (session.audience === 'juniors' ? c.junior : session.audience === 'adults' ? !c.junior : true)))} />}
       </Section>
       {session.actions.change && (
         <Section title={COACH_LESSON_COPY.moveTitle}>
