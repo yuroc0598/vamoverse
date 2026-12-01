@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { TextAreaField, TextField } from '@/components/ui/field'
 import { useCommand } from '@/lib/client/api'
+import { ask } from '@/lib/client/ask'
 
 export function HostInviteActions({ eventId }: { eventId: string }) {
   const router = useRouter()
@@ -27,7 +28,7 @@ export function DeleteEventButton({ eventId, noun }: { eventId: string; noun: st
   const remove = useCommand('events.delete', { success: 'Deleted' })
   return (
     <Button variant="ghost" disabled={remove.pending} onClick={async () => {
-      if (window.confirm(`Delete this ${noun}?`) && (await remove.run({ eventId }))) router.push('/events')
+      if (await ask(`Delete this ${noun}?`) && (await remove.run({ eventId }))) router.push('/events')
     }}>Delete</Button>
   )
 }
@@ -57,7 +58,7 @@ export function RemoveHostButton({ eventId, hostId }: { eventId: string; hostId:
 export function LeaveEventButton({ eventId }: { eventId: string }) {
   const router = useRouter()
   const leave = useCommand('events.leave')
-  return <Button size="sm" variant="ghost" disabled={leave.pending} onClick={async () => { if (window.confirm('Stop co-hosting?') && (await leave.run({ eventId }))) router.push('/events') }}>Stop co-hosting</Button>
+  return <Button size="sm" variant="ghost" disabled={leave.pending} onClick={async () => { if (await ask('Stop co-hosting?') && (await leave.run({ eventId }))) router.push('/events') }}>Stop co-hosting</Button>
 }
 
 export function WaiverEditor({ eventId, body }: { eventId: string; body: string }) {

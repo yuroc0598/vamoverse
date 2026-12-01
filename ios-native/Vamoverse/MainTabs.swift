@@ -207,9 +207,9 @@ struct SettingsScreen: View {
             Section {
                 row("Profile", icon: "person.crop.circle", link: .account)
                 row("Family", icon: "figure.and.child.holdinghands", link: .family(welcome: false))
-                row("Coaching & hitting", icon: "tennis.racket", link: .business(welcome: false))
+                row("Coaching & paid hitting", icon: "tennis.racket", link: .business(welcome: false))
                 if account.isProvider {
-                    row("Getting paid", icon: "banknote", link: .gettingPaid)
+                    row(Labels.shared.payHow("title"), icon: "banknote", link: .gettingPaid)
                 } else {
                     row("Payments", icon: "creditcard", link: .payments)
                 }

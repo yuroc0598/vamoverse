@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { useCommand } from '@/lib/client/api'
 import { FEE_COPY, formatMoney, MY_COACHES_COPY } from '@/lib/format'
 import type { Package } from '@/server/modules/packages/packages'
+import { ask } from '@/lib/client/ask'
 
 export function JoinCrewButton({ coachName, slug, providerId, signedIn, joined, isSelf }: { coachName: string; slug: string; providerId: string; signedIn: boolean; joined: boolean; isSelf: boolean }) {
   const router = useRouter()
@@ -12,7 +13,7 @@ export function JoinCrewButton({ coachName, slug, providerId, signedIn, joined, 
   if (isSelf) return null
   if (joined) {
     return <Button variant="ghost" size="sm" className="text-red-700" disabled={leave.pending} onClick={async () => {
-      if (window.confirm(MY_COACHES_COPY.confirm.replace('{coach}', coachName)) && await leave.run({ providerId })) router.refresh()
+      if (await ask(MY_COACHES_COPY.confirm.replace('{coach}', coachName)) && await leave.run({ providerId })) router.refresh()
     }}>{MY_COACHES_COPY.remove.replace('{coach}', coachName)}</Button>
   }
   return (

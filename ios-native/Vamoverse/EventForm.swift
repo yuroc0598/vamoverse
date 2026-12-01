@@ -290,6 +290,7 @@ private struct EventForm: View {
             .listRowBackground(Color.clear)
         }
         .environment(\.timeZone, TimeZone(identifier: tz) ?? .current)
+        .environment(\.calendar, Zoned.calendar(tz))
         .toolbar {
             if !isNew {
                 ToolbarItem(placement: .confirmationAction) {

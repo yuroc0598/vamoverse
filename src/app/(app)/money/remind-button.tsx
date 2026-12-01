@@ -7,6 +7,7 @@ import { useCommand } from '@/lib/client/api'
 import { MARK_PAID_COPY, PAY_COPY, PAY_METHOD_LABELS, PAYMENT_REMINDER_COPY } from '@/lib/format'
 
 import type { PaidFix } from '@/server/modules/payments/paid-fix'
+import { ask } from '@/lib/client/ask'
 
 type Target = { bookingId: string } | { registrationId: string }
 type PaidTarget = Target | { orderId: string }
@@ -30,7 +31,7 @@ export function NotReceivedButton({ target, playerName }: { target: PaidTarget; 
   const pending = booking.pending || event.pending || order.pending
   return (
     <Button size="sm" variant="outline" disabled={pending} onClick={async () => {
-      if (!window.confirm(PAY_COPY.notReceivedConfirm.replace('{player}', playerName))) return
+      if (!await ask(PAY_COPY.notReceivedConfirm.replace('{player}', playerName))) return
       const done = 'orderId' in target ? await order.run(target) : 'bookingId' in target ? await booking.run(target) : await event.run(target)
       if (!done) return
       toast.success(PAY_COPY.notReceivedDone.replace('{player}', playerName))
@@ -45,7 +46,7 @@ export function RefundSentButton({ target, confirm }: { target: Target; confirm:
   const event = useCommand('events.refundSent')
   return (
     <Button size="sm" variant="outline" disabled={booking.pending || event.pending} onClick={async () => {
-      if (!window.confirm(confirm)) return
+      if (!await ask(confirm)) return
       const done = 'bookingId' in target ? await booking.run(target) : await event.run(target)
       if (done) router.refresh()
     }}>{PAY_COPY.refundSentButton}</Button>
@@ -112,7 +113,7 @@ export function FixPaidButton({ fix, onDone }: { fix: PaidFix; onDone?: () => vo
         }}>{PAY_METHOD_LABELS[method]}</Button>
       ))}
       <Button size="sm" variant="ghost" className="text-red-700" disabled={pending} onClick={async () => {
-        if (!window.confirm(fix.notPaidConfirm)) return
+        if (!await ask(fix.notPaidConfirm)) return
         const done = 'bookingId' in target ? await notPaidBooking.run({ bookingId: target.bookingId }) : await notPaidEvent.run({ registrationId: target.registrationId })
         if (done) { toast.success(done.message); setOpen(false); refresh() }
       }}>{fix.notPaidLabel}</Button>

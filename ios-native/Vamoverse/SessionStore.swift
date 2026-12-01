@@ -15,6 +15,7 @@ final class SessionStore {
     private(set) var phase: Phase = .loading
     private(set) var signedOutNotice: String?
     private(set) var choosingPassword = false
+    private(set) var resettingPassword = false
     private(set) var unread = 0
     private(set) var dataVersion = 0
 
@@ -91,7 +92,8 @@ final class SessionStore {
         signedOutNotice = notice
     }
 
-    func signedIn(_ result: AuthSignedIn) async {
+    func signedIn(_ result: AuthSignedIn, resetting: Bool = false) async {
+        resettingPassword = resetting
         tokens.save(result.session)
         signedOutNotice = nil
         wantsPhoneStep = false
@@ -165,6 +167,7 @@ final class SessionStore {
 
     func passwordSaved() async {
         choosingPassword = false
+        resettingPassword = false
         await reload()
     }
 

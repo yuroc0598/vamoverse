@@ -96,7 +96,7 @@ struct LevelGateScreen: View {
                         Text(Labels.shared.levelGate("why"))
                     }
                     Section {
-                        Button(saving ? "Saving…" : Labels.shared.levelGate("save")) { Task { await save(playsTennis: true) } }
+                        Button(saving ? "Saving…" : Labels.shared.levelGate("save")) { Task { await save(playsTennis: true) } }.transaction { $0.animation = nil }
                             .disabled(saving || draft.input.isEmpty || !draft.invalidFields.isEmpty)
                             .accessibilityIdentifier("level.save")
                         if account.canSkipLevel == true {

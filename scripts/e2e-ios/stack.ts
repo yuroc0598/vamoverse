@@ -65,7 +65,13 @@ export async function startStack({ port, dbPort, logDir, warm = [] }: Options): 
       await sleep(1000)
     }
     for (const path of warm) await fetch(baseUrl + path, { redirect: 'manual' }).catch(() => undefined)
-    await fetch(`${baseUrl}/api/commands/account.me`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => undefined)
+    const warmUntil = Date.now() + 120_000
+    while (Date.now() < warmUntil) {
+      const status = await fetch(`${baseUrl}/api/commands/account.me`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+        .then((r) => r.status, () => 0)
+      if (status !== 0 && status !== 404) break
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+    }
     return { baseUrl, db, stop }
   } catch (error) {
     await stop()

@@ -30,7 +30,7 @@ struct HomeScreen: View {
                     if data.bookings.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Nothing booked yet").font(.headline)
-                            Text("Find a coach, a group lesson, or a hitting partner.").foregroundStyle(.secondary)
+                            Text("Find a coach, a group lesson, or a paid hitting partner.").foregroundStyle(.secondary)
                             Button("Find lessons") { navigator.open(.find, isProvider: account.isProvider) }.buttonStyle(.borderedProminent)
                         }
                         .padding(.vertical, 6)

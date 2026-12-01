@@ -124,8 +124,8 @@ export function OfferingForm({ settings, courts, offering, today, start, fromDay
       }
       if (result) toast.success(result.message)
       if (!result) return
-      if (result.keptWithBookings) window.alert(`${result.keptWithBookings} booked one(s) kept their original time. Move them one by one if needed.`)
-      if (result.notice) window.alert(result.notice)
+      if (result.keptWithBookings) toast(`${result.keptWithBookings} booked one(s) kept their original time. Move them one by one if needed.`)
+      if (result.notice) toast(result.notice)
       router.refresh()
     } else {
       const result = await createConfirmingOverlap({ kind: form.kind, ...payload, forPlayerId: canPickFor && form.playerId ? form.playerId : null })
