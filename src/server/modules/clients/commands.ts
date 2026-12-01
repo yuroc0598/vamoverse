@@ -3,6 +3,8 @@ import { command } from '../../commands/define'
 import { clientUpdateInput, contactRow, getStudent, importInviteText, importInvites, previewInviteText, joinCrew, leaveCrew, listClients, listInvites, listMyCoaches, removeInvite, updateClient } from './clients'
 import { addToGroup, createGroup, deleteGroup, invitePage, personPage, removeFromGroup, renameGroup } from './people'
 import { inviteTo } from './invites'
+import { tx } from '../../db'
+import { deliverWaitingLessons } from '../schedule/phone-invites'
 
 const groupName = z.string().trim().min(1).max(60)
 const playerIds = z.array(z.string()).min(1).max(500)
@@ -162,12 +164,15 @@ export const clientCommands = {
   }),
 
   'clients.join': command({
-    summary: 'Join a coach’s client list from their invite link or QR (code), yourself or a junior you manage. Someone the coach removed comes back only by booking.',
+    summary: 'Join a coach’s client list from their invite link or QR (code), yourself or a junior you manage. Someone the coach removed comes back only by booking. Lessons the coach set up for your verified phone number arrive as invites in your To do (invitedLessons says how many).',
     access: 'user',
     mutates: true,
     assistant: false,
     input: z.object({ code: z.string().min(1).max(40), playerId: z.string().optional() }),
-    run: ({ actor, db }, { code, playerId }) => joinCrew(db, actor, code, playerId),
+    run: ({ actor }, { code, playerId }) => tx(async (t) => {
+      const joined = await joinCrew(t, actor, code, playerId)
+      return { providerName: joined.providerName, invitedLessons: await deliverWaitingLessons(t, joined.providerId, actor.userId, joined.joinedInviteIds) }
+    }),
   }),
 
   'clients.leave': command({

@@ -316,17 +316,21 @@ export async function removeInvite(db: Db, providerId: string, inviteId: string)
   await db.query(`DELETE FROM client_invites WHERE id = $1 AND provider_id = $2 AND status = 'pending'`, [inviteId, providerId])
 }
 
-export async function addClient(db: Db, providerId: string, playerId: string, source: 'booking' | 'join'): Promise<void> {
+export async function addClient(db: Db, providerId: string, playerId: string, source: 'booking' | 'join'): Promise<string[]> {
   await db.query(
     `INSERT INTO clients (provider_id, player_id, source) VALUES ($1, $2, $3)
      ON CONFLICT (provider_id, player_id) DO UPDATE SET status = CASE WHEN $3 = 'booking' THEN 'active' ELSE clients.status END`, [providerId, playerId, source])
-  await db.query(
+  const joined = await db.query<{ id: string }>(
     `UPDATE client_invites i SET status = 'joined', joined_player_id = $2, joined_at = now()
      FROM players p JOIN users u ON u.id = COALESCE(p.user_id, p.guardian_user_id)
      WHERE p.id = $2 AND i.provider_id = $1 AND i.status = 'pending'
-       AND ((i.email IS NOT NULL AND lower(i.email) = lower(u.email)) OR (i.phone IS NOT NULL AND i.phone = u.phone))`,
-    [providerId, playerId])
-  await connectClient(db, providerId, playerId, source === 'join' ? 'invite' : 'booking')
+       AND ((i.email IS NOT NULL AND lower(i.email) = lower(u.email)) OR (i.phone IS NOT NULL AND u.phone_verified_at IS NOT NULL AND i.phone = u.phone))
+       AND ($3 = 'join' OR NOT EXISTS (SELECT 1 FROM offering_phone_invites w WHERE w.invite_id = i.id AND w.delivered_at IS NULL))
+     RETURNING i.id`,
+    [providerId, playerId, source])
+  const byPhone = joined.length ? Boolean(await maybeOne(db, `SELECT 1 FROM offering_phone_invites WHERE invite_id = ANY($1::text[]) AND delivered_at IS NULL`, [joined.map((r) => r.id)])) : false
+  await connectClient(db, providerId, playerId, byPhone ? 'phone_invite' : source === 'join' ? 'invite' : 'booking')
+  return joined.map((r) => r.id)
 }
 
 export const clientUpdateInput = z.object({ playerId: z.string(), notes: optionalText(2000).optional(), status: z.enum(['active', 'archived']).optional() })
@@ -339,7 +343,7 @@ export async function updateClient(db: Db, providerId: string, input: z.output<t
   if (!rows.length) throw fail.notFound('Student')
 }
 
-export async function joinCrew(db: Db, actor: Actor, code: string, playerId?: string): Promise<{ providerName: string }> {
+export async function joinCrew(db: Db, actor: Actor, code: string, playerId?: string): Promise<{ providerName: string; providerId: string; joinedInviteIds: string[] }> {
   const provider = await maybeOne<{ id: string; displayName: string }>(db,
     `SELECT pr.id, u.display_name AS "displayName" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.invite_code = $1`, [code])
   if (!provider) throw fail.forbidden(MESSAGE_COPY.needsInvite)
@@ -347,9 +351,9 @@ export async function joinCrew(db: Db, actor: Actor, code: string, playerId?: st
   await requireNotBlocked(db, provider.id, actor.userId)
   const existing = await maybeOne<{ status: string }>(db, `SELECT status FROM clients WHERE provider_id = $1 AND player_id = $2`, [provider.id, player.id])
   if (existing?.status === 'archived') throw fail.forbidden(MESSAGE_COPY.rejoin.replace('{coach}', provider.displayName))
-  await addClient(db, provider.id, player.id, 'join')
+  const joinedInviteIds = await addClient(db, provider.id, player.id, 'join')
   await postJoined(db, provider.id, actor.userId, actor.displayName)
-  return { providerName: provider.displayName }
+  return { providerName: provider.displayName, providerId: provider.id, joinedInviteIds }
 }
 
 export async function leaveCrew(db: Db, actor: Actor, providerId: string): Promise<void> {

@@ -194,7 +194,7 @@ export async function seriesGaps(db: Db, offering: Offering, through: Date | nul
   ].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
 }
 
-async function getOffering(db: Db, offeringId: string): Promise<Offering | null> {
+export async function getOffering(db: Db, offeringId: string): Promise<Offering | null> {
   return maybeOne<Offering>(db, `SELECT ${OFFERING_COLUMNS} FROM offerings o WHERE o.id = $1`, [offeringId])
 }
 

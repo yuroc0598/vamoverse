@@ -1,0 +1,49 @@
+{
+  "data": {
+    "offering": {
+      "id": "off_a901fb4c151f4df3a0b94bddfc6c752c",
+      "providerId": "pro_77a17de7c5be4a31ab29e0025f934532",
+      "kind": "private",
+      "title": "Private lesson",
+      "description": null,
+      "discipline": null,
+      "audience": "adults",
+      "capacity": 1,
+      "priceCents": 9000,
+      "methods": [
+        "cash"
+      ],
+      "cardTiming": null,
+      "acceptsCredits": false,
+      "levelSystem": null,
+      "levelMin": null,
+      "levelMax": null,
+      "levelTiers": null,
+      "visibility": "invite",
+      "courtId": null,
+      "locationName": null,
+      "locationNote": null,
+      "timezone": "America/Los_Angeles",
+      "startDate": "2026-12-06",
+      "startTime": "09:00",
+      "durationMinutes": 60,
+      "slotsPerDay": 1,
+      "repeatWeekdays": null,
+      "repeatEveryWeeks": 1,
+      "endDate": null,
+      "status": "active"
+    },
+    "sessionsCreated": 1,
+    "eventOverlaps": [],
+    "sessionId": "ses_74920674183d4fca9be718e26169e4af",
+    "booking": null,
+    "booked": 0,
+    "onlyFor": {
+      "playerId": null,
+      "name": "Pat Doe",
+      "text": "Only Pat Doe ((415) 555-0177) can see this lesson.",
+      "phoneText": "(415) 555-0177"
+    },
+    "message": "Published. Pat Doe gets it at (415) 555-0177. You can also share your invite link with them."
+  }
+}
