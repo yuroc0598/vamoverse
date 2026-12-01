@@ -296,12 +296,12 @@ export const nativeJourneys: NativeStep[] = [
     name: 'A player who forgot her password gets a code, sets a new one, and signs in with it',
     test: 'Journeys/test14_PlayerResetsPassword',
     prepare: async (db, shared) => {
-      const before = await one<{ hash: string }>(db, `SELECT d.password_hash AS hash FROM dev_passwords d JOIN users u ON u.id = d.user_id WHERE u.phone = '+14155550102'`)
+      const before = await one<{ hash: string }>(db, `SELECT password_hash AS hash FROM users WHERE phone = '+14155550102'`)
       shared.oldHash = before.hash
-      return { VAMO_PHONE: '4155550102', VAMO_NEW_PASSWORD: 'new-password-1' }
+      return { VAMO_PHONE: '4155550102', VAMO_NEW_PASSWORD: 'Rally-serve-7731' }
     },
     check: async (db, shared) => {
-      const row = await one<{ hash: string }>(db, `SELECT d.password_hash AS hash FROM dev_passwords d JOIN users u ON u.id = d.user_id WHERE u.phone = '+14155550102'`)
+      const row = await one<{ hash: string }>(db, `SELECT password_hash AS hash FROM users WHERE phone = '+14155550102'`)
       check(row.hash !== shared.oldHash, 'Password not changed')
       return 'Sam reset the password with a code and signed in with the new one'
     },
