@@ -195,6 +195,11 @@ export function upcomingText(c: { lessons: number; camps: number; tournaments: n
   return parts.length ? parts.join(' · ') : STUDENT_COPY.nothingBooked
 }
 
+export const MESSAGE_COPY = {
+  removedStudent: 'You can message {coach} again once you book with them.',
+  removedByCoach: '{name} isn’t in your students anymore.',
+} as const
+
 export const OFFERING_COPY = {
   onlyForStudent: 'Only {name} can see this lesson',
 } as const

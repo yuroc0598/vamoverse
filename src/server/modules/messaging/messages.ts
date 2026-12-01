@@ -3,6 +3,8 @@ import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
 import type { Actor } from '../users/accounts'
+import { isClientUser } from '../clients/clients'
+import { MESSAGE_COPY } from '@/lib/format'
 
 export interface Thread {
   id: string
@@ -50,8 +52,8 @@ async function syncEventMembers(db: Db, conversationId: string): Promise<void> {
 }
 
 async function requireMember(db: Db, actor: Actor, conversationId: string) {
-  const convo = await maybeOne<{ id: string; kind: Thread['kind']; providerId: string; title: string; providerUserId: string }>(db,
-    `SELECT c.id, c.kind, c.provider_id AS "providerId", c.title, pr.user_id AS "providerUserId"
+  const convo = await maybeOne<{ id: string; kind: Thread['kind']; providerId: string; title: string; providerUserId: string; directUserId: string | null }>(db,
+    `SELECT c.id, c.kind, c.provider_id AS "providerId", c.title, pr.user_id AS "providerUserId", c.direct_user_id AS "directUserId"
      FROM conversations c JOIN providers pr ON pr.id = c.provider_id WHERE c.id = $1`, [conversationId])
   if (!convo) throw fail.notFound('Conversation')
   if (convo.kind === 'offering') await syncOfferingMembers(db, convo.id)
@@ -108,8 +110,22 @@ export async function readThread(db: Db, actor: Actor, conversationId: string): 
   return { thread: { id: convo.id, title, kind: convo.kind }, messages }
 }
 
+async function requireActiveStudent(db: Db, actor: Actor, providerId: string, providerUserId: string, studentUserId: string): Promise<void> {
+  if (await isClientUser(db, providerId, studentUserId)) return
+  if (actor.userId !== providerUserId) {
+    const coach = await maybeOne<{ name: string }>(db, `SELECT display_name AS name FROM users WHERE id = $1`, [providerUserId])
+    throw fail.forbidden(MESSAGE_COPY.removedStudent.replace('{coach}', coach?.name ?? ''))
+  }
+  const student = await maybeOne<{ name: string }>(db,
+    `SELECT COALESCE((SELECT p.display_name FROM clients c JOIN players p ON p.id = c.player_id
+       WHERE c.provider_id = $1 AND (p.user_id = $2 OR p.guardian_user_id = $2) ORDER BY p.display_name LIMIT 1), u.display_name) AS name
+     FROM users u WHERE u.id = $2`, [providerId, studentUserId])
+  throw fail.forbidden(MESSAGE_COPY.removedByCoach.replace('{name}', student?.name ?? ''))
+}
+
 export async function sendMessage(db: Db, actor: Actor, conversationId: string, body: string): Promise<Message> {
   const convo = await requireMember(db, actor, conversationId)
+  if (convo.kind === 'direct' && convo.directUserId) await requireActiveStudent(db, actor, convo.providerId, convo.providerUserId, convo.directUserId)
   const id = newId('msg')
   return tx(async (t) => {
     await t.query(`INSERT INTO messages (id, conversation_id, sender_user_id, body) VALUES ($1, $2, $3, $4)`, [id, conversationId, actor.userId, body])
@@ -146,11 +162,12 @@ async function directThread(db: Db, providerId: string, providerUserId: string, 
 }
 
 export async function startWithClient(db: Db, actor: Actor & { providerId: string }, playerId: string): Promise<string> {
-  const contact = await maybeOne<{ userId: string; name: string }>(db,
-    `SELECT COALESCE(p.user_id, p.guardian_user_id) AS "userId", u.display_name AS name
+  const contact = await maybeOne<{ userId: string; name: string; playerName: string; status: string }>(db,
+    `SELECT COALESCE(p.user_id, p.guardian_user_id) AS "userId", u.display_name AS name, p.display_name AS "playerName", c.status
      FROM clients c JOIN players p ON p.id = c.player_id JOIN users u ON u.id = COALESCE(p.user_id, p.guardian_user_id)
      WHERE c.provider_id = $1 AND c.player_id = $2`, [actor.providerId, playerId])
   if (!contact) throw fail.notFound('Student')
+  if (contact.status !== 'active') throw fail.forbidden(MESSAGE_COPY.removedByCoach.replace('{name}', contact.playerName))
   return directThread(db, actor.providerId, actor.userId, contact.userId, contact.name)
 }
 
@@ -160,6 +177,7 @@ export async function startWithProvider(db: Db, actor: Actor, providerId: string
      WHERE pr.id = $1 AND EXISTS (SELECT 1 FROM clients c JOIN players p ON p.id = c.player_id
        WHERE c.provider_id = pr.id AND (p.user_id = $2 OR p.guardian_user_id = $2))`, [providerId, actor.userId])
   if (!provider) throw fail.forbidden('Book a lesson or join this coach’s students to message them.')
+  await requireActiveStudent(db, actor, providerId, provider.userId, actor.userId)
   return directThread(db, providerId, provider.userId, actor.userId, actor.displayName)
 }
 

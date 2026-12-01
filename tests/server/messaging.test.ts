@@ -60,4 +60,26 @@ describe('messaging', () => {
     await expect(as(stranger)('messages.start', { providerId: coach.providerId })).rejects.toMatchObject({ code: 'forbidden' })
     await expect(as(stranger)('messages.start', { playerId: stranger.playerId })).rejects.toMatchObject({ code: 'forbidden' })
   })
+
+  it('stops a removed student and their coach messaging each other until the student books again', async () => {
+    const coach = await makeProvider()
+    const { sessionIds: [first] } = await makeSeries(coach, { capacity: 4 })
+    const { sessionIds: [second] } = await makeSeries(coach, { capacity: 4, startTime: '08:00' })
+    const maya = await makeUser('Maya')
+    await as(maya)('bookings.create', { sessionId: first })
+    const { threadId } = await as(maya)('messages.start', { providerId: coach.providerId })
+    await as(maya)('messages.send', { threadId, body: 'See you Tuesday' })
+    await as(coach)('clients.update', { playerId: maya.playerId, status: 'archived' })
+    const studentReason = { code: 'forbidden', message: 'You can message Coach Alex again once you book with them.' }
+    await expect(as(maya)('messages.send', { threadId, body: 'Hello?' })).rejects.toMatchObject(studentReason)
+    await expect(as(maya)('messages.start', { providerId: coach.providerId })).rejects.toMatchObject(studentReason)
+    const coachReason = { code: 'forbidden', message: 'Maya isn’t in your students anymore.' }
+    await expect(as(coach)('messages.send', { threadId, body: 'Hi Maya' })).rejects.toMatchObject(coachReason)
+    await expect(as(coach)('messages.start', { playerId: maya.playerId })).rejects.toMatchObject(coachReason)
+    expect((await as(maya)('messages.read', { threadId })).messages.map((m) => m.body)).toEqual(['See you Tuesday'])
+    await as(maya)('bookings.create', { sessionId: second })
+    await as(maya)('messages.send', { threadId, body: 'Booked again' })
+    await as(coach)('messages.send', { threadId, body: 'Great' })
+    expect((await as(coach)('messages.read', { threadId })).messages.map((m) => m.body)).toEqual(['See you Tuesday', 'Booked again', 'Great'])
+  })
 })
