@@ -235,6 +235,17 @@ describe('limits on invite texts', () => {
     expect(sms).toHaveBeenCalledTimes(3)
   })
 
+  it('a coach over their daily cap doesn’t use up a number’s texts for other coaches', async () => {
+    const sms = vi.spyOn(channels, 'sendSms').mockResolvedValue(true)
+    const coach = await makeProvider('Alex Rivera')
+    for (let i = 0; i < 10; i++) await create(coach, { forPhone: number(i), forName: `Player ${i}`, startTime: `${String(6 + i).padStart(2, '0')}:00` })
+    for (let i = 0; i < 3; i++) await create(coach, { forPhone: JO, forName: 'Jo Park', startTime: `${String(17 + i)}:00` })
+    expect(sms).toHaveBeenCalledTimes(10)
+    sms.mockClear()
+    for (const name of ['Sam Okafor', 'Lee Park', 'Ana Ruiz']) await create(await makeProvider(name), { forPhone: JO, forName: 'Jo Park' })
+    expect(sms).toHaveBeenCalledTimes(3)
+  })
+
   it('invite texts stop at half the daily SMS budget, so sign-in codes always have room', async () => {
     process.env.SMS_DAILY_BUDGET = '4'
     const sms = vi.spyOn(channels, 'sendSms').mockResolvedValue(true)
