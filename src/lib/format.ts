@@ -986,7 +986,7 @@ export const EVENT_COPY = {
 } as const
 
 export const PAY_HOW_COPY = {
-  title: 'Getting paid',
+  title: 'How you get paid',
   intro: 'Your Venmo, Zelle and cash details. Only people paying you see these, on their booking.',
   venmoTitle: 'Venmo',
   venmoHandleLabel: 'Venmo username',

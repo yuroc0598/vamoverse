@@ -52,6 +52,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       {detail.hold && <HoldNotice hold={detail.hold} target={{ bookingId: booking.id }} token={token ?? null} />}
       {checkout === 'cancelled' && !detail.hold && booking.status !== 'confirmed' && <p className="rounded-xl bg-gray-100 p-4 text-sm">{HOLD_COPY.notHeld}</p>}
       {moveAsk && <MoveAskCard bookingId={booking.id} token={token ?? null} ask={moveAsk} cancelConfirm={detail.cancelTerms?.rule ?? detail.cancelConfirm} cancelSummary={detail.cancelTerms?.summary ?? null} />}
+{!detail.hold && (
       <section className={`flex items-start gap-3 rounded-2xl p-5 ${TONE[h.tone]}`}>
         <Icon className="mt-0.5 h-6 w-6 shrink-0" aria-hidden />
         <div>
@@ -60,6 +61,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
           {detail.summaryText && <p className="mt-1 text-sm font-medium">{detail.summaryText}</p>}
         </div>
       </section>
+      )}
       <section className="rounded-2xl border bg-white p-6">
         <Link href={`/p/${session.providerSlug}`} className="text-sm text-court-500 hover:underline">{session.providerName}</Link>
         <h2 className="mb-4 text-lg font-semibold">{session.title}</h2>

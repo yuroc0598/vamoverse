@@ -80,7 +80,7 @@ export function BookingActions({ bookingId, token, status, card, cancelSummary, 
         </a>
       )}
       {canCancel && status === 'confirmed' && <CantMakeIt bookingId={bookingId} token={token} cancel={{ cancelRule, cancelSummary, cancelLabel, cancelConfirm, cancelAll }} />}
-      {canCancel && status !== 'invited' && status !== 'confirmed' && (
+      {canCancel && status !== 'invited' && status !== 'confirmed' && !(held && status === 'held') && (
         <div className="space-y-2 rounded-xl border bg-white p-4">
           <ConfirmCancel label={status === 'waitlisted' ? CANT_MAKE_IT_COPY.leaveWaitlist : status === 'requested' ? CANT_MAKE_IT_COPY.withdraw : CANT_MAKE_IT_COPY.cancel}
             sentence={status === 'waitlisted' || status === 'requested' ? CANT_MAKE_IT_COPY.leaveFree : cancelRule ?? cancelConfirm ?? cancelSummary} pending={cancel.pending}
