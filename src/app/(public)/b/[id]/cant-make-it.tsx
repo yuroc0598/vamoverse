@@ -12,14 +12,14 @@ import { ConfirmCancel } from '@/components/confirm-cancel'
 type Targets = CommandOutput<'bookings.moveTargets'>
 type Time = Targets['times'][number]
 
-export interface CancelProps { cancelSummary: string | null; cancelLabel: string | null; cancelConfirm: string | null; cancelAll: CancelAll | null }
+export interface CancelProps { cancelRule: string | null; cancelSummary: string | null; cancelLabel: string | null; cancelConfirm: string | null; cancelAll: CancelAll | null }
 
 export function CantMakeIt({ bookingId, token, cancel: terms }: { bookingId: string; token: string | null; cancel: CancelProps }) {
   const router = useRouter()
   const load = useCommand('bookings.moveTargets')
   const move = useCommand('bookings.move')
   const start = useCommand('messages.start')
-  const cancel = useCommand('bookings.cancel', { success: 'Cancelled' })
+  const cancel = useCommand('bookings.cancel')
   const [targets, setTargets] = useState<Targets | null>(null)
   const [step, setStep] = useState<'menu' | 'pick' | Time | null>(null)
 
@@ -89,19 +89,19 @@ export function CantMakeIt({ bookingId, token, cancel: terms }: { bookingId: str
       {targets.allowed ? <Button className="w-full" onClick={() => setStep('pick')}>{CANT_MAKE_IT_COPY.reschedule}</Button> : targets.reason && <p className="text-sm">{targets.reason}</p>}
       {ask}
       <div className="space-y-2 border-t pt-3">
-        <ConfirmCancel sentence={terms.cancelConfirm ?? terms.cancelSummary} pending={cancel.pending} onConfirm={async () => { if (await cancel.run({ bookingId, token })) router.refresh() }} />
+        <ConfirmCancel sentence={terms.cancelRule ?? terms.cancelConfirm ?? terms.cancelSummary} pending={cancel.pending} onConfirm={async () => { if (await cancel.run({ bookingId, token })) { toast.success(terms.cancelSummary ?? CANT_MAKE_IT_COPY.cancelled); router.refresh() } }} />
         {terms.cancelAll && <ConfirmCancel variant="ghost" label={terms.cancelAll.label} sentence={terms.cancelAll.confirm} pending={cancel.pending}
-          onConfirm={async () => { if (await cancel.run({ bookingId, token, allInSeries: true })) router.refresh() }} />}
+          onConfirm={async () => { if (await cancel.run({ bookingId, token, allInSeries: true })) { toast.success(CANT_MAKE_IT_COPY.cancelled); router.refresh() } }} />}
       </div>
       <Button variant="ghost" className="w-full" onClick={() => setStep(null)}>{CANT_MAKE_IT_COPY.back}</Button>
     </div>
   )
 }
 
-export function MoveAskCard({ bookingId, token, ask, cancelConfirm }: { bookingId: string; token: string | null; ask: { text: string; okLabel: string; cantLabel: string }; cancelConfirm: string | null }) {
+export function MoveAskCard({ bookingId, token, ask, cancelConfirm, cancelSummary = null }: { bookingId: string; token: string | null; ask: { text: string; okLabel: string; cantLabel: string }; cancelSummary?: string | null; cancelConfirm: string | null }) {
   const router = useRouter()
   const answer = useCommand('bookings.moveAnswer')
-  const cancel = useCommand('bookings.cancel', { success: 'Cancelled' })
+  const cancel = useCommand('bookings.cancel')
   return (
     <section className="space-y-3 rounded-2xl bg-blue-50 p-5 text-blue-900">
       <p className="text-sm font-medium">{ask.text}</p>
@@ -112,7 +112,7 @@ export function MoveAskCard({ bookingId, token, ask, cancelConfirm }: { bookingI
           toast.success(result.message)
           router.refresh()
         }}>{ask.okLabel}</Button>
-        <ConfirmCancel label={ask.cantLabel} sentence={cancelConfirm} pending={answer.pending || cancel.pending} onConfirm={async () => { if (await cancel.run({ bookingId, token })) router.refresh() }} />
+        <ConfirmCancel label={ask.cantLabel} sentence={cancelConfirm} pending={answer.pending || cancel.pending} onConfirm={async () => { if (await cancel.run({ bookingId, token })) { toast.success(cancelSummary ?? CANT_MAKE_IT_COPY.cancelled); router.refresh() } }} />
       </div>
     </section>
   )

@@ -1287,6 +1287,7 @@ export const CANT_MAKE_IT_COPY = {
   noTimes: 'There are no other open times right now.',
   moveTo: 'Move to {when}?',
   leaveFree: 'Leave anytime, free.',
+  cancelled: 'Cancelled',
   leaveWaitlist: 'Leave waitlist',
   withdraw: 'Withdraw',
 } as const

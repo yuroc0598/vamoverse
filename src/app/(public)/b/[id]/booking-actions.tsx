@@ -18,8 +18,8 @@ import { CANT_MAKE_IT_COPY } from '@/lib/format'
 import { CantMakeIt } from './cant-make-it'
 import { ConfirmCancel } from '@/components/confirm-cancel'
 
-export function BookingActions({ bookingId, token, status, card, cancelSummary, canCancel, payByCard = null, confirmAll = null, invite = null, seriesWaiting = null, cancelLabel = null, cancelAll = null, cancelConfirm = null, calendarUrl = null, afterPay = null, held = false }: {
-  bookingId: string; token: string | null; status: BookingStatus; card: Collection; cancelSummary: string | null; canCancel: boolean
+export function BookingActions({ bookingId, token, status, card, cancelSummary, cancelRule = null, canCancel, payByCard = null, confirmAll = null, invite = null, seriesWaiting = null, cancelLabel = null, cancelAll = null, cancelConfirm = null, calendarUrl = null, afterPay = null, held = false }: {
+  bookingId: string; token: string | null; status: BookingStatus; card: Collection; cancelSummary: string | null; cancelRule?: string | null; canCancel: boolean
   payByCard?: CardQuote | null; confirmAll?: { count: number; allLabel: string; oneLabel: string } | null; invite?: InvitePicker | null; seriesWaiting?: SeriesWaiting | null; cancelLabel?: string | null; cancelAll?: CancelAll | null; cancelConfirm?: string | null; calendarUrl?: string | null; afterPay?: React.ReactNode; held?: boolean
 }) {
   const router = useRouter()
@@ -79,11 +79,11 @@ export function BookingActions({ bookingId, token, status, card, cancelSummary, 
           <CalendarPlus className="h-4 w-4" aria-hidden /> Add to calendar
         </a>
       )}
-      {canCancel && status === 'confirmed' && <CantMakeIt bookingId={bookingId} token={token} cancel={{ cancelSummary, cancelLabel, cancelConfirm, cancelAll }} />}
+      {canCancel && status === 'confirmed' && <CantMakeIt bookingId={bookingId} token={token} cancel={{ cancelRule, cancelSummary, cancelLabel, cancelConfirm, cancelAll }} />}
       {canCancel && status !== 'invited' && status !== 'confirmed' && (
         <div className="space-y-2 rounded-xl border bg-white p-4">
           <ConfirmCancel label={status === 'waitlisted' ? CANT_MAKE_IT_COPY.leaveWaitlist : status === 'requested' ? CANT_MAKE_IT_COPY.withdraw : CANT_MAKE_IT_COPY.cancel}
-            sentence={status === 'waitlisted' || status === 'requested' ? CANT_MAKE_IT_COPY.leaveFree : cancelConfirm ?? cancelSummary} pending={cancel.pending}
+            sentence={status === 'waitlisted' || status === 'requested' ? CANT_MAKE_IT_COPY.leaveFree : cancelRule ?? cancelConfirm ?? cancelSummary} pending={cancel.pending}
             onConfirm={async () => { if (await cancel.run({ bookingId, token })) router.refresh() }} />
           {cancelAll && <ConfirmCancel variant="ghost" label={cancelAll.label} sentence={cancelAll.confirm} pending={cancel.pending}
             onConfirm={async () => { if (await cancel.run({ bookingId, token, allInSeries: true })) router.refresh() }} />}

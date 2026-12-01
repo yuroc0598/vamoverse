@@ -51,7 +51,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       )}
       {detail.hold && <HoldNotice hold={detail.hold} target={{ bookingId: booking.id }} token={token ?? null} />}
       {checkout === 'cancelled' && !detail.hold && booking.status !== 'confirmed' && <p className="rounded-xl bg-gray-100 p-4 text-sm">{HOLD_COPY.notHeld}</p>}
-      {moveAsk && <MoveAskCard bookingId={booking.id} token={token ?? null} ask={moveAsk} cancelConfirm={detail.cancelConfirm} />}
+      {moveAsk && <MoveAskCard bookingId={booking.id} token={token ?? null} ask={moveAsk} cancelConfirm={detail.cancelTerms?.rule ?? detail.cancelConfirm} cancelSummary={detail.cancelTerms?.summary ?? null} />}
       <section className={`flex items-start gap-3 rounded-2xl p-5 ${TONE[h.tone]}`}>
         <Icon className="mt-0.5 h-6 w-6 shrink-0" aria-hidden />
         <div>
@@ -78,7 +78,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       {howToPay && detail.howToPay?.method && howToPay}
       {detail.changeMethod && <ChangeMethod bookingId={booking.id} token={token ?? null} title={detail.changeMethod.title} options={detail.changeMethod.options} />}
       <BookingActions bookingId={booking.id} token={token ?? null} status={booking.status} card={collectionOf(booking)}
-        cancelSummary={detail.cancelTerms?.summary ?? null} canCancel={Boolean(detail.cancelTerms) && detail.access !== 'provider'}
+        cancelSummary={detail.cancelTerms?.summary ?? null} cancelRule={detail.cancelTerms?.rule ?? null} canCancel={Boolean(detail.cancelTerms) && detail.access !== 'provider'}
         payByCard={detail.howToPay?.method ? null : detail.payByCard} confirmAll={detail.confirmAll} invite={detail.invite} seriesWaiting={detail.seriesWaiting} cancelLabel={detail.cancelLabel} cancelAll={detail.cancelAll} cancelConfirm={detail.cancelConfirm} calendarUrl={detail.calendarUrl} held={Boolean(detail.hold)} afterPay={howToPay && !detail.howToPay?.method ? howToPay : null} />
       {detail.balanceDueCents > 0 && !detail.canPayBalance && !howToPay && detail.access !== 'provider' && (
         <p className="text-center text-sm text-muted-foreground">{formatMoney(detail.balanceDueCents)} left to pay {session.providerName}. Please pay them by cash, Venmo or Zelle.</p>
