@@ -77,7 +77,7 @@ export const ROSTER_STATUS_LABELS: Record<string, { label: string; variant: Stat
 }
 
 export const ROSTER_PAYMENT_LABELS: Record<string, string> = {
-  due: 'Not paid', charging: 'Charging card', failed: 'Card declined', disputed: 'Disputed with their bank', paid: 'Paid', paid_external: 'Paid', credit: 'Paid with a package', refunded: 'Refunded', waived: 'No charge', none: '',
+  due: 'Not paid', charging: 'Charging card', failed: 'Card didn’t go through', disputed: 'Disputed with their bank', paid: 'Paid', paid_external: 'Paid', credit: 'Paid with a package', refunded: 'Refunded', waived: 'No charge', none: '',
 }
 
 export function paymentLabel(paymentStatus: string, payMethod: string | null): string {
@@ -350,6 +350,8 @@ export const CANCEL_RULE_COPY = {
   noCharge: 'It’s less than {hours} away, but {coach} doesn’t charge for that.',
   nothingDue: 'No charge.',
   cardBack: 'You get {back} back of {paid}.',
+  allBack: 'You get {back} back.',
+  coachFull: 'They get everything back.',
   cardBackFeeKept: 'You get {back} back of {paid}; the {fee} card fee is kept.',
   sendsBack: '{coach} sends you {back} back of {paid}.',
   nothingBack: 'Nothing comes back of the {paid} you paid.',
@@ -494,7 +496,7 @@ export const INVITE_COPY = {
   formDayBefore: 'Card · charged {window} each lesson (when free cancelling ends)',
   declinedFamily: 'Your card was declined for {whose} lesson on {when}. Update your card or pay {coach} another way.',
   declinedCoach: '{payer}’s card was declined for {kid}’s lesson on {date}.',
-  declinedTitle: 'Card declined: {title}',
+  declinedTitle: 'Card didn’t go through: {title}',
   noCardTitle: 'Add a card: {title}',
   seriesStopped: 'This series has stopped, so this invite is closed.',
   noCardFamily: 'Add a card for {whose} lesson on {when}, or pay {coach} another way.',
@@ -839,6 +841,7 @@ export const TO_PAY_COPY = {
   bringCash: 'Bring {amount} cash to the lesson ({when})',
   bringCashCamp: 'Bring {amount} cash on the first day ({when})',
   heldUntil: 'Held until {time}',
+  bringCashOn: 'Bring {amount} cash on {when}',
 } as const
 
 export const PAID_FIX_COPY = {
@@ -1205,13 +1208,17 @@ export const BOOKING_COPY = {
   methodChanged: 'You’ll pay by {method}.',
   payByTitle: 'You’re booked · pay {coach} by {when}',
   claimPendingTitle: 'Waiting for {coach} to confirm',
+  sharedOne: 'Shared with 1 other family · {amount} is your share',
+  sharedMany: 'Shared with {n} other families · {amount} is your share',
   claimPending: 'You told {coach} you paid {amount} by {method}. Waiting for {coach} to confirm.',
   waitCard: '#{n} on the waitlist. If a spot opens, we’ll text you and you’ll have {window} to pay {amount}.',
   waitDirect: '#{n} on the waitlist. If a spot opens, we’ll book you and text you; then pay {coach} {amount} {how}.',
   waitFree: '#{n} on the waitlist. If a spot opens, we’ll book you and text you.',
   payByBody: 'Please pay by {when}.',
-  declinedTitle: 'Card declined · {amount} to pay',
-  declinedBody: 'Your card was declined. Pay {amount} with another card, or pay {coach} another way.',
+  declinedTitle: 'Card didn’t go through · {amount} to pay',
+  declinedBody: 'Pay {amount} with another card, or pay {coach} another way.',
+  payByDay: 'Pay by {when}.',
+  wasDueDay: 'Was due {when}.',
   movedFree: '{coach} moved this lesson, so cancelling is free.',
   movedFreeCoach: 'Free because you moved it.',
   movedFreeCard: 'Free because you moved it; {amount} refunded to {payer}’s card.',

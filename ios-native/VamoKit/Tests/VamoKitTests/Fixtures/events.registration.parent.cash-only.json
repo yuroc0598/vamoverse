@@ -2,11 +2,11 @@
   "data": {
     "order": null,
     "registration": {
-      "id": "reg_f9c087a827a24a5fbebe9a1bc83935e9",
-      "eventId": "evt_8eb347c541e44af69836f08ba03cf555",
-      "optionId": "eop_ca50364b80204839aa46fe473c829da2",
+      "id": "reg_6114ed00de564269803ea6010d98fae6",
+      "eventId": "evt_62daa52129c94ab3998a0cbb172c49d8",
+      "optionId": "eop_0d3446c83b0a4b5a950d1a9529bb4887",
       "optionLabel": "Boys 14U singles",
-      "playerId": "ply_c67d4006e22b42b69f5ddcd81e31e8f2",
+      "playerId": "ply_cc305becea8445a29f8af71a6a954f0a",
       "playerName": "Leo Kim",
       "status": "confirmed",
       "payMethod": "cash",
@@ -18,17 +18,17 @@
       "waitlistedAt": null,
       "waiverVersion": null,
       "photoConsent": false,
-      "createdAt": "2026-12-01T10:24:11.819Z"
+      "createdAt": "2026-12-01T10:43:37.255Z"
     },
     "event": {
-      "id": "evt_8eb347c541e44af69836f08ba03cf555",
+      "id": "evt_62daa52129c94ab3998a0cbb172c49d8",
       "kind": "match",
       "status": "published",
       "title": "Fremont Open",
       "description": "Boys 14U singles and open doubles. Check in 20 minutes before your match.",
       "audience": "all",
       "timezone": "America/Los_Angeles",
-      "courtId": "crt_1c30466c8c1c44b28786d981f92f1af1",
+      "courtId": "crt_d58c47e40fd34aebb88ea41bfb33edb6",
       "locationName": "Fremont Tennis Center",
       "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
       "locationNote": null,
@@ -58,7 +58,7 @@
     ],
     "days": [
       {
-        "id": "evd_9252eed8ae4345149d4c600beb816ce7",
+        "id": "evd_4c6998adec6a48a6b5f6e5f1fa3e23c9",
         "date": "2027-01-02",
         "startsAt": "2027-01-02T16:00:00.000Z",
         "endsAt": "2027-01-03T02:00:00.000Z",
@@ -68,7 +68,7 @@
         "seatsTaken": 7
       },
       {
-        "id": "evd_f64f733e5ff440a08d61ef456171c7ee",
+        "id": "evd_9fdfeb9ba7ec43a9b0eb8f17d52ac4a4",
         "date": "2027-01-03",
         "startsAt": "2027-01-03T16:00:00.000Z",
         "endsAt": "2027-01-04T02:00:00.000Z",
@@ -111,12 +111,13 @@
     },
     "movedTo": null,
     "headline": {
+      "body": "Bring $45 cash on Jan 2",
       "title": "Signed up · pay Alex Rivera",
       "tone": "warning"
     },
     "groupLine": "Fremont Open · Boys 14U singles · Jan 2–3",
     "claimState": null,
-    "calendarUrl": "/api/registrations/reg_f9c087a827a24a5fbebe9a1bc83935e9/calendar",
+    "calendarUrl": "/api/registrations/reg_6114ed00de564269803ea6010d98fae6/calendar",
     "notice": null,
     "partnerLink": null,
     "partnerName": null,

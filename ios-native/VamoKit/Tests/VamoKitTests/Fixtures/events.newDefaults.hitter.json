@@ -14,13 +14,13 @@
         "value": "juniors",
         "allowed": false,
         "reason": "safety_required",
-        "message": "Events for juniors need your safety check first (Settings → Coaching & hitting)."
+        "message": "Events for juniors need your safety check first (Settings → Coaching & paid hitting)."
       },
       {
         "value": "all",
         "allowed": false,
         "reason": "safety_required",
-        "message": "Events for juniors need your safety check first (Settings → Coaching & hitting)."
+        "message": "Events for juniors need your safety check first (Settings → Coaching & paid hitting)."
       }
     ],
     "methodChoices": [

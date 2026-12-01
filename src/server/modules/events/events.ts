@@ -145,7 +145,7 @@ export function createBlocker(provider: ProviderSettings | null): { reason: 'not
 }
 export const audienceBlocker = (provider: ProviderSettings, audience: string) =>
   audience !== 'adults' && provider.safetyStatus !== 'verified'
-    ? { reason: 'safety_required' as const, message: 'Events for juniors need your safety check first (Settings → Coaching & hitting).' } : null
+    ? { reason: 'safety_required' as const, message: 'Events for juniors need your safety check first (Settings → Coaching & paid hitting).' } : null
 interface Checked { kind: EventKind; title: string; audience: string; methods: PayMethod[]; capacity: number; ageMin: number | null; ageMax: number | null; level: z.output<typeof levelFields> | null; courtId: string | null; options: z.output<typeof optionInput>[] }
 
 function checkLevel(level: z.output<typeof levelFields>): void {

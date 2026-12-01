@@ -1,10 +1,10 @@
 {
   "data": {
     "session": {
-      "id": "ses_3599d3f2692f45fc8b32c1f4fd420cbc",
-      "offeringId": "off_7d859c9dd2ce40c6ae70c962da8ae01a",
-      "providerId": "pro_752616a74b254343b471a7a98e735182",
-      "providerUserId": "usr_203beabc204a472c84adaf4fd0844248",
+      "id": "ses_4f1135363c8a4164a47c9c0871eb48f4",
+      "offeringId": "off_27af6e139df74b3c88cafd871d1873c4",
+      "providerId": "pro_2280fc93c9dc4889ab82ca1cae9fe611",
+      "providerUserId": "usr_d909cb83aa4f47579e9fc092916b16d0",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -74,10 +74,11 @@
         }
       ]
     },
+    "suggestedMethod": "venmo",
     "family": [
       {
-        "id": "ply_31043f2eaabf489f97d4cd943cc1d5d9",
-        "userId": "usr_19cbb1f0492347869f202a80042e9d3f",
+        "id": "ply_e11be10b305b4bc08741baa1ff2626ca",
+        "userId": "usr_3da6fd52711e457e851cca9f0459c7b4",
         "guardianUserId": null,
         "displayName": "Dave Kim",
         "birthDate": null,
@@ -98,9 +99,9 @@
         }
       },
       {
-        "id": "ply_c67d4006e22b42b69f5ddcd81e31e8f2",
+        "id": "ply_cc305becea8445a29f8af71a6a954f0a",
         "userId": null,
-        "guardianUserId": "usr_19cbb1f0492347869f202a80042e9d3f",
+        "guardianUserId": "usr_3da6fd52711e457e851cca9f0459c7b4",
         "displayName": "Leo Kim",
         "birthDate": "2014-07-04",
         "gender": "male",
@@ -120,9 +121,9 @@
         }
       },
       {
-        "id": "ply_0be5d633baf44932af8e40f2576cb68e",
+        "id": "ply_8e3c4e78985841a1aa7328ac35a8f889",
         "userId": null,
-        "guardianUserId": "usr_19cbb1f0492347869f202a80042e9d3f",
+        "guardianUserId": "usr_3da6fd52711e457e851cca9f0459c7b4",
         "displayName": "Mia Kim",
         "birthDate": "2018-09-12",
         "gender": "female",
@@ -142,9 +143,9 @@
         }
       },
       {
-        "id": "ply_f4154176d03b40aab956216de150918e",
+        "id": "ply_20cc6a99f40e4b2384ceb334cf473ff6",
         "userId": null,
-        "guardianUserId": "usr_19cbb1f0492347869f202a80042e9d3f",
+        "guardianUserId": "usr_3da6fd52711e457e851cca9f0459c7b4",
         "displayName": "Noah Kim",
         "birthDate": "2016-08-23",
         "gender": "male",

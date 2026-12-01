@@ -12,11 +12,6 @@
         "badge": null
       },
       {
-        "key": "events",
-        "label": "Camps & tournaments",
-        "badge": null
-      },
-      {
         "key": "money",
         "label": "Money",
         "badge": null
@@ -42,7 +37,7 @@
         "label": "Calendar sync"
       }
     ],
-    "unreadNotifications": 7,
+    "unreadNotifications": 1,
     "today": "2026-12-01",
     "moneyNotice": null
   }

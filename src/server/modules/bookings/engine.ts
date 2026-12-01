@@ -403,15 +403,16 @@ export function cancellationTerms(booking: Booking, session: SessionView, opts: 
   return { ...base, claimBackCents: back, summary: `${why}${claimPreviewText(session.providerName, claim, back)}` }
 }
 
-function cancelRule(booking: Booking, session: SessionView, opts: { byProvider: boolean }, now: number): string {
+function cancelRule(booking: Booking, session: SessionView, opts: { byProvider: boolean; waiveFee?: boolean }, now: number): string {
   const coach = firstName(session.providerName)
+  if (opts.byProvider) return booking.status === 'confirmed' && ['paid', 'paid_external', 'credit'].includes(booking.paymentStatus) ? CANCEL_RULE_COPY.coachFull : CANCEL_RULE_COPY.free
   if (booking.movedByCoach && !opts.byProvider) return BOOKING_COPY.movedFree.replace('{coach}', coach)
   if (booking.status !== 'confirmed') return CANCEL_RULE_COPY.free
   const deadline = new Date(new Date(session.startsAt).getTime() - session.cancelWindowHours * 3_600_000)
   if (deadline.getTime() > now) return CANCEL_RULE_COPY.freeUntil.replace('{when}', formatDateTime(deadline, session.timezone))
   const hours = `${session.cancelWindowHours} ${session.cancelWindowHours === 1 ? 'hour' : 'hours'}`
   if (booking.paymentStatus === 'credit' && session.lateCancelFeePct > 0) return CANCEL_RULE_COPY.package.replace('{hours}', hours)
-  const fee = pct(booking.priceCents, session.lateCancelFeePct)
+  const fee = opts.waiveFee ? 0 : pct(booking.priceCents, session.lateCancelFeePct)
   const rule = (fee > 0 ? CANCEL_RULE_COPY.charges.replace('{amount}', formatMoney(fee)) : CANCEL_RULE_COPY.noCharge).replace('{hours}', hours).replace('{coach}', coach)
   return `${rule}${backSentence(booking, fee, coach)}`
 }
@@ -422,6 +423,7 @@ function backSentence(booking: Booking, fee: number, coach: string): string {
     const back = booking.priceCents - fee
     const paid = formatMoney(booking.priceCents + cardFee)
     if (back <= 0) return ` ${CANCEL_RULE_COPY.nothingBack.replace('{paid}', paid)}`
+    if (back >= booking.priceCents) return ` ${CANCEL_RULE_COPY.allBack.replace('{back}', paid)}`
     return ` ${(cardFee ? CANCEL_RULE_COPY.cardBackFeeKept : CANCEL_RULE_COPY.cardBack).replace('{back}', formatMoney(back)).replace('{paid}', paid).replace('{fee}', formatMoney(cardFee))}`
   }
   if (booking.paymentStatus === 'paid_external') {

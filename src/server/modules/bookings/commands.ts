@@ -28,7 +28,7 @@ import { bookingOrderBalanceUrl, bookingOrderCheckoutUrl, placeBookingOrder } fr
 import { getOrder, MAX_ORDER_PLAYERS, orderSummary } from '../payments/orders'
 import { newId } from '../../ids'
 import { confirmedManyText, payingText, spanText } from './series-span'
-import { seriesBookingIds } from './invite-texts'
+import { seriesBookingIds, suggestedMethod } from './invite-texts'
 import { checkEligibility } from './eligibility'
 import { bookingAccess, getBookingDetail, listMyBookings, listRoster } from './queries'
 import { bookingNotReceived, bookingRefundSent, markBookingSent } from './sent'
@@ -92,8 +92,10 @@ export const bookingCommands = {
            ORDER BY b.created_at DESC`, [sessionId, actor.userId])
         : []
       if (!mine.length && actor?.providerId !== session.providerId) await assertCanSee(db, session, actor)
+      const payOptions = payOptionsFor(session)
       return {
-        session: { ...session, payOptions: payOptionsFor(session) },
+        session: { ...session, payOptions },
+        suggestedMethod: actor ? await suggestedMethod(db, { userId: actor.userId, providerId: session.providerId }, payOptions.map((o) => o.method)) : null,
         family: actor ? (await listFamily(db, actor)).map((p) => ({ ...p, eligibility: familyEligibility(session, p) })) : [],
         bookings: mine,
         credits: actor && session.acceptsCredits ? await creditBalance(db, actor.userId, session.providerId, session.kind) : 0,
