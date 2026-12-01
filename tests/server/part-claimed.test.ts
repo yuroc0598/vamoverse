@@ -363,3 +363,17 @@ describe('a declined card on a card-only lesson or camp can be marked paid anoth
     expect(owed.markPaidMethods).toEqual(['venmo', 'zelle', 'cash'])
   })
 })
+
+describe('a waiting payment is not counted as unpaid', () => {
+  it('a past lesson sent in full drops out of the Money header and the Money badge', async () => {
+    const { coach, sessionId, bookingId } = await claimed(null)
+    await db.query(`UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1`, [sessionId])
+    const money = await as(coach)('money.summary', {})
+    expect(money.owed.find((o) => o.bookingId === bookingId)).toBeUndefined()
+    expect(money.notPaidTodo).toBeNull()
+    expect((await as(coach)('coach.nav', {})).tabs.find((t) => t.key === 'money')?.badge ?? null).toBeNull()
+    await as(coach)('bookings.notReceived', { bookingId })
+    expect((await as(coach)('money.summary', {})).notPaidTodo).toBe('1 player hasn’t paid yet · $60')
+    expect((await as(coach)('coach.nav', {})).tabs.find((t) => t.key === 'money')?.badge).toBe(1)
+  })
+})

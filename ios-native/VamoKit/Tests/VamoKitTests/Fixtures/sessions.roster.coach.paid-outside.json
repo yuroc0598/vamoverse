@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "bookingId": "bkg_0cc6fa05460c4c1580c7c8315570dbb8",
-      "playerId": "ply_c3cc7c5393a848febfa1eb0c5dc7c9db",
+      "bookingId": "bkg_47da9b8dce90490ba7ee05b98ab923cf",
+      "playerId": "ply_75e3512f013b494f939c2add3e4ce04a",
       "playerName": "Leo Kim",
       "junior": true,
       "tier": "green_ball",
@@ -12,7 +12,7 @@
       "paymentStatus": "paid_external",
       "priceCents": 3500,
       "waitlistedAt": null,
-      "lastRemindedAt": "2026-12-01T17:46:08.292Z",
+      "lastRemindedAt": "2026-12-01T18:17:27.024Z",
       "ratings": [],
       "markPaidConfirm": null,
       "paymentText": "Paid · Cash",
@@ -23,7 +23,7 @@
       "removeConfirm": "Remove Leo Kim? You’ll need to send Dave $35 back in cash. Dave Kim will be told.",
       "paidFix": {
         "target": {
-          "bookingId": "bkg_0cc6fa05460c4c1580c7c8315570dbb8"
+          "bookingId": "bkg_47da9b8dce90490ba7ee05b98ab923cf"
         },
         "methods": [
           "venmo",
@@ -42,7 +42,7 @@
       ],
       "markPaidMethod": "cash",
       "owedCents": 0,
-      "remindedText": "Reminded Dec 1, 9:46 AM",
+      "remindedText": "Reminded Dec 1, 10:17 AM",
       "canRemind": false,
       "sentClaim": null,
       "refundDirect": null,

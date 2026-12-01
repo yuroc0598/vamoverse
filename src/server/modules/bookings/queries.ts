@@ -14,7 +14,7 @@ import { BOOKING_COLUMNS, bookingCard, cancellationTerms, payable, requireBookin
 import { bookingHeadline, type BookingHeadline } from './headline'
 import { verifyBookingToken } from './links'
 import { OPEN_STATUSES } from './status'
-import { MARK_PAID_COPY, ADMIT_COPY, admitConfirmText, BOOKING_COPY, INVITE_COPY, formatMoney, MOVE_COPY, OFFERING_NOUNS, PAY_METHOD_LABELS, lessonWhat, markPaidConfirm, moneyFateText, notPaidAmount, paymentLabel, ROSTER_PAYMENT_LABELS, type Tier  } from '@/lib/format'
+import { TO_PAY_COPY, MARK_PAID_COPY, ADMIT_COPY, admitConfirmText, BOOKING_COPY, INVITE_COPY, formatMoney, MOVE_COPY, OFFERING_NOUNS, PAY_METHOD_LABELS, lessonWhat, markPaidConfirm, moneyFateText, notPaidAmount, paymentLabel, ROSTER_PAYMENT_LABELS, type Tier   } from '@/lib/format'
 import { playerRatings, type Rating } from '../users/players'
 import { admitMax, clashText, offerExpiry } from './engine'
 import { CARD_LEFT_SQL, noShowConfirmText, removeConfirmText } from './confirm-texts'
@@ -162,6 +162,9 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
   const cardCents = claimOpen || !owedNow ? 0 : owedNow.amountCents
   const cardFee = together ? processingFeeCents(cardCents) : cardFeeNow(cardCents, ['confirmed', 'attended'].includes(booking.status) ? { priceCents: booking.priceCents, feeShareCents: booking.feeShareCents ?? null } : null)
   const cardDueCents = booking.paymentStatus === 'failed' && cardCents > 0 ? cardCents + cardFee : null
+  const otherWays = (['venmo', 'zelle', 'cash'] as const).filter((m) => session!.methods.includes(m))
+  const orCard = cardDueCents !== null && otherWays.length
+    ? { plainCents: cardCents, how: `Pay ${TO_PAY_COPY.orCard.replace('{amount}', formatMoney(cardCents)).replace('{ways}', otherWays.map((m) => (m === 'cash' ? 'cash' : PAY_METHOD_LABELS[m])).join(' or ')).replace('{card}', formatMoney(cardDueCents))}` } : null
   return {
     order,
     balanceDueCents: leftCents,
@@ -174,7 +177,7 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
     moveAsk: await moveAskFor(db, booking, session!, access),
     booking, session: session!, playerName: order ? order.playersText : booking.playerName, pendingPayment: Boolean(pending), refundedCents: payment?.n ?? 0, access,
     cancelTerms: open ? cancellationTerms(booking, session!, { byProvider: access === 'provider', claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!), ...(await bookingCard(db, booking.id)) }) : null,
-    headline: closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents }),
+    headline: closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents, orCard }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents, orCard }),
     confirmAll, invite, ...booked, ...cancels, priceText, shareText: access === 'provider' ? null : await shareTextFor(db, booking, session!),
     suggestedMethod: invite ? invite.preferredMethod : null,
     claimState: access === 'provider' ? null : await claimStateFor(db, { bookingId: booking.id }),
@@ -347,7 +350,7 @@ export async function listRoster(db: Db, providerId: string, sessionId: string):
       ...r, ratings: playerRatings({ utrSingles, utrDoubles, ntrp, wtn, utrProfileId }),
       markPaidConfirm: owed || early ? markPaidConfirm(r.playerName, unclaimed(owedAmount, sentClaim) || owedAmount, session ? lessonWhat(session.title, session.startsAt, session.timezone) : null) : null,
       paymentText: CLOSED_ROSTER.includes(r.status) ? moneyFateText({ cardBackCents, cardFeeBackCents, sentBackCents: refundSentCents, openBackCents: refundOpenCents, openBackMethod: refundOpenMethod }) ?? rosterPaymentText(r.status, r.paymentStatus, r.payMethod, 0, false)
-        : [rosterPaymentText(r.status, r.paymentStatus, r.payMethod, owed ? unclaimed(owedAmount, sentClaim) : 0, Boolean(sentClaim)), owed && !sentClaim && notReceivedAt ? MARK_PAID_COPY.notArrived : null].filter(Boolean).join(' · ') || null,
+        : [rosterPaymentText(r.status, r.paymentStatus, r.payMethod, owed ? unclaimed(owedAmount, sentClaim) : 0, Boolean(sentClaim)), owed && r.paymentStatus === 'failed' && !sentClaim ? MARK_PAID_COPY.cardFailed : null, owed && !sentClaim && notReceivedAt ? MARK_PAID_COPY.notArrived : null].filter(Boolean).join(' · ') || null,
       markPaidLabel: sentClaim ? MARK_PAID_COPY.gotIt : MARK_PAID_COPY.button, notReceivedLabel: MARK_PAID_COPY.notYet,
       whoText: whoText(r.playerName, r.junior ? r.contactName : null),
       noShowConfirm: started && session && (r.status === 'confirmed' || r.status === 'attended') ? noShowConfirmText({ ...r, payerName: r.contactName, sentMethod, sentAt, sentCents, notReceivedAt, priceCents: owedAmount, cardLeftCents, cardTiming }, session) : null,

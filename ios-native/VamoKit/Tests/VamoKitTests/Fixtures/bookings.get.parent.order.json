@@ -1,7 +1,7 @@
 {
   "data": {
     "order": {
-      "id": "ord_14147185cbcb4477ac427a3812293a3a",
+      "id": "ord_d7b75e9132b84b74909186dd25043f0f",
       "totalCents": 8000,
       "totalText": "$80",
       "playersText": "Leo and Mia",
@@ -40,13 +40,13 @@
     "hold": null,
     "moveAsk": null,
     "booking": {
-      "id": "bkg_944ddfdeff5f481d94649e6f941f1b38",
-      "sessionId": "ses_2115ab8340b64c75ab172b2bf076dd6c",
-      "offeringId": "off_e343d6378c4a4155a528367a6edd6abf",
-      "providerId": "pro_54b4678852a8490d8e4ef615416a8175",
-      "playerId": "ply_c3cc7c5393a848febfa1eb0c5dc7c9db",
+      "id": "bkg_92c097fb7a9848cfa6c25cb5fc1aeb65",
+      "sessionId": "ses_97fc9b88df9b4f4c88800d205537c6d5",
+      "offeringId": "off_7872e0a253f648bab8ab0a7b98d70960",
+      "providerId": "pro_1d88637f99554fd3a437147d7fc524db",
+      "playerId": "ply_75e3512f013b494f939c2add3e4ce04a",
       "playerName": "Leo Kim",
-      "bookedByUserId": "usr_80d0bc09230c4a298fc9ee4afb9c28a2",
+      "bookedByUserId": "usr_9e4482d05bfc41018bc125a098776d4e",
       "status": "confirmed",
       "payMethod": "venmo",
       "cardTiming": null,
@@ -57,16 +57,16 @@
       "holdExpiresAt": null,
       "offerExpiresAt": null,
       "waitlistedAt": null,
-      "createdAt": "2026-12-01T17:46:23.070Z",
+      "createdAt": "2026-12-01T18:17:43.305Z",
       "movedByCoach": false,
-      "orderId": "ord_14147185cbcb4477ac427a3812293a3a",
+      "orderId": "ord_d7b75e9132b84b74909186dd25043f0f",
       "feeShareCents": 0
     },
     "session": {
-      "id": "ses_2115ab8340b64c75ab172b2bf076dd6c",
-      "offeringId": "off_e343d6378c4a4155a528367a6edd6abf",
-      "providerId": "pro_54b4678852a8490d8e4ef615416a8175",
-      "providerUserId": "usr_1a15aed50bc14ffdb7c6c73fb5c855ca",
+      "id": "ses_97fc9b88df9b4f4c88800d205537c6d5",
+      "offeringId": "off_7872e0a253f648bab8ab0a7b98d70960",
+      "providerId": "pro_1d88637f99554fd3a437147d7fc524db",
+      "providerUserId": "usr_d624b2a810834c67a2be6106cd58d3ca",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -143,7 +143,7 @@
     "suggestedMethod": null,
     "claimState": null,
     "changeMethod": null,
-    "calendarUrl": "/api/bookings/bkg_944ddfdeff5f481d94649e6f941f1b38/calendar",
+    "calendarUrl": "/api/bookings/bkg_92c097fb7a9848cfa6c25cb5fc1aeb65/calendar",
     "cancelConfirm": "Cancel Leo’s lesson on Fri, Dec 11? No charge."
   }
 }

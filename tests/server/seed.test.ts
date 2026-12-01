@@ -148,14 +148,20 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     expect(JSON.stringify(page)).not.toContain('Sarah')
   })
 
-  it('a card that didn’t go through shows one amount, on To pay and the page, with when it was due', async () => {
+  it('a card that didn’t go through on a lesson that also takes Venmo shows the plain amount and both ways, on both sides', async () => {
     const maya = await byPhone('+14155550103')
-    const line = (await as(maya)('payments.toPay', {}))!.items.find((i) => i.title === 'Private lesson' && i.howText === 'Pay by card')!
+    const line = (await as(maya)('payments.toPay', {}))!.items.find((i) => i.title === 'Private lesson' && i.cardFailed)!
+    expect(line.amountCents).toBe(9000)
+    expect(line.howText).toMatch(/^\$90 by Venmo, or \$93(\.\d\d)? by card$/)
     expect(line.dueText).toMatch(/^Was due [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
+    const card = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.path.includes(line.bookingId!))!
+    expect(card.text).toMatch(/^Pay \$90 for Private lesson \(Maya\)/)
     const page = await as(maya)('bookings.get', { bookingId: line.bookingId! })
-    expect(page.headline.title).toBe(`Card didn’t go through · ${line.amountText} to pay`)
-    expect(line.amountCents).toBeGreaterThan(9000)
-    expect(page.headline.body).toMatch(new RegExp(`^Pay \\${line.amountText} with another card, or pay Alex another way\\. Was due [A-Z][a-z]{2}, [A-Z][a-z]{2} \\d{1,2}\\.$`))
+    expect(page.headline.title).toBe('Card didn’t go through · $90 to pay')
+    expect(page.headline.body).toMatch(/^Pay \$90 by Venmo, or \$93(\.\d\d)? by card\. Was due /)
+    const [{ id: sessionId }] = await db.query<{ id: string }>(`SELECT session_id AS id FROM bookings WHERE id = $1`, [line.bookingId])
+    const row = (await as(alex)('sessions.roster', { sessionId })).find((r) => r.bookingId === line.bookingId)!
+    expect(row.paymentText).toBe('$90 not paid · Card didn’t go through')
   })
 
   it('a cash tournament page says to bring the cash on the first day', async () => {

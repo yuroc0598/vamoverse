@@ -871,6 +871,7 @@
       "gotIt": "Got it",
       "notYet": "Not yet",
       "notArrived": "Not arrived yet",
+      "cardFailed": "Card didn’t go through",
       "done": "Marked paid",
       "undo": "Undo",
       "undone": "Back to not paid",

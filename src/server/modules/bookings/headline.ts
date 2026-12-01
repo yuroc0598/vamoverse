@@ -10,14 +10,16 @@ export interface BookingHeadline {
   body: string | null
 }
 
-export function bookingHeadline(booking: Booking, session: SessionView, opts: { playerIsBooker?: boolean; claimText?: string | null; waitText?: string | null; requestText?: string | null; cardDueCents?: number | null } = {}): BookingHeadline {
+export function bookingHeadline(booking: Booking, session: SessionView, opts: { playerIsBooker?: boolean; claimText?: string | null; waitText?: string | null; requestText?: string | null; cardDueCents?: number | null; orCard?: { plainCents: number; how: string } | null } = {}): BookingHeadline {
   const until = (d: Date | string | null) => (d ? formatDateTime(d, session.timezone) : 'soon')
   const good = (title: string, body: string | null = null): BookingHeadline => ({ tone: 'good', title, body })
   const wait = (title: string, body: string | null = null): BookingHeadline => ({ tone: 'wait', title, body })
   const bad = (title: string, body: string | null = null): BookingHeadline => ({ tone: 'bad', title, body })
   const owesDirect = booking.paymentStatus === 'due' && collectionOf(booking) === 'direct'
   const toPay = formatMoney(opts.cardDueCents ?? booking.priceCents + booking.processingFeeCents)
-  const declined = () => bad(BOOKING_COPY.declinedTitle.replace('{amount}', toPay), [BOOKING_COPY.declinedBody.replace('{amount}', toPay).replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName), dueLine()].filter(Boolean).join(' '))
+  const declined = () => opts.orCard
+    ? bad(BOOKING_COPY.declinedTitle.replace('{amount}', formatMoney(opts.orCard.plainCents)), [`${opts.orCard.how.charAt(0).toUpperCase()}${opts.orCard.how.slice(1)}.`, dueLine()].filter(Boolean).join(' '))
+    : bad(BOOKING_COPY.declinedTitle.replace('{amount}', toPay), [BOOKING_COPY.declinedBody.replace('{amount}', toPay).replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName), dueLine()].filter(Boolean).join(' '))
   const dueLine = () => {
     if (!session.startsAt) return null
     const deadline = new Date(new Date(session.startsAt).getTime() - (session.cancelWindowHours ?? 0) * 3_600_000)

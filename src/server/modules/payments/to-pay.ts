@@ -50,6 +50,13 @@ function shortWhen(at: Date, timeZone: string): string {
 }
 
 type Card = { priceCents: number; feeShareCents: number | null } | null
+type OrCard = { ways: string[]; card: { priceCents: number; feeShareCents: number | null } | null } | null
+
+const directWays = (methods: string[]) => ['venmo', 'zelle', 'cash'].filter((m) => methods.includes(m))
+const nameOr = (ways: string[]) => {
+  const words = ways.map((m) => (m === 'cash' ? 'cash' : PAY_METHOD_LABELS[m as keyof typeof PAY_METHOD_LABELS]))
+  return words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} or ${words.at(-1)}`
+}
 
 interface Due { method: string | null; failed: boolean; dueAt: Date; startsAt: Date; timeZone: string; event: boolean }
 
@@ -62,18 +69,18 @@ function dueText(d: Due, amountCents: number): string {
 }
 
 export async function familyToPay(db: Db, userId: string): Promise<ToPay | null> {
-  const lessons = await db.query<{ id: string; orderId: string | null; dueAt: Date; playerName: string; title: string; startsAt: Date; timezone: string; amountCents: number; priceCents: number; feeShareCents: number | null; bookingPurpose: boolean; claimCents: number | null; sentMethod: string | null; notArrived: boolean; method: string | null; status: string; state: string; coach: string }>(
-    `SELECT b.id, b.order_id AS "orderId", s.starts_at - make_interval(hours => pr.cancel_window_hours) AS "dueAt", b.player_name AS "playerName", o.title, s.starts_at AS "startsAt", o.timezone, ${unclaimedSql('b', OWED_AMOUNT_SQL, PLAYER_OWES_SQL)} AS "amountCents", b.price_cents AS "priceCents", b.fee_share_cents AS "feeShareCents", b.status IN ('confirmed','attended') AS "bookingPurpose", CASE WHEN b.sent_at IS NOT NULL THEN b.sent_cents END AS "claimCents", b.sent_method AS "sentMethod", (b.sent_at IS NULL AND b.not_received_at IS NOT NULL) AS "notArrived",
+  const lessons = await db.query<{ id: string; orderId: string | null; dueAt: Date; playerName: string; title: string; startsAt: Date; timezone: string; amountCents: number; priceCents: number; feeShareCents: number | null; bookingPurpose: boolean; claimCents: number | null; sentMethod: string | null; notArrived: boolean; acceptedMethods: string[]; method: string | null; status: string; state: string; coach: string }>(
+    `SELECT b.id, b.order_id AS "orderId", s.starts_at - make_interval(hours => pr.cancel_window_hours) AS "dueAt", b.player_name AS "playerName", o.title, s.starts_at AS "startsAt", o.timezone, ${unclaimedSql('b', OWED_AMOUNT_SQL, PLAYER_OWES_SQL)} AS "amountCents", b.price_cents AS "priceCents", b.fee_share_cents AS "feeShareCents", b.status IN ('confirmed','attended') AS "bookingPurpose", CASE WHEN b.sent_at IS NOT NULL THEN b.sent_cents END AS "claimCents", b.sent_method AS "sentMethod", (b.sent_at IS NULL AND b.not_received_at IS NOT NULL) AS "notArrived", o.pay_methods AS "acceptedMethods",
        b.pay_method AS method, b.payment_status AS status, b.status AS state, u.display_name AS coach
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
      JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id LEFT JOIN players p ON p.id = b.player_id
      WHERE (b.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND (${OWED_SQL}) AND ${PLAYER_OWES_SQL} ORDER BY s.starts_at`, [userId])
-  const camps = await db.query<{ id: string; orderId: string | null; playerName: string; title: string; label: string; dates: string[]; amountCents: number; method: string | null; status: string; coach: string; firstAt: Date | null; dueAt: Date | null; timezone: string; claimCents: number | null; sentMethod: string | null; notArrived: boolean }>(
+  const camps = await db.query<{ id: string; orderId: string | null; playerName: string; title: string; label: string; dates: string[]; amountCents: number; method: string | null; status: string; coach: string; firstAt: Date | null; dueAt: Date | null; timezone: string; claimCents: number | null; sentMethod: string | null; notArrived: boolean; acceptedMethods: string[] }>(
     `SELECT r.id, r.order_id AS "orderId", r.player_name AS "playerName", e.title, o.label, e.timezone,
        (SELECT min(d.starts_at) FROM event_days d WHERE d.id = ANY(o.day_ids) AND d.status = 'scheduled') AS "firstAt",
        (SELECT min(d.starts_at) FROM event_days d WHERE d.id = ANY(o.day_ids) AND d.status = 'scheduled') - make_interval(days => e.refund_full_days_before) AS "dueAt",
        ARRAY(SELECT d.date::text FROM event_days d WHERE d.id = ANY(o.day_ids) AND d.status = 'scheduled' ORDER BY d.date) AS dates,
-       ${unclaimedSql('r', 'COALESCE(r.balance_due_cents, r.price_cents)')} AS "amountCents", CASE WHEN r.sent_at IS NOT NULL THEN r.sent_cents END AS "claimCents", r.sent_method AS "sentMethod", (r.sent_at IS NULL AND r.not_received_at IS NOT NULL) AS "notArrived", r.pay_method AS method, r.payment_status AS status, u.display_name AS coach
+       ${unclaimedSql('r', 'COALESCE(r.balance_due_cents, r.price_cents)')} AS "amountCents", CASE WHEN r.sent_at IS NOT NULL THEN r.sent_cents END AS "claimCents", r.sent_method AS "sentMethod", (r.sent_at IS NULL AND r.not_received_at IS NOT NULL) AS "notArrived", e.pay_methods AS "acceptedMethods", r.pay_method AS method, r.payment_status AS status, u.display_name AS coach
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id
      JOIN providers pr ON pr.id = e.creator_provider_id JOIN users u ON u.id = pr.user_id LEFT JOIN players p ON p.id = r.player_id
      WHERE (r.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND ${REG_OWED_SQL} ORDER BY r.created_at, r.order_position, r.id`, [userId])
@@ -88,10 +95,10 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id LEFT JOIN players p ON p.id = r.player_id
      WHERE (r.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND r.status = 'held' AND r.hold_expires_at > now()
      ORDER BY until, pos`, [userId])
-  const rows: (ToPayItem & { due: Due | null; card: Card; claim: string | null; claimCents: number })[] = [
+  const rows: (ToPayItem & { due: Due | null; card: Card; orCard: OrCard; claim: string | null; claimCents: number })[] = [
     ...held.filter((h) => h.amountCents > 0).map((h) => ({
       names: first(h.playerName), coachName: '', note: null, waiting: false, cardFailed: false, feeKind: null,
-      card: null as Card, claim: null, claimCents: 0, orderId: h.orderId, due: null, dueText: TO_PAY_COPY.heldUntil.replace('{time}', formatTime(h.until, h.timezone).replace(/\u202f/g, ' ')),
+      card: null as Card, orCard: null as OrCard, claim: null, claimCents: 0, orderId: h.orderId, due: null, dueText: TO_PAY_COPY.heldUntil.replace('{time}', formatTime(h.until, h.timezone).replace(/\u202f/g, ' ')),
       bookingId: h.bookingId, registrationId: h.registrationId, playerName: h.playerName, title: h.title,
       whenText: h.startsAt ? formatDateTime(h.startsAt, h.timezone) : h.dates?.length ? eventDateRange(h.dates[0], h.dates.at(-1)!) : optionDaysText(h.dates ?? [], h.label ?? ''),
       amountCents: h.amountCents, amountText: formatMoney(h.amountCents), howText: TO_PAY_COPY.byCard, method: 'card', link: h.bookingId ? bookingPath(h.bookingId) : registrationPath(h.registrationId!),
@@ -99,21 +106,23 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
     ...lessons.filter((l) => l.amountCents > 0 || l.claimCents !== null).map((l) => ({
       names: first(l.playerName), coachName: first(l.coach), note: l.notArrived ? TO_PAY_COPY.notArrived.replace('{coach}', first(l.coach)) : null, waiting: l.amountCents <= 0, cardFailed: l.status === 'failed' && l.claimCents === null, feeKind: l.state === 'no_show' ? 'no_show' as const : l.state === 'late_cancelled' ? 'late_cancel' as const : null,
       orderId: l.orderId, dueText: null, due: { method: l.method, failed: l.status === 'failed', dueAt: l.dueAt, startsAt: l.startsAt, timeZone: l.timezone, event: false } as Due | null,
-      card: l.status === 'failed' && l.claimCents === null ? { priceCents: l.priceCents, feeShareCents: l.bookingPurpose ? l.feeShareCents : null } : null as Card,
+      card: l.status === 'failed' && l.claimCents === null && !directWays(l.acceptedMethods).length ? { priceCents: l.priceCents, feeShareCents: l.bookingPurpose ? l.feeShareCents : null } : null as Card,
+      orCard: l.status === 'failed' && l.claimCents === null && directWays(l.acceptedMethods).length ? { ways: directWays(l.acceptedMethods), card: { priceCents: l.priceCents, feeShareCents: l.bookingPurpose ? l.feeShareCents : null } } : null as OrCard,
       claim: l.claimCents !== null ? first(l.coach) : null, claimCents: l.claimCents ?? 0,
       bookingId: l.id, registrationId: null, playerName: l.playerName, title: l.title, whenText: formatDateTime(l.startsAt, l.timezone),
       amountCents: l.amountCents, amountText: formatMoney(l.amountCents), howText: l.claimCents !== null ? payHowText(l.coach, l.sentMethod ?? l.method) : payHowText(l.coach, l.method, l.status === 'failed'), method: l.claimCents !== null ? l.sentMethod ?? l.method : l.status === 'failed' ? 'card' : l.method, link: bookingPath(l.id),
     })),
     ...camps.filter((c) => c.amountCents > 0 || c.claimCents !== null).map((c) => ({
       names: first(c.playerName), coachName: first(c.coach), note: c.notArrived ? TO_PAY_COPY.notArrived.replace('{coach}', first(c.coach)) : null, waiting: c.amountCents <= 0, cardFailed: c.status === 'failed' && c.claimCents === null, feeKind: null,
-      card: c.status === 'failed' && c.claimCents === null ? { priceCents: -1, feeShareCents: null } : null as Card,
+      card: c.status === 'failed' && c.claimCents === null && !directWays(c.acceptedMethods).length ? { priceCents: -1, feeShareCents: null } : null as Card,
+      orCard: c.status === 'failed' && c.claimCents === null && directWays(c.acceptedMethods).length ? { ways: directWays(c.acceptedMethods), card: null } : null as OrCard,
       claim: c.claimCents !== null ? first(c.coach) : null, claimCents: c.claimCents ?? 0,
       orderId: c.orderId, dueText: null, due: c.firstAt ? { method: c.method, failed: c.status === 'failed', dueAt: c.dueAt!, startsAt: c.firstAt, timeZone: c.timezone, event: true } : null, bookingId: null, registrationId: c.id, playerName: c.playerName, title: `${c.title} · ${c.label}`,
       whenText: c.dates.length ? eventDateRange(c.dates[0], c.dates.at(-1)!) : optionDaysText(c.dates, c.label),
       amountCents: c.amountCents, amountText: formatMoney(c.amountCents), howText: c.claimCents !== null ? payHowText(c.coach, c.sentMethod ?? c.method) : payHowText(c.coach, c.method, c.status === 'failed'), method: c.claimCents !== null ? c.sentMethod ?? c.method : c.status === 'failed' ? 'card' : c.method, link: registrationPath(c.id),
     })),
   ]
-  type Row = ToPayItem & { due: Due | null; card: Card; claim: string | null; claimCents: number; lines: number; failedCents: number }
+  type Row = ToPayItem & { due: Due | null; card: Card; orCard: OrCard; claim: string | null; claimCents: number; lines: number; failedCents: number }
   const grouped: Row[] = []
   const byOrder = new Map<string, { item: Row; names: string[] }>()
   for (const r of rows) {
@@ -143,9 +152,10 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
     together.item.cardFailed = together.item.cardFailed || r.cardFailed
     together.item.note ??= r.note
   }
-  const items: ToPayItem[] = grouped.map(({ due, card, claim, claimCents, lines, failedCents, ...raw }) => {
+  const items: ToPayItem[] = grouped.map(({ due, card, orCard, claim, claimCents, lines, failedCents, ...raw }) => {
     const cents = card ? raw.amountCents + (lines > 1 ? processingFeeCents(failedCents) : cardFeeNow(raw.amountCents, card.priceCents >= 0 ? card : null)) : raw.amountCents
-    const item = { ...raw, amountCents: cents, amountText: formatMoney(raw.waiting ? claimCents : cents), ...(raw.waiting ? { howText: null, method: null } : {}) }
+    const orCardHow = orCard && !card && lines === 1 ? TO_PAY_COPY.orCard.replace('{amount}', formatMoney(cents)).replace('{ways}', nameOr(orCard.ways)).replace('{card}', formatMoney(cents + cardFeeNow(cents, orCard.card))) : null
+    const item = { ...raw, amountCents: cents, amountText: formatMoney(raw.waiting ? claimCents : cents), ...(orCardHow ? { howText: orCardHow, method: orCard!.ways[0] } : {}), ...(raw.waiting ? { howText: null, method: null } : {}) }
     const waitingLine = claim ? TO_PAY_COPY.waitingConfirm.replace('{coach}', claim).replace('{amount}', formatMoney(claimCents)) : null
     const line = waitingLine ?? (due ? dueText(due, item.amountCents) : item.dueText)
     return { ...item, dueText: line, howText: line?.startsWith('Bring ') ? null : item.howText }
