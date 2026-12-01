@@ -6,10 +6,11 @@ import { CheckboxField, SelectField, TextField } from '@/components/ui/field'
 import { useCommand } from '@/lib/client/api'
 import { LevelFields, emptyLevel, levelPayload } from '@/components/level-fields'
 import { ONBOARDING_COPY } from '@/lib/format'
+import { withPlayers } from '@/lib/navigation'
 
 const EMPTY = { displayName: '', birthDate: '', gender: '', consent: false }
 
-export function AddJuniorForm() {
+export function AddJuniorForm({ next = null }: { next?: string | null }) {
   const router = useRouter()
   const add = useCommand('family.addJunior', { success: 'Junior added' })
   const [form, setForm] = useState(EMPTY)
@@ -23,6 +24,7 @@ export function AddJuniorForm() {
         guardianConsent: form.consent as true, level: levelPayload(level),
       })
       if (!junior) return
+      if (next) return router.push(withPlayers(next, [junior.id]))
       setForm(EMPTY)
       setLevel(emptyLevel())
       router.refresh()

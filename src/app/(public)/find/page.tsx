@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button'
 import { SessionRow } from '@/components/session-row'
 import { formatMoney, levelLimitLabel } from '@/lib/format'
 import { EVENT_KIND_LABELS, FIND_COPY, ageRangeLabel, eventDateRange, priceFromLabel } from '@/lib/events-format'
-import { DEFAULT_TIME_ZONE, formatDateTime } from '@/lib/time'
+import { formatDateTime } from '@/lib/time'
+import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { runAs } from '@/server/commands/run'
 import { cn } from '@/lib/utils'
 
@@ -18,10 +19,11 @@ export default async function FindPage({ searchParams }: { searchParams: Promise
   const type = TYPES.some((t) => t.value === params.type) ? (params.type as 'any' | 'hitting' | 'coaching' | 'events') : 'any'
   const input = { type: type === 'events' ? 'any' as const : type, area: params.area, query: params.q }
   const run = runAs(null)
-  const [providers, sessions, events] = await Promise.all([
+  const [providers, sessions, events, timeZone] = await Promise.all([
     type === 'events' ? Promise.resolve([]) : run('find.providers', input),
     type === 'hitting' || type === 'events' ? Promise.resolve([]) : run('find.sessions', input),
     type === 'any' || type === 'events' ? run('find.events', { area: params.area, query: params.q }) : Promise.resolve([]),
+    viewerTimeZone(),
   ])
   const href = (t: string) => `/find?${new URLSearchParams({ ...(params.area ? { area: params.area } : {}), ...(params.q ? { q: params.q } : {}), type: t })}`
   return (
@@ -85,7 +87,7 @@ export default async function FindPage({ searchParams }: { searchParams: Promise
               <div className="shrink-0 text-right text-sm">
                 {(type === 'hitting' ? p.rateHittingCents : p.ratePrivateCents ?? p.rateHittingCents) != null &&
                   <div className="font-medium">{formatMoney((type === 'hitting' ? p.rateHittingCents : p.ratePrivateCents ?? p.rateHittingCents)!)}/hr</div>}
-                <div className="text-xs text-muted-foreground">{p.nextOpening ? `Next opening ${formatDateTime(p.nextOpening, DEFAULT_TIME_ZONE)}` : 'No openings soon'}</div>
+                <div className="text-xs text-muted-foreground">{p.nextOpening ? `Next opening ${formatDateTime(p.nextOpening, timeZone)}` : 'No openings soon'}</div>
               </div>
             </div>
           </Link>

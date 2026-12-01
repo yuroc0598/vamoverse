@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { BOOKING_COPY, ERROR_REASONS, nameList, OFFERING_KINDS, PAY_METHOD_LABELS, SERIES_GAP_COPY, SERIES_MOVE_COPY, TIERS, type LevelSystem, type OfferingKind, type Tier } from '@/lib/format'
+import { BOOKING_COPY, ERROR_REASONS, MOVE_COPY, nameList, OFFERING_KINDS, PAY_METHOD_LABELS, SERIES_GAP_COPY, SERIES_MOVE_COPY, TIERS, type LevelSystem, type OfferingKind, type Tier } from '@/lib/format'
 import { CARD_TIMINGS, PAY_METHODS, type OfferingCardTiming, type PayMethod } from '@/lib/pay-methods'
 import { checkMethods } from '../payments/payhow'
 import { addDays, datesList, formatDateTime, formatTime, todayIn, zonedParts, zonedToUtc } from '@/lib/time'
@@ -15,7 +15,7 @@ const LIVE_BOOKING_SQL = `('held','invited','confirmed','offered','attended','no
 import { requireProvider, type ProviderSettings } from '../providers/profile'
 import { expand, GENERATION_HORIZON_DAYS, type RecurrenceSpec } from './recurrence'
 import { checkHolidays, checkOverlaps, type OverlapChoice } from './overlap'
-import { cancelSession, lockSession, markMovedByCoach, placeBooking, refreshOfferDeadlines, type Effects } from '../bookings/engine'
+import { cancelSession, lockSession, markMovedByCoach, placeBooking, recordMovedFrom, refreshOfferDeadlines, type Effects } from '../bookings/engine'
 import { getPlayer } from '../users/players'
 import { enqueue } from '../notifications/outbox'
 import { bookingPath } from '../bookings/links'
@@ -118,7 +118,7 @@ async function validate(db: Db, provider: ProviderSettings, o: OfferingFields): 
     throw fail.badRequest('Choose a rating system for the level range.')
   }
   if (o.audience !== 'adults' && provider.safetyStatus !== 'verified') {
-    throw fail.forbidden('Sessions for juniors need a completed safety check (Settings → Coaching & hitting).')
+    throw fail.forbidden('Sessions for juniors need a completed safety check (Settings → Coaching & paid hitting).')
   }
   if (o.courtId && !(await getCourt(db, provider.id, o.courtId))) throw fail.notFound('Court')
   if (o.endDate && o.endDate < o.startDate) throw fail.badRequest('End date is before the start date.')
@@ -327,13 +327,19 @@ export async function createOffering<T = null>(db: Db, providerId: string, raw: 
 
 const SCHEDULE_KEYS = ['startDate', 'startTime', 'durationMinutes', 'slotsPerDay', 'repeatWeekdays', 'repeatEveryWeeks', 'endDate'] as const
 
-export async function updateOffering(db: Db, providerId: string, input: z.output<typeof offeringUpdateInput>, choice: OverlapChoice = {}): Promise<{ offering: Offering; keptWithBookings: number; notice: string | null; eventOverlaps: EventOverlap[]; effects: Effects; told: string[]; timeChanged: boolean }> {
-  const current = await requireOwnOffering(db, providerId, input.offeringId)
-  const provider = await requireProvider(db, providerId)
+export type OfferingUpdate = { offering: Offering; keptWithBookings: number; notice: string | null; eventOverlaps: EventOverlap[]; effects: Effects; told: string[]; timeChanged: boolean }
+
+export async function updateOffering(db: Db, providerId: string, input: z.output<typeof offeringUpdateInput>, choice: OverlapChoice = {}, opts: { allowMove?: boolean } = {}): Promise<OfferingUpdate> {
+  return tx((t) => applyOfferingUpdate(t, providerId, input, choice, opts))
+}
+
+export async function applyOfferingUpdate(t: Db, providerId: string, input: z.output<typeof offeringUpdateInput>, choice: OverlapChoice = {}, opts: { allowMove?: boolean } = {}): Promise<OfferingUpdate> {
+  const current = await requireOwnOffering(t, providerId, input.offeringId)
+  const provider = await requireProvider(t, providerId)
   const { offeringId, ...changes } = input
   const merged = { ...current, ...Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined)) } as Offering
-  const next = { ...merged, ...(await checkMethods(db, providerId, merged.priceCents, merged.methods, changes.cardTiming ?? merged.cardTiming)) }
-  await validate(db, provider, next)
+  const next = { ...merged, ...(await checkMethods(t, providerId, merged.priceCents, merged.methods, changes.cardTiming ?? merged.cardTiming)) }
+  await validate(t, provider, next)
   const scheduleChanged = SCHEDULE_KEYS.some((k) => JSON.stringify(next[k]) !== JSON.stringify(current[k]))
 
   const timeOnly = scheduleChanged && SCHEDULE_KEYS.every((k) => k === 'startTime' || k === 'durationMinutes' || JSON.stringify(next[k]) === JSON.stringify(current[k]))
@@ -343,134 +349,149 @@ export async function updateOffering(db: Db, providerId: string, input: z.output
   const effects: Effects = { refunds: [], charges: [] }
   const collect = (e: Effects) => { effects.refunds.push(...e.refunds); effects.charges.push(...e.charges) }
 
-  return tx(async (t) => {
-    await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [providerId])
-    const [{ since }] = await t.query<{ since: Date }>(`SELECT clock_timestamp() AS since`)
-    const skipDays = await cancelledDays(t, current)
-    await updateRow(t, 'offerings', offeringId, {
-      title: next.title, description: next.description, discipline: next.discipline, audience: next.audience,
-      capacity: next.capacity, price_cents: next.priceCents, pay_methods: next.methods, card_timing: next.cardTiming, accepts_credits: next.acceptsCredits,
-      level_system: next.levelSystem, level_min: next.levelMin, level_max: next.levelMax, level_tiers: next.levelTiers, visibility: next.visibility,
-      court_id: next.courtId, location_name: next.locationName, location_note: next.locationNote, start_date: next.startDate,
-      start_time: next.startTime, duration_minutes: next.durationMinutes, slots_per_day: next.slotsPerDay,
-      repeat_weekdays: next.repeatWeekdays, repeat_every_weeks: next.repeatEveryWeeks, end_date: next.endDate,
-    })
-    await t.query(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' FOR UPDATE`, [offeringId])
-    await t.query(
-      `UPDATE sessions SET capacity = $2, price_cents = $3, updated_at = now()
-       WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' AND NOT detached`,
-      [offeringId, next.capacity, next.priceCents])
-    let keptWithBookings = 0
-    const notices: string[] = []
-    const told = new Set<string>()
-    const tell = (ids: string[]) => { for (const id of ids) told.add(id) }
-    if (moveBooked) {
-      const future = await t.query<{ id: string; startsAt: Date }>(`SELECT id, starts_at AS "startsAt" FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' ORDER BY starts_at`, [offeringId])
-      const moved: string[] = []
-      for (const f of future) {
-        const startsAt = zonedToUtc(zonedParts(new Date(f.startsAt), current.timezone).date, next.startTime.slice(0, 5), current.timezone)
-        if (startsAt.getTime() <= Date.now()) {
-          notices.push(`Today’s lesson stays at ${formatTime(f.startsAt, current.timezone)} because ${formatTime(startsAt, current.timezone)} has already passed.`)
-          continue
-        }
-        if (startsAt.getTime() !== new Date(f.startsAt).getTime() && await maybeOne(t, `SELECT 1 FROM sessions WHERE offering_id = $1 AND starts_at = $2 AND id <> $3 AND status <> 'cancelled'`, [offeringId, startsAt, f.id])) {
-          notices.push(`${formatDateTime(f.startsAt, current.timezone, { weekday: undefined, hour: undefined, minute: undefined })} stays at ${formatTime(f.startsAt, current.timezone)} because ${formatTime(startsAt, current.timezone)} is already taken that day.`)
-          continue
-        }
-        await t.query(`UPDATE sessions SET starts_at = $2, ends_at = $3, detached = false, updated_at = now() WHERE id = $1`, [f.id, startsAt, new Date(startsAt.getTime() + next.durationMinutes * 60_000)])
-        moved.push(f.id)
+  if (scheduleChanged && !endOnly && !opts.allowMove && await maybeOne(t,
+    `SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > now() AND b.status IN ${OPEN_SQL}`, [offeringId])) {
+    throw fail.conflict(MOVE_COPY.needPreview, { reason: 'move_needed', preview: 'offering', id: offeringId })
+  }
+  await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [providerId])
+  const [{ since }] = await t.query<{ since: Date }>(`SELECT clock_timestamp() AS since`)
+  const skipDays = await cancelledDays(t, current)
+  await updateRow(t, 'offerings', offeringId, {
+    title: next.title, description: next.description, discipline: next.discipline, audience: next.audience,
+    capacity: next.capacity, price_cents: next.priceCents, pay_methods: next.methods, card_timing: next.cardTiming, accepts_credits: next.acceptsCredits,
+    level_system: next.levelSystem, level_min: next.levelMin, level_max: next.levelMax, level_tiers: next.levelTiers, visibility: next.visibility,
+    court_id: next.courtId, location_name: next.locationName, location_note: next.locationNote, start_date: next.startDate,
+    start_time: next.startTime, duration_minutes: next.durationMinutes, slots_per_day: next.slotsPerDay,
+    repeat_weekdays: next.repeatWeekdays, repeat_every_weeks: next.repeatEveryWeeks, end_date: next.endDate,
+  })
+  await t.query(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' FOR UPDATE`, [offeringId])
+  await t.query(
+    `UPDATE sessions SET capacity = $2, price_cents = $3, updated_at = now()
+     WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' AND NOT detached`,
+    [offeringId, next.capacity, next.priceCents])
+  let keptWithBookings = 0
+  const notices: string[] = []
+  const told = new Set<string>()
+  const tell = (ids: string[]) => { for (const id of ids) told.add(id) }
+  if (moveBooked) {
+    const future = await t.query<{ id: string; startsAt: Date }>(`SELECT id, starts_at AS "startsAt" FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' ORDER BY starts_at`, [offeringId])
+    const moved: string[] = []
+    const movedFrom = new Map<string, Date>()
+    for (const f of future) {
+      const startsAt = zonedToUtc(zonedParts(new Date(f.startsAt), current.timezone).date, next.startTime.slice(0, 5), current.timezone)
+      if (startsAt.getTime() <= Date.now()) {
+        notices.push(`Today’s lesson stays at ${formatTime(f.startsAt, current.timezone)} because ${formatTime(startsAt, current.timezone)} has already passed.`)
+        continue
       }
-      await checkOverlaps(t, providerId, moved, choice)
-      await markMovedByCoach(t, moved)
-      for (const id of moved) await refreshOfferDeadlines(t, await lockSession(t, id))
-      const ids = moved
-      const from = await seriesFrom(t, ids, current.timezone)
+      if (startsAt.getTime() !== new Date(f.startsAt).getTime() && await maybeOne(t, `SELECT 1 FROM sessions WHERE offering_id = $1 AND starts_at = $2 AND id <> $3 AND status <> 'cancelled'`, [offeringId, startsAt, f.id])) {
+        notices.push(`${formatDateTime(f.startsAt, current.timezone, { weekday: undefined, hour: undefined, minute: undefined })} stays at ${formatTime(f.startsAt, current.timezone)} because ${formatTime(startsAt, current.timezone)} is already taken that day.`)
+        continue
+      }
+      await t.query(`UPDATE sessions SET starts_at = $2, ends_at = $3, detached = false, updated_at = now() WHERE id = $1`, [f.id, startsAt, new Date(startsAt.getTime() + next.durationMinutes * 60_000)])
+      moved.push(f.id)
+      movedFrom.set(f.id, f.startsAt)
+    }
+    await checkOverlaps(t, providerId, moved, choice)
+    await recordMovedFrom(t, movedFrom)
+    await markMovedByCoach(t, moved)
+    for (const id of moved) await refreshOfferDeadlines(t, await lockSession(t, id))
+    const ids = moved
+    const from = await seriesFrom(t, ids, current.timezone)
+    const days = next.repeatWeekdays?.length ? `${daysText(next.repeatWeekdays, false)} ` : ''
+    tell(await notifySeries(t, ids, 'session.moved', (who) => `${whose(who)} ${days}${lessonsNoun(next.kind)} now start at ${clockText(next.startTime)}${from ? `, from ${from}` : ''}.${who.pending ? ' Still waiting for you to confirm.' : ''}`,
+      `Same days, new time. ${SERIES_MOVE_COPY.cantMake}`, `${offeringId}:${next.startTime}:${from}`))
+  } else if (endOnly && next.slotsPerDay === 1) {
+    const students = current.visibility === 'invite' ? await studentsOf(t, offeringId) : []
+    const cutoff = next.endDate ? zonedToUtc(addDays(next.endDate, 1), '00:00', current.timezone) : null
+    if (cutoff) {
+      const after = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at >= $2 AND starts_at > now() ORDER BY starts_at`, [offeringId, cutoff])).map((r) => r.id)
+      const families = await familiesOf(t, after)
+      tell(families.map((f) => f.userId))
+      for (const id of after) collect((await cancelSession(t, providerId, id, null, { quiet: true, bySeries: true })).effects)
+      const [last] = await t.query<{ startsAt: Date | null }>(`SELECT max(starts_at) AS "startsAt" FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > now()`, [offeringId])
+      const endText = last?.startsAt ? formatDateTime(last.startsAt, current.timezone, { hour: undefined, minute: undefined }) : formatDateTime(zonedToUtc(next.endDate!, '12:00', current.timezone), current.timezone, { hour: undefined, minute: undefined })
       const days = next.repeatWeekdays?.length ? `${daysText(next.repeatWeekdays, false)} ` : ''
-      tell(await notifySeries(t, ids, 'session.moved', (who) => `${whose(who)} ${days}${lessonsNoun(next.kind)} now start at ${clockText(next.startTime)}${from ? `, from ${from}` : ''}.${who.pending ? ' Still waiting for you to confirm.' : ''}`,
-        `Same days, new time. ${SERIES_MOVE_COPY.cantMake}`, `${offeringId}:${next.startTime}:${from}`))
-    } else if (endOnly && next.slotsPerDay === 1) {
-      const students = current.visibility === 'invite' ? await studentsOf(t, offeringId) : []
-      const cutoff = next.endDate ? zonedToUtc(addDays(next.endDate, 1), '00:00', current.timezone) : null
-      if (cutoff) {
-        const after = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at >= $2 AND starts_at > now() ORDER BY starts_at`, [offeringId, cutoff])).map((r) => r.id)
-        const families = await familiesOf(t, after)
-        tell(families.map((f) => f.userId))
-        for (const id of after) collect((await cancelSession(t, providerId, id, null, { quiet: true, bySeries: true })).effects)
-        const [last] = await t.query<{ startsAt: Date | null }>(`SELECT max(starts_at) AS "startsAt" FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > now()`, [offeringId])
-        const endText = last?.startsAt ? formatDateTime(last.startsAt, current.timezone, { hour: undefined, minute: undefined }) : formatDateTime(zonedToUtc(next.endDate!, '12:00', current.timezone), current.timezone, { hour: undefined, minute: undefined })
-        const days = next.repeatWeekdays?.length ? `${daysText(next.repeatWeekdays, false)} ` : ''
-        await notifyFamilies(t, families, 'session.cancelled',
-          (f) => `${whose(f)} ${days}${lessonsNoun(next.kind)} now end on ${endText}. ${f.bookingIds.length === 1 ? 'The lesson after that is cancelled.' : `The ${f.bookingIds.length} lessons after that are cancelled.`}`,
-          (f) => moneyBackLine(t, f), `${offeringId}:end:${next.endDate}`)
-      }
-      const before = new Set((await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1`, [offeringId])).map((r) => r.id))
-      const today = todayIn(current.timezone)
-      await generateSessions(t, (await getOffering(t, offeringId))!, today, addDays(today, GENERATION_HORIZON_DAYS), skipDays)
-      const generated = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > now() ORDER BY starts_at`, [offeringId])).map((r) => r.id).filter((id) => !before.has(id))
-      const holidaySkipped = next.repeatWeekdays?.length ? await checkHolidays(t, generated, choice) : []
-      const skippedAdded = await checkOverlaps(t, providerId, generated.filter((id) => !holidaySkipped.includes(id)), { ...choice, events: true })
-      const added = generated.filter((id) => !skippedAdded.includes(id) && !holidaySkipped.includes(id))
-      if (added.length) {
-        for (const { playerId } of students) {
-          const player = (await getPlayer(t, playerId))!
-          for (const id of added) await placeBooking(t, { session: await lockSession(t, id), player, bookedByUserId: player.userId ?? player.guardianUserId!, useCredit: true, byProvider: true, quiet: true })
-        }
-        const first = await lockSession(t, added[0])
-        tell(await notifySeries(t, added, 'booking.invited', (who) => `${whose(who)} ${lessonsNoun(next.kind)} with ${first.providerName} now continue${next.endDate ? ` through ${formatDateTime(zonedToUtc(next.endDate, '12:00', current.timezone), current.timezone, { hour: undefined, minute: undefined })}` : ''}.`,
-          `${BOOKING_COPY.confirmAll.replace('{n}', String(added.length))}.`, `${offeringId}:end:${next.endDate}`))
-      }
-    } else if (scheduleChanged && current.visibility === 'invite') {
-      const students = await t.query<{ playerId: string }>(
-        `SELECT DISTINCT b.player_id AS "playerId" FROM bookings b JOIN sessions s ON s.id = b.session_id
-         WHERE b.offering_id = $1 AND b.player_id IS NOT NULL AND b.status IN ${OPEN_SQL} AND s.starts_at > now() AND s.status = 'scheduled'`, [offeringId])
-      const old = await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' ORDER BY starts_at`, [offeringId])
-      const oldFamilies = new Map((await familiesOf(t, old.map((o) => o.id))).map((f) => [f.userId, f]))
-      for (const o of old) collect((await cancelSession(t, providerId, o.id, null, { quiet: true, bySeries: true })).effects)
-      const today = todayIn(current.timezone)
-      await generateSessions(t, (await getOffering(t, offeringId))!, today, addDays(today, GENERATION_HORIZON_DAYS), skipDays)
-      const fresh = await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' ORDER BY starts_at`, [offeringId])
-      const generatedIds = fresh.map((r) => r.id)
-      if (!generatedIds.length) throw fail.badRequest('That schedule has no upcoming dates. Check the start date, days, and end date.', { reason: 'no_upcoming_dates' })
-      const skippedFresh = await checkOverlaps(t, providerId, generatedIds, { ...choice, events: true })
-      const freshIds = generatedIds.filter((id) => !skippedFresh.includes(id))
+      await notifyFamilies(t, families, 'session.cancelled',
+        (f) => `${whose(f)} ${days}${lessonsNoun(next.kind)} now end on ${endText}. ${f.bookingIds.length === 1 ? 'The lesson after that is cancelled.' : `The ${f.bookingIds.length} lessons after that are cancelled.`}`,
+        (f) => moneyBackLine(t, f), `${offeringId}:end:${next.endDate}`)
+    }
+    const before = new Set((await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1`, [offeringId])).map((r) => r.id))
+    const today = todayIn(current.timezone)
+    await generateSessions(t, (await getOffering(t, offeringId))!, today, addDays(today, GENERATION_HORIZON_DAYS), skipDays)
+    const generated = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > now() ORDER BY starts_at`, [offeringId])).map((r) => r.id).filter((id) => !before.has(id))
+    const holidaySkipped = next.repeatWeekdays?.length ? await checkHolidays(t, generated, choice) : []
+    const skippedAdded = await checkOverlaps(t, providerId, generated.filter((id) => !holidaySkipped.includes(id)), { ...choice, events: true })
+    const added = generated.filter((id) => !skippedAdded.includes(id) && !holidaySkipped.includes(id))
+    if (added.length) {
       for (const { playerId } of students) {
         const player = (await getPlayer(t, playerId))!
-        for (const id of freshIds) await placeBooking(t, { session: await lockSession(t, id), player, bookedByUserId: player.userId ?? player.guardianUserId!, useCredit: true, byProvider: true, quiet: true })
+        for (const id of added) await placeBooking(t, { session: await lockSession(t, id), player, bookedByUserId: player.userId ?? player.guardianUserId!, useCredit: true, byProvider: true, quiet: true })
       }
-      if (freshIds.length) {
-        const first = await lockSession(t, freshIds[0])
-        const from = await seriesFrom(t, freshIds, current.timezone)
-        const days = next.repeatWeekdays?.length ? `on ${daysText(next.repeatWeekdays, true)} ` : ''
-        tell(await notifySeries(t, freshIds, 'session.moved', (who) => `${whose(who)} ${lessonsNoun(next.kind)} with ${first.providerName} are now ${days}at ${clockText(next.startTime)}${from ? `, from ${from}` : ''}. ${BOOKING_COPY.confirmAll.replace('{n}', String(who.count))}.`,
-          'The old times are cancelled.', `${offeringId}:${JSON.stringify(next.repeatWeekdays)}:${next.startTime}:${from}`,
-          async (userId) => (oldFamilies.has(userId) ? moneyBackLine(t, oldFamilies.get(userId)!) : '')))
-      }
-    } else if (scheduleChanged && current.slotsPerDay === 1 && next.slotsPerDay === 1) {
-      const moved = await movePublicSeries(t, providerId, current, next, skipDays, choice)
-      collect(moved.effects)
-      tell(moved.told)
-    } else if (scheduleChanged) {
-      const kept = await t.query<{ id: string }>(
-        `UPDATE sessions SET detached = true WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled'
-           AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = sessions.id AND b.status IN ${OPEN_SQL})
-         RETURNING id`, [offeringId])
-      keptWithBookings = kept.length
-      await t.query(
-        `DELETE FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' AND NOT detached
-           AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = sessions.id)`, [offeringId])
-      const today = todayIn(current.timezone)
-      await generateSessions(t, (await getOffering(t, offeringId))!, today, addDays(today, GENERATION_HORIZON_DAYS), skipDays)
-      const fresh = await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' AND NOT detached ORDER BY starts_at`, [offeringId])
-      const freshIds = fresh.map((r) => r.id)
-      await checkOverlaps(t, providerId, freshIds, { ...choice, ignoreKeptOf: offeringId, events: true })
+      const first = await lockSession(t, added[0])
+      tell(await notifySeries(t, added, 'booking.invited', (who) => `${whose(who)} ${lessonsNoun(next.kind)} with ${first.providerName} now continue${next.endDate ? ` through ${formatDateTime(zonedToUtc(next.endDate, '12:00', current.timezone), current.timezone, { hour: undefined, minute: undefined })}` : ''}.`,
+        `${BOOKING_COPY.confirmAll.replace('{n}', String(added.length))}.`, `${offeringId}:end:${next.endDate}`))
     }
-    if (PLACE_KEYS.some((k) => JSON.stringify(next[k]) !== JSON.stringify(current[k]))) tell(await tellPlace(t, offeringId, next, next.courtId !== current.courtId || (next.locationName ?? null) !== (current.locationName ?? null)))
-    const goneMethods = current.methods.filter((m) => m !== 'card' && !next.methods.includes(m))
-    if (goneMethods.length) tell(await tellMethodsGone(t, offeringId, goneMethods, next))
-    await mergeSaveNotices(t, offeringId, since)
-    return { offering: (await getOffering(t, offeringId))!, keptWithBookings, notice: notices.length ? notices.join(' ') : null, eventOverlaps: await eventOverlaps(t, providerId, offeringId), effects,
-      told: await namesOf(t, told), timeChanged: scheduleChanged && !endOnly }
-  })
+  } else if (scheduleChanged && current.visibility === 'invite' && (current.slotsPerDay !== 1 || next.slotsPerDay !== 1)) {
+    const students = await t.query<{ playerId: string }>(
+      `SELECT DISTINCT b.player_id AS "playerId" FROM bookings b JOIN sessions s ON s.id = b.session_id
+       WHERE b.offering_id = $1 AND b.player_id IS NOT NULL AND b.status IN ${OPEN_SQL} AND s.starts_at > now() AND s.status = 'scheduled'`, [offeringId])
+    const old = await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' ORDER BY starts_at`, [offeringId])
+    const oldFamilies = new Map((await familiesOf(t, old.map((o) => o.id))).map((f) => [f.userId, f]))
+    for (const o of old) collect((await cancelSession(t, providerId, o.id, null, { quiet: true, bySeries: true })).effects)
+    const today = todayIn(current.timezone)
+    await generateSessions(t, (await getOffering(t, offeringId))!, today, addDays(today, GENERATION_HORIZON_DAYS), skipDays)
+    const fresh = await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' ORDER BY starts_at`, [offeringId])
+    const generatedIds = fresh.map((r) => r.id)
+    if (!generatedIds.length) throw fail.badRequest('That schedule has no upcoming dates. Check the start date, days, and end date.', { reason: 'no_upcoming_dates' })
+    const skippedFresh = await checkOverlaps(t, providerId, generatedIds, { ...choice, events: true })
+    const freshIds = generatedIds.filter((id) => !skippedFresh.includes(id))
+    for (const { playerId } of students) {
+      const player = (await getPlayer(t, playerId))!
+      for (const id of freshIds) await placeBooking(t, { session: await lockSession(t, id), player, bookedByUserId: player.userId ?? player.guardianUserId!, useCredit: true, byProvider: true, quiet: true })
+    }
+    if (freshIds.length) {
+      const first = await lockSession(t, freshIds[0])
+      const from = await seriesFrom(t, freshIds, current.timezone)
+      const days = next.repeatWeekdays?.length ? `on ${daysText(next.repeatWeekdays, true)} ` : ''
+      tell(await notifySeries(t, freshIds, 'session.moved', (who) => `${whose(who)} ${lessonsNoun(next.kind)} with ${first.providerName} are now ${days}at ${clockText(next.startTime)}${from ? `, from ${from}` : ''}. ${BOOKING_COPY.confirmAll.replace('{n}', String(who.count))}.`,
+        'The old times are cancelled.', `${offeringId}:${JSON.stringify(next.repeatWeekdays)}:${next.startTime}:${from}`,
+        async (userId) => (oldFamilies.has(userId) ? moneyBackLine(t, oldFamilies.get(userId)!) : '')))
+    }
+  } else if (scheduleChanged && current.slotsPerDay === 1 && next.slotsPerDay === 1) {
+    const students = current.visibility === 'invite' ? await studentsOf(t, offeringId) : []
+    const moved = await movePublicSeries(t, providerId, current, next, skipDays, choice)
+    collect(moved.effects)
+    tell(moved.told)
+    if (students.length && moved.fresh.length) {
+      for (const { playerId } of students) {
+        const player = (await getPlayer(t, playerId))!
+        for (const id of moved.fresh) await placeBooking(t, { session: await lockSession(t, id), player, bookedByUserId: player.userId ?? player.guardianUserId!, useCredit: true, byProvider: true, quiet: true })
+      }
+      const first = await lockSession(t, moved.fresh[0])
+      tell(await notifySeries(t, moved.fresh, 'booking.invited', (who) => `${whose(who)} ${lessonsNoun(next.kind)} with ${first.providerName} have new dates.`,
+        `${BOOKING_COPY.confirmAll.replace('{n}', String(moved.fresh.length))}.`, `${offeringId}:added:${JSON.stringify(next.repeatWeekdays)}:${next.startTime}`))
+    }
+  } else if (scheduleChanged) {
+    const kept = await t.query<{ id: string }>(
+      `UPDATE sessions SET detached = true WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled'
+         AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = sessions.id AND b.status IN ${OPEN_SQL})
+       RETURNING id`, [offeringId])
+    keptWithBookings = kept.length
+    await t.query(
+      `DELETE FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' AND NOT detached
+         AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = sessions.id)`, [offeringId])
+    const today = todayIn(current.timezone)
+    await generateSessions(t, (await getOffering(t, offeringId))!, today, addDays(today, GENERATION_HORIZON_DAYS), skipDays)
+    const fresh = await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' AND NOT detached ORDER BY starts_at`, [offeringId])
+    const freshIds = fresh.map((r) => r.id)
+    await checkOverlaps(t, providerId, freshIds, { ...choice, ignoreKeptOf: offeringId, events: true })
+  }
+  if (PLACE_KEYS.some((k) => JSON.stringify(next[k]) !== JSON.stringify(current[k]))) tell(await tellPlace(t, offeringId, next, next.courtId !== current.courtId || (next.locationName ?? null) !== (current.locationName ?? null)))
+  const goneMethods = current.methods.filter((m) => m !== 'card' && !next.methods.includes(m))
+  if (goneMethods.length) tell(await tellMethodsGone(t, offeringId, goneMethods, next))
+  await mergeSaveNotices(t, offeringId, since)
+  return { offering: (await getOffering(t, offeringId))!, keptWithBookings, notice: notices.length ? notices.join(' ') : null, eventOverlaps: await eventOverlaps(t, providerId, offeringId), effects,
+    told: await namesOf(t, told), timeChanged: scheduleChanged && !endOnly }
 }
 
 export async function extendAllSessions(db: Db): Promise<number> {
@@ -511,21 +532,22 @@ async function tellPlace(t: Db, offeringId: string, next: Offering, newPlace: bo
 
 const weekOf = (date: string) => addDays(date, -((new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7))
 
-async function movePublicSeries(t: Db, providerId: string, current: Offering, next: Offering, skipDays: Set<string>, choice: OverlapChoice): Promise<{ effects: Effects; told: string[] }> {
+async function movePublicSeries(t: Db, providerId: string, current: Offering, next: Offering, skipDays: Set<string>, choice: OverlapChoice): Promise<{ effects: Effects; told: string[]; fresh: string[] }> {
   const tz = current.timezone
   const effects: Effects = { refunds: [], charges: [] }
   const booked = await t.query<{ id: string; startsAt: Date; endsAt: Date }>(
     `SELECT s.id, s.starts_at AS "startsAt", s.ends_at AS "endsAt" FROM sessions s WHERE s.offering_id = $1 AND s.starts_at > now() AND s.status = 'scheduled'
        AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN ${OPEN_SQL}) ORDER BY s.starts_at`, [current.id])
+  const today = todayIn(tz)
+  const occurrences = expand(toSpec(next), today, addDays(today, GENERATION_HORIZON_DAYS))
+    .filter((o) => o.startsAt.getTime() > Date.now() && !skipDays.has(zonedParts(o.startsAt, tz).date))
+  if (!occurrences.length) throw fail.badRequest('That schedule has no upcoming dates. Check the start date, days, and end date.', { reason: 'no_upcoming_dates' })
   const families = await familiesOf(t, booked.map((b) => b.id))
   const sessionOf = new Map((await t.query<{ bookingId: string; sessionId: string }>(
     `SELECT id AS "bookingId", session_id AS "sessionId" FROM bookings WHERE session_id = ANY($1)`, [booked.map((b) => b.id)])).map((r) => [r.bookingId, r.sessionId]))
   await t.query(
     `DELETE FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled'
        AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = sessions.id)`, [current.id])
-  const today = todayIn(tz)
-  const occurrences = expand(toSpec(next), today, addDays(today, GENERATION_HORIZON_DAYS))
-    .filter((o) => o.startsAt.getTime() > Date.now() && !skipDays.has(zonedParts(o.startsAt, tz).date))
   const oldDays = [...(current.repeatWeekdays ?? [])].sort()
   const used = new Set<number>()
   const moved = new Map<string, Date>()
@@ -554,12 +576,13 @@ async function movePublicSeries(t: Db, providerId: string, current: Offering, ne
     effects.charges.push(...res.effects.charges)
   }
   if (moved.size) await checkOverlaps(t, providerId, [...moved.keys()], choice)
+  await recordMovedFrom(t, new Map(booked.filter((b) => moved.has(b.id) && new Date(b.startsAt).getTime() !== moved.get(b.id)!.getTime()).map((b) => [b.id, b.startsAt])))
   await markMovedByCoach(t, [...moved.keys()])
   for (const id of moved.keys()) await refreshOfferDeadlines(t, await lockSession(t, id))
   await generateSessions(t, (await getOffering(t, current.id))!, today, addDays(today, GENERATION_HORIZON_DAYS), skipDays)
   const fresh = (await t.query<{ id: string }>(
     `SELECT id FROM sessions s WHERE s.offering_id = $1 AND s.starts_at > now() AND s.status = 'scheduled' AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id) ORDER BY starts_at`, [current.id])).map((r) => r.id)
-  await checkOverlaps(t, providerId, fresh, { ...choice, events: true })
+  const skippedFresh = await checkOverlaps(t, providerId, fresh, { ...choice, events: true })
   const fmt = (at: Date) => formatDateTime(at, tz, { hour: undefined, minute: undefined })
   const told: string[] = []
   for (const f of families) {
@@ -582,7 +605,7 @@ async function movePublicSeries(t: Db, providerId: string, current: Offering, ne
       () => `${whose(f)} ${lessonsNoun(next.kind)} with ${f.providerName} ${head}`, async () => body, `${current.id}:move:${JSON.stringify(next.repeatWeekdays)}:${next.startTime}:${next.startDate}`)
     told.push(f.userId)
   }
-  return { effects, told }
+  return { effects, told, fresh: fresh.filter((id) => !skippedFresh.includes(id)) }
 }
 
 async function tellMethodsGone(t: Db, offeringId: string, gone: PayMethod[], next: Offering): Promise<string[]> {

@@ -1,18 +1,62 @@
 {
   "data": {
-    "userId": "usr_3fd0646fe790415dac34e0b1d154cb36",
+    "userId": "usr_d683dcf2908f459086e34ac9d595a6ea",
     "email": "alex@demo.vamoverse.app",
     "phone": "+14155550101",
     "displayName": "Alex Rivera",
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_d08cbec3ea834ff9a42b840917199ca6",
-    "providerId": "pro_16112216b24d45e89a9605c10c7fbfde",
+    "playerId": "ply_8d7c3d8a2c6e4882a99a9671a05b6d06",
+    "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
     "phoneVerified": true,
     "next": "done",
     "needsRatingOrTier": false,
     "canSkipLevel": true,
-    "phoneText": "(415) 555-0101"
+    "phoneText": "(415) 555-0101",
+    "tabs": [
+      {
+        "key": "calendar",
+        "label": "Calendar",
+        "path": "/calendar",
+        "badge": 3
+      },
+      {
+        "key": "students",
+        "label": "Students",
+        "path": "/crew",
+        "badge": null
+      },
+      {
+        "key": "chat",
+        "label": "Chat",
+        "path": "/messages",
+        "badge": 1
+      },
+      {
+        "key": "find",
+        "label": "Find",
+        "path": "/find",
+        "badge": null
+      },
+      {
+        "key": "me",
+        "label": "Me",
+        "path": "/me",
+        "badge": null
+      }
+    ],
+    "add": [
+      {
+        "key": "lesson",
+        "label": "Lesson",
+        "path": "/offerings/new"
+      },
+      {
+        "key": "camp",
+        "label": "Camp",
+        "path": "/events/new"
+      }
+    ]
   }
 }

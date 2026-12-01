@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "registrationId": "reg_8bd0c7a1c5c84805bc5775479739d938",
-      "playerId": "ply_60f51ca923c9407d9f37e720b7b9c2d6",
+      "registrationId": "reg_7577ee79f62d45bfa1470a453550b546",
+      "playerId": "ply_c96539393d154c808ecada089e97373c",
       "playerName": "Leo Kim",
       "junior": true,
       "age": null,
@@ -10,7 +10,7 @@
       "tier": "green_ball",
       "noPhotos": false,
       "bookerName": "Dave Kim",
-      "optionId": "eop_ab5a48a97e2f491b8054fa3fd2c6207f",
+      "optionId": "eop_63231395f054404897dde95339473b96",
       "optionLabel": "Both days",
       "status": "cancelled",
       "statusLabel": "Cancelled",
@@ -46,7 +46,7 @@
       "waiver": null,
       "attendance": {},
       "waitlistedAt": null,
-      "createdAt": "2026-11-30T20:34:03.962Z",
+      "createdAt": "2026-12-01T01:13:07.271Z",
       "actions": {
         "markPaid": false,
         "waive": false,

@@ -60,7 +60,7 @@ export async function runCommand(name: string, input: unknown, context: RunConte
   return def.run({ ...context, db } as never, parsed.data)
 }
 
-export function runAs(actor: Actor | null, meta: { ip?: string | null; requestId?: string } = {}) {
+export function runAs(actor: Actor | null, meta: { ip?: string | null; requestId?: string; token?: string | null } = {}) {
   return <N extends CommandName>(name: N, input: CommandInput<N>): Promise<CommandOutput<N>> =>
-    runCommand(name, input, { actor, ip: meta.ip ?? null, requestId: meta.requestId ?? 'server' }) as Promise<CommandOutput<N>>
+    runCommand(name, input, { actor, ip: meta.ip ?? null, requestId: meta.requestId ?? 'server', token: meta.token ?? null }) as Promise<CommandOutput<N>>
 }

@@ -173,6 +173,41 @@ describe('a kid cancelled before the order is paid', () => {
   })
 })
 
+describe('backing out of card checkout', () => {
+  it('the booking says how long the spot is held; Let it go frees both kids and closes the card page', async () => {
+    const expire = vi.spyOn(DevProcessor.prototype, 'expireCheckout')
+    const coach = await cardCoach()
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['card'], cardTiming: 'at_booking', priceCents: 4000, startDate: daysFromToday(5) })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'card', requestId: 'req-letgo-1' })
+    const page = await as(dave)('bookings.get', { bookingId: booked.bookings[0].id })
+    expect(page.hold).toMatchObject({ payLabel: 'Pay', letGoLabel: 'Let go' })
+    expect(page.hold!.text).toMatch(/^You didn’t finish paying\. Your spot is held until \d{1,2}:\d{2} [AP]M\.$/)
+    expect((await as(coach)('bookings.get', { bookingId: booked.bookings[0].id })).hold).toBeNull()
+    const stranger = await makeUser('Sam')
+    await expect(as(stranger)('checkout.letGo', { bookingId: booked.bookings[0].id })).rejects.toMatchObject({ code: 'not_found' })
+    expect(await as(dave)('checkout.letGo', { bookingId: booked.bookings[0].id })).toEqual({ released: true, message: 'Done. The spot is free for someone else.' })
+    expect(await db.query(`SELECT status FROM bookings WHERE order_id = $1`, [booked.order!.id])).toEqual([{ status: 'expired' }, { status: 'expired' }])
+    expect(await db.query(`SELECT 1 FROM payments WHERE order_id = $1 AND status = 'pending'`, [booked.order!.id])).toEqual([])
+    expect(expire).toHaveBeenCalledTimes(1)
+    expect((await as(dave)('bookings.get', { bookingId: booked.bookings[0].id })).hold).toBeNull()
+    await expect(as(dave)('checkout.letGo', { bookingId: booked.bookings[1].id })).rejects.toMatchObject({ code: 'conflict', details: { reason: 'not_held' } })
+  })
+
+  it('works the same for a camp sign-up', async () => {
+    const coach = await cardCoach()
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { eventId, optionId } = await campFor(coach, ['card'])
+    const signed = await as(dave)('events.register', { eventId, photoConsent: true, method: 'card', requestId: 'req-letgo-camp', entries: [{ playerId: mia, optionId }, { playerId: leo, optionId }] })
+    const page = await as(dave)('events.registration', { registrationId: signed.registrations[1].id })
+    expect(page.hold!.text).toMatch(/^You didn’t finish paying\. Your spot is held until /)
+    await as(dave)('checkout.letGo', { registrationId: signed.registrations[1].id })
+    expect(await db.query(`SELECT status FROM event_registrations WHERE order_id = $1`, [signed.order!.id])).toEqual([{ status: 'expired' }, { status: 'expired' }])
+    expect(await db.query(`SELECT 1 FROM payments WHERE order_id = $1 AND status = 'pending'`, [signed.order!.id])).toEqual([])
+    await expect(as(dave)('checkout.letGo', { bookingId: 'x', registrationId: 'y' })).rejects.toMatchObject({ code: 'bad_request' })
+  })
+})
+
 async function campFor(coach: ProviderActor, methods: string[]) {
   const made = await as(coach)('events.create', {
     title: 'Winter Junior Camp', audience: 'juniors', methods, capacity: 10, ageMin: 8, ageMax: 14,
@@ -249,7 +284,7 @@ describe('two kids at one camp', () => {
     const tiny = (await as(dave)('family.addJunior', { displayName: 'Tia Kim', birthDate: `${y - 5}-01-01`, guardianConsent: true, level: { tier: 'red_ball' } }))!.id
     const { eventId, optionId } = await camp(coach, ['card'])
     await expect(as(dave)('events.register', { eventId, photoConsent: true, method: 'card', requestId: 'req-camp-2', entries: [{ playerId: mia, optionId }, { playerId: tiny, optionId }] }))
-      .rejects.toMatchObject({ message: expect.stringMatching(/^Tia: /) })
+      .rejects.toMatchObject({ message: expect.stringMatching(/^Tia is \d+\. This camp is for ages 8–14\.$/) })
     expect(await db.query(`SELECT 1 FROM event_registrations WHERE event_id = $1`, [eventId])).toEqual([])
   })
 

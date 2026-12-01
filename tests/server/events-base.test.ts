@@ -96,9 +96,9 @@ describe('publishing and the public page', () => {
     await as(dave)('family.addJunior', { displayName: 'Ora', birthDate: `${y - 11}-01-01`, guardianConsent: true, level: { tier: 'orange_ball' } })
     const page = await as(dave)('events.view', { eventId })
     const by = (name: string) => page.family.find((p) => p.displayName === name)!.options[0]
-    expect(by('Dave')).toMatchObject({ eligible: false, reason: 'audience_juniors' })
+    expect(page.family.find((p) => p.displayName === 'Dave')).toBeUndefined()
     expect(by('Kai')).toMatchObject({ eligible: true })
-    expect(by('Tiny')).toMatchObject({ eligible: false, reason: 'too_young' })
+    expect(by('Tiny')).toMatchObject({ eligible: false, reason: 'too_young', message: expect.stringMatching(/^Tiny is \d\. This camp is for ages /) })
     expect(by('Ora')).toMatchObject({ eligible: false, reason: 'tier_not_allowed' })
     expect(page.viewer.eligible).toBe(true)
   })

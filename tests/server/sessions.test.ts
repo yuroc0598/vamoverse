@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createHash } from 'crypto'
 import { db } from '@/server/db'
 import { createSession, pruneSessions, rotateSession, sessionForToken } from '@/server/auth/sessions'
@@ -7,8 +7,12 @@ import { DEV_PHONE_CODE, setPassword } from '@/server/modules/users/auth'
 import { resetDb } from '../helpers/db'
 import { makeUser } from '../helpers/factories'
 import { as } from '../helpers/run'
+import { runAs } from '@/server/commands/run'
+import * as channels from '@/server/modules/notifications/channels'
+import { logger } from '@/lib/logger'
 
 beforeEach(resetDb)
+afterEach(() => vi.restoreAllMocks())
 
 const anon = as(null)
 const alive = async (token: string) => Boolean(await sessionForToken(db, token))
@@ -43,7 +47,7 @@ describe('passwords', () => {
     const wrong = await timed(maya.phone!)
     const unknown = await timed('+14155550998')
     expect(unknown.error).toEqual(wrong.error)
-    expect(wrong.error.details).toEqual({ reason: 'wrong_password' })
+    expect(wrong.error.details).toEqual({ reason: 'wrong_password', attemptsLeft: 9 })
     expect(unknown.ms).toBeGreaterThan(wrong.ms * 0.3)
   })
 })
@@ -139,9 +143,32 @@ describe('signing out and revoking', () => {
     const maya = await withPassword()
     const here = await createSession(db, maya.userId, 'app')
     const there = await createSession(db, maya.userId, 'app')
-    await setPassword(db, maya, 'brandnew1', here.token)
+    await setPassword(db, maya, 'brandnew1', here.token, 'longenough')
     expect(await alive(here.token)).toBe(true)
     expect(await alive(there.token)).toBe(false)
+  })
+
+  it('changing a password you already have needs the current one; a wrong one counts like a wrong sign-in', async () => {
+    const maya = await withPassword()
+    const here = await createSession(db, maya.userId, 'app')
+    const run = runAs(maya, { token: here.token })
+    await expect(run('account.setPassword', { password: 'brandnew1' })).rejects.toMatchObject({ details: { reason: 'current_password_required', field: 'currentPassword' }, message: 'Enter your current password.' })
+    await expect(run('account.setPassword', { password: 'brandnew1', currentPassword: 'wrongwrong' })).rejects.toMatchObject({ details: { reason: 'wrong_password', field: 'currentPassword' } })
+    expect(await db.query(`SELECT count FROM rate_limits WHERE key = $1`, [`auth-password:wrong:${maya.phone}`])).toEqual([{ count: 1 }])
+    expect(await run('account.setPassword', { password: 'brandnew1', currentPassword: 'longenough' })).toEqual({ next: 'done' })
+    await expect(anon('auth.signIn', { phone: maya.phone!, password: 'brandnew1' })).resolves.toMatchObject({ next: 'done' })
+  })
+
+  it('right after a reset code, a new password needs no current one, once', async () => {
+    const maya = await withPassword()
+    await anon('auth.sendCode', { phone: maya.phone!, purpose: 'resetPassword' })
+    const reset = await anon('auth.verifyCode', { phone: maya.phone!, code: DEV_PHONE_CODE })
+    const run = runAs((await loadActor(db, maya.userId))!, { token: reset.session.token })
+    expect(await run('account.setPassword', { password: 'brandnew1' })).toEqual({ next: 'done' })
+    await expect(run('account.setPassword', { password: 'brandnew2' })).rejects.toMatchObject({ details: { reason: 'current_password_required' } })
+    const other = await createSession(db, maya.userId, 'app')
+    await db.query(`UPDATE auth_sessions SET password_reset_until = now() - interval '1 second' WHERE access_hash = encode(sha256(convert_to($1, 'UTF8')), 'hex')`, [other.token])
+    await expect(runAs(maya, { token: other.token })('account.setPassword', { password: 'brandnew3' })).rejects.toMatchObject({ details: { reason: 'current_password_required' } })
   })
 
   it('deleting the account signs out everywhere', async () => {
@@ -177,5 +204,108 @@ describe('code limits', () => {
       await db.query(`UPDATE auth_codes SET resend_at = now()`)
     }
     await expect(anon('auth.start', { phone: '+14155550124' })).rejects.toMatchObject({ details: { reason: 'rate_limited' } })
+  })
+})
+
+describe('security limits', () => {
+  const from = (ip: string) => runAs(null, { ip, requestId: 'test' })
+  const fresh = () => db.query(`UPDATE auth_codes SET resend_at = now()`)
+
+  it('ten wrong codes in a day lock the number for a day, even with new codes', async () => {
+    await anon('auth.start', { phone: '+14155550131' })
+    for (let i = 0; i < 4; i++) await expect(anon('auth.verifyCode', { phone: '+14155550131', code: '111111' })).rejects.toMatchObject({ details: { reason: 'code_wrong' } })
+    await expect(anon('auth.verifyCode', { phone: '+14155550131', code: '111111' })).rejects.toMatchObject({ details: { reason: 'too_many_attempts' } })
+    await fresh()
+    await anon('auth.start', { phone: '+14155550131' })
+    for (let i = 0; i < 4; i++) await expect(anon('auth.verifyCode', { phone: '+14155550131', code: '111111' })).rejects.toMatchObject({ details: { reason: 'code_wrong' } })
+    await expect(anon('auth.verifyCode', { phone: '+14155550131', code: '111111' })).rejects.toMatchObject({ status: 429, details: { reason: 'code_locked' }, message: 'Too many wrong codes for this number. Try again tomorrow.' })
+    await fresh()
+    await expect(anon('auth.start', { phone: '+14155550131' })).rejects.toMatchObject({ details: { reason: 'code_locked' } })
+    await expect(anon('auth.verifyCode', { phone: '+14155550131', code: DEV_PHONE_CODE })).rejects.toMatchObject({ details: { reason: 'code_locked' } })
+    await db.query(`UPDATE rate_limits SET window_start = now() - interval '25 hours' WHERE key = 'auth-code:wrong:+14155550131'`)
+    await anon('auth.start', { phone: '+14155550131' })
+    expect((await anon('auth.verifyCode', { phone: '+14155550131', code: DEV_PHONE_CODE })).next).toBe('setPassword')
+  })
+
+  it('the right code clears the wrong-code count', async () => {
+    await anon('auth.start', { phone: '+14155550132' })
+    for (let i = 0; i < 3; i++) await anon('auth.verifyCode', { phone: '+14155550132', code: '111111' }).catch(() => undefined)
+    await anon('auth.verifyCode', { phone: '+14155550132', code: DEV_PHONE_CODE })
+    expect(await db.query(`SELECT 1 FROM rate_limits WHERE key = 'auth-code:wrong:+14155550132'`)).toEqual([])
+  })
+
+  it('at most ten codes per number per day', async () => {
+    await db.query(`INSERT INTO rate_limits (key, window_start, count) VALUES ('phone-code:day:+14155550133', now(), 10)`)
+    await expect(anon('auth.start', { phone: '+14155550133' })).rejects.toMatchObject({ details: { reason: 'rate_limited' } })
+  })
+
+  it('stops texting codes once the daily budget is used, with an alert at 80%', async () => {
+    vi.stubEnv('TWILIO_ACCOUNT_SID', 'AC123')
+    vi.stubEnv('TWILIO_AUTH_TOKEN', 'token')
+    vi.stubEnv('TWILIO_FROM', '+14155550000')
+    vi.stubEnv('SMS_DAILY_BUDGET', '5')
+    const sms = vi.spyOn(channels, 'sendSms').mockResolvedValue(true)
+    const alert = vi.spyOn(logger, 'error')
+    try {
+      for (let i = 0; i < 5; i++) await from(`10.7.0.${i}`)('auth.start', { phone: `+1415555014${i}` })
+      expect(alert).toHaveBeenCalledWith('auth.sms_budget_80', { used: 4, budget: 5 })
+      await expect(from('10.7.0.9')('auth.start', { phone: '+14155550149' })).rejects.toMatchObject({ status: 503, details: { reason: 'auth_unavailable' } })
+      expect(sms).toHaveBeenCalledTimes(5)
+      expect(alert).toHaveBeenCalledWith('auth.sms_budget_reached', { budget: 5 })
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('development codes don’t use the text budget', async () => {
+    vi.stubEnv('SMS_DAILY_BUDGET', '1')
+    try {
+      for (let i = 0; i < 3; i++) await from(`10.8.0.${i}`)('auth.start', { phone: `+1415555015${i}` })
+      expect(await db.query(`SELECT 1 FROM rate_limits WHERE key = 'sms-budget:day'`)).toEqual([])
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('counts a wrong password before checking it, so a burst can’t get past ten', async () => {
+    const maya = await withPassword()
+    const results = await Promise.allSettled(Array.from({ length: 25 }, (_, i) => from(`10.6.0.${i}`)('auth.signIn', { phone: maya.phone!, password: 'wrongwrong' })))
+    const reasons = results.map((r) => (r.status === 'rejected' ? (r.reason as { details: { reason: string } }).details.reason : 'signed_in'))
+    expect(reasons.filter((r) => r === 'wrong_password')).toHaveLength(10)
+    expect(reasons.filter((r) => r === 'rate_limited')).toHaveLength(15)
+    await expect(from('10.6.1.1')('auth.signIn', { phone: maya.phone!, password: 'longenough' })).rejects.toMatchObject({ details: { reason: 'rate_limited' } })
+  })
+
+  it('at most thirty wrong passwords per number per day', async () => {
+    const maya = await withPassword()
+    for (let round = 0; round < 3; round++) {
+      for (let i = 0; i < 10; i++) await expect(from(`10.5.${round}.${i}`)('auth.signIn', { phone: maya.phone!, password: 'wrongwrong' })).rejects.toMatchObject({ details: { reason: 'wrong_password' } })
+      await db.query(`UPDATE rate_limits SET window_start = now() - interval '2 hours' WHERE key = $1`, [`auth-password:wrong:${maya.phone}`])
+    }
+    await expect(from('10.5.9.1')('auth.signIn', { phone: maya.phone!, password: 'longenough' })).rejects.toMatchObject({ details: { reason: 'rate_limited' } })
+  })
+
+  it('refuses the most common passwords', async () => {
+    const maya = await makeUser('Maya')
+    for (const password of ['password123', 'Password1', '12345678', 'qwertyuiop', 'aaaaaaaaaa', 'tennis123']) {
+      await expect(setPassword(db, maya, password)).rejects.toMatchObject({ details: { reason: 'common_password', field: 'password' }, message: 'That password is too easy to guess. Pick another one.' })
+    }
+    await expect(setPassword(db, maya, 'short')).rejects.toMatchObject({ details: { reason: 'weak_password', field: 'password' } })
+    await expect(setPassword(db, maya, 'clay court sunsets')).resolves.toMatchObject({ next: expect.any(String) })
+  })
+
+  it('every session ends 90 days after sign-in, however much it is used', async () => {
+    const maya = await makeUser('Maya')
+    const web = await createSession(db, maya.userId, 'web')
+    const app = await createSession(db, maya.userId, 'app')
+    await db.query(`UPDATE auth_sessions SET created_at = now() - interval '89 days 23 hours', last_used_at = now() - interval '2 hours'`)
+    expect(await alive(web.token)).toBe(true)
+    const [slid] = await db.query<{ left: number }>(`SELECT extract(epoch FROM access_expires_at - now())::int AS left FROM auth_sessions WHERE kind = 'web'`)
+    expect(slid.left).toBeLessThanOrEqual(3600)
+    const rotated = (await rotateSession(app.refreshToken))!
+    expect(new Date(rotated.session.expiresAt).getTime() - Date.now()).toBeLessThanOrEqual(3600_000)
+    const [capped] = await db.query<{ ok: boolean }>(
+      `SELECT bool_and(access_expires_at <= created_at + interval '90 days' AND COALESCE(refresh_expires_at, access_expires_at) <= created_at + interval '90 days') AS ok FROM auth_sessions`)
+    expect(capped.ok).toBe(true)
   })
 })

@@ -1,18 +1,45 @@
 {
   "data": {
-    "userId": "usr_0bffe7375b1640a2bd1f2e0d8165f482",
+    "userId": "usr_0b5dad70983542ab848a09133bb61316",
     "email": "maya@demo.vamoverse.app",
     "phone": "+14155550103",
     "displayName": "Maya Chen",
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_e1cb2036d580482dab93351a16430932",
+    "playerId": "ply_5b6db5ab8b2d4b27a130bd45bb4bacbc",
     "providerId": null,
     "phoneVerified": true,
     "next": "done",
     "needsRatingOrTier": false,
     "canSkipLevel": false,
-    "phoneText": "(415) 555-0103"
+    "phoneText": "(415) 555-0103",
+    "tabs": [
+      {
+        "key": "calendar",
+        "label": "Calendar",
+        "path": "/calendar",
+        "badge": 1
+      },
+      {
+        "key": "find",
+        "label": "Find",
+        "path": "/find",
+        "badge": null
+      },
+      {
+        "key": "chat",
+        "label": "Chat",
+        "path": "/messages",
+        "badge": 1
+      },
+      {
+        "key": "me",
+        "label": "Me",
+        "path": "/me",
+        "badge": null
+      }
+    ],
+    "add": []
   }
 }

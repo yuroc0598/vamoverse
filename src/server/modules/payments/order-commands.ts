@@ -20,6 +20,10 @@ import { markRegistrationOrderSent, registrationNotReceived } from '../events/se
 import { listOptions } from '../events/views'
 import { getEventRow } from '../events/events'
 import { enqueue } from '../notifications/outbox'
+import { letGoHeldBooking } from '../bookings/engine'
+import { letGoHeldRegistration } from '../events/registrations'
+import { runEffects } from './settlement'
+import { HOLD_COPY } from '@/lib/format'
 import { getOrder, MAX_ORDER_PLAYERS, orderItems, orderSummary, playersText, type OrderRow } from './orders'
 
 async function requirePayer(db: Db, actor: Actor, orderId: string): Promise<OrderRow> {
@@ -175,6 +179,20 @@ export const orderCommands = {
         })
       })
       return orderPage(db, order)
+    },
+  }),
+
+  'checkout.letGo': command({
+    summary: 'You started paying by card but stopped: let the held spot go now instead of waiting for the hold to run out. Frees every spot held in the same checkout.',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: z.object({ bookingId: z.string().optional(), registrationId: z.string().optional() })
+      .refine((v) => Boolean(v.bookingId) !== Boolean(v.registrationId), 'Send bookingId or registrationId.'),
+    run: async ({ actor, db }, { bookingId, registrationId }) => {
+      const effects = await tx((t) => (bookingId ? letGoHeldBooking(t, actor.userId, bookingId) : letGoHeldRegistration(t, actor.userId, registrationId!)))
+      await runEffects(db, effects)
+      return { released: true, message: HOLD_COPY.letGoDone }
     },
   }),
 

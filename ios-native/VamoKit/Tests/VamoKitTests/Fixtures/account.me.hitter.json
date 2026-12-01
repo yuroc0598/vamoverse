@@ -1,18 +1,51 @@
 {
   "data": {
-    "userId": "usr_012f31d75b43454eb44d7be8fb0f795f",
+    "userId": "usr_449f0f8bd18c4d94951601bf6fba0515",
     "email": "sam@demo.vamoverse.app",
     "phone": "+14155550102",
     "displayName": "Sam Okafor",
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_2cd4952b879c4e0f95a5d532fb5a0510",
-    "providerId": "pro_47e71a68f65e4469b5d854d0e186c517",
+    "playerId": "ply_e82e0c487eb94f068a371e077cb87c54",
+    "providerId": "pro_118c114c42eb4854801d325a32e5dd0c",
     "phoneVerified": true,
     "next": "done",
     "needsRatingOrTier": false,
     "canSkipLevel": false,
-    "phoneText": "(415) 555-0102"
+    "phoneText": "(415) 555-0102",
+    "tabs": [
+      {
+        "key": "calendar",
+        "label": "Calendar",
+        "path": "/calendar",
+        "badge": null
+      },
+      {
+        "key": "find",
+        "label": "Find",
+        "path": "/find",
+        "badge": null
+      },
+      {
+        "key": "chat",
+        "label": "Chat",
+        "path": "/messages",
+        "badge": 1
+      },
+      {
+        "key": "me",
+        "label": "Me",
+        "path": "/me",
+        "badge": null
+      }
+    ],
+    "add": [
+      {
+        "key": "lesson",
+        "label": "Lesson",
+        "path": "/offerings/new?kind=hitting"
+      }
+    ]
   }
 }

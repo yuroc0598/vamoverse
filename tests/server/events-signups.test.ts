@@ -348,6 +348,16 @@ describe('money owed on pay-outside sign-ups (R3, D29)', () => {
 })
 
 describe('messaging (R6: in the app, no phone numbers)', () => {
+  it('keeps the camp chat after the camp is cancelled', async () => {
+    const c = await camp({ rule: 'free' })
+    const maya = await makeUser('Maya')
+    await signUp(maya, c)
+    const { threadId } = await as(c.coach)('messages.start', { eventId: c.eventId })
+    await as(c.coach)('events.cancel', { eventId: c.eventId, reason: 'Courts closed' })
+    await as(c.coach)('messages.send', { threadId, body: 'We’ll run it again in spring.' })
+    expect((await as(maya)('messages.read', { threadId })).messages.map((m) => m.body)).toEqual(['We’ll run it again in spring.'])
+  })
+
   it('runs an event thread for everyone signed up and a family thread shared by the hosts', async () => {
     const c = await camp({ rule: 'free' })
     const sam = await makeUser('Sam')

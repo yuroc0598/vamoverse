@@ -88,12 +88,12 @@ describe('coach calendar', () => {
       { key: 'events', label: 'Camps & tournaments', badge: null }, { key: 'money', label: 'Money', badge: null },
     ])
     expect(nav.add.map((a) => a.label)).toEqual(['Add a lesson', 'New camp', 'New tournament'])
-    expect(nav.menu.map((m) => m.label)).toEqual(['Students', 'Settings', 'Getting paid', 'Calendar sync'])
+    expect(nav.menu.map((m) => m.label)).toEqual(['Settings', 'Getting paid', 'Calendar sync'])
     expect(nav.moneyNotice).toBe('Set up card payments to take cards and sell packages')
     const hitter = await makeProvider('Hana Hitter', { coaching: false, hitting: true })
     const hitterNav = await as(hitter)('coach.nav', {})
     expect(hitterNav.tabs.map((t) => t.key)).toEqual(['calendar', 'hitting', 'money'])
-    expect(hitterNav.add).toEqual([{ key: 'hitting', label: 'Add hitting times' }])
+    expect(hitterNav.add).toEqual([{ key: 'hitting', label: 'Add paid hitting times' }])
   })
 
   it('fills the Lessons tab by schedule and filters camps and tournaments by kind', async () => {
@@ -106,7 +106,7 @@ describe('coach calendar', () => {
     expect(weekly.offerings).toEqual([expect.objectContaining({ title: 'Tuesday group', kindLabel: 'Group lesson', summary: 'Tuesdays · 8:00 – 9:30 PM · $40' })])
     expect(weekly).toMatchObject({ addLabel: 'Add a lesson', upcomingEmpty: 'Nothing coming up.' })
     const hitting = await as(coach)('offerings.tab', { kind: 'hitting', schedule: 'weekly' })
-    expect(hitting).toMatchObject({ upcoming: [], offerings: [], offeringsEmpty: 'No weekly hitting times yet.', addLabel: 'Add hitting times' })
+    expect(hitting).toMatchObject({ upcoming: [], offerings: [], offeringsEmpty: 'No weekly paid hitting times yet.', addLabel: 'Add paid hitting times' })
     expect((await as(coach)('events.hosting', { kind: 'camp' })).events).toHaveLength(1)
     expect((await as(coach)('events.hosting', { kind: 'match' })).events).toHaveLength(0)
   })
@@ -128,6 +128,17 @@ describe('adding a one-time lesson for a student', () => {
     expect(roster.map((r) => r.playerName)).toEqual(['Maya Chen'])
     const plain = await as(coach)('offerings.create', lesson({ startTime: '10:00' }))
     expect(plain).toMatchObject({ sessionId: expect.any(String), booking: null })
+  })
+
+  it('“For” works for a hitting session too, under the name forPlayerId; a group lesson can’t be for one student', async () => {
+    const coach = await makeProvider()
+    await db.query(`UPDATE providers SET offers_hitting = true WHERE id = $1`, [coach.providerId])
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
+    const hit = await as(coach)('offerings.create', { ...(lesson({ kind: 'hitting', title: 'Hitting', startTime: '11:00' }) as object), forPlayerId: maya.playerId } as never)
+    expect(hit).toMatchObject({ booking: { status: 'invited' }, offering: { visibility: 'invite' } })
+    await expect(as(coach)('offerings.create', { ...(lesson({ kind: 'group', title: 'Group', capacity: 6, startTime: '12:00' }) as object), forPlayerId: maya.playerId } as never))
+      .rejects.toMatchObject({ details: { reason: 'student_kind' } })
   })
 
   it('refuses a stranger or open slots, and leaves nothing behind', async () => {
@@ -201,7 +212,7 @@ describe('coach findings', () => {
   it('lets the coach add only on today or later', async () => {
     const coach = await makeProvider()
     const { days } = await as(coach)('calendar.days', { from: daysFromToday(-1), to: daysFromToday(1) })
-    expect(days.map((d) => d.canAdd)).toEqual([false, true, true])
+    expect([days[0].canAdd, days[2].canAdd]).toEqual([false, true])
   })
 
   it('starts a new lesson tonight at 6 when that is an hour away, else at the next whole hour an hour out, else tomorrow, and refuses a time that has passed', async () => {

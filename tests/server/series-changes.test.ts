@@ -24,7 +24,7 @@ describe('changing a public weekly series tells everyone signed up', () => {
     await as(maya)('bookings.create', { sessionId: sessionIds[0], method: 'cash' })
     await as(maya)('bookings.create', { sessionId: sessionIds[1], method: 'cash' })
     const newDay = (day + 2) % 7
-    await as(coach)('offerings.update', { offeringId: offering.id, repeatWeekdays: [newDay], startTime: '18:00' })
+    await as(coach)('offerings.move', { offeringId: offering.id, repeatWeekdays: [newDay], startTime: '18:00' })
     for (const id of sessionIds.slice(0, 2)) {
       const [row] = await localOf(id)
       expect(row.status).toBe('scheduled')
@@ -49,7 +49,7 @@ describe('changing a public weekly series tells everyone signed up', () => {
     const maya = await makeUser('Maya Chen')
     await as(maya)('bookings.create', { sessionId: first.id, method: 'cash' })
     await as(maya)('bookings.create', { sessionId: second.id, method: 'cash' })
-    await as(coach)('offerings.update', { offeringId: offering.id, repeatWeekdays: [a] })
+    await as(coach)('offerings.move', { offeringId: offering.id, repeatWeekdays: [a] })
     expect((await localOf(first.id))[0].status).toBe('scheduled')
     expect((await localOf(second.id))[0].status).toBe('cancelled')
     const told = await notices(maya.userId)
@@ -92,7 +92,7 @@ describe('changing a public weekly series tells everyone signed up', () => {
     const { offering, sessionIds } = await makeSeries(coach, { title: 'Clinic', capacity: 6, methods: ['cash'], priceCents: 3000, startDate: start, startTime: '17:00', repeatWeekdays: [weekdayOf(start)], endDate: daysFromToday(30) })
     const maya = await makeUser('Maya Chen')
     await as(maya)('bookings.create', { sessionId: sessionIds[0], method: 'cash' })
-    await as(coach)('offerings.update', { offeringId: offering.id, durationMinutes: 90 })
+    await as(coach)('offerings.move', { offeringId: offering.id, durationMinutes: 90 })
     const told = await notices(maya.userId)
     expect(told).toHaveLength(1)
     expect(told[0].body).toContain('Each lesson is now 90 minutes.')

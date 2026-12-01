@@ -16,10 +16,12 @@ export interface Thread {
 
 export interface Message { id: string; senderUserId: string; senderName: string; body: string; createdAt: Date; mine: boolean }
 
+const IN_GROUP = `(b.status IN ('confirmed','attended') OR (b.status = 'cancelled' AND s.status = 'cancelled'))`
+
 async function syncOfferingMembers(db: Db, conversationId: string): Promise<void> {
   const qualifying = `SELECT DISTINCT b.booked_by_user_id FROM conversations c
        JOIN bookings b ON b.offering_id = c.offering_id JOIN sessions s ON s.id = b.session_id
-       WHERE c.id = $1 AND b.status IN ('confirmed','attended') AND s.starts_at > now() - interval '30 days'`
+       WHERE c.id = $1 AND ${IN_GROUP} AND s.starts_at > now() - interval '30 days'`
   await db.query(
     `DELETE FROM conversation_members m USING conversations c JOIN providers pr ON pr.id = c.provider_id
      WHERE m.conversation_id = $1 AND c.id = m.conversation_id AND m.user_id <> pr.user_id AND m.user_id NOT IN (${qualifying})`, [conversationId])
@@ -29,7 +31,7 @@ async function syncOfferingMembers(db: Db, conversationId: string): Promise<void
      UNION
      SELECT DISTINCT c.id, b.booked_by_user_id FROM conversations c
        JOIN bookings b ON b.offering_id = c.offering_id JOIN sessions s ON s.id = b.session_id
-       WHERE c.id = $1 AND b.status IN ('confirmed','attended') AND s.starts_at > now() - interval '30 days'
+       WHERE c.id = $1 AND ${IN_GROUP} AND s.starts_at > now() - interval '30 days'
      ON CONFLICT DO NOTHING`, [conversationId])
 }
 
@@ -39,7 +41,8 @@ async function syncEventMembers(db: Db, conversationId: string): Promise<void> {
   if (!convo) return
   const qualifying = convo.kind === 'event'
     ? `SELECT user_id FROM event_hosts WHERE event_id = $2 AND status = 'accepted' AND user_id IS NOT NULL
-       UNION SELECT booked_by_user_id FROM event_registrations WHERE event_id = $2 AND status IN ('held','confirmed','waitlisted','offered')`
+       UNION SELECT r.booked_by_user_id FROM event_registrations r JOIN events e ON e.id = r.event_id
+         WHERE r.event_id = $2 AND (r.status IN ('held','confirmed','waitlisted','offered') OR (r.status = 'cancelled' AND e.status = 'cancelled'))`
     : `SELECT user_id FROM event_hosts WHERE event_id = $2 AND status = 'accepted' AND user_id IS NOT NULL UNION SELECT $3::text`
   const params = convo.kind === 'event' ? [conversationId, convo.eventId] : [conversationId, convo.eventId, convo.directUserId]
   await db.query(`DELETE FROM conversation_members WHERE conversation_id = $1 AND user_id NOT IN (${qualifying})`, params)

@@ -1,14 +1,15 @@
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import { PageHeader, Section } from '@/components/page'
 import { buttonVariants } from '@/components/ui/button'
 import { ShareButton } from '@/components/share-button'
-import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS, DRAW_STATUS_LABELS, EVENT_KIND_LABELS, EVENT_NOUNS, EVENT_OPTION_NOUNS, EVENT_STATUS_LABELS, ageRangeLabel, eventDateRange, shortDate } from '@/lib/events-format'
+import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS, EVENT_KIND_LABELS, EVENT_NOUNS, EVENT_OPTION_NOUNS, EVENT_STATUS_LABELS, ageRangeLabel, eventDateRange, shortDate } from '@/lib/events-format'
 import { EVENT_COPY, formatMoney, levelLimitLabel } from '@/lib/format'
 import { formatSessionRange } from '@/lib/time'
 import { orNotFound, requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { CancelControls, Signups } from './signups'
-import { DeleteEventButton, HostInviteActions, InviteHostForm, LeaveEventButton, PublishButton, RemoveHostButton, WaiverEditor } from '../event-actions'
+import { DeleteEventButton, PublishButton, WaiverEditor } from '../event-actions'
 
 export default async function ManageEventPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -20,14 +21,7 @@ export default async function ManageEventPage({ params }: { params: Promise<{ id
   const upcomingDays = d.days.filter((day) => day.status === 'scheduled' && new Date(day.startsAt) > now)
   const { event: e, permissions: can } = d
   const level = e.level ? levelLimitLabel(e.level.system, e.level.min, e.level.max, e.level.tiers) : null
-  if (d.myRole === 'invited') {
-    return (
-      <div className="mx-auto max-w-3xl space-y-6">
-        <PageHeader title={e.title} description={`${d.hosts[0]?.name} invited you to co-host.`} />
-        <HostInviteActions eventId={e.id} />
-      </div>
-    )
-  }
+  if (d.myRole === 'invited') notFound()
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader title={e.title}
@@ -38,7 +32,6 @@ export default async function ManageEventPage({ params }: { params: Promise<{ id
             {can.canEditEvent && <Link href={`/events/${e.id}/edit`} className={buttonVariants({ variant: 'outline' })}>Edit</Link>}
             {e.status === 'published' && <ShareButton title={e.title} url={d.shareUrl} />}
             {can.canDelete && <DeleteEventButton eventId={e.id} noun={EVENT_NOUNS[e.kind]} />}
-            {d.myRole === 'cohost' && <LeaveEventButton eventId={e.id} />}
           </div>
         } />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -61,8 +54,7 @@ export default async function ManageEventPage({ params }: { params: Promise<{ id
                   {o.label} · {DIVISION_FORMAT_LABELS[o.division.format]} · {DIVISION_GENDER_LABELS[o.division.gender]}
                   {[ageRangeLabel(o.division.ageMin, o.division.ageMax), o.division.level ? levelLimitLabel(o.division.level.system, o.division.level.min, o.division.level.max, o.division.level.tiers) : null].filter(Boolean).map((x) => ` · ${x}`)}
                   <span className="block text-xs text-muted-foreground">
-                    {o.division.entries} entered{o.division.unpaired ? ` · ${o.division.unpaired} without a partner` : ''} · {DRAW_STATUS_LABELS[o.division.drawStatus]}
-                    {o.division.drawLinkLabel && <Link className="ml-2 underline" href={`/e/${e.id}/draws/${o.id}`}>{o.division.drawLinkLabel}</Link>}
+                    {o.division.entries} entered{o.division.unpaired ? ` · ${o.division.unpaired} without a partner` : ''}
                   </span>
                 </span>
               ) : (
@@ -86,17 +78,6 @@ export default async function ManageEventPage({ params }: { params: Promise<{ id
             </li>
           ))}
         </ul>
-      </Section>
-      <Section title="Hosts" description={`Co-hosts help run sign-ups and the ${EVENT_NOUNS[e.kind]} days; money and changes stay with the organizer.`}>
-        <ul className="mb-4 divide-y text-sm">
-          {d.hosts.map((h) => (
-            <li key={h.hostId} className="flex items-center justify-between gap-3 py-2">
-              <span>{h.name} · {h.role === 'creator' ? 'Organizer' : h.status === 'invited' ? 'Invited' : 'Co-host'}</span>
-              {can.canManageHosts && h.role === 'cohost' && <RemoveHostButton eventId={e.id} hostId={h.hostId} />}
-            </li>
-          ))}
-        </ul>
-        {can.canManageHosts && <InviteHostForm eventId={e.id} />}
       </Section>
       {can.canCancel && (
         <Section title="Cancel">

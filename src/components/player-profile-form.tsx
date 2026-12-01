@@ -6,8 +6,9 @@ import { SelectField, TextField } from '@/components/ui/field'
 import { useCommand } from '@/lib/client/api'
 import { LevelFields, emptyLevel, levelPayload } from './level-fields'
 import type { Player } from '@/server/modules/users/players'
+import { withPlayers } from '@/lib/navigation'
 
-export function PlayerProfileForm({ player, showName = false }: { player: Player; showName?: boolean }) {
+export function PlayerProfileForm({ player, showName = false, next = null }: { player: Player; showName?: boolean; next?: string | null }) {
   const router = useRouter()
   const save = useCommand('players.update', { success: 'Profile saved' })
   const [form, setForm] = useState({
@@ -29,7 +30,9 @@ export function PlayerProfileForm({ player, showName = false }: { player: Player
         gender: (form.gender || null) as Player['gender'],
         ...levelPayload(level),
       })
-      if (result) router.refresh()
+      if (!result) return
+      if (next) router.push(withPlayers(next, [player.id]))
+      else router.refresh()
     }}>
       <div className="grid gap-4 sm:grid-cols-2">
         {showName && <TextField label="Name" required value={form.displayName} onChange={set('displayName')} />}

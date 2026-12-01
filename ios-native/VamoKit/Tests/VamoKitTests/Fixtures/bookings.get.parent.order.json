@@ -1,7 +1,7 @@
 {
   "data": {
     "order": {
-      "id": "ord_99f6b391ef0341cd80022fafbc7fadc6",
+      "id": "ord_e7044658a3174eb6bac2ede83244d0d2",
       "totalCents": 8000,
       "totalText": "$80",
       "playersText": "Leo and Mia",
@@ -18,12 +18,12 @@
       "method": "venmo",
       "amountCents": 8000,
       "amountText": "80.00",
-      "note": "Junior Squad Dec 10 – Leo",
+      "note": "Junior Squad Dec 11 – Leo",
       "payeeName": "Alex Rivera",
       "venmo": {
         "handle": "alex-rivera-tennis",
-        "appUrl": "venmo://paycharge?txn=pay&recipients=alex-rivera-tennis&amount=80.00&note=Junior%20Squad%20Dec%2010%20%E2%80%93%20Leo",
-        "webUrl": "https://venmo.com/alex-rivera-tennis?txn=pay&amount=80.00&note=Junior%20Squad%20Dec%2010%20%E2%80%93%20Leo",
+        "appUrl": "venmo://paycharge?txn=pay&recipients=alex-rivera-tennis&amount=80.00&note=Junior%20Squad%20Dec%2011%20%E2%80%93%20Leo",
+        "webUrl": "https://venmo.com/alex-rivera-tennis?txn=pay&amount=80.00&note=Junior%20Squad%20Dec%2011%20%E2%80%93%20Leo",
         "qr": "https://venmo.com/code?user_id=3141592653589793238&created=1732500000"
       },
       "zelle": null,
@@ -36,14 +36,16 @@
     "refundDirect": null,
     "refundSent": null,
     "paidCents": 0,
+    "hold": null,
+    "moveAsk": null,
     "booking": {
-      "id": "bkg_d2280b79b74b4ee286bf98f9e698ceda",
-      "sessionId": "ses_9e07bc08ce9d4b359dfd534709fd495a",
-      "offeringId": "off_5bf4b52f14df4df9ac05806a65c8bffb",
-      "providerId": "pro_16112216b24d45e89a9605c10c7fbfde",
-      "playerId": "ply_60f51ca923c9407d9f37e720b7b9c2d6",
+      "id": "bkg_55c5aca870f04fd09ea89e50b6ea3ec1",
+      "sessionId": "ses_d0df2de153fb47bb9409c8882a721424",
+      "offeringId": "off_d7907122a50b4fb2a6607dafaa55e5df",
+      "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
+      "playerId": "ply_c96539393d154c808ecada089e97373c",
       "playerName": "Leo Kim",
-      "bookedByUserId": "usr_a5cf3efae0ca4cafab9a27734613fa80",
+      "bookedByUserId": "usr_e6b622cf6a3548e29972cc4f6985ebd7",
       "status": "confirmed",
       "payMethod": "venmo",
       "cardTiming": null,
@@ -54,16 +56,16 @@
       "holdExpiresAt": null,
       "offerExpiresAt": null,
       "waitlistedAt": null,
-      "createdAt": "2026-11-30T20:34:04.581Z",
+      "createdAt": "2026-12-01T01:13:09.320Z",
       "movedByCoach": false,
-      "orderId": "ord_99f6b391ef0341cd80022fafbc7fadc6",
+      "orderId": "ord_e7044658a3174eb6bac2ede83244d0d2",
       "feeShareCents": 0
     },
     "session": {
-      "id": "ses_9e07bc08ce9d4b359dfd534709fd495a",
-      "offeringId": "off_5bf4b52f14df4df9ac05806a65c8bffb",
-      "providerId": "pro_16112216b24d45e89a9605c10c7fbfde",
-      "providerUserId": "usr_3fd0646fe790415dac34e0b1d154cb36",
+      "id": "ses_d0df2de153fb47bb9409c8882a721424",
+      "offeringId": "off_d7907122a50b4fb2a6607dafaa55e5df",
+      "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
+      "providerUserId": "usr_d683dcf2908f459086e34ac9d595a6ea",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -72,8 +74,8 @@
       "discipline": null,
       "audience": "juniors",
       "visibility": "public",
-      "startsAt": "2026-12-11T00:00:00.000Z",
-      "endsAt": "2026-12-11T01:00:00.000Z",
+      "startsAt": "2026-12-12T00:00:00.000Z",
+      "endsAt": "2026-12-12T01:00:00.000Z",
       "timezone": "America/Los_Angeles",
       "capacity": 6,
       "priceCents": 4000,
@@ -121,12 +123,13 @@
       "refundCents": 0,
       "returnCredit": false,
       "feeCents": 0,
-      "summary": "No charge."
+      "summary": "No charge.",
+      "rule": "Free to cancel until Thu, Dec 10, 4:00 PM."
     },
     "headline": {
       "tone": "wait",
-      "title": "You’re booked · pay Alex Rivera by Wed, Dec 9, 4:00 PM",
-      "body": "Please pay by Wed, Dec 9, 4:00 PM."
+      "title": "You’re booked · pay Alex Rivera by Thu, Dec 10, 4:00 PM",
+      "body": "Please pay by Thu, Dec 10, 4:00 PM."
     },
     "confirmAll": null,
     "invite": null,
@@ -137,7 +140,7 @@
     "priceText": "$40 · Venmo",
     "claimState": null,
     "changeMethod": null,
-    "calendarUrl": "/api/bookings/bkg_d2280b79b74b4ee286bf98f9e698ceda/calendar",
-    "cancelConfirm": "Cancel Leo’s lesson on Thu, Dec 10? No charge."
+    "calendarUrl": "/api/bookings/bkg_55c5aca870f04fd09ea89e50b6ea3ec1/calendar",
+    "cancelConfirm": "Cancel Leo’s lesson on Fri, Dec 11? No charge."
   }
 }

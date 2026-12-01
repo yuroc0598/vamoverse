@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { CheckboxField } from '@/components/ui/field'
 import { call, useCommand } from '@/lib/client/api'
-import { BOOKING_COPY, LEVEL_GATE_COPY, PAY_COPY } from '@/lib/format'
+import { BOOKING_COPY, FAMILY_LINK_COPY, LEVEL_GATE_COPY, PAY_COPY } from '@/lib/format'
+import { familyHref, useHere } from '@/lib/client/here'
 import type { PayMethod } from '@/lib/pay-methods'
 import type { PayOption } from '@/server/modules/payments/payhow'
 import { PayOptionPicker, feeText } from '@/components/pay-option-picker'
@@ -24,6 +25,7 @@ interface Props {
 type Quote = { playersText: string; lines: { label: string; amountText: string }[]; feeText: string | null; totalText: string }
 
 export function BookPanel({ sessionId, signedIn, family, picked, credits, full, payOptions, noun }: Props) {
+  const here = useHere()
   const router = useRouter()
   const book = useCommand('bookings.create')
   const start = picked.filter((id) => family.some((p) => p.id === id))
@@ -45,10 +47,15 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
     return () => { live = false }
   }, [signedIn, several, full, sessionId, playerIds, method])
 
+  const [leaving, setLeaving] = useState(false)
+  const busy = book.pending || leaving
+
   async function submit(e: React.FormEvent) {
     e.preventDefault()
+    if (busy) return
+    setLeaving(true)
     const result = await book.run({ sessionId, playerIds, useCredit: !several && useCredit, method: creditPays ? null : method, requestId })
-    if (!result) return
+    if (!result) return setLeaving(false)
     if (result.checkoutUrl) window.location.assign(result.checkoutUrl)
     else router.push(result.manageUrl)
   }
@@ -73,11 +80,11 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
           {missingLevel.map((p) => (
             <p key={p.id} className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
               {LEVEL_GATE_COPY.addForPlayer.replace('{name}', p.name)}{' '}
-              <Link className="underline" href="/settings/family">Add it</Link>
+              <Link className="underline" href={familyHref(here, p.id)}>Add it</Link>
             </p>
           ))}
           {!several && credits > 0 && <CheckboxField label={`Use your package (${credits} left)`} checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} />}
-          {!creditPays && <PayOptionPicker name="pay-method" options={payOptions} value={method} onChange={setMethod} />}
+          {!creditPays && <PayOptionPicker name="pay-method" options={payOptions} value={method} onChange={setMethod} hideFee={several} />}
           {!creditPays && !several && payOptions.length === 1 && <p className="text-xs text-muted-foreground">{feeText(payOptions[0])}</p>}
           {several && quote && (
             <div className="space-y-1 rounded-xl bg-gray-50 p-3 text-sm">
@@ -91,7 +98,10 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
         <p className="text-sm text-muted-foreground">{BOOKING_COPY.signInToBook}</p>
       )}
       {signedIn ? (
-        <Button className="w-full" disabled={book.pending || !playerIds.length || (!creditPays && payOptions.length > 1 && !method)}>{book.pending ? 'Booking…' : label}</Button>
+        <>
+          <Button className="w-full" disabled={busy || !playerIds.length || (!creditPays && payOptions.length > 1 && !method)}>{busy ? 'Booking…' : label}</Button>
+          <p className="text-center text-xs text-muted-foreground">{FAMILY_LINK_COPY.addingChild} <Link className="underline" href={familyHref(here, 'add')}>{FAMILY_LINK_COPY.addInFamily}</Link></p>
+        </>
       ) : (
         <Link href={`/login?next=${encodeURIComponent(`/s/${sessionId}`)}`}
           className="flex h-11 w-full items-center justify-center rounded-xl bg-clay-500 text-sm font-semibold text-white hover:bg-clay-600">{BOOKING_COPY.signInButton}</Link>

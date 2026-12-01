@@ -58,7 +58,7 @@ export function BusinessForm({ settings, back }: { settings: ProviderSettings; b
       </div>
       <TextAreaField label="About you" value={form.bio} onChange={text('bio')} />
 
-      <fieldset className="grid gap-4 sm:grid-cols-2">
+      <fieldset id="rates" className="grid scroll-mt-20 gap-4 sm:grid-cols-2">
         <legend className="mb-2 text-sm font-semibold">Rates (per player, per lesson)</legend>
         {form.offersCoaching && <>
           <MoneyField label="Private lesson" cents={form.ratePrivateCents} onCents={(v) => setForm({ ...form, ratePrivateCents: v })} />
@@ -68,7 +68,7 @@ export function BusinessForm({ settings, back }: { settings: ProviderSettings; b
         {form.offersHitting && <MoneyField label="Hitting session" cents={form.rateHittingCents} onCents={(v) => setForm({ ...form, rateHittingCents: v })} />}
       </fieldset>
 
-      <fieldset className="grid gap-4 sm:grid-cols-3">
+      <fieldset id="cancel-rules" className="grid scroll-mt-20 gap-4 sm:grid-cols-3">
         <legend className="mb-2 text-sm font-semibold">Cancellation policy</legend>
         <SelectField label="Free cancellation until" value={String(form.cancelWindowHours)} options={windowOptions}
           onChange={(e) => setForm({ ...form, cancelWindowHours: Number(e.target.value) })} />

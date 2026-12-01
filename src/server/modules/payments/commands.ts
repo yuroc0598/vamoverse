@@ -1,4 +1,5 @@
 import { answerClaimCheck } from './claim-checks'
+import { familyReceipts } from './family-receipts'
 import { familyToPay } from './to-pay'
 import { z } from 'zod'
 import { command } from '../../commands/define'
@@ -19,7 +20,7 @@ export const paymentCommands = {
     summary: 'Set how players pay you outside the app: your Venmo username, and the email or mobile your Zelle uses (null clears).',
     access: 'provider',
     mutates: true,
-    input: z.object({ venmoHandle: z.string().max(40).nullish(), zelleContact: z.string().max(254).nullish() }),
+    input: z.object({ venmoHandle: z.string().max(40).nullish(), zelleContact: z.string().max(254).nullish(), takesCash: z.boolean().optional() }),
     run: ({ actor, db }, input) => updatePayHow(db, actor.providerId, input),
   }),
 
@@ -142,10 +143,10 @@ export const paymentCommands = {
   }),
 
   'payments.mine': command({
-    summary: 'Your payments and receipts, and the card on file.',
+    summary: 'Your receipts (one per payment or family order, card and also Venmo, Zelle or cash your coach confirmed), the raw payment list, and the card on file.',
     access: 'user',
     mutates: false,
     input: z.object({}),
-    run: async ({ actor, db }) => ({ payments: await listMyPayments(db, actor), card: await defaultPaymentMethod(db, actor.userId) }),
+    run: async ({ actor, db }) => ({ receipts: await familyReceipts(db, actor.userId), payments: await listMyPayments(db, actor), card: await defaultPaymentMethod(db, actor.userId) }),
   }),
 }

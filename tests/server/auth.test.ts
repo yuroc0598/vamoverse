@@ -190,9 +190,26 @@ describe('limits', () => {
     await expect(from('10.0.6.1')('auth.signIn', { phone: '+14155550100', password: 'longenough' })).rejects.toMatchObject({ details: { reason: 'rate_limited' } })
   })
 
-  it('still limits one IP', async () => {
-    for (let i = 0; i < 30; i++) await from('10.9.9.9')('auth.start', { phone: `+1415555${String(2000 + i)}` }).catch(() => undefined)
-    await expect(from('10.9.9.9')('auth.start', { phone: '+14155553999' })).rejects.toMatchObject({ details: { reason: 'rate_limited' } })
+  it('still limits one IP, but high enough for a household or club, and says how long to wait', async () => {
+    for (let i = 0; i < 40; i++) await from('10.9.9.9')('auth.start', { phone: `+1415555${String(2000 + i)}` })
+    for (let i = 40; i < 120; i++) await from('10.9.9.9')('auth.start', { phone: `+1415555${String(2000 + i)}` }).catch(() => undefined)
+    const error = await from('10.9.9.9')('auth.start', { phone: '+14155553999' }).catch((e) => e)
+    expect(error).toMatchObject({ code: 'rate_limited', details: { reason: 'rate_limited', retryAt: expect.any(Date) }, message: expect.stringMatching(/^Too many tries\. Try again in (\d+ minutes?|1 hour)\.$/) })
+  })
+
+  it('on this machine in development, the per-IP limits don’t apply', async () => {
+    for (let i = 0; i < 70; i++) await from('127.0.0.1')('auth.start', { phone: `+1415556${String(2000 + i)}` })
+    expect(await from('::1')('auth.start', { phone: '+14155569999' })).toMatchObject({ step: 'code' })
+  })
+
+  it('warns before the password pause, then says how long it lasts', async () => {
+    const { actor } = await signUp()
+    await as(actor)('account.setPassword', { password: 'longenough' })
+    for (let i = 0; i < 6; i++) await anon('auth.signIn', { phone: '+14155550100', password: 'wrongwrong' }).catch(() => undefined)
+    await expect(anon('auth.signIn', { phone: '+14155550100', password: 'wrongwrong' }))
+      .rejects.toMatchObject({ details: { reason: 'wrong_password', attemptsLeft: 3 }, message: 'That number and password don’t match. 3 tries left before a 1-hour pause.' })
+    for (let i = 0; i < 3; i++) await anon('auth.signIn', { phone: '+14155550100', password: 'wrongwrong' }).catch(() => undefined)
+    await expect(anon('auth.signIn', { phone: '+14155550100', password: 'longenough' })).rejects.toMatchObject({ message: expect.stringMatching(/^Too many tries\. Try again in (60 minutes|1 hour)\.$/) })
   })
 
   it('with Twilio set up, texts a random code and stores only its hash', async () => {

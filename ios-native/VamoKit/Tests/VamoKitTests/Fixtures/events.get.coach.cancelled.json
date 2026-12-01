@@ -1,7 +1,7 @@
 {
   "data": {
     "event": {
-      "id": "evt_9f9bd787a90640948625a5b0355ab2b5",
+      "id": "evt_ebacfe00d8074378986755b9451482db",
       "kind": "camp",
       "status": "cancelled",
       "title": "Holiday clinic",
@@ -32,20 +32,20 @@
     },
     "days": [
       {
-        "id": "evd_71d47abd469c48f1ae5cc4a0c943f2e6",
-        "date": "2026-12-03",
-        "startsAt": "2026-12-03T17:00:00.000Z",
-        "endsAt": "2026-12-03T19:00:00.000Z",
+        "id": "evd_dcd922066c8a41928c5c1c74b447e185",
+        "date": "2026-12-04",
+        "startsAt": "2026-12-04T17:00:00.000Z",
+        "endsAt": "2026-12-04T19:00:00.000Z",
         "status": "cancelled",
         "cancelReason": "Courts closed",
         "canCancel": false,
         "seatsTaken": 0
       },
       {
-        "id": "evd_530fc8c763b34b0d8be42b31ec19759d",
-        "date": "2026-12-04",
-        "startsAt": "2026-12-04T17:00:00.000Z",
-        "endsAt": "2026-12-04T19:00:00.000Z",
+        "id": "evd_6f0caab0bf984eaaa06607918518cb45",
+        "date": "2026-12-05",
+        "startsAt": "2026-12-05T17:00:00.000Z",
+        "endsAt": "2026-12-05T19:00:00.000Z",
         "status": "cancelled",
         "cancelReason": "Courts closed",
         "canCancel": false,
@@ -54,7 +54,7 @@
     ],
     "options": [
       {
-        "id": "eop_ab5a48a97e2f491b8054fa3fd2c6207f",
+        "id": "eop_63231395f054404897dde95339473b96",
         "label": "Both days",
         "priceCents": 10000,
         "earlyPriceCents": null,
@@ -64,8 +64,8 @@
         "capacity": 8,
         "groupCapacity": null,
         "dayIds": [
-          "evd_71d47abd469c48f1ae5cc4a0c943f2e6",
-          "evd_530fc8c763b34b0d8be42b31ec19759d"
+          "evd_dcd922066c8a41928c5c1c74b447e185",
+          "evd_6f0caab0bf984eaaa06607918518cb45"
         ],
         "seatsLeft": 0,
         "waitlistCount": 0,
@@ -78,7 +78,7 @@
         "division": null
       },
       {
-        "id": "eop_3d7636c0b8f04497973dfc7a8b3f5cbd",
+        "id": "eop_33f2e113003d48b4bf07c2feff5c2cd4",
         "label": "Day one",
         "priceCents": 6000,
         "earlyPriceCents": null,
@@ -88,7 +88,7 @@
         "capacity": 8,
         "groupCapacity": null,
         "dayIds": [
-          "evd_71d47abd469c48f1ae5cc4a0c943f2e6"
+          "evd_dcd922066c8a41928c5c1c74b447e185"
         ],
         "seatsLeft": 0,
         "waitlistCount": 0,
@@ -103,8 +103,8 @@
     ],
     "hosts": [
       {
-        "hostId": "eho_1b9b825ebb2841c2b7cee1cb5dda131f",
-        "userId": "usr_3fd0646fe790415dac34e0b1d154cb36",
+        "hostId": "eho_3ea5ec3f8b964cb980db4bd371f233fc",
+        "userId": "usr_d683dcf2908f459086e34ac9d595a6ea",
         "name": "Alex Rivera",
         "slug": "alex-rivera",
         "role": "creator",
@@ -137,6 +137,6 @@
       "owedCents": 0,
       "text": "0 signed up"
     },
-    "shareUrl": "http://localhost:3107/e/evt_9f9bd787a90640948625a5b0355ab2b5"
+    "shareUrl": "http://localhost:3111/e/evt_ebacfe00d8074378986755b9451482db"
   }
 }

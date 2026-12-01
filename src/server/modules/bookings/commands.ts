@@ -2,7 +2,7 @@ import { processingFeeCents } from '@/lib/fees'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
 import { formatDateTime } from '@/lib/time'
-import { BOOKING_COPY, cancelDoneText, formatMoney, REMOVE_COPY, MARK_PAID_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS, TOLD_COPY } from '@/lib/format'
+import { BOOKING_COPY, cancelDoneText, formatMoney, MOVE_COPY, REMOVE_COPY, MARK_PAID_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS, TOLD_COPY } from '@/lib/format'
 import { UNDO_MINUTES } from '../payments/receipts'
 import { payOptionsFor } from '../payments/payhow'
 import { command } from '../../commands/define'
@@ -17,10 +17,10 @@ import type { Actor } from '../users/accounts'
 import { hasLevel, listFamily, requireManagedPlayer, getPlayer, type Player } from '../users/players'
 import { creditBalance } from '../packages/packages'
 import { zonedToUtc, addDays } from '@/lib/time'
-import { isClientOf, isClientUser } from '../clients/clients'
+import { addClient, isClientOf, isClientUser } from '../clients/clients'
 import { balanceCheckoutUrl, bookingCheckoutUrl } from './checkout'
 import {
-  acceptInvite, admitBooking, changeBookingMethod, chargeDayBefore, notifyProvider, changePaidMethod, markNotPaid, approveRequest, cancelBooking, cancelSession, declineInvite, declineRequest, lockSession, markAttendance,
+  acceptInvite, admitBooking, answerMove, changeBookingMethod, chargeDayBefore, notifyProvider, changePaidMethod, markNotPaid, approveRequest, cancelBooking, cancelSession, declineInvite, declineRequest, lockSession, markAttendance,
   markPaidExternally, placeBooking, unmarkPaidExternally, requireBooking, waiveFee, cancelFamilySeries, type Effects,
 } from './engine'
 import { bookingPath } from './links'
@@ -32,6 +32,7 @@ import { seriesBookingIds } from './invite-texts'
 import { checkEligibility } from './eligibility'
 import { bookingAccess, getBookingDetail, listMyBookings, listRoster } from './queries'
 import { bookingNotReceived, bookingRefundSent, markBookingSent } from './sent'
+import { moveTargets, moveToTime } from './move-time'
 
 async function withEffects<T>(db: Db, fn: (t: Db) => Promise<{ result: T; effects: Effects }>): Promise<T> {
   const { result, effects } = await tx(fn)
@@ -204,6 +205,40 @@ export const bookingCommands = {
     },
   }),
 
+  'bookings.moveTargets': command({
+    summary: '“Pick another time” for a booked lesson: this coach’s other open times for the same kind of lesson at the same price, if it’s still before the free-cancel deadline. Otherwise a reason and “Ask the coach for a time”.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ bookingId: z.string(), token: tokenField }),
+    run: async ({ actor, db }, { bookingId, token }) => {
+      const booking = await requirePlayerSide(db, actor, bookingId, token, 'pick another time')
+      return moveTargets(db, booking, await requireSession(db, booking.sessionId))
+    },
+  }),
+
+  'bookings.move': command({
+    summary: 'Move a booked lesson to another open time from bookings.moveTargets, in one step: the new spot is taken and the old one freed. Money paid stays with the booking, and the coach is told.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ bookingId: z.string(), sessionId: z.string(), token: tokenField }),
+    run: async ({ actor, db }, { bookingId, sessionId, token }) => {
+      await requirePlayerSide(db, actor, bookingId, token, 'pick another time')
+      return tx((t) => moveToTime(t, bookingId, sessionId))
+    },
+  }),
+
+  'bookings.moveAnswer': command({
+    summary: 'Answer “OK” to a coach moving your lesson. Saying nothing also counts as OK; to drop out instead, cancel (free when the coach moved it).',
+    access: 'user',
+    mutates: true,
+    input: z.object({ bookingId: z.string(), answer: z.literal('ok'), token: tokenField }),
+    run: async ({ actor, db }, { bookingId, token }) => {
+      await requirePlayerSide(db, actor, bookingId, token, 'answer')
+      await tx((t) => answerMove(t, bookingId))
+      return { ok: true, message: MOVE_COPY.okDone }
+    },
+  }),
+
   'bookings.acceptInvite': command({
     summary: 'Accept a coach’s invitation (optionally every invite in that series), choosing how you’ll pay (`method`) when the session offers several. Uses a credit or saved card when available; otherwise returns a payment link.',
     access: 'user',
@@ -303,6 +338,7 @@ export const bookingCommands = {
         results.push(await tx(async (t) => {
           const session = await lockSession(t, id)
           const placed = await placeBooking(t, { session, player, bookedByUserId: player.userId ?? player.guardianUserId!, useCredit: true, byProvider: true, quiet })
+          await addClient(t, session.providerId, player.id, 'booking')
           return { sessionId: id, status: placed.booking.status as string, bookingId: placed.booking.id }
         }).catch(async (error) => {
           const reason = error instanceof Error ? error.message : 'Could not add'

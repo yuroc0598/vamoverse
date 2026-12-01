@@ -161,7 +161,7 @@ describe('coach-added lessons', () => {
     expect(new Date(before.startsAt).getTime() - new Date(before.expires).getTime()).toBe(24 * 3_600_000)
     const [invite] = await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'booking.invited'`, [maya.userId])
     expect(invite.body).toContain(`Confirm by ${formatDateTime(before.expires, before.tz)} to keep the spot.`)
-    await as(coach)('sessions.update', { sessionId: created.sessionId!, date: daysFromToday(7) })
+    await as(coach)('sessions.move', { sessionId: created.sessionId!, date: daysFromToday(7) })
     const after = await deadline()
     expect(new Date(after.startsAt).getTime() - new Date(after.expires).getTime()).toBe(24 * 3_600_000)
     expect(new Date(after.expires).getTime()).toBeGreaterThan(new Date(before.expires).getTime())
@@ -179,7 +179,7 @@ describe('review fixes', () => {
     } as never)
     const tz = (await as(coach)('provider.settings', {})).timezone
     const soon = zonedParts(new Date(Date.now() + 15 * 60_000), tz)
-    await as(coach)('sessions.update', { sessionId: created.sessionId!, date: soon.date, startTime: soon.time })
+    await as(coach)('sessions.move', { sessionId: created.sessionId!, date: soon.date, startTime: soon.time })
     const [row] = await db.query<{ expires: Date; startsAt: Date }>(
       `SELECT b.offer_expires_at AS expires, s.starts_at AS "startsAt" FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.id = $1`, [created.booking!.id])
     expect(new Date(row.expires).getTime()).toBeLessThanOrEqual(new Date(row.startsAt).getTime())

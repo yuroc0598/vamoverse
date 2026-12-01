@@ -9,11 +9,11 @@ import { cardQuote, type CardQuote } from '@/lib/fees'
 import { fail } from '../../errors'
 import { SESSION_SELECT, getSession, type SessionView } from '../schedule/sessions'
 import type { Actor } from '../users/accounts'
-import { BOOKING_COLUMNS, cancellationTerms, payable, requireBooking, type Booking, type CancellationTerms } from './engine'
+import { BOOKING_COLUMNS, cancellationTerms, payable, requireBooking, type Booking, type CancellationTerms, moveAskText, whoseBooking } from './engine'
 import { bookingHeadline, type BookingHeadline } from './headline'
 import { verifyBookingToken } from './links'
 import { OPEN_STATUSES } from './status'
-import { ADMIT_COPY, admitConfirmText, BOOKING_COPY, INVITE_COPY, formatMoney, OFFERING_NOUNS, PAY_METHOD_LABELS, lessonWhat, markPaidConfirm, moneyFateText, notPaidAmount, paymentLabel, ROSTER_PAYMENT_LABELS, type Tier } from '@/lib/format'
+import { ADMIT_COPY, admitConfirmText, BOOKING_COPY, INVITE_COPY, formatMoney, MOVE_COPY, OFFERING_NOUNS, PAY_METHOD_LABELS, lessonWhat, markPaidConfirm, moneyFateText, notPaidAmount, paymentLabel, ROSTER_PAYMENT_LABELS, type Tier } from '@/lib/format'
 import { playerRatings, type Rating } from '../users/players'
 import { admitMax, clashText } from './engine'
 import { CARD_LEFT_SQL, noShowConfirmText, removeConfirmText } from './confirm-texts'
@@ -24,6 +24,7 @@ import { refundsFor, refundSumsSql, refundViews, type RefundDue, type RefundSent
 import { bookingHowToPay } from './sent'
 import { outsideMethods, paidFixes, type OutsideMethod, type PaidFix } from '../payments/paid-fix'
 import { bookedTexts, inviteTexts, seriesCancelTexts, type CancelAll, type InvitePicker, type SeriesWaiting } from './invite-texts'
+import { heldNotice, type HeldNotice } from '../payments/holds'
 
 export type BookingAccess = 'owner' | 'provider'
 
@@ -40,6 +41,8 @@ export async function bookingAccess(db: Db, actor: Actor, booking: Booking, toke
 
 export interface BookingDetail {
   booking: Booking
+  hold: HeldNotice | null
+  moveAsk: { text: string; okLabel: string; cantLabel: string } | null
   session: SessionView
   playerName: string
   pendingPayment: boolean
@@ -82,6 +85,13 @@ async function orderOwed(db: Db, booking: Booking): Promise<{ cents: number; pla
 const chosenPriceText = (b: Pick<Booking, 'status' | 'priceCents' | 'payMethod' | 'paymentStatus'>) => (b.status !== 'invited' && b.priceCents > 0 && (b.payMethod || b.paymentStatus === 'credit')
   ? `${formatMoney(b.priceCents)} · ${b.paymentStatus === 'credit' ? BOOKING_COPY.packagePaid : PAY_METHOD_LABELS[b.payMethod!]}` : null)
 
+async function moveAskFor(db: Db, booking: Booking, session: SessionView, access: string): Promise<BookingDetail['moveAsk']> {
+  if (access === 'provider' || booking.status !== 'confirmed' || new Date(session.startsAt).getTime() <= Date.now()) return null
+  const moved = await maybeOne<{ from: Date | null }>(db, `SELECT moved_from AS "from" FROM bookings WHERE id = $1 AND moved_at IS NOT NULL AND move_answered_at IS NULL`, [booking.id])
+  if (!moved) return null
+  return { text: moveAskText(session.providerName, await whoseBooking(db, booking), session.title, moved.from, session.startsAt, session.timezone), okLabel: MOVE_COPY.okLabel, cantLabel: MOVE_COPY.cantLabel }
+}
+
 export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, token?: string | null): Promise<BookingDetail> {
   const booking = await requireBooking(db, bookingId)
   const access = await bookingAccess(db, actor, booking, token)
@@ -111,6 +121,8 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
     howToPay: access === 'provider' ? null : await bookingHowToPay(db, together ? { ...booking, playerName: together.players } : booking, owedNow),
     ...(access === 'provider' ? { refundDirect: null, refundSent: null } : await refundsFor(db, { bookingId: booking.id }, { playerName: booking.playerName, payeeName: session!.providerName, timeZone: session!.timezone })),
     paidCents: paid?.n ?? 0,
+    hold: access !== 'provider' && booking.status === 'held' ? heldNotice(booking.holdExpiresAt ?? null, session!.timezone) : null,
+    moveAsk: await moveAskFor(db, booking, session!, access),
     booking, session: session!, playerName: booking.playerName, pendingPayment: Boolean(pending), refundedCents: payment?.n ?? 0, access,
     cancelTerms: open ? cancellationTerms(booking, session!, { byProvider: access === 'provider', claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!) }) : null,
     headline: closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker }),

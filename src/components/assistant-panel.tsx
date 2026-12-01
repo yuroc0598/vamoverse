@@ -31,7 +31,7 @@ export function AssistantPanel({ isProvider }: { isProvider: boolean }) {
       setPending(h.pendingAction)
     }).catch(() => undefined)
   }, [open])
-  useEffect(() => bottom.current?.scrollIntoView({ block: 'end' }), [lines.length, pending, busy])
+  useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }) }, [lines.length, pending, busy])
 
   async function guarded(work: () => Promise<void>) {
     setBusy(true)

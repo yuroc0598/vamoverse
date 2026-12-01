@@ -4,10 +4,16 @@
     "email": "maya@demo.vamoverse.app",
     "phone": "+14155550103",
     "phoneVerified": true,
-    "phoneVerifiedAt": "2026-11-30T20:33:54.440Z",
+    "phoneVerifiedAt": "2026-12-01T01:11:11.700Z",
     "notifyEmail": true,
     "notifySms": true,
     "notifyPush": true,
-    "phoneText": "(415) 555-0103"
+    "timezone": null,
+    "phoneText": "(415) 555-0103",
+    "emailNotifications": {
+      "available": true,
+      "on": true,
+      "hint": null
+    }
   }
 }

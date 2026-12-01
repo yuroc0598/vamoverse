@@ -89,7 +89,7 @@ async function unpaidBy(db: Db, providerId: string): Promise<{ sessions: Map<str
 
 const notPaidText = (names: Set<string> | undefined) => (names?.size ? `${names.size} ${names.size === 1 ? 'hasn’t' : 'haven’t'} paid` : null)
 
-async function loadEntries(db: Db, providerId: string, userId: string, from: string, toInclusive: string, timeZone: string): Promise<Entry[]> {
+export async function loadEntries(db: Db, providerId: string, userId: string, from: string, toInclusive: string, timeZone: string): Promise<Entry[]> {
   const start = zonedToUtc(from, '00:00', timeZone)
   const end = zonedToUtc(addDays(toInclusive, 1), '00:00', timeZone)
   const unpaid = await unpaidBy(db, providerId)
@@ -232,7 +232,7 @@ function kindCounts(entries: Pick<Entry, 'item'>[]): string | null {
   return [
     n('lesson') && plural(n('lesson'), 'lesson', 'lessons'),
     n('group_lesson') && plural(n('group_lesson'), 'group lesson', 'group lessons'),
-    n('hitting') && plural(n('hitting'), 'hitting session', 'hitting sessions'),
+    n('hitting') && plural(n('hitting'), 'paid hitting session', 'paid hitting sessions'),
   ].filter(Boolean).join(' · ') || null
 }
 
@@ -330,13 +330,13 @@ export async function offeringsTab(db: Db, providerId: string, userId: string, t
     const kind = kindOf(o.kind)
     return { id: o.id, title: o.title, kind: o.kind, kindLabel: CALENDAR_KIND_LABELS[kind], summary: `${when} · ${timeRangeText(startsAt, endsAt, timeZone)} · ${price}`, seriesText: o.repeatWeekdays?.length ? seriesText(o) : null, statusLabel: statuses.get(o.id) ?? null }
   })
-  const noun = tab === 'hitting' ? 'hitting times' : 'lessons'
+  const noun = tab === 'hitting' ? 'paid hitting times' : 'lessons'
   return {
     upcoming, offerings,
     upcomingEmpty: COACH_CALENDAR_COPY.nothingComingUp,
     offeringsEmpty: !weekly && upcoming.length ? null : `No ${weekly ? 'weekly' : 'one-time'} ${noun} yet.`,
     emptyText: upcoming.length || offerings.length ? null : weekly ? `No weekly ${noun} yet.` : `No one-time ${noun} coming up.`,
-    addLabel: tab === 'hitting' ? 'Add hitting times' : 'Add a lesson',
+    addLabel: tab === 'hitting' ? 'Add paid hitting times' : 'Add a lesson',
   }
 }
 

@@ -2,7 +2,7 @@ import { EVENT_KIND_LABELS, optionSeatsText } from '@/lib/events-format'
 import { ADMIT_COPY, moveFullText, movedPayText } from '@/lib/format'
 import { admitNoticeTitle } from '../bookings/engine'
 import { outsideMethods } from '../payments/paid-fix'
-import { CANCEL_SIGNUP_COPY, CLAIMS_COPY, formatMoney, ORDER_COPY, PAY_METHOD_LABELS, refundResultText } from '@/lib/format'
+import { CANCEL_SIGNUP_COPY, CLAIMS_COPY, formatMoney, HOLD_COPY, ORDER_COPY, PAY_METHOD_LABELS, refundResultText } from '@/lib/format'
 import { createOrder, feeShares, findOrder, playersText, reshareOrder } from '../payments/orders'
 import type { DirectMethod, PayMethod } from '@/lib/pay-methods'
 import { choosePayMethod } from '../payments/payhow'
@@ -76,8 +76,8 @@ async function notifyHosts(t: Db, event: EventRow, kind: string, title: string, 
   for (const h of hosts) await enqueue(t, { userId: h.userId, kind, title, body, link: opts.link ?? `/events/${event.id}?tab=signups`, dedupeKey: opts.dedupe ? `${opts.dedupe}:${h.userId}` : null })
 }
 
-async function addCampStudent(t: Db, event: Pick<EventRow, 'kind' | 'creatorProviderId'>, playerId: string | null) {
-  if (event.kind === 'camp' && playerId) await addClient(t, event.creatorProviderId, playerId, 'booking')
+async function addEventStudent(t: Db, event: Pick<EventRow, 'kind' | 'creatorProviderId'>, playerId: string | null) {
+  if (playerId) await addClient(t, event.creatorProviderId, playerId, 'booking')
 }
 
 async function announceConfirmed(t: Db, event: EventRow, reg: Pick<RegistrationRow, 'id' | 'bookedByUserId' | 'playerName' | 'photoConsent'>, optionLabel: string) {
@@ -111,7 +111,7 @@ export async function register(t: Db, actor: Actor, input: RegisterInput, ip: st
   }
   try { await assertJuniorBookable(t, player) } catch { throw fail.forbidden(INELIGIBLE_MESSAGES.consent_missing, { reason: 'consent_missing' }) }
   const ageDate = event.kind === 'match' && span ? `${span.startDate.slice(0, 4)}-12-31` : span?.startDate ?? null
-  const eligibility = eligibilityFor(limitsFor(event, option), player, { ageOnDate: ageDate, seatsLeft: option.seatsLeft, open: true, alreadyRegistered: false })
+  const eligibility = eligibilityFor(limitsFor(event, option), player, { ageOnDate: ageDate, seatsLeft: option.seatsLeft, open: true, alreadyRegistered: false, what: event.kind === 'match' ? 'division' : 'camp' })
   if (!eligibility.eligible) throw fail.forbidden(eligibility.message ?? 'Not eligible.', { reason: eligibility.reason ?? 'not_eligible', playerId: player.id })
   const doubles = option.division?.format === 'doubles'
   if (input.partner && !doubles) throw fail.badRequest('Partners are only for doubles divisions.', { reason: 'partner_invalid' })
@@ -137,7 +137,7 @@ export async function register(t: Db, actor: Actor, input: RegisterInput, ip: st
       status === 'held' ? new Date(Date.now() + HOLD_MS) : null, waitlist ? new Date() : null, input.photoConsent,
       waiver?.id ?? null, waiver ? input.waiver!.signatureName : null, waiver ? actor.userId : null, waiver ? new Date() : null, waiver ? ip : null,
       doubles && looking, doubles ? newPartnerCode() : null, partnerOf && waitlist ? partnerOf : null, opts.order?.id ?? null, opts.order?.feeShareCents ?? null, opts.order?.position ?? null])
-  if (status === 'confirmed') await addCampStudent(t, event, player.id)
+  if (status === 'confirmed') await addEventStudent(t, event, player.id)
   const paired = Boolean(partnerOf) && !waitlist
   if (partnerOf && !waitlist) await pairRegistrations(t, partnerOf, id, 'link')
   let paymentId: string | null = null
@@ -178,13 +178,13 @@ async function giveEventSpot(t: Db, event: EventRow, reg: RegistrationRow, optio
     const start = new Date(span.firstStartsAt).getTime()
     const expires = new Date(Math.min(start, Math.max(Date.now() + HOLD_MS, Math.min(Date.now() + OFFER_MS, start - 3_600_000))))
     await t.query(`UPDATE event_registrations SET status = 'offered', price_cents = $2, offer_expires_at = $3, updated_at = now() WHERE id = $1`, [reg.id, price, expires])
-    await addCampStudent(t, event, reg.playerId)
+    await addEventStudent(t, event, reg.playerId)
     await notifyBooker(t, reg, 'event.waitlist_offered', admitted ? ADMIT_COPY.noticeOffered.replace('{coach}', coach).replace('{title}', event.title) : `A spot opened: ${event.title}`, `${reg.playerName} · ${option.label}.${payLine(price, event.creatorName, 'card', formatDateTime(expires, event.timezone)) || ` Take it by ${formatDateTime(expires, event.timezone)}.`}`, `event.offered:${reg.id}`)
     return { expires }
   }
   await t.query(`UPDATE event_registrations SET status = 'confirmed', price_cents = $2, updated_at = now() WHERE id = $1`, [reg.id, price])
   await pairWaitingPartner(t, reg.id)
-  await addCampStudent(t, event, reg.playerId)
+  await addEventStudent(t, event, reg.playerId)
   await notifyBooker(t, reg, 'event.waitlist_confirmed', admitted ? `${admitNoticeTitle(coach, kid, self, event.title)} · ${option.label}.` : `${(self ? ADMIT_COPY.openedYou : ADMIT_COPY.openedKid).replace(/\{kid\}/g, kid).replace('{title}', event.title)} · ${option.label}.`, payLine(price, event.creatorName, reg.payMethod).trim() || `${reg.playerName} · ${option.label}.`, `event.waitlist_confirmed:${reg.id}`)
   await notifyHosts(t, event, 'event.signup', `${reg.playerName} signed up for ${event.title}`, `${option.label} (from the waitlist).${reg.photoConsent ? '' : ' No photos.'}`, { dedupe: `event.signup:${reg.id}` })
   return { expires: null }
@@ -467,7 +467,7 @@ export async function onRegistrationPaid(t: Db, payment: { id: string; registrat
   await t.query(`UPDATE payments SET status = 'canceled', updated_at = now() WHERE registration_id = $1 AND id <> $2 AND status IN ('pending','failed')`, [reg.id, payment.id])
   await t.query(`UPDATE event_registrations SET status = 'confirmed', payment_status = $2, balance_due_cents = $3, hold_expires_at = NULL, offer_expires_at = NULL, updated_at = now() WHERE id = $1`,
     [reg.id, paymentStatus, balance > 0 ? balance : null])
-  await addCampStudent(t, event, reg.playerId)
+  await addEventStudent(t, event, reg.playerId)
   await reconcileRegistrationClaim(t, reg.id, { byCard: true })
   if (holding) {
     if (!quiet) await announceConfirmed(t, event, reg, label)
@@ -476,6 +476,23 @@ export async function onRegistrationPaid(t: Db, payment: { id: string; registrat
     await notifyHosts(t, event, 'payment.received', `${reg.playerName} paid ${formatMoney(payment.amountCents)}`, `${event.title}.`, { dedupe: `payment.received:${payment.id}`, coHostsOnly: false })
   }
   if (balance > 0) await notifyBooker(t, reg, 'event.balance_due', `${event.title}: ${formatMoney(balance)} left to pay`, `${reg.playerName} · ${label}. The price changed before your payment finished.`, `event.balance_due:${payment.id}`)
+  return effects
+}
+
+export async function letGoHeldRegistration(t: Db, userId: string, id: string): Promise<Effects> {
+  const { event, reg } = await lockRegistration(t, id)
+  if (reg.bookedByUserId !== userId) throw fail.notFound('Sign-up')
+  if (reg.status !== 'held') throw fail.conflict(HOLD_COPY.notHeld, { reason: 'not_held' })
+  const orderId = (await maybeOne<{ orderId: string | null }>(t, `SELECT order_id AS "orderId" FROM event_registrations WHERE id = $1`, [id]))?.orderId ?? null
+  const released = await t.query<{ id: string }>(
+    `UPDATE event_registrations SET status = 'expired', hold_expires_at = NULL, updated_at = now()
+     WHERE status = 'held' AND (id = $1 OR ($2::text IS NOT NULL AND order_id = $2)) RETURNING id`, [id, orderId])
+  const effects: Effects = { refunds: [], charges: [], checkouts: [] }
+  for (const r of released) {
+    effects.checkouts!.push(...(await cancelPendingCheckouts(t, r.id)))
+    await onEntryClosing(t, r.id)
+  }
+  await promoteEventWaitlist(t, event)
   return effects
 }
 
@@ -843,7 +860,7 @@ export async function registerOrder(t: Db, actor: Actor, input: Omit<RegisterInp
     try {
       placed = await register(t, actor, { ...input, optionId: entry.optionId, playerId: entry.playerId, partner: null }, ip, { order: { id: orderId, feeShareCents: shares[i], position: i } })
     } catch (error) {
-      if (error instanceof AppError) throw new AppError(error.code, ORDER_COPY.notEligible.replace('{name}', name).replace('{reason}', error.message), { ...(error.details as object), playerId: player.id })
+      if (error instanceof AppError) throw new AppError(error.code, error.message.startsWith(`${name} `) ? error.message : ORDER_COPY.notEligible.replace('{name}', name).replace('{reason}', error.message), { ...(error.details as object), playerId: player.id })
       throw error
     }
     if (placed.status === 'existing') throw fail.conflict(ORDER_COPY.alreadyBooked.replace('{name}', name), { reason: 'already_booked', playerId: player.id })
@@ -865,7 +882,7 @@ async function tellSignedUp(t: Db, event: EventRow, regs: RegistrationRow[]): Pr
   const labels = [...new Set(await Promise.all(regs.map((r) => optionLabel(t, r.optionId))))].join(', ')
   const payer = (await maybeOne<{ name: string }>(t, `SELECT display_name AS name FROM users WHERE id = $1`, [regs[0].bookedByUserId]))?.name ?? ''
   const orderId = (await maybeOne<{ orderId: string }>(t, `SELECT order_id AS "orderId" FROM event_registrations WHERE id = $1`, [regs[0].id]))?.orderId
-  for (const r of regs) await addCampStudent(t, event, r.playerId)
+  for (const r of regs) await addEventStudent(t, event, r.playerId)
   await notifyBooker(t, regs[0], 'event.registered', ORDER_COPY.signedUpTitle.replace('{title}', event.title),
     ORDER_COPY.signedUpBody.replace('{players}', names).replace('{option}', labels), `order.signed_up:${orderId}`)
   await notifyHosts(t, event, 'event.signup', ORDER_COPY.coachSignedUpTitle.replace('{players}', names).replace('{title}', event.title),

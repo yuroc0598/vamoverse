@@ -331,8 +331,7 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   await call(tokens.coach, 'bookings.markPaid', { bookingId: leoOwed, method: 'cash' })
   await record('coach', tokens.coach, 'sessions.roster', { sessionId: leoBooking.booking.sessionId }, '.paid-outside')
   await record('coach', tokens.coach, 'clients.get', { playerId: leoStudent.playerId }, '.paid-outside')
-  const coachMonth = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7)
-  await record('coach', tokens.coach, 'money.month', { month: coachMonth }, '.paid-outside')
+  await record('coach', tokens.coach, 'money.month', { month: new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit' }).format(new Date()).slice(0, 7) }, '.paid-outside')
   await record('coach', tokens.coach, 'bookings.changePaid', { bookingId: leoOwed, method: 'venmo' })
   if (campId) {
     const campRows = await call<{ registrationId: string; actions: { markPaid: boolean } }[]>(tokens.coach, 'events.registrations', { eventId: campId })
@@ -375,17 +374,24 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   return written
 }
 
+const SHARED_PORTS = ['3000', '5433']
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2)
   const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
   const out = resolve(ROOT, flag('--out') ?? 'ios-native/VamoKit/Tests/VamoKitTests/Fixtures')
-  if (!args.includes('--fresh')) {
-    await recordFixtures(flag('--base-url') ?? process.env.FIXTURES_BASE_URL ?? 'http://localhost:3000', out)
+  const existing = flag('--base-url') ?? process.env.FIXTURES_BASE_URL
+  if (existing) {
+    if (SHARED_PORTS.includes(new URL(existing).port || '80')) throw new Error(`Refusing to record against ${existing}: that's the shared copy. Leave FIXTURES_BASE_URL unset to use a throwaway backend.`)
+    await recordFixtures(existing, out)
     return
   }
+  const port = Number(process.env.FIXTURES_PORT || 3102)
+  const dbPort = Number(process.env.FIXTURES_DB_PORT || 5436)
+  if (SHARED_PORTS.includes(String(port)) || SHARED_PORTS.includes(String(dbPort))) throw new Error(`Refusing to use port ${port}/${dbPort}: that's the shared copy. Pick your own FIXTURES_PORT and FIXTURES_DB_PORT.`)
   const logDir = mkdtempSync(join(tmpdir(), 'vamo-fixtures-'))
   console.log(`Starting a throwaway backend (logs in ${logDir})…`)
-  const stack = await startStack({ port: Number(process.env.FIXTURES_PORT || 3102), dbPort: Number(process.env.FIXTURES_DB_PORT || 5436), logDir })
+  const stack = await startStack({ port, dbPort, logDir })
   try { await recordFixtures(stack.baseUrl, out) } finally { await stack.stop() }
 }
 

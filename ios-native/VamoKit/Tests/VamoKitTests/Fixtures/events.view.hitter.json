@@ -1,14 +1,14 @@
 {
   "data": {
     "event": {
-      "id": "evt_d6fa10fa6bc34e77898942549307364d",
+      "id": "evt_f400dd47b7fd43e0b6262569eadc6350",
       "kind": "camp",
       "status": "published",
       "title": "Junior Camp",
       "description": "Five mornings of technique, footwork and match play. Bring water and a hat.",
       "audience": "juniors",
       "timezone": "America/Los_Angeles",
-      "courtId": "crt_bda8bfed1dfd458da7a5be4f98469c05",
+      "courtId": "crt_47bf9f04469c42b19bfb31a4506a4c02",
       "locationName": "Fremont Tennis Center",
       "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
       "locationNote": null,
@@ -54,7 +54,7 @@
     ],
     "days": [
       {
-        "id": "evd_ae099125416d4fe98780c2f6e9bb1fe8",
+        "id": "evd_f82a646a212c40e585ffdf2b278f4eca",
         "date": "2026-12-21",
         "startsAt": "2026-12-21T17:00:00.000Z",
         "endsAt": "2026-12-21T20:00:00.000Z",
@@ -64,7 +64,7 @@
         "seatsTaken": 2
       },
       {
-        "id": "evd_11d0abf2e19646ce8bac3fa2e63e82de",
+        "id": "evd_9bd720e637c54f5c9a9d47be56571d0d",
         "date": "2026-12-22",
         "startsAt": "2026-12-22T17:00:00.000Z",
         "endsAt": "2026-12-22T20:00:00.000Z",
@@ -74,7 +74,7 @@
         "seatsTaken": 2
       },
       {
-        "id": "evd_e9c84021a54a46be9fc4ed2c8f73527d",
+        "id": "evd_3f0ceaae9eac483c852fa07752bfd558",
         "date": "2026-12-23",
         "startsAt": "2026-12-23T17:00:00.000Z",
         "endsAt": "2026-12-23T20:00:00.000Z",
@@ -84,7 +84,7 @@
         "seatsTaken": 2
       },
       {
-        "id": "evd_e1b3be1499b6425386efe8c5efb03e14",
+        "id": "evd_8b45b82dc831429991c80fd58569e030",
         "date": "2026-12-24",
         "startsAt": "2026-12-24T17:00:00.000Z",
         "endsAt": "2026-12-24T20:00:00.000Z",
@@ -94,7 +94,7 @@
         "seatsTaken": 1
       },
       {
-        "id": "evd_dd7489e4221343278f2cd5fc3fac3d93",
+        "id": "evd_8dfd1034ebce4bebae480205c1940d4d",
         "date": "2026-12-25",
         "startsAt": "2026-12-25T17:00:00.000Z",
         "endsAt": "2026-12-25T20:00:00.000Z",
@@ -106,7 +106,7 @@
     ],
     "options": [
       {
-        "id": "eop_91c63a2435fb4f799106222ecd3d81bf",
+        "id": "eop_3784fd1d838d4571a807b76608ef68f2",
         "label": "Whole week",
         "priceCents": 42500,
         "earlyPriceCents": 37500,
@@ -116,11 +116,11 @@
         "capacity": 12,
         "groupCapacity": null,
         "dayIds": [
-          "evd_ae099125416d4fe98780c2f6e9bb1fe8",
-          "evd_11d0abf2e19646ce8bac3fa2e63e82de",
-          "evd_e9c84021a54a46be9fc4ed2c8f73527d",
-          "evd_e1b3be1499b6425386efe8c5efb03e14",
-          "evd_dd7489e4221343278f2cd5fc3fac3d93"
+          "evd_f82a646a212c40e585ffdf2b278f4eca",
+          "evd_9bd720e637c54f5c9a9d47be56571d0d",
+          "evd_3f0ceaae9eac483c852fa07752bfd558",
+          "evd_8b45b82dc831429991c80fd58569e030",
+          "evd_8dfd1034ebce4bebae480205c1940d4d"
         ],
         "seatsLeft": 10,
         "waitlistCount": 0,
@@ -149,7 +149,7 @@
         ]
       },
       {
-        "id": "eop_6639c88f28d544a38a5d4f04e02ff814",
+        "id": "eop_d0271af3d804475dbf0db2eb03721c0c",
         "label": "Mon–Wed",
         "priceCents": 27000,
         "earlyPriceCents": null,
@@ -159,9 +159,9 @@
         "capacity": 1,
         "groupCapacity": 1,
         "dayIds": [
-          "evd_ae099125416d4fe98780c2f6e9bb1fe8",
-          "evd_11d0abf2e19646ce8bac3fa2e63e82de",
-          "evd_e9c84021a54a46be9fc4ed2c8f73527d"
+          "evd_f82a646a212c40e585ffdf2b278f4eca",
+          "evd_9bd720e637c54f5c9a9d47be56571d0d",
+          "evd_3f0ceaae9eac483c852fa07752bfd558"
         ],
         "seatsLeft": 0,
         "waitlistCount": 1,
@@ -191,7 +191,7 @@
       }
     ],
     "waiver": {
-      "id": "ewv_766e9639a4b846d0a76a8d789ed0cb1f",
+      "id": "ewv_d6b60e712ae443fa9a259ccef39e617a",
       "version": 1,
       "body": "I understand tennis involves physical activity and some risk of injury. I allow my child to take part and agree to follow the coaches’ instructions."
     },
@@ -208,8 +208,8 @@
     },
     "family": [
       {
-        "id": "ply_2cd4952b879c4e0f95a5d532fb5a0510",
-        "userId": "usr_012f31d75b43454eb44d7be8fb0f795f",
+        "id": "ply_e82e0c487eb94f068a371e077cb87c54",
+        "userId": "usr_449f0f8bd18c4d94951601bf6fba0515",
         "guardianUserId": null,
         "displayName": "Sam Okafor",
         "birthDate": null,
@@ -233,14 +233,14 @@
         "attendText": null,
         "options": [
           {
-            "optionId": "eop_91c63a2435fb4f799106222ecd3d81bf",
+            "optionId": "eop_3784fd1d838d4571a807b76608ef68f2",
             "eligible": false,
             "waitlist": false,
             "reason": "audience_juniors",
             "message": "This is for juniors."
           },
           {
-            "optionId": "eop_6639c88f28d544a38a5d4f04e02ff814",
+            "optionId": "eop_d0271af3d804475dbf0db2eb03721c0c",
             "eligible": false,
             "waitlist": false,
             "reason": "audience_juniors",

@@ -7,7 +7,8 @@ import { Button } from '@/components/ui/button'
 import { CheckboxField, SelectField, TextField } from '@/components/ui/field'
 import { callConfirmingOverlap, useCommand } from '@/lib/client/api'
 import { toast } from 'sonner'
-import { PAY_COPY, PAYMENT_REMINDER_COPY, ROSTER_STATUS_LABELS, SESSION_COPY } from '@/lib/format'
+import { COACH_LESSON_COPY, PAY_COPY, PAYMENT_REMINDER_COPY, ROSTER_STATUS_LABELS, SESSION_COPY } from '@/lib/format'
+import { CancelDay } from '@/components/cancel-day'
 import type { RosterEntry } from '@/server/modules/bookings/queries'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { RefundSentButton } from '@/app/(app)/money/remind-button'
@@ -110,18 +111,58 @@ export function AddStudent({ sessionId, clients, everyWeek }: { sessionId: strin
   )
 }
 
+export function MoveSession(props: { sessionId: string; date: string; time: string; duration: number }) {
+  const router = useRouter()
+  const preview = useCommand('sessions.movePreview')
+  const [form, setForm] = useState({ date: props.date, time: props.time, duration: props.duration })
+  const [text, setText] = useState<string | null>(null)
+  const [pending, setPending] = useState(false)
+  const input = { sessionId: props.sessionId, date: form.date, startTime: form.time, durationMinutes: form.duration }
+  const unchanged = form.date === props.date && form.time === props.time && form.duration === props.duration
+  return (
+    <form className="space-y-4" onSubmit={async (e) => {
+      e.preventDefault()
+      const shown = await preview.run(input)
+      if (shown) setText(shown.text)
+    }}>
+      <div className="grid gap-4 sm:grid-cols-3">
+        <TextField label="Date" type="date" value={form.date} onChange={(e) => { setText(null); setForm({ ...form, date: e.target.value }) }} />
+        <TextField label="Time" type="time" value={form.time} onChange={(e) => { setText(null); setForm({ ...form, time: e.target.value }) }} />
+        <TextField label="Minutes" type="number" min={15} max={480} value={form.duration} onChange={(e) => { setText(null); setForm({ ...form, duration: Number(e.target.value) }) }} />
+      </div>
+      {text === null ? <Button disabled={preview.pending || unchanged}>{COACH_LESSON_COPY.move}</Button> : (
+        <div className="space-y-3 rounded-xl bg-gray-50 p-4">
+          <p className="text-sm">{text}</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button type="button" disabled={pending} onClick={async () => {
+              setPending(true)
+              const result = await callConfirmingOverlap('sessions.move', input)
+              setPending(false)
+              if (!result) return
+              toast.success(COACH_LESSON_COPY.saved)
+              setText(null)
+              router.refresh()
+            }}>{COACH_LESSON_COPY.save}</Button>
+            <Button type="button" variant="outline" onClick={() => setText(null)}>{COACH_LESSON_COPY.back}</Button>
+          </div>
+        </div>
+      )}
+    </form>
+  )
+}
+
 export function EditSession(props: {
-  sessionId: string; date: string; time: string; duration: number; capacity: number; note: string
+  sessionId: string; capacity: number; note: string
   courtStatus: string; courtConfirmation: string; courtBookingUrl: string | null; courtBookingNote: string | null
 }) {
   const router = useRouter()
   const preview = useCommand('sessions.updatePreview')
-  const [form, setForm] = useState({ date: props.date, time: props.time, duration: props.duration, capacity: props.capacity, note: props.note, courtStatus: props.courtStatus, courtConfirmation: props.courtConfirmation })
+  const [form, setForm] = useState({ capacity: props.capacity, note: props.note, courtStatus: props.courtStatus, courtConfirmation: props.courtConfirmation })
   return (
     <form className="space-y-4" onSubmit={async (e) => {
       e.preventDefault()
       const input = {
-        sessionId: props.sessionId, date: form.date, startTime: form.time, durationMinutes: form.duration, capacity: form.capacity,
+        sessionId: props.sessionId, capacity: form.capacity,
         note: form.note || null, courtStatus: form.courtStatus as 'unknown', courtConfirmation: form.courtConfirmation || null,
       }
       if (form.capacity > props.capacity) {
@@ -131,16 +172,11 @@ export function EditSession(props: {
       }
       const result = await callConfirmingOverlap('sessions.update', input)
       if (!result) return
-      if (result.notified) window.alert(`${result.notified} player${result.notified === 1 ? '' : 's'} notified of the new time.`)
+      toast.success(COACH_LESSON_COPY.saved)
       router.refresh()
     }}>
-      <div className="grid gap-4 sm:grid-cols-4">
-        <TextField label="Date" type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
-        <TextField label="Time" type="time" value={form.time} onChange={(e) => setForm({ ...form, time: e.target.value })} />
-        <TextField label="Minutes" type="number" min={15} max={480} value={form.duration} onChange={(e) => setForm({ ...form, duration: Number(e.target.value) })} />
+      <div className="grid gap-4 sm:grid-cols-3">
         <TextField label="Spots" type="number" min={1} max={40} value={form.capacity} onChange={(e) => setForm({ ...form, capacity: Number(e.target.value) })} />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
         <SelectField label="Court booking" value={form.courtStatus} onChange={(e) => setForm({ ...form, courtStatus: e.target.value })} options={[
           { value: 'unknown', label: 'Not set' }, { value: 'needs_booking', label: 'Needs booking' }, { value: 'booked', label: 'Booked' }, { value: 'walk_up', label: 'First-come courts' },
         ]} hint={props.courtBookingNote ? `Booking opens: ${props.courtBookingNote}` : undefined} />
@@ -152,32 +188,26 @@ export function EditSession(props: {
         </a>
       )}
       <TextField label="Note for players" placeholder="Bring water; we’re on court 4 today" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
-      <Button disabled={preview.pending}>Save</Button>
+      <Button disabled={preview.pending}>{COACH_LESSON_COPY.save}</Button>
     </form>
   )
 }
 
-export function CancelSession({ sessionId, date, canCancel, canRainOut, started, noun, cancelConfirm, rainOutConfirm }: { sessionId: string; date: string; canCancel: boolean; canRainOut: boolean; started: boolean; noun: string; cancelConfirm: string | null; rainOutConfirm: string | null }) {
+export function CancelSession({ sessionId, date, canCancel, canRainOut, noun, cancelConfirm }: { sessionId: string; date: string; canCancel: boolean; canRainOut: boolean; noun: string; cancelConfirm: string | null }) {
   const router = useRouter()
   const cancelOne = useCommand('sessions.cancel')
-  const cancelDay = useCommand('sessions.cancelDay')
   const [reason, setReason] = useState('')
-  const dayLabel = started ? SESSION_COPY.cancelRestOfToday : SESSION_COPY.rainOut
   return (
     <div className="space-y-3">
-      <TextField label="Reason (shared with players)" placeholder="e.g. Rain" value={reason} onChange={(e) => setReason(e.target.value)} />
-      <div className="flex flex-wrap gap-2">
-        {canCancel && <Button variant="destructive" disabled={cancelOne.pending} onClick={async () => {
+      {canCancel && <>
+        <TextField label={COACH_LESSON_COPY.reason} placeholder={COACH_LESSON_COPY.reasonPlaceholder} value={reason} onChange={(e) => setReason(e.target.value)} />
+        <Button variant="destructive" disabled={cancelOne.pending} onClick={async () => {
           if (!window.confirm(cancelConfirm ?? `Cancel this ${noun}?`)) return
           const result = await cancelOne.run({ sessionId, reason })
           if (result) { toast.success(result.message); router.refresh() }
-        }}>{`Cancel this ${noun}`}</Button>}
-        {canRainOut && <Button variant="outline" disabled={cancelDay.pending} onClick={async () => {
-          if (!window.confirm(rainOutConfirm ?? SESSION_COPY.rainOut)) return
-          const result = await cancelDay.run({ date, reason })
-          if (result) { toast.success(result.message); router.push('/schedule') }
-        }}>{dayLabel}</Button>}
-      </div>
+        }}>{`Cancel this ${noun}`}</Button>
+      </>}
+      {canRainOut && <div className="flex"><CancelDay date={date} /></div>}
     </div>
   )
 }

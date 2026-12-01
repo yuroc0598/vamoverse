@@ -5,6 +5,7 @@ import { UNSETTLED_NOTE, UNSETTLED_SQL } from '../bookings/status'
 import { forgetPlayersInBookings } from './players'
 import { CLEAR_CLAIM } from '../payments/direct'
 import { formatPhone } from '@/lib/phone'
+import { ME_TABS_COPY } from '@/lib/format'
 import { revokeUserSessions } from '../../auth/sessions'
 
 export interface Identity {
@@ -124,7 +125,7 @@ async function stampPhoneSignIn(db: Db, userId: string, rawPhone: string): Promi
 
 export async function setEmail(db: Db, userId: string, email: string | null): Promise<void> {
   try {
-    await db.query(`UPDATE users SET email = $2, updated_at = now() WHERE id = $1`, [userId, normalizeEmail(email)])
+    await db.query(`UPDATE users SET email = $2, notify_email = CASE WHEN $2::text IS NULL THEN false ELSE notify_email END, updated_at = now() WHERE id = $1`, [userId, normalizeEmail(email)])
   } catch (error) {
     if (isUniqueViolation(error)) throw fail.conflict('Another account already uses that email.', { reason: 'email_taken', field: 'email' })
     throw error
@@ -132,6 +133,8 @@ export async function setEmail(db: Db, userId: string, email: string | null): Pr
 }
 
 export interface AccountDetails {
+  timezone: string | null
+  emailNotifications?: { available: boolean; on: boolean; hint: string | null }
   displayName: string
   email: string | null
   phone: string | null
@@ -147,10 +150,11 @@ export async function getAccount(db: Db, userId: string): Promise<AccountDetails
   const row = await maybeOne<AccountDetails>(db,
     `SELECT CASE WHEN onboarded_at IS NULL AND display_name = '${NO_NAME}' THEN '' ELSE display_name END AS "displayName", email, phone, (phone IS NOT NULL AND phone_verified_at IS NOT NULL) AS "phoneVerified",
        phone_verified_at AS "phoneVerifiedAt", notify_email AS "notifyEmail", notify_sms AS "notifySms",
-       notify_push AS "notifyPush"
+       notify_push AS "notifyPush", timezone
      FROM users WHERE id = $1`, [userId])
   if (!row) throw fail.notFound('Account')
-  return { ...row, phoneText: formatPhone(row.phone) }
+  const hasEmail = Boolean(row.email)
+  return { ...row, phoneText: formatPhone(row.phone), emailNotifications: { available: hasEmail, on: hasEmail && row.notifyEmail, hint: hasEmail ? null : ME_TABS_COPY.emailHint } }
 }
 
 const DELETION_BLOCKERS = {

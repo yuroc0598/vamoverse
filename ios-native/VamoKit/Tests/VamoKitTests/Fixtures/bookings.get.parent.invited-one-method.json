@@ -8,14 +8,16 @@
     "refundDirect": null,
     "refundSent": null,
     "paidCents": 0,
+    "hold": null,
+    "moveAsk": null,
     "booking": {
-      "id": "bkg_197125ed042d4035b24e400024835c7a",
-      "sessionId": "ses_1a1a29ec41c749e3a816cc443ae453b4",
-      "offeringId": "off_b0bb0410630142aca4ed9915eb39f9f5",
-      "providerId": "pro_16112216b24d45e89a9605c10c7fbfde",
-      "playerId": "ply_60f51ca923c9407d9f37e720b7b9c2d6",
+      "id": "bkg_1ec296d7fea34993b6bbfd16c95e0611",
+      "sessionId": "ses_6d8838eb5ce44fe9a32901eb54f2c81e",
+      "offeringId": "off_6ef604e9846248b2827e1c6431b2d6e5",
+      "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
+      "playerId": "ply_c96539393d154c808ecada089e97373c",
       "playerName": "Leo Kim",
-      "bookedByUserId": "usr_a5cf3efae0ca4cafab9a27734613fa80",
+      "bookedByUserId": "usr_e6b622cf6a3548e29972cc4f6985ebd7",
       "status": "invited",
       "payMethod": null,
       "cardTiming": null,
@@ -26,16 +28,16 @@
       "holdExpiresAt": null,
       "offerExpiresAt": "2026-12-07T16:00:00.000Z",
       "waitlistedAt": null,
-      "createdAt": "2026-11-30T20:34:04.183Z",
+      "createdAt": "2026-12-01T01:13:07.929Z",
       "movedByCoach": false,
       "orderId": null,
       "feeShareCents": null
     },
     "session": {
-      "id": "ses_1a1a29ec41c749e3a816cc443ae453b4",
-      "offeringId": "off_b0bb0410630142aca4ed9915eb39f9f5",
-      "providerId": "pro_16112216b24d45e89a9605c10c7fbfde",
-      "providerUserId": "usr_3fd0646fe790415dac34e0b1d154cb36",
+      "id": "ses_6d8838eb5ce44fe9a32901eb54f2c81e",
+      "offeringId": "off_6ef604e9846248b2827e1c6431b2d6e5",
+      "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
+      "providerUserId": "usr_d683dcf2908f459086e34ac9d595a6ea",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -92,7 +94,8 @@
       "refundCents": 0,
       "returnCredit": false,
       "feeCents": 0,
-      "summary": "No charge."
+      "summary": "No charge.",
+      "rule": "Free to cancel."
     },
     "headline": {
       "tone": "wait",
@@ -122,7 +125,7 @@
     "priceText": null,
     "claimState": null,
     "changeMethod": null,
-    "calendarUrl": "/api/bookings/bkg_197125ed042d4035b24e400024835c7a/calendar",
+    "calendarUrl": "/api/bookings/bkg_1ec296d7fea34993b6bbfd16c95e0611/calendar",
     "cancelConfirm": "Cancel Leo’s lesson on Tue, Dec 8? No charge."
   }
 }

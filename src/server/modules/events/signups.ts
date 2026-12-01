@@ -1,4 +1,5 @@
 import { claimStateFor, type ClaimState } from '../payments/claim-checks'
+import { heldNotice, type HeldNotice } from '../payments/holds'
 import { orderSummary, playersText, type OrderSummary } from '../payments/orders'
 import { ADMIT_COPY, admitConfirmText, PAY_COPY, PAY_METHOD_LABELS, formatMoney, markPaidConfirm, MONEY_FATE_COPY, moneyFateText, notPaidAmount, paymentLabel, PAYMENT_REMINDER_COPY } from '@/lib/format'
 import type { PayMethod } from '@/lib/pay-methods'
@@ -222,6 +223,7 @@ export async function registrationAccess(db: Db, actor: Actor, id: string, token
 }
 
 export interface RegistrationDetail {
+  hold: HeldNotice | null
   registration: RegistrationView; event: EventView; hosts: { name: string; slug: string | null }[]; days: EventDayView[]; photoConsent: boolean
   access: RegistrationAccess; pendingPayment: boolean; refundedCents: number; balanceDueCents: number; canPayBalance: boolean; refundDirect: RefundDue | null; refundSent: RefundSent | null; paidCents: number
   payByCard: CardQuote | null
@@ -268,6 +270,8 @@ export async function registrationDetail(db: Db, actor: Actor, id: string, token
   return {
     order: await orderSummary(db, (await maybeOne<{ orderId: string | null }>(db, `SELECT order_id AS "orderId" FROM event_registrations WHERE id = $1`, [id]))?.orderId),
     registration, event: await toEventView(db, event), hosts: await publicHosts(db, event.id), days, photoConsent: reg.photoConsent, access,
+    hold: access === 'owner' && reg.status === 'held'
+      ? heldNotice((await maybeOne<{ until: Date | null }>(db, `SELECT hold_expires_at AS until FROM event_registrations WHERE id = $1`, [id]))?.until ?? null, event.timezone) : null,
     pendingPayment: Boolean(pending), refundedCents: refunded?.n ?? 0, balanceDueCents: unclaimed(owed, sentClaimOf(reg)), canPayBalance,
     ...refunds, paidCents: paid?.n ?? 0, payByCard: canPayBalance ? cardQuote(owedNow) : null,
     howToPay: access === 'owner' ? await registrationHowToPay(db, event, together ? { ...reg, playerName: together.players } : reg, together?.cents) : null,

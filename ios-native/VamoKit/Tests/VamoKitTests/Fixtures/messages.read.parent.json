@@ -1,17 +1,17 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_ef32268df42e459292350e0d5b35d3a7",
+      "id": "cnv_d0f255aa6d0e4910acb4aa22ff11843b",
       "title": "Junior Camp · Organizers",
       "kind": "event_direct"
     },
     "messages": [
       {
-        "id": "msg_df03a217d58f47169fe8591d4e97489e",
-        "senderUserId": "usr_012f31d75b43454eb44d7be8fb0f795f",
+        "id": "msg_902edddcbd7d4d57a126005e03e23d0d",
+        "senderUserId": "usr_449f0f8bd18c4d94951601bf6fba0515",
         "senderName": "Sam Okafor",
         "body": "Leo can bring his own racquet on Friday for the tournament.",
-        "createdAt": "2026-11-30T20:33:54.917Z",
+        "createdAt": "2026-12-01T01:11:14.421Z",
         "mine": false
       }
     ]

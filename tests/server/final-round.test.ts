@@ -17,7 +17,7 @@ describe('one save, one notice', () => {
     const { offering, sessionIds } = await makeSeries(coach, { title: 'Junior Squad', capacity: 6, methods: ['cash', 'venmo'], priceCents: 4000, startDate: start, startTime: '10:00', repeatWeekdays: [weekdayOf(start)], endDate: daysFromToday(30) })
     const nina = await makeUser('Nina Lopez')
     const { booking } = await as(nina)('bookings.create', { sessionId: sessionIds[0], method: 'venmo' })
-    await as(coach)('offerings.update', { offeringId: offering.id, startTime: '09:00', methods: ['cash'] })
+    await as(coach)('offerings.move', { offeringId: offering.id, startTime: '09:00', methods: ['cash'] })
     const told = (await notes(nina.userId)).filter((n) => n.kind === 'session.moved')
     expect(told).toHaveLength(1)
     expect(told[0].title).toBe('Your group lessons with Alex Rivera are now on ' + ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'][weekdayOf(start)] + ' at 9 AM.')
@@ -111,7 +111,7 @@ describe('series and card wording', () => {
     const mia = await makeUser('Mia Kim')
     const booked = await as(mia)('bookings.create', { sessionId })
     await payCheckout(booked.checkoutUrl)
-    await as(coach)('sessions.update', { sessionId, date: daysFromToday(5), startTime: '10:00' })
+    await as(coach)('sessions.move', { sessionId, date: daysFromToday(5), startTime: '10:00' })
     await db.query(`UPDATE sessions SET starts_at = now() + interval '3 hours', ends_at = now() + interval '4 hours' WHERE id = $1`, [sessionId])
     await as(mia)('bookings.cancel', { bookingId: booked.booking.id })
     const n = (await notes(coach.userId)).find((x) => x.kind === 'booking.cancelled')!

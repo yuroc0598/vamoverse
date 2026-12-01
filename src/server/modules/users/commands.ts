@@ -1,15 +1,18 @@
 import { z } from 'zod'
 import { command } from '../../commands/define'
-import { tx, updateRow, type Db } from '../../db'
+import { maybeOne, tx, updateRow, type Db } from '../../db'
 import { AppError, fail } from '../../errors'
 import { personName } from '../../schemas'
 import { createProvider } from '../providers/profile'
 import { deleteAccount, getAccount, loadActor, setEmail, type Actor } from './accounts'
 import { addJunior, addJuniorInput, insertJunior, removeJunior } from './guardians'
-import { ERROR_REASONS, JUNIOR_TIERS, TIERS, TIER_LABELS } from '@/lib/format'
+import { ERROR_REASONS, JUNIOR_TIERS, ME_TABS_COPY, TIERS, TIER_LABELS } from '@/lib/format'
 import { requireManagedPlayer, getPlayer, levelInput, listFamily, playerUpdateInput, renamePlayer, resolveLevel, updatePlayer, type LevelInput } from './players'
 import { sendCode, setPassword, signInWithPassword, signOutSession, refreshSession, startSignIn, verifyCode } from './auth'
 import { formatPhone } from '@/lib/phone'
+import { appLayout } from './tabs'
+import { mePage } from './me'
+import { validTimeZone } from '../calendar/list'
 
 async function saveOwnLevel(t: Db, actor: Actor, playsTennis: boolean, level: LevelInput | undefined): Promise<void> {
   if (playsTennis) {
@@ -30,7 +33,15 @@ export const userCommands = {
     access: 'public',
     mutates: false,
     input: z.object({}),
-    run: async ({ actor }) => actor && { ...actor, phoneText: formatPhone(actor.phone) },
+    run: async ({ actor, db }) => actor && { ...actor, phoneText: formatPhone(actor.phone), ...(await appLayout(db, actor)) },
+  }),
+
+  'me.get': command({
+    summary: 'The Me page, ready to show: five groups in order (You, Family, Money, Coaching, Settings), each with its rows, wording and the page to open.',
+    access: 'user',
+    mutates: false,
+    input: z.object({}),
+    run: ({ actor, db }) => mePage(db, actor),
   }),
 
   'account.get': command({
@@ -52,11 +63,15 @@ export const userCommands = {
       notifySms: z.boolean().optional(),
       notifyPush: z.boolean().optional(),
       email: z.email('Enter a valid email.').max(200).nullable().optional(),
+      timezone: z.string().max(64).refine((tz) => validTimeZone(tz) !== null, ME_TABS_COPY.badTimeZone).nullable().optional(),
     }),
     run: async ({ actor, db }, input) => {
       await tx(async (t) => {
-        await updateRow(t, 'users', actor.userId, { notify_email: input.notifyEmail, notify_sms: input.notifySms, notify_push: input.notifyPush })
         if (input.email !== undefined) await setEmail(t, actor.userId, input.email)
+        if (input.notifyEmail && !(await maybeOne<{ email: string | null }>(t, `SELECT email FROM users WHERE id = $1`, [actor.userId]))?.email) {
+          throw fail.badRequest(ME_TABS_COPY.emailRequired, { reason: 'email_required', field: 'email' })
+        }
+        await updateRow(t, 'users', actor.userId, { notify_email: input.notifyEmail, notify_sms: input.notifySms, notify_push: input.notifyPush, timezone: input.timezone })
         if (input.displayName) await renamePlayer(t, actor.playerId, input.displayName)
       })
       return loadActor(db, actor.userId)
@@ -236,14 +251,14 @@ export const userCommands = {
   }),
 
   'account.setPassword': command({
-    summary: 'Set or change your password (at least 8 characters). Returns the next step.',
+    summary: 'Set or change your password (at least 8 characters). Changing a password you already have needs currentPassword, except right after a reset code. This device stays signed in; others are signed out. Returns the next step.',
     access: 'user',
     verifiedPhone: 'exempt',
     levelGate: 'exempt',
     mutates: true,
     assistant: false,
-    input: z.object({ password: z.string().max(200) }),
-    run: async ({ actor, db, token }, { password }) => ({ next: (await setPassword(db, actor, password, token ?? null)).next }),
+    input: z.object({ password: z.string().max(200), currentPassword: z.string().max(200).nullish() }),
+    run: async ({ actor, db, token }, { password, currentPassword }) => ({ next: (await setPassword(db, actor, password, token ?? null, currentPassword)).next }),
   }),
 
   'account.setLevel': command({

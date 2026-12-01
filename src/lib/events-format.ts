@@ -55,7 +55,13 @@ export function optionDaysText(dates: string[], label = ''): string {
   return plainDays(label).includes(plainDays(weekdays)) ? range : `${weekdays} · ${range}`
 }
 
-export const ATTEND_COPY = { signedUp: 'Already signed up' } as const
+export const ATTEND_COPY = {
+  signedUp: 'Signed up',
+  held: 'Held until {time} · finish paying',
+  age: '{name} is {age}. This {what} is for ages {range}.',
+  andUp: '{min} and up',
+  andUnder: '{max} and under',
+} as const
 
 export const OPTION_SEATS_COPY = { left: '{n} spot left|{n} spots left', full: 'Full', fullWaiting: 'Full · {n} waiting', fullJoin: 'Full, join the waitlist' } as const
 

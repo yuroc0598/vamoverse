@@ -24,6 +24,21 @@ describe('messaging', () => {
     await expect(as(outsider)('messages.read', { threadId })).rejects.toMatchObject({ code: 'not_found' })
   })
 
+  it('keeps the group chat after the coach cancels, so the coach can still reach everyone', async () => {
+    const coach = await makeProvider()
+    const { offering, sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4, repeatWeekdays: null })
+    const [maya, sam, left] = await Promise.all([makeUser('Maya'), makeUser('Sam'), makeUser('Lee')])
+    await as(maya)('bookings.create', { sessionId })
+    await as(sam)('bookings.create', { sessionId })
+    const { booking } = await as(left)('bookings.create', { sessionId })
+    await as(left)('bookings.cancel', { bookingId: booking.id })
+    const { threadId } = await as(coach)('messages.start', { offeringId: offering.id })
+    await as(coach)('sessions.cancel', { sessionId, reason: 'Rain' })
+    await as(coach)('messages.send', { threadId, body: 'Sorry about today. Same time next week?' })
+    expect((await as(maya)('messages.read', { threadId })).messages.map((m) => m.body)).toEqual(['Sorry about today. Same time next week?'])
+    expect(await notificationsFor(sam.userId)).toContain('message.broadcast')
+  })
+
   it('connects a coach and a junior’s parent directly — never the junior', async () => {
     const coach = await makeProvider()
     await verifySafety(coach)
