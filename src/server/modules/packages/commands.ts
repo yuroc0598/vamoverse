@@ -63,7 +63,7 @@ export const packageCommands = {
   }),
 
   'credits.sold': command({
-    summary: 'Packages your students bought and credits remaining.',
+    summary: 'Packages the people you coach bought, and credits remaining.',
     access: 'provider',
     mutates: false,
     input: z.object({}),

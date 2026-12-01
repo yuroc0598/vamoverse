@@ -3,6 +3,7 @@ import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeUser } from '../helpers/factories'
 import { as } from '../helpers/run'
+import { commands } from '@/server/commands/registry'
 
 beforeEach(resetDb)
 
@@ -24,5 +25,10 @@ describe('one set of tabs for everyone', () => {
     const coach = await makeProvider('Alex Rivera')
     const page = JSON.stringify(await as(coach)('me.get', {}))
     expect(page).not.toMatch(/\/crew|Students|crew/)
+  })
+
+  it('no command summary says students or crew', () => {
+    const said = Object.entries(commands as Record<string, { summary: string }>).filter(([, c]) => /\bstudents?\b|\bcrew\b/i.test(c.summary)).map(([name]) => name)
+    expect(said).toEqual([])
   })
 })

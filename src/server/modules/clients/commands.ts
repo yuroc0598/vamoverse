@@ -25,7 +25,7 @@ export const clientCommands = {
   }),
 
   'clients.remove': command({
-    summary: 'Remove a student: they no longer show in your chats and groups and can’t message you, except about lessons already booked. They come back if they book again.',
+    summary: 'Remove someone from your client list: they no longer show in your chats and groups and can’t message you, except about lessons already booked. They come back if they book again.',
     access: 'provider',
     mutates: true,
     input: z.object({ playerId: z.string() }),
@@ -105,7 +105,7 @@ export const clientCommands = {
   }),
 
   'clients.get': command({
-    summary: 'One student’s page: their upcoming lessons and camps, anything not paid, and who to message.',
+    summary: 'One person’s page: their upcoming lessons and camps, anything not paid, and who to message.',
     access: 'provider',
     mutates: false,
     input: z.object({ playerId: z.string() }),
@@ -151,7 +151,7 @@ export const clientCommands = {
   }),
 
   'clients.update': command({
-    summary: 'Add private notes about a student, or archive/restore them.',
+    summary: 'Add private notes about someone on your client list, or archive/restore them.',
     access: 'provider',
     mutates: true,
     input: clientUpdateInput,
@@ -171,7 +171,7 @@ export const clientCommands = {
   }),
 
   'clients.leave': command({
-    summary: 'Stop being a coach’s student.',
+    summary: 'Leave a coach’s client list.',
     access: 'user',
     mutates: true,
     input: z.object({ providerId: z.string() }),

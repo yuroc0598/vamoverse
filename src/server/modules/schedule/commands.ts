@@ -98,7 +98,7 @@ export const scheduleCommands = {
   }),
 
   'offerings.create': command({
-    summary: 'Create a group lesson, private lesson, semi-private lesson, or paid hitting — one-time or weekly (choose weekdays), or open slots players book themselves. For a private, semi-private or hitting lesson, give forPlayerId (one of your students, or a family’s player) and they get an invite to accept and pay for every session; only they can see it. Leave it out for an open time anyone can book. Returns sessionId for a one-time lesson.',
+    summary: 'Create a group lesson, private lesson, semi-private lesson, or paid hitting — one-time or weekly (choose weekdays), or open slots players book themselves. For a private, semi-private or hitting lesson, give forPlayerId (someone on your client list, or a family’s player) and they get an invite to accept and pay for every session; only they can see it. Leave it out for an open time anyone can book. Returns sessionId for a one-time lesson.',
     access: 'provider',
     mutates: true,
     input: offeringInput.and(z.object({ forPlayerId: z.string().nullish(), playerId: z.string().nullish(), allowOverlap: z.boolean().default(false), removeEmpty: z.boolean().default(false), skipEventDays: z.boolean().default(false), holidays: z.enum(['skip', 'keep']).nullish() })),
@@ -202,7 +202,7 @@ export const scheduleCommands = {
   }),
 
   'offerings.addDate': command({
-    summary: 'Put a skipped, removed or cancelled date of your series back on the schedule (students in an invite series are invited to it).',
+    summary: 'Put a skipped, removed or cancelled date of your series back on the schedule (the people in an invite series are invited to it).',
     access: 'provider',
     mutates: true,
     input: z.object({ offeringId: z.string(), date: isoDate, allowOverlap: z.boolean().default(false), removeEmpty: z.boolean().default(false) }),
@@ -213,7 +213,7 @@ export const scheduleCommands = {
   }),
 
   'offerings.removeEmptyDates': command({
-    summary: 'For a series only for invited students: take the future dates no one is booked for off your schedule (for example after the student cancelled them).',
+    summary: 'For a series only for invited people: take the future dates no one is booked for off your schedule (for example after they cancelled them).',
     access: 'provider',
     mutates: true,
     input: z.object({ offeringId: z.string() }),

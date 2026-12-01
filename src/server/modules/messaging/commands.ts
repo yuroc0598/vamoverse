@@ -38,7 +38,7 @@ export const messagingCommands = {
   }),
 
   'messages.start': command({
-    summary: 'Open a conversation. A coach: with a student’s family (playerId), a lesson group (offeringId), a camp or tournament (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId); if you haven’t booked with them yet, it’s a question.',
+    summary: 'Open a conversation. A coach: with a family on your client list (playerId), a lesson group (offeringId), a camp or tournament (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId); if you haven’t booked with them yet, it’s a question.',
     access: 'user',
     mutates: true,
     input: z.object({
@@ -62,7 +62,7 @@ export const messagingCommands = {
   }),
 
   'messages.search': command({
-    summary: 'Search Chat: your conversations by name, plus people you can message. A coach finds any of their students’ families, even ones only in a group; anyone finds their coaches. Other families in your groups never show.',
+    summary: 'Search Chat: your conversations by name, plus people you can message. A coach finds any family on their client list, even ones only in a group; anyone finds their coaches. Other families in your groups never show.',
     access: 'user',
     mutates: false,
     input: z.object({ q: z.string().trim().min(1).max(80) }),
@@ -122,7 +122,7 @@ export const messagingCommands = {
   }),
 
   'messages.block': command({
-    summary: 'Coach: block the person in a 1:1 chat. They can’t message you, book with you, or join your students, and their waitlist spots, offers, holds, invites and requests with you are cancelled (money taken goes back).',
+    summary: 'Coach: block the person in a 1:1 chat. They can’t message you, book with you, or join your client list, and their waitlist spots, offers, holds, invites and requests with you are cancelled (money taken goes back).',
     access: 'provider',
     mutates: true,
     input: threadInput,
@@ -167,7 +167,7 @@ export const messagingCommands = {
   }),
 
   'messages.contacts': command({
-    summary: 'People you can start a chat with from the pencil: your coaches and, for coaches, each student family (also used to pick a student for a lesson or a new group).',
+    summary: 'People you can start a chat with from the pencil: your coaches and, for coaches, each family on your client list (also used to pick someone for a lesson or a new group).',
     access: 'user',
     mutates: false,
     input: z.object({}),
