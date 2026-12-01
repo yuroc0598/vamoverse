@@ -579,6 +579,18 @@
       "cashTitle": "Cash",
       "takesCash": "I take cash"
     },
+    "coachLessonCopy": {
+      "moveTitle": "Move",
+      "move": "Move",
+      "editTitle": "Edit",
+      "save": "Save",
+      "back": "Back",
+      "saved": "Saved",
+      "cancelTitle": "Cancel",
+      "cancelDay": "Cancel day",
+      "reason": "Reason (shared with everyone)",
+      "reasonPlaceholder": "e.g. Rain"
+    },
     "feeCopy": {
       "processingFee": "Card fee",
       "feeLine": "+ {fee} card fee",
