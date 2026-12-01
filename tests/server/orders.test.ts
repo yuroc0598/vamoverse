@@ -315,3 +315,49 @@ describe('you can’t book your own lesson time', () => {
     await expect(as(coach)('bookings.create', { sessionId, method: 'cash' })).rejects.toMatchObject({ details: { reason: 'own_session' } })
   })
 })
+
+describe('a card that didn’t go through on one kid of an order', () => {
+  it('To pay, the page and the card charge all ask for the same amount after a late cancel', async () => {
+    const coach = await cardCoach()
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['card'], cardTiming: 'at_booking', priceCents: 4000, startDate: daysFromToday(5) })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'card', requestId: 'req-late-failed' })
+    await payCheckout(booked.checkoutUrl)
+    const miaBooking = booked.bookings[0].id
+    await db.query(`UPDATE bookings SET status = 'late_cancelled', payment_status = 'failed', balance_due_cents = 2000 WHERE id = $1`, [miaBooking])
+    const line = (await as(dave)('payments.toPay', {}))!.items.find((i) => i.bookingId === miaBooking)!
+    const expected = 2000 + processingFeeCents(2000)
+    expect(line.amountCents).toBe(expected)
+    expect((await as(dave)('bookings.get', { bookingId: miaBooking })).payByCard?.totalCents).toBe(expected)
+    await as(dave)('bookings.payBalance', { bookingId: miaBooking })
+    const [charge] = await db.query<{ total: number }>(`SELECT amount_cents + processing_fee_cents AS total FROM payments WHERE booking_id = $1 AND status = 'pending' ORDER BY created_at DESC LIMIT 1`, [miaBooking])
+    expect(charge.total).toBe(expected)
+  })
+})
+
+describe('an order where only one kid’s card didn’t go through', () => {
+  it('To pay adds the card fee on that kid’s part only', async () => {
+    const coach = await cardCoach()
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['card'], cardTiming: 'at_booking', priceCents: 4000, startDate: daysFromToday(5) })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'card', requestId: 'req-one-failed' })
+    await payCheckout(booked.checkoutUrl)
+    await db.query(`UPDATE bookings SET payment_status = 'due', pay_method = 'cash', card_timing = NULL WHERE id = $1`, [booked.bookings[0].id])
+    await db.query(`UPDATE bookings SET payment_status = 'failed' WHERE id = $1`, [booked.bookings[1].id])
+    const item = (await as(dave)('payments.toPay', {}))!.items.find((i) => i.orderId === booked.order!.id)!
+    expect(item.amountCents).toBe(8000 + processingFeeCents(4000))
+    expect(item.howText).toBe('Pay by card')
+  })
+})
+
+describe('paying an order by card while every kid has an open I’ve sent it', () => {
+  it('refuses with claim_pending, naming the coach', async () => {
+    const coach = await cardCoach()
+    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['venmo', 'card'], cardTiming: 'at_booking', priceCents: 4000, startDate: daysFromToday(5) })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'venmo', requestId: 'req-claim-order' })
+    await as(dave)('orders.markSent', { orderId: booked.order!.id, method: 'venmo' })
+    await expect(as(dave)('orders.payByCard', { orderId: booked.order!.id })).rejects.toMatchObject({ details: { reason: 'claim_pending' }, message: expect.stringMatching(/^You told \S+ you paid\. Waiting for \S+ to confirm\.$/) })
+  })
+})

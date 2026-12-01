@@ -64,6 +64,18 @@ describe('provider settings', () => {
   })
 })
 
+describe('account email', () => {
+  it('lets someone with email updates on remove their email from the account form, and turns email updates off', async () => {
+    const sam = await makeUser('Sam Park')
+    await as(sam)('account.update', { email: 'sam@example.com', notifyEmail: true })
+    expect((await as(sam)('account.get', {})).emailNotifications).toEqual({ available: true, on: true, hint: null })
+    await as(sam)('account.update', { displayName: 'Sam Park', email: null })
+    expect(await as(sam)('account.get', {})).toMatchObject({ email: null, notifyEmail: false, emailNotifications: { available: false, on: false } })
+    await as(sam)('account.update', { displayName: 'Sam Park', email: 'sam@example.com' })
+    expect(await as(sam)('account.get', {})).toMatchObject({ email: 'sam@example.com', notifyEmail: false, emailNotifications: { available: true, on: false } })
+  })
+})
+
 describe('players and family', () => {
   it('lets adults edit their own profile with optional ratings', async () => {
     const maya = await makeUser('Maya')

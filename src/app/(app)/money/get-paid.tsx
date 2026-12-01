@@ -73,7 +73,7 @@ export async function YouGetPaid({ actor, month, title }: { actor: ProviderActor
         <Section id="claim-checks" className="scroll-mt-20" title={money.claimChecks.title}>
           <ul className="divide-y text-sm">
             {money.claimChecks.rows.map((c) => (
-              <li key={c.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
+              <li key={c.id} className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <span>{c.text}</span>
                 <ClaimAnswerButtons checkId={c.id} yesLabel={c.yesLabel} noLabel={c.noLabel} />
               </li>
@@ -85,12 +85,12 @@ export async function YouGetPaid({ actor, month, title }: { actor: ProviderActor
         <Section id="claims" className="scroll-mt-20" title={money.claims.title}>
           <ul className="divide-y text-sm">
             {money.claims.rows.map((c) => (
-              <li key={c.bookingId ?? c.registrationId} className="flex items-center justify-between gap-3 py-2">
+              <li key={c.bookingId ?? c.registrationId} className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <span>
                   <Link href={c.sessionId ? `/sessions/${c.sessionId}` : `/events/${c.eventId}?tab=signups`} className="hover:underline">{c.whoText} · {c.title}</Link> · {c.whenText}
                   <span className="block text-xs font-medium text-blue-700">{c.text}</span>
                 </span>
-                <span className="flex shrink-0 items-center gap-2">
+                <span className="flex flex-wrap items-center gap-2 sm:shrink-0">
                   <MarkPaidButton target={c.orderId ? { orderId: c.orderId } : c.bookingId ? { bookingId: c.bookingId } : { registrationId: c.registrationId! }} confirm={c.markPaidConfirm} methods={c.markPaidMethods} preferred={c.markPaidMethod} />
                   <NotReceivedButton target={c.orderId ? { orderId: c.orderId } : c.bookingId ? { bookingId: c.bookingId } : { registrationId: c.registrationId! }} playerName={c.playerName} />
                 </span>
@@ -103,12 +103,12 @@ export async function YouGetPaid({ actor, month, title }: { actor: ProviderActor
         <Section title={PAY_COPY.toRefundTitle} description={PAY_COPY.toRefundHelp}>
           <ul className="divide-y text-sm">
             {money.toRefund.map((r) => (
-              <li key={r.bookingId ?? r.registrationId} className="flex items-center justify-between gap-3 py-2">
+              <li key={r.bookingId ?? r.registrationId} className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <span>
                   {r.playerName} · {r.title}
                   <span className="block text-xs text-muted-foreground">{r.reasonText}</span>
                 </span>
-                <span className="flex shrink-0 items-center gap-2">
+                <span className="flex flex-wrap items-center gap-2 sm:shrink-0">
                   <span className="font-medium">{formatMoney(r.amountCents)} · {PAY_METHOD_LABELS[r.method]}</span>
                   <RefundSentButton confirm={r.confirm} target={r.bookingId ? { bookingId: r.bookingId } : { registrationId: r.registrationId! }} />
                 </span>
@@ -121,13 +121,13 @@ export async function YouGetPaid({ actor, month, title }: { actor: ProviderActor
         {money.owed.length + money.owedEvents.length === 0 ? <p className="text-sm text-muted-foreground">{MONEY_COPY.allPaid}</p> : (
           <ul className="divide-y text-sm">
             {money.owed.map((o) => (
-              <li key={o.bookingId} className="flex items-center justify-between gap-3 py-2">
+              <li key={o.bookingId} className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <span>
                   <Link href={`/sessions/${o.sessionId}`} className="hover:underline">{o.whoText} · {o.sessionTitle}</Link> · {formatDateTime(o.startsAt, tz)}{o.paymentStatus === 'failed' ? ' · card failed' : o.payMethod && o.payMethod !== 'card' ? ` · ${PAY_METHOD_LABELS[o.payMethod as 'cash']}` : ''}
                   {o.canRemind && o.remindedText && <span className="text-muted-foreground"> · {o.remindedText}</span>}
                   {o.sentClaim && <span className="block text-xs font-medium text-blue-700">{sentClaimText(o.sentClaim, tz)}</span>}
                 </span>
-                <span className="flex shrink-0 items-center gap-2">
+                <span className="flex flex-wrap items-center gap-2 sm:shrink-0">
                   {(o.amountCents > 0 || !o.sentClaim) && <span className="font-medium">{formatMoney(o.amountCents)}</span>}
                   {o.actions.markPaid && <MarkPaidButton target={{ bookingId: o.bookingId }} confirm={o.markPaidConfirm} methods={o.markPaidMethods} preferred={o.markPaidMethod} />}
                   {o.actions.notReceived && <NotReceivedButton target={{ bookingId: o.bookingId }} playerName={o.playerName} />}
@@ -136,13 +136,13 @@ export async function YouGetPaid({ actor, month, title }: { actor: ProviderActor
               </li>
             ))}
             {money.owedEvents.map((o) => (
-              <li key={o.registrationId} className="flex items-center justify-between gap-3 py-2">
+              <li key={o.registrationId} className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <span>
                   <Link href={`/events/${o.eventId}?tab=signups`} className="hover:underline">{o.whoText} · {o.eventTitle}</Link> · {eventDateRange(o.firstDay, o.firstDay)}{o.methodText ? ` · ${o.methodText}` : ''}
                   {o.canRemind && o.remindedText && <span className="text-muted-foreground"> · {o.remindedText}</span>}
                   {o.sentClaim && <span className="block text-xs font-medium text-blue-700">{sentClaimText(o.sentClaim, tz)}</span>}
                 </span>
-                <span className="flex shrink-0 items-center gap-2">
+                <span className="flex flex-wrap items-center gap-2 sm:shrink-0">
                   {(o.amountCents > 0 || !o.sentClaim) && <span className="font-medium">{formatMoney(o.amountCents)}</span>}
                   {o.actions.markPaid && <MarkPaidButton target={{ registrationId: o.registrationId }} confirm={o.markPaidConfirm} methods={o.markPaidMethods} preferred={o.markPaidMethod} />}
                   {o.actions.notReceived && <NotReceivedButton target={{ registrationId: o.registrationId }} playerName={o.playerName} />}
@@ -157,9 +157,9 @@ export async function YouGetPaid({ actor, month, title }: { actor: ProviderActor
         <Section title={money.comingUp.title}>
           <ul className="divide-y text-sm">
             {money.comingUp.rows.map((o) => (
-              <li key={o.bookingId} className="flex items-center justify-between gap-3 py-2">
+              <li key={o.bookingId} className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
                 <span><Link href={`/sessions/${o.sessionId}`} className="hover:underline">{o.whoText} · {o.sessionTitle}</Link> · {formatDateTime(o.startsAt, tz)}{o.methodText ? ` · ${o.methodText}` : ''}</span>
-                <span className="flex shrink-0 items-center gap-2">
+                <span className="flex flex-wrap items-center gap-2 sm:shrink-0">
                   <span className="font-medium">{formatMoney(o.amountCents)}</span>
                   {o.actions.markPaid && <MarkPaidButton target={{ bookingId: o.bookingId }} confirm={o.markPaidConfirm} methods={o.markPaidMethods} preferred={o.markPaidMethod} />}
                 </span>

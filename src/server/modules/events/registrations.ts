@@ -1,7 +1,7 @@
 import { EVENT_KIND_LABELS, optionSeatsText } from '@/lib/events-format'
 import { ADMIT_COPY, moveFullText, movedPayText } from '@/lib/format'
 import { admitNoticeTitle } from '../bookings/engine'
-import { outsideMethods } from '../payments/paid-fix'
+import { outsideMethods, checkOutsideMethod } from '../payments/paid-fix'
 import { CANCEL_SIGNUP_COPY, CLAIMS_COPY, formatMoney, HOLD_COPY, ORDER_COPY, PAY_METHOD_LABELS, refundResultText } from '@/lib/format'
 import { createOrder, feeShares, findOrder, playersText, reshareOrder } from '../payments/orders'
 import type { DirectMethod, PayMethod } from '@/lib/pay-methods'
@@ -475,7 +475,7 @@ export async function onRegistrationPaid(t: Db, payment: { id: string; registrat
   } else {
     await notifyHosts(t, event, 'payment.received', `${reg.playerName} paid ${formatMoney(payment.amountCents)}`, `${event.title}.`, { dedupe: `payment.received:${payment.id}`, coHostsOnly: false })
   }
-  if (balance > 0) await notifyBooker(t, reg, 'event.balance_due', `${event.title}: ${formatMoney(balance)} left to pay`, `${reg.playerName} · ${label}. The price changed before your payment finished.`, `event.balance_due:${payment.id}`)
+  if (balance > 0 && !reg.sentAt) await notifyBooker(t, reg, 'event.balance_due', `${event.title}: ${formatMoney(balance)} left to pay`, `${reg.playerName} · ${label}. The price changed before your payment finished.`, `event.balance_due:${payment.id}`)
   return effects
 }
 
@@ -606,8 +606,9 @@ export async function cancelWholeEvent(t: Db, event: EventRow, reason: string | 
 }
 
 export async function settleOutside(t: Db, id: string, how: 'paid' | 'waived', method: 'cash' | 'venmo' | 'zelle' | null = null, quiet = false): Promise<RegistrationRow> {
-  const { reg } = await lockRegistration(t, id)
+  const { event, reg } = await lockRegistration(t, id)
   if (reg.status !== 'confirmed' || (reg.paymentStatus !== 'due' && reg.paymentStatus !== 'failed')) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
+  if (how === 'paid') checkOutsideMethod(event.methods, method, reg.paymentStatus === 'failed')
   const before = (await maybeOne<Omit<MarkPaidUndo, 'receiptId' | 'payments'>>(t, `SELECT ${SNAPSHOT_COLUMNS}, paid_external_cents AS "paidExternalCents" FROM event_registrations WHERE id = $1`, [id]))!
   const payments = await cancelOpenPayments(t, 'registration_id', id)
   const owed = reg.balanceDueCents ?? Math.max(0, reg.priceCents - reg.paidCents - reg.paidExternalCents)

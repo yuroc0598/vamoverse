@@ -107,6 +107,12 @@ export async function revokeSession(db: Db, token: string): Promise<void> {
 export async function revokeUserSessions(db: Db, userId: string, keepToken: string | null = null): Promise<void> {
   await db.query(`UPDATE auth_sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL AND access_hash IS DISTINCT FROM $2`,
     [userId, keepToken ? tokenHash(keepToken) : null])
+  await db.query(`DELETE FROM devices WHERE user_id = $1`, [userId])
+}
+
+export async function resettingPassword(db: Db, token: string | null): Promise<boolean> {
+  if (!token) return false
+  return (await db.query(`SELECT 1 FROM auth_sessions WHERE access_hash = $1 AND password_reset_until > now() AND revoked_at IS NULL`, [tokenHash(token)])).length > 0
 }
 
 export async function pruneSessions(db: Db): Promise<number> {

@@ -1,10 +1,10 @@
 import { claimStateFor, type ClaimState } from '../payments/claim-checks'
 import { heldFor, type HeldNotice } from '../payments/holds'
 import { orderSummary, playersText, type OrderSummary } from '../payments/orders'
-import { ADMIT_COPY, admitConfirmText, PAY_COPY, PAY_METHOD_LABELS, formatMoney, markPaidConfirm, MONEY_FATE_COPY, moneyFateText, notPaidAmount, paymentLabel, PAYMENT_REMINDER_COPY } from '@/lib/format'
+import { ADMIT_COPY, admitConfirmText, PAY_COPY, PAY_METHOD_LABELS, formatMoney, markPaidConfirm, MONEY_FATE_COPY, moneyFateText, notPaidAmount, paymentLabel, PAYMENT_REMINDER_COPY, TO_PAY_COPY } from '@/lib/format'
 import type { PayMethod } from '@/lib/pay-methods'
 import { cardQuote, type CardQuote } from '@/lib/fees'
-import { addDays, formatDateTime, zonedParts, zonedToUtc } from '@/lib/time'
+import { addDays, formatDateTime, formatTime, zonedParts, zonedToUtc } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
@@ -101,7 +101,7 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
     return {
       admitLabel: ADMIT_COPY.button.replace('{name}', name),
       admitConfirm: admitConfirmText({ group: r.optionLabel, capacity: size.limit, taken: size.taken, name, count: daily ? size.event! : size.size, kids: event.audience === 'juniors', daily,
-        payer: r.bookerName, amountCents: r.priceCents, method: r.payMethod }),
+        payer: r.bookerName, amountCents: r.priceCents, method: r.payMethod, methods: event.methods }),
     }
   }
   const fixes = opts.canManageMoney ? await paidFixes(db, { registrationIds: rows.map((r) => r.registrationId) }) : new Map<string, PaidFix>()
@@ -115,6 +115,8 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
       if (full) freedTexts.set(r.registrationId, await freedSpotText(db, event, full))
     }
   }
+  const holds = new Map((await db.query<{ id: string; until: Date }>(`SELECT id, hold_expires_at AS until FROM event_registrations WHERE id = ANY($1) AND status = 'held' AND hold_expires_at > now()`,
+    [rows.filter((r) => r.status === 'held').map((r) => r.registrationId)])).map((h) => [h.id, h.until]))
   return rows.map((r) => {
     const owed = r.status === 'confirmed' && (r.paymentStatus === 'due' || r.paymentStatus === 'failed')
     const remindable = owed && opts.canManageMoney && (!r.lastRemindedAt || Date.now() - new Date(r.lastRemindedAt).getTime() >= MANUAL_GAP_MS)
@@ -125,7 +127,7 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
     return {
       registrationId: r.registrationId, playerId: r.playerId, playerName: r.playerName, junior: r.junior,
       age: r.birthDate && ageDate ? ageOn(r.birthDate, ageDate) : null, ratings: playerRatings(r), tier: r.tier, noPhotos: !r.photoConsent,
-      bookerName: r.bookerName, optionId: r.optionId, optionLabel: r.optionLabel, status: r.status, statusLabel: REGISTRATION_STATUS_LABELS[r.status] ?? r.status, whoText: whoText(r.playerName, r.junior ? r.bookerName : null),
+      bookerName: r.bookerName, optionId: r.optionId, optionLabel: r.optionLabel, status: r.status, statusLabel: holds.has(r.registrationId) ? TO_PAY_COPY.heldUntil.replace('{time}', formatTime(holds.get(r.registrationId)!, event.timezone).replace(/\u202f/g, ' ')) : REGISTRATION_STATUS_LABELS[r.status] ?? r.status, whoText: whoText(r.playerName, r.junior ? r.bookerName : null),
       paymentText: signupPaymentText(r, owed, owed ? unclaimed(r.balanceDueCents ?? r.priceCents, sentClaim) : 0),
       freedText: removable ? freedTexts.get(r.registrationId) ?? null : null,
       paidFix: fixes.get(r.registrationId) ?? null, markPaidMethods: payWays, markPaidMethod: payWays.find((m) => m === (r.sentMethod ?? r.payMethod)) ?? null, closed: CLOSED_STATUSES.includes(r.status), payMethod: r.payMethod,
@@ -229,13 +231,13 @@ export interface RegistrationDetail {
   payByCard: CardQuote | null
   howToPay: HowToPay | null
   order: OrderSummary | null
-  cancelTerms: CancelTerms | null; movedTo: { registrationId: string; optionLabel: string } | null; headline: { title: string; tone: 'success' | 'warning' | 'muted' | 'danger' }; groupLine: string; calendarUrl: string | null; notice: string | null; claimState: ClaimState | null
+  cancelTerms: CancelTerms | null; movedTo: { registrationId: string; optionLabel: string } | null; headline: { title: string; tone: 'success' | 'warning' | 'muted' | 'danger'; body?: string | null }; groupLine: string; calendarUrl: string | null; notice: string | null; claimState: ClaimState | null
   partnerLink: string | null; partnerName: string | null; lookingForPartner: boolean
 }
 
-function headlineFor(r: RegistrationView, organizer: string, paidCents = 0): RegistrationDetail['headline'] {
+function headlineFor(r: RegistrationView, organizer: string, paidCents = 0, body: string | null = null): RegistrationDetail['headline'] {
   switch (r.status) {
-    case 'confirmed': return { title: r.paymentStatus === 'due' ? `Signed up · pay ${organizer}` : r.paymentStatus === 'paid' && paidCents > 0 ? PAY_COPY.signedUpPaid.replace('{amount}', formatMoney(paidCents)) : 'You’re signed up', tone: r.paymentStatus === 'due' || r.paymentStatus === 'failed' ? 'warning' : 'success' }
+    case 'confirmed': return { body, title: r.paymentStatus === 'due' ? `Signed up · pay ${organizer}` : r.paymentStatus === 'paid' && paidCents > 0 ? PAY_COPY.signedUpPaid.replace('{amount}', formatMoney(paidCents)) : 'You’re signed up', tone: r.paymentStatus === 'due' || r.paymentStatus === 'failed' ? 'warning' : 'success' }
     case 'held': return { title: 'Finish paying to keep the spot', tone: 'warning' }
     case 'offered': return { title: 'A spot opened: take it', tone: 'warning' }
     case 'waitlisted': return { title: 'On the waitlist · Nothing is charged unless a spot opens', tone: 'muted' }
@@ -243,6 +245,16 @@ function headlineFor(r: RegistrationView, organizer: string, paidCents = 0): Reg
     case 'expired': return { title: 'Spot released', tone: 'muted' }
     default: return { title: 'Cancelled', tone: 'muted' }
   }
+}
+
+function payWhenText(method: string | null, failed: boolean, owedCents: number, firstStartsAt: Date, event: EventRow): string {
+  if (method === 'cash' && !failed) {
+    const day = formatDateTime(firstStartsAt, event.timezone, { weekday: undefined, hour: undefined, minute: undefined })
+    return new Date(firstStartsAt).getTime() > Date.now() ? TO_PAY_COPY.bringCashOn.replace('{amount}', formatMoney(owedCents)).replace('{when}', day) : TO_PAY_COPY.wasDue.replace('{when}', day)
+  }
+  const due = new Date(new Date(firstStartsAt).getTime() - event.refundFullDaysBefore * 86_400_000)
+  const day = formatDateTime(due, event.timezone, { hour: undefined, minute: undefined })
+  return (due.getTime() > Date.now() ? TO_PAY_COPY.payBy : TO_PAY_COPY.wasDue).replace('{when}', day)
 }
 
 export async function registrationDetail(db: Db, actor: Actor, id: string, token: string | null | undefined, event: EventRow): Promise<RegistrationDetail> {
@@ -276,7 +288,7 @@ export async function registrationDetail(db: Db, actor: Actor, id: string, token
     pendingPayment: Boolean(pending), refundedCents: refunded?.n ?? 0, balanceDueCents: unclaimed(owed, sentClaimOf(reg)), canPayBalance,
     ...refunds, paidCents: paid?.n ?? 0, payByCard: canPayBalance ? cardQuote(owedNow) : null,
     howToPay: access === 'owner' ? await registrationHowToPay(db, event, together ? { ...reg, playerName: together.players } : reg, together?.cents) : null,
-    cancelTerms: access === 'owner' ? cancelTermsFor(reg, event, span?.firstStartsAt ?? null) : null, movedTo: reg.status === 'cancelled' ? await movedTo(db, id) : null, headline: headlineFor(registration, event.creatorName, paid?.n ?? 0), groupLine,
+    cancelTerms: access === 'owner' ? cancelTermsFor(reg, event, span?.firstStartsAt ?? null) : null, movedTo: reg.status === 'cancelled' ? await movedTo(db, id) : null, headline: headlineFor(registration, event.creatorName, paid?.n ?? 0, owed > 0 && !sentClaimOf(reg) && span?.firstStartsAt ? payWhenText(reg.payMethod, reg.paymentStatus === 'failed', owed, span.firstStartsAt, event) : null), groupLine,
     claimState: access === 'owner' ? await claimStateFor(db, { registrationId: id }) : null,
     calendarUrl: CLOSED_STATUSES.includes(reg.status) || !days.some((d) => d.status === 'scheduled' && new Date(d.endsAt).getTime() > Date.now()) ? null : `/api/registrations/${id}/calendar`, notice: null,
     partnerLink: access === 'owner' && pair ? partnerLinkFor(pair) : null, partnerName: pair?.partnerName ?? null, lookingForPartner: pair?.lookingForPartner ?? false,

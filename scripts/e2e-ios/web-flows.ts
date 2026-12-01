@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, CANT_MAKE_IT_COPY, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MOVE_COPY, OFFERING_REPEAT_LABELS, TODO_LIST_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, CANT_MAKE_IT_COPY, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MOVE_COPY, TODO_LIST_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -204,7 +204,7 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const held = await one<{ id: string; status: string }>(db, `SELECT b.id, b.status FROM bookings b JOIN users u ON u.id = b.booked_by_user_id WHERE b.session_id = $1 AND u.email = $2`, [session.id, MAYA])
         check(held.status === 'held', `Booking is ${held.status}, expected held`)
         await ui.goto(`/pay/return?status=cancelled&to=${encodeURIComponent(`/b/${held.id}`)}`)
-        await ui.waitFor('the held note', `return location.search.includes('checkout=cancelled') && text().includes(${q(HOLD_COPY.held.split('{time}')[0].trim())})`)
+        await ui.waitFor('the held note', js(`return location.search.includes('checkout=cancelled') && hasButton(${q(HOLD_COPY.letGo)}) && hasButton(${q(HOLD_COPY.payNow)})`))
         await tapWhenReady(ui, HOLD_COPY.letGo)
         const letGo = await waitCall(ui, 'checkout.letGo')
         check(letGo.status === 200, `letGo answered ${letGo.status} ${letGo.body}`)
@@ -307,8 +307,7 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await ui.goto('/offerings/new?kind=private')
         await ui.waitFor('the For picker', js(`return !!field(${q(LESSON_FOR_COPY.label)})`))
         await fill(ui, 'Title', title)
-        await tapWhenReady(ui, OFFERING_REPEAT_LABELS.once)
-        await ui.waitFor('one-time picked', js(`return $$('button[aria-pressed=true]').some((b) => norm(b.innerText) === ${q(OFFERING_REPEAT_LABELS.once)})`), { timeoutMs: 10_000 })
+        await ui.waitFor('one time by default', js(`const l = $$('label').find((x) => norm(x.innerText) === ${q(LESSON_FOR_COPY.repeatWeekly)}); return !!l && !(l.querySelector('input') || l.control).checked`), { timeoutMs: 10_000 })
         await fill(ui, 'Date', localDate(12))
         await ui.run(`setv($$('input[type=time]')[0], '05:00'); return true`)
         await ui.waitFor('the start time', `return $$('input[type=time]')[0].value === '05:00'`, { timeoutMs: 10_000 })

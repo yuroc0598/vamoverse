@@ -80,7 +80,9 @@ describe('double booking', () => {
 describe('Mark paid asks how they paid', () => {
   it('records the method on the booking and in Money, with a plain confirm on the rows', async () => {
     const coach = await makeProvider()
+    await as(coach)('payHow.update', { zelleContact: 'coach@example.com' }).catch(() => null)
     const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Development', methods: ['cash'], priceCents: 3500 })
+    await db.query(`UPDATE offerings SET pay_methods = ARRAY['cash','zelle'] WHERE id = (SELECT offering_id FROM sessions WHERE id = $1)`, [sessionId])
     const leo = await makeUser('Leo Kim')
     const { booking } = await as(leo)('bookings.create', { sessionId, method: 'cash' })
     await startSession(sessionId, 2)
@@ -224,7 +226,7 @@ describe('overlap review fixes', () => {
     await expect(as(coach)('offerings.update', { offeringId: created.offering.id, repeatWeekdays: [newDay], startDate: daysFromToday(4), startTime: '18:00' }))
       .rejects.toMatchObject({ code: 'conflict', details: { reason: 'move_needed', preview: 'offering', id: created.offering.id } })
     const preview = await as(coach)('offerings.movePreview', { offeringId: created.offering.id, repeatWeekdays: [newDay], startDate: daysFromToday(4), startTime: '18:00' })
-    expect(preview.text).toMatch(/^Maya will be told\. They can cancel free until it starts\./)
+    expect(preview.text).toMatch(/^[A-Z][a-z]{2}.* → .+\. Maya Chen will be told\. They can cancel free until it starts\./)
     expect(await db.query(`SELECT 1 FROM notifications WHERE user_id = $1 AND kind = 'session.moved'`, [maya.userId])).toHaveLength(0)
     await as(coach)('offerings.move', { offeringId: created.offering.id, repeatWeekdays: [newDay], startDate: daysFromToday(4), startTime: '18:00' })
     const rows = await db.query<{ weekday: number; local: string; invited: number }>(
@@ -638,7 +640,7 @@ describe('series review fixes, round 3', () => {
     await db.query(`UPDATE sessions SET starts_at = now() + interval '20 hours', ends_at = now() + interval '21 hours' WHERE id = (SELECT session_id FROM bookings WHERE id = $1)`, [created.booking!.id])
     await runEffects(db, await chargeDayBefore(db))
     const preview = await as(coach)('offerings.movePreview', { offeringId: created.offering.id, startTime: '18:30' })
-    expect(preview).toMatchObject({ paidByCard: ['Maya Chen'], text: 'Maya will be told. They can cancel free until it starts. Maya paid by card. They get a full refund only if they cancel.' })
+    expect(preview).toMatchObject({ paidByCard: ['Maya Chen'], text: expect.stringMatching(/ → .+\. Maya Chen will be told\. They can cancel free until it starts\. Maya Chen paid by card\. They get a full refund only if they cancel\.$/) })
     await as(coach)('offerings.move', { offeringId: created.offering.id, startTime: '18:30' })
     const refunded = () => db.query<{ r: number }>(`SELECT refund_requested_cents AS r FROM payments WHERE booking_id = $1 AND paid_at IS NOT NULL AND purpose = 'booking'`, [created.booking!.id])
     expect(await refunded()).toEqual([{ r: 0 }])

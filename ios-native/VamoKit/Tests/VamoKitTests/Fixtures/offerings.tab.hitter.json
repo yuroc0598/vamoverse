@@ -6,10 +6,10 @@
         "title": "Tomorrow · Wed, Dec 2",
         "items": [
           {
-            "id": "session:ses_edbcd35a5e584173aee025d2834d8f8d",
+            "id": "session:ses_1cd949daea2d4eb99e520c6981c68c62",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
-            "title": "Hitting session",
+            "title": "Paid hitting",
             "startsAt": "2026-12-02T15:00:00.000Z",
             "endsAt": "2026-12-02T16:00:00.000Z",
             "timeText": "7:00 – 8:00 AM",
@@ -22,7 +22,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_edbcd35a5e584173aee025d2834d8f8d",
+              "sessionId": "ses_1cd949daea2d4eb99e520c6981c68c62",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -30,10 +30,10 @@
             }
           },
           {
-            "id": "session:ses_ccd741e1449a4f0f9b5ba0d8ae6e95c3",
+            "id": "session:ses_4740758d4c6640cdbd7598136f6537c8",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
-            "title": "Hitting session",
+            "title": "Paid hitting",
             "startsAt": "2026-12-02T16:00:00.000Z",
             "endsAt": "2026-12-02T17:00:00.000Z",
             "timeText": "8:00 – 9:00 AM",
@@ -46,7 +46,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_ccd741e1449a4f0f9b5ba0d8ae6e95c3",
+              "sessionId": "ses_4740758d4c6640cdbd7598136f6537c8",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -60,10 +60,10 @@
         "title": "Sat, Dec 5",
         "items": [
           {
-            "id": "session:ses_e7234ae00316423abf39184168c61159",
+            "id": "session:ses_44fab724ddd24418869ab9dac43b5b27",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
-            "title": "Hitting session",
+            "title": "Paid hitting",
             "startsAt": "2026-12-05T15:00:00.000Z",
             "endsAt": "2026-12-05T16:00:00.000Z",
             "timeText": "7:00 – 8:00 AM",
@@ -76,7 +76,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_e7234ae00316423abf39184168c61159",
+              "sessionId": "ses_44fab724ddd24418869ab9dac43b5b27",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -84,10 +84,10 @@
             }
           },
           {
-            "id": "session:ses_e1a2dd409ac14b70827271546a6ec786",
+            "id": "session:ses_9c70a1576ed94cd197159e1d66bec86a",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
-            "title": "Hitting session",
+            "title": "Paid hitting",
             "startsAt": "2026-12-05T16:00:00.000Z",
             "endsAt": "2026-12-05T17:00:00.000Z",
             "timeText": "8:00 – 9:00 AM",
@@ -100,7 +100,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_e1a2dd409ac14b70827271546a6ec786",
+              "sessionId": "ses_9c70a1576ed94cd197159e1d66bec86a",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -114,10 +114,10 @@
         "title": "Sun, Dec 6",
         "items": [
           {
-            "id": "session:ses_5adc7061a90244278bbd723dddc1353f",
+            "id": "session:ses_92830a11d4644363b8efdc073eef5191",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
-            "title": "Hitting session",
+            "title": "Paid hitting",
             "startsAt": "2026-12-06T15:00:00.000Z",
             "endsAt": "2026-12-06T16:00:00.000Z",
             "timeText": "7:00 – 8:00 AM",
@@ -130,7 +130,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_5adc7061a90244278bbd723dddc1353f",
+              "sessionId": "ses_92830a11d4644363b8efdc073eef5191",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -138,10 +138,10 @@
             }
           },
           {
-            "id": "session:ses_cba73c05b6e440369bae917c6e7ccf31",
+            "id": "session:ses_ad932ce17da541f39916d02bf306942f",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
-            "title": "Hitting session",
+            "title": "Paid hitting",
             "startsAt": "2026-12-06T16:00:00.000Z",
             "endsAt": "2026-12-06T17:00:00.000Z",
             "timeText": "8:00 – 9:00 AM",
@@ -154,7 +154,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_cba73c05b6e440369bae917c6e7ccf31",
+              "sessionId": "ses_ad932ce17da541f39916d02bf306942f",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -168,10 +168,10 @@
         "title": "Wed, Dec 9",
         "items": [
           {
-            "id": "session:ses_ea0651dca2eb4f0b97c87338bc1c21e4",
+            "id": "session:ses_2c0fe794487148d18f818ea09d8bdd8b",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
-            "title": "Hitting session",
+            "title": "Paid hitting",
             "startsAt": "2026-12-09T15:00:00.000Z",
             "endsAt": "2026-12-09T16:00:00.000Z",
             "timeText": "7:00 – 8:00 AM",
@@ -184,7 +184,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_ea0651dca2eb4f0b97c87338bc1c21e4",
+              "sessionId": "ses_2c0fe794487148d18f818ea09d8bdd8b",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -192,10 +192,10 @@
             }
           },
           {
-            "id": "session:ses_580fddaff357459aa0d095a329b4e67f",
+            "id": "session:ses_584f950118ac472991b06b6b16a2d98a",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
-            "title": "Hitting session",
+            "title": "Paid hitting",
             "startsAt": "2026-12-09T16:00:00.000Z",
             "endsAt": "2026-12-09T17:00:00.000Z",
             "timeText": "8:00 – 9:00 AM",
@@ -208,7 +208,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_580fddaff357459aa0d095a329b4e67f",
+              "sessionId": "ses_584f950118ac472991b06b6b16a2d98a",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -222,10 +222,10 @@
         "title": "Sat, Dec 12",
         "items": [
           {
-            "id": "session:ses_6ac6911ee69245bf8773810840f11ced",
+            "id": "session:ses_e4649f12dcc84ac98fcbd4db0de334b2",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
-            "title": "Hitting session",
+            "title": "Paid hitting",
             "startsAt": "2026-12-12T15:00:00.000Z",
             "endsAt": "2026-12-12T16:00:00.000Z",
             "timeText": "7:00 – 8:00 AM",
@@ -238,7 +238,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_6ac6911ee69245bf8773810840f11ced",
+              "sessionId": "ses_e4649f12dcc84ac98fcbd4db0de334b2",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -246,10 +246,10 @@
             }
           },
           {
-            "id": "session:ses_d21f333079024005aa2594a6dd038fcf",
+            "id": "session:ses_b49d022024ea4d769238c66fbfb82bac",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
-            "title": "Hitting session",
+            "title": "Paid hitting",
             "startsAt": "2026-12-12T16:00:00.000Z",
             "endsAt": "2026-12-12T17:00:00.000Z",
             "timeText": "8:00 – 9:00 AM",
@@ -262,7 +262,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_d21f333079024005aa2594a6dd038fcf",
+              "sessionId": "ses_b49d022024ea4d769238c66fbfb82bac",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -276,10 +276,10 @@
         "title": "Sun, Dec 13",
         "items": [
           {
-            "id": "session:ses_577fdc6c79d647ce9c30582b9daa3052",
+            "id": "session:ses_5cbc8116d4e64e6698c0a895a1d56997",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
-            "title": "Hitting session",
+            "title": "Paid hitting",
             "startsAt": "2026-12-13T15:00:00.000Z",
             "endsAt": "2026-12-13T16:00:00.000Z",
             "timeText": "7:00 – 8:00 AM",
@@ -292,7 +292,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_577fdc6c79d647ce9c30582b9daa3052",
+              "sessionId": "ses_5cbc8116d4e64e6698c0a895a1d56997",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -300,10 +300,10 @@
             }
           },
           {
-            "id": "session:ses_dc6ad8c0c6d14b239a355ccf01182e18",
+            "id": "session:ses_3858e39f8b704be38ccaf09423da4e34",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
-            "title": "Hitting session",
+            "title": "Paid hitting",
             "startsAt": "2026-12-13T16:00:00.000Z",
             "endsAt": "2026-12-13T17:00:00.000Z",
             "timeText": "8:00 – 9:00 AM",
@@ -316,7 +316,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_dc6ad8c0c6d14b239a355ccf01182e18",
+              "sessionId": "ses_3858e39f8b704be38ccaf09423da4e34",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -328,8 +328,8 @@
     ],
     "offerings": [
       {
-        "id": "off_d628e4d45dba491491bc3554d74422a5",
-        "title": "Hitting session",
+        "id": "off_3752eb73f3d64aea96d3bfc9c1bf4b3f",
+        "title": "Paid hitting",
         "kind": "hitting",
         "kindLabel": "Paid hitting",
         "summary": "Sun, Wed, Sat · 7:00 – 8:00 AM · $60",

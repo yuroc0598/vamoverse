@@ -90,6 +90,20 @@ export interface MoneySummary {
   comingUp: { title: string; amountCents: number; rows: { bookingId: string; sessionId: string; whoText: string; sessionTitle: string; startsAt: Date; amountCents: number; payMethod: string | null; methodText: string | null; markPaidConfirm: string; markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null; actions: { markPaid: boolean } }[] } | null
 }
 
+type PlayerLink = { playerId: string | null; student: boolean }
+
+async function playerLinks(db: Db, providerId: string, ids: { bookingIds: (string | null)[]; registrationIds: (string | null)[]; paymentIds: (string | null)[] }): Promise<Map<string, PlayerLink>> {
+  const clean = (list: (string | null)[]) => [...new Set(list.filter((x): x is string => Boolean(x)))]
+  const rows = await db.query<{ key: string; playerId: string | null; student: boolean }>(
+    `WITH t AS (
+       SELECT 'b:' || b.id AS key, b.player_id FROM bookings b WHERE b.id = ANY($2)
+       UNION ALL SELECT 'r:' || r.id, r.player_id FROM event_registrations r WHERE r.id = ANY($3)
+       UNION ALL SELECT 'p:' || p.id, COALESCE(b.player_id, r.player_id) FROM payments p LEFT JOIN bookings b ON b.id = p.booking_id LEFT JOIN event_registrations r ON r.id = p.registration_id WHERE p.id = ANY($4))
+     SELECT t.key, t.player_id AS "playerId", EXISTS (SELECT 1 FROM clients c WHERE c.provider_id = $1 AND c.player_id = t.player_id AND c.status = 'active') AS student FROM t`,
+    [providerId, clean(ids.bookingIds), clean(ids.registrationIds), clean(ids.paymentIds)])
+  return new Map(rows.map((r) => [r.key, { playerId: r.playerId, student: r.student }]))
+}
+
 export async function moneySummary(db: Db, providerId: string, days = 30): Promise<MoneySummary> {
   const timeZone = await providerTimeZone(db, providerId)
   const to = new Date()
@@ -126,15 +140,24 @@ export async function moneySummary(db: Db, providerId: string, days = 30): Promi
   const unpaid = [...owed, ...owedEvents].filter((o) => o.amountCents > 0)
   const owedCents = unpaid.reduce((sum, o) => sum + o.amountCents, 0)
   const notPaidPlayers = new Set(unpaid.map((o) => o.playerName.trim().toLowerCase())).size
+  const who = await playerLinks(db, providerId, {
+    bookingIds: [...owed.map((o) => o.bookingId), ...upcoming.map((o) => o.bookingId), ...toRefund.map((r) => r.bookingId), ...recent.map((r) => r.bookingId)],
+    registrationIds: [...owedEvents.map((o) => o.registrationId), ...toRefund.map((r) => r.registrationId), ...recent.map((r) => r.registrationId)],
+    paymentIds: rows.map((r) => r.paymentId),
+  })
+  const tag = (ref: { bookingId?: string | null; registrationId?: string | null; paymentId?: string | null }) =>
+    (ref.bookingId && who.get(`b:${ref.bookingId}`)) || (ref.registrationId && who.get(`r:${ref.registrationId}`)) || (ref.paymentId && who.get(`p:${ref.paymentId}`)) || { playerId: null, student: false }
+  const claims = await openClaims(db, providerId)
+  const claimWho = claims ? await playerLinks(db, providerId, { bookingIds: claims.rows.map((r) => r.bookingId ?? r.bookingIds[0] ?? null), registrationIds: claims.rows.map((r) => r.registrationId ?? r.registrationIds[0] ?? null), paymentIds: [] }) : new Map()
   return {
     collectedCents: totals.collectedCents, refundedCents: totals.refundedCents, feesCents: totals.platformFeesCents, processingFeesCents: totals.processingFeesCents,
-    paidOutsideCents: totals.paidOutsideCents, rows,
-    owedCents, owed, recent, owedEvents, toRefund,
+    paidOutsideCents: totals.paidOutsideCents, rows: rows.map((r) => ({ ...r, ...tag(r) })),
+    owedCents, owed: owed.map((o) => ({ ...o, ...tag(o) })), recent: recent.map((r) => ({ ...r, ...tag(r) })), owedEvents: owedEvents.map((o) => ({ ...o, ...tag(o) })), toRefund: toRefund.map((r) => ({ ...r, ...tag(r) })),
     notPaidPlayers, notPaidTodo: owedCents > 0 ? notPaidTodo(notPaidPlayers, owedCents) : null, notPaidTitle: notPaidTitle(owedCents),
-    claims: await openClaims(db, providerId),
+    claims: claims ? { ...claims, rows: claims.rows.map((r) => ({ ...r, ...((claimWho.get(`b:${r.bookingId ?? r.bookingIds[0]}`) ?? claimWho.get(`r:${r.registrationId ?? r.registrationIds[0]}`)) ?? { playerId: null, student: false }) })) } : null,
     claimChecks: await claimChecksGroup(db, providerId),
     feeLabel: feeLabel((await requireProvider(db, providerId)).plan),
-    comingUp: upcoming.length ? { title: comingUpTitle(upcoming.length, upcomingCents), amountCents: upcomingCents, rows: upcoming } : null,
+    comingUp: upcoming.length ? { title: comingUpTitle(upcoming.length, upcomingCents), amountCents: upcomingCents, rows: upcoming.map((o) => ({ ...o, ...tag(o) })) } : null,
   }
 }
 

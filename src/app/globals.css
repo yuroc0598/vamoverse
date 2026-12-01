@@ -69,3 +69,7 @@ input[type="time"] {
   -webkit-appearance: none;
   appearance: none;
 }
+
+html {
+  scroll-padding-top: calc(5rem + env(safe-area-inset-top));
+}

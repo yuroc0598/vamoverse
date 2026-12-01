@@ -98,7 +98,7 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     expect(line('Leo Kim', 'Junior Development').dueText).toMatch(/^Was due [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
     expect(line('Mia Kim', 'Private lesson').dueText).toMatch(/^Pay by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
     expect(line('Mia Kim', 'Junior Camp').dueText).toMatch(/^Pay by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
-    expect(line('Leo Kim', 'Fremont Open').dueText).toBe(`Bring $45 cash on the first day (Sat 8 AM)`)
+    expect(line('Leo Kim', 'Fremont Open').dueText).toMatch(/^Bring \$45 cash on Sat, [A-Z][a-z]{2} \d{1,2}$/)
     const maya = await byPhone('+14155550103')
     expect((await as(maya)('payments.toPay', {}))!.items.find((i) => i.title === 'Semi-private lesson')!.dueText).toMatch(/^Bring \$60 cash to the lesson \([A-Z][a-z]{2} 9 AM\)$/)
     for (const who of [dave, ken, maya]) for (const i of (await as(who)('payments.toPay', {}))!.items) expect(i.dueText).toBeTruthy()
@@ -113,7 +113,9 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
   it('Sam’s waitlist spot says the position and what happens next', async () => {
     const sam = await byPhone('+14155550102')
     const [w] = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE player_name = 'Sam Okafor' AND status = 'waitlisted'`)
-    expect((await as(sam)('bookings.get', { bookingId: w.id })).headline.body).toBe('#1 on the waitlist. If a spot opens, we’ll book you and text you; then pay Alex $30 in cash.')
+    const page = await as(sam)('bookings.get', { bookingId: w.id })
+    expect(page.headline.body).toMatch(/^#1 on the waitlist\. If a spot opens, we’ll book you and text you; then pay Alex \$30 in cash\. The waitlist closes when it starts \(.+\)\.$/)
+    expect(page.cancelTerms).toMatchObject({ rule: 'Withdrawing is free.', summary: 'Withdrawing is free.' })
   })
 
   it('a late cancel says how much comes back before you confirm', async () => {
@@ -128,5 +130,86 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     const page = await as(dave)('bookings.get', { bookingId: mia.id })
     expect(page.headline).toMatchObject({ title: 'Waiting for Alex to confirm', body: 'You told Alex you paid $90 by Venmo. Waiting for Alex to confirm.' })
     expect(page.howToPay?.payNow ?? false).toBe(false)
+  })
+
+  it('the Fremont Open has a street address; the hitting slots are Paid hitting', async () => {
+    const [open] = await db.query<{ id: string }>(`SELECT id FROM events WHERE title = 'Fremont Open'`)
+    const view = await as(dave)('events.view', { eventId: open.id })
+    expect(view.event.locationAddress).toMatch(/\d+ .+, Fremont, CA \d{5}/)
+    expect(await db.query(`SELECT 1 FROM offerings WHERE title ILIKE '%hitting session%'`)).toEqual([])
+  })
+
+  it('Maya’s semi-private says it’s shared without naming the other family', async () => {
+    const maya = await byPhone('+14155550103')
+    const [b] = await db.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN offerings o ON o.id = b.offering_id WHERE o.title = 'Semi-private lesson' AND b.player_name = 'Maya Chen'`)
+    const page = await as(maya)('bookings.get', { bookingId: b.id })
+    expect(page.shareText).toBe('Shared with 1 other family')
+    expect(page.priceText).toBe('$60 · Cash')
+    expect(JSON.stringify(page)).not.toContain('Sarah')
+  })
+
+  it('a card that didn’t go through shows one amount, on To pay and the page, with when it was due', async () => {
+    const maya = await byPhone('+14155550103')
+    const line = (await as(maya)('payments.toPay', {}))!.items.find((i) => i.title === 'Private lesson' && i.howText === 'Pay by card')!
+    expect(line.dueText).toMatch(/^Was due [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
+    const page = await as(maya)('bookings.get', { bookingId: line.bookingId! })
+    expect(page.headline.title).toBe(`Card didn’t go through · ${line.amountText} to pay`)
+    expect(line.amountCents).toBeGreaterThan(9000)
+    expect(page.headline.body).toMatch(new RegExp(`^Pay \\${line.amountText} with another card, or pay Alex another way\\. Was due [A-Z][a-z]{2}, [A-Z][a-z]{2} \\d{1,2}\\.$`))
+  })
+
+  it('a cash tournament page says to bring the cash on the first day', async () => {
+    const sam = await byPhone('+14155550102')
+    const [r] = await db.query<{ id: string }>(`SELECT r.id FROM event_registrations r JOIN events e ON e.id = r.event_id WHERE e.title = 'Fremont Open' AND r.player_name = 'Sam Okafor'`)
+    const page = await as(sam)('events.registration', { registrationId: r.id })
+    expect(page.headline.body).toMatch(/^Bring \$30 cash on [A-Z][a-z]{2} \d{1,2}$/)
+  })
+
+  it('a move preview names the parent who is told, with the kids, and the change', async () => {
+    const [sibs] = await db.query<{ id: string }>(`SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE o.title = 'Junior semi-private'`)
+    const preview = await as(alex)('sessions.movePreview', { sessionId: sibs.id, startTime: '11:30' })
+    expect(preview.text).toMatch(/^[A-Z][a-z]{2} 10:30 AM → 11:30 AM\. Ken Ito \(Kai and Ren\) will be told\./)
+  })
+
+  it('To do pay cards say how and by when; cash has no Pay button', async () => {
+    const sam = await byPhone('+14155550102')
+    const cash = (await as(sam)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.text.includes('Fremont Open'))!
+    expect(cash.detail).toBe('Cash')
+    expect(cash.text).toMatch(/ · Bring \$30 cash on Sat, [A-Z][a-z]{2} \d{1,2}$/)
+    expect(cash.actions.map((a) => a.label)).toEqual(['Open'])
+    const zelle = (await as(dave)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.detail === 'Zelle')!
+    expect(zelle.detail).toBe('Zelle')
+    expect(zelle.text).toMatch(/ · by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
+    expect(zelle.actions.map((a) => a.label)).toEqual(['Pay'])
+  })
+
+  it('Sam’s request says what happens next; approving tells Sam the amount and the date', async () => {
+    const sam = await byPhone('+14155550102')
+    const [r] = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE player_name = 'Sam Okafor' AND status = 'requested'`)
+    const page = await as(sam)('bookings.get', { bookingId: r.id })
+    expect(page.headline.body).toMatch(/^Alex will answer soon\. If Alex says yes, pay \$40 by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}\.$/)
+    expect(page.cancelTerms?.rule).toBe('Withdrawing is free.')
+    expect((await as(alex)('bookings.approve', { bookingId: r.id })).message).toBe('Sam is in. Sam Okafor was told.')
+    const [note] = await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'booking.approved'`, [sam.userId])
+    expect(note.body).toMatch(/Alex let you in\. Pay \$40 by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}\.$/)
+  })
+
+  it('Money rows say which player they are and whether they are a student', async () => {
+    const money = await as(alex)('money.summary', {})
+    const leo = money.owed.find((o) => o.playerName === 'Leo Kim')!
+    const [leoPlayer] = await db.query<{ id: string }>(`SELECT id FROM players WHERE display_name = 'Leo Kim'`)
+    expect(leo).toMatchObject({ playerId: leoPlayer.id, student: true })
+    await db.query(`UPDATE clients SET status = 'archived' WHERE player_id = $1`, [leoPlayer.id])
+    expect((await as(alex)('money.summary', {})).owed.find((o) => o.playerName === 'Leo Kim')).toMatchObject({ playerId: leoPlayer.id, student: false })
+    await db.query(`UPDATE clients SET status = 'active' WHERE player_id = $1`, [leoPlayer.id])
+    expect(money.rows.every((r) => 'student' in r)).toBe(true)
+  })
+
+  it('the coach’s camp list says how long a held spot is kept; pay cards carry their due line', async () => {
+    const [camp] = await db.query<{ id: string }>(`SELECT id FROM events WHERE title = 'Junior Camp'`)
+    const ren = (await as(alex)('events.registrations', { eventId: camp.id })).find((r) => r.playerName === 'Ren Ito')!
+    expect(ren.statusLabel).toMatch(/^Held until \d{1,2}:\d\d [AP]M$/)
+    const cards = (await as(dave)('todo.list', {})).cards.filter((c) => c.kind === 'pay')
+    expect(cards.some((c) => / · (by|Was due) /.test(c.text))).toBe(true)
   })
 })

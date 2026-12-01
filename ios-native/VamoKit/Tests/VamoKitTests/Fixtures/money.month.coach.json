@@ -17,9 +17,9 @@
     "firstMonth": "2026-11",
     "rows": [
       {
-        "at": "2026-12-01T10:24:11.443Z",
+        "at": "2026-12-01T15:05:58.675Z",
         "type": "payment",
-        "paymentId": "pay_45d327818248480ea90dc9b6f9a35ef5",
+        "paymentId": "pay_67cddbd226ca42f98fabf6525beb2fb9",
         "purpose": "booking",
         "description": "3.5 Doubles Clinic · Dec 2",
         "payerName": "Maya Chen",
@@ -32,11 +32,11 @@
         "detail": null
       },
       {
-        "at": "2026-12-01T10:24:11.607Z",
+        "at": "2026-12-01T15:05:58.837Z",
         "type": "payment",
-        "paymentId": "pay_299b1cee46db466280d6e2be61633cd5",
+        "paymentId": "pay_8728c548457a4c4abc9913268e071e49",
         "purpose": "booking",
-        "description": "Private lesson · Dec 1",
+        "description": "Private lesson · Dec 2",
         "payerName": "Dave Kim",
         "amountCents": 9000,
         "processingFeeCents": 300,
@@ -47,9 +47,9 @@
         "detail": null
       },
       {
-        "at": "2026-12-01T10:24:11.748Z",
+        "at": "2026-12-01T15:05:58.971Z",
         "type": "payment",
-        "paymentId": "pay_e424767354004c0d960166afb6392a02",
+        "paymentId": "pay_c4cc9f12bf294156b19f0030285216dd",
         "purpose": "event",
         "description": "Junior Camp",
         "payerName": "Dave Kim",

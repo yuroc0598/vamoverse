@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "bookingId": "bkg_847fa18670474a3092c2b1be98500618",
-      "playerId": "ply_7e9448ff386d449eacd75df393a31a94",
+      "bookingId": "bkg_2db9422640d24549905c44e334244eba",
+      "playerId": "ply_218ecef375b947ff905286fb3519ec55",
       "playerName": "Maya Chen",
       "junior": false,
       "tier": null,
@@ -28,8 +28,7 @@
       "paidFix": null,
       "markPaidMethods": [
         "venmo",
-        "zelle",
-        "cash"
+        "zelle"
       ],
       "markPaidMethod": null,
       "owedCents": 0,
@@ -54,8 +53,8 @@
       }
     },
     {
-      "bookingId": "bkg_427b8952a5bc4946a98495f322031547",
-      "playerId": "ply_0f80f876ea1e4691b1190ad6b5cfeae8",
+      "bookingId": "bkg_39620fa76ee64d0b8d42d6faa88befba",
+      "playerId": "ply_1fb7cffb79fd4552a2e2deeb632424ab",
       "playerName": "Sarah Patel",
       "junior": false,
       "tier": null,
@@ -81,8 +80,7 @@
       "paidFix": null,
       "markPaidMethods": [
         "venmo",
-        "zelle",
-        "cash"
+        "zelle"
       ],
       "markPaidMethod": "venmo",
       "owedCents": 4000,

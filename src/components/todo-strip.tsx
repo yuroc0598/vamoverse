@@ -22,7 +22,7 @@ function Card({ card }: { card: TodoCard }) {
     setPending(true)
     try {
       const result = await call(action.command as CommandName, (action.input ?? {}) as never) as { message?: unknown } | null
-      if (result && typeof result.message === 'string') toast.success(result.message)
+      toast.success(result && typeof result.message === 'string' ? result.message : CONFIRM_COPY.done)
       setAsking(null)
       router.refresh()
     } catch (failure) {
@@ -59,7 +59,7 @@ export function TodoStrip({ title, cards }: { title: string; cards: TodoCard[] }
   if (!cards.length) return null
   return (
     <section>
-      <h2 className="mb-2 text-sm font-semibold text-muted-foreground">{title}</h2>
+      <h2 className="mb-2 text-sm font-semibold text-muted-foreground">{title} ({cards.length})</h2>
       <ul className="space-y-2">{cards.map((c) => <Card key={c.id} card={c} />)}</ul>
     </section>
   )

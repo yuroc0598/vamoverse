@@ -2,121 +2,121 @@
   "data": {
     "items": [
       {
-        "id": "ntf_8ab0bc5f15ea40e7a58329825e5b6530",
+        "id": "ntf_9acb6b000fd84fb2be05becc0561958c",
         "kind": "match.scheduled",
         "title": "Fremont Open",
         "body": "Leo’s match: Boys 14U singles · Sat, Jan 2 · 9:00 AM · Court 2.",
-        "link": "/e/evt_8eb347c541e44af69836f08ba03cf555/draws/eop_ca50364b80204839aa46fe473c829da2",
+        "link": "/e/evt_5d799f9468ca400f99369e72422706d0/draws/eop_92960dbcc0534e8fa615ff226104a618",
         "readAt": null,
-        "createdAt": "2026-12-01T10:24:11.865Z"
+        "createdAt": "2026-12-01T15:05:59.090Z"
       },
       {
-        "id": "ntf_4d4d97a30a2a4c9bbee527b4be239ee7",
+        "id": "ntf_d7092ea42fac4a9babe63bc0842c6f03",
         "kind": "draw.published",
         "title": "Draw is out: Fremont Open",
         "body": "Boys 14U singles. See who you play and when.",
-        "link": "/e/evt_8eb347c541e44af69836f08ba03cf555/draws/eop_ca50364b80204839aa46fe473c829da2",
+        "link": "/e/evt_5d799f9468ca400f99369e72422706d0/draws/eop_92960dbcc0534e8fa615ff226104a618",
         "readAt": null,
-        "createdAt": "2026-12-01T10:24:11.852Z"
+        "createdAt": "2026-12-01T15:05:59.079Z"
       },
       {
-        "id": "ntf_63d8aeff8ee34706b231277092800c76",
+        "id": "ntf_ee74892af29a478fba47cce665459909",
         "kind": "event.registered",
         "title": "You’re signed up: Fremont Open",
         "body": "Leo Kim · Boys 14U singles.",
-        "link": "/r/reg_f9c087a827a24a5fbebe9a1bc83935e9?t=C12_y-cOWyku-f5KeR0CSEId2R_6POJe",
+        "link": "/r/reg_b4a2ad968f5047a4aeb4673d220d5637?t=QxFnDXV6hUkcmRinvsJH7cjkJoyPRlYl",
         "readAt": null,
-        "createdAt": "2026-12-01T10:24:11.822Z"
+        "createdAt": "2026-12-01T15:05:59.052Z"
       },
       {
-        "id": "ntf_1ad32b8d5f9a4fe2b74ffe2cfb82f458",
+        "id": "ntf_2b04a679136c448897443a8db7a812f6",
         "kind": "message.new",
         "title": "Message from Alex Rivera",
         "body": "Leo can bring his own racquet on Friday for the tournament.",
-        "link": "/messages/cnv_746146eac2ab40708c2e73370121613d",
+        "link": "/messages/cnv_e1a7ffed414943bc8657e39bb187c4ee",
         "readAt": null,
-        "createdAt": "2026-12-01T10:24:11.796Z"
+        "createdAt": "2026-12-01T15:05:59.024Z"
       },
       {
-        "id": "ntf_d85cf013b27e47c084b9e7785468b135",
+        "id": "ntf_16992414466240aca70a2720209b8609",
         "kind": "message.broadcast",
         "title": "Alex Rivera in Junior Camp",
         "body": "Welcome to camp! Courts 1–4, bring water and a hat.",
-        "link": "/messages/cnv_76cb93bbcac2423498e5b1fe5c971db1",
+        "link": "/messages/cnv_1562e26812d547369497d94908d36b28",
         "readAt": null,
-        "createdAt": "2026-12-01T10:24:11.784Z"
+        "createdAt": "2026-12-01T15:05:59.010Z"
       },
       {
-        "id": "ntf_f08453f3464d42b7a71a317b41bd5c2e",
+        "id": "ntf_669c59eeecfd4f60a3df24ad3bac670e",
         "kind": "event.registered",
         "title": "You’re signed up: Junior Camp",
         "body": "Mia Kim · Mon–Wed.",
-        "link": "/r/reg_973e90f792d749b28e5bf38a3dd7d6f0?t=z6uv-4aCm17PU3f5JIEf2zd8amMxlOu2",
+        "link": "/r/reg_11f3d2967649491383b8a3810da4f7f7?t=0FijBwiF6teXesLqROksRF9irYWUUtR3",
         "readAt": null,
-        "createdAt": "2026-12-01T10:24:11.758Z"
+        "createdAt": "2026-12-01T15:05:58.983Z"
       },
       {
-        "id": "ntf_59459e3091ec4c109c7768326a83424b",
+        "id": "ntf_7041ddbcbe894faf8d94f77ed661dbab",
         "kind": "event.registered",
         "title": "You’re signed up: Junior Camp",
         "body": "Leo Kim · Whole week.",
-        "link": "/r/reg_a941c2ba98dd4476a9b19b6c0c592c07?t=oKgLyEZMrdHtw2AuW_Ozklodz0ssJaZQ",
+        "link": "/r/reg_5f49910c728d4ea48c643883852864e9?t=R0kpfrTdZhShqJveo1TbZ3dwTmZSNtIq",
         "readAt": null,
-        "createdAt": "2026-12-01T10:24:11.753Z"
+        "createdAt": "2026-12-01T15:05:58.978Z"
       },
       {
-        "id": "ntf_130a99e17f054aaa847800e26ab71205",
+        "id": "ntf_2d32da865c4143a3bfd39177557b4671",
         "kind": "payment.reminder",
         "title": "Payment reminder: Junior Development (10–14) on Sat, Nov 28, 3:30 PM",
         "body": "Leo Kim · Sat, Nov 28 · $35. Please pay Alex Rivera.",
-        "link": "/b/bkg_9572a334a7e842ad8995a984f36bec3a?t=d3ln16BqCxSUgDlLtuCHRNp0onT4ec5K",
+        "link": "/b/bkg_b18caa2a25b74a2d85af59bc0993aca1?t=-BLo2kGXsxTeYnETC9z-hLc4uMpZvDUu",
         "readAt": null,
-        "createdAt": "2026-12-01T10:24:11.698Z"
+        "createdAt": "2026-12-01T15:05:58.925Z"
       },
       {
-        "id": "ntf_0b367c96b28d4bf19069273773c26f53",
+        "id": "ntf_32576d1468004a0aafe70966c9f70517",
         "kind": "session.moved",
         "title": "Junior Development (10–14) moved",
         "body": "Alex moved Leo’s Junior Development (10–14) from Fri 3:30 to 4:30 PM. Can you make it? Tap to answer.",
-        "link": "/b/bkg_35950f3314e246b291b432496600a789?t=jgScwB1mm3oyg1oc2c1Qplpk0QafIbkn",
+        "link": "/b/bkg_aebb12b07d7b46ea9b854e7cbebd046b?t=Qosgtfy83l3xRIXP2htAc63lMOwNBHLc",
         "readAt": null,
-        "createdAt": "2026-12-01T10:24:11.689Z"
+        "createdAt": "2026-12-01T15:05:58.916Z"
       },
       {
-        "id": "ntf_58754a4e70214bc9af1706f228a8d538",
+        "id": "ntf_803bf660fd1347b3882b412bcbc9c95f",
         "kind": "booking.confirmed",
         "title": "You’re booked: Junior Development (10–14)",
         "body": "Fri, Dec 4, 3:30 PM at Fremont Tennis Center.",
-        "link": "/b/bkg_35950f3314e246b291b432496600a789?t=jgScwB1mm3oyg1oc2c1Qplpk0QafIbkn",
+        "link": "/b/bkg_aebb12b07d7b46ea9b854e7cbebd046b?t=Qosgtfy83l3xRIXP2htAc63lMOwNBHLc",
         "readAt": null,
-        "createdAt": "2026-12-01T10:24:11.682Z"
+        "createdAt": "2026-12-01T15:05:58.909Z"
       },
       {
-        "id": "ntf_932513bdbf1040fb8469533bbc35e9cc",
+        "id": "ntf_74090b948e6e4c529e74d8c4bf7239ec",
         "kind": "booking.invited",
         "title": "Alex Rivera added Leo to weekly private lessons on Mondays at 5 PM, from Mon, Dec 7.",
         "body": "$90 each. Confirm all 5 lessons.",
-        "link": "/b/bkg_8b7024fe92344ec685387fdf7a3f3772?t=kpj80xbGV03ROJ6YvPIuaBzs0BZ77PRh",
+        "link": "/b/bkg_2924a50ea22b4c19a3c3ea57598e5631?t=G26mQ33jpoxDNjgmlIzOd4YbYs4823RX",
         "readAt": null,
-        "createdAt": "2026-12-01T10:24:11.666Z"
+        "createdAt": "2026-12-01T15:05:58.892Z"
       },
       {
-        "id": "ntf_8edf8929fa934f9ab62b97fdb96b6454",
+        "id": "ntf_649b88938a994e908b885ac34b7a9c39",
         "kind": "booking.confirmed",
         "title": "You’re booked: Private lesson",
         "body": "Fri, Dec 4, 6:00 PM at Fremont Tennis Center.",
-        "link": "/b/bkg_074af1183f8b4c8ab9ac5852d29a554e?t=iLfBTUVK6Xd0Ns1grp15qqc80oxFDkak",
+        "link": "/b/bkg_c45a096d476c464386a94aea0f9ac38d?t=opydus5s5NxprABsM4ECNgYKm1R5L2Ai",
         "readAt": null,
-        "createdAt": "2026-12-01T10:24:11.629Z"
+        "createdAt": "2026-12-01T15:05:58.857Z"
       },
       {
-        "id": "ntf_0d4aeabe80e54b3ab3901cb0d3f5d023",
+        "id": "ntf_495b64cb314e4a94a26a6e3dc1037e94",
         "kind": "booking.confirmed",
         "title": "You’re booked: Private lesson",
-        "body": "Tue, Dec 1, 10:30 PM at Fremont Tennis Center.",
-        "link": "/b/bkg_c7245d036862434691ba784ac46e08b5?t=RJL6_xoshqUbdhRLO_8Te7GwGz-47NQJ",
+        "body": "Wed, Dec 2, 3:30 AM at Fremont Tennis Center.",
+        "link": "/b/bkg_3945f73edc834956b0dfb225b55904be?t=3lf00ZjbqAPhfceSv5n5sxrmNOcdpNZB",
         "readAt": null,
-        "createdAt": "2026-12-01T10:24:11.613Z"
+        "createdAt": "2026-12-01T15:05:58.843Z"
       }
     ],
     "unread": 13

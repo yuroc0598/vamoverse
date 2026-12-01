@@ -1,5 +1,6 @@
 "use client"
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ExternalLink } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -7,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { CheckboxField, SelectField, TextField } from '@/components/ui/field'
 import { callConfirmingOverlap, useCommand } from '@/lib/client/api'
 import { toast } from 'sonner'
-import { COACH_LESSON_COPY, PAY_COPY, PAYMENT_REMINDER_COPY, ROSTER_STATUS_LABELS, SESSION_COPY } from '@/lib/format'
+import { COACH_LESSON_COPY, CONFIRM_COPY, NO_SHOW_FALLBACK, PAY_COPY, PAYMENT_REMINDER_COPY, ROSTER_STATUS_LABELS, SESSION_COPY } from '@/lib/format'
 import { CancelDay } from '@/components/cancel-day'
 import type { RosterEntry } from '@/server/modules/bookings/queries'
 import { StartThreadButton } from '@/components/start-thread-button'
@@ -16,7 +17,7 @@ import { SentClaimLine } from '@/components/sent-claim'
 import { FixPaidButton, MarkPaidButton } from '../../money/remind-button'
 import { ask } from '@/lib/client/ask'
 
-export function Roster({ entries, timeZone, noun = 'lesson' }: { entries: RosterEntry[]; started?: boolean; timeZone: string; noun?: string }) {
+export function Roster({ entries, timeZone, noun = 'lesson', hitting = false, studentIds = [] }: { entries: RosterEntry[]; started?: boolean; timeZone: string; noun?: string; hitting?: boolean; studentIds?: string[] }) {
   const router = useRouter()
   const approve = useCommand('bookings.approve')
   const decline = useCommand('bookings.decline')
@@ -30,11 +31,11 @@ export function Roster({ entries, timeZone, noun = 'lesson' }: { entries: Roster
     const result = await promise
     if (!result) return
     const message = typeof result === 'object' && 'message' in result && typeof result.message === 'string' ? result.message : null
-    if (message) toast.success(message)
+    toast.success(message ?? CONFIRM_COPY.done)
     router.refresh()
   }
 
-  if (!entries.length) return <p className="mb-4 text-sm text-muted-foreground">{`No one yet. Share the ${noun} link or add a student below.`}</p>
+  if (!entries.length) return <p className="mb-4 text-sm text-muted-foreground">{`No one yet. Share the ${noun} link or add a ${hitting ? 'player' : 'student'} below.`}</p>
   const gone = ['cancelled', 'late_cancelled', 'declined']
   const active = entries.filter((e) => !gone.includes(e.status))
   const cancelled = entries.filter((e) => gone.includes(e.status))
@@ -43,7 +44,7 @@ export function Roster({ entries, timeZone, noun = 'lesson' }: { entries: Roster
         return (
           <li key={e.bookingId} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <div className="font-medium">{e.playerName}{e.junior && <span className="text-muted-foreground"> · parent {e.contactName}</span>}</div>
+              <div className="font-medium">{e.playerId && studentIds.includes(e.playerId) ? <Link href={`/crew/${e.playerId}`} className="hover:underline">{e.playerName}</Link> : e.playerName}{e.junior && <span className="text-muted-foreground"> · parent {e.contactName}</span>}</div>
               <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
                 <Badge variant={status.variant}>{status.label}</Badge>
                 {e.paymentText && <span>{e.paymentText}</span>}
@@ -58,7 +59,7 @@ export function Roster({ entries, timeZone, noun = 'lesson' }: { entries: Roster
               {e.actions.decline && <Button size="sm" variant="outline" onClick={() => act(decline.run({ bookingId: e.bookingId }))}>Decline</Button>}
               {e.actions.attendance && <>
                 {e.status !== 'attended' && <Button size="sm" variant="outline" onClick={() => act(attendance.run({ bookingId: e.bookingId, outcome: 'attended' }))}>Attended</Button>}
-                {e.status !== 'no_show' && <Button size="sm" variant="outline" onClick={async () => { if (!e.noShowConfirm || await ask(e.noShowConfirm)) void act(attendance.run({ bookingId: e.bookingId, outcome: 'no_show' })) }}>No-show</Button>}
+                {e.status !== 'no_show' && <Button size="sm" variant="outline" onClick={async () => { if (await ask(e.noShowConfirm ?? NO_SHOW_FALLBACK.replace('{name}', e.playerName.trim().split(/\s+/)[0]))) void act(attendance.run({ bookingId: e.bookingId, outcome: 'no_show' })) }}>No-show</Button>}
               </>}
               {e.actions.admit && e.admitLabel && <Button size="sm" variant="outline" disabled={admit.pending} onClick={async () => { if (await ask(e.admitConfirm ?? e.admitLabel!)) void act(admit.run({ bookingId: e.bookingId })) }}>{e.admitLabel}</Button>}
               {e.actions.markPaid && e.markPaidConfirm && <MarkPaidButton target={{ bookingId: e.bookingId }} confirm={e.markPaidConfirm} methods={e.markPaidMethods} preferred={e.markPaidMethod} />}
@@ -97,12 +98,12 @@ export function Roster({ entries, timeZone, noun = 'lesson' }: { entries: Roster
   )
 }
 
-export function AddStudent({ sessionId, clients, everyWeek }: { sessionId: string; clients: { id: string; name: string }[]; everyWeek: boolean }) {
+export function AddStudent({ sessionId, clients, everyWeek, hitting = false }: { sessionId: string; clients: { id: string; name: string }[]; everyWeek: boolean; hitting?: boolean }) {
   const router = useRouter()
   const add = useCommand('bookings.addPlayer')
   const [playerId, setPlayerId] = useState(clients[0]?.id ?? '')
   const [allFuture, setAllFuture] = useState(false)
-  if (!clients.length) return <p className="text-sm text-muted-foreground">Add students in Students to book them here.</p>
+  if (!clients.length) return <p className="text-sm text-muted-foreground">{hitting ? 'People who book you show up here to add.' : 'Add students in Students to book them here.'}</p>
   return (
     <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={async (e) => {
       e.preventDefault()
@@ -111,7 +112,7 @@ export function AddStudent({ sessionId, clients, everyWeek }: { sessionId: strin
       toast.success(result.message)
       router.refresh()
     }}>
-      <SelectField className="flex-1" label="Add a student" value={playerId} onChange={(e) => setPlayerId(e.target.value)} options={clients.map((c) => ({ value: c.id, label: c.name }))} />
+      <SelectField className="flex-1" label={hitting ? 'Add a player' : 'Add a student'} value={playerId} onChange={(e) => setPlayerId(e.target.value)} options={clients.map((c) => ({ value: c.id, label: c.name }))} />
       {everyWeek && <CheckboxField label="Every week" checked={allFuture} onChange={(e) => setAllFuture(e.target.checked)} />}
       <Button variant="outline" disabled={add.pending}>Add</Button>
     </form>
@@ -206,15 +207,15 @@ export function CancelSession({ sessionId, date, canCancel, canRainOut, noun, ca
   const [reason, setReason] = useState('')
   return (
     <div className="space-y-3">
+      <TextField label={COACH_LESSON_COPY.reason} placeholder={COACH_LESSON_COPY.reasonPlaceholder} value={reason} onChange={(e) => setReason(e.target.value)} />
       {canCancel && <>
-        <TextField label={COACH_LESSON_COPY.reason} placeholder={COACH_LESSON_COPY.reasonPlaceholder} value={reason} onChange={(e) => setReason(e.target.value)} />
         <Button variant="destructive" disabled={cancelOne.pending} onClick={async () => {
           if (!await ask(cancelConfirm ?? `Cancel this ${noun}?`)) return
           const result = await cancelOne.run({ sessionId, reason })
           if (result) { toast.success(result.message); router.refresh() }
         }}>{`Cancel this ${noun}`}</Button>
       </>}
-      {canRainOut && <div className="flex"><CancelDay date={date} /></div>}
+      {canRainOut && <div className="flex"><CancelDay date={date} reason={reason} /></div>}
     </div>
   )
 }

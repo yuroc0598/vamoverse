@@ -142,6 +142,14 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
     }
   }
 
+  const quiet = (token: string, name: string, input: Record<string, unknown>) => fetch(`${BASE_URL}/api/commands/${name}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(input) })
+    .then((r) => r.json() as Promise<{ data?: { events: { id: string; kind: string }[] } }>)
+  const hostedCamp = (await quiet(tokens.coach, 'events.hosting', {})).data?.events.find((e) => e.kind === 'camp')?.id
+  if (hostedCamp) {
+    await quiet(tokens.coach, 'events.inviteHost', { eventId: hostedCamp, email: 'sam@demo.vamoverse.app' })
+    await quiet(tokens.hitter, 'events.respondHost', { eventId: hostedCamp, accept: true })
+    await quiet(tokens.coach, 'events.inviteHost', { eventId: hostedCamp, email: 'maya@demo.vamoverse.app' })
+  }
   for (const who of ['coach', 'hitter', 'player'] as const) await record(who, tokens[who], 'events.hosting')
   await record('coach', tokens.coach, 'events.hosting', { kind: 'match' }, '.tournaments')
   for (const who of ['coach', 'hitter'] as const) await record(who, tokens[who], 'events.newDefaults')
@@ -343,7 +351,7 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
     const campRows = await call<{ registrationId: string; actions: { markPaid: boolean } }[]>(tokens.coach, 'events.registrations', { eventId: campId })
     const owedCamp = campRows.find((r) => r.actions.markPaid)
     if (owedCamp) {
-      await call(tokens.coach, 'events.markPaid', { registrationId: owedCamp.registrationId, method: 'cash' })
+      await call(tokens.coach, 'events.markPaid', { registrationId: owedCamp.registrationId, method: 'venmo' })
       await record('coach', tokens.coach, 'events.registrations', { eventId: campId }, '.paid-outside')
     }
   }

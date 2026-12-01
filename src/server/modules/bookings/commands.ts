@@ -2,7 +2,7 @@ import { processingFeeCents } from '@/lib/fees'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
 import { formatDateTime } from '@/lib/time'
-import { BOOKING_COPY, CANCEL_RULE_COPY, cancelDoneText, formatMoney, MOVE_COPY, REMOVE_COPY, MARK_PAID_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS, TOLD_COPY } from '@/lib/format'
+import { ADMIT_COPY, BOOKING_COPY, CANCEL_RULE_COPY, cancelDoneText, formatMoney, MOVE_COPY, REMOVE_COPY, MARK_PAID_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS, TOLD_COPY  } from '@/lib/format'
 import { UNDO_MINUTES } from '../payments/receipts'
 import { payOptionsFor } from '../payments/payhow'
 import { command } from '../../commands/define'
@@ -28,7 +28,8 @@ import { bookingOrderBalanceUrl, bookingOrderCheckoutUrl, placeBookingOrder } fr
 import { getOrder, MAX_ORDER_PLAYERS, orderSummary } from '../payments/orders'
 import { newId } from '../../ids'
 import { confirmedManyText, payingText, spanText } from './series-span'
-import { seriesBookingIds } from './invite-texts'
+import { seriesBookingIds, suggestedMethod } from './invite-texts'
+import { closeCheckouts } from '../payments/core'
 import { checkEligibility } from './eligibility'
 import { bookingAccess, getBookingDetail, listMyBookings, listRoster } from './queries'
 import { bookingNotReceived, bookingRefundSent, markBookingSent } from './sent'
@@ -92,8 +93,10 @@ export const bookingCommands = {
            ORDER BY b.created_at DESC`, [sessionId, actor.userId])
         : []
       if (!mine.length && actor?.providerId !== session.providerId) await assertCanSee(db, session, actor)
+      const payOptions = payOptionsFor(session)
       return {
-        session: { ...session, payOptions: payOptionsFor(session) },
+        session: { ...session, payOptions },
+        suggestedMethod: actor ? await suggestedMethod(db, { userId: actor.userId, providerId: session.providerId }, payOptions.map((o) => o.method)) : null,
         family: actor ? (await listFamily(db, actor)).map((p) => ({ ...p, eligibility: familyEligibility(session, p) })) : [],
         bookings: mine,
         credits: actor && session.acceptsCredits ? await creditBalance(db, actor.userId, session.providerId, session.kind) : 0,
@@ -360,9 +363,24 @@ export const bookingCommands = {
     },
   }),
 
-  'bookings.approve': providerBookingAction('Approve a player’s request to join (outside the level range or unrated).', approveRequest),
+  'bookings.approve': command({
+    summary: 'Approve a player’s request to join (outside the level range or unrated).', access: 'provider', mutates: true,
+    input: z.object({ bookingId: z.string() }),
+    run: async ({ actor, db }, { bookingId }) => {
+      const booking = await tx((t) => approveRequest(t, actor.providerId, bookingId))
+      const payer = (await maybeOne<{ name: string }>(db, `SELECT display_name AS name FROM users WHERE id = $1`, [booking.bookedByUserId]))?.name ?? booking.playerName
+      return { ...booking, message: (booking.status === 'waitlisted' ? ADMIT_COPY.firstInLine : ADMIT_COPY.inTold).replace('{name}', booking.playerName.trim().split(/\s+/)[0]).replace('{payer}', payer) }
+    },
+  }),
 
-  'bookings.decline': providerBookingAction('Decline a player’s request to join.', declineRequest),
+  'bookings.decline': command({
+    summary: 'Decline a player’s request to join.', access: 'provider', mutates: true,
+    input: z.object({ bookingId: z.string() }),
+    run: async ({ actor }, { bookingId }) => {
+      const booking = await tx((t) => declineRequest(t, actor.providerId, bookingId))
+      return { ...booking, message: ADMIT_COPY.declinedTold.replace('{name}', booking.playerName.trim().split(/\s+/)[0]) }
+    },
+  }),
 
   'bookings.attendance': command({
     summary: 'Mark a player attended or no-show. Pay-after bookings are charged when marked attended; no-shows follow your policy unless you waive the fee.',
@@ -382,8 +400,9 @@ export const bookingCommands = {
     summary: 'Record that a player paid you outside the app, and how (cash, Venmo, Zelle).',
     access: 'provider', mutates: true,
     input: z.object({ bookingId: z.string(), method: z.enum(['cash', 'venmo', 'zelle']).nullish() }),
-    run: async ({ actor }, { bookingId, method }) => {
+    run: async ({ actor, db }, { bookingId, method }) => {
       const booking = await tx((t) => markPaidExternally(t, actor.providerId, bookingId, method ?? null))
+      await closeCheckouts(db, { bookingId })
       return { ...booking, message: MARK_PAID_COPY.done, undoLabel: MARK_PAID_COPY.undo, undoUntil: new Date(Date.now() + UNDO_MINUTES * 60_000) }
     },
   }),
@@ -415,6 +434,7 @@ export const bookingCommands = {
     run: async ({ actor, db }, { bookingId, token, method }) => {
       await requirePlayerSide(db, actor, bookingId, token, 'say it was paid')
       await tx((t) => markBookingSent(t, bookingId, method))
+      await closeCheckouts(db, { bookingId })
       return getBookingDetail(db, actor, bookingId, token)
     },
   }),
@@ -426,7 +446,15 @@ export const bookingCommands = {
     run: async ({ actor }, { bookingId }) => ({ sent: await tx((t) => bookingRefundSent(t, actor.providerId, bookingId, actor.userId)) }),
   }),
 
-  'bookings.notReceived': providerBookingAction('Tell a player their Venmo or Zelle payment hasn’t arrived yet. Payment reminders start again.', bookingNotReceived),
+  'bookings.notReceived': command({
+    summary: 'Tell a player their Venmo or Zelle payment hasn’t arrived yet. Payment reminders start again.', access: 'provider', mutates: true,
+    input: z.object({ bookingId: z.string() }),
+    run: async ({ actor, db }, { bookingId }) => {
+      const result = await tx((t) => bookingNotReceived(t, actor.providerId, bookingId))
+      await closeCheckouts(db, { bookingId })
+      return result
+    },
+  }),
 
   'sessions.roster': command({
     summary: 'Who is booked, waitlisted, or requesting for one of your sessions, with payment status and contact.',
