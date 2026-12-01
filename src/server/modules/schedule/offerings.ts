@@ -15,7 +15,7 @@ const LIVE_BOOKING_SQL = `('held','invited','confirmed','offered','attended','no
 import { requireProvider, type ProviderSettings } from '../providers/profile'
 import { expand, GENERATION_HORIZON_DAYS, type RecurrenceSpec } from './recurrence'
 import { checkHolidays, checkOverlaps, type OverlapChoice } from './overlap'
-import { cancelSession, lockSession, markMovedByCoach, placeBooking, refreshOfferDeadlines, type Effects } from '../bookings/engine'
+import { cancelSession, lockSession, markMovedByCoach, placeBooking, recordMovedFrom, refreshOfferDeadlines, type Effects } from '../bookings/engine'
 import { getPlayer } from '../users/players'
 import { enqueue } from '../notifications/outbox'
 import { bookingPath } from '../bookings/links'
@@ -376,6 +376,7 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
   if (moveBooked) {
     const future = await t.query<{ id: string; startsAt: Date }>(`SELECT id, starts_at AS "startsAt" FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' ORDER BY starts_at`, [offeringId])
     const moved: string[] = []
+    const movedFrom = new Map<string, Date>()
     for (const f of future) {
       const startsAt = zonedToUtc(zonedParts(new Date(f.startsAt), current.timezone).date, next.startTime.slice(0, 5), current.timezone)
       if (startsAt.getTime() <= Date.now()) {
@@ -388,8 +389,10 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
       }
       await t.query(`UPDATE sessions SET starts_at = $2, ends_at = $3, detached = false, updated_at = now() WHERE id = $1`, [f.id, startsAt, new Date(startsAt.getTime() + next.durationMinutes * 60_000)])
       moved.push(f.id)
+      movedFrom.set(f.id, f.startsAt)
     }
     await checkOverlaps(t, providerId, moved, choice)
+    await recordMovedFrom(t, movedFrom)
     await markMovedByCoach(t, moved)
     for (const id of moved) await refreshOfferDeadlines(t, await lockSession(t, id))
     const ids = moved
@@ -573,6 +576,7 @@ async function movePublicSeries(t: Db, providerId: string, current: Offering, ne
     effects.charges.push(...res.effects.charges)
   }
   if (moved.size) await checkOverlaps(t, providerId, [...moved.keys()], choice)
+  await recordMovedFrom(t, new Map(booked.filter((b) => moved.has(b.id) && new Date(b.startsAt).getTime() !== moved.get(b.id)!.getTime()).map((b) => [b.id, b.startsAt])))
   await markMovedByCoach(t, [...moved.keys()])
   for (const id of moved.keys()) await refreshOfferDeadlines(t, await lockSession(t, id))
   await generateSessions(t, (await getOffering(t, current.id))!, today, addDays(today, GENERATION_HORIZON_DAYS), skipDays)

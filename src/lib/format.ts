@@ -295,7 +295,6 @@ export const ATTENDANCE_COPY = {
 } as const
 
 export const TODO_LIST_COPY = {
-  moved: '{coach} moved {whose} {title} to {when}. OK?',
   invited: '{coach} invited {who} to {title} on {when}.',
   offered: 'A spot opened in {title} on {when}. Confirm by {time}.',
   pay: 'Pay {amount} for {title} ({name})',
@@ -364,6 +363,9 @@ export const MOVE_COPY = {
   reminderBody: 'Can you make it? Tap OK, or cancel free any time before it starts.',
   okDone: 'Thanks. See you then.',
   ask: '{coach} moved this to {when}. Can you make it?',
+  askFrom: '{coach} moved {whose} {title} from {from} to {to}. Can you make it?',
+  tapToAnswer: 'Tap to answer.',
+  movedTitle: '{title} moved',
   okLabel: 'OK',
   cantLabel: 'Can’t go',
   nothingToAnswer: 'There’s no change to answer here.',

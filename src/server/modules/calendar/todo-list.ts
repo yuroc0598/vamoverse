@@ -1,4 +1,5 @@
 import { formatMoney, TODO_COPY, TODO_LIST_COPY as T } from '@/lib/format'
+import { moveAskText } from '../bookings/engine'
 import { formatDateTime, formatTime } from '@/lib/time'
 import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
@@ -28,8 +29,8 @@ const SENT_BY: Record<string, string> = { venmo: 'by Venmo', zelle: 'by Zelle', 
 
 async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
   const cards: TodoCard[] = []
-  const mine = await db.query<{ id: string; status: string; playerName: string; self: boolean; title: string; coach: string; startsAt: Date; timezone: string; moved: boolean; offerUntil: Date | null }>(
-    `SELECT b.id, b.status, b.player_name AS "playerName", (p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1)) AS self, o.title, u.display_name AS coach,
+  const mine = await db.query<{ id: string; status: string; playerName: string; self: boolean; title: string; coach: string; startsAt: Date; timezone: string; moved: boolean; offerUntil: Date | null; movedFrom: Date | null }>(
+    `SELECT b.id, b.status, b.player_name AS "playerName", (p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1)) AS self, o.title, u.display_name AS coach, b.moved_from AS "movedFrom",
        s.starts_at AS "startsAt", o.timezone, (b.moved_at IS NOT NULL AND b.move_answered_at IS NULL) AS moved, b.offer_expires_at AS "offerUntil"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id
      LEFT JOIN players p ON p.id = b.player_id
@@ -49,7 +50,7 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
         actions: [open('confirm', T.confirm, path)] })
     } else if (b.moved) {
       cards.push({ id: `move:${b.id}`, kind: 'move_ok', badge: true, path,
-        text: T.moved.replace('{coach}', first(b.coach)).replace('{whose}', whose).replace('{title}', b.title).replace('{when}', when(b.startsAt, b.timezone)),
+        text: moveAskText(b.coach, whose, b.title, b.movedFrom, b.startsAt, b.timezone),
         actions: [run('ok', T.ok, 'bookings.moveAnswer', { bookingId: b.id, answer: 'ok' }), open('cant', T.cantGo, path, 'secondary')] })
     }
   }

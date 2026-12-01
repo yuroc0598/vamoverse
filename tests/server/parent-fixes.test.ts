@@ -75,3 +75,20 @@ describe('people a coach has', () => {
     expect(await db.query(`SELECT status FROM clients WHERE provider_id = $1 AND player_id = $2`, [coach.providerId, maya.playerId])).toEqual([{ status: 'active' }])
   })
 })
+
+describe('a coach’s move names the kid and the old time', () => {
+  it('a kid’s lesson moved to another day reads with both dates, and the notice asks for an answer', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await verifySafety(coach)
+    const f = await family()
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Development', audience: 'juniors', capacity: 6, methods: ['cash'], priceCents: 3000, startDate: daysFromToday(5), startTime: '15:30', repeatWeekdays: null })
+    const { bookings: [booking] } = await as(f.dave)('bookings.create', { sessionId, playerIds: [f.leo], method: 'cash', requestId: 'req-leo-move-day' })
+    await as(coach)('sessions.move', { sessionId, startTime: '16:30' })
+    const sameDay = (await as(f.dave)('bookings.get', { bookingId: booking.id })).moveAsk!.text
+    expect(sameDay).toMatch(/^Alex moved Leo’s Junior Development from [A-Z][a-z]{2} 3:30 to 4:30 PM\. Can you make it\?$/)
+    expect((await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'session.moved'`, [f.dave.userId]))[0].body).toBe(`${sameDay} Tap to answer.`)
+    await as(coach)('sessions.move', { sessionId, date: daysFromToday(6) })
+    expect((await as(f.dave)('bookings.get', { bookingId: booking.id })).moveAsk!.text)
+      .toMatch(/^Alex moved Leo’s Junior Development from [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 3:30\s?PM to [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 4:30\s?PM\. Can you make it\?$/)
+  })
+})

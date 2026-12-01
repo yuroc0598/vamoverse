@@ -37,11 +37,11 @@ const range = z.object({
 }).refine((r) => r.to > r.from && r.to.getTime() - r.from.getTime() <= 62 * DAY_MS, 'Range must be 1–62 days')
 
 async function applySessionUpdate(t: Db, providerId: string, input: z.output<typeof sessionUpdateInput>, opts: { allowMove?: boolean } = {}) {
-  await lockSession(t, input.sessionId)
+  const before = await lockSession(t, input.sessionId)
   const result = await updateSession(t, providerId, input, opts)
   if (result.moved) await checkOverlaps(t, providerId, [result.session.id], input)
   if (result.moved) await refreshOfferDeadlines(t, result.session)
-  const notified = result.moved ? await notifySessionMoved(t, result.session) : 0
+  const notified = result.moved ? await notifySessionMoved(t, result.session, before.startsAt) : 0
   if (input.capacity !== undefined) await promoteWaitlist(t, await lockSession(t, input.sessionId))
   return { ...result, notified }
 }
