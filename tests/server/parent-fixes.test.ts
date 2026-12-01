@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { db } from '@/server/db'
 import { daysFromToday } from '@/lib/time'
 import { resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, verifySafety } from '../helpers/factories'
@@ -53,5 +54,41 @@ describe('Money › You pay', () => {
     expect(receipts).toHaveLength(2)
     expect(receipts.find((r) => r.how === 'Card')!.amountCents).toBeGreaterThan(75000)
     expect(receipts.find((r) => r.how === 'Venmo')).toMatchObject({ amountText: '$30', link: `/b/${lesson.bookings[0].id}` })
+  })
+})
+
+describe('people a coach has', () => {
+  it('a tournament entrant becomes the coach’s client, like a camp sign-up', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await verifySafety(coach)
+    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    const created = await as(coach)('events.create', {
+      kind: 'match', title: 'Open', audience: 'adults', methods: ['venmo'], capacity: 32,
+      schedule: { startDate: daysFromToday(14), endDate: daysFromToday(15), startTime: '08:00', endTime: '18:00' },
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 0 },
+      options: [{ label: 'Singles', priceCents: 6000, capacity: 16, division: { format: 'singles', gender: 'open', ageMin: null, ageMax: null, level: null } }],
+    } as never)
+    await as(coach)('events.publish', { eventId: created.event.id })
+    const optionId = (await as(coach)('events.get', { eventId: created.event.id })).options[0].id
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('events.register', { eventId: created.event.id, optionId, playerId: maya.playerId!, photoConsent: true, method: 'venmo' } as never)
+    expect(await db.query(`SELECT status FROM clients WHERE provider_id = $1 AND player_id = $2`, [coach.providerId, maya.playerId])).toEqual([{ status: 'active' }])
+  })
+})
+
+describe('a coach’s move names the kid and the old time', () => {
+  it('a kid’s lesson moved to another day reads with both dates, and the notice asks for an answer', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await verifySafety(coach)
+    const f = await family()
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Development', audience: 'juniors', capacity: 6, methods: ['cash'], priceCents: 3000, startDate: daysFromToday(5), startTime: '15:30', repeatWeekdays: null })
+    const { bookings: [booking] } = await as(f.dave)('bookings.create', { sessionId, playerIds: [f.leo], method: 'cash', requestId: 'req-leo-move-day' })
+    await as(coach)('sessions.move', { sessionId, startTime: '16:30' })
+    const sameDay = (await as(f.dave)('bookings.get', { bookingId: booking.id })).moveAsk!.text
+    expect(sameDay).toMatch(/^Alex moved Leo’s Junior Development from [A-Z][a-z]{2} 3:30 to 4:30 PM\. Can you make it\?$/)
+    expect((await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'session.moved'`, [f.dave.userId]))[0].body).toBe(`${sameDay} Tap to answer.`)
+    await as(coach)('sessions.move', { sessionId, date: daysFromToday(6) })
+    expect((await as(f.dave)('bookings.get', { bookingId: booking.id })).moveAsk!.text)
+      .toMatch(/^Alex moved Leo’s Junior Development from [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 3:30\s?PM to [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 4:30\s?PM\. Can you make it\?$/)
   })
 })

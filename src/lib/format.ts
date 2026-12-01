@@ -10,10 +10,12 @@ export function formatMoney(cents: number): string {
 }
 
 export const KIND_LABELS: Record<OfferingKind, string> = {
-  private: 'Private lesson', semi_private: 'Semi-private lesson', group: 'Group lesson', hitting: 'Hitting session',
+  private: 'Private lesson', semi_private: 'Semi-private lesson', group: 'Group lesson', hitting: 'Paid hitting',
 }
 
-export const OFFERING_NOUNS: Record<OfferingKind, string> = { private: 'lesson', semi_private: 'lesson', group: 'lesson', hitting: 'hitting session' }
+export const kindNoun = (kind: OfferingKind): string => (kind === 'hitting' ? 'paid hitting session' : KIND_LABELS[kind].toLowerCase())
+
+export const OFFERING_NOUNS: Record<OfferingKind, string> = { private: 'lesson', semi_private: 'lesson', group: 'lesson', hitting: 'paid hitting session' }
 
 export const PAY_METHOD_LABELS: Record<PayMethod, string> = { card: 'Card', venmo: 'Venmo', zelle: 'Zelle', cash: 'Cash' }
 
@@ -256,7 +258,7 @@ export const ME_COPY = {
   earned: '{amount} in the last 30 days',
   nothingToPay: 'Nothing to pay',
   offer: 'Lessons & camps',
-  hitting: 'Hitting',
+  hitting: 'Paid hitting',
   offerCount: '{n} {things}',
   offerNone: 'Nothing yet',
   packages: 'Packages',
@@ -293,7 +295,6 @@ export const ATTENDANCE_COPY = {
 } as const
 
 export const TODO_LIST_COPY = {
-  moved: '{coach} moved {whose} {title} to {when}. OK?',
   invited: '{coach} invited {who} to {title} on {when}.',
   offered: 'A spot opened in {title} on {when}. Confirm by {time}.',
   pay: 'Pay {amount} for {title} ({name})',
@@ -362,6 +363,9 @@ export const MOVE_COPY = {
   reminderBody: 'Can you make it? Tap OK, or cancel free any time before it starts.',
   okDone: 'Thanks. See you then.',
   ask: '{coach} moved this to {when}. Can you make it?',
+  askFrom: '{coach} moved {whose} {title} from {from} to {to}. Can you make it?',
+  tapToAnswer: 'Tap to answer.',
+  movedTitle: '{title} moved',
   okLabel: 'OK',
   cantLabel: 'Can’t go',
   nothingToAnswer: 'There’s no change to answer here.',
@@ -1137,7 +1141,7 @@ export const ONBOARDING_COPY = {
   coach: 'I coach',
   coachHint: 'Run lessons, get paid, manage your students.',
   hitting: 'I offer paid hitting',
-  hittingHint: 'Offer hitting sessions by the hour.',
+  hittingHint: 'Offer paid hitting by the hour.',
   childNumber: 'Child {number}',
   kidName: 'Name',
   kidBirth: 'Birth date',
@@ -1158,7 +1162,7 @@ export const COACH_SETUP_COPY = {
   getPaidDone: 'You take {methods}.',
   getPaidAction: 'Set up',
   firstLessonTitle: 'Add your first lesson time',
-  firstLessonText: 'A private lesson, a group, or hitting. Families book from your page.',
+  firstLessonText: 'A private lesson, a group, or paid hitting. Families book from your page.',
   firstLessonDone: 'Done.',
   firstLessonAction: 'Add a lesson time',
   shareTitle: 'Share your link',
