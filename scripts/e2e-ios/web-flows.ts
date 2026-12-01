@@ -58,7 +58,7 @@ async function fill(ui: Surface, label: string, value: string, root: string | nu
 
 async function meGroups(ui: Surface): Promise<string[]> {
   await ui.goto('/me')
-  return ui.waitFor<string[]>('the Me groups', `const h = $$('main h2').map((e) => norm(e.innerText)); return h.length >= 5 ? h : null`)
+  return ui.waitFor<string[]>('the Me groups', `const h = $$('main h2').map((e) => norm(e.innerText)); return h.length >= 4 ? h : null`)
 }
 
 export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
@@ -174,9 +174,12 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await tapWhenReady(ui, COACH_LESSON_COPY.cancelDay)
         const preview = await waitCall(ui, 'day.cancelPreview')
         check(preview.status === 200, `cancelPreview answered ${preview.status} ${preview.body}`)
-        const shown = (JSON.parse(preview.body) as { data: { text: string; campDays: number; lessons: number } }).data
+        const shown = (JSON.parse(preview.body) as { data: { text: string; campDays: number; lessons: number; items: { title: string; timeText: string; namesText: string }[] } }).data
         check(shown.campDays >= 1 && shown.lessons >= 1, `Preview should cover lessons and the camp day: ${preview.body}`)
+        check(shown.items.length === shown.lessons + shown.campDays, `Preview lists ${shown.items.length} items for ${shown.lessons + shown.campDays}`)
         await ui.waitFor('the preview text', `return text().includes(${q(shown.text)})`)
+        const unlisted = await ui.run<string[]>(`return ${q(shown.items.map((i) => `${i.title} ${i.timeText} · ${i.namesText}`))}.filter((line) => !text().includes(line))`)
+        check(!unlisted.length, `Preview doesn't show ${unlisted.join(', ')}`)
         await ui.run(`e2e.calls.length = 0; $$('button').filter((b) => norm(b.innerText) === ${q(COACH_LESSON_COPY.cancelDay)} && !b.disabled).at(-1).click(); return true`)
         const done = await waitCall(ui, 'day.cancel')
         check(done.status === 200, `day.cancel answered ${done.status} ${done.body}`)
@@ -348,15 +351,18 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
       },
     },
     {
-      name: 'Me shows the five groups for a coach, a parent and a hitter',
+      name: 'Me shows Family only to parents, and Add child to everyone',
       run: async () => {
-        const expected = [ME_COPY.you, ME_COPY.family, ME_COPY.moneyGroup, ME_COPY.coaching, ME_COPY.settings]
         const seen: string[] = []
         for (const email of [ALEX, DAVE, SAM]) {
+          const parent = Number((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM players p JOIN users u ON u.id = p.guardian_user_id WHERE u.email = $1`, [email])).rows[0].n) > 0
+          const expected = [ME_COPY.you, ...(parent ? [ME_COPY.family] : []), ME_COPY.moneyGroup, ME_COPY.coaching, ME_COPY.settings]
           await ui.signInAs(email)
           const groups = await meGroups(ui)
           check(JSON.stringify(groups) === JSON.stringify(expected), `${email}: groups ${JSON.stringify(groups)}`)
-          seen.push(email.split('@')[0])
+          const addChild = await ui.run<boolean>(`return $$('main a').some((a) => norm(a.innerText) === ${q(ME_COPY.addChild)})`)
+          check(addChild, `${email}: Add child missing`)
+          seen.push(`${email.split('@')[0]} ${groups.length}`)
         }
         const kids = (await db.query<{ name: string }>(`SELECT p.display_name AS name FROM players p JOIN users u ON u.id = p.guardian_user_id WHERE u.email = $1`, [DAVE])).rows
         await ui.signInAs(DAVE)
@@ -367,7 +373,7 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await meGroups(ui)
         const startRow = await ui.run<boolean>(`return text().includes(${q(ME_COPY.startCoaching)})`)
         check(!startRow, 'Sam is a hitter but Me offers to start coaching')
-        return `${seen.join(', ')}: ${expected.join(' · ')}; Dave's ${kids.length} kids listed`
+        return `${seen.join(', ')} groups; Dave's ${kids.length} kids listed`
       },
     },
   ]

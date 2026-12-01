@@ -66,6 +66,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
         <Link href={`/p/${session.providerSlug}`} className="text-sm text-court-500 hover:underline">{session.providerName}</Link>
         <h2 className="mb-4 text-lg font-semibold">{session.title}</h2>
         <SessionDetails session={session} showSeats={false} priceText={detail.priceText} />
+        {detail.shareText && <p className="mt-2 text-sm text-muted-foreground">{detail.shareText}</p>}
         {detail.paidCents > 0 && booking.paymentStatus !== 'credit' && (
           <p className="mt-4 text-sm text-muted-foreground">
             {PAY_COPY.paidLine.replace('{amount}', formatMoney(detail.paidCents))}{detail.refundedCents > 0 && ` · ${PAY_COPY.refundedLine.replace('{amount}', formatMoney(detail.refundedCents))}`}

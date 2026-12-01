@@ -21,6 +21,9 @@ export function CancelDay({ date, size = 'default', reason: sharedReason }: { da
   return (
     <div className="w-full space-y-3 rounded-xl border bg-white p-4">
       <p className="font-semibold">{shown.dayText}</p>
+      {shown.items.length > 0 && (
+        <ul className="space-y-1 text-sm">{shown.items.map((item, i) => <li key={`${item.kind}-${i}`}><span className="font-medium">{item.title} {item.timeText}</span> · {item.namesText}</li>)}</ul>
+      )}
       <p className="text-sm">{shown.text}</p>
       {shown.directRefunds.length > 0 && (
         <ul className="text-sm text-muted-foreground">{shown.directRefunds.map((r) => <li key={`${r.name}-${r.method}`}>{r.name} · {r.amountText} · {PAY_METHOD_LABELS[r.method as keyof typeof PAY_METHOD_LABELS] ?? r.method}</li>)}</ul>

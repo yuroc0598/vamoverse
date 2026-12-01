@@ -41,6 +41,7 @@ export default async function RegistrationPage({ params, searchParams }: { param
       <section className={`rounded-2xl p-5 ${TONE[d.headline.tone]}`}>
         <h1 className="text-xl font-bold">{d.headline.title}</h1>
         <p className="text-sm">{r.playerName} · {d.groupLine}</p>
+        {d.headline.body && <p className="mt-1 text-sm font-medium">{d.headline.body}</p>}
       </section>
       <section className="space-y-2 rounded-2xl border bg-white p-6 text-sm">
         <Link href={`/e/${e.id}`} className="text-lg font-semibold hover:underline">{e.title}</Link>
