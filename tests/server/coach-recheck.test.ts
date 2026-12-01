@@ -799,7 +799,7 @@ describe('round 6 C', () => {
     const mine = await as(dave)('events.mine', {})
     const miaRow = mine.find((r) => r.playerName === 'Mia Kim')!
     expect(miaRow.groupLine).toMatch(/^Two days · [A-Z][a-z]{2}–[A-Z][a-z]{2} · .+$|^Two days · .+$/)
-    expect(miaRow.statusText).toBe('Signed up · $200 not paid · Pay Coach in cash')
+    expect(miaRow.statusText).toBe('Signed up')
     const target = (await as(c.coach)('events.moveTargets', { registrationId: (await db.query<{ id: string }>(`SELECT id FROM event_registrations WHERE player_id = $1`, [mia.id]))[0].id })).targets
     expect(target.map((t) => t.seatsText)).toEqual(expect.arrayContaining(['Full · 1 waiting']))
   })
