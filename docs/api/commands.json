@@ -4880,7 +4880,7 @@
       "name": "groups.create",
       "access": "provider",
       "mutates": true,
-      "summary": "Make a group of your students, like “Saturday drill crew”. Returns the group and its chat.",
+      "summary": "Make a group of your students, like “Saturday drills”. Returns the group and its chat.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

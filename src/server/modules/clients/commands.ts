@@ -36,7 +36,7 @@ export const clientCommands = {
   }),
 
   'groups.create': command({
-    summary: 'Make a group of your students, like “Saturday drill crew”. Returns the group and its chat.',
+    summary: 'Make a group of your students, like “Saturday drills”. Returns the group and its chat.',
     access: 'provider',
     mutates: true,
     input: z.object({ name: groupName, playerIds }),
