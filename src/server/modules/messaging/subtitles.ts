@@ -14,6 +14,8 @@ function clock(time: string): string {
   return `${hour}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'AM' : 'PM'}`
 }
 
+export const weeklyText = (weekdays: number[], startTime: string) => `${weekdays.map((d) => WEEKDAY_LABELS[d]).join('/')} ${clock(startTime)}`
+
 export async function groupSubtitles(db: Db, threadIds: string[]): Promise<Map<string, string>> {
   const out = new Map<string, string>()
   if (!threadIds.length) return out
@@ -34,7 +36,7 @@ export async function groupSubtitles(db: Db, threadIds: string[]): Promise<Map<s
   for (const r of rows) {
     const who = count(r.juniors ? MESSAGE_COPY.kids : MESSAGE_COPY.players, r.people)
     if (r.kind === 'event' && r.startDate && r.endDate) out.set(r.id, eventDateRange(r.startDate, r.endDate))
-    else if (r.kind === 'offering' && r.weekdays?.length && r.startTime) out.set(r.id, `${r.weekdays.map((d) => WEEKDAY_LABELS[d]).join('/')} ${clock(r.startTime)} · ${who}`)
+    else if (r.kind === 'offering' && r.weekdays?.length && r.startTime) out.set(r.id, `${weeklyText(r.weekdays, r.startTime)} · ${who}`)
     else if (r.kind === 'offering' && r.firstAt && r.timezone) out.set(r.id, formatDateTime(r.firstAt, r.timezone, { hour: undefined, minute: undefined }).replace(',', ''))
     else out.set(r.id, who)
   }

@@ -27,9 +27,9 @@ interface PersonPage {
   removeConfirm: string
 }
 
-type Level = { utrSingles: number | null; utrDoubles: number | null; ntrp: number | null; wtn: number | null; utrProfileId: string | null; tier: Tier | null }
+export type Level = { utrSingles: number | null; utrDoubles: number | null; ntrp: number | null; wtn: number | null; utrProfileId: string | null; tier: Tier | null }
 
-function ratingText(p: Level): string | null {
+export function ratingText(p: Level): string | null {
   const [first] = playerRatings(p)
   if (first) return `${RATING_SYSTEM_LABELS[first.system]} ${Number(first.value)}`
   return p.tier ? TIER_LABELS[p.tier] : null

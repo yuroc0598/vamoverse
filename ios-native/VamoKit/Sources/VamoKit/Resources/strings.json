@@ -764,6 +764,20 @@
       "bookFor": "Book",
       "newGroup": "New group"
     },
+    "findCardCopy": {
+      "from": "from {price}",
+      "nextOpen": "Next open: {when}",
+      "spotsLeft": "{n} spot left|{n} spots left",
+      "fullWaitlist": "Full · waitlist",
+      "kidsOnly": "Kids only",
+      "needsOk": "{coach} will need to OK it",
+      "coach": "Coach",
+      "hitter": "Hitting partner",
+      "both": "Coach · Hitting partner",
+      "book": "Book",
+      "bookHitting": "Book hitting",
+      "free": "Free"
+    },
     "admitCopy": {
       "button": "Admit {name}",
       "confirm": "{group} is full ({capacity}). Admit {name} anyway? That makes {count} {people}{pay}.",

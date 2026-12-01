@@ -199,6 +199,21 @@ export const STUDENT_LABELS = {
   newGroup: 'New group',
 } as const
 
+export const FIND_CARD_COPY = {
+  from: 'from {price}',
+  nextOpen: 'Next open: {when}',
+  spotsLeft: '{n} spot left|{n} spots left',
+  fullWaitlist: 'Full · waitlist',
+  kidsOnly: 'Kids only',
+  needsOk: '{coach} will need to OK it',
+  coach: 'Coach',
+  hitter: 'Hitting partner',
+  both: 'Coach · Hitting partner',
+  book: 'Book',
+  bookHitting: 'Book hitting',
+  free: 'Free',
+} as const
+
 export const INVITE_TO_COPY = {
   title: '{coach} invited {who} to {what}',
   body: 'Tap to see it and sign up.',
