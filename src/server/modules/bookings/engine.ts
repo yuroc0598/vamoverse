@@ -899,6 +899,7 @@ export async function markAttendance(t: Db, providerId: string, bookingId: strin
     paymentStatus = keptFee > 0 ? 'due' : 'waived'
     await t.query(`UPDATE bookings SET balance_due_cents = $2 WHERE id = $1`, [booking.id, keptFee > 0 && keptFee < booking.priceCents ? keptFee : null])
   } else if (outcome === 'attended' && booking.status === 'no_show' && direct && ['due', 'waived'].includes(booking.paymentStatus)) {
+    await t.query(`DELETE FROM notifications WHERE dedupe_key LIKE $1 AND read_at IS NULL`, [`booking.no_show:${booking.id}:%`])
     effects.checkouts = [...(effects.checkouts ?? []), ...(await cancelPendingCheckouts(t, booking.id))]
     const claimed = await maybeOne<{ sentBack: boolean }>(t,
       `SELECT EXISTS (SELECT 1 FROM refunds_due d WHERE d.booking_id = $1 AND d.from_claim AND d.sent_at IS NOT NULL) AS "sentBack"
@@ -925,13 +926,13 @@ export async function markAttendance(t: Db, providerId: string, bookingId: strin
     await openClaimCheck(t, { providerId: booking.providerId, target: { bookingId: booking.id }, claimCents: claim.amountCents, method: claim.method, claimedAt: claim.at,
       backCents: claimBack, feeCents: keptFee, kind: 'no_show', reason: keptFee > 0 ? 'Didn’t show up, you keep the fee' : 'Didn’t show up' })
     const feeLine = keptFee ? `No-show fee: ${formatMoney(keptFee)}.` : 'No fee this time.'
-    await notifyBooker(t, booking, 'booking.no_show', missedTitle(booking, session), `${when(session)}. ${feeLine} ${claimPreviewText(session.providerName, claim, claimBack)}`)
+    await notifyBooker(t, booking, 'booking.no_show', missedTitle(booking, session), `${when(session)}. ${feeLine} ${claimPreviewText(session.providerName, claim, claimBack)}`, `booking.no_show:${booking.id}:${keptFee}`)
     await notifyProvider(t, session, 'payment.claim_check', `${booking.playerName} didn’t show up`,
       `${session.title}, ${when(session)}.${claimCoachText(booking.playerName, claim, claimBack)}`, `payment.claim_check:${booking.id}`)
   } else if (paidOutside) {
     await owesBack(t, booking, null, outsideBack, keptFee > 0 ? 'Didn’t show up, you keep the fee' : 'Didn’t show up')
     const feeLine = keptFee ? `No-show fee: ${formatMoney(keptFee)}, kept from what you paid.` : 'No fee this time.'
-    await notifyBooker(t, booking, 'booking.no_show', missedTitle(booking, session), `${when(session)}. ${feeLine}${askBackText(session.providerName, outsideBack, booking.payMethod)}`)
+    await notifyBooker(t, booking, 'booking.no_show', missedTitle(booking, session), `${when(session)}. ${feeLine}${askBackText(session.providerName, outsideBack, booking.payMethod)}`, `booking.no_show:${booking.id}:${keptFee}`)
     if (outsideBack) {
       await notifyProvider(t, session, 'payment.refund_directly', `Send ${booking.playerName} money back`,
         `${session.title}, ${when(session)}. ${booking.playerName} didn’t show up. ${paidYouText(booking.playerName, booking.payMethod, booking.priceCents)}; send them ${formatMoney(outsideBack)} back.`, `payment.refund_directly:${booking.id}`)
@@ -948,7 +949,7 @@ export async function markAttendance(t: Db, providerId: string, bookingId: strin
         : !fee ? NO_SHOW_COPY.noticeNone
           : chargedByCard ? NO_SHOW_COPY.noticeCard.replace('{fee}', formatMoney(feeCents)).replace('{total}', formatMoney(feeCents + processingFeeCents(feeCents)))
             : NO_SHOW_COPY.noticeDirect.replace('{fee}', formatMoney(feeCents)).replace('{coach}', firstName(session.providerName)).replace('{how}', how)
-    await notifyBooker(t, booking, 'booking.no_show', missedTitle(booking, session), `${when(session)}. ${feeLine}`)
+    await notifyBooker(t, booking, 'booking.no_show', missedTitle(booking, session), `${when(session)}. ${feeLine}`, `booking.no_show:${booking.id}:${keptFee}`)
   }
   return { booking: (await getBooking(t, bookingId))!, effects }
 }

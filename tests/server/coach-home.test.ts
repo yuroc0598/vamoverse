@@ -54,7 +54,7 @@ describe('a parent’s Home lists camp and tournament sign-ups', () => {
     const mine = await as(ken)('events.mine', {})
     expect(mine).toHaveLength(1)
     expect(mine[0]).toMatchObject({ event: { title: 'Fremont Open' } })
-    expect(mine[0].statusText).toMatch(/^Signed up/)
+    expect(mine[0].statusText).toBe('Signed up')
   })
 })
 

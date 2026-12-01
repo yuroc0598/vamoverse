@@ -56,11 +56,10 @@ async function requirePlayerSide(db: Db, actor: Actor, bookingId: string, token:
 }
 
 function familyEligibility(session: SessionView, player: Player) {
-  if (!hasLevel(player)) return { eligible: false, needsApproval: false, reason: 'rating_or_tier_missing', message: `Add a rating or level to ${player.displayName}’s profile first.` }
   const e = checkEligibility(session, player)
-  return e.ok
-    ? { eligible: true, needsApproval: e.needsApproval, reason: null, message: e.reason ?? null }
-    : { eligible: false, needsApproval: false, reason: 'not_eligible', message: e.reason }
+  if (!e.ok) return { eligible: false, needsApproval: false, reason: 'not_eligible', message: e.reason }
+  if (!hasLevel(player)) return { eligible: false, needsApproval: false, reason: 'rating_or_tier_missing', message: `Add a rating or level to ${player.displayName}’s profile first.` }
+  return { eligible: true, needsApproval: e.needsApproval, reason: null, message: e.reason ?? null }
 }
 
 function requireLevel(player: Player): void {

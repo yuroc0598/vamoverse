@@ -128,7 +128,7 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     const [mia] = await db.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN offerings o ON o.id = b.offering_id WHERE b.player_name = 'Mia Kim' AND o.title = 'Private lesson'`)
     await as(dave)('bookings.markSent', { bookingId: mia.id, method: 'venmo' })
     const page = await as(dave)('bookings.get', { bookingId: mia.id })
-    expect(page.headline).toMatchObject({ title: 'Waiting for Alex to confirm', body: 'You told Alex you paid $90 by Venmo. Waiting for Alex to confirm.' })
+    expect(page.headline).toMatchObject({ title: 'Waiting for Alex to confirm', body: 'You told Alex you paid $90 by Venmo.' })
     expect(page.howToPay?.payNow ?? false).toBe(false)
   })
 
@@ -211,5 +211,25 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     expect(ren.statusLabel).toMatch(/^Held until \d{1,2}:\d\d [AP]M$/)
     const cards = (await as(dave)('todo.list', {})).cards.filter((c) => c.kind === 'pay')
     expect(cards.some((c) => / · (by|Was due) /.test(c.text))).toBe(true)
+  })
+
+  it('To do names every kid on a shared bill, says when a card didn’t go through, and an ended hold stops reading as Paying', async () => {
+    const kenCard = (await as(ken)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.text.includes('Junior semi-private'))!
+    expect(kenCard.text).toMatch(/^Pay \$120 for Junior semi-private \(Kai and Ren\)/)
+    const maya = await byPhone('+14155550103')
+    const failed = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.text.includes('Private lesson'))!
+    expect(failed.detail).toBe('Card didn’t go through')
+    await db.query(`UPDATE event_registrations SET hold_expires_at = now() - interval '1 minute' WHERE status = 'held'`)
+    const [camp] = await db.query<{ id: string }>(`SELECT id FROM events WHERE title = 'Junior Camp'`)
+    const ren = (await as(alex)('events.registrations', { eventId: camp.id })).find((r) => r.playerName === 'Ren Ito')
+    expect(ren?.statusLabel ?? 'gone').not.toMatch(/Paying|Held/)
+  })
+
+  it('a kid too young for an adults-only lesson is greyed for age first, even without a level; a shared booking page names both kids', async () => {
+    const [slot] = await db.query<{ id: string }>(`SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE o.title = 'Private lesson' AND o.audience = 'adults' AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1`)
+    const noah = (await as(dave)('sessions.view', { sessionId: slot.id })).family.find((p) => p.displayName === 'Noah Kim')!
+    expect(noah.eligibility).toMatchObject({ eligible: false, reason: 'not_eligible', message: 'This session is for adults.' })
+    const [kai] = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE player_name = 'Kai Ito' AND order_id IS NOT NULL`)
+    expect((await as(ken)('bookings.get', { bookingId: kai.id })).playerName).toBe('Kai and Ren')
   })
 })

@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, CANT_MAKE_IT_COPY, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MOVE_COPY, TODO_LIST_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -58,7 +58,7 @@ async function fill(ui: Surface, label: string, value: string, root: string | nu
 
 async function meGroups(ui: Surface): Promise<string[]> {
   await ui.goto('/me')
-  return ui.waitFor<string[]>('the Me groups', `const h = $$('main h2').map((e) => norm(e.innerText)); return h.length >= 5 ? h : null`)
+  return ui.waitFor<string[]>('the Me groups', `const h = $$('main h2').map((e) => norm(e.innerText)); return h.length >= 4 ? h : null`)
 }
 
 export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
@@ -174,9 +174,12 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await tapWhenReady(ui, COACH_LESSON_COPY.cancelDay)
         const preview = await waitCall(ui, 'day.cancelPreview')
         check(preview.status === 200, `cancelPreview answered ${preview.status} ${preview.body}`)
-        const shown = (JSON.parse(preview.body) as { data: { text: string; campDays: number; lessons: number } }).data
+        const shown = (JSON.parse(preview.body) as { data: { text: string; campDays: number; lessons: number; items: { title: string; timeText: string; namesText: string }[] } }).data
         check(shown.campDays >= 1 && shown.lessons >= 1, `Preview should cover lessons and the camp day: ${preview.body}`)
+        check(shown.items.length === shown.lessons + shown.campDays, `Preview lists ${shown.items.length} items for ${shown.lessons + shown.campDays}`)
         await ui.waitFor('the preview text', `return text().includes(${q(shown.text)})`)
+        const unlisted = await ui.run<string[]>(`return ${q(shown.items.map((i) => `${i.title} ${i.timeText} · ${i.namesText}`))}.filter((line) => !text().includes(line))`)
+        check(!unlisted.length, `Preview doesn't show ${unlisted.join(', ')}`)
         await ui.run(`e2e.calls.length = 0; $$('button').filter((b) => norm(b.innerText) === ${q(COACH_LESSON_COPY.cancelDay)} && !b.disabled).at(-1).click(); return true`)
         const done = await waitCall(ui, 'day.cancel')
         check(done.status === 200, `day.cancel answered ${done.status} ${done.body}`)
@@ -348,15 +351,112 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
       },
     },
     {
-      name: 'Me shows the five groups for a coach, a parent and a hitter',
+      name: 'Removing the email says Saved on the page and turns email updates off',
       run: async () => {
-        const expected = [ME_COPY.you, ME_COPY.family, ME_COPY.moneyGroup, ME_COPY.coaching, ME_COPY.settings]
+        const maya = await one<{ id: string }>(db, `SELECT id FROM users WHERE email = $1`, [MAYA])
+        await db.query(`UPDATE users SET notify_email = true WHERE id = $1`, [maya.id])
+        await ui.signInAs(MAYA)
+        await ui.goto('/settings/account')
+        await ui.waitFor('the email field', js(`return !!field(${q(ACCOUNT_COPY.emailLabel)}, '#account')`))
+        check(await ui.run<boolean>(`return text().includes(${q(ACCOUNT_COPY.emailHint)})`), 'The email hint is missing while there is an email')
+        await fill(ui, ACCOUNT_COPY.emailLabel, '', '#account')
+        await ui.waitFor('the email hint to go', `return !text().includes(${q(ACCOUNT_COPY.emailHint)})`)
+        await ui.run(`e2e.calls.length = 0; $$('#account button').find((b) => norm(b.innerText) === 'Save').click(); return true`)
+        const saved = await waitCall(ui, 'account.update')
+        check(saved.status === 200, `account.update answered ${saved.status} ${saved.body}`)
+        await ui.waitFor('Saved on the page', `return $$('#account [role=status]').some((e) => norm(e.innerText) === ${q(COACH_LESSON_COPY.saved)})`)
+        await ui.waitFor('the add-email line in Notifications', `return text().includes(${q(ACCOUNT_COPY.addEmailForEmails)})`)
+        const row = await one<{ email: string | null; notifyEmail: boolean }>(db, `SELECT email, notify_email AS "notifyEmail" FROM users WHERE id = $1`, [maya.id])
+        await db.query(`UPDATE users SET email = $2 WHERE id = $1`, [maya.id, MAYA])
+        check(row.email === null && row.notifyEmail === false, `Email ${row.email}, updates ${row.notifyEmail}`)
+        return 'Saved shown inline; email removed; email updates off'
+      },
+    },
+    {
+      name: 'After I sent it, the lesson page says Waiting for Alex once',
+      run: async () => {
+        const b = await one<{ id: string; method: 'venmo' | 'zelle' }>(db, `
+          SELECT b.id, b.pay_method AS method FROM bookings b JOIN users u ON u.id = b.booked_by_user_id JOIN sessions s ON s.id = b.session_id
+          WHERE u.email = $1 AND b.status = 'confirmed' AND b.payment_status = 'due' AND b.pay_method IN ('venmo','zelle') AND b.sent_at IS NULL AND s.starts_at > now()
+          ORDER BY s.starts_at LIMIT 1`, [DAVE])
+        await ui.signInAs(DAVE)
+        await ui.goto(`/b/${b.id}`)
+        const labels = [PAY_COPY.sentButton, PAY_COPY.sentWith.replace('{method}', PAY_METHOD_LABELS[b.method])]
+        await ui.waitFor('the I sent it button', `return $$('button').some((x) => ${q(labels)}.includes(norm(x.innerText)) && !x.disabled)`)
+        await ui.run(`e2e.calls.length = 0; $$('button').find((x) => ${q(labels)}.includes(norm(x.innerText))).click(); return true`)
+        const sent = await waitCall(ui, 'bookings.markSent')
+        check(sent.status === 200, `markSent answered ${sent.status} ${sent.body}`)
+        const told = PAY_COPY.sentNote.split('{coach}')[0]
+        await ui.waitFor('the waiting line', `return text().includes(${q(`${told}Alex `)})`)
+        const counts = await ui.run<{ told: number; full: number }>(`const t = text(); return { told: t.split(${q(told)}).length - 1, full: t.split('Alex Rivera to confirm').length - 1 }`)
+        check(counts.told === 1, `"${told}…" shows ${counts.told} times`)
+        check(counts.full === 0, 'The waiting line still uses the full name')
+        return `${b.method} claim: "You told Alex…" shows once, first name only`
+      },
+    },
+    {
+      name: 'Camp rows on the parent Calendar carry no bill',
+      run: async () => {
+        const owed = await one<{ n: number }>(db, `SELECT count(*)::int AS n FROM event_registrations r JOIN users u ON u.id = r.booked_by_user_id WHERE u.email = $1 AND r.status = 'confirmed' AND r.payment_status IN ('due','failed')`, [DAVE])
+        check(owed.n > 0, 'Dave has no unpaid camp sign-up to look at')
+        await ui.signInAs(DAVE)
+        await ui.goto('/calendar')
+        const rows = await ui.waitFor<string[]>('the camp rows', `const r = $$('main a[href^="/r/"]').map((a) => norm(a.innerText)); return r.length ? r : null`)
+        const billed = rows.filter((r) => r.includes(MINE_COPY.notPaid.replace('{amount}', '').trim()) || /Pay [A-Z]/.test(r))
+        check(!billed.length, `Rows still carry the bill: ${billed.join(' | ')}`)
+        check(rows.some((r) => r.includes(MINE_COPY.signedUp)), `No row says ${MINE_COPY.signedUp}: ${rows.join(' | ')}`)
+        return `${rows.length} camp row(s), ${owed.n} unpaid, none show the bill`
+      },
+    },
+    {
+      name: 'To do pay cards show their detail line',
+      run: async () => {
+        await ui.signInAs(MAYA)
+        await ui.goto('/calendar')
+        const prefix = TODO_LIST_COPY.pay.split('{amount}')[0]
+        const cards = await ui.waitFor<{ text: string; detail: string | null }[]>('the pay cards', `const c = $$('main li').map((li) => ({ text: norm(li.querySelector('a .font-medium')?.innerText || ''), detail: li.querySelector('a .text-xs')?.innerText || null })).filter((c) => c.text.startsWith(${q(prefix)})); return c.length ? c : null`)
+        const bare = cards.filter((c) => !c.detail)
+        check(!bare.length, `Pay cards without a detail line: ${bare.map((c) => c.text).join(' | ')}`)
+        return cards.map((c) => `${c.text} — ${c.detail}`).join(' | ')
+      },
+    },
+    {
+      name: 'On a private slot the picked way is listed first and the header doesn’t say card',
+      run: async () => {
+        const slot = await one<{ id: string; hour: number }>(db, `
+          SELECT s.id, extract(hour FROM s.starts_at AT TIME ZONE o.timezone)::int AS hour FROM sessions s JOIN offerings o ON o.id = s.offering_id
+          JOIN providers pr ON pr.id = s.provider_id JOIN users u ON u.id = pr.user_id
+          WHERE u.email = $1 AND o.kind = 'private' AND o.audience IN ('all','adults') AND o.card_timing = 'after_session' AND 'card' = ANY(o.pay_methods) AND 'venmo' = ANY(o.pay_methods)
+            AND s.status = 'scheduled' AND s.starts_at > now() + interval '1 day'
+            AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN ('confirmed','held','offered','invited','requested'))
+          ORDER BY (extract(hour FROM s.starts_at AT TIME ZONE o.timezone) = 16) DESC, s.starts_at LIMIT 1`, [ALEX])
+        await ui.signInAs(DAVE)
+        await ui.goto(`/s/${slot.id}`)
+        const picker = await ui.waitFor<{ labels: string[]; checked: number; outside: string }>('the pay picker', `
+          const radios = $$('input[name="pay-method"]');
+          if (radios.length < 2) return null;
+          const m = document.querySelector('main').cloneNode(true);
+          m.querySelectorAll('fieldset').forEach((f) => f.remove());
+          return { labels: radios.map((r) => norm(r.closest('label').innerText)), checked: radios.findIndex((r) => r.checked), outside: norm(m.innerText) }`)
+        check(picker.checked === 0, `Picked option is #${picker.checked + 1}: ${picker.labels.join(' | ')}`)
+        const cardPicked = picker.labels[0].startsWith(PAY_METHOD_LABELS.card)
+        check(cardPicked || !picker.outside.includes(CARD_TIMING_LABELS.after_session), `The slot header says "${CARD_TIMING_LABELS.after_session}" with ${picker.labels[0]} picked`)
+        return `${slot.hour}:00 slot: ${picker.labels.join(' | ')}; header has no card line`
+      },
+    },
+    {
+      name: 'Me shows Family only to parents, and Add child to everyone',
+      run: async () => {
         const seen: string[] = []
         for (const email of [ALEX, DAVE, SAM]) {
+          const parent = Number((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM players p JOIN users u ON u.id = p.guardian_user_id WHERE u.email = $1`, [email])).rows[0].n) > 0
+          const expected = [ME_COPY.you, ...(parent ? [ME_COPY.family] : []), ME_COPY.moneyGroup, ME_COPY.coaching, ME_COPY.settings]
           await ui.signInAs(email)
           const groups = await meGroups(ui)
           check(JSON.stringify(groups) === JSON.stringify(expected), `${email}: groups ${JSON.stringify(groups)}`)
-          seen.push(email.split('@')[0])
+          const addChild = await ui.run<boolean>(`return $$('main a').some((a) => norm(a.innerText) === ${q(ME_COPY.addChild)})`)
+          check(addChild, `${email}: Add child missing`)
+          seen.push(`${email.split('@')[0]} ${groups.length}`)
         }
         const kids = (await db.query<{ name: string }>(`SELECT p.display_name AS name FROM players p JOIN users u ON u.id = p.guardian_user_id WHERE u.email = $1`, [DAVE])).rows
         await ui.signInAs(DAVE)
@@ -367,7 +467,7 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await meGroups(ui)
         const startRow = await ui.run<boolean>(`return text().includes(${q(ME_COPY.startCoaching)})`)
         check(!startRow, 'Sam is a hitter but Me offers to start coaching')
-        return `${seen.join(', ')}: ${expected.join(' · ')}; Dave's ${kids.length} kids listed`
+        return `${seen.join(', ')} groups; Dave's ${kids.length} kids listed`
       },
     },
   ]

@@ -1,4 +1,5 @@
 import { EVENT_KIND_LABELS, optionSeatsText } from '@/lib/events-format'
+import { forEachIsolated } from '../../isolate'
 import { ADMIT_COPY, moveFullText, movedPayText } from '@/lib/format'
 import { admitNoticeTitle } from '../bookings/engine'
 import { outsideMethods, checkOutsideMethod } from '../payments/paid-fix'
@@ -499,7 +500,7 @@ export async function letGoHeldRegistration(t: Db, userId: string, id: string): 
 export async function expireRegistrationHolds(db: Db, tx: <T>(fn: (t: Db) => Promise<T>) => Promise<T>): Promise<number> {
   const due = await db.query<{ id: string }>(
     `SELECT id FROM event_registrations WHERE (status = 'held' AND hold_expires_at < now()) OR (status = 'offered' AND offer_expires_at < now()) LIMIT 500`)
-  for (const { id } of due) {
+  await forEachIsolated(due, 'events.expire_hold_failed', (r) => r.id, async ({ id }) => {
     await tx(async (t) => {
       const { event, reg } = await lockRegistration(t, id)
       const rows = await t.query(
@@ -518,7 +519,7 @@ export async function expireRegistrationHolds(db: Db, tx: <T>(fn: (t: Db) => Pro
       await notifyBooker(t, reg, 'event.expired', `Spot released: ${event.title}`, 'The time to pay ran out, so the spot went to the next person. Sign up again any time.', orderId ? `event.expired:${orderId}` : `event.expired:${id}`)
       await promoteEventWaitlist(t, event)
     })
-  }
+  })
   return due.length
 }
 
