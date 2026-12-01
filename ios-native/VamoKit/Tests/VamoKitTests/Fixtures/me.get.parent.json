@@ -1,0 +1,120 @@
+{
+  "data": {
+    "groups": [
+      {
+        "key": "you",
+        "title": "You",
+        "rows": [
+          {
+            "key": "profile",
+            "title": "Dave Kim",
+            "detail": "Add your rating",
+            "path": "/settings/account#profile",
+            "action": null
+          }
+        ]
+      },
+      {
+        "key": "family",
+        "title": "Family",
+        "rows": [
+          {
+            "key": "kid:ply_f2a95793bfc749a588f34a2d138b68ec",
+            "title": "Mia Kim",
+            "detail": "Orange ball",
+            "path": "/settings/family#ply_f2a95793bfc749a588f34a2d138b68ec",
+            "action": null
+          },
+          {
+            "key": "kid:ply_5f5994dbf80c4f81892331f90b0d8254",
+            "title": "Noah Kim",
+            "detail": "Add Noah’s rating",
+            "path": "/settings/family#ply_5f5994dbf80c4f81892331f90b0d8254",
+            "action": null
+          },
+          {
+            "key": "kid:ply_61860b1f39544f2db058228dd9f548f9",
+            "title": "Leo Kim",
+            "detail": "Green ball",
+            "path": "/settings/family#ply_61860b1f39544f2db058228dd9f548f9",
+            "action": null
+          },
+          {
+            "key": "addChild",
+            "title": "Add child",
+            "detail": null,
+            "path": "/settings/family#add",
+            "action": null
+          }
+        ]
+      },
+      {
+        "key": "money",
+        "title": "Money",
+        "rows": [
+          {
+            "key": "money",
+            "title": "$475 to pay",
+            "detail": null,
+            "path": "/money",
+            "action": null
+          }
+        ]
+      },
+      {
+        "key": "coaching",
+        "title": "Coaching",
+        "rows": [
+          {
+            "key": "start",
+            "title": "Start coaching",
+            "detail": null,
+            "path": "/settings/business?welcome=1",
+            "action": null
+          }
+        ]
+      },
+      {
+        "key": "settings",
+        "title": "Settings",
+        "rows": [
+          {
+            "key": "notifications",
+            "title": "Notifications",
+            "detail": null,
+            "path": "/settings/account#notifications",
+            "action": null
+          },
+          {
+            "key": "calendarSync",
+            "title": "Calendar sync",
+            "detail": null,
+            "path": "/settings/calendar",
+            "action": null
+          },
+          {
+            "key": "account",
+            "title": "Account",
+            "detail": null,
+            "path": "/settings/account#account",
+            "action": null
+          },
+          {
+            "key": "signOut",
+            "title": "Sign out",
+            "detail": null,
+            "path": null,
+            "action": "signOut"
+          },
+          {
+            "key": "delete",
+            "title": "Delete account",
+            "detail": null,
+            "path": "/settings/account#delete",
+            "action": null
+          }
+        ]
+      }
+    ]
+  }
+}

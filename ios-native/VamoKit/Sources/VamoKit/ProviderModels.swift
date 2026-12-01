@@ -343,6 +343,18 @@ public struct MyPayments: Decodable, Sendable, Equatable {
         public let last4: String
     }
 
+    public struct Receipt: Decodable, Sendable, Equatable, Identifiable {
+        public let id: String
+        public let paidAt: Date
+        public let title: String
+        public let amountText: String
+        public let how: String?
+        public let providerName: String?
+        public let refundedText: String?
+        public let link: String
+    }
+
+    public let receipts: [Receipt]?
     public let payments: [PaymentRecord]
     public let card: Card?
 }
@@ -393,6 +405,11 @@ public struct AccountDetails: Decodable, Sendable, Equatable {
 
 public struct HostedLink: Decodable, Sendable, Equatable {
     public let url: URL
+}
+
+public struct MovePreview: Decodable, Sendable, Equatable {
+    public let paidByCard: [String]?
+    public let text: String
 }
 
 public struct Notified: Decodable, Sendable, Equatable {

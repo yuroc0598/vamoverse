@@ -394,6 +394,7 @@ struct RowAction: Identifiable {
         let title: String
         let yes: String
         var role: ButtonRole? = nil
+        var inline = false
     }
 
     struct Choice: Identifiable {
@@ -486,9 +487,29 @@ struct RowActionBar: View {
     let actions: [RowAction]
     @State private var pending: RowAction?
     @State private var choosing: RowAction?
+    @State private var inline: RowAction?
     @State private var busy = false
 
     var body: some View {
+        if let action = inline, let confirm = action.confirm {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(confirm.title).font(.subheadline).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("row.confirm")
+                HStack(spacing: 8) {
+                    Button(confirm.yes, role: confirm.role) { inline = nil; run(action) }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("row.confirm.yes")
+                    Button("Back") { inline = nil }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("row.confirm.back")
+                }
+                .controlSize(.small)
+            }
+        } else {
+            bar
+        }
+    }
+
+    private var bar: some View {
         HStack(spacing: 8) {
             ForEach(Array(actions.prefix(2))) { action in
                 Button(action.label, role: action.role) { start(action) }
@@ -532,7 +553,7 @@ struct RowActionBar: View {
     }
 
     private func start(_ action: RowAction) {
-        if action.choices != nil { choosing = action } else if action.confirm != nil { pending = action } else { run(action) }
+        if action.choices != nil { choosing = action } else if action.confirm?.inline == true { inline = action } else if action.confirm != nil { pending = action } else { run(action) }
     }
 
     private func run(_ action: RowAction) {

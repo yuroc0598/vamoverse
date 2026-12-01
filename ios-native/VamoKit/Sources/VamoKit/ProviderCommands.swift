@@ -368,8 +368,9 @@ public struct AccountUpdateInput: Encodable, Sendable {
     public let notifyEmail: Bool
     public let notifySms: Bool
     public let notifyPush: Bool
-    public init(displayName: String, notifyEmail: Bool, notifySms: Bool, notifyPush: Bool) {
-        self.displayName = displayName; self.notifyEmail = notifyEmail; self.notifySms = notifySms; self.notifyPush = notifyPush
+    public let email: String?
+    public init(displayName: String, notifyEmail: Bool, notifySms: Bool, notifyPush: Bool, email: String? = nil) {
+        self.displayName = displayName; self.notifyEmail = notifyEmail; self.notifySms = notifySms; self.notifyPush = notifyPush; self.email = email
     }
 }
 
@@ -487,6 +488,8 @@ extension Command where Input == SessionIdInput, Output == SessionView { public 
 extension Command where Input == SessionIdInput, Output == [RosterEntry] { public static var sessionsRoster: Self { .init("sessions.roster") } }
 extension Command where Input == UpdateSessionInput, Output == Notified { public static var sessionsUpdate: Self { .init("sessions.update") } }
 extension Command where Input == UpdateSessionInput, Output == UpdatePreview { public static var sessionsUpdatePreview: Self { .init("sessions.updatePreview") } }
+extension Command where Input == UpdateSessionInput, Output == MovePreview { public static var sessionsMovePreview: Self { .init("sessions.movePreview") } }
+extension Command where Input == UpdateSessionInput, Output == Notified { public static var sessionsMove: Self { .init("sessions.move") } }
 extension Command where Input == BookingInput, Output == AdmitResult { public static var bookingsAdmit: Self { .init("bookings.admit") } }
 extension Command where Input == CancelSessionInput, Output == DayCancelled { public static var sessionsCancel: Self { .init("sessions.cancel") } }
 extension Command where Input == CancelDayInput, Output == DayCancelled { public static var sessionsCancelDay: Self { .init("sessions.cancelDay") } }
@@ -502,7 +505,9 @@ extension Command where Input == OfferingIdInput, Output == Offering { public st
 extension Command where Input == OfferingInput, Output == OfferingSaved {
     public static var offeringsCreate: Self { .init("offerings.create") }
     public static var offeringsUpdate: Self { .init("offerings.update") }
+    public static var offeringsMove: Self { .init("offerings.move") }
 }
+extension Command where Input == OfferingInput, Output == MovePreview { public static var offeringsMovePreview: Self { .init("offerings.movePreview") } }
 extension Command where Input == ArchiveInput, Output == SeriesStopped { public static var offeringsArchive: Self { .init("offerings.archive") } }
 extension Command where Input == ClientsListInput, Output == [Client] { public static var clientsList: Self { .init("clients.list") } }
 extension Command where Input == NoInput, Output == [Invite] { public static var clientsInvites: Self { .init("clients.invites") } }

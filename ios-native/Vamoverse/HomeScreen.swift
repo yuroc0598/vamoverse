@@ -13,11 +13,13 @@ struct HomeScreen: View {
         let hosting: HostingList?
         let signups: [MyRegistration]
         let toPay: ToPay?
+        let todo: TodoList?
     }
 
     var body: some View {
         Loaded(load: load) { data, reload in
             List {
+                if let todo = data.todo { TodoSection(list: todo, reload: reload) }
                 if let toPay = data.toPay, toPay.count > 0 {
                     Section {
                         NavigationLink(value: AppLink.payments) {
@@ -122,7 +124,8 @@ struct HomeScreen: View {
         let hosting = try? await session.api.run(.eventsHosting, HostingInput())
         let signups = (try? await session.api.run(.eventsMine, MineInput())) ?? []
         let toPay = try? await session.api.run(.paymentsToPay)
-        do { return try await Data(bookings: bookings, credits: credits, coaches: coaches, hosting: hosting, signups: signups, toPay: toPay) } catch let error as APIError { throw error } catch { throw APIError(code: "internal", message: "Something went wrong.", status: 0) }
+        let todo = try? await session.api.run(.todoList)
+        do { return try await Data(bookings: bookings, credits: credits, coaches: coaches, hosting: hosting, signups: signups, toPay: toPay, todo: todo) } catch let error as APIError { throw error } catch { throw APIError(code: "internal", message: "Something went wrong.", status: 0) }
     }
 }
 

@@ -1,7 +1,64 @@
 import SwiftUI
 import VamoKit
 
+enum MoneyPart: String, CaseIterable, Hashable {
+    case getPaid, how, pay
+
+    var title: String {
+        switch self {
+        case .getPaid: "You get paid"
+        case .how: "How you get paid"
+        case .pay: "You pay"
+        }
+    }
+}
+
 struct MoneyScreen: View {
+    var isProvider = true
+    var month: String?
+    @State private var part: MoneyPart
+    @State private var pays = false
+    @Environment(SessionStore.self) private var session
+
+    init(isProvider: Bool = true, month: String? = nil, part: MoneyPart = .getPaid) {
+        self.isProvider = isProvider
+        self.month = month
+        _part = State(initialValue: isProvider ? part : .pay)
+        _pays = State(initialValue: part == .pay)
+    }
+
+    var body: some View {
+        Group {
+            switch part {
+            case .getPaid: YouGetPaidList(month: month)
+            case .how: GettingPaidList()
+            case .pay: YouPayList()
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if isProvider {
+                Picker("Money", selection: $part) {
+                    ForEach(MoneyPart.allCases.filter { $0 != .pay || pays }, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(.bar)
+                .accessibilityIdentifier("money.part")
+            }
+        }
+        .task {
+            guard isProvider, !pays else { return }
+            async let mine = try? session.api.run(.paymentsMine)
+            async let toPay = try? session.api.run(.paymentsToPay)
+            let (m, t) = await (mine, toPay)
+            if (t?.count ?? 0) > 0 || !(m?.payments.isEmpty ?? true) || m?.card != nil { pays = true }
+        }
+        .navigationTitle("Money")
+    }
+}
+
+struct YouGetPaidList: View {
     @Environment(Navigator.self) private var navigator
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -119,7 +176,6 @@ struct MoneyScreen: View {
         }
         .id(month)
         .sheet(item: $csv) { ActivitySheet(items: [$0.url]).ignoresSafeArea() }
-        .navigationTitle("Money")
     }
 
     private func monthSection(_ month: String, _ r: MoneyMonth, _ reload: @escaping @MainActor () async -> Void) -> some View {
@@ -556,7 +612,7 @@ private struct MoneyRowLine: View {
     private var line: some View {
         HStack(alignment: .top) {
             Text("\(VamoFormat.dateTimeNoWeekday(row.at, timeZone: timeZone)) · \(row.whoText ?? row.payerName) · \(row.description)"
-                 + (row.detail.map { " · \($0)" } ?? MoneyScreen.typeSuffix(row.type)))
+                 + (row.detail.map { " · \($0)" } ?? YouGetPaidList.typeSuffix(row.type)))
             Spacer()
             Text(VamoFormat.money(row.amountCents)).fontWeight(.medium)
                 .foregroundStyle(row.type == "dispute" || row.type == "paid_outside" ? .secondary : .primary)

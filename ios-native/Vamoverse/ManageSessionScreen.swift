@@ -39,14 +39,17 @@ private struct ManageSessionContent: View {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(s.title).font(.title2.bold())
+                    if s.isCancelled { StatusBadge(text: "Cancelled", variant: "error").accessibilityIdentifier("manage.cancelled") }
                     if let who = s.whoText { Text(who).font(.subheadline) }
                     if let invite = s.inviteText { Text(invite).font(.subheadline).foregroundStyle(.secondary) }
-                    if s.actions?.editSeries != false {
+                    if s.actions?.editSeries != false && !s.isCancelled {
                         NavigationLink(value: AppLink.offering(id: s.offeringId)) { Text(s.oneTime == true ? "Edit details" : "All lessons in this series").font(.subheadline) }
                     }
                 }
                 HStack {
-                    Button { Task { await messagePlayers() } } label: { Label("Message players", systemImage: "message") }
+                    if !s.isCancelled {
+                        Button { Task { await messagePlayers() } } label: { Label("Message players", systemImage: "message").frame(minHeight: 44) }
+                    }
                     Spacer()
                     ShareLink(item: store.api.baseURL.appending(path: "s/\(s.id)")) { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("Share")
                 }
@@ -94,11 +97,16 @@ private struct RosterList: View {
         }
         ForEach(entries) { e in
             VStack(alignment: .leading, spacing: 8) {
-                if let who = e.whoText {
-                    Text(who).fontWeight(.medium)
-                } else {
-                    Text(e.playerName).fontWeight(.medium) + Text(e.junior ? " · parent \(e.contactName ?? "")" : "").foregroundStyle(.secondary)
+                Group {
+                    if let who = e.whoText {
+                        Text(who).fontWeight(.medium)
+                    } else {
+                        Text(e.playerName).fontWeight(.medium) + Text(e.junior ? " · parent \(e.contactName ?? "")" : "").foregroundStyle(.secondary)
+                    }
                 }
+                .foregroundStyle(e.playerId == nil ? Color.primary : Color.accentColor)
+                .onTapGesture { if let id = e.playerId { navigator.open(.student(id: id), isProvider: true) } }
+                .accessibilityAddTraits(e.playerId == nil ? [] : .isLink)
                 if let level = VamoFormat.levelSummary(ratings: e.ratings, tier: e.tier) {
                     Text(level).font(.caption).foregroundStyle(.secondary)
                 }
@@ -121,7 +129,7 @@ private struct RosterList: View {
                 }
                 RefundSentLine(sent: e.refundSent, id: "roster")
                 HStack(spacing: 14) {
-                    if let playerId = e.playerId { Button("Message") { Task { await message(playerId) } } }
+                    if let playerId = e.playerId { Button { Task { await message(playerId) } } label: { Text("Message").frame(minHeight: 44) } }
                 }
                 .font(.caption).buttonStyle(.borderless)
                 actions(e)
@@ -148,7 +156,9 @@ private struct RosterList: View {
         if can?.attendance == true {
             if e.status != "attended" { list.append(RowAction(id: "Attended", label: "Attended") { await act(.attendance(e.bookingId, "attended")) }) }
             if e.status != "no_show" {
-                list.append(RowAction(id: "No-show", label: "No-show", confirm: e.noShowConfirm.map { .init(title: $0, yes: "No-show", role: .destructive) }) { await act(.attendance(e.bookingId, "no_show")) })
+                list.append(RowAction(id: "No-show", label: "No-show",
+                                      confirm: .init(title: e.noShowConfirm ?? "Mark \(e.playerName.split(separator: " ").first.map(String.init) ?? e.playerName) as a no-show?",
+                                                     yes: "No-show", role: .destructive, inline: true)) { await act(.attendance(e.bookingId, "no_show")) })
             }
         }
         if can?.refundSent == true, let refund = e.refundDirect {
@@ -292,6 +302,8 @@ private struct EditSessionSection: View {
     @State private var moveIn: String?
     @State private var overlap: String?
     @State private var overlapChoices: OverlapChoices?
+    @State private var movePrompt: String?
+    @State private var pendingMove: UpdateSessionInput?
 
     var body: some View {
         Section {
@@ -322,6 +334,11 @@ private struct EditSessionSection: View {
         .alert(moveIn ?? "", isPresented: Binding { moveIn != nil } set: { if !$0 { moveIn = nil } }) {
             Button("Cancel", role: .cancel) {}
             Button("Save") { Task { await commit(input) } }
+        }
+        .alert(movePrompt ?? "", isPresented: Binding { movePrompt != nil } set: { if !$0 { movePrompt = nil } }) {
+            Button("Cancel", role: .cancel) {}
+            Button("Move") { if let pendingMove { Task { await commit(pendingMove, move: true) } } }
+                .accessibilityIdentifier("manage.move.confirm")
         }
         .alert(overlap ?? "", isPresented: Binding { overlap != nil } set: { if !$0 { overlap = nil } }) {
             if let remove = overlapChoices?.remove {
@@ -374,15 +391,29 @@ private struct EditSessionSection: View {
         }
     }
 
-    private func commit(_ input: UpdateSessionInput) async {
+    private func commit(_ input: UpdateSessionInput, move: Bool = false) async {
         saving = true
         defer { saving = false }
         let result: Notified
         do throws(APIError) {
-            result = try await store.api.run(.sessionsUpdate, input)
+            result = try await store.api.run(move ? .sessionsMove : .sessionsUpdate, input)
             store.dataChanged()
         } catch {
-            if error.reason == "overlap_empty" {
+            if error.reason == "move_needed" {
+                do throws(APIError) {
+                    let text = try await store.api.run(.sessionsMovePreview, input).text
+                    pendingMove = input
+                    movePrompt = text
+                } catch {
+                    if error.reason == "overlap_empty" {
+                        overlapChoices = error.overlapChoices
+                        overlap = error.message
+                    } else {
+                        store.handle(error)
+                        toasts.error(error)
+                    }
+                }
+            } else if error.reason == "overlap_empty" {
                 overlapChoices = error.overlapChoices
                 overlap = error.message
             } else {
@@ -415,12 +446,12 @@ private struct CancelSessionSection: View {
     private var canCancel: Bool { session.actions?.cancel ?? true }
     private var canRainOut: Bool { session.actions?.rainOut ?? true }
     private var restOfDay: Bool { session.started == true }
-    private var rainOutLabel: String { Labels.shared.session(restOfDay ? "cancelRestOfToday" : "rainOut") }
+    private var rainOutLabel: String { restOfDay ? Labels.shared.session("cancelRestOfToday") : "Cancel day" }
 
     var body: some View {
         Section {
-            if canCancel { Button("Cancel this \(Labels.shared.offeringNoun(session.kind))", role: .destructive) { confirm = .one }.disabled(busy) }
-            if canRainOut { Button(rainOutLabel) { confirm = .day }.disabled(busy) }
+            if canCancel { Button(role: .destructive) { confirm = .one } label: { Text("Cancel this \(Labels.shared.offeringNoun(session.kind))").frame(minHeight: 44) }.disabled(busy) }
+            if canRainOut { Button { confirm = .day } label: { Text(rainOutLabel).frame(minHeight: 44) }.disabled(busy).accessibilityIdentifier("manage.cancelDay") }
         } header: {
             Text("Cancel")
                 .sheet(isPresented: Binding { confirm != nil } set: { if !$0 { confirm = nil } }) {

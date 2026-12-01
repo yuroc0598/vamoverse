@@ -3,6 +3,12 @@ import SwiftUI
 import VamoKit
 
 struct GettingPaidScreen: View {
+    var body: some View {
+        GettingPaidList().navigationTitle(Labels.shared.payHow("title"))
+    }
+}
+
+struct GettingPaidList: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
@@ -10,11 +16,9 @@ struct GettingPaidScreen: View {
             GettingPaidForm(payHow: settings.payHow, chargesEnabled: settings.chargesEnabled) {
                 Section {
                     NavigationLink(value: AppLink.payouts(returned: false)) { Label(Features.proPlan ? "Card payments & plan" : "Card payments", systemImage: "banknote") }
-                    NavigationLink(value: AppLink.payments) { Label("Your own payments", systemImage: "creditcard") }
                 }
             }
         }
-        .navigationTitle(Labels.shared.payHow("title"))
     }
 }
 

@@ -1,0 +1,134 @@
+{
+  "data": {
+    "badge": 1,
+    "cards": [
+      {
+        "id": "invite:bkg_6be32ccc288e46da80ad37ded958a1cf",
+        "kind": "invite",
+        "badge": true,
+        "path": "/b/bkg_6be32ccc288e46da80ad37ded958a1cf",
+        "text": "Alex Rivera invited you to Private lesson on Fri, Dec 11, 11:00 AM.",
+        "actions": [
+          {
+            "key": "accept",
+            "label": "Accept",
+            "style": "primary",
+            "command": null,
+            "input": null,
+            "path": "/b/bkg_6be32ccc288e46da80ad37ded958a1cf",
+            "confirm": null
+          },
+          {
+            "key": "decline",
+            "label": "Decline",
+            "style": "secondary",
+            "command": "bookings.declineInvite",
+            "input": {
+              "bookingId": "bkg_6be32ccc288e46da80ad37ded958a1cf"
+            },
+            "path": null,
+            "confirm": {
+              "text": "Decline this invite?",
+              "confirmLabel": "Decline"
+            }
+          }
+        ]
+      },
+      {
+        "id": "pay:bkg_cda499f8b156475b996d0fcb4a6a9ead",
+        "kind": "pay",
+        "badge": false,
+        "path": "/b/bkg_cda499f8b156475b996d0fcb4a6a9ead?t=90Q4xCtuxHtneCT49vEdlaTrXFNYlnP8",
+        "text": "Pay $93 for Private lesson (Maya)",
+        "detail": "Card · Was due Sat, Nov 28",
+        "actions": [
+          {
+            "key": "pay",
+            "label": "Pay",
+            "style": "primary",
+            "command": null,
+            "input": null,
+            "path": "/b/bkg_cda499f8b156475b996d0fcb4a6a9ead?t=90Q4xCtuxHtneCT49vEdlaTrXFNYlnP8",
+            "confirm": null
+          }
+        ]
+      },
+      {
+        "id": "pay:bkg_ad07246a821a47b7b39ba6642a6bb377",
+        "kind": "pay",
+        "badge": false,
+        "path": "/b/bkg_ad07246a821a47b7b39ba6642a6bb377?t=H1OLS2xNstG8KmPtsm-fjtBbT5OoUI_m",
+        "text": "Pay $25 for Cardio Tennis (Maya)",
+        "detail": "Venmo · by Wed, Dec 2",
+        "actions": [
+          {
+            "key": "pay",
+            "label": "Pay",
+            "style": "primary",
+            "command": null,
+            "input": null,
+            "path": "/b/bkg_ad07246a821a47b7b39ba6642a6bb377?t=H1OLS2xNstG8KmPtsm-fjtBbT5OoUI_m",
+            "confirm": null
+          }
+        ]
+      },
+      {
+        "id": "pay:bkg_57e1a4ede41f48b98f53f553ae6fac97",
+        "kind": "pay",
+        "badge": false,
+        "path": "/b/bkg_57e1a4ede41f48b98f53f553ae6fac97?t=lm8sdfFcKUMy5nimVs2BDSjnb6WD2fbs",
+        "text": "Pay $60 for Semi-private lesson (Maya)",
+        "detail": "Bring $60 cash to the lesson (Sat 9 AM)",
+        "actions": [
+          {
+            "key": "open",
+            "label": "Open",
+            "style": "primary",
+            "command": null,
+            "input": null,
+            "path": "/b/bkg_57e1a4ede41f48b98f53f553ae6fac97?t=lm8sdfFcKUMy5nimVs2BDSjnb6WD2fbs",
+            "confirm": null
+          }
+        ]
+      },
+      {
+        "id": "pay:bkg_75d315ed555b40ef9514ec672a21b6f6",
+        "kind": "pay",
+        "badge": false,
+        "path": "/b/bkg_75d315ed555b40ef9514ec672a21b6f6?t=f6cHce_U_FtRtHEZc8PL5YXgayVdgQ52",
+        "text": "Pay $30 for Saturday Match Play (Maya)",
+        "detail": "Bring $30 cash to the lesson (Sat 10 AM)",
+        "actions": [
+          {
+            "key": "open",
+            "label": "Open",
+            "style": "primary",
+            "command": null,
+            "input": null,
+            "path": "/b/bkg_75d315ed555b40ef9514ec672a21b6f6?t=f6cHce_U_FtRtHEZc8PL5YXgayVdgQ52",
+            "confirm": null
+          }
+        ]
+      },
+      {
+        "id": "pay:reg_4226a05420214d30ad5616dd56b9f454",
+        "kind": "pay",
+        "badge": false,
+        "path": "/r/reg_4226a05420214d30ad5616dd56b9f454?t=8JfWsjxE5AEFTIPwaU3YBskLAZic6Q9i",
+        "text": "Pay $30 for Fremont Open · Open doubles (Maya)",
+        "detail": "Bring $30 cash on Sat, Jan 2",
+        "actions": [
+          {
+            "key": "open",
+            "label": "Open",
+            "style": "primary",
+            "command": null,
+            "input": null,
+            "path": "/r/reg_4226a05420214d30ad5616dd56b9f454?t=8JfWsjxE5AEFTIPwaU3YBskLAZic6Q9i",
+            "confirm": null
+          }
+        ]
+      }
+    ]
+  }
+}

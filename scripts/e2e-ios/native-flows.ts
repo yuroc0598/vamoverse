@@ -21,6 +21,7 @@ interface Shared {
   remindersBefore?: number
   newPhone?: string
   oldHash?: string
+  requestId?: string
   visitor?: { phone: string; run: string; sessionId?: string; eventId?: string }
   juniorRun?: string
   campRun?: string
@@ -1350,6 +1351,39 @@ export const nativeJourneys: NativeStep[] = [
         WHERE u.email = 'dave@demo.vamoverse.app' AND pl.display_name = $1`, [`Ava ${shared.childRun}`])
       check(row.n === 1, `Expected Dave's new child Ava ${shared.childRun}, found ${row.n}`)
       return `Ava ${shared.childRun} added from the camp and ticked on return`
+    },
+  },
+  {
+    name: 'A coach lets a player in from To do on the calendar and opens the Not yet confirm without sending it',
+    test: 'Journeys/test71_CoachClearsToDoOnTheCalendar',
+    prepare: async (db, shared) => {
+      const request = await one<{ id: string }>(db, `
+        SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN providers p ON p.id = b.provider_id JOIN users u ON u.id = p.user_id
+        WHERE u.email = 'alex@demo.vamoverse.app' AND b.status = 'requested' AND s.status = 'scheduled' AND s.starts_at > now()
+        ORDER BY s.starts_at, b.created_at LIMIT 1`)
+      shared.requestId = request.id
+      return {}
+    },
+    check: async (db, shared) => {
+      const row = await one<{ status: string }>(db, `SELECT status FROM bookings WHERE id = $1`, [shared.requestId])
+      check(row.status !== 'requested', `Expected the request to be let in, still ${row.status}`)
+      return `The join request is ${row.status}; Not yet asked first and Back sent nothing`
+    },
+  },
+  {
+    name: 'A wrong password is shown under the field and clears while retyping; then the person changes the password from Me',
+    test: 'Journeys/test72_WrongPasswordThenChangeItFromMe',
+    prepare: async (db, shared) => {
+      await db.query(`UPDATE users SET password_hash = (SELECT password_hash FROM users WHERE email = 'alex@demo.vamoverse.app') WHERE phone = '+14155550107'`)
+      const before = await one<{ hash: string }>(db, `SELECT password_hash AS hash FROM users WHERE phone = '+14155550107'`)
+      shared.oldHash = before.hash
+      return { VAMO_PHONE: '4155550107', VAMO_PASSWORD: DEV_PASSWORD, VAMO_NEW_PASSWORD: 'Baseline-lob-4410' }
+    },
+    check: async (db, shared) => {
+      const row = await one<{ hash: string }>(db, `SELECT password_hash AS hash FROM users WHERE phone = '+14155550107'`)
+      check(row.hash !== shared.oldHash, 'Password not changed')
+      await db.query(`UPDATE users SET password_hash = $1 WHERE phone = '+14155550107'`, [shared.oldHash])
+      return 'Ken saw the wrong-password message by the field, signed in, and changed the password from Me'
     },
   },
 ]
