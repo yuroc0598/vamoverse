@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { addDays, formatDateTime, weekdayOf, zonedToUtc } from '@/lib/time'
 import { resetDb } from '../helpers/db'
-import { inDays, makeProvider, makeUser, verifySafety } from '../helpers/factories'
+import { connectPayouts, inDays, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -76,5 +76,18 @@ describe('a coach’s weekly invite is one To do card for the family', () => {
     const [one] = await invites(leo.id)
     await as(dave)('bookings.declineInvite', { bookingId: one.id })
     expect((await as(dave)('todo.list', {})).cards.filter((c) => c.kind.startsWith('invite')).map((c) => c.kind)).toEqual(['invite'])
+  })
+
+  it('nothing is preselected without history; after paying cash once, cash is suggested', async () => {
+    const { coach, dave, leo } = await family()
+    await connectPayouts(coach)
+    await as(coach)('offerings.create', weeklyFor(leo.id, inDays(3), { methods: ['card', 'cash'] }))
+    const [first, second] = await invites(leo.id)
+    expect((await as(dave)('bookings.get', { bookingId: first.id })).suggestedMethod).toBeNull()
+    await as(dave)('bookings.acceptInvite', { bookingId: first.id, method: 'cash' })
+    expect((await as(dave)('bookings.get', { bookingId: second.id })).suggestedMethod).toBe('cash')
+    const { sessionIds: [open] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 3000, methods: ['card', 'cash'], audience: 'all', startTime: '08:00' })
+    expect((await as(dave)('sessions.view', { sessionId: open })).suggestedMethod).toBe('cash')
+    expect((await as(await makeUser('New Person'))('sessions.view', { sessionId: open })).suggestedMethod).toBeNull()
   })
 })

@@ -17,7 +17,13 @@ export function bookingHeadline(booking: Booking, session: SessionView, opts: { 
   const bad = (title: string, body: string | null = null): BookingHeadline => ({ tone: 'bad', title, body })
   const owesDirect = booking.paymentStatus === 'due' && collectionOf(booking) === 'direct'
   const toPay = formatMoney(booking.priceCents + booking.processingFeeCents)
-  const declined = () => bad(BOOKING_COPY.declinedTitle.replace('{amount}', toPay), BOOKING_COPY.declinedBody.replace('{amount}', toPay).replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName))
+  const declined = () => bad(BOOKING_COPY.declinedTitle.replace('{amount}', toPay), [BOOKING_COPY.declinedBody.replace('{amount}', toPay).replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName), dueLine()].filter(Boolean).join(' '))
+  const dueLine = () => {
+    if (!session.startsAt) return null
+    const deadline = new Date(new Date(session.startsAt).getTime() - (session.cancelWindowHours ?? 0) * 3_600_000)
+    const day = formatDateTime(deadline, session.timezone, { hour: undefined, minute: undefined })
+    return (deadline.getTime() > Date.now() ? BOOKING_COPY.payByDay : BOOKING_COPY.wasDueDay).replace('{when}', day)
+  }
   switch (booking.status) {
     case 'confirmed':
       if (booking.paymentStatus === 'failed') return declined()

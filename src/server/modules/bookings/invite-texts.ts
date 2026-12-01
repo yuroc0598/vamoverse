@@ -25,18 +25,25 @@ async function seriesSessions(db: Db, booking: Booking, status: 'invited' | 'con
     [booking.offeringId, booking.playerId, status])
 }
 
-async function lastMethod(db: Db, booking: Booking, options: PayOption[]): Promise<PayMethod | null> {
-  if (options.length === 1) return options[0].method
-  const series = await db.query<{ method: PayMethod }>(
-    `SELECT b.pay_method AS method FROM bookings b WHERE b.offering_id = $1 AND b.player_id IS NOT DISTINCT FROM $2 AND b.pay_method IS NOT NULL AND b.id <> $3
-     ORDER BY b.updated_at DESC LIMIT 5`, [booking.offeringId, booking.playerId, booking.id])
-  const fromSeries = series.map((r) => r.method).find((m) => options.some((o) => o.method === m))
-  if (fromSeries) return fromSeries
+const CHOSEN = `b.status NOT IN ('invited','offered','held','requested','waitlisted','expired','declined')`
+
+export async function suggestedMethod(db: Db, who: { userId: string; providerId: string; offeringId?: string; playerId?: string | null; exceptId?: string }, methods: readonly PayMethod[]): Promise<PayMethod | null> {
+  if (methods.length === 1) return methods[0]
+  if (who.offeringId) {
+    const series = await db.query<{ method: PayMethod }>(
+      `SELECT b.pay_method AS method FROM bookings b WHERE b.offering_id = $1 AND b.player_id IS NOT DISTINCT FROM $2 AND b.pay_method IS NOT NULL AND b.id IS DISTINCT FROM $3 AND ${CHOSEN}
+       ORDER BY b.updated_at DESC LIMIT 5`, [who.offeringId, who.playerId ?? null, who.exceptId ?? null])
+    const fromSeries = series.map((r) => r.method).find((m) => methods.includes(m))
+    if (fromSeries) return fromSeries
+  }
   const rows = await db.query<{ method: PayMethod }>(
-    `SELECT b.pay_method AS method FROM bookings b WHERE b.booked_by_user_id = $1 AND b.provider_id = $2 AND b.pay_method IS NOT NULL AND b.id <> $3
-     ORDER BY b.updated_at DESC LIMIT 5`, [booking.bookedByUserId, booking.providerId, booking.id])
-  return rows.map((r) => r.method).find((m) => options.some((o) => o.method === m)) ?? null
+    `SELECT b.pay_method AS method FROM bookings b WHERE b.booked_by_user_id = $1 AND b.provider_id = $2 AND b.pay_method IS NOT NULL AND b.id IS DISTINCT FROM $3 AND ${CHOSEN}
+     ORDER BY b.updated_at DESC LIMIT 5`, [who.userId, who.providerId, who.exceptId ?? null])
+  return rows.map((r) => r.method).find((m) => methods.includes(m)) ?? null
 }
+
+const lastMethod = (db: Db, booking: Booking, options: PayOption[]) => suggestedMethod(db,
+  { userId: booking.bookedByUserId, providerId: booking.providerId, offeringId: booking.offeringId, playerId: booking.playerId, exceptId: booking.id }, options.map((o) => o.method))
 
 export interface InvitePicker {
   payOptions: (PayOption & { timingText?: string })[]

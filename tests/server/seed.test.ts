@@ -129,4 +129,36 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     expect(page.headline).toMatchObject({ title: 'Waiting for Alex to confirm', body: 'You told Alex you paid $90 by Venmo. Waiting for Alex to confirm.' })
     expect(page.howToPay?.payNow ?? false).toBe(false)
   })
+
+  it('the Fremont Open has a street address; the hitting slots are Paid hitting', async () => {
+    const [open] = await db.query<{ id: string }>(`SELECT id FROM events WHERE title = 'Fremont Open'`)
+    const view = await as(dave)('events.view', { eventId: open.id })
+    expect(view.event.locationAddress).toMatch(/\d+ .+, Fremont, CA \d{5}/)
+    expect(await db.query(`SELECT 1 FROM offerings WHERE title ILIKE '%hitting session%'`)).toEqual([])
+  })
+
+  it('Maya’s semi-private says it’s shared without naming the other family', async () => {
+    const maya = await byPhone('+14155550103')
+    const [b] = await db.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN offerings o ON o.id = b.offering_id WHERE o.title = 'Semi-private lesson' AND b.player_name = 'Maya Chen'`)
+    const page = await as(maya)('bookings.get', { bookingId: b.id })
+    expect(page.shareText).toBe('Shared with 1 other family · $60 is your share')
+    expect(JSON.stringify(page)).not.toContain('Sarah')
+  })
+
+  it('a card that didn’t go through shows one amount, on To pay and the page, with when it was due', async () => {
+    const maya = await byPhone('+14155550103')
+    const line = (await as(maya)('payments.toPay', {}))!.items.find((i) => i.title === 'Private lesson' && i.howText === 'Pay by card')!
+    expect(line.dueText).toMatch(/^Was due [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
+    const page = await as(maya)('bookings.get', { bookingId: line.bookingId! })
+    expect(page.headline.title).toBe(`Card didn’t go through · ${line.amountText} to pay`)
+    expect(line.amountCents).toBeGreaterThan(9000)
+    expect(page.headline.body).toMatch(new RegExp(`^Pay \\${line.amountText} with another card, or pay Alex another way\\. Was due [A-Z][a-z]{2}, [A-Z][a-z]{2} \\d{1,2}\\.$`))
+  })
+
+  it('a cash tournament page says to bring the cash on the first day', async () => {
+    const sam = await byPhone('+14155550102')
+    const [r] = await db.query<{ id: string }>(`SELECT r.id FROM event_registrations r JOIN events e ON e.id = r.event_id WHERE e.title = 'Fremont Open' AND r.player_name = 'Sam Okafor'`)
+    const page = await as(sam)('events.registration', { registrationId: r.id })
+    expect(page.headline.body).toMatch(/^Bring \$30 cash on [A-Z][a-z]{2} \d{1,2}$/)
+  })
 })

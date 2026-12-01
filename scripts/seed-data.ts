@@ -99,7 +99,7 @@ export async function seed(): Promise<boolean> {
   })
   await coach('packages.save', { name: '10 private lessons', credits: 10, priceCents: 80000, validDays: 180, kinds: ['private'] })
   await hitter('offerings.create', { holidays: 'keep',
-    kind: 'hitting', title: 'Hitting session', capacity: 1, priceCents: 6000, methods: ['card'],
+    kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 6000, methods: ['card'],
     startDate: inDays(1), startTime: '07:00', durationMinutes: 60, slotsPerDay: 2, repeatWeekdays: [0, 6, weekdayOf(inDays(1))],
   })
 

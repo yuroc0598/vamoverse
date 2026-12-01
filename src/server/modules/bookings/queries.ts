@@ -1,3 +1,4 @@
+import type { PayMethod } from '@/lib/pay-methods'
 import { payOptionsFor, type PayOption } from '../payments/payhow'
 import { claimStateFor, type ClaimState } from '../payments/claim-checks'
 import { orderSummary, playersText, type OrderSummary } from '../payments/orders'
@@ -62,6 +63,8 @@ export interface BookingDetail {
   summaryText: string | null
   seriesWaiting: SeriesWaiting | null
   priceText: string | null
+  shareText: string | null
+  suggestedMethod: PayMethod | null
   cancelConfirm: string | null
   cancelLabel: string | null
   cancelAll: CancelAll | null
@@ -90,6 +93,15 @@ async function moveAskFor(db: Db, booking: Booking, session: SessionView, access
   const moved = await maybeOne<{ from: Date | null }>(db, `SELECT moved_from AS "from" FROM bookings WHERE id = $1 AND moved_at IS NOT NULL AND move_answered_at IS NULL`, [booking.id])
   if (!moved) return null
   return { text: moveAskText(session.providerName, await whoseBooking(db, booking), session.title, moved.from, session.startsAt, session.timezone), okLabel: MOVE_COPY.okLabel, cantLabel: MOVE_COPY.cantLabel }
+}
+
+async function shareTextFor(db: Db, booking: Booking, session: SessionView): Promise<string | null> {
+  if (session.kind !== 'semi_private' || !['confirmed', 'held', 'attended'].includes(booking.status)) return null
+  const [{ n }] = await db.query<{ n: number }>(
+    `SELECT count(DISTINCT booked_by_user_id)::int AS n FROM bookings WHERE session_id = $1 AND booked_by_user_id <> $2 AND status IN ('confirmed','held','attended')`, [booking.sessionId, booking.bookedByUserId])
+  if (!n) return null
+  const mine = await db.query<{ cents: number }>(`SELECT COALESCE(sum(price_cents), 0)::int AS cents FROM bookings WHERE session_id = $1 AND booked_by_user_id = $2 AND status IN ('confirmed','held','attended')`, [booking.sessionId, booking.bookedByUserId])
+  return (n === 1 ? BOOKING_COPY.sharedOne : BOOKING_COPY.sharedMany).replace('{n}', String(n)).replace('{amount}', formatMoney(mine[0].cents))
 }
 
 async function waitlistText(db: Db, booking: Booking, session: SessionView): Promise<string> {
@@ -148,7 +160,8 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
     booking, session: session!, playerName: booking.playerName, pendingPayment: Boolean(pending), refundedCents: payment?.n ?? 0, access,
     cancelTerms: open ? cancellationTerms(booking, session!, { byProvider: access === 'provider', claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!) }) : null,
     headline: closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText }),
-    confirmAll, invite, ...booked, ...cancels, priceText,
+    confirmAll, invite, ...booked, ...cancels, priceText, shareText: access === 'provider' ? null : await shareTextFor(db, booking, session!),
+    suggestedMethod: invite ? invite.preferredMethod : null,
     claimState: access === 'provider' ? null : await claimStateFor(db, { bookingId: booking.id }),
     changeMethod: access !== 'provider' && booking.payMethod && booking.payMethod !== 'card' && !session!.methods.includes(booking.payMethod) && ['due', 'failed'].includes(booking.paymentStatus) && !owed?.sentAt
       ? { title: BOOKING_COPY.howWillYouPay, options: payOptionsFor(payable(session!)) } : null,

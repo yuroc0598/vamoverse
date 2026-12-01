@@ -1,4 +1,5 @@
 import { formatMoney, PAY_METHOD_LABELS, TO_PAY_COPY } from '@/lib/format'
+import { processingFeeSql } from '@/lib/fees'
 import { eventDateRange, optionDaysText } from '@/lib/events-format'
 import { formatDateTime, formatTime } from '@/lib/time'
 import type { Db } from '../../db'
@@ -53,7 +54,7 @@ function dueText(d: Due, amountCents: number): string {
 
 export async function familyToPay(db: Db, userId: string): Promise<ToPay | null> {
   const lessons = await db.query<{ id: string; orderId: string | null; dueAt: Date; playerName: string; title: string; startsAt: Date; timezone: string; amountCents: number; method: string | null; status: string; coach: string }>(
-    `SELECT b.id, b.order_id AS "orderId", s.starts_at - make_interval(hours => pr.cancel_window_hours) AS "dueAt", b.player_name AS "playerName", o.title, s.starts_at AS "startsAt", o.timezone, ${unclaimedSql('b', OWED_AMOUNT_SQL, PLAYER_OWES_SQL)} AS "amountCents",
+    `SELECT b.id, b.order_id AS "orderId", s.starts_at - make_interval(hours => pr.cancel_window_hours) AS "dueAt", b.player_name AS "playerName", o.title, s.starts_at AS "startsAt", o.timezone, ${unclaimedSql('b', OWED_AMOUNT_SQL, PLAYER_OWES_SQL)} + CASE WHEN b.payment_status = 'failed' THEN COALESCE(b.fee_share_cents, ${processingFeeSql(OWED_AMOUNT_SQL)}) ELSE 0 END AS "amountCents",
        b.pay_method AS method, b.payment_status AS status, u.display_name AS coach
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
      JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id LEFT JOIN players p ON p.id = b.player_id
@@ -63,7 +64,7 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
        (SELECT min(d.starts_at) FROM event_days d WHERE d.id = ANY(o.day_ids) AND d.status = 'scheduled') AS "firstAt",
        (SELECT min(d.starts_at) FROM event_days d WHERE d.id = ANY(o.day_ids) AND d.status = 'scheduled') - make_interval(days => e.refund_full_days_before) AS "dueAt",
        ARRAY(SELECT d.date::text FROM event_days d WHERE d.id = ANY(o.day_ids) AND d.status = 'scheduled' ORDER BY d.date) AS dates,
-       ${unclaimedSql('r', 'COALESCE(r.balance_due_cents, r.price_cents)')} AS "amountCents", r.pay_method AS method, r.payment_status AS status, u.display_name AS coach
+       ${unclaimedSql('r', 'COALESCE(r.balance_due_cents, r.price_cents)')} + CASE WHEN r.payment_status = 'failed' THEN ${processingFeeSql('COALESCE(r.balance_due_cents, r.price_cents)')} ELSE 0 END AS "amountCents", r.pay_method AS method, r.payment_status AS status, u.display_name AS coach
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id
      JOIN providers pr ON pr.id = e.creator_provider_id JOIN users u ON u.id = pr.user_id LEFT JOIN players p ON p.id = r.player_id
      WHERE (r.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND ${REG_OWED_SQL} ORDER BY r.created_at, r.order_position, r.id`, [userId])
