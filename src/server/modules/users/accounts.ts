@@ -21,6 +21,7 @@ export type NextStep = 'setPassword' | 'setup' | 'done'
 export interface Actor {
   userId: string
   resettingPassword?: boolean
+  hasPassword: boolean
   email: string | null
   phone: string | null
   displayName: string
@@ -62,6 +63,7 @@ const ACTOR_SQL = `
          p.id AS "playerId", pr.id AS "providerId",
          (u.phone IS NOT NULL AND u.phone_verified_at IS NOT NULL) AS "phoneVerified",
          CASE WHEN u.password_set_at IS NULL THEN 'setPassword' WHEN u.onboarded_at IS NULL THEN 'setup' ELSE 'done' END AS next,
+         u.password_set_at IS NOT NULL AS "hasPassword",
          (u.plays_tennis IS DISTINCT FROM false AND p.utr_singles IS NULL AND p.utr_doubles IS NULL AND p.ntrp IS NULL AND p.wtn IS NULL
            AND p.tier IS NULL) AS "needsRatingOrTier",
          NOT EXISTS (SELECT 1 FROM bookings b WHERE b.player_id = p.id) AS "canSkipLevel"

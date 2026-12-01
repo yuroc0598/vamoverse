@@ -32,8 +32,8 @@ const DURING_RESET = new Set(['account.setPassword', 'account.me', 'devices.unre
 
 function duringReset(name: string, def: CommandDef, actor: Actor | null): Actor | null {
   if (!actor?.resettingPassword) return actor
-  if (def.access === 'public') return null
   if (DURING_RESET.has(name) || name.startsWith('auth.')) return actor
+  if (def.access === 'public') return null
   throw fail.forbidden(ERROR_REASONS.setup_required, { reason: 'setup_required' })
 }
 

@@ -1,10 +1,10 @@
 {
   "data": [
     {
-      "id": "off_d628e4d45dba491491bc3554d74422a5",
-      "providerId": "pro_9435a5de07144c53890fe428dcf75529",
+      "id": "off_4ca595a931f74ce0a643c06c1d740da7",
+      "providerId": "pro_706d69ab1dfd465e91590dcd902e9417",
       "kind": "hitting",
-      "title": "Hitting session",
+      "title": "Paid hitting",
       "description": null,
       "discipline": null,
       "audience": "adults",
@@ -36,7 +36,7 @@
       "repeatEveryWeeks": 1,
       "endDate": null,
       "status": "active",
-      "label": "Hitting session · Sun, Wed, Sat 7 AM"
+      "label": "Paid hitting · Sun, Wed, Sat 7 AM"
     }
   ]
 }

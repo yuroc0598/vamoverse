@@ -1,16 +1,17 @@
 {
   "data": {
-    "userId": "usr_5096d569fdc044babc1e067a1dabacc9",
+    "userId": "usr_d4655e963c664a62a4ac0df4136436c9",
     "email": "sam@demo.vamoverse.app",
     "phone": "+14155550102",
     "displayName": "Sam Okafor",
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_64693e8c1c2145818e698d94930fda9e",
-    "providerId": "pro_9435a5de07144c53890fe428dcf75529",
+    "playerId": "ply_39d681078bd1404fb1d17b9dbfb5e52f",
+    "providerId": "pro_706d69ab1dfd465e91590dcd902e9417",
     "phoneVerified": true,
     "next": "done",
+    "hasPassword": true,
     "needsRatingOrTier": false,
     "canSkipLevel": false,
     "phoneText": "(415) 555-0102",
@@ -31,7 +32,7 @@
         "key": "chat",
         "label": "Chat",
         "path": "/messages",
-        "badge": 2
+        "badge": null
       },
       {
         "key": "me",

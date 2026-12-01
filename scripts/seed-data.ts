@@ -204,9 +204,6 @@ export async function seed(): Promise<boolean> {
     ],
     waiverBody: 'I understand tennis involves physical activity and some risk of injury. I allow my child to take part and agree to follow the coaches’ instructions.',
   })
-  await coach('events.inviteHost', { eventId: camp.event.id, email: 'sam@demo.vamoverse.app' })
-  await hitter('events.respondHost', { eventId: camp.event.id, accept: true })
-  await coach('events.inviteHost', { eventId: camp.event.id, email: 'maya@demo.vamoverse.app' })
   await coach('events.publish', { eventId: camp.event.id })
   await coach('clients.import', { contacts: [{ name: 'Priya Shah', email: 'priya@demo.vamoverse.app' }, { name: 'Tom Lee', phone: '(415) 555-0142' }] })
   const { threadId } = await runAs(maya)('messages.start', { providerId: alex.providerId })

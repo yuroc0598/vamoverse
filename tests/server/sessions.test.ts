@@ -213,7 +213,7 @@ describe('signing out and revoking', () => {
       await expect(run(name as 'account.get', input as never)).rejects.toMatchObject({ details: { reason: 'setup_required' } })
     }
     expect(await db.query(`SELECT 1 FROM devices`)).toEqual([])
-    await run('account.me', {})
+    expect(await run('account.me', {})).toMatchObject({ userId: maya.userId, next: 'setPassword', hasPassword: true, resettingPassword: true })
     await run('devices.unregister', { token })
   })
 
@@ -224,7 +224,7 @@ describe('signing out and revoking', () => {
     const actor = (await actorForToken(db, reset.session.token))!
     const seen: (string | null)[] = []
     const { commands } = await import('@/server/commands/registry')
-    const def = (commands as Record<string, { run: (ctx: { actor: { userId: string } | null }, input: unknown) => unknown }>)['sessions.view']
+    const def = (commands as unknown as Record<string, { run: (ctx: { actor: { userId: string } | null }, input: unknown) => unknown }>)['sessions.view']
     const original = def.run
     def.run = (ctx) => { seen.push(ctx.actor?.userId ?? null); throw new Error('stop') }
     try {
