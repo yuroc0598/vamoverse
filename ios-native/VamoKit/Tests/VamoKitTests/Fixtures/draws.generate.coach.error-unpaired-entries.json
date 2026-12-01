@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "conflict",
+    "message": "1 player has no partner yet. Pair or remove them first.",
+    "details": {
+      "reason": "unpaired_entries"
+    }
+  }
+}

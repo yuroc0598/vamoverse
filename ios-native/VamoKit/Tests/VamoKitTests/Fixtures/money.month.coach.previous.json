@@ -1,0 +1,51 @@
+{
+  "data": {
+    "month": "2026-10",
+    "timezone": "America/Los_Angeles",
+    "collectedCents": 4000,
+    "refundedCents": 4000,
+    "platformFeesCents": 0,
+    "netCents": 0,
+    "processingFeesCents": 0,
+    "disputedCents": 0,
+    "paidOutsideCents": 0,
+    "paidOutsideCount": 0,
+    "feeLabel": "Vamoverse fee (2% of card payments)",
+    "monthText": "0 lessons taught",
+    "sessionsCount": 0,
+    "eventDaysCount": 0,
+    "firstMonth": "2026-10",
+    "rows": [
+      {
+        "at": "2026-10-12T07:00:00.000Z",
+        "type": "payment",
+        "paymentId": "pay_bf1acc856f74481d833e6a733a497ed2",
+        "purpose": "booking",
+        "description": "3.5 Doubles Clinic · Dec 8",
+        "payerName": "Sarah Patel",
+        "amountCents": 4000,
+        "processingFeeCents": 151,
+        "platformFeeCents": 80,
+        "netCents": 3920,
+        "fix": null,
+        "whoText": "Sarah Patel",
+        "detail": null
+      },
+      {
+        "at": "2026-10-14T07:00:00.000Z",
+        "type": "refund",
+        "paymentId": "pay_bf1acc856f74481d833e6a733a497ed2",
+        "purpose": "booking",
+        "description": "3.5 Doubles Clinic · Dec 8",
+        "payerName": "Sarah Patel",
+        "amountCents": -4000,
+        "processingFeeCents": -151,
+        "platformFeeCents": -80,
+        "netCents": -3920,
+        "fix": null,
+        "whoText": "Sarah Patel",
+        "detail": "Refunded $41.51 (includes the $1.51 card fee)"
+      }
+    ]
+  }
+}

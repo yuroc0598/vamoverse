@@ -1,0 +1,174 @@
+{
+  "data": {
+    "session": {
+      "id": "ses_2f0194b313c5411190fee7cfdd0b392e",
+      "offeringId": "off_85244c4982d647f69a530ec254386bcd",
+      "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
+      "providerUserId": "usr_d683dcf2908f459086e34ac9d595a6ea",
+      "providerSlug": "alex-rivera",
+      "providerName": "Alex Rivera",
+      "kind": "group",
+      "title": "3.5 Doubles Clinic",
+      "description": null,
+      "discipline": "doubles",
+      "audience": "adults",
+      "visibility": "public",
+      "startsAt": "2026-12-02T02:30:00.000Z",
+      "endsAt": "2026-12-02T04:00:00.000Z",
+      "timezone": "America/Los_Angeles",
+      "capacity": 8,
+      "priceCents": 4000,
+      "methods": [
+        "card",
+        "venmo",
+        "zelle"
+      ],
+      "cardTiming": "at_booking",
+      "takesCards": true,
+      "acceptsCredits": true,
+      "levelSystem": "ntrp",
+      "levelMin": 3,
+      "levelMax": 4,
+      "levelTiers": null,
+      "status": "scheduled",
+      "oneTime": false,
+      "offeringStatus": "active",
+      "started": false,
+      "cancelReason": null,
+      "courtStatus": "unknown",
+      "courtConfirmation": null,
+      "locationName": "Fremont Tennis Center",
+      "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
+      "locationNote": "",
+      "courtBookingUrl": "https://example.com/courts",
+      "courtBookingNote": "7 days ahead at 8 AM",
+      "note": null,
+      "seatsTaken": 2,
+      "waitlistCount": 0,
+      "requestedCount": 0,
+      "invitedCount": 0,
+      "cancelWindowHours": 24,
+      "lateCancelFeePct": 50,
+      "noShowFeePct": 100,
+      "payOptions": [
+        {
+          "method": "card",
+          "priceCents": 4000,
+          "processingFeeCents": 151,
+          "totalCents": 4151,
+          "cardTiming": "at_booking"
+        },
+        {
+          "method": "venmo",
+          "priceCents": 4000,
+          "processingFeeCents": 0,
+          "totalCents": 4000,
+          "cardTiming": null
+        },
+        {
+          "method": "zelle",
+          "priceCents": 4000,
+          "processingFeeCents": 0,
+          "totalCents": 4000,
+          "cardTiming": null
+        }
+      ]
+    },
+    "family": [
+      {
+        "id": "ply_9443d84fc07d4ef9a62d47beb049cf53",
+        "userId": "usr_e6b622cf6a3548e29972cc4f6985ebd7",
+        "guardianUserId": null,
+        "displayName": "Dave Kim",
+        "birthDate": null,
+        "gender": null,
+        "utrSingles": null,
+        "utrDoubles": null,
+        "ntrp": null,
+        "wtn": null,
+        "utrProfileId": null,
+        "tier": null,
+        "ratings": [],
+        "needsRatingOrTier": true,
+        "eligibility": {
+          "eligible": false,
+          "needsApproval": false,
+          "reason": "rating_or_tier_missing",
+          "message": "Add a rating or level to Dave Kim’s profile first."
+        }
+      },
+      {
+        "id": "ply_c96539393d154c808ecada089e97373c",
+        "userId": null,
+        "guardianUserId": "usr_e6b622cf6a3548e29972cc4f6985ebd7",
+        "displayName": "Leo Kim",
+        "birthDate": "2014-04-02",
+        "gender": "male",
+        "utrSingles": null,
+        "utrDoubles": null,
+        "ntrp": null,
+        "wtn": null,
+        "utrProfileId": null,
+        "tier": "green_ball",
+        "ratings": [],
+        "needsRatingOrTier": false,
+        "eligibility": {
+          "eligible": false,
+          "needsApproval": false,
+          "reason": "not_eligible",
+          "message": "This session is for adults."
+        }
+      },
+      {
+        "id": "ply_1818c2df1dbe4995be8e970036aee0a6",
+        "userId": null,
+        "guardianUserId": "usr_e6b622cf6a3548e29972cc4f6985ebd7",
+        "displayName": "Mia Kim",
+        "birthDate": "2018-09-14",
+        "gender": "female",
+        "utrSingles": null,
+        "utrDoubles": null,
+        "ntrp": null,
+        "wtn": null,
+        "utrProfileId": null,
+        "tier": "orange_ball",
+        "ratings": [],
+        "needsRatingOrTier": false,
+        "eligibility": {
+          "eligible": false,
+          "needsApproval": false,
+          "reason": "not_eligible",
+          "message": "This session is for adults."
+        }
+      },
+      {
+        "id": "ply_d0ecfb67bcd54d1c84f878b6bccaf043",
+        "userId": null,
+        "guardianUserId": "usr_e6b622cf6a3548e29972cc4f6985ebd7",
+        "displayName": "Noah Kim",
+        "birthDate": "2016-01-20",
+        "gender": "male",
+        "utrSingles": null,
+        "utrDoubles": null,
+        "ntrp": null,
+        "wtn": null,
+        "utrProfileId": null,
+        "tier": null,
+        "ratings": [],
+        "needsRatingOrTier": true,
+        "eligibility": {
+          "eligible": false,
+          "needsApproval": false,
+          "reason": "rating_or_tier_missing",
+          "message": "Add a rating or level to Noah Kim’s profile first."
+        }
+      }
+    ],
+    "bookings": [],
+    "credits": 0,
+    "isOwner": false,
+    "bookable": true,
+    "busyText": null,
+    "signedOutNote": null
+  }
+}

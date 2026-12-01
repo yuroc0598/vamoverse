@@ -1,0 +1,139 @@
+import SwiftUI
+import VamoKit
+
+struct StudentScreen: View {
+    let playerId: String
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @Environment(Navigator.self) private var navigator
+
+    var body: some View {
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.clientsGet, PlayerIdInput(playerId: playerId)) }) { student, reload in
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(student.playerName).font(.title2.bold())
+                        if student.junior { Text("Junior · parent \(student.contactName)").font(.subheadline).foregroundStyle(.secondary) }
+                        if let notPaid = student.notPaid { Text(notPaid.text).font(.subheadline.weight(.medium)).foregroundStyle(.orange) }
+                    }
+                    if let target = student.threadTarget {
+                        Button { Task { await message(target.playerId) } } label: { Label("Message", systemImage: "message") }
+                            .accessibilityIdentifier("student.message")
+                    }
+                    if let notes = student.notes, !notes.isEmpty { Text("Notes: \(notes)").font(.subheadline).foregroundStyle(.secondary) }
+                }
+                if let rows = student.notPaid?.rows, !rows.isEmpty {
+                    Section(student.notPaid?.text ?? "") {
+                        ForEach(rows) { row in
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("\(row.title) · \(row.whenText)").font(.subheadline)
+                                HStack {
+                                    Text(VamoFormat.money(row.amountCents)).fontWeight(.medium)
+                                    RowActionBar(actions: [.markPaid(row.markPaidConfirm ?? "Mark \(student.playerName) paid?") { method in await markPaid(row, method, reload) }])
+                                }
+                            }
+                        }
+                    }
+                }
+                if let coming = student.comingUp {
+                    Section(coming.title) {
+                        ForEach(coming.rows) { row in
+                            VStack(alignment: .leading, spacing: 6) {
+                                NavigationLink(value: AppLink.manageSession(id: row.sessionId)) {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("\(row.title) · \(row.whenText)").font(.subheadline).accessibilityIdentifier("student.comingUp")
+                                        let detail = [row.statusLabel, row.paymentText, row.methodText].compactMap { $0 }.joined(separator: " · ")
+                                        if !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(.secondary) }
+                                    }
+                                }
+                                if let confirm = row.markPaidConfirm, let bookingId = row.bookingId {
+                                    HStack {
+                                        Text(VamoFormat.money(row.amountCents)).fontWeight(.medium)
+                                        RowActionBar(actions: [.markPaid(confirm) { method in await markPaid(bookingId: bookingId, method, reload) }])
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if student.comingUp == nil {
+                Section("Lessons") {
+                    if student.lessons.isEmpty { Text("No lessons booked.").foregroundStyle(.secondary) }
+                    ForEach(student.lessons) { lesson in
+                        if let sessionId = lesson.sessionId {
+                            NavigationLink(value: AppLink.manageSession(id: sessionId)) { LessonLine(lesson: lesson) }
+                        } else {
+                            LessonLine(lesson: lesson)
+                        }
+                    }
+                }
+                }
+                if let paid = student.paid, !paid.rows.isEmpty {
+                    Section(paid.title) {
+                        ForEach(paid.rows) { row in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(row.title) · \(row.whenText)").font(.subheadline)
+                                Text(row.text ?? VamoFormat.money(row.amountCents)).font(.caption).foregroundStyle(.secondary)
+                                if let fix = row.fix { RowActionBar(actions: paidFixActions(fix, session: session, toasts: toasts, reload: reload)) }
+                            }
+                        }
+                    }
+                }
+                if !student.camps.isEmpty {
+                    Section(student.campsTitle ?? Labels.shared.find("events")) {
+                        ForEach(student.camps) { camp in
+                            NavigationLink(value: AppLink.manageEvent(id: camp.eventId, tab: "signups")) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(camp.title).fontWeight(.medium)
+                                    Text([camp.dateText, camp.statusLabel].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .refreshable { await reload() }
+            .navigationTitle(student.playerName)
+        }
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func markPaid(bookingId id: String, _ method: PayMethod, _ reload: @MainActor () async -> Void) async {
+        let api = session.api
+        if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.bookingsMarkPaid, MarkPaidInput(bookingId: id, method: method)) }) {
+            toasts.markedPaid(result, session: session) { () async throws(APIError) in try await api.run(.bookingsUnmarkPaid, BookingInput(bookingId: id)) }
+        }
+        await reload()
+    }
+
+    private func markPaid(_ row: ClientDetail.NotPaid.Row, _ method: PayMethod, _ reload: @MainActor () async -> Void) async {
+        let api = session.api
+        if let id = row.bookingId {
+            if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.bookingsMarkPaid, MarkPaidInput(bookingId: id, method: method)) }) {
+                toasts.markedPaid(result, session: session) { () async throws(APIError) in try await api.run(.bookingsUnmarkPaid, BookingInput(bookingId: id)) }
+            }
+        } else if let id = row.registrationId {
+            if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.eventsMarkPaid, MarkPaidInput(registrationId: id, method: method)) }) {
+                toasts.markedPaid(result, session: session) { () async throws(APIError) in try await api.run(.eventsUnmarkPaid, RegistrationIdInput(registrationId: id)) }
+            }
+        }
+        await reload()
+    }
+
+    private func message(_ playerId: String) async {
+        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(playerId: playerId)) }) {
+            navigator.open(.conversation(id: started.threadId), isProvider: true)
+        }
+    }
+}
+
+private struct LessonLine: View {
+    let lesson: ClientDetail.Lesson
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(lesson.title).fontWeight(.medium)
+            Text([lesson.whenText, lesson.statusLabel].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+        }
+    }
+}

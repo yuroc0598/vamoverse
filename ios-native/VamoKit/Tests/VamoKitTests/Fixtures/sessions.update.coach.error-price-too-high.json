@@ -1,0 +1,11 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "That price looks too high. The most is $1,000 per session.",
+    "details": {
+      "reason": "price_too_high",
+      "maxCents": 100000,
+      "field": "priceCents"
+    }
+  }
+}

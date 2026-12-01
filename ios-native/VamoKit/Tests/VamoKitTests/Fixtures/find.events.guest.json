@@ -1,0 +1,92 @@
+{
+  "data": [
+    {
+      "id": "evt_f400dd47b7fd43e0b6262569eadc6350",
+      "kind": "camp",
+      "status": "published",
+      "title": "Junior Camp",
+      "hosts": [
+        {
+          "name": "Alex Rivera",
+          "slug": "alex-rivera"
+        },
+        {
+          "name": "Sam Okafor",
+          "slug": "sam-okafor"
+        }
+      ],
+      "timezone": "America/Los_Angeles",
+      "startDate": "2026-12-21",
+      "endDate": "2026-12-25",
+      "firstStartsAt": "2026-12-21T17:00:00.000Z",
+      "dayCount": 5,
+      "locationName": "Fremont Tennis Center",
+      "audience": "juniors",
+      "ageMin": 8,
+      "ageMax": 14,
+      "levels": [
+        {
+          "system": null,
+          "min": null,
+          "max": null,
+          "tiers": [
+            "orange_ball",
+            "green_ball",
+            "beginner",
+            "intermediate"
+          ],
+          "requireLinkedRating": false
+        }
+      ],
+      "methods": [
+        "card",
+        "venmo"
+      ],
+      "priceFromCents": 37500,
+      "spotsLeft": 10,
+      "full": false,
+      "waitlistOpen": true,
+      "signupDeadline": null,
+      "open": true
+    },
+    {
+      "id": "evt_bf09b192e9624a8cba4c29e2ba3a3c4d",
+      "kind": "match",
+      "status": "published",
+      "title": "Fremont Open",
+      "hosts": [
+        {
+          "name": "Alex Rivera",
+          "slug": "alex-rivera"
+        }
+      ],
+      "timezone": "America/Los_Angeles",
+      "startDate": "2027-01-02",
+      "endDate": "2027-01-03",
+      "firstStartsAt": "2027-01-02T16:00:00.000Z",
+      "dayCount": 2,
+      "locationName": "Fremont Tennis Center",
+      "audience": "all",
+      "ageMin": null,
+      "ageMax": null,
+      "levels": [
+        {
+          "system": "ntrp",
+          "min": 3,
+          "max": 5,
+          "tiers": null,
+          "requireLinkedRating": false
+        }
+      ],
+      "methods": [
+        "cash"
+      ],
+      "priceFromCents": 3000,
+      "spotsLeft": null,
+      "full": false,
+      "waitlistOpen": true,
+      "signupDeadline": null,
+      "open": true
+    }
+  ]
+}

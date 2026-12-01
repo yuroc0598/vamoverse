@@ -1,0 +1,51 @@
+{
+  "data": {
+    "month": "2026-11",
+    "timezone": "America/Los_Angeles",
+    "collectedCents": 41500,
+    "refundedCents": 0,
+    "platformFeesCents": 830,
+    "netCents": 40670,
+    "processingFeesCents": 1302,
+    "disputedCents": 0,
+    "paidOutsideCents": 0,
+    "paidOutsideCount": 0,
+    "feeLabel": "Vamoverse fee (2% of card payments)",
+    "monthText": "2 lessons taught",
+    "sessionsCount": 2,
+    "eventDaysCount": 0,
+    "firstMonth": "2026-10",
+    "rows": [
+      {
+        "at": "2026-12-01T01:11:13.609Z",
+        "type": "payment",
+        "paymentId": "pay_6f43112303654d1cb8e30682a836b298",
+        "purpose": "booking",
+        "description": "3.5 Doubles Clinic · Dec 1",
+        "payerName": "Maya Chen",
+        "amountCents": 4000,
+        "processingFeeCents": 151,
+        "platformFeeCents": 80,
+        "netCents": 3920,
+        "fix": null,
+        "whoText": "Maya Chen",
+        "detail": null
+      },
+      {
+        "at": "2026-12-01T01:11:14.360Z",
+        "type": "payment",
+        "paymentId": "pay_0db03318db3d42a3a0aea5d12016cfde",
+        "purpose": "event",
+        "description": "Junior Camp",
+        "payerName": "Dave Kim",
+        "amountCents": 37500,
+        "processingFeeCents": 1151,
+        "platformFeeCents": 750,
+        "netCents": 36750,
+        "fix": null,
+        "whoText": "Leo Kim · parent Dave Kim",
+        "detail": null
+      }
+    ]
+  }
+}

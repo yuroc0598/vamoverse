@@ -1,0 +1,12 @@
+"use client"
+import { useEffect } from 'react'
+import { useRouter } from 'next/navigation'
+import { call } from '@/lib/client/api'
+
+export function MarkReadOnView() {
+  const router = useRouter()
+  useEffect(() => {
+    void call('notifications.markRead', {}).then(() => router.refresh())
+  }, [router])
+  return null
+}

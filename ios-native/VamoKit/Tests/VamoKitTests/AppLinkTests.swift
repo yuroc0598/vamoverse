@@ -1,0 +1,92 @@
+import Foundation
+import Testing
+@testable import VamoKit
+
+struct AppLinkTests {
+    @Test func parsesTheLinksTheServerWrites() {
+        #expect(AppLink.parse("/b/bkg_1?t=abc&paid=1") == .booking(id: "bkg_1", token: "abc"))
+        #expect(AppLink.parse("/b/bkg_1") == .booking(id: "bkg_1", token: nil))
+        #expect(AppLink.parse("/s/ses_1?cancelled=1") == .session(id: "ses_1"))
+        #expect(AppLink.parse("https://vamoverse.app/p/alex-rivera") == .provider(slug: "alex-rivera"))
+        #expect(AppLink.parse("vamoverse://p/alex-rivera") == .provider(slug: "alex-rivera"))
+        #expect(AppLink.parse("/messages/cnv_1") == .conversation(id: "cnv_1"))
+        #expect(AppLink.parse("/messages") == .messages)
+        #expect(AppLink.parse("/today?package=1") == .home)
+        #expect(AppLink.parse("/settings/family?welcome=1") == .family(welcome: true))
+        #expect(AppLink.parse("/settings") == .settings)
+        #expect(AppLink.parse("/notifications") == .notifications)
+    }
+
+    @Test func providerScreensAndWebOnlyPaths() {
+        #expect(AppLink.parse("/sessions/ses_1") == .manageSession(id: "ses_1"))
+        #expect(AppLink.parse("/settings/payouts?returned=1") == .payouts(returned: true))
+        #expect(AppLink.parse("/settings/business?welcome=1") == .business(welcome: true))
+        #expect(AppLink.parse("/offerings/new") == .newOffering())
+        #expect(AppLink.newOffering(kind: "hitting", date: "2026-12-05").path == "/offerings/new?kind=hitting&date=2026-12-05" && AppLink.newEvent(kind: "match").path == "/events/new?kind=match")
+        #expect(AppLink.parse("/money") == .money())
+        #expect(AppLink.parse("/admin") == .web(path: "/admin"))
+        #expect(AppLink.parse("/nope/1") == .web(path: "/nope/1"))
+    }
+
+    static let notYetNative: Set<String> = ["signIn"]
+
+    @Test func everyNativeRouteInTheServerTableHasAScreenOrIsListedAsPending() {
+        for route in AppLink.routes where route.target == "native" {
+            let sample = route.pattern.split(separator: "/").map { $0.hasPrefix(":") ? "x1" : String($0) }.joined(separator: "/")
+            let link = AppLink.parse("/" + sample)
+            if Self.notYetNative.contains(route.screen) {
+                #expect(link == .web(path: "/" + sample), "\(route.screen) has a screen now; remove it from notYetNative")
+            } else {
+                if case .web = link { Issue.record("no native screen for \(route.screen) (\(route.pattern))") }
+            }
+        }
+    }
+
+    @Test func roundTripsEventAndMoneyPaths() {
+        let links: [AppLink] = [
+            .money(month: "2026-10"), .money(), .calendar, .hosting(), .newEvent(), .editEvent(id: "evt_1"),
+            .manageEvent(id: "evt_1", tab: "signups"), .manageEvent(id: "evt_1"), .eventAttendance(eventId: "evt_1", dayId: "evd_1"),
+            .event(id: "evt_1"), .event(id: "evt_1", option: "eop_1", partner: "abc"), .draw(eventId: "evt_1", optionId: "eop_1"),
+            .registration(id: "reg_1", token: "t1"), .registration(id: "reg_1", token: nil),
+        ]
+        #expect(links.map(\.path) == [
+            "/money?month=2026-10", "/money", "/settings/calendar", "/events", "/events/new", "/events/evt_1/edit",
+            "/events/evt_1?tab=signups", "/events/evt_1", "/events/evt_1/days/evd_1",
+            "/e/evt_1", "/e/evt_1?option=eop_1&partner=abc", "/e/evt_1/draws/eop_1",
+            "/r/reg_1?t=t1", "/r/reg_1",
+        ])
+        let screens: [(String, [String: String], [String: String], AppLink?)] = [
+            ("money", [:], ["month": "2026-10"], .money(month: "2026-10")),
+            ("verifyPhone", [:], ["next": "/today"], .account),
+            ("levelGate", [:], [:], .account),
+            ("settingsCalendar", [:], [:], .calendar),
+            ("hosting", [:], ["scope": "past"], .hosting()),
+            ("hosting", [:], ["kind": "match"], .hosting(kind: "match")),
+            ("calendar", [:], ["view": "week"], .coachCalendar(view: "week")),
+            ("calendarWeek", ["start": "2026-11-30"], [:], .calendarWeek(start: "2026-11-30")),
+            ("lessons", [:], ["schedule": "once"], .lessons(schedule: "once")),
+            ("hitting", [:], [:], .hitting()),
+            ("student", ["id": "ply_1"], [:], .student(id: "ply_1")),
+            ("offeringNew", [:], ["kind": "hitting"], .newOffering(kind: "hitting")),
+            ("eventNew", [:], ["kind": "match"], .newEvent(kind: "match")),
+            ("eventNew", [:], ["kind": "camp", "date": "2026-12-05"], .newEvent(kind: "camp", date: "2026-12-05")),
+            ("offeringNew", [:], ["date": "2026-12-05"], .newOffering(date: "2026-12-05")),
+            ("offeringNew", [:], ["date": "2026-11-29", "time": "20:00"], .newOffering(date: "2026-11-29", time: "20:00")),
+            ("eventEdit", ["id": "evt_1"], [:], .editEvent(id: "evt_1")),
+            ("eventManage", ["id": "evt_1"], ["tab": "hosts"], .manageEvent(id: "evt_1", tab: "hosts")),
+            ("eventAttendance", ["id": "evt_1", "dayId": "evd_1"], [:], .eventAttendance(eventId: "evt_1", dayId: "evd_1")),
+            ("event", ["id": "evt_1"], ["option": "eop_1"], .event(id: "evt_1", option: "eop_1")),
+            ("eventDraw", ["id": "evt_1", "optionId": "eop_1"], [:], .draw(eventId: "evt_1", optionId: "eop_1")),
+            ("registration", ["id": "reg_1"], ["t": "t1", "paid": "1"], .registration(id: "reg_1", token: "t1")),
+        ]
+        for (screen, params, query, expected) in screens {
+            #expect(AppLink.destination(screen: screen, params: params, query: query) == expected, "\(screen)")
+        }
+    }
+
+    @Test func roundTripsToWebPaths() {
+        for link in [AppLink.provider(slug: "alex-rivera"), .session(id: "ses_1"), .booking(id: "bkg_1", token: "t1"), .conversation(id: "c1"), .family(welcome: false)] {
+            #expect(AppLink.parse(link.path) == (link == .family(welcome: false) ? .family(welcome: false) : link))
+        }
+    }
+}

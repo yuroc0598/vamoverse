@@ -1,0 +1,794 @@
+import EventKit
+import EventKitUI
+import AuthenticationServices
+import SwiftUI
+import VamoKit
+
+struct Loaded<T: Sendable, Content: View>: View {
+    let load: @MainActor () async throws(APIError) -> T
+    var otherAccountTitle = "This booking is on another account"
+    var reloadsOnDataChange = true
+    @ViewBuilder let content: (T, _ reload: @escaping @MainActor () async -> Void) -> Content
+    @State private var value: T?
+    @State private var error: APIError?
+    @State private var hidden = false
+    @Environment(SessionStore.self) private var session
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        Group {
+            if let value {
+                content(value, reload)
+            } else if let error {
+                ContentUnavailableView {
+                    Label(error.code == "network" ? "Can’t reach Vamoverse" : error.reason == "booking_other_account" ? otherAccountTitle : "Something went wrong", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(error.message)
+                } actions: {
+                    Button("Try again") { Task { await reload() } }.buttonStyle(.borderedProminent)
+                    if error.reason == "booking_other_account" {
+                        Button("Sign out", role: .destructive) { session.signOut() }
+                    }
+                }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .task { await reload() }
+        .onDisappear { hidden = true }
+        .onAppear {
+            guard hidden, value != nil else { return }
+            hidden = false
+            Task { await reload() }
+        }
+        .onChange(of: scenePhase) { _, phase in if phase == .active, value != nil { Task { await reload() } } }
+        .onChange(of: session.dataVersion) { _, _ in if reloadsOnDataChange, value != nil { Task { await reload() } } }
+    }
+
+    @MainActor
+    private func reload() async {
+        do {
+            value = try await load()
+            error = nil
+        } catch {
+            session.handle(error)
+            if value == nil { self.error = error }
+        }
+    }
+}
+
+extension View {
+    @MainActor
+    func perform<T>(_ session: SessionStore, _ toasts: Toasts, onError: ((APIError) -> Void)? = nil, refresh: Bool = true,
+                    _ action: @MainActor () async throws(APIError) -> T) async -> T? {
+        do {
+            let result = try await action()
+            if refresh { session.dataChanged() }
+            return result
+        } catch {
+            session.handle(error)
+            toasts.error(error)
+            onError?(error)
+            return nil
+        }
+    }
+}
+
+@MainActor
+func endEditingThen(_ run: @escaping @MainActor () -> Void) {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    Task { @MainActor in run() }
+}
+
+struct ReasonSheet: View {
+    let title: String
+    var message = ""
+    var fieldLabel = "Reason (shared with players)"
+    var placeholder = "e.g. Rain"
+    let confirmLabel: String
+    var keepLabel = "Keep it"
+    var capitalization: UITextAutocapitalizationType = .sentences
+    var canConfirm: (String) -> Bool = { _ in true }
+    @Binding var text: String
+    let confirm: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(title).font(.headline).accessibilityIdentifier("reason.title")
+                    if !message.isEmpty { Text(message).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("reason.message") }
+                }
+                Section(fieldLabel) {
+                    KeypadField(label: fieldLabel, placeholder: placeholder, text: $text, alignment: .natural, keyboard: .default, focusOnAppear: true,
+                                capitalization: capitalization, identifier: "reason.field")
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                Button(role: .destructive) {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(350))
+                        confirm()
+                    }
+                } label: { Text(confirmLabel).frame(maxWidth: .infinity) }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.red)
+                    .controlSize(.large)
+                    .disabled(!canConfirm(text))
+                    .accessibilityIdentifier("reason.confirm")
+                    .padding()
+                    .background(.bar)
+            }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(keepLabel) { dismiss() } } }
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+struct FieldError: Equatable {
+    let field: String
+    let message: String
+
+    init(field: String, message: String) {
+        self.field = field
+        self.message = message
+    }
+
+    init?(_ error: APIError) {
+        guard let field = error.detail("field") else { return nil }
+        self.field = field
+        self.message = error.message
+    }
+}
+
+struct FieldErrorText: View {
+    let error: FieldError?
+    let field: String
+
+    var body: some View {
+        if let error, error.field == field {
+            Text(error.message).font(.caption).foregroundStyle(.red).accessibilityIdentifier("fieldError.\(field)")
+        }
+    }
+}
+
+struct StatusBadge: View {
+    let text: String
+    var variant: String = "muted"
+
+    var body: some View {
+        Text(text)
+            .font(.caption.weight(.medium))
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .foregroundStyle(foreground)
+            .background(background, in: Capsule())
+    }
+
+    private var foreground: Color {
+        switch variant {
+        case "success": .green
+        case "warning": .orange
+        case "error": .red
+        default: .secondary
+        }
+    }
+
+    private var background: Color { foreground.opacity(0.14) }
+}
+
+struct SessionRow<Aside: View>: View {
+    let session: SessionView
+    var showPrice = true
+    @ViewBuilder var aside: () -> Aside
+
+    var body: some View {
+        AdaptiveStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(VamoFormat.sessionRange(start: session.startsAt, end: session.endsAt, timeZone: session.timezone))
+                    .font(.subheadline).foregroundStyle(.secondary)
+                Text(session.title).font(.headline).strikethrough(session.isCancelled)
+                Text(details).font(.caption).foregroundStyle(.secondary)
+                if let who = session.whoText { Text(who).font(.caption) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if session.isCancelled { StatusBadge(text: "Cancelled", variant: "error") } else { aside() }
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var details: String {
+        [Labels.shared.offeringKind(session.kind) == session.title ? nil : Labels.shared.offeringKind(session.kind),
+         VamoFormat.levelLabel(system: session.levelSystem, min: session.levelMin, max: session.levelMax),
+         session.locationName,
+         showPrice ? VamoFormat.priceLabel(cents: session.priceCents, methods: session.methods) : nil]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+extension SessionRow where Aside == StatusBadge {
+    init(session: SessionView, showPrice: Bool = true) {
+        self.init(session: session, showPrice: showPrice) {
+            let invitedOnly = (session.invitedCount ?? 0) > 0 && (session.invitedCount ?? 0) >= session.seatsTaken
+            let tag = Labels.shared.rosterStatus("invited")
+            StatusBadge(text: session.statusLabel ?? (invitedOnly ? tag.label : VamoFormat.seatsLabel(taken: session.seatsTaken, capacity: session.capacity, waitlist: session.waitlistCount)),
+                        variant: invitedOnly ? tag.variant : session.isFull ? "muted" : "success")
+        }
+    }
+}
+
+struct SessionDetails: View {
+    let session: SessionView
+    var showSeats = true
+    var coach = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            row("calendar") { Text(VamoFormat.sessionRange(start: session.startsAt, end: session.endsAt, timeZone: session.timezone)).accessibilityIdentifier("session.when") }
+            if let place = session.locationName {
+                row("mappin.and.ellipse") {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Link(place, destination: mapsURL(place)).underline()
+                        if let address = session.locationAddress, !address.isEmpty { Text(address).foregroundStyle(.secondary) }
+                        if let note = session.locationNote, !note.isEmpty { Text(note).foregroundStyle(.secondary) }
+                        if session.courtStatus == "booked" {
+                            Text("Court booked" + (session.courtConfirmation.map { " · #\($0)" } ?? "")).foregroundStyle(.green)
+                        }
+                        if session.courtStatus == "walk_up" { Text("First-come courts: arrive a few minutes early.").foregroundStyle(.secondary) }
+                    }
+                }
+            }
+            row("dollarsign.circle") {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(VamoFormat.priceLabel(cents: session.priceCents, methods: session.methods))
+                    if !priceNotes.isEmpty { Text(priceNotes).foregroundStyle(.secondary) }
+                }
+            }
+            row("person.2") {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(kindLine)
+                    if showSeats && (coach || session.capacity > 1) {
+                        Text(coach ? session.seatsText ?? VamoFormat.coachSeatsLabel(taken: session.seatsTaken, capacity: session.capacity, waitlist: session.waitlistCount, invited: session.invitedCount ?? 0)
+                                   : VamoFormat.seatsLabel(taken: session.seatsTaken, capacity: session.capacity, waitlist: session.waitlistCount)).foregroundStyle(.secondary)
+                        if coach, let queue = session.queueText { Text(queue).foregroundStyle(.secondary).accessibilityIdentifier("session.queue") }
+                    }
+                }
+            }
+            if let note = session.note, !note.isEmpty {
+                Text(note).padding(10).frame(maxWidth: .infinity, alignment: .leading).background(Color.yellow.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
+            }
+            if let description = session.description, !description.isEmpty { Text(description).foregroundStyle(.secondary) }
+            if session.priceCents > 0 {
+                Text(VamoFormat.policyLabel(windowHours: session.cancelWindowHours, lateFeePct: session.lateCancelFeePct, noShowPct: session.noShowFeePct))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .font(.subheadline)
+    }
+
+    private var priceNotes: String {
+        guard session.priceCents > 0 else { return "" }
+        return [session.cardTiming == "after_session" && session.methods.contains("card") ? Labels.shared.cardTiming("after_session") : nil,
+                session.acceptsCredits ? "packages accepted" : nil].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    private var kindLine: String {
+        var line = Labels.shared.offeringKind(session.kind)
+        if let level = VamoFormat.levelLabel(system: session.levelSystem, min: session.levelMin, max: session.levelMax) { line += " · \(level)" }
+        if session.audience != "adults" { line += session.audience == "juniors" ? " · Juniors" : " · Adults and juniors" }
+        return line
+    }
+
+    private func mapsURL(_ place: String) -> URL {
+        let query = [place, session.locationAddress].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+        var components = URLComponents(string: "https://maps.apple.com/")!
+        components.queryItems = [URLQueryItem(name: "q", value: query)]
+        return components.url!
+    }
+
+    private func row(_ icon: String, @ViewBuilder content: () -> some View) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: icon).frame(width: 18).foregroundStyle(.secondary).accessibilityHidden(true)
+            content()
+        }
+    }
+}
+
+struct HostedPage: Identifiable, Equatable {
+    let id = UUID()
+    let url: URL
+}
+
+extension View {
+    func checkoutSession(_ page: Binding<HostedPage?>, onClose: @escaping (URL?) -> Void) -> some View {
+        modifier(CheckoutSession(page: page, onClose: onClose))
+    }
+}
+
+private struct CheckoutSession: ViewModifier {
+    @Binding var page: HostedPage?
+    let onClose: (URL?) -> Void
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+
+    func body(content: Content) -> some View {
+        content.task(id: page?.id) {
+            guard let url = page?.url else { return }
+            let returned = try? await webAuthenticationSession.authenticate(using: url, callbackURLScheme: "vamoverse", preferredBrowserSession: .ephemeral)
+            page = nil
+            onClose(returned)
+        }
+    }
+}
+
+struct CalendarSheet: UIViewControllerRepresentable {
+    let title: String
+    let start: Date
+    let end: Date
+    let location: String?
+    let url: URL
+    let onFinish: () -> Void
+
+    func makeUIViewController(context: Context) -> EKEventEditViewController {
+        let store = EKEventStore()
+        let event = EKEvent(eventStore: store)
+        event.title = title
+        event.startDate = start
+        event.endDate = end
+        event.location = location
+        event.url = url
+        let controller = EKEventEditViewController()
+        controller.eventStore = store
+        controller.event = event
+        controller.editViewDelegate = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ controller: EKEventEditViewController, context: Context) {}
+    func makeCoordinator() -> Coordinator { Coordinator(onFinish: onFinish) }
+
+    final class Coordinator: NSObject, EKEventEditViewDelegate {
+        let onFinish: () -> Void
+        init(onFinish: @escaping () -> Void) { self.onFinish = onFinish }
+        func eventEditViewController(_ controller: EKEventEditViewController, didCompleteWith action: EKEventEditViewAction) { onFinish() }
+    }
+}
+
+struct Card<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12, content: content)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+    }
+}
+
+@MainActor final class SelectAllOnFocus: NSObject {
+    private static let shared = SelectAllOnFocus()
+
+    static func install() {
+        NotificationCenter.default.addObserver(shared, selector: #selector(began(_:)), name: UITextField.textDidBeginEditingNotification, object: nil)
+    }
+
+    @objc private func began(_ note: Notification) {
+        guard let field = note.object as? UITextField, field.keyboardType == .decimalPad, let text = field.text, !text.isEmpty else { return }
+        DispatchQueue.main.async {
+            guard field.isFirstResponder, field.text == text else { return }
+            field.selectAll(nil)
+        }
+    }
+}
+
+extension Client {
+    var pickerName: String { junior ? [playerName, age.map(String.init)].compactMap { $0 }.joined(separator: " · ") : playerName }
+}
+
+struct RowAction: Identifiable {
+    struct Confirm {
+        let title: String
+        let yes: String
+        var role: ButtonRole? = nil
+    }
+
+    struct Choice: Identifiable {
+        let label: String
+        let run: @MainActor () async -> Void
+        var id: String { label }
+    }
+
+    let id: String
+    let label: String
+    var role: ButtonRole? = nil
+    var disabled = false
+    var confirm: Confirm? = nil
+    var choices: [Choice]? = nil
+    let run: @MainActor () async -> Void
+}
+
+extension RowAction {
+    static func payMethods(_ methods: [PayMethod]?, first: PayMethod?) -> [PayMethod] {
+        let list = methods ?? ["cash", "venmo", "zelle"]
+        guard let first, list.contains(first) else { return list }
+        return [first] + list.filter { $0 != first }
+    }
+
+    static func markPaid(_ title: String, methods: [PayMethod]? = nil, preferred: PayMethod? = nil, run: @escaping @MainActor (PayMethod) async -> Void) -> RowAction {
+        RowAction(id: "Mark paid", label: "Mark paid", confirm: .init(title: title, yes: ""),
+                  choices: payMethods(methods, first: preferred).map { method in Choice(label: Labels.shared.payMethod(method)) { await run(method) } }) {}
+    }
+}
+
+@MainActor
+func performAction<T>(_ session: SessionStore, _ toasts: Toasts, _ action: @MainActor () async throws(APIError) -> T) async -> T? {
+    do {
+        let result = try await action()
+        session.dataChanged()
+        return result
+    } catch {
+        session.handle(error)
+        toasts.error(error)
+        return nil
+    }
+}
+
+@MainActor
+func paidFixActions(_ fix: PaidFix, session: SessionStore, toasts: Toasts, reload: @escaping @MainActor () async -> Void) -> [RowAction] {
+    let api = session.api
+    let booking = fix.target.bookingId, registration = fix.target.registrationId
+    func change(_ method: PayMethod) async throws(APIError) -> PaidFixResult {
+        if let booking { return try await api.run(.bookingsChangePaid, ChangePaidInput(bookingId: booking, method: method)) }
+        return try await api.run(.eventsChangePaid, ChangePaidInput(registrationId: registration, method: method))
+    }
+    func notPaid() async throws(APIError) -> PaidFixResult {
+        if let booking { return try await api.run(.bookingsMarkNotPaid, NotPaidInput(bookingId: booking)) }
+        return try await api.run(.eventsMarkNotPaid, NotPaidInput(registrationId: registration))
+    }
+    func markPaid(_ method: PayMethod) async throws(APIError) {
+        if let booking { _ = try await api.run(.bookingsMarkPaid, MarkPaidInput(bookingId: booking, method: method)) }
+        else if let registration { _ = try await api.run(.eventsMarkPaid, MarkPaidInput(registrationId: registration, method: method)) }
+    }
+    func undo(_ run: @escaping @MainActor () async throws(APIError) -> Void) -> @MainActor () async -> Void {
+        { if await performAction(session, toasts, { () async throws(APIError) in try await run() }) != nil { await reload() } }
+    }
+    let undoLabel = Labels.shared.markPaidCopy("undo", fallback: "Undo")
+    let others = fix.methods.filter { $0 != fix.current }
+    var list: [RowAction] = []
+    if !others.isEmpty {
+        list.append(RowAction(id: "changePaid", label: fix.changeLabel, confirm: .init(title: fix.changeLabel, yes: ""),
+                              choices: others.map { method in
+                                  RowAction.Choice(label: Labels.shared.payMethod(method)) {
+                                      guard let result = await performAction(session, toasts, { () async throws(APIError) in try await change(method) }) else { return }
+                                      if let old = fix.current {
+                                          toasts.success(result.message ?? fix.changeLabel, actionLabel: undoLabel, action: undo { () async throws(APIError) in _ = try await change(old) })
+                                      } else if let message = result.message { toasts.success(message) }
+                                      await reload()
+                                  }
+                              }) {})
+    }
+    list.append(RowAction(id: "markNotPaid", label: fix.notPaidLabel, role: .destructive,
+                          confirm: .init(title: fix.notPaidConfirm, yes: fix.notPaidLabel, role: .destructive)) {
+        guard let result = await performAction(session, toasts, { () async throws(APIError) in try await notPaid() }) else { return }
+        if let old = fix.current {
+            toasts.success(result.message ?? fix.notPaidLabel, actionLabel: undoLabel, action: undo { () async throws(APIError) in try await markPaid(old) })
+        } else if let message = result.message { toasts.success(message) }
+        await reload()
+    })
+    return list
+}
+
+struct RowActionBar: View {
+    let actions: [RowAction]
+    @State private var pending: RowAction?
+    @State private var choosing: RowAction?
+    @State private var busy = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(Array(actions.prefix(2))) { action in
+                Button(action.label, role: action.role) { start(action) }
+                    .lineLimit(1).fixedSize()
+                    .disabled(action.disabled || busy)
+                    .accessibilityIdentifier(action.id)
+            }
+            if actions.count > 2 {
+                Menu {
+                    ForEach(Array(actions.dropFirst(2))) { action in
+                        Button(action.label, role: action.role) { start(action) }
+                            .disabled(action.disabled || busy)
+                            .accessibilityIdentifier(action.id)
+                    }
+                } label: {
+                    Text("More").lineLimit(1).fixedSize()
+                }
+                .accessibilityIdentifier("row.more")
+            }
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .alert(pending?.confirm?.title ?? "", isPresented: Binding { pending != nil } set: { if !$0 { pending = nil } }) {
+            Button("Cancel", role: .cancel) {}
+            if let action = pending, let confirm = action.confirm {
+                Button(confirm.yes, role: confirm.role) { run(action) }
+            }
+        }
+        .alert(choosing?.confirm?.title ?? "", isPresented: Binding { choosing != nil } set: { if !$0 { choosing = nil } }) {
+            ForEach(choosing?.choices ?? []) { choice in
+                Button(choice.label) {
+                    busy = true
+                    Task {
+                        await choice.run()
+                        busy = false
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    private func start(_ action: RowAction) {
+        if action.choices != nil { choosing = action } else if action.confirm != nil { pending = action } else { run(action) }
+    }
+
+    private func run(_ action: RowAction) {
+        busy = true
+        Task {
+            await action.run()
+            busy = false
+        }
+    }
+}
+
+struct KeypadField: UIViewRepresentable {
+    let label: String
+    var placeholder = "$"
+    @Binding var text: String
+    var alignment: NSTextAlignment = .right
+    var keyboard: UIKeyboardType = .decimalPad
+    var contentType: UITextContentType? = nil
+    var focusOnAppear = false
+    var capitalization: UITextAutocapitalizationType = .sentences
+    var autocorrect = true
+    var identifier: String? = nil
+    var secure = false
+    var onSubmit: (@MainActor () -> Void)? = nil
+    var format: (@MainActor (String) -> String)? = nil
+
+    private var usesDoneBar: Bool { [.decimalPad, .numberPad, .phonePad].contains(keyboard) }
+
+    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+
+    func makeUIView(context: Context) -> UITextField {
+        let field = UITextField()
+        field.placeholder = placeholder
+        field.keyboardType = keyboard
+        field.textContentType = contentType
+        field.isSecureTextEntry = secure
+        field.autocapitalizationType = capitalization
+        field.autocorrectionType = autocorrect ? .default : .no
+        field.accessibilityIdentifier = identifier
+        field.textAlignment = alignment
+        field.font = .preferredFont(forTextStyle: .body)
+        field.adjustsFontForContentSizeCategory = true
+        field.accessibilityLabel = label
+        field.text = text
+        field.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        field.addTarget(context.coordinator, action: #selector(Coordinator.changed(_:)), for: .editingChanged)
+        if usesDoneBar {
+            let bar = UIToolbar()
+            bar.items = [UIBarButtonItem(systemItem: .flexibleSpace), UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak field] _ in field?.resignFirstResponder() })]
+            bar.sizeToFit()
+            field.inputAccessoryView = bar
+        } else {
+            field.returnKeyType = onSubmit == nil ? .done : .go
+            field.addTarget(context.coordinator, action: #selector(Coordinator.done(_:)), for: .editingDidEndOnExit)
+        }
+        if focusOnAppear { DispatchQueue.main.async { field.becomeFirstResponder() } }
+        return field
+    }
+
+    func updateUIView(_ field: UITextField, context: Context) {
+        context.coordinator.text = $text
+        context.coordinator.onSubmit = onSubmit
+        context.coordinator.format = format
+        field.accessibilityLabel = label
+        field.isEnabled = context.environment.isEnabled
+        if !field.isFirstResponder && field.text != text { field.text = text }
+    }
+
+    @MainActor final class Coordinator: NSObject {
+        var text: Binding<String>
+        var onSubmit: (@MainActor () -> Void)?
+        var format: (@MainActor (String) -> String)?
+        init(text: Binding<String>) { self.text = text }
+        @objc func changed(_ field: UITextField) {
+            if let format, let raw = field.text {
+                let formatted = format(raw)
+                if formatted != raw { field.text = formatted }
+            }
+            text.wrappedValue = field.text ?? ""
+        }
+        @objc func done(_ field: UITextField) {
+            field.resignFirstResponder()
+            onSubmit?()
+        }
+    }
+}
+
+struct MultilineField: UIViewRepresentable {
+    let label: String
+    var placeholder = ""
+    @Binding var text: String
+    var lines: ClosedRange<Int> = 3...8
+    var doneBar = true
+    var identifier: String? = nil
+    var focusRequest = 0
+    var capitalization: UITextAutocapitalizationType = .sentences
+    var autocorrect = true
+
+    func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
+
+    func makeUIView(context: Context) -> UITextView {
+        let view = UITextView()
+        view.autocapitalizationType = capitalization
+        view.autocorrectionType = autocorrect ? .default : .no
+        view.font = .preferredFont(forTextStyle: .body)
+        view.adjustsFontForContentSizeCategory = true
+        view.backgroundColor = .clear
+        view.textContainerInset = UIEdgeInsets(top: 4, left: 0, bottom: 4, right: 0)
+        view.textContainer.lineFragmentPadding = 0
+        view.isScrollEnabled = true
+        view.text = text
+        view.delegate = context.coordinator
+        view.accessibilityLabel = label
+        view.accessibilityIdentifier = identifier
+        view.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let hint = UILabel()
+        hint.text = placeholder
+        hint.font = view.font
+        hint.adjustsFontForContentSizeCategory = true
+        hint.textColor = .placeholderText
+        hint.numberOfLines = 0
+        hint.isAccessibilityElement = false
+        hint.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(hint)
+        NSLayoutConstraint.activate([
+            hint.topAnchor.constraint(equalTo: view.topAnchor, constant: 4),
+            hint.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            hint.widthAnchor.constraint(equalTo: view.widthAnchor),
+        ])
+        hint.isHidden = !text.isEmpty
+        context.coordinator.hint = hint
+        if doneBar {
+            let bar = UIToolbar()
+            bar.items = [UIBarButtonItem(systemItem: .flexibleSpace), UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak view] _ in view?.resignFirstResponder() })]
+            bar.sizeToFit()
+            view.inputAccessoryView = bar
+        }
+        context.coordinator.focusRequest = focusRequest
+        return view
+    }
+
+    func updateUIView(_ view: UITextView, context: Context) {
+        context.coordinator.text = $text
+        view.accessibilityLabel = label
+        view.isEditable = context.environment.isEnabled
+        if !view.isFirstResponder && view.text != text {
+            view.text = text
+            context.coordinator.hint?.isHidden = !text.isEmpty
+        }
+        if context.coordinator.focusRequest != focusRequest {
+            context.coordinator.focusRequest = focusRequest
+            DispatchQueue.main.async { view.becomeFirstResponder() }
+        }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
+        let width = proposal.width ?? uiView.bounds.width
+        guard width > 0 else { return nil }
+        let line = uiView.font?.lineHeight ?? 20
+        let inset = uiView.textContainerInset.top + uiView.textContainerInset.bottom
+        let fit = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+        let low = line * CGFloat(lines.lowerBound) + inset, high = line * CGFloat(lines.upperBound) + inset
+        return CGSize(width: width, height: min(max(fit, low), high))
+    }
+
+    @MainActor final class Coordinator: NSObject, UITextViewDelegate {
+        var text: Binding<String>
+        var hint: UILabel?
+        var focusRequest = 0
+        init(text: Binding<String>) { self.text = text }
+
+        func textViewDidChange(_ view: UITextView) {
+            text.wrappedValue = view.text
+            hint?.isHidden = !view.text.isEmpty
+            view.invalidateIntrinsicContentSize()
+        }
+
+        func textViewDidEndEditing(_ view: UITextView) {
+            if text.wrappedValue != view.text { text.wrappedValue = view.text }
+        }
+    }
+}
+
+struct FormField: View {
+    let label: String
+    @Binding var text: String
+    var prompt: String = ""
+    var multiline = false
+    var keyboard: UIKeyboardType = .default
+    var hint: String?
+    var contentType: UITextContentType?
+    var capitalization: UITextAutocapitalizationType
+    var autocorrect: Bool
+    var identifier: String?
+
+    init(_ label: String, text: Binding<String>, prompt: String = "", multiline: Bool = false, keyboard: UIKeyboardType = .default, hint: String? = nil,
+         contentType: UITextContentType? = nil, capitalization: UITextAutocapitalizationType = .sentences, autocorrect: Bool = true, identifier: String? = nil) {
+        self.label = label
+        self._text = text
+        self.prompt = prompt
+        self.multiline = multiline
+        self.keyboard = keyboard
+        self.hint = hint
+        self.contentType = contentType
+        self.capitalization = capitalization
+        self.autocorrect = autocorrect
+        self.identifier = identifier
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.subheadline).foregroundStyle(.secondary)
+            Group {
+                if multiline {
+                    MultilineField(label: label, placeholder: prompt, text: $text, identifier: identifier)
+                } else {
+                    KeypadField(label: label, placeholder: prompt, text: $text, alignment: .natural, keyboard: keyboard, contentType: contentType,
+                                capitalization: capitalization, autocorrect: autocorrect, identifier: identifier)
+                }
+            }
+            .keyboardType(keyboard)
+            .accessibilityLabel(label)
+            if let hint { Text(hint).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+        }
+    }
+}
+
+struct AdaptiveStack<Content: View>: View {
+    var spacing: CGFloat = 12
+    @ViewBuilder let content: () -> Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing / 2))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: spacing))
+        layout(content)
+    }
+}
+
+struct SharedFile: Identifiable {
+    let url: URL
+    var id: URL { url }
+}
+
+func writeShareFile(_ export: CSVExport) -> URL? {
+    let name = export.filename.replacingOccurrences(of: "/", with: "-")
+    let url = FileManager.default.temporaryDirectory.appending(path: name.isEmpty ? "export.csv" : name)
+    do { try Data(export.csv.utf8).write(to: url, options: .atomic) } catch { return nil }
+    return url
+}
+
+struct ActivitySheet: UIViewControllerRepresentable {
+    let items: [Any]
+    func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: items, applicationActivities: nil) }
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}

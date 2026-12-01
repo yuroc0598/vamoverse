@@ -1,0 +1,76 @@
+import Link from 'next/link'
+import { CircleUser, Tent, Trophy, User, Users, Zap } from 'lucide-react'
+import type { CalendarKind } from '@/lib/calendar-format'
+import type { CalendarItem } from '@/server/modules/calendar/coach'
+import { cn } from '@/lib/utils'
+import { bookingPath } from '@/server/modules/bookings/links'
+
+const KIND_STYLE: Record<CalendarKind, { icon: typeof User; tag: string; bar: string }> = {
+  lesson: { icon: User, tag: 'bg-blue-50 text-blue-700', bar: 'border-l-blue-500' },
+  group_lesson: { icon: Users, tag: 'bg-teal-50 text-teal-700', bar: 'border-l-teal-500' },
+  hitting: { icon: Zap, tag: 'bg-green-50 text-green-700', bar: 'border-l-green-500' },
+  camp: { icon: Tent, tag: 'bg-orange-50 text-orange-700', bar: 'border-l-orange-500' },
+  tournament: { icon: Trophy, tag: 'bg-purple-50 text-purple-700', bar: 'border-l-purple-500' },
+  booking: { icon: CircleUser, tag: 'bg-slate-100 text-slate-700', bar: 'border-l-slate-400' },
+}
+
+function KindTag({ kind, label }: { kind: CalendarKind; label: string }) {
+  const { icon: Icon, tag } = KIND_STYLE[kind]
+  return <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium', tag)}><Icon className="h-3 w-3" aria-hidden />{label}</span>
+}
+
+const hrefOf = ({ link }: CalendarItem) => link.sessionId ? `/sessions/${link.sessionId}` : link.bookingId ? bookingPath(link.bookingId)
+  : link.registrationId ? `/r/${link.registrationId}` : `/events/${link.eventId}/days/${link.dayId}`
+
+export function CalendarCard({ item }: { item: CalendarItem }) {
+  return (
+    <Link href={hrefOf(item)} className={cn('block rounded-xl border border-l-4 bg-white p-3 hover:border-gray-300', KIND_STYLE[item.kind].bar, (item.open || item.cancelled) && 'opacity-60')}>
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="font-semibold">{item.timeText}</span>
+        <KindTag kind={item.kind} label={item.kindLabel} />
+        {item.statusLabel && <span className="text-xs font-medium text-red-700">{item.statusLabel}</span>}
+        {item.dayText && <span className="text-xs text-muted-foreground">{item.dayText}</span>}
+      </div>
+      <div className={cn('mt-1 font-medium', item.cancelled && 'line-through')}>{item.title}</div>
+      {item.place && <div className="text-sm text-muted-foreground">{item.place}</div>}
+      {item.who && <div className="text-sm">{item.who}</div>}
+      {(item.notPaid || item.alerts.length > 0) && (
+        <div className="mt-1 flex flex-wrap gap-2 text-xs font-medium">
+          {item.notPaid && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-amber-800">{item.notPaid}</span>}
+          {item.alerts.map((a) => <span key={a} className="rounded-full bg-red-50 px-2 py-0.5 text-red-700">{a}</span>)}
+        </div>
+      )}
+    </Link>
+  )
+}
+
+export function Segments({ options }: { options: { href: string; label: string; active: boolean }[] }) {
+  return (
+    <div className="inline-flex rounded-xl border bg-white p-1 text-sm" role="tablist">
+      {options.map((o) => (
+        <Link key={o.href} href={o.href} role="tab" aria-selected={o.active}
+          className={cn('rounded-lg px-3 py-1.5 font-medium', o.active ? 'bg-clay-500 text-white' : 'text-muted-foreground hover:text-foreground')}>{o.label}</Link>
+      ))}
+    </div>
+  )
+}
+
+const ADD_HREFS = { lesson: '/offerings/new', hitting: '/offerings/new?kind=hitting', camp: '/events/new', tournament: '/events/new?kind=match' } as const
+
+const addHref = (key: keyof typeof ADD_HREFS, start?: { date: string; time: string }) => {
+  if (!start) return ADD_HREFS[key]
+  const query = key === 'lesson' || key === 'hitting' ? `date=${start.date}&time=${start.time}` : `date=${start.date}`
+  return `${ADD_HREFS[key]}${ADD_HREFS[key].includes('?') ? '&' : '?'}${query}`
+}
+
+export function AddMenu({ items, start, small }: { items: { key: keyof typeof ADD_HREFS; label: string }[]; start?: { date: string; time: string }; small?: boolean }) {
+  if (!items.length) return null
+  return (
+    <details className="relative">
+      <summary className={cn('flex cursor-pointer list-none items-center justify-center rounded-xl font-semibold', small ? 'h-7 w-7 text-base text-clay-700 hover:bg-clay-50' : 'h-9 w-9 bg-clay-500 text-xl text-white')} aria-label={start ? `Add on ${start.date}` : 'Add'}>+</summary>
+      <div className="absolute right-0 z-30 mt-2 w-56 rounded-xl border bg-white p-1 shadow-lg">
+        {items.map((i) => <Link key={i.key} href={addHref(i.key, start)} className="block rounded-lg px-3 py-2 text-sm hover:bg-gray-50">{i.label}</Link>)}
+      </div>
+    </details>
+  )
+}

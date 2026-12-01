@@ -1,0 +1,58 @@
+import Link from 'next/link'
+import { PageHeader, Section } from '@/components/page'
+import { SessionDetails } from '@/components/session-details'
+import { ShareButton } from '@/components/share-button'
+import { StartThreadButton } from '@/components/start-thread-button'
+import { OFFERING_NOUNS, overLimitText, SERIES_GAP_COPY } from '@/lib/format'
+import { zonedParts } from '@/lib/time'
+import { orNotFound, requireProviderPage } from '@/server/auth/guards'
+import { runAs } from '@/server/commands/run'
+import { appUrl } from '@/server/config'
+import { AddStudent, CancelSession, EditSession, MoveSession, Roster } from './session-manage'
+import { COACH_LESSON_COPY } from '@/lib/format'
+import { AllCameButton } from '@/components/all-came-button'
+
+export default async function ManageSessionPage({ params }: { params: Promise<{ id: string }> }) {
+  const actor = await requireProviderPage()
+  const { id } = await params
+  const run = runAs(actor)
+  const session = await orNotFound(run('sessions.get', { sessionId: id }))
+  const [roster, clients] = await Promise.all([run('sessions.roster', { sessionId: id }), run('clients.list', {})])
+  const local = zonedParts(new Date(session.startsAt), session.timezone)
+  const duration = Math.round((new Date(session.endsAt).getTime() - new Date(session.startsAt).getTime()) / 60_000)
+  const bookedIds = new Set(roster.filter((r) => !['cancelled', 'late_cancelled', 'declined'].includes(r.status)).map((r) => r.playerId))
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <PageHeader title={session.title}
+        description={session.actions.editSeries ? <Link className="text-court-500 hover:underline" href={`/offerings/${session.offeringId}`}>{session.oneTime ? 'Edit details' : 'Edit the whole series'}</Link> : SERIES_GAP_COPY.stopped}
+        actions={<>
+          <StartThreadButton target={{ offeringId: session.offeringId }} label="Message players" />
+          <ShareButton title={session.title} url={`${appUrl()}/s/${session.id}`} />
+        </>} />
+      <Section title="Details"><SessionDetails session={session} coach /></Section>
+      <Section title={session.seatsTaken > session.capacity ? `Players (${overLimitText(session.seatsTaken, session.capacity)})` : `Players (${session.seatsTaken}/${session.capacity})`}
+        description={[session.inviteText, session.queueText].filter(Boolean).join(' · ') || undefined}
+        actions={session.started && session.status !== 'cancelled' && bookedIds.size > 0 ? <AllCameButton target={{ sessionId: session.id }} /> : undefined}>
+        <Roster entries={roster} started={session.started} timeZone={session.timezone} noun={OFFERING_NOUNS[session.kind]} />
+        {session.actions.addStudent && <AddStudent sessionId={session.id} everyWeek={session.actions.addEveryWeek} clients={clients.filter((c) => !bookedIds.has(c.playerId) && (session.audience === 'juniors' ? c.junior : session.audience === 'adults' ? !c.junior : true)).map((c) => ({ id: c.playerId, name: c.junior && c.age !== null ? `${c.playerName} · ${c.age}` : c.playerName }))} />}
+      </Section>
+      {session.actions.change && (
+        <Section title={COACH_LESSON_COPY.moveTitle}>
+          <MoveSession sessionId={session.id} date={local.date} time={local.time} duration={duration} />
+        </Section>
+      )}
+      {session.actions.change && (
+        <Section title={COACH_LESSON_COPY.editTitle}>
+          <EditSession sessionId={session.id} capacity={session.capacity}
+            note={session.note ?? ''} courtStatus={session.courtStatus} courtConfirmation={session.courtConfirmation ?? ''}
+            courtBookingUrl={session.courtBookingUrl} courtBookingNote={session.courtBookingNote} />
+        </Section>
+      )}
+      {(session.actions.cancel || session.actions.rainOut) && (
+        <Section title={COACH_LESSON_COPY.cancelTitle}>
+          <CancelSession sessionId={session.id} date={local.date} canCancel={session.actions.cancel} canRainOut={session.actions.rainOut} noun={OFFERING_NOUNS[session.kind]} cancelConfirm={session.cancelConfirm} />
+        </Section>
+      )}
+    </div>
+  )
+}

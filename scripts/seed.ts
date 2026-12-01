@@ -1,0 +1,229 @@
+import { addDays, daysFromToday, weekdayOf, zonedToUtc } from '../src/lib/time'
+import { runAs } from '../src/server/commands/run'
+import type { ProviderActor } from '../src/server/commands/define'
+import { paymentsMode } from '../src/server/config'
+import { closeDb, db } from '../src/server/db'
+import { newId } from '../src/server/ids'
+import { ensureActor, loadActor, type Actor } from '../src/server/modules/users/accounts'
+import { simulate } from '../src/server/modules/payments/simulator'
+import { DEV_PASSWORD, devPrepare } from '../src/server/modules/users/auth'
+import type { LevelInput } from '../src/server/modules/users/players'
+
+const inDays = (n: number) => daysFromToday(n)
+
+type Kid = { displayName: string; birthDate: string; gender: 'male' | 'female'; level: LevelInput }
+
+async function person(email: string, name: string, phone: string, roles: { coaching?: boolean; hitting?: boolean; level?: LevelInput; playsTennis?: boolean; kid?: Kid } = {}): Promise<Actor> {
+  const existing = await db.query<{ id: string }>(`SELECT id FROM users WHERE lower(email) = $1`, [email])
+  const actor = await account(existing[0]?.id ?? newId('usr'), email, name, phone)
+  if (actor.onboarded) return actor
+  return (await runAs(actor)('onboarding.complete', {
+    displayName: name, adult: true, offersCoaching: roles.coaching ?? false, offersHitting: roles.hitting ?? false,
+    playsTennis: roles.playsTennis ?? true, level: roles.level,
+    booksForKids: Boolean(roles.kid), kids: roles.kid ? [{ ...roles.kid, guardianConsent: true }] : [],
+  }))!.actor
+}
+
+async function account(id: string, email: string, name: string, phone: string): Promise<Actor> {
+  const actor = await ensureActor(db, { id, email, name, phone })
+  await devPrepare(db, actor.userId)
+  return (await loadActor(db, actor.userId))!
+}
+
+async function main() {
+  if (paymentsMode() !== 'dev') throw new Error('Seed data is for local development only.')
+  if ((await db.query(`SELECT 1 FROM providers LIMIT 1`)).length) {
+    console.log('Database already has data; skipping seed.')
+    return
+  }
+  const alex = (await person('alex@demo.vamoverse.app', 'Alex Rivera', '+14155550101', { coaching: true, level: { utrSingles: 9.4, ntrp: 5 } })) as ProviderActor
+  await db.query(`UPDATE providers SET venmo_handle = 'alex-rivera-tennis', venmo_qr = $2, zelle_qr = $3, zelle_contact = 'alex@demo.vamoverse.app' WHERE id = $1`,
+    [alex.providerId, 'https://venmo.com/code?user_id=3141592653589793238&created=1732500000',
+      'https://enroll.zellepay.com/qr-codes?data=eyJuYW1lIjoiQWxleCBSaXZlcmEiLCJ0b2tlbiI6ImFsZXhAZGVtby52YW1vdmVyc2UuYXBwIiwiYWN0aW9uIjoicGF5bWVudCJ9'])
+  const sam = (await person('sam@demo.vamoverse.app', 'Sam Okafor', '+14155550102', { hitting: true, level: { utrSingles: 10.5, utrProfileId: '2547893' } })) as ProviderActor
+  const maya = await person('maya@demo.vamoverse.app', 'Maya Chen', '+14155550103', { level: { ntrp: 3.5 } })
+  const sarah = await person('sarah@demo.vamoverse.app', 'Sarah Patel', '+14155550104', { level: { ntrp: 4 } })
+  const dave = await person('dave@demo.vamoverse.app', 'Dave Kim', '+14155550105', {
+    playsTennis: false, kid: { displayName: 'Mia Kim', birthDate: `${new Date().getFullYear() - 8}-09-14`, gender: 'female', level: { tier: 'orange_ball' } },
+  })
+  const lee = await account(newId('usr'), 'lee@demo.vamoverse.app', 'Lee Park', '+14155550106')
+  await db.query(`UPDATE users SET onboarded_at = now(), adult_confirmed_at = now() WHERE id = $1`, [lee.userId])
+  await account(newId('usr'), 'newbie@demo.vamoverse.app', 'Nico Newbie', '+14155550108')
+  const coach = runAs(alex)
+  const hitter = runAs(sam)
+
+  for (const p of [alex, sam]) {
+    await runAs(p)('payouts.connect', {})
+    await simulate(db, 'connect', p.providerId)
+  }
+  await db.query(`UPDATE providers SET safety_status = 'verified' WHERE id = $1`, [alex.providerId])
+  await coach('provider.update', {
+    headline: 'USPTA pro · adult doubles and junior development', homeArea: 'Fremont & San Jose',
+    ratePrivateCents: 9000, rateSemiPrivateCents: 6000, rateGroupCents: 4000, cancelWindowHours: 24,
+  })
+  await hitter('provider.update', { headline: 'Former D1 player · consistent, heavy ball', homeArea: 'Fremont', rateHittingCents: 6000 })
+  const thisYear = new Date().getUTCFullYear()
+  await coach('certifications.save', { name: 'USPTA', level: 'Elite Professional', yearEarned: 2016, expiresOn: `${thisYear + 1}-12-31`, proofUrl: 'https://example.com/uspta' })
+  await coach('certifications.save', { name: 'USTA High Performance', yearEarned: 2020 })
+  await coach('certifications.save', { name: 'PTR', level: 'Professional', yearEarned: 2012, expiresOn: inDays(-40) })
+
+  const court = await coach('courts.save', { name: 'Fremont Tennis Center', address: '1801 Stevenson Blvd, Fremont, CA 94538', bookingNote: '7 days ahead at 8 AM', bookingUrl: 'https://example.com/courts' })
+  const clinic = await coach('offerings.create', { holidays: 'keep',
+    kind: 'group', title: '3.5 Doubles Clinic', capacity: 8, priceCents: 4000, methods: ['card', 'venmo', 'zelle'], acceptsCredits: true,
+    discipline: 'doubles', levelSystem: 'ntrp', levelMin: 3, levelMax: 4, courtId: court.id,
+    startDate: inDays(1), startTime: '18:30', durationMinutes: 90, repeatWeekdays: [weekdayOf(inDays(1))],
+  })
+  const privateLesson = await coach('offerings.create', { holidays: 'keep',
+    kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'after_session', acceptsCredits: true, courtId: court.id,
+    startDate: inDays(2), startTime: '16:00', durationMinutes: 60, slotsPerDay: 3, repeatWeekdays: [weekdayOf(inDays(2)), weekdayOf(inDays(4))],
+  })
+  const juniors = await coach('offerings.create', { holidays: 'keep',
+    kind: 'group', title: 'Junior Development (10–14)', capacity: 6, priceCents: 3500, methods: ['venmo', 'zelle', 'cash'], audience: 'juniors', courtId: court.id,
+    startDate: inDays(3), startTime: '15:30', durationMinutes: 75, repeatWeekdays: [weekdayOf(inDays(3))],
+  })
+  await coach('packages.save', { name: '10 private lessons', credits: 10, priceCents: 80000, validDays: 180, kinds: ['private'] })
+  await hitter('offerings.create', { holidays: 'keep',
+    kind: 'hitting', title: 'Hitting session', capacity: 1, priceCents: 6000, methods: ['card'],
+    startDate: inDays(1), startTime: '07:00', durationMinutes: 60, slotsPerDay: 2, repeatWeekdays: [0, 6, weekdayOf(inDays(1))],
+  })
+
+  await runAs(maya)('players.update', { playerId: maya.playerId, ntrp: 3.5, gender: 'female' })
+  await runAs(sarah)('players.update', { playerId: sarah.playerId, ntrp: 4, gender: 'female' })
+  const [clinicSession] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 1`, [clinic.offering.id])
+  for (const [player, method] of [[maya, 'card'], [sarah, 'venmo']] as const) {
+    const booked = await runAs(player)('bookings.create', { sessionId: clinicSession.id, method })
+    if (booked.checkoutUrl) await simulate(db, 'checkout', new URL(booked.checkoutUrl).searchParams.get('id')!)
+  }
+  const [, laterClinic] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 2`, [clinic.offering.id])
+  const refunded = await runAs(sarah)('bookings.create', { sessionId: laterClinic.id, method: 'card' })
+  if (refunded.checkoutUrl) await simulate(db, 'checkout', new URL(refunded.checkoutUrl).searchParams.get('id')!)
+  await coach('bookings.cancel', { bookingId: refunded.booking.id })
+  const matchPlay = await coach('offerings.create', { holidays: 'keep',
+    kind: 'group', title: 'Saturday Match Play', capacity: 2, priceCents: 3000, methods: ['venmo', 'cash'], courtId: court.id,
+    startDate: inDays(5 + ((6 - weekdayOf(inDays(5)) + 7) % 7)), startTime: '10:00', durationMinutes: 90,
+  })
+  for (const [player, method] of [[maya, 'cash'], [sarah, 'venmo'], [sam, 'cash']] as const) {
+    const placed = await runAs(player)('bookings.create', { sessionId: matchPlay.sessionId!, method })
+    if (player === sarah) await db.query(`UPDATE bookings SET sent_method = 'venmo', sent_at = now(), sent_cents = price_cents WHERE id = $1`, [placed.booking.id])
+  }
+  const lastMonth = `date_trunc('month', now() AT TIME ZONE 'America/Los_Angeles') - interval '20 days'`
+  await db.query(`UPDATE payments SET created_at = (${lastMonth}) AT TIME ZONE 'America/Los_Angeles', paid_at = (${lastMonth}) AT TIME ZONE 'America/Los_Angeles' WHERE booking_id = $1`, [refunded.booking.id])
+  await db.query(`UPDATE payment_refunds SET refunded_at = (${lastMonth} + interval '2 days') AT TIME ZONE 'America/Los_Angeles' WHERE payment_id IN (SELECT id FROM payments WHERE booking_id = $1)`, [refunded.booking.id])
+  const noah = await runAs(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${new Date().getFullYear() - 10}-01-20`, gender: 'male', guardianConsent: true, level: { tier: 'green_ball' } })
+  await db.query(`UPDATE players SET tier = NULL WHERE id = $1`, [noah.id])
+  const leo = await runAs(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getFullYear() - 12}-04-02`, gender: 'male', guardianConsent: true, level: { tier: 'green_ball' } })
+  const coachSlug = (await coach('provider.settings', {})).slug
+  for (const [who, playerId] of [[dave, leo.id], [maya, maya.playerId!]] as const) await runAs(who)('clients.join', { slug: coachSlug, playerId }).catch(() => null)
+  const leoDay = inDays(6)
+  await coach('offerings.create', { holidays: 'keep',
+    kind: 'private', title: 'Leo’s private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'zelle', 'cash'], cardTiming: 'at_booking', courtId: court.id,
+    startDate: leoDay, startTime: '17:00', durationMinutes: 60, repeatWeekdays: [weekdayOf(leoDay)], endDate: addDays(leoDay, 28), playerId: leo.id, allowOverlap: true,
+  })
+  await coach('offerings.create', { holidays: 'keep',
+    kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'cash'], cardTiming: 'at_booking', courtId: court.id,
+    startDate: inDays(10), startTime: '11:00', durationMinutes: 60, playerId: maya.playerId, allowOverlap: true,
+  })
+  const [juniorSession, pastJuniorSession] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 2`, [juniors.offering.id])
+  await runAs(dave)('bookings.create', { sessionId: juniorSession.id, playerIds: [leo.id], method: 'zelle' })
+  const owed = await runAs(dave)('bookings.create', { sessionId: pastJuniorSession.id, playerIds: [leo.id], method: 'venmo' })
+  const localDay = (days: number, time: string) => `((date_trunc('day', now() AT TIME ZONE 'America/Los_Angeles') + interval '${days} days' + time '${time}') AT TIME ZONE 'America/Los_Angeles')`
+  const forgetNotices = (sessionId: string) => db.query(
+    `DELETE FROM notifications WHERE kind IN ('booking.new','booking.confirmed','booking.invited') AND (link LIKE '%' || $1 || '%' OR EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = $1 AND notifications.link LIKE '%' || b.id || '%'))`, [sessionId])
+  await db.query(`UPDATE sessions SET starts_at = ${localDay(-3, '15:30')}, ends_at = ${localDay(-3, '16:45')} WHERE id = $1`, [pastJuniorSession.id])
+  await forgetNotices(pastJuniorSession.id)
+  await coach('money.remind', { bookingId: owed.booking.id })
+  const [pastPrivate] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at DESC LIMIT 1`, [privateLesson.offering.id])
+  const failed = await runAs(maya)('bookings.create', { sessionId: pastPrivate.id, method: 'card' })
+  if (failed.checkoutUrl) await simulate(db, 'checkout', new URL(failed.checkoutUrl).searchParams.get('id')!)
+  await db.query(`UPDATE sessions SET starts_at = ${localDay(-2, '16:00')}, ends_at = ${localDay(-2, '17:00')} WHERE id = $1`, [pastPrivate.id])
+  await forgetNotices(pastPrivate.id)
+  await db.query(`UPDATE bookings SET payment_status = 'failed' WHERE id = $1`, [failed.booking.id])
+  const campStart = inDays(21 + ((8 - weekdayOf(inDays(21))) % 7))
+  const camp = await coach('events.create', {
+    kind: 'camp', title: 'Junior Camp', description: 'Five mornings of technique, footwork and match play. Bring water and a hat.',
+    audience: 'juniors', courtId: court.id, methods: ['card', 'venmo'], capacity: 12, ageMin: 8, ageMax: 14,
+    level: { tiers: ['orange_ball', 'green_ball', 'beginner', 'intermediate'] },
+    schedule: { startDate: campStart, endDate: addDays(campStart, 4), weekdays: [1, 2, 3, 4, 5], startTime: '09:00', endTime: '12:00' },
+    refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 },
+    options: [
+      { label: 'Whole week', priceCents: 42500, earlyPriceCents: 37500, earlyUntil: inDays(10) },
+      { label: 'Mon–Wed', priceCents: 27000, dates: [campStart, addDays(campStart, 1), addDays(campStart, 2)], capacity: 1 },
+    ],
+    waiverBody: 'I understand tennis involves physical activity and some risk of injury. I allow my child to take part and agree to follow the coaches’ instructions.',
+  })
+  await coach('events.inviteHost', { eventId: camp.event.id, email: 'sam@demo.vamoverse.app' })
+  await hitter('events.respondHost', { eventId: camp.event.id, accept: true })
+  await coach('events.inviteHost', { eventId: camp.event.id, email: 'maya@demo.vamoverse.app' })
+  await coach('events.publish', { eventId: camp.event.id })
+  await coach('clients.import', { contacts: [{ name: 'Priya Shah', email: 'priya@demo.vamoverse.app' }, { name: 'Tom Lee', phone: '(415) 555-0142' }] })
+  const { threadId } = await runAs(maya)('messages.start', { providerId: alex.providerId })
+  await runAs(maya)('messages.send', { threadId, body: 'Hi Alex! Could we work on my second serve at the clinic this week?' })
+  await coach('messages.send', { threadId, body: 'Absolutely. Bring a basket of balls and we’ll start with the toss.' })
+
+  const campView = await runAs(dave)('events.view', { eventId: camp.event.id })
+  const [whole, monWed] = campView.options
+  const waiver = campView.waiver!
+  const mia = campView.family.find((p) => p.displayName === 'Mia Kim')!
+  for (const [player, option, consent, method] of [[leo.id, whole.id, false, 'card'], [mia.id, monWed.id, true, 'venmo']] as const) {
+    const signed = await runAs(dave)('events.register', { eventId: camp.event.id, optionId: option, playerId: player, photoConsent: consent, waiver: { waiverId: waiver.id, signatureName: 'Dave Kim', agree: true }, method })
+    if (signed.checkoutUrl) await simulate(db, 'checkout', new URL(signed.checkoutUrl).searchParams.get('id')!)
+  }
+  const ava = await runAs(sarah)('family.addJunior', { displayName: 'Ava Patel', birthDate: `${new Date().getFullYear() - 10}-06-11`, gender: 'female', guardianConsent: true, level: { tier: 'green_ball' } })
+  await runAs(sarah)('events.register', { eventId: camp.event.id, optionId: monWed.id, playerId: ava.id, photoConsent: true, waiver: { waiverId: waiver.id, signatureName: 'Sarah Patel', agree: true }, method: 'venmo' })
+  const campThread = await coach('messages.start', { eventId: camp.event.id })
+  await coach('messages.send', { threadId: campThread.threadId, body: 'Welcome to camp! Courts 1–4, bring water and a hat.' })
+  const leoSignup = (await coach('events.registrations', { eventId: camp.event.id })).find((r) => r.playerName === 'Leo Kim')!
+  const familyThread = await hitter('messages.start', { registrationId: leoSignup.registrationId })
+  await hitter('messages.send', { threadId: familyThread.threadId, body: 'Leo can bring his own racquet on Friday for the tournament.' })
+
+  const ken = await person('ken@demo.vamoverse.app', 'Ken Ito', '+14155550107', {
+    playsTennis: false, kid: { displayName: 'Kai Ito', birthDate: `${new Date().getFullYear() - 13}-07-19`, gender: 'male', level: { tier: 'green_ball' } },
+  })
+  const matchDay = inDays(28 + ((6 - weekdayOf(inDays(28)) + 7) % 7))
+  const fall = await coach('events.create', {
+    kind: 'match', title: 'Fremont Open', description: 'Boys 14U singles and open doubles. Check in 20 minutes before your match.',
+    audience: 'all', courtId: court.id, methods: ['cash'], capacity: 48,
+    schedule: { startDate: matchDay, endDate: addDays(matchDay, 1), startTime: '08:00', endTime: '18:00' },
+    refund: { fullRefundDaysBefore: 7, lateRefundPct: 0 },
+    options: [
+      { label: 'Boys 14U singles', priceCents: 4500, capacity: 16, division: { format: 'singles', gender: 'boys', ageMax: 14 } },
+      { label: 'Open doubles', priceCents: 3000, capacity: 16, division: { format: 'doubles', gender: 'open', level: { system: 'ntrp', min: 3, max: 5 } } },
+    ],
+  })
+  await coach('events.publish', { eventId: fall.event.id })
+  const [boys, doubles] = (await coach('events.get', { eventId: fall.event.id })).options
+  const ravi = await runAs(sarah)('family.addJunior', { displayName: 'Ravi Patel', birthDate: `${new Date().getFullYear() - 13}-02-08`, gender: 'male', guardianConsent: true, level: { tier: 'green_ball' } })
+  const kai = (await runAs(ken)('family.list', {})).find((p) => p.displayName === 'Kai Ito')!
+  const ren = await runAs(ken)('family.addJunior', { displayName: 'Ren Ito', birthDate: `${new Date().getFullYear() - 12}-11-30`, gender: 'male', guardianConsent: true, level: { tier: 'green_ball' } })
+  await db.query(`UPDATE players SET utr_singles = 4.1, tier = NULL WHERE id = $1`, [ravi.id])
+  await db.query(`UPDATE players SET utr_singles = 3.2, tier = NULL WHERE id = $1`, [kai.id])
+  for (const [parent, playerId, consent] of [[sarah, ravi.id, true], [ken, kai.id, true], [dave, leo.id, false], [ken, ren.id, true]] as const) {
+    await runAs(parent)('events.register', { eventId: fall.event.id, optionId: boys.id, playerId, photoConsent: consent })
+  }
+  const generated = await coach('draws.generate', { optionId: boys.id, format: 'single_elimination', seeding: 'rating' })
+  const seedOrder = ['Ravi Patel', 'Kai Ito', 'Leo Kim', 'Ren Ito'].map((name) => generated.entries.find((e) => e.names[0] === name)!.key)
+  const seeded = await coach('draws.setSeeds', { optionId: boys.id, order: seedOrder })
+  await coach('draws.publish', { optionId: boys.id })
+  const [sf1, sf2] = seeded.rounds[0].matches
+  const at = (time: string) => zonedToUtc(matchDay, time, fall.event.timezone).toISOString()
+  await coach('matches.schedule', { matchId: sf1.id, startsAt: at('09:00'), courtLabel: 'Court 1' })
+  await coach('matches.schedule', { matchId: sf2.id, startsAt: at('09:00'), courtLabel: 'Court 2' })
+  await coach('matches.result', { matchId: sf1.id, outcome: 'completed', winner: 'a', sets: [{ a: 6, b: 3 }, { a: 6, b: 4 }] })
+  const mayaEntry = await runAs(maya)('events.register', { eventId: fall.event.id, optionId: doubles.id, playerId: maya.playerId, photoConsent: true })
+  const partnerLink = (await runAs(maya)('events.registration', { registrationId: mayaEntry.registration.id })).partnerLink!
+  await runAs(sarah)('events.register', { eventId: fall.event.id, optionId: doubles.id, playerId: sarah.playerId, photoConsent: true, partner: { inviteCode: new URL(partnerLink).searchParams.get('partner')! } })
+  await db.query(`UPDATE players SET ntrp = 4.5, utr_singles = NULL WHERE id = $1`, [sam.playerId])
+  await runAs(sam)('events.register', { eventId: fall.event.id, optionId: doubles.id, playerId: sam.playerId, photoConsent: true, partner: { lookingForPartner: true } })
+
+  console.log(`Seeded. Sign in at /login with the number and the password ${DEV_PASSWORD} (or the code 000000):
+  (415) 555-0101  Alex Rivera  coach (payouts connected, safety verified)
+  (415) 555-0102  Sam Okafor   paid hitting partner
+  (415) 555-0103  Maya Chen    player, booked into the clinic, messaging Alex
+  (415) 555-0104  Sarah Patel  player, parent of Ava and Ravi
+  (415) 555-0105  Dave Kim     parent of Mia, Noah and Leo (junior clinic, camp, Fremont Open semifinal)
+  (415) 555-0106  Lee Park     plays but hasn't added a rating or level yet (the level step)
+  (415) 555-0107  Ken Ito      parent of Kai and Ren (Fremont Open)
+  (415) 555-0108  Nico Newbie  signed up but hasn't finished setup (the setup page)`)
+}
+
+main().catch((error) => { console.error(error); process.exitCode = 1 }).finally(closeDb)

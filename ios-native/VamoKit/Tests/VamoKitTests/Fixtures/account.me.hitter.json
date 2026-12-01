@@ -1,0 +1,51 @@
+{
+  "data": {
+    "userId": "usr_449f0f8bd18c4d94951601bf6fba0515",
+    "email": "sam@demo.vamoverse.app",
+    "phone": "+14155550102",
+    "displayName": "Sam Okafor",
+    "isAdmin": false,
+    "adultConfirmed": true,
+    "onboarded": true,
+    "playerId": "ply_e82e0c487eb94f068a371e077cb87c54",
+    "providerId": "pro_118c114c42eb4854801d325a32e5dd0c",
+    "phoneVerified": true,
+    "next": "done",
+    "needsRatingOrTier": false,
+    "canSkipLevel": false,
+    "phoneText": "(415) 555-0102",
+    "tabs": [
+      {
+        "key": "calendar",
+        "label": "Calendar",
+        "path": "/calendar",
+        "badge": null
+      },
+      {
+        "key": "find",
+        "label": "Find",
+        "path": "/find",
+        "badge": null
+      },
+      {
+        "key": "chat",
+        "label": "Chat",
+        "path": "/messages",
+        "badge": 1
+      },
+      {
+        "key": "me",
+        "label": "Me",
+        "path": "/me",
+        "badge": null
+      }
+    ],
+    "add": [
+      {
+        "key": "lesson",
+        "label": "Lesson",
+        "path": "/offerings/new?kind=hitting"
+      }
+    ]
+  }
+}

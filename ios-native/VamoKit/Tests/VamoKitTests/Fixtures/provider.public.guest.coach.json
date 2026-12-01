@@ -1,0 +1,50 @@
+{
+  "data": {
+    "id": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
+    "slug": "alex-rivera",
+    "displayName": "Alex Rivera",
+    "avatarUrl": null,
+    "offersCoaching": true,
+    "offersHitting": false,
+    "headline": "USPTA pro · adult doubles and junior development",
+    "bio": null,
+    "homeArea": "Fremont & San Jose",
+    "timezone": "America/Los_Angeles",
+    "ratePrivateCents": 9000,
+    "rateHittingCents": null,
+    "cancelWindowHours": 24,
+    "lateCancelFeePct": 50,
+    "noShowFeePct": 100,
+    "safetyVerified": true,
+    "acceptsPayments": true,
+    "tier": null,
+    "ratings": [
+      {
+        "system": "utr_singles",
+        "value": 9.4,
+        "source": "self_reported"
+      },
+      {
+        "system": "ntrp",
+        "value": 5,
+        "source": "self_reported"
+      }
+    ],
+    "certifications": [
+      {
+        "name": "USTA High Performance",
+        "level": null,
+        "yearEarned": 2020,
+        "expiresOn": null,
+        "proofUrl": null
+      },
+      {
+        "name": "USPTA",
+        "level": "Elite Professional",
+        "yearEarned": 2016,
+        "expiresOn": "2027-12-31",
+        "proofUrl": "https://example.com/uspta"
+      }
+    ]
+  }
+}

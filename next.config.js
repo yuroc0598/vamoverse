@@ -1,8 +1,17 @@
-/** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false,
+  experimental: {
+    turbopackFileSystemCacheForDev: false,
+  },
+  distDir: process.env.NEXT_DIST_DIR || '.next',
+  allowedDevOrigins: [
+    '127.0.0.1',
+    '*.local',
+    '10.*.*.*',
+    '192.168.*.*',
+    ...Array.from({ length: 16 }, (_, i) => `172.${16 + i}.*.*`),
+  ],
   typescript: {
-    // Fail build on TS errors for prod safety - do not set ignoreBuildErrors true in production
     ignoreBuildErrors: false,
   },
   images: {
@@ -23,7 +32,7 @@ const nextConfig = {
             key: 'Content-Security-Policy',
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-inline'",
+              `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: blob: https:",
               "font-src 'self' data:",

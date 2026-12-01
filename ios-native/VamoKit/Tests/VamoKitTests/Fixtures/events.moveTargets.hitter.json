@@ -1,0 +1,46 @@
+{
+  "data": {
+    "targets": [
+      {
+        "optionId": "eop_3784fd1d838d4571a807b76608ef68f2",
+        "label": "Whole week",
+        "dayIds": [
+          "evd_f82a646a212c40e585ffdf2b278f4eca",
+          "evd_9bd720e637c54f5c9a9d47be56571d0d",
+          "evd_3f0ceaae9eac483c852fa07752bfd558",
+          "evd_8b45b82dc831429991c80fd58569e030",
+          "evd_8dfd1034ebce4bebae480205c1940d4d"
+        ],
+        "priceCents": 37500,
+        "seatsLeft": 10,
+        "seatsText": "10 spots left",
+        "allowed": false,
+        "reason": "same_option",
+        "message": "Already in this one.",
+        "refundChoice": false,
+        "refundOptions": null,
+        "confirm": "Leo’s Whole week spot is cancelled. No money goes back. Then Dave Kim pays $375 for Whole week.",
+        "full": false
+      },
+      {
+        "optionId": "eop_d0271af3d804475dbf0db2eb03721c0c",
+        "label": "Mon–Wed",
+        "dayIds": [
+          "evd_f82a646a212c40e585ffdf2b278f4eca",
+          "evd_9bd720e637c54f5c9a9d47be56571d0d",
+          "evd_3f0ceaae9eac483c852fa07752bfd558"
+        ],
+        "priceCents": 27000,
+        "seatsLeft": 0,
+        "seatsText": "Full · 1 waiting",
+        "allowed": false,
+        "reason": "organizer_only",
+        "message": "Switching cancels the current spot and its refund, so only Alex Rivera can do it.",
+        "refundChoice": false,
+        "refundOptions": null,
+        "confirm": "Leo’s Whole week spot is cancelled. No money goes back. Then Dave Kim pays $270 for Mon–Wed.",
+        "full": false
+      }
+    ]
+  }
+}

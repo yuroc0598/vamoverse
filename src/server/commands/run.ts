@@ -1,0 +1,66 @@
+import { z } from 'zod'
+import { db } from '../db'
+import { ERROR_REASONS } from '@/lib/format'
+import { fail } from '../errors'
+import type { Actor } from '../modules/users/accounts'
+import type { CommandDef } from './define'
+import { commands, type CommandInput, type CommandName, type CommandOutput } from './registry'
+
+export interface RunContext {
+  actor: Actor | null
+  token?: string | null
+  client?: 'app' | 'web'
+  userAgent?: string | null
+  ip: string | null
+  requestId: string
+}
+
+export function getCommand(name: string): CommandDef | null {
+  return Object.prototype.hasOwnProperty.call(commands, name) ? (commands as Record<string, CommandDef>)[name] : null
+}
+
+const PHONE_NOT_VERIFIED = 'Verify your mobile number to continue.'
+const LEVEL_REQUIRED = 'Add your rating or level to continue.'
+
+function gate(def: CommandDef, actor: Actor): void {
+  if (!actor.phoneVerified && def.verifiedPhone !== 'exempt') throw fail.forbidden(PHONE_NOT_VERIFIED, { reason: 'phone_not_verified' })
+  if (actor.next !== 'done' && def.verifiedPhone !== 'exempt' && def.levelGate !== 'exempt') throw fail.forbidden(ERROR_REASONS.setup_required, { reason: 'setup_required' })
+  if (actor.needsRatingOrTier && def.verifiedPhone !== 'exempt' && def.levelGate !== 'exempt') throw fail.forbidden(LEVEL_REQUIRED, { reason: 'level_required' })
+}
+
+function authorize(def: CommandDef, actor: Actor | null): void {
+  const { access } = def
+  if (access === 'public') {
+    if (def.verifiedPhone === 'required' && actor) gate(def, actor)
+    return
+  }
+  if (!actor) throw fail.unauthorized()
+  gate(def, actor)
+  if (access === 'provider' && !actor.providerId) throw fail.forbidden('Set up your coaching or hitting profile first.')
+  if (access === 'admin' && !actor.isAdmin) throw fail.forbidden()
+}
+
+function describeIssue(error: z.ZodError): string {
+  const issue = error.issues[0]
+  const field = issue.path.join('.')
+  return field ? `${field}: ${issue.message}` : issue.message
+}
+
+export async function runCommand(name: string, input: unknown, context: RunContext): Promise<unknown> {
+  const def = getCommand(name)
+  if (!def) throw fail.notFound('Action')
+  authorize(def, context.actor)
+  const parsed = def.input.safeParse(input ?? {})
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]
+    const params = issue.code === 'custom' ? (issue.params as { reason?: string } | undefined) : undefined
+    if (params?.reason) throw fail.badRequest(issue.message, { ...params, reason: params.reason, field: issue.path.join('.') })
+    throw fail.badRequest(describeIssue(parsed.error), { ...z.flattenError(parsed.error), field: issue.path.join('.') })
+  }
+  return def.run({ ...context, db } as never, parsed.data)
+}
+
+export function runAs(actor: Actor | null, meta: { ip?: string | null; requestId?: string; token?: string | null } = {}) {
+  return <N extends CommandName>(name: N, input: CommandInput<N>): Promise<CommandOutput<N>> =>
+    runCommand(name, input, { actor, ip: meta.ip ?? null, requestId: meta.requestId ?? 'server', token: meta.token ?? null }) as Promise<CommandOutput<N>>
+}

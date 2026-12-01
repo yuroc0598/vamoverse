@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "forbidden",
+    "message": "Add your rating or level to continue.",
+    "details": {
+      "reason": "level_required"
+    }
+  }
+}

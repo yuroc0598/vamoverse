@@ -1,0 +1,151 @@
+import { answerClaimCheck } from './claim-checks'
+import { familyToPay } from './to-pay'
+import { z } from 'zod'
+import { command } from '../../commands/define'
+import { requireProvider } from '../providers/profile'
+import { billingPortal, listMyPayments, moneySummary, refreshPayoutStatus, startPayoutOnboarding, startProSubscription } from './account'
+import { tx } from '../../db'
+import { remindNow } from '../bookings/owed'
+import { remindRegistration } from '../events/signups'
+import { MONTH_PATTERN, moneyMonth, moneyMonthCsv } from './month'
+import { defaultPaymentMethod } from './core'
+import { effectivePlan, PLANS } from './plans'
+import { MAX_QR_BASE64, removeQr, updatePayHow, uploadQr } from './payhow'
+
+const qrKind = z.enum(['venmo', 'zelle'])
+
+export const paymentCommands = {
+  'payHow.update': command({
+    summary: 'Set how players pay you outside the app: your Venmo username, and the email or mobile your Zelle uses (null clears).',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ venmoHandle: z.string().max(40).nullish(), zelleContact: z.string().max(254).nullish() }),
+    run: ({ actor, db }, input) => updatePayHow(db, actor.providerId, input),
+  }),
+
+  'payHow.uploadQr': command({
+    summary: 'Upload your Venmo or Zelle QR code (a screenshot or photo, base64). We read the code and keep only what it says; the apps draw a clean QR from it.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({
+      kind: qrKind,
+      contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+      data: z.string().min(1).max(MAX_QR_BASE64 * 2),
+    }),
+    run: ({ actor, db }, { kind, data }) => uploadQr(db, actor.providerId, { kind, data }),
+  }),
+
+  'payHow.removeQr': command({
+    summary: 'Remove your Venmo or Zelle QR code.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ kind: qrKind }),
+    run: ({ actor, db }, { kind }) => removeQr(db, actor.providerId, kind),
+  }),
+
+  'payouts.connect': command({
+    summary: 'Get the link to set up (or finish setting up) payouts to your bank.',
+    access: 'provider',
+    mutates: true,
+    assistant: false,
+    input: z.object({}),
+    run: async ({ actor, db }) => ({ url: await startPayoutOnboarding(db, actor.providerId) }),
+  }),
+
+  'payouts.refresh': command({
+    summary: 'Re-check whether your payout account can take payments.',
+    access: 'provider',
+    mutates: true,
+    assistant: false,
+    input: z.object({}),
+    run: ({ actor, db }) => refreshPayoutStatus(db, actor.providerId),
+  }),
+
+  'plan.get': command({
+    summary: 'Your current plan (Free with a per-payment fee, or Pro monthly with no fee) and the options.',
+    access: 'provider',
+    mutates: false,
+    input: z.object({}),
+    run: async ({ actor, db }) => {
+      const provider = await requireProvider(db, actor.providerId)
+      return { current: effectivePlan(provider), status: provider.planStatus, plans: PLANS }
+    },
+  }),
+
+  'plan.subscribe': command({
+    summary: 'Get the checkout link to switch to Pro.',
+    access: 'provider',
+    mutates: true,
+    assistant: false,
+    input: z.object({}),
+    run: async ({ actor, db }) => ({ url: await startProSubscription(db, actor.providerId) }),
+  }),
+
+  'plan.manage': command({
+    summary: 'Get the link to manage or cancel your Pro subscription.',
+    access: 'provider',
+    mutates: true,
+    assistant: false,
+    input: z.object({}),
+    run: async ({ actor, db }) => ({ url: await billingPortal(db, actor.providerId) }),
+  }),
+
+  'money.summary': command({
+    summary: 'Your money: collected, refunded, fees in the last N days (default 30), and who still owes you.',
+    access: 'provider',
+    mutates: false,
+    input: z.object({ days: z.number().int().min(1).max(366).default(30) }),
+    run: ({ actor, db }, { days }) => moneySummary(db, actor.providerId, days),
+  }),
+
+  'money.month': command({
+    summary: 'Your earnings for one calendar month (YYYY-MM, your time zone): collected, refunded, platform fees, net, disputes, paid outside the app, sessions taught, and every money row.',
+    access: 'provider',
+    mutates: false,
+    input: z.object({ month: z.string().regex(MONTH_PATTERN, 'Use a month like 2026-11.') }),
+    run: ({ actor, db }, { month }) => moneyMonth(db, actor.providerId, month),
+  }),
+
+  'money.monthCsv': command({
+    summary: 'A month of money rows as a CSV file (the same rows and totals as money.month).',
+    access: 'provider',
+    mutates: false,
+    assistant: false,
+    input: z.object({ month: z.string().regex(MONTH_PATTERN, 'Use a month like 2026-11.') }),
+    run: ({ actor, db }, { month }) => moneyMonthCsv(db, actor.providerId, month),
+  }),
+
+  'money.remind': command({
+    summary: 'Send a payment reminder now to whoever owes for a booking or a camp/match sign-up (at most once a day each).',
+    access: 'provider',
+    mutates: true,
+    input: z.union([z.object({ bookingId: z.string() }), z.object({ registrationId: z.string() })]),
+    run: ({ actor }, input) => tx((t) => 'bookingId' in input
+      ? remindNow(t, actor.providerId, input.bookingId, actor.userId)
+      : remindRegistration(t, actor.providerId, input.registrationId, actor.userId)),
+  }),
+
+  'money.claimAnswer': command({
+    summary: 'Answer whether a payment a family said they sent (Venmo/Zelle) actually arrived, for a cancelled lesson or sign-up. Yes records it and sets up any money to send back; No tells the family there is nothing to send back.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ checkId: z.string(), got: z.boolean() }),
+    run: ({ actor }, { checkId, got }) => tx((t) => answerClaimCheck(t, actor.providerId, checkId, got)),
+  }),
+
+  'payments.toPay': command({
+    summary: 'What you (and your juniors) have to pay: lessons once they start, camps and tournaments from sign-up. Each item says how to pay, with a total.',
+    access: 'user',
+    mutates: false,
+    input: z.object({}),
+    run: async ({ actor, db }) => familyToPay(db, actor.userId),
+  }),
+
+  'payments.mine': command({
+    summary: 'Your payments and receipts, and the card on file.',
+    access: 'user',
+    mutates: false,
+    input: z.object({}),
+    run: async ({ actor, db }) => ({ payments: await listMyPayments(db, actor), card: await defaultPaymentMethod(db, actor.userId) }),
+  }),
+}

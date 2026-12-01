@@ -1,0 +1,49 @@
+{
+  "data": {
+    "targets": [
+      {
+        "optionId": "eop_63231395f054404897dde95339473b96",
+        "label": "Both days",
+        "dayIds": [
+          "evd_dcd922066c8a41928c5c1c74b447e185",
+          "evd_6f0caab0bf984eaaa06607918518cb45"
+        ],
+        "priceCents": 10000,
+        "seatsLeft": 7,
+        "seatsText": "7 spots left",
+        "allowed": false,
+        "reason": "same_option",
+        "message": "Already in this one.",
+        "refundChoice": true,
+        "refundOptions": {
+          "full": "Full refund: $100 — you send it back in cash",
+          "policy": "Per policy (50%): $50 — you send it back in cash",
+          "none": "No refund"
+        },
+        "confirm": "Leo’s Both days spot is cancelled. Then Dave Kim pays $100 for Both days.",
+        "full": false
+      },
+      {
+        "optionId": "eop_33f2e113003d48b4bf07c2feff5c2cd4",
+        "label": "Day one",
+        "dayIds": [
+          "evd_dcd922066c8a41928c5c1c74b447e185"
+        ],
+        "priceCents": 6000,
+        "seatsLeft": 7,
+        "seatsText": "7 spots left",
+        "allowed": true,
+        "reason": null,
+        "message": null,
+        "refundChoice": true,
+        "refundOptions": {
+          "full": "Full refund: $100 — you send it back in cash",
+          "policy": "Per policy (50%): $50 — you send it back in cash",
+          "none": "No refund"
+        },
+        "confirm": "Leo’s Both days spot is cancelled. Then Dave Kim pays $60 for Day one.",
+        "full": false
+      }
+    ]
+  }
+}

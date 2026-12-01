@@ -1,0 +1,125 @@
+{
+  "data": {
+    "order": null,
+    "registration": {
+      "id": "reg_7f5f7fdfca5f436fb72561c85444c401",
+      "eventId": "evt_bf09b192e9624a8cba4c29e2ba3a3c4d",
+      "optionId": "eop_2e49766e885548139ccae3136752fb32",
+      "optionLabel": "Open doubles",
+      "playerId": "ply_e82e0c487eb94f068a371e077cb87c54",
+      "playerName": "Sam Okafor",
+      "status": "confirmed",
+      "payMethod": "cash",
+      "priceCents": 3000,
+      "processingFeeCents": 0,
+      "paymentStatus": "due",
+      "holdExpiresAt": null,
+      "offerExpiresAt": null,
+      "waitlistedAt": null,
+      "waiverVersion": null,
+      "photoConsent": true,
+      "createdAt": "2026-12-01T01:11:14.616Z"
+    },
+    "event": {
+      "id": "evt_bf09b192e9624a8cba4c29e2ba3a3c4d",
+      "kind": "match",
+      "status": "published",
+      "title": "Fremont Open",
+      "description": "Boys 14U singles and open doubles. Check in 20 minutes before your match.",
+      "audience": "all",
+      "timezone": "America/Los_Angeles",
+      "courtId": "crt_47bf9f04469c42b19bfb31a4506a4c02",
+      "locationName": "Fremont Tennis Center",
+      "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
+      "locationNote": null,
+      "methods": [
+        "cash"
+      ],
+      "capacity": 48,
+      "ageMin": null,
+      "ageMax": null,
+      "level": null,
+      "signupDeadline": null,
+      "refund": {
+        "fullRefundDaysBefore": 7,
+        "lateRefundPct": 0
+      },
+      "refundSummary": "Full refund until 7 days before the first day, then no refund; no refunds once it starts.",
+      "listed": true,
+      "cancelReason": null,
+      "startDate": "2027-01-02",
+      "endDate": "2027-01-03"
+    },
+    "hosts": [
+      {
+        "name": "Alex Rivera",
+        "slug": "alex-rivera"
+      }
+    ],
+    "days": [
+      {
+        "id": "evd_c506ebaf71194ba4b9e575962bba2a91",
+        "date": "2027-01-02",
+        "startsAt": "2027-01-02T16:00:00.000Z",
+        "endsAt": "2027-01-03T02:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 7
+      },
+      {
+        "id": "evd_98df81985fdc44ecaeeb0b0e6f1e5017",
+        "date": "2027-01-03",
+        "startsAt": "2027-01-03T16:00:00.000Z",
+        "endsAt": "2027-01-04T02:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 7
+      }
+    ],
+    "photoConsent": true,
+    "access": "owner",
+    "hold": null,
+    "pendingPayment": false,
+    "refundedCents": 0,
+    "balanceDueCents": 3000,
+    "canPayBalance": false,
+    "refundDirect": null,
+    "refundSent": null,
+    "paidCents": 0,
+    "payByCard": null,
+    "howToPay": {
+      "method": "cash",
+      "amountCents": 3000,
+      "amountText": "30.00",
+      "note": "Fremont Open Jan 2 – Sam",
+      "payeeName": "Alex Rivera",
+      "venmo": null,
+      "zelle": null,
+      "cash": true,
+      "sent": null,
+      "notReceivedAt": null,
+      "canMarkSent": false,
+      "payNow": true
+    },
+    "cancelTerms": {
+      "refundCents": 0,
+      "outsideBackCents": 0,
+      "summary": "Cancel for free.",
+      "claimBackCents": 0
+    },
+    "movedTo": null,
+    "headline": {
+      "title": "Signed up · pay Alex Rivera",
+      "tone": "warning"
+    },
+    "groupLine": "Fremont Open · Open doubles · Jan 2–3",
+    "claimState": null,
+    "calendarUrl": "/api/registrations/reg_7f5f7fdfca5f436fb72561c85444c401/calendar",
+    "notice": null,
+    "partnerLink": "http://localhost:3111/e/evt_bf09b192e9624a8cba4c29e2ba3a3c4d?option=eop_2e49766e885548139ccae3136752fb32&partner=wvNluKJj",
+    "partnerName": null,
+    "lookingForPartner": true
+  }
+}

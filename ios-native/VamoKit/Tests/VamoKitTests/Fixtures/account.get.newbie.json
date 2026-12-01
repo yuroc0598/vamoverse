@@ -1,0 +1,19 @@
+{
+  "data": {
+    "displayName": "Nico Newbie",
+    "email": "newbie@demo.vamoverse.app",
+    "phone": "+14155550108",
+    "phoneVerified": true,
+    "phoneVerifiedAt": "2026-12-01T01:11:12.171Z",
+    "notifyEmail": true,
+    "notifySms": true,
+    "notifyPush": true,
+    "timezone": null,
+    "phoneText": "(415) 555-0108",
+    "emailNotifications": {
+      "available": true,
+      "on": true,
+      "hint": null
+    }
+  }
+}

@@ -1,0 +1,276 @@
+import Foundation
+
+public typealias PayMethod = String
+
+public struct PayHow: Decodable, Sendable, Equatable {
+    public let venmoHandle: String?
+    public let venmoQr: String?
+    public let zelleQr: String?
+    public let zelleContact: String?
+    public let methodChoices: [MethodChoice]
+}
+
+public struct MethodChoice: Codable, Sendable, Equatable, Hashable, Identifiable {
+    public let value: PayMethod
+    public let allowed: Bool
+    public let reason: String?
+    public let message: String?
+    public var id: String { value }
+}
+
+public struct PayOption: Codable, Sendable, Equatable, Hashable, Identifiable {
+    public let method: PayMethod
+    public let priceCents: Int
+    public let processingFeeCents: Int
+    public let totalCents: Int
+    public let cardTiming: String?
+    public let timingText: String?
+    public var id: String { method }
+}
+
+public struct ClaimState: Decodable, Sendable, Equatable {
+    public let text: String
+    public let messageLabel: String?
+    public let providerId: String
+}
+
+public struct ChangeMethodChoice: Decodable, Sendable, Equatable {
+    public let title: String
+    public let options: [PayOption]
+}
+
+public struct ChangeMethodInput: Encodable, Sendable {
+    public let bookingId: String
+    public let token: String?
+    public let method: PayMethod
+    public init(bookingId: String, token: String?, method: PayMethod) { self.bookingId = bookingId; self.token = token; self.method = method }
+}
+
+public struct MethodChanged: Decodable, Sendable, Equatable {
+    public let message: String?
+}
+
+extension Command where Input == ChangeMethodInput, Output == MethodChanged {
+    public static var bookingsChangeMethod: Self { .init("bookings.changeMethod") }
+}
+
+public struct ToPay: Decodable, Sendable, Equatable {
+    public struct Item: Decodable, Sendable, Equatable, Identifiable {
+        public let bookingId: String?
+        public let registrationId: String?
+        public let playerName: String
+        public let title: String
+        public let whenText: String
+        public let amountCents: Int
+        public let amountText: String
+        public let howText: String?
+        public let link: String
+        public var id: String { bookingId ?? registrationId ?? link }
+    }
+    public let title: String
+    public let totalCents: Int
+    public let count: Int
+    public let items: [Item]
+}
+
+extension Command where Input == NoInput, Output == ToPay {
+    public static var paymentsToPay: Self { .init("payments.toPay") }
+}
+
+public struct PaidFix: Decodable, Sendable, Equatable {
+    public struct Target: Decodable, Sendable, Equatable {
+        public let bookingId: String?
+        public let registrationId: String?
+    }
+    public let target: Target
+    public let methods: [PayMethod]
+    public let current: PayMethod?
+    public let changeLabel: String
+    public let notPaidLabel: String
+    public let notPaidConfirm: String
+}
+
+public struct ChangePaidInput: Encodable, Sendable {
+    public let bookingId: String?
+    public let registrationId: String?
+    public let method: PayMethod
+    public init(bookingId: String? = nil, registrationId: String? = nil, method: PayMethod) { self.bookingId = bookingId; self.registrationId = registrationId; self.method = method }
+}
+
+public struct NotPaidInput: Encodable, Sendable {
+    public let bookingId: String?
+    public let registrationId: String?
+    public init(bookingId: String? = nil, registrationId: String? = nil) { self.bookingId = bookingId; self.registrationId = registrationId }
+}
+
+public struct ClaimAnswerInput: Encodable, Sendable {
+    public let checkId: String
+    public let got: Bool
+    public init(checkId: String, got: Bool) { self.checkId = checkId; self.got = got }
+}
+
+public struct ClaimAnswered: Decodable, Sendable, Equatable {
+    public let message: String
+}
+
+extension Command where Input == ClaimAnswerInput, Output == ClaimAnswered {
+    public static var moneyClaimAnswer: Self { .init("money.claimAnswer") }
+}
+
+public struct PaidFixResult: Decodable, Sendable, Equatable {
+    public let message: String?
+}
+
+extension Command where Input == ChangePaidInput, Output == PaidFixResult {
+    public static var bookingsChangePaid: Self { .init("bookings.changePaid") }
+    public static var eventsChangePaid: Self { .init("events.changePaid") }
+}
+
+extension Command where Input == NotPaidInput, Output == PaidFixResult {
+    public static var bookingsMarkNotPaid: Self { .init("bookings.markNotPaid") }
+    public static var eventsMarkNotPaid: Self { .init("events.markNotPaid") }
+}
+
+public struct PayByCard: Decodable, Sendable, Equatable {
+    public let amountCents: Int
+    public let processingFeeCents: Int
+    public let totalCents: Int
+}
+
+public struct HowToPay: Decodable, Sendable, Equatable {
+    public struct Venmo: Decodable, Sendable, Equatable {
+        public let handle: String
+        public let appUrl: URL
+        public let webUrl: URL
+        public let qr: String?
+    }
+    public struct Zelle: Decodable, Sendable, Equatable {
+        public let qr: String
+        public let contact: String?
+    }
+    public struct Sent: Decodable, Sendable, Equatable {
+        public let method: PayMethod
+        public let at: Date
+        public let amountCents: Int
+        public let backCents: Int
+    }
+
+    public let method: PayMethod?
+    public let payNow: Bool
+    public let amountCents: Int
+    public let amountText: String
+    public let note: String
+    public let payeeName: String
+    public let venmo: Venmo?
+    public let zelle: Zelle?
+    public let cash: Bool
+    public let sent: Sent?
+    public let notReceivedAt: Date?
+    public let canMarkSent: Bool
+
+    public var showNotReceived: Bool { sent == nil && notReceivedAt != nil }
+}
+
+public struct OwedActions: Decodable, Sendable, Equatable {
+    public let notReceived: Bool
+    public let markPaid: Bool
+}
+
+public struct SentClaim: Decodable, Sendable, Equatable, Hashable {
+    public let method: PayMethod
+    public let at: Date
+    public let amountCents: Int
+    public let backCents: Int
+}
+
+public struct RefundOptions: Decodable, Sendable, Equatable, Hashable {
+    public let full: String
+    public let policy: String?
+    public let none: String
+}
+
+public struct RefundDirect: Decodable, Sendable, Equatable, Hashable {
+    public let amountCents: Int
+    public let method: PayMethod
+    public let payeeName: String
+    public let confirm: String?
+}
+
+public struct RefundSent: Decodable, Sendable, Equatable, Hashable {
+    public let amountCents: Int
+    public let method: PayMethod
+    public let payeeName: String
+    public let at: Date
+    public let text: String
+}
+
+public struct RefundSentResult: Decodable, Sendable, Equatable {
+    public let sent: Bool
+}
+
+public struct PayHowUpdateInput: Encodable, Sendable {
+    public let venmoHandle: String?
+    public let zelleContact: String?
+    public init(venmoHandle: String?, zelleContact: String?) { self.venmoHandle = venmoHandle; self.zelleContact = zelleContact }
+
+    private enum CodingKeys: String, CodingKey { case venmoHandle, zelleContact }
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(venmoHandle, forKey: .venmoHandle)
+        try c.encode(zelleContact, forKey: .zelleContact)
+    }
+}
+
+public struct UploadQrInput: Encodable, Sendable {
+    public let kind: String
+    public let contentType: String
+    public let data: String
+    public init(kind: String, contentType: String, data: String) { self.kind = kind; self.contentType = contentType; self.data = data }
+}
+
+public struct QrKindInput: Encodable, Sendable {
+    public let kind: String
+    public init(kind: String) { self.kind = kind }
+}
+
+public struct MarkSentInput: Encodable, Sendable {
+    public let bookingId: String
+    public let token: String?
+    public let method: PayMethod
+    public init(bookingId: String, token: String?, method: PayMethod) { self.bookingId = bookingId; self.token = token; self.method = method }
+}
+
+public struct EventMarkSentInput: Encodable, Sendable {
+    public let registrationId: String
+    public let token: String?
+    public let method: PayMethod
+    public init(registrationId: String, token: String?, method: PayMethod) { self.registrationId = registrationId; self.token = token; self.method = method }
+}
+
+extension Command where Input == PayHowUpdateInput, Output == PayHow {
+    public static var payHowUpdate: Self { .init("payHow.update") }
+}
+extension Command where Input == UploadQrInput, Output == PayHow {
+    public static var payHowUploadQr: Self { .init("payHow.uploadQr") }
+}
+extension Command where Input == QrKindInput, Output == PayHow {
+    public static var payHowRemoveQr: Self { .init("payHow.removeQr") }
+}
+extension Command where Input == MarkSentInput, Output == BookingDetail {
+    public static var bookingsMarkSent: Self { .init("bookings.markSent") }
+}
+extension Command where Input == EventMarkSentInput, Output == RegistrationDetail {
+    public static var eventsMarkSent: Self { .init("events.markSent") }
+}
+extension Command where Input == BookingInput, Output == RefundSentResult {
+    public static var bookingsRefundSent: Self { .init("bookings.refundSent") }
+}
+extension Command where Input == RegistrationIdInput, Output == RefundSentResult {
+    public static var eventsRefundSent: Self { .init("events.refundSent") }
+}
+extension Command where Input == BookingInput, Output == Booking {
+    public static var bookingsNotReceived: Self { .init("bookings.notReceived") }
+}
+extension Command where Input == RegistrationIdInput, Output == RegistrationView {
+    public static var eventsNotReceived: Self { .init("events.notReceived") }
+}

@@ -1,0 +1,19 @@
+{
+  "data": {
+    "displayName": "Dave Kim",
+    "email": "dave@demo.vamoverse.app",
+    "phone": "+14155550105",
+    "phoneVerified": true,
+    "phoneVerifiedAt": "2026-12-01T01:11:11.940Z",
+    "notifyEmail": true,
+    "notifySms": true,
+    "notifyPush": true,
+    "timezone": null,
+    "phoneText": "(415) 555-0105",
+    "emailNotifications": {
+      "available": true,
+      "on": true,
+      "hint": null
+    }
+  }
+}

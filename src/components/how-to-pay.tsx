@@ -1,0 +1,141 @@
+'use client'
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import { useCommand } from '@/lib/client/api'
+import { FEE_COPY, INVITE_COPY, PAY_COPY, PAY_METHOD_LABELS, formatMoney } from '@/lib/format'
+import type { DirectMethod, SentMethod } from '@/lib/pay-methods'
+import type { HowToPay } from '@/server/modules/payments/direct'
+
+type Target = ({ bookingId: string; registrationId?: never } | { registrationId: string; bookingId?: never }) & { orderId?: string | null }
+
+function CopyRow({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-lg bg-gray-50 px-3 py-2 text-sm">
+      <div className="min-w-0">
+        <div className="text-xs text-muted-foreground">{label}</div>
+        <div className="truncate font-medium">{value}</div>
+      </div>
+      <Button size="sm" variant="ghost" onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(value)
+          setCopied(true)
+          setTimeout(() => setCopied(false), 2000)
+        } catch { toast.error(value) }
+      }}>{copied ? PAY_COPY.copied : PAY_COPY.copy}</Button>
+    </div>
+  )
+}
+
+function QrImage({ svg, label, file }: { svg: string; label: string; file: string }) {
+  return (
+    <div className="space-y-2">
+      <div role="img" aria-label={label} className="mx-auto w-56 rounded-xl border bg-white p-2 [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
+      <a className="block text-center text-sm text-court-500 underline" download={`${file}.svg`} href={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}>{PAY_COPY.saveQr}</a>
+    </div>
+  )
+}
+
+function QrToggle({ svg, label, file }: { svg: string | null; label: string; file: string }) {
+  const [open, setOpen] = useState(false)
+  if (!svg) return null
+  return (
+    <div className="space-y-2">
+      <Button size="sm" variant="outline" onClick={() => setOpen(!open)}>{open ? PAY_COPY.hideQr : PAY_COPY.showQr}</Button>
+      {open && <QrImage svg={svg} label={label} file={file} />}
+    </div>
+  )
+}
+
+const qrLabel = (coach: string, method: string) => PAY_COPY.qrLabel.replace('{coach}', coach).replace('{method}', method)
+
+function openVenmo(appUrl: string, webUrl: string) {
+  const started = Date.now()
+  const fallback = setTimeout(() => {
+    if (document.visibilityState === 'visible' && Date.now() - started < 2500) window.location.assign(webUrl)
+  }, 1200)
+  document.addEventListener('visibilitychange', () => clearTimeout(fallback), { once: true })
+  window.location.assign(appUrl)
+}
+
+export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null }: {
+  howToPay: HowToPay; target: Target; token: string | null; qr: { venmo: string | null; zelle: string | null }; otherWays?: React.ReactNode
+}) {
+  const router = useRouter()
+  const markBooking = useCommand('bookings.markSent')
+  const markEvent = useCommand('events.markSent')
+  const markOrder = useCommand('orders.markSent')
+  const pending = markBooking.pending || markEvent.pending || markOrder.pending
+  const markSent = async (method: SentMethod) => {
+    const done = target.orderId ? await markOrder.run({ orderId: target.orderId, method }) : target.bookingId
+      ? await markBooking.run({ bookingId: target.bookingId, token, method })
+      : await markEvent.run({ registrationId: target.registrationId!, token, method })
+    if (done) router.refresh()
+  }
+  const available: DirectMethod[] = [...(h.venmo ? ['venmo' as const] : []), ...(h.zelle ? ['zelle' as const] : []), ...(h.cash ? ['cash' as const] : [])]
+  const order = h.method ? [h.method, ...available.filter((m) => m !== h.method)] : available
+  const sendable = available.filter((m): m is SentMethod => m !== 'cash')
+  const [others, setOthers] = useState(false)
+  const shown = h.method && !others ? order.slice(0, 1) : order
+  const sentShown = h.method && !others ? sendable.filter((m) => m === h.method) : sendable
+
+  return (
+    <section className="space-y-4 rounded-2xl border bg-white p-6">
+      <div>
+        {h.payNow && <h2 className="text-lg font-semibold">{PAY_COPY.howToPay}</h2>}
+        {h.payNow && <p className="text-sm text-muted-foreground">{PAY_COPY.payTo.replace('{coach}', h.payeeName)} {formatMoney(h.amountCents)} · {FEE_COPY.noFee}</p>}
+      </div>
+      {h.sent && (
+        <p className="rounded-xl bg-green-50 p-3 text-sm text-green-900">
+          {PAY_COPY.sentNote.replace('{coach}', h.payeeName).replace('{amount}', formatMoney(h.sent.amountCents)).replace('{method}', PAY_METHOD_LABELS[h.sent.method])}
+          {' '}{PAY_COPY.sentWaiting.replace('{coach}', h.payeeName)}
+        </p>
+      )}
+      {!h.sent && h.notReceivedAt && (
+        <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{PAY_COPY.notReceived.replace('{coach}', h.payeeName)}</p>
+      )}
+      {h.payNow && shown.map((m) => {
+        if (m === 'venmo' && h.venmo) {
+          const venmo = h.venmo
+          return (
+            <div key="venmo" className="space-y-2 rounded-xl border p-4">
+              <Button className="w-full" onClick={() => openVenmo(venmo.appUrl, venmo.webUrl)}>{PAY_COPY.payWithVenmo}</Button>
+              <CopyRow label={PAY_COPY.venmoHandle} value={`@${venmo.handle}`} />
+              <QrToggle svg={qr.venmo} label={qrLabel(h.payeeName, PAY_METHOD_LABELS.venmo)} file="venmo-qr" />
+            </div>
+          )
+        }
+        if (m === 'zelle' && h.zelle) {
+          const zelle = h.zelle
+          return (
+            <div key="zelle" className="space-y-2 rounded-xl border p-4">
+              <div className="font-medium">{PAY_COPY.payWithZelle}</div>
+              <p className="text-sm text-muted-foreground">{PAY_COPY.zelleHelp}</p>
+              {qr.zelle && <QrImage svg={qr.zelle} label={qrLabel(h.payeeName, PAY_METHOD_LABELS.zelle)} file="zelle-qr" />}
+              {zelle.contact && <CopyRow label={PAY_COPY.zelleContact} value={zelle.contact} />}
+              <CopyRow label={PAY_COPY.amount} value={h.amountText} />
+              <CopyRow label={PAY_COPY.note} value={h.note} />
+            </div>
+          )
+        }
+        if (m === 'cash') return <p key="cash" className="rounded-xl border p-4 text-sm">{PAY_COPY.cashLine.replace('{coach}', h.payeeName)}</p>
+        return null
+      })}
+      {h.canMarkSent && sentShown.length > 0 && (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {sentShown.map((m) => (
+            <Button key={m} variant="outline" disabled={pending} onClick={() => markSent(m)}>
+              {sendable.length > 1 ? PAY_COPY.sentWith.replace('{method}', PAY_METHOD_LABELS[m]) : PAY_COPY.sentButton}
+            </Button>
+          ))}
+        </div>
+      )}
+      {(!h.method || others) && otherWays}
+      {h.payNow && h.method && !others && (shown.length < order.length || otherWays || sentShown.length < sendable.length) && (
+        <button type="button" className="text-sm text-court-500 underline" onClick={() => setOthers(true)}>{INVITE_COPY.payAnotherWay}</button>
+      )}
+    </section>
+  )
+}

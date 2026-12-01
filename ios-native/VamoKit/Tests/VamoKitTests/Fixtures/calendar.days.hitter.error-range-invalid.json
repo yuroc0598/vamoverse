@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "Choose 1 to 42 days.",
+    "details": {
+      "reason": "range_invalid"
+    }
+  }
+}

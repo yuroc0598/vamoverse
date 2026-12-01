@@ -1,0 +1,26 @@
+{
+  "data": {
+    "id": "bkg_941c05386e5343dd992000b86dc2f1de",
+    "sessionId": "ses_4d79affc7d6144b7a82e05312bc3460b",
+    "offeringId": "off_15d72b0b8f6e4cee9b8e6de50e3a265c",
+    "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
+    "playerId": "ply_c96539393d154c808ecada089e97373c",
+    "playerName": "Leo Kim",
+    "bookedByUserId": "usr_e6b622cf6a3548e29972cc4f6985ebd7",
+    "status": "confirmed",
+    "payMethod": "venmo",
+    "cardTiming": null,
+    "priceCents": 3500,
+    "processingFeeCents": 0,
+    "paymentStatus": "paid_external",
+    "packagePurchaseId": null,
+    "holdExpiresAt": null,
+    "offerExpiresAt": null,
+    "waitlistedAt": null,
+    "createdAt": "2026-12-01T01:11:14.237Z",
+    "movedByCoach": false,
+    "orderId": null,
+    "feeShareCents": null,
+    "message": "Changed to Venmo."
+  }
+}

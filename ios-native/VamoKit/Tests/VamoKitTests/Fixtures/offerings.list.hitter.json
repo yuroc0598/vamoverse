@@ -1,0 +1,42 @@
+{
+  "data": [
+    {
+      "id": "off_77ba3e9522fe4974ba50479131798a99",
+      "providerId": "pro_118c114c42eb4854801d325a32e5dd0c",
+      "kind": "hitting",
+      "title": "Hitting session",
+      "description": null,
+      "discipline": null,
+      "audience": "adults",
+      "capacity": 1,
+      "priceCents": 6000,
+      "methods": [
+        "card"
+      ],
+      "cardTiming": "at_booking",
+      "acceptsCredits": false,
+      "levelSystem": null,
+      "levelMin": null,
+      "levelMax": null,
+      "levelTiers": null,
+      "visibility": "public",
+      "courtId": null,
+      "locationName": null,
+      "locationNote": null,
+      "timezone": "America/Los_Angeles",
+      "startDate": "2026-12-01",
+      "startTime": "07:00",
+      "durationMinutes": 60,
+      "slotsPerDay": 2,
+      "repeatWeekdays": [
+        0,
+        2,
+        6
+      ],
+      "repeatEveryWeeks": 1,
+      "endDate": null,
+      "status": "active",
+      "label": "Hitting session · Sun, Tue, Sat 7 AM"
+    }
+  ]
+}

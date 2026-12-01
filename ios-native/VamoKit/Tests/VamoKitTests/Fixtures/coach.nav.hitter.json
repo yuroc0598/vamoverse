@@ -1,0 +1,53 @@
+{
+  "data": {
+    "tabs": [
+      {
+        "key": "calendar",
+        "label": "Calendar",
+        "badge": null
+      },
+      {
+        "key": "hitting",
+        "label": "Hitting",
+        "badge": null
+      },
+      {
+        "key": "events",
+        "label": "Camps & tournaments",
+        "badge": null
+      },
+      {
+        "key": "money",
+        "label": "Money",
+        "badge": null
+      }
+    ],
+    "add": [
+      {
+        "key": "hitting",
+        "label": "Add hitting times"
+      }
+    ],
+    "menu": [
+      {
+        "key": "students",
+        "label": "Students"
+      },
+      {
+        "key": "settings",
+        "label": "Settings"
+      },
+      {
+        "key": "gettingPaid",
+        "label": "Getting paid"
+      },
+      {
+        "key": "calendarSync",
+        "label": "Calendar sync"
+      }
+    ],
+    "unreadNotifications": 6,
+    "today": "2026-11-30",
+    "moneyNotice": null
+  }
+}

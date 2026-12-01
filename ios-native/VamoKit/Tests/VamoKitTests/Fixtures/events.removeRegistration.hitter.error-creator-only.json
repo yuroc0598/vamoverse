@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "forbidden",
+    "message": "Only Alex Rivera can change this.",
+    "details": {
+      "reason": "creator_only"
+    }
+  }
+}

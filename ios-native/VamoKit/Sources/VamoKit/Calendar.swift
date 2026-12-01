@@ -1,0 +1,152 @@
+import Foundation
+
+public struct CoachTodo: Decodable, Sendable, Equatable {
+    public struct Row: Decodable, Sendable, Equatable, Identifiable {
+        public let kind: String
+        public let text: String
+        public let actionLabel: String?
+        public let href: String
+        public let bookingId: String?
+        public let registrationId: String?
+        public let sessionId: String?
+        public let eventId: String?
+        public var id: String { "\(kind)-\(bookingId ?? registrationId ?? sessionId ?? eventId ?? href)" }
+    }
+    public let title: String
+    public let rows: [Row]
+}
+
+extension Command where Input == NoInput, Output == CoachTodo? {
+    public static var coachTodo: Self { .init("coach.todo") }
+}
+
+public struct CoachNav: Decodable, Sendable, Equatable {
+    public struct Tab: Decodable, Sendable, Equatable, Hashable {
+        public let key: String
+        public let label: String
+        public let badge: Int?
+    }
+
+    public struct Item: Decodable, Sendable, Equatable, Hashable {
+        public let key: String
+        public let label: String
+    }
+
+    public let tabs: [Tab]
+    public let add: [Item]
+    public let menu: [Item]
+    public let unreadNotifications: Int
+    public let today: String
+    public let moneyNotice: String?
+}
+
+public struct CalendarItem: Decodable, Sendable, Equatable, Hashable, Identifiable {
+    public struct Link: Decodable, Sendable, Equatable, Hashable {
+        public let sessionId: String?
+        public let eventId: String?
+        public let dayId: String?
+        public let bookingId: String?
+        public let registrationId: String?
+    }
+
+    public let id: String
+    public let kind: String
+    public let kindLabel: String
+    public let title: String
+    public let startsAt: Date
+    public let endsAt: Date
+    public let timeText: String
+    public let place: String?
+    public let who: String?
+    public let dayText: String?
+    public let notPaid: String?
+    public let alerts: [String]
+    public let open: Bool
+    public let cancelled: Bool
+    public let statusLabel: String?
+    public let link: Link
+}
+
+public struct CalendarDay: Decodable, Sendable, Equatable, Hashable, Identifiable {
+    public let date: String
+    public let title: String
+    public let isToday: Bool
+    public let canAdd: Bool?
+    public let addStart: ProviderSettings.DefaultStart?
+    public let emptyText: String
+    public let items: [CalendarItem]
+    public var id: String { date }
+}
+
+public struct CalendarDays: Decodable, Sendable, Equatable {
+    public let timezone: String
+    public let today: String
+    public let title: String
+    public let days: [CalendarDay]
+}
+
+public struct CalendarWeek: Decodable, Sendable, Equatable, Hashable, Identifiable {
+    public let start: String
+    public let end: String
+    public let title: String
+    public let hours: String?
+    public let counts: String?
+    public let events: String?
+    public let notBooked: String?
+    public let emptyText: String?
+    public var id: String { start }
+}
+
+public struct CalendarWeeks: Decodable, Sendable, Equatable {
+    public let weeks: [CalendarWeek]
+}
+
+public struct OfferingSummary: Decodable, Sendable, Equatable, Hashable, Identifiable {
+    public let id: String
+    public let title: String
+    public let kind: String
+    public let kindLabel: String
+    public let summary: String
+    public let seriesText: String?
+    public let statusLabel: String?
+}
+
+public struct CalendarItemsDay: Decodable, Sendable, Equatable, Hashable, Identifiable {
+    public let date: String
+    public let title: String
+    public let items: [CalendarItem]
+    public var id: String { date }
+}
+
+public struct OfferingsTab: Decodable, Sendable, Equatable {
+    public let upcoming: [CalendarItemsDay]
+    public let offerings: [OfferingSummary]
+    public let upcomingEmpty: String
+    public let offeringsEmpty: String?
+    public let emptyText: String?
+    public let addLabel: String
+}
+
+public struct DateRangeInput: Encodable, Sendable {
+    public let from: String
+    public let to: String
+    public init(from: String, to: String) { self.from = from; self.to = to }
+}
+
+public struct CalendarWeeksInput: Encodable, Sendable {
+    public let from: String
+    public let count: Int
+    public let weekStart: Int
+    public init(from: String, count: Int, weekStart: Int) { self.from = from; self.count = count; self.weekStart = weekStart }
+}
+
+public struct OfferingsTabInput: Encodable, Sendable {
+    public let kind: String
+    public let schedule: String
+    public init(kind: String, schedule: String) { self.kind = kind; self.schedule = schedule }
+}
+
+extension Command where Input == NoInput, Output == CoachNav { public static var coachNav: Self { .init("coach.nav") } }
+extension Command where Input == DateRangeInput, Output == CalendarDays { public static var calendarDays: Self { .init("calendar.days") } }
+extension Command where Input == CalendarWeeksInput, Output == CalendarWeeks { public static var calendarWeeks: Self { .init("calendar.weeks") } }
+extension Command where Input == OfferingsTabInput, Output == OfferingsTab { public static var offeringsTab: Self { .init("offerings.tab") } }

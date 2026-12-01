@@ -1,0 +1,49 @@
+{
+  "data": {
+    "events": [
+      {
+        "id": "evt_bf09b192e9624a8cba4c29e2ba3a3c4d",
+        "kind": "match",
+        "status": "published",
+        "title": "Fremont Open",
+        "hosts": [
+          {
+            "name": "Alex Rivera",
+            "slug": "alex-rivera"
+          }
+        ],
+        "timezone": "America/Los_Angeles",
+        "startDate": "2027-01-02",
+        "endDate": "2027-01-03",
+        "firstStartsAt": "2027-01-02T16:00:00.000Z",
+        "dayCount": 2,
+        "locationName": "Fremont Tennis Center",
+        "audience": "all",
+        "ageMin": null,
+        "ageMax": null,
+        "levels": [
+          {
+            "system": "ntrp",
+            "min": 3,
+            "max": 5,
+            "tiers": null,
+            "requireLinkedRating": false
+          }
+        ],
+        "methods": [
+          "cash"
+        ],
+        "priceFromCents": 3000,
+        "spotsLeft": null,
+        "full": false,
+        "waitlistOpen": true,
+        "signupDeadline": null,
+        "open": true,
+        "role": "creator",
+        "roleLabel": "You organize",
+        "spotsText": "25 spots left"
+      }
+    ],
+    "invites": []
+  }
+}

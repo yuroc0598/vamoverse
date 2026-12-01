@@ -1,0 +1,172 @@
+{
+  "data": {
+    "event": {
+      "id": "evt_bf09b192e9624a8cba4c29e2ba3a3c4d",
+      "kind": "match",
+      "status": "published",
+      "title": "Fremont Open",
+      "description": "Boys 14U singles and open doubles. Check in 20 minutes before your match.",
+      "audience": "all",
+      "timezone": "America/Los_Angeles",
+      "courtId": "crt_47bf9f04469c42b19bfb31a4506a4c02",
+      "locationName": "Fremont Tennis Center",
+      "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
+      "locationNote": null,
+      "methods": [
+        "cash"
+      ],
+      "capacity": 48,
+      "ageMin": null,
+      "ageMax": null,
+      "level": null,
+      "signupDeadline": null,
+      "refund": {
+        "fullRefundDaysBefore": 7,
+        "lateRefundPct": 0
+      },
+      "refundSummary": "Full refund until 7 days before the first day, then no refund; no refunds once it starts.",
+      "listed": true,
+      "cancelReason": null,
+      "startDate": "2027-01-02",
+      "endDate": "2027-01-03"
+    },
+    "hosts": [
+      {
+        "name": "Alex Rivera",
+        "slug": "alex-rivera"
+      }
+    ],
+    "days": [
+      {
+        "id": "evd_c506ebaf71194ba4b9e575962bba2a91",
+        "date": "2027-01-02",
+        "startsAt": "2027-01-02T16:00:00.000Z",
+        "endsAt": "2027-01-03T02:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 7
+      },
+      {
+        "id": "evd_98df81985fdc44ecaeeb0b0e6f1e5017",
+        "date": "2027-01-03",
+        "startsAt": "2027-01-03T16:00:00.000Z",
+        "endsAt": "2027-01-04T02:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 7
+      }
+    ],
+    "options": [
+      {
+        "id": "eop_9bcfe85c296a4c2db6a0a2976109e8b4",
+        "label": "Boys 14U singles",
+        "priceCents": 4500,
+        "earlyPriceCents": null,
+        "earlyUntil": null,
+        "currentPriceCents": 4500,
+        "priceText": "$45",
+        "capacity": 16,
+        "groupCapacity": 16,
+        "dayIds": [
+          "evd_c506ebaf71194ba4b9e575962bba2a91",
+          "evd_98df81985fdc44ecaeeb0b0e6f1e5017"
+        ],
+        "seatsLeft": 12,
+        "waitlistCount": 0,
+        "full": false,
+        "daysText": "Sat–Sun · Jan 2–3",
+        "seatsText": "12 spots left",
+        "summary": "Sat–Sun · Jan 2–3 · $45 · 12 spots left",
+        "line": "Boys 14U singles · Sat–Sun · Jan 2–3 · $45 · 12 spots left",
+        "publicLine": "Boys 14U singles · Sat–Sun · Jan 2–3 · $45 · 12 spots left",
+        "division": {
+          "format": "singles",
+          "gender": "boys",
+          "ageMin": null,
+          "ageMax": 14,
+          "level": null,
+          "entries": 4,
+          "unpaired": 0,
+          "drawStatus": "published",
+          "drawLinkLabel": "See the draw"
+        },
+        "payOptions": [
+          {
+            "method": "cash",
+            "priceCents": 4500,
+            "processingFeeCents": 0,
+            "totalCents": 4500,
+            "cardTiming": null
+          }
+        ]
+      },
+      {
+        "id": "eop_2e49766e885548139ccae3136752fb32",
+        "label": "Open doubles",
+        "priceCents": 3000,
+        "earlyPriceCents": null,
+        "earlyUntil": null,
+        "currentPriceCents": 3000,
+        "priceText": "$30",
+        "capacity": 16,
+        "groupCapacity": 16,
+        "dayIds": [
+          "evd_c506ebaf71194ba4b9e575962bba2a91",
+          "evd_98df81985fdc44ecaeeb0b0e6f1e5017"
+        ],
+        "seatsLeft": 13,
+        "waitlistCount": 0,
+        "full": false,
+        "daysText": "Sat–Sun · Jan 2–3",
+        "seatsText": "13 spots left",
+        "summary": "Sat–Sun · Jan 2–3 · $30 · 13 spots left",
+        "line": "Open doubles · Sat–Sun · Jan 2–3 · $30 · 13 spots left",
+        "publicLine": "Open doubles · Sat–Sun · Jan 2–3 · $30 · 13 spots left",
+        "division": {
+          "format": "doubles",
+          "gender": "open",
+          "ageMin": null,
+          "ageMax": null,
+          "level": {
+            "system": "ntrp",
+            "min": 3,
+            "max": 5,
+            "tiers": null,
+            "requireLinkedRating": false
+          },
+          "entries": 3,
+          "unpaired": 1,
+          "drawStatus": "none",
+          "drawLinkLabel": null
+        },
+        "payOptions": [
+          {
+            "method": "cash",
+            "priceCents": 3000,
+            "processingFeeCents": 0,
+            "totalCents": 3000,
+            "cardTiming": null
+          }
+        ]
+      }
+    ],
+    "waiver": null,
+    "open": true,
+    "closedReason": null,
+    "waitlistOpen": true,
+    "viewer": {
+      "signedIn": false,
+      "phoneVerified": false,
+      "isHost": false,
+      "eligible": false,
+      "reason": "sign_in_required",
+      "message": "Sign in to sign up. It takes a minute with your mobile number."
+    },
+    "family": [],
+    "myRegistrations": [],
+    "partnerInvite": null,
+    "signedOutNote": "You’ll make an account next."
+  }
+}

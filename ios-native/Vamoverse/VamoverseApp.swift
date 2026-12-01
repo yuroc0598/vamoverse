@@ -1,0 +1,101 @@
+import SwiftUI
+import VamoKit
+
+@main
+struct VamoverseApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var session = SessionStore()
+    @State private var toasts = Toasts()
+    @State private var navigator = Navigator()
+    @State private var push = PushCenter()
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(session)
+                .environment(toasts)
+                .environment(navigator)
+                .environment(push)
+                .toastOverlay(toasts)
+                .onAppear {
+                    appDelegate.session = session
+                    appDelegate.navigator = navigator
+                    if let link = AppConfig.openLinkOnLaunch { navigator.pending = AppLink.parse(link) }
+                }
+                .tint(.accentColor)
+        }
+    }
+}
+
+struct RootView: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
+    @Environment(PushCenter.self) private var push
+    @Environment(Toasts.self) private var toasts
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        Group {
+            switch session.phase {
+            case .loading:
+                ProgressView().controlSize(.large)
+            case .signedOut:
+                if let link = navigator.pending, link.isVisitorPage, !session.wantsPhoneStep {
+                    VisitorShell(link: link).id(link)
+                } else {
+                    SignInView()
+                }
+            case .unavailable(let error):
+                ContentUnavailableView {
+                    if error.code == "network" {
+                        Label("Can’t reach Vamoverse", systemImage: "wifi.exclamationmark")
+                    } else {
+                        Label("Something went wrong", systemImage: "exclamationmark.triangle")
+                    }
+                } description: {
+                    Text(error.message)
+                } actions: {
+                    Button("Try again") { Task { await session.start() } }.buttonStyle(.borderedProminent)
+                    if session.hasCredentials {
+                        Button(Labels.shared.authCopy("signInAgain", fallback: "Sign in again")) { session.signOut() }
+                            .accessibilityIdentifier("unavailable.signIn")
+                    }
+                }
+            case .signedIn(let account) where account.next == "setPassword" || session.choosingPassword:
+                SetPasswordScreen(account: account)
+            case .signedIn(let account) where !account.onboarded || account.next == "setup":
+                OnboardingScreen(account: account)
+            case .signedIn(let account) where account.mustSetLevel:
+                LevelGateScreen(account: account)
+            case .signedIn(let account):
+                MainTabs(account: account)
+            }
+        }
+        .task {
+            await session.start()
+            await push.refresh()
+            if let url = AppConfig.openURLOnLaunch { open(url) }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active, session.account != nil { Task { await session.reload() } }
+        }
+        .onOpenURL(perform: open)
+        .onChange(of: session.account?.userId) { _, id in
+            if id != nil, let link = navigator.resume?.link { navigator.pending = link }
+        }
+        .onChange(of: session.setupRequired) { _, _ in
+            let here = navigator.currentLink
+            Task {
+                await session.reload()
+                guard let account = session.account, account.next != "done" else { return }
+                if navigator.resume == nil, let here { navigator.resume = Resume(link: here) }
+                navigator.pending = navigator.resume?.link
+            }
+        }
+    }
+
+    private func open(_ url: URL) {
+        let link = AppLink.parse(url.absoluteString)
+        navigator.pending = link
+    }
+}

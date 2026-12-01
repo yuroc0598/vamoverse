@@ -1,0 +1,71 @@
+{
+  "data": [
+    {
+      "registrationId": "reg_7577ee79f62d45bfa1470a453550b546",
+      "playerId": "ply_c96539393d154c808ecada089e97373c",
+      "playerName": "Leo Kim",
+      "junior": true,
+      "age": null,
+      "ratings": [],
+      "tier": "green_ball",
+      "noPhotos": false,
+      "bookerName": "Dave Kim",
+      "optionId": "eop_63231395f054404897dde95339473b96",
+      "optionLabel": "Both days",
+      "status": "cancelled",
+      "statusLabel": "Cancelled",
+      "whoText": "Leo Kim · parent Dave Kim",
+      "paymentText": "$100 to send back in cash",
+      "freedText": null,
+      "paidFix": null,
+      "markPaidMethods": [
+        "cash"
+      ],
+      "markPaidMethod": "cash",
+      "closed": true,
+      "payMethod": "cash",
+      "refundOptions": null,
+      "paymentStatus": "paid_external",
+      "priceCents": 10000,
+      "owedCents": 0,
+      "markPaidConfirm": null,
+      "refundDirect": {
+        "amountCents": 10000,
+        "method": "cash",
+        "payeeName": "Alex Rivera",
+        "confirm": "Did you send Dave Kim $100 in cash?"
+      },
+      "refundSent": null,
+      "lastRemindedAt": null,
+      "remindedText": null,
+      "admitLabel": null,
+      "admitConfirm": null,
+      "canRemind": false,
+      "sentClaim": null,
+      "photoConsent": true,
+      "waiver": null,
+      "attendance": {},
+      "waitlistedAt": null,
+      "createdAt": "2026-12-01T01:13:07.271Z",
+      "actions": {
+        "markPaid": false,
+        "waive": false,
+        "remind": false,
+        "remove": false,
+        "move": false,
+        "withdraw": false,
+        "attendance": false,
+        "message": true,
+        "pair": false,
+        "unpair": false,
+        "notReceived": false,
+        "refundSent": true,
+        "admit": false
+      },
+      "partnerRegistrationId": null,
+      "partnerName": null,
+      "lookingForPartner": false,
+      "seed": null
+    }
+  ]
+}

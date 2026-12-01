@@ -1,0 +1,30 @@
+{
+  "data": {
+    "id": "pro_118c114c42eb4854801d325a32e5dd0c",
+    "slug": "sam-okafor",
+    "displayName": "Sam Okafor",
+    "avatarUrl": null,
+    "offersCoaching": false,
+    "offersHitting": true,
+    "headline": "Former D1 player · consistent, heavy ball",
+    "bio": null,
+    "homeArea": "Fremont",
+    "timezone": "America/Los_Angeles",
+    "ratePrivateCents": null,
+    "rateHittingCents": 6000,
+    "cancelWindowHours": 24,
+    "lateCancelFeePct": 50,
+    "noShowFeePct": 100,
+    "safetyVerified": false,
+    "acceptsPayments": true,
+    "tier": null,
+    "ratings": [
+      {
+        "system": "ntrp",
+        "value": 4.5,
+        "source": "self_reported"
+      }
+    ],
+    "certifications": []
+  }
+}

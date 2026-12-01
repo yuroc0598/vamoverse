@@ -1,0 +1,20 @@
+{
+  "data": {
+    "month": "2026-11",
+    "timezone": "America/Los_Angeles",
+    "collectedCents": 0,
+    "refundedCents": 0,
+    "platformFeesCents": 0,
+    "netCents": 0,
+    "processingFeesCents": 0,
+    "disputedCents": 0,
+    "paidOutsideCents": 0,
+    "paidOutsideCount": 0,
+    "feeLabel": "Vamoverse fee (2% of card payments)",
+    "monthText": "0 lessons taught",
+    "sessionsCount": 0,
+    "eventDaysCount": 0,
+    "firstMonth": "2026-11",
+    "rows": []
+  }
+}

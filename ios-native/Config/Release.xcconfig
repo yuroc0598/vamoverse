@@ -1,0 +1,12 @@
+#include "Shared.xcconfig"
+VAMO_BUNDLE_SUFFIX =
+VAMO_DISPLAY_NAME = Vamoverse
+VAMO_BASE_URL = https:/$()/vamoverse.app
+VAMO_INFOPLIST = Config/Info-Release.plist
+SWIFT_OPTIMIZATION_LEVEL = -O
+SWIFT_COMPILATION_MODE = wholemodule
+DEBUG_INFORMATION_FORMAT = dwarf-with-dsym
+VALIDATE_PRODUCT = YES
+
+DEVELOPMENT_TEAM =
+VAMO_ENTITLEMENTS = Config/Vamoverse-Release.entitlements

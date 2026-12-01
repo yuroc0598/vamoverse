@@ -1,0 +1,59 @@
+{
+  "data": {
+    "events": [
+      {
+        "id": "evt_f400dd47b7fd43e0b6262569eadc6350",
+        "kind": "camp",
+        "status": "published",
+        "title": "Junior Camp",
+        "hosts": [
+          {
+            "name": "Alex Rivera",
+            "slug": "alex-rivera"
+          },
+          {
+            "name": "Sam Okafor",
+            "slug": "sam-okafor"
+          }
+        ],
+        "timezone": "America/Los_Angeles",
+        "startDate": "2026-12-21",
+        "endDate": "2026-12-25",
+        "firstStartsAt": "2026-12-21T17:00:00.000Z",
+        "dayCount": 5,
+        "locationName": "Fremont Tennis Center",
+        "audience": "juniors",
+        "ageMin": 8,
+        "ageMax": 14,
+        "levels": [
+          {
+            "system": null,
+            "min": null,
+            "max": null,
+            "tiers": [
+              "orange_ball",
+              "green_ball",
+              "beginner",
+              "intermediate"
+            ],
+            "requireLinkedRating": false
+          }
+        ],
+        "methods": [
+          "card",
+          "venmo"
+        ],
+        "priceFromCents": 37500,
+        "spotsLeft": 10,
+        "full": false,
+        "waitlistOpen": true,
+        "signupDeadline": null,
+        "open": true,
+        "role": "cohost",
+        "roleLabel": "Co-host",
+        "spotsText": "Mon–Wed full · 10 spots left"
+      }
+    ],
+    "invites": []
+  }
+}

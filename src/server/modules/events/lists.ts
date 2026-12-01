@@ -1,0 +1,97 @@
+import { z } from 'zod'
+import type { Db } from '../../db'
+import type { Actor } from '../users/accounts'
+import { getEventRow, REG_OPEN_SQL, type EventKind, type HostRole } from './events'
+import { listOptions, toEventCard, type EventCard } from './views'
+
+const DAY_MS = 86_400_000
+
+export const range = z.object({
+  from: z.iso.datetime({ offset: true }).optional(),
+  to: z.iso.datetime({ offset: true }).optional(),
+  days: z.number().int().min(1).max(62).default(14),
+  offsetDays: z.number().int().min(-62).max(365).default(0),
+}).transform(({ from, to, days, offsetDays }) => {
+  if (from && to) return { from: new Date(from), to: new Date(to) }
+  const start = new Date(Date.now() - 2 * 3_600_000 + offsetDays * DAY_MS)
+  return { from: start, to: new Date(start.getTime() + days * DAY_MS) }
+}).refine((r) => r.to > r.from && r.to.getTime() - r.from.getTime() <= 62 * DAY_MS, 'Range must be 1–62 days')
+
+async function cards(db: Db, ids: string[]): Promise<EventCard[]> {
+  const out: EventCard[] = []
+  for (const id of ids) {
+    const row = await getEventRow(db, id)
+    if (row) out.push(await toEventCard(db, row))
+  }
+  return out
+}
+
+export async function hostingEvents(db: Db, actor: Actor, scope: 'upcoming' | 'past' | 'drafts', kind: EventKind | null = null): Promise<{ events: (EventCard & { role: HostRole; roleLabel: string; spotsText: string | null })[]; invites: EventCard[] }> {
+  const where = scope === 'drafts' ? `e.status = 'draft'`
+    : scope === 'upcoming' ? `e.status = 'published' AND EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.ends_at > now())`
+      : `(e.status IN ('cancelled','completed') OR (e.status = 'published' AND NOT EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.ends_at > now())))`
+  const rows = await db.query<{ id: string; role: HostRole }>(
+    `SELECT e.id, h.role FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status = 'accepted'
+     WHERE ${where} AND ($2::text IS NULL OR e.kind = $2) ORDER BY (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) ${scope === 'past' ? 'DESC' : 'ASC'} LIMIT 100`, [actor.userId, kind])
+  const invites = await db.query<{ id: string }>(
+    `SELECT e.id FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status = 'invited'
+     WHERE e.status IN ('draft','published') AND ($2::text IS NULL OR e.kind = $2) ORDER BY h.invited_at DESC`, [actor.userId, kind])
+  const list = await cards(db, rows.map((r) => r.id))
+  const events = []
+  for (const [i, c] of list.entries()) {
+    const row = (await getEventRow(db, c.id))!
+    const options = await listOptions(db, row)
+    const full = options.filter((o) => o.full).map((o) => o.label)
+    const open = options.filter((o) => !o.full).reduce((n, o) => n + o.seatsLeft, 0)
+    const spotsText = row.status !== 'published' ? null
+      : [full.length ? `${full.join(', ')} full` : null, open > 0 ? `${open} ${open === 1 ? 'spot' : 'spots'} left` : null].filter(Boolean).join(' · ') || null
+    events.push({ ...c, role: rows[i].role, roleLabel: rows[i].role === 'creator' ? 'You organize' : 'Co-host', spotsText })
+  }
+  return { events, invites: await cards(db, invites.map((r) => r.id)) }
+}
+
+export interface EventDaySlot {
+  eventId: string; dayId: string; kind: EventKind; title: string; startsAt: Date; endsAt: Date; timezone: string
+  status: 'scheduled' | 'cancelled'; role: HostRole | 'attendee'; seatsTaken: number | null; locationName: string | null
+}
+
+export async function eventSchedule(db: Db, actor: Actor, from: Date, to: Date): Promise<EventDaySlot[]> {
+  return db.query<EventDaySlot>(
+    `SELECT DISTINCT ON (d.id) e.id AS "eventId", d.id AS "dayId", e.kind, e.title, d.starts_at AS "startsAt", d.ends_at AS "endsAt", e.timezone,
+       d.status, COALESCE(h.role, 'attendee') AS role,
+       CASE WHEN h.role IS NOT NULL THEN (SELECT count(*) FROM event_registrations r2 JOIN event_options o2 ON o2.id = r2.option_id
+         WHERE o2.event_id = e.id AND d.id = ANY(o2.day_ids) AND r2.status IN ('held','confirmed','offered'))::int END AS "seatsTaken",
+       COALESCE(c.name, e.location_name) AS "locationName"
+     FROM event_days d JOIN events e ON e.id = d.event_id LEFT JOIN courts c ON c.id = e.court_id
+     LEFT JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status = 'accepted'
+     WHERE d.starts_at >= $2 AND d.starts_at < $3 AND e.status IN ('draft','published','completed','cancelled')
+       AND (h.id IS NOT NULL OR EXISTS (
+         SELECT 1 FROM event_registrations r JOIN event_options o ON o.id = r.option_id LEFT JOIN players p ON p.id = r.player_id
+         WHERE r.event_id = e.id AND d.id = ANY(o.day_ids) AND r.status IN ${REG_OPEN_SQL}
+           AND (r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1)))
+       AND (e.status <> 'draft' OR h.id IS NOT NULL)
+     ORDER BY d.id, d.starts_at`, [actor.userId, from, to])
+    .then((rows) => rows.sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()))
+}
+
+export async function findEvents(db: Db, input: { kind?: EventKind; area?: string; query?: string }): Promise<EventCard[]> {
+  const rows = await db.query<{ id: string }>(
+    `SELECT e.id FROM events e JOIN providers pr ON pr.id = e.creator_provider_id JOIN users u ON u.id = pr.user_id LEFT JOIN courts c ON c.id = e.court_id
+     WHERE e.status = 'published' AND e.listed AND pr.listed
+       AND (e.signup_deadline IS NULL OR e.signup_deadline > now())
+       AND (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') > now()
+       AND ($1::text IS NULL OR e.kind = $1)
+       AND ($2::text IS NULL OR pr.home_area ILIKE '%' || $2 || '%' OR c.name ILIKE '%' || $2 || '%' OR c.address ILIKE '%' || $2 || '%' OR e.location_name ILIKE '%' || $2 || '%')
+       AND ($3::text IS NULL OR e.title ILIKE '%' || $3 || '%' OR u.display_name ILIKE '%' || $3 || '%' OR e.description ILIKE '%' || $3 || '%')
+     ORDER BY (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) LIMIT 30`,
+    [input.kind ?? null, input.area || null, input.query || null])
+  return cards(db, rows.map((r) => r.id))
+}
+
+export async function eventCards(db: Db, providerId: string): Promise<EventCard[]> {
+  const rows = await db.query<{ id: string }>(
+    `SELECT e.id FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.status = 'accepted' JOIN providers pr ON pr.user_id = h.user_id
+     WHERE pr.id = $1 AND e.status = 'published' AND EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.ends_at > now())
+     ORDER BY (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) LIMIT 20`, [providerId])
+  return cards(db, rows.map((r) => r.id))
+}

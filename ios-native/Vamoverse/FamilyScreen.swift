@@ -1,0 +1,219 @@
+import SwiftUI
+import VamoKit
+
+struct FamilyScreen: View {
+    let welcome: Bool
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.familyList).filter(\.isJunior) }) { juniors, reload in
+            Form {
+                if welcome {
+                    Text("You’re in. Add your juniors so you can book for them.").foregroundStyle(.green)
+                }
+                ForEach(juniors) { junior in JuniorSection(junior: junior, reload: reload) }
+                AddJuniorSection(reload: reload)
+            }
+            .refreshable { await reload() }
+        }
+        .navigationTitle("Family")
+    }
+}
+
+private struct JuniorSection: View {
+    let junior: Player
+    let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var confirmRemove = false
+    @State private var removing = false
+
+    var body: some View {
+        Section {
+            PlayerProfileForm(player: junior, showName: true, saved: reload)
+        } header: {
+            HStack {
+                Text(junior.displayName)
+                Spacer()
+                Button("Remove") { confirmRemove = true }
+                    .font(.subheadline).textCase(nil).disabled(removing)
+                    .accessibilityIdentifier("family.remove")
+            }
+        }
+        .alert("Remove \(junior.displayName) and delete their data?", isPresented: $confirmRemove) {
+            Button("Cancel", role: .cancel) {}
+            Button("Remove", role: .destructive) { Task { await remove() } }
+        }
+    }
+
+    private func remove() async {
+        removing = true
+        defer { removing = false }
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.familyRemoveJunior, PlayerIdInput(playerId: junior.id)) }) != nil {
+            toasts.success("\(junior.displayName) removed")
+            await reload()
+        }
+    }
+}
+
+private struct AddJuniorSection: View {
+    let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var name = ""
+    @State private var birthDate = Calendar.current.date(byAdding: .year, value: -10, to: .now) ?? .now
+    @State private var gender = ""
+    @State private var consent = false
+    @State private var level = LevelDraft()
+    @State private var tiers: [TierOptions.Option] = []
+    @State private var adding = false
+
+    var body: some View {
+        Section {
+            FormField("Junior’s name", text: $name, contentType: .name, capitalization: .words)
+            DatePicker("Birth date", selection: $birthDate, in: ...Date.now, displayedComponents: .date)
+            GenderPicker(selection: $gender)
+            LevelFields(draft: $level, tiers: tiers)
+            let childName = name.trimmingCharacters(in: .whitespaces)
+            Toggle(Labels.shared.onboardingCopy("kidConsent", ["name": childName.isEmpty ? Labels.shared.onboardingCopy("thisChild", fallback: "this child") : childName],
+                                                fallback: "I’m \(childName.isEmpty ? "this child" : childName)’s parent or legal guardian"), isOn: $consent)
+                .accessibilityIdentifier("family.consent")
+            Button(adding ? "Adding…" : "Add junior", action: add).disabled(adding || !level.invalidFields.isEmpty)
+        } header: {
+            Text("Add a junior")
+        } footer: {
+            Text("Juniors don’t get their own login. You book, pay, and receive every message for them.")
+        }
+        .task { tiers = (try? await session.api.run(.profileTierOptions, TierOptionsInput(junior: true)).tiers) ?? [] }
+    }
+
+    private func add() {
+        adding = true
+        Task {
+            defer { adding = false }
+            let input = AddJuniorInput(displayName: name, birthDate: calendarDate(birthDate), gender: gender.isEmpty ? nil : gender,
+                                       level: level.input.isEmpty ? nil : level.input, guardianConsent: consent)
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.familyAddJunior, input) }) != nil {
+                toasts.success("Junior added")
+                name = ""; gender = ""; consent = false; level = LevelDraft()
+                await reload()
+            }
+        }
+    }
+}
+
+struct PlayerProfileForm: View {
+    let player: Player
+    var showName = false
+    let saved: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var name = ""
+    @State private var birthDate = Date.now
+    @State private var gender = ""
+    @State private var ntrp = ""
+    @State private var utrSingles = ""
+    @State private var utrDoubles = ""
+    @State private var wtn = ""
+    @State private var utrProfileId = ""
+    @State private var tier: String?
+    @State private var tiers: [TierOptions.Option] = []
+    @State private var saving = false
+    @State private var loaded = false
+
+    var body: some View {
+        Group {
+            if showName { FormField("Name", text: $name) }
+            if let level = VamoFormat.levelSummary(ratings: player.ratings, tier: player.tier) {
+                Text(level).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("profile.level")
+            }
+            if player.isJunior { DatePicker("Birth date", selection: $birthDate, in: ...Date.now, displayedComponents: .date) }
+            GenderPicker(selection: $gender)
+            Text(Labels.shared.onboardingCopy("ratingIntro", fallback: "Add at least one rating. No rating yet? Pick a level.")).font(.subheadline)
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            field("NTRP", prompt: "e.g. 3.5", $ntrp, keyboard: .decimalPad)
+            field("UTR singles", $utrSingles, keyboard: .decimalPad)
+            field("UTR doubles", $utrDoubles, keyboard: .decimalPad)
+            field("WTN", $wtn, keyboard: .decimalPad)
+            field("UTR profile number (optional)", $utrProfileId, keyboard: .numberPad,
+                  hint: "The number at the end of the UTR profile link. Shown as “UTR profile linked”.")
+            if !hasRating && !tiers.isEmpty {
+                Picker("No rating? Pick a level", selection: $tier) {
+                    Text("Choose a level").tag(String?.none)
+                    ForEach(tiers) { Text($0.label).tag(Optional($0.value)) }
+                }
+                .accessibilityIdentifier("profile.tier")
+            }
+            Text("Ratings are self-reported. Players need a rating, or a level if they have none. Coaches can always approve players outside a lesson’s level range.").font(.caption).foregroundStyle(.secondary)
+            Button(saving ? "Saving…" : "Save", action: save).disabled(saving)
+        }
+        .onAppear(perform: fill)
+        .task { tiers = (try? await session.api.run(.profileTierOptions, TierOptionsInput(playerId: player.id)).tiers) ?? [] }
+    }
+
+    private var hasRating: Bool { [ntrp, utrSingles, utrDoubles, wtn].contains { !$0.trimmingCharacters(in: .whitespaces).isEmpty } }
+
+    private func field(_ label: String, prompt: String = "", _ text: Binding<String>, keyboard: UIKeyboardType, hint: String? = nil) -> some View {
+        FormField(label, text: text, prompt: prompt, keyboard: keyboard, hint: hint)
+    }
+
+    private func fill() {
+        guard !loaded else { return }
+        loaded = true
+        name = player.displayName
+        if let date = player.birthDate.flatMap(dateFromCalendarString) { birthDate = date }
+        gender = player.gender ?? ""
+        ntrp = player.ntrp.map(format) ?? ""
+        utrSingles = player.utrSingles.map(format) ?? ""
+        utrDoubles = player.utrDoubles.map(format) ?? ""
+        wtn = player.wtn.map(format) ?? ""
+        utrProfileId = player.utrProfileId ?? ""
+        tier = player.tier
+    }
+
+    private func format(_ value: Double) -> String { value == value.rounded() ? String(Int(value)) : String(value) }
+
+    private func save() {
+        saving = true
+        Task {
+            defer { saving = false }
+            let input = UpdatePlayerInput(
+                playerId: player.id, displayName: showName ? name : nil, birthDate: player.isJunior ? calendarDate(birthDate) : nil,
+                gender: gender.isEmpty ? nil : gender, ntrp: ntrp, utrSingles: utrSingles, utrDoubles: utrDoubles, wtn: wtn,
+                utrProfileId: utrProfileId.trimmingCharacters(in: .whitespaces).isEmpty ? nil : utrProfileId.trimmingCharacters(in: .whitespaces), tier: tier)
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.playersUpdate, input) }) != nil {
+                toasts.success("Profile saved")
+                await saved()
+            }
+        }
+    }
+}
+
+struct GenderPicker: View {
+    @Binding var selection: String
+
+    var body: some View {
+        Picker(selection: $selection) {
+            Text("Prefer not to say").tag("")
+            Text("Female").tag("female")
+            Text("Male").tag("male")
+            Text("Non-binary").tag("nonbinary")
+        } label: {
+            VStack(alignment: .leading) {
+                Text("Gender")
+                Text("Only used for men’s, women’s, and mixed lessons.").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+func dateFromCalendarString(_ text: String) -> Date? {
+    let parts = text.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3 else { return nil }
+    return Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))
+}
+
+func calendarDate(_ date: Date) -> String {
+    let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
+    return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
+}

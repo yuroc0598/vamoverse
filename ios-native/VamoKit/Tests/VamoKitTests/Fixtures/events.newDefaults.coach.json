@@ -1,0 +1,82 @@
+{
+  "data": {
+    "canCreate": true,
+    "reason": null,
+    "message": null,
+    "audiences": [
+      {
+        "value": "adults",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      },
+      {
+        "value": "juniors",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      },
+      {
+        "value": "all",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      }
+    ],
+    "methodChoices": [
+      {
+        "value": "card",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      },
+      {
+        "value": "venmo",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      },
+      {
+        "value": "zelle",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      },
+      {
+        "value": "cash",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      }
+    ],
+    "lastWaiverBody": "I understand tennis involves physical activity and some risk of injury. I allow my child to take part and agree to follow the coaches’ instructions.",
+    "timezone": "America/Los_Angeles",
+    "timezoneText": "Pacific time",
+    "camp": {
+      "startDate": "2026-12-14",
+      "endDate": "2026-12-18",
+      "weekdays": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "startTime": "09:00",
+      "endTime": "12:00"
+    },
+    "courts": [
+      {
+        "id": "crt_47bf9f04469c42b19bfb31a4506a4c02",
+        "name": "Fremont Tennis Center",
+        "address": "1801 Stevenson Blvd, Fremont, CA 94538"
+      }
+    ],
+    "defaultCourtId": "crt_47bf9f04469c42b19bfb31a4506a4c02",
+    "limits": {
+      "maxCapacity": 500,
+      "maxOptions": 10,
+      "maxDivisionCapacity": 128
+    }
+  }
+}

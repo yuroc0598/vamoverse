@@ -1,0 +1,45 @@
+{
+  "data": {
+    "userId": "usr_1760e75c259440c79c3b8aa7210d5f41",
+    "email": "newbie@demo.vamoverse.app",
+    "phone": "+14155550108",
+    "displayName": "Nico Newbie",
+    "isAdmin": false,
+    "adultConfirmed": false,
+    "onboarded": false,
+    "playerId": "ply_5dd2c19b346140ba92840c6bfed0eac4",
+    "providerId": null,
+    "phoneVerified": true,
+    "next": "setup",
+    "needsRatingOrTier": true,
+    "canSkipLevel": true,
+    "phoneText": "(415) 555-0108",
+    "tabs": [
+      {
+        "key": "calendar",
+        "label": "Calendar",
+        "path": "/calendar",
+        "badge": null
+      },
+      {
+        "key": "find",
+        "label": "Find",
+        "path": "/find",
+        "badge": null
+      },
+      {
+        "key": "chat",
+        "label": "Chat",
+        "path": "/messages",
+        "badge": null
+      },
+      {
+        "key": "me",
+        "label": "Me",
+        "path": "/me",
+        "badge": null
+      }
+    ],
+    "add": []
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "error": {
+    "code": "conflict",
+    "message": "This includes Fri, Dec 25 (Christmas). Skip it?",
+    "details": {
+      "reason": "holidays",
+      "dates": [
+        "2026-12-25"
+      ],
+      "choices": {
+        "skip": "Skip it",
+        "keep": "Keep it"
+      }
+    }
+  }
+}

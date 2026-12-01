@@ -1,0 +1,567 @@
+import SwiftUI
+import VamoKit
+
+enum EventText {
+    static func kind(_ kind: String) -> String { Labels.shared.eventKind(kind) }
+    static func status(_ status: String) -> String { Labels.shared.eventStatus(status) }
+    static func dateRange(_ start: String?, _ end: String?) -> String? {
+        guard let start, let end else { return nil }
+        return VamoFormat.eventDateRange(start, end)
+    }
+    static func ages(_ min: Int?, _ max: Int?) -> String? { VamoFormat.ageRangeLabel(min: min, max: max) }
+
+    static func methods(_ methods: [PayMethod]) -> String {
+        methods.isEmpty ? "Free" : VamoFormat.payMethodOrder.filter(methods.contains).map(Labels.shared.payMethod).joined(separator: ", ")
+    }
+
+    static func division(_ d: DivisionView) -> String {
+        [Labels.shared.divisionFormat(d.format), Labels.shared.divisionGender(d.gender), VamoFormat.ageRangeLabel(min: d.ageMin, max: d.ageMax), d.level?.label, Labels.shared.drawStatus(d.drawStatus)]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
+
+    static func seats(_ option: EventOptionView) -> String {
+        VamoFormat.seatsLabel(taken: option.capacity - option.seatsLeft, capacity: option.capacity, waitlist: option.waitlistCount)
+    }
+}
+
+struct EventRow: View {
+    let event: EventCard
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text(event.title).font(.headline)
+                Spacer()
+                if event.status != "published" { StatusBadge(text: EventText.status(event.status), variant: event.status == "cancelled" ? "error" : "muted") }
+            }
+            Text([EventText.kind(event.kind), EventText.dateRange(event.startDate, event.endDate), event.dayCount > 1 ? "\(event.dayCount) days" : nil, event.locationName]
+                    .compactMap { $0 }.joined(separator: " · "))
+                .font(.subheadline).foregroundStyle(.secondary)
+            let levels = event.levels.compactMap(\.label)
+            let limits = ([EventText.ages(event.ageMin, event.ageMax)] + levels.map { Optional($0) }).compactMap { $0 }
+            if !limits.isEmpty { Text(limits.joined(separator: " · ")).font(.caption) }
+            Text(VamoFormat.priceFromLabel(cents: event.priceFromCents, methods: event.methods)
+                 + (event.spotsText.map { " · \($0)" } ?? (event.full ? (event.waitlistOpen ? " · full, waitlist open" : " · full") : "")))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+struct EventScreen: View {
+    let eventId: String
+    var partnerCode: String? = nil
+    @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
+    @State private var signingUp: SignUpRequest?
+    @State private var checkout: HostedPage?
+    @State private var afterCheckout: AppLink?
+    @State private var registered: Registered?
+    @Environment(\.visitorSignUp) private var visitorSignUp
+
+    var body: some View {
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.eventsView, EventIdInput(eventId: eventId, partner: partnerCode)) }) { page, reload in
+            let e = page.event
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(EventText.kind(e.kind)).font(.subheadline).foregroundStyle(.secondary)
+                        Text(e.title).font(.title2.bold())
+                        HStack(spacing: 6) {
+                            ForEach(page.hosts, id: \.self) { host in
+                                if let slug = host.slug {
+                                    NavigationLink(value: AppLink.provider(slug: slug)) { Text(host.name) }.buttonStyle(.borderless)
+                                } else {
+                                    Text(host.name)
+                                }
+                            }
+                        }
+                        .font(.subheadline)
+                        if e.status == "cancelled" { StatusBadge(text: "Cancelled" + (e.cancelReason.map { ": \($0)" } ?? ""), variant: "error") }
+                    }
+                    let limits = [EventText.ages(e.ageMin, e.ageMax), e.level?.label].compactMap { $0 }
+                    if !limits.isEmpty { Label(limits.joined(separator: " · "), systemImage: "chart.bar").font(.subheadline) }
+                    if let dates = EventText.dateRange(e.startDate, e.endDate) { Label(dates, systemImage: "calendar").font(.subheadline) }
+                    Label(EventText.methods(e.methods), systemImage: "creditcard").font(.subheadline)
+                    if let place = e.locationName {
+                        Label(place + (e.locationAddress.map { ", \($0)" } ?? ""), systemImage: "mappin.and.ellipse").font(.subheadline)
+                    }
+                    if let note = e.locationNote { Text(note).font(.caption).foregroundStyle(.secondary) }
+                }
+                if page.viewer.isHost {
+                    Section { NavigationLink(value: AppLink.manageEvent(id: e.id)) { Text("Manage this \(Labels.shared.eventNoun(e.kind))").fontWeight(.medium) } }
+                }
+                if let invite = page.partnerInvite {
+                    Section {
+                        Text(invite.valid ? "\(invite.partnerName) invited you to play \(invite.optionLabel) together. Sign up below with their code." : "This partner link no longer works. You can still sign up and look for a partner.")
+                            .font(.subheadline)
+                    }
+                }
+                Section(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(e.kind)) + "s") {
+                    ForEach(page.options) { option in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(option.label).fontWeight(.medium)
+                            if let division = option.division {
+                                Text(EventText.division(division)).font(.caption)
+                            }
+                            if let line = option.publicLine {
+                                Text(line).font(.subheadline)
+                            } else {
+                                Text(option.priceText).font(.subheadline)
+                                Text(option.seatsText ?? EventText.seats(option)).font(.caption).foregroundStyle(.secondary)
+                            }
+                            if let label = option.division?.drawLinkLabel {
+                                NavigationLink(value: AppLink.draw(eventId: e.id, optionId: option.id)) { Text(label).font(.subheadline) }
+                                    .accessibilityIdentifier("event.draw.\(option.label)")
+                            }
+                        }
+                    }
+                }
+                Section {
+                    if !page.myRegistrations.isEmpty {
+                        ForEach(page.myRegistrations) { r in
+                            NavigationLink(value: AppLink.registration(id: r.id, token: nil)) {
+                                Text("\(r.playerName) · \(r.optionLabel) · \(r.statusLabel ?? Labels.shared.bookingStatus(r.status))").font(.subheadline)
+                            }
+                        }
+                    }
+                    if session.account == nil, let visitorSignUp, page.open || page.waitlistOpen {
+                        Button {
+                            visitorSignUp.start(Resume(link: .event(id: eventId, partner: partnerCode), openSignUp: true))
+                        } label: { Text(page.waitlistOpen && !page.open ? "Join the waitlist" : Labels.shared.eventCopy("register", fallback: "Register")).fontWeight(.semibold) }
+                            .accessibilityIdentifier("event.signup")
+                        if let note = page.signedOutNote { Text(note).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("event.signedOutNote") }
+                    } else if page.viewer.eligible {
+                        Button { signingUp = SignUpRequest(page: page) } label: { Text(page.waitlistOpen && !page.open ? "Join the waitlist" : Labels.shared.eventCopy("register", fallback: "Register")).fontWeight(.semibold) }
+                            .accessibilityIdentifier("event.signup")
+                    } else if let message = page.viewer.message ?? page.closedReason {
+                        Text(message).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("event.closed")
+                    }
+                }
+                Section("Days") {
+                    ForEach(page.days) { day in
+                        HStack {
+                            Text(VamoFormat.sessionRange(start: day.startsAt, end: day.endsAt, timeZone: e.timezone))
+                                .strikethrough(day.status == "cancelled")
+                            if day.status == "cancelled" { StatusBadge(text: "Cancelled", variant: "error") }
+                        }
+                        .font(.subheadline)
+                    }
+                }
+                Section("Cancellations and refunds") { Text(e.refundSummary).font(.subheadline) }
+                if let description = e.description { Section("About") { Text(description).font(.subheadline) } }
+            }
+            .refreshable { await reload() }
+            .onAppear {
+                guard session.account != nil, signingUp == nil,
+                      let resume = navigator.takeResume(where: { if case .event(let id, _, _) = $0 { id == eventId } else { false } }),
+                      resume.openSignUp, page.viewer.eligible else { return }
+                signingUp = SignUpRequest(page: page, playerIds: resume.playerIds)
+            }
+            .sheet(item: $signingUp, onDismiss: {
+                guard let result = registered else { return }
+                registered = nil
+                let link = AppLink.parse(result.manageUrl)
+                if let url = result.checkoutUrl {
+                    afterCheckout = link
+                    checkout = HostedPage(url: url)
+                } else {
+                    navigator.open(link, isProvider: session.account?.isProvider ?? false)
+                }
+            }) { request in
+                EventSignUpSheet(page: request.page, partnerCode: partnerCode, playerIds: request.playerIds) { result in
+                    registered = result
+                    signingUp = nil
+                }
+            }
+            .checkoutSession($checkout) { _ in
+                if let link = afterCheckout { navigator.open(link, isProvider: session.account?.isProvider ?? false) }
+                afterCheckout = nil
+                Task { await reload() }
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    ShareLink(item: session.api.baseURL.appending(path: "e/\(e.id)")) { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("Share")
+                }
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct HostingScreen: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var scope = "upcoming"
+    @AppStorage(CoachPrefs.eventsKind) private var kind = "camp"
+
+    struct Data: Sendable {
+        let list: HostingList
+        let defaults: EventNewDefaults
+    }
+
+    var body: some View {
+        Loaded(load: { () async throws(APIError) in
+            Data(list: try await session.api.run(.eventsHosting, HostingInput(scope: scope, kind: kind)), defaults: try await session.api.run(.eventsNewDefaults))
+        }) { data, reload in
+            List {
+                Section {
+                    Picker("Kind", selection: $kind) {
+                        Text(Labels.shared.eventKind("camp") + "s").tag("camp")
+                        Text(Labels.shared.eventKind("match") + "s").tag("match")
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("hosting.kind")
+                }
+                if !data.list.invites.isEmpty {
+                    Section("Invitations to co-host") {
+                        ForEach(data.list.invites) { invite in
+                            VStack(alignment: .leading, spacing: 8) {
+                                EventRow(event: invite)
+                                HStack {
+                                    Button("Accept") { Task { await respond(invite.id, true, reload) } }.buttonStyle(.borderedProminent)
+                                    Button("Decline") { Task { await respond(invite.id, false, reload) } }.buttonStyle(.bordered)
+                                }
+                                .controlSize(.small)
+                            }
+                        }
+                    }
+                }
+                Section {
+                    Picker("Show", selection: $scope) {
+                        Text("Upcoming").tag("upcoming")
+                        Text("Drafts").tag("drafts")
+                        Text("Past").tag("past")
+                    }
+                    .pickerStyle(.segmented)
+                    if data.list.events.isEmpty { Text("Nothing here yet").font(.subheadline).foregroundStyle(.secondary) }
+                    ForEach(data.list.events) { event in
+                        NavigationLink(value: AppLink.manageEvent(id: event.id)) { EventRow(event: event) }
+                    }
+                }
+                if !data.defaults.canCreate, let message = data.defaults.message {
+                    Section { Text(message).font(.footnote).foregroundStyle(.secondary) }
+                }
+            }
+            .safeAreaInset(edge: .top) {
+                Text("Your camps and tournaments.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .refreshable { await reload() }
+            .toolbar {
+                if data.defaults.canCreate {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        NavigationLink(value: AppLink.newEvent(kind: kind)) {
+                            Label(kind == "match" ? "New tournament" : "New camp", systemImage: "plus")
+                        }
+                        .accessibilityIdentifier("hosting.new")
+                    }
+                }
+            }
+        }
+        .id("\(scope).\(kind)")
+        .navigationTitle("Camps & tournaments")
+    }
+
+    private func respond(_ eventId: String, _ accept: Bool, _ reload: @escaping @MainActor () async -> Void) async {
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsRespondHost, RespondHostInput(eventId: eventId, accept: accept)) }) != nil {
+            toasts.success(accept ? "You’re a co-host" : "Invitation declined")
+            await reload()
+        }
+    }
+}
+
+struct EventManageScreen: View {
+    let eventId: String
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.eventsGet, EventIdInput(eventId: eventId)) }) { detail, reload in
+            EventManageContent(detail: detail, reload: reload)
+                .navigationTitle(detail.event.title)
+        }
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct EventManageContent: View {
+    let detail: EventDetail
+    let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @Environment(Navigator.self) private var navigator
+    @State private var inviteContact = ""
+    @State private var waiver = ""
+    @State private var editingWaiver = false
+    @State private var cancellingDay: EventDayView?
+    @State private var confirmCancel = false
+    @State private var preview = ""
+    @State private var confirmDelete = false
+    @State private var reason = ""
+    @State private var busy = false
+
+    private var e: EventView { detail.event }
+    private var can: EventPermissions { detail.permissions }
+
+    var body: some View {
+        Form {
+            Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(e.title).font(.title2.bold())
+                    Text([EventText.kind(e.kind), EventText.dateRange(e.startDate, e.endDate)].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+                    StatusBadge(text: EventText.status(e.status), variant: e.status == "published" ? "success" : e.status == "cancelled" ? "error" : "muted")
+                }
+                if detail.myRole == "invited" {
+                    Text("You’re invited to co-host this \(Labels.shared.eventNoun(e.kind)).").font(.subheadline)
+                    HStack {
+                        Button("Accept") { Task { await respond(true) } }.buttonStyle(.borderedProminent)
+                        Button("Decline") { Task { await respond(false) } }.buttonStyle(.bordered)
+                    }
+                } else {
+                    Text(detail.counts.text ?? ("\(detail.counts.confirmed) signed up · \(detail.counts.held) holding · \(detail.counts.waitlisted) waiting"
+                         + (detail.counts.owedCents > 0 ? " · \(VamoFormat.money(detail.counts.owedCents)) not paid yet" : "")))
+                        .font(.subheadline)
+                }
+                HStack {
+                    NavigationLink(value: AppLink.event(id: e.id)) { Text("Public page") }
+                    Spacer()
+                    ShareLink(item: detail.shareUrl) { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("Share")
+                }
+                .buttonStyle(.borderless)
+                if can.canPublish {
+                    Button("Publish") { Task { await run("Published") { () async throws(APIError) in _ = try await session.api.run(.eventsPublish, EventIdInput(eventId: e.id)) } } }
+                        .buttonStyle(.borderedProminent).accessibilityIdentifier("event.publish")
+                }
+                if can.canEditEvent {
+                    NavigationLink(value: AppLink.editEvent(id: e.id)) { Text("Edit camp or tournament") }
+                }
+                if can.canMessage {
+                    Button { Task { await messageEveryone() } } label: { Label("Message everyone", systemImage: "message") }
+                }
+                if can.canViewSignups {
+                    NavigationLink(value: AppLink.manageEvent(id: e.id, tab: "signups")) { Label("Sign-ups (\(detail.counts.confirmed + detail.counts.held + detail.counts.waitlisted))", systemImage: "person.3") }
+                        .accessibilityIdentifier("event.signups")
+                }
+            }
+            Section(VamoFormat.upperFirst(Labels.shared.eventOptionNoun(e.kind)) + "s") {
+                ForEach(detail.options) { option in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(option.line ?? option.label).fontWeight(.medium)
+                        if let division = option.division {
+                            Text(EventText.division(division) + " · \(division.entries) entries" + (division.unpaired > 0 ? ", \(division.unpaired) unpaired" : "")).font(.caption)
+                        }
+                        if option.line == nil { Text(option.summary ?? "\(option.priceText) · \(EventText.seats(option))").font(.caption).foregroundStyle(.secondary) }
+                        if let label = option.division?.drawLinkLabel {
+                            NavigationLink(value: AppLink.draw(eventId: e.id, optionId: option.id)) { Text(label).font(.subheadline) }
+                                .accessibilityIdentifier("manage.draw.\(option.label)")
+                        }
+                    }
+                }
+            }
+            Section("Days") {
+                ForEach(detail.days) { day in
+                    HStack {
+                        if can.canAttendance && day.status != "cancelled" {
+                            NavigationLink(value: AppLink.eventAttendance(eventId: e.id, dayId: day.id)) {
+                                Text(VamoFormat.sessionRange(start: day.startsAt, end: day.endsAt, timeZone: e.timezone)).font(.subheadline)
+                            }
+                        } else {
+                            Text(VamoFormat.sessionRange(start: day.startsAt, end: day.endsAt, timeZone: e.timezone)).font(.subheadline)
+                        }
+                        Spacer()
+                        if day.status == "cancelled" {
+                            StatusBadge(text: "Cancelled", variant: "error")
+                        } else {
+                            Text("\(day.seatsTaken)").font(.caption).foregroundStyle(.secondary)
+                            if can.canCancel && e.status == "published" && day.canCancel {
+                                Button("Cancel day") { Task { await previewDay(day) } }.buttonStyle(.borderless).font(.caption)
+                            }
+                        }
+                    }
+                }
+            }
+            hostsSection
+            waiverSection
+            if can.canCancel && e.status == "published" {
+                Section {
+                    Button("Cancel the \(Labels.shared.eventNoun(e.kind))", role: .destructive) { Task { await previewEvent() } }
+                }
+            }
+            if can.canDelete {
+                Section { Button("Delete \(Labels.shared.eventNoun(e.kind))", role: .destructive) { confirmDelete = true } }
+            }
+            if detail.myRole == "cohost" {
+                Section { Button("Stop co-hosting", role: .destructive) { Task { await leave() } } }
+            }
+        }
+        .disabled(busy)
+        .refreshable { await reload() }
+        .sheet(isPresented: Binding { cancellingDay != nil } set: { if !$0 { cancellingDay = nil } }) {
+            ReasonSheet(title: "Cancel this day?", message: preview, fieldLabel: "Reason (shared with everyone)", confirmLabel: "Cancel day", text: $reason) {
+                guard let day = cancellingDay else { return }
+                cancellingDay = nil
+                Task { await cancelDay(day) }
+            }
+        }
+        .sheet(isPresented: $confirmCancel) {
+            ReasonSheet(title: "Cancel the \(Labels.shared.eventNoun(e.kind))?", message: preview, fieldLabel: "Reason (shared with everyone)",
+                        confirmLabel: "Cancel \(Labels.shared.eventNoun(e.kind))", text: $reason) {
+                confirmCancel = false
+                Task { await cancelEvent() }
+            }
+        }
+        .alert("Delete this \(Labels.shared.eventNoun(e.kind))?", isPresented: $confirmDelete) {
+            Button("Keep it", role: .cancel) {}
+            Button("Delete", role: .destructive) { Task { await delete() } }
+        }
+    }
+
+    @ViewBuilder
+    private var hostsSection: some View {
+        Section {
+            ForEach(detail.hosts.filter { $0.status != "removed" && $0.status != "declined" }) { host in
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(host.name)
+                        Text(Labels.shared.hostRole(host.status == "invited" ? "invited" : host.role)).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if can.canManageHosts && host.role != "creator" {
+                        Button("Remove") { Task { await removeHost(host) } }.buttonStyle(.borderless).font(.subheadline)
+                    }
+                }
+            }
+            if can.canManageHosts {
+                FormField("Invite a co-host by email or mobile", text: $inviteContact, prompt: "name@example.com or (415) 555-0100", keyboard: .emailAddress, capitalization: .none, autocorrect: false)
+                Button("Invite co-host") { Task { await invite() } }.disabled(inviteContact.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        } header: {
+            Text("Hosts")
+        } footer: {
+            Text("Co-hosts help run sign-ups and the \(Labels.shared.eventNoun(e.kind)) days; money and changes stay with the organizer. Message families in the app; phone numbers and emails aren’t shown.")
+        }
+    }
+
+    @ViewBuilder
+    private var waiverSection: some View {
+        if detail.waiver != nil || can.canEditWaiver {
+            Section {
+                if editingWaiver {
+                    MultilineField(label: "Waiver", placeholder: "Waiver", text: $waiver, lines: 5...20)
+                    Button("Save as a new version") { endEditingThen { Task { await saveWaiver() } } }.disabled(waiver.trimmingCharacters(in: .whitespaces).isEmpty)
+                } else if let w = detail.waiver {
+                    Text(w.body).font(.subheadline).lineLimit(6)
+                    if can.canEditWaiver { Button("Edit waiver") { waiver = w.body; editingWaiver = true } }
+                } else if can.canEditWaiver {
+                    Button("Add a waiver") { waiver = ""; editingWaiver = true }
+                }
+            } header: {
+                Text("Waiver" + (detail.waiver.map { " (version \($0.version))" } ?? ""))
+            } footer: {
+                Text("Editing makes a new version; people already signed up keep the one they agreed to.")
+            }
+        }
+    }
+
+    @discardableResult
+    private func run(_ success: String?, _ action: @MainActor () async throws(APIError) -> Void) async -> Bool {
+        busy = true
+        defer { busy = false }
+        guard await perform(session, toasts, action) != nil else { return false }
+        if let success { toasts.success(success) }
+        await reload()
+        return true
+    }
+
+    private func respond(_ accept: Bool) async {
+        await run(accept ? "You’re a co-host" : "Invitation declined") { () async throws(APIError) in
+            _ = try await session.api.run(.eventsRespondHost, RespondHostInput(eventId: e.id, accept: accept))
+        }
+    }
+
+    private func invite() async {
+        let contact = inviteContact.trimmingCharacters(in: .whitespaces)
+        let input = contact.contains("@") ? InviteHostInput(eventId: e.id, email: contact) : InviteHostInput(eventId: e.id, phone: contact)
+        await run("Invite sent") { () async throws(APIError) in _ = try await session.api.run(.eventsInviteHost, input) }
+        inviteContact = ""
+    }
+
+    private func removeHost(_ host: EventHostView) async {
+        await run("Removed") { () async throws(APIError) in _ = try await session.api.run(.eventsRemoveHost, RemoveHostInput(eventId: e.id, hostId: host.hostId)) }
+    }
+
+    private func saveWaiver() async {
+        if await run("Waiver saved as a new version", { () async throws(APIError) in _ = try await session.api.run(.eventsSetWaiver, SetWaiverInput(eventId: e.id, body: waiver)) }) {
+            editingWaiver = false
+        }
+    }
+
+    private func previewDay(_ day: EventDayView) async {
+        busy = true
+        defer { busy = false }
+        if let result = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.eventsCancelDayPreview, EventDayInput(eventId: e.id, dayId: day.id)) }) {
+            preview = result.summary
+            reason = ""
+            cancellingDay = day
+        }
+    }
+
+    private func previewEvent() async {
+        busy = true
+        defer { busy = false }
+        if let result = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.eventsCancelPreview, EventIdInput(eventId: e.id)) }) {
+            preview = result.summary
+            reason = ""
+            confirmCancel = true
+        }
+    }
+
+    private func cancelDay(_ day: EventDayView) async {
+        busy = true
+        defer { busy = false }
+        let note = reason.trimmingCharacters(in: .whitespaces)
+        if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsCancelDay, EventDayInput(eventId: e.id, dayId: day.id, reason: note.isEmpty ? nil : note)) }) {
+            toasts.success(result.summary)
+            await reload()
+        }
+    }
+
+    private func cancelEvent() async {
+        busy = true
+        defer { busy = false }
+        let note = reason.trimmingCharacters(in: .whitespaces)
+        if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsCancel, CancelEventInput(eventId: e.id, reason: note.isEmpty ? nil : note)) }) {
+            toasts.success(result.summary)
+            await reload()
+        }
+    }
+
+    private func delete() async {
+        busy = true
+        defer { busy = false }
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsDelete, EventIdInput(eventId: e.id)) }) != nil {
+            toasts.success("Deleted")
+            navigator.open(.hosting(), isProvider: session.account?.isProvider ?? false)
+        }
+    }
+
+    private func leave() async {
+        busy = true
+        defer { busy = false }
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsLeave, EventIdInput(eventId: e.id)) }) != nil {
+            toasts.success("You left this \(Labels.shared.eventNoun(e.kind))")
+            navigator.open(.hosting(), isProvider: session.account?.isProvider ?? false)
+        }
+    }
+
+    private func messageEveryone() async {
+        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, StartThreadInput(eventId: e.id)) }) {
+            navigator.open(.conversation(id: started.threadId), isProvider: session.account?.isProvider ?? false)
+        }
+    }
+}
+
+private struct SignUpRequest: Identifiable {
+    let page: EventPublic
+    var playerIds: [String] = []
+    var id: String { page.id }
+}

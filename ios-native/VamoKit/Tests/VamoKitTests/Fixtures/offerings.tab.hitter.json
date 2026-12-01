@@ -1,0 +1,345 @@
+{
+  "data": {
+    "upcoming": [
+      {
+        "date": "2026-12-01",
+        "title": "Tomorrow · Tue, Dec 1",
+        "items": [
+          {
+            "id": "session:ses_efc1e6f77a4e4f0c913a4767e58a91fa",
+            "kind": "hitting",
+            "kindLabel": "Hitting",
+            "title": "Hitting session",
+            "startsAt": "2026-12-01T15:00:00.000Z",
+            "endsAt": "2026-12-01T16:00:00.000Z",
+            "timeText": "7:00 – 8:00 AM",
+            "place": null,
+            "who": "No one booked yet",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": true,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_efc1e6f77a4e4f0c913a4767e58a91fa",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          },
+          {
+            "id": "session:ses_ee62a664cfc0481aa1a8e5a6823c2271",
+            "kind": "hitting",
+            "kindLabel": "Hitting",
+            "title": "Hitting session",
+            "startsAt": "2026-12-01T16:00:00.000Z",
+            "endsAt": "2026-12-01T17:00:00.000Z",
+            "timeText": "8:00 – 9:00 AM",
+            "place": null,
+            "who": "No one booked yet",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": true,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_ee62a664cfc0481aa1a8e5a6823c2271",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          }
+        ]
+      },
+      {
+        "date": "2026-12-05",
+        "title": "Sat, Dec 5",
+        "items": [
+          {
+            "id": "session:ses_40e3e23ab46541a2b808fd2bc6ac8f94",
+            "kind": "hitting",
+            "kindLabel": "Hitting",
+            "title": "Hitting session",
+            "startsAt": "2026-12-05T15:00:00.000Z",
+            "endsAt": "2026-12-05T16:00:00.000Z",
+            "timeText": "7:00 – 8:00 AM",
+            "place": null,
+            "who": "No one booked yet",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": true,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_40e3e23ab46541a2b808fd2bc6ac8f94",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          },
+          {
+            "id": "session:ses_489bf304132248afa0e1f98f8dd9a4cf",
+            "kind": "hitting",
+            "kindLabel": "Hitting",
+            "title": "Hitting session",
+            "startsAt": "2026-12-05T16:00:00.000Z",
+            "endsAt": "2026-12-05T17:00:00.000Z",
+            "timeText": "8:00 – 9:00 AM",
+            "place": null,
+            "who": "No one booked yet",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": true,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_489bf304132248afa0e1f98f8dd9a4cf",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          }
+        ]
+      },
+      {
+        "date": "2026-12-06",
+        "title": "Sun, Dec 6",
+        "items": [
+          {
+            "id": "session:ses_281ad52327e94fce8e72aa162bdcafb0",
+            "kind": "hitting",
+            "kindLabel": "Hitting",
+            "title": "Hitting session",
+            "startsAt": "2026-12-06T15:00:00.000Z",
+            "endsAt": "2026-12-06T16:00:00.000Z",
+            "timeText": "7:00 – 8:00 AM",
+            "place": null,
+            "who": "No one booked yet",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": true,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_281ad52327e94fce8e72aa162bdcafb0",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          },
+          {
+            "id": "session:ses_c15037291d934c7eb9560404d0f75a97",
+            "kind": "hitting",
+            "kindLabel": "Hitting",
+            "title": "Hitting session",
+            "startsAt": "2026-12-06T16:00:00.000Z",
+            "endsAt": "2026-12-06T17:00:00.000Z",
+            "timeText": "8:00 – 9:00 AM",
+            "place": null,
+            "who": "No one booked yet",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": true,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_c15037291d934c7eb9560404d0f75a97",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          }
+        ]
+      },
+      {
+        "date": "2026-12-08",
+        "title": "Tue, Dec 8",
+        "items": [
+          {
+            "id": "session:ses_ed41f69db2734a289850c294cee63b77",
+            "kind": "hitting",
+            "kindLabel": "Hitting",
+            "title": "Hitting session",
+            "startsAt": "2026-12-08T15:00:00.000Z",
+            "endsAt": "2026-12-08T16:00:00.000Z",
+            "timeText": "7:00 – 8:00 AM",
+            "place": null,
+            "who": "No one booked yet",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": true,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_ed41f69db2734a289850c294cee63b77",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          },
+          {
+            "id": "session:ses_32c4365dd3e240f99ca384a542c44e49",
+            "kind": "hitting",
+            "kindLabel": "Hitting",
+            "title": "Hitting session",
+            "startsAt": "2026-12-08T16:00:00.000Z",
+            "endsAt": "2026-12-08T17:00:00.000Z",
+            "timeText": "8:00 – 9:00 AM",
+            "place": null,
+            "who": "No one booked yet",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": true,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_32c4365dd3e240f99ca384a542c44e49",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          }
+        ]
+      },
+      {
+        "date": "2026-12-12",
+        "title": "Sat, Dec 12",
+        "items": [
+          {
+            "id": "session:ses_bd75baab6b154b1b9a638f7bb72eb968",
+            "kind": "hitting",
+            "kindLabel": "Hitting",
+            "title": "Hitting session",
+            "startsAt": "2026-12-12T15:00:00.000Z",
+            "endsAt": "2026-12-12T16:00:00.000Z",
+            "timeText": "7:00 – 8:00 AM",
+            "place": null,
+            "who": "No one booked yet",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": true,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_bd75baab6b154b1b9a638f7bb72eb968",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          },
+          {
+            "id": "session:ses_ea044453878b4a868bf7cad6f1fb849f",
+            "kind": "hitting",
+            "kindLabel": "Hitting",
+            "title": "Hitting session",
+            "startsAt": "2026-12-12T16:00:00.000Z",
+            "endsAt": "2026-12-12T17:00:00.000Z",
+            "timeText": "8:00 – 9:00 AM",
+            "place": null,
+            "who": "No one booked yet",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": true,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_ea044453878b4a868bf7cad6f1fb849f",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          }
+        ]
+      },
+      {
+        "date": "2026-12-13",
+        "title": "Sun, Dec 13",
+        "items": [
+          {
+            "id": "session:ses_bcd1dabc9dd4443a87840a14c4260710",
+            "kind": "hitting",
+            "kindLabel": "Hitting",
+            "title": "Hitting session",
+            "startsAt": "2026-12-13T15:00:00.000Z",
+            "endsAt": "2026-12-13T16:00:00.000Z",
+            "timeText": "7:00 – 8:00 AM",
+            "place": null,
+            "who": "No one booked yet",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": true,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_bcd1dabc9dd4443a87840a14c4260710",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          },
+          {
+            "id": "session:ses_2ab4c1d4f14649da95889613875fe149",
+            "kind": "hitting",
+            "kindLabel": "Hitting",
+            "title": "Hitting session",
+            "startsAt": "2026-12-13T16:00:00.000Z",
+            "endsAt": "2026-12-13T17:00:00.000Z",
+            "timeText": "8:00 – 9:00 AM",
+            "place": null,
+            "who": "No one booked yet",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": true,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_2ab4c1d4f14649da95889613875fe149",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          }
+        ]
+      }
+    ],
+    "offerings": [
+      {
+        "id": "off_77ba3e9522fe4974ba50479131798a99",
+        "title": "Hitting session",
+        "kind": "hitting",
+        "kindLabel": "Hitting",
+        "summary": "Sun, Tue, Sat · 7:00 – 8:00 AM · $60",
+        "seriesText": "Every Sunday, Tuesday and Saturday 7 AM · no end date",
+        "statusLabel": null
+      }
+    ],
+    "upcomingEmpty": "Nothing coming up.",
+    "offeringsEmpty": "No weekly hitting times yet.",
+    "emptyText": null,
+    "addLabel": "Add hitting times"
+  }
+}

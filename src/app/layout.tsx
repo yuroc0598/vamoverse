@@ -3,12 +3,13 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 import { LogInit } from "@/components/LogInit";
+import { TimeZoneCookie } from "@/components/time-zone-cookie";
 
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Vamoverse - Vamos Together | Tennis Coaching OS",
-  description: "The OS for independent tennis coaches. Vamoverse powered by Vamos AI. Schedule sessions, organize events, manage payments, find doubles partners.",
+  title: "Vamoverse · Tennis lessons, camps, tournaments and hitting partners",
+  description: "Coaches and hitting partners run their schedule, payments, and reminders in one place. Players book from one link, no app needed.",
 };
 
 export default function RootLayout({
@@ -20,6 +21,7 @@ export default function RootLayout({
     <html lang="en">
       <body className={`${inter.className} bg-background min-h-screen`}>
         <LogInit />
+        <TimeZoneCookie />
         {children}
         <Toaster />
       </body>

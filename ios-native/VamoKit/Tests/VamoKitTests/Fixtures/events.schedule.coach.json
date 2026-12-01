@@ -1,0 +1,95 @@
+{
+  "data": [
+    {
+      "eventId": "evt_f400dd47b7fd43e0b6262569eadc6350",
+      "dayId": "evd_f82a646a212c40e585ffdf2b278f4eca",
+      "kind": "camp",
+      "title": "Junior Camp",
+      "startsAt": "2026-12-21T17:00:00.000Z",
+      "endsAt": "2026-12-21T20:00:00.000Z",
+      "timezone": "America/Los_Angeles",
+      "status": "scheduled",
+      "role": "creator",
+      "seatsTaken": 2,
+      "locationName": "Fremont Tennis Center"
+    },
+    {
+      "eventId": "evt_f400dd47b7fd43e0b6262569eadc6350",
+      "dayId": "evd_9bd720e637c54f5c9a9d47be56571d0d",
+      "kind": "camp",
+      "title": "Junior Camp",
+      "startsAt": "2026-12-22T17:00:00.000Z",
+      "endsAt": "2026-12-22T20:00:00.000Z",
+      "timezone": "America/Los_Angeles",
+      "status": "scheduled",
+      "role": "creator",
+      "seatsTaken": 2,
+      "locationName": "Fremont Tennis Center"
+    },
+    {
+      "eventId": "evt_f400dd47b7fd43e0b6262569eadc6350",
+      "dayId": "evd_3f0ceaae9eac483c852fa07752bfd558",
+      "kind": "camp",
+      "title": "Junior Camp",
+      "startsAt": "2026-12-23T17:00:00.000Z",
+      "endsAt": "2026-12-23T20:00:00.000Z",
+      "timezone": "America/Los_Angeles",
+      "status": "scheduled",
+      "role": "creator",
+      "seatsTaken": 2,
+      "locationName": "Fremont Tennis Center"
+    },
+    {
+      "eventId": "evt_f400dd47b7fd43e0b6262569eadc6350",
+      "dayId": "evd_8b45b82dc831429991c80fd58569e030",
+      "kind": "camp",
+      "title": "Junior Camp",
+      "startsAt": "2026-12-24T17:00:00.000Z",
+      "endsAt": "2026-12-24T20:00:00.000Z",
+      "timezone": "America/Los_Angeles",
+      "status": "scheduled",
+      "role": "creator",
+      "seatsTaken": 1,
+      "locationName": "Fremont Tennis Center"
+    },
+    {
+      "eventId": "evt_f400dd47b7fd43e0b6262569eadc6350",
+      "dayId": "evd_8dfd1034ebce4bebae480205c1940d4d",
+      "kind": "camp",
+      "title": "Junior Camp",
+      "startsAt": "2026-12-25T17:00:00.000Z",
+      "endsAt": "2026-12-25T20:00:00.000Z",
+      "timezone": "America/Los_Angeles",
+      "status": "scheduled",
+      "role": "creator",
+      "seatsTaken": 1,
+      "locationName": "Fremont Tennis Center"
+    },
+    {
+      "eventId": "evt_bf09b192e9624a8cba4c29e2ba3a3c4d",
+      "dayId": "evd_c506ebaf71194ba4b9e575962bba2a91",
+      "kind": "match",
+      "title": "Fremont Open",
+      "startsAt": "2027-01-02T16:00:00.000Z",
+      "endsAt": "2027-01-03T02:00:00.000Z",
+      "timezone": "America/Los_Angeles",
+      "status": "scheduled",
+      "role": "creator",
+      "seatsTaken": 7,
+      "locationName": "Fremont Tennis Center"
+    },
+    {
+      "eventId": "evt_bf09b192e9624a8cba4c29e2ba3a3c4d",
+      "dayId": "evd_98df81985fdc44ecaeeb0b0e6f1e5017",
+      "kind": "match",
+      "title": "Fremont Open",
+      "startsAt": "2027-01-03T16:00:00.000Z",
+      "endsAt": "2027-01-04T02:00:00.000Z",
+      "timezone": "America/Los_Angeles",
+      "status": "scheduled",
+      "role": "creator",
+      "seatsTaken": 7,
+      "locationName": "Fremont Tennis Center"
+    }
+  ]
+}

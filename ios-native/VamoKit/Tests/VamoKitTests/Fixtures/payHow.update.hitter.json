@@ -1,0 +1,34 @@
+{
+  "data": {
+    "venmoHandle": "sam-okafor-hits",
+    "venmoQr": null,
+    "zelleQr": null,
+    "zelleContact": null,
+    "methodChoices": [
+      {
+        "value": "card",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      },
+      {
+        "value": "venmo",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      },
+      {
+        "value": "zelle",
+        "allowed": false,
+        "reason": "zelle_not_set_up",
+        "message": "Add your Zelle QR code in Getting paid."
+      },
+      {
+        "value": "cash",
+        "allowed": true,
+        "reason": null,
+        "message": null
+      }
+    ]
+  }
+}

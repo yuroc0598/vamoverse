@@ -2,9 +2,6 @@
 import { useEffect } from "react"
 import { logger } from "@/lib/logger"
 
-// Last-resort boundary: catches errors thrown by the root layout itself. It
-// replaces the whole document, so it must render its own <html>/<body> and can't
-// rely on app styles/components.
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   useEffect(() => {
     logger.error("react.global_error", { err: error, digest: error.digest })

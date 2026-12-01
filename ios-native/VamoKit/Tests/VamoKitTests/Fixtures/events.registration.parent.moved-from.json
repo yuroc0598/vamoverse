@@ -1,0 +1,140 @@
+{
+  "data": {
+    "order": null,
+    "registration": {
+      "id": "reg_456da2cf29e749be9120d111b20f0826",
+      "eventId": "evt_f400dd47b7fd43e0b6262569eadc6350",
+      "optionId": "eop_d0271af3d804475dbf0db2eb03721c0c",
+      "optionLabel": "Mon–Wed",
+      "playerId": "ply_1818c2df1dbe4995be8e970036aee0a6",
+      "playerName": "Mia Kim",
+      "status": "cancelled",
+      "payMethod": "venmo",
+      "priceCents": 27000,
+      "processingFeeCents": 0,
+      "paymentStatus": "none",
+      "holdExpiresAt": null,
+      "offerExpiresAt": null,
+      "waitlistedAt": null,
+      "waiverVersion": 1,
+      "photoConsent": true,
+      "createdAt": "2026-12-01T01:11:14.372Z"
+    },
+    "event": {
+      "id": "evt_f400dd47b7fd43e0b6262569eadc6350",
+      "kind": "camp",
+      "status": "published",
+      "title": "Junior Camp",
+      "description": "Five mornings of technique, footwork and match play. Bring water and a hat.",
+      "audience": "juniors",
+      "timezone": "America/Los_Angeles",
+      "courtId": "crt_47bf9f04469c42b19bfb31a4506a4c02",
+      "locationName": "Fremont Tennis Center",
+      "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
+      "locationNote": null,
+      "methods": [
+        "card",
+        "venmo"
+      ],
+      "capacity": 12,
+      "ageMin": 8,
+      "ageMax": 14,
+      "level": {
+        "system": null,
+        "min": null,
+        "max": null,
+        "tiers": [
+          "orange_ball",
+          "green_ball",
+          "beginner",
+          "intermediate"
+        ],
+        "requireLinkedRating": false
+      },
+      "signupDeadline": null,
+      "refund": {
+        "fullRefundDaysBefore": 7,
+        "lateRefundPct": 50
+      },
+      "refundSummary": "Full refund until 7 days before the first day, then 50% back; no refunds once it starts.",
+      "listed": true,
+      "cancelReason": null,
+      "startDate": "2026-12-21",
+      "endDate": "2026-12-25"
+    },
+    "hosts": [
+      {
+        "name": "Alex Rivera",
+        "slug": "alex-rivera"
+      },
+      {
+        "name": "Sam Okafor",
+        "slug": "sam-okafor"
+      }
+    ],
+    "days": [
+      {
+        "id": "evd_f82a646a212c40e585ffdf2b278f4eca",
+        "date": "2026-12-21",
+        "startsAt": "2026-12-21T17:00:00.000Z",
+        "endsAt": "2026-12-21T20:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 3
+      },
+      {
+        "id": "evd_9bd720e637c54f5c9a9d47be56571d0d",
+        "date": "2026-12-22",
+        "startsAt": "2026-12-22T17:00:00.000Z",
+        "endsAt": "2026-12-22T20:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 3
+      },
+      {
+        "id": "evd_3f0ceaae9eac483c852fa07752bfd558",
+        "date": "2026-12-23",
+        "startsAt": "2026-12-23T17:00:00.000Z",
+        "endsAt": "2026-12-23T20:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 3
+      }
+    ],
+    "photoConsent": true,
+    "access": "owner",
+    "hold": null,
+    "pendingPayment": false,
+    "refundedCents": 0,
+    "balanceDueCents": 0,
+    "canPayBalance": false,
+    "refundDirect": null,
+    "refundSent": null,
+    "paidCents": 0,
+    "payByCard": null,
+    "howToPay": null,
+    "cancelTerms": null,
+    "movedTo": {
+      "registrationId": "reg_967c154a3a6b42db82313f950b7808d8",
+      "optionLabel": "Whole week"
+    },
+    "headline": {
+      "title": "Cancelled",
+      "tone": "muted"
+    },
+    "groupLine": "Junior Camp · Mon–Wed · Dec 21–23",
+    "claimState": {
+      "text": "Alex is checking that your $270 arrived. If it did, Alex sends it back by Venmo.",
+      "messageLabel": null,
+      "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d"
+    },
+    "calendarUrl": null,
+    "notice": null,
+    "partnerLink": null,
+    "partnerName": null,
+    "lookingForPartner": false
+  }
+}

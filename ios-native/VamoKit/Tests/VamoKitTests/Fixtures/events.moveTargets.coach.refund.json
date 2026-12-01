@@ -1,0 +1,54 @@
+{
+  "data": {
+    "targets": [
+      {
+        "optionId": "eop_3784fd1d838d4571a807b76608ef68f2",
+        "label": "Whole week",
+        "dayIds": [
+          "evd_f82a646a212c40e585ffdf2b278f4eca",
+          "evd_9bd720e637c54f5c9a9d47be56571d0d",
+          "evd_3f0ceaae9eac483c852fa07752bfd558",
+          "evd_8b45b82dc831429991c80fd58569e030",
+          "evd_8dfd1034ebce4bebae480205c1940d4d"
+        ],
+        "priceCents": 37500,
+        "seatsLeft": 10,
+        "seatsText": "10 spots left",
+        "allowed": true,
+        "reason": null,
+        "message": null,
+        "refundChoice": true,
+        "refundOptions": {
+          "full": "Full refund: $270 — you send it back by Venmo",
+          "policy": null,
+          "none": "No refund"
+        },
+        "confirm": "Dave Kim says they sent $270 by Venmo. Mia’s Mon–Wed spot is cancelled. Then Dave Kim pays $375 for Whole week. Ava Patel, who is waiting for Mon–Wed, gets the spot, and Sarah Patel will be asked to pay $270.",
+        "full": false
+      },
+      {
+        "optionId": "eop_d0271af3d804475dbf0db2eb03721c0c",
+        "label": "Mon–Wed",
+        "dayIds": [
+          "evd_f82a646a212c40e585ffdf2b278f4eca",
+          "evd_9bd720e637c54f5c9a9d47be56571d0d",
+          "evd_3f0ceaae9eac483c852fa07752bfd558"
+        ],
+        "priceCents": 27000,
+        "seatsLeft": 0,
+        "seatsText": "Full · 1 waiting",
+        "allowed": false,
+        "reason": "same_option",
+        "message": "Already in this one.",
+        "refundChoice": true,
+        "refundOptions": {
+          "full": "Full refund: $270 — you send it back by Venmo",
+          "policy": null,
+          "none": "No refund"
+        },
+        "confirm": "Dave Kim says they sent $270 by Venmo. Mia’s Mon–Wed spot is cancelled. Then Dave Kim pays $270 for Mon–Wed.",
+        "full": false
+      }
+    ]
+  }
+}

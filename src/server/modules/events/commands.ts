@@ -1,0 +1,709 @@
+import { optionDaysText, REGISTRATION_STATUS_LABELS } from '@/lib/events-format'
+import { payHowText } from '../payments/to-pay'
+import { z } from 'zod'
+import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
+import { getPayHow } from '../payments/payhow'
+import { command } from '../../commands/define'
+import { appUrl } from '../../config'
+import { dryRun, maybeOne, tx, type Db } from '../../db'
+import { movingIn } from '../bookings/waitlist-preview'
+import { fail } from '../../errors'
+import { newId } from '../../ids'
+import { optionalText, personName } from '../../schemas'
+import type { Effects } from '../bookings/engine'
+import { runEffects } from '../payments/settlement'
+import { defaultCampWeek, timeZoneText, todayIn } from '@/lib/time'
+import { BOOKING_COPY, ERROR_REASONS, formatMoney, MARK_PAID_COPY, MINE_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS, paymentLabel } from '@/lib/format'
+import { UNDO_MINUTES } from '../payments/receipts'
+import { listCourts } from '../providers/courts'
+import { requireProvider } from '../providers/profile'
+import type { Actor } from '../users/accounts'
+import { listFamily } from '../users/players'
+import {
+  audienceBlocker, createBlocker, createEvent, eventInput, eventUpdateInput, MAX_DIVISION_CAPACITY, MAX_EVENT_CAPACITY, MAX_OPTIONS,
+  getEventRow, requireEventRow, updateEvent, type EventRow,
+} from './events'
+import { registrationBalanceUrl, registrationCheckoutUrl, registrationOrderBalanceUrl, registrationOrderCheckoutUrl } from './checkout'
+import { MAX_ORDER_PLAYERS, orderSummary } from '../payments/orders'
+import { registrationPath } from './links'
+import {
+  admitRegistration, cancelEventDay, cancelRegistration, cancelWholeEvent, getRegistration, moveRegistration, promoteEventWaitlist, moveTargets, register, registerOrder, registrationView, removeRegistration,
+  requireRegistration, registrationOwed, settleOutside, unsettleOutside, changeRegistrationPaidMethod, markRegistrationNotPaid, withdrawRegistration, type DirectRefund,
+} from './registrations'
+import { attendanceFor, listRegistrations, markAttendance, myRegistrations, registrationAccess, registrationDetail, registrationsCsv } from './signups'
+import { markRegistrationSent, registrationNotReceived, registrationRefundSent } from './sent'
+import { inviteHost, leaveEvent, removeHost, respondHost } from './hosts'
+import { eventSchedule, findEvents, hostingEvents, range } from './lists'
+import { nextMatchFor, publicName, requireDivision } from './draws'
+import { eventDetail, eventPublic, hostAccess, listDays, permissionsFor, signupCount, toEventCard, type EventPermissions, type HostAccess } from './views'
+
+type Need = 'creator' | 'host' | 'invitee'
+
+async function requireRole(db: Db, actor: Actor, eventId: string, need: Need, can?: keyof EventPermissions): Promise<{ event: EventRow; access: HostAccess }> {
+  const event = await requireEventRow(db, eventId)
+  const access = await hostAccess(db, eventId, actor.userId)
+  if (!access || (need !== 'invitee' && access.status !== 'accepted')) throw fail.notFound('Event')
+  if (need === 'creator' && access.role !== 'creator') throw fail.forbidden(ERROR_REASONS.creatorNamed.replace('{name}', event.creatorName), { reason: 'creator_only' })
+  if (can) {
+    const perms = permissionsFor(access, event, (await signupCount(db, eventId)).any)
+    if (!perms[can]) throw fail.forbidden('That isn’t possible right now.', { reason: 'not_allowed' })
+  }
+  return { event, access }
+}
+
+const detail = (db: Db, eventId: string, access: HostAccess) => eventDetail(db, eventId, access, appUrl())
+
+export async function requirePerms(db: Db, actor: Actor, id: string, can: keyof EventPermissions): Promise<{ event: EventRow; access: HostAccess; perms: EventPermissions }> {
+  const event = await requireEventRow(db, id)
+  const access = await hostAccess(db, id, actor.userId)
+  if (!access || access.status !== 'accepted') throw fail.notFound('Event')
+  const perms = permissionsFor(access, event, (await signupCount(db, id)).any)
+  if (!perms[can]) {
+    const creatorOnly = ['canEditEvent', 'canEditWaiver', 'canPublish', 'canCancel', 'canDelete', 'canManageHosts', 'canManageMoney'].includes(can)
+    throw fail.forbidden(creatorOnly && access.role !== 'creator' ? ERROR_REASONS.creatorNamed.replace('{name}', event.creatorName) : 'That isn’t possible right now.', { reason: creatorOnly && access.role !== 'creator' ? 'creator_only' : 'not_allowed' })
+  }
+  return { event, access, perms }
+}
+
+async function withEffects<T>(db: Db, fn: (t: Db) => Promise<{ result: T; effects: Effects }>): Promise<T> {
+  const { result, effects } = await tx(fn)
+  await runEffects(db, effects)
+  return result
+}
+const eventId = z.object({ eventId: z.string() })
+
+async function partnerInvite(db: Db, eventId: string, code: string | null | undefined) {
+  if (!code) return null
+  const row = await maybeOne<{ optionId: string; optionLabel: string; name: string; partnerId: string | null; status: string }>(db,
+    `SELECT r.option_id AS "optionId", o.label AS "optionLabel", r.player_name AS name, r.partner_registration_id AS "partnerId", r.status
+     FROM event_registrations r JOIN event_options o ON o.id = r.option_id WHERE r.partner_invite_code = $1 AND r.event_id = $2`, [code, eventId])
+  if (!row) return null
+  const valid = !row.partnerId && ['held', 'confirmed'].includes(row.status)
+  return { optionId: row.optionId, optionLabel: row.optionLabel, partnerName: publicName(row.name), valid }
+}
+
+interface CancelOutcome { notified: number; refundedCents: number; directRefunds: DirectRefund[]; refundsLine: string }
+
+class PreviewRollback extends Error {
+  constructor(readonly outcome: CancelOutcome) { super('preview') }
+}
+
+async function previewCancel(run: (t: Db, event: EventRow) => Promise<CancelOutcome>, eventId: string) {
+  try {
+    await tx(async (t) => { throw new PreviewRollback(await run(t, await requireEventRow(t, eventId, { forUpdate: true }))) })
+  } catch (e) {
+    if (!(e instanceof PreviewRollback)) throw e
+    return { notified: e.outcome.notified, refundedCents: e.outcome.refundedCents, directRefunds: e.outcome.directRefunds, summary: e.outcome.refundsLine }
+  }
+  throw fail.conflict('Could not preview.')
+}
+
+async function applyEventUpdate(t: Db, input: z.output<typeof eventUpdateInput>): Promise<number> {
+  const count = await updateEvent(t, await requireEventRow(t, input.eventId, { forUpdate: true }), input)
+  await promoteEventWaitlist(t, await requireEventRow(t, input.eventId))
+  return count
+}
+
+export const eventCommands = {
+  'events.newDefaults': command({
+    summary: 'What the New Event form needs: whether you can create one, which audiences and payment rules you can pick (with reasons), your courts, and your last waiver text.',
+    access: 'user',
+    mutates: false,
+    input: z.object({}),
+    run: async ({ actor, db }) => {
+      const provider = actor.providerId ? await requireProvider(db, actor.providerId) : null
+      const blocked = createBlocker(provider)
+      const lastWaiver = provider ? await maybeOne<{ body: string }>(db,
+        `SELECT w.body FROM event_waivers w JOIN events e ON e.id = w.event_id WHERE e.creator_provider_id = $1 ORDER BY w.created_at DESC LIMIT 1`, [provider.id]) : null
+      return {
+        canCreate: !blocked, reason: blocked?.reason ?? null, message: blocked?.message ?? null,
+        audiences: (['adults', 'juniors', 'all'] as const).map((value) => {
+          const b = provider && audienceBlocker(provider, value)
+          return { value, allowed: Boolean(provider) && !b, reason: b?.reason ?? null, message: b?.message ?? null }
+        }),
+        methodChoices: provider ? (await getPayHow(db, provider.id)).methodChoices : [],
+        lastWaiverBody: lastWaiver?.body ?? null,
+        timezone: provider?.timezone ?? 'America/Los_Angeles',
+        timezoneText: timeZoneText(provider?.timezone ?? 'America/Los_Angeles'),
+        camp: { ...defaultCampWeek(todayIn(provider?.timezone ?? 'America/Los_Angeles')), weekdays: [1, 2, 3, 4, 5], startTime: '09:00', endTime: '12:00' },
+        courts: provider ? (await listCourts(db, provider.id)).map((c) => ({ id: c.id, name: c.name, address: c.address })) : [],
+        defaultCourtId: provider ? (await maybeOne<{ id: string }>(db,
+          `SELECT c.id FROM courts c LEFT JOIN offerings o ON o.court_id = c.id AND o.status = 'active'
+           WHERE c.provider_id = $1 GROUP BY c.id, c.created_at ORDER BY count(o.id) DESC, c.created_at LIMIT 1`, [provider.id]))?.id ?? null : null,
+        limits: { maxCapacity: MAX_EVENT_CAPACITY, maxOptions: MAX_OPTIONS, maxDivisionCapacity: MAX_DIVISION_CAPACITY },
+      }
+    },
+  }),
+
+  'events.create': command({
+    summary: 'Create a camp or a match (a draft until you publish it): days and times, price options (whole camp, per week, early bird) or match divisions (singles/doubles, gender, ages, level), capacity, deadline, refund rule, waiver.',
+    access: 'provider',
+    mutates: true,
+    input: eventInput,
+    run: async ({ actor, db }, input) => {
+      const id = await tx((t) => createEvent(t, actor.providerId, actor.userId, input))
+      return detail(db, id, { role: 'creator', status: 'accepted' })
+    },
+  }),
+
+  'events.update': command({
+    summary: 'Change an event (creator only): details, location, capacity, ages, level, deadline, refund rule, price options.',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: eventUpdateInput,
+    run: async ({ actor, db }, input) => {
+      const { access } = await requireRole(db, actor, input.eventId, 'creator', 'canEditEvent')
+      const notified = await tx((t) => applyEventUpdate(t, input))
+      return { ...(await detail(db, input.eventId, access)), notified }
+    },
+  }),
+
+  'events.updatePreview': command({
+    summary: 'Before saving an event change, see who on the waitlist would get a spot (for a confirm step).',
+    access: 'user',
+    mutates: false,
+    assistant: false,
+    input: eventUpdateInput,
+    run: async ({ actor, db }, input) => {
+      await requireRole(db, actor, input.eventId, 'creator', 'canEditEvent')
+      return dryRun(async (t) => {
+        const before = await t.query<{ id: string; name: string }>(`SELECT id, player_name AS name FROM event_registrations WHERE event_id = $1 AND status = 'waitlisted' ORDER BY waitlisted_at, created_at`, [input.eventId])
+        await applyEventUpdate(t, input)
+        return movingIn(t, 'event_registrations', before)
+      })
+    },
+  }),
+
+  'events.publish': command({
+    summary: 'Publish a draft event so people can find it and sign up (creator only).',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: eventId,
+    run: async ({ actor, db }, { eventId: id }) => {
+      const { access } = await requireRole(db, actor, id, 'creator', 'canPublish')
+      const future = await maybeOne(db, `SELECT 1 FROM event_days WHERE event_id = $1 AND status = 'scheduled' AND starts_at > now()`, [id])
+      if (!future) throw fail.badRequest('Add a day in the future before publishing.', { reason: 'schedule_empty' })
+      await db.query(`UPDATE events SET status = 'published', published_at = now(), updated_at = now() WHERE id = $1 AND status = 'draft'`, [id])
+      return detail(db, id, access)
+    },
+  }),
+
+  'events.delete': command({
+    summary: 'Delete an event that’s still a draft or has no sign-ups (creator only).',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: eventId,
+    run: async ({ actor, db }, { eventId: id }) => {
+      await requireRole(db, actor, id, 'creator', 'canDelete')
+      await db.query(`DELETE FROM events WHERE id = $1`, [id])
+      return { deleted: true as const }
+    },
+  }),
+
+  'events.inviteHost': command({
+    summary: 'Invite a co-host by email or mobile number (creator only). If they have no account yet, the invite waits for them.',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: z.object({ eventId: z.string(), email: z.email().nullish(), phone: z.string().trim().max(32).nullish() })
+      .refine((v) => Boolean(v.email) !== Boolean(v.phone), 'Enter an email or a mobile number'),
+    run: async ({ actor, db }, input) => {
+      const { event } = await requireRole(db, actor, input.eventId, 'creator', 'canManageHosts')
+      return tx((t) => inviteHost(t, event, actor.userId, input))
+    },
+  }),
+
+  'events.respondHost': command({
+    summary: 'Accept or decline an invitation to co-host an event.',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: z.object({ eventId: z.string(), accept: z.boolean() }),
+    run: async ({ actor, db }, { eventId: id, accept }) => {
+      const { event } = await requireRole(db, actor, id, 'invitee')
+      await respondHost(db, event, actor.userId, accept)
+      return accept ? detail(db, id, { role: 'cohost', status: 'accepted' }) : { declined: true as const }
+    },
+  }),
+
+  'events.removeHost': command({
+    summary: 'Remove a co-host or cancel their invite (creator only).',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: z.object({ eventId: z.string(), hostId: z.string() }),
+    run: async ({ actor, db }, { eventId: id, hostId }) => {
+      const { event } = await requireRole(db, actor, id, 'creator', 'canManageHosts')
+      await removeHost(db, event, hostId)
+      return { removed: true as const }
+    },
+  }),
+
+  'events.leave': command({
+    summary: 'Stop co-hosting an event.',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: eventId,
+    run: async ({ actor, db }, { eventId: id }) => {
+      const { event, access } = await requireRole(db, actor, id, 'host')
+      if (access.role === 'creator') throw fail.forbidden('The creator can’t leave their own event.', { reason: 'creator_only' })
+      await leaveEvent(db, event, actor.userId)
+      return { left: true as const }
+    },
+  }),
+
+  'events.setWaiver': command({
+    summary: 'Set the event’s waiver text (creator only). Each edit is a new version; earlier sign-ups keep the version they agreed to.',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: z.object({ eventId: z.string(), body: z.string().trim().min(1).max(20000) }),
+    run: async ({ actor, db }, { eventId: id, body }) => {
+      await requireRole(db, actor, id, 'creator', 'canEditWaiver')
+      return tx(async (t) => {
+        await t.query(`SELECT 1 FROM events WHERE id = $1 FOR UPDATE`, [id])
+        const [row] = await t.query<{ id: string; version: number; body: string; createdAt: Date }>(
+          `INSERT INTO event_waivers (id, event_id, version, body, created_by_user_id)
+           SELECT $1, $2, COALESCE(max(version), 0) + 1, $3, $4 FROM event_waivers WHERE event_id = $2
+           RETURNING id, version, body, created_at AS "createdAt"`, [newId('ewv'), id, body, actor.userId])
+        return { waiver: row }
+      })
+    },
+  }),
+
+  'events.get': command({
+    summary: 'An event you host (or are invited to co-host): details, days, options with seats, hosts, waiver, sign-up counts, and what you can do.',
+    access: 'user',
+    mutates: false,
+    input: eventId,
+    run: async ({ actor, db }, { eventId: id }) => detail(db, id, (await requireRole(db, actor, id, 'invitee')).access),
+  }),
+
+  'events.hosting': command({
+    summary: 'Camps and tournaments you host (upcoming, past or drafts), and invitations to co-host. Give kind (camp or match) to list only one kind.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ scope: z.enum(['upcoming', 'past', 'drafts']).default('upcoming'), kind: z.enum(['camp', 'match']).nullish() }),
+    run: ({ actor, db }, { scope, kind }) => hostingEvents(db, actor, scope, kind ?? null),
+  }),
+
+  'events.schedule': command({
+    summary: 'Event days in a date range that you host or are signed up for (yourself or your juniors), to show next to your sessions.',
+    access: 'user',
+    mutates: false,
+    input: range,
+    run: ({ actor, db }, { from, to }) => eventSchedule(db, actor, from, to),
+  }),
+
+  'events.view': command({
+    summary: 'An event’s public page: details, days, price options (or match divisions) with spots left, hosts, waiver, refund rule, and (signed in) who in your family can sign up. A partner code (from a doubles partner link) says who invited you.',
+    access: 'public',
+    mutates: false,
+    input: eventId.extend({ partner: z.string().max(32).nullish() }),
+    run: async ({ actor, db }, { eventId: id, partner }) => ({
+      ...(await eventPublic(db, id, actor, listFamily)), partnerInvite: await partnerInvite(db, id, partner), signedOutNote: actor ? null : BOOKING_COPY.signedOutNote,
+    }),
+  }),
+
+  'find.events': command({
+    summary: 'Find camps and matches open for sign-up (spots or a waitlist), soonest first, optionally by kind, area or keyword.',
+    access: 'public',
+    mutates: false,
+    input: z.object({ kind: z.enum(['camp', 'match']).optional(), area: z.string().trim().max(80).optional(), query: z.string().trim().max(80).optional() }),
+    run: ({ db }, input) => findEvents(db, input),
+  }),
+
+  'events.register': command({
+    summary: 'Sign up yourself and/or juniors you manage for an event: photo consent and the waiver (if any) once for everyone; `entries` lists each player and their option (or division). Several players sign up together: one sign-up, one payment for the total (one card fee), one “I’ve sent it”; if any of them can’t, nobody is signed up. For doubles, sign up one player at a time with a partner’s invite code or “looking for a partner”. `method` is one of the option’s payOptions. `requestId` makes retries safe. Card returns a checkout link; Venmo, Zelle and cash sign up right away and are paid to the organizer; a single full option joins the waitlist.',
+    access: 'user',
+    mutates: true,
+    input: z.object({
+      eventId: z.string(),
+      entries: z.array(z.object({
+        playerId: z.string(), optionId: z.string(), partnerCode: z.string().min(1).max(32).nullish(), lookingForPartner: z.boolean().nullish(),
+      })).min(1).max(MAX_ORDER_PLAYERS).optional(),
+      optionId: z.string().optional(), playerId: z.string().optional(), photoConsent: z.boolean(),
+      waiver: z.object({ waiverId: z.string(), signatureName: personName, agree: z.literal(true, { error: 'Agree to the waiver to sign up' }) }).nullish(),
+      partner: z.union([z.object({ inviteCode: z.string().min(1).max(32) }), z.object({ lookingForPartner: z.literal(true) })]).nullish(),
+      method: z.enum(PAY_METHODS).nullish(),
+      requestId: z.string().min(8).max(64).optional(),
+    }),
+    run: async ({ actor, db, ip }, input) => {
+      const entries = input.entries ?? (input.optionId && input.playerId ? [{ playerId: input.playerId, optionId: input.optionId, partnerCode: null, lookingForPartner: null }] : [])
+      if (!entries.length) throw fail.badRequest('Pick who’s playing.', { reason: 'players_required', field: 'entries' })
+      if (new Set(entries.map((e) => e.playerId)).size !== entries.length) throw fail.badRequest('Each player can only be picked once.', { reason: 'players_repeated', field: 'entries' })
+      if (entries.length > 1) {
+        if (entries.some((e) => e.partnerCode || e.lookingForPartner) || input.partner) throw fail.badRequest('Sign up doubles players one at a time.', { reason: 'partner_invalid' })
+        const placed = await tx((t) => registerOrder(t, actor, { ...input, entries, requestId: input.requestId ?? newId('ord') }, ip))
+        const registrations = await Promise.all(placed.registrationIds.map((id) => registrationView(db, id)))
+        const checkoutUrl = placed.paymentIds.length ? await registrationOrderCheckoutUrl(db, placed.orderId) : null
+        const order = await orderSummary(db, placed.orderId)
+        return {
+          order, registration: registrations[0], registrations, checkoutUrl, manageUrl: registrationPath(placed.registrationIds[0]),
+          message: checkoutUrl ? 'Complete payment to confirm the spots.' : `${order?.playersText ?? ''} are signed up.`,
+        }
+      }
+      const [entry] = entries
+      const partner = input.partner ?? (entry.partnerCode ? { inviteCode: entry.partnerCode } : entry.lookingForPartner ? { lookingForPartner: true as const } : null)
+      const placed = await tx((t) => register(t, actor, { ...input, optionId: entry.optionId, playerId: entry.playerId, partner }, ip))
+      const registration = await registrationView(db, placed.registrationId)
+      const checkoutUrl = placed.paymentId ? await registrationCheckoutUrl(db, placed.registrationId) : null
+      return { order: null, registration, registrations: [registration], message: placed.message, checkoutUrl, manageUrl: registrationPath(placed.registrationId) }
+    },
+  }),
+
+  'events.mine': command({
+    summary: 'Your sign-ups for camps and matches (and your juniors’), upcoming or past, with the next match once a draw is published.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ scope: z.enum(['upcoming', 'past']).default('upcoming') }),
+    run: async ({ actor, db }, { scope }) => {
+      const rows = await myRegistrations(db, actor, scope)
+      const out = []
+      for (const r of rows) {
+        const event = (await getEventRow(db, r.eventId))!
+        const reg = (await getRegistration(db, r.id))!
+        const nextMatch = event.kind === 'match' && r.status === 'confirmed' ? await nextMatchFor(db, r.id, await requireDivision(db, r.optionId).catch(() => null)) : null
+        const days = (await listDays(db, r.eventId)).filter((d) => reg.dayIds.includes(d.id))
+        const live = days.filter((d) => d.status === 'scheduled').map((d) => d.date)
+        const owed = r.status === 'confirmed' && (reg.paymentStatus === 'due' || reg.paymentStatus === 'failed') ? registrationOwed(reg) : 0
+        const statusText = r.status === 'confirmed'
+          ? [MINE_COPY.signedUp, owed > 0 ? MINE_COPY.notPaid.replace('{amount}', formatMoney(owed)) : reg.paymentStatus === 'paid' || reg.paymentStatus === 'paid_external' ? paymentLabel(reg.paymentStatus, reg.payMethod) : null,
+            owed > 0 ? payHowText(event.creatorName, reg.payMethod, reg.paymentStatus === 'failed') : null].filter(Boolean).join(' · ')
+          : REGISTRATION_STATUS_LABELS[r.status] ?? r.status
+        out.push({ ...r, event: await toEventCard(db, event), days, nextMatch, groupLine: [r.optionLabel, live.length ? optionDaysText(live, r.optionLabel) : null].filter(Boolean).join(' · '), statusText })
+      }
+      return out
+    },
+  }),
+
+  'events.registration': command({
+    summary: 'One sign-up: the event, the days it covers, payment, what cancelling would cost.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ registrationId: z.string(), token: z.string().max(64).nullish() }),
+    run: async ({ actor, db }, { registrationId, token }) => {
+      const reg = await requireRegistration(db, registrationId)
+      return registrationDetail(db, actor, registrationId, token, (await getEventRow(db, reg.eventId))!)
+    },
+  }),
+
+  'events.checkout': command({
+    summary: 'Get the payment link that confirms a held or offered sign-up.',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: z.object({ registrationId: z.string(), token: z.string().max(64).nullish() }),
+    run: async ({ actor, db }, { registrationId, token }) => {
+      if (await registrationAccess(db, actor, registrationId, token) !== 'owner') throw fail.forbidden('Only the family can pay.', { reason: 'not_allowed' })
+      const orderId = (await maybeOne<{ orderId: string | null }>(db, `SELECT order_id AS "orderId" FROM event_registrations WHERE id = $1`, [registrationId]))?.orderId
+      return { checkoutUrl: orderId ? await registrationOrderCheckoutUrl(db, orderId) : await registrationCheckoutUrl(db, registrationId) }
+    },
+  }),
+
+  'events.payBalance': command({
+    summary: 'Get the card payment link for money still owed on a sign-up.',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: z.object({ registrationId: z.string(), token: z.string().max(64).nullish() }),
+    run: async ({ actor, db }, { registrationId, token }) => {
+      if (await registrationAccess(db, actor, registrationId, token) !== 'owner') throw fail.forbidden('Only the family can pay.', { reason: 'not_allowed' })
+      const orderId = (await maybeOne<{ orderId: string | null }>(db, `SELECT order_id AS "orderId" FROM event_registrations WHERE id = $1 AND sent_at IS NULL`, [registrationId]))?.orderId
+      if (orderId) {
+        const owing = await db.query(`SELECT 1 FROM event_registrations WHERE order_id = $1 AND status = 'confirmed' AND payment_status IN ('due','failed') AND sent_at IS NULL`, [orderId])
+        if (owing.length > 1) return { checkoutUrl: await registrationOrderBalanceUrl(db, orderId) }
+      }
+      return { checkoutUrl: await registrationBalanceUrl(db, registrationId) }
+    },
+  }),
+
+  'events.cancelRegistration': command({
+    summary: 'Cancel a sign-up (or leave the waitlist). Refunds follow the event’s refund rule.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ registrationId: z.string(), token: z.string().max(64).nullish() }),
+    run: async ({ actor, db }, { registrationId, token }) => {
+      if (await registrationAccess(db, actor, registrationId, token) !== 'owner') throw fail.forbidden('Only the family can cancel; the organizer removes sign-ups.', { reason: 'not_allowed' })
+      return withEffects(db, async (t) => {
+        const done = await cancelRegistration(t, registrationId)
+        return { result: { registration: await registrationView(t, registrationId), summary: done.summary }, effects: done.effects }
+      })
+    },
+  }),
+
+  'events.registrations': command({
+    summary: 'Who signed up (hosts): player, age, rating or level, option, status, payment, no-photos, waiver, attendance. No phone numbers or emails.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ eventId: z.string(), optionId: z.string().optional() }),
+    run: async ({ actor, db }, { eventId: id, optionId }) => {
+      const { event, perms } = await requirePerms(db, actor, id, 'canViewSignups')
+      return listRegistrations(db, event, { optionId, canManageMoney: perms.canManageMoney, canMove: perms.canMove, canWithdraw: perms.canWithdraw, canAttendance: perms.canAttendance, canRunDraw: perms.canRunDraw })
+    },
+  }),
+
+  'events.registrationsCsv': command({
+    summary: 'The sign-up list as a CSV file (no contact details).',
+    access: 'user',
+    mutates: false,
+    assistant: false,
+    input: eventId,
+    run: async ({ actor, db }, { eventId: id }) => registrationsCsv(db, (await requirePerms(db, actor, id, 'canExport')).event),
+  }),
+
+  'events.attendance': command({
+    summary: 'Attendance for one event day (hosts).',
+    access: 'user',
+    mutates: false,
+    input: z.object({ eventId: z.string(), dayId: z.string() }),
+    run: async ({ actor, db }, { eventId: id, dayId }) => attendanceFor(db, (await requirePerms(db, actor, id, 'canAttendance')).event, dayId),
+  }),
+
+  'events.markAttendance': command({
+    summary: 'Mark a player present or absent on an event day (or clear it).',
+    access: 'user',
+    mutates: true,
+    input: z.object({ registrationId: z.string(), dayId: z.string(), status: z.enum(['present', 'absent']).nullable() }),
+    run: async ({ actor, db }, { registrationId, dayId, status }) => {
+      const reg = await requireRegistration(db, registrationId)
+      const { event } = await requirePerms(db, actor, reg.eventId, 'canAttendance')
+      return markAttendance(db, event, registrationId, dayId, status, actor.userId)
+    },
+  }),
+
+  'events.moveTargets': command({
+    summary: 'Where a confirmed sign-up can switch (another week, day or division): spots left, why a switch isn’t allowed, the refund choices and the confirm text.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ registrationId: z.string() }),
+    run: async ({ actor, db }, { registrationId }) => {
+      const reg = await requireRegistration(db, registrationId)
+      const { event, perms } = await requirePerms(db, actor, reg.eventId, 'canMove')
+      return { targets: await moveTargets(db, event, reg, perms.canManageMoney) }
+    },
+  }),
+
+  'events.moveRegistration': command({
+    summary: 'Switch a confirmed sign-up to another option: cancels it with the chosen refund and signs the player up again at the full price, all or nothing. Repeating it returns the same result.',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: z.object({ registrationId: z.string(), toOptionId: z.string(), refund: z.enum(['full', 'policy', 'none']).optional() }),
+    run: async ({ actor, db }, { registrationId, toOptionId, refund }) => {
+      const reg = await requireRegistration(db, registrationId)
+      const { event, perms } = await requirePerms(db, actor, reg.eventId, 'canMove')
+      return withEffects(db, async (t) => {
+        const moved = await moveRegistration(t, registrationId, toOptionId, perms.canManageMoney, actor.userId, refund)
+        const rows = await listRegistrations(t, event, { canManageMoney: perms.canManageMoney, canMove: perms.canMove, canWithdraw: perms.canWithdraw, canAttendance: perms.canAttendance, canRunDraw: perms.canRunDraw })
+        return { result: { registration: rows.find((r) => r.registrationId === moved.registrationId)!, refundedCents: moved.refundedCents, summary: moved.summary, message: moved.summary }, effects: moved.effects }
+      })
+    },
+  }),
+
+  'events.withdraw': command({
+    summary: 'Withdraw a match entry without a refund (hosts). The family is told; refunds stay with the organizer.',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: z.object({ registrationId: z.string(), reason: optionalText(300) }),
+    run: async ({ actor, db }, { registrationId, reason }) => {
+      const reg = await requireRegistration(db, registrationId)
+      const { event, perms } = await requirePerms(db, actor, reg.eventId, 'canWithdraw')
+      await tx((t) => withdrawRegistration(t, registrationId, actor.userId, reason))
+      return (await listRegistrations(db, event, { canManageMoney: perms.canManageMoney, canMove: perms.canMove, canWithdraw: perms.canWithdraw, canAttendance: perms.canAttendance, canRunDraw: perms.canRunDraw })).find((r) => r.registrationId === registrationId)!
+    },
+  }),
+
+  'events.removeRegistration': command({
+    summary: 'Remove a sign-up (organizer only), refunding in full, by the refund rule, or not at all.',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: z.object({ registrationId: z.string(), refund: z.enum(['full', 'policy', 'none']) }),
+    run: async ({ actor, db }, { registrationId, refund }) => {
+      const reg = await requireRegistration(db, registrationId)
+      await requirePerms(db, actor, reg.eventId, 'canManageMoney')
+      return withEffects(db, async (t) => {
+        const done = await removeRegistration(t, registrationId, refund, actor.userId)
+        return { result: { registration: await registrationView(t, registrationId), refundedCents: done.refundedCents, message: done.message }, effects: done.effects }
+      })
+    },
+  }),
+
+  'events.admit': command({
+    summary: 'Admit a player from the waitlist into a full camp group or division (organizer only): adds one place and gives it to them, the same way as when a spot opens.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ registrationId: z.string() }),
+    run: async ({ actor, db }, { registrationId }) => {
+      const reg = await requireRegistration(db, registrationId)
+      await requirePerms(db, actor, reg.eventId, 'canEditEvent')
+      return tx((t) => admitRegistration(t, registrationId))
+    },
+  }),
+
+  'events.markPaid': command({
+    summary: 'Record that a sign-up was paid outside the app (organizer only).',
+    access: 'user',
+    mutates: true,
+    input: z.object({ registrationId: z.string(), method: z.enum(['cash', 'venmo', 'zelle']).nullish() }),
+    run: async ({ actor, db }, { registrationId, method }) => {
+      const reg = await requireRegistration(db, registrationId)
+      await requirePerms(db, actor, reg.eventId, 'canManageMoney')
+      await tx((t) => settleOutside(t, registrationId, 'paid', method ?? null))
+      return { ...(await registrationView(db, registrationId)), message: MARK_PAID_COPY.done, undoLabel: MARK_PAID_COPY.undo, undoUntil: new Date(Date.now() + UNDO_MINUTES * 60_000) }
+    },
+  }),
+
+  'events.unmarkPaid': command({
+    summary: 'Undo Mark paid on a sign-up within 10 minutes, if nothing else happened to that money since (organizer only).',
+    access: 'user',
+    mutates: true,
+    input: z.object({ registrationId: z.string() }),
+    run: async ({ actor, db }, { registrationId }) => {
+      const reg = await requireRegistration(db, registrationId)
+      await requirePerms(db, actor, reg.eventId, 'canManageMoney')
+      await tx((t) => unsettleOutside(t, registrationId))
+      return { ...(await registrationView(db, registrationId)), message: MARK_PAID_COPY.undone }
+    },
+  }),
+
+  'events.changePaid': command({
+    summary: 'Fix how a sign-up was paid outside the app (any time after Mark paid; organizer only). Refused once money was sent back.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ registrationId: z.string(), method: z.enum(['cash', 'venmo', 'zelle']) }),
+    run: async ({ actor, db }, { registrationId, method }) => {
+      const reg = await requireRegistration(db, registrationId)
+      await requirePerms(db, actor, reg.eventId, 'canManageMoney')
+      await tx((t) => changeRegistrationPaidMethod(t, registrationId, method))
+      return { ...(await registrationView(db, registrationId)), message: PAID_FIX_COPY.changed.replace('{method}', PAY_METHOD_LABELS[method]) }
+    },
+  }),
+
+  'events.markNotPaid': command({
+    summary: 'Put a sign-up you marked paid back to not paid (any time; organizer only). Refused once money was sent back.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ registrationId: z.string() }),
+    run: async ({ actor, db }, { registrationId }) => {
+      const reg = await requireRegistration(db, registrationId)
+      await requirePerms(db, actor, reg.eventId, 'canManageMoney')
+      await tx((t) => markRegistrationNotPaid(t, registrationId))
+      return { ...(await registrationView(db, registrationId)), message: PAID_FIX_COPY.markedNotPaid }
+    },
+  }),
+
+  'events.markSent': command({
+    summary: 'Tell the organizer you sent what you owe by Venmo or Zelle. Pauses automatic payment reminders until they mark it paid or say it hasn’t arrived.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ registrationId: z.string(), token: z.string().max(64).nullish(), method: z.enum(SENT_METHODS) }),
+    run: async ({ actor, db }, { registrationId, token, method }) => {
+      if (await registrationAccess(db, actor, registrationId, token) !== 'owner') throw fail.forbidden('Only the family can say it was paid.', { reason: 'not_allowed' })
+      await tx((t) => markRegistrationSent(t, registrationId, method))
+      const reg = await requireRegistration(db, registrationId)
+      return registrationDetail(db, actor, registrationId, token, (await getEventRow(db, reg.eventId))!)
+    },
+  }),
+
+  'events.notReceived': command({
+    summary: 'Tell a family their Venmo or Zelle payment hasn’t arrived yet (organizers who handle money). Payment reminders start again.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ registrationId: z.string() }),
+    run: async ({ actor, db }, { registrationId }) => {
+      const reg = await requireRegistration(db, registrationId)
+      await requirePerms(db, actor, reg.eventId, 'canManageMoney')
+      await tx((t) => registrationNotReceived(t, registrationId))
+      return registrationView(db, registrationId)
+    },
+  }),
+
+  'events.refundSent': command({
+    summary: 'Mark the money you were told to give back directly (Venmo, Zelle or cash) as sent (organizers who handle money). The family is told; repeating it does nothing.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ registrationId: z.string() }),
+    run: async ({ actor, db }, { registrationId }) => {
+      const reg = await requireRegistration(db, registrationId)
+      await requirePerms(db, actor, reg.eventId, 'canManageMoney')
+      const sent = await tx((t) => registrationRefundSent(t, registrationId, actor.userId))
+      return { sent }
+    },
+  }),
+
+  'events.waive': command({
+    summary: 'Waive what a sign-up still owes (organizer only).',
+    access: 'user',
+    mutates: true,
+    input: z.object({ registrationId: z.string() }),
+    run: async ({ actor, db }, { registrationId }) => {
+      const reg = await requireRegistration(db, registrationId)
+      await requirePerms(db, actor, reg.eventId, 'canManageMoney')
+      await tx((t) => settleOutside(t, registrationId, 'waived'))
+      return registrationView(db, registrationId)
+    },
+  }),
+
+  'events.cancelDay': command({
+    summary: 'Cancel one event day (organizer only): everyone signed up is told; card payers get that day’s share back, and pay-outside sign-ups owe that much less.',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: z.object({ eventId: z.string(), dayId: z.string(), reason: optionalText(300) }),
+    run: async ({ actor, db }, { eventId: id, dayId, reason }) => {
+      const { event } = await requirePerms(db, actor, id, 'canCancel')
+      return withEffects(db, async (t) => {
+        const done = await cancelEventDay(t, await requireEventRow(t, event.id, { forUpdate: true }), dayId, reason)
+        const summary = `Day cancelled; ${done.notified} told. ${done.refundsLine}`
+        return { result: { notified: done.notified, refundedCents: done.refundedCents, owedReducedCents: done.owedReducedCents, directRefunds: done.directRefunds, summary }, effects: done.effects }
+      })
+    },
+  }),
+
+  'events.cancelDayPreview': command({
+    summary: 'What cancelling one event day would do, before confirming: who is told, the card refund total and who to refund directly.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ eventId: z.string(), dayId: z.string() }),
+    run: async ({ actor, db }, { eventId: id, dayId }) => {
+      const { event } = await requirePerms(db, actor, id, 'canCancel')
+      return previewCancel((t, row) => cancelEventDay(t, row, dayId, null), event.id)
+    },
+  }),
+
+  'events.cancel': command({
+    summary: 'Cancel the whole event (organizer only): everyone is told and card payments are refunded in full.',
+    access: 'user',
+    mutates: true,
+    assistant: false,
+    input: z.object({ eventId: z.string(), reason: optionalText(300) }),
+    run: async ({ actor, db }, { eventId: id, reason }) => {
+      await requirePerms(db, actor, id, 'canCancel')
+      return withEffects(db, async (t) => {
+        const done = await cancelWholeEvent(t, await requireEventRow(t, id, { forUpdate: true }), reason)
+        const summary = `Event cancelled; ${done.notified} told. ${done.refundsLine}`
+        return { result: { notified: done.notified, refundedCents: done.refundedCents, directRefunds: done.directRefunds, summary }, effects: done.effects }
+      })
+    },
+  }),
+
+  'events.cancelPreview': command({
+    summary: 'What cancelling the whole event would do, before confirming: who is told, the card refund total and who to refund directly.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ eventId: z.string() }),
+    run: async ({ actor, db }, { eventId: id }) => {
+      const { event } = await requirePerms(db, actor, id, 'canCancel')
+      return previewCancel((t, row) => cancelWholeEvent(t, row, null), event.id)
+    },
+  }),
+
+}
+

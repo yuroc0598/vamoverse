@@ -1,0 +1,26 @@
+{
+  "data": [
+    {
+      "id": "ply_e82e0c487eb94f068a371e077cb87c54",
+      "userId": "usr_449f0f8bd18c4d94951601bf6fba0515",
+      "guardianUserId": null,
+      "displayName": "Sam Okafor",
+      "birthDate": null,
+      "gender": null,
+      "utrSingles": null,
+      "utrDoubles": null,
+      "ntrp": 4.5,
+      "wtn": null,
+      "utrProfileId": "2547893",
+      "tier": null,
+      "ratings": [
+        {
+          "system": "ntrp",
+          "value": 4.5,
+          "source": "self_reported"
+        }
+      ],
+      "needsRatingOrTier": false
+    }
+  ]
+}

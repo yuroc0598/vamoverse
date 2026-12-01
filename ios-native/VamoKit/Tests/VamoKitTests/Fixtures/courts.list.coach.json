@@ -1,0 +1,12 @@
+{
+  "data": [
+    {
+      "id": "crt_47bf9f04469c42b19bfb31a4506a4c02",
+      "name": "Fremont Tennis Center",
+      "address": "1801 Stevenson Blvd, Fremont, CA 94538",
+      "notes": null,
+      "bookingUrl": "https://example.com/courts",
+      "bookingNote": "7 days ahead at 8 AM"
+    }
+  ]
+}

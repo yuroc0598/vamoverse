@@ -1,0 +1,471 @@
+import SwiftUI
+import VamoKit
+
+struct ManageSessionScreen: View {
+    let sessionId: String
+    @Environment(SessionStore.self) private var session
+
+    struct Data: Sendable {
+        let session: SessionView
+        let roster: [RosterEntry]
+        let clients: [Client]
+    }
+
+    var body: some View {
+        Loaded(load: { () async throws(APIError) in
+            Data(session: try await session.api.run(.sessionsGet, SessionIdInput(sessionId: sessionId)),
+                 roster: try await session.api.run(.sessionsRoster, SessionIdInput(sessionId: sessionId)),
+                 clients: try await session.api.run(.clientsList, ClientsListInput()))
+        }) { data, reload in
+            ManageSessionContent(data: data, reload: reload)
+        }
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct ManageSessionContent: View {
+    let data: ManageSessionScreen.Data
+    let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var store
+    @Environment(Toasts.self) private var toasts
+    @Environment(Navigator.self) private var navigator
+    @State private var alert: String?
+
+    private var s: SessionView { data.session }
+    private var scheduled: Bool { s.status == "scheduled" }
+
+    var body: some View {
+        Form {
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(s.title).font(.title2.bold())
+                    if let who = s.whoText { Text(who).font(.subheadline) }
+                    if let invite = s.inviteText { Text(invite).font(.subheadline).foregroundStyle(.secondary) }
+                    if s.actions?.editSeries != false {
+                        NavigationLink(value: AppLink.offering(id: s.offeringId)) { Text(s.oneTime == true ? "Edit details" : "All lessons in this series").font(.subheadline) }
+                    }
+                }
+                HStack {
+                    Button { Task { await messagePlayers() } } label: { Label("Message players", systemImage: "message") }
+                    Spacer()
+                    ShareLink(item: store.api.baseURL.appending(path: "s/\(s.id)")) { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("Share")
+                }
+                .buttonStyle(.borderless)
+            }
+            Section("Details") { SessionDetails(session: s, coach: true) }
+            Section {
+                RosterList(entries: data.roster, timeZone: s.timezone, reload: reload)
+                if scheduled && (s.actions?.addStudent ?? !(s.oneTime == true && s.seatsTaken >= s.capacity)) {
+                    let booked = Set(data.roster.filter { !["cancelled", "late_cancelled", "declined"].contains($0.status) }.compactMap(\.playerId))
+                    AddStudent(sessionId: s.id, oneTime: !(s.actions?.addEveryWeek ?? (s.oneTime != true)), clients: data.clients.filter { !booked.contains($0.playerId) }, reload: reload) { alert = $0 }
+                }
+            } header: {
+                Text(s.seatsTaken > s.capacity ? "Players (\(s.seatsTaken) booked · limit \(s.capacity))" : "Players (\(s.seatsTaken)/\(s.capacity))")
+            } footer: {
+                if s.waitlistCount > 0 || (s.requestedCount ?? 0) > 0 { Text("\(s.waitlistCount) waiting · \(s.requestedCount ?? 0) asking to join") }
+            }
+            if scheduled {
+                if s.actions?.change ?? true { EditSessionSection(session: s, reload: reload) { alert = $0 } }
+                if s.actions.map({ $0.cancel || $0.rainOut }) ?? true { CancelSessionSection(session: s, reload: reload) { alert = $0 } }
+            }
+        }
+        .alert(alert ?? "", isPresented: Binding { alert != nil } set: { if !$0 { alert = nil } }) { Button("OK") {} }
+    }
+
+    private func messagePlayers() async {
+        if let started = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.messagesStart, StartThreadInput(offeringId: s.offeringId)) }) {
+            navigator.open(.conversation(id: started.threadId), isProvider: true)
+        }
+    }
+}
+
+private struct RosterList: View {
+    let entries: [RosterEntry]
+    let timeZone: String
+    let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var store
+    @Environment(Toasts.self) private var toasts
+    @Environment(Navigator.self) private var navigator
+    @State private var removing: RosterEntry?
+
+    var body: some View {
+        if entries.isEmpty {
+            Text("No one yet. Share the link or add a student below.").font(.subheadline).foregroundStyle(.secondary)
+        }
+        ForEach(entries) { e in
+            VStack(alignment: .leading, spacing: 8) {
+                if let who = e.whoText {
+                    Text(who).fontWeight(.medium)
+                } else {
+                    Text(e.playerName).fontWeight(.medium) + Text(e.junior ? " · parent \(e.contactName ?? "")" : "").foregroundStyle(.secondary)
+                }
+                if let level = VamoFormat.levelSummary(ratings: e.ratings, tier: e.tier) {
+                    Text(level).font(.caption).foregroundStyle(.secondary)
+                }
+                HStack(spacing: 8) {
+                    let status = Labels.shared.rosterStatus(e.status)
+                    StatusBadge(text: status.label, variant: status.variant)
+                    let payment = Labels.shared.paymentLabel(e.paymentStatus, method: e.payMethod)
+                    let owed = e.owedCents ?? 0
+                    if let text = e.paymentText {
+                        Text(text).font(.caption).foregroundStyle(.secondary)
+                    } else if e.paymentStatus == "due" && owed > 0 {
+                        Text(VamoFormat.notPaid(owed)).font(.caption).foregroundStyle(.secondary)
+                    } else if !payment.isEmpty {
+                        Text(payment + (owed > 0 ? " \(VamoFormat.money(owed))" : "")).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                SentClaimLine(claim: e.sentClaim, timeZone: timeZone, id: "roster.sentClaim")
+                if let refund = e.refundDirect {
+                    Text(VamoFormat.refundDirect(refund)).font(.caption.weight(.medium)).foregroundStyle(.orange).accessibilityIdentifier("roster.refundDirect")
+                }
+                RefundSentLine(sent: e.refundSent, id: "roster")
+                HStack(spacing: 14) {
+                    if let playerId = e.playerId { Button("Message") { Task { await message(playerId) } } }
+                }
+                .font(.caption).buttonStyle(.borderless)
+                actions(e)
+            }
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("roster.\(e.playerName)")
+        }
+        .confirmationDialog(removing.map { $0.removeConfirm ?? "Remove \($0.playerName)? They’ll be told and get all their money back." } ?? "",
+                            isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, titleVisibility: .visible) {
+            Button("Remove", role: .destructive) {
+                if let e = removing {
+                    Task { await act(.bookingsCancelByCoach(e.bookingId)) }
+                }
+            }
+        }
+    }
+
+    private func actions(_ e: RosterEntry) -> some View {
+        let can = e.actions
+        var list: [RowAction] = []
+        if can?.approve == true { list.append(RowAction(id: "Approve", label: "Approve") { await act(.approve(e.bookingId)) }) }
+        if can?.decline == true { list.append(RowAction(id: "Decline", label: "Decline") { await act(.decline(e.bookingId)) }) }
+        if can?.attendance == true {
+            if e.status != "attended" { list.append(RowAction(id: "Attended", label: "Attended") { await act(.attendance(e.bookingId, "attended")) }) }
+            if e.status != "no_show" {
+                list.append(RowAction(id: "No-show", label: "No-show", confirm: e.noShowConfirm.map { .init(title: $0, yes: "No-show", role: .destructive) }) { await act(.attendance(e.bookingId, "no_show")) })
+            }
+        }
+        if can?.refundSent == true, let refund = e.refundDirect {
+            list.append(RowAction(id: "refundSent", label: Labels.shared.pay("refundSentButton"),
+                                  confirm: .init(title: refund.confirm ?? VamoFormat.refundDirect(refund), yes: Labels.shared.pay("refundSentYes"))) {
+                await act(.refundSent(e.bookingId), success: Labels.shared.pay("refundSentButton"))
+            })
+        }
+        if can?.notReceived == true {
+            list.append(RowAction(id: "notReceived", label: Labels.shared.pay("notReceivedButton"),
+                                  confirm: .init(title: Labels.shared.pay("notReceivedConfirm", ["player": e.playerName]), yes: Labels.shared.pay("notReceivedButton"))) {
+                await act(.notReceived(e.bookingId), success: Labels.shared.pay("notReceivedDone", ["player": e.playerName]))
+            })
+        }
+        if can?.markPaid == true {
+            list.append(.markPaid(e.markPaidConfirm ?? "Mark \(e.playerName) paid?", methods: e.markPaidMethods, preferred: e.markPaidMethod) { method in await markPaid(e.bookingId, method) })
+        }
+        if (e.owedCents ?? 0) > 0 && e.sentClaim == nil && (can?.remind == true || e.remindedText != nil) {
+            let remind = can?.remind == true
+            list.append(RowAction(id: "roster.remind", label: remind ? Labels.shared.paymentReminderCopy("sendReminder") : e.remindedText ?? "",
+                                  disabled: !remind) { await act(.remind(e.bookingId), success: "Reminder sent") })
+        }
+        if can?.admit == true, let label = e.admitLabel {
+            list.append(RowAction(id: "admit", label: label, confirm: e.admitConfirm.map { .init(title: $0, yes: label) }) { await admit(e) })
+        }
+        if can?.waive == true { list.append(RowAction(id: "Don’t charge", label: "Don’t charge") { await act(.waive(e.bookingId), success: "No charge") }) }
+        if can?.remove == true { list.append(RowAction(id: "Remove", label: "Remove", role: .destructive) { removing = e }) }
+        if let fix = e.paidFix { list += paidFixActions(fix, session: store, toasts: toasts, reload: reload) }
+        return RowActionBar(actions: list)
+    }
+
+    private func markPaid(_ bookingId: String, _ method: PayMethod) async {
+        let api = store.api
+        if let result = await perform(store, toasts, { () async throws(APIError) in try await api.run(.bookingsMarkPaid, MarkPaidInput(bookingId: bookingId, method: method)) }) {
+            toasts.markedPaid(result, session: store) { () async throws(APIError) in try await api.run(.bookingsUnmarkPaid, BookingInput(bookingId: bookingId)) }
+        }
+        await reload()
+    }
+
+    private func admit(_ e: RosterEntry) async {
+        if let result = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.bookingsAdmit, BookingInput(bookingId: e.bookingId)) }) {
+            toasts.success(result.message)
+        }
+        await reload()
+    }
+
+    private enum Action {
+        case approve(String), decline(String), attendance(String, String), markPaid(String, PayMethod), notReceived(String), refundSent(String), waive(String), remind(String), bookingsCancelByCoach(String)
+    }
+
+    @discardableResult
+    private func act(_ action: Action, success: String? = nil) async -> Bool {
+        let api = store.api
+        let done = await perform(store, toasts) { () async throws(APIError) -> String? in
+            switch action {
+            case .approve(let id): _ = try await api.run(.bookingsApprove, BookingInput(bookingId: id))
+            case .decline(let id): _ = try await api.run(.bookingsDecline, BookingInput(bookingId: id))
+            case .attendance(let id, let outcome): _ = try await api.run(.bookingsAttendance, AttendanceInput(bookingId: id, outcome: outcome))
+            case .markPaid(let id, let method): _ = try await api.run(.bookingsMarkPaid, MarkPaidInput(bookingId: id, method: method))
+            case .notReceived(let id): _ = try await api.run(.bookingsNotReceived, BookingInput(bookingId: id))
+            case .refundSent(let id): _ = try await api.run(.bookingsRefundSent, BookingInput(bookingId: id))
+            case .waive(let id): _ = try await api.run(.bookingsWaiveFee, BookingInput(bookingId: id))
+            case .remind(let id): _ = try await api.run(.moneyRemind, RemindInput(bookingId: id))
+            case .bookingsCancelByCoach(let id):
+                let result = try await api.run(.bookingsCancel, CancelBookingInput(bookingId: id))
+                return result.message ?? result.summary
+            }
+            return nil
+        }
+        guard let done else { return false }
+        if let text = done ?? success { toasts.success(text) }
+        await reload()
+        return true
+    }
+
+    private func message(_ playerId: String) async {
+        if let started = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.messagesStart, StartThreadInput(playerId: playerId)) }) {
+            navigator.open(.conversation(id: started.threadId), isProvider: true)
+        }
+    }
+}
+
+private struct AddStudent: View {
+    let sessionId: String
+    let oneTime: Bool
+    let clients: [Client]
+    let reload: @MainActor () async -> Void
+    let alert: (String) -> Void
+    @Environment(SessionStore.self) private var store
+    @Environment(Toasts.self) private var toasts
+    @State private var playerId = ""
+    @State private var allFuture = false
+    @State private var adding = false
+
+    var body: some View {
+        if clients.isEmpty {
+            Text("Add students in Students to book them here.").font(.subheadline).foregroundStyle(.secondary)
+        } else {
+            Picker("Add a student", selection: $playerId) {
+                Text("Choose").tag("")
+                ForEach(clients) { Text($0.pickerName).tag($0.playerId) }
+            }
+            .accessibilityIdentifier("manage.addPlayer.picker")
+            .onChange(of: clients) { _, now in if !now.contains(where: { $0.playerId == playerId }) { playerId = "" } }
+            if !oneTime { Toggle("Every week", isOn: $allFuture).accessibilityIdentifier("manage.addPlayer.weekly") }
+            Button("Add", action: add).disabled(adding || playerId.isEmpty).accessibilityIdentifier("manage.addPlayer.add")
+        }
+    }
+
+    private func add() {
+        adding = true
+        Task {
+            defer { adding = false }
+            let input = AddPlayerInput(sessionId: sessionId, playerId: playerId, allFuture: !oneTime && allFuture)
+            guard let result = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.bookingsAddPlayer, input) }) else { return }
+            let skipped = result.results.filter { $0.status == "skipped" }.count
+            if let message = result.message {
+                toasts.success(message)
+            } else {
+                alert("Added to \(result.added) lesson\(result.added == 1 ? "" : "s").\(skipped > 0 ? " \(skipped) skipped (full or not eligible)." : "")")
+            }
+            await reload()
+        }
+    }
+}
+
+private struct EditSessionSection: View {
+    let session: SessionView
+    let reload: @MainActor () async -> Void
+    let alert: (String) -> Void
+    @Environment(SessionStore.self) private var store
+    @Environment(Toasts.self) private var toasts
+    @State private var start = Date()
+    @State private var duration = 60
+    @State private var capacity = 1
+    @State private var note = ""
+    @State private var courtStatus = "unknown"
+    @State private var confirmation = ""
+    @State private var saving = false
+    @State private var filled = false
+    @State private var moveIn: String?
+    @State private var overlap: String?
+    @State private var overlapChoices: OverlapChoices?
+
+    var body: some View {
+        Section {
+            DatePicker("Date", selection: $start, displayedComponents: .date)
+            DatePicker("Time", selection: $start, displayedComponents: .hourAndMinute).accessibilityIdentifier("manage.time")
+            Stepper("Minutes: \(duration)", value: $duration, in: 15...480, step: 15)
+            Stepper("Spots: \(capacity)", value: $capacity, in: 1...40)
+            Picker("Court booking", selection: $courtStatus) {
+                Text("Not set").tag("unknown")
+                Text("Needs booking").tag("needs_booking")
+                Text("Booked").tag("booked")
+                Text("First-come courts").tag("walk_up")
+            }
+            if courtStatus == "booked" { FormField("Confirmation #", text: $confirmation) }
+            if let url = session.courtBookingUrl.flatMap(URL.init(string:)), courtStatus != "booked" {
+                Link(destination: url) { Label("Book the court", systemImage: "arrow.up.right.square") }
+            }
+            FormField("Note for players", text: $note, prompt: "Bring water; we’re on court 4 today")
+            Button(saving ? "Saving…" : "Save", action: save).disabled(saving).accessibilityIdentifier("manage.save")
+        } header: {
+            Text("Change this \(Labels.shared.offeringNoun(session.kind))")
+        } footer: {
+            Text("Booked players are notified automatically if the time changes." + (session.courtBookingNote.map { " Booking opens: \($0)" } ?? ""))
+        }
+        .environment(\.timeZone, TimeZone(identifier: session.timezone) ?? .current)
+        .onAppear(perform: fill)
+        .alert(moveIn ?? "", isPresented: Binding { moveIn != nil } set: { if !$0 { moveIn = nil } }) {
+            Button("Cancel", role: .cancel) {}
+            Button("Save") { Task { await commit(input) } }
+        }
+        .alert(overlap ?? "", isPresented: Binding { overlap != nil } set: { if !$0 { overlap = nil } }) {
+            if let remove = overlapChoices?.remove {
+                Button(remove, role: .destructive) {
+                    var retry = input
+                    retry.allowOverlap = true
+                    retry.removeEmpty = true
+                    Task { await commit(retry) }
+                }
+            }
+            Button(overlapChoices?.keep ?? "Save anyway") {
+                var retry = input
+                retry.allowOverlap = true
+                Task { await commit(retry) }
+            }
+            Button(overlapChoices?.cancel ?? "Cancel", role: .cancel) {}
+        }
+    }
+
+    private func fill() {
+        guard !filled else { return }
+        filled = true
+        start = session.startsAt
+        duration = Int(session.endsAt.timeIntervalSince(session.startsAt) / 60)
+        capacity = session.capacity
+        note = session.note ?? ""
+        courtStatus = session.courtStatus ?? "unknown"
+        confirmation = session.courtConfirmation ?? ""
+    }
+
+    private var input: UpdateSessionInput {
+        let local = Zoned.strings(start, timeZone: session.timezone)
+        return UpdateSessionInput(sessionId: session.id, date: local.date, startTime: local.time, durationMinutes: duration, capacity: capacity,
+                                  note: note.isEmpty ? nil : note, courtStatus: courtStatus, courtConfirmation: confirmation.isEmpty ? nil : confirmation)
+    }
+
+    private func save() {
+        saving = true
+        Task {
+            let input = self.input
+            if capacity > session.capacity {
+                guard let preview = await perform(store, toasts, refresh: false, { () async throws(APIError) in try await store.api.run(.sessionsUpdatePreview, input) }) else { saving = false; return }
+                if let text = preview.text {
+                    moveIn = text
+                    saving = false
+                    return
+                }
+            }
+            await commit(input)
+        }
+    }
+
+    private func commit(_ input: UpdateSessionInput) async {
+        saving = true
+        defer { saving = false }
+        let result: Notified
+        do throws(APIError) {
+            result = try await store.api.run(.sessionsUpdate, input)
+            store.dataChanged()
+        } catch {
+            if error.reason == "overlap_empty" {
+                overlapChoices = error.overlapChoices
+                overlap = error.message
+            } else {
+                store.handle(error)
+                toasts.error(error)
+            }
+            return
+        }
+        do {
+            if let message = result.message { toasts.success(message) } else if let notified = result.notified, notified > 0 { alert("\(notified) player\(notified == 1 ? "" : "s") notified of the new time.") }
+            await reload()
+        }
+    }
+}
+
+private struct CancelSessionSection: View {
+    let session: SessionView
+    let reload: @MainActor () async -> Void
+    let alert: (String) -> Void
+    @Environment(SessionStore.self) private var store
+    @Environment(Toasts.self) private var toasts
+    @Environment(Navigator.self) private var navigator
+    @State private var reason = ""
+    @State private var confirm: Confirm?
+    @State private var busy = false
+
+    enum Confirm { case one, day }
+
+    private var day: String { Zoned.strings(session.startsAt, timeZone: session.timezone).date }
+    private var canCancel: Bool { session.actions?.cancel ?? true }
+    private var canRainOut: Bool { session.actions?.rainOut ?? true }
+    private var restOfDay: Bool { session.started == true }
+    private var rainOutLabel: String { Labels.shared.session(restOfDay ? "cancelRestOfToday" : "rainOut") }
+
+    var body: some View {
+        Section {
+            if canCancel { Button("Cancel this \(Labels.shared.offeringNoun(session.kind))", role: .destructive) { confirm = .one }.disabled(busy) }
+            if canRainOut { Button(rainOutLabel) { confirm = .day }.disabled(busy) }
+        } header: {
+            Text("Cancel")
+                .sheet(isPresented: Binding { confirm != nil } set: { if !$0 { confirm = nil } }) {
+                    ReasonSheet(title: confirm == .day ? (session.rainOutConfirm ?? (restOfDay ? "Cancel your lessons later on \(day)?" : "Cancel ALL your lessons on \(day)?")) : session.cancelConfirm ?? "Cancel this \(Labels.shared.offeringNoun(session.kind)) and tell everyone?",
+                                confirmLabel: confirm == .day ? rainOutLabel : "Cancel this \(Labels.shared.offeringNoun(session.kind))",
+                                text: $reason) {
+                        let which = confirm
+                        confirm = nil
+                        Task { await cancel(which) }
+                    }
+                }
+        }
+    }
+
+    private func cancel(_ which: Confirm?) async {
+        busy = true
+        defer { busy = false }
+        let reasonText = reason.isEmpty ? nil : reason
+        if which == .day {
+            guard let result = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.sessionsCancelDay, CancelDayInput(date: day, reason: reasonText)) }) else { return }
+            toasts.alert = result.message ?? "Cancelled \(result.cancelled) lessons. \(result.notified) players told."
+            await reload()
+        } else {
+            guard let result = await perform(store, toasts, { () async throws(APIError) in try await store.api.run(.sessionsCancel, CancelSessionInput(sessionId: session.id, reason: reasonText)) }) else { return }
+            alert(result.message ?? "Cancelled. \(result.notified) notified.")
+            await reload()
+        }
+    }
+}
+
+enum Zoned {
+    static func strings(_ date: Date, timeZone: String) -> (date: String, time: String) {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: timeZone) ?? .current
+        let c = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        return (String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!), String(format: "%02d:%02d", c.hour!, c.minute!))
+    }
+
+    static func date(_ day: String, _ time: String, timeZone: String) -> Date? {
+        let d = day.split(separator: "-").compactMap { Int($0) }
+        let t = time.split(separator: ":").compactMap { Int($0) }
+        guard d.count == 3, t.count == 2 else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: timeZone) ?? .current
+        return calendar.date(from: DateComponents(year: d[0], month: d[1], day: d[2], hour: t[0], minute: t[1]))
+    }
+
+    static func today(_ timeZone: String) -> String { strings(.now, timeZone: timeZone).date }
+}

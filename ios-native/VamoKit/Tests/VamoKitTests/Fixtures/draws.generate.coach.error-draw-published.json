@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "conflict",
+    "message": "The draw is published. Results are entered on it now.",
+    "details": {
+      "reason": "draw_published"
+    }
+  }
+}

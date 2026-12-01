@@ -1,0 +1,65 @@
+{
+  "data": {
+    "id": "pro_118c114c42eb4854801d325a32e5dd0c",
+    "userId": "usr_449f0f8bd18c4d94951601bf6fba0515",
+    "slug": "sam-okafor",
+    "displayName": "Sam Okafor",
+    "offersCoaching": false,
+    "offersHitting": true,
+    "headline": "Former D1 player · consistent, heavy ball",
+    "bio": null,
+    "homeArea": "Fremont",
+    "timezone": "America/Los_Angeles",
+    "ratePrivateCents": null,
+    "rateSemiPrivateCents": null,
+    "rateGroupCents": null,
+    "rateHittingCents": 6000,
+    "cancelWindowHours": 24,
+    "lateCancelFeePct": 50,
+    "noShowFeePct": 100,
+    "listed": true,
+    "plan": "free",
+    "planStatus": null,
+    "chargesEnabled": true,
+    "payoutsEnabled": true,
+    "stripeAccountId": "acct_dev_325a32e5dd0c",
+    "safetyStatus": "none",
+    "payHow": {
+      "venmoHandle": null,
+      "venmoQr": null,
+      "zelleQr": null,
+      "zelleContact": null,
+      "methodChoices": [
+        {
+          "value": "card",
+          "allowed": true,
+          "reason": null,
+          "message": null
+        },
+        {
+          "value": "venmo",
+          "allowed": false,
+          "reason": "venmo_not_set_up",
+          "message": "Add your Venmo username in Getting paid."
+        },
+        {
+          "value": "zelle",
+          "allowed": false,
+          "reason": "zelle_not_set_up",
+          "message": "Add your Zelle QR code in Getting paid."
+        },
+        {
+          "value": "cash",
+          "allowed": true,
+          "reason": null,
+          "message": null
+        }
+      ]
+    },
+    "defaultStart": {
+      "date": "2026-11-30",
+      "time": "19:00"
+    },
+    "weeklyCardText": "Card · charged the day before each lesson (when free cancelling ends)"
+  }
+}

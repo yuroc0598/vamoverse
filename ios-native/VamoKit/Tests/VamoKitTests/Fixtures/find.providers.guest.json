@@ -1,0 +1,57 @@
+{
+  "data": [
+    {
+      "tier": null,
+      "id": "pro_118c114c42eb4854801d325a32e5dd0c",
+      "slug": "sam-okafor",
+      "name": "Sam Okafor",
+      "headline": "Former D1 player · consistent, heavy ball",
+      "homeArea": "Fremont",
+      "offersCoaching": false,
+      "offersHitting": true,
+      "ratePrivateCents": null,
+      "rateHittingCents": 6000,
+      "safetyVerified": false,
+      "ownNtrp": 4.5,
+      "ownUtr": null,
+      "nextOpening": "2026-12-01T15:00:00.000Z",
+      "openSessions": 12,
+      "ratings": [
+        {
+          "system": "ntrp",
+          "value": 4.5,
+          "source": "self_reported"
+        }
+      ]
+    },
+    {
+      "tier": null,
+      "id": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
+      "slug": "alex-rivera",
+      "name": "Alex Rivera",
+      "headline": "USPTA pro · adult doubles and junior development",
+      "homeArea": "Fremont & San Jose",
+      "offersCoaching": true,
+      "offersHitting": false,
+      "ratePrivateCents": 9000,
+      "rateHittingCents": null,
+      "safetyVerified": true,
+      "ownNtrp": 5,
+      "ownUtr": 9.4,
+      "nextOpening": "2026-12-02T02:30:00.000Z",
+      "openSessions": 15,
+      "ratings": [
+        {
+          "system": "utr_singles",
+          "value": 9.4,
+          "source": "self_reported"
+        },
+        {
+          "system": "ntrp",
+          "value": 5,
+          "source": "self_reported"
+        }
+      ]
+    }
+  ]
+}
