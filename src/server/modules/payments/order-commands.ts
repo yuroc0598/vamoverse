@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { closeCheckouts } from './core'
 import { processingFeeCents } from '@/lib/fees'
-import { CLAIMS_COPY, FEE_COPY, formatMoney, nameList, PAY_METHOD_LABELS } from '@/lib/format'
+import { PAY_COPY, CLAIMS_COPY, FEE_COPY, formatMoney, nameList, PAY_METHOD_LABELS  } from '@/lib/format'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
 import { command } from '../../commands/define'
 import { maybeOne, tx, type Db } from '../../db'
@@ -182,7 +182,8 @@ export const orderCommands = {
         })
       })
       await closeCheckouts(db, { orderId })
-      return orderPage(db, order)
+      const players = (await db.query<{ name: string }>(`SELECT player_name AS name FROM bookings WHERE order_id = $1 UNION ALL SELECT player_name FROM event_registrations WHERE order_id = $1`, [orderId])).map((r) => r.name)
+      return { ...(await orderPage(db, order)), message: PAY_COPY.notReceivedDone.replace('{player}', playersText(players)) }
     },
   }),
 

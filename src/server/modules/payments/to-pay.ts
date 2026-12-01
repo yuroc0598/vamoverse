@@ -20,10 +20,11 @@ interface ToPayItem {
   whenText: string
   amountCents: number
   amountText: string
-  howText: string
+  howText: string | null
   link: string
   method: string | null
   names: string
+  coachName: string
   waiting: boolean
   cardFailed: boolean
   feeKind: 'no_show' | 'late_cancel' | null
@@ -88,14 +89,14 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
      ORDER BY until, pos`, [userId])
   const rows: (ToPayItem & { due: Due | null; card: Card; claim: string | null; claimCents: number })[] = [
     ...held.filter((h) => h.amountCents > 0).map((h) => ({
-      names: first(h.playerName), waiting: false, cardFailed: false, feeKind: null,
+      names: first(h.playerName), coachName: '', waiting: false, cardFailed: false, feeKind: null,
       card: null as Card, claim: null, claimCents: 0, orderId: h.orderId, due: null, dueText: TO_PAY_COPY.heldUntil.replace('{time}', formatTime(h.until, h.timezone).replace(/\u202f/g, ' ')),
       bookingId: h.bookingId, registrationId: h.registrationId, playerName: h.playerName, title: h.title,
       whenText: h.startsAt ? formatDateTime(h.startsAt, h.timezone) : h.dates?.length ? eventDateRange(h.dates[0], h.dates.at(-1)!) : optionDaysText(h.dates ?? [], h.label ?? ''),
       amountCents: h.amountCents, amountText: formatMoney(h.amountCents), howText: TO_PAY_COPY.byCard, method: 'card', link: h.bookingId ? bookingPath(h.bookingId) : registrationPath(h.registrationId!),
     })),
     ...lessons.filter((l) => l.amountCents > 0 || l.claimCents !== null).map((l) => ({
-      names: first(l.playerName), waiting: l.amountCents <= 0, cardFailed: l.status === 'failed' && l.claimCents === null, feeKind: l.state === 'no_show' ? 'no_show' as const : l.state === 'late_cancelled' ? 'late_cancel' as const : null,
+      names: first(l.playerName), coachName: first(l.coach), waiting: l.amountCents <= 0, cardFailed: l.status === 'failed' && l.claimCents === null, feeKind: l.state === 'no_show' ? 'no_show' as const : l.state === 'late_cancelled' ? 'late_cancel' as const : null,
       orderId: l.orderId, dueText: null, due: { method: l.method, failed: l.status === 'failed', dueAt: l.dueAt, startsAt: l.startsAt, timeZone: l.timezone, event: false } as Due | null,
       card: l.status === 'failed' && l.claimCents === null ? { priceCents: l.priceCents, feeShareCents: l.bookingPurpose ? l.feeShareCents : null } : null as Card,
       claim: l.claimCents !== null ? first(l.coach) : null, claimCents: l.claimCents ?? 0,
@@ -103,7 +104,7 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
       amountCents: l.amountCents, amountText: formatMoney(l.amountCents), howText: l.claimCents !== null ? payHowText(l.coach, l.sentMethod ?? l.method) : payHowText(l.coach, l.method, l.status === 'failed'), method: l.claimCents !== null ? l.sentMethod ?? l.method : l.status === 'failed' ? 'card' : l.method, link: bookingPath(l.id),
     })),
     ...camps.filter((c) => c.amountCents > 0 || c.claimCents !== null).map((c) => ({
-      names: first(c.playerName), waiting: c.amountCents <= 0, cardFailed: c.status === 'failed' && c.claimCents === null, feeKind: null,
+      names: first(c.playerName), coachName: first(c.coach), waiting: c.amountCents <= 0, cardFailed: c.status === 'failed' && c.claimCents === null, feeKind: null,
       card: c.status === 'failed' && c.claimCents === null ? { priceCents: -1, feeShareCents: null } : null as Card,
       claim: c.claimCents !== null ? first(c.coach) : null, claimCents: c.claimCents ?? 0,
       orderId: c.orderId, dueText: null, due: c.firstAt ? { method: c.method, failed: c.status === 'failed', dueAt: c.dueAt!, startsAt: c.firstAt, timeZone: c.timezone, event: true } : null, bookingId: null, registrationId: c.id, playerName: c.playerName, title: `${c.title} · ${c.label}`,
@@ -130,6 +131,7 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
       together.item.card ??= r.card
       together.item.howText = r.howText
       together.item.method = r.method
+      together.item.due = r.due
     }
     together.item.amountCents += r.amountCents
     together.item.claimCents += r.claimCents
@@ -141,9 +143,10 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
   }
   const items: ToPayItem[] = grouped.map(({ due, card, claim, claimCents, lines, failedCents, ...raw }) => {
     const cents = card ? raw.amountCents + (lines > 1 ? processingFeeCents(failedCents) : cardFeeNow(raw.amountCents, card.priceCents >= 0 ? card : null)) : raw.amountCents
-    const item = { ...raw, amountCents: cents, amountText: formatMoney(raw.waiting ? claimCents : cents) }
+    const item = { ...raw, amountCents: cents, amountText: formatMoney(raw.waiting ? claimCents : cents), ...(raw.waiting ? { howText: null, method: null } : {}) }
     const waitingLine = claim ? TO_PAY_COPY.waitingConfirm.replace('{coach}', claim).replace('{amount}', formatMoney(claimCents)) : null
-    return { ...item, dueText: waitingLine ?? (due ? dueText(due, item.amountCents) : item.dueText) }
+    const line = waitingLine ?? (due ? dueText(due, item.amountCents) : item.dueText)
+    return { ...item, dueText: line, howText: line?.startsWith('Bring ') ? null : item.howText }
   })
   if (!items.length) return null
   const payable = items.filter((i) => i.amountCents > 0)

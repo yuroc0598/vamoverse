@@ -1,5 +1,4 @@
 import { optionDaysText, REGISTRATION_STATUS_LABELS } from '@/lib/events-format'
-import { releaseExpiredHolds } from '../bookings/sweep'
 import { closeCheckouts } from '../payments/core'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
@@ -14,7 +13,7 @@ import { optionalText, personName } from '../../schemas'
 import type { Effects } from '../bookings/engine'
 import { runEffects } from '../payments/settlement'
 import { defaultCampWeek, timeZoneText, todayIn } from '@/lib/time'
-import { BOOKING_COPY, ERROR_REASONS, MARK_PAID_COPY, MINE_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS } from '@/lib/format'
+import { PAY_COPY, BOOKING_COPY, ERROR_REASONS, MARK_PAID_COPY, MINE_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS   } from '@/lib/format'
 import { UNDO_MINUTES } from '../payments/receipts'
 import { listCourts } from '../providers/courts'
 import { requireProvider } from '../providers/profile'
@@ -363,7 +362,6 @@ export const eventCommands = {
     mutates: false,
     input: z.object({ scope: z.enum(['upcoming', 'past']).default('upcoming') }),
     run: async ({ actor, db }, { scope }) => {
-      await releaseExpiredHolds(db)
       const rows = await myRegistrations(db, actor, scope)
       const out = []
       for (const r of rows) {
@@ -385,7 +383,6 @@ export const eventCommands = {
     mutates: false,
     input: z.object({ registrationId: z.string(), token: z.string().max(64).nullish() }),
     run: async ({ actor, db }, { registrationId, token }) => {
-      await releaseExpiredHolds(db)
       const reg = await requireRegistration(db, registrationId)
       return registrationDetail(db, actor, registrationId, token, (await getEventRow(db, reg.eventId))!)
     },
@@ -441,7 +438,6 @@ export const eventCommands = {
     mutates: false,
     input: z.object({ eventId: z.string(), optionId: z.string().optional() }),
     run: async ({ actor, db }, { eventId: id, optionId }) => {
-      await releaseExpiredHolds(db)
       const { event, perms } = await requirePerms(db, actor, id, 'canViewSignups')
       return listRegistrations(db, event, { optionId, canManageMoney: perms.canManageMoney, canMove: perms.canMove, canWithdraw: perms.canWithdraw, canAttendance: perms.canAttendance, canRunDraw: perms.canRunDraw })
     },
@@ -624,7 +620,8 @@ export const eventCommands = {
       await requirePerms(db, actor, reg.eventId, 'canManageMoney')
       await tx((t) => registrationNotReceived(t, registrationId))
       await closeCheckouts(db, { registrationId })
-      return registrationView(db, registrationId)
+      const player = reg.playerName
+      return { ...(await registrationView(db, registrationId)), message: PAY_COPY.notReceivedDone.replace('{player}', player.trim().split(/\s+/)[0] || player) }
     },
   }),
 

@@ -277,3 +277,29 @@ describe('reviewer round on waiting bills, hold expiry and the no-show notice', 
     expect(notes[1].body).not.toContain('$30')
   })
 })
+
+describe('Not yet puts the bill back everywhere', () => {
+  it('after Not yet, the bill is back in To pay and To do, with the same amount', async () => {
+    const { coach, maya, bookingId } = await claimed(null)
+    expect((await as(maya)('todo.list', {})).cards.filter((c) => c.kind === 'pay')).toEqual([])
+    const result = await as(coach)('bookings.notReceived', { bookingId })
+    expect(result.message).toBe('We told Maya it hasn’t arrived.')
+    expect(await line(maya, bookingId)).toMatchObject({ amountCents: 6000, waiting: false, howText: 'Pay Alex by Venmo' })
+    const card = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.path.includes(bookingId))!
+    expect(card.text).toMatch(/^Pay \$60 for Clinic \(Maya\)/)
+    expect((await as(maya)('payments.toPay', {}))!.totalCents).toBe(6000)
+  })
+
+  it('a waiting bill has no how line or method, and every row names the coach', async () => {
+    const { maya, bookingId } = await claimed(null)
+    expect(await line(maya, bookingId)).toMatchObject({ waiting: true, howText: null, method: null, coachName: 'Alex' })
+  })
+
+  it('a cash bill says to bring cash once, with no how line', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 2500, methods: ['cash'] })
+    const maya = await makeUser('Maya Chen')
+    const { booking } = await as(maya)('bookings.create', { sessionId, method: 'cash' })
+    expect(await line(maya, booking.id)).toMatchObject({ dueText: expect.stringMatching(/^Bring \$25 cash to the lesson/), howText: null })
+  })
+})

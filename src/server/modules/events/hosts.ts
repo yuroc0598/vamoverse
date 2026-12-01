@@ -1,4 +1,5 @@
 import { maybeOne, type Db } from '../../db'
+import { EVENT_COPY } from '@/lib/format'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
@@ -17,8 +18,10 @@ export async function inviteHost(db: Db, event: EventRow, byUserId: string, cont
   const email = normalizeEmail(contact.email)
   const phone = normalizePhone(contact.phone)
   if (!email && !phone) throw fail.badRequest('Enter an email or a mobile number.', { reason: 'contact_required' })
-  const user = await maybeOne<{ id: string }>(db,
-    `SELECT id FROM users WHERE ($1::text IS NOT NULL AND lower(email) = $1) OR ($2::text IS NOT NULL AND phone = $2 AND phone_verified_at IS NOT NULL) LIMIT 1`, [email, phone])
+  const user = await maybeOne<{ id: string; coach: boolean }>(db,
+    `SELECT u.id, EXISTS (SELECT 1 FROM providers p WHERE p.user_id = u.id) AS coach FROM users u
+     WHERE ($1::text IS NOT NULL AND lower(u.email) = $1) OR ($2::text IS NOT NULL AND u.phone = $2 AND u.phone_verified_at IS NOT NULL) LIMIT 1`, [email, phone])
+  if (user && !user.coach) throw fail.badRequest(EVENT_COPY.cohostNotCoach, { reason: 'not_a_coach' })
   if (user?.id === event.creatorUserId) throw fail.conflict('You’re already hosting this.', { reason: 'already_host' })
   const existing = await maybeOne(db,
     `SELECT 1 FROM event_hosts WHERE event_id = $1 AND status IN ('invited','accepted')
@@ -34,6 +37,7 @@ export async function inviteHost(db: Db, event: EventRow, byUserId: string, cont
 }
 
 export async function respondHost(db: Db, event: EventRow, userId: string, accept: boolean): Promise<void> {
+  if (accept && !(await maybeOne(db, `SELECT 1 FROM providers WHERE user_id = $1`, [userId]))) throw fail.badRequest(EVENT_COPY.cohostNotCoach, { reason: 'not_a_coach' })
   const rows = await db.query(
     `UPDATE event_hosts SET status = $3, responded_at = now() WHERE event_id = $1 AND user_id = $2 AND status = 'invited' RETURNING id`,
     [event.id, userId, accept ? 'accepted' : 'declined'])

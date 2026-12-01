@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { releaseExpiredHolds } from '../bookings/sweep'
 import { command } from '../../commands/define'
 import { calendarFeed, resetCalendarFeed } from './feed'
 import { calendarDays, calendarWeeks, coachNav, offeringsTab } from './coach'
@@ -37,7 +36,6 @@ export const calendarCommands = {
     mutates: false,
     input: z.object({ from: isoDate, to: isoDate, timezone: z.string().max(64).nullish() }),
     run: async ({ actor, db }, input) => {
-      await releaseExpiredHolds(db)
       return calendarList(db, actor, input)
     },
   }),
@@ -48,7 +46,6 @@ export const calendarCommands = {
     mutates: false,
     input: z.object({}),
     run: async ({ actor, db }) => {
-      await releaseExpiredHolds(db)
       return todoList(db, actor)
     },
   }),

@@ -1,7 +1,7 @@
 import { claimStateFor, type ClaimState } from '../payments/claim-checks'
 import { heldFor, type HeldNotice } from '../payments/holds'
 import { orderSummary, playersText, type OrderSummary } from '../payments/orders'
-import { ADMIT_COPY, admitConfirmText, PAY_COPY, PAY_METHOD_LABELS, formatMoney, markPaidConfirm, MONEY_FATE_COPY, moneyFateText, notPaidAmount, paymentLabel, PAYMENT_REMINDER_COPY, TO_PAY_COPY } from '@/lib/format'
+import { EVENT_COPY, ADMIT_COPY, admitConfirmText, PAY_COPY, PAY_METHOD_LABELS, formatMoney, markPaidConfirm, MONEY_FATE_COPY, moneyFateText, notPaidAmount, paymentLabel, PAYMENT_REMINDER_COPY, TO_PAY_COPY  } from '@/lib/format'
 import type { PayMethod } from '@/lib/pay-methods'
 import { cardQuote, type CardQuote } from '@/lib/fees'
 import { addDays, formatDateTime, formatTime, zonedParts, zonedToUtc } from '@/lib/time'
@@ -33,7 +33,7 @@ interface RegistrationActions {
 }
 
 export interface RegistrationRowView {
-  registrationId: string; playerId: string | null; playerName: string; junior: boolean; age: number | null
+  registrationId: string; playerId: string | null; playerName: string; junior: boolean; age: number | null; ageText: string | null
   ratings: Rating[]; tier: Tier | null; noPhotos: boolean; bookerName: string
   optionId: string; optionLabel: string; status: RegistrationView['status']; statusLabel: string; whoText: string; paymentText: string | null; freedText: string | null; paidFix: PaidFix | null; markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null; closed: boolean; payMethod: string | null; paymentStatus: string; refundOptions: RefundOptions | null
   refundDirect: RefundDue | null; refundSent: RefundSent | null
@@ -126,7 +126,8 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
     for (const m of marks) if (m.registrationId === r.registrationId) attendance[m.dayId] = m.status
     return {
       registrationId: r.registrationId, playerId: r.playerId, playerName: r.playerName, junior: r.junior,
-      age: r.birthDate && ageDate ? ageOn(r.birthDate, ageDate) : null, ratings: playerRatings(r), tier: r.tier, noPhotos: !r.photoConsent,
+      age: r.birthDate && ageDate ? ageOn(r.birthDate, ageDate) : null,
+      ageText: r.birthDate && ageDate ? (event.kind === 'match' ? EVENT_COPY.ageOnDec31.replace('{age}', String(ageOn(r.birthDate, ageDate))) : String(ageOn(r.birthDate, ageDate))) : null, ratings: playerRatings(r), tier: r.tier, noPhotos: !r.photoConsent,
       bookerName: r.bookerName, optionId: r.optionId, optionLabel: r.optionLabel, status: r.status, statusLabel: holds.has(r.registrationId) ? TO_PAY_COPY.heldUntil.replace('{time}', formatTime(holds.get(r.registrationId)!, event.timezone).replace(/\u202f/g, ' ')) : REGISTRATION_STATUS_LABELS[r.status] ?? r.status, whoText: whoText(r.playerName, r.junior ? r.bookerName : null),
       paymentText: signupPaymentText(r, owed, owed ? unclaimed(r.balanceDueCents ?? r.priceCents, sentClaim) : 0),
       freedText: removable ? freedTexts.get(r.registrationId) ?? null : null,

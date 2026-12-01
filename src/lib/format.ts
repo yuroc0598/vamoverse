@@ -534,7 +534,7 @@ export const INVITE_COPY = {
 
 export const ADMIT_COPY = {
   button: 'Admit {name}',
-  confirm: '{group} is full ({capacity}). Admit {name} anyway? That makes {count} {people}{pay}.',
+  confirm: '{group} is full ({taken} of {limit}). Admit {name} anyway? That makes {count} {people}{pay}.',
   confirmDaily: '{group} is full: the daily limit is {capacity}. Admit {name} anyway? That makes {count} on the busiest day{pay}.',
   confirmOver: '{group} is full: {taken} signed up, limit {limit}. Admit {name} anyway? That makes {count} {people}{pay}.',
   confirmDailyOver: '{group} is full: {taken} on the busiest day, daily limit {limit}. Admit {name} anyway? That makes {count} that day{pay}.',
@@ -1019,6 +1019,8 @@ export const ERROR_REASONS: Record<string, string> = {
 }
 
 export const EVENT_COPY = {
+  cohostNotCoach: 'Co-hosts need to be coaches on Vamoverse.',
+  ageOnDec31: '{age} on Dec 31',
   movedTo: 'Moved to {option}',
   waiverSigned: 'Waiver signed',
   noPhotosJunior: 'No photos, please (parent’s choice)',

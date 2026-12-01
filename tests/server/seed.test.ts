@@ -232,4 +232,16 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     const [kai] = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE player_name = 'Kai Ito' AND order_id IS NOT NULL`)
     expect((await as(ken)('bookings.get', { bookingId: kai.id })).playerName).toBe('Kai and Ren')
   })
+
+  it('a tournament list says the age on Dec 31; Cancel day counts families', async () => {
+    const [open] = await db.query<{ id: string }>(`SELECT id FROM events WHERE title = 'Fremont Open'`)
+    const ravi = (await as(alex)('events.registrations', { eventId: open.id })).find((r) => r.playerName === 'Ravi Patel')!
+    expect(ravi.ageText).toMatch(/^\d{2} on Dec 31$/)
+    const [camp] = await db.query<{ date: string }>(`SELECT to_char(d.starts_at AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD') AS date FROM event_days d JOIN events e ON e.id = d.event_id WHERE e.title = 'Junior Camp' ORDER BY d.starts_at LIMIT 1`)
+    const preview = await as(alex)('day.cancelPreview', { date: camp.date })
+    expect(preview.text).toMatch(/^\d+ famil(y|ies) will be told\./)
+    const [{ n }] = await db.query<{ n: number }>(`SELECT count(DISTINCT r.booked_by_user_id)::int AS n FROM event_registrations r JOIN events e ON e.id = r.event_id
+      WHERE e.title = 'Junior Camp' AND (r.status = 'confirmed' OR (r.status = 'held' AND r.hold_expires_at > now()))`)
+    expect(preview.told).toBe(n)
+  })
 })

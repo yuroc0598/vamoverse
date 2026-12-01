@@ -127,7 +127,7 @@ describe('an open “I’ve sent it” never lapses (no difference tracking)', (
     const d = await camp()
     await as(d.maya)('events.markSent', { registrationId: d.registrationId, method: 'venmo' })
     await expect(as(d.maya)('events.payBalance', { registrationId: d.registrationId })).rejects.toMatchObject({ details: { reason: 'claim_pending' } })
-    await as(d.coach)('events.notReceived', { registrationId: d.registrationId })
+    expect((await as(d.coach)('events.notReceived', { registrationId: d.registrationId })).message).toBe('We told Maya it hasn’t arrived.')
     const { checkoutUrl } = await as(d.maya)('events.payBalance', { registrationId: d.registrationId })
     await payCheckout(checkoutUrl)
     expect(await db.query(`SELECT payment_status AS s FROM event_registrations WHERE id = $1`, [d.registrationId])).toEqual([{ s: 'paid' }])
