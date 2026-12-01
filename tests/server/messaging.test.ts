@@ -79,7 +79,7 @@ describe('messaging', () => {
     const studentReason = { code: 'forbidden', message: 'You can message Coach Alex again once you book with them.' }
     await expect(as(maya)('messages.send', { threadId, body: 'Hello?' })).rejects.toMatchObject(studentReason)
     await expect(as(maya)('messages.start', { providerId: coach.providerId })).rejects.toMatchObject(studentReason)
-    const coachReason = { code: 'forbidden', message: 'Maya isn’t in your students anymore.' }
+    const coachReason = { code: 'forbidden', message: 'Maya isn’t on your client list anymore.' }
     await expect(as(coach)('messages.send', { threadId, body: 'Hi Maya' })).rejects.toMatchObject(coachReason)
     await expect(as(coach)('messages.start', { playerId: maya.playerId })).rejects.toMatchObject(coachReason)
     expect((await as(maya)('messages.read', { threadId })).thread.cantSend).toBe(studentReason.message)

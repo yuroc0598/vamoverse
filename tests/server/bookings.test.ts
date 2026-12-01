@@ -49,7 +49,7 @@ describe('free sessions and the waitlist', () => {
     const { sessionIds: [studentsOnly] } = await makeSeries(coach, { visibility: 'clients', startTime: '08:00' })
     const maya = await makeUser('Maya')
     await expect(as(maya)('bookings.create', { sessionId: inviteOnly })).rejects.toThrow('invitation')
-    await expect(as(maya)('bookings.create', { sessionId: studentsOnly })).rejects.toThrow('current students')
+    await expect(as(maya)('bookings.create', { sessionId: studentsOnly })).rejects.toThrow('people the coach already coaches')
     const { sessionIds: [open] } = await makeSeries(coach, { startTime: '12:00' })
     await as(maya)('bookings.create', { sessionId: open })
     await expect(as(maya)('bookings.create', { sessionId: studentsOnly })).resolves.toMatchObject({ booking: { status: 'confirmed' } })
