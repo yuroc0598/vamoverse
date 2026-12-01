@@ -204,7 +204,7 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const held = await one<{ id: string; status: string }>(db, `SELECT b.id, b.status FROM bookings b JOIN users u ON u.id = b.booked_by_user_id WHERE b.session_id = $1 AND u.email = $2`, [session.id, MAYA])
         check(held.status === 'held', `Booking is ${held.status}, expected held`)
         await ui.goto(`/pay/return?status=cancelled&to=${encodeURIComponent(`/b/${held.id}`)}`)
-        await ui.waitFor('the held note', `return location.search.includes('checkout=cancelled') && text().includes(${q(HOLD_COPY.held.split('{time}')[0].trim())})`)
+        await ui.waitFor('the held note', js(`return location.search.includes('checkout=cancelled') && hasButton(${q(HOLD_COPY.letGo)}) && hasButton(${q(HOLD_COPY.payNow)})`))
         await tapWhenReady(ui, HOLD_COPY.letGo)
         const letGo = await waitCall(ui, 'checkout.letGo')
         check(letGo.status === 200, `letGo answered ${letGo.status} ${letGo.body}`)
