@@ -4,21 +4,31 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, TextField } from '@/components/ui/field'
 import { CommandError, call, useCommand } from '@/lib/client/api'
-import { ACCOUNT_COPY, CONFIRM_COPY } from '@/lib/format'
+import { ACCOUNT_COPY, COACH_LESSON_COPY, CONFIRM_COPY } from '@/lib/format'
 import { ask } from '@/lib/client/ask'
 
 export function AccountForm(props: { displayName: string; email: string }) {
   const router = useRouter()
-  const save = useCommand('account.update', { success: 'Saved' })
+  const save = useCommand('account.update')
   const [form, setForm] = useState({ displayName: props.displayName, email: props.email })
+  const [saved, setSaved] = useState(false)
+  const edit = (next: typeof form) => { setSaved(false); setForm(next) }
   return (
     <form className="space-y-4" onSubmit={async (e) => {
       e.preventDefault()
-      if (await save.run({ displayName: form.displayName, email: form.email.trim() || null })) router.refresh()
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+      setSaved(false)
+      if (await save.run({ displayName: form.displayName, email: form.email.trim() || null })) {
+        setSaved(true)
+        router.refresh()
+      }
     }}>
-      <TextField label="Name" required value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} />
-      <TextField label={ACCOUNT_COPY.emailLabel} type="email" autoComplete="email" hint={ACCOUNT_COPY.emailHint} value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-      <Button disabled={save.pending}>{save.pending ? 'Saving…' : 'Save'}</Button>
+      <TextField label="Name" required value={form.displayName} onChange={(e) => edit({ ...form, displayName: e.target.value })} />
+      <TextField label={ACCOUNT_COPY.emailLabel} type="email" autoComplete="email" hint={form.email.trim() ? ACCOUNT_COPY.emailHint : undefined} value={form.email} onChange={(e) => edit({ ...form, email: e.target.value })} />
+      <div className="flex items-center gap-3">
+        <Button disabled={save.pending}>{save.pending ? 'Saving…' : 'Save'}</Button>
+        {saved && <p className="text-sm font-medium text-green-800" role="status">{COACH_LESSON_COPY.saved}</p>}
+      </div>
     </form>
   )
 }

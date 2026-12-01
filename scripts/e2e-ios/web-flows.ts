@@ -351,6 +351,28 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
       },
     },
     {
+      name: 'Removing the email says Saved on the page and turns email updates off',
+      run: async () => {
+        const maya = await one<{ id: string }>(db, `SELECT id FROM users WHERE email = $1`, [MAYA])
+        await db.query(`UPDATE users SET notify_email = true WHERE id = $1`, [maya.id])
+        await ui.signInAs(MAYA)
+        await ui.goto('/settings/account')
+        await ui.waitFor('the email field', js(`return !!field(${q(ACCOUNT_COPY.emailLabel)}, '#account')`))
+        check(await ui.run<boolean>(`return text().includes(${q(ACCOUNT_COPY.emailHint)})`), 'The email hint is missing while there is an email')
+        await fill(ui, ACCOUNT_COPY.emailLabel, '', '#account')
+        await ui.waitFor('the email hint to go', `return !text().includes(${q(ACCOUNT_COPY.emailHint)})`)
+        await ui.run(`e2e.calls.length = 0; $$('#account button').find((b) => norm(b.innerText) === 'Save').click(); return true`)
+        const saved = await waitCall(ui, 'account.update')
+        check(saved.status === 200, `account.update answered ${saved.status} ${saved.body}`)
+        await ui.waitFor('Saved on the page', `return $$('#account [role=status]').some((e) => norm(e.innerText) === ${q(COACH_LESSON_COPY.saved)})`)
+        await ui.waitFor('the add-email line in Notifications', `return text().includes(${q(ACCOUNT_COPY.addEmailForEmails)})`)
+        const row = await one<{ email: string | null; notifyEmail: boolean }>(db, `SELECT email, notify_email AS "notifyEmail" FROM users WHERE id = $1`, [maya.id])
+        await db.query(`UPDATE users SET email = $2 WHERE id = $1`, [maya.id, MAYA])
+        check(row.email === null && row.notifyEmail === false, `Email ${row.email}, updates ${row.notifyEmail}`)
+        return 'Saved shown inline; email removed; email updates off'
+      },
+    },
+    {
       name: 'Me shows Family only to parents, and Add child to everyone',
       run: async () => {
         const seen: string[] = []

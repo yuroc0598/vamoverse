@@ -34,7 +34,7 @@ function Card({ card }: { card: TodoCard }) {
 
   return (
     <li className="space-y-2 rounded-xl border bg-white p-3 text-sm">
-      <Link href={card.path} className="block font-medium hover:underline">{card.text}</Link>
+      <Link href={card.path} className="block hover:underline"><span className="font-medium">{card.text}</span>{card.detail && <span className="block text-xs text-muted-foreground">{card.detail}</span>}</Link>
       {asking?.confirm ? (
         <div className="space-y-2 rounded-lg bg-gray-50 p-3">
           <p>{asking.confirm.text}</p>

@@ -46,7 +46,7 @@ export function BookingActions({ bookingId, token, status, card, cancelSummary, 
       {status === 'invited' && invite?.seriesText && <p className="text-sm font-medium">{invite.seriesText}</p>}
       {status === 'invited' && invite && invite.payOptions.length > 1 && (
         <div className="rounded-xl border bg-white p-4">
-          <PayOptionPicker options={invite.payOptions} value={method} onChange={setMethod} name="invite-pay" title={invite.payTitle} />
+          <PayOptionPicker options={invite.payOptions} value={method} onChange={setMethod} name="invite-pay" title={invite.payTitle} first={invite.preferredMethod} />
         </div>
       )}
       {status === 'invited' && (

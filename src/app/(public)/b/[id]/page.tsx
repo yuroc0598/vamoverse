@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { CheckCircle2, Clock, XCircle } from 'lucide-react'
 import { SessionDetails } from '@/components/session-details'
-import { HOLD_COPY, INVITE_COPY, PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
+import { BOOKING_COPY, HOLD_COPY, INVITE_COPY, PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
 import { collectionOf } from '@/lib/pay-methods'
 import { orNotFound, requireSignedIn } from '@/server/auth/guards'
 import { AppError } from '@/server/errors'
@@ -38,8 +38,9 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   const moveAsk = detail.moveAsk
   const Icon = ICON[h.tone]
   const { booking, session } = detail
+  const claimInHeadline = !detail.hold && h.title === BOOKING_COPY.claimPendingTitle.replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName)
   const howToPay = detail.howToPay
-    ? <HowToPayCard howToPay={detail.howToPay} target={{ bookingId: booking.id, orderId: detail.order?.id ?? null }} token={token ?? null}
+    ? <HowToPayCard howToPay={detail.howToPay} sentShownAbove={claimInHeadline} target={{ bookingId: booking.id, orderId: detail.order?.id ?? null }} token={token ?? null}
         qr={{ venmo: await qrSvg(detail.howToPay.venmo?.qr), zelle: await qrSvg(detail.howToPay.zelle?.qr) }}
         otherWays={detail.howToPay.method && detail.payByCard ? <PayByCardButton bookingId={booking.id} token={token ?? null} quote={detail.payByCard} /> : null} />
     : null
