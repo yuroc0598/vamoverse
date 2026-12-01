@@ -1386,4 +1386,9 @@ export const nativeJourneys: NativeStep[] = [
       return 'Ken saw the wrong-password message by the field, signed in, and changed the password from Me'
     },
   },
+  {
+    name: 'A parent sees each bill once on Home, as a To do pay card, and Pay opens it',
+    test: 'Journeys/test73_ParentSeesEachBillOnceInToDo',
+    check: async () => 'pay cards on Home, no second to-pay list',
+  },
 ]

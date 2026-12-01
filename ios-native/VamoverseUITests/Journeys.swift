@@ -1902,4 +1902,18 @@ final class Journeys: XCTestCase {
         let message = toastText(app)
         XCTAssertEqual(message, "Password changed")
     }
+
+    @MainActor
+    func test73_ParentSeesEachBillOnceInToDo() {
+        let app = launch(as: "dave@demo.vamoverse.app")
+        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 30), "the parent's tabs")
+        let card = app.buttons["todo.pay"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 30), "a To do pay card on Home")
+        XCTAssertTrue(card.label.hasPrefix("Pay "), "pay card: \(card.label)")
+        XCTAssertFalse(app.buttons["home.toPay"].exists, "no second to-pay list on Home")
+        let pay = app.buttons["todo.pay.pay"].firstMatch
+        XCTAssertTrue(scrolledTo(pay, in: app).exists, "Pay on the card")
+        pay.tap()
+        XCTAssertTrue(app.navigationBars.buttons["BackButton"].firstMatch.waitForExistence(timeout: 20) || app.buttons["sheet.done"].waitForExistence(timeout: 5), "Pay opens the bill")
+    }
 }
