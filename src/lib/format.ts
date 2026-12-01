@@ -13,6 +13,8 @@ export const KIND_LABELS: Record<OfferingKind, string> = {
   private: 'Private lesson', semi_private: 'Semi-private lesson', group: 'Group lesson', hitting: 'Paid hitting',
 }
 
+export const kindNoun = (kind: OfferingKind): string => (kind === 'hitting' ? 'paid hitting session' : KIND_LABELS[kind].toLowerCase())
+
 export const OFFERING_NOUNS: Record<OfferingKind, string> = { private: 'lesson', semi_private: 'lesson', group: 'lesson', hitting: 'paid hitting session' }
 
 export const PAY_METHOD_LABELS: Record<PayMethod, string> = { card: 'Card', venmo: 'Venmo', zelle: 'Zelle', cash: 'Cash' }

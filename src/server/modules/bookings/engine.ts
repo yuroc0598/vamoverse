@@ -1,7 +1,7 @@
 import { openClaimCheck } from '../payments/claim-checks'
 import { processingFeeCents, processingFeeSql } from '@/lib/fees'
 import { collectionOf, type CardTiming, type PayMethod } from '@/lib/pay-methods'
-import { ADMIT_COPY, BOOKING_COPY, CLAIMS_COPY, ERROR_REASONS, formatMoney, CANCEL_RULE_COPY, HOLD_COPY, INVITE_COPY, MOVE_COPY, KIND_LABELS, nameList, NO_SHOW_COPY, OFFERING_NOUNS, ORDER_COPY, PAY_METHOD_LABELS } from '@/lib/format'
+import { ADMIT_COPY, BOOKING_COPY, CLAIMS_COPY, ERROR_REASONS, formatMoney, CANCEL_RULE_COPY, HOLD_COPY, INVITE_COPY, MOVE_COPY, nameList, NO_SHOW_COPY, OFFERING_NOUNS, ORDER_COPY, PAY_METHOD_LABELS, kindNoun } from '@/lib/format'
 import { formatDateTime, formatTime } from '@/lib/time'
 import { maybeOne, tx, type Db } from '../../db'
 import { forEachIsolated } from '../../isolate'
@@ -297,7 +297,7 @@ export async function placeBooking(t: Db, input: {
     }
     paymentId = await applyAllocation(t, id, session, bookedByUserId, allocation, input.order ?? null)
     const who = player.userId === bookedByUserId ? 'you' : firstName(player.displayName)
-    const what = `a ${KIND_LABELS[session.kind].toLowerCase()} on ${when(session)}`
+    const what = `a ${kindNoun(session.kind)} on ${when(session)}`
     if (!input.quiet && allocation.status === 'confirmed') {
       const title = input.byProvider ? `${session.providerName} booked ${who} into ${what}` : `You’re booked: ${session.title}`
       const body = input.byProvider ? (session.locationName ? `At ${session.locationName}.` : '') : `${when(session)}${session.locationName ? ` at ${session.locationName}` : ''}.`
@@ -1150,7 +1150,7 @@ export async function onChargeResult(t: Db, payment: Payment, ok: boolean, messa
     const session = await requireSession(t, booking.sessionId)
     await notifyBooker(t, booking, 'payment.failed', `Payment didn’t go through: ${session.title}`,
       `${message ?? 'Your card was declined.'} Update your card from your booking so ${session.providerName} gets paid.`, `payment.failed:${payment.id}`)
-    await notifyProvider(t, session, 'payment.failed', `A card was declined for a ${KIND_LABELS[session.kind].toLowerCase()}`, `${formatMoney(payment.amountCents)} for ${when(session)}. We’ve asked the player to update their card.`)
+    await notifyProvider(t, session, 'payment.failed', `A card was declined for a ${kindNoun(session.kind)}`, `${formatMoney(payment.amountCents)} for ${when(session)}. We’ve asked the player to update their card.`)
   }
 }
 
