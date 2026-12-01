@@ -326,15 +326,15 @@ private struct ClaimRow: View {
                               confirm: .init(title: Labels.shared.pay("notReceivedConfirm", ["player": row.playerName]), yes: Labels.shared.pay("notReceivedButton"))) {
             if let id = row.orderId {
                 if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.ordersNotReceived, OrderIdInput(orderId: id)) }) {
-                    toasts.success(result.message ?? Labels.shared.pay("notReceivedDone", ["player": row.playerName]))
+                    if let message = result.message { toasts.success(message) }
                 }
             } else if let id = row.bookingId {
-                if await perform(session, toasts, { () async throws(APIError) in try await api.run(.bookingsNotReceived, BookingInput(bookingId: id)) }) != nil {
-                    toasts.success(Labels.shared.pay("notReceivedDone", ["player": row.playerName]))
+                if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.bookingsNotReceived, BookingInput(bookingId: id)) }) {
+                    if let message = result.message { toasts.success(message) }
                 }
             } else if let id = row.registrationId {
-                if await perform(session, toasts, { () async throws(APIError) in try await api.run(.eventsNotReceived, RegistrationIdInput(registrationId: id)) }) != nil {
-                    toasts.success(Labels.shared.pay("notReceivedDone", ["player": row.playerName]))
+                if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.eventsNotReceived, RegistrationIdInput(registrationId: id)) }) {
+                    if let message = result.message { toasts.success(message) }
                 }
             }
             await reload()
@@ -414,9 +414,10 @@ private struct OwedRow: View {
                 }
                 if o.actions.notReceived {
                     NotReceivedButton(player: o.playerName) {
-                        let done = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.bookingsNotReceived, BookingInput(bookingId: o.bookingId)) }) != nil
-                        if done { await reload() }
-                        return done
+                        if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.bookingsNotReceived, BookingInput(bookingId: o.bookingId)) }) {
+                            if let message = result.message { toasts.success(message) }
+                            await reload()
+                        }
                     }
                     .buttonStyle(.bordered).controlSize(.small)
                 }
@@ -503,9 +504,10 @@ private struct OwedEventRow: View {
                 }
                 if o.actions.notReceived {
                     NotReceivedButton(player: o.playerName) {
-                        let done = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsNotReceived, RegistrationIdInput(registrationId: o.registrationId)) }) != nil
-                        if done { await reload() }
-                        return done
+                        if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsNotReceived, RegistrationIdInput(registrationId: o.registrationId)) }) {
+                            if let message = result.message { toasts.success(message) }
+                            await reload()
+                        }
                     }
                     .buttonStyle(.bordered).controlSize(.small)
                 }

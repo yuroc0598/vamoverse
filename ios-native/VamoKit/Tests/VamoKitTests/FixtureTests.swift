@@ -29,9 +29,9 @@ struct FixtureTests {
         "bookings.mine": { _ = try decode($0, as: [MyBooking].self) },
         "bookings.get": { _ = try decode($0, as: BookingDetail.self) },
         "bookings.markSent": { _ = try decode($0, as: BookingDetail.self) },
-        "bookings.notReceived": { _ = try decode($0, as: Booking.self) },
+        "bookings.notReceived": { let answer = try decode($0, as: Answered.self); #expect(answer.message?.isEmpty == false) },
         "events.markSent": { _ = try decode($0, as: RegistrationDetail.self) },
-        "events.notReceived": { _ = try decode($0, as: RegistrationView.self) },
+        "events.notReceived": { let answer = try decode($0, as: Answered.self); #expect(answer.message?.isEmpty == false) },
         "find.providers": { _ = try decode($0, as: [ProviderCard].self) },
         "find.sessions": { _ = try decode($0, as: [SessionView].self) },
         "schedule.public": { _ = try decode($0, as: PublicSchedule.self) },
@@ -327,7 +327,7 @@ struct FixtureTests {
         let claim = try #require(roster.compactMap(\.sentClaim).first)
         let text = VamoFormat.sentClaim(claim, timeZone: "America/Los_Angeles")
         #expect(text.hasPrefix("Says they sent \(VamoFormat.money(claim.amountCents)) by \(Labels.shared.payMethod(claim.method)) · ") && !text.contains("{"))
-        #expect(Labels.shared.pay("notReceivedButton") == "Didn’t get it")
+        #expect(Labels.shared.pay("notReceivedButton") == "Not yet")
         #expect(try detail("bookings.markSent.parent.json", BookingDetail.self).howToPay?.sent?.amountCents == 3500)
         #expect(money.owed.allSatisfy { $0.actions.notReceived == ($0.sentClaim != nil) })
         let eventClaim = try detail("money.summary.coach.event-claim.json", MoneySummary.self)

@@ -170,7 +170,7 @@ private struct RosterList: View {
         if can?.notReceived == true {
             list.append(RowAction(id: "notReceived", label: Labels.shared.pay("notReceivedButton"),
                                   confirm: .init(title: Labels.shared.pay("notReceivedConfirm", ["player": e.playerName]), yes: Labels.shared.pay("notReceivedButton"))) {
-                await act(.notReceived(e.bookingId), success: Labels.shared.pay("notReceivedDone", ["player": e.playerName]))
+                await act(.notReceived(e.bookingId))
             })
         }
         if can?.markPaid == true {
@@ -218,7 +218,7 @@ private struct RosterList: View {
             case .decline(let id): return try await api.run(.bookingsDecline, BookingInput(bookingId: id)).message
             case .attendance(let id, let outcome): _ = try await api.run(.bookingsAttendance, AttendanceInput(bookingId: id, outcome: outcome))
             case .markPaid(let id, let method): _ = try await api.run(.bookingsMarkPaid, MarkPaidInput(bookingId: id, method: method))
-            case .notReceived(let id): _ = try await api.run(.bookingsNotReceived, BookingInput(bookingId: id))
+            case .notReceived(let id): return try await api.run(.bookingsNotReceived, BookingInput(bookingId: id)).message
             case .refundSent(let id): _ = try await api.run(.bookingsRefundSent, BookingInput(bookingId: id))
             case .waive(let id): _ = try await api.run(.bookingsWaiveFee, BookingInput(bookingId: id))
             case .remind(let id): _ = try await api.run(.moneyRemind, RemindInput(bookingId: id))

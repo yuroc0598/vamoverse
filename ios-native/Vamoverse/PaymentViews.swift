@@ -409,8 +409,7 @@ struct SentClaimLine: View {
 
 struct NotReceivedButton: View {
     let player: String
-    let run: () async -> Bool
-    @Environment(Toasts.self) private var toasts
+    let run: () async -> Void
     @State private var confirming = false
 
     var body: some View {
@@ -419,7 +418,7 @@ struct NotReceivedButton: View {
             .alert(Labels.shared.pay("notReceivedConfirm", ["player": player]), isPresented: $confirming) {
                 Button("Cancel", role: .cancel) {}
                 Button(Labels.shared.pay("notReceivedButton")) {
-                    Task { if await run() { toasts.success(Labels.shared.pay("notReceivedDone", ["player": player])) } }
+                    Task { await run() }
                 }
             }
     }

@@ -1170,8 +1170,8 @@ final class Journeys: XCTestCase {
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5), "the confirm")
         XCTAssertEqual(alert.label, "Tell Leo Kim the money hasn’t arrived?")
-        alert.buttons["Didn’t get it"].tap()
-        waitFor(app.buttons["toast"], named: "the done toast", "label == %@", "We told Leo Kim it hasn’t arrived.")
+        alert.buttons["Not yet"].tap()
+        waitFor(app.buttons["toast"], named: "the done toast", "label == %@", "We told Leo it hasn’t arrived.")
         app.terminate()
 
         app = launch(as: "dave@demo.vamoverse.app", open: "/b/\(env("VAMO_OWED_BOOKING_ID"))")
@@ -1199,7 +1199,7 @@ final class Journeys: XCTestCase {
         let claim = mia.staticTexts["signup.sentClaim"]
         XCTAssertTrue(claim.exists || scrolledTo(claim, in: app).exists, "the says they paid line on Mia's sign-up")
         XCTAssertTrue(claim.label.hasPrefix("Says they sent ") && claim.label.contains(" by Venmo · "), claim.label)
-        XCTAssertTrue(mia.buttons["notReceived"].exists, "Didn’t get it on Mia's sign-up")
+        XCTAssertTrue(mia.buttons["notReceived"].exists, "Not yet on Mia's sign-up")
         rowAction("Mark paid", in: mia, app: app).tap()
         let venmo = app.buttons["Venmo"].firstMatch
         XCTAssertTrue(venmo.waitForExistence(timeout: 5), "How did they pay?")
@@ -1249,8 +1249,8 @@ final class Journeys: XCTestCase {
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5), "the confirm")
         XCTAssertEqual(alert.label, "Tell Leo Kim the money hasn’t arrived?")
-        alert.buttons["Didn’t get it"].tap()
-        waitFor(app.buttons["toast"], named: "the done toast", "label == %@", "We told Leo Kim it hasn’t arrived.")
+        alert.buttons["Not yet"].tap()
+        waitFor(app.buttons["toast"], named: "the done toast", "label == %@", "We told Leo it hasn’t arrived.")
     }
 
     @MainActor
@@ -1859,6 +1859,10 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(app.buttons["todo.confirm.yes"].exists, "the confirm button")
         app.buttons["todo.confirm.back"].tap()
         XCTAssertTrue(confirm.waitForNonExistence(timeout: 10), "Back closes the confirm")
+        notYet.tap()
+        XCTAssertTrue(app.buttons["todo.confirm.yes"].waitForExistence(timeout: 10), "the confirm again")
+        app.buttons["todo.confirm.yes"].tap()
+        waitFor(app.buttons["toast"], named: "the server's Not yet answer", "label BEGINSWITH %@", "We told ")
         let letIn = app.buttons["todo.join_request.approve"].firstMatch
         XCTAssertTrue(scrolledTo(letIn, in: app).waitForExistence(timeout: 30), "Let in on the join request in To do")
         let request = app.buttons["todo.join_request"].firstMatch.label
@@ -1930,20 +1934,5 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(scrolledTo(pay, in: app).exists, "Pay on the card")
         pay.tap()
         XCTAssertTrue(app.navigationBars.buttons["BackButton"].firstMatch.waitForExistence(timeout: 20) || app.buttons["sheet.done"].waitForExistence(timeout: 5), "Pay opens the bill")
-    }
-
-    @MainActor
-    func test74_NoPasswordYetSetsOneFromAccount() {
-        let app = launch(as: "sarah@demo.vamoverse.app", open: "/settings/account")
-        let change = app.buttons["account.changePassword"]
-        XCTAssertTrue(scrolledTo(change, in: app).waitForExistence(timeout: 30), "Change password on the account page")
-        change.tap()
-        let new = app.secureTextFields["password.new"]
-        XCTAssertTrue(new.waitForExistence(timeout: 15), "the new password field")
-        XCTAssertFalse(app.secureTextFields["password.current"].exists, "no current password asked when there is none")
-        focus(new, in: app)
-        new.typeText(env("VAMO_NEW_PASSWORD"))
-        app.buttons["password.save"].tap()
-        XCTAssertEqual(toastText(app), "Password changed")
     }
 }

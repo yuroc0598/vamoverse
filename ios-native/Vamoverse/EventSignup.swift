@@ -584,7 +584,10 @@ private struct SignupRow: View {
         if row.actions.notReceived {
             list.append(RowAction(id: "notReceived", label: Labels.shared.pay("notReceivedButton"),
                                   confirm: .init(title: Labels.shared.pay("notReceivedConfirm", ["player": row.playerName]), yes: Labels.shared.pay("notReceivedButton"))) {
-                await act(Labels.shared.pay("notReceivedDone", ["player": row.playerName])) { () async throws(APIError) in _ = try await api.run(.eventsNotReceived, RegistrationIdInput(registrationId: id)) }
+                if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.eventsNotReceived, RegistrationIdInput(registrationId: id)) }) {
+                    if let message = result.message { toasts.success(message) }
+                    await reload()
+                }
             })
         }
         if row.actions.markPaid {
