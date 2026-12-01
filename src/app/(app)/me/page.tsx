@@ -16,11 +16,11 @@ interface Row { href: string; label: string; hint?: string | null; danger?: bool
 
 const levelText = (p: PlayerView) => p.ratings.length ? p.ratings.map((r) => `${RATING_SYSTEM_LABELS[r.system]} ${r.value}`).join(' · ') : p.tier ? TIER_LABELS[p.tier] : null
 
-function Rows({ title, rows, children }: { title?: string; rows: Row[]; children?: React.ReactNode }) {
+function Group({ title, rows, children }: { title: string; rows: Row[]; children?: React.ReactNode }) {
   if (!rows.length && !children) return null
   return (
     <section>
-      {title && <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{title}</h2>}
+      <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{title}</h2>
       <ul className="divide-y overflow-hidden rounded-2xl border bg-white">
         {rows.map((r) => (
           <li key={`${r.href}-${r.label}`}>
@@ -33,74 +33,79 @@ function Rows({ title, rows, children }: { title?: string; rows: Row[]; children
             </Link>
           </li>
         ))}
-        {children && <li>{children}</li>}
+        {children}
       </ul>
     </section>
   )
 }
 
-async function providerRows(actor: ProviderActor) {
+async function coachingRows(actor: ProviderActor): Promise<{ slug: string; rows: Row[] }> {
   const run = runAs(actor)
   const [settings, nav] = await Promise.all([run('provider.settings', {}), run('coach.nav', {})])
   const tabs = new Set(nav.tabs.map((t) => t.key))
-  const offer: Row[] = [
+  const rows: Row[] = [
     ...(tabs.has('lessons') ? [{ href: '/lessons', label: ME_COPY.lessons }] : []),
     ...(tabs.has('hitting') ? [{ href: '/hitting', label: ME_COPY.hitting }] : []),
     ...(tabs.has('events') ? [{ href: '/events', label: ME_COPY.camps }] : []),
-  ]
-  const business: Row[] = [
-    { href: '/settings/business', label: ME_COPY.business, hint: ME_COPY.businessHint },
-    { href: '/money#how', label: ME_COPY.gettingPaid, hint: ME_COPY.gettingPaidHint },
     { href: '/settings/payouts', label: ME_COPY.packages },
+    { href: '/settings/business#rates', label: ME_COPY.prices, hint: ME_COPY.pricesHint },
+    { href: '/settings/business#profile', label: ME_COPY.bio, hint: ME_COPY.bioHint },
+    { href: '/settings/business#courts', label: ME_COPY.courts, hint: ME_COPY.courtsHint },
+    { href: '/settings/business#certifications', label: ME_COPY.certifications },
+    ...(tabs.has('lessons') ? [{ href: '/settings/business#safety', label: ME_COPY.safety }] : []),
     ...(tabs.has('hitting') && !tabs.has('lessons') ? [{ href: '/crew', label: ME_COPY.bookedYou }] : []),
   ]
-  return { slug: settings.slug, offer, business }
+  return { slug: settings.slug, rows }
 }
 
 export default async function MePage() {
   const actor = await requireOnboarded()
   const run = runAs(actor)
-  const [family, account, provider] = await Promise.all([
-    run('family.list', {}), run('account.get', {}), actor.providerId ? providerRows(actor as ProviderActor) : Promise.resolve(null),
+  const [family, account, coaching] = await Promise.all([
+    run('family.list', {}), run('account.get', {}), actor.providerId ? coachingRows(actor as ProviderActor) : Promise.resolve(null),
   ])
   const me = family.find((p) => p.id === actor.playerId)
+  const level = me ? levelText(me) : null
   const kids = family.filter((p) => p.guardianUserId)
-  const publicUrl = provider ? `${appUrl()}/p/${provider.slug}` : null
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <section className="rounded-2xl border bg-white p-5">
-        <Link href="/settings/account#profile" className="block hover:opacity-80">
-          <h1 className="text-2xl font-bold">{actor.displayName}</h1>
-          {me && levelText(me) && <p className="text-sm text-muted-foreground">{levelText(me)}</p>}
-        </Link>
-        {provider && publicUrl && (
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Link href={`/p/${provider.slug}`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>{ME_COPY.publicPage}</Link>
-            <ShareButton title={actor.displayName} url={publicUrl} label={ME_COPY.shareLink} />
-          </div>
-        )}
+      <section>
+        <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{ME_COPY.you}</h2>
+        <div className="rounded-2xl border bg-white p-5">
+          <Link href="/settings/account#profile" className="block hover:opacity-80">
+            <h1 className="text-2xl font-bold">{actor.displayName}</h1>
+            {level && <p className="text-sm text-muted-foreground">{level}</p>}
+          </Link>
+          {coaching && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link href={`/p/${coaching.slug}`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>{ME_COPY.publicPage}</Link>
+              <ShareButton title={actor.displayName} url={`${appUrl()}/p/${coaching.slug}`} label={ME_COPY.share} />
+            </div>
+          )}
+        </div>
       </section>
       {kids.length > 0 && (
-        <Rows title={ME_COPY.family} rows={[
+        <Group title={ME_COPY.family} rows={[
           ...kids.map((k) => ({ href: `/settings/family#${k.id}`, label: k.displayName, hint: levelText(k) })),
           { href: '/settings/family#add', label: ME_COPY.addChild },
         ]} />
       )}
-      <Rows rows={[{ href: '/money', label: ME_COPY.money }]} />
-      {provider ? <>
-        <Rows title={ME_COPY.whatIOffer} rows={provider.offer} />
-        <Rows rows={provider.business} />
-      </> : <Rows rows={[{ href: '/settings/business', label: ME_COPY.alsoCoach }]} />}
-      <Rows rows={[
+      <Group title={ME_COPY.money} rows={[{ href: '/money', label: ME_COPY.money, hint: ME_COPY.moneyHint }]} />
+      <Group title={ME_COPY.coaching} rows={coaching ? coaching.rows : [{ href: '/settings/business', label: ME_COPY.startCoaching, hint: ME_COPY.startCoachingHint }]} />
+      <Group title={ME_COPY.settings} rows={[
         { href: '/settings/account#notifications', label: ME_COPY.notifications },
-        { href: '/settings/calendar', label: ME_COPY.calendarSync, hint: ME_COPY.calendarSyncHint },
+        { href: '/settings/calendar', label: ME_COPY.calendarSync },
         { href: '/settings/account#account', label: ME_COPY.account, hint: [formatPhone(account.phone), account.email ?? ME_COPY.noEmail].filter(Boolean).join(' · ') },
+        { href: '/settings/account#password', label: ME_COPY.password },
         ...(actor.isAdmin ? [{ href: '/admin', label: ME_COPY.admin }] : []),
-      ]} />
-      <Rows rows={[]}>
-        <SignOutButton label={ME_COPY.signOut} />
-      </Rows>
-      <Rows rows={[{ href: '/settings/account#delete', label: ME_COPY.deleteAccount, danger: true }]} />
+      ]}>
+        <li><SignOutButton label={ME_COPY.signOut} /></li>
+        <li>
+          <Link href="/settings/account#delete" className="flex items-center justify-between gap-3 px-4 py-3 text-sm font-medium text-red-700 hover:bg-gray-50">
+            {ME_COPY.deleteAccount}<ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+          </Link>
+        </li>
+      </Group>
     </div>
   )
 }
