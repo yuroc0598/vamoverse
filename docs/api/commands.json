@@ -6955,7 +6955,7 @@
       "name": "payments.mine",
       "access": "user",
       "mutates": false,
-      "summary": "Your payments and receipts, and the card on file.",
+      "summary": "Your receipts (one per payment or family order, card and also Venmo, Zelle or cash your coach confirmed), the raw payment list, and the card on file.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

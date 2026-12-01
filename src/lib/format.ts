@@ -728,6 +728,10 @@ export const REFUND_REASON_COPY = {
   toSend: '{amount} to send back {how}',
 } as const
 
+export const RECEIPT_COPY = {
+  refunded: '{amount} refunded',
+} as const
+
 export const HOLD_COPY = {
   held: 'You didn’t finish paying. Your spot is held until {time}.',
   payNow: 'Pay',
@@ -806,6 +810,7 @@ export const TO_PAY_COPY = {
   plain: 'Pay {coach}',
   campSigned: 'Signed up',
   campNotPaid: '{amount} not paid',
+  payBy: 'Pay by {when}',
 } as const
 
 export const PAID_FIX_COPY = {
