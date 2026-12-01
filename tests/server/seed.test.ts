@@ -162,4 +162,10 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     const page = await as(sam)('events.registration', { registrationId: r.id })
     expect(page.headline.body).toMatch(/^Bring \$30 cash on [A-Z][a-z]{2} \d{1,2}$/)
   })
+
+  it('a move preview names the parent who is told, with the kids, and the change', async () => {
+    const [sibs] = await db.query<{ id: string }>(`SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE o.title = 'Junior semi-private'`)
+    const preview = await as(alex)('sessions.movePreview', { sessionId: sibs.id, startTime: '11:30' })
+    expect(preview.text).toMatch(/^[A-Z][a-z]{2} 10:30 AM → 11:30 AM\. Ken Ito \(Kai and Ren\) will be told\./)
+  })
 })

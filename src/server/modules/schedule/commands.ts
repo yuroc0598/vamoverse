@@ -3,7 +3,7 @@ import { command } from '../../commands/define'
 import { isoDate, optionalText, profileSlug } from '../../schemas'
 import { BOOKING_COPY, formatMoney, OFFERING_COPY, OFFERING_NOUNS, SERIES_GAP_COPY, SERIES_STATUS_COPY, TOLD_COPY, toldWho } from '@/lib/format'
 import { formatDateTime, zonedToUtc } from '@/lib/time'
-import { dryRun, tx, type Db } from '../../db'
+import { dryRun, maybeOne, tx, type Db } from '../../db'
 import { movingIn } from '../bookings/waitlist-preview'
 import { checkHolidays, checkOverlaps } from './overlap'
 import { runEffects } from '../payments/settlement'
@@ -17,7 +17,7 @@ import { getPlayer } from '../users/players'
 import { requirePublicProvider } from '../providers/profile'
 import { eventCards } from '../events/lists'
 import { archiveOffering, stopPreview } from './stop'
-import { bookedIn, movePreview } from './move-preview'
+import { bookedIn, changeText, movePreview } from './move-preview'
 import { cancelDay, dayCancelDoneText } from './day-cancel'
 import { addDateBack, applyOfferingUpdate, createOffering, listOfferings, offeringInput, offeringUpdateInput, requireOwnOffering, seriesGaps, updateOffering } from './offerings'
 import { inviteText, seriesStatuses, emptyInviteDates, sessionWho } from './series-status'
@@ -65,6 +65,12 @@ const fillCount = (text: string, n: number) => text.replace('{n}', String(n)).re
 const sessionMoveInput = sessionUpdateInput
 
 const offeringMoveInput = offeringUpdateInput.extend({ allowOverlap: z.boolean().default(false), removeEmpty: z.boolean().default(false), skipEventDays: z.boolean().default(false), holidays: z.enum(['skip', 'keep']).nullish() })
+
+const startOf = (t: Db, sessionId: string) => maybeOne<{ startsAt: Date; timezone: string }>(t,
+  `SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [sessionId])
+
+const firstStartOf = (t: Db, offeringId: string) => maybeOne<{ startsAt: Date; timezone: string }>(t,
+  `SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1`, [offeringId])
 
 export const scheduleCommands = {
   'day.cancelPreview': command({
@@ -287,8 +293,10 @@ export const scheduleCommands = {
       await requireOwnSession(db, actor.providerId, input.sessionId)
       return dryRun(async (t) => {
         const booked = await bookedIn(t, [input.sessionId])
+        const before = await startOf(t, input.sessionId)
         await applySessionUpdate(t, actor.providerId, input, { allowMove: true })
-        return movePreview(booked)
+        const after = await startOf(t, input.sessionId)
+        return movePreview(booked, [], before && after && before.startsAt.getTime() !== after.startsAt.getTime() ? changeText(before.startsAt, after.startsAt, after.timezone) : null)
       })
     },
   }),
@@ -311,9 +319,11 @@ export const scheduleCommands = {
       return dryRun(async (t) => {
         const sessionIds = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > now()`, [input.offeringId])).map((r) => r.id)
         const booked = await bookedIn(t, sessionIds)
+        const before = await firstStartOf(t, input.offeringId)
         await applyOfferingUpdate(t, actor.providerId, input, { allowOverlap, removeEmpty, skipEventDays, holidays }, { allowMove: true })
+        const after = await firstStartOf(t, input.offeringId)
         const cancelled = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE id = ANY($1) AND status = 'cancelled'`, [sessionIds])).map((r) => r.id)
-        return movePreview(booked, cancelled)
+        return movePreview(booked, cancelled, before && after && before.startsAt.getTime() !== after.startsAt.getTime() ? changeText(before.startsAt, after.startsAt, after.timezone) : null)
       })
     },
   }),

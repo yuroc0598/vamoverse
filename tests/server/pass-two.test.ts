@@ -224,7 +224,7 @@ describe('overlap review fixes', () => {
     await expect(as(coach)('offerings.update', { offeringId: created.offering.id, repeatWeekdays: [newDay], startDate: daysFromToday(4), startTime: '18:00' }))
       .rejects.toMatchObject({ code: 'conflict', details: { reason: 'move_needed', preview: 'offering', id: created.offering.id } })
     const preview = await as(coach)('offerings.movePreview', { offeringId: created.offering.id, repeatWeekdays: [newDay], startDate: daysFromToday(4), startTime: '18:00' })
-    expect(preview.text).toMatch(/^Maya will be told\. They can cancel free until it starts\./)
+    expect(preview.text).toMatch(/^[A-Z][a-z]{2} .+ → .+\. Maya Chen will be told\. They can cancel free until it starts\./)
     expect(await db.query(`SELECT 1 FROM notifications WHERE user_id = $1 AND kind = 'session.moved'`, [maya.userId])).toHaveLength(0)
     await as(coach)('offerings.move', { offeringId: created.offering.id, repeatWeekdays: [newDay], startDate: daysFromToday(4), startTime: '18:00' })
     const rows = await db.query<{ weekday: number; local: string; invited: number }>(
@@ -638,7 +638,7 @@ describe('series review fixes, round 3', () => {
     await db.query(`UPDATE sessions SET starts_at = now() + interval '20 hours', ends_at = now() + interval '21 hours' WHERE id = (SELECT session_id FROM bookings WHERE id = $1)`, [created.booking!.id])
     await runEffects(db, await chargeDayBefore(db))
     const preview = await as(coach)('offerings.movePreview', { offeringId: created.offering.id, startTime: '18:30' })
-    expect(preview).toMatchObject({ paidByCard: ['Maya Chen'], text: 'Maya will be told. They can cancel free until it starts. Maya paid by card. They get a full refund only if they cancel.' })
+    expect(preview).toMatchObject({ paidByCard: ['Maya Chen'], text: expect.stringMatching(/ → .+\. Maya Chen will be told\. They can cancel free until it starts\. Maya Chen paid by card\. They get a full refund only if they cancel\.$/) })
     await as(coach)('offerings.move', { offeringId: created.offering.id, startTime: '18:30' })
     const refunded = () => db.query<{ r: number }>(`SELECT refund_requested_cents AS r FROM payments WHERE booking_id = $1 AND paid_at IS NOT NULL AND purpose = 'booking'`, [created.booking!.id])
     expect(await refunded()).toEqual([{ r: 0 }])
