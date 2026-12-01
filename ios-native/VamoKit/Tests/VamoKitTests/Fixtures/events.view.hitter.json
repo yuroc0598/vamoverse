@@ -1,14 +1,14 @@
 {
   "data": {
     "event": {
-      "id": "evt_ecd577e690074891a07a7dd4b797d9b0",
+      "id": "evt_8b10a258dea640d8a343512f8318285e",
       "kind": "camp",
       "status": "published",
       "title": "Junior Camp",
       "description": "Five mornings of technique, footwork and match play. Bring water and a hat.",
       "audience": "juniors",
       "timezone": "America/Los_Angeles",
-      "courtId": "crt_dc09b6be90fd41a2a444e98bce5bcf57",
+      "courtId": "crt_0b09a5754ec549088f1fb94ac0ffe5d1",
       "locationName": "Fremont Tennis Center",
       "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
       "locationNote": null,
@@ -54,7 +54,7 @@
     ],
     "days": [
       {
-        "id": "evd_83c6b8475e314879b0188d2cce4dcf11",
+        "id": "evd_4bf49625a0c142f6be35e1819580648f",
         "date": "2026-12-28",
         "startsAt": "2026-12-28T17:00:00.000Z",
         "endsAt": "2026-12-28T20:00:00.000Z",
@@ -64,7 +64,7 @@
         "seatsTaken": 3
       },
       {
-        "id": "evd_c3eef54ab7044682a0aba84777d7a206",
+        "id": "evd_6a9fe462200743a2b5ad592ed3419d98",
         "date": "2026-12-29",
         "startsAt": "2026-12-29T17:00:00.000Z",
         "endsAt": "2026-12-29T20:00:00.000Z",
@@ -74,7 +74,7 @@
         "seatsTaken": 3
       },
       {
-        "id": "evd_2b694f56e9c64d5797fa76901390bd73",
+        "id": "evd_1b2fc6732b0d477ead77fa9adc49bfb9",
         "date": "2026-12-30",
         "startsAt": "2026-12-30T17:00:00.000Z",
         "endsAt": "2026-12-30T20:00:00.000Z",
@@ -84,7 +84,7 @@
         "seatsTaken": 3
       },
       {
-        "id": "evd_41ecfcb7937e400aab1b76fe7085d404",
+        "id": "evd_066f4936d0aa464790dc1fd7cf4674be",
         "date": "2026-12-31",
         "startsAt": "2026-12-31T17:00:00.000Z",
         "endsAt": "2026-12-31T20:00:00.000Z",
@@ -94,7 +94,7 @@
         "seatsTaken": 2
       },
       {
-        "id": "evd_d9cc46ff1c824898845d187e2a945405",
+        "id": "evd_4abd2da435454ee4a996d6722cb39b2c",
         "date": "2027-01-01",
         "startsAt": "2027-01-01T17:00:00.000Z",
         "endsAt": "2027-01-01T20:00:00.000Z",
@@ -106,7 +106,7 @@
     ],
     "options": [
       {
-        "id": "eop_b94f27b5134f498f9d7427adb1b303f8",
+        "id": "eop_4b4380101ed94fd898ec4e7d8843630e",
         "label": "Whole week",
         "priceCents": 42500,
         "earlyPriceCents": 37500,
@@ -116,11 +116,11 @@
         "capacity": 12,
         "groupCapacity": null,
         "dayIds": [
-          "evd_83c6b8475e314879b0188d2cce4dcf11",
-          "evd_c3eef54ab7044682a0aba84777d7a206",
-          "evd_2b694f56e9c64d5797fa76901390bd73",
-          "evd_41ecfcb7937e400aab1b76fe7085d404",
-          "evd_d9cc46ff1c824898845d187e2a945405"
+          "evd_4bf49625a0c142f6be35e1819580648f",
+          "evd_6a9fe462200743a2b5ad592ed3419d98",
+          "evd_1b2fc6732b0d477ead77fa9adc49bfb9",
+          "evd_066f4936d0aa464790dc1fd7cf4674be",
+          "evd_4abd2da435454ee4a996d6722cb39b2c"
         ],
         "seatsLeft": 9,
         "waitlistCount": 0,
@@ -149,7 +149,7 @@
         ]
       },
       {
-        "id": "eop_432ff5ef6f2747ebaf3149792099213f",
+        "id": "eop_9a16489682954a8a904ae9195c8b93f1",
         "label": "Mon–Wed",
         "priceCents": 27000,
         "earlyPriceCents": null,
@@ -159,9 +159,9 @@
         "capacity": 1,
         "groupCapacity": 1,
         "dayIds": [
-          "evd_83c6b8475e314879b0188d2cce4dcf11",
-          "evd_c3eef54ab7044682a0aba84777d7a206",
-          "evd_2b694f56e9c64d5797fa76901390bd73"
+          "evd_4bf49625a0c142f6be35e1819580648f",
+          "evd_6a9fe462200743a2b5ad592ed3419d98",
+          "evd_1b2fc6732b0d477ead77fa9adc49bfb9"
         ],
         "seatsLeft": 0,
         "waitlistCount": 1,
@@ -191,7 +191,7 @@
       }
     ],
     "waiver": {
-      "id": "ewv_5ef166c39d5c4ffeb318db856fc32f6f",
+      "id": "ewv_a8d43e65929a490caab8fcdec530810c",
       "version": 1,
       "body": "I understand tennis involves physical activity and some risk of injury. I allow my child to take part and agree to follow the coaches’ instructions."
     },

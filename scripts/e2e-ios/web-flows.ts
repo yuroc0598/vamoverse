@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, MY_COACHES_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -646,6 +646,23 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await ui.goto('/money')
         await ui.waitFor('the claims heading', `return text().includes(${q(CLAIMS_TITLE)})`)
         return `week of ${first} → Day ${later}; this week → Day ${today}; Money: "${CLAIMS_TITLE}…"`
+      },
+    },
+    {
+      name: 'Joining a coach from their page says client list',
+      run: async () => {
+        const coach = await one<{ slug: string; providerId: string }>(db, `SELECT pr.slug, pr.id AS "providerId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE u.email = $1`, [ALEX])
+        await db.query(`DELETE FROM clients WHERE provider_id = $1 AND player_id = (SELECT p.id FROM players p JOIN users u ON u.id = p.user_id WHERE u.email = $2)`, [coach.providerId, SAM])
+        await ui.signInAs(SAM)
+        await ui.goto(`/p/${coach.slug}`)
+        const label = MY_COACHES_COPY.join.replace('{coach}', 'Alex')
+        await tapWhenReady(ui, label)
+        const joined = await waitCall(ui, 'clients.join')
+        check(joined.status === 200, `clients.join answered ${joined.status} ${joined.body}`)
+        const toast = MY_COACHES_COPY.joined.replace('{coach}', 'Alex')
+        await ui.waitFor(`"${toast}"`, `return toasts().includes(${q(toast)})`)
+        check(!(await ui.run<boolean>(`return /students/i.test(text())`)), 'The coach page still says students')
+        return `"${label}" → "${toast}"`
       },
     },
     {

@@ -36,8 +36,6 @@ export function levelLabel(system: LevelSystem | null, min: number | null, max: 
 
 export const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-export const overLimitText = (taken: number, limit: number, noun = 'booked') => `${taken} ${noun} · limit ${limit}`
-
 export function coachSeatsLabel(seatsTaken: number, capacity: number, waitlist = 0, invited = 0): string {
   capacity = Math.max(capacity, seatsTaken)
   const confirmed = seatsTaken - invited
@@ -756,6 +754,8 @@ export const REMOVE_COPY = {
 } as const
 
 export const MY_COACHES_COPY = {
+  join: 'Join {coach}’s client list',
+  joined: 'You’ve joined {coach}’s client list.',
   remove: 'Remove {coach} from my coaches',
   confirm: 'Remove {coach} from your coaches? You won’t get their messages or invites.',
   confirmButton: 'Remove',
@@ -1153,6 +1153,7 @@ export function monthLabel(month: string): string {
 }
 
 export const AUTH_COPY = {
+  currentPasswordWrong: 'That password isn’t right.',
   title: 'Sign in or sign up',
   subtitle: 'Enter your mobile number. New here? We’ll text you a code to make your account.',
   phoneLabel: 'Mobile number',

@@ -6,7 +6,7 @@ export interface HeldNotice { expiresAt: Date; text: string; payLabel: string; l
 
 const clock = (at: Date, timeZone: string) => formatTime(at, timeZone).replace(/\u202f/g, ' ')
 
-export function heldNotice(expiresAt: Date | null, timeZone: string): HeldNotice | null {
+function heldNotice(expiresAt: Date | null, timeZone: string): HeldNotice | null {
   if (!expiresAt || new Date(expiresAt).getTime() <= Date.now()) return null
   return { expiresAt, text: HOLD_COPY.held.replace('{time}', clock(new Date(expiresAt), timeZone)), payLabel: HOLD_COPY.payNow, letGoLabel: HOLD_COPY.letGo }
 }
