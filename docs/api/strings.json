@@ -670,6 +670,8 @@
     },
     "coachCalendarCopy": {
       "cancelledBy": "{name} cancelled",
+      "cancelledLateBy": "{name} cancelled late",
+      "cancelledLate": "Cancelled late",
       "noEndDate": "no end date",
       "today": "Today · {date}",
       "tomorrow": "Tomorrow · {date}",

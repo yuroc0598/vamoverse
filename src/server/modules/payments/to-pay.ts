@@ -22,6 +22,7 @@ interface ToPayItem {
   amountText: string
   howText: string
   link: string
+  method: string | null
 }
 
 export interface ToPay { title: string; totalCents: number; count: number; items: ToPayItem[] }
@@ -50,7 +51,7 @@ function dueText(d: Due, amountCents: number): string {
   const cash = d.method === 'cash' && !d.failed
   const due = cash ? d.startsAt : d.dueAt
   if (new Date(due).getTime() <= Date.now()) return TO_PAY_COPY.wasDue.replace('{when}', day(due, d.timeZone))
-  if (cash) return (d.event ? TO_PAY_COPY.bringCashCamp : TO_PAY_COPY.bringCash).replace('{amount}', formatMoney(amountCents)).replace('{when}', shortWhen(d.startsAt, d.timeZone))
+  if (cash) return d.event ? TO_PAY_COPY.bringCashCamp.replace('{amount}', formatMoney(amountCents)).replace('{when}', day(d.startsAt, d.timeZone)) : TO_PAY_COPY.bringCash.replace('{amount}', formatMoney(amountCents)).replace('{when}', shortWhen(d.startsAt, d.timeZone))
   return TO_PAY_COPY.payBy.replace('{when}', day(d.dueAt, d.timeZone))
 }
 
@@ -86,19 +87,19 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
       card: null as Card, orderId: h.orderId, due: null, dueText: TO_PAY_COPY.heldUntil.replace('{time}', formatTime(h.until, h.timezone).replace(/\u202f/g, ' ')),
       bookingId: h.bookingId, registrationId: h.registrationId, playerName: h.playerName, title: h.title,
       whenText: h.startsAt ? formatDateTime(h.startsAt, h.timezone) : h.dates?.length ? eventDateRange(h.dates[0], h.dates.at(-1)!) : optionDaysText(h.dates ?? [], h.label ?? ''),
-      amountCents: h.amountCents, amountText: formatMoney(h.amountCents), howText: TO_PAY_COPY.byCard, link: h.bookingId ? bookingPath(h.bookingId) : registrationPath(h.registrationId!),
+      amountCents: h.amountCents, amountText: formatMoney(h.amountCents), howText: TO_PAY_COPY.byCard, method: 'card', link: h.bookingId ? bookingPath(h.bookingId) : registrationPath(h.registrationId!),
     })),
     ...lessons.filter((l) => l.amountCents > 0).map((l) => ({
       orderId: l.orderId, dueText: null, due: { method: l.method, failed: l.status === 'failed', dueAt: l.dueAt, startsAt: l.startsAt, timeZone: l.timezone, event: false } as Due | null,
       card: l.status === 'failed' ? { priceCents: l.priceCents, feeShareCents: l.bookingPurpose ? l.feeShareCents : null } : null as Card,
       bookingId: l.id, registrationId: null, playerName: l.playerName, title: l.title, whenText: formatDateTime(l.startsAt, l.timezone),
-      amountCents: l.amountCents, amountText: formatMoney(l.amountCents), howText: payHowText(l.coach, l.method, l.status === 'failed'), link: bookingPath(l.id),
+      amountCents: l.amountCents, amountText: formatMoney(l.amountCents), howText: payHowText(l.coach, l.method, l.status === 'failed'), method: l.status === 'failed' ? 'card' : l.method, link: bookingPath(l.id),
     })),
     ...camps.filter((c) => c.amountCents > 0).map((c) => ({
       card: c.status === 'failed' ? { priceCents: -1, feeShareCents: null } : null as Card,
       orderId: c.orderId, dueText: null, due: c.firstAt ? { method: c.method, failed: c.status === 'failed', dueAt: c.dueAt!, startsAt: c.firstAt, timeZone: c.timezone, event: true } : null, bookingId: null, registrationId: c.id, playerName: c.playerName, title: `${c.title} · ${c.label}`,
       whenText: c.dates.length ? eventDateRange(c.dates[0], c.dates.at(-1)!) : optionDaysText(c.dates, c.label),
-      amountCents: c.amountCents, amountText: formatMoney(c.amountCents), howText: payHowText(c.coach, c.method, c.status === 'failed'), link: registrationPath(c.id),
+      amountCents: c.amountCents, amountText: formatMoney(c.amountCents), howText: payHowText(c.coach, c.method, c.status === 'failed'), method: c.status === 'failed' ? 'card' : c.method, link: registrationPath(c.id),
     })),
   ]
   const grouped: (ToPayItem & { due: Due | null; card: Card; lines: number; failedCents: number })[] = []
@@ -117,6 +118,7 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
       together.item.failedCents += r.amountCents
       together.item.card ??= r.card
       together.item.howText = r.howText
+      together.item.method = r.method
     }
     together.item.amountCents += r.amountCents
     together.item.amountText = formatMoney(together.item.amountCents)

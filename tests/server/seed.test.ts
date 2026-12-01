@@ -98,7 +98,7 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     expect(line('Leo Kim', 'Junior Development').dueText).toMatch(/^Was due [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
     expect(line('Mia Kim', 'Private lesson').dueText).toMatch(/^Pay by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
     expect(line('Mia Kim', 'Junior Camp').dueText).toMatch(/^Pay by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
-    expect(line('Leo Kim', 'Fremont Open').dueText).toBe(`Bring $45 cash on the first day (Sat 8 AM)`)
+    expect(line('Leo Kim', 'Fremont Open').dueText).toMatch(/^Bring \$45 cash on Sat, [A-Z][a-z]{2} \d{1,2}$/)
     const maya = await byPhone('+14155550103')
     expect((await as(maya)('payments.toPay', {}))!.items.find((i) => i.title === 'Semi-private lesson')!.dueText).toMatch(/^Bring \$60 cash to the lesson \([A-Z][a-z]{2} 9 AM\)$/)
     for (const who of [dave, ken, maya]) for (const i of (await as(who)('payments.toPay', {}))!.items) expect(i.dueText).toBeTruthy()
@@ -167,5 +167,15 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     const [sibs] = await db.query<{ id: string }>(`SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE o.title = 'Junior semi-private'`)
     const preview = await as(alex)('sessions.movePreview', { sessionId: sibs.id, startTime: '11:30' })
     expect(preview.text).toMatch(/^[A-Z][a-z]{2} 10:30 AM → 11:30 AM\. Ken Ito \(Kai and Ren\) will be told\./)
+  })
+
+  it('To do pay cards say how and by when; cash has no Pay button', async () => {
+    const sam = await byPhone('+14155550102')
+    const cash = (await as(sam)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.text.includes('Fremont Open'))!
+    expect(cash.detail).toMatch(/^Bring \$30 cash on Sat, [A-Z][a-z]{2} \d{1,2}$/)
+    expect(cash.actions.map((a) => a.label)).toEqual(['Open'])
+    const zelle = (await as(dave)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.detail?.startsWith('Zelle'))!
+    expect(zelle.detail).toMatch(/^Zelle · by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
+    expect(zelle.actions.map((a) => a.label)).toEqual(['Pay'])
   })
 })

@@ -854,7 +854,7 @@ export const TO_PAY_COPY = {
   payBy: 'Pay by {when}',
   wasDue: 'Was due {when}',
   bringCash: 'Bring {amount} cash to the lesson ({when})',
-  bringCashCamp: 'Bring {amount} cash on the first day ({when})',
+  bringCashCamp: 'Bring {amount} cash on {when}',
   heldUntil: 'Held until {time}',
   bringCashOn: 'Bring {amount} cash on {when}',
 } as const
