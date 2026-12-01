@@ -60,6 +60,7 @@ async function main(): Promise<number> {
   log('\n▶ Native app (SwiftUI)')
   for (const [i, step] of nativeJourneys.entries()) {
     const n = String(i + 1).padStart(2, '0')
+    if (step.hidden) { log(`  · ${step.name} (skipped: ${step.hidden})`); continue }
     if (!step.test) { log(`  · ${step.name} (not built yet)`); continue }
     if (ONLY.size && !ONLY.has(i + 1)) continue
     if (blocked) { log(`  - ${step.name} (skipped after an earlier failure)`); failed++; continue }
@@ -105,7 +106,7 @@ async function main(): Promise<number> {
   const count = await recordFixtures(stack.baseUrl, fixtures, () => undefined)
   log(`\n  fixtures: recorded ${count}; VamoKit on them: ${await swiftTest({ VAMO_FIXTURES_DIR: fixtures }, 'FixtureTests')} (${seconds(started)})`)
 
-  const pending = nativeJourneys.filter((s) => !s.test).length
+  const pending = nativeJourneys.filter((s) => !s.test && !s.hidden).length
   log(`\n${failed ? '✗' : '✓'} ${passed}/${passed + failed} native steps passed${retried.length ? ` (${retried.length} on a second try: ${retried.join(', ')})` : ''}${ONLY.size ? ` (only ${[...ONLY].join(', ')})` : ''}${pending ? `; ${pending} of ${nativeJourneys.length} journeys not built yet` : ''}. Results: ${relative(ROOT, OUT)}/`)
   return failed ? 1 : 0
 }

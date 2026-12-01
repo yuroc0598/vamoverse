@@ -90,7 +90,7 @@ struct HomeScreen: View {
                     Section {
                         ForEach(hosting.events.prefix(3)) { event in NavigationLink(value: AppLink.manageEvent(id: event.id)) { EventRow(event: event) } }
                         NavigationLink(value: AppLink.hosting()) {
-                            Text(hosting.invites.isEmpty ? "Your camps and tournaments" : "\(hosting.invites.count) invitation\(hosting.invites.count == 1 ? "" : "s") to co-host").font(.subheadline)
+                            Text(hosting.invites.isEmpty || !Features.coHosts ? "Your camps and tournaments" : "\(hosting.invites.count) invitation\(hosting.invites.count == 1 ? "" : "s") to co-host").font(.subheadline)
                         }
                     } header: {
                         Text("Camps & tournaments")

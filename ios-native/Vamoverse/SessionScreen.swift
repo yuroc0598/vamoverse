@@ -100,6 +100,17 @@ private struct BookPanel: View {
                 Text("Who’s playing?").font(.subheadline.weight(.medium))
                 ForEach(page.family) { player in playerRow(player) }
             }
+            if !visitor && (page.family.count > 1 || page.session.audience != "adults") {
+                HStack {
+                    Text("Adding a child?").font(.subheadline).foregroundStyle(.secondary)
+                    Button("Add them in Family") {
+                        navigator.resume = Resume(link: .session(id: page.session.id), playerIds: playerIds, method: method, backAfterAddingChild: true)
+                        navigator.open(.family(welcome: false), isProvider: session.account?.isProvider ?? false)
+                    }
+                    .font(.subheadline).buttonStyle(.borderless)
+                    .accessibilityIdentifier("book.addChild")
+                }
+            }
             ForEach(selected) { player in
                 if player.needsRatingOrTier == true {
                     Text(Labels.shared.levelGate("addForPlayer", ["name": player.displayName])).font(.subheadline)
@@ -127,7 +138,8 @@ private struct BookPanel: View {
             .disabled(pending || (!visitor && (needsChoice || playerIds.isEmpty || selected.contains { $0.eligibility?.eligible == false })))
             .accessibilityIdentifier("book.submit")
         }
-        .onAppear(perform: start)
+        .onAppear { start(); resumeAfterAddingChild() }
+        .onChange(of: page.family.map(\.id)) { _, _ in resumeAfterAddingChild() }
         .task(id: quoteInput) {
             guard !full, visitor || !playerIds.isEmpty else { quote = nil; return }
             quote = try? await session.api.run(.ordersQuote, quoteInput)
@@ -161,6 +173,15 @@ private struct BookPanel: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("book.player.\(player.displayName)")
+    }
+
+    private func resumeAfterAddingChild() {
+        guard let resume = navigator.resume, !resume.backAfterAddingChild, case .session(let id) = resume.link, id == page.session.id else { return }
+        let known = Set(page.family.map(\.id))
+        guard !resume.playerIds.isEmpty, resume.playerIds.allSatisfy(known.contains) else { return }
+        navigator.resume = nil
+        playerIds = resume.playerIds
+        if let chosen = resume.method { method = chosen }
     }
 
     private func start() {

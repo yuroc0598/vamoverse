@@ -29,6 +29,7 @@ struct Resume: Equatable {
     var playerIds: [String] = []
     var method: PayMethod?
     var openSignUp = false
+    var backAfterAddingChild = false
 }
 
 @MainActor @Observable
