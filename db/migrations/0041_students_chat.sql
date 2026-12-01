@@ -43,6 +43,7 @@ CREATE UNIQUE INDEX conversations_one_group ON conversations (group_id) WHERE ki
 
 ALTER TABLE conversation_members ADD COLUMN muted_at timestamptz;
 ALTER TABLE conversation_members ADD COLUMN left_at timestamptz;
+ALTER TABLE conversation_members ADD COLUMN left_by_sync boolean NOT NULL DEFAULT false;
 ALTER TABLE conversation_members ADD COLUMN alias text;
 ALTER TABLE conversation_members ADD COLUMN alias_noun text;
 ALTER TABLE conversation_members ADD COLUMN show_name boolean NOT NULL DEFAULT false;

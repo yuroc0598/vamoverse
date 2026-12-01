@@ -737,9 +737,7 @@
       "sysJoined": "{who} joined through {coach}’s link",
       "sysWhat": {
         "private": "a private lesson",
-        "semi_private": "a semi-private lesson",
-        "hitting": "a paid hitting session",
-        "group": "a group lesson"
+        "hitting": "a paid hitting session"
       }
     },
     "chatLabels": {

@@ -108,7 +108,7 @@ export const bookingCommands = {
   }),
 
   'bookings.create': command({
-    summary: 'Book a session for yourself and/or juniors you manage. Several players book together: one payment for the total of those actually booked (one card fee), one “I’ve sent it”. A kid who needs the coach’s OK is sent to the coach as a request; kids in waitlistPlayerIds go on the waitlist; an ineligible kid is refused with the reason, so send only the kids the parent confirmed (see orders.quote). `repeat: { untilDate }` books every remaining session of a weekly series up to that date (card is charged the day before each; one card-saving page covers them all). `method` is one of the session’s payOptions (needed when there are several, unless a package credit pays one player). `requestId` makes retries safe. Card returns a checkout link when payment is needed; Venmo, Zelle and cash book right away and are paid to the coach.',
+    summary: 'Book a session for yourself and/or juniors you manage. Several players book together: one payment for the total of those actually booked (one card fee), one “I’ve sent it”. Kids in requestPlayerIds are sent to the coach as a request (a kid who needs the coach’s OK but isn’t listed there is refused with needs_approval); kids in waitlistPlayerIds go on the waitlist; an ineligible kid is refused with the reason, so send only the kids the parent confirmed (see orders.quote). `repeat: { untilDate }` books every remaining session of a weekly series up to that date (card is charged the day before each; one card-saving page covers them all). `method` is one of the session’s payOptions (needed when there are several, unless a package credit pays one player). `requestId` makes retries safe. Card returns a checkout link when payment is needed; Venmo, Zelle and cash book right away and are paid to the coach.',
     access: 'public',
     verifiedPhone: 'required',
     mutates: true,
@@ -119,18 +119,20 @@ export const bookingCommands = {
       method: z.enum(PAY_METHODS).nullish(),
       requestId: z.string().min(8).max(64).optional(),
       waitlistPlayerIds: z.array(z.string()).max(MAX_ORDER_PLAYERS).optional(),
+      requestPlayerIds: z.array(z.string()).max(MAX_ORDER_PLAYERS).optional(),
       repeat: z.object({ untilDate: isoDate }).nullish(),
     }),
     run: async ({ actor, db }, input) => {
       if (!actor) throw fail.unauthorized('Sign in to book. It takes a minute with your mobile number.', { reason: 'sign_in_required' })
-      const ids = [...new Set(input.playerIds ?? (input.waitlistPlayerIds?.length ? [] : [actor.playerId]))]
+      const ids = [...new Set(input.playerIds ?? (input.waitlistPlayerIds?.length || input.requestPlayerIds?.length ? [] : [actor.playerId]))]
       const players = await Promise.all(ids.map((id) => requireManagedPlayer(db, actor, id)))
       const waitlist = await Promise.all([...new Set(input.waitlistPlayerIds ?? [])].map((id) => requireManagedPlayer(db, actor, id)))
-      ;[...players, ...waitlist].forEach(requireLevel)
+      const request = await Promise.all([...new Set(input.requestPlayerIds ?? [])].map((id) => requireManagedPlayer(db, actor, id)))
+      ;[...players, ...waitlist, ...request].forEach(requireLevel)
       await requireNotBlocked(db, (await requireSession(db, input.sessionId)).providerId, actor.userId)
-      if (players.length > 1 || waitlist.length || input.repeat) {
+      if (players.length > 1 || waitlist.length || request.length || input.repeat) {
         return bookFamily(db, actor, {
-          sessionId: input.sessionId, players, waitlist, method: input.method ?? null, useCredit: input.useCredit,
+          sessionId: input.sessionId, players, waitlist, request, method: input.method ?? null, useCredit: input.useCredit,
           requestId: input.requestId ?? newId('ord'), untilDate: input.repeat?.untilDate ?? null, canSee: (t, session) => assertCanSee(t, session, actor),
         })
       }

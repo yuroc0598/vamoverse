@@ -6,7 +6,9 @@ import { checkEligibility } from '../bookings/eligibility'
 import { COACH_FREE_SQL, SESSION_SELECT, type SessionView } from '../schedule/sessions'
 import { requirePublicProvider, type PublicProvider } from '../providers/profile'
 import { findEvents, eventCards } from '../events/lists'
-import type { EventCard } from '../events/views'
+import { eligibilityFor, limitsFor, listOptions, type EventCard } from '../events/views'
+import { getEventRow } from '../events/events'
+import { SEAT_SQL } from '../bookings/status'
 import { listPackages, type Package } from '../packages/packages'
 import { ratingText, type Level } from '../clients/people'
 import { weeklyText } from '../messaging/subtitles'
@@ -72,17 +74,25 @@ function fitsWhen(at: Date, timeZone: string, days?: number[], times?: string[])
 
 type Fit = 'fits' | 'needsOk' | 'no'
 
-function fit(target: Pick<SessionView, 'audience' | 'discipline' | 'capacity' | 'levelSystem' | 'levelMin' | 'levelMax' | 'levelTiers'>, player: Player | null): Fit {
+async function fit(db: Db, session: SessionView, player: Player | null): Promise<Fit> {
   if (!player) return 'fits'
-  const result = checkEligibility(target as SessionView, player)
+  const sameGender = session.discipline === 'mixed_doubles' && player.gender
+    ? (await maybeOne<{ n: number }>(db, `SELECT count(*)::int AS n FROM bookings b JOIN players p ON p.id = b.player_id
+        WHERE b.session_id = $1 AND b.status IN ${SEAT_SQL} AND p.gender = $2`, [session.id, player.gender]))!.n
+    : 0
+  const result = checkEligibility(session, player, sameGender)
   return !result.ok ? 'no' : result.needsApproval ? 'needsOk' : 'fits'
 }
 
-function eventFit(card: EventCard, player: Player | null): Fit {
+async function eventFit(db: Db, card: EventCard, player: Player | null): Promise<Fit> {
   if (!player) return 'fits'
-  const levels = card.levels.length ? card.levels : [{ system: null, min: null, max: null, tiers: null }]
-  const fits = levels.map((l) => fit({ audience: card.audience, discipline: null, capacity: 1, levelSystem: l.system, levelMin: l.min, levelMax: l.max, levelTiers: l.tiers }, player))
-  return fits.includes('fits') ? 'fits' : fits.includes('needsOk') ? 'needsOk' : 'no'
+  const row = await getEventRow(db, card.id)
+  if (!row) return 'no'
+  const options = await listOptions(db, row)
+  const ageOnDate = row.kind === 'match' && card.startDate ? `${card.startDate.slice(0, 4)}-12-31` : card.startDate
+  const what = row.kind === 'match' ? 'division' as const : 'camp' as const
+  const fits = options.some((o) => eligibilityFor(limitsFor(row, o), player, { ageOnDate, seatsLeft: Math.max(1, o.seatsLeft), open: true, alreadyRegistered: false, what }).eligible)
+  return fits ? 'fits' : 'no'
 }
 
 function sessionCard(s: SessionView, needsOk: boolean): SessionCard {
@@ -140,7 +150,7 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
   const usable: { s: SessionView; needsOk: boolean }[] = []
   for (const s of sessions) {
     if (!what.has(KIND_OF[s.kind]) || !affordable(s.priceCents) || !fitsWhen(s.startsAt, s.timezone, input.days, input.times)) continue
-    const f = fit(s, player)
+    const f = await fit(db, s, player)
     if (f === 'no' || (f === 'needsOk' && input.matchLevel)) continue
     usable.push({ s, needsOk: f === 'needsOk' })
   }
@@ -152,7 +162,7 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
     for (const e of await findEvents(db, { kind: kind === 'camp' ? 'camp' : 'match', area: input.area, query: input.q })) {
       if (ownSlug && e.hosts.some((h) => h.slug === ownSlug)) continue
       if (!affordable(e.priceFromCents) || (e.firstStartsAt && !fitsWhen(e.firstStartsAt, e.timezone, input.days, input.times))) continue
-      const f = eventFit(e, player)
+      const f = await eventFit(db, e, player)
       if (f === 'no' || (f === 'needsOk' && input.matchLevel)) continue
       sessionCards.push(eventCard(e, f === 'needsOk'))
     }
@@ -193,6 +203,12 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
   }
 }
 
+async function listedOnly(db: Db, cards: EventCard[]): Promise<EventCard[]> {
+  if (!cards.length) return cards
+  const listed = new Set((await db.query<{ id: string }>(`SELECT id FROM events WHERE id = ANY($1::text[]) AND listed`, [cards.map((c) => c.id)])).map((r) => r.id))
+  return cards.filter((c) => listed.has(c.id))
+}
+
 interface Slot { sessionId: string; timeText: string; title: string; priceText: string; spotsLeft: number; bookLabel: string }
 
 export async function findPage(db: Db, actor: Actor | null, slug: string): Promise<{
@@ -230,7 +246,7 @@ export async function findPage(db: Db, actor: Actor | null, slug: string): Promi
     provider, roleLabel: roleLabel(provider), courts, prices,
     openTimes: [...days.values()],
     groups: groups.map((g) => ({ offeringId: g.offeringId, title: g.title, subtitle: weeklyText(g.weekdays, g.startTime), levelText: levelLimitLabel(g.levelSystem, g.levelMin, g.levelMax, g.levelTiers), priceText: priceText(g.priceCents), nextSessionId: g.nextSessionId })),
-    camps: (await eventCards(db, provider.id)).map((e) => eventCard(e, false)).map(({ startsAt: _s, ...card }) => ({ ...card, startsAt: null })),
+    camps: (await listedOnly(db, await eventCards(db, provider.id))).map((e) => eventCard(e, false)).map(({ startsAt: _s, ...card }) => ({ ...card, startsAt: null })),
     packs: await listPackages(db, provider.id, { activeOnly: true }),
     ask: self ? null : { providerId: provider.id },
   }

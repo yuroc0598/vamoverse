@@ -95,3 +95,21 @@ describe('find: paid hitting and price', () => {
     expect(page.openTimes.flatMap((d) => d.slots).find((s) => s.title === 'Paid hitting')).toMatchObject({ bookLabel: 'Book' })
   })
 })
+
+describe('find: camp eligibility', () => {
+  it('hides a camp whose ages don’t fit the kid', async () => {
+    const alex = await makeProvider('Alex Rivera')
+    await verifySafety(alex)
+    const detail = await as(alex)('events.create', {
+      title: 'Little Stars Camp', audience: 'juniors', ageMin: 8, ageMax: 12, methods: [], capacity: 10,
+      schedule: { startDate: day(14), endDate: day(16), startTime: '09:00', endTime: '12:00' },
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Whole week', priceCents: 0 }], waiverBody: null,
+    } as never)
+    await as(alex)('events.publish', { eventId: detail.event.id })
+    const dave = await makeUser('Dave')
+    const teen = await as(dave)('family.addJunior', { displayName: 'Sam', birthDate: `${new Date().getFullYear() - 14}-01-15`, guardianConsent: true, level: { tier: 'intermediate' } } as never)
+    const kid = await as(dave)('family.addJunior', { displayName: 'Ivy', birthDate: `${new Date().getFullYear() - 10}-01-15`, guardianConsent: true, level: { tier: 'green_ball' } } as never)
+    expect((await as(dave)('find.search', { what: ['camp'], forPlayerId: teen.id })).sessions).toEqual([])
+    expect((await as(dave)('find.search', { what: ['camp'], forPlayerId: kid.id })).sessions.map((s) => s.title)).toEqual(['Little Stars Camp'])
+  })
+})

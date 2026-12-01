@@ -765,7 +765,7 @@
       "name": "bookings.create",
       "access": "public",
       "mutates": true,
-      "summary": "Book a session for yourself and/or juniors you manage. Several players book together: one payment for the total of those actually booked (one card fee), one “I’ve sent it”. A kid who needs the coach’s OK is sent to the coach as a request; kids in waitlistPlayerIds go on the waitlist; an ineligible kid is refused with the reason, so send only the kids the parent confirmed (see orders.quote). `repeat: { untilDate }` books every remaining session of a weekly series up to that date (card is charged the day before each; one card-saving page covers them all). `method` is one of the session’s payOptions (needed when there are several, unless a package credit pays one player). `requestId` makes retries safe. Card returns a checkout link when payment is needed; Venmo, Zelle and cash book right away and are paid to the coach.",
+      "summary": "Book a session for yourself and/or juniors you manage. Several players book together: one payment for the total of those actually booked (one card fee), one “I’ve sent it”. Kids in requestPlayerIds are sent to the coach as a request (a kid who needs the coach’s OK but isn’t listed there is refused with needs_approval); kids in waitlistPlayerIds go on the waitlist; an ineligible kid is refused with the reason, so send only the kids the parent confirmed (see orders.quote). `repeat: { untilDate }` books every remaining session of a weekly series up to that date (card is charged the day before each; one card-saving page covers them all). `method` is one of the session’s payOptions (needed when there are several, unless a package credit pays one player). `requestId` makes retries safe. Card returns a checkout link when payment is needed; Venmo, Zelle and cash book right away and are paid to the coach.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -807,6 +807,13 @@
             "maxLength": 64
           },
           "waitlistPlayerIds": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "requestPlayerIds": {
             "maxItems": 6,
             "type": "array",
             "items": {

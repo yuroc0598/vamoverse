@@ -1039,7 +1039,7 @@ export async function completeSessions(db: Db): Promise<Effects> {
 async function confirmRepeat(t: Db, booking: Booking, session: SessionView, paymentId: string, confirmed: SessionView[]): Promise<Effects> {
   const siblings = await t.query<{ id: string; status: string; sessionId: string }>(
     `SELECT b.id, b.status, b.session_id AS "sessionId" FROM bookings b JOIN sessions s ON s.id = b.session_id
-     WHERE b.booked_by_user_id = $1 AND b.offering_id = $2 AND b.id <> $3 AND b.created_at = $4 ORDER BY s.starts_at`,
+     WHERE b.booked_by_user_id = $1 AND b.offering_id = $2 AND b.id <> $3 AND b.created_at = $4 AND b.status NOT IN ('waitlisted', 'requested', 'offered') ORDER BY s.starts_at`,
     [booking.bookedByUserId, booking.offeringId, booking.id, booking.createdAt])
   const skipped: string[] = []
   for (const sibling of siblings) {
@@ -1054,6 +1054,7 @@ async function confirmRepeat(t: Db, booking: Booking, session: SessionView, paym
     await notifyBooker(t, booking, 'booking.partly_confirmed', `${total - skipped.length} of ${total} lessons confirmed`,
       `${skipped.join(', ')} couldn’t be confirmed; ask ${session.providerName.trim().split(/\s+/)[0]}.`, `booking.partly_confirmed:${paymentId}`)
   }
+  await postSystemMessage(t, { kind: 'booked', bookingIds: [booking.id, ...siblings.map((x) => x.id)] })
   return chargeDayBefore(t, [booking.id, ...siblings.map((x) => x.id)])
 }
 

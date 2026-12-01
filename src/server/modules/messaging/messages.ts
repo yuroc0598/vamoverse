@@ -71,8 +71,7 @@ const LINKS = [/https?:\/\//i, /\bwww\s*\./i, /\b[a-z0-9-]{2,}\.[a-z]{2,}\b/i,
   /\b[a-z0-9-]{2,}\s*\.\s*(com|net|org|io|co|app|xyz|site|shop|store|online|info|biz|me|us|ly|gg|tv|link|club|top|live|pro)\b/i]
 const hasLink = (body: string) => LINKS.some((re) => re.test(body))
 const NOT_BLOCKED = `NOT EXISTS (SELECT 1 FROM provider_blocks bl JOIN conversations cb ON cb.provider_id = bl.provider_id WHERE cb.id = $1 AND bl.user_id = q.u)`
-const GROUP_OFFERING = (o: string) => `(${o}.kind = 'group' OR (${o}.kind = 'semi_private' AND (SELECT count(DISTINCT b.booked_by_user_id) FROM bookings b
-  JOIN sessions s ON s.id = b.session_id WHERE b.offering_id = ${o}.id AND ${IN_GROUP}) >= 2))`
+const GROUP_OFFERING = (o: string) => `${o}.kind IN ('group', 'semi_private')`
 const PAST_SQL = `CASE c.kind
     WHEN 'offering' THEN NOT EXISTS (SELECT 1 FROM sessions s WHERE s.offering_id = c.offering_id AND s.status = 'scheduled' AND s.ends_at > now())
     WHEN 'event' THEN (SELECT e.status IN ('cancelled', 'completed') OR COALESCE((SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) < now(), false) FROM events e WHERE e.id = c.event_id)
@@ -107,13 +106,13 @@ async function syncMembers(db: Db, conversationId: string, kind: ThreadKind): Pr
   const q = `SELECT pr.user_id AS u, '-infinity'::timestamptz AS since FROM conversations c JOIN providers pr ON pr.id = c.provider_id WHERE c.id = $1
     UNION ALL ${sql}`
   await db.query(
-    `UPDATE conversation_members SET left_at = now() WHERE conversation_id = $1 AND left_at IS NULL
+    `UPDATE conversation_members SET left_at = now(), left_by_sync = true WHERE conversation_id = $1 AND left_at IS NULL
        AND user_id NOT IN (SELECT u FROM (${q}) q WHERE u IS NOT NULL AND ${NOT_BLOCKED})`, [conversationId])
   await db.query(`INSERT INTO conversation_members (conversation_id, user_id) SELECT DISTINCT $1, u FROM (${q}) q WHERE u IS NOT NULL AND ${NOT_BLOCKED} ON CONFLICT DO NOTHING`, [conversationId])
   await assignAliases(db, conversationId)
   await db.query(
-    `UPDATE conversation_members m SET left_at = NULL FROM (SELECT u, max(since) AS since FROM (${q}) q WHERE ${NOT_BLOCKED} GROUP BY u) q
-     WHERE m.conversation_id = $1 AND m.user_id = q.u AND m.left_at IS NOT NULL AND q.since > m.left_at`, [conversationId])
+    `UPDATE conversation_members m SET left_at = NULL, left_by_sync = false FROM (SELECT u, max(since) AS since FROM (${q}) q WHERE ${NOT_BLOCKED} GROUP BY u) q
+     WHERE m.conversation_id = $1 AND m.user_id = q.u AND m.left_at IS NOT NULL AND (m.left_by_sync OR q.since > m.left_at)`, [conversationId])
 }
 
 const CONVO_SQL = `SELECT c.id, c.kind, c.provider_id AS "providerId", pr.user_id AS "providerUserId", pu.display_name AS "coachName", c.title,
@@ -502,7 +501,7 @@ export async function leaveThread(db: Db, actor: Actor, conversationId: string):
   if (convo.kind === 'direct' || await isHost(db, convo, actor.userId)) throw fail.badRequest(MESSAGE_COPY.cantLeave)
   const reason = await leaveBlocker(db, convo, actor.userId)
   if (reason) throw fail.conflict(reason)
-  await db.query(`UPDATE conversation_members SET left_at = now() WHERE conversation_id = $1 AND user_id = $2`, [conversationId, actor.userId])
+  await db.query(`UPDATE conversation_members SET left_at = now(), left_by_sync = false WHERE conversation_id = $1 AND user_id = $2`, [conversationId, actor.userId])
 }
 
 export async function requireCoachThread(db: Db, actor: Actor, conversationId: string): Promise<Convo> {

@@ -27,7 +27,7 @@ describe('family orders that don’t fail because of one kid', () => {
     const noah = await addKid(dave, 'Noah')
     const quote = await as(dave)('orders.quote', { sessionId, playerIds: [noah.id, dave.playerId] })
     expect(quote.players.map((p) => [p.name, p.status])).toEqual([['Noah', 'ok'], ['Dave', 'ineligible']])
-    expect(quote.ask).toEqual({ text: 'Dave can’t join: this session is for juniors. Book Noah only?', label: 'Book Noah', playerIds: [noah.id], waitlistPlayerIds: [] })
+    expect(quote.ask).toEqual({ text: 'Dave can’t join: this session is for juniors. Book Noah only?', label: 'Book Noah', playerIds: [noah.id], waitlistPlayerIds: [], requestPlayerIds: [] })
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: quote.ask!.playerIds })
     expect(booked.bookings.map((b) => b.playerName)).toEqual(['Noah'])
   })
@@ -38,7 +38,7 @@ describe('family orders that don’t fail because of one kid', () => {
     const dave = await makeUser('Dave')
     const [noah, leo] = [await addKid(dave, 'Noah'), await addKid(dave, 'Leo')]
     const quote = await as(dave)('orders.quote', { sessionId, playerIds: [noah.id, leo.id] })
-    expect(quote.ask).toEqual({ text: 'No spot for Leo. Book Noah and put Leo on the waitlist?', label: 'Book Noah', playerIds: [noah.id], waitlistPlayerIds: [leo.id] })
+    expect(quote.ask).toEqual({ text: 'No spot for Leo. Book Noah and put Leo on the waitlist?', label: 'Book Noah', playerIds: [noah.id], waitlistPlayerIds: [leo.id], requestPlayerIds: [] })
     expect(quote.lines.map((l) => l.label)).toEqual(['Noah'])
     const result = await as(dave)('bookings.create', { sessionId, playerIds: [noah.id], waitlistPlayerIds: [leo.id] })
     expect(result.bookings.map((b) => [b.playerName, b.status])).toEqual([['Noah', 'confirmed']])
@@ -52,9 +52,10 @@ describe('family orders that don’t fail because of one kid', () => {
     const dave = await makeUser('Dave')
     const [noah, leo] = [await addKid(dave, 'Noah'), await addKid(dave, 'Leo', 'orange_ball')]
     const quote = await as(dave)('orders.quote', { sessionId, playerIds: [noah.id, leo.id], method: 'cash' })
-    expect(quote.ask).toEqual({ text: 'Leo needs Alex’s OK. Book Noah and ask Alex about Leo?', label: 'Book', playerIds: [noah.id, leo.id], waitlistPlayerIds: [] })
+    expect(quote.ask).toEqual({ text: 'Leo needs Alex’s OK. Book Noah and ask Alex about Leo?', label: 'Book', playerIds: [noah.id], waitlistPlayerIds: [], requestPlayerIds: [leo.id] })
     expect(quote.totalCents).toBe(3000)
-    const result = await as(dave)('bookings.create', { sessionId, playerIds: [noah.id, leo.id], method: 'cash' })
+    await expect(as(dave)('bookings.create', { sessionId, playerIds: [noah.id, leo.id], method: 'cash' })).rejects.toMatchObject({ code: 'conflict', details: { reason: 'needs_approval' } })
+    const result = await as(dave)('bookings.create', { sessionId, playerIds: [noah.id], requestPlayerIds: [leo.id], method: 'cash' })
     expect(result.message).toBe('Noah is booked. Leo needs Alex’s OK, so we’ve asked Alex.')
     expect(result.bookings.map((b) => b.playerName)).toEqual(['Noah'])
     expect(result.requested.map((b) => [b.playerName, b.status])).toEqual([['Leo', 'requested']])
@@ -139,5 +140,35 @@ describe('family waitlist', () => {
     await as(coach)('sessions.update', { sessionId, capacity: 4 })
     const notes = await db.query<{ title: string }>(`SELECT title FROM notifications WHERE user_id = $1 AND kind LIKE 'waitlist.%'`, [dave.userId])
     expect(notes.map((n) => n.title)).toEqual(['Spots opened in Junior Group for Noah and Leo'])
+  })
+})
+
+describe('review fixes', () => {
+  it('leaves already-booked dates out of a family repeat and says so', async () => {
+    const coach = await juniorCoach()
+    const weekday = weekdayOf(day(2))
+    const { sessionIds } = await makeSeries(coach, { title: 'Tue Juniors', audience: 'juniors', capacity: 6, repeatWeekdays: [weekday], endDate: day(30) })
+    const dave = await makeUser('Dave')
+    const [mia, leo] = [await addKid(dave, 'Mia'), await addKid(dave, 'Leo')]
+    await as(dave)('bookings.create', { sessionId: sessionIds[1], playerIds: [mia.id] })
+    const repeat = { untilDate: day(16) }
+    const quote = await as(dave)('orders.quote', { sessionId: sessionIds[0], playerIds: [mia.id, leo.id], repeat })
+    expect(quote.notes).toEqual([expect.stringMatching(/^Mia is already booked on [A-Z][a-z]{2} \d{1,2}\.$/)])
+    expect(quote.players.map((p) => [p.name, p.lessons])).toEqual([['Mia', 2], ['Leo', 3]])
+    const result = await as(dave)('bookings.create', { sessionId: sessionIds[0], playerIds: [mia.id, leo.id], repeat })
+    expect(result.bookings).toHaveLength(6)
+    expect(await db.query(`SELECT 1 FROM bookings WHERE booked_by_user_id = $1`, [dave.userId])).toHaveLength(6)
+  })
+
+  it('doesn’t count waitlisted dates as failures when the card for a repeat is saved', async () => {
+    const weekday = weekdayOf(day(3))
+    const { sessionIds } = await makePaidSeries({ title: 'Weekly', capacity: 1, repeatWeekdays: [weekday], endDate: day(40), cardTiming: 'at_booking' })
+    await as(await makeUser('Ann'))('bookings.create', { sessionId: sessionIds[1], method: 'card' })
+    const maya = await makeUser('Maya')
+    const result = await as(maya)('bookings.create', { sessionId: sessionIds[0], playerIds: [maya.playerId], waitlistPlayerIds: [maya.playerId], method: 'card', repeat: { untilDate: day(3 + 14) } })
+    expect(result.waitlisted).toHaveLength(1)
+    await payCheckout(result.checkoutUrl)
+    expect(await notificationsFor(maya.userId)).not.toContain('booking.partly_confirmed')
+    expect((await db.query<{ status: string }>(`SELECT status FROM bookings WHERE booked_by_user_id = $1 AND status = 'confirmed'`, [maya.userId]))).toHaveLength(2)
   })
 })

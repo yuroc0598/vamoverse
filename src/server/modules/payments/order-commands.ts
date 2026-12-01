@@ -107,7 +107,7 @@ export const orderCommands = {
         lines: named ? lines.map((l) => ({ label: l.name, amountText: formatMoney(l.cents) })) : [],
         feeText: fee ? `${FEE_COPY.processingFee} ${formatMoney(fee)}` : null,
         totalText: formatMoney(price + fee), totalCents: price + fee,
-        players: perKid?.players ?? [], ask: perKid?.ask ?? null, repeatText: perKid?.repeatText ?? null,
+        players: perKid?.players ?? [], ask: perKid?.ask ?? null, notes: perKid?.notes ?? [], repeatText: perKid?.repeatText ?? null,
       }
     },
   }),

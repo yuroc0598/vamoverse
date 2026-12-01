@@ -29,7 +29,7 @@ export async function postSystemMessage(t: Db, input: { kind: 'booked'; bookingI
   const rows = await t.query<{ providerId: string; familyUserId: string; who: string; kind: keyof typeof MESSAGE_COPY.sysWhat; startsAt: Date; timezone: string }>(
     `SELECT b.provider_id AS "providerId", b.booked_by_user_id AS "familyUserId", p.display_name AS who, o.kind, s.starts_at AS "startsAt", o.timezone
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN players p ON p.id = b.player_id
-     WHERE b.id = ANY($1::text[]) AND o.kind <> 'group' ORDER BY s.starts_at`, [input.bookingIds])
+     WHERE b.id = ANY($1::text[]) AND o.kind IN ('private', 'hitting') ORDER BY s.starts_at`, [input.bookingIds])
   const done = new Set<string>()
   for (const r of rows) {
     const key = `${r.providerId}:${r.familyUserId}`

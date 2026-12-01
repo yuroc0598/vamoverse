@@ -16,7 +16,7 @@ import { orderSummary } from '../payments/orders'
 import { bookingOrderCheckoutUrl, placeBookingOrder } from './orders'
 import { SEAT_SQL } from './status'
 
-export type KidStatus = 'ok' | 'ineligible' | 'full' | 'needsOk'
+export type KidStatus = 'ok' | 'ineligible' | 'full' | 'needsOk' | 'booked'
 
 interface KidFit { player: Player; status: KidStatus; reason: string | null }
 
@@ -33,15 +33,18 @@ async function spotsLeft(t: Db, session: SessionView): Promise<number> {
 
 async function familyFits(t: Db, session: SessionView, players: Player[]): Promise<KidFit[]> {
   let left = await spotsLeft(t, session)
+  const genders = (await t.query<{ gender: string | null }>(
+    `SELECT p.gender FROM bookings b JOIN players p ON p.id = b.player_id WHERE b.session_id = $1 AND b.status IN ${SEAT_SQL}`, [session.id])).map((r) => r.gender)
   const out: KidFit[] = []
   for (const player of players) {
     const booked = await maybeOne(t, `SELECT 1 FROM bookings WHERE session_id = $1 AND player_id = $2 AND status IN ${SEAT_SQL}`, [session.id, player.id])
-    if (booked) { out.push({ player, status: 'ok', reason: null }); continue }
-    const result = checkEligibility(session, player)
+    if (booked) { out.push({ player, status: 'booked', reason: null }); continue }
+    const result = checkEligibility(session, player, genders.filter((g) => g === player.gender).length)
     if (!result.ok) { out.push({ player, status: 'ineligible', reason: result.reason }); continue }
     if (result.needsApproval) { out.push({ player, status: 'needsOk', reason: result.reason ?? null }); continue }
     if (left <= 0) { out.push({ player, status: 'full', reason: null }); continue }
     left -= 1
+    genders.push(player.gender)
     out.push({ player, status: 'ok', reason: null })
   }
   return out
@@ -61,12 +64,17 @@ export async function repeatSessions(t: Db, session: SessionView, untilDate: str
 interface FamilyResult { booked: Booking[]; waitlisted: Booking[]; requested: Booking[]; orderIds: string[]; paymentIds: string[] }
 
 async function placeFamily(t: Db, input: {
-  session: SessionView; book: Player[]; waitlist: Player[]; bookedByUserId: string; method: PayMethod | null; useCredit: boolean; requestId: string; dayBefore: boolean; autoWaitlist: boolean
+  session: SessionView; book: Player[]; waitlist: Player[]; request: Player[]; bookedByUserId: string; method: PayMethod | null; useCredit: boolean; requestId: string; dayBefore: boolean; autoWaitlist: boolean
 }): Promise<FamilyResult> {
   const session = input.dayBefore && input.method === 'card' ? { ...input.session, cardTiming: 'day_before' as const } : input.session
   const fits = await familyFits(t, session, input.book)
   const bad = fits.find((f) => f.status === 'ineligible')
   if (bad) throw fail.forbidden(ORDER_COPY.notEligible.replace('{name}', first(bad.player.displayName)).replace('{reason}', bad.reason ?? ''), { reason: 'not_eligible', playerId: bad.player.id })
+  const askIds = new Set(input.request.map((p) => p.id))
+  const unasked = fits.find((f) => f.status === 'needsOk' && !askIds.has(f.player.id))
+  if (unasked) {
+    throw fail.conflict(ORDER_COPY.needsOkFirst.replaceAll('{name}', first(unasked.player.displayName)).replace('{coach}', first(session.providerName)), { reason: 'needs_approval', playerId: unasked.player.id })
+  }
   const waitIds = new Set(input.waitlist.map((p) => p.id))
   const full = fits.filter((f) => f.status === 'full')
   const stuck = full.find((f) => !waitIds.has(f.player.id) && !input.autoWaitlist)
@@ -87,9 +95,15 @@ async function placeFamily(t: Db, input: {
     if (placed.paymentId) result.paymentIds.push(placed.paymentId)
     sort(placed.booking)
   }
+  for (const f of fits.filter((x) => x.status === 'booked')) {
+    const existing = await maybeOne<{ id: string }>(t, `SELECT id FROM bookings WHERE session_id = $1 AND player_id = $2 AND status IN ${SEAT_SQL}`, [session.id, f.player.id])
+    if (existing) sort(await requireBooking(t, existing.id))
+  }
+  const listed = (p: Player) => input.book.some((b) => b.id === p.id)
   const rest = [
     ...fits.filter((f) => f.status === 'needsOk' || f.status === 'full').map((f) => f.player),
-    ...input.waitlist.filter((p) => !input.book.some((b) => b.id === p.id)),
+    ...input.request.filter((p) => !listed(p)),
+    ...input.waitlist.filter((p) => !listed(p) && !input.request.some((r) => r.id === p.id)),
   ]
   for (const player of rest) {
     try {
@@ -128,16 +142,19 @@ function familyMessage(session: SessionView, sessions: number, r: { booked: Book
 
 const reasonText = (reason: string | null) => (reason ?? '').replace(/\.$/, '').replace(/^./, (c) => c.toLowerCase())
 
+type Ask = { text: string; label: string; playerIds: string[]; waitlistPlayerIds: string[]; requestPlayerIds: string[] }
+
 export async function quoteAsk(db: Db, session: SessionView, players: Player[], repeat: SessionView[] | null): Promise<{
   players: { playerId: string; name: string; status: KidStatus; reason: string | null; lessons: number }[]
-  ask: { text: string; label: string; playerIds: string[]; waitlistPlayerIds: string[] } | null
-  lessons: number; repeatText: string | null
+  ask: Ask | null; notes: string[]; lessons: number; repeatText: string | null
 }> {
   const targets = repeat?.length ? repeat : [session]
   const perDate = await Promise.all(targets.map((s) => familyFits(db, s, players)))
+  const fitsOf = (p: Player) => perDate.map((fits) => fits.find((f) => f.player.id === p.id)!)
   const statusOf = (p: Player): KidFit => {
-    const all = perDate.map((fits) => fits.find((f) => f.player.id === p.id)!)
-    return all.find((f) => f.status === 'ineligible') ?? all.find((f) => f.status === 'needsOk') ?? all.find((f) => f.status === 'full') ?? all[0]
+    const all = fitsOf(p)
+    const open = all.filter((f) => f.status !== 'booked')
+    return open.find((f) => f.status === 'ineligible') ?? open.find((f) => f.status === 'needsOk') ?? open.find((f) => f.status === 'full') ?? open[0] ?? all[0]
   }
   const rows = players.map((p) => statusOf(p))
   const name = (f: KidFit) => first(f.player.displayName)
@@ -145,33 +162,41 @@ export async function quoteAsk(db: Db, session: SessionView, players: Player[], 
   const bad = rows.filter((f) => f.status === 'ineligible')
   const need = rows.filter((f) => f.status === 'needsOk')
   const full = rows.filter((f) => f.status === 'full')
-  const fullEverywhere = full.filter((f) => perDate.every((fits) => fits.find((x) => x.player.id === f.player.id)!.status === 'full'))
-  const others = [...ok, ...need, ...full.filter((f) => !fullEverywhere.includes(f))]
-  let ask = null
+  const fullEverywhere = full.filter((f) => fitsOf(f.player).every((x) => x.status === 'full' || x.status === 'booked'))
+  const bookable = [...ok, ...full.filter((f) => !fullEverywhere.includes(f))]
+  const ids = (list: KidFit[]) => list.map((f) => f.player.id)
   const bookLabel = (list: KidFit[]) => (list.length === 1 && !need.length ? ORDER_COPY.bookName.replace('{name}', name(list[0])) : ORDER_COPY.book)
-  if (bad.length && others.length) {
+  let ask: Ask | null = null
+  if (bad.length && (bookable.length || need.length)) {
+    const others = [...bookable, ...need]
     ask = {
       text: ORDER_COPY.askIneligible.replace('{names}', namesText(bad.map(name))).replace('{reason}', reasonText(bad[0].reason)).replace('{others}', namesText(others.map(name))),
-      label: bookLabel(others), playerIds: others.map((f) => f.player.id), waitlistPlayerIds: full.map((f) => f.player.id),
+      label: bookLabel(others), playerIds: ids(bookable), waitlistPlayerIds: ids(full), requestPlayerIds: ids(need),
     }
-  } else if (!bad.length && full.length && !ok.length && !need.length && fullEverywhere.length === full.length) {
-    ask = { text: ORDER_COPY.askAllFull.replace('{names}', namesText(full.map(name))), label: ORDER_COPY.joinWaitlist, playerIds: [], waitlistPlayerIds: full.map((f) => f.player.id) }
+  } else if (!bad.length && full.length && !bookable.length && !need.length) {
+    ask = { text: ORDER_COPY.askAllFull.replace('{names}', namesText(full.map(name))), label: ORDER_COPY.joinWaitlist, playerIds: [], waitlistPlayerIds: ids(full), requestPlayerIds: [] }
   } else if (!bad.length && full.length) {
     const someDates = full.filter((f) => !fullEverywhere.includes(f))
     const text = someDates.length
       ? ORDER_COPY.askFullSomeDates.replaceAll('{names}', namesText(someDates.map(name)))
-      : ORDER_COPY.askFull.replaceAll('{names}', namesText(full.map(name))).replace('{others}', namesText(others.map(name)))
-    ask = { text, label: bookLabel(others), playerIds: others.map((f) => f.player.id), waitlistPlayerIds: full.map((f) => f.player.id) }
-  } else if (!bad.length && need.length && ok.length) {
+      : ORDER_COPY.askFull.replaceAll('{names}', namesText(full.map(name))).replace('{others}', namesText([...bookable, ...need].map(name)))
+    ask = { text, label: bookLabel([...bookable, ...need]), playerIds: ids(bookable), waitlistPlayerIds: ids(full), requestPlayerIds: ids(need) }
+  } else if (!bad.length && need.length && bookable.length) {
     ask = {
-      text: ORDER_COPY.askNeedsOk.replaceAll('{names}', namesText(need.map(name))).replaceAll('{coach}', first(session.providerName)).replace('{others}', namesText(ok.map(name))),
-      label: ORDER_COPY.book, playerIds: [...ok, ...need].map((f) => f.player.id), waitlistPlayerIds: [],
+      text: ORDER_COPY.askNeedsOk.replaceAll('{names}', namesText(need.map(name))).replaceAll('{coach}', first(session.providerName)).replace('{others}', namesText(bookable.map(name))),
+      label: ORDER_COPY.book, playerIds: ids(bookable), waitlistPlayerIds: [], requestPlayerIds: ids(need),
     }
   }
-  const okDates = (p: Player) => perDate.filter((fits) => fits.find((f) => f.player.id === p.id)!.status === 'ok').length
+  const notes = players.flatMap((p) => {
+    const dates = targets.filter((_, i) => perDate[i].find((f) => f.player.id === p.id)!.status === 'booked')
+    if (!dates.length) return []
+    const when = dates.map((d) => formatDateTime(d.startsAt, d.timezone, { weekday: undefined, hour: undefined, minute: undefined })).join(', ')
+    return [ORDER_COPY.alreadyOn.replace('{name}', first(p.displayName)).replace('{dates}', when)]
+  })
+  const okDates = (p: Player) => fitsOf(p).filter((f) => f.status === 'ok').length
   return {
     players: rows.map((f) => ({ playerId: f.player.id, name: f.player.displayName, status: f.status, reason: f.reason, lessons: f.status === 'ineligible' || f.status === 'needsOk' ? 0 : okDates(f.player) })),
-    ask, lessons: targets.length, repeatText: repeat?.length ? repeatLabel(repeat) : null,
+    ask, notes, lessons: targets.length, repeatText: repeat?.length ? repeatLabel(repeat) : null,
   }
 }
 
@@ -185,7 +210,7 @@ interface FamilyBooked {
 }
 
 export async function bookFamily(db: Db, actor: Actor, input: {
-  sessionId: string; players: Player[]; waitlist: Player[]; method: PayMethod | null; useCredit: boolean; requestId: string; untilDate: string | null
+  sessionId: string; players: Player[]; waitlist: Player[]; request: Player[]; method: PayMethod | null; useCredit: boolean; requestId: string; untilDate: string | null
   canSee: (t: Db, session: SessionView) => Promise<void>
 }): Promise<FamilyBooked> {
   const result = await tx(async (t) => {
@@ -197,7 +222,7 @@ export async function bookFamily(db: Db, actor: Actor, input: {
     for (const s of sessions) {
       const session = s.id === lead.id ? lead : await lockSession(t, s.id)
       const r = await placeFamily(t, {
-        session, book: input.players, waitlist: input.waitlist, bookedByUserId: actor.userId, method: input.method, useCredit: input.useCredit,
+        session, book: input.players, waitlist: input.waitlist, request: input.request, bookedByUserId: actor.userId, method: input.method, useCredit: input.useCredit,
         requestId: input.requestId, dayBefore: Boolean(input.untilDate), autoWaitlist: false,
       })
       all.booked.push(...r.booked); all.waitlisted.push(...r.waitlisted); all.requested.push(...r.requested)

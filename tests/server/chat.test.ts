@@ -347,19 +347,38 @@ describe('review fixes, round 2', () => {
     expect(rows.filter((r) => /\d$/.test(r.noun))).toHaveLength(300 - ALIAS_NOUNS.length)
   })
 
-  it('makes a semi-private lesson a group only when a second family books', async () => {
+  it('gives a semi-private lesson its group at the first booking, with no 1:1, and later families join the same group', async () => {
     const coach = await makeProvider('Alex Rivera')
     await verifySafety(coach)
     const { sessionIds: [sessionId] } = await makeSeries(coach, { kind: 'semi_private', title: 'Semi', audience: 'juniors', capacity: 4, repeatWeekdays: null })
     const [dave, ana] = [await makeUser('Dave Chen'), await makeUser('Ana Ruiz')]
-    await as(dave)('bookings.create', { sessionId, playerIds: [(await addKid(dave, 'Mia')).id, (await addKid(dave, 'Leo')).id] })
-    expect((await as(dave)('messages.threads', {})).filter((t) => t.kind === 'offering')).toEqual([])
+    const first = await as(dave)('bookings.create', { sessionId, playerIds: [(await addKid(dave, 'Mia')).id, (await addKid(dave, 'Leo')).id] })
+    await tx((t) => postSystemMessage(t, { kind: 'booked', bookingIds: first.bookings.map((b) => b.id) }))
+    const daveThreads = await as(dave)('messages.threads', {})
+    expect(daveThreads.map((t) => [t.kind, t.title, t.mode])).toEqual([['offering', 'Semi', 'announcement']])
     await as(ana)('bookings.create', { sessionId, playerIds: [(await addKid(ana, 'Zoe')).id] })
     const group = (await as(ana)('messages.threads', {})).find((t) => t.kind === 'offering')!
-    expect(group).toMatchObject({ title: 'Semi', mode: 'announcement' })
-    expect((await as(dave)('messages.threads', {})).find((t) => t.kind === 'offering')!.id).toBe(group.id)
+    expect(group.id).toBe(daveThreads[0].id)
     const labels = (await as(dave)('messages.members', { threadId: group.id })).members.map((m) => m.label)
     expect(labels).toContain('Dave Chen')
     expect(labels).not.toContain('Ana Ruiz')
+  })
+
+  it('brings a family back into its groups after an unblock, but a voluntary Leave sticks', async () => {
+    const coach = await makeProvider()
+    const { offering, sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4, repeatWeekdays: null })
+    const [maya, dana] = [await makeUser('Maya'), await makeUser('Dana')]
+    await as(maya)('bookings.create', { sessionId })
+    await as(dana)('bookings.create', { sessionId })
+    const { threadId } = await as(coach)('messages.start', { offeringId: offering.id })
+    const direct = (await as(coach)('messages.start', { playerId: dana.playerId })).threadId
+    await as(coach)('messages.block', { threadId: direct })
+    await expect(as(dana)('messages.read', { threadId })).rejects.toMatchObject({ code: 'not_found' })
+    await as(coach)('messages.unblock', { threadId: direct })
+    await as(dana)('messages.read', { threadId })
+    await db.query(`UPDATE sessions SET starts_at = now() - interval '2 days', ends_at = now() - interval '2 days' + interval '1 hour' WHERE id = $1`, [sessionId])
+    await db.query(`UPDATE bookings SET status = 'attended' WHERE session_id = $1`, [sessionId])
+    await as(maya)('messages.leave', { threadId })
+    expect((await as(maya)('messages.threads', {})).find((t) => t.id === threadId)).toBeUndefined()
   })
 })

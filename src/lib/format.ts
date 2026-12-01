@@ -263,7 +263,7 @@ export const MESSAGE_COPY = {
   oneToOneOnly: 'You can do this from a 1:1 chat.',
   sysBooked: '{who} booked {what} with {coach} · {when}',
   sysJoined: '{who} joined through {coach}’s link',
-  sysWhat: { private: 'a private lesson', semi_private: 'a semi-private lesson', hitting: 'a paid hitting session', group: 'a group lesson' },
+  sysWhat: { private: 'a private lesson', hitting: 'a paid hitting session' },
 } as const
 
 export const CHAT_LABELS = {
@@ -861,6 +861,8 @@ export const ORDER_COPY = {
   and: ' and ',
   notWeekly: 'This one isn’t weekly, so it can’t repeat.',
   noDates: 'There are no lessons left before that date.',
+  needsOkFirst: '{name} needs {coach}’s OK first. Ask for {name}, or book the others without {name}.',
+  alreadyOn: '{name} is already booked on {dates}.',
   isBooked: '{names} is booked.',
   areBooked: '{names} are booked.',
   isBookedFor: '{names} is booked for {n} lessons.',
