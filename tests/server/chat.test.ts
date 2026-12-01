@@ -297,5 +297,7 @@ describe('review fixes', () => {
   it('reads “tonight 7” as 7 pm', () => {
     expect(parseDayTime('tonight 7?', '2026-12-01')).toEqual({ date: '2026-12-01', startTime: '19:00' })
     expect(parseDayTime('Sat after school, 3 or 4', '2026-12-01')!.startTime).toBe('15:00')
+    expect(parseDayTime('My 2 kids are free Sat evening', '2026-12-01')!.startTime).toBeNull()
+    expect(parseDayTime('Mon works, she finishes school at 3', '2026-12-01')!.startTime).toBe('15:00')
   })
 })

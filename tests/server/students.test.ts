@@ -104,6 +104,10 @@ describe('invite to a camp', () => {
     expect(await as(coach)('invites.send', { playerIds: [mia.id], eventId: camp.eventId })).toEqual({ sent: 0, skipped: [{ name: 'Mia', reason: 'Already invited today' }] })
     await as(maya)('events.register', { eventId: camp.eventId, optionId: camp.optionId, playerId: maya.playerId, photoConsent: true, waiver: null })
     expect((await as(coach)('invites.send', { playerIds: [maya.playerId], eventId: camp.eventId })).skipped).toEqual([{ name: 'Maya Lopez', reason: 'Already signed up' }])
+    const { offering, sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Group', audience: 'juniors', capacity: 8 })
+    expect(await as(coach)('invites.send', { playerIds: [mia.id, leo.id], offeringId: offering.id })).toEqual({ sent: 1, skipped: [] })
+    const [lesson] = await db.query<{ link: string }>(`SELECT link FROM notifications WHERE user_id = $1 AND kind = 'invite.offering'`, [dave.userId])
+    expect(lesson.link).toBe(`/s/${sessionId}?players=${leo.id},${mia.id}`)
   })
 })
 

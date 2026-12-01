@@ -134,7 +134,7 @@ describe('adding a one-time lesson for a student', () => {
     const coach = await makeProvider()
     await db.query(`UPDATE providers SET offers_hitting = true WHERE id = $1`, [coach.providerId])
     const maya = await makeUser('Maya Chen')
-    await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
     const hit = await as(coach)('offerings.create', { ...(lesson({ kind: 'hitting', title: 'Hitting', startTime: '11:00' }) as object), forPlayerId: maya.playerId } as never)
     expect(hit).toMatchObject({ booking: { status: 'invited' }, offering: { visibility: 'invite' } })
     await expect(as(coach)('offerings.create', { ...(lesson({ kind: 'group', title: 'Group', capacity: 6, startTime: '12:00' }) as object), forPlayerId: maya.playerId } as never))
