@@ -1,7 +1,7 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_798ace0810c84b4184f1fc32da628989",
+      "id": "cnv_97ac1d126edb4460a353cc75357da772",
       "kind": "direct",
       "mode": null,
       "muted": false,
@@ -16,17 +16,17 @@
     },
     "messages": [
       {
-        "id": "msg_05d57200e50f4240923b762e456a5621",
-        "senderUserId": "usr_26164b990d354256a3f7e381f1c9a166",
+        "id": "msg_50e18520ead5470eb11a9c0a3a1dbf1b",
+        "senderUserId": "usr_6fc413b140aa4ecebad2c4c24db37003",
         "senderName": "Alex Rivera",
         "body": "Alex Rivera invited Maya Chen to Private lesson · Thu, Dec 10, 11:00 AM",
-        "createdAt": "2026-12-01T02:17:47.150Z",
+        "createdAt": "2026-12-01T02:23:41.317Z",
         "mine": false,
         "kind": "booking",
         "card": {
           "kind": "invited",
-          "bookingId": "bkg_919bc1437f6e4fecb38ed05ff136e8fa",
-          "sessionId": "ses_434025b8de03403496517248b4590d2e",
+          "bookingId": "bkg_f581d719300448cd920c097db87776ae",
+          "sessionId": "ses_7fc6a21af21e41ac86a2a6e79cee604a",
           "whenText": "Thu, Dec 10, 11:00 AM",
           "statusText": "Invited: confirm",
           "actions": [
@@ -37,21 +37,21 @@
         }
       },
       {
-        "id": "msg_5cc382dac8c34e739315e9df6c6fcd37",
-        "senderUserId": "usr_2e993758ddcc4184a1186ff7a33b485d",
+        "id": "msg_4cf79d17abb148bdb119ff86aeb190f0",
+        "senderUserId": "usr_8d325ed558e9483a9b1445f89a831fac",
         "senderName": "Maya Chen",
         "body": "Hi Alex! Could we work on my second serve at the clinic this week?",
-        "createdAt": "2026-12-01T02:17:47.226Z",
+        "createdAt": "2026-12-01T02:23:41.400Z",
         "mine": true,
         "kind": "text",
         "card": null
       },
       {
-        "id": "msg_c3c69cecb4d74b1fad8ea57ac8190558",
-        "senderUserId": "usr_26164b990d354256a3f7e381f1c9a166",
+        "id": "msg_a8aedb3030514cfb85aa8909926de787",
+        "senderUserId": "usr_6fc413b140aa4ecebad2c4c24db37003",
         "senderName": "Alex Rivera",
         "body": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
-        "createdAt": "2026-12-01T02:17:47.229Z",
+        "createdAt": "2026-12-01T02:23:41.404Z",
         "mine": false,
         "kind": "text",
         "card": null

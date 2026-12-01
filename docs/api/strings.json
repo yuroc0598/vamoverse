@@ -720,6 +720,7 @@
       "parentOf": "{kids}’s parent",
       "and": " and ",
       "coach": "Coach",
+      "families": "{n} famil{s}",
       "needsInvite": "Ask the coach for their invite link to join their students.",
       "rejoin": "Book with {coach} to be one of their students again.",
       "ownPage": "That’s you.",
@@ -748,6 +749,24 @@
       "view": "View",
       "announcement": "Announcement",
       "chat": "Group chat"
+    },
+    "studentChipLabels": {
+      "all": "All",
+      "not_paid": "Not paid",
+      "juniors": "Juniors",
+      "adults": "Adults",
+      "not_back": "Not back in 30+ days"
+    },
+    "studentLabels": {
+      "invite": "Invite",
+      "select": "Select",
+      "message": "Message",
+      "addToGroup": "Add to group",
+      "rename": "Rename",
+      "delete": "Delete",
+      "remove": "Remove",
+      "bookFor": "Book a lesson",
+      "newGroup": "New group"
     },
     "admitCopy": {
       "button": "Admit {name}",

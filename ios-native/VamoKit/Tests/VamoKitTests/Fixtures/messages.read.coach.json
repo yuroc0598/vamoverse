@@ -1,7 +1,7 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_1f823a26ed1448daa0d7db5a594f4f21",
+      "id": "cnv_947a99c3499245cd89df7d22f98229c5",
       "kind": "direct",
       "mode": null,
       "muted": false,
@@ -12,23 +12,23 @@
       "cantSend": null,
       "replyPrivately": null,
       "bookThemIn": {
-        "playerId": "ply_7b44f9f598ea459cb303e95cddbe05e2"
+        "playerId": "ply_212f120fa1ec4b2c9a3fef9629871cd4"
       },
       "canBlock": true
     },
     "messages": [
       {
-        "id": "msg_80d6fa54c0884d3ab15580819bec09c3",
-        "senderUserId": "usr_26164b990d354256a3f7e381f1c9a166",
+        "id": "msg_b9d71e1213624914aca0066d4ab5a48e",
+        "senderUserId": "usr_6fc413b140aa4ecebad2c4c24db37003",
         "senderName": "Alex Rivera",
         "body": "Alex Rivera invited Leo Kim to Leo’s private lesson · Sun, Dec 6, 5:00 PM and 4 more",
-        "createdAt": "2026-12-01T02:17:47.111Z",
+        "createdAt": "2026-12-01T02:23:41.273Z",
         "mine": true,
         "kind": "booking",
         "card": {
           "kind": "invited",
-          "bookingId": "bkg_3929ef6cd3b2418fb68eec82f9e9dd2f",
-          "sessionId": "ses_39caabf31e1b416882ccf986eb897236",
+          "bookingId": "bkg_6ac90085e6c043c691ce9b7a32b6ec8a",
+          "sessionId": "ses_71054af2f6b1461ca021417a1d50546e",
           "whenText": "Sun, Dec 6, 5:00 PM",
           "statusText": "Invited: confirm",
           "actions": [
@@ -37,11 +37,11 @@
         }
       },
       {
-        "id": "msg_b48a382200e2487a981d3510f5742dab",
-        "senderUserId": "usr_26164b990d354256a3f7e381f1c9a166",
+        "id": "msg_c9dd60322e7847f0a7673b14647992ed",
+        "senderUserId": "usr_6fc413b140aa4ecebad2c4c24db37003",
         "senderName": "Alex Rivera",
         "body": "Leo can bring his own racquet on Friday for the tournament.",
-        "createdAt": "2026-12-01T02:17:47.291Z",
+        "createdAt": "2026-12-01T02:23:41.481Z",
         "mine": true,
         "kind": "text",
         "card": null

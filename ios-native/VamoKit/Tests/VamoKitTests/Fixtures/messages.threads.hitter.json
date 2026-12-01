@@ -1,12 +1,12 @@
 {
   "data": [
     {
-      "id": "cnv_b6dd266c54e84da781407d7910968237",
+      "id": "cnv_ac918e7c7c33456686cf19c0b10e4720",
       "kind": "event",
-      "providerId": "pro_79226bcfde9f46be8d9b1125cb77cb9b",
+      "providerId": "pro_0728b56bd4de48a7a9821851e4339d82",
       "title": "Junior Camp",
       "mode": "announcement",
-      "lastMessageAt": "2026-12-01T02:17:47.276Z",
+      "lastMessageAt": "2026-12-01T02:23:41.463Z",
       "aboutPlayerName": null,
       "question": false,
       "muted": false,

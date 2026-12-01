@@ -7,9 +7,9 @@
     "paidOutsideCents": 0,
     "rows": [
       {
-        "at": "2026-12-01T02:17:46.996Z",
+        "at": "2026-12-01T02:23:41.165Z",
         "type": "payment",
-        "paymentId": "pay_6875173f89fd454c9183561f2bc7673c",
+        "paymentId": "pay_10e91b57c60c436db8f6aa6c42a61cc5",
         "purpose": "booking",
         "description": "3.5 Doubles Clinic · Dec 1",
         "payerName": "Maya Chen",
@@ -22,9 +22,9 @@
         "detail": null
       },
       {
-        "at": "2026-12-01T02:17:47.246Z",
+        "at": "2026-12-01T02:23:41.426Z",
         "type": "payment",
-        "paymentId": "pay_94e360c22d224c0b9c46d33844754f7d",
+        "paymentId": "pay_7de23d03c4b0496b93ec7586cbcda076",
         "purpose": "event",
         "description": "Junior Camp",
         "payerName": "Dave Kim",
@@ -40,8 +40,8 @@
     "owedCents": 63000,
     "owed": [
       {
-        "bookingId": "bkg_242314d1cc6944a1bcf094e23a01c5f1",
-        "sessionId": "ses_dbe620e7668f4b5987d1d74dbf008d83",
+        "bookingId": "bkg_710ef65231064372acced34436e58571",
+        "sessionId": "ses_d4dc2c1ba5ae4db6bf0f95f1368dd8e5",
         "playerName": "Maya Chen",
         "whoText": "Maya Chen",
         "sessionTitle": "Private lesson",
@@ -69,13 +69,13 @@
     ],
     "recent": [
       {
-        "id": "pay_94e360c22d224c0b9c46d33844754f7d",
-        "providerId": "pro_79226bcfde9f46be8d9b1125cb77cb9b",
-        "payerUserId": "usr_8486559770274dcd99b8bbd3eaa053a9",
+        "id": "pay_7de23d03c4b0496b93ec7586cbcda076",
+        "providerId": "pro_0728b56bd4de48a7a9821851e4339d82",
+        "payerUserId": "usr_ccc15ca4f0eb4ab48a6398c3e62aa53e",
         "purpose": "event",
         "bookingId": null,
         "packagePurchaseId": null,
-        "registrationId": "reg_454099549ac04f339c10a2f70557670d",
+        "registrationId": "reg_87cc1f5c3de84524ad8e446e4e11d0aa",
         "amountCents": 37500,
         "processingFeeCents": 1151,
         "totalCents": 38651,
@@ -88,18 +88,18 @@
         "paymentMethodId": null,
         "attempts": 0,
         "status": "succeeded",
-        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_94e360c22d224c0b9c46d33844754f7d",
-        "paymentIntentId": "pi_dev_pay_94e360c22d224c0b9c46d33844754f7d",
+        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_7de23d03c4b0496b93ec7586cbcda076",
+        "paymentIntentId": "pi_dev_pay_7de23d03c4b0496b93ec7586cbcda076",
         "failureMessage": null,
-        "createdAt": "2026-12-01T02:17:47.237Z",
+        "createdAt": "2026-12-01T02:23:41.415Z",
         "payerName": "Dave Kim"
       },
       {
-        "id": "pay_6875173f89fd454c9183561f2bc7673c",
-        "providerId": "pro_79226bcfde9f46be8d9b1125cb77cb9b",
-        "payerUserId": "usr_2e993758ddcc4184a1186ff7a33b485d",
+        "id": "pay_10e91b57c60c436db8f6aa6c42a61cc5",
+        "providerId": "pro_0728b56bd4de48a7a9821851e4339d82",
+        "payerUserId": "usr_8d325ed558e9483a9b1445f89a831fac",
         "purpose": "booking",
-        "bookingId": "bkg_0ac58e3b98a7436daf744eb97829caff",
+        "bookingId": "bkg_52100f9912be40b9891e57af8cb63f54",
         "packagePurchaseId": null,
         "registrationId": null,
         "amountCents": 4000,
@@ -114,17 +114,17 @@
         "paymentMethodId": null,
         "attempts": 0,
         "status": "succeeded",
-        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_6875173f89fd454c9183561f2bc7673c",
-        "paymentIntentId": "pi_dev_pay_6875173f89fd454c9183561f2bc7673c",
+        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_10e91b57c60c436db8f6aa6c42a61cc5",
+        "paymentIntentId": "pi_dev_pay_10e91b57c60c436db8f6aa6c42a61cc5",
         "failureMessage": null,
-        "createdAt": "2026-12-01T02:17:46.976Z",
+        "createdAt": "2026-12-01T02:23:41.148Z",
         "payerName": "Maya Chen"
       }
     ],
     "owedEvents": [
       {
-        "registrationId": "reg_e32bdfec69664e28b5b09a6f12d06cb7",
-        "eventId": "evt_606e933976164d48891be5eeeec40301",
+        "registrationId": "reg_a6251596b32744b2babf8c22be901c1b",
+        "eventId": "evt_3083b6410f404ab78d43a3d65efcc4c8",
         "playerName": "Ravi Patel",
         "eventTitle": "Fremont Open",
         "payMethod": "cash",
@@ -148,8 +148,8 @@
         "markPaidMethod": "cash"
       },
       {
-        "registrationId": "reg_f50ff92c1bda40f88944012b6727b8d0",
-        "eventId": "evt_606e933976164d48891be5eeeec40301",
+        "registrationId": "reg_077e77c98f834d7eae3f680e1b3cae70",
+        "eventId": "evt_3083b6410f404ab78d43a3d65efcc4c8",
         "playerName": "Kai Ito",
         "eventTitle": "Fremont Open",
         "payMethod": "cash",
@@ -173,8 +173,8 @@
         "markPaidMethod": "cash"
       },
       {
-        "registrationId": "reg_b1d0a37fa9884cf8ad22aded3578721b",
-        "eventId": "evt_606e933976164d48891be5eeeec40301",
+        "registrationId": "reg_eae3939d3d794e288872641a90e9849a",
+        "eventId": "evt_3083b6410f404ab78d43a3d65efcc4c8",
         "playerName": "Leo Kim",
         "eventTitle": "Fremont Open",
         "payMethod": "cash",
@@ -198,8 +198,8 @@
         "markPaidMethod": "cash"
       },
       {
-        "registrationId": "reg_6daf4d483dbf4fb3ba020f04f6ed560a",
-        "eventId": "evt_606e933976164d48891be5eeeec40301",
+        "registrationId": "reg_8d015940c165442682238fd33bf8f481",
+        "eventId": "evt_3083b6410f404ab78d43a3d65efcc4c8",
         "playerName": "Ren Ito",
         "eventTitle": "Fremont Open",
         "payMethod": "cash",
@@ -223,8 +223,8 @@
         "markPaidMethod": "cash"
       },
       {
-        "registrationId": "reg_64cda76cb9634967ba59099616e7b5d4",
-        "eventId": "evt_606e933976164d48891be5eeeec40301",
+        "registrationId": "reg_987aeebecd884bd299be9e94a92109da",
+        "eventId": "evt_3083b6410f404ab78d43a3d65efcc4c8",
         "playerName": "Maya Chen",
         "eventTitle": "Fremont Open",
         "payMethod": "cash",
@@ -248,8 +248,8 @@
         "markPaidMethod": "cash"
       },
       {
-        "registrationId": "reg_0cb632146da44d4abaa784ae5742342d",
-        "eventId": "evt_606e933976164d48891be5eeeec40301",
+        "registrationId": "reg_c77e0d82881c4a89af39e9bf164dd20f",
+        "eventId": "evt_3083b6410f404ab78d43a3d65efcc4c8",
         "playerName": "Sarah Patel",
         "eventTitle": "Fremont Open",
         "payMethod": "cash",
@@ -273,8 +273,8 @@
         "markPaidMethod": "cash"
       },
       {
-        "registrationId": "reg_07af19c444734d28891516dded42da8b",
-        "eventId": "evt_606e933976164d48891be5eeeec40301",
+        "registrationId": "reg_4748c29ee48840e39a06b385f2fbfe0b",
+        "eventId": "evt_3083b6410f404ab78d43a3d65efcc4c8",
         "playerName": "Sam Okafor",
         "eventTitle": "Fremont Open",
         "payMethod": "cash",
@@ -298,8 +298,8 @@
         "markPaidMethod": "cash"
       },
       {
-        "registrationId": "reg_ddb0a4c4bafa4ec9b48489e5a6af2b9e",
-        "eventId": "evt_642688400dd342f2bf2713be4b061bfe",
+        "registrationId": "reg_03730c5e406c48d4a7b665884c75bdf7",
+        "eventId": "evt_55181bb74c5f4eeba0e209e011a66a0f",
         "playerName": "Mia Kim",
         "eventTitle": "Junior Camp",
         "payMethod": "venmo",
@@ -334,12 +334,12 @@
         {
           "orderId": null,
           "bookingIds": [
-            "bkg_26a2a2252e1448e58c4c3b5de3e2460d"
+            "bkg_ea77ca81b8ab4e3c8abfdf218e1a1577"
           ],
           "registrationIds": [],
-          "bookingId": "bkg_26a2a2252e1448e58c4c3b5de3e2460d",
+          "bookingId": "bkg_ea77ca81b8ab4e3c8abfdf218e1a1577",
           "registrationId": null,
-          "sessionId": "ses_1566a20a01de4d018e139201095d1302",
+          "sessionId": "ses_26ecee2262e342778a62949d94617dd3",
           "eventId": null,
           "playerName": "Leo Kim",
           "payerName": "Dave Kim",
@@ -359,12 +359,12 @@
         {
           "orderId": null,
           "bookingIds": [
-            "bkg_7ee10ff0e6cd434f9c79d8de1bea7684"
+            "bkg_1f5c5473804d42f89d3742d2fb3259f2"
           ],
           "registrationIds": [],
-          "bookingId": "bkg_7ee10ff0e6cd434f9c79d8de1bea7684",
+          "bookingId": "bkg_1f5c5473804d42f89d3742d2fb3259f2",
           "registrationId": null,
-          "sessionId": "ses_6c760f4e2bcc4011afc6bc64a383164d",
+          "sessionId": "ses_0fa3683bf69f417fa2b355d8591dd956",
           "eventId": null,
           "playerName": "Sarah Patel",
           "payerName": "Sarah Patel",
@@ -389,8 +389,8 @@
       "amountCents": 10500,
       "rows": [
         {
-          "bookingId": "bkg_94babec210a6497eb69d2840bc30ea27",
-          "sessionId": "ses_4c1fb40ca51c4444a00fbaba9ca32204",
+          "bookingId": "bkg_769a463759b74dce990c2cdc6bfb4e44",
+          "sessionId": "ses_bd225d22b0e940c58ba142a3eab523a2",
           "whoText": "Sarah Patel",
           "sessionTitle": "3.5 Doubles Clinic",
           "startsAt": "2026-12-02T02:30:00.000Z",
@@ -409,8 +409,8 @@
           "markPaidMethod": "venmo"
         },
         {
-          "bookingId": "bkg_6e0210a159a64468acdbec1f7504e386",
-          "sessionId": "ses_1bda41a6ad5c403baaa6cb6f43d87002",
+          "bookingId": "bkg_c02e4e26aa2946a39f1290236d3a688d",
+          "sessionId": "ses_9726b0399fb949c3a58ef0cd9d6ce2d5",
           "whoText": "Leo Kim · parent Dave Kim",
           "sessionTitle": "Junior Development (10–14)",
           "startsAt": "2026-12-03T23:30:00.000Z",
@@ -429,8 +429,8 @@
           "markPaidMethod": "zelle"
         },
         {
-          "bookingId": "bkg_685eda6b27a3494a89b5821e40cfeb86",
-          "sessionId": "ses_6c760f4e2bcc4011afc6bc64a383164d",
+          "bookingId": "bkg_4968a3f967dc4c86988a5c865730def4",
+          "sessionId": "ses_0fa3683bf69f417fa2b355d8591dd956",
           "whoText": "Maya Chen",
           "sessionTitle": "Saturday Match Play",
           "startsAt": "2026-12-05T18:00:00.000Z",

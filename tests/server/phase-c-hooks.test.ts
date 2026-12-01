@@ -73,6 +73,17 @@ describe('booking cards in the coach’s chat', () => {
   })
 })
 
+describe('chat emails', () => {
+  it('a second chat message within 10 minutes still pushes but doesn’t email again', async () => {
+    const r = await coachAndStudent()
+    const { threadId } = await as(r.sam)('messages.start', { providerId: r.coach.providerId })
+    await as(r.sam)('messages.send', { threadId, body: 'Running 5 minutes late' })
+    await as(r.sam)('messages.send', { threadId, body: 'Parking now' })
+    expect(await db.query(`SELECT email_status AS email FROM notifications WHERE user_id = $1 AND kind LIKE 'message.%' ORDER BY created_at, id`, [r.coach.userId]))
+      .toEqual([{ email: 'pending' }, { email: 'skipped' }])
+  })
+})
+
 describe('chat badge and questions', () => {
   it('a question from someone who isn’t a student shows in To do with Reply until the coach answers', async () => {
     const coach = await makeProvider('Alex Rivera')

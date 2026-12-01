@@ -179,6 +179,44 @@ export const STUDENT_COPY = {
   lessons: '{n} lesson|{n} lessons',
   camps: '{n} camp|{n} camps',
   tournaments: '{n} tournament|{n} tournaments',
+  family: '{name} family',
+  familyOf: '{name}’s family',
+  next: 'Next {when}',
+  last: 'Last {when}',
+  deleteGroup: '{name} and its chat will be deleted. Nobody is removed from your students.',
+  came: 'Came',
+  missed: 'Didn’t come',
+  historyTitle: 'History',
+  groupsTitle: 'Groups',
+  removeConfirm: '{name} won’t show in your students. You can still message about lessons already booked. {name} comes back if they book again.',
+} as const
+
+export const STUDENT_CHIP_LABELS = {
+  all: 'All',
+  not_paid: 'Not paid',
+  juniors: 'Juniors',
+  adults: 'Adults',
+  not_back: 'Not back in 30+ days',
+} as const
+
+export const STUDENT_LABELS = {
+  invite: 'Invite',
+  select: 'Select',
+  message: 'Message',
+  addToGroup: 'Add to group',
+  rename: 'Rename',
+  delete: 'Delete',
+  remove: 'Remove',
+  bookFor: 'Book a lesson',
+  newGroup: 'New group',
+} as const
+
+export const INVITE_TO_COPY = {
+  title: '{coach} invited {who} to {what}',
+  body: 'Tap to see it and sign up.',
+  already: 'Already signed up',
+  today: 'Already invited today',
+  and: ' and ',
 } as const
 
 function countText(forms: string, n: number): string {
@@ -209,6 +247,7 @@ export const MESSAGE_COPY = {
   parentOf: '{kids}’s parent',
   and: ' and ',
   coach: 'Coach',
+  families: '{n} famil{s}',
   needsInvite: 'Ask the coach for their invite link to join their students.',
   rejoin: 'Book with {coach} to be one of their students again.',
   ownPage: 'That’s you.',

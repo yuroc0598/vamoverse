@@ -300,7 +300,7 @@ export async function listInvites(db: Db, providerId: string): Promise<Invite[]>
   return rows.map(({ coachName, slug, code, ...invite }) => ({ ...invite, phoneText: formatPhone(invite.phone), ...inviteText(invite.name, coachName, inviteUrl(slug, code)) }))
 }
 
-function inviteUrl(slug: string, code: string): string {
+export function inviteUrl(slug: string, code: string): string {
   return `${appUrl()}/p/${slug}?invite=${code}`
 }
 

@@ -1,8 +1,93 @@
 import { z } from 'zod'
 import { command } from '../../commands/define'
-import { clientUpdateInput, contactRow, getStudent, importInviteText, importInvites, previewInviteText, joinCrew, leaveCrew, listClients, listInvites, listMyCoaches, removeInvite, updateClient } from './clients'
+import { clientUpdateInput, contactRow, importInviteText, importInvites, previewInviteText, joinCrew, leaveCrew, listClients, listInvites, listMyCoaches, removeInvite, updateClient } from './clients'
+import { addToGroup, createGroup, deleteGroup, listStudents, removeFromGroup, renameGroup, studentPage } from './students'
+import { inviteTo } from './invites'
+
+const groupName = z.string().trim().min(1).max(60)
+const playerIds = z.array(z.string()).min(1).max(500)
 
 export const clientCommands = {
+  'students.list': command({
+    summary: 'The Students tab: chips (All, Not paid, each lesson group, each camp including past ones, groups you made, Juniors, Adults, Not back in 30+ days) with counts, the picked chip’s students grouped by family, the bar for that chip (who Message reaches, Invite, Rename, Delete), and your invite link.',
+    access: 'provider',
+    mutates: false,
+    input: z.object({ chip: z.string().max(80).optional(), search: z.string().max(80).optional() }),
+    run: ({ actor, db }, input) => listStudents(db, actor.providerId, input),
+  }),
+
+  'clients.remove': command({
+    summary: 'Remove a student: they no longer show in Students and can’t message you, except about lessons already booked. They come back if they book again.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ playerId: z.string() }),
+    run: async ({ actor, db }, { playerId }) => {
+      await updateClient(db, actor.providerId, { playerId, status: 'archived' })
+      return { removed: true }
+    },
+  }),
+
+  'groups.create': command({
+    summary: 'Make a group of your students, like “Saturday drill crew”.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ name: groupName, playerIds }),
+    run: ({ actor, db }, input) => createGroup(db, actor.providerId, input.name, input.playerIds),
+  }),
+
+  'groups.rename': command({
+    summary: 'Rename a group you made.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ groupId: z.string(), name: groupName }),
+    run: async ({ actor, db }, input) => {
+      await renameGroup(db, actor.providerId, input.groupId, input.name)
+      return { renamed: true }
+    },
+  }),
+
+  'groups.delete': command({
+    summary: 'Delete a group you made, and its chat. Nobody is removed from your students.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ groupId: z.string() }),
+    run: async ({ actor, db }, { groupId }) => {
+      await deleteGroup(db, actor.providerId, groupId)
+      return { deleted: true }
+    },
+  }),
+
+  'groups.add': command({
+    summary: 'Add students to a group you made.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ groupId: z.string(), playerIds }),
+    run: async ({ actor, db }, input) => {
+      await addToGroup(db, actor.providerId, input.groupId, input.playerIds)
+      return { added: true }
+    },
+  }),
+
+  'groups.remove': command({
+    summary: 'Take students out of a group you made. They stay your students.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ groupId: z.string(), playerIds }),
+    run: async ({ actor, db }, input) => {
+      await removeFromGroup(db, actor.providerId, input.groupId, input.playerIds)
+      return { removed: true }
+    },
+  }),
+
+  'invites.send': command({
+    summary: 'Invite students to a camp (eventId) or lesson group (offeringId). Each family gets one notification and text with a sign-up link, their kids already picked. Says who was skipped and why.',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ playerIds, offeringId: z.string().optional(), eventId: z.string().optional() })
+      .refine((v) => Boolean(v.offeringId) !== Boolean(v.eventId), 'Pick a camp or a lesson group'),
+    run: ({ actor, db }, input) => inviteTo(db, actor.providerId, input.playerIds, input.offeringId ? { offeringId: input.offeringId } : { eventId: input.eventId! }),
+  }),
+
   'clients.list': command({
     summary: 'Your students: contact, upcoming bookings, last session, and anything owed. Optional name search.',
     access: 'provider',
@@ -12,11 +97,11 @@ export const clientCommands = {
   }),
 
   'clients.get': command({
-    summary: 'One student’s page: their upcoming lessons and camps, anything not paid, and who to message.',
+    summary: 'One student’s page: rating, coming up, history (came / didn’t come), not paid and paid, camps, groups, who to message, Book a lesson (bookFor) and what Remove means (removeConfirm).',
     access: 'provider',
     mutates: false,
     input: z.object({ playerId: z.string() }),
-    run: ({ actor, db }, { playerId }) => getStudent(db, actor.providerId, playerId),
+    run: ({ actor, db }, { playerId }) => studentPage(db, actor.providerId, playerId),
   }),
 
   'clients.import': command({

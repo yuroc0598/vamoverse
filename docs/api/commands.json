@@ -1425,7 +1425,7 @@
       "name": "clients.get",
       "access": "provider",
       "mutates": false,
-      "summary": "One student’s page: their upcoming lessons and camps, anything not paid, and who to message.",
+      "summary": "One student’s page: rating, coming up, history (came / didn’t come), not paid and paid, camps, groups, who to message, Book a lesson (bookFor) and what Remove means (removeConfirm).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1585,6 +1585,24 @@
         },
         "required": [
           "text"
+        ]
+      }
+    },
+    {
+      "name": "clients.remove",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Remove a student: they no longer show in Students and can’t message you, except about lessons already booked. They come back if they book again.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "playerId"
         ]
       }
     },
@@ -4703,6 +4721,160 @@
             "maxLength": 80
           }
         }
+      }
+    },
+    {
+      "name": "groups.add",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Add students to a group you made.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string"
+          },
+          "playerIds": {
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "groupId",
+          "playerIds"
+        ]
+      }
+    },
+    {
+      "name": "groups.create",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Make a group of your students, like “Saturday drill crew”.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "playerIds": {
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "playerIds"
+        ]
+      }
+    },
+    {
+      "name": "groups.delete",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Delete a group you made, and its chat. Nobody is removed from your students.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "groupId"
+        ]
+      }
+    },
+    {
+      "name": "groups.remove",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Take students out of a group you made. They stay your students.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string"
+          },
+          "playerIds": {
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "groupId",
+          "playerIds"
+        ]
+      }
+    },
+    {
+      "name": "groups.rename",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Rename a group you made.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "groupId",
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "invites.send",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Invite students to a camp (eventId) or lesson group (offeringId). Each family gets one notification and text with a sign-up link, their kids already picked. Says who was skipped and why.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "playerIds": {
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "offeringId": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "playerIds"
+        ]
       }
     },
     {
@@ -8077,6 +8249,26 @@
         "required": [
           "sessionId"
         ]
+      }
+    },
+    {
+      "name": "students.list",
+      "access": "provider",
+      "mutates": false,
+      "summary": "The Students tab: chips (All, Not paid, each lesson group, each camp including past ones, groups you made, Juniors, Adults, Not back in 30+ days) with counts, the picked chip’s students grouped by family, the bar for that chip (who Message reaches, Invite, Rename, Delete), and your invite link.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "chip": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "search": {
+            "type": "string",
+            "maxLength": 80
+          }
+        }
       }
     },
     {

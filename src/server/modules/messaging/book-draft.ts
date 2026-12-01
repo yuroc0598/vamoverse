@@ -37,16 +37,19 @@ function findDay(text: string, today: string): { date: string; end: number } | n
   return { date: addDays(today, ahead), end }
 }
 
+const LATER = /\b(tonight|evening|after school|afternoon)\b/i
+const EARLY = /\bmorning\b/i
+
 function findTime(text: string, from: number): string | null {
   TIME.lastIndex = 0
   for (let m = TIME.exec(text); m; m = TIME.exec(text)) {
     const [whole, h, min, ampm] = m
     const hour = Number(h)
-    const explicit = Boolean(min || ampm || /^at\s/i.test(whole))
+    const explicit = Boolean(min || ampm || /^at\s/i.test(whole) || LATER.test(text) || EARLY.test(text))
     const nearDay = m.index >= from && m.index - from <= 4
     if (hour < 1 || hour > 12 || (!explicit && !nearDay)) continue
     if (min && Number(min) > 59) continue
-    const pm = ampm ? ampm.toLowerCase().startsWith('p') : hour <= 6 || hour === 12
+    const pm = ampm ? ampm.toLowerCase().startsWith('p') : LATER.test(text) ? true : EARLY.test(text) ? false : hour <= 6 || hour === 12
     const h24 = pm ? (hour % 12) + 12 : hour % 12
     return `${String(h24).padStart(2, '0')}:${min ?? '00'}`
   }
