@@ -1087,6 +1087,8 @@ export const AUTH_COPY = {
   continue: 'Continue',
   working: 'Please wait…',
   passwordTitle: 'Welcome back',
+  stepPassword: 'Enter your password',
+  stepCode: 'Enter the code we texted to {phone}',
   passwordLabel: 'Password',
   signIn: 'Sign in',
   textCode: 'Text me a code instead',
@@ -1314,4 +1316,11 @@ export const LESSON_FOR_COPY = {
   label: 'For (optional)',
   hint: 'Pick a student to send them an invite. Leave it empty for an open time anyone can book.',
   open: 'Open time',
+} as const
+
+export const LEVEL_FIELDS_COPY = {
+  kidLevel: 'Level',
+  adultLevel: 'No rating yet? Pick a level',
+  choose: 'Choose a level',
+  addRating: 'Add a rating',
 } as const

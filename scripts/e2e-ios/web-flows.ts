@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, CANT_MAKE_IT_COPY, COACH_LESSON_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, ME_COPY, MOVE_COPY, OFFERING_REPEAT_LABELS, TODO_LIST_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, CANT_MAKE_IT_COPY, COACH_LESSON_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MOVE_COPY, OFFERING_REPEAT_LABELS, TODO_LIST_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -246,8 +246,8 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         check(family.startsWith('/settings/family?next='), `Expected /settings/family?next=…, got ${family}`)
         await fill(ui, 'Junior’s name', name, '#add')
         await fill(ui, 'Birth date', '2015-04-02', '#add')
-        const tier = await ui.run<string>(js(`return [...field('No rating? Pick a level', '#add').options].find((o) => norm(o.textContent) === 'Green ball').value`))
-        await fill(ui, 'No rating? Pick a level', tier, '#add')
+        const tier = await ui.run<string>(js(`return [...field(${q(LEVEL_FIELDS_COPY.kidLevel)}, '#add').options].find((o) => norm(o.textContent) === 'Green ball').value`))
+        await fill(ui, LEVEL_FIELDS_COPY.kidLevel, tier, '#add')
         await ui.run(js(`pick('I’m Zoe’s parent'); return true`))
         await ui.waitFor('the consent tick', js(`const l = $$('label').find((x) => norm(x.innerText).startsWith('I’m Zoe’s parent')); return !!l && (l.querySelector('input') || l.control).checked`), { timeoutMs: 10_000 })
         const back = await ui.tapAndWait('Add junior', 'the camp page')

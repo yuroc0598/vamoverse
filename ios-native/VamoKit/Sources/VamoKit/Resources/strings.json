@@ -297,6 +297,8 @@
       "continue": "Continue",
       "working": "Please wait…",
       "passwordTitle": "Welcome back",
+      "stepPassword": "Enter your password",
+      "stepCode": "Enter the code we texted to {phone}",
       "passwordLabel": "Password",
       "signIn": "Sign in",
       "textCode": "Text me a code instead",
