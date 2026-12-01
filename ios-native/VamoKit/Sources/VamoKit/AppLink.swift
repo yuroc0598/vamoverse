@@ -69,6 +69,10 @@ public enum AppLink: Hashable, Sendable {
                 if p.hasPrefix(":") { params[String(p.dropFirst())] = s.removingPercentEncoding ?? s; return true }
                 return p == s
             }) else { continue }
+            if route.screen == "money", let fragment = components.fragment {
+                if fragment == "card" { return .payouts(returned: false) }
+                if ["how", "venmo", "zelle", "cash"].contains(fragment) { return .gettingPaid }
+            }
             return destination(screen: route.target == "native" ? route.screen : "safari", params: params, query: query) ?? .web(path: link.hasPrefix("/") ? link : path)
         }
         return .web(path: link.hasPrefix("/") ? link : path)
