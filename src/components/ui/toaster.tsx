@@ -2,8 +2,9 @@
 
 import { Toaster as SonnerToaster } from "sonner"
 
-const BELOW_HEADER = { top: 'calc(72px + env(safe-area-inset-top))', right: 16, left: 16 }
+const DESKTOP = { bottom: 24, right: 24 }
+const ABOVE_TAB_BAR = { bottom: 'calc(4.5rem + env(safe-area-inset-bottom))', left: 16, right: 16 }
 
 export function Toaster() {
-  return <SonnerToaster richColors position="top-right" offset={BELOW_HEADER} mobileOffset={BELOW_HEADER} />
+  return <SonnerToaster richColors position="bottom-right" offset={DESKTOP} mobileOffset={ABOVE_TAB_BAR} />
 }
