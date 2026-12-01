@@ -93,7 +93,7 @@ private struct PhoneSignInForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if let error {
+            if let error, !isPasswordStep {
                 Text(error).font(.subheadline).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("signin.error")
             } else if let info {
                 Text(info).font(.subheadline).foregroundStyle(.green).accessibilityIdentifier("signin.codeSent")
@@ -105,6 +105,7 @@ private struct PhoneSignInForm: View {
             }
         }
         .disabled(busy)
+        .onChange(of: password) { _, _ in if isPasswordStep { error = nil } }
     }
 
     private var phoneStep: some View {
@@ -122,6 +123,8 @@ private struct PhoneSignInForm: View {
         }
     }
 
+    private var isPasswordStep: Bool { if case .password = step { true } else { false } }
+
     private func passwordStep(phone: String, phoneText: String) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(auth("passwordTitle", "Welcome back")).font(.title2.bold())
@@ -134,6 +137,9 @@ private struct PhoneSignInForm: View {
                 KeypadField(label: auth("passwordLabel", "Password"), placeholder: "", text: $password, alignment: .natural, keyboard: .default,
                             contentType: .password, focusOnAppear: true, capitalization: .none, autocorrect: false, identifier: "signin.password",
                             secure: true, onSubmit: { Task { await signIn(phone: phone) } })
+            }
+            if let error {
+                Text(error).font(.subheadline).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("signin.error")
             }
             primary(busy ? auth("working", "Please wait…") : auth("signIn", "Sign in"), id: "signin.submit", disabled: password.isEmpty) { await signIn(phone: phone) }
             HStack {

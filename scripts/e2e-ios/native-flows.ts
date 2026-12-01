@@ -21,6 +21,9 @@ interface Shared {
   remindersBefore?: number
   newPhone?: string
   oldHash?: string
+  requestId?: string
+  kenEmail?: string | null
+  kenNotifyEmail?: boolean
   visitor?: { phone: string; run: string; sessionId?: string; eventId?: string }
   juniorRun?: string
   campRun?: string
@@ -384,9 +387,9 @@ export const nativeJourneys: NativeStep[] = [
     check: async (db) => {
       const row = await one<{ status: string }>(db, `
         SELECT h.status FROM event_hosts h JOIN users u ON u.id = h.user_id JOIN events e ON e.id = h.event_id
-        WHERE u.email = 'maya@demo.vamoverse.app' AND e.title = 'Junior Camp'`)
-      check(row.status === 'accepted', `Maya's co-host invite is ${row.status}`)
-      return 'Maya co-hosts Junior Camp'
+        WHERE u.email = 'sam@demo.vamoverse.app' AND e.title = 'Junior Camp'`)
+      check(row.status === 'accepted', `Sam's co-host invite is ${row.status}`)
+      return 'Sam co-hosts Junior Camp'
     },
   },
   {
@@ -1351,5 +1354,47 @@ export const nativeJourneys: NativeStep[] = [
       check(row.n === 1, `Expected Dave's new child Ava ${shared.childRun}, found ${row.n}`)
       return `Ava ${shared.childRun} added from the camp and ticked on return`
     },
+  },
+  {
+    name: 'A coach answers To do on the calendar: Not yet asks in the card, Back sends nothing, then Not yet is sent; then lets a player in',
+    test: 'Journeys/test71_CoachClearsToDoOnTheCalendar',
+    prepare: async (db, shared) => {
+      const request = await one<{ id: string }>(db, `
+        SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN providers p ON p.id = b.provider_id JOIN users u ON u.id = p.user_id
+        WHERE u.email = 'alex@demo.vamoverse.app' AND b.status = 'requested' AND s.status = 'scheduled' AND s.starts_at > now()
+        ORDER BY s.starts_at, b.created_at LIMIT 1`)
+      shared.requestId = request.id
+      return {}
+    },
+    check: async (db, shared) => {
+      const row = await one<{ status: string }>(db, `SELECT status FROM bookings WHERE id = $1`, [shared.requestId])
+      check(row.status !== 'requested', `Expected the request to be let in, still ${row.status}`)
+      return `The join request is ${row.status}; Not yet asked first, Back sent nothing, then the server's answer showed`
+    },
+  },
+  {
+    name: 'A wrong password is shown under the field and clears while retyping; then the person changes the password from Me',
+    test: 'Journeys/test72_WrongPasswordThenChangeItFromMe',
+    prepare: async (db, shared) => {
+      const ken = await one<{ email: string | null; notifyEmail: boolean }>(db, `SELECT email, notify_email AS "notifyEmail" FROM users WHERE phone = '+14155550107'`)
+      if (shared.kenEmail === undefined) { shared.kenEmail = ken.email; shared.kenNotifyEmail = ken.notifyEmail }
+      await db.query(`UPDATE users SET password_hash = (SELECT password_hash FROM users WHERE email = 'alex@demo.vamoverse.app'), email = NULL WHERE phone = '+14155550107'`)
+      const before = await one<{ hash: string }>(db, `SELECT password_hash AS hash FROM users WHERE phone = '+14155550107'`)
+      shared.oldHash = before.hash
+      return { VAMO_PHONE: '4155550107', VAMO_PASSWORD: DEV_PASSWORD, VAMO_NEW_PASSWORD: 'Baseline-lob-4410', VAMO_EMAIL: `ken.${Date.now().toString(36)}@example.com` }
+    },
+    check: async (db, shared) => {
+      const row = await one<{ hash: string; email: string | null; notifyEmail: boolean }>(db, `SELECT password_hash AS hash, email, notify_email AS "notifyEmail" FROM users WHERE phone = '+14155550107'`)
+      check(row.hash !== shared.oldHash, 'Password not changed')
+      check(row.email === null, `Expected the email removed, found ${row.email}`)
+      check(!row.notifyEmail, 'Email updates still on with no email')
+      await db.query(`UPDATE users SET password_hash = $1, email = $2, notify_email = $3 WHERE phone = '+14155550107'`, [shared.oldHash, shared.kenEmail ?? null, shared.kenNotifyEmail ?? false])
+      return 'Ken saved then removed an email, saw the wrong-password message by the field, signed in, and changed the password from Me'
+    },
+  },
+  {
+    name: 'A parent sees each bill once on Home, as a To do pay card, and Pay opens it',
+    test: 'Journeys/test73_ParentSeesEachBillOnceInToDo',
+    check: async () => 'pay cards on Home, no second to-pay list',
   },
 ]

@@ -52,7 +52,8 @@ public struct AuthRefreshed: Decodable, Sendable, Equatable {
 
 public struct SetPasswordInput: Encodable, Sendable {
     public let password: String
-    public init(password: String) { self.password = password }
+    public let currentPassword: String?
+    public init(password: String, currentPassword: String? = nil) { self.password = password; self.currentPassword = currentPassword }
 }
 
 public struct PasswordSet: Decodable, Sendable, Equatable {

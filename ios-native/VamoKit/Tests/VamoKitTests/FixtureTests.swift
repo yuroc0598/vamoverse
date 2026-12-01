@@ -29,9 +29,9 @@ struct FixtureTests {
         "bookings.mine": { _ = try decode($0, as: [MyBooking].self) },
         "bookings.get": { _ = try decode($0, as: BookingDetail.self) },
         "bookings.markSent": { _ = try decode($0, as: BookingDetail.self) },
-        "bookings.notReceived": { _ = try decode($0, as: Booking.self) },
+        "bookings.notReceived": { let answer = try decode($0, as: Answered.self); #expect(answer.message?.isEmpty == false) },
         "events.markSent": { _ = try decode($0, as: RegistrationDetail.self) },
-        "events.notReceived": { _ = try decode($0, as: RegistrationView.self) },
+        "events.notReceived": { let answer = try decode($0, as: Answered.self); #expect(answer.message?.isEmpty == false) },
         "find.providers": { _ = try decode($0, as: [ProviderCard].self) },
         "find.sessions": { _ = try decode($0, as: [SessionView].self) },
         "schedule.public": { _ = try decode($0, as: PublicSchedule.self) },
@@ -65,6 +65,8 @@ struct FixtureTests {
         "certifications.list": { _ = try decode($0, as: [Certification].self) },
         "money.month": { _ = try decode($0, as: MoneyMonth.self) },
         "auth.start": { _ = try decode($0, as: AuthStart.self) },
+        "todo.list": { _ = try decode($0, as: TodoList.self) },
+        "me.get": { _ = try decode($0, as: MePage.self) },
         "auth.sendCode": { _ = try decode($0, as: PhoneCodeSent.self) },
         "auth.signIn": { _ = try decode($0, as: AuthSignedIn.self) },
         "bookings.create": { _ = try decode($0, as: BookingCreated.self) },
@@ -177,8 +179,12 @@ struct FixtureTests {
         #expect(Labels.shared.inviteCopy("payAnotherWay", fallback: "") == "Pay another way")
         #expect(invited.invite?.seriesText?.contains(" lessons · ") == true)
         let fixRows = try detail("events.registrations.coach.json", [RegistrationRow].self)
-        #expect(fixRows.contains { $0.markPaidMethods?.contains("cash") == true })
-        #expect(try detail("money.summary.coach.json", MoneySummary.self).owed.allSatisfy { $0.markPaidMethods.map { $0.contains("cash") } ?? true })
+        let outside: Set<String> = ["venmo", "zelle", "cash"]
+        #expect(fixRows.contains { $0.markPaidMethods?.isEmpty == false })
+        #expect(fixRows.allSatisfy { Set($0.markPaidMethods ?? []).isSubset(of: outside) })
+        let owed = try detail("money.summary.coach.json", MoneySummary.self).owed
+        #expect(owed.contains { $0.markPaidMethods == ["venmo"] }, "only the ways the lesson takes, no default cash")
+        #expect(owed.allSatisfy { Set($0.markPaidMethods ?? []).isSubset(of: outside) })
         let rosterFix = try #require(try detail("sessions.roster.coach.paid-outside.json", [RosterEntry].self).compactMap(\.paidFix).first)
         #expect(rosterFix.target.bookingId != nil && rosterFix.current == "cash" && rosterFix.methods.contains("venmo") && !rosterFix.notPaidConfirm.isEmpty)
         #expect(try detail("clients.get.coach.paid-outside.json", ClientDetail.self).paid?.rows.contains { $0.fix != nil } == true)
@@ -240,6 +246,19 @@ struct FixtureTests {
         #expect(Labels.shared.eventNoun("match") == "tournament" && Labels.shared.eventOptionNoun("camp") == "group" && Labels.shared.offeringNoun("hitting") == "paid hitting session")
         let roster = try #require(Self.fixtures.first { $0.file == "sessions.roster.coach.json" })
         #expect(try Self.decode(roster.data, as: [RosterEntry].self).allSatisfy { $0.actions != nil && $0.owedCents != nil })
+    }
+
+    @Test func toDoCardsAndTheMePageComeFromTheServer() throws {
+        func load<T: Decodable>(_ file: String, as type: T.Type) throws -> T {
+            try Self.decode(try #require(Self.fixtures.first { $0.file == file }).data, as: type)
+        }
+        let todo = try load("todo.list.coach.json", as: TodoList.self)
+        #expect(todo.badge == todo.cards.filter(\.badge).count)
+        #expect(todo.cards.flatMap(\.actions).contains { $0.command != nil && $0.input != nil && $0.path == nil })
+        #expect(todo.cards.flatMap(\.actions).allSatisfy { ($0.command == nil) != ($0.path == nil) })
+        let me = try load("me.get.parent.json", as: MePage.self)
+        #expect(me.groups.map(\.key).first == "you" && me.groups.contains { $0.key == "settings" })
+        #expect(me.groups.flatMap(\.rows).contains { $0.action == "signOut" })
     }
 
     @Test func oneOrderForSeveralKidsComesFromTheServer() throws {
@@ -308,7 +327,7 @@ struct FixtureTests {
         let claim = try #require(roster.compactMap(\.sentClaim).first)
         let text = VamoFormat.sentClaim(claim, timeZone: "America/Los_Angeles")
         #expect(text.hasPrefix("Says they sent \(VamoFormat.money(claim.amountCents)) by \(Labels.shared.payMethod(claim.method)) · ") && !text.contains("{"))
-        #expect(Labels.shared.pay("notReceivedButton") == "Didn’t get it")
+        #expect(Labels.shared.pay("notReceivedButton") == "Not yet")
         #expect(try detail("bookings.markSent.parent.json", BookingDetail.self).howToPay?.sent?.amountCents == 3500)
         #expect(money.owed.allSatisfy { $0.actions.notReceived == ($0.sentClaim != nil) })
         let eventClaim = try detail("money.summary.coach.event-claim.json", MoneySummary.self)

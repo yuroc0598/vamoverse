@@ -188,6 +188,8 @@ public struct Court: Decodable, Sendable, Equatable, Identifiable {
 
 public struct MoneySummary: Decodable, Sendable, Equatable {
     public struct Owed: Decodable, Sendable, Equatable, Identifiable {
+        public let playerId: String?
+        public let student: Bool?
         public let bookingId: String
         public let sessionId: String
         public let playerName: String
@@ -226,6 +228,8 @@ public struct MoneySummary: Decodable, Sendable, Equatable {
     public let notPaidTitle: String
     public struct ComingUp: Decodable, Sendable, Equatable {
         public struct Row: Decodable, Sendable, Equatable, Identifiable {
+            public let playerId: String?
+            public let student: Bool?
             public struct Actions: Decodable, Sendable, Equatable {
                 public let markPaid: Bool?
             }
@@ -250,6 +254,8 @@ public struct MoneySummary: Decodable, Sendable, Equatable {
     public let comingUp: ComingUp?
     public struct Claims: Decodable, Sendable, Equatable {
         public struct Row: Decodable, Sendable, Equatable, Identifiable {
+            public let playerId: String?
+            public let student: Bool?
             public let orderId: String?
             public let bookingId: String?
             public let registrationId: String?
@@ -286,6 +292,8 @@ public struct MoneySummary: Decodable, Sendable, Equatable {
     public let claimChecks: ClaimChecks?
 
     public struct ToRefund: Decodable, Sendable, Equatable, Identifiable {
+        public let playerId: String?
+        public let student: Bool?
         public let bookingId: String?
         public let registrationId: String?
         public let playerName: String
@@ -301,6 +309,8 @@ public struct MoneySummary: Decodable, Sendable, Equatable {
     }
 
     public struct OwedRegistration: Decodable, Sendable, Equatable, Identifiable {
+        public let playerId: String?
+        public let student: Bool?
         public let registrationId: String
         public let eventId: String
         public let playerName: String
@@ -343,6 +353,18 @@ public struct MyPayments: Decodable, Sendable, Equatable {
         public let last4: String
     }
 
+    public struct Receipt: Decodable, Sendable, Equatable, Identifiable {
+        public let id: String
+        public let paidAt: Date
+        public let title: String
+        public let amountText: String
+        public let how: String?
+        public let providerName: String?
+        public let refundedText: String?
+        public let link: String
+    }
+
+    public let receipts: [Receipt]?
     public let payments: [PaymentRecord]
     public let card: Card?
 }
@@ -393,6 +415,15 @@ public struct AccountDetails: Decodable, Sendable, Equatable {
 
 public struct HostedLink: Decodable, Sendable, Equatable {
     public let url: URL
+}
+
+public struct Answered: Decodable, Sendable, Equatable {
+    public let message: String?
+}
+
+public struct MovePreview: Decodable, Sendable, Equatable {
+    public let paidByCard: [String]?
+    public let text: String
 }
 
 public struct Notified: Decodable, Sendable, Equatable {

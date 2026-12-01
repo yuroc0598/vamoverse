@@ -195,10 +195,14 @@ struct ToPayRows: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.title).fontWeight(.medium)
                         Text("\(item.playerName) · \(item.whenText)").font(.caption).foregroundStyle(.secondary)
-                        if let how = item.howText { Text(how).font(.caption) }
+                        if item.waiting != true, let how = item.howText { Text(how).font(.caption) }
+                        if let due = item.dueText {
+                            Text(due).font(.caption).foregroundStyle(item.waiting == true ? Color.secondary : Color.orange)
+                                .accessibilityIdentifier(item.waiting == true ? "toPay.waiting" : "toPay.due")
+                        }
                     }
                     Spacer()
-                    Text(item.amountText).fontWeight(.medium)
+                    Text(item.amountText).fontWeight(.medium).foregroundStyle(item.waiting == true ? .secondary : .primary)
                 }
             }
             .accessibilityIdentifier("toPay.item")
@@ -405,8 +409,7 @@ struct SentClaimLine: View {
 
 struct NotReceivedButton: View {
     let player: String
-    let run: () async -> Bool
-    @Environment(Toasts.self) private var toasts
+    let run: () async -> Void
     @State private var confirming = false
 
     var body: some View {
@@ -415,7 +418,7 @@ struct NotReceivedButton: View {
             .alert(Labels.shared.pay("notReceivedConfirm", ["player": player]), isPresented: $confirming) {
                 Button("Cancel", role: .cancel) {}
                 Button(Labels.shared.pay("notReceivedButton")) {
-                    Task { if await run() { toasts.success(Labels.shared.pay("notReceivedDone", ["player": player])) } }
+                    Task { await run() }
                 }
             }
     }

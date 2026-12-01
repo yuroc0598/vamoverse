@@ -1,7 +1,7 @@
 {
   "data": {
     "day": {
-      "id": "evd_5a530eae93f4425e9e871e338b048016",
+      "id": "evd_fd88b073036540adb8167d1c0b41cc36",
       "date": "2026-12-28",
       "startsAt": "2026-12-28T17:00:00.000Z",
       "endsAt": "2026-12-28T20:00:00.000Z",
@@ -12,14 +12,14 @@
     },
     "rows": [
       {
-        "registrationId": "reg_c1e68de40f27460698c2886bc6b56260",
+        "registrationId": "reg_fca74734326941eb903183cb512d61a6",
         "playerName": "Leo Kim",
         "junior": true,
         "noPhotos": true,
         "status": null
       },
       {
-        "registrationId": "reg_d0bfac42694c42939324af58bd3d8acf",
+        "registrationId": "reg_dbcda2fc16e84a18a8c74131e566eef1",
         "playerName": "Mia Kim",
         "junior": true,
         "noPhotos": false,

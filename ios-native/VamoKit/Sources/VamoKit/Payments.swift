@@ -64,6 +64,8 @@ public struct ToPay: Decodable, Sendable, Equatable {
         public let amountCents: Int
         public let amountText: String
         public let howText: String?
+        public let dueText: String?
+        public let waiting: Bool?
         public let link: String
         public var id: String { bookingId ?? registrationId ?? link }
     }
@@ -268,9 +270,9 @@ extension Command where Input == BookingInput, Output == RefundSentResult {
 extension Command where Input == RegistrationIdInput, Output == RefundSentResult {
     public static var eventsRefundSent: Self { .init("events.refundSent") }
 }
-extension Command where Input == BookingInput, Output == Booking {
+extension Command where Input == BookingInput, Output == Answered {
     public static var bookingsNotReceived: Self { .init("bookings.notReceived") }
 }
-extension Command where Input == RegistrationIdInput, Output == RegistrationView {
+extension Command where Input == RegistrationIdInput, Output == Answered {
     public static var eventsNotReceived: Self { .init("events.notReceived") }
 }
