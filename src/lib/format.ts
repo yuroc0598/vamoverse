@@ -350,6 +350,8 @@ export const CANCEL_RULE_COPY = {
   noCharge: 'It’s less than {hours} away, but {coach} doesn’t charge for that.',
   nothingDue: 'No charge.',
   cardBack: 'You get {back} back of {paid}.',
+  allBack: 'You get {back} back.',
+  coachFull: 'They get everything back.',
   cardBackFeeKept: 'You get {back} back of {paid}; the {fee} card fee is kept.',
   sendsBack: '{coach} sends you {back} back of {paid}.',
   nothingBack: 'Nothing comes back of the {paid} you paid.',

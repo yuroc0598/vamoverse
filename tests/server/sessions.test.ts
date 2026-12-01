@@ -200,6 +200,70 @@ describe('signing out and revoking', () => {
     expect(await sessionForToken(db, reset.session.token)).toBeNull()
   })
 
+  it('a reset session can only set a password, see who it is, sign out or unregister', async () => {
+    const maya = await withPassword()
+    await db.query(`UPDATE users SET onboarded_at = now(), adult_confirmed_at = now() WHERE id = $1`, [maya.userId])
+    await anon('auth.sendCode', { phone: maya.phone!, purpose: 'resetPassword' })
+    const reset = await anon('auth.verifyCode', { phone: maya.phone!, code: DEV_PHONE_CODE })
+    const actor = (await actorForToken(db, reset.session.token))!
+    expect(actor.resettingPassword).toBe(true)
+    const run = runAs(actor, { token: reset.session.token })
+    const token = 'ab'.repeat(32)
+    for (const [name, input] of [['devices.register', { token, environment: 'sandbox' }], ['account.delete', { confirm: 'DELETE' }], ['account.get', {}], ['notifications.list', {}]] as const) {
+      await expect(run(name as 'account.get', input as never)).rejects.toMatchObject({ details: { reason: 'setup_required' } })
+    }
+    expect(await db.query(`SELECT 1 FROM devices`)).toEqual([])
+    await run('account.me', {})
+    await run('devices.unregister', { token })
+  })
+
+  it('public commands run as nobody for a reset session', async () => {
+    const maya = await withPassword()
+    await anon('auth.sendCode', { phone: maya.phone!, purpose: 'resetPassword' })
+    const reset = await anon('auth.verifyCode', { phone: maya.phone!, code: DEV_PHONE_CODE })
+    const actor = (await actorForToken(db, reset.session.token))!
+    const seen: (string | null)[] = []
+    const { commands } = await import('@/server/commands/registry')
+    const def = (commands as Record<string, { run: (ctx: { actor: { userId: string } | null }, input: unknown) => unknown }>)['sessions.view']
+    const original = def.run
+    def.run = (ctx) => { seen.push(ctx.actor?.userId ?? null); throw new Error('stop') }
+    try {
+      await runAs(actor, { token: reset.session.token })('sessions.view', { sessionId: 'ses_x' }).catch(() => null)
+      await runAs((await loadActor(db, maya.userId))!)('sessions.view', { sessionId: 'ses_x' }).catch(() => null)
+    } finally { def.run = original }
+    expect(seen).toEqual([null, maya.userId])
+  })
+
+  it('signing other devices out also stops push to them', async () => {
+    const maya = await withPassword()
+    const here = await createSession(db, maya.userId, 'app')
+    await runAs(maya, { token: here.token })('devices.register', { token: 'cd'.repeat(32), environment: 'sandbox' })
+    expect(await db.query(`SELECT 1 FROM devices WHERE user_id = $1`, [maya.userId])).toHaveLength(1)
+    await anon('auth.sendCode', { phone: maya.phone!, purpose: 'resetPassword' })
+    await anon('auth.verifyCode', { phone: maya.phone!, code: DEV_PHONE_CODE })
+    expect(await db.query(`SELECT 1 FROM devices WHERE user_id = $1`, [maya.userId])).toEqual([])
+  })
+
+  it('two new passwords sent at once on one reset: only one is saved', async () => {
+    const maya = await withPassword()
+    await anon('auth.sendCode', { phone: maya.phone!, purpose: 'resetPassword' })
+    const reset = await anon('auth.verifyCode', { phone: maya.phone!, code: DEV_PHONE_CODE })
+    const actor = (await actorForToken(db, reset.session.token))!
+    const run = runAs(actor, { token: reset.session.token })
+    const results = await Promise.allSettled([run('account.setPassword', { password: 'firstnew1' }), run('account.setPassword', { password: 'secondnew2' })])
+    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected'])
+    const won = results[0].status === 'fulfilled' ? 'firstnew1' : 'secondnew2'
+    await expect(anon('auth.signIn', { phone: maya.phone!, password: won })).resolves.toBeTruthy()
+  })
+
+  it('changing a password needs the current one even before setup is finished', async () => {
+    const maya = await withPassword()
+    await db.query(`UPDATE users SET onboarded_at = NULL WHERE id = $1`, [maya.userId])
+    const here = await createSession(db, maya.userId, 'app')
+    await expect(runAs((await loadActor(db, maya.userId))!, { token: here.token })('account.setPassword', { password: 'brandnew1' }))
+      .rejects.toMatchObject({ details: { reason: 'current_password_required' } })
+  })
+
   it('deleting the account signs out everywhere', async () => {
     const maya = await withPassword()
     const phone = await createSession(db, maya.userId, 'app')

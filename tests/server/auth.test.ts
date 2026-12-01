@@ -59,7 +59,7 @@ describe('one front door: phone first', () => {
     await anon('auth.sendCode', { phone: '+14155550100', purpose: 'resetPassword' })
     const reset = await anon('auth.verifyCode', { phone: '+14155550100', code: DEV_PHONE_CODE })
     expect(reset.next).toBe('setPassword')
-    await as(actor)('account.setPassword', { password: 'brandnew1' })
+    await runAs(actor, { token: reset.session!.token })('account.setPassword', { password: 'brandnew1' })
     await expect(anon('auth.signIn', { phone: '+14155550100', password: 'longenough' })).rejects.toMatchObject({ details: { reason: 'wrong_password' } })
     await expect(anon('auth.signIn', { phone: '+14155550100', password: 'brandnew1' })).resolves.toMatchObject({ next: 'setup' })
   })

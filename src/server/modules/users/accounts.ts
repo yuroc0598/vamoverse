@@ -20,6 +20,7 @@ export type NextStep = 'setPassword' | 'setup' | 'done'
 
 export interface Actor {
   userId: string
+  resettingPassword?: boolean
   email: string | null
   phone: string | null
   displayName: string
