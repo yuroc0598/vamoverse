@@ -250,8 +250,11 @@ final class Journeys: XCTestCase {
         let app = launch(as: "maya@demo.vamoverse.app", open: "/b/\(env("VAMO_BOOKING_ID"))")
         let cancel = app.buttons["booking.cancel"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 20), "the cancel button")
+        XCTAssertEqual(cancel.label, "Cancel", "the button just says Cancel")
         cancel.tap()
-        let confirm = app.alerts.buttons["Cancel booking"]
+        let rule = app.staticTexts["booking.cancelRule"]
+        XCTAssertTrue(rule.waitForExistence(timeout: 5) && !rule.label.isEmpty, "one plain sentence before confirming")
+        let confirm = app.buttons["booking.cancelConfirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "the confirmation")
         confirm.tap()
 
@@ -938,8 +941,8 @@ final class Journeys: XCTestCase {
         let cancel = app.buttons["booking.cancel"]
         XCTAssertTrue(scrolledTo(cancel, in: app).waitForExistence(timeout: 20), "the cancel button")
         cancel.tap()
-        let confirm = app.alerts.buttons["Cancel booking"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "the confirmation")
+        let confirm = app.buttons["booking.cancelConfirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5) || scrolledTo(confirm, in: app).exists, "the confirmation")
         confirm.tap()
         waitFor(app.descendants(matching: .any)["booking.headline"], named: "booking headline", "label BEGINSWITH %@", "Cancelled")
 

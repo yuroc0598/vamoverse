@@ -29,7 +29,6 @@ private struct BookingContent: View {
     @State private var method: PayMethod?
     @State private var confirmCancelAll = false
     @State private var newMethod: PayMethod?
-    @Environment(\.openURL) private var openURL
     @Environment(Navigator.self) private var navigator
 
     private var booking: Booking { detail.booking }
@@ -80,12 +79,6 @@ private struct BookingContent: View {
         .refreshable { await reload() }
         .checkoutSession($checkout) { _ in
             Task { await refetchAfterCheckout() }
-        }
-        .alert(detail.cancelConfirm ?? "Cancel this booking?", isPresented: $confirmCancel) {
-            Button("Keep booking", role: .cancel) {}
-            Button(detail.cancelLabel ?? cancelLabel, role: .destructive) { Task { await cancel() } }
-        } message: {
-            Text(detail.cancelConfirm == nil ? detail.cancelTerms?.summary ?? "" : "")
         }
         .sheet(isPresented: $addingToCalendar) {
             CalendarSheet(title: "\(detail.session.title) · \(detail.session.providerName)", start: detail.session.startsAt, end: detail.session.endsAt,
@@ -209,19 +202,32 @@ private struct BookingContent: View {
             if status == "invited" {
                 Button { Task { await decline() } } label: { Text("Can’t make it").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
             }
-            if let link = detail.calendarUrl, let url = URL(string: link, relativeTo: session.api.baseURL) {
-                Button { openURL(url.absoluteURL) } label: { Label("Add to calendar", systemImage: "calendar.badge.plus").frame(maxWidth: .infinity) }
+            if detail.calendarUrl != nil {
+                Button { addingToCalendar = true } label: { Label("Add to calendar", systemImage: "calendar.badge.plus").frame(maxWidth: .infinity) }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("booking.calendar")
             }
             if canCancel && status != "invited" {
                 Card {
-                    Text(status == "waitlisted" || status == "requested" ? "Leave anytime, free." : "Cancel: \(detail.cancelTerms?.summary ?? "")")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                    Button(role: .destructive) { confirmCancel = true } label: { Text(detail.cancelLabel ?? cancelLabel).frame(maxWidth: .infinity) }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("booking.cancel")
-                    if let all = detail.cancelAll {
+                    if confirmCancel {
+                        Text(status == "waitlisted" || status == "requested" ? "Leave anytime, free." : detail.cancelTerms?.rule ?? detail.cancelTerms?.summary ?? "")
+                            .font(.subheadline)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("booking.cancelRule")
+                        HStack {
+                            Button(role: .destructive) { Task { await cancel() } } label: { Text(cancelLabel).frame(maxWidth: .infinity) }
+                                .buttonStyle(.borderedProminent)
+                                .accessibilityIdentifier("booking.cancelConfirm")
+                            Button { confirmCancel = false } label: { Text("Back").frame(maxWidth: .infinity) }
+                                .buttonStyle(.bordered)
+                                .accessibilityIdentifier("booking.cancelBack")
+                        }
+                    } else {
+                        Button(role: .destructive) { confirmCancel = true } label: { Text(detail.cancelLabel ?? shortCancelLabel).frame(maxWidth: .infinity) }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("booking.cancel")
+                    }
+                    if !confirmCancel, let all = detail.cancelAll {
                         Button(role: .destructive) { confirmCancelAll = true } label: { Text(all.label).frame(maxWidth: .infinity) }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("booking.cancelAll")
@@ -236,6 +242,10 @@ private struct BookingContent: View {
         .controlSize(.large)
         .disabled(busy)
         .onAppear { if method == nil { method = detail.invite?.preferredMethod.flatMap { m in invitePay.contains { $0.method == m } ? m : nil } } }
+    }
+
+    private var shortCancelLabel: String {
+        status == "waitlisted" ? "Leave waitlist" : status == "requested" ? "Withdraw" : "Cancel"
     }
 
     private var cancelLabel: String {
