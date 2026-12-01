@@ -789,14 +789,29 @@ export async function acceptInvite(t: Db, bookingId: string, method?: PayMethod 
   return { booking: (await getBooking(t, booking.id))!, needsPayment: allocation.status !== 'confirmed', session }
 }
 
-export async function declineInvite(t: Db, bookingId: string): Promise<Booking> {
+export async function declineInvite(t: Db, bookingId: string, quiet = false): Promise<Booking> {
   const { session, booking } = await lockBooking(t, bookingId)
   if (booking.status !== 'invited') throw fail.conflict('This invite was already answered.')
   await cancelPendingCheckouts(t, booking.id)
   await t.query(`UPDATE bookings SET status = 'declined', offer_expires_at = NULL, updated_at = now() WHERE id = $1`, [booking.id])
-  await notifyProvider(t, session, 'booking.declined', `${booking.playerName} can’t make it`, `${session.title}, ${when(session)}.`)
+  if (!quiet) await notifyProvider(t, session, 'booking.declined', `${booking.playerName} can’t make it`, `${session.title}, ${when(session)}.`)
   await promoteWaitlist(t, session)
   return (await getBooking(t, booking.id))!
+}
+
+export async function declineInviteSeries(t: Db, bookingId: string): Promise<Booking> {
+  const booking = (await getBooking(t, bookingId))!
+  await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [booking.providerId])
+  const ids = (await t.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id
+    WHERE b.offering_id = $1 AND b.player_id = $2 AND b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at`, [booking.offeringId, booking.playerId])).map((r) => r.id)
+  if (!ids.includes(bookingId)) throw fail.conflict('This invite was already answered.')
+  if (ids.length === 1) return declineInvite(t, bookingId)
+  for (const id of ids) await declineInvite(t, id, true)
+  const first = (await getBooking(t, ids[0]))!
+  const session = await requireSession(t, first.sessionId)
+  await notifyProvider(t, session, 'booking.declined', INVITE_COPY.declinedAll.replace('{name}', booking.playerName).replace('{n}', String(ids.length)),
+    `${session.title}, from ${when(session)}.`)
+  return (await getBooking(t, bookingId))!
 }
 
 export async function markAttendance(t: Db, providerId: string, bookingId: string, outcome: 'attended' | 'no_show', waiveFee = false): Promise<{ booking: Booking; effects: Effects }> {

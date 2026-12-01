@@ -1,4 +1,4 @@
-import { formatMoney, TODO_COPY, TODO_LIST_COPY as T } from '@/lib/format'
+import { formatMoney, type OfferingKind, TODO_COPY, TODO_LIST_COPY as T } from '@/lib/format'
 import { moveAskText } from '../bookings/engine'
 import { formatDateTime, formatTime } from '@/lib/time'
 import type { Db } from '../../db'
@@ -7,6 +7,7 @@ import { openClaimChecks } from '../payments/claim-checks'
 import { openClaims } from '../payments/claims-list'
 import { listToRefund } from '../payments/refunds-due'
 import { familyToPay } from '../payments/to-pay'
+import { daysText, lessonsNoun } from '../schedule/series-notice'
 
 interface Action {
   key: string
@@ -27,20 +28,40 @@ const first = (name: string) => name.trim().split(/\s+/)[0] || name
 const when = (at: Date, tz: string) => formatDateTime(at, tz)
 const SENT_BY: Record<string, string> = { venmo: 'by Venmo', zelle: 'by Zelle', cash: 'in cash' }
 
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+function seriesInviteText(series: { startsAt: Date; timezone: string; kind: OfferingKind; everyWeeks: number | null }[], coach: string, who: string): string {
+  const { timezone, kind, everyWeeks } = series[0]
+  const weekdays = [...new Set(series.map((b) => WEEKDAY.indexOf(new Intl.DateTimeFormat('en-US', { timeZone: timezone, weekday: 'short' }).format(new Date(b.startsAt)))))].sort((a, z) => a - z)
+  const lessons = (everyWeeks ?? 1) > 1 ? T.everyWeeks.replace('{n}', String(everyWeeks)) : T.weekly
+  return T.invitedSeries.replace('{coach}', coach).replace('{who}', who).replace('{lessons}', lessons.replace('{lessons}', lessonsNoun(kind)))
+    .replace('{days}', daysText(weekdays, true)).replace('{date}', formatDateTime(series[0].startsAt, timezone, { weekday: undefined, hour: undefined, minute: undefined }))
+}
+
 async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
   const cards: TodoCard[] = []
-  const mine = await db.query<{ id: string; status: string; playerName: string; self: boolean; title: string; coach: string; startsAt: Date; timezone: string; moved: boolean; offerUntil: Date | null; movedFrom: Date | null }>(
-    `SELECT b.id, b.status, b.player_name AS "playerName", (p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1)) AS self, o.title, u.display_name AS coach, b.moved_from AS "movedFrom",
+  const mine = await db.query<{ id: string; status: string; playerName: string; self: boolean; title: string; coach: string; startsAt: Date; timezone: string; moved: boolean; offerUntil: Date | null; movedFrom: Date | null
+    offeringId: string; playerId: string | null; kind: OfferingKind; everyWeeks: number | null }>(
+    `SELECT b.id, b.status, b.player_name AS "playerName", b.offering_id AS "offeringId", b.player_id AS "playerId", o.kind, o.repeat_every_weeks AS "everyWeeks", (p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1)) AS self, o.title, u.display_name AS coach, b.moved_from AS "movedFrom",
        s.starts_at AS "startsAt", o.timezone, (b.moved_at IS NOT NULL AND b.move_answered_at IS NULL) AS moved, b.offer_expires_at AS "offerUntil"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id
      LEFT JOIN players p ON p.id = b.player_id
      WHERE (b.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND s.status = 'scheduled' AND s.starts_at > now()
        AND (b.status IN ('invited','offered') OR (b.status = 'confirmed' AND b.moved_at IS NOT NULL AND b.move_answered_at IS NULL))
      ORDER BY s.starts_at`, [actor.userId])
+  const seriesKey = (b: (typeof mine)[number]) => `${b.offeringId}:${b.playerId}`
+  const invitesBySeries = new Map<string, (typeof mine)[number][]>()
+  for (const b of mine) if (b.status === 'invited' && b.playerId) invitesBySeries.set(seriesKey(b), [...(invitesBySeries.get(seriesKey(b)) ?? []), b])
   for (const b of mine) {
     const whose = b.self ? T.your : T.kids.replace('{kid}', first(b.playerName))
     const path = `/b/${b.id}`
-    if (b.status === 'invited') {
+    const series = b.status === 'invited' && b.playerId ? invitesBySeries.get(seriesKey(b))! : []
+    if (series.length > 1) {
+      if (series[0].id !== b.id) continue
+      cards.push({ id: `invite_series:${b.offeringId}:${b.playerId}`, kind: 'invite_series', badge: true, path,
+        text: seriesInviteText(series, first(b.coach), b.self ? T.you : first(b.playerName)),
+        actions: [open('accept', T.accept, path), run('decline', T.decline, 'bookings.declineInvite', { bookingId: b.id, allInSeries: true }, 'secondary', { text: T.declineSeries.replace('{n}', String(series.length)), confirmLabel: T.decline })] })
+    } else if (b.status === 'invited') {
       cards.push({ id: `invite:${b.id}`, kind: 'invite', badge: true, path,
         text: T.invited.replace('{coach}', b.coach).replace('{who}', b.self ? T.you : first(b.playerName)).replace('{title}', b.title).replace('{when}', when(b.startsAt, b.timezone)),
         actions: [open('accept', T.accept, path), run('decline', T.decline, 'bookings.declineInvite', { bookingId: b.id }, 'secondary', { text: T.declineInvite, confirmLabel: T.decline })] })

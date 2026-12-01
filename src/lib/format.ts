@@ -296,6 +296,10 @@ export const ATTENDANCE_COPY = {
 
 export const TODO_LIST_COPY = {
   invited: '{coach} invited {who} to {title} on {when}.',
+  invitedSeries: '{coach} invited {who} to {lessons} · {days} from {date}',
+  weekly: 'weekly {lessons}',
+  everyWeeks: '{lessons} every {n} weeks',
+  declineSeries: 'Decline all {n} lessons?',
   offered: 'A spot opened in {title} on {when}. Confirm by {time}.',
   pay: 'Pay {amount} for {title} ({name})',
   request: '{name} asked to join {title} on {when}.',
@@ -446,6 +450,7 @@ export const OFFERING_REPEAT_LABELS ={ once: 'One time', weekly: 'Every week', b
 export const OFFERING_SLOTS_LABEL = 'Players pick a time'
 
 export const INVITE_COPY = {
+  declinedAll: '{name} declined all {n} lessons',
   howPay: 'How will you pay?',
   waitingOne: '1 more lesson is waiting for you to confirm',
   waitingMany: '{n} more lessons are waiting for you to confirm',

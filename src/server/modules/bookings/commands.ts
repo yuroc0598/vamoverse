@@ -20,7 +20,7 @@ import { zonedToUtc, addDays } from '@/lib/time'
 import { addClient, isClientOf, isClientUser } from '../clients/clients'
 import { balanceCheckoutUrl, bookingCheckoutUrl } from './checkout'
 import {
-  acceptInvite, admitBooking, answerMove, changeBookingMethod, chargeDayBefore, notifyProvider, changePaidMethod, markNotPaid, approveRequest, cancelBooking, cancelSession, declineInvite, declineRequest, lockSession, markAttendance,
+  acceptInvite, admitBooking, answerMove, changeBookingMethod, chargeDayBefore, notifyProvider, changePaidMethod, markNotPaid, approveRequest, cancelBooking, cancelSession, declineInvite, declineInviteSeries, declineRequest, lockSession, markAttendance,
   markPaidExternally, placeBooking, unmarkPaidExternally, requireBooking, waiveFee, cancelFamilySeries, type Effects,
 } from './engine'
 import { bookingPath } from './links'
@@ -308,13 +308,13 @@ export const bookingCommands = {
   }),
 
   'bookings.declineInvite': command({
-    summary: 'Decline a coach’s invitation to a session.',
+    summary: 'Decline a coach’s invitation to a session (or, with `allInSeries`, every open invite in that series for the same player; the coach gets one notice).',
     access: 'user',
     mutates: true,
-    input: z.object({ bookingId: z.string(), token: tokenField }),
-    run: async ({ actor, db }, { bookingId, token }) => {
+    input: z.object({ bookingId: z.string(), token: tokenField, allInSeries: z.boolean().default(false) }),
+    run: async ({ actor, db }, { bookingId, token, allInSeries }) => {
       await requirePlayerSide(db, actor, bookingId, token, 'decline')
-      return tx((t) => declineInvite(t, bookingId))
+      return tx((t) => (allInSeries ? declineInviteSeries(t, bookingId) : declineInvite(t, bookingId)))
     },
   }),
 

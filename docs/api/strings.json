@@ -756,6 +756,7 @@
       "untilToPay": "{name} has until {when} to pay."
     },
     "inviteCopy": {
+      "declinedAll": "{name} declined all {n} lessons",
       "howPay": "How will you pay?",
       "waitingOne": "1 more lesson is waiting for you to confirm",
       "waitingMany": "{n} more lessons are waiting for you to confirm",
