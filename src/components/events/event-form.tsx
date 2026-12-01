@@ -11,6 +11,7 @@ import { PayMethodsField } from '@/components/pay-methods-field'
 import { TIERS, TIER_LABELS, WEEKDAY_LABELS, type Tier } from '@/lib/format'
 import { addDays, weekdayOf } from '@/lib/time'
 import { optionDates } from '@/lib/event-option-dates'
+import { ask } from '@/lib/client/ask'
 
 interface Choice { value: string; allowed: boolean; message: string | null }
 export interface EventFormDefaults {
@@ -101,7 +102,7 @@ export function EventForm({ defaults, initial, today, kind: newKind = 'camp', st
       const input = { eventId: initial.eventId, ...payload }
       const moving = await preview.run(input)
       if (!moving) return
-      if (moving.text && !window.confirm(moving.text)) return
+      if (moving.text && !await ask(moving.text)) return
       if (await update.run(input)) router.push(`/events/${initial.eventId}`)
     } else {
       const created = await create.run({ kind, ...payload, schedule: { startDate: f.startDate, endDate: f.endDate, weekdays: f.weekdays, startTime: f.startTime, endTime: f.endTime }, waiverBody: f.waiverBody || null })

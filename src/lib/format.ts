@@ -1290,6 +1290,7 @@ export const ACCOUNT_COPY = {
   savePassword: 'Change password',
   savingPassword: 'Changing…',
   passwordChanged: 'Password changed. You’ve been signed out on your other devices.',
+  deleteConfirm: 'This permanently deletes your account and your juniors’ data.',
 } as const
 
 export const CANT_MAKE_IT_COPY = {
@@ -1342,4 +1343,12 @@ export const NEW_OFFERING_COPY = {
   lesson: 'Add a lesson',
   lessonHint: 'Weekly group lessons, open times for private lessons, or a one-off.',
   hitting: 'Add paid hitting',
+} as const
+
+export const TODO_TITLE = 'To do'
+
+export const CONFIRM_COPY = {
+  confirm: 'Confirm',
+  back: 'Back',
+  delete: 'Delete',
 } as const

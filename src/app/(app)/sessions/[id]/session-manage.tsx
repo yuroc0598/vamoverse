@@ -14,6 +14,7 @@ import { StartThreadButton } from '@/components/start-thread-button'
 import { RefundSentButton } from '@/app/(app)/money/remind-button'
 import { SentClaimLine } from '@/components/sent-claim'
 import { FixPaidButton, MarkPaidButton } from '../../money/remind-button'
+import { ask } from '@/lib/client/ask'
 
 export function Roster({ entries, timeZone, noun = 'lesson' }: { entries: RosterEntry[]; started?: boolean; timeZone: string; noun?: string }) {
   const router = useRouter()
@@ -25,7 +26,13 @@ export function Roster({ entries, timeZone, noun = 'lesson' }: { entries: Roster
   const remind = useCommand('money.remind', { success: 'Reminder sent' })
   const notReceived = useCommand('bookings.notReceived')
   const admit = useCommand('bookings.admit')
-  const act = async (promise: Promise<unknown>) => { if (await promise) router.refresh() }
+  const act = async (promise: Promise<unknown>) => {
+    const result = await promise
+    if (!result) return
+    const message = typeof result === 'object' && 'message' in result && typeof result.message === 'string' ? result.message : null
+    if (message) toast.success(message)
+    router.refresh()
+  }
 
   if (!entries.length) return <p className="mb-4 text-sm text-muted-foreground">{`No one yet. Share the ${noun} link or add a student below.`}</p>
   const gone = ['cancelled', 'late_cancelled', 'declined']
@@ -51,14 +58,14 @@ export function Roster({ entries, timeZone, noun = 'lesson' }: { entries: Roster
               {e.actions.decline && <Button size="sm" variant="outline" onClick={() => act(decline.run({ bookingId: e.bookingId }))}>Decline</Button>}
               {e.actions.attendance && <>
                 {e.status !== 'attended' && <Button size="sm" variant="outline" onClick={() => act(attendance.run({ bookingId: e.bookingId, outcome: 'attended' }))}>Attended</Button>}
-                {e.status !== 'no_show' && <Button size="sm" variant="outline" onClick={() => { if (!e.noShowConfirm || window.confirm(e.noShowConfirm)) void act(attendance.run({ bookingId: e.bookingId, outcome: 'no_show' })) }}>No-show</Button>}
+                {e.status !== 'no_show' && <Button size="sm" variant="outline" onClick={async () => { if (!e.noShowConfirm || await ask(e.noShowConfirm)) void act(attendance.run({ bookingId: e.bookingId, outcome: 'no_show' })) }}>No-show</Button>}
               </>}
-              {e.actions.admit && e.admitLabel && <Button size="sm" variant="outline" disabled={admit.pending} onClick={() => { if (window.confirm(e.admitConfirm ?? e.admitLabel!)) void act(admit.run({ bookingId: e.bookingId }).then((r) => { if (r) toast.success(r.message); return r })) }}>{e.admitLabel}</Button>}
+              {e.actions.admit && e.admitLabel && <Button size="sm" variant="outline" disabled={admit.pending} onClick={async () => { if (await ask(e.admitConfirm ?? e.admitLabel!)) void act(admit.run({ bookingId: e.bookingId })) }}>{e.admitLabel}</Button>}
               {e.actions.markPaid && e.markPaidConfirm && <MarkPaidButton target={{ bookingId: e.bookingId }} confirm={e.markPaidConfirm} methods={e.markPaidMethods} preferred={e.markPaidMethod} />}
               {e.paidFix && <FixPaidButton fix={e.paidFix} />}
               {e.actions.notReceived && (
-                <Button size="sm" variant="outline" disabled={notReceived.pending} onClick={() => {
-                  if (!window.confirm(PAY_COPY.notReceivedConfirm.replace('{player}', e.playerName))) return
+                <Button size="sm" variant="outline" disabled={notReceived.pending} onClick={async () => {
+                  if (!await ask(PAY_COPY.notReceivedConfirm.replace('{player}', e.playerName))) return
                   void act(notReceived.run({ bookingId: e.bookingId }).then((r) => { if (r) toast.success(PAY_COPY.notReceivedDone.replace('{player}', e.playerName)); return r }))
                 }}>{PAY_COPY.notReceivedButton}</Button>
               )}
@@ -69,8 +76,8 @@ export function Roster({ entries, timeZone, noun = 'lesson' }: { entries: Roster
               )}
               {e.actions.waive && <Button size="sm" variant="ghost" onClick={() => act(waive.run({ bookingId: e.bookingId }))}>Don’t charge</Button>}
               {e.actions.remove && (
-                <Button size="sm" variant="ghost" onClick={() => {
-                  if (window.confirm(e.removeConfirm ?? `Remove ${e.playerName}?`)) void act(cancel.run({ bookingId: e.bookingId }).then((r) => { if (r) toast.success(r.message); return r }))
+                <Button size="sm" variant="ghost" onClick={async () => {
+                  if (await ask(e.removeConfirm ?? `Remove ${e.playerName}?`)) void act(cancel.run({ bookingId: e.bookingId }))
                 }}>Remove</Button>
               )}
             </div>
@@ -168,7 +175,7 @@ export function EditSession(props: {
       if (form.capacity > props.capacity) {
         const moving = await preview.run(input)
         if (!moving) return
-        if (moving.text && !window.confirm(moving.text)) return
+        if (moving.text && !await ask(moving.text)) return
       }
       const result = await callConfirmingOverlap('sessions.update', input)
       if (!result) return
@@ -202,7 +209,7 @@ export function CancelSession({ sessionId, date, canCancel, canRainOut, noun, ca
       {canCancel && <>
         <TextField label={COACH_LESSON_COPY.reason} placeholder={COACH_LESSON_COPY.reasonPlaceholder} value={reason} onChange={(e) => setReason(e.target.value)} />
         <Button variant="destructive" disabled={cancelOne.pending} onClick={async () => {
-          if (!window.confirm(cancelConfirm ?? `Cancel this ${noun}?`)) return
+          if (!await ask(cancelConfirm ?? `Cancel this ${noun}?`)) return
           const result = await cancelOne.run({ sessionId, reason })
           if (result) { toast.success(result.message); router.refresh() }
         }}>{`Cancel this ${noun}`}</Button>

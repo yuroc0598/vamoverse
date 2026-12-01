@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { choose } from '@/lib/client/choose'
 import { call, callConfirmingOverlap, useCommand } from '@/lib/client/api'
 import { useState } from 'react'
+import { ask } from '@/lib/client/ask'
 
 export function ArchiveOfferingButton({ offeringId }: { offeringId: string }) {
   const router = useRouter()
@@ -28,7 +29,7 @@ export function RemoveEmptyDatesButton({ offeringId, label, confirm }: { offerin
   const remove = useCommand('offerings.removeEmptyDates')
   return (
     <Button variant="outline" size="sm" disabled={remove.pending} onClick={async () => {
-      if (!window.confirm(confirm)) return
+      if (!await ask(confirm)) return
       const result = await remove.run({ offeringId })
       if (!result) return
       toast.success(result.message)

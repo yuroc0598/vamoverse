@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { call } from '@/lib/client/api'
 import { CALENDAR_COPY } from '@/lib/format'
+import { ask } from '@/lib/client/ask'
 
 export function CalendarLinks({ feed: initial }: { feed: { httpsUrl: string; webcalUrl: string; googleUrl: string } }) {
   const [feed, setFeed] = useState(initial)
@@ -17,7 +18,7 @@ export function CalendarLinks({ feed: initial }: { feed: { httpsUrl: string; web
       <p className="text-muted-foreground">{CALENDAR_COPY.googleDelay}</p>
       <p className="text-muted-foreground">{CALENDAR_COPY.private}</p>
       <Button variant="ghost" onClick={async () => {
-        if (!window.confirm(CALENDAR_COPY.resetConfirm)) return
+        if (!await ask(CALENDAR_COPY.resetConfirm)) return
         try { setFeed(await call('calendar.resetFeed', {})); toast.success('New link ready') } catch (e) { toast.error(e instanceof Error ? e.message : 'Could not reset.') }
       }}>{CALENDAR_COPY.reset}</Button>
     </div>

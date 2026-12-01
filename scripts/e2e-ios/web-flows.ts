@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, CANT_MAKE_IT_COPY, COACH_LESSON_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MOVE_COPY, OFFERING_REPEAT_LABELS, TODO_LIST_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, CANT_MAKE_IT_COPY, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MOVE_COPY, OFFERING_REPEAT_LABELS, TODO_LIST_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -6,6 +6,7 @@ interface Ctx { ui: Surface; db: Db; baseUrl: string }
 
 const ALEX = 'alex@demo.vamoverse.app'
 const MAYA = 'maya@demo.vamoverse.app'
+const SARAH = 'sarah@demo.vamoverse.app'
 const DAVE = 'dave@demo.vamoverse.app'
 const SAM = 'sam@demo.vamoverse.app'
 
@@ -232,6 +233,46 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const rows = (await db.query<{ status: string }>(`SELECT status FROM bookings WHERE id = ANY($1)`, [confirmed])).rows
         check(rows.length === confirmed.length && rows.length > 0 && rows.every((r) => r.status === 'attended'), `Not everyone booked is marked attended: ${JSON.stringify(rows)}`)
         return `${rows.length} marked attended`
+      },
+    },
+    {
+      name: 'Coach admits someone from the waitlist with an in-page confirm',
+      run: async () => {
+        const session = await one<{ id: string; methods: string[] }>(db, `
+          SELECT s.id, o.pay_methods AS methods FROM sessions s JOIN offerings o ON o.id = s.offering_id JOIN providers pr ON pr.id = s.provider_id JOIN users u ON u.id = pr.user_id
+          WHERE u.email = $1 AND o.kind = 'group' AND o.audience <> 'juniors' AND s.status = 'scheduled' AND s.starts_at > now() + interval '48 hours'
+            AND NOT EXISTS (SELECT 1 FROM bookings b JOIN users bu ON bu.id = b.booked_by_user_id WHERE b.session_id = s.id AND bu.email IN ($2, $3))
+          ORDER BY s.starts_at LIMIT 1`, [ALEX, MAYA, SARAH])
+        const method = ['cash', 'venmo', 'zelle', 'card'].find((m) => session.methods.includes(m)) ?? null
+        const seats = `SELECT count(*)::int AS n FROM bookings b WHERE b.session_id = $1 AND b.status IN ('confirmed','held','offered','invited')`
+        if ((await one<{ n: number }>(db, seats, [session.id])).n === 0) {
+          const sarah = await one<{ id: string }>(db, `SELECT p.id FROM players p JOIN users u ON u.id = p.user_id WHERE u.email = $1`, [SARAH])
+          const filled = await fetch(`${baseUrl}/api/commands/bookings.create`, { method: 'POST', headers: { 'content-type': 'application/json', origin: baseUrl, cookie: await devCookie(baseUrl, SARAH) }, body: JSON.stringify({ sessionId: session.id, playerIds: [sarah.id], useCredit: false, method, requestId: `e2e-${run}-fill` }) })
+          check(filled.ok, `Sarah could not book: ${filled.status} ${await filled.text()}`)
+        }
+        await db.query(`UPDATE sessions SET capacity = (${seats}) WHERE id = $1`, [session.id])
+        const maya = await one<{ id: string }>(db, `SELECT p.id FROM players p JOIN users u ON u.id = p.user_id WHERE u.email = $1`, [MAYA])
+        const mayaCookie = await devCookie(baseUrl, MAYA)
+        const booked = await fetch(`${baseUrl}/api/commands/bookings.create`, { method: 'POST', headers: { 'content-type': 'application/json', origin: baseUrl, cookie: mayaCookie }, body: JSON.stringify({ sessionId: session.id, playerIds: [maya.id], useCredit: false, method, requestId: `e2e-${run}-waitlist` }) })
+        check(booked.ok, `Maya could not join the waitlist: ${booked.status} ${await booked.text()}`)
+        const waiting = await one<{ id: string; status: string }>(db, `SELECT id, status FROM bookings WHERE session_id = $1 AND player_id = $2`, [session.id, maya.id])
+        check(waiting.status === 'waitlisted', `Maya is ${waiting.status}, expected waitlisted`)
+        const alexCookie = await devCookie(baseUrl, ALEX)
+        const roster = await (await fetch(`${baseUrl}/api/commands/sessions.roster`, { method: 'POST', headers: { 'content-type': 'application/json', origin: baseUrl, cookie: alexCookie }, body: JSON.stringify({ sessionId: session.id }) })).json() as { data: { bookingId: string; admitLabel: string | null; admitConfirm: string | null }[] }
+        const entry = roster.data.find((r) => r.bookingId === waiting.id)
+        check(entry?.admitLabel, `No admit button for Maya: ${JSON.stringify(entry)}`)
+        await ui.signInAs(ALEX)
+        await ui.goto(`/sessions/${session.id}`)
+        await tapWhenReady(ui, entry.admitLabel)
+        await ui.waitFor('the in-page confirm', `return !!document.querySelector('[role=dialog]') && text().includes(${q(entry.admitConfirm ?? entry.admitLabel)})`)
+        await ui.run(`$$('[role=dialog] button').find((b) => norm(b.innerText) === ${q(CONFIRM_COPY.confirm)}).click(); return true`)
+        const admitted = await waitCall(ui, 'bookings.admit')
+        check(admitted.status === 200, `bookings.admit answered ${admitted.status} ${admitted.body}`)
+        const after = await one<{ status: string }>(db, `SELECT status FROM bookings WHERE id = $1`, [waiting.id])
+        check(after.status !== 'waitlisted', `Maya is still waitlisted`)
+        const message = (JSON.parse(admitted.body) as { data: { message: string } }).data.message
+        await ui.waitFor('the server message', `return toasts().some((t) => t.includes(${q(message.slice(0, 20))}))`, { timeoutMs: 15_000 })
+        return `Maya ${after.status}: ${message}`
       },
     },
     {

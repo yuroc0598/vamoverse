@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, TextField } from '@/components/ui/field'
 import { CommandError, call, useCommand } from '@/lib/client/api'
-import { ACCOUNT_COPY } from '@/lib/format'
+import { ACCOUNT_COPY, CONFIRM_COPY } from '@/lib/format'
+import { ask } from '@/lib/client/ask'
 
 export function AccountForm(props: { displayName: string; email: string }) {
   const router = useRouter()
@@ -91,8 +92,7 @@ export function DeleteAccount() {
   const remove = useCommand('account.delete')
   return (
     <Button variant="outline" disabled={remove.pending} onClick={async () => {
-      const typed = window.prompt('This permanently deletes your account and your juniors’ data. Type DELETE to confirm.')
-      if (typed !== 'DELETE') return
+      if (!(await ask(ACCOUNT_COPY.deleteConfirm, CONFIRM_COPY.delete))) return
       if (await remove.run({ confirm: 'DELETE' })) {
         await fetch('/api/auth/signout', { method: 'POST' })
         router.replace('/')
