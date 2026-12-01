@@ -290,7 +290,7 @@ struct SetPasswordScreen: View {
         }
     }
 
-    private var resetting: Bool { session.resettingPassword }
+    private var resetting: Bool { session.resettingPassword || account.resettingPassword == true }
 
     private func save() async {
         guard !busy, !password.isEmpty else { return }
