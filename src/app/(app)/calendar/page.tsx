@@ -50,11 +50,12 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   const from = week ? weekStartOf(state.date, WEEK_START) : state.date
   const { days, title } = await run('calendar.days', { from, to: week ? addDays(from, 6) : from })
   const step = week ? 7 : 1
+  const dayInView = week ? (nav.today >= from && nav.today <= addDays(from, 6) ? nav.today : from) : state.date
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <RememberView view={state.view} />
       <PageHeader title="Calendar" actions={<>
-        <Segments options={COACH_VIEWS.map((v) => ({ href: calendarHref({ ...state, view: v }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
+        <Segments options={COACH_VIEWS.map((v) => ({ href: calendarHref({ ...state, view: v, date: v === 'day' ? dayInView : state.date }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
         <AddMenu items={nav.add} />
       </>} />
       {setup && <CoachSetupCard setup={setup} />}
