@@ -35,6 +35,22 @@ export async function block(t: Db, providerId: string, userId: string): Promise<
   return effects
 }
 
+export async function eitherBlocked(db: Db, a: string, b: string): Promise<boolean> {
+  return Boolean(await maybeOne(db,
+    `SELECT 1 FROM user_blocks WHERE (blocker_user_id = $1 AND blocked_user_id = $2) OR (blocker_user_id = $2 AND blocked_user_id = $1)
+     UNION ALL
+     SELECT 1 FROM provider_blocks pb JOIN providers pr ON pr.id = pb.provider_id WHERE (pr.user_id = $1 AND pb.user_id = $2) OR (pr.user_id = $2 AND pb.user_id = $1)
+     LIMIT 1`, [a, b]))
+}
+
+export async function blockUser(db: Db, blocker: string, blocked: string): Promise<void> {
+  await db.query(`INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [blocker, blocked])
+}
+
+export async function unblockUser(db: Db, blocker: string, blocked: string): Promise<void> {
+  await db.query(`DELETE FROM user_blocks WHERE blocker_user_id = $1 AND blocked_user_id = $2`, [blocker, blocked])
+}
+
 export async function unblock(db: Db, providerId: string, userId: string): Promise<void> {
   await db.query(`DELETE FROM provider_blocks WHERE provider_id = $1 AND user_id = $2`, [providerId, userId])
 }

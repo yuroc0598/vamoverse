@@ -200,6 +200,15 @@ export const STUDENT_LABELS = {
   newGroup: 'New group',
 } as const
 
+export const PLAYERS_COPY = {
+  roles: { coach: 'Coach', hitter: 'Paid hitting', both: 'Coach · Paid hitting', player: 'Player' },
+  sessions: 'Sessions',
+  players: 'Players',
+  search: 'Name or phone',
+  showInFind: 'Show me in Find',
+  city: 'City',
+} as const
+
 export const FIND_CARD_COPY = {
   from: 'from {price}',
   nextOpen: 'Next open: {when}',
@@ -245,7 +254,8 @@ export const MESSAGE_COPY = {
   youBlocked: 'You blocked {name}.',
   askLimit: 'You can send more once {coach} replies.',
   askLinks: 'You can send links once {coach} replies.',
-  verifyPhone: 'Verify your phone number to message a coach.',
+  verifyPhone: 'Verify your phone number to message someone new.',
+  cantMessage: 'You can’t message {name}.',
   announcement: 'Only {coach} can post here. Your reply goes to them privately.',
   leaveBooked: 'You can leave once you’re not booked in it.',
   memberNoName: 'Member',
@@ -258,7 +268,7 @@ export const MESSAGE_COPY = {
   fromIn: '{name} in {title}',
   from: 'Message from {name}',
   cantLeave: 'You can’t leave this chat.',
-  cantHide: 'You’re booked in this group. Mute it instead.',
+  cantHide: 'You can mute this group instead.',
   onlyGroups: 'Only group chats can be switched.',
   oneToOneOnly: 'You can do this from a 1:1 chat.',
   sysBooked: '{who} booked {what} with {coach} · {when}',

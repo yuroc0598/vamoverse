@@ -54,7 +54,7 @@ export const userCommands = {
   }),
 
   'account.update': command({
-    summary: 'Update your name, your optional email (never a way to sign in), or notification preferences.',
+    summary: 'Update your name, your optional email (never a way to sign in), notification preferences, your optional city, or Show me in Find (off: only your coaches and people you already chat with can find you).',
     access: 'user',
     mutates: true,
     input: z.object({
@@ -64,6 +64,8 @@ export const userCommands = {
       notifyPush: z.boolean().optional(),
       email: z.email('Enter a valid email.').max(200).nullable().optional(),
       timezone: z.string().max(64).refine((tz) => validTimeZone(tz) !== null, ME_TABS_COPY.badTimeZone).nullable().optional(),
+      showInFind: z.boolean().optional(),
+      city: z.string().trim().max(80).transform((v) => v || null).nullable().optional(),
     }),
     run: async ({ actor, db }, input) => {
       await tx(async (t) => {
@@ -71,7 +73,7 @@ export const userCommands = {
         if (input.notifyEmail && !(await maybeOne<{ email: string | null }>(t, `SELECT email FROM users WHERE id = $1`, [actor.userId]))?.email) {
           throw fail.badRequest(ME_TABS_COPY.emailRequired, { reason: 'email_required', field: 'email' })
         }
-        await updateRow(t, 'users', actor.userId, { notify_email: input.notifyEmail, notify_sms: input.notifySms, notify_push: input.notifyPush, timezone: input.timezone })
+        await updateRow(t, 'users', actor.userId, { notify_email: input.notifyEmail, notify_sms: input.notifySms, notify_push: input.notifyPush, timezone: input.timezone, show_in_find: input.showInFind, city: input.city })
         if (input.displayName) await renamePlayer(t, actor.playerId, input.displayName)
       })
       return loadActor(db, actor.userId)

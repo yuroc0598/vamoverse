@@ -3,9 +3,9 @@ import { runEffects } from '../payments/settlement'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
 import type { Actor } from '../users/accounts'
-import { block } from '../clients/blocks'
+import { block, blockUser } from '../clients/blocks'
 import { MESSAGE_COPY } from '@/lib/format'
-import { requireCoachThread } from './messages'
+import { pairOther, requireCoachThread } from './messages'
 
 export interface OpenQuestion { threadId: string; name: string; lastMessage: string; askedAt: Date }
 
@@ -25,6 +25,15 @@ export async function openQuestions(db: Db, providerId: string): Promise<OpenQue
 }
 
 export async function reportThread(db: Db, actor: Actor, threadId: string, reason: string | null): Promise<void> {
+  const other = await pairOther(db, actor, threadId)
+  if (other) {
+    await tx(async (t) => {
+      await t.query(`INSERT INTO message_reports (id, conversation_id, reporter_user_id, reported_user_id, reason) VALUES ($1, $2, $3, $4, $5)`,
+        [newId('rpt'), threadId, actor.userId, other, reason || null])
+      await blockUser(t, actor.userId, other)
+    })
+    return
+  }
   const convo = await requireCoachThread(db, actor, threadId)
   if (!convo.directUserId) throw fail.badRequest(MESSAGE_COPY.oneToOneOnly)
   const reported = convo.directUserId

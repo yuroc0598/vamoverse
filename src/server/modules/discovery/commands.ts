@@ -3,8 +3,17 @@ import { command } from '../../commands/define'
 import { profileSlug } from '../../schemas'
 import { findPage, findSearch, findSearchInput } from './find'
 import { findInput, findProviders, findSessions } from './discovery'
+import { searchPlayers } from './players'
 
 export const discoveryCommands = {
+  'players.search': command({
+    summary: 'Find’s Players switch, and the coach’s “For” picker: search adults by name, or by a full phone number (exact match on a verified number only). Lists coaches, paid hitting partners and players (role says which); never kids. A coach also gets each parent’s kids (name and age only) to pick from. Leaves out people blocked either way and people with Show me in Find off, unless you’re their coach or already chat with them. phone is your query as a phone number when it reads as one (for inviting by phone when nobody matches). At most 20 results; 30 searches a minute.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ query: z.string().max(80) }),
+    run: ({ actor, db }, { query }) => searchPlayers(db, actor, query),
+  }),
+
   'find.search': command({
     summary: 'Find: your coaches, people (coaches and paid hitting partners) and sessions or camps, filtered by what (private, semi-private, group, paid hitting, camp, tournament), who it’s for (you or a kid), level (on by default: only what fits that player’s rating; off: everything, marked when the coach will need to OK it), day, time of day, a maximum price and a search box (name, club or area). Soonest open time first.',
     access: 'public',

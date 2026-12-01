@@ -179,7 +179,7 @@
       "name": "account.update",
       "access": "user",
       "mutates": true,
-      "summary": "Update your name, your optional email (never a way to sign in), or notification preferences.",
+      "summary": "Update your name, your optional email (never a way to sign in), notification preferences, your optional city, or Show me in Find (off: only your coaches and people you already chat with can find you).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -216,6 +216,20 @@
               {
                 "type": "string",
                 "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "showInFind": {
+            "type": "boolean"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
               },
               {
                 "type": "null"
@@ -5384,9 +5398,9 @@
     },
     {
       "name": "messages.block",
-      "access": "provider",
+      "access": "user",
       "mutates": true,
-      "summary": "Coach: block the person in a 1:1 chat. They can’t message you, book with you, or join your client list, and their waitlist spots, offers, holds, invites and requests with you are cancelled (money taken goes back).",
+      "summary": "Block the other person in a 1:1 chat. A coach blocking a family: they can’t message you, book with you, or join your client list, and their waitlist spots, offers, holds, invites and requests with you are cancelled (money taken goes back). Between two players: neither can message or find the other.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5547,9 +5561,9 @@
     },
     {
       "name": "messages.report",
-      "access": "provider",
+      "access": "user",
       "mutates": true,
-      "summary": "Coach: report the person in a 1:1 chat. We save the report, and they are blocked.",
+      "summary": "Report the other person in a 1:1 chat (a coach, about a family; or either player in a chat between two players). We save the report, and they are blocked.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5663,7 +5677,7 @@
       "name": "messages.start",
       "access": "user",
       "mutates": true,
-      "summary": "Open a conversation. A coach: with a family on your client list (playerId), a lesson group (offeringId), a camp or tournament (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId); if you haven’t booked with them yet, it’s a question.",
+      "summary": "Open a conversation. A coach: with a family on your client list (playerId), a lesson group (offeringId), a camp or tournament (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId), or with anyone found in Players (userId). If you haven’t booked with them or chatted before, it’s a first contact: at most 3 messages and no links until they reply, phone verified.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5685,6 +5699,9 @@
           },
           "groupId": {
             "type": "string"
+          },
+          "userId": {
+            "type": "string"
           }
         }
       }
@@ -5702,9 +5719,9 @@
     },
     {
       "name": "messages.unblock",
-      "access": "provider",
+      "access": "user",
       "mutates": true,
-      "summary": "Coach: undo a block from that chat.",
+      "summary": "Undo your block from that chat.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -7860,6 +7877,25 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {}
+      }
+    },
+    {
+      "name": "players.search",
+      "access": "user",
+      "mutates": false,
+      "summary": "Find’s Players switch, and the coach’s “For” picker: search adults by name, or by a full phone number (exact match on a verified number only). Lists coaches, paid hitting partners and players (role says which); never kids. A coach also gets each parent’s kids (name and age only) to pick from. Leaves out people blocked either way and people with Show me in Find off, unless you’re their coach or already chat with them. phone is your query as a phone number when it reads as one (for inviting by phone when nobody matches). At most 20 results; 30 searches a minute.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "query"
+        ]
       }
     },
     {

@@ -194,10 +194,19 @@ describe('swipe actions on the chat list', () => {
 
   it('hides a past group but not a group you’re booked in', async () => {
     const { maya, group, pastGroup } = await setup()
-    await expect(as(maya)('messages.hide', { threadId: group })).rejects.toMatchObject({ code: 'conflict', message: 'You’re booked in this group. Mute it instead.' })
+    await expect(as(maya)('messages.hide', { threadId: group })).rejects.toMatchObject({ code: 'conflict', message: 'You can mute this group instead.' })
     expect(await row(maya, group)).toBeDefined()
     await as(maya)('messages.hide', { threadId: pastGroup })
     expect(await row(maya, pastGroup)).toBeUndefined()
+  })
+
+  it('brings a hidden past group back once it has lessons again', async () => {
+    const { maya, pastGroup } = await setup()
+    await as(maya)('messages.hide', { threadId: pastGroup })
+    expect(await row(maya, pastGroup)).toBeUndefined()
+    await db.query(`UPDATE sessions SET starts_at = now() + interval '2 days', ends_at = now() + interval '2 days' + interval '1 hour'
+      WHERE offering_id = (SELECT offering_id FROM conversations WHERE id = $1)`, [pastGroup])
+    expect(await row(maya, pastGroup)).toMatchObject({ past: false, swipeLeft: 'mute' })
   })
 })
 

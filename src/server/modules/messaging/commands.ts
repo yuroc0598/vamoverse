@@ -1,8 +1,8 @@
 import { z } from 'zod'
 import { command } from '../../commands/define'
 import { fail } from '../../errors'
-import { block, unblock } from '../clients/blocks'
-import { eventThread, groupThread, leaveThread, listMembers, listThreads, offeringThread, readThread, requireCoachThread, sendMessage, setMode, setMuted, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider } from './messages'
+import { block, blockUser, unblock, unblockUser } from '../clients/blocks'
+import { eventThread, groupThread, leaveThread, listMembers, listThreads, offeringThread, pairOther, readThread, requireCoachThread, sendMessage, setMode, setMuted, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider, startWithUser } from './messages'
 import { maybeOne, tx } from '../../db'
 import { runEffects } from '../payments/settlement'
 import { reportThread } from './questions'
@@ -38,14 +38,15 @@ export const messagingCommands = {
   }),
 
   'messages.start': command({
-    summary: 'Open a conversation. A coach: with a family on your client list (playerId), a lesson group (offeringId), a camp or tournament (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId); if you haven’t booked with them yet, it’s a question.',
+    summary: 'Open a conversation. A coach: with a family on your client list (playerId), a lesson group (offeringId), a camp or tournament (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId), or with anyone found in Players (userId). If you haven’t booked with them or chatted before, it’s a first contact: at most 3 messages and no links until they reply, phone verified.',
     access: 'user',
     mutates: true,
     input: z.object({
       playerId: z.string().optional(), offeringId: z.string().optional(), providerId: z.string().optional(), eventId: z.string().optional(),
-      registrationId: z.string().optional(), groupId: z.string().optional(),
-    }).refine((v) => [v.playerId, v.offeringId, v.providerId, v.eventId, v.registrationId, v.groupId].filter(Boolean).length === 1, 'Choose who to message'),
+      registrationId: z.string().optional(), groupId: z.string().optional(), userId: z.string().optional(),
+    }).refine((v) => [v.playerId, v.offeringId, v.providerId, v.eventId, v.registrationId, v.groupId, v.userId].filter(Boolean).length === 1, 'Choose who to message'),
     run: async ({ actor, db }, input) => {
+      if (input.userId) return { threadId: await startWithUser(db, actor, input.userId) }
       if (input.providerId) return { threadId: await startWithProvider(db, actor, input.providerId) }
       if (input.registrationId) return { threadId: await startForRegistration(db, actor, input.registrationId) }
       if (input.eventId) {
@@ -144,11 +145,16 @@ export const messagingCommands = {
   }),
 
   'messages.block': command({
-    summary: 'Coach: block the person in a 1:1 chat. They can’t message you, book with you, or join your client list, and their waitlist spots, offers, holds, invites and requests with you are cancelled (money taken goes back).',
-    access: 'provider',
+    summary: 'Block the other person in a 1:1 chat. A coach blocking a family: they can’t message you, book with you, or join your client list, and their waitlist spots, offers, holds, invites and requests with you are cancelled (money taken goes back). Between two players: neither can message or find the other.',
+    access: 'user',
     mutates: true,
     input: threadInput,
     run: async ({ actor, db }, { threadId }) => {
+      const other = await pairOther(db, actor, threadId)
+      if (other) {
+        await blockUser(db, actor.userId, other)
+        return { blocked: true }
+      }
       const convo = await requireCoachThread(db, actor, threadId)
       if (!convo.directUserId) throw fail.badRequest(MESSAGE_COPY.oneToOneOnly)
       const directUserId = convo.directUserId
@@ -158,11 +164,16 @@ export const messagingCommands = {
   }),
 
   'messages.unblock': command({
-    summary: 'Coach: undo a block from that chat.',
-    access: 'provider',
+    summary: 'Undo your block from that chat.',
+    access: 'user',
     mutates: true,
     input: threadInput,
     run: async ({ actor, db }, { threadId }) => {
+      const other = await pairOther(db, actor, threadId)
+      if (other) {
+        await unblockUser(db, actor.userId, other)
+        return { blocked: false }
+      }
       const convo = await requireCoachThread(db, actor, threadId)
       if (convo.directUserId) await unblock(db, convo.providerId, convo.directUserId)
       return { blocked: false }
@@ -170,8 +181,8 @@ export const messagingCommands = {
   }),
 
   'messages.report': command({
-    summary: 'Coach: report the person in a 1:1 chat. We save the report, and they are blocked.',
-    access: 'provider',
+    summary: 'Report the other person in a 1:1 chat (a coach, about a family; or either player in a chat between two players). We save the report, and they are blocked.',
+    access: 'user',
     mutates: true,
     input: z.object({ threadId: z.string(), reason: z.string().trim().max(500).optional() }),
     run: async ({ actor, db }, { threadId, reason }) => {
