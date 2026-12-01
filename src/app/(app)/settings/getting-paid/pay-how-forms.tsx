@@ -3,8 +3,8 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { TextField } from '@/components/ui/field'
-import { useCommand } from '@/lib/client/api'
+import { CheckboxField, TextField } from '@/components/ui/field'
+import { call, useCommand } from '@/lib/client/api'
 import { PAY_HOW_COPY } from '@/lib/format'
 
 export function PayHowForm({ field, label, placeholder, value }: { field: 'venmoHandle' | 'zelleContact'; label: string; placeholder: string; value: string }) {
@@ -57,6 +57,32 @@ export function QrUpload({ kind, label, help, saved }: { kind: 'venmo' | 'zelle'
         }} />
         {saved && <Button type="button" variant="ghost" size="sm" disabled={remove.pending} onClick={async () => { if (await remove.run({ kind })) router.refresh() }}>{PAY_HOW_COPY.removeQr}</Button>}
       </div>
+    </div>
+  )
+}
+
+export function CashSwitch({ on, label }: { on: boolean; label: string }) {
+  const router = useRouter()
+  const [checked, setChecked] = useState(on)
+  const [error, setError] = useState<string | null>(null)
+  const [pending, setPending] = useState(false)
+  return (
+    <div className="space-y-1">
+      <CheckboxField label={label} checked={checked} disabled={pending} onChange={async (e) => {
+        const next = e.target.checked
+        setPending(true)
+        setError(null)
+        try {
+          await call('payHow.update', { takesCash: next })
+          setChecked(next)
+          router.refresh()
+        } catch (failure) {
+          setError(failure instanceof Error ? failure.message : 'Something went wrong.')
+        } finally {
+          setPending(false)
+        }
+      }} />
+      {error && <p className="text-sm text-red-700" role="alert">{error}</p>}
     </div>
   )
 }

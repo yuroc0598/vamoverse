@@ -1274,6 +1274,7 @@ export const MONEY_PAGE_COPY = {
   cardUnfinished: 'Setup not finished',
   cardOff: 'Not connected',
   cashTitle: 'Cash',
+  takesCash: 'I take cash',
 } as const
 
 export const ACCOUNT_COPY = {
