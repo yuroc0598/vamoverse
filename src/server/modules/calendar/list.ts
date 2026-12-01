@@ -1,0 +1,200 @@
+import { CALENDAR_LIST_COPY as C, CALENDAR_NOUNS, type CalendarKind } from '@/lib/calendar-format'
+import { addDays, formatTime, todayIn, zonedParts, zonedToUtc } from '@/lib/time'
+import { maybeOne, type Db } from '../../db'
+import { fail } from '../../errors'
+import type { Actor } from '../users/accounts'
+import { loadEntries, timeRangeText } from './coach'
+
+export type ItemKind = keyof typeof CALENDAR_NOUNS
+type Whose = { key: string; label: string; color: number }
+
+export interface ListItem {
+  id: string
+  kind: ItemKind
+  startsAt: Date
+  endsAt: Date
+  timezone: string
+  zoneNote: string | null
+  date: string
+  timeText: string
+  title: string
+  place: string | null
+  who: string | null
+  whose: Whose
+  pay: { key: 'paid' | 'not_paid' | 'pay_at_court'; label: string } | null
+  notPaid: string | null
+  status: { key: string; label: string } | null
+  alerts: string[]
+  clash: string | null
+  path: string
+  link: { sessionId: string | null; eventId: string | null; dayId: string | null; bookingId: string | null; registrationId: string | null }
+}
+
+const MAX_SPAN = 92
+const firstName = (name: string) => name.trim().split(/\s+/)[0] || name
+
+export function validTimeZone(tz: string | null | undefined): string | null {
+  if (!tz) return null
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz })
+    return tz
+  } catch {
+    return null
+  }
+}
+
+function zoneName(tz: string): string {
+  const part = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longGeneric' }).formatToParts(new Date()).find((p) => p.type === 'timeZoneName')
+  return part?.value ?? tz
+}
+
+const clock = (at: Date, tz: string) => formatTime(at, tz).replace(/ /g, ' ').replace(':00 ', ' ')
+
+const KIND_OF: Record<Exclude<CalendarKind, 'booking'>, ItemKind> = { lesson: 'lesson', group_lesson: 'group', hitting: 'hitting', camp: 'camp', tournament: 'tournament' }
+const offeringKind = (k: string): ItemKind => (k === 'group' ? 'group' : k === 'hitting' ? 'hitting' : 'lesson')
+
+async function whoseLookup(db: Db, actor: Actor): Promise<{ teach: Whose | null; me: Whose; kids: Map<string, Whose>; chips: (Whose | { key: 'all'; label: string; color: null })[] }> {
+  const kids = await db.query<{ id: string; name: string }>(`SELECT id, display_name AS name FROM players WHERE guardian_user_id = $1 ORDER BY created_at, id`, [actor.userId])
+  const plays = await maybeOne(db,
+    `SELECT 1 FROM bookings b LEFT JOIN players p ON p.id = b.player_id JOIN providers pr ON pr.id = b.provider_id
+     WHERE (p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1)) AND pr.user_id <> $1
+     UNION ALL SELECT 1 FROM event_registrations r JOIN players p ON p.id = r.player_id WHERE p.user_id = $1 LIMIT 1`, [actor.userId])
+  const teach = actor.providerId ? { key: 'teach', label: C.teach, color: 0 } : null
+  const me = { key: 'me', label: C.me, color: 1 }
+  const kidMap = new Map(kids.map((k, i) => [k.id, { key: k.id, label: firstName(k.name), color: 2 + i }]))
+  const kinds = [teach, plays ? { ...me, label: C.play } : null, ...kidMap.values()].filter((w): w is Whose => Boolean(w))
+  return { teach, me, kids: kidMap, chips: kinds.length > 1 ? [{ key: 'all' as const, label: C.all, color: null }, ...kinds] : [] }
+}
+
+function payTag(row: { price: number; paymentStatus: string; payMethod: string | null; cardTiming: string | null; status: string }): ListItem['pay'] {
+  if (row.price <= 0 || row.status === 'held' || row.status === 'waitlisted' || row.status === 'requested') return null
+  if (['paid', 'paid_external', 'credit', 'waived', 'refunded'].includes(row.paymentStatus)) return { key: 'paid', label: C.paid }
+  if (row.payMethod === 'cash') return { key: 'pay_at_court', label: C.payAtCourt }
+  if (row.payMethod === 'card' && row.cardTiming && row.cardTiming !== 'at_booking') return null
+  return { key: 'not_paid', label: C.notPaid }
+}
+
+function statusOf(status: string, coach: string, until: Date | null, tz: string): ListItem['status'] {
+  switch (status) {
+    case 'invited': return { key: status, label: C.invited }
+    case 'requested': return { key: status, label: C.requested.replace('{coach}', firstName(coach)) }
+    case 'waitlisted': return { key: status, label: C.waitlisted }
+    case 'offered': return { key: status, label: until ? C.offered.replace('{time}', clock(until, tz)) : C.waitlisted }
+    case 'held': return { key: status, label: until ? C.held.replace('{time}', clock(until, tz)) : C.held.replace(' until {time}', '') }
+    default: return null
+  }
+}
+
+export async function calendarList(db: Db, actor: Actor, input: { from: string; to: string; timezone?: string | null }) {
+  const saved = (await maybeOne<{ tz: string | null }>(db, `SELECT timezone AS tz FROM users WHERE id = $1`, [actor.userId]))?.tz ?? null
+  const viewTz = validTimeZone(input.timezone) ?? validTimeZone(saved)
+  const rangeTz = viewTz ?? 'UTC'
+  const today = todayIn(rangeTz)
+  const from = input.from < addDays(today, -366) ? addDays(today, -366) : input.from
+  const to = input.to > addDays(today, 366) ? addDays(today, 366) : input.to
+  const span = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1
+  if (span < 1 || span > MAX_SPAN) throw fail.badRequest(C.rangeTooBig, { reason: 'range_invalid' })
+  const start = zonedToUtc(from, '00:00', rangeTz)
+  const end = zonedToUtc(addDays(to, 1), '00:00', rangeTz)
+  const who = await whoseLookup(db, actor)
+  const items: ListItem[] = []
+  const place = (tz: string, at: Date, endsAt: Date) => {
+    const shown = viewTz ?? tz
+    return { timezone: tz, zoneNote: viewTz && viewTz !== tz ? zoneName(tz) : null, date: zonedParts(new Date(at), shown).date, timeText: timeRangeText(at, endsAt, shown) }
+  }
+
+  if (actor.providerId && who.teach) {
+    const tz = (await maybeOne<{ tz: string }>(db, `SELECT timezone AS tz FROM providers WHERE id = $1`, [actor.providerId]))!.tz
+    for (const e of await loadEntries(db, actor.providerId, actor.userId, from, to, rangeTz)) {
+      if (e.item.kind === 'booking') continue
+      const it = e.item
+      items.push({
+        id: it.id, kind: KIND_OF[it.kind as Exclude<CalendarKind, 'booking'>], startsAt: it.startsAt, endsAt: it.endsAt, ...place(tz, it.startsAt, it.endsAt),
+        title: it.dayText ? C.campDay.replace('{title}', it.title).replace('{n}', it.dayText.replace(/^Day (\d+) of \d+$/, '$1')) : it.title,
+        place: it.place, who: it.who, whose: who.teach, pay: null, notPaid: it.notPaid, status: it.cancelled ? { key: 'cancelled', label: C.cancelled } : null,
+        alerts: it.alerts, clash: null, path: it.link.sessionId ? `/sessions/${it.link.sessionId}` : `/events/${it.link.eventId}`, link: it.link,
+      })
+    }
+  }
+
+  const bookings = await db.query<{ id: string; status: string; paymentStatus: string; payMethod: string | null; cardTiming: string | null; price: number; playerId: string | null; playerName: string; self: boolean; holdUntil: Date | null; offerUntil: Date | null; kind: string; title: string; timezone: string; startsAt: Date; endsAt: Date; cancelled: boolean; place: string | null; coach: string; sessionId: string }>(
+    `SELECT b.id, b.status, b.payment_status AS "paymentStatus", b.pay_method AS "payMethod", b.card_timing AS "cardTiming", b.price_cents AS price, b.player_id AS "playerId", b.player_name AS "playerName",
+       (p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1)) AS self, b.hold_expires_at AS "holdUntil", b.offer_expires_at AS "offerUntil",
+       o.kind, o.title, o.timezone, s.starts_at AS "startsAt", s.ends_at AS "endsAt", s.status = 'cancelled' AS cancelled, COALESCE(c.name, o.location_name) AS place, u.display_name AS coach, s.id AS "sessionId"
+     FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id
+     LEFT JOIN players p ON p.id = b.player_id LEFT JOIN courts c ON c.id = o.court_id
+     WHERE (b.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND pr.user_id <> $1
+       AND b.status IN ('confirmed','attended','no_show','invited','requested','waitlisted','offered','held') AND s.starts_at >= $2 AND s.starts_at < $3
+     ORDER BY s.starts_at, b.created_at`, [actor.userId, start, end])
+  for (const b of bookings) {
+    const whose = b.self ? who.me : who.kids.get(b.playerId ?? '') ?? who.me
+    items.push({
+      id: `booking:${b.id}`, kind: offeringKind(b.kind), startsAt: b.startsAt, endsAt: b.endsAt, ...place(b.timezone, b.startsAt, b.endsAt), title: b.title, place: b.place,
+      who: whose.key === 'me' ? b.coach : C.kidWho.replace('{kid}', firstName(b.playerName)).replace('{coach}', b.coach), whose,
+      pay: payTag(b), notPaid: null, status: b.cancelled ? { key: 'cancelled', label: C.cancelled } : statusOf(b.status, b.coach, b.status === 'held' ? b.holdUntil : b.offerUntil, viewTz ?? b.timezone),
+      alerts: [], clash: null, path: `/b/${b.id}`, link: { sessionId: b.sessionId, eventId: null, dayId: null, bookingId: b.id, registrationId: null },
+    })
+  }
+
+  const signups = await db.query<{ id: string; dayId: string; eventId: string; kind: string; title: string; timezone: string; startsAt: Date; endsAt: Date; place: string | null; status: string; paymentStatus: string; payMethod: string | null; price: number; playerId: string | null; playerName: string; self: boolean; holdUntil: Date | null; offerUntil: Date | null; dayNumber: number; dayCount: number; coach: string | null }>(
+    `SELECT r.id, d.id AS "dayId", e.id AS "eventId", e.kind, e.title, e.timezone, d.starts_at AS "startsAt", d.ends_at AS "endsAt", COALESCE(c.name, e.location_name) AS place,
+       r.status, r.payment_status AS "paymentStatus", r.pay_method AS "payMethod", r.price_cents AS price, r.player_id AS "playerId", r.player_name AS "playerName",
+       (p.user_id = $1 OR (r.player_id IS NULL AND r.booked_by_user_id = $1)) AS self, r.hold_expires_at AS "holdUntil", r.offer_expires_at AS "offerUntil",
+       (SELECT count(*) FROM event_days d2 WHERE d2.event_id = e.id AND d2.status = 'scheduled' AND d2.starts_at <= d.starts_at)::int AS "dayNumber",
+       (SELECT count(*) FROM event_days d2 WHERE d2.event_id = e.id AND d2.status = 'scheduled')::int AS "dayCount",
+       (SELECT hu.display_name FROM event_hosts h JOIN users hu ON hu.id = h.user_id WHERE h.event_id = e.id AND h.role = 'creator' LIMIT 1) AS coach
+     FROM event_registrations r JOIN event_options o ON o.id = r.option_id JOIN event_days d ON d.id = ANY(o.day_ids) JOIN events e ON e.id = r.event_id
+     LEFT JOIN players p ON p.id = r.player_id LEFT JOIN courts c ON c.id = e.court_id
+     WHERE (r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND r.status IN ('held','confirmed','waitlisted','offered')
+       AND NOT EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = e.id AND h.user_id = $1 AND h.status = 'accepted')
+       AND d.status = 'scheduled' AND e.status IN ('published','completed') AND d.starts_at >= $2 AND d.starts_at < $3
+     ORDER BY d.starts_at, r.created_at`, [actor.userId, start, end])
+  for (const r of signups) {
+    const whose = r.self ? who.me : who.kids.get(r.playerId ?? '') ?? who.me
+    const coach = r.coach ?? ''
+    items.push({
+      id: `signup:${r.id}:${r.dayId}`, kind: r.kind === 'match' ? 'tournament' : 'camp', startsAt: r.startsAt, endsAt: r.endsAt, ...place(r.timezone, r.startsAt, r.endsAt),
+      title: r.dayCount > 1 ? C.campDay.replace('{title}', r.title).replace('{n}', String(r.dayNumber)) : r.title, place: r.place,
+      who: whose.key === 'me' ? coach : C.kidWho.replace('{kid}', firstName(r.playerName)).replace('{coach}', coach), whose,
+      pay: payTag({ ...r, cardTiming: 'at_booking' }), notPaid: null, status: statusOf(r.status, coach, r.status === 'held' ? r.holdUntil : r.offerUntil, viewTz ?? r.timezone),
+      alerts: [], clash: null, path: `/r/${r.id}`, link: { sessionId: null, eventId: r.eventId, dayId: r.dayId, bookingId: null, registrationId: r.id },
+    })
+  }
+
+  items.sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime() || a.id.localeCompare(b.id))
+  const live = items.filter((i) => i.status?.key !== 'cancelled')
+  for (const item of live) {
+    const other = live.find((o) => o !== item && new Date(o.startsAt) < new Date(item.endsAt) && new Date(item.startsAt) < new Date(o.endsAt))
+    if (!other) continue
+    const noun = CALENDAR_NOUNS[other.kind]
+    const what = other.whose.key === 'me' || other.whose.key === 'teach' ? C.yourThing.replace('{noun}', noun) : C.kidThing.replace('{kid}', other.whose.label).replace('{noun}', noun)
+    item.clash = C.clash.replace('{what}', what).replace('{time}', clock(other.startsAt, viewTz ?? other.timezone))
+  }
+
+  return { today, chips: who.chips, items, empty: items.length ? null : await emptyState(db, actor), nextDate: await nextDate(db, actor, end, rangeTz) }
+}
+
+async function emptyState(db: Db, actor: Actor) {
+  const any = await maybeOne(db,
+    `SELECT 1 FROM bookings b LEFT JOIN players p ON p.id = b.player_id WHERE b.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1
+     UNION ALL SELECT 1 FROM event_registrations r LEFT JOIN players p ON p.id = r.player_id WHERE r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1
+     UNION ALL SELECT 1 FROM offerings o WHERE o.provider_id = $2
+     UNION ALL SELECT 1 FROM event_hosts h WHERE h.user_id = $1 AND h.status = 'accepted' LIMIT 1`, [actor.userId, actor.providerId])
+  if (any) return null
+  return actor.providerId
+    ? { text: C.newCoach, action: { label: C.addFirst, path: '/offerings/new' } }
+    : { text: C.nothingYet, action: { label: C.findCoach, path: '/find' } }
+}
+
+async function nextDate(db: Db, actor: Actor, after: Date, tz: string): Promise<string | null> {
+  const row = await maybeOne<{ at: Date | null }>(db,
+    `SELECT min(at) AS at FROM (
+       SELECT min(s.starts_at) AS at FROM sessions s WHERE s.provider_id = $2 AND s.status = 'scheduled' AND s.starts_at >= $3
+       UNION ALL SELECT min(d.starts_at) FROM event_days d JOIN event_hosts h ON h.event_id = d.event_id AND h.user_id = $1 AND h.status = 'accepted' WHERE d.status = 'scheduled' AND d.starts_at >= $3
+       UNION ALL SELECT min(s.starts_at) FROM bookings b JOIN sessions s ON s.id = b.session_id LEFT JOIN players p ON p.id = b.player_id
+         WHERE (b.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND b.status IN ('confirmed','invited','requested','waitlisted','offered','held') AND s.starts_at >= $3
+       UNION ALL SELECT min(d.starts_at) FROM event_registrations r JOIN event_options o ON o.id = r.option_id JOIN event_days d ON d.id = ANY(o.day_ids) LEFT JOIN players p ON p.id = r.player_id
+         WHERE (r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND r.status IN ('held','confirmed','waitlisted','offered') AND d.status = 'scheduled' AND d.starts_at >= $3
+     ) x`, [actor.userId, actor.providerId, after])
+  return row?.at ? zonedParts(new Date(row.at), tz).date : null
+}

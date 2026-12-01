@@ -2,11 +2,11 @@
   "data": {
     "targets": [
       {
-        "optionId": "eop_00174b6a644d4b189722899a731732d5",
+        "optionId": "eop_15765b6ebc9e4b74ba6dde7f1c5d2195",
         "label": "Both days",
         "dayIds": [
-          "evd_9b38bdd59a6443029dd7db3acc92214d",
-          "evd_5fd68eee538941a9b932ff66102ab67c"
+          "evd_abbc49f1540d475c81245904f7e0f266",
+          "evd_4c3f86cc8dcc4aa1812d494020d0273b"
         ],
         "priceCents": 10000,
         "seatsLeft": 7,
@@ -24,10 +24,10 @@
         "full": false
       },
       {
-        "optionId": "eop_a1eb093d0f124f66b9ccb21707cd5fe1",
+        "optionId": "eop_b24cea16ab0442adad367a114565b2fc",
         "label": "Day one",
         "dayIds": [
-          "evd_9b38bdd59a6443029dd7db3acc92214d"
+          "evd_abbc49f1540d475c81245904f7e0f266"
         ],
         "priceCents": 6000,
         "seatsLeft": 7,

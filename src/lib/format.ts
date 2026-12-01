@@ -239,6 +239,82 @@ export const TODO_COPY = {
   sendBack: 'Send {name} {amount} back {method}',
 } as const
 
+export const ME_COPY = {
+  you: 'You',
+  family: 'Family',
+  moneyGroup: 'Money',
+  coaching: 'Coaching',
+  settings: 'Settings',
+  addRating: 'Add your rating',
+  publicPage: 'Public page',
+  share: 'Share',
+  shareText: 'Book a lesson with me on Vamoverse: {url}',
+  addChild: 'Add a child',
+  money: 'Money',
+  toPay: '{amount} to pay',
+  earned: '{amount} in the last 30 days',
+  nothingToPay: 'Nothing to pay',
+  offer: 'What you offer',
+  offerCount: '{n} {things}',
+  offerNone: 'Nothing yet',
+  rules: 'Prices and cancel rules',
+  bio: 'Bio',
+  places: 'Where you teach',
+  certifications: 'Certifications',
+  startCoaching: 'Start coaching or hitting',
+  notifications: 'Notifications',
+  calendarSync: 'Calendar sync',
+  account: 'Account',
+  signOut: 'Sign out',
+  deleteAccount: 'Delete account',
+} as const
+
+export const ME_TABS_COPY = {
+  calendar: 'Calendar',
+  students: 'Students',
+  chat: 'Chat',
+  find: 'Find',
+  me: 'Me',
+  lesson: 'Lesson',
+  camp: 'Camp',
+  emailHint: 'Add an email to get emails.',
+  emailRequired: 'Add an email first.',
+  badTimeZone: 'That time zone isn’t one we know.',
+} as const
+
+export const ATTENDANCE_COPY = {
+  notStarted: 'It hasn’t started yet.',
+  done: 'Marked {n} as there.',
+  nobody: 'No one was booked.',
+} as const
+
+export const TODO_LIST_COPY = {
+  moved: '{coach} moved {whose} {title} to {when}. OK?',
+  invited: '{coach} invited {who} to {title} on {when}.',
+  offered: 'A spot opened in {title} on {when}. Confirm by {time}.',
+  pay: 'Pay {amount} for {title} ({name})',
+  request: '{name} asked to join {title} on {when}.',
+  attendance: 'Who came to {title}, {when}?',
+  your: 'your',
+  kids: '{kid}’s',
+  you: 'you',
+  ok: 'OK',
+  cantGo: 'Can’t go',
+  accept: 'Accept',
+  decline: 'Decline',
+  confirm: 'Confirm',
+  pay_: 'Pay',
+  gotIt: 'Got it',
+  notYet: 'Not yet',
+  letIn: 'Let in',
+  allCame: 'All came',
+  attendanceButton: 'Attendance',
+  open: 'Open',
+  declineInvite: 'Decline this invite?',
+  declineRequest: 'Turn down {name}?',
+  notYetConfirm: 'Tell {name} the money hasn’t arrived?',
+} as const
+
 export const SERIES_MOVE_COPY = {
   weeklyTitle: 'are now on {days} at {time}.',
   onceTitle: 'moved to {when}.',
@@ -256,10 +332,10 @@ export const SERIES_MOVE_COPY = {
 } as const
 
 export const PICK_TIME_COPY = {
-  askCoach: 'Ask {coach} for a time',
+  askCoach: 'Message {coach}',
   draft: 'Hi {coach}, I can’t make {when}. Could we find another time?',
   until: 'You can switch until {when}.',
-  tooLate: 'It’s too close to the lesson to switch now. Ask {coach} for a time instead.',
+  tooLate: 'It’s too close to the lesson to switch now. Message {coach} to find another time.',
   notBooked: 'Only a booked lesson can move to another time.',
   gone: 'That time isn’t open any more. Pick another one.',
   spots: '{n} {spots} left',
@@ -273,6 +349,9 @@ export const MOVE_COPY = {
   reminderTitle: 'Reminder: {title} is now {when}',
   reminderBody: 'Can you make it? Tap OK, or cancel free any time before it starts.',
   okDone: 'Thanks. See you then.',
+  ask: '{coach} moved this to {when}. Can you make it?',
+  okLabel: 'OK',
+  cantLabel: 'Can’t go',
   nothingToAnswer: 'There’s no change to answer here.',
   needPreview: 'People are booked, so check who will be told first.',
   willBeTold: '{names} will be told. They can cancel free until it starts.',
@@ -639,8 +718,8 @@ export const REFUND_REASON_COPY = {
 
 export const HOLD_COPY = {
   held: 'You didn’t finish paying. Your spot is held until {time}.',
-  payNow: 'Pay now',
-  letGo: 'Let it go',
+  payNow: 'Pay',
+  letGo: 'Let go',
   letGoDone: 'Done. The spot is free for someone else.',
   notHeld: 'This spot isn’t held any more.',
 } as const
