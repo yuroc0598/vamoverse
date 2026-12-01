@@ -1,7 +1,8 @@
 "use client"
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Button } from '@/components/ui/button'
+import Link from 'next/link'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { CheckboxField, MoneyField, SelectField, TextAreaField, TextField } from '@/components/ui/field'
 import { useCommand } from '@/lib/client/api'
 import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS } from '@/lib/events-format'
@@ -226,7 +227,12 @@ export function EventForm({ defaults, initial, today, kind: newKind = 'camp', st
           <TextAreaField label="Waiver (each parent or adult agrees when signing up)" rows={6} value={f.waiverBody} onChange={(e) => set('waiverBody', e.target.value)} />
         </section>
       )}
-      <StickyActions><Button className="w-full" disabled={pending}>{pending ? 'Saving…' : initial ? 'Save changes' : 'Save draft'}</Button></StickyActions>
+      <StickyActions>
+        <div className="grid grid-cols-2 gap-2">
+          <Link href={initial ? `/events/${initial.eventId}` : '/events'} className={buttonVariants({ variant: 'outline', className: 'w-full' })}>Cancel</Link>
+          <Button className="w-full" disabled={pending}>{pending ? 'Saving…' : initial ? 'Save changes' : 'Save draft'}</Button>
+        </div>
+      </StickyActions>
     </form>
   )
 }

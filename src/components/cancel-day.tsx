@@ -16,7 +16,7 @@ export function CancelDay({ date, size = 'default', reason: sharedReason }: { da
   const cancel = useCommand('day.cancel')
   const [shown, setShown] = useState<CommandOutput<'day.cancelPreview'> | null>(null)
   const [reason, setReason] = useState('')
-  const panel = useKeepInView<HTMLDivElement>(Boolean(shown))
+  const panel = useKeepInView<HTMLDivElement>(Boolean(shown), 'end')
   if (!shown) {
     return <Button variant="outline" size={size} disabled={preview.pending} onClick={async () => { const p = await preview.run({ date }); if (p) setShown(p) }}>{COACH_LESSON_COPY.cancelDay}</Button>
   }
