@@ -145,7 +145,7 @@ struct PlayerProfileForm: View {
                 .accessibilityIdentifier("profile.tier")
             }
             Text("Ratings are self-reported. Players need a rating, or a level if they have none. Coaches can always approve players outside a lesson’s level range.").font(.caption).foregroundStyle(.secondary)
-            Button(saving ? "Saving…" : "Save", action: save).disabled(saving)
+            Button(saving ? "Saving…" : "Save", action: save).disabled(saving).transaction { $0.animation = nil }
         }
         .onAppear(perform: fill)
         .task { tiers = (try? await session.api.run(.profileTierOptions, TierOptionsInput(playerId: player.id)).tiers) ?? [] }

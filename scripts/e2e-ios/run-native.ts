@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, renameSync, mkdirSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { checkNativeInputs } from '../check-native-inputs'
@@ -73,6 +73,7 @@ async function main(): Promise<number> {
         await runUITest(sim.udid, DERIVED, step.test, env, join(OUT, `native-${n}.xcresult`))
       } catch (first) {
         await sim.screenshot(join(OUT, `native-${n}-first-try.png`))
+        if (existsSync(tree)) renameSync(tree, join(OUT, `native-${n}-first-try-ui-tree.txt`))
         await sim.terminate('com.vamoverse.app.uitests.xctrunner')
         await sim.terminate(NATIVE_APP_ID)
         const reason = (String(first instanceof Error ? first.message : first).split('\n').find((l) => /error: -\[|Timed out/.test(l)) ?? 'failed').trim()

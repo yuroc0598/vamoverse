@@ -310,7 +310,7 @@ private struct EditSessionSection: View {
                 Link(destination: url) { Label("Book the court", systemImage: "arrow.up.right.square") }
             }
             FormField("Note for players", text: $note, prompt: "Bring water; we’re on court 4 today")
-            Button(saving ? "Saving…" : "Save", action: save).disabled(saving).accessibilityIdentifier("manage.save")
+            Button(saving ? "Saving…" : "Save", action: save).disabled(saving).transaction { $0.animation = nil }.accessibilityIdentifier("manage.save")
         } header: {
             Text("Change this \(Labels.shared.offeringNoun(session.kind))")
         } footer: {
