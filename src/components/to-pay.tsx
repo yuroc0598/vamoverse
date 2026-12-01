@@ -10,7 +10,7 @@ const key = (i: Item) => i.orderId ?? i.bookingId ?? i.registrationId ?? i.link
 
 function billLine(i: Item): string {
   const fee = i.feeKind === 'no_show' ? capital(TODO_LIST_COPY.noShowFee) : i.feeKind === 'late_cancel' ? capital(TODO_LIST_COPY.lateFee) : null
-  return [fee, i.cardFailed ? TODO_LIST_COPY.cardFailed : null, i.dueText ?? i.whenText, i.howText].filter(Boolean).join(' · ')
+  return [fee, i.cardFailed ? TODO_LIST_COPY.cardFailed : null, i.note, i.dueText ?? i.whenText, i.howText].filter(Boolean).join(' · ')
 }
 
 export function ToPayList({ toPay }: { toPay: ToPay }) {

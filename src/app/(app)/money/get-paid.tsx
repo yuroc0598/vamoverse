@@ -133,8 +133,8 @@ export async function YouGetPaid({ actor, month, title }: { actor: ProviderActor
                 </span>
                 <span className="flex flex-wrap items-center gap-2 sm:shrink-0">
                   {(o.amountCents > 0 || !o.sentClaim) && <span className="font-medium">{formatMoney(o.amountCents)}</span>}
-                  {o.actions.markPaid && <MarkPaidButton target={{ bookingId: o.bookingId }} confirm={o.markPaidConfirm} methods={o.markPaidMethods} preferred={o.markPaidMethod} />}
-                  {o.actions.notReceived && <NotReceivedButton target={{ bookingId: o.bookingId }} playerName={o.playerName} />}
+                  {o.actions.markPaid && <MarkPaidButton target={{ bookingId: o.bookingId }} confirm={o.markPaidConfirm} methods={o.markPaidMethods} preferred={o.markPaidMethod} label={o.markPaidLabel} />}
+                  {o.actions.notReceived && <NotReceivedButton target={{ bookingId: o.bookingId }} playerName={o.playerName} label={o.notReceivedLabel} />}
                   {!o.sentClaim && <RemindButton target={{ bookingId: o.bookingId }} canRemind={o.canRemind} remindedText={o.remindedText} />}
                 </span>
               </li>
@@ -148,8 +148,8 @@ export async function YouGetPaid({ actor, month, title }: { actor: ProviderActor
                 </span>
                 <span className="flex flex-wrap items-center gap-2 sm:shrink-0">
                   {(o.amountCents > 0 || !o.sentClaim) && <span className="font-medium">{formatMoney(o.amountCents)}</span>}
-                  {o.actions.markPaid && <MarkPaidButton target={{ registrationId: o.registrationId }} confirm={o.markPaidConfirm} methods={o.markPaidMethods} preferred={o.markPaidMethod} />}
-                  {o.actions.notReceived && <NotReceivedButton target={{ registrationId: o.registrationId }} playerName={o.playerName} />}
+                  {o.actions.markPaid && <MarkPaidButton target={{ registrationId: o.registrationId }} confirm={o.markPaidConfirm} methods={o.markPaidMethods} preferred={o.markPaidMethod} label={o.markPaidLabel} />}
+                  {o.actions.notReceived && <NotReceivedButton target={{ registrationId: o.registrationId }} playerName={o.playerName} label={o.notReceivedLabel} />}
                   {!o.sentClaim && <RemindButton target={{ registrationId: o.registrationId }} canRemind={o.canRemind} remindedText={o.remindedText} />}
                 </span>
               </li>
@@ -165,7 +165,7 @@ export async function YouGetPaid({ actor, month, title }: { actor: ProviderActor
                 <span><Who text={o.whoText} row={o} /> · <Link href={`/sessions/${o.sessionId}`} className="hover:underline">{o.sessionTitle}</Link> · {formatDateTime(o.startsAt, tz)}{o.methodText ? ` · ${o.methodText}` : ''}</span>
                 <span className="flex flex-wrap items-center gap-2 sm:shrink-0">
                   <span className="font-medium">{formatMoney(o.amountCents)}</span>
-                  {o.actions.markPaid && <MarkPaidButton target={{ bookingId: o.bookingId }} confirm={o.markPaidConfirm} methods={o.markPaidMethods} preferred={o.markPaidMethod} />}
+                  {o.actions.markPaid && <MarkPaidButton target={{ bookingId: o.bookingId }} confirm={o.markPaidConfirm} methods={o.markPaidMethods} preferred={o.markPaidMethod} label={o.markPaidLabel} />}
                 </span>
               </li>
             ))}

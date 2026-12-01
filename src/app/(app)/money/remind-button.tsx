@@ -24,7 +24,7 @@ export function RemindButton({ target, canRemind, remindedText }: { target: Targ
   )
 }
 
-export function NotReceivedButton({ target, playerName }: { target: PaidTarget; playerName: string }) {
+export function NotReceivedButton({ target, playerName, label = PAY_COPY.notReceivedButton }: { target: PaidTarget; playerName: string; label?: string }) {
   const router = useRouter()
   const booking = useCommand('bookings.notReceived')
   const event = useCommand('events.notReceived')
@@ -32,13 +32,13 @@ export function NotReceivedButton({ target, playerName }: { target: PaidTarget; 
   const pending = booking.pending || event.pending || order.pending
   return (
     <Button size="sm" variant="outline" disabled={pending} onClick={async () => {
-      if (!await ask(PAY_COPY.notReceivedConfirm.replace('{player}', playerName), PAY_COPY.notReceivedButton)) return
+      if (!await ask(PAY_COPY.notReceivedConfirm.replace('{player}', playerName), label)) return
       const done: unknown = 'orderId' in target ? await order.run(target) : 'bookingId' in target ? await booking.run(target) : await event.run(target)
       if (!done) return
       const message = typeof done === 'object' && done && 'message' in done && typeof done.message === 'string' ? done.message : null
       if (message) toast.success(message)
       router.refresh()
-    }}>{PAY_COPY.notReceivedButton}</Button>
+    }}>{label}</Button>
   )
 }
 
@@ -57,7 +57,7 @@ export function RefundSentButton({ target, confirm }: { target: Target; confirm:
 
 type Way = 'cash' | 'venmo' | 'zelle'
 
-export function MarkPaidButton({ target, confirm, onDone, methods, preferred = null }: { target: PaidTarget; confirm: string; onDone?: () => void; methods: Way[]; preferred?: Way | null }) {
+export function MarkPaidButton({ target, confirm, onDone, methods, preferred = null, label = PAY_COPY.markPaidButton }: { target: PaidTarget; confirm: string; onDone?: () => void; methods: Way[]; preferred?: Way | null; label?: string }) {
   const router = useRouter()
   const order = useCommand('orders.markPaid')
   const booking = useCommand('bookings.markPaid')
@@ -67,7 +67,7 @@ export function MarkPaidButton({ target, confirm, onDone, methods, preferred = n
   const [asking, setAsking] = useState(false)
   const panel = useKeepInView<HTMLSpanElement>(asking)
   const pending = booking.pending || event.pending || order.pending
-  if (!asking) return <Button size="sm" variant="outline" onClick={() => setAsking(true)}>{PAY_COPY.markPaidButton}</Button>
+  if (!asking) return <Button size="sm" variant="outline" onClick={() => setAsking(true)}>{label}</Button>
   return (
     <span ref={panel} className="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 p-2 text-sm">
       <span className="w-full">{confirm}</span>

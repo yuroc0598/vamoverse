@@ -58,13 +58,13 @@ export function Signups({ eventId, rows, canExport, canMessage, timeZone, option
               <div className="flex flex-wrap gap-2">
                 {r.actions.message && <StartThreadButton target={{ registrationId: r.registrationId }} label="Message family" variant="ghost" />}
                 {r.actions.admit && r.admitLabel && <Button size="sm" variant="outline" disabled={admit.pending} onClick={async () => { if (await ask(r.admitConfirm ?? r.admitLabel!)) void act(admit.run({ registrationId: r.registrationId }).then((x) => { if (x) toast.success(x.message); return x })) }}>{r.admitLabel}</Button>}
-                {r.actions.markPaid && r.markPaidConfirm && <MarkPaidButton target={{ registrationId: r.registrationId }} confirm={r.markPaidConfirm} methods={r.markPaidMethods} preferred={r.markPaidMethod} />}
+                {r.actions.markPaid && r.markPaidConfirm && <MarkPaidButton target={{ registrationId: r.registrationId }} confirm={r.markPaidConfirm} methods={r.markPaidMethods} preferred={r.markPaidMethod} label={r.markPaidLabel} />}
                 {r.paidFix && <FixPaidButton fix={r.paidFix} />}
                 {r.actions.notReceived && (
                   <Button size="sm" variant="outline" disabled={notReceived.pending} onClick={async () => {
-                    if (!await ask(PAY_COPY.notReceivedConfirm.replace('{player}', r.playerName), PAY_COPY.notReceivedButton)) return
+                    if (!await ask(PAY_COPY.notReceivedConfirm.replace('{player}', r.playerName), r.notReceivedLabel)) return
                     void act(notReceived.run({ registrationId: r.registrationId }).then((x: unknown) => { if (x && typeof x === 'object' && 'message' in x && typeof x.message === 'string') toast.success(x.message); return x }))
-                  }}>{PAY_COPY.notReceivedButton}</Button>
+                  }}>{r.notReceivedLabel}</Button>
                 )}
                 {r.owedCents > 0 && r.actions.markPaid && !r.sentClaim && (
                   <Button size="sm" variant="outline" disabled={!r.actions.remind} onClick={() => act(remind.run({ registrationId: r.registrationId }))}>{r.actions.remind ? PAYMENT_REMINDER_COPY.sendReminder : r.remindedText ?? PAYMENT_REMINDER_COPY.remindedToday}</Button>
