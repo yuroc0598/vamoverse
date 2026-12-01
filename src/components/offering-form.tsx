@@ -3,10 +3,10 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, ChoiceGroup, MoneyField, SelectField, TextAreaField, TextField } from '@/components/ui/field'
-import { callConfirmingOverlap } from '@/lib/client/api'
+import { CommandError, call, callConfirmingOverlap } from '@/lib/client/api'
 import type { CommandInput } from '@/server/commands/registry'
 import { toast } from 'sonner'
-import { JUNIOR_TIERS, KIND_LABELS, OFFERING_COPY, OFFERING_REPEAT_LABELS, OFFERING_SLOTS_LABEL, TIERS, TIER_LABELS, WEEKDAY_LABELS, type OfferingKind, type Tier } from '@/lib/format'
+import { JUNIOR_TIERS, KIND_LABELS, OFFERING_COPY, OFFERING_REPEAT_LABELS, OFFERING_SLOTS_LABEL, TIERS, TIER_LABELS, WEEKDAY_LABELS, type OfferingKind, type Tier, LESSON_FOR_COPY, COACH_LESSON_COPY } from '@/lib/format'
 import type { OfferingCardTiming as CardTiming, PayMethod } from '@/lib/pay-methods'
 import type { PayHow } from '@/server/modules/payments/payhow'
 import { PayMethodsField } from '@/components/pay-methods-field'
@@ -62,8 +62,10 @@ export function OfferingForm({ settings, courts, offering, today, start, fromDay
   })
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }))
   const oneOnOne = form.kind === 'private' || form.kind === 'hitting'
-  const studentName = !offering && form.repeat !== 'slots' && (form.kind === 'private' || form.kind === 'semi_private') && form.playerId ? students.find((x) => x.id === form.playerId)?.name ?? null : null
+  const canPickFor = !offering && form.repeat !== 'slots' && form.kind !== 'group'
+  const studentName = canPickFor && form.playerId ? students.find((x) => x.id === form.playerId)?.name ?? null : null
   const [publishing, setPublishing] = useState(false)
+  const [moving, setMoving] = useState<{ text: string; input: CommandInput<'offerings.move'> } | null>(null)
   const createConfirmingOverlap = async (input: CommandInput<'offerings.create'>) => {
     setPublishing(true)
     try {
@@ -104,16 +106,29 @@ export function OfferingForm({ settings, courts, offering, today, start, fromDay
       repeatEveryWeeks: form.repeatEveryWeeks, endDate: form.endDate || null,
     }
     if (offering) {
+      const input = { offeringId: offering.id, ...payload }
       setPublishing(true)
-      const result = await callConfirmingOverlap('offerings.update', { offeringId: offering.id, ...payload }).finally(() => setPublishing(false))
+      setMoving(null)
+      let result: Awaited<ReturnType<typeof call<'offerings.update'>>> | undefined
+      try {
+        result = await call('offerings.update', input)
+      } catch (error) {
+        if (error instanceof CommandError && error.reason === 'move_needed') {
+          const preview = await callConfirmingOverlap('offerings.movePreview', input).finally(() => setPublishing(false))
+          if (preview) setMoving({ text: preview.text, input })
+          return
+        }
+        result = await callConfirmingOverlap('offerings.update', input)
+      } finally {
+        setPublishing(false)
+      }
       if (result) toast.success(result.message)
       if (!result) return
       if (result.keptWithBookings) window.alert(`${result.keptWithBookings} booked one(s) kept their original time. Move them one by one if needed.`)
       if (result.notice) window.alert(result.notice)
       router.refresh()
     } else {
-      const pickStudent = !offering && form.repeat !== 'slots' && (form.kind === 'private' || form.kind === 'semi_private') && form.playerId
-      const result = await createConfirmingOverlap({ kind: form.kind, ...payload, playerId: pickStudent ? form.playerId : null })
+      const result = await createConfirmingOverlap({ kind: form.kind, ...payload, forPlayerId: canPickFor && form.playerId ? form.playerId : null })
       if (result) router.push(result.sessionId ? `/sessions/${result.sessionId}` : `/offerings/${result.offering.id}`)
     }
   }
@@ -147,9 +162,9 @@ export function OfferingForm({ settings, courts, offering, today, start, fromDay
           <SelectField label="Slots per day" value={String(form.slotsPerDay)} onChange={(e) => set('slotsPerDay', Number(e.target.value))}
             options={Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: `${i + 1}` }))} />
         )}
-        {!offering && form.repeat !== 'slots' && (form.kind === 'private' || form.kind === 'semi_private') && students.length > 0 && (
-          <SelectField label="Student (optional)" value={form.playerId} onChange={(e) => set('playerId', e.target.value)}
-            options={[{ value: '', label: 'Anyone can book' }, ...students.map((s) => ({ value: s.id, label: s.name }))]} />
+        {canPickFor && students.length > 0 && (
+          <SelectField label={LESSON_FOR_COPY.label} hint={LESSON_FOR_COPY.hint} value={form.playerId} onChange={(e) => set('playerId', e.target.value)}
+            options={[{ value: '', label: LESSON_FOR_COPY.open }, ...students.map((s) => ({ value: s.id, label: s.name }))]} />
         )}
         {form.repeat !== 'once' && (
           <div className="space-y-3">
@@ -238,6 +253,22 @@ export function OfferingForm({ settings, courts, offering, today, start, fromDay
       </fieldset>
 
       <TextAreaField label="Description (optional)" value={form.description} onChange={(e) => set('description', e.target.value)} />
+      {moving && (
+        <div className="space-y-3 rounded-xl bg-gray-50 p-4">
+          <p className="text-sm">{moving.text}</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button type="button" disabled={publishing} onClick={async () => {
+              setPublishing(true)
+              const done = await callConfirmingOverlap('offerings.move', moving.input).finally(() => setPublishing(false))
+              if (!done) return
+              toast.success(done.message)
+              setMoving(null)
+              router.refresh()
+            }}>{COACH_LESSON_COPY.save}</Button>
+            <Button type="button" variant="outline" onClick={() => setMoving(null)}>{COACH_LESSON_COPY.back}</Button>
+          </div>
+        </div>
+      )}
       <Button className="w-full sm:w-auto" disabled={publishing}>
         {offering ? (publishing ? 'Saving…' : 'Save changes') : publishing ? 'Publishing…' : 'Publish'}
       </Button>

@@ -1235,42 +1235,6 @@ export function windowText(hours: number): string {
 
 export const cardWithFee = (cents: number, fee: number) => (fee ? `${formatMoney(cents + fee)} (${formatMoney(cents)} + ${formatMoney(fee)} card fee)` : formatMoney(cents))
 
-export const ME_COPY = {
-  title: 'Me',
-  you: 'You',
-  publicPage: 'Public page',
-  share: 'Share',
-  family: 'Family',
-  addChild: 'Add child',
-  money: 'Money',
-  moneyHint: 'What you pay and get paid',
-  coaching: 'Coaching',
-  lessons: 'Lessons',
-  hitting: 'Hitting',
-  camps: 'Camps',
-  packages: 'Packages',
-  prices: 'Prices',
-  pricesHint: 'Rates and cancel rules',
-  bio: 'Bio',
-  bioHint: 'Headline, area, about you',
-  courts: 'Courts',
-  courtsHint: 'Where you teach',
-  certifications: 'Certifications',
-  safety: 'Safety check',
-  bookedYou: 'Your players',
-  startCoaching: 'Start coaching',
-  startCoachingHint: 'Or offer paid hitting',
-  settings: 'Settings',
-  notifications: 'Notifications',
-  calendarSync: 'Calendar sync',
-  account: 'Account',
-  password: 'Password',
-  noEmail: 'No email',
-  admin: 'Safety reviews',
-  signOut: 'Sign out',
-  deleteAccount: 'Delete account',
-} as const
-
 export const MONEY_PAGE_COPY = {
   title: 'Money',
   youPay: 'You pay',
@@ -1330,4 +1294,10 @@ export const COACH_LESSON_COPY = {
 export const FAMILY_LINK_COPY = {
   addingChild: 'Adding a child?',
   addInFamily: 'Add them in Family',
+} as const
+
+export const LESSON_FOR_COPY = {
+  label: 'For (optional)',
+  hint: 'Pick a student to send them an invite. Leave it empty for an open time anyone can book.',
+  open: 'Open time',
 } as const

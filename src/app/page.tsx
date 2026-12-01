@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { CalendarCheck, CloudRain, CreditCard, MessageCircle, Sparkles, Users } from 'lucide-react'
+import { CalendarCheck, CloudRain, CreditCard, MessageCircle, Users } from 'lucide-react'
 import { Logo } from '@/components/brand'
 import { buttonVariants } from '@/components/ui/button'
 
@@ -9,7 +9,6 @@ const FEATURES = [
   { icon: CloudRain, title: 'Rain-out in one tap', body: 'Cancel a lesson and everyone is told and gets their money back — no group text.' },
   { icon: Users, title: 'Your students in one place', body: 'Roster, attendance, who has paid, and juniors managed by their parents.' },
   { icon: MessageCircle, title: 'Messages that reach people', body: 'Reminders and updates by text and email. Parents are copied on everything for juniors.' },
-  { icon: Sparkles, title: 'Just ask', body: '“Book Maya Thursdays at 3” or “who hasn’t paid?” — the assistant does it after you confirm.' },
 ]
 
 export default function LandingPage() {

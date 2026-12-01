@@ -83,7 +83,7 @@ export function BookingActions({ bookingId, token, status, card, cancelSummary, 
       {canCancel && status !== 'invited' && status !== 'confirmed' && (
         <div className="space-y-2 rounded-xl border bg-white p-4">
           <ConfirmCancel label={status === 'waitlisted' ? CANT_MAKE_IT_COPY.leaveWaitlist : status === 'requested' ? CANT_MAKE_IT_COPY.withdraw : CANT_MAKE_IT_COPY.cancel}
-            sentence={status === 'waitlisted' || status === 'requested' ? CANT_MAKE_IT_COPY.leaveFree : cancelSummary} pending={cancel.pending}
+            sentence={status === 'waitlisted' || status === 'requested' ? CANT_MAKE_IT_COPY.leaveFree : cancelConfirm ?? cancelSummary} pending={cancel.pending}
             onConfirm={async () => { if (await cancel.run({ bookingId, token })) router.refresh() }} />
           {cancelAll && <ConfirmCancel variant="ghost" label={cancelAll.label} sentence={cancelAll.confirm} pending={cancel.pending}
             onConfirm={async () => { if (await cancel.run({ bookingId, token, allInSeries: true })) router.refresh() }} />}

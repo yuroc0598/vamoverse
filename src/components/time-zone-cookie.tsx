@@ -1,17 +1,28 @@
 "use client"
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { TIME_ZONE_COOKIE } from '@/lib/time-zone-cookie'
+import { call } from '@/lib/client/api'
+import { SAVED_TIME_ZONE_COOKIE, TIME_ZONE_COOKIE, readCookie, writeCookie } from '@/lib/time-zone-cookie'
+
+const browserZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || null
 
 export function TimeZoneCookie() {
   const router = useRouter()
   useEffect(() => {
-    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    if (!zone) return
-    const saved = document.cookie.split('; ').find((c) => c.startsWith(`${TIME_ZONE_COOKIE}=`))?.slice(TIME_ZONE_COOKIE.length + 1)
-    if (saved && decodeURIComponent(saved) === zone) return
-    document.cookie = `${TIME_ZONE_COOKIE}=${encodeURIComponent(zone)}; path=/; max-age=31536000; samesite=lax`
+    const zone = browserZone()
+    if (!zone || readCookie(TIME_ZONE_COOKIE) === zone) return
+    writeCookie(TIME_ZONE_COOKIE, zone)
     router.refresh()
   }, [router])
+  return null
+}
+
+export function SaveTimeZone({ userId }: { userId: string }) {
+  useEffect(() => {
+    const zone = browserZone()
+    const saved = `${userId}:${zone}`
+    if (!zone || readCookie(SAVED_TIME_ZONE_COOKIE) === saved) return
+    call('account.update', { timezone: zone }).then(() => writeCookie(SAVED_TIME_ZONE_COOKIE, saved), () => undefined)
+  }, [userId])
   return null
 }

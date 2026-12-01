@@ -89,7 +89,7 @@ export function CantMakeIt({ bookingId, token, cancel: terms }: { bookingId: str
       {targets.allowed ? <Button className="w-full" onClick={() => setStep('pick')}>{CANT_MAKE_IT_COPY.reschedule}</Button> : targets.reason && <p className="text-sm">{targets.reason}</p>}
       {ask}
       <div className="space-y-2 border-t pt-3">
-        <ConfirmCancel sentence={terms.cancelSummary} pending={cancel.pending} onConfirm={async () => { if (await cancel.run({ bookingId, token })) router.refresh() }} />
+        <ConfirmCancel sentence={terms.cancelConfirm ?? terms.cancelSummary} pending={cancel.pending} onConfirm={async () => { if (await cancel.run({ bookingId, token })) router.refresh() }} />
         {terms.cancelAll && <ConfirmCancel variant="ghost" label={terms.cancelAll.label} sentence={terms.cancelAll.confirm} pending={cancel.pending}
           onConfirm={async () => { if (await cancel.run({ bookingId, token, allInSeries: true })) router.refresh() }} />}
       </div>

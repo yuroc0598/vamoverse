@@ -3,6 +3,7 @@ import { cookies, headers } from 'next/headers'
 import { userAgent } from 'next/server'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { CoachSetupCard } from '@/components/coach-setup-card'
+import { CancelDay } from '@/components/cancel-day'
 import { AddMenu, CalendarCard, Segments } from '@/components/calendar-card'
 import { PageHeader } from '@/components/page'
 import { PlayerBookings } from '@/components/player-bookings'
@@ -70,6 +71,7 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
         </section>
       )}
       <DateNav state={state} today={nav.today} step={step} title={week ? title : days[0]?.title ?? title} />
+      {!week && state.date >= nav.today && days[0]?.items.some((i) => !i.cancelled && !i.open) && <div className="flex justify-end"><CancelDay date={state.date} size="sm" /></div>}
       {days.map((d) => (
         <section key={d.date} className={cn(week && d.isToday && 'rounded-2xl bg-clay-50 p-3')}>
           {week && (

@@ -10,6 +10,7 @@ import { runAs } from '@/server/commands/run'
 import { appUrl } from '@/server/config'
 import { AddStudent, CancelSession, EditSession, MoveSession, Roster } from './session-manage'
 import { COACH_LESSON_COPY } from '@/lib/format'
+import { AllCameButton } from '@/components/all-came-button'
 
 export default async function ManageSessionPage({ params }: { params: Promise<{ id: string }> }) {
   const actor = await requireProviderPage()
@@ -30,7 +31,8 @@ export default async function ManageSessionPage({ params }: { params: Promise<{ 
         </>} />
       <Section title="Details"><SessionDetails session={session} coach /></Section>
       <Section title={session.seatsTaken > session.capacity ? `Players (${overLimitText(session.seatsTaken, session.capacity)})` : `Players (${session.seatsTaken}/${session.capacity})`}
-        description={[session.inviteText, session.queueText].filter(Boolean).join(' · ') || undefined}>
+        description={[session.inviteText, session.queueText].filter(Boolean).join(' · ') || undefined}
+        actions={session.started && session.status !== 'cancelled' && bookedIds.size > 0 ? <AllCameButton target={{ sessionId: session.id }} /> : undefined}>
         <Roster entries={roster} started={session.started} timeZone={session.timezone} noun={OFFERING_NOUNS[session.kind]} />
         {session.actions.addStudent && <AddStudent sessionId={session.id} everyWeek={session.actions.addEveryWeek} clients={clients.filter((c) => !bookedIds.has(c.playerId) && (session.audience === 'juniors' ? c.junior : session.audience === 'adults' ? !c.junior : true)).map((c) => ({ id: c.playerId, name: c.junior && c.age !== null ? `${c.playerName} · ${c.age}` : c.playerName }))} />}
       </Section>

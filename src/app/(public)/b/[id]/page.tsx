@@ -12,7 +12,6 @@ import { qrSvg } from '@/server/qr-svg'
 import { BookingActions, PayByCardButton, ChangeMethod } from './booking-actions'
 import { MoveAskCard } from './cant-make-it'
 import { HoldNotice } from '@/components/hold-notice'
-import type { BookingDetail } from '@/server/modules/bookings/queries'
 
 const ICON = { good: CheckCircle2, wait: Clock, bad: XCircle }
 const TONE = { good: 'bg-green-50 text-green-900', wait: 'bg-amber-50 text-amber-900', bad: 'bg-gray-100 text-gray-800' }
@@ -36,7 +35,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
     throw error
   }
   const h = detail.headline
-  const moveAsk = (detail as BookingDetail & { moveAsk?: { text: string; okLabel: string; cantLabel: string } | null }).moveAsk ?? null
+  const moveAsk = detail.moveAsk
   const Icon = ICON[h.tone]
   const { booking, session } = detail
   const howToPay = detail.howToPay
