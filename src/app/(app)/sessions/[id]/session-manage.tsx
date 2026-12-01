@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { CheckboxField, SelectField, TextField } from '@/components/ui/field'
 import { callConfirmingOverlap, useCommand } from '@/lib/client/api'
 import { toast } from 'sonner'
-import { COACH_LESSON_COPY, CONFIRM_COPY, PAY_COPY, PAYMENT_REMINDER_COPY, ROSTER_STATUS_LABELS, SESSION_COPY } from '@/lib/format'
+import { COACH_LESSON_COPY, CONFIRM_COPY, NO_SHOW_FALLBACK, PAY_COPY, PAYMENT_REMINDER_COPY, ROSTER_STATUS_LABELS, SESSION_COPY } from '@/lib/format'
 import { CancelDay } from '@/components/cancel-day'
 import type { RosterEntry } from '@/server/modules/bookings/queries'
 import { StartThreadButton } from '@/components/start-thread-button'
@@ -59,7 +59,7 @@ export function Roster({ entries, timeZone, noun = 'lesson', hitting = false, st
               {e.actions.decline && <Button size="sm" variant="outline" onClick={() => act(decline.run({ bookingId: e.bookingId }))}>Decline</Button>}
               {e.actions.attendance && <>
                 {e.status !== 'attended' && <Button size="sm" variant="outline" onClick={() => act(attendance.run({ bookingId: e.bookingId, outcome: 'attended' }))}>Attended</Button>}
-                {e.status !== 'no_show' && <Button size="sm" variant="outline" onClick={async () => { if (!e.noShowConfirm || await ask(e.noShowConfirm)) void act(attendance.run({ bookingId: e.bookingId, outcome: 'no_show' })) }}>No-show</Button>}
+                {e.status !== 'no_show' && <Button size="sm" variant="outline" onClick={async () => { if (await ask(e.noShowConfirm ?? NO_SHOW_FALLBACK.replace('{name}', e.playerName.trim().split(/\s+/)[0]))) void act(attendance.run({ bookingId: e.bookingId, outcome: 'no_show' })) }}>No-show</Button>}
               </>}
               {e.actions.admit && e.admitLabel && <Button size="sm" variant="outline" disabled={admit.pending} onClick={async () => { if (await ask(e.admitConfirm ?? e.admitLabel!)) void act(admit.run({ bookingId: e.bookingId })) }}>{e.admitLabel}</Button>}
               {e.actions.markPaid && e.markPaidConfirm && <MarkPaidButton target={{ bookingId: e.bookingId }} confirm={e.markPaidConfirm} methods={e.markPaidMethods} preferred={e.markPaidMethod} />}
@@ -207,15 +207,15 @@ export function CancelSession({ sessionId, date, canCancel, canRainOut, noun, ca
   const [reason, setReason] = useState('')
   return (
     <div className="space-y-3">
+      <TextField label={COACH_LESSON_COPY.reason} placeholder={COACH_LESSON_COPY.reasonPlaceholder} value={reason} onChange={(e) => setReason(e.target.value)} />
       {canCancel && <>
-        <TextField label={COACH_LESSON_COPY.reason} placeholder={COACH_LESSON_COPY.reasonPlaceholder} value={reason} onChange={(e) => setReason(e.target.value)} />
         <Button variant="destructive" disabled={cancelOne.pending} onClick={async () => {
           if (!await ask(cancelConfirm ?? `Cancel this ${noun}?`)) return
           const result = await cancelOne.run({ sessionId, reason })
           if (result) { toast.success(result.message); router.refresh() }
         }}>{`Cancel this ${noun}`}</Button>
       </>}
-      {canRainOut && <div className="flex"><CancelDay date={date} /></div>}
+      {canRainOut && <div className="flex"><CancelDay date={date} reason={reason} /></div>}
     </div>
   )
 }

@@ -1370,14 +1370,14 @@ export const FAMILY_LINK_COPY = {
 } as const
 
 export const LESSON_FOR_COPY = {
-  label: 'For (optional)',
+  label: 'For',
   hint: 'Pick a student to send them an invite. Leave it empty for an open time anyone can book.',
   open: 'Open time',
   repeatWeekly: 'Repeat weekly',
   repeats: 'Repeats',
   everyWeek: 'Every week',
   everyTwoWeeks: 'Every 2 weeks',
-  whoFor: 'Who it’s for',
+  whoFor: 'Ages',
 } as const
 
 export const LEVEL_FIELDS_COPY = {
@@ -1405,3 +1405,5 @@ export const CONFIRM_COPY = {
 export const COPY_LINK_COPY = { copy: 'Copy link', copied: 'Link copied', failed: 'Couldn’t copy. Here’s the link:', label: 'Link' } as const
 
 export const SESSION_PLAYERS_TITLE = 'Players'
+
+export const NO_SHOW_FALLBACK = 'Mark {name} as a no-show?'
