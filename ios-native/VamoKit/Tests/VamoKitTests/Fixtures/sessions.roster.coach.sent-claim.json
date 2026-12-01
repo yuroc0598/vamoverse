@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "bookingId": "bkg_d6143e41c6b447d78a63df12a8bdc12b",
-      "playerId": "ply_ea8a8c56bd844afaada4daecbd4c4389",
+      "bookingId": "bkg_5c13cc52f1f748acbfa9dfe4e55facef",
+      "playerId": "ply_50e54fd1012a46c0b145b77c0461b080",
       "playerName": "Leo Kim",
       "junior": true,
       "tier": "green_ball",
@@ -12,7 +12,7 @@
       "paymentStatus": "due",
       "priceCents": 3500,
       "waitlistedAt": null,
-      "lastRemindedAt": "2026-12-01T20:29:15.912Z",
+      "lastRemindedAt": "2026-12-01T20:52:00.983Z",
       "ratings": [],
       "markPaidConfirm": "Mark Leo Kim’s $35 for Junior Development (10–14) on Sat, Nov 28 paid? How did they pay?",
       "paymentText": null,
@@ -29,11 +29,11 @@
       ],
       "markPaidMethod": "venmo",
       "owedCents": 0,
-      "remindedText": "Reminded Dec 1, 12:29 PM",
+      "remindedText": "Reminded Dec 1, 12:52 PM",
       "canRemind": false,
       "sentClaim": {
         "method": "venmo",
-        "at": "2026-12-01T20:29:35.129Z",
+        "at": "2026-12-01T20:52:32.462Z",
         "amountCents": 3500,
         "backCents": 0
       },

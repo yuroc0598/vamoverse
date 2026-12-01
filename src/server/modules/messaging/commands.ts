@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { command } from '../../commands/define'
 import { fail } from '../../errors'
 import { block, unblock } from '../clients/blocks'
-import { eventThread, groupThread, leaveThread, listMembers, listThreads, offeringThread, readThread, requireCoachThread, sendMessage, setMode, setMuted, setShowName, startForRegistration, startWithClient, startWithProvider } from './messages'
+import { eventThread, groupThread, leaveThread, listMembers, listThreads, offeringThread, readThread, requireCoachThread, sendMessage, setMode, setMuted, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider } from './messages'
 import { maybeOne, tx } from '../../db'
 import { runEffects } from '../payments/settlement'
 import { reportThread } from './questions'
@@ -85,6 +85,28 @@ export const messagingCommands = {
     run: async ({ actor, db }, { threadId, muted }) => {
       await setMuted(db, actor, threadId, muted)
       return { muted }
+    },
+  }),
+
+  'messages.markUnread': command({
+    summary: 'Swipe right on a chat: mark it unread (unread: true) or read (unread: false), for you only. An unread chat counts as 1 in the list and the Chat badge until you open it or mark it read.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ threadId: z.string(), unread: z.boolean() }),
+    run: async ({ actor, db }, { threadId, unread }) => {
+      await setUnread(db, actor, threadId, unread)
+      return { unread }
+    },
+  }),
+
+  'messages.hide': command({
+    summary: 'Swipe left Delete: hide a 1:1, question or past group from your Chat list, for you only. It comes back when a new message arrives. Groups you’re booked in can’t be hidden (Mute them instead); each row’s swipeLeft says which action it gets.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ threadId: z.string() }),
+    run: async ({ actor, db }, { threadId }) => {
+      await hideThread(db, actor, threadId)
+      return { hidden: true }
     },
   }),
 

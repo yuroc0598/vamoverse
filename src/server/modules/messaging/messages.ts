@@ -24,6 +24,7 @@ export interface Thread {
   lastMessageAt: Date | null
   lastMessage: string | null
   unread: number
+  swipeLeft: 'delete' | 'mute' | 'unmute'
 }
 
 export interface Message { id: string; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null }
@@ -72,6 +73,8 @@ const LINKS = [/https?:\/\//i, /\bwww\s*\./i, /\b[a-z0-9-]{2,}\.[a-z]{2,}\b/i,
 const hasLink = (body: string) => LINKS.some((re) => re.test(body))
 const NOT_BLOCKED = `NOT EXISTS (SELECT 1 FROM provider_blocks bl JOIN conversations cb ON cb.provider_id = bl.provider_id WHERE cb.id = $1 AND bl.user_id = q.u)`
 const GROUP_OFFERING = (o: string) => `${o}.kind IN ('group', 'semi_private')`
+const SHOWN_SQL = `(cm.hidden_at IS NULL OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.created_at > cm.hidden_at))`
+
 const PAST_SQL = `CASE c.kind
     WHEN 'offering' THEN NOT EXISTS (SELECT 1 FROM sessions s WHERE s.offering_id = c.offering_id AND s.status = 'scheduled' AND s.ends_at > now())
     WHEN 'event' THEN (SELECT e.status IN ('cancelled', 'completed') OR COALESCE((SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) < now(), false) FROM events e WHERE e.id = c.event_id)
@@ -230,24 +233,25 @@ export async function listThreads(db: Db, actor: Actor): Promise<Thread[]> {
        pu.display_name AS "coachName", du.display_name AS "directName", pr.user_id AS "providerUserId",
        ${QUESTION_SQL} AS question, cm.muted_at IS NOT NULL AS muted, ${PAST_SQL} AS past,
        (SELECT body FROM messages m WHERE m.conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS "lastMessage",
-       (SELECT count(*) FROM messages m WHERE m.conversation_id = c.id AND m.kind = 'text' AND m.sender_user_id <> $1
-          AND m.created_at > COALESCE(cm.last_read_at, 'epoch'))::int AS unread
+       GREATEST((SELECT count(*) FROM messages m WHERE m.conversation_id = c.id AND m.kind = 'text' AND m.sender_user_id <> $1
+          AND m.created_at > COALESCE(cm.last_read_at, 'epoch'))::int, CASE WHEN cm.marked_unread THEN 1 ELSE 0 END) AS unread
      FROM conversation_members cm JOIN conversations c ON c.id = cm.conversation_id
      JOIN providers pr ON pr.id = c.provider_id JOIN users pu ON pu.id = pr.user_id LEFT JOIN users du ON du.id = c.direct_user_id
      WHERE cm.user_id = $1 AND cm.left_at IS NULL AND (c.kind <> 'direct' OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id))
+       AND ${SHOWN_SQL}
      ORDER BY c.last_message_at DESC NULLS LAST, c.created_at DESC`, [actor.userId])
   const subtitles = await groupSubtitles(db, rows.map((r) => r.id))
   return rows.map(({ providerUserId, coachName, directName, ...r }) => ({
     ...r, title: r.kind !== 'direct' ? r.title : actor.userId === providerUserId ? directName ?? r.title : coachName,
-    subtitle: subtitles.get(r.id) ?? null,
+    subtitle: subtitles.get(r.id) ?? null, swipeLeft: r.kind === 'direct' || r.past ? 'delete' : r.muted ? 'unmute' : 'mute',
   }))
 }
 
 export async function unreadCount(db: Db, userId: string): Promise<number> {
   return (await maybeOne<{ n: number }>(db,
-    `SELECT count(*)::int AS n FROM conversation_members cm JOIN messages m ON m.conversation_id = cm.conversation_id
-     WHERE cm.user_id = $1 AND cm.left_at IS NULL AND cm.muted_at IS NULL AND m.kind = 'text' AND m.sender_user_id <> $1
-       AND m.created_at > COALESCE(cm.last_read_at, 'epoch')`, [userId]))!.n
+    `SELECT COALESCE(sum(GREATEST((SELECT count(*) FROM messages m WHERE m.conversation_id = cm.conversation_id AND m.kind = 'text' AND m.sender_user_id <> $1
+         AND m.created_at > COALESCE(cm.last_read_at, 'epoch'))::int, CASE WHEN cm.marked_unread THEN 1 ELSE 0 END)), 0)::int AS n
+     FROM conversation_members cm WHERE cm.user_id = $1 AND cm.left_at IS NULL AND cm.muted_at IS NULL`, [userId]))!.n
 }
 
 async function sourcePlayers(db: Db, convo: Convo, userId: string): Promise<Person[]> {
@@ -303,7 +307,7 @@ export async function readThread(db: Db, actor: Actor, conversationId: string): 
       system: r.systemKind ? { kind: r.systemKind } : null,
     }
   })
-  await db.query(`UPDATE conversation_members SET last_read_at = now() WHERE conversation_id = $1 AND user_id = $2`, [conversationId, actor.userId])
+  await db.query(`UPDATE conversation_members SET last_read_at = now(), marked_unread = false WHERE conversation_id = $1 AND user_id = $2`, [conversationId, actor.userId])
   const extra = (await maybeOne<{ directName: string | null; past: boolean }>(db,
     `SELECT du.display_name AS "directName", ${PAST_SQL} AS past FROM conversations c LEFT JOIN users du ON du.id = c.direct_user_id WHERE c.id = $1`, [conversationId]))!
   const coach = actor.userId === convo.providerUserId
@@ -495,6 +499,21 @@ export async function setShowName(db: Db, actor: Actor, conversationId: string, 
 export async function setMuted(db: Db, actor: Actor, conversationId: string, muted: boolean): Promise<void> {
   await requireMember(db, actor, conversationId)
   await db.query(`UPDATE conversation_members SET muted_at = CASE WHEN $3 THEN now() END WHERE conversation_id = $1 AND user_id = $2`, [conversationId, actor.userId, muted])
+}
+
+export async function setUnread(db: Db, actor: Actor, conversationId: string, unread: boolean): Promise<void> {
+  await requireMember(db, actor, conversationId)
+  await db.query(`UPDATE conversation_members SET marked_unread = $3, last_read_at = CASE WHEN $3 THEN last_read_at ELSE now() END WHERE conversation_id = $1 AND user_id = $2`,
+    [conversationId, actor.userId, unread])
+}
+
+export async function hideThread(db: Db, actor: Actor, conversationId: string): Promise<void> {
+  const convo = await requireMember(db, actor, conversationId)
+  if (convo.kind !== 'direct') {
+    const past = (await maybeOne<{ past: boolean }>(db, `SELECT ${PAST_SQL} AS past FROM conversations c WHERE c.id = $1`, [conversationId]))!.past
+    if (!past) throw fail.conflict(MESSAGE_COPY.cantHide, { reason: 'group_current' })
+  }
+  await db.query(`UPDATE conversation_members SET hidden_at = clock_timestamp(), marked_unread = false, last_read_at = now() WHERE conversation_id = $1 AND user_id = $2`, [conversationId, actor.userId])
 }
 
 export async function leaveThread(db: Db, actor: Actor, conversationId: string): Promise<void> {

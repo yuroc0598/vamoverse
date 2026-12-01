@@ -134,6 +134,73 @@ describe('questions from people who haven’t booked', () => {
   })
 })
 
+describe('swipe actions on the chat list', () => {
+  async function setup() {
+    const coach = await makeProvider('Alex Rivera')
+    const { offering, sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, repeatWeekdays: null })
+    const { offering: past, sessionIds: [pastSession] } = await makeSeries(coach, { title: 'Old Clinic', capacity: 4, repeatWeekdays: null, startTime: '08:00' })
+    const maya = await makeUser('Maya')
+    await as(maya)('bookings.create', { sessionId })
+    const old = await as(maya)('bookings.create', { sessionId: pastSession })
+    await db.query(`UPDATE sessions SET starts_at = now() - interval '2 days', ends_at = now() - interval '2 days' + interval '1 hour' WHERE id = $1`, [pastSession])
+    await db.query(`UPDATE bookings SET status = 'attended' WHERE id = $1`, [old.booking.id])
+    const { threadId: direct } = await as(maya)('messages.start', { providerId: coach.providerId })
+    await as(maya)('messages.send', { threadId: direct, body: 'Hi' })
+    const group = (await as(coach)('messages.start', { offeringId: offering.id })).threadId
+    const pastGroup = (await as(coach)('messages.start', { offeringId: past.id })).threadId
+    return { coach, maya, direct, group, pastGroup }
+  }
+  const row = async (who: Actor, id: string) => (await as(who)('messages.threads', {})).find((t) => t.id === id)
+
+  it('tells each row its swipe-left action: Delete for 1:1s and past groups, Mute or Unmute for a group you’re booked in', async () => {
+    const { coach, maya, direct, group, pastGroup } = await setup()
+    expect([(await row(maya, direct))?.swipeLeft, (await row(maya, group))?.swipeLeft, (await row(maya, pastGroup))?.swipeLeft]).toEqual(['delete', 'mute', 'delete'])
+    await as(maya)('messages.mute', { threadId: group, muted: true })
+    expect((await row(maya, group))?.swipeLeft).toBe('unmute')
+    expect((await row(coach, direct))?.swipeLeft).toBe('delete')
+  })
+
+  it('marks a chat unread for you only, keeps it unread across reloads and in the badge, and clears it on open or Read', async () => {
+    const { coach, maya, direct } = await setup()
+    await as(coach)('messages.read', { threadId: direct })
+    await as(coach)('messages.markUnread', { threadId: direct, unread: true })
+    expect((await row(coach, direct))?.unread).toBe(1)
+    expect((await row(coach, direct))?.unread).toBe(1)
+    expect(await unreadCount(db, coach.userId)).toBe(1)
+    expect((await row(maya, direct))?.unread).toBe(0)
+    await as(coach)('messages.read', { threadId: direct })
+    expect((await row(coach, direct))?.unread).toBe(0)
+    expect(await unreadCount(db, coach.userId)).toBe(0)
+    await as(coach)('messages.markUnread', { threadId: direct, unread: true })
+    await as(coach)('messages.markUnread', { threadId: direct, unread: false })
+    expect((await row(coach, direct))?.unread).toBe(0)
+    await as(maya)('messages.send', { threadId: direct, body: 'Still on?' })
+    await as(coach)('messages.markUnread', { threadId: direct, unread: false })
+    expect(await unreadCount(db, coach.userId)).toBe(0)
+  })
+
+  it('hides a 1:1 for you only until a new message arrives, a system line included', async () => {
+    const { coach, maya, direct } = await setup()
+    await as(coach)('messages.hide', { threadId: direct })
+    expect(await row(coach, direct)).toBeUndefined()
+    expect(await row(maya, direct)).toBeDefined()
+    await as(maya)('messages.send', { threadId: direct, body: 'Hello again' })
+    expect(await row(coach, direct)).toMatchObject({ unread: 1, lastMessage: 'Hello again' })
+    await as(maya)('messages.hide', { threadId: direct })
+    expect(await row(maya, direct)).toBeUndefined()
+    await db.query(`INSERT INTO messages (id, conversation_id, kind, system_kind, body) VALUES ('msg_sys', $1, 'system', 'booked', 'Maya booked')`, [direct])
+    expect(await row(maya, direct)).toBeDefined()
+  })
+
+  it('hides a past group but not a group you’re booked in', async () => {
+    const { maya, group, pastGroup } = await setup()
+    await expect(as(maya)('messages.hide', { threadId: group })).rejects.toMatchObject({ code: 'conflict', message: 'You’re booked in this group. Mute it instead.' })
+    expect(await row(maya, group)).toBeDefined()
+    await as(maya)('messages.hide', { threadId: pastGroup })
+    expect(await row(maya, pastGroup)).toBeUndefined()
+  })
+})
+
 describe('blocking', () => {
   const statusOf = async (table: 'bookings' | 'event_registrations', id: string) =>
     (await db.query<{ status: string }>(`SELECT status FROM ${table} WHERE id = $1`, [id]))[0].status

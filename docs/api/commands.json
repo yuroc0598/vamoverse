@@ -5430,6 +5430,24 @@
       }
     },
     {
+      "name": "messages.hide",
+      "access": "user",
+      "mutates": true,
+      "summary": "Swipe left Delete: hide a 1:1, question or past group from your Chat list, for you only. It comes back when a new message arrives. Groups you’re booked in can’t be hidden (Mute them instead); each row’s swipeLeft says which action it gets.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      }
+    },
+    {
       "name": "messages.leave",
       "access": "user",
       "mutates": true,
@@ -5444,6 +5462,28 @@
         },
         "required": [
           "threadId"
+        ]
+      }
+    },
+    {
+      "name": "messages.markUnread",
+      "access": "user",
+      "mutates": true,
+      "summary": "Swipe right on a chat: mark it unread (unread: true) or read (unread: false), for you only. An unread chat counts as 1 in the list and the Chat badge until you open it or mark it read.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "unread": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "threadId",
+          "unread"
         ]
       }
     },

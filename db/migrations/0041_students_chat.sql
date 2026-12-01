@@ -47,6 +47,8 @@ ALTER TABLE conversation_members ADD COLUMN left_by_sync boolean NOT NULL DEFAUL
 ALTER TABLE conversation_members ADD COLUMN alias text;
 ALTER TABLE conversation_members ADD COLUMN alias_noun text;
 ALTER TABLE conversation_members ADD COLUMN show_name boolean NOT NULL DEFAULT false;
+ALTER TABLE conversation_members ADD COLUMN marked_unread boolean NOT NULL DEFAULT false;
+ALTER TABLE conversation_members ADD COLUMN hidden_at timestamptz;
 CREATE UNIQUE INDEX conversation_members_alias ON conversation_members (conversation_id, alias);
 CREATE UNIQUE INDEX conversation_members_alias_noun ON conversation_members (conversation_id, alias_noun);
 

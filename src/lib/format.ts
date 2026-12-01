@@ -258,6 +258,7 @@ export const MESSAGE_COPY = {
   fromIn: '{name} in {title}',
   from: 'Message from {name}',
   cantLeave: 'You can’t leave this chat.',
+  cantHide: 'You’re booked in this group. Mute it instead.',
   onlyGroups: 'Only group chats can be switched.',
   oneToOneOnly: 'You can do this from a 1:1 chat.',
   sysBooked: '{who} booked {what} with {coach} · {when}',
@@ -281,6 +282,9 @@ export const CHAT_LABELS = {
   announcement: 'Announcement',
   chat: 'Group chat',
   showName: 'Show my name and photo',
+  read: 'Read',
+  unread: 'Unread',
+  delete: 'Delete',
 } as const
 
 export const OFFERING_COPY = {
