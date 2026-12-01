@@ -1,10 +1,10 @@
 {
   "data": {
     "session": {
-      "id": "ses_38c20bc4f79148b3af1e36fb7776cc41",
-      "offeringId": "off_91d7acc4470d419bb6b4eb270a5058cb",
-      "providerId": "pro_751e6770d1ff41e3948e13ad85642b2c",
-      "providerUserId": "usr_0b598847afa1430889e7573a450d6128",
+      "id": "ses_c59d6cd2c25e41f6a17a032bbc477a41",
+      "offeringId": "off_78f01d647a7a49039e56435441c95cb2",
+      "providerId": "pro_e7835ffeeca34299aee13ea402e48d0d",
+      "providerUserId": "usr_8b0a96174bbe426cba4b3a0fe1c1dc60",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -77,8 +77,8 @@
     "suggestedMethod": "venmo",
     "family": [
       {
-        "id": "ply_567dcb847e474ece9a61f5c6a8d7692f",
-        "userId": "usr_2e0328304bf94ec3b29eea1554e61b08",
+        "id": "ply_52f9c0d1cfa14c0a98ea964e685fb41d",
+        "userId": "usr_83f6705f69304849a803da78577ce23a",
         "guardianUserId": null,
         "displayName": "Dave Kim",
         "birthDate": null,
@@ -89,6 +89,7 @@
         "wtn": null,
         "utrProfileId": null,
         "tier": null,
+        "photoUrl": null,
         "ratings": [],
         "needsRatingOrTier": true,
         "eligibility": {
@@ -99,9 +100,9 @@
         }
       },
       {
-        "id": "ply_6bb51d5a49aa4f188f59fc81d7b5f3da",
+        "id": "ply_12d00702ac50456d955cd94c6109387e",
         "userId": null,
-        "guardianUserId": "usr_2e0328304bf94ec3b29eea1554e61b08",
+        "guardianUserId": "usr_83f6705f69304849a803da78577ce23a",
         "displayName": "Leo Kim",
         "birthDate": "2014-07-04",
         "gender": "male",
@@ -111,6 +112,7 @@
         "wtn": null,
         "utrProfileId": null,
         "tier": "green_ball",
+        "photoUrl": null,
         "ratings": [],
         "needsRatingOrTier": false,
         "eligibility": {
@@ -121,9 +123,9 @@
         }
       },
       {
-        "id": "ply_e27ff61cdbe64b4daa25ec5905be4c8e",
+        "id": "ply_9824027cf417482cb96928e106c05320",
         "userId": null,
-        "guardianUserId": "usr_2e0328304bf94ec3b29eea1554e61b08",
+        "guardianUserId": "usr_83f6705f69304849a803da78577ce23a",
         "displayName": "Mia Kim",
         "birthDate": "2018-09-12",
         "gender": "female",
@@ -133,6 +135,7 @@
         "wtn": null,
         "utrProfileId": null,
         "tier": "orange_ball",
+        "photoUrl": null,
         "ratings": [],
         "needsRatingOrTier": false,
         "eligibility": {
@@ -143,9 +146,9 @@
         }
       },
       {
-        "id": "ply_5e7e6bd90c514c0ca0dc2c6484fe0b65",
+        "id": "ply_6b80f2c341464a8ca6ac1693603e7eb8",
         "userId": null,
-        "guardianUserId": "usr_2e0328304bf94ec3b29eea1554e61b08",
+        "guardianUserId": "usr_83f6705f69304849a803da78577ce23a",
         "displayName": "Noah Kim",
         "birthDate": "2016-08-23",
         "gender": "male",
@@ -155,6 +158,7 @@
         "wtn": null,
         "utrProfileId": null,
         "tier": null,
+        "photoUrl": null,
         "ratings": [],
         "needsRatingOrTier": true,
         "eligibility": {

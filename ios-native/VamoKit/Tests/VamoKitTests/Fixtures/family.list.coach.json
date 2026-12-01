@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "id": "ply_e0643602eb2d4856babc023984d5b937",
-      "userId": "usr_0b598847afa1430889e7573a450d6128",
+      "id": "ply_da5f44c451a646f69743ea13803275d7",
+      "userId": "usr_8b0a96174bbe426cba4b3a0fe1c1dc60",
       "guardianUserId": null,
       "displayName": "Alex Rivera",
       "birthDate": null,
@@ -13,6 +13,7 @@
       "wtn": null,
       "utrProfileId": null,
       "tier": null,
+      "photoUrl": null,
       "ratings": [
         {
           "system": "utr_singles",

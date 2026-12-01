@@ -77,11 +77,12 @@ export async function requireManagedPlayer(db: Db, actor: Actor, playerId: strin
   return player
 }
 
-export async function listFamily(db: Db, actor: Actor): Promise<PlayerView[]> {
-  const rows = await db.query<Player>(
-    `SELECT ${PLAYER_COLUMNS} FROM players p WHERE p.user_id = $1 OR p.guardian_user_id = $1
+export async function listFamily(db: Db, actor: Actor): Promise<(PlayerView & { photoUrl: string | null })[]> {
+  const rows = await db.query<Player & { photoUrl: string | null }>(
+    `SELECT ${PLAYER_COLUMNS}, CASE WHEN p.guardian_user_id IS NOT NULL THEN p.avatar_url ELSE (SELECT avatar_url FROM users WHERE id = p.user_id) END AS "photoUrl"
+     FROM players p WHERE p.user_id = $1 OR p.guardian_user_id = $1
      ORDER BY p.guardian_user_id IS NOT NULL, p.display_name`, [actor.userId])
-  return rows.map(toPlayerView)
+  return rows.map((r) => ({ ...toPlayerView(r), photoUrl: r.photoUrl }))
 }
 
 export function ageOn(birthDate: string, onDate: string): number {

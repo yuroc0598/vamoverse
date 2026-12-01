@@ -27,7 +27,10 @@ export async function inviteTo(db: Db, providerId: string, playerIds: string[], 
        CASE WHEN $3::text IS NOT NULL THEN EXISTS (SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id
            WHERE b.offering_id = $3 AND b.player_id = p.id AND b.status IN ('confirmed','invited','requested','held') AND s.starts_at > now())
          ELSE EXISTS (SELECT 1 FROM event_registrations r WHERE r.event_id = $4 AND r.player_id = p.id AND r.status IN ('held','confirmed','waitlisted','offered')) END AS already,
-       EXISTS (SELECT 1 FROM provider_blocks bl WHERE bl.provider_id = $1 AND bl.user_id = COALESCE(p.user_id, p.guardian_user_id)) AS blocked
+       EXISTS (SELECT 1 FROM provider_blocks bl WHERE bl.provider_id = $1 AND bl.user_id = COALESCE(p.user_id, p.guardian_user_id))
+         OR EXISTS (SELECT 1 FROM user_blocks ub JOIN providers bp ON bp.id = $1
+           WHERE (ub.blocker_user_id = bp.user_id AND ub.blocked_user_id = COALESCE(p.user_id, p.guardian_user_id))
+              OR (ub.blocked_user_id = bp.user_id AND ub.blocker_user_id = COALESCE(p.user_id, p.guardian_user_id))) AS blocked
      FROM clients c JOIN players p ON p.id = c.player_id
      WHERE c.provider_id = $1 AND c.status = 'active' AND c.player_id = ANY($2::text[]) ORDER BY p.display_name`,
     [providerId, [...new Set(playerIds)], 'offeringId' in target ? target.offeringId : null, 'eventId' in target ? target.eventId : null])

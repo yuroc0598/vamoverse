@@ -49,6 +49,7 @@ export interface ThreadView {
   people: Person[]
   bookThemIn: { players: Person[] } | null
   canBlock: boolean
+  iBlocked: boolean
 }
 
 export interface Convo {
@@ -361,7 +362,8 @@ export async function readThread(db: Db, actor: Actor, conversationId: string): 
       replyPrivately: !direct && convo.mode === 'announcement' && !viewerHost ? { providerId: convo.providerId! } : null,
       people: convo.kind === 'direct' && coach ? await familyPlayers(db, convo.providerId!, convo.directUserId!, false) : [],
       bookThemIn: coach && !blocked ? await bookThemIn(db, convo) : null,
-      canBlock: Boolean(blocks && !blocks.theirs),
+      canBlock: Boolean(blocks && (coach || !blocks.theirs)),
+      iBlocked: Boolean(blocks?.mine),
     },
     messages,
   }

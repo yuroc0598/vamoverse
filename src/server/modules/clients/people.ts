@@ -17,7 +17,8 @@ interface PersonPage {
   junior: boolean
   age: number | null
   contactName: string
-  family: { playerId: string; name: string; age: number | null }[]
+  family: { playerId: string; name: string; age: number | null; photoUrl: string | null }[]
+  photoUrl: string | null
   paid: { notPaidCents: number; text: string }
   rating: string | null
   notes: string | null
@@ -37,9 +38,11 @@ export function ratingText(p: Level): string | null {
   return p.tier ? TIER_LABELS[p.tier] : null
 }
 
+const PLAYER_PHOTO_SQL = (p: string) => `CASE WHEN ${p}.guardian_user_id IS NOT NULL THEN ${p}.avatar_url ELSE (SELECT avatar_url FROM users WHERE id = ${p}.user_id) END`
+
 export async function personPage(db: Db, providerId: string, playerId: string): Promise<PersonPage> {
-  const person = await maybeOne<Level & { playerName: string; junior: boolean; age: number | null; contactName: string; notes: string | null }>(db,
-    `SELECT p.display_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior,
+  const person = await maybeOne<Level & { playerName: string; junior: boolean; age: number | null; contactName: string; notes: string | null; photoUrl: string | null }>(db,
+    `SELECT p.display_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior, ${PLAYER_PHOTO_SQL('p')} AS "photoUrl",
        CASE WHEN p.birth_date IS NOT NULL THEN date_part('year', age(p.birth_date))::int END AS age, u.display_name AS "contactName", c.notes,
        p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier
      FROM clients c JOIN players p ON p.id = c.player_id JOIN users u ON u.id = COALESCE(p.guardian_user_id, p.user_id)
@@ -61,15 +64,16 @@ export async function personPage(db: Db, providerId: string, playerId: string): 
     `SELECT s.id AS "sessionId", o.title, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone, b.status = 'attended' AS came
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
      WHERE b.player_id = $1 AND b.provider_id = $2 AND b.status IN ('attended', 'no_show') ORDER BY s.starts_at DESC LIMIT 30`, [playerId, providerId])
-  const family = await db.query<{ playerId: string; name: string; age: number | null }>(
-    `SELECT p.id AS "playerId", p.display_name AS name, CASE WHEN p.birth_date IS NOT NULL THEN date_part('year', age(p.birth_date))::int END AS age
+  const family = await db.query<{ playerId: string; name: string; age: number | null; photoUrl: string | null }>(
+    `SELECT p.id AS "playerId", p.display_name AS name, CASE WHEN p.birth_date IS NOT NULL THEN date_part('year', age(p.birth_date))::int END AS age,
+       ${PLAYER_PHOTO_SQL('p')} AS "photoUrl"
      FROM clients c JOIN players p ON p.id = c.player_id
      WHERE c.provider_id = $1 AND COALESCE(p.guardian_user_id, p.user_id) = (SELECT COALESCE(guardian_user_id, user_id) FROM players WHERE id = $2)
      ORDER BY p.guardian_user_id IS NOT NULL, p.display_name`, [providerId, playerId])
   const [owed] = await listClients(db, providerId, { playerId, includeArchived: true })
   const notPaidCents = owed?.owedCents ?? 0
   return {
-    playerId, playerName: person.playerName, junior: person.junior, age: person.age, contactName: person.contactName, notes: person.notes, family,
+    playerId, playerName: person.playerName, junior: person.junior, age: person.age, contactName: person.contactName, notes: person.notes, family, photoUrl: person.photoUrl,
     paid: { notPaidCents, text: notPaidCents > 0 ? notPaidAmount(notPaidCents) : STUDENT_COPY.allPaid },
     rating: ratingText(person),
     comingUp: {

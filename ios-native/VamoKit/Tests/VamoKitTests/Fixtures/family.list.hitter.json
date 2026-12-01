@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "id": "ply_4d4267dcd2174f50878622b891855808",
-      "userId": "usr_b9332c71904144218240e2e13f816532",
+      "id": "ply_f0cdd6b05f1f4c1fb243ec2f47c9284a",
+      "userId": "usr_610bed2e3aa84b9abb99fa0cc648bfaf",
       "guardianUserId": null,
       "displayName": "Sam Okafor",
       "birthDate": null,
@@ -13,6 +13,7 @@
       "wtn": null,
       "utrProfileId": "2547893",
       "tier": null,
+      "photoUrl": null,
       "ratings": [
         {
           "system": "ntrp",

@@ -158,12 +158,31 @@ describe('chats between two players', () => {
     expect(await as(maya)('messages.report', { threadId, reason: 'Pushy' })).toEqual({ reported: true, blocked: true })
     expect(await db.query(`SELECT reported_user_id FROM message_reports`)).toEqual([{ reported_user_id: coach.userId }])
     await expect(as(coach)('messages.send', { threadId, body: 'Hello?' })).rejects.toMatchObject({ code: 'forbidden', message: 'You can’t message Maya.' })
-    expect((await as(coach)('messages.read', { threadId })).thread).toMatchObject({ blocked: true, canBlock: false })
+    expect((await as(coach)('messages.read', { threadId })).thread).toMatchObject({ blocked: true, canBlock: true, iBlocked: false })
     expect((await as(maya)('messages.read', { threadId })).thread).toMatchObject({ blocked: true, canBlock: true, cantSend: 'You blocked Alex Rivera.' })
     expect(await names(coach, 'Maya')).toEqual([])
     await expect(as(coach)('messages.start', { userId: maya.userId })).rejects.toMatchObject({ code: 'not_found' })
     await as(maya)('messages.unblock', { threadId })
     await as(coach)('messages.send', { threadId, body: 'Sorry' })
+  })
+
+  it('stops a coach the family blocked from booking or inviting them, and the coach keeps a Block button', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const { offering, sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, repeatWeekdays: null })
+    const { sessionIds: [other] } = await makeSeries(coach, { title: 'Later', capacity: 4, repeatWeekdays: null, startTime: '08:00' })
+    const maya = await makeUser('Maya')
+    await as(maya)('bookings.create', { sessionId })
+    const { threadId } = await as(maya)('messages.start', { providerId: coach.providerId })
+    await as(maya)('messages.send', { threadId, body: 'Hi' })
+    await as(maya)('messages.block', { threadId })
+    expect((await as(maya)('messages.read', { threadId })).thread).toMatchObject({ blocked: true, canBlock: true, iBlocked: true })
+    expect((await as(coach)('messages.read', { threadId })).thread).toMatchObject({ blocked: true, canBlock: true, iBlocked: false })
+    const refused = { code: 'forbidden', message: 'You can’t book or invite Maya.' }
+    await expect(makeSeries(coach, { kind: 'private', title: 'Maya', capacity: 1, repeatWeekdays: null, startTime: '10:00', forPlayerId: maya.playerId })).rejects.toMatchObject(refused)
+    await expect(as(coach)('bookings.addPlayer', { sessionId: other, playerId: maya.playerId })).rejects.toMatchObject(refused)
+    expect(await as(coach)('invites.send', { playerIds: [maya.playerId], offeringId: offering.id })).toMatchObject({ sent: 0 })
+    await as(coach)('messages.block', { threadId })
+    expect((await as(coach)('messages.read', { threadId })).thread).toMatchObject({ iBlocked: true })
   })
 
   it('keeps a coach blocked by another coach in their chat from writing through the coach’s page', async () => {

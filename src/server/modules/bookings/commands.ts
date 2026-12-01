@@ -1,5 +1,5 @@
 import { processingFeeCents } from '@/lib/fees'
-import { requireNotBlocked } from '../clients/blocks'
+import { requireCanReach, requireNotBlocked } from '../clients/blocks'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
 import { formatDateTime } from '@/lib/time'
@@ -342,7 +342,7 @@ export const bookingCommands = {
       if (!player || !(await isClientOf(db, actor.providerId, playerId))) {
         throw fail.notFound('Student')
       }
-      await requireNotBlocked(db, actor.providerId, player.userId ?? player.guardianUserId!)
+      await requireCanReach(db, actor.providerId, player.userId ?? player.guardianUserId!)
       const sessionIds = allFuture
         ? (await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at >= $2 ORDER BY starts_at`, [first.offeringId, first.startsAt])).map((r) => r.id)
         : [sessionId]

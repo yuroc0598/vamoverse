@@ -35,6 +35,14 @@ export async function block(t: Db, providerId: string, userId: string): Promise<
   return effects
 }
 
+export async function requireCanReach(db: Db, providerId: string, userId: string): Promise<void> {
+  await requireNotBlocked(db, providerId, userId)
+  const row = await maybeOne<{ name: string }>(db,
+    `SELECT u.display_name AS name FROM providers pr JOIN user_blocks ub ON (ub.blocker_user_id = pr.user_id AND ub.blocked_user_id = $2) OR (ub.blocker_user_id = $2 AND ub.blocked_user_id = pr.user_id)
+     JOIN users u ON u.id = $2 WHERE pr.id = $1 LIMIT 1`, [providerId, userId])
+  if (row) throw fail.forbidden(MESSAGE_COPY.cantInvite.replace('{name}', row.name), { reason: 'blocked' })
+}
+
 export async function eitherBlocked(db: Db, a: string, b: string): Promise<boolean> {
   return Boolean(await maybeOne(db,
     `SELECT 1 FROM user_blocks WHERE (blocker_user_id = $1 AND blocked_user_id = $2) OR (blocker_user_id = $2 AND blocked_user_id = $1)

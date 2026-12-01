@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "id": "ply_365ab18ee3354fe18e6ced3978f9943c",
-      "userId": "usr_37afc26b1d7e481cba1769f2ca40084a",
+      "id": "ply_84386691cea5418e871121804664c8dc",
+      "userId": "usr_070365f6cb734202a313df24ba7369b0",
       "guardianUserId": null,
       "displayName": "Maya Chen",
       "birthDate": null,
@@ -13,6 +13,7 @@
       "wtn": null,
       "utrProfileId": null,
       "tier": null,
+      "photoUrl": null,
       "ratings": [
         {
           "system": "ntrp",

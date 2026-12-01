@@ -7847,6 +7847,43 @@
       }
     },
     {
+      "name": "photos.remove",
+      "access": "user",
+      "mutates": true,
+      "summary": "Remove a profile photo: yours (no playerId), or a junior you manage (playerId).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "photos.set",
+      "access": "user",
+      "mutates": true,
+      "summary": "Set or change a profile photo: yours (no playerId), or a junior you manage (playerId). image is the file as base64 (a data URL is fine): JPEG, PNG, WebP or HEIC, up to 10 MB. It’s cropped square to 512px and saved without its metadata. Returns the new photoUrl; the old photo is deleted.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string",
+            "maxLength": 16000000
+          }
+        },
+        "required": [
+          "image"
+        ]
+      }
+    },
+    {
       "name": "plan.get",
       "access": "provider",
       "mutates": false,

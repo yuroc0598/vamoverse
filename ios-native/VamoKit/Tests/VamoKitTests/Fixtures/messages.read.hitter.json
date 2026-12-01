@@ -1,7 +1,7 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_212233d0bbab43b6a948df6f706dcea1",
+      "id": "cnv_8d6720bd5a934f89b737ed97e0c66e09",
       "kind": "event",
       "mode": "chat",
       "muted": false,
@@ -15,7 +15,8 @@
       "replyPrivately": null,
       "people": [],
       "bookThemIn": null,
-      "canBlock": false
+      "canBlock": false,
+      "iBlocked": false
     },
     "messages": []
   }

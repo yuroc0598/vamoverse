@@ -200,6 +200,14 @@ export const STUDENT_LABELS = {
   newGroup: 'New group',
 } as const
 
+export const PHOTO_COPY = {
+  add: 'Add photo',
+  change: 'Change photo',
+  remove: 'Remove photo',
+  notImage: 'That file isn’t a photo. Use a JPEG, PNG, WebP or HEIC.',
+  tooBig: 'That photo is too big. Pick one under 10 MB.',
+} as const
+
 export const PLAYERS_COPY = {
   roles: { coach: 'Coach', hitter: 'Paid hitting', both: 'Coach · Paid hitting', player: 'Player' },
   sessions: 'Sessions',
@@ -256,6 +264,7 @@ export const MESSAGE_COPY = {
   askLinks: 'You can send links once {coach} replies.',
   verifyPhone: 'Verify your phone number to message someone new.',
   cantMessage: 'You can’t message {name}.',
+  cantInvite: 'You can’t book or invite {name}.',
   announcement: 'Only {coach} can post here. Your reply goes to them privately.',
   leaveBooked: 'You can leave once you’re not booked in it.',
   memberNoName: 'Member',
