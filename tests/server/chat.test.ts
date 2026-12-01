@@ -8,7 +8,7 @@ import { requireNotBlocked } from '@/server/modules/clients/blocks'
 import { ALIAS_ADJECTIVES, ALIAS_NOUNS } from '@/server/modules/messaging/aliases'
 import { addDays, todayIn, weekdayOf } from '@/lib/time'
 import { resetDb } from '../helpers/db'
-import { inviteCode, makeProvider, makeSeries, makeUser, notificationsFor, verifySafety } from '../helpers/factories'
+import { connectPayouts, inviteCode, makeProvider, makeSeries, makeUser, notificationsFor, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { Actor } from '@/server/modules/users/accounts'
 import type { ProviderActor } from '@/server/commands/define'
@@ -25,10 +25,10 @@ async function juniorGroup(coach: ProviderActor, capacity = 8) {
   return makeSeries(coach, { title: 'Junior Group', audience: 'juniors', capacity, repeatWeekdays: [weekdayOf(addDays(todayIn('America/Los_Angeles'), 2))], endDate: addDays(todayIn('America/Los_Angeles'), 20) })
 }
 
-async function freeCamp(coach: ProviderActor, title: string) {
+async function freeCamp(coach: ProviderActor, title: string, capacity = 10) {
   const start = addDays(todayIn('America/Los_Angeles'), 14)
   const detail = await as(coach)('events.create', {
-    title, audience: 'adults', methods: [], capacity: 10,
+    title, audience: 'adults', methods: [], capacity,
     schedule: { startDate: start, endDate: addDays(start, 2), startTime: '09:00', endTime: '12:00' },
     refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Whole week', priceCents: 0 }], waiverBody: null,
   } as never)
@@ -104,6 +104,17 @@ describe('questions from people who haven’t booked', () => {
     expect((await as(coach)('messages.threads', {})).find((t) => t.id === threadId)).toMatchObject({ question: false })
   })
 
+  it('shows a 1:1 in nobody’s list until someone writes in it', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const emma = await makeUser('Emma')
+    const { threadId } = await as(emma)('messages.start', { providerId: coach.providerId })
+    expect(await as(emma)('messages.threads', {})).toEqual([])
+    expect(await as(coach)('messages.threads', {})).toEqual([])
+    await as(emma)('messages.send', { threadId, body: 'Hi' })
+    expect((await as(emma)('messages.threads', {})).map((t) => t.id)).toEqual([threadId])
+    expect((await as(coach)('messages.threads', {})).map((t) => t.id)).toEqual([threadId])
+  })
+
   it('lets the coach block and report; a blocked person can’t message, join or book, and Unblock undoes it', async () => {
     const coach = await makeProvider('Alex Rivera')
     const spam = await makeUser('Spam')
@@ -120,6 +131,51 @@ describe('questions from people who haven’t booked', () => {
     expect((await as(coach)('messages.read', { threadId })).thread).toMatchObject({ blocked: true, cantSend: 'You blocked Spam.', canBlock: true })
     await as(coach)('messages.unblock', { threadId })
     await as(spam)('messages.send', { threadId, body: 'sorry' })
+  })
+})
+
+describe('blocking', () => {
+  const statusOf = async (table: 'bookings' | 'event_registrations', id: string) =>
+    (await db.query<{ status: string }>(`SELECT status FROM ${table} WHERE id = $1`, [id]))[0].status
+
+  it('cancels the family’s waitlist spots, card holds and camp waitlist with the coach, and an opening spot goes to the next family', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await connectPayouts(coach)
+    const { sessionIds: [full] } = await makeSeries(coach, { title: 'Clinic', capacity: 1, repeatWeekdays: null })
+    const { sessionIds: [card] } = await makeSeries(coach, { title: 'Card Clinic', capacity: 4, methods: ['card'], priceCents: 4000, repeatWeekdays: null, startTime: '08:00' })
+    const camp = await freeCamp(coach, 'Camp', 1)
+    const [maya, dana, sam] = [await makeUser('Maya'), await makeUser('Dana'), await makeUser('Sam')]
+    const mine = await as(maya)('bookings.create', { sessionId: full })
+    const waiting = await as(dana)('bookings.create', { sessionId: full })
+    const samWaiting = await as(sam)('bookings.create', { sessionId: full })
+    const held = await as(dana)('bookings.create', { sessionId: card })
+    await as(maya)('events.register', { eventId: camp.eventId, optionId: camp.optionId, playerId: maya.playerId, photoConsent: true, waiver: null })
+    const { registration } = await as(dana)('events.register', { eventId: camp.eventId, optionId: camp.optionId, playerId: dana.playerId, photoConsent: true, waiver: null })
+    expect([waiting.booking.status, held.booking.status, await statusOf('event_registrations', registration.id)]).toEqual(['waitlisted', 'held', 'waitlisted'])
+    const { threadId } = await as(dana)('messages.start', { providerId: coach.providerId })
+    await as(dana)('messages.send', { threadId, body: 'Hi' })
+    await as(coach)('messages.block', { threadId })
+    expect([await statusOf('bookings', waiting.booking.id), await statusOf('bookings', held.booking.id), await statusOf('event_registrations', registration.id)])
+      .toEqual(['cancelled', 'cancelled', 'cancelled'])
+    expect(await db.query(`SELECT status FROM payments WHERE booking_id = $1 AND status IN ('pending', 'requires_action')`, [held.booking.id])).toEqual([])
+    await as(maya)('bookings.cancel', { bookingId: mine.booking.id })
+    expect(await statusOf('bookings', samWaiting.booking.id)).toBe('confirmed')
+    expect(await statusOf('bookings', waiting.booking.id)).toBe('cancelled')
+  })
+
+  it('never gives a blocked family a spot that opens, in a lesson or a camp', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const { sessionIds: [full] } = await makeSeries(coach, { title: 'Clinic', capacity: 1, repeatWeekdays: null })
+    const camp = await freeCamp(coach, 'Camp', 1)
+    const [maya, dana] = [await makeUser('Maya'), await makeUser('Dana')]
+    const mine = await as(maya)('bookings.create', { sessionId: full })
+    const waiting = await as(dana)('bookings.create', { sessionId: full })
+    const { registration: mayaReg } = await as(maya)('events.register', { eventId: camp.eventId, optionId: camp.optionId, playerId: maya.playerId, photoConsent: true, waiver: null })
+    const { registration } = await as(dana)('events.register', { eventId: camp.eventId, optionId: camp.optionId, playerId: dana.playerId, photoConsent: true, waiver: null })
+    await db.query(`INSERT INTO provider_blocks (provider_id, user_id) VALUES ($1, $2)`, [coach.providerId, dana.userId])
+    await as(maya)('bookings.cancel', { bookingId: mine.booking.id })
+    await as(maya)('events.cancelRegistration', { registrationId: mayaReg.id })
+    expect([await statusOf('bookings', waiting.booking.id), await statusOf('event_registrations', registration.id)]).toEqual(['waitlisted', 'waitlisted'])
   })
 })
 

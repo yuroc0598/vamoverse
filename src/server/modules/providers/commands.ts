@@ -3,12 +3,11 @@ import { coachSetup, dismissCoachSetup } from './setup'
 import { INVITE_COPY, windowText } from '@/lib/format'
 import { z } from 'zod'
 import { command } from '../../commands/define'
-import { profileSlug } from '../../schemas'
 import { tx } from '../../db'
 import { certificationInput, deleteCertification, listCertifications, saveCertification } from './certifications'
 import { courtInput, deleteCourt, listCourts, saveCourt } from './courts'
 import { listPendingSafety, reviewSafetyCheck, safetySubmission, submitSafetyCheck } from './safety'
-import { createProvider, providerSetupInput, requirePublicProvider, providerUpdateInput, requireProvider, updateProvider } from './profile'
+import { createProvider, providerSetupInput, providerUpdateInput, requireProvider, updateProvider } from './profile'
 import { getPayHow } from '../payments/payhow'
 import { busyBetween, defaultStart, usualStart } from '../schedule/offerings'
 
@@ -68,14 +67,6 @@ export const providerCommands = {
     mutates: true,
     input: providerUpdateInput,
     run: ({ actor, db }, input) => updateProvider(db, actor.providerId, input),
-  }),
-
-  'provider.public': command({
-    summary: 'Get a coach or hitter’s public profile by profile link.',
-    access: 'public',
-    mutates: false,
-    input: z.object({ slug: profileSlug }),
-    run: ({ db }, { slug }) => requirePublicProvider(db, slug),
   }),
 
   'courts.list': command({

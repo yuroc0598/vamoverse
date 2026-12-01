@@ -234,7 +234,8 @@ export async function listThreads(db: Db, actor: Actor): Promise<Thread[]> {
           AND m.created_at > COALESCE(cm.last_read_at, 'epoch'))::int AS unread
      FROM conversation_members cm JOIN conversations c ON c.id = cm.conversation_id
      JOIN providers pr ON pr.id = c.provider_id JOIN users pu ON pu.id = pr.user_id LEFT JOIN users du ON du.id = c.direct_user_id
-     WHERE cm.user_id = $1 AND cm.left_at IS NULL ORDER BY c.last_message_at DESC NULLS LAST, c.created_at DESC`, [actor.userId])
+     WHERE cm.user_id = $1 AND cm.left_at IS NULL AND (c.kind <> 'direct' OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id))
+     ORDER BY c.last_message_at DESC NULLS LAST, c.created_at DESC`, [actor.userId])
   const subtitles = await groupSubtitles(db, rows.map((r) => r.id))
   return rows.map(({ providerUserId, coachName, directName, ...r }) => ({
     ...r, title: r.kind !== 'direct' ? r.title : actor.userId === providerUserId ? directName ?? r.title : coachName,

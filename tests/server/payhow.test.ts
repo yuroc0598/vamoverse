@@ -75,7 +75,7 @@ describe('getting paid (P1)', () => {
     const player = await makeUser('Maya')
     await expect(as(player)('payHow.update', { venmoHandle: 'maya-pays' })).rejects.toMatchObject({ code: 'forbidden' })
     const slug = (await db.query<{ slug: string }>(`SELECT slug FROM providers WHERE id = $1`, [coach.providerId]))[0].slug
-    expect(JSON.stringify(await as(null)('provider.public', { slug }))).not.toContain('alex-rivera-tennis')
+    expect(JSON.stringify(await as(null)('find.page', { slug }))).not.toContain('alex-rivera-tennis')
   })
 
   it('knows a Venmo code from a Zelle code by the address it points at', () => {

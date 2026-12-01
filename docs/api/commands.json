@@ -5194,7 +5194,7 @@
       "name": "messages.block",
       "access": "provider",
       "mutates": true,
-      "summary": "Coach: block the person in a 1:1 chat. They can’t message you, book with you, or join your students.",
+      "summary": "Coach: block the person in a 1:1 chat. They can’t message you, book with you, or join your students, and their waitlist spots, offers, holds, invites and requests with you are cancelled (money taken goes back).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -7740,26 +7740,6 @@
             "type": "boolean"
           }
         }
-      }
-    },
-    {
-      "name": "provider.public",
-      "access": "public",
-      "mutates": false,
-      "summary": "Get a coach or hitter’s public profile by profile link.",
-      "input": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "slug": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 40
-          }
-        },
-        "required": [
-          "slug"
-        ]
       }
     },
     {

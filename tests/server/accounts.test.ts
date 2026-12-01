@@ -44,7 +44,7 @@ describe('provider settings', () => {
     await expect(as(coach)('provider.update', { offersCoaching: false })).rejects.toMatchObject({ code: 'bad_request' })
     const player = await makeUser('Maya')
     await expect(as(player)('provider.settings', {})).rejects.toMatchObject({ code: 'forbidden' })
-    expect(await as(null)('provider.public', { slug: 'alex-rivera' })).toMatchObject({ displayName: 'Alex Rivera', headline: 'USPTA pro', acceptsPayments: false })
+    expect((await as(null)('find.page', { slug: 'alex-rivera' })).provider).toMatchObject({ displayName: 'Alex Rivera', headline: 'USPTA pro', acceptsPayments: false })
   })
 
   it('manages courts scoped to the owner', async () => {

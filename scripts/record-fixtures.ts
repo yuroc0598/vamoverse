@@ -138,7 +138,7 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
       await record(who, token, 'offerings.tab', { kind: 'lessons', schedule: 'once' }, '.once')
     } else await record(who, token, 'offerings.tab', { kind: 'hitting', schedule: 'weekly' })
     if (settings?.slug) {
-      for (const name of ['provider.public', 'schedule.public', 'packages.public']) await record('guest', null, name, { slug: settings.slug }, `.${who}`)
+      for (const name of ['schedule.public', 'packages.public']) await record('guest', null, name, { slug: settings.slug }, `.${who}`)
     }
   }
 

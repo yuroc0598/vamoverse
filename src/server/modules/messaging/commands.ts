@@ -3,7 +3,8 @@ import { command } from '../../commands/define'
 import { fail } from '../../errors'
 import { block, unblock } from '../clients/blocks'
 import { eventThread, groupThread, leaveThread, listMembers, listThreads, offeringThread, readThread, requireCoachThread, sendMessage, setMode, setMuted, setShowName, startForRegistration, startWithClient, startWithProvider } from './messages'
-import { maybeOne } from '../../db'
+import { maybeOne, tx } from '../../db'
+import { runEffects } from '../payments/settlement'
 import { reportThread } from './questions'
 import { bookDraft } from './book-draft'
 import { listContacts, searchChat } from './contacts'
@@ -121,14 +122,15 @@ export const messagingCommands = {
   }),
 
   'messages.block': command({
-    summary: 'Coach: block the person in a 1:1 chat. They can’t message you, book with you, or join your students.',
+    summary: 'Coach: block the person in a 1:1 chat. They can’t message you, book with you, or join your students, and their waitlist spots, offers, holds, invites and requests with you are cancelled (money taken goes back).',
     access: 'provider',
     mutates: true,
     input: threadInput,
     run: async ({ actor, db }, { threadId }) => {
       const convo = await requireCoachThread(db, actor, threadId)
       if (!convo.directUserId) throw fail.badRequest(MESSAGE_COPY.oneToOneOnly)
-      await block(db, convo.providerId, convo.directUserId)
+      const directUserId = convo.directUserId
+      await runEffects(db, await tx((t) => block(t, convo.providerId, directUserId)))
       return { blocked: true }
     },
   }),

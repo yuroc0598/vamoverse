@@ -60,6 +60,7 @@ describe('messaging', () => {
     const coach = await makeProvider()
     const stranger = await makeUser('Stranger')
     const { threadId } = await as(stranger)('messages.start', { providerId: coach.providerId })
+    await as(stranger)('messages.send', { threadId, body: 'Hi' })
     expect((await as(stranger)('messages.threads', {}))[0]).toMatchObject({ id: threadId, question: true })
     await expect(as(stranger)('messages.start', { playerId: stranger.playerId })).rejects.toMatchObject({ code: 'forbidden' })
     await expect(as(coach)('messages.start', { playerId: stranger.playerId })).rejects.toMatchObject({ code: 'not_found' })

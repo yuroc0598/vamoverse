@@ -319,7 +319,9 @@ export async function promoteWaitlist(t: Db, session: SessionView): Promise<void
   if (session.status !== 'scheduled' || new Date(session.startsAt).getTime() <= Date.now()) return
   if (await oneOnOneClash(t, session)) return
   const waiting = await t.query<Booking>(
-    `SELECT ${BOOKING_COLUMNS} FROM bookings b WHERE b.session_id = $1 AND b.status = 'waitlisted' ORDER BY b.waitlisted_at, b.created_at FOR UPDATE`, [session.id])
+    `SELECT ${BOOKING_COLUMNS} FROM bookings b WHERE b.session_id = $1 AND b.status = 'waitlisted'
+       AND NOT EXISTS (SELECT 1 FROM provider_blocks pb WHERE pb.provider_id = $2 AND pb.user_id = b.booked_by_user_id)
+     ORDER BY b.waitlisted_at, b.created_at FOR UPDATE`, [session.id, session.providerId])
   const given: { candidate: Booking; allocation: Allocation }[] = []
   for (const candidate of waiting) {
     const genders = await seatGenders(t, session.id)

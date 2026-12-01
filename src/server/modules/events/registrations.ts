@@ -162,7 +162,9 @@ export async function promoteEventWaitlist(t: Db, event: EventRow): Promise<void
   if (!signupState({ status: event.status, signupDeadline: null }, span?.firstStartsAt ?? null).open) return
   const waiting = await t.query<RegistrationRow>(
     `SELECT ${ROW_COLUMNS} FROM event_registrations r JOIN event_options o ON o.id = r.option_id
-     WHERE r.event_id = $1 AND r.status = 'waitlisted' ORDER BY r.waitlisted_at, r.created_at FOR UPDATE OF r`, [event.id])
+     WHERE r.event_id = $1 AND r.status = 'waitlisted'
+       AND NOT EXISTS (SELECT 1 FROM provider_blocks pb WHERE pb.provider_id = $2 AND pb.user_id = r.booked_by_user_id)
+     ORDER BY r.waitlisted_at, r.created_at FOR UPDATE OF r`, [event.id, event.creatorProviderId])
   for (const reg of waiting) {
     const option = (await listOptions(t, event)).find((o) => o.id === reg.optionId)
     if (!option || option.seatsLeft <= 0 || (option.division && option.division.drawStatus !== 'none')) continue
