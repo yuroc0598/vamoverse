@@ -1,18 +1,74 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_bafb6f7baed447678172722ed617cc5a",
-      "title": "Junior Camp · Dave Kim",
-      "kind": "event_direct"
+      "id": "cnv_b662bc157d18452e9c9e9812a2b163bc",
+      "kind": "direct",
+      "mode": null,
+      "muted": false,
+      "question": false,
+      "blocked": false,
+      "coach": true,
+      "past": false,
+      "title": "Dave Kim",
+      "subtitle": null,
+      "cantSend": null,
+      "replyPrivately": null,
+      "people": [
+        {
+          "playerId": "ply_26fbdc3f9c794b569f7fe4b01c571ff0",
+          "name": "Leo Kim"
+        },
+        {
+          "playerId": "ply_7ef81adf1cf04610897e001e3ed7024d",
+          "name": "Mia Kim"
+        },
+        {
+          "playerId": "ply_6a78e35f9ad1432fb5b6015add05bd63",
+          "name": "Noah Kim"
+        }
+      ],
+      "bookThemIn": {
+        "players": [
+          {
+            "playerId": "ply_26fbdc3f9c794b569f7fe4b01c571ff0",
+            "name": "Leo Kim"
+          },
+          {
+            "playerId": "ply_7ef81adf1cf04610897e001e3ed7024d",
+            "name": "Mia Kim"
+          },
+          {
+            "playerId": "ply_6a78e35f9ad1432fb5b6015add05bd63",
+            "name": "Noah Kim"
+          }
+        ]
+      },
+      "canBlock": true
     },
     "messages": [
       {
-        "id": "msg_31bb839888ac4746b8619e5dc60e69dc",
-        "senderUserId": "usr_bb6026e51f0d4a2094edf30ab5db0842",
-        "senderName": "Alex Rivera",
+        "id": "msg_f67747456dab42a58446cd1db6e008ea",
+        "kind": "system",
+        "body": "Noah booked a private lesson with Alex · Tue Dec 1, 9:30 PM",
+        "createdAt": "2026-12-01T09:10:22.567Z",
+        "mine": false,
+        "fromCoach": false,
+        "senderName": "",
+        "senderPhotoUrl": null,
+        "system": {
+          "kind": "booked"
+        }
+      },
+      {
+        "id": "msg_1802d1268b644a9090d589612934716b",
+        "kind": "text",
         "body": "Leo can bring his own racquet on Friday for the tournament.",
-        "createdAt": "2026-12-01T08:11:54.743Z",
-        "mine": true
+        "createdAt": "2026-12-01T09:10:22.776Z",
+        "mine": true,
+        "fromCoach": true,
+        "senderName": "Alex Rivera",
+        "senderPhotoUrl": null,
+        "system": null
       }
     ]
   }

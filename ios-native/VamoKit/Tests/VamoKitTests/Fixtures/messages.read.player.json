@@ -1,26 +1,57 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_82d354de7a974e5e9e56b43404b51deb",
+      "id": "cnv_514bfdf534c941a29e1e8b86886c5d52",
+      "kind": "direct",
+      "mode": null,
+      "muted": false,
+      "question": false,
+      "blocked": false,
+      "coach": false,
+      "past": false,
       "title": "Alex Rivera",
-      "kind": "direct"
+      "subtitle": null,
+      "cantSend": null,
+      "replyPrivately": null,
+      "people": [],
+      "bookThemIn": null,
+      "canBlock": false
     },
     "messages": [
       {
-        "id": "msg_3ff569af8ca343f18e81164a4b6ca877",
-        "senderUserId": "usr_d1bf6a4cc09f41129f1acaaab809b2a1",
-        "senderName": "Maya Chen",
-        "body": "Hi Alex! Could we work on my second serve at the clinic this week?",
-        "createdAt": "2026-12-01T08:11:54.671Z",
-        "mine": true
+        "id": "msg_06f961b27b66411e86c948f4a8e11274",
+        "kind": "system",
+        "body": "Maya joined through Alex’s link",
+        "createdAt": "2026-12-01T09:10:22.595Z",
+        "mine": false,
+        "fromCoach": false,
+        "senderName": "",
+        "senderPhotoUrl": null,
+        "system": {
+          "kind": "joined"
+        }
       },
       {
-        "id": "msg_6985557770884bbcaf74fe655ab818ad",
-        "senderUserId": "usr_bb6026e51f0d4a2094edf30ab5db0842",
-        "senderName": "Alex Rivera",
+        "id": "msg_8dcda46576724624992cb867ce8b763f",
+        "kind": "text",
+        "body": "Hi Alex! Could we work on my second serve at the clinic this week?",
+        "createdAt": "2026-12-01T09:10:22.696Z",
+        "mine": true,
+        "fromCoach": false,
+        "senderName": "Maya Chen",
+        "senderPhotoUrl": null,
+        "system": null
+      },
+      {
+        "id": "msg_295768c43bb048b0a34bbc632798e625",
+        "kind": "text",
         "body": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
-        "createdAt": "2026-12-01T08:11:54.673Z",
-        "mine": false
+        "createdAt": "2026-12-01T09:10:22.700Z",
+        "mine": false,
+        "fromCoach": true,
+        "senderName": "Alex Rivera",
+        "senderPhotoUrl": null,
+        "system": null
       }
     ]
   }

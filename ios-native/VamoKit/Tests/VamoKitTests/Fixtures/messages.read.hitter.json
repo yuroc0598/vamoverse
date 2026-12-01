@@ -1,18 +1,33 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_bafb6f7baed447678172722ed617cc5a",
-      "title": "Junior Camp · Dave Kim",
-      "kind": "event_direct"
+      "id": "cnv_a53e52d46ef24ffba593f82d12ad16d4",
+      "kind": "event",
+      "mode": "announcement",
+      "muted": false,
+      "question": false,
+      "blocked": false,
+      "coach": false,
+      "past": false,
+      "title": "Junior Camp",
+      "subtitle": "Dec 28, 2026 – Jan 1, 2027",
+      "cantSend": null,
+      "replyPrivately": null,
+      "people": [],
+      "bookThemIn": null,
+      "canBlock": false
     },
     "messages": [
       {
-        "id": "msg_31bb839888ac4746b8619e5dc60e69dc",
-        "senderUserId": "usr_bb6026e51f0d4a2094edf30ab5db0842",
+        "id": "msg_ae34e1820624438096aabdceeb71e000",
+        "kind": "text",
+        "body": "Welcome to camp! Courts 1–4, bring water and a hat.",
+        "createdAt": "2026-12-01T09:10:22.763Z",
+        "mine": false,
+        "fromCoach": true,
         "senderName": "Alex Rivera",
-        "body": "Leo can bring his own racquet on Friday for the tournament.",
-        "createdAt": "2026-12-01T08:11:54.743Z",
-        "mine": false
+        "senderPhotoUrl": null,
+        "system": null
       }
     ]
   }

@@ -1,13 +1,13 @@
 {
   "data": {
-    "userId": "usr_d1bf6a4cc09f41129f1acaaab809b2a1",
+    "userId": "usr_5ee8d2a868ce476fa3bfffbd1758cc5a",
     "email": "maya@demo.vamoverse.app",
     "phone": "+14155550103",
     "displayName": "Maya Chen",
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_d1251c8f83e54448a9426049efd73a78",
+    "playerId": "ply_9975b1df8e74477b8c66b75dce33f9d0",
     "providerId": null,
     "phoneVerified": true,
     "next": "done",
@@ -22,16 +22,16 @@
         "badge": 1
       },
       {
-        "key": "find",
-        "label": "Find",
-        "path": "/find",
-        "badge": null
-      },
-      {
         "key": "chat",
         "label": "Chat",
         "path": "/messages",
         "badge": 1
+      },
+      {
+        "key": "find",
+        "label": "Find",
+        "path": "/find",
+        "badge": null
       },
       {
         "key": "me",

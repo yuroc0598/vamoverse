@@ -2,14 +2,14 @@
   "data": {
     "targets": [
       {
-        "optionId": "eop_cd09c8f14226449a92847b0efc9e5fd9",
+        "optionId": "eop_cf30114b8a3f402188db71d29f808913",
         "label": "Whole week",
         "dayIds": [
-          "evd_651e6f8ae30747cfb1c22272789a843e",
-          "evd_02895c7b364a42318a1468c92c023d03",
-          "evd_a6ac28280ec84da6850fdd4ab83d596f",
-          "evd_0ce32475095c4ce2a8174898c185ca83",
-          "evd_052cf0d8a42f4faeb2a9d8599323ebb8"
+          "evd_b6ade40be7144d818054cfbe0ff1c19c",
+          "evd_d1f303d5c176479ea90f4f8ba98910af",
+          "evd_5fb81a1d73e44436810879f7b24ddafe",
+          "evd_da188551a04e4451b5d034d57ff14dca",
+          "evd_ba078c9ec6114770bc6fea4df5cd29f3"
         ],
         "priceCents": 37500,
         "seatsLeft": 9,
@@ -27,12 +27,12 @@
         "full": false
       },
       {
-        "optionId": "eop_eea28d65fdc348a294eb6b16d0552bcf",
+        "optionId": "eop_b9028f6c8590405885195288611c07c1",
         "label": "Mon–Wed",
         "dayIds": [
-          "evd_651e6f8ae30747cfb1c22272789a843e",
-          "evd_02895c7b364a42318a1468c92c023d03",
-          "evd_a6ac28280ec84da6850fdd4ab83d596f"
+          "evd_b6ade40be7144d818054cfbe0ff1c19c",
+          "evd_d1f303d5c176479ea90f4f8ba98910af",
+          "evd_5fb81a1d73e44436810879f7b24ddafe"
         ],
         "priceCents": 27000,
         "seatsLeft": 0,

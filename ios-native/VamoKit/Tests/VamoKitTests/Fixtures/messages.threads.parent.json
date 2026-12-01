@@ -1,22 +1,60 @@
 {
   "data": [
     {
-      "id": "cnv_bafb6f7baed447678172722ed617cc5a",
-      "kind": "event_direct",
-      "providerId": "pro_8c26074b9d36447da86bd1d6214fced8",
-      "lastMessageAt": "2026-12-01T08:11:54.743Z",
-      "title": "Junior Camp · Organizers",
+      "id": "cnv_b662bc157d18452e9c9e9812a2b163bc",
+      "kind": "direct",
+      "providerId": "pro_ecc71b7ee6d8461096531c58c18c695b",
+      "title": "Alex Rivera",
+      "mode": null,
+      "lastMessageAt": "2026-12-01T09:10:22.776Z",
+      "question": false,
+      "muted": false,
+      "past": false,
       "lastMessage": "Leo can bring his own racquet on Friday for the tournament.",
-      "unread": 1
+      "unread": 1,
+      "subtitle": null
     },
     {
-      "id": "cnv_26c1103e7a5b4e5ba8b9b24728f15422",
+      "id": "cnv_a53e52d46ef24ffba593f82d12ad16d4",
       "kind": "event",
-      "providerId": "pro_8c26074b9d36447da86bd1d6214fced8",
-      "lastMessageAt": "2026-12-01T08:11:54.728Z",
+      "providerId": "pro_ecc71b7ee6d8461096531c58c18c695b",
       "title": "Junior Camp",
+      "mode": "announcement",
+      "lastMessageAt": "2026-12-01T09:10:22.763Z",
+      "question": false,
+      "muted": false,
+      "past": false,
       "lastMessage": "Welcome to camp! Courts 1–4, bring water and a hat.",
-      "unread": 1
+      "unread": 1,
+      "subtitle": "Dec 28, 2026 – Jan 1, 2027"
+    },
+    {
+      "id": "cnv_d318f58193074d538694d33e34ef7d95",
+      "kind": "event",
+      "providerId": "pro_ecc71b7ee6d8461096531c58c18c695b",
+      "title": "Fremont Open",
+      "mode": "chat",
+      "lastMessageAt": null,
+      "question": false,
+      "muted": false,
+      "past": false,
+      "lastMessage": null,
+      "unread": 0,
+      "subtitle": "Jan 2–3"
+    },
+    {
+      "id": "cnv_bf613b03b8d9408caf107c33307738a2",
+      "kind": "offering",
+      "providerId": "pro_ecc71b7ee6d8461096531c58c18c695b",
+      "title": "Junior Development (10–14)",
+      "mode": "announcement",
+      "lastMessageAt": null,
+      "question": false,
+      "muted": false,
+      "past": false,
+      "lastMessage": null,
+      "unread": 0,
+      "subtitle": "Fri 3:30 PM · 1 kid"
     }
   ]
 }

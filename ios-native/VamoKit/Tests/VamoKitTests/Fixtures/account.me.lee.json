@@ -1,13 +1,13 @@
 {
   "data": {
-    "userId": "usr_453932c607e54440a4f1b2ab3c269b0f",
+    "userId": "usr_9581f67f8ddd48d1a207e2af0f4f9efb",
     "email": "lee@demo.vamoverse.app",
     "phone": "+14155550106",
     "displayName": "Lee Park",
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_5a6fbc4c8cc74aed8dcb301c3d953256",
+    "playerId": "ply_40fba9e767374298845d84c99cd0573a",
     "providerId": null,
     "phoneVerified": true,
     "next": "done",
@@ -22,15 +22,15 @@
         "badge": null
       },
       {
-        "key": "find",
-        "label": "Find",
-        "path": "/find",
-        "badge": null
-      },
-      {
         "key": "chat",
         "label": "Chat",
         "path": "/messages",
+        "badge": null
+      },
+      {
+        "key": "find",
+        "label": "Find",
+        "path": "/find",
         "badge": null
       },
       {
