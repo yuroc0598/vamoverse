@@ -88,4 +88,45 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
   it('no two kids share a name', async () => {
     expect(await db.query(`SELECT display_name FROM players WHERE guardian_user_id IS NOT NULL GROUP BY display_name HAVING count(*) > 1`)).toEqual([])
   })
+
+  it('To pay: a held spot comes first with its hold time; every line says when it’s due; cash says bring it', async () => {
+    const ken2 = (await as(ken)('payments.toPay', {}))!
+    expect(ken2.items[0]).toMatchObject({ playerName: 'Ren Ito', title: 'Junior Camp · Whole week', howText: 'Pay by card', dueText: expect.stringMatching(/^Held until \d{1,2}:\d\d [AP]M$/) })
+    expect(ken2.items[0].amountCents).toBeGreaterThan(37_500)
+    const dave2 = (await as(dave)('payments.toPay', {}))!
+    const line = (name: string, title: string) => dave2.items.find((i) => i.playerName === name && i.title.startsWith(title))!
+    expect(line('Leo Kim', 'Junior Development').dueText).toMatch(/^Was due [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
+    expect(line('Mia Kim', 'Private lesson').dueText).toMatch(/^Pay by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
+    expect(line('Mia Kim', 'Junior Camp').dueText).toMatch(/^Pay by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
+    expect(line('Leo Kim', 'Fremont Open').dueText).toBe(`Bring $45 cash on the first day (Sat 8 AM)`)
+    const maya = await byPhone('+14155550103')
+    expect((await as(maya)('payments.toPay', {}))!.items.find((i) => i.title === 'Semi-private lesson')!.dueText).toMatch(/^Bring \$60 cash to the lesson \([A-Z][a-z]{2} 9 AM\)$/)
+    for (const who of [dave, ken, maya]) for (const i of (await as(who)('payments.toPay', {}))!.items) expect(i.dueText).toBeTruthy()
+  })
+
+  it('a sibling lesson shows the whole order', async () => {
+    const [kai] = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE player_name = 'Kai Ito' AND order_id IS NOT NULL`)
+    const page = await as(ken)('bookings.get', { bookingId: kai.id })
+    expect(page.priceText).toBe('Kai and Ren · $120 ($60 each) · Venmo')
+  })
+
+  it('Sam’s waitlist spot says the position and what happens next', async () => {
+    const sam = await byPhone('+14155550102')
+    const [w] = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE player_name = 'Sam Okafor' AND status = 'waitlisted'`)
+    expect((await as(sam)('bookings.get', { bookingId: w.id })).headline.body).toBe('#1 on the waitlist. If a spot opens, we’ll book you and text you; then pay Alex $30 in cash.')
+  })
+
+  it('a late cancel says how much comes back before you confirm', async () => {
+    const [noah] = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE player_name = 'Noah Kim' AND status = 'confirmed'`)
+    const terms = (await as(dave)('bookings.get', { bookingId: noah.id })).cancelTerms!
+    expect(terms.rule).toMatch(/^It’s less than 24 hours away\. Alex (charges \$\d+ for that|doesn’t charge for that)\. You get \$\d+ back of \$\d+(\.\d\d)?; the \$\d+(\.\d\d)? card fee is kept\.$|^It’s less than 24 hours away\. Alex charges \$90 for that\. Nothing comes back of the \$\d+(\.\d\d)? you paid\.$/)
+  })
+
+  it('after I’ve sent it, the lesson stops asking to pay and says Alex is checking', async () => {
+    const [mia] = await db.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN offerings o ON o.id = b.offering_id WHERE b.player_name = 'Mia Kim' AND o.title = 'Private lesson'`)
+    await as(dave)('bookings.markSent', { bookingId: mia.id, method: 'venmo' })
+    const page = await as(dave)('bookings.get', { bookingId: mia.id })
+    expect(page.headline).toMatchObject({ title: 'Waiting for Alex to confirm', body: 'You told Alex you paid $90 by Venmo. Waiting for Alex to confirm.' })
+    expect(page.howToPay?.payNow ?? false).toBe(false)
+  })
 })

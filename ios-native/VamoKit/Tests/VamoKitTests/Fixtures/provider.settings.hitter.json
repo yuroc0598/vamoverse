@@ -1,7 +1,7 @@
 {
   "data": {
-    "id": "pro_e92cbccaf32f4e5fa1d1f6f2d2ea2d2a",
-    "userId": "usr_95f1f5e156ac4f5bb79e24bf8fa4d889",
+    "id": "pro_9435a5de07144c53890fe428dcf75529",
+    "userId": "usr_5096d569fdc044babc1e067a1dabacc9",
     "slug": "sam-okafor",
     "displayName": "Sam Okafor",
     "offersCoaching": false,
@@ -22,7 +22,7 @@
     "planStatus": null,
     "chargesEnabled": true,
     "payoutsEnabled": true,
-    "stripeAccountId": "acct_dev_f6f2d2ea2d2a",
+    "stripeAccountId": "acct_dev_e428dcf75529",
     "safetyStatus": "none",
     "payHow": {
       "venmoHandle": null,
@@ -41,13 +41,13 @@
           "value": "venmo",
           "allowed": false,
           "reason": "venmo_not_set_up",
-          "message": "Add your Venmo username in Getting paid."
+          "message": "Add your Venmo username in How you get paid."
         },
         {
           "value": "zelle",
           "allowed": false,
           "reason": "zelle_not_set_up",
-          "message": "Add your Zelle QR code in Getting paid."
+          "message": "Add your Zelle QR code in How you get paid."
         },
         {
           "value": "cash",

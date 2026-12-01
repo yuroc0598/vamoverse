@@ -40,7 +40,7 @@
         "value": "zelle",
         "allowed": false,
         "reason": "zelle_not_set_up",
-        "message": "Add your Zelle QR code in Getting paid."
+        "message": "Add your Zelle QR code in How you get paid."
       },
       {
         "value": "cash",

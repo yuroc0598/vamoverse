@@ -1,7 +1,7 @@
 import { eventDateRange } from '@/lib/events-format'
 import { seriesStatuses } from '../schedule/series-status'
 import { clockText, daysText } from '../schedule/series-notice'
-import { formatMoney, overLimitText, WEEKDAY_LABELS, type OfferingKind } from '@/lib/format'
+import { formatMoney, WEEKDAY_LABELS, type OfferingKind } from '@/lib/format'
 import { addDays, formatDateTime, formatTime, todayIn, weekdayOf, zonedParts, zonedToUtc } from '@/lib/time'
 import { CALENDAR_KIND_LABELS, COACH_ADD_LABELS, COACH_CALENDAR_COPY, COACH_MENU_LABELS, COACH_TAB_LABELS, MONEY_NOTICE, type CalendarKind } from '@/lib/calendar-format'
 import { maybeOne, type Db } from '../../db'
@@ -125,7 +125,7 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
       item: {
         id: `session:${s.id}`, kind, kindLabel: CALENDAR_KIND_LABELS[kind], title: s.title, startsAt: s.startsAt, endsAt: s.endsAt,
         timeText: timeRangeText(s.startsAt, s.endsAt, timeZone), place: s.place,
-        who: named ? (s.names ?? (s.cancelledNames ? COACH_CALENDAR_COPY.cancelledBy.replace('{name}', s.cancelledNames) : COACH_CALENDAR_COPY.noOneBooked)) : s.seats > s.capacity ? overLimitText(s.seats, s.capacity) : `${s.seats} of ${s.capacity}`,
+        who: named ? (s.names ?? (s.cancelledNames ? COACH_CALENDAR_COPY.cancelledBy.replace('{name}', s.cancelledNames) : COACH_CALENDAR_COPY.noOneBooked)) : `${s.seats} of ${Math.max(s.seats, s.capacity)}`,
         dayText: null, notPaid: cancelled ? null : notPaidText(unpaid.sessions.get(s.id)), alerts, open, cancelled,
         statusLabel: cancelled ? COACH_CALENDAR_COPY.cancelled : null, link: { sessionId: s.id, eventId: null, dayId: null, bookingId: null, registrationId: null },
       },
@@ -152,7 +152,7 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
       item: {
         id: `eventday:${d.id}`, kind, kindLabel: CALENDAR_KIND_LABELS[kind], title: d.title, startsAt: d.startsAt, endsAt: d.endsAt,
         timeText: timeRangeText(d.startsAt, d.endsAt, timeZone), place: d.place,
-        who: d.capacity ? (d.signedUp > d.capacity ? overLimitText(d.signedUp, d.capacity, 'signed up') : `${d.signedUp} of ${d.capacity}`) : `${d.signedUp} signed up`,
+        who: d.capacity ? `${d.signedUp} of ${Math.max(d.signedUp, d.capacity)}` : `${d.signedUp} signed up`,
         dayText: !d.cancelled && d.dayCount > 1 ? `Day ${d.dayNumber} of ${d.dayCount}` : null,
         notPaid: d.cancelled ? null : notPaidText(unpaid.events.get(d.eventId)), alerts: [], open: false, cancelled: d.cancelled,
         statusLabel: d.cancelled ? COACH_CALENDAR_COPY.cancelled : null, link: { sessionId: null, eventId: d.eventId, dayId: d.id, bookingId: null, registrationId: null },

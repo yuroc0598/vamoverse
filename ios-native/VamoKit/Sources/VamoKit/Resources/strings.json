@@ -281,7 +281,7 @@
       "method_required": "Choose how you’ll pay.",
       "method_not_accepted": "That way of paying isn’t offered here.",
       "no_payment_method": "Choose at least one way to get paid.",
-      "method_not_set_up": "Set this up in Getting paid first.",
+      "method_not_set_up": "Set this up in How you get paid first.",
       "not_marked_sent": "They haven’t said they paid yet.",
       "entries_paying": "Some entries are still paying or deciding on an offered spot.",
       "phone_not_supported": "Only US and Canada mobile numbers are supported for now.",
@@ -377,6 +377,11 @@
       "howWillYouPay": "How will you pay?",
       "methodChanged": "You’ll pay by {method}.",
       "payByTitle": "You’re booked · pay {coach} by {when}",
+      "claimPendingTitle": "Waiting for {coach} to confirm",
+      "claimPending": "You told {coach} you paid {amount} by {method}. Waiting for {coach} to confirm.",
+      "waitCard": "#{n} on the waitlist. If a spot opens, we’ll text you and you’ll have {window} to pay {amount}.",
+      "waitDirect": "#{n} on the waitlist. If a spot opens, we’ll book you and text you; then pay {coach} {amount} {how}.",
+      "waitFree": "#{n} on the waitlist. If a spot opens, we’ll book you and text you.",
       "payByBody": "Please pay by {when}.",
       "declinedTitle": "Card declined · {amount} to pay",
       "declinedBody": "Your card was declined. Pay {amount} with another card, or pay {coach} another way.",
@@ -756,6 +761,7 @@
       "untilToPay": "{name} has until {when} to pay."
     },
     "inviteCopy": {
+      "declinedAll": "{name} declined all {n} lessons",
       "howPay": "How will you pay?",
       "waitingOne": "1 more lesson is waiting for you to confirm",
       "waitingMany": "{n} more lessons are waiting for you to confirm",
@@ -1487,7 +1493,7 @@
           0,
           0
         ],
-        "out": "4 booked · limit 3"
+        "out": "4 of 4 booked"
       },
       {
         "args": [
@@ -1496,7 +1502,7 @@
           1,
           0
         ],
-        "out": "4 booked · limit 3 · 1 waiting"
+        "out": "4 of 4 booked · 1 waiting"
       }
     ],
     "certificationLabel": [

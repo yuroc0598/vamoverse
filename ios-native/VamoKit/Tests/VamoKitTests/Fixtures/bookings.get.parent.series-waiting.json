@@ -36,13 +36,13 @@
     "hold": null,
     "moveAsk": null,
     "booking": {
-      "id": "bkg_9dbe418eb9c243f7ae973782e4dc5189",
-      "sessionId": "ses_ca6c4d791f0d4a2ba4b88390c0a01565",
-      "offeringId": "off_c941ab8a5409489fb032ff9f1f3cb61c",
-      "providerId": "pro_8c26074b9d36447da86bd1d6214fced8",
-      "playerId": "ply_a9ef033decc0414fa29d8ffe06d67058",
+      "id": "bkg_eab6b90ff6d64792a9ce647f9d0ce2f4",
+      "sessionId": "ses_8132115583ea45aebe705df4b1a4eaa6",
+      "offeringId": "off_53e794f7bacf444a90b0136c5f55dc70",
+      "providerId": "pro_752616a74b254343b471a7a98e735182",
+      "playerId": "ply_c67d4006e22b42b69f5ddcd81e31e8f2",
       "playerName": "Leo Kim",
-      "bookedByUserId": "usr_1bb73f35cdd4429486a377b6371f9994",
+      "bookedByUserId": "usr_19cbb1f0492347869f202a80042e9d3f",
       "status": "confirmed",
       "payMethod": "venmo",
       "cardTiming": null,
@@ -53,16 +53,16 @@
       "holdExpiresAt": null,
       "offerExpiresAt": null,
       "waitlistedAt": null,
-      "createdAt": "2026-12-01T08:13:23.412Z",
+      "createdAt": "2026-12-01T10:24:24.670Z",
       "movedByCoach": false,
       "orderId": null,
       "feeShareCents": null
     },
     "session": {
-      "id": "ses_ca6c4d791f0d4a2ba4b88390c0a01565",
-      "offeringId": "off_c941ab8a5409489fb032ff9f1f3cb61c",
-      "providerId": "pro_8c26074b9d36447da86bd1d6214fced8",
-      "providerUserId": "usr_bb6026e51f0d4a2094edf30ab5db0842",
+      "id": "ses_8132115583ea45aebe705df4b1a4eaa6",
+      "offeringId": "off_53e794f7bacf444a90b0136c5f55dc70",
+      "providerId": "pro_752616a74b254343b471a7a98e735182",
+      "providerUserId": "usr_203beabc204a472c84adaf4fd0844248",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -134,8 +134,8 @@
     "summaryText": null,
     "seriesWaiting": {
       "text": "3 more lessons are waiting for you to confirm",
-      "nextBookingId": "bkg_32de8b1e877f492781ca1be90b865cbc",
-      "nextToken": "JVhhm-o7fl1MOMgV7zZ1Dn0l1ckpAZF0",
+      "nextBookingId": "bkg_768f76c0b5bc46a9817fb78613db4815",
+      "nextToken": "e5qkFHIkTxpgcGHXjghgzeRBibFXakcn",
       "nextLabel": "Confirm the next lesson"
     },
     "cancelLabel": null,
@@ -143,7 +143,7 @@
     "priceText": "$90 · Venmo",
     "claimState": null,
     "changeMethod": null,
-    "calendarUrl": "/api/bookings/bkg_9dbe418eb9c243f7ae973782e4dc5189/calendar",
+    "calendarUrl": "/api/bookings/bkg_eab6b90ff6d64792a9ce647f9d0ce2f4/calendar",
     "cancelConfirm": "Cancel Leo’s lesson on Mon, Dec 7? No charge."
   }
 }

@@ -1,5 +1,5 @@
 import { claimStateFor, type ClaimState } from '../payments/claim-checks'
-import { heldNotice, type HeldNotice } from '../payments/holds'
+import { heldFor, type HeldNotice } from '../payments/holds'
 import { orderSummary, playersText, type OrderSummary } from '../payments/orders'
 import { ADMIT_COPY, admitConfirmText, PAY_COPY, PAY_METHOD_LABELS, formatMoney, markPaidConfirm, MONEY_FATE_COPY, moneyFateText, notPaidAmount, paymentLabel, PAYMENT_REMINDER_COPY } from '@/lib/format'
 import type { PayMethod } from '@/lib/pay-methods'
@@ -271,7 +271,8 @@ export async function registrationDetail(db: Db, actor: Actor, id: string, token
     order: await orderSummary(db, (await maybeOne<{ orderId: string | null }>(db, `SELECT order_id AS "orderId" FROM event_registrations WHERE id = $1`, [id]))?.orderId),
     registration, event: await toEventView(db, event), hosts: await publicHosts(db, event.id), days, photoConsent: reg.photoConsent, access,
     hold: access === 'owner' && reg.status === 'held'
-      ? heldNotice((await maybeOne<{ until: Date | null }>(db, `SELECT hold_expires_at AS until FROM event_registrations WHERE id = $1`, [id]))?.until ?? null, event.timezone) : null,
+      ? await heldFor(db, 'registration_id', id, (await maybeOne<{ until: Date | null }>(db, `SELECT hold_expires_at AS until FROM event_registrations WHERE id = $1`, [id]))?.until ?? null, event.timezone,
+        (await maybeOne<{ self: boolean }>(db, `SELECT p.user_id IS NOT NULL AND p.user_id = r.booked_by_user_id AS self FROM event_registrations r JOIN players p ON p.id = r.player_id WHERE r.id = $1`, [id]))?.self ? null : reg.playerName.trim().split(/\s+/)[0]) : null,
     pendingPayment: Boolean(pending), refundedCents: refunded?.n ?? 0, balanceDueCents: unclaimed(owed, sentClaimOf(reg)), canPayBalance,
     ...refunds, paidCents: paid?.n ?? 0, payByCard: canPayBalance ? cardQuote(owedNow) : null,
     howToPay: access === 'owner' ? await registrationHowToPay(db, event, together ? { ...reg, playerName: together.players } : reg, together?.cents) : null,

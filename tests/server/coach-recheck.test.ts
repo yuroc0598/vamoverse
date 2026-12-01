@@ -770,7 +770,7 @@ describe('website coach recheck fixes', () => {
     await db.query(`UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1`, [past])
     const toPay = await as(dave)('payments.toPay', {})
     expect(toPay).toMatchObject({ title: 'To pay · 2 items · $70', totalCents: 7000, count: 2, items: [
-      { playerName: 'Leo Kim', title: 'Junior Development', amountText: '$35', howText: 'Pay Coach by Venmo', dueText: null },
+      { playerName: 'Leo Kim', title: 'Junior Development', amountText: '$35', howText: 'Pay Coach by Venmo', dueText: expect.stringMatching(/^Was due [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/) },
       { playerName: 'Leo Kim', title: 'Junior Development', amountText: '$35', dueText: expect.stringMatching(/^Pay by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/) },
     ] })
     expect(await as(await makeUser('Nobody Owes'))('payments.toPay', {})).toBeNull()

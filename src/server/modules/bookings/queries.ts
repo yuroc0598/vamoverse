@@ -5,7 +5,7 @@ import { spanText } from './series-span'
 import { lessonsNoun } from '../schedule/series-notice'
 import { formatDateTime } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
-import { cardQuote, type CardQuote } from '@/lib/fees'
+import { cardQuote, processingFeeCents, type CardQuote } from '@/lib/fees'
 import { fail } from '../../errors'
 import { SESSION_SELECT, getSession, type SessionView } from '../schedule/sessions'
 import type { Actor } from '../users/accounts'
@@ -15,7 +15,7 @@ import { verifyBookingToken } from './links'
 import { OPEN_STATUSES } from './status'
 import { ADMIT_COPY, admitConfirmText, BOOKING_COPY, INVITE_COPY, formatMoney, MOVE_COPY, OFFERING_NOUNS, PAY_METHOD_LABELS, lessonWhat, markPaidConfirm, moneyFateText, notPaidAmount, paymentLabel, ROSTER_PAYMENT_LABELS, type Tier } from '@/lib/format'
 import { playerRatings, type Rating } from '../users/players'
-import { admitMax, clashText } from './engine'
+import { admitMax, clashText, offerExpiry } from './engine'
 import { CARD_LEFT_SQL, noShowConfirmText, removeConfirmText } from './confirm-texts'
 import { canRemind, getOwed, OWED_AMOUNT_SQL, OWED_SQL, PLAYER_OWES_SQL, remindedText, whoText } from './owed'
 import { providerTimeZone } from '../providers/profile'
@@ -24,7 +24,7 @@ import { refundsFor, refundSumsSql, refundViews, type RefundDue, type RefundSent
 import { bookingHowToPay } from './sent'
 import { outsideMethods, paidFixes, type OutsideMethod, type PaidFix } from '../payments/paid-fix'
 import { bookedTexts, inviteTexts, seriesCancelTexts, type CancelAll, type InvitePicker, type SeriesWaiting } from './invite-texts'
-import { heldNotice, type HeldNotice } from '../payments/holds'
+import { heldFor, type HeldNotice } from '../payments/holds'
 
 export type BookingAccess = 'owner' | 'provider'
 
@@ -92,6 +92,22 @@ async function moveAskFor(db: Db, booking: Booking, session: SessionView, access
   return { text: moveAskText(session.providerName, await whoseBooking(db, booking), session.title, moved.from, session.startsAt, session.timezone), okLabel: MOVE_COPY.okLabel, cantLabel: MOVE_COPY.cantLabel }
 }
 
+async function waitlistText(db: Db, booking: Booking, session: SessionView): Promise<string> {
+  const [{ n }] = await db.query<{ n: number }>(
+    `SELECT count(*)::int + 1 AS n FROM bookings WHERE session_id = $1 AND status = 'waitlisted' AND (waitlisted_at, created_at, id) < ($2, $3, $4)`,
+    [booking.sessionId, booking.waitlistedAt ?? booking.createdAt, booking.createdAt, booking.id])
+  const fill = (text: string) => text.replace('{n}', String(n))
+  if (booking.priceCents <= 0) return fill(BOOKING_COPY.waitFree)
+  const method = booking.payMethod
+  if (!method || method === 'card') {
+    const minutes = Math.round((offerExpiry(session).getTime() - Date.now()) / 60_000)
+    const window = minutes >= 120 ? `${Math.round(minutes / 60)} hours` : minutes >= 60 ? '1 hour' : `${minutes} minutes`
+    return fill(BOOKING_COPY.waitCard).replace('{window}', window).replace('{amount}', formatMoney(booking.priceCents + processingFeeCents(booking.priceCents)))
+  }
+  const coach = session.providerName.trim().split(/\s+/)[0] || session.providerName
+  return fill(BOOKING_COPY.waitDirect).replace('{coach}', coach).replace('{amount}', formatMoney(booking.priceCents)).replace('{how}', method === 'cash' ? 'in cash' : `by ${PAY_METHOD_LABELS[method]}`)
+}
+
 export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, token?: string | null): Promise<BookingDetail> {
   const booking = await requireBooking(db, bookingId)
   const access = await bookingAccess(db, actor, booking, token)
@@ -110,22 +126,28 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
   const closedTogether = booking.status !== 'confirmed' ? bookedRaw.summaryText : bookedRaw.headerText ?? null
   const booked = { summaryText: booking.status !== 'confirmed' ? null : bookedRaw.summaryText, seriesWaiting: bookedRaw.seriesWaiting }
   const cancels = access === 'provider' ? { cancelLabel: null, cancelAll: null } : await seriesCancelTexts(db, booking, session!)
-  const priceText = chosenPriceText(booking)
+  const order = await orderSummary(db, booking.orderId)
+  const chosen = chosenPriceText(booking)
+  const priceText = order && chosen ? `${order.text} · ${chosen.split(' · ').at(-1)}` : chosen
+  const claim = access === 'provider' || !owed ? null : sentClaimOf(owed)
+  const coachFirst = session!.providerName.trim().split(/\s+/)[0] || session!.providerName
+  const claimText = claim ? BOOKING_COPY.claimPending.replaceAll('{coach}', coachFirst).replace('{amount}', formatMoney(claim.amountCents)).replace('{method}', PAY_METHOD_LABELS[claim.method]) : null
+  const waitText = booking.status === 'waitlisted' && access !== 'provider' ? await waitlistText(db, booking, session!) : null
   const together = access === 'provider' || !owed || owed.sentAt ? null : await orderOwed(db, booking)
   const owedNow = owed && together ? { ...owed, amountCents: together.cents } : owed
   return {
-    order: await orderSummary(db, booking.orderId),
+    order,
     balanceDueCents: owedNow ? unclaimed(owedNow.amountCents, sentClaimOf(owedNow)) : 0,
     canPayBalance: Boolean(owedNow?.canPayByCard) && access !== 'provider' && !sentClaimOf(owedNow!),
     payByCard: owedNow?.canPayByCard && access !== 'provider' && !sentClaimOf(owedNow) ? cardQuote(owedNow.amountCents) : null,
     howToPay: access === 'provider' ? null : await bookingHowToPay(db, together ? { ...booking, playerName: together.players } : booking, owedNow),
     ...(access === 'provider' ? { refundDirect: null, refundSent: null } : await refundsFor(db, { bookingId: booking.id }, { playerName: booking.playerName, payeeName: session!.providerName, timeZone: session!.timezone })),
     paidCents: paid?.n ?? 0,
-    hold: access !== 'provider' && booking.status === 'held' ? heldNotice(booking.holdExpiresAt ?? null, session!.timezone) : null,
+    hold: access !== 'provider' && booking.status === 'held' ? await heldFor(db, 'booking_id', booking.id, booking.holdExpiresAt ?? null, session!.timezone, playerIsBooker ? null : booking.playerName.trim().split(/\s+/)[0]) : null,
     moveAsk: await moveAskFor(db, booking, session!, access),
     booking, session: session!, playerName: booking.playerName, pendingPayment: Boolean(pending), refundedCents: payment?.n ?? 0, access,
     cancelTerms: open ? cancellationTerms(booking, session!, { byProvider: access === 'provider', claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!) }) : null,
-    headline: closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker }),
+    headline: closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText }),
     confirmAll, invite, ...booked, ...cancels, priceText,
     claimState: access === 'provider' ? null : await claimStateFor(db, { bookingId: booking.id }),
     changeMethod: access !== 'provider' && booking.payMethod && booking.payMethod !== 'card' && !session!.methods.includes(booking.payMethod) && ['due', 'failed'].includes(booking.paymentStatus) && !owed?.sentAt
@@ -239,7 +261,7 @@ function rosterPaymentText(status: string, paymentStatus: string, payMethod: str
   return owedCents > 0 ? notPaidAmount(owedCents) : paymentLabel(paymentStatus, payMethod)
 }
 
-function admitTexts(row: { playerName: string; contactName: string; payMethod: string | null } | null, session: { title: string; capacity: number; seatsTaken: number; priceCents: number } | null): { admitLabel: string | null; admitConfirm: string | null } {
+export function admitTexts(row: { playerName: string; contactName: string; payMethod: string | null } | null, session: { title: string; capacity: number; seatsTaken: number; priceCents: number } | null): { admitLabel: string | null; admitConfirm: string | null } {
   if (!row || !session) return { admitLabel: null, admitConfirm: null }
   const name = row.playerName.trim().split(/\s+/)[0] || row.playerName
   return {

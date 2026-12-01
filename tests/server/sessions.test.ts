@@ -8,6 +8,7 @@ import { resetDb } from '../helpers/db'
 import { makeUser } from '../helpers/factories'
 import { as } from '../helpers/run'
 import { runAs } from '@/server/commands/run'
+import { actorForToken } from '@/server/auth/token-actor'
 import * as channels from '@/server/modules/notifications/channels'
 import { logger } from '@/lib/logger'
 
@@ -169,6 +170,34 @@ describe('signing out and revoking', () => {
     const other = await createSession(db, maya.userId, 'app')
     await db.query(`UPDATE auth_sessions SET password_reset_until = now() - interval '1 second' WHERE access_hash = encode(sha256(convert_to($1, 'UTF8')), 'hex')`, [other.token])
     await expect(runAs(maya, { token: other.token })('account.setPassword', { password: 'brandnew3' })).rejects.toMatchObject({ details: { reason: 'current_password_required' } })
+  })
+
+  it('after a reset code, only the new password step works until a password is saved', async () => {
+    const maya = await withPassword()
+    await db.query(`UPDATE users SET onboarded_at = now(), adult_confirmed_at = now() WHERE id = $1`, [maya.userId])
+    await anon('auth.sendCode', { phone: maya.phone!, purpose: 'resetPassword' })
+    const reset = await anon('auth.verifyCode', { phone: maya.phone!, code: DEV_PHONE_CODE })
+    const signedIn = (await actorForToken(db, reset.session.token))!
+    expect(signedIn.next).toBe('setPassword')
+    const run = runAs(signedIn, { token: reset.session.token })
+    await expect(run('calendar.list', { from: '2026-01-01', to: '2026-01-07' })).rejects.toMatchObject({ details: { reason: 'setup_required' } })
+    await expect(run('todo.list', {})).rejects.toMatchObject({ details: { reason: 'setup_required' } })
+    await expect(run('account.setPassword', { password: 'short' })).rejects.toMatchObject({ details: { reason: 'weak_password' } })
+    expect((await actorForToken(db, reset.session.token))!.next).toBe('setPassword')
+    expect(await run('account.setPassword', { password: 'brandnew1' })).toEqual({ next: 'done' })
+    const after = (await actorForToken(db, reset.session.token))!
+    expect(after.next).toBe('done')
+    await expect(runAs(after, { token: reset.session.token })('todo.list', {})).resolves.toMatchObject({ cards: [] })
+    await expect(anon('auth.signIn', { phone: maya.phone!, password: 'brandnew1' })).resolves.toMatchObject({ next: 'done' })
+  })
+
+  it('a reset left unfinished past its 15 minutes signs that device out', async () => {
+    const maya = await withPassword()
+    await anon('auth.sendCode', { phone: maya.phone!, purpose: 'resetPassword' })
+    const reset = await anon('auth.verifyCode', { phone: maya.phone!, code: DEV_PHONE_CODE })
+    await db.query(`UPDATE auth_sessions SET password_reset_until = now() - interval '1 second'`)
+    expect(await actorForToken(db, reset.session.token)).toBeNull()
+    expect(await sessionForToken(db, reset.session.token)).toBeNull()
   })
 
   it('deleting the account signs out everywhere', async () => {
