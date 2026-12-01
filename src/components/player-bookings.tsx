@@ -2,7 +2,6 @@ import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState, Section } from '@/components/page'
 import { SessionRow } from '@/components/session-row'
-import { ToPayList } from '@/components/to-pay'
 import { BOOKING_STATUS_LABELS } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
@@ -11,17 +10,13 @@ import type { Actor } from '@/server/modules/users/accounts'
 import { bookingPath } from '@/server/modules/bookings/links'
 import { registrationPath } from '@/server/modules/events/links'
 
-export async function PlayerBookings({ actor }: { actor: Actor }) {
+export async function PlayerBookings({ actor, compact = false }: { actor: Actor; compact?: boolean }) {
   const run = runAs(actor)
-  const [bookings, credits, coaches, toPay, signUps, timeZone] = await Promise.all([run('bookings.mine', {}), run('credits.mine', {}), run('coaches.mine', {}), run('payments.toPay', {}), run('events.mine', {}), viewerTimeZone()])
+  const [bookings, credits, coaches, signUps, timeZone] = await Promise.all([run('bookings.mine', {}), run('credits.mine', {}), run('coaches.mine', {}), run('events.mine', {}), viewerTimeZone()])
   const activeCredits = credits.filter((c) => c.status === 'active' && c.creditsUsed < c.creditsTotal)
+  if (compact && !bookings.length && !signUps.length) return null
   return (
     <>
-      {toPay && (
-        <Section title={toPay.title}>
-          <ToPayList toPay={toPay} />
-        </Section>
-      )}
       <Section title="Your bookings">
         {bookings.length === 0 && signUps.length === 0 ? (
           <EmptyState title="Nothing booked yet" description="Find a coach, a group lesson, or a paid hitting partner." action={{ href: '/find', label: 'Find lessons' }} />
@@ -48,14 +43,14 @@ export async function PlayerBookings({ actor }: { actor: Actor }) {
           </div>
         )}
       </Section>
-      {activeCredits.length > 0 && (
+      {!compact && activeCredits.length > 0 && (
         <Section title="Packages">
           <ul className="space-y-1 text-sm">
             {activeCredits.map((c) => <li key={c.id}>{c.creditsTotal - c.creditsUsed} left · {c.name} with {c.providerName}{c.expiresAt ? ` · until ${formatDateTime(c.expiresAt, timeZone, { hour: undefined, minute: undefined })}` : ''}</li>)}
           </ul>
         </Section>
       )}
-      {coaches.length > 0 && (
+      {!compact && coaches.length > 0 && (
         <Section title="Your coaches">
           <ul className="space-y-2">
             {coaches.map((c) => <li key={c.providerId}><Link href={`/p/${c.slug}`} className="block rounded-xl border p-3 text-sm hover:border-clay-500"><span className="font-medium">{c.name}</span>{c.headline ? ` · ${c.headline}` : ''}</Link></li>)}

@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "bookingId": "bkg_9ee34ca1b4be4661b14a01628e07d4cf",
-      "playerId": "ply_9975b1df8e74477b8c66b75dce33f9d0",
+      "bookingId": "bkg_418e37219e27483b8d3915dd1aa272cc",
+      "playerId": "ply_46ebd92f2243421bb103311a300803c2",
       "playerName": "Maya Chen",
       "junior": false,
       "tier": null,
@@ -22,14 +22,15 @@
       ],
       "markPaidConfirm": null,
       "paymentText": "Paid · Card",
+      "markPaidLabel": "Mark paid",
+      "notReceivedLabel": "Not yet",
       "whoText": "Maya Chen",
       "noShowConfirm": null,
       "removeConfirm": "Remove Maya Chen? Maya gets $41.51 back on their card. Maya will be told.",
       "paidFix": null,
       "markPaidMethods": [
         "venmo",
-        "zelle",
-        "cash"
+        "zelle"
       ],
       "markPaidMethod": null,
       "owedCents": 0,
@@ -54,8 +55,8 @@
       }
     },
     {
-      "bookingId": "bkg_4f1357471a2841fe866af1c9c1ba036f",
-      "playerId": "ply_6e638fbc43f941b49cee28979a6078e1",
+      "bookingId": "bkg_8b568afa1c204b20820ebf321cbf87f7",
+      "playerId": "ply_86f9e05dc04240588df0a8fc4542bf97",
       "playerName": "Sarah Patel",
       "junior": false,
       "tier": null,
@@ -75,14 +76,15 @@
       ],
       "markPaidConfirm": "Mark Sarah Patel’s $40 for 3.5 Doubles Clinic on Wed, Dec 2 paid? How did they pay?",
       "paymentText": "$40 not paid",
+      "markPaidLabel": "Mark paid",
+      "notReceivedLabel": "Not yet",
       "whoText": "Sarah Patel",
       "noShowConfirm": null,
       "removeConfirm": "Remove Sarah Patel? Nothing was paid, so there’s nothing to refund. Sarah will be told.",
       "paidFix": null,
       "markPaidMethods": [
         "venmo",
-        "zelle",
-        "cash"
+        "zelle"
       ],
       "markPaidMethod": "venmo",
       "owedCents": 4000,

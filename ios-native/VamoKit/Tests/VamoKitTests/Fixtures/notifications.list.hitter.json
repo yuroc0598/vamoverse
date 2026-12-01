@@ -2,60 +2,15 @@
   "data": {
     "items": [
       {
-        "id": "ntf_8b543c229dc04d138cd4a3e253ac5ecc",
+        "id": "ntf_263ecb7ebb4841549a1f5967a0e8777d",
         "kind": "event.registered",
         "title": "You’re signed up: Fremont Open",
         "body": "Sam Okafor · Open doubles.",
-        "link": "/r/reg_2487f8053ddb4680abadfe1f945a6780?t=VGBqWqoZueJoZcSb23QxsYm78CUWbKrd",
+        "link": "/r/reg_0122e01827d54df18b5c48e269cbc367?t=1Sifi4ZEKA8aWo-nGb47Z87OwGu7mPCF",
         "readAt": null,
-        "createdAt": "2026-12-01T09:10:22.909Z"
-      },
-      {
-        "id": "ntf_1cc4a850056742c883f1ec2ce4b7ba9e",
-        "kind": "message.broadcast",
-        "title": "Alex Rivera in Junior Camp",
-        "body": "Welcome to camp! Courts 1–4, bring water and a hat.",
-        "link": "/messages/cnv_a53e52d46ef24ffba593f82d12ad16d4",
-        "readAt": null,
-        "createdAt": "2026-12-01T09:10:22.764Z"
-      },
-      {
-        "id": "ntf_298327c942774956a582f2f50daeb3ac",
-        "kind": "event.waitlisted",
-        "title": "Ava Patel is waiting for Mon–Wed in Junior Camp.",
-        "body": "",
-        "link": "/events/evt_5ab356800fe247f6a9dae4b22845d188?tab=signups",
-        "readAt": null,
-        "createdAt": "2026-12-01T09:10:22.734Z"
-      },
-      {
-        "id": "ntf_2ee897c37eab425d95ddf4ee16459349",
-        "kind": "event.signup",
-        "title": "Mia Kim signed up for Junior Camp",
-        "body": "Mon–Wed.",
-        "link": "/events/evt_5ab356800fe247f6a9dae4b22845d188?tab=signups",
-        "readAt": null,
-        "createdAt": "2026-12-01T09:10:22.729Z"
-      },
-      {
-        "id": "ntf_9907c6844d8b435c888377ac809a7074",
-        "kind": "event.signup",
-        "title": "Leo Kim signed up for Junior Camp",
-        "body": "Whole week. No photos.",
-        "link": "/events/evt_5ab356800fe247f6a9dae4b22845d188?tab=signups",
-        "readAt": null,
-        "createdAt": "2026-12-01T09:10:22.723Z"
-      },
-      {
-        "id": "ntf_6152de89fb594a389f1e01f6268b4330",
-        "kind": "event.host_invited",
-        "title": "Alex Rivera invited you to co-host Junior Camp",
-        "body": "Accept to help run sign-ups and the event days.",
-        "link": "/events/evt_5ab356800fe247f6a9dae4b22845d188",
-        "readAt": null,
-        "createdAt": "2026-12-01T09:10:22.679Z"
+        "createdAt": "2026-12-01T19:03:57.369Z"
       }
     ],
-    "unread": 6
+    "unread": 1
   }
 }

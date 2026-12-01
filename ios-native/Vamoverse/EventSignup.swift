@@ -63,7 +63,12 @@ struct EventSignUpSheet: View {
                     ForEach(family.filter { $0.attend != "hidden" }) { m in memberRow(m) }
                     HStack {
                         Text("Adding a child?").font(.subheadline).foregroundStyle(.secondary)
-                        Button("Add them in Family") { dismiss(); navigator.open(.family(welcome: false), isProvider: session.account?.isProvider ?? false) }
+                        Button("Add them in Family") {
+                            navigator.resume = Resume(link: .event(id: page.event.id, partner: partnerCode.isEmpty ? nil : partnerCode), playerIds: playerIds, openSignUp: true, backAfterAddingChild: true)
+                            dismiss()
+                            navigator.open(.family(welcome: false), isProvider: session.account?.isProvider ?? false)
+                        }
+                        .accessibilityIdentifier("signup.addChild")
                             .font(.subheadline).buttonStyle(.borderless)
                     }
                 }
@@ -577,13 +582,16 @@ private struct SignupRow: View {
             })
         }
         if row.actions.notReceived {
-            list.append(RowAction(id: "notReceived", label: Labels.shared.pay("notReceivedButton"),
-                                  confirm: .init(title: Labels.shared.pay("notReceivedConfirm", ["player": row.playerName]), yes: Labels.shared.pay("notReceivedButton"))) {
-                await act(Labels.shared.pay("notReceivedDone", ["player": row.playerName])) { () async throws(APIError) in _ = try await api.run(.eventsNotReceived, RegistrationIdInput(registrationId: id)) }
+            list.append(RowAction(id: "notReceived", label: row.notReceivedLabel ?? Labels.shared.pay("notReceivedButton"),
+                                  confirm: .init(title: Labels.shared.pay("notReceivedConfirm", ["player": row.playerName]), yes: row.notReceivedLabel ?? Labels.shared.pay("notReceivedButton"))) {
+                if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.eventsNotReceived, RegistrationIdInput(registrationId: id)) }) {
+                    if let message = result.message { toasts.success(message) }
+                    await reload()
+                }
             })
         }
         if row.actions.markPaid {
-            list.append(.markPaid(row.markPaidConfirm ?? "Mark \(row.playerName) paid?", methods: row.markPaidMethods, preferred: row.markPaidMethod) { method in
+            list.append(.markPaid(row.markPaidConfirm ?? "Mark \(row.playerName) paid?", label: row.markPaidLabel, methods: row.markPaidMethods, preferred: row.markPaidMethod) { method in
                 if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.eventsMarkPaid, MarkPaidInput(registrationId: id, method: method)) }) {
                     toasts.markedPaid(result, session: session) { () async throws(APIError) in try await api.run(.eventsUnmarkPaid, RegistrationIdInput(registrationId: id)) }
                 }

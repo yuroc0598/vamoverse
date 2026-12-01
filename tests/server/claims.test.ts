@@ -123,13 +123,14 @@ describe('an open “I’ve sent it” never lapses (no difference tracking)', (
     expect((await as(c.maya)('events.registration', { registrationId: c.registrationId })).refundDirect).toEqual({ amountCents: 40000, method: 'venmo', payeeName: 'Coach Alex', confirm: 'Did you send Maya Chen $400 by Venmo?' })
   })
 
-  it('clears any claim when the money comes by card', async () => {
+  it('while the whole amount is claimed there is nothing to pay by card; after Not yet, the card pays it', async () => {
     const d = await camp()
     await as(d.maya)('events.markSent', { registrationId: d.registrationId, method: 'venmo' })
+    await expect(as(d.maya)('events.payBalance', { registrationId: d.registrationId })).rejects.toMatchObject({ details: { reason: 'claim_pending' } })
+    expect((await as(d.coach)('events.notReceived', { registrationId: d.registrationId })).message).toBe('We told Maya it hasn’t arrived.')
     const { checkoutUrl } = await as(d.maya)('events.payBalance', { registrationId: d.registrationId })
     await payCheckout(checkoutUrl)
-    expect((await db.query(`SELECT 1 FROM event_registrations WHERE id = $1 AND sent_at IS NULL`, [d.registrationId])).length).toBe(1)
-    expect(await notes(d.coach.userId, 'payment.claim_cleared')).toEqual([{ title: 'Check for a double payment from Maya Chen', body: 'Maya Chen paid by card and also says they sent $400 by Venmo. If it arrived, send it back.' }])
+    expect(await db.query(`SELECT payment_status AS s FROM event_registrations WHERE id = $1`, [d.registrationId])).toEqual([{ s: 'paid' }])
   })
 
   it('a lesson no-show keeps the fee from what they sent, and the coach refunds the rest directly', async () => {

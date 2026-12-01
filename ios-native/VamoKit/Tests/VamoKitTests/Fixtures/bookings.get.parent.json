@@ -11,13 +11,13 @@
     "hold": null,
     "moveAsk": null,
     "booking": {
-      "id": "bkg_b346db5e76d44a61ab07084285aa37bb",
-      "sessionId": "ses_e4ea951eeee74d07b235b2d9821aa1ce",
-      "offeringId": "off_c51764879ccc45c29d16d1b96378920e",
-      "providerId": "pro_ecc71b7ee6d8461096531c58c18c695b",
-      "playerId": "ply_6a78e35f9ad1432fb5b6015add05bd63",
+      "id": "bkg_aabdbaa6b1b24678a0b52d53811e5714",
+      "sessionId": "ses_5f547f9a531f409cb5a856ee50b0cdfe",
+      "offeringId": "off_c27087d5e801442e9cd1dff4c1631452",
+      "providerId": "pro_60cfba06a3b94b5693bc409f94a3b7d5",
+      "playerId": "ply_110d382e16f341e0ae0e79bc9dcf4867",
       "playerName": "Noah Kim",
-      "bookedByUserId": "usr_47234728e4e442ed9d5183152a5caa8e",
+      "bookedByUserId": "usr_fbe2ecdc8f634b9d9e1391701e09990f",
       "status": "confirmed",
       "payMethod": "card",
       "cardTiming": "at_booking",
@@ -28,16 +28,16 @@
       "holdExpiresAt": null,
       "offerExpiresAt": null,
       "waitlistedAt": null,
-      "createdAt": "2026-12-01T09:10:22.560Z",
+      "createdAt": "2026-12-01T19:03:57.074Z",
       "movedByCoach": false,
       "orderId": null,
       "feeShareCents": null
     },
     "session": {
-      "id": "ses_e4ea951eeee74d07b235b2d9821aa1ce",
-      "offeringId": "off_c51764879ccc45c29d16d1b96378920e",
-      "providerId": "pro_ecc71b7ee6d8461096531c58c18c695b",
-      "providerUserId": "usr_70629cf030cc4b43b28d3594ebd9dd7c",
+      "id": "ses_5f547f9a531f409cb5a856ee50b0cdfe",
+      "offeringId": "off_c27087d5e801442e9cd1dff4c1631452",
+      "providerId": "pro_60cfba06a3b94b5693bc409f94a3b7d5",
+      "providerUserId": "usr_769f87e19bfa458cbdcac547576e3886",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -46,8 +46,8 @@
       "discipline": null,
       "audience": "all",
       "visibility": "public",
-      "startsAt": "2026-12-02T05:30:00.000Z",
-      "endsAt": "2026-12-02T06:30:00.000Z",
+      "startsAt": "2026-12-02T15:30:00.000Z",
+      "endsAt": "2026-12-02T16:30:00.000Z",
       "timezone": "America/Los_Angeles",
       "capacity": 1,
       "priceCents": 9000,
@@ -96,7 +96,7 @@
       "returnCredit": false,
       "feeCents": 0,
       "summary": "Late cancellation: $45 back (50% fee). The $3 card fee isn’t given back.",
-      "rule": "It’s less than 24 hours away. Alex charges $45 for that."
+      "rule": "It’s less than 24 hours away. Alex charges $45 for that. You get $45 back of $93; the $3 card fee is kept."
     },
     "headline": {
       "tone": "good",
@@ -110,9 +110,11 @@
     "cancelLabel": null,
     "cancelAll": null,
     "priceText": "$90 · Card",
+    "shareText": null,
+    "suggestedMethod": null,
     "claimState": null,
     "changeMethod": null,
-    "calendarUrl": "/api/bookings/bkg_b346db5e76d44a61ab07084285aa37bb/calendar",
-    "cancelConfirm": "Cancel Noah’s lesson on Tue, Dec 1? Late cancellation: $45 back (50% fee). The $3 card fee isn’t given back."
+    "calendarUrl": "/api/bookings/bkg_aabdbaa6b1b24678a0b52d53811e5714/calendar",
+    "cancelConfirm": "Cancel Noah’s lesson on Wed, Dec 2? Late cancellation: $45 back (50% fee). The $3 card fee isn’t given back."
   }
 }

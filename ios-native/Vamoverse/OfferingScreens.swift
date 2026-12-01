@@ -195,6 +195,8 @@ struct OfferingForm<Header: View>: View {
     @State private var overlap: String?
     @State private var overlapChoices: OverlapChoices?
     @State private var overlapRequest: OfferingInput?
+    @State private var moveRequest: OfferingInput?
+    @State private var movePrompt: String?
     @State private var eventClash: String?
     @State private var eventClashSkip: String?
     @State private var eventClashCancel: String?
@@ -279,7 +281,8 @@ struct OfferingForm<Header: View>: View {
                     .frame(maxWidth: .infinity).disabled(saving).transaction { $0.animation = nil }
             }
         }
-        .environment(\.timeZone, TimeZone(identifier: settings.timezone) ?? .current)
+        .environment(\.timeZone, coachCalendar.timeZone)
+        .environment(\.calendar, coachCalendar)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button(offering == nil ? "Publish" : "Save") { guard !saving else { return }; endEditingThen { submit() } }
@@ -316,6 +319,10 @@ struct OfferingForm<Header: View>: View {
                 }
             }
             Button(eventClashCancel ?? "Pick another time", role: .cancel) {}
+        }
+        .alert(movePrompt ?? "", isPresented: Binding { movePrompt != nil } set: { if !$0 { movePrompt = nil } }) {
+            Button("Cancel", role: .cancel) {}
+            Button("Move") { if let moveRequest { send(moveRequest, move: true) } }
         }
         .alert(overlap ?? "", isPresented: Binding { overlap != nil } set: { if !$0 { overlap = nil } }) {
             if let remove = overlapChoices?.remove {
@@ -526,12 +533,12 @@ struct OfferingForm<Header: View>: View {
             let picked = initialDate.flatMap { day in initialTime.flatMap { Zoned.date(day, $0, timeZone: tz) } }
             let day = initialDate.flatMap { $0 > start.date ? $0 : nil } ?? start.date
             if let first = picked ?? Zoned.date(day, start.time, timeZone: tz) { form.startDate = first; form.startTime = first }
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = TimeZone(identifier: tz) ?? .current
-            form.repeatWeekdays = [calendar.component(.weekday, from: form.startDate) - 1]
+            form.repeatWeekdays = [Zoned.calendar(tz).component(.weekday, from: form.startDate) - 1]
             form.courtId = courts.first?.id ?? ""
         }
     }
+
+    private var coachCalendar: Calendar { Zoned.calendar(settings.timezone) }
 
     private func dollars(_ cents: Int) -> String { cents % 100 == 0 ? String(cents / 100) : String(format: "%.2f", Double(cents) / 100) }
     private func number(_ value: Double) -> String { value == value.rounded() ? String(Int(value)) : String(value) }
@@ -592,7 +599,7 @@ struct OfferingForm<Header: View>: View {
         send(request)
     }
 
-    private func send(_ request: OfferingInput) {
+    private func send(_ request: OfferingInput, move: Bool = false) {
         saving = true
         fieldError = nil
         Task {
@@ -601,45 +608,64 @@ struct OfferingForm<Header: View>: View {
             let isNew = offering == nil
             let result: OfferingSaved
             do throws(APIError) {
-                result = isNew ? try await api.run(.offeringsCreate, request) : try await api.run(.offeringsUpdate, request)
+                result = isNew ? try await api.run(.offeringsCreate, request) : try await api.run(move ? .offeringsMove : .offeringsUpdate, request)
                 session.dataChanged()
             } catch {
-                if error.reason == "holidays" {
-                    overlapRequest = request
-                    holidaysSkip = error.choice("skip")
-                    holidaysKeep = error.choice("keep")
-                    holidays = error.message
-                    return
+                if error.reason == "move_needed" {
+                    do throws(APIError) {
+                        let text = try await api.run(.offeringsMovePreview, request).text
+                        moveRequest = request
+                        movePrompt = text
+                        return
+                    } catch {
+                        send(failed: error, request)
+                        return
+                    }
                 }
-                if error.reason == "overlap_event" {
-                    overlapRequest = request
-                    eventClashSkip = error.choice("skip")
-                    eventClashCancel = error.choice("cancel")
-                    eventClash = error.message
-                    return
-                }
-                if error.reason == "overlap_empty" {
-                    overlapRequest = request
-                    overlapChoices = error.overlapChoices
-                    overlap = error.message
-                    return
-                }
-                session.handle(error)
-                fieldError = FieldError(error)
-                toasts.error(error)
+                send(failed: error, request)
                 return
             }
-            if let overlaps = result.eventOverlaps, !overlaps.isEmpty {
-                toasts.success((isNew ? "Published" : "Saved") + ". Heads-up: it overlaps " + overlaps.map { "\($0.title) on \(VamoFormat.eventDateRange($0.date, $0.date))" }.joined(separator: ", ") + ".")
-            } else {
-                toasts.success([result.message, result.notice].compactMap { $0 }.joined(separator: " ").nonEmpty ?? (isNew ? "Published" : "Saved"))
-            }
-            pristine = form
-            if isNew {
-                navigator.replaceTop(with: result.sessionId.map { .manageSession(id: $0) } ?? .offering(id: result.offering.id), isProvider: true)
-            } else {
-                saved(result.keptWithBookings)
-            }
+            finish(result, isNew: isNew)
+        }
+    }
+
+    private func send(failed error: APIError, _ request: OfferingInput) {
+        if error.reason == "holidays" {
+            overlapRequest = request
+            holidaysSkip = error.choice("skip")
+            holidaysKeep = error.choice("keep")
+            holidays = error.message
+            return
+        }
+        if error.reason == "overlap_event" {
+            overlapRequest = request
+            eventClashSkip = error.choice("skip")
+            eventClashCancel = error.choice("cancel")
+            eventClash = error.message
+            return
+        }
+        if error.reason == "overlap_empty" {
+            overlapRequest = request
+            overlapChoices = error.overlapChoices
+            overlap = error.message
+            return
+        }
+        session.handle(error)
+        fieldError = FieldError(error)
+        toasts.error(error)
+    }
+
+    private func finish(_ result: OfferingSaved, isNew: Bool) {
+        if let overlaps = result.eventOverlaps, !overlaps.isEmpty {
+            toasts.success((isNew ? "Published" : "Saved") + ". Heads-up: it overlaps " + overlaps.map { "\($0.title) on \(VamoFormat.eventDateRange($0.date, $0.date))" }.joined(separator: ", ") + ".")
+        } else {
+            toasts.success([result.message, result.notice].compactMap { $0 }.joined(separator: " ").nonEmpty ?? (isNew ? "Published" : "Saved"))
+        }
+        pristine = form
+        if isNew {
+            navigator.replaceTop(with: result.sessionId.map { .manageSession(id: $0) } ?? .offering(id: result.offering.id), isProvider: true)
+        } else {
+            saved(result.keptWithBookings)
         }
     }
 }

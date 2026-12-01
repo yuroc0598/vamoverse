@@ -1,0 +1,137 @@
+{
+  "data": {
+    "badge": 4,
+    "cards": [
+      {
+        "id": "claim:bkg_48252c059d1a48eb88a11984463e9ba9",
+        "kind": "claim",
+        "badge": true,
+        "path": "/money",
+        "text": "Sarah Patel says they sent $30 by Venmo for Saturday Match Play",
+        "actions": [
+          {
+            "key": "yes",
+            "label": "Got it",
+            "style": "primary",
+            "command": "bookings.markPaid",
+            "input": {
+              "bookingId": "bkg_48252c059d1a48eb88a11984463e9ba9",
+              "method": "venmo"
+            },
+            "path": null,
+            "confirm": null
+          },
+          {
+            "key": "no",
+            "label": "Not yet",
+            "style": "secondary",
+            "command": "bookings.notReceived",
+            "input": {
+              "bookingId": "bkg_48252c059d1a48eb88a11984463e9ba9"
+            },
+            "path": null,
+            "confirm": {
+              "text": "Tell Sarah the money hasn’t arrived?",
+              "confirmLabel": "Not yet"
+            }
+          }
+        ]
+      },
+      {
+        "id": "request:bkg_9d2b0ba5230b4667b0c08a5796a02a49",
+        "kind": "join_request",
+        "badge": true,
+        "path": "/sessions/ses_df625b8b7bed46cf9d0851211881780a",
+        "text": "Sam Okafor asked to join 3.5 Doubles Clinic on Wed, Dec 9, 6:30 PM.",
+        "actions": [
+          {
+            "key": "approve",
+            "label": "Let in",
+            "style": "primary",
+            "command": "bookings.approve",
+            "input": {
+              "bookingId": "bkg_9d2b0ba5230b4667b0c08a5796a02a49"
+            },
+            "path": null,
+            "confirm": null
+          },
+          {
+            "key": "decline",
+            "label": "Decline",
+            "style": "secondary",
+            "command": "bookings.decline",
+            "input": {
+              "bookingId": "bkg_9d2b0ba5230b4667b0c08a5796a02a49"
+            },
+            "path": null,
+            "confirm": {
+              "text": "Turn down Sam?",
+              "confirmLabel": "Decline"
+            }
+          }
+        ]
+      },
+      {
+        "id": "waiting:bkg_3a29b998e93c49a585025eaae93098d8",
+        "kind": "waiting",
+        "badge": true,
+        "path": "/sessions/ses_120e4cbeb5cb4db688d2b3069be1a28c",
+        "text": "Sam Okafor is waiting for a spot in Saturday Match Play on Sat, Dec 12, 10:00 AM.",
+        "actions": [
+          {
+            "key": "admit",
+            "label": "Admit",
+            "style": "primary",
+            "command": "bookings.admit",
+            "input": {
+              "bookingId": "bkg_3a29b998e93c49a585025eaae93098d8"
+            },
+            "path": null,
+            "confirm": {
+              "text": "Saturday Match Play is full (2 of 2). Admit Sam anyway? That makes 3 players, and Sam Okafor will be asked to pay $30 (Venmo or cash).",
+              "confirmLabel": "Admit"
+            }
+          },
+          {
+            "key": "open",
+            "label": "Open",
+            "style": "secondary",
+            "command": null,
+            "input": null,
+            "path": "/sessions/ses_120e4cbeb5cb4db688d2b3069be1a28c",
+            "confirm": null
+          }
+        ]
+      },
+      {
+        "id": "attendance:ses_ab282442a33a44d4a89bad1a7a7a303a",
+        "kind": "attendance",
+        "badge": true,
+        "path": "/sessions/ses_ab282442a33a44d4a89bad1a7a7a303a",
+        "text": "Who came to Junior Development (10–14), Sat, Nov 28?",
+        "actions": [
+          {
+            "key": "all",
+            "label": "All came",
+            "style": "primary",
+            "command": "attendance.everyoneCame",
+            "input": {
+              "sessionId": "ses_ab282442a33a44d4a89bad1a7a7a303a"
+            },
+            "path": null,
+            "confirm": null
+          },
+          {
+            "key": "mark",
+            "label": "Attendance",
+            "style": "secondary",
+            "command": null,
+            "input": null,
+            "path": "/sessions/ses_ab282442a33a44d4a89bad1a7a7a303a",
+            "confirm": null
+          }
+        ]
+      }
+    ]
+  }
+}

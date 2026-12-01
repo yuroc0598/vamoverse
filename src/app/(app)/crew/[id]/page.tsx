@@ -21,7 +21,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
               <li key={r.bookingId ?? r.registrationId} className="flex flex-wrap items-center justify-between gap-3 py-2">
                 <span>{r.title}<span className="block text-xs text-muted-foreground">{r.whenText}</span></span>
                 <span className="flex items-center gap-2"><span className="font-medium">{formatMoney(r.amountCents)}</span>
-                  <MarkPaidButton target={r.bookingId ? { bookingId: r.bookingId } : { registrationId: r.registrationId! }} confirm={r.markPaidConfirm} /></span>
+                  <MarkPaidButton target={r.bookingId ? { bookingId: r.bookingId } : { registrationId: r.registrationId! }} confirm={r.markPaidConfirm} methods={r.markPaidMethods} preferred={r.markPaidMethod} /></span>
               </li>
             ))}
           </ul>
@@ -47,7 +47,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
                 <Link href={`/sessions/${r.sessionId}`} className="hover:underline">{r.title}<span className="block text-xs text-muted-foreground">{r.whenText} · {r.statusLabel}</span></Link>
                 <span className="flex items-center gap-2">
                   {r.paymentText && <span className={r.amountCents > 0 ? 'font-medium' : 'text-xs text-muted-foreground'}>{r.paymentText}</span>}
-                  {r.markPaidConfirm && <MarkPaidButton target={{ bookingId: r.bookingId }} confirm={r.markPaidConfirm} />}
+                  {r.markPaidConfirm && <MarkPaidButton target={{ bookingId: r.bookingId }} confirm={r.markPaidConfirm} methods={r.markPaidMethods} preferred={r.markPaidMethod} />}
                 </span>
               </li>
             ))}

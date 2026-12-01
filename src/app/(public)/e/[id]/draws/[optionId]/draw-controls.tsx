@@ -6,6 +6,7 @@ import { SelectField, TextField } from '@/components/ui/field'
 import { useCommand } from '@/lib/client/api'
 import { DRAW_COPY, DRAW_FORMAT_LABELS, MATCH_OUTCOME_LABELS } from '@/lib/events-format'
 import { zonedToUtc } from '@/lib/time'
+import { ask } from '@/lib/client/ask'
 
 type Format = 'single_elimination' | 'round_robin'
 
@@ -26,7 +27,7 @@ export function DrawControls({ optionId, status, format, entries }: { optionId: 
         <SelectField label="Format" value={f} onChange={(e) => setF(e.target.value as Format)} options={Object.entries(DRAW_FORMAT_LABELS).map(([value, l]) => ({ value, label: l }))} />
         <SelectField label="Seeding" value={seeding} onChange={(e) => setSeeding(e.target.value as 'rating')} options={[{ value: 'rating', label: DRAW_COPY.seedingRating }, { value: 'random', label: DRAW_COPY.seedingRandom }]} />
         <Button variant="outline" disabled={generate.pending} onClick={async () => { if (await generate.run({ optionId, format: f, seeding })) router.refresh() }}>{entries.length ? DRAW_COPY.regenerate : DRAW_COPY.generate}</Button>
-        {entries.length > 0 && <Button disabled={publish.pending} onClick={async () => { if (window.confirm('Publish the draw? Players are told, and the draw can’t be remade.') && (await publish.run({ optionId }))) router.refresh() }}>{DRAW_COPY.publish}</Button>}
+        {entries.length > 0 && <Button disabled={publish.pending} onClick={async () => { if (await ask('Publish the draw? Players are told, and the draw can’t be remade.') && (await publish.run({ optionId }))) router.refresh() }}>{DRAW_COPY.publish}</Button>}
       </div>
       {entries.length > 0 && <details className="text-sm">
         <summary className="cursor-pointer">Change seeds by hand</summary>

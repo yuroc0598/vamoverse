@@ -770,7 +770,7 @@ describe('website coach recheck fixes', () => {
     await db.query(`UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1`, [past])
     const toPay = await as(dave)('payments.toPay', {})
     expect(toPay).toMatchObject({ title: 'To pay · 2 items · $70', totalCents: 7000, count: 2, items: [
-      { playerName: 'Leo Kim', title: 'Junior Development', amountText: '$35', howText: 'Pay Coach by Venmo', dueText: null },
+      { playerName: 'Leo Kim', title: 'Junior Development', amountText: '$35', howText: 'Pay Coach by Venmo', dueText: expect.stringMatching(/^Was due [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/) },
       { playerName: 'Leo Kim', title: 'Junior Development', amountText: '$35', dueText: expect.stringMatching(/^Pay by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/) },
     ] })
     expect(await as(await makeUser('Nobody Owes'))('payments.toPay', {})).toBeNull()
@@ -799,7 +799,7 @@ describe('round 6 C', () => {
     const mine = await as(dave)('events.mine', {})
     const miaRow = mine.find((r) => r.playerName === 'Mia Kim')!
     expect(miaRow.groupLine).toMatch(/^Two days · [A-Z][a-z]{2}–[A-Z][a-z]{2} · .+$|^Two days · .+$/)
-    expect(miaRow.statusText).toBe('Signed up · $200 not paid · Pay Coach in cash')
+    expect(miaRow.statusText).toBe('Signed up')
     const target = (await as(c.coach)('events.moveTargets', { registrationId: (await db.query<{ id: string }>(`SELECT id FROM event_registrations WHERE player_id = $1`, [mia.id]))[0].id })).targets
     expect(target.map((t) => t.seatsText)).toEqual(expect.arrayContaining(['Full · 1 waiting']))
   })

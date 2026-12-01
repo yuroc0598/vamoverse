@@ -19,7 +19,7 @@ export default async function AttendancePage({ params }: { params: Promise<{ id:
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader title={detail.event.title} description={formatSessionRange(sheet.day.startsAt, sheet.day.endsAt, detail.event.timezone)}
         actions={<div className="flex items-center gap-3">
-          {sheet.rows.length > 0 && started && <AllCameButton target={{ eventId: id, dayId }} />}
+          {sheet.rows.some((r) => r.status === null) && started && <AllCameButton target={{ eventId: id, dayId }} />}
           <Link href={`/events/${id}`} className="text-sm underline">{`Back to the ${EVENT_NOUNS[detail.event.kind]}`}</Link>
         </div>} />
       {sheet.rows.length === 0 ? <p className="text-sm text-muted-foreground">No one is signed up for this day.</p> : (

@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, CANT_MAKE_IT_COPY, COACH_LESSON_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MOVE_COPY, OFFERING_REPEAT_LABELS, TODO_LIST_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -6,6 +6,7 @@ interface Ctx { ui: Surface; db: Db; baseUrl: string }
 
 const ALEX = 'alex@demo.vamoverse.app'
 const MAYA = 'maya@demo.vamoverse.app'
+const SARAH = 'sarah@demo.vamoverse.app'
 const DAVE = 'dave@demo.vamoverse.app'
 const SAM = 'sam@demo.vamoverse.app'
 
@@ -30,6 +31,7 @@ const exactCall = (name) => e2e.calls.filter((c) => c.url.split('?')[0].endsWith
 
 const js = (body: string) => `${HELPERS}\n${body}`
 const q = (value: unknown) => JSON.stringify(value)
+const CLAIMS_TITLE = CLAIMS_COPY.title.split(' · ')[0]
 
 function localDate(days: number, timeZone = 'America/Los_Angeles'): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(Date.now() + days * 86_400_000))
@@ -57,7 +59,7 @@ async function fill(ui: Surface, label: string, value: string, root: string | nu
 
 async function meGroups(ui: Surface): Promise<string[]> {
   await ui.goto('/me')
-  return ui.waitFor<string[]>('the Me groups', `const h = $$('main h2').map((e) => norm(e.innerText)); return h.length >= 5 ? h : null`)
+  return ui.waitFor<string[]>('the Me groups', `const h = $$('main h2').map((e) => norm(e.innerText)); return h.length >= 4 ? h : null`)
 }
 
 export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
@@ -173,9 +175,13 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await tapWhenReady(ui, COACH_LESSON_COPY.cancelDay)
         const preview = await waitCall(ui, 'day.cancelPreview')
         check(preview.status === 200, `cancelPreview answered ${preview.status} ${preview.body}`)
-        const shown = (JSON.parse(preview.body) as { data: { text: string; campDays: number; lessons: number } }).data
+        const shown = (JSON.parse(preview.body) as { data: { text: string; campDays: number; lessons: number; items: { title: string; timeText: string; namesText: string }[] } }).data
         check(shown.campDays >= 1 && shown.lessons >= 1, `Preview should cover lessons and the camp day: ${preview.body}`)
+        check(shown.items.length === shown.lessons + shown.campDays, `Preview lists ${shown.items.length} items for ${shown.lessons + shown.campDays}`)
         await ui.waitFor('the preview text', `return text().includes(${q(shown.text)})`)
+        const unlisted = await ui.run<string[]>(`return ${q(shown.items.map((i) => `${i.title} ${i.timeText} · ${i.namesText}`))}.filter((line) => !text().includes(line))`)
+        check(!unlisted.length, `Preview doesn't show ${unlisted.join(', ')}`)
+        check(/\bfamil(y|ies)\b/.test(shown.text) && !/\bplayers?\b/.test(shown.text), `Preview counts people, not families: ${shown.text}`)
         await ui.run(`e2e.calls.length = 0; $$('button').filter((b) => norm(b.innerText) === ${q(COACH_LESSON_COPY.cancelDay)} && !b.disabled).at(-1).click(); return true`)
         const done = await waitCall(ui, 'day.cancel')
         check(done.status === 200, `day.cancel answered ${done.status} ${done.body}`)
@@ -203,7 +209,7 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const held = await one<{ id: string; status: string }>(db, `SELECT b.id, b.status FROM bookings b JOIN users u ON u.id = b.booked_by_user_id WHERE b.session_id = $1 AND u.email = $2`, [session.id, MAYA])
         check(held.status === 'held', `Booking is ${held.status}, expected held`)
         await ui.goto(`/pay/return?status=cancelled&to=${encodeURIComponent(`/b/${held.id}`)}`)
-        await ui.waitFor('the held note', `return location.search.includes('checkout=cancelled') && text().includes(${q(HOLD_COPY.held.split('{time}')[0].trim())})`)
+        await ui.waitFor('the held note', js(`return location.search.includes('checkout=cancelled') && hasButton(${q(HOLD_COPY.letGo)}) && hasButton(${q(HOLD_COPY.payNow)})`))
         await tapWhenReady(ui, HOLD_COPY.letGo)
         const letGo = await waitCall(ui, 'checkout.letGo')
         check(letGo.status === 200, `letGo answered ${letGo.status} ${letGo.body}`)
@@ -232,6 +238,46 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const rows = (await db.query<{ status: string }>(`SELECT status FROM bookings WHERE id = ANY($1)`, [confirmed])).rows
         check(rows.length === confirmed.length && rows.length > 0 && rows.every((r) => r.status === 'attended'), `Not everyone booked is marked attended: ${JSON.stringify(rows)}`)
         return `${rows.length} marked attended`
+      },
+    },
+    {
+      name: 'Coach admits someone from the waitlist with an in-page confirm',
+      run: async () => {
+        const session = await one<{ id: string; methods: string[] }>(db, `
+          SELECT s.id, o.pay_methods AS methods FROM sessions s JOIN offerings o ON o.id = s.offering_id JOIN providers pr ON pr.id = s.provider_id JOIN users u ON u.id = pr.user_id
+          WHERE u.email = $1 AND o.kind = 'group' AND o.audience <> 'juniors' AND s.status = 'scheduled' AND s.starts_at > now() + interval '48 hours'
+            AND NOT EXISTS (SELECT 1 FROM bookings b JOIN users bu ON bu.id = b.booked_by_user_id WHERE b.session_id = s.id AND bu.email IN ($2, $3))
+          ORDER BY s.starts_at LIMIT 1`, [ALEX, MAYA, SARAH])
+        const method = ['cash', 'venmo', 'zelle', 'card'].find((m) => session.methods.includes(m)) ?? null
+        const seats = `SELECT count(*)::int AS n FROM bookings b WHERE b.session_id = $1 AND b.status IN ('confirmed','held','offered','invited')`
+        if ((await one<{ n: number }>(db, seats, [session.id])).n === 0) {
+          const sarah = await one<{ id: string }>(db, `SELECT p.id FROM players p JOIN users u ON u.id = p.user_id WHERE u.email = $1`, [SARAH])
+          const filled = await fetch(`${baseUrl}/api/commands/bookings.create`, { method: 'POST', headers: { 'content-type': 'application/json', origin: baseUrl, cookie: await devCookie(baseUrl, SARAH) }, body: JSON.stringify({ sessionId: session.id, playerIds: [sarah.id], useCredit: false, method, requestId: `e2e-${run}-fill` }) })
+          check(filled.ok, `Sarah could not book: ${filled.status} ${await filled.text()}`)
+        }
+        await db.query(`UPDATE sessions SET capacity = (${seats}) WHERE id = $1`, [session.id])
+        const maya = await one<{ id: string }>(db, `SELECT p.id FROM players p JOIN users u ON u.id = p.user_id WHERE u.email = $1`, [MAYA])
+        const mayaCookie = await devCookie(baseUrl, MAYA)
+        const booked = await fetch(`${baseUrl}/api/commands/bookings.create`, { method: 'POST', headers: { 'content-type': 'application/json', origin: baseUrl, cookie: mayaCookie }, body: JSON.stringify({ sessionId: session.id, playerIds: [maya.id], useCredit: false, method, requestId: `e2e-${run}-waitlist` }) })
+        check(booked.ok, `Maya could not join the waitlist: ${booked.status} ${await booked.text()}`)
+        const waiting = await one<{ id: string; status: string }>(db, `SELECT id, status FROM bookings WHERE session_id = $1 AND player_id = $2`, [session.id, maya.id])
+        check(waiting.status === 'waitlisted', `Maya is ${waiting.status}, expected waitlisted`)
+        const alexCookie = await devCookie(baseUrl, ALEX)
+        const roster = await (await fetch(`${baseUrl}/api/commands/sessions.roster`, { method: 'POST', headers: { 'content-type': 'application/json', origin: baseUrl, cookie: alexCookie }, body: JSON.stringify({ sessionId: session.id }) })).json() as { data: { bookingId: string; admitLabel: string | null; admitConfirm: string | null }[] }
+        const entry = roster.data.find((r) => r.bookingId === waiting.id)
+        check(entry?.admitLabel, `No admit button for Maya: ${JSON.stringify(entry)}`)
+        await ui.signInAs(ALEX)
+        await ui.goto(`/sessions/${session.id}`)
+        await tapWhenReady(ui, entry.admitLabel)
+        await ui.waitFor('the in-page confirm', `return !!document.querySelector('[role=dialog]') && text().includes(${q(entry.admitConfirm ?? entry.admitLabel)})`)
+        await ui.run(`$$('[role=dialog] button').find((b) => norm(b.innerText) === ${q(CONFIRM_COPY.confirm)}).click(); return true`)
+        const admitted = await waitCall(ui, 'bookings.admit')
+        check(admitted.status === 200, `bookings.admit answered ${admitted.status} ${admitted.body}`)
+        const after = await one<{ status: string }>(db, `SELECT status FROM bookings WHERE id = $1`, [waiting.id])
+        check(after.status !== 'waitlisted', `Maya is still waitlisted`)
+        const message = (JSON.parse(admitted.body) as { data: { message: string } }).data.message
+        await ui.waitFor('the server message', `return toasts().some((t) => t.includes(${q(message.slice(0, 20))}))`, { timeoutMs: 15_000 })
+        return `Maya ${after.status}: ${message}`
       },
     },
     {
@@ -266,8 +312,7 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await ui.goto('/offerings/new?kind=private')
         await ui.waitFor('the For picker', js(`return !!field(${q(LESSON_FOR_COPY.label)})`))
         await fill(ui, 'Title', title)
-        await tapWhenReady(ui, OFFERING_REPEAT_LABELS.once)
-        await ui.waitFor('one-time picked', js(`return $$('button[aria-pressed=true]').some((b) => norm(b.innerText) === ${q(OFFERING_REPEAT_LABELS.once)})`), { timeoutMs: 10_000 })
+        await ui.waitFor('one time by default', js(`const l = $$('label').find((x) => norm(x.innerText) === ${q(LESSON_FOR_COPY.repeatWeekly)}); return !!l && !(l.querySelector('input') || l.control).checked`), { timeoutMs: 10_000 })
         await fill(ui, 'Date', localDate(12))
         await ui.run(`setv($$('input[type=time]')[0], '05:00'); return true`)
         await ui.waitFor('the start time', `return $$('input[type=time]')[0].value === '05:00'`, { timeoutMs: 10_000 })
@@ -308,15 +353,328 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
       },
     },
     {
-      name: 'Me shows the five groups for a coach, a parent and a hitter',
+      name: 'Removing the email says Saved on the page and turns email updates off',
       run: async () => {
-        const expected = [ME_COPY.you, ME_COPY.family, ME_COPY.moneyGroup, ME_COPY.coaching, ME_COPY.settings]
+        const maya = await one<{ id: string }>(db, `SELECT id FROM users WHERE email = $1`, [MAYA])
+        await db.query(`UPDATE users SET notify_email = true WHERE id = $1`, [maya.id])
+        await ui.signInAs(MAYA)
+        await ui.goto('/settings/account')
+        await ui.waitFor('the email field', js(`return !!field(${q(ACCOUNT_COPY.emailLabel)}, '#account')`))
+        check(await ui.run<boolean>(`return text().includes(${q(ACCOUNT_COPY.emailHint)})`), 'The email hint is missing while there is an email')
+        await fill(ui, ACCOUNT_COPY.emailLabel, '', '#account')
+        await ui.waitFor('the email hint to go', `return !text().includes(${q(ACCOUNT_COPY.emailHint)})`)
+        await ui.run(`e2e.calls.length = 0; $$('#account button').find((b) => norm(b.innerText) === 'Save').click(); return true`)
+        const saved = await waitCall(ui, 'account.update')
+        check(saved.status === 200, `account.update answered ${saved.status} ${saved.body}`)
+        await ui.waitFor('Saved on the page', `return $$('#account [role=status]').some((e) => norm(e.innerText) === ${q(COACH_LESSON_COPY.saved)})`)
+        await ui.waitFor('the add-email line in Notifications', `return text().includes(${q(ACCOUNT_COPY.addEmailForEmails)})`)
+        const row = await one<{ email: string | null; notifyEmail: boolean }>(db, `SELECT email, notify_email AS "notifyEmail" FROM users WHERE id = $1`, [maya.id])
+        await db.query(`UPDATE users SET email = $2 WHERE id = $1`, [maya.id, MAYA])
+        check(row.email === null && row.notifyEmail === false, `Email ${row.email}, updates ${row.notifyEmail}`)
+        return 'Saved shown inline; email removed; email updates off'
+      },
+    },
+    {
+      name: 'After I sent it, the lesson page says Waiting for Alex once',
+      run: async () => {
+        const b = await one<{ id: string; method: 'venmo' | 'zelle' }>(db, `
+          SELECT b.id, b.pay_method AS method FROM bookings b JOIN users u ON u.id = b.booked_by_user_id JOIN sessions s ON s.id = b.session_id
+          WHERE u.email = $1 AND b.status = 'confirmed' AND b.payment_status = 'due' AND b.pay_method IN ('venmo','zelle') AND b.sent_at IS NULL AND s.starts_at > now()
+          ORDER BY s.starts_at LIMIT 1`, [DAVE])
+        await ui.signInAs(DAVE)
+        await ui.goto(`/b/${b.id}`)
+        const labels = [PAY_COPY.sentButton, PAY_COPY.sentWith.replace('{method}', PAY_METHOD_LABELS[b.method])]
+        await ui.waitFor('the I sent it button', `return $$('button').some((x) => ${q(labels)}.includes(norm(x.innerText)) && !x.disabled)`)
+        await ui.run(`e2e.calls.length = 0; $$('button').find((x) => ${q(labels)}.includes(norm(x.innerText))).click(); return true`)
+        const sent = await waitCall(ui, 'bookings.markSent')
+        check(sent.status === 200, `markSent answered ${sent.status} ${sent.body}`)
+        const told = PAY_COPY.sentNote.split('{coach}')[0]
+        await ui.waitFor('the waiting line', `return text().includes(${q(`${told}Alex `)})`)
+        const counts = await ui.run<{ told: number; full: number }>(`const t = text(); return { told: t.split(${q(told)}).length - 1, full: t.split('Alex Rivera to confirm').length - 1 }`)
+        check(counts.told === 1, `"${told}…" shows ${counts.told} times`)
+        check(counts.full === 0, 'The waiting line still uses the full name')
+        await ui.goto('/money')
+        const waitingStart = TO_PAY_COPY.waitingConfirm.split('{coach}')[0]
+        const row = await ui.waitFor<{ text: string; buttons: number; heading: string; amount: boolean }>('the waiting row in You pay', `
+          const li = $$('#you-pay li').find((x) => norm(x.innerText).includes(${q(waitingStart)})); if (!li) return null;
+          const h = li.closest('ul').previousElementSibling;
+          return { text: norm(li.innerText), buttons: li.querySelectorAll('button').length, heading: h ? norm(h.innerText) : '', amount: !!li.querySelector('.shrink-0') }`)
+        check(row.buttons === 0 && !row.amount && !/Pay (by|[A-Z][a-z]+ (by|in))/.test(row.text), `Waiting row offers a way to pay: ${row.text}`)
+        check(row.heading === MONEY_PAGE_COPY.waitingFor.replace('{coach}', 'Alex') || row.heading === MONEY_PAGE_COPY.waitingSeveral, `Waiting row heading: "${row.heading}"`)
+        return `${b.method} claim: "You told Alex…" shows once, first name only; You pay: ${row.heading} › ${row.text}`
+      },
+    },
+    {
+      name: 'Camp rows on the parent Calendar carry no bill',
+      run: async () => {
+        const owed = await one<{ n: number }>(db, `SELECT count(*)::int AS n FROM event_registrations r JOIN users u ON u.id = r.booked_by_user_id WHERE u.email = $1 AND r.status = 'confirmed' AND r.payment_status IN ('due','failed')`, [DAVE])
+        check(owed.n > 0, 'Dave has no unpaid camp sign-up to look at')
+        await ui.signInAs(DAVE)
+        await ui.goto('/calendar')
+        const rows = await ui.waitFor<string[]>('the camp rows', `const r = $$('main a[href^="/r/"]').map((a) => norm(a.innerText)); return r.length ? r : null`)
+        const billed = rows.filter((r) => r.includes(MINE_COPY.notPaid.replace('{amount}', '').trim()) || /Pay [A-Z]/.test(r))
+        check(!billed.length, `Rows still carry the bill: ${billed.join(' | ')}`)
+        check(rows.some((r) => r.includes(MINE_COPY.signedUp)), `No row says ${MINE_COPY.signedUp}: ${rows.join(' | ')}`)
+        return `${rows.length} camp row(s), ${owed.n} unpaid, none show the bill`
+      },
+    },
+    {
+      name: 'To do pay cards show their detail line',
+      run: async () => {
+        await ui.signInAs(MAYA)
+        await ui.goto('/calendar')
+        const prefix = TODO_LIST_COPY.pay.split('{amount}')[0]
+        const cards = await ui.waitFor<{ text: string; detail: string | null }[]>('the pay cards', `const c = $$('main li').map((li) => ({ text: norm(li.querySelector('a .font-medium')?.innerText || ''), detail: li.querySelector('a .text-xs')?.innerText || null })).filter((c) => c.text.startsWith(${q(prefix)})); return c.length ? c : null`)
+        const bare = cards.filter((c) => !c.detail)
+        check(!bare.length, `Pay cards without a detail line: ${bare.map((c) => c.text).join(' | ')}`)
+        const failed = cards.filter((c) => c.detail === TODO_LIST_COPY.cardFailed).length
+        await ui.goto('/money')
+        const rows = await ui.waitFor<string[]>('the You pay rows', `const r = $$('#you-pay li').map((li) => norm(li.innerText)); return r.length ? r : null`)
+        const failedRows = rows.filter((r) => r.includes(TODO_LIST_COPY.cardFailed)).length
+        check(failedRows === failed, `To do has ${failed} card(s) that didn’t go through, You pay shows ${failedRows}`)
+        return `${cards.map((c) => `${c.text} — ${c.detail}`).join(' | ')}; You pay names ${failedRows} failed card(s)`
+      },
+    },
+    {
+      name: 'On a private slot the picked way is listed first and the header doesn’t say card',
+      run: async () => {
+        const slot = await one<{ id: string; hour: number }>(db, `
+          SELECT s.id, extract(hour FROM s.starts_at AT TIME ZONE o.timezone)::int AS hour FROM sessions s JOIN offerings o ON o.id = s.offering_id
+          JOIN providers pr ON pr.id = s.provider_id JOIN users u ON u.id = pr.user_id
+          WHERE u.email = $1 AND o.kind = 'private' AND o.audience IN ('all','adults') AND o.card_timing = 'after_session' AND 'card' = ANY(o.pay_methods) AND 'venmo' = ANY(o.pay_methods)
+            AND s.status = 'scheduled' AND s.starts_at > now() + interval '1 day'
+            AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN ('confirmed','held','offered','invited','requested'))
+          ORDER BY (extract(hour FROM s.starts_at AT TIME ZONE o.timezone) = 16) DESC, s.starts_at LIMIT 1`, [ALEX])
+        await ui.signInAs(DAVE)
+        await ui.goto(`/s/${slot.id}`)
+        const picker = await ui.waitFor<{ labels: string[]; checked: number; outside: string; ticked: number }>('the pay picker', `
+          const radios = $$('input[name="pay-method"]');
+          if (radios.length < 2) return null;
+          const m = document.querySelector('main').cloneNode(true);
+          m.querySelectorAll('fieldset').forEach((f) => f.remove());
+          return { labels: radios.map((r) => norm(r.closest('label').innerText)), checked: radios.findIndex((r) => r.checked), outside: norm(m.innerText), ticked: $$('input[type=checkbox]').filter((c) => c.checked && c.closest('fieldset')).length }`)
+        check(picker.checked === 0, `Picked option is #${picker.checked + 1}: ${picker.labels.join(' | ')}`)
+        check(picker.ticked === 0, `${picker.ticked} player(s) ticked before Dave chose`)
+        const cardPicked = picker.labels[0].startsWith(PAY_METHOD_LABELS.card)
+        check(cardPicked || !picker.outside.includes(CARD_TIMING_LABELS.after_session), `The slot header says "${CARD_TIMING_LABELS.after_session}" with ${picker.labels[0]} picked`)
+        const ways = picker.labels.map((l) => (Object.values(PAY_METHOD_LABELS) as string[]).find((w) => l.startsWith(w))).join(', ')
+        check(picker.outside.includes(`· ${ways}`), `The price line doesn’t list "${ways}" in the picker’s order`)
+        return `${slot.hour}:00 slot: ${picker.labels.join(' | ')}; nobody ticked; price line "${ways}"; header has no card line`
+      },
+    },
+    {
+      name: 'The camp page shows the ways to pay, and Edit changes them',
+      run: async () => {
+        const camp = await one<{ id: string; methods: string[] }>(db, `
+          SELECT e.id, e.pay_methods AS methods FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.role = 'creator' JOIN users u ON u.id = h.user_id
+          WHERE u.email = $1 AND e.kind = 'camp' AND e.status = 'published' AND cardinality(e.pay_methods) > 0 ORDER BY e.created_at LIMIT 1`, [ALEX])
+        const ways = (camp.methods as (keyof typeof PAY_METHOD_LABELS)[]).map((m) => PAY_METHOD_LABELS[m]).join(', ')
+        await ui.signInAs(ALEX)
+        await ui.goto(`/events/${camp.id}`)
+        await ui.waitFor(`"${ways}" on the camp page`, `return text().includes(${q(ways)})`)
+        await ui.goto(`/events/${camp.id}/edit`)
+        const boxes = await ui.waitFor<{ label: string; checked: boolean; disabled: boolean }[]>('the pay checkboxes', `
+          const head = $$('div').find((d) => norm(d.innerText) === 'How players can pay' && d.children.length === 0);
+          if (!head) return null;
+          const box = (l) => l.control || l.querySelector('input') || document.getElementById(l.htmlFor);
+          return [...head.parentElement.querySelectorAll('label')].filter((l) => box(l)?.type === 'checkbox').map((l) => ({ label: norm(l.innerText).split(' ')[0], checked: box(l).checked, disabled: box(l).disabled }))`)
+        const checked = boxes.filter((b) => b.checked).map((b) => b.label).join(', ')
+        check(checked === ways, `Edit shows ${checked} but the camp takes ${ways}`)
+        const flip = boxes.find((b) => !b.disabled && b.label !== PAY_METHOD_LABELS.card && boxes.filter((x) => x.checked).length > (b.checked ? 1 : 0))
+        check(Boolean(flip), `No way to change: ${JSON.stringify(boxes)}`)
+        await ui.run(js(`const l = $$('label').find((x) => norm(x.innerText).startsWith(${q(flip!.label)}) && (x.control || x.querySelector('input'))?.type === 'checkbox'); (l.control || l.querySelector('input')).click(); return true`))
+        await ui.run(`e2e.calls.length = 0; $$('button').find((b) => norm(b.innerText) === 'Save changes').click(); return true`)
+        const saved = await waitCall(ui, 'events.update')
+        check(saved.status === 200, `events.update answered ${saved.status} ${saved.body}`)
+        const after = await one<{ methods: string[] }>(db, `SELECT pay_methods AS methods FROM events WHERE id = $1`, [camp.id])
+        const flipped = (Object.entries(PAY_METHOD_LABELS).find(([, v]) => v === flip!.label) ?? [''])[0]
+        check(after.methods.includes(flipped) !== flip!.checked, `${flip!.label} is still ${flip!.checked ? 'on' : 'off'}: ${after.methods.join(', ')}`)
+        await db.query(`UPDATE events SET pay_methods = $2 WHERE id = $1`, [camp.id, camp.methods])
+        await ui.goto(`/events/${camp.id}/edit`)
+        await ui.waitFor('the Cancel link', `return $$('a').some((a) => norm(a.innerText) === 'Cancel')`)
+        await ui.run(`$$('a').find((a) => norm(a.innerText) === 'Cancel').click(); return true`)
+        await ui.waitFor('the camp page after Cancel', `return location.pathname === ${q(`/events/${camp.id}`)}`)
+        return `camp takes ${ways}; Edit showed the same; turning ${flip!.label} ${flip!.checked ? 'off' : 'on'} saved; Cancel goes back to the camp`
+      },
+    },
+    {
+      name: 'Mark paid and Cancel day open above the tab bar',
+      run: async () => {
+        const tabTop = `document.querySelector('nav.fixed').getBoundingClientRect().top`
+        await ui.signInAs(ALEX)
+        await ui.goto('/money')
+        await ui.waitFor('a Mark paid button', `return $$('button').some((b) => norm(b.innerText) === ${q(PAY_COPY.markPaidButton)})`)
+        await ui.run(`$$('button').filter((b) => norm(b.innerText) === ${q(PAY_COPY.markPaidButton)}).at(-1).click(); return true`)
+        const markPaid = await ui.waitFor<{ bottom: number; tab: number }>('Cancel above the tab bar', `
+          const c = $$('button').find((b) => norm(b.innerText) === 'Cancel'); if (!c) return null;
+          const r = { bottom: c.getBoundingClientRect().bottom, tab: ${tabTop} }; return r.bottom <= r.tab ? r : null`, { timeoutMs: 10_000 })
+        const offered = await ui.run<string[]>(`const c = $$('button').find((b) => norm(b.innerText) === 'Cancel'); return [...c.parentElement.querySelectorAll('button')].map((b) => norm(b.innerText)).filter((t) => t !== 'Cancel')`)
+        const canonical = (Object.values(PAY_METHOD_LABELS) as string[]).filter((w) => offered.includes(w))
+        check(offered.join(', ') === canonical.join(', '), `Mark paid offers ${offered.join(', ')}, not in the lesson’s order ${canonical.join(', ')}`)
+        const session = await one<{ id: string }>(db, `
+          SELECT s.id FROM sessions s JOIN providers pr ON pr.id = s.provider_id JOIN users u ON u.id = pr.user_id
+          WHERE u.email = $1 AND s.status = 'scheduled' AND s.starts_at > now() + interval '1 day' ORDER BY s.starts_at LIMIT 1`, [ALEX])
+        await ui.goto(`/sessions/${session.id}`)
+        await tapWhenReady(ui, COACH_LESSON_COPY.cancelDay)
+        await waitCall(ui, 'day.cancelPreview')
+        const cancelDay = await ui.waitFor<{ bottom: number; tab: number }>('Back above the tab bar', `
+          const c = $$('button').filter((b) => norm(b.innerText) === ${q(COACH_LESSON_COPY.back)}).at(-1); if (!c) return null;
+          const r = { bottom: c.getBoundingClientRect().bottom, tab: ${tabTop} }; return r.bottom <= r.tab ? r : null`, { timeoutMs: 10_000 })
+        return `Mark paid Cancel ends at ${Math.round(markPaid.bottom)} and Cancel day Back at ${Math.round(cancelDay.bottom)}; tab bar starts at ${Math.round(markPaid.tab)}`
+      },
+    },
+    {
+      name: 'Not yet is the one label, and Money shows the server’s toast',
+      run: async () => {
+        await ui.signInAs(ALEX)
+        await ui.goto('/money')
+        await ui.waitFor(`a ${PAY_COPY.notReceivedButton} button`, `return $$('button').some((b) => norm(b.innerText) === ${q(PAY_COPY.notReceivedButton)})`)
+        check(!(await ui.run<boolean>(`return text().includes('Didn’t get it')`)), 'Money still says Didn’t get it')
+        const claimRows = await ui.run<string[][]>(`return $$('#claims li').map((li) => [...li.querySelectorAll('button')].map((b) => norm(b.innerText)))`)
+        check(claimRows.length > 0, 'No claim rows on Money')
+        const wrong = claimRows.filter((b) => !b.includes(TODO_LIST_COPY.gotIt) || b.includes(PAY_COPY.markPaidButton))
+        check(!wrong.length, `Claim rows without ${TODO_LIST_COPY.gotIt}: ${JSON.stringify(wrong)}`)
+        await ui.run(`e2e.calls.length = 0; $$('button').find((b) => norm(b.innerText) === ${q(PAY_COPY.notReceivedButton)}).click(); return true`)
+        await ui.waitFor('the in-page confirm', `return !!document.querySelector('[role=dialog]')`)
+        const yes = await ui.run<string>(`return norm(document.querySelector('[role=dialog] button').innerText)`)
+        check(yes === PAY_COPY.notReceivedButton, `The confirm button says ${yes}`)
+        await ui.run(`document.querySelector('[role=dialog] button').click(); return true`)
+        const answer = await ui.waitFor<{ status: number; body: string }>('the notReceived result', js(`return exactCall('orders.notReceived') || exactCall('bookings.notReceived') || exactCall('events.notReceived')`))
+        check(answer.status === 200, `notReceived answered ${answer.status} ${answer.body}`)
+        const told = PAY_COPY.notReceivedDone.split('{player}')[0]
+        const toast = await ui.waitFor<string>('the We told toast', `return toasts().find((t) => t.startsWith(${q(told)})) || null`)
+        return `toast: ${toast}`
+      },
+    },
+    {
+      name: 'Not yet on the lesson roster and camp sign-ups shows the server’s toast',
+      run: async () => {
+        const notYet = async (path: string, command: string): Promise<string> => {
+          await ui.goto(path)
+          await ui.waitFor(`a ${PAY_COPY.notReceivedButton} button`, `return $$('button').some((b) => norm(b.innerText) === ${q(PAY_COPY.notReceivedButton)})`)
+          check(await ui.run<boolean>(`return $$('button').some((b) => norm(b.innerText) === ${q(MARK_PAID_COPY.gotIt)})`), `No ${MARK_PAID_COPY.gotIt} button next to Not yet on ${path}`)
+          await ui.run(`e2e.calls.length = 0; $$('button').find((b) => norm(b.innerText) === ${q(PAY_COPY.notReceivedButton)}).click(); return true`)
+          await ui.waitFor('the in-page confirm', `return !!document.querySelector('[role=dialog]')`)
+          await ui.run(`document.querySelector('[role=dialog] button').click(); return true`)
+          const answer = await waitCall(ui, command)
+          check(answer.status === 200, `${command} answered ${answer.status} ${answer.body}`)
+          const told = PAY_COPY.notReceivedDone.split('{player}')[0]
+          return ui.waitFor<string>('the We told toast', `return toasts().find((t) => t.startsWith(${q(told)})) || null`)
+        }
+        const lesson = await one<{ id: string; sessionId: string; booker: string }>(db, `
+          SELECT b.id, b.session_id AS "sessionId", (SELECT x.email FROM users x WHERE x.id = b.booked_by_user_id) AS booker FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id
+          WHERE u.email = $1 AND b.status = 'confirmed' AND b.payment_status = 'due' AND b.pay_method IN ('venmo','zelle') AND b.sent_at IS NULL AND s.starts_at > now()
+          ORDER BY s.starts_at LIMIT 1`, [ALEX])
+        await db.query(`UPDATE bookings SET sent_method = pay_method, sent_at = now(), sent_cents = price_cents WHERE id = $1`, [lesson.id])
+        const camp = await one<{ id: string; eventId: string }>(db, `
+          SELECT r.id, r.event_id AS "eventId" FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_hosts h ON h.event_id = e.id AND h.role = 'creator' JOIN users u ON u.id = h.user_id
+          WHERE u.email = $1 AND r.status = 'confirmed' AND r.payment_status = 'due' AND r.pay_method IN ('venmo','zelle') AND r.sent_at IS NULL ORDER BY r.created_at LIMIT 1`, [ALEX])
+        await db.query(`UPDATE event_registrations SET sent_method = pay_method, sent_at = now(), sent_cents = COALESCE(balance_due_cents, price_cents) WHERE id = $1`, [camp.id])
+        await ui.signInAs(ALEX)
+        const roster = await notYet(`/sessions/${lesson.sessionId}`, 'bookings.notReceived')
+        const signups = await notYet(`/events/${camp.eventId}?tab=signups`, 'events.notReceived')
+        const note = TO_PAY_COPY.notArrived.replace('{coach}', 'Alex')
+        await ui.signInAs(lesson.booker)
+        await ui.goto('/money')
+        await ui.waitFor(`"${note}" in You pay`, `return $$('#you-pay li').some((li) => norm(li.innerText).includes(${q(note)}))`)
+        await ui.goto('/calendar')
+        await ui.waitFor(`"${note}" on the To do card`, `return $$('main li').some((li) => norm(li.innerText).includes(${q(note)}))`)
+        return `roster: "${roster}"; camp sign-ups: "${signups}"; both had ${MARK_PAID_COPY.gotIt}; ${lesson.booker.split('@')[0]} sees "${note}" in You pay and To do`
+      },
+    },
+    {
+      name: 'Mark paid on the student page offers the server’s ways',
+      run: async () => {
+        const student = await one<{ playerId: string }>(db, `
+          SELECT c.player_id AS "playerId" FROM clients c JOIN providers pr ON pr.id = c.provider_id JOIN users u ON u.id = pr.user_id JOIN players p ON p.id = c.player_id JOIN users m ON m.id = p.user_id
+          WHERE u.email = $1 AND m.email = $2 AND c.status = 'active' LIMIT 1`, [ALEX, MAYA])
+        await ui.signInAs(ALEX)
+        await ui.goto(`/crew/${student.playerId}`)
+        await ui.waitFor('a Mark paid button', `return $$('button').some((b) => norm(b.innerText) === ${q(PAY_COPY.markPaidButton)})`)
+        await ui.run(`$$('button').find((b) => norm(b.innerText) === ${q(PAY_COPY.markPaidButton)}).click(); return true`)
+        const offered = await ui.waitFor<string[]>('the ways', `const c = $$('button').find((b) => norm(b.innerText) === 'Cancel'); if (!c) return null; return [...c.parentElement.querySelectorAll('button')].map((b) => norm(b.innerText)).filter((t) => t !== 'Cancel')`)
+        check(offered.length > 0 && offered.every((w) => (Object.values(PAY_METHOD_LABELS) as string[]).includes(w)), `Mark paid offers ${offered.join(', ')}`)
+        return `Maya's page offers ${offered.join(', ')}`
+      },
+    },
+    {
+      name: 'Every page ends above the tab bar',
+      run: async () => {
+        const student = await one<{ playerId: string }>(db, `SELECT c.player_id AS "playerId" FROM clients c JOIN providers pr ON pr.id = c.provider_id JOIN users u ON u.id = pr.user_id WHERE u.email = $1 AND c.status = 'active' LIMIT 1`, [ALEX])
+        const session = await one<{ id: string }>(db, `SELECT s.id FROM sessions s JOIN providers pr ON pr.id = s.provider_id JOIN users u ON u.id = pr.user_id WHERE u.email = $1 AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1`, [ALEX])
+        await ui.signInAs(ALEX)
+        const seen: string[] = []
+        for (const path of [`/crew/${student.playerId}`, '/money', '/calendar', `/sessions/${session.id}`, '/me', '/events']) {
+          await ui.goto(path)
+          await ui.waitFor(`${path} to load`, `return document.querySelector('main') && document.querySelector('nav.fixed') ? true : null`)
+          const r = await ui.waitFor<{ last: number; tab: number; label: string }>(`${path} scrolled to the end`, `
+            window.scrollTo(0, document.documentElement.scrollHeight);
+            const tab = document.querySelector('nav.fixed').getBoundingClientRect().top;
+            const all = [...document.querySelectorAll('main button, main a, main input, main select, main textarea')].filter((e) => e.getClientRects().length);
+            const last = all.reduce((m, e) => (e.getBoundingClientRect().bottom > m.getBoundingClientRect().bottom ? e : m), all[0]);
+            if (!last) return null;
+            return { last: last.getBoundingClientRect().bottom, tab, label: norm(last.innerText || last.getAttribute('aria-label') || last.tagName).slice(0, 30) }`)
+          check(r.last <= r.tab, `${path}: "${r.label}" ends at ${Math.round(r.last)}, under the tab bar at ${Math.round(r.tab)}`)
+          seen.push(`${path.split('/')[1]} ${Math.round(r.tab - r.last)}pt`)
+        }
+        return `space above the tab bar at the end: ${seen.join(', ')}`
+      },
+    },
+    {
+      name: 'Week → Day opens the day in view, and Money says To confirm',
+      run: async () => {
+        await ui.signInAs(ALEX)
+        const today = localDate(0)
+        const dayHref = `const a = $$('a').find((x) => norm(x.innerText) === 'Day'); return a ? new URL(a.href).searchParams.get('date') : null`
+        await ui.goto(`/calendar?view=week&date=${localDate(14)}`)
+        const later = await ui.waitFor<string>('the Day link', dayHref)
+        const first = localDate(14)
+        const weekday = new Date(`${first}T12:00:00Z`).getUTCDay()
+        const sunday = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC' }).format(new Date(Date.parse(`${first}T12:00:00Z`) - weekday * 86_400_000))
+        check(later === sunday, `Week of ${first}: Day opens ${later}, not ${sunday}`)
+        const sameWeek = [1, 2, 3, 4, 5, 6, -1, -2, -3, -4, -5, -6].map((n) => localDate(n)).find((d) => {
+          const w = new Date(`${today}T12:00:00Z`).getUTCDay()
+          const start = Date.parse(`${today}T12:00:00Z`) - w * 86_400_000
+          const t = Date.parse(`${d}T12:00:00Z`)
+          return t >= start && t < start + 7 * 86_400_000
+        })
+        if (sameWeek) {
+          await ui.goto(`/calendar?view=week&date=${sameWeek}`)
+          const now = await ui.waitFor<string>('the Day link', dayHref)
+          check(now === today, `This week (from ${sameWeek}): Day opens ${now}, not today ${today}`)
+        }
+        await ui.goto('/money')
+        await ui.waitFor('the claims heading', `return text().includes(${q(CLAIMS_TITLE)})`)
+        return `week of ${first} → Day ${later}; this week → Day ${today}; Money: "${CLAIMS_TITLE}…"`
+      },
+    },
+    {
+      name: 'Tournament sign-ups show each age on Dec 31',
+      run: async () => {
+        const match = await one<{ id: string }>(db, `
+          SELECT e.id FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.role = 'creator' JOIN users u ON u.id = h.user_id
+          WHERE u.email = $1 AND e.kind = 'match' AND EXISTS (SELECT 1 FROM event_registrations r JOIN players p ON p.id = r.player_id WHERE r.event_id = e.id AND p.birth_date IS NOT NULL)
+          ORDER BY e.created_at LIMIT 1`, [ALEX])
+        await ui.signInAs(ALEX)
+        await ui.goto(`/events/${match.id}?tab=signups`)
+        const suffix = EVENT_COPY.ageOnDec31.replace('{age}', '')
+        const ages = await ui.waitFor<string[]>('ages on Dec 31', `const m = text().match(new RegExp('\\\\d+' + ${q(suffix)}, 'g')); return m && m.length ? m : null`)
+        return ages.join(' | ')
+      },
+    },
+    {
+      name: 'Me shows Family only to parents, and Add child to everyone',
+      run: async () => {
         const seen: string[] = []
         for (const email of [ALEX, DAVE, SAM]) {
+          const parent = Number((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM players p JOIN users u ON u.id = p.guardian_user_id WHERE u.email = $1`, [email])).rows[0].n) > 0
+          const expected = [ME_COPY.you, ...(parent ? [ME_COPY.family] : []), ME_COPY.moneyGroup, ME_COPY.coaching, ME_COPY.settings]
           await ui.signInAs(email)
           const groups = await meGroups(ui)
           check(JSON.stringify(groups) === JSON.stringify(expected), `${email}: groups ${JSON.stringify(groups)}`)
-          seen.push(email.split('@')[0])
+          const addChild = await ui.run<boolean>(`return $$('main a').some((a) => norm(a.innerText) === ${q(ME_COPY.addChild)})`)
+          check(addChild, `${email}: Add child missing`)
+          seen.push(`${email.split('@')[0]} ${groups.length}`)
         }
         const kids = (await db.query<{ name: string }>(`SELECT p.display_name AS name FROM players p JOIN users u ON u.id = p.guardian_user_id WHERE u.email = $1`, [DAVE])).rows
         await ui.signInAs(DAVE)
@@ -327,7 +685,7 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await meGroups(ui)
         const startRow = await ui.run<boolean>(`return text().includes(${q(ME_COPY.startCoaching)})`)
         check(!startRow, 'Sam is a hitter but Me offers to start coaching')
-        return `${seen.join(', ')}: ${expected.join(' · ')}; Dave's ${kids.length} kids listed`
+        return `${seen.join(', ')} groups; Dave's ${kids.length} kids listed`
       },
     },
   ]

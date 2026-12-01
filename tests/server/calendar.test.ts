@@ -88,7 +88,7 @@ describe('coach calendar', () => {
       { key: 'events', label: 'Camps & tournaments', badge: null }, { key: 'money', label: 'Money', badge: null },
     ])
     expect(nav.add.map((a) => a.label)).toEqual(['Add a lesson', 'New camp', 'New tournament'])
-    expect(nav.menu.map((m) => m.label)).toEqual(['Settings', 'Getting paid', 'Calendar sync'])
+    expect(nav.menu.map((m) => m.label)).toEqual(['Settings', 'How you get paid', 'Calendar sync'])
     expect(nav.moneyNotice).toBe('Set up card payments to take cards and sell packages')
     const hitter = await makeProvider('Hana Hitter', { coaching: false, hitting: true })
     const hitterNav = await as(hitter)('coach.nav', {})
@@ -192,7 +192,7 @@ describe('coach findings', () => {
     await makeSeries(coach, { kind: 'private', title: 'Private', capacity: 1, startDate: daysFromToday(1), startTime: '10:00', repeatWeekdays: null })
     await makeSeries(coach, { title: 'Clinic', capacity: 8, startDate: daysFromToday(2), startTime: '18:00', repeatWeekdays: null })
     const { weeks } = await as(coach)('calendar.weeks', { from: today, count: 2, weekStart: weekdayOf(today) })
-    expect(weeks[0]).toMatchObject({ hours: null, counts: null, notBooked: 'Not booked yet: 2 lessons · 1 group lesson', emptyText: null })
+    expect(weeks[0]).toMatchObject({ hours: null, counts: null, notBooked: 'Not booked yet: 2 lessons · 1 group lesson', openTimes: null, notConfirmed: null, emptyText: null })
     expect(weeks[1]).toMatchObject({ notBooked: null, emptyText: 'Nothing booked' })
     const maya = await makeUser('Maya')
     const { sessionIds: [booked] } = await makeSeries(coach, { title: 'Clinic', capacity: 8, startDate: daysFromToday(3), startTime: '18:00', repeatWeekdays: null })
@@ -211,8 +211,14 @@ describe('coach findings', () => {
 
   it('lets the coach add only on today or later', async () => {
     const coach = await makeProvider()
-    const { days } = await as(coach)('calendar.days', { from: daysFromToday(-1), to: daysFromToday(1) })
-    expect([days[0].canAdd, days[2].canAdd]).toEqual([false, true])
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-02T20:00:00Z'))
+    try {
+      const { days } = await as(coach)('calendar.days', { from: '2026-12-01', to: '2026-12-03' })
+      expect(days.map((d) => [d.date, d.canAdd])).toEqual([['2026-12-01', false], ['2026-12-02', true], ['2026-12-03', true]])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('starts a new lesson tonight at 6 when that is an hour away, else at the next whole hour an hour out, else tomorrow, and refuses a time that has passed', async () => {
@@ -340,5 +346,14 @@ describe('the usual start for an empty day', () => {
     const later = await makeSeries(coach, { title: 'Clinic 7 again', capacity: 4, startTime: '19:00', startDate: daysFromToday(6) })
     await forceBooking(later.sessionIds[0], await makeUser('Cy Park'))
     expect(await usualStart(db, coach.providerId)).toBe('19:00')
+  })
+})
+
+describe('the coach week counts open times', () => {
+  it('says how many open times are left, as a number', async () => {
+    const coach = await makeProvider()
+    await makeSeries(coach, { kind: 'private', title: 'Private', capacity: 1, priceCents: 0, methods: [], startDate: daysFromToday(2), startTime: '09:00', slotsPerDay: 3 })
+    const { weeks } = await as(coach)('calendar.weeks', { from: daysFromToday(1), count: 1, weekStart: weekdayOf(daysFromToday(1)) })
+    expect(weeks[0]).toMatchObject({ openTimes: 3, notConfirmed: null })
   })
 })

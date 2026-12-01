@@ -196,24 +196,12 @@ struct TodayAndTomorrow: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            (try await session.api.run(.calendarDays, DateRangeInput(from: today, to: CalendarDates.add(1, to: today))), try? await session.api.run(.coachTodo))
+            (try await session.api.run(.calendarDays, DateRangeInput(from: today, to: CalendarDates.add(1, to: today))), try? await session.api.run(.todoList))
         }) { loaded, reload in
             let (data, todo) = loaded
             List {
                 CoachSetupSection(setup: $setup)
-                if let todo, !todo.rows.isEmpty {
-                    Section(todo.title) {
-                        ForEach(todo.rows) { row in
-                            NavigationLink(value: AppLink.parse(row.href)) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(row.text).font(.subheadline)
-                                    if let action = row.actionLabel { Text(action).font(.caption.weight(.medium)).foregroundStyle(Color.accentColor) }
-                                }
-                            }
-                            .accessibilityIdentifier("todo.\(row.kind)")
-                        }
-                    }
-                }
+                if let todo { TodoSection(list: todo, reload: reload) }
                 ForEach(data.days) { day in
                     Section {
                         if day.items.isEmpty {
@@ -344,7 +332,7 @@ struct WeekCard: View {
             if let emptyText = week.emptyText {
                 Text(emptyText).font(.subheadline).foregroundStyle(.secondary)
             }
-            if let hours = week.hours { Text(hours).font(.subheadline.weight(.medium)) }
+            if Features.courtHours, let hours = week.hours { Text(hours).font(.subheadline.weight(.medium)) }
             if let notBooked = week.notBooked { Text(notBooked).font(.subheadline).foregroundStyle(.orange) }
             if let counts = week.counts { Text(counts).font(.subheadline).foregroundStyle(.secondary) }
             if let events = week.events { Text(events).font(.subheadline).foregroundStyle(.secondary) }
@@ -386,13 +374,13 @@ struct CalendarWeekScreen: View {
             .refreshable { await reload() }
             .safeAreaInset(edge: .top) {
                 HStack {
-                    Button { shown = CalendarDates.add(-7, to: week) } label: { Image(systemName: "chevron.left") }
+                    Button { shown = CalendarDates.add(-7, to: week) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44).contentShape(Rectangle()) }
                         .accessibilityLabel("Previous week")
                         .accessibilityIdentifier("week.previous")
                     Spacer()
                     Text(data.title).font(.headline).accessibilityIdentifier("week.title")
                     Spacer()
-                    Button { shown = CalendarDates.add(7, to: week) } label: { Image(systemName: "chevron.right") }
+                    Button { shown = CalendarDates.add(7, to: week) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44).contentShape(Rectangle()) }
                         .accessibilityLabel("Next week")
                         .accessibilityIdentifier("week.next")
                 }

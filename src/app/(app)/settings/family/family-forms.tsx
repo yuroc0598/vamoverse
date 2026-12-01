@@ -7,6 +7,7 @@ import { useCommand } from '@/lib/client/api'
 import { LevelFields, emptyLevel, levelPayload } from '@/components/level-fields'
 import { ONBOARDING_COPY } from '@/lib/format'
 import { withPlayers } from '@/lib/navigation'
+import { ask } from '@/lib/client/ask'
 
 const EMPTY = { displayName: '', birthDate: '', gender: '', consent: false }
 
@@ -50,7 +51,7 @@ export function RemoveJuniorButton({ playerId, name }: { playerId: string; name:
   const remove = useCommand('family.removeJunior', { success: `${name} removed` })
   return (
     <Button variant="ghost" size="sm" disabled={remove.pending} onClick={async () => {
-      if (!window.confirm(`Remove ${name} and delete their data?`)) return
+      if (!await ask(`Remove ${name} and delete their data?`)) return
       if (await remove.run({ playerId })) router.refresh()
     }}>Remove</Button>
   )

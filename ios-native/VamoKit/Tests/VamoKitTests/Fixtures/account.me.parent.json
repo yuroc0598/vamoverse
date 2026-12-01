@@ -1,16 +1,17 @@
 {
   "data": {
-    "userId": "usr_47234728e4e442ed9d5183152a5caa8e",
+    "userId": "usr_fbe2ecdc8f634b9d9e1391701e09990f",
     "email": "dave@demo.vamoverse.app",
     "phone": "+14155550105",
     "displayName": "Dave Kim",
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_99a2f6ac1a52434eaf6d6ef4c6e9f615",
+    "playerId": "ply_287c3bede7b74fd3bcfefadd26ddb306",
     "providerId": null,
     "phoneVerified": true,
     "next": "done",
+    "hasPassword": true,
     "needsRatingOrTier": false,
     "canSkipLevel": true,
     "phoneText": "(415) 555-0105",
@@ -19,7 +20,7 @@
         "key": "calendar",
         "label": "Calendar",
         "path": "/calendar",
-        "badge": 6
+        "badge": 2
       },
       {
         "key": "chat",

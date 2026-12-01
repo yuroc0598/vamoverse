@@ -5,6 +5,7 @@ import { fail } from '../errors'
 import type { Actor } from '../modules/users/accounts'
 import type { CommandDef } from './define'
 import { commands, type CommandInput, type CommandName, type CommandOutput } from './registry'
+import { releaseExpiredHolds } from '../modules/bookings/sweep'
 
 export interface RunContext {
   actor: Actor | null
@@ -28,6 +29,18 @@ function gate(def: CommandDef, actor: Actor): void {
   if (actor.needsRatingOrTier && def.verifiedPhone !== 'exempt' && def.levelGate !== 'exempt') throw fail.forbidden(LEVEL_REQUIRED, { reason: 'level_required' })
 }
 
+const SHOWS_HOLDS = new Set(['calendar.list', 'calendar.days', 'calendar.weeks', 'todo.list', 'payments.toPay', 'events.mine', 'events.registration', 'events.registrations', 'events.get', 'events.view',
+  'sessions.get', 'sessions.roster', 'sessions.view', 'bookings.get', 'bookings.mine', 'bookings.admit', 'events.admit', 'day.cancelPreview', 'day.cancel', 'offerings.get', 'money.summary', 'coach.todo'])
+
+const DURING_RESET = new Set(['account.setPassword', 'account.me', 'devices.unregister'])
+
+function duringReset(name: string, def: CommandDef, actor: Actor | null): Actor | null {
+  if (!actor?.resettingPassword) return actor
+  if (DURING_RESET.has(name) || name.startsWith('auth.')) return actor
+  if (def.access === 'public') return null
+  throw fail.forbidden(ERROR_REASONS.setup_required, { reason: 'setup_required' })
+}
+
 function authorize(def: CommandDef, actor: Actor | null): void {
   const { access } = def
   if (access === 'public') {
@@ -49,7 +62,9 @@ function describeIssue(error: z.ZodError): string {
 export async function runCommand(name: string, input: unknown, context: RunContext): Promise<unknown> {
   const def = getCommand(name)
   if (!def) throw fail.notFound('Action')
-  authorize(def, context.actor)
+  const actor = duringReset(name, def, context.actor)
+  authorize(def, actor)
+  context = { ...context, actor }
   const parsed = def.input.safeParse(input ?? {})
   if (!parsed.success) {
     const issue = parsed.error.issues[0]
@@ -57,6 +72,7 @@ export async function runCommand(name: string, input: unknown, context: RunConte
     if (params?.reason) throw fail.badRequest(issue.message, { ...params, reason: params.reason, field: issue.path.join('.') })
     throw fail.badRequest(describeIssue(parsed.error), { ...z.flattenError(parsed.error), field: issue.path.join('.') })
   }
+  if (SHOWS_HOLDS.has(name)) await releaseExpiredHolds(db)
   return def.run({ ...context, db } as never, parsed.data)
 }
 

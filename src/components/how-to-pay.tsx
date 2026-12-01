@@ -60,8 +60,8 @@ function openVenmo(appUrl: string, webUrl: string) {
   window.location.assign(appUrl)
 }
 
-export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null }: {
-  howToPay: HowToPay; target: Target; token: string | null; qr: { venmo: string | null; zelle: string | null }; otherWays?: React.ReactNode
+export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null, sentShownAbove = false }: {
+  howToPay: HowToPay; target: Target; token: string | null; qr: { venmo: string | null; zelle: string | null }; otherWays?: React.ReactNode; sentShownAbove?: boolean
 }) {
   const router = useRouter()
   const markBooking = useCommand('bookings.markSent')
@@ -80,6 +80,9 @@ export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null 
   const [others, setOthers] = useState(false)
   const shown = h.method && !others ? order.slice(0, 1) : order
   const sentShown = h.method && !others ? sendable.filter((m) => m === h.method) : sendable
+  const coach = h.payeeName.trim().split(/\s+/)[0] || h.payeeName
+  const showSent = Boolean(h.sent) && !sentShownAbove
+  if (h.sent && !showSent && !h.payNow && !(h.canMarkSent && sentShown.length > 0) && !((!h.method || others) && otherWays)) return null
 
   return (
     <section className="space-y-4 rounded-2xl border bg-white p-6">
@@ -87,10 +90,10 @@ export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null 
         {h.payNow && <h2 className="text-lg font-semibold">{PAY_COPY.howToPay}</h2>}
         {h.payNow && <p className="text-sm text-muted-foreground">{PAY_COPY.payTo.replace('{coach}', h.payeeName)} {formatMoney(h.amountCents)} · {FEE_COPY.noFee}</p>}
       </div>
-      {h.sent && (
+      {showSent && h.sent && (
         <p className="rounded-xl bg-green-50 p-3 text-sm text-green-900">
-          {PAY_COPY.sentNote.replace('{coach}', h.payeeName).replace('{amount}', formatMoney(h.sent.amountCents)).replace('{method}', PAY_METHOD_LABELS[h.sent.method])}
-          {' '}{PAY_COPY.sentWaiting.replace('{coach}', h.payeeName)}
+          {PAY_COPY.sentNote.replace('{coach}', coach).replace('{amount}', formatMoney(h.sent.amountCents)).replace('{method}', PAY_METHOD_LABELS[h.sent.method])}
+          {' '}{PAY_COPY.sentWaiting.replace('{coach}', coach)}
         </p>
       )}
       {!h.sent && h.notReceivedAt && (
@@ -127,7 +130,7 @@ export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null 
         <div className="grid gap-2 sm:grid-cols-2">
           {sentShown.map((m) => (
             <Button key={m} variant="outline" disabled={pending} onClick={() => markSent(m)}>
-              {sendable.length > 1 ? PAY_COPY.sentWith.replace('{method}', PAY_METHOD_LABELS[m]) : PAY_COPY.sentButton}
+              {sentShown.length === 1 ? h.sentLabel : PAY_COPY.sentWith.replace('{method}', PAY_METHOD_LABELS[m])}
             </Button>
           ))}
         </div>

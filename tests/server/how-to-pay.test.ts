@@ -48,7 +48,7 @@ describe('how to pay a coach directly (P3)', () => {
         webUrl: `https://venmo.com/alex-rivera-tennis?txn=pay&amount=60.00&note=${encodeURIComponent(note)}`,
       },
       zelle: { qr: ZELLE_QR, contact: 'alex@example.com' },
-      cash: true, sent: null, notReceivedAt: null, canMarkSent: true, payNow: true,
+      cash: true, sent: null, notReceivedAt: null, canMarkSent: true, sentLabel: 'I’ve sent it by Venmo', payNow: true,
     })
     expect((await as(coach)('bookings.get', { bookingId })).howToPay).toBeNull()
   })
@@ -94,7 +94,7 @@ describe('“I’ve sent it” and “Not received” on bookings (D6)', () => {
     await db.query(`UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1`, [sessionId])
     const money = await as(coach)('money.summary', {})
     expect(money.owed).toHaveLength(0)
-    expect(money.claims).toMatchObject({ title: 'Say they’ve paid · 1', rows: [{ bookingId, text: 'Says they sent $60 by Zelle', markPaidMethod: 'zelle' }] })
+    expect(money.claims).toMatchObject({ title: 'To confirm · 1', rows: [{ bookingId, text: 'Says they sent $60 by Zelle', markPaidMethod: 'zelle' }] })
     expect(money.owedCents).toBe(0)
     expect(entry.owedCents).toBe(0)
 

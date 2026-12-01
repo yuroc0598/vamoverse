@@ -139,7 +139,9 @@ export const paymentCommands = {
     access: 'user',
     mutates: false,
     input: z.object({}),
-    run: async ({ actor, db }) => familyToPay(db, actor.userId),
+    run: async ({ actor, db }) => {
+      return familyToPay(db, actor.userId)
+    },
   }),
 
   'payments.mine': command({

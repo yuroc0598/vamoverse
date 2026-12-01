@@ -1,8 +1,9 @@
 import { quoteAsk, repeatSessions } from '../bookings/family'
 import { isoDate } from '../../schemas'
 import { z } from 'zod'
+import { closeCheckouts } from './core'
 import { processingFeeCents } from '@/lib/fees'
-import { CLAIMS_COPY, FEE_COPY, formatMoney, nameList, PAY_METHOD_LABELS } from '@/lib/format'
+import { PAY_COPY, CLAIMS_COPY, FEE_COPY, formatMoney, nameList, PAY_METHOD_LABELS  } from '@/lib/format'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
 import { command } from '../../commands/define'
 import { maybeOne, tx, type Db } from '../../db'
@@ -120,6 +121,7 @@ export const orderCommands = {
     run: async ({ actor, db }, { orderId, method }) => {
       const order = await requirePayer(db, actor, orderId)
       await tx((t) => (order.kind === 'booking' ? markBookingOrderSent(t, order, method) : markRegistrationOrderSent(t, order.id, method)))
+      await closeCheckouts(db, { orderId })
       return orderPage(db, order)
     },
   }),
@@ -157,6 +159,7 @@ export const orderCommands = {
           await tellGotIt(t, order, claimed, event.title, event.creatorName, registrationPath(reg.id))
         }
       })
+      await closeCheckouts(db, { orderId })
       return orderPage(db, order)
     },
   }),
@@ -168,7 +171,7 @@ export const orderCommands = {
     input: z.object({ orderId: z.string() }),
     run: async ({ actor, db }, { orderId }) => {
       const order = await requireOrderManager(db, actor, orderId)
-      await tx(async (t) => {
+      const cleared = await tx(async (t) => {
         const items = (await orderItems(t, order)).filter((i) => i.sentAt)
         if (!items.length) throw fail.conflict('They haven’t said they sent it.', { reason: 'not_sent' })
         let total = 0
@@ -187,8 +190,10 @@ export const orderCommands = {
           body: `${title} · ${playersText(items.map((i) => i.playerName))} · ${formatMoney(total)}. Check that it went to ${coach}, or pay another way.`,
           link: target ? bookingPath(target.id) : registrationPath(reg!.id), dedupeKey: `order.not_received:${order.id}:${Date.now()}`,
         })
+        return items.map((i) => i.playerName)
       })
-      return orderPage(db, order)
+      await closeCheckouts(db, { orderId })
+      return { ...(await orderPage(db, order)), message: PAY_COPY.notReceivedDone.replace('{player}', playersText(cleared)) }
     },
   }),
 

@@ -34,8 +34,9 @@ export function BookingActions({ bookingId, token, status, card, cancelSummary, 
   const acceptInvite = async (allInSeries: boolean) => {
     const result = await accept.run({ bookingId, token, allInSeries, method: picked?.method ?? null })
     if (!result) return
-    if (result.checkoutUrl) window.location.assign(result.checkoutUrl)
-    else router.refresh()
+    if (result.checkoutUrl) return window.location.assign(result.checkoutUrl)
+    router.refresh()
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const needsPayment = status === 'held' || status === 'offered' || status === 'invited'
   const calendarHref = calendarUrl ? apiUrl(calendarUrl) : null
@@ -45,7 +46,7 @@ export function BookingActions({ bookingId, token, status, card, cancelSummary, 
       {status === 'invited' && invite?.seriesText && <p className="text-sm font-medium">{invite.seriesText}</p>}
       {status === 'invited' && invite && invite.payOptions.length > 1 && (
         <div className="rounded-xl border bg-white p-4">
-          <PayOptionPicker options={invite.payOptions} value={method} onChange={setMethod} name="invite-pay" title={invite.payTitle} />
+          <PayOptionPicker options={invite.payOptions} value={method} onChange={setMethod} name="invite-pay" title={invite.payTitle} first={invite.preferredMethod} />
         </div>
       )}
       {status === 'invited' && (
@@ -80,7 +81,7 @@ export function BookingActions({ bookingId, token, status, card, cancelSummary, 
         </a>
       )}
       {canCancel && status === 'confirmed' && <CantMakeIt bookingId={bookingId} token={token} cancel={{ cancelRule, cancelSummary, cancelLabel, cancelConfirm, cancelAll }} />}
-      {canCancel && status !== 'invited' && status !== 'confirmed' && (
+      {canCancel && status !== 'invited' && status !== 'confirmed' && !(held && status === 'held') && (
         <div className="space-y-2 rounded-xl border bg-white p-4">
           <ConfirmCancel label={status === 'waitlisted' ? CANT_MAKE_IT_COPY.leaveWaitlist : status === 'requested' ? CANT_MAKE_IT_COPY.withdraw : CANT_MAKE_IT_COPY.cancel}
             sentence={status === 'waitlisted' || status === 'requested' ? CANT_MAKE_IT_COPY.leaveFree : cancelRule ?? cancelConfirm ?? cancelSummary} pending={cancel.pending}

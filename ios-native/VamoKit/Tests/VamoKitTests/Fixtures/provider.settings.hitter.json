@@ -1,7 +1,7 @@
 {
   "data": {
-    "id": "pro_a93e0ec268754911ba194a75ea75d8ad",
-    "userId": "usr_0dcceaa1511c4a40bd744fdeb1e443b8",
+    "id": "pro_3d783aff30704d24992b2a12b85c51db",
+    "userId": "usr_3406d9a9ec2a44e9ab37c2291c58368a",
     "slug": "sam-okafor",
     "displayName": "Sam Okafor",
     "offersCoaching": false,
@@ -22,7 +22,7 @@
     "planStatus": null,
     "chargesEnabled": true,
     "payoutsEnabled": true,
-    "stripeAccountId": "acct_dev_4a75ea75d8ad",
+    "stripeAccountId": "acct_dev_2a12b85c51db",
     "safetyStatus": "none",
     "payHow": {
       "venmoHandle": null,
@@ -41,13 +41,13 @@
           "value": "venmo",
           "allowed": false,
           "reason": "venmo_not_set_up",
-          "message": "Add your Venmo username in Getting paid."
+          "message": "Add your Venmo username in How you get paid."
         },
         {
           "value": "zelle",
           "allowed": false,
           "reason": "zelle_not_set_up",
-          "message": "Add your Zelle QR code in Getting paid."
+          "message": "Add your Zelle QR code in How you get paid."
         },
         {
           "value": "cash",
@@ -59,7 +59,7 @@
     },
     "defaultStart": {
       "date": "2026-12-01",
-      "time": "07:00"
+      "time": "13:00"
     },
     "weeklyCardText": "Card · charged the day before each lesson (when free cancelling ends)"
   }

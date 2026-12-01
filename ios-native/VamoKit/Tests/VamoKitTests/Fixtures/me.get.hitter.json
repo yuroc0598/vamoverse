@@ -1,0 +1,153 @@
+{
+  "data": {
+    "groups": [
+      {
+        "key": "you",
+        "title": "You",
+        "rows": [
+          {
+            "key": "profile",
+            "title": "Sam Okafor",
+            "detail": "NTRP 4.5",
+            "path": "/settings/account#profile",
+            "action": null
+          },
+          {
+            "key": "publicPage",
+            "title": "Public page",
+            "detail": null,
+            "path": "/p/sam-okafor",
+            "action": null
+          },
+          {
+            "key": "share",
+            "title": "Share",
+            "detail": null,
+            "path": null,
+            "action": "share",
+            "share": {
+              "url": "http://localhost:3141/p/sam-okafor",
+              "text": "Book a lesson with me on Vamoverse: http://localhost:3141/p/sam-okafor"
+            }
+          }
+        ]
+      },
+      {
+        "key": "money",
+        "title": "Money",
+        "rows": [
+          {
+            "key": "money",
+            "title": "$30 to pay · $0 in the last 30 days",
+            "detail": null,
+            "path": "/money",
+            "action": null
+          }
+        ]
+      },
+      {
+        "key": "coaching",
+        "title": "Coaching",
+        "rows": [
+          {
+            "key": "offer",
+            "title": "Paid hitting",
+            "detail": "1 thing",
+            "path": "/hitting",
+            "action": null
+          },
+          {
+            "key": "packages",
+            "title": "Packages",
+            "detail": null,
+            "path": "/settings/payouts",
+            "action": null
+          },
+          {
+            "key": "prices",
+            "title": "Prices",
+            "detail": null,
+            "path": "/settings/business#rates",
+            "action": null
+          },
+          {
+            "key": "cancelRules",
+            "title": "Cancel rules",
+            "detail": null,
+            "path": "/settings/business#cancel-rules",
+            "action": null
+          },
+          {
+            "key": "bio",
+            "title": "Bio",
+            "detail": null,
+            "path": "/settings/business#profile",
+            "action": null
+          },
+          {
+            "key": "places",
+            "title": "Locations",
+            "detail": null,
+            "path": "/settings/business#courts",
+            "action": null
+          },
+          {
+            "key": "certifications",
+            "title": "Certifications",
+            "detail": null,
+            "path": "/settings/business#certifications",
+            "action": null
+          }
+        ]
+      },
+      {
+        "key": "settings",
+        "title": "Settings",
+        "rows": [
+          {
+            "key": "addChild",
+            "title": "Add child",
+            "detail": null,
+            "path": "/settings/family#add",
+            "action": null
+          },
+          {
+            "key": "notifications",
+            "title": "Notifications",
+            "detail": null,
+            "path": "/settings/account#notifications",
+            "action": null
+          },
+          {
+            "key": "calendarSync",
+            "title": "Calendar sync",
+            "detail": null,
+            "path": "/settings/calendar",
+            "action": null
+          },
+          {
+            "key": "account",
+            "title": "Account",
+            "detail": null,
+            "path": "/settings/account#account",
+            "action": null
+          },
+          {
+            "key": "signOut",
+            "title": "Sign out",
+            "detail": null,
+            "path": null,
+            "action": "signOut"
+          },
+          {
+            "key": "delete",
+            "title": "Delete account",
+            "detail": null,
+            "path": "/settings/account#delete",
+            "action": null
+          }
+        ]
+      }
+    ]
+  }
+}

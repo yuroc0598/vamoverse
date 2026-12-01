@@ -1,5 +1,6 @@
 "use client"
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useResetOnReturn } from '@/lib/client/use-reset-on-return'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
@@ -19,20 +20,22 @@ interface Props {
   credits: number
   full: boolean
   payOptions: PayOption[]
+  suggestedMethod: PayMethod | null
   noun: string
 }
 
 type Quote = { playersText: string; lines: { label: string; amountText: string }[]; feeText: string | null; totalText: string }
 
-export function BookPanel({ sessionId, signedIn, family, picked, credits, full, payOptions, noun }: Props) {
+export function BookPanel({ sessionId, signedIn, family, picked, credits, full, payOptions, suggestedMethod, noun }: Props) {
   const here = useHere()
   const router = useRouter()
   const book = useCommand('bookings.create')
   const open = family.filter((p) => !p.blocked)
   const start = picked.filter((id) => open.some((p) => p.id === id))
-  const [playerIds, setPlayerIds] = useState<string[]>(start.length ? start : open.length === 1 ? [open[0].id] : [])
+  const [playerIds, setPlayerIds] = useState<string[]>(start.length ? start : family.length === 1 && open.length === 1 ? [open[0].id] : [])
   const [useCredit, setUseCredit] = useState(true)
-  const [method, setMethod] = useState<PayMethod | null>(payOptions.length === 1 ? payOptions[0].method : null)
+  const suggested = payOptions.find((o) => o.method === suggestedMethod)?.method ?? null
+  const [method, setMethod] = useState<PayMethod | null>(payOptions.length === 1 ? payOptions[0].method : suggested)
   const [requestId] = useState(() => crypto.randomUUID())
   const [quote, setQuote] = useState<Quote | null>(null)
   const several = playerIds.length > 1
@@ -48,8 +51,12 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
     return () => { live = false }
   }, [signedIn, several, full, sessionId, playerIds, method])
 
-  const [leaving, setLeaving] = useState(false)
+  const [leaving, setLeavingState] = useState(false)
+  const leavingRef = useRef(false)
+  const setLeaving = useCallback((on: boolean) => { leavingRef.current = on; setLeavingState(on) }, [])
+  const stopLeaving = useCallback(() => { if (!leavingRef.current) return; setLeaving(false); router.refresh() }, [router, setLeaving])
   const busy = book.pending || leaving
+  useResetOnReturn(stopLeaving)
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -88,7 +95,7 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
             </p>
           ))}
           {!several && credits > 0 && <CheckboxField label={`Use your package (${credits} left)`} checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} />}
-          {!creditPays && <PayOptionPicker name="pay-method" options={payOptions} value={method} onChange={setMethod} hideFee={several} />}
+          {!creditPays && <PayOptionPicker name="pay-method" options={payOptions} value={method} onChange={setMethod} hideFee={several} first={suggested} />}
           {!creditPays && !several && payOptions.length === 1 && <p className="text-xs text-muted-foreground">{feeText(payOptions[0])}</p>}
           {several && quote && (
             <div className="space-y-1 rounded-xl bg-gray-50 p-3 text-sm">
@@ -103,7 +110,7 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
       )}
       {signedIn ? (
         <>
-          <Button className="w-full" disabled={busy || !playerIds.length || (!creditPays && payOptions.length > 1 && !method)}>{busy ? 'Booking…' : label}</Button>
+          <Button className="w-full" disabled={busy || !playerIds.length || missingLevel.length > 0 || (!creditPays && payOptions.length > 1 && !method)}>{busy ? 'Booking…' : label}</Button>
           <p className="text-center text-xs text-muted-foreground">{FAMILY_LINK_COPY.addingChild} <Link className="underline" href={familyHref(here, 'add')}>{FAMILY_LINK_COPY.addInFamily}</Link></p>
         </>
       ) : (

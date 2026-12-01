@@ -744,6 +744,8 @@ public struct RegistrationRow: Decodable, Sendable, Equatable, Identifiable {
     public let freedText: String?
     public let markPaidMethods: [PayMethod]?
     public let markPaidMethod: PayMethod?
+    public let markPaidLabel: String?
+    public let notReceivedLabel: String?
     public let paidFix: PaidFix?
     public let canRemind: Bool
     public let photoConsent: Bool

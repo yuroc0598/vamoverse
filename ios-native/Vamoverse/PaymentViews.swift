@@ -195,10 +195,15 @@ struct ToPayRows: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.title).fontWeight(.medium)
                         Text("\(item.playerName) · \(item.whenText)").font(.caption).foregroundStyle(.secondary)
-                        if let how = item.howText { Text(how).font(.caption) }
+                        if item.waiting != true, let how = item.howText { Text(how).font(.caption) }
+                        if let note = item.note { Text(note).font(.caption).foregroundStyle(.orange).accessibilityIdentifier("toPay.note") }
+                        if let due = item.dueText {
+                            Text(due).font(.caption).foregroundStyle(item.waiting == true ? Color.secondary : Color.orange)
+                                .accessibilityIdentifier(item.waiting == true ? "toPay.waiting" : "toPay.due")
+                        }
                     }
                     Spacer()
-                    Text(item.amountText).fontWeight(.medium)
+                    Text(item.amountText).fontWeight(.medium).foregroundStyle(item.waiting == true ? .secondary : .primary)
                 }
             }
             .accessibilityIdentifier("toPay.item")
@@ -226,7 +231,7 @@ struct HowToPayCard: View {
     private var sendable: [PayMethod] { order.filter { $0 != "cash" } }
 
     private func sentButton(_ method: PayMethod, id: String) -> some View {
-        Button { send(method) } label: { Text(Labels.shared.pay("sentButton")).frame(maxWidth: .infinity) }
+        Button { send(method) } label: { Text((method == how.method ? how.sentLabel : nil) ?? Labels.shared.pay("sentButton")).frame(maxWidth: .infinity) }
             .buttonStyle(.bordered)
             .controlSize(.large)
             .disabled(busy)
@@ -284,7 +289,7 @@ struct HowToPayCard: View {
                 Divider()
                 Button {
                     if sendable.count == 1 { send(sendable[0]) } else { choosingSentMethod = true }
-                } label: { Text(Labels.shared.pay("sentButton")).frame(maxWidth: .infinity) }
+                } label: { Text((sendable.count == 1 ? how.sentLabel : nil) ?? Labels.shared.pay("sentButton")).frame(maxWidth: .infinity) }
                     .buttonStyle(.bordered)
                     .controlSize(.large)
                     .disabled(busy)
@@ -405,17 +410,17 @@ struct SentClaimLine: View {
 
 struct NotReceivedButton: View {
     let player: String
-    let run: () async -> Bool
-    @Environment(Toasts.self) private var toasts
+    var label: String? = nil
+    let run: () async -> Void
     @State private var confirming = false
 
     var body: some View {
-        Button(Labels.shared.pay("notReceivedButton")) { confirming = true }
+        Button(label ?? Labels.shared.pay("notReceivedButton")) { confirming = true }
             .accessibilityIdentifier("notReceived")
             .alert(Labels.shared.pay("notReceivedConfirm", ["player": player]), isPresented: $confirming) {
                 Button("Cancel", role: .cancel) {}
-                Button(Labels.shared.pay("notReceivedButton")) {
-                    Task { if await run() { toasts.success(Labels.shared.pay("notReceivedDone", ["player": player])) } }
+                Button(label ?? Labels.shared.pay("notReceivedButton")) {
+                    Task { await run() }
                 }
             }
     }

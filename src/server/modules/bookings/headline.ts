@@ -10,16 +10,25 @@ export interface BookingHeadline {
   body: string | null
 }
 
-export function bookingHeadline(booking: Booking, session: SessionView, opts: { playerIsBooker?: boolean } = {}): BookingHeadline {
+export function bookingHeadline(booking: Booking, session: SessionView, opts: { playerIsBooker?: boolean; claimText?: string | null; waitText?: string | null; requestText?: string | null; cardDueCents?: number | null; orCard?: { plainCents: number; how: string } | null } = {}): BookingHeadline {
   const until = (d: Date | string | null) => (d ? formatDateTime(d, session.timezone) : 'soon')
   const good = (title: string, body: string | null = null): BookingHeadline => ({ tone: 'good', title, body })
   const wait = (title: string, body: string | null = null): BookingHeadline => ({ tone: 'wait', title, body })
   const bad = (title: string, body: string | null = null): BookingHeadline => ({ tone: 'bad', title, body })
   const owesDirect = booking.paymentStatus === 'due' && collectionOf(booking) === 'direct'
-  const toPay = formatMoney(booking.priceCents + booking.processingFeeCents)
-  const declined = () => bad(BOOKING_COPY.declinedTitle.replace('{amount}', toPay), BOOKING_COPY.declinedBody.replace('{amount}', toPay).replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName))
+  const toPay = formatMoney(opts.cardDueCents ?? booking.priceCents + booking.processingFeeCents)
+  const declined = () => opts.orCard
+    ? bad(BOOKING_COPY.declinedTitle.replace('{amount}', formatMoney(opts.orCard.plainCents)), [`${opts.orCard.how.charAt(0).toUpperCase()}${opts.orCard.how.slice(1)}.`, dueLine()].filter(Boolean).join(' '))
+    : bad(BOOKING_COPY.declinedTitle.replace('{amount}', toPay), [BOOKING_COPY.declinedBody.replace('{amount}', toPay).replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName), dueLine()].filter(Boolean).join(' '))
+  const dueLine = () => {
+    if (!session.startsAt) return null
+    const deadline = new Date(new Date(session.startsAt).getTime() - (session.cancelWindowHours ?? 0) * 3_600_000)
+    const day = formatDateTime(deadline, session.timezone, { hour: undefined, minute: undefined })
+    return (deadline.getTime() > Date.now() ? BOOKING_COPY.payByDay : BOOKING_COPY.wasDueDay).replace('{when}', day)
+  }
   switch (booking.status) {
     case 'confirmed':
+      if ((booking.paymentStatus === 'failed' || owesDirect) && opts.claimText) return wait(BOOKING_COPY.claimPendingTitle.replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName), opts.claimText)
       if (booking.paymentStatus === 'failed') return declined()
       if (owesDirect) {
         const deadline = new Date(new Date(session.startsAt).getTime() - session.cancelWindowHours * 3_600_000)
@@ -31,14 +40,15 @@ export function bookingHeadline(booking: Booking, session: SessionView, opts: { 
       }
       return good(booking.paymentStatus === 'due' && collectionOf(booking) === 'card_after' ? 'Booked; you’ll be charged afterwards' : 'You’re booked')
     case 'attended':
+      if ((booking.paymentStatus === 'failed' || owesDirect) && opts.claimText) return wait(BOOKING_COPY.claimPendingTitle.replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName), opts.claimText)
       if (owesDirect) return wait(`Done · pay ${session.providerName}`)
       if (booking.paymentStatus === 'failed') return declined()
       return good('Done')
     case 'held': return wait(collectionOf(booking) === 'card_now' ? 'Finish paying to confirm' : 'Save a card to confirm', `Your spot is held until ${until(booking.holdExpiresAt)}.`)
     case 'offered': return wait('A spot opened for you', `Take it by ${until(booking.offerExpiresAt)}.`)
     case 'invited': return wait(`${session.providerName} added ${opts.playerIsBooker === false ? booking.playerName.trim().split(/\s+/)[0] : 'you'}`, `${BOOKING_COPY.confirmBy.replace('{when}', until(booking.offerExpiresAt))}.`)
-    case 'requested': return wait('Waiting for the coach to confirm', 'We’ll text and email you as soon as they do.')
-    case 'waitlisted': return wait('You’re on the waitlist', 'If a spot opens we’ll let you know right away. Nothing is charged until then.')
+    case 'requested': return wait('Waiting for the coach to confirm', opts.requestText ?? 'We’ll text and email you as soon as they do.')
+    case 'waitlisted': return wait('You’re on the waitlist', opts.waitText ?? 'If a spot opens we’ll let you know right away. Nothing is charged until then.')
     case 'no_show': return bad('Marked as a no-show')
     case 'declined': return bad('Not booked', 'Check the coach’s page for other times.')
     case 'expired': return bad('This hold expired', booking.paymentStatus === 'refunded' ? 'The spot was taken; you were refunded in full.' : 'Book again any time.')

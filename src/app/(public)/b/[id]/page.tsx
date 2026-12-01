@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { CheckCircle2, Clock, XCircle } from 'lucide-react'
 import { SessionDetails } from '@/components/session-details'
-import { HOLD_COPY, INVITE_COPY, PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
+import { BOOKING_COPY, HOLD_COPY, INVITE_COPY, PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
 import { collectionOf } from '@/lib/pay-methods'
 import { orNotFound, requireSignedIn } from '@/server/auth/guards'
 import { AppError } from '@/server/errors'
@@ -38,8 +38,9 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   const moveAsk = detail.moveAsk
   const Icon = ICON[h.tone]
   const { booking, session } = detail
+  const claimInHeadline = !detail.hold && h.title === BOOKING_COPY.claimPendingTitle.replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName)
   const howToPay = detail.howToPay
-    ? <HowToPayCard howToPay={detail.howToPay} target={{ bookingId: booking.id, orderId: detail.order?.id ?? null }} token={token ?? null}
+    ? <HowToPayCard howToPay={detail.howToPay} sentShownAbove={claimInHeadline} target={{ bookingId: booking.id, orderId: detail.order?.id ?? null }} token={token ?? null}
         qr={{ venmo: await qrSvg(detail.howToPay.venmo?.qr), zelle: await qrSvg(detail.howToPay.zelle?.qr) }}
         otherWays={detail.howToPay.method && detail.payByCard ? <PayByCardButton bookingId={booking.id} token={token ?? null} quote={detail.payByCard} /> : null} />
     : null
@@ -52,6 +53,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       {detail.hold && <HoldNotice hold={detail.hold} target={{ bookingId: booking.id }} token={token ?? null} />}
       {checkout === 'cancelled' && !detail.hold && booking.status !== 'confirmed' && <p className="rounded-xl bg-gray-100 p-4 text-sm">{HOLD_COPY.notHeld}</p>}
       {moveAsk && <MoveAskCard bookingId={booking.id} token={token ?? null} ask={moveAsk} cancelConfirm={detail.cancelTerms?.rule ?? detail.cancelConfirm} cancelSummary={detail.cancelTerms?.summary ?? null} />}
+{!detail.hold && (
       <section className={`flex items-start gap-3 rounded-2xl p-5 ${TONE[h.tone]}`}>
         <Icon className="mt-0.5 h-6 w-6 shrink-0" aria-hidden />
         <div>
@@ -60,10 +62,12 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
           {detail.summaryText && <p className="mt-1 text-sm font-medium">{detail.summaryText}</p>}
         </div>
       </section>
+      )}
       <section className="rounded-2xl border bg-white p-6">
         <Link href={`/p/${session.providerSlug}`} className="text-sm text-court-500 hover:underline">{session.providerName}</Link>
         <h2 className="mb-4 text-lg font-semibold">{session.title}</h2>
         <SessionDetails session={session} showSeats={false} priceText={detail.priceText} />
+        {detail.shareText && <p className="mt-2 text-sm text-muted-foreground">{detail.shareText}</p>}
         {detail.paidCents > 0 && booking.paymentStatus !== 'credit' && (
           <p className="mt-4 text-sm text-muted-foreground">
             {PAY_COPY.paidLine.replace('{amount}', formatMoney(detail.paidCents))}{detail.refundedCents > 0 && ` · ${PAY_COPY.refundedLine.replace('{amount}', formatMoney(detail.refundedCents))}`}

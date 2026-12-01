@@ -29,7 +29,7 @@ struct StudentScreen: View {
                                 Text("\(row.title) · \(row.whenText)").font(.subheadline)
                                 HStack {
                                     Text(VamoFormat.money(row.amountCents)).fontWeight(.medium)
-                                    RowActionBar(actions: [.markPaid(row.markPaidConfirm ?? "Mark \(student.playerName) paid?") { method in await markPaid(row, method, reload) }])
+                                    RowActionBar(actions: [.markPaid(row.markPaidConfirm ?? "Mark \(student.playerName) paid?", label: row.markPaidLabel, methods: row.markPaidMethods, preferred: row.markPaidMethod) { method in await markPaid(row, method, reload) }])
                                 }
                             }
                         }
@@ -49,7 +49,7 @@ struct StudentScreen: View {
                                 if let confirm = row.markPaidConfirm, let bookingId = row.bookingId {
                                     HStack {
                                         Text(VamoFormat.money(row.amountCents)).fontWeight(.medium)
-                                        RowActionBar(actions: [.markPaid(confirm) { method in await markPaid(bookingId: bookingId, method, reload) }])
+                                        RowActionBar(actions: [.markPaid(confirm, label: row.markPaidLabel, methods: row.markPaidMethods, preferred: row.markPaidMethod) { method in await markPaid(bookingId: bookingId, method, reload) }])
                                     }
                                 }
                             }

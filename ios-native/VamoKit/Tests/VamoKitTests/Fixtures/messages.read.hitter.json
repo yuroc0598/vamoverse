@@ -1,34 +1,22 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_a53e52d46ef24ffba593f82d12ad16d4",
+      "id": "cnv_556b80ccf75e4455a5a75313911ea232",
       "kind": "event",
-      "mode": "announcement",
+      "mode": "chat",
       "muted": false,
       "question": false,
       "blocked": false,
       "coach": false,
       "past": false,
-      "title": "Junior Camp",
-      "subtitle": "Dec 28, 2026 – Jan 1, 2027",
+      "title": "Fremont Open",
+      "subtitle": "Jan 2–3",
       "cantSend": null,
       "replyPrivately": null,
       "people": [],
       "bookThemIn": null,
       "canBlock": false
     },
-    "messages": [
-      {
-        "id": "msg_ae34e1820624438096aabdceeb71e000",
-        "kind": "text",
-        "body": "Welcome to camp! Courts 1–4, bring water and a hat.",
-        "createdAt": "2026-12-01T09:10:22.763Z",
-        "mine": false,
-        "fromCoach": true,
-        "senderName": "Alex Rivera",
-        "senderPhotoUrl": null,
-        "system": null
-      }
-    ]
+    "messages": []
   }
 }

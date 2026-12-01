@@ -1,0 +1,93 @@
+{
+  "data": {
+    "groups": [
+      {
+        "key": "you",
+        "title": "You",
+        "rows": [
+          {
+            "key": "profile",
+            "title": "Maya Chen",
+            "detail": "NTRP 3.5",
+            "path": "/settings/account#profile",
+            "action": null
+          }
+        ]
+      },
+      {
+        "key": "money",
+        "title": "Money",
+        "rows": [
+          {
+            "key": "money",
+            "title": "$235 to pay",
+            "detail": null,
+            "path": "/money",
+            "action": null
+          }
+        ]
+      },
+      {
+        "key": "coaching",
+        "title": "Coaching",
+        "rows": [
+          {
+            "key": "start",
+            "title": "Start coaching",
+            "detail": null,
+            "path": "/settings/business?welcome=1",
+            "action": null
+          }
+        ]
+      },
+      {
+        "key": "settings",
+        "title": "Settings",
+        "rows": [
+          {
+            "key": "addChild",
+            "title": "Add child",
+            "detail": null,
+            "path": "/settings/family#add",
+            "action": null
+          },
+          {
+            "key": "notifications",
+            "title": "Notifications",
+            "detail": null,
+            "path": "/settings/account#notifications",
+            "action": null
+          },
+          {
+            "key": "calendarSync",
+            "title": "Calendar sync",
+            "detail": null,
+            "path": "/settings/calendar",
+            "action": null
+          },
+          {
+            "key": "account",
+            "title": "Account",
+            "detail": null,
+            "path": "/settings/account#account",
+            "action": null
+          },
+          {
+            "key": "signOut",
+            "title": "Sign out",
+            "detail": null,
+            "path": null,
+            "action": "signOut"
+          },
+          {
+            "key": "delete",
+            "title": "Delete account",
+            "detail": null,
+            "path": "/settings/account#delete",
+            "action": null
+          }
+        ]
+      }
+    ]
+  }
+}

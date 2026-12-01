@@ -33,6 +33,8 @@ public struct MoneyRow: Decodable, Sendable, Equatable, Identifiable {
     public let detail: String?
     public let whoText: String?
     public let fix: PaidFix?
+    public let playerId: String?
+    public let student: Bool?
     public var id: String { "\(type)-\(paymentId ?? "")-\(at.timeIntervalSince1970)-\(amountCents)" }
 }
 

@@ -11,13 +11,13 @@
     "hold": null,
     "moveAsk": null,
     "booking": {
-      "id": "bkg_242131090c9846128ce8d393a66dfe59",
-      "sessionId": "ses_0dd29eddc8494a85b0fd533edfa2fdf9",
-      "offeringId": "off_27042e55d616473e85e6186d6be5cf19",
-      "providerId": "pro_ecc71b7ee6d8461096531c58c18c695b",
-      "playerId": "ply_246efb0b16e24440bbf1d9876a0a8e93",
+      "id": "bkg_9d2b0ba5230b4667b0c08a5796a02a49",
+      "sessionId": "ses_df625b8b7bed46cf9d0851211881780a",
+      "offeringId": "off_11536355e8ed42548585f7eed67e4adf",
+      "providerId": "pro_60cfba06a3b94b5693bc409f94a3b7d5",
+      "playerId": "ply_ecc006367e69423ea7f9f0c1e72ae122",
       "playerName": "Sam Okafor",
-      "bookedByUserId": "usr_0dcceaa1511c4a40bd744fdeb1e443b8",
+      "bookedByUserId": "usr_3406d9a9ec2a44e9ab37c2291c58368a",
       "status": "requested",
       "payMethod": "venmo",
       "cardTiming": null,
@@ -28,16 +28,16 @@
       "holdExpiresAt": null,
       "offerExpiresAt": null,
       "waitlistedAt": null,
-      "createdAt": "2026-12-01T09:10:22.438Z",
+      "createdAt": "2026-12-01T19:03:56.944Z",
       "movedByCoach": false,
       "orderId": null,
       "feeShareCents": null
     },
     "session": {
-      "id": "ses_0dd29eddc8494a85b0fd533edfa2fdf9",
-      "offeringId": "off_27042e55d616473e85e6186d6be5cf19",
-      "providerId": "pro_ecc71b7ee6d8461096531c58c18c695b",
-      "providerUserId": "usr_70629cf030cc4b43b28d3594ebd9dd7c",
+      "id": "ses_df625b8b7bed46cf9d0851211881780a",
+      "offeringId": "off_11536355e8ed42548585f7eed67e4adf",
+      "providerId": "pro_60cfba06a3b94b5693bc409f94a3b7d5",
+      "providerUserId": "usr_769f87e19bfa458cbdcac547576e3886",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -96,13 +96,13 @@
       "refundCents": 0,
       "returnCredit": false,
       "feeCents": 0,
-      "summary": "No charge.",
-      "rule": "Free to cancel."
+      "summary": "Withdrawing is free.",
+      "rule": "Withdrawing is free."
     },
     "headline": {
       "tone": "wait",
       "title": "Waiting for the coach to confirm",
-      "body": "We’ll text and email you as soon as they do."
+      "body": "Alex will answer soon. If Alex says yes, pay $40 by Tue, Dec 8."
     },
     "confirmAll": null,
     "invite": null,
@@ -111,9 +111,11 @@
     "cancelLabel": null,
     "cancelAll": null,
     "priceText": "$40 · Venmo",
+    "shareText": null,
+    "suggestedMethod": null,
     "claimState": null,
     "changeMethod": null,
     "calendarUrl": null,
-    "cancelConfirm": "Cancel your lesson on Wed, Dec 9? No charge."
+    "cancelConfirm": "Cancel your lesson on Wed, Dec 9? Withdrawing is free."
   }
 }

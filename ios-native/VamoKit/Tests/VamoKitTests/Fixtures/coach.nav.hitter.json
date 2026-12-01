@@ -12,11 +12,6 @@
         "badge": null
       },
       {
-        "key": "events",
-        "label": "Camps & tournaments",
-        "badge": null
-      },
-      {
         "key": "money",
         "label": "Money",
         "badge": null
@@ -35,14 +30,14 @@
       },
       {
         "key": "gettingPaid",
-        "label": "Getting paid"
+        "label": "How you get paid"
       },
       {
         "key": "calendarSync",
         "label": "Calendar sync"
       }
     ],
-    "unreadNotifications": 6,
+    "unreadNotifications": 1,
     "today": "2026-12-01",
     "moneyNotice": null
   }

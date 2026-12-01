@@ -78,7 +78,7 @@ export function addMinutesToTime(time: string, minutes: number): string {
 export function formatDateTime(instant: Date | string, timeZone: string, options: Intl.DateTimeFormatOptions = {}): string {
   return new Intl.DateTimeFormat('en-US', {
     timeZone, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...options,
-  }).format(new Date(instant))
+  }).formatToParts(new Date(instant)).map((p) => (p.type !== 'literal' ? p.value : p.value.trim() === 'at' ? ', ' : p.value.replace(/[\u202f\u00a0]/g, ' '))).join('')
 }
 
 export function formatTime(instant: Date | string, timeZone: string): string {

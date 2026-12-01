@@ -22,7 +22,7 @@ export function RegistrationActions({ registrationId, token, status, cancelSumma
         </Button>
       )}
       {payByCard && <RegistrationPayByCard registrationId={registrationId} token={token} quote={payByCard} />}
-      {canCancel && (
+      {canCancel && !(held && status === 'held') && (
         <div className="rounded-xl border bg-white p-4">
           <ConfirmCancel label={status === 'waitlisted' ? CANT_MAKE_IT_COPY.leaveWaitlist : CANT_MAKE_IT_COPY.cancel} sentence={status === 'waitlisted' ? CANT_MAKE_IT_COPY.leaveFree : cancelSummary}
             pending={cancel.pending} onConfirm={async () => { if (await cancel.run({ registrationId, token })) router.refresh() }} />

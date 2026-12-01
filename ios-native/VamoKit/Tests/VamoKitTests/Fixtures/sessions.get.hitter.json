@@ -1,13 +1,13 @@
 {
   "data": {
-    "id": "ses_7ccb6f748ccd44adbe7eb5cd32163c0e",
-    "offeringId": "off_ee1953c9300847f5b8978a12e7446809",
-    "providerId": "pro_a93e0ec268754911ba194a75ea75d8ad",
-    "providerUserId": "usr_0dcceaa1511c4a40bd744fdeb1e443b8",
+    "id": "ses_acf97de504434944b80656e81c4c4133",
+    "offeringId": "off_0f3d42f931bf4dfda455420302decd04",
+    "providerId": "pro_3d783aff30704d24992b2a12b85c51db",
+    "providerUserId": "usr_3406d9a9ec2a44e9ab37c2291c58368a",
     "providerSlug": "sam-okafor",
     "providerName": "Sam Okafor",
     "kind": "hitting",
-    "title": "Hitting session",
+    "title": "Paid hitting",
     "description": null,
     "discipline": null,
     "audience": "adults",
@@ -53,7 +53,7 @@
     "rainOutConfirm": "Cancel both lessons on Wed, Dec 2? No one is booked.",
     "whoText": null,
     "inviteText": null,
-    "cancelConfirm": "Cancel Hitting session on Wed, Dec 2? No one is booked.",
+    "cancelConfirm": "Cancel Paid hitting on Wed, Dec 2? No one is booked.",
     "actions": {
       "change": true,
       "cancel": true,

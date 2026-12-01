@@ -3,11 +3,11 @@ import { logger } from '@/lib/logger'
 import { PHONE_NOT_SUPPORTED, formatPhone, toNorthAmericanPhone } from '@/lib/phone'
 import { AUTH_COPY, ERROR_REASONS } from '@/lib/format'
 import { devCodes, devToolsEnabled, secret, smsDailyBudget } from '../../config'
-import { maybeOne, type Db } from '../../db'
+import { maybeOne, tx, type Db } from '../../db'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { bump, clearLimit, consume, isLimited } from '../../ratelimit'
-import { createSession, revokeSession, revokeUserSessions, rotateSession, takePasswordReset, type AuthSession, type SessionKind } from '../../auth/sessions'
+import { createSession, revokeSession, revokeUserSessions, rotateSession, resettingPassword, takePasswordReset, type AuthSession, type SessionKind } from '../../auth/sessions'
 import { sendSms } from '../notifications/channels'
 import { ensureActor, loadActor, normalizePhone, type Actor, type NextStep } from './accounts'
 
@@ -241,12 +241,17 @@ export async function signInWithPassword(db: Db, rawPhone: string, password: str
 export async function setPassword(db: Db, actor: Actor, password: string, keepToken: string | null = null, currentPassword?: string | null): Promise<{ next: NextStep; actor: Actor }> {
   checkPassword(password)
   const row = await maybeOne<{ hash: string | null; phone: string | null }>(db, `SELECT password_hash AS hash, phone FROM users WHERE id = $1`, [actor.userId])
-  if (row?.hash && actor.next === 'done' && !(await takePasswordReset(db, keepToken))) {
+  const resetting = await resettingPassword(db, keepToken)
+  if (row?.hash && !resetting) {
     if (!currentPassword) throw fail.badRequest(AUTH_COPY.currentPasswordNeeded, { reason: 'current_password_required', field: 'currentPassword' })
     const tried = await tryPassword(db, row.phone ?? actor.userId, currentPassword, row.hash)
     if (!tried.ok) throw wrongPassword(tried.left, 'currentPassword')
   }
-  await db.query(`UPDATE users SET password_hash = $2, password_set_at = now(), updated_at = now() WHERE id = $1`, [actor.userId, await hashPassword(password)])
+  const hash = await hashPassword(password)
+  await tx(async (t) => {
+    if (resetting && !(await takePasswordReset(t, keepToken))) throw fail.badRequest(AUTH_COPY.currentPasswordNeeded, { reason: 'current_password_required', field: 'currentPassword' })
+    await t.query(`UPDATE users SET password_hash = $2, password_set_at = now(), updated_at = now() WHERE id = $1`, [actor.userId, hash])
+  })
   await revokeUserSessions(db, actor.userId, keepToken)
   const fresh = (await loadActor(db, actor.userId))!
   return { next: fresh.next, actor: fresh }

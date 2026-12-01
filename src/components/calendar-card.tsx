@@ -67,9 +67,9 @@ export function AddMenu({ items, start, small }: { items: { key: keyof typeof AD
   if (!items.length) return null
   return (
     <details className="relative">
-      <summary className={cn('flex cursor-pointer list-none items-center justify-center rounded-xl font-semibold', small ? 'h-7 w-7 text-base text-clay-700 hover:bg-clay-50' : 'h-9 w-9 bg-clay-500 text-xl text-white')} aria-label={start ? `Add on ${start.date}` : 'Add'}>+</summary>
-      <div className="absolute right-0 z-30 mt-2 w-56 rounded-xl border bg-white p-1 shadow-lg">
-        {items.map((i) => <Link key={i.key} href={addHref(i.key, start)} className="block rounded-lg px-3 py-2 text-sm hover:bg-gray-50">{i.label}</Link>)}
+      <summary className={cn('flex cursor-pointer list-none items-center justify-center rounded-xl font-semibold', small ? 'h-11 w-11 text-lg text-clay-700 hover:bg-clay-50' : 'h-11 w-11 bg-clay-500 text-xl text-white')} aria-label={start ? `Add on ${start.date}` : 'Add'}>+</summary>
+      <div className={cn('absolute z-30 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-xl border bg-white p-1 shadow-lg', small ? 'right-0' : 'left-0 sm:left-auto sm:right-0')}>
+        {items.map((i) => <Link key={i.key} href={addHref(i.key, start)} className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-gray-50">{i.label}</Link>)}
       </div>
     </details>
   )

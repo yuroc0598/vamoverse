@@ -14,13 +14,13 @@
         "value": "juniors",
         "allowed": false,
         "reason": "safety_required",
-        "message": "Events for juniors need your safety check first (Settings → Coaching & hitting)."
+        "message": "Events for juniors need your safety check first (Settings → Coaching & paid hitting)."
       },
       {
         "value": "all",
         "allowed": false,
         "reason": "safety_required",
-        "message": "Events for juniors need your safety check first (Settings → Coaching & hitting)."
+        "message": "Events for juniors need your safety check first (Settings → Coaching & paid hitting)."
       }
     ],
     "methodChoices": [
@@ -40,7 +40,7 @@
         "value": "zelle",
         "allowed": false,
         "reason": "zelle_not_set_up",
-        "message": "Add your Zelle QR code in Getting paid."
+        "message": "Add your Zelle QR code in How you get paid."
       },
       {
         "value": "cash",

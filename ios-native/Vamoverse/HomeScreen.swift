@@ -12,25 +12,18 @@ struct HomeScreen: View {
         let coaches: [MyCoach]
         let hosting: HostingList?
         let signups: [MyRegistration]
-        let toPay: ToPay?
+        let todo: TodoList?
     }
 
     var body: some View {
         Loaded(load: load) { data, reload in
             List {
-                if let toPay = data.toPay, toPay.count > 0 {
-                    Section {
-                        NavigationLink(value: AppLink.payments) {
-                            Label(toPay.title, systemImage: "creditcard").fontWeight(.medium)
-                        }
-                        .accessibilityIdentifier("home.toPay")
-                    }
-                }
+                if let todo = data.todo { TodoSection(list: todo, reload: reload) }
                 Section("Your bookings") {
                     if data.bookings.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Nothing booked yet").font(.headline)
-                            Text("Find a coach, a group lesson, or a hitting partner.").foregroundStyle(.secondary)
+                            Text("Find a coach, a group lesson, or a paid hitting partner.").foregroundStyle(.secondary)
                             Button("Find lessons") { navigator.open(.find, isProvider: account.isProvider) }.buttonStyle(.borderedProminent)
                         }
                         .padding(.vertical, 6)
@@ -90,7 +83,7 @@ struct HomeScreen: View {
                     Section {
                         ForEach(hosting.events.prefix(3)) { event in NavigationLink(value: AppLink.manageEvent(id: event.id)) { EventRow(event: event) } }
                         NavigationLink(value: AppLink.hosting()) {
-                            Text(hosting.invites.isEmpty ? "Your camps and tournaments" : "\(hosting.invites.count) invitation\(hosting.invites.count == 1 ? "" : "s") to co-host").font(.subheadline)
+                            Text(hosting.invites.isEmpty || !Features.coHosts ? "Your camps and tournaments" : "\(hosting.invites.count) invitation\(hosting.invites.count == 1 ? "" : "s") to co-host").font(.subheadline)
                         }
                     } header: {
                         Text("Camps & tournaments")
@@ -121,8 +114,8 @@ struct HomeScreen: View {
         async let coaches = session.api.run(.coachesMine)
         let hosting = try? await session.api.run(.eventsHosting, HostingInput())
         let signups = (try? await session.api.run(.eventsMine, MineInput())) ?? []
-        let toPay = try? await session.api.run(.paymentsToPay)
-        do { return try await Data(bookings: bookings, credits: credits, coaches: coaches, hosting: hosting, signups: signups, toPay: toPay) } catch let error as APIError { throw error } catch { throw APIError(code: "internal", message: "Something went wrong.", status: 0) }
+        let todo = try? await session.api.run(.todoList)
+        do { return try await Data(bookings: bookings, credits: credits, coaches: coaches, hosting: hosting, signups: signups, todo: todo) } catch let error as APIError { throw error } catch { throw APIError(code: "internal", message: "Something went wrong.", status: 0) }
     }
 }
 

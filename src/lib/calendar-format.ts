@@ -6,6 +6,8 @@ export const CALENDAR_KIND_LABELS: Record<CalendarKind, string> = {
 
 export const COACH_CALENDAR_COPY = {
   cancelledBy: '{name} cancelled',
+  cancelledLateBy: '{name} cancelled late',
+  cancelledLate: 'Cancelled late',
   noEndDate: 'no end date',
   today: 'Today · {date}',
   tomorrow: 'Tomorrow · {date}',
@@ -34,7 +36,7 @@ export const COACH_TAB_LABELS = { calendar: 'Calendar', lessons: 'Lessons', hitt
 
 export const COACH_ADD_LABELS = { lesson: 'Add a lesson', hitting: 'Add paid hitting times', camp: 'New camp', tournament: 'New tournament' } as const
 
-export const COACH_MENU_LABELS = { settings: 'Settings', gettingPaid: 'Getting paid', calendarSync: 'Calendar sync' } as const
+export const COACH_MENU_LABELS = { settings: 'Settings', gettingPaid: 'How you get paid', calendarSync: 'Calendar sync' } as const
 
 export const MONEY_NOTICE = 'Set up card payments to take cards and sell packages'
 
@@ -50,7 +52,7 @@ export const CALENDAR_LIST_COPY = {
   requested: 'Waiting for {coach}’s OK',
   waitlisted: 'Waitlist',
   offered: 'Spot offered until {time}',
-  held: 'Spot held until {time}',
+  held: 'Held until {time}',
   cancelled: 'Cancelled',
   campDay: '{title} day {n}',
   kidWho: '{kid} · {coach}',

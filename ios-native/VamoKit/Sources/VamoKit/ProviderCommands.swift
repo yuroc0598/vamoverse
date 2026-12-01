@@ -193,6 +193,9 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
             public let whenText: String
             public let amountCents: Int
             public let markPaidConfirm: String?
+            public let markPaidMethods: [PayMethod]?
+            public let markPaidMethod: PayMethod?
+            public let markPaidLabel: String?
             public var id: String { bookingId ?? registrationId ?? title }
         }
         public let amountCents: Int
@@ -215,6 +218,9 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
             public let methodText: String?
             public let amountCents: Int
             public let markPaidConfirm: String?
+            public let markPaidMethods: [PayMethod]?
+            public let markPaidMethod: PayMethod?
+            public let markPaidLabel: String?
             public var id: String { bookingId ?? sessionId }
         }
         public let title: String
@@ -364,12 +370,34 @@ public struct MoneyInput: Encodable, Sendable {
 }
 
 public struct AccountUpdateInput: Encodable, Sendable {
+    public enum EmailChange: Sendable, Equatable {
+        case keep
+        case set(String)
+        case clear
+    }
+
     public let displayName: String
     public let notifyEmail: Bool
     public let notifySms: Bool
     public let notifyPush: Bool
-    public init(displayName: String, notifyEmail: Bool, notifySms: Bool, notifyPush: Bool) {
-        self.displayName = displayName; self.notifyEmail = notifyEmail; self.notifySms = notifySms; self.notifyPush = notifyPush
+    public let email: EmailChange
+    public init(displayName: String, notifyEmail: Bool, notifySms: Bool, notifyPush: Bool, email: EmailChange = .keep) {
+        self.displayName = displayName; self.notifyEmail = notifyEmail; self.notifySms = notifySms; self.notifyPush = notifyPush; self.email = email
+    }
+
+    private enum Keys: String, CodingKey { case displayName, notifyEmail, notifySms, notifyPush, email }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(displayName, forKey: .displayName)
+        try c.encode(notifyEmail, forKey: .notifyEmail)
+        try c.encode(notifySms, forKey: .notifySms)
+        try c.encode(notifyPush, forKey: .notifyPush)
+        switch email {
+        case .keep: break
+        case .set(let value): try c.encode(value, forKey: .email)
+        case .clear: try c.encodeNil(forKey: .email)
+        }
     }
 }
 
@@ -487,13 +515,17 @@ extension Command where Input == SessionIdInput, Output == SessionView { public 
 extension Command where Input == SessionIdInput, Output == [RosterEntry] { public static var sessionsRoster: Self { .init("sessions.roster") } }
 extension Command where Input == UpdateSessionInput, Output == Notified { public static var sessionsUpdate: Self { .init("sessions.update") } }
 extension Command where Input == UpdateSessionInput, Output == UpdatePreview { public static var sessionsUpdatePreview: Self { .init("sessions.updatePreview") } }
+extension Command where Input == UpdateSessionInput, Output == MovePreview { public static var sessionsMovePreview: Self { .init("sessions.movePreview") } }
+extension Command where Input == UpdateSessionInput, Output == Notified { public static var sessionsMove: Self { .init("sessions.move") } }
 extension Command where Input == BookingInput, Output == AdmitResult { public static var bookingsAdmit: Self { .init("bookings.admit") } }
 extension Command where Input == CancelSessionInput, Output == DayCancelled { public static var sessionsCancel: Self { .init("sessions.cancel") } }
 extension Command where Input == CancelDayInput, Output == DayCancelled { public static var sessionsCancelDay: Self { .init("sessions.cancelDay") } }
 extension Command where Input == AddPlayerInput, Output == PlayersAdded { public static var bookingsAddPlayer: Self { .init("bookings.addPlayer") } }
-extension Command where Input == BookingInput, Output == Ignored {
+extension Command where Input == BookingInput, Output == Answered {
     public static var bookingsApprove: Self { .init("bookings.approve") }
     public static var bookingsDecline: Self { .init("bookings.decline") }
+}
+extension Command where Input == BookingInput, Output == Ignored {
     public static var bookingsWaiveFee: Self { .init("bookings.waiveFee") }
 }
 extension Command where Input == AttendanceInput, Output == Ignored { public static var bookingsAttendance: Self { .init("bookings.attendance") } }
@@ -502,7 +534,9 @@ extension Command where Input == OfferingIdInput, Output == Offering { public st
 extension Command where Input == OfferingInput, Output == OfferingSaved {
     public static var offeringsCreate: Self { .init("offerings.create") }
     public static var offeringsUpdate: Self { .init("offerings.update") }
+    public static var offeringsMove: Self { .init("offerings.move") }
 }
+extension Command where Input == OfferingInput, Output == MovePreview { public static var offeringsMovePreview: Self { .init("offerings.movePreview") } }
 extension Command where Input == ArchiveInput, Output == SeriesStopped { public static var offeringsArchive: Self { .init("offerings.archive") } }
 extension Command where Input == ClientsListInput, Output == [Client] { public static var clientsList: Self { .init("clients.list") } }
 extension Command where Input == NoInput, Output == [Invite] { public static var clientsInvites: Self { .init("clients.invites") } }

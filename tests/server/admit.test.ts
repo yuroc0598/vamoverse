@@ -55,7 +55,7 @@ describe('admitting from the waitlist into a full lesson', () => {
     const c = await coach(false)
     const { sessionId, ava, bookingId } = await fullLesson(c, 'venmo')
     const row = (await as(c)('sessions.roster', { sessionId })).find((r) => r.bookingId === bookingId)!
-    expect(row).toMatchObject({ admitLabel: 'Admit Ava', admitConfirm: 'Clinic is full (1 spot). Admit Ava anyway? That makes 2 players, and Ava Patel will be asked to pay $35 by Venmo.', actions: { admit: true } })
+    expect(row).toMatchObject({ admitLabel: 'Admit Ava', admitConfirm: 'Clinic is full (1 of 1). Admit Ava anyway? That makes 2 players, and Ava Patel will be asked to pay $35 by Venmo.', actions: { admit: true } })
     expect(await as(c)('bookings.admit', { bookingId })).toEqual({ message: 'Ava is in. Ava Patel was told.' })
     const session = await as(c)('sessions.get', { sessionId })
     expect(session).toMatchObject({ capacity: 1, seatsTaken: 2 })
@@ -93,7 +93,7 @@ describe('admitting from the waitlist into a full camp group', () => {
     const c = await coach(false)
     const { eventId, parent, registrationId } = await fullCamp(c, 'venmo')
     const row = (await as(c)('events.registrations', { eventId })).find((r) => r.registrationId === registrationId)!
-    expect(row).toMatchObject({ admitLabel: 'Admit Mia', admitConfirm: 'Mon–Wed is full (1 spot). Admit Mia anyway? That makes 2 kids, and Mia Patel Parent will be asked to pay $270 by Venmo.', actions: { admit: true } })
+    expect(row).toMatchObject({ admitLabel: 'Admit Mia', admitConfirm: 'Mon–Wed is full (1 of 1). Admit Mia anyway? That makes 2 kids, and Mia Patel Parent will be asked to pay $270 by Venmo.', actions: { admit: true } })
     expect(await as(c)('events.admit', { registrationId })).toEqual({ message: 'Mia is in. Mia Patel Parent was told.' })
     expect((await as(parent)('events.registration', { registrationId })).registration.status).toBe('confirmed')
     expect((await notes(parent.userId, 'event.waitlist_confirmed'))[0]).toMatchObject({ title: 'Coach made room for Mia: Mia is in Junior Camp · Mon–Wed.', body: 'Pay $270 to Coach by Venmo.' })

@@ -41,7 +41,7 @@ export async function mePage(db: Db, actor: Actor): Promise<{ groups: Group[] }>
 
   const family: Row[] = [...kids.map((k) => row(`kid:${k.id}`, k.name, `/settings/family#${k.id}`, levelText(k) ?? M.addKidRating.replace('{name}', k.name.trim().split(/\s+/)[0]))), row('addChild', M.addChild, '/settings/family#add')]
 
-  const moneyLine = [toPay ? M.toPay.replace('{amount}', formatMoney(toPay.totalCents)) : null, earned ? M.earned.replace('{amount}', formatMoney(earned.collectedCents)) : null].filter(Boolean).join(' · ')
+  const moneyLine = [toPay && toPay.totalCents > 0 ? M.toPay.replace('{amount}', formatMoney(toPay.totalCents)) : null, earned ? M.earned.replace('{amount}', formatMoney(earned.collectedCents)) : null].filter(Boolean).join(' · ')
   const money: Row[] = [row('money', moneyLine || M.nothingToPay, '/money')]
 
   const offered = provider?.offers ? M.offerCount.replace('{n}', String(provider.offers)).replace('{things}', provider.offers === 1 ? 'thing' : 'things') : M.offerNone
@@ -58,6 +58,7 @@ export async function mePage(db: Db, actor: Actor): Promise<{ groups: Group[] }>
     : [row('start', M.startCoaching, '/settings/business?welcome=1')]
 
   const settings: Row[] = [
+    ...(kids.length ? [] : [row('addChild', M.addChild, '/settings/family#add')]),
     row('notifications', M.notifications, '/settings/account#notifications'),
     row('calendarSync', M.calendarSync, '/settings/calendar'),
     row('account', M.account, '/settings/account#account'),
@@ -68,7 +69,7 @@ export async function mePage(db: Db, actor: Actor): Promise<{ groups: Group[] }>
   return {
     groups: [
       { key: 'you', title: M.you, rows: you },
-      { key: 'family', title: M.family, rows: family },
+      ...(kids.length ? [{ key: 'family' as const, title: M.family, rows: family }] : []),
       { key: 'money', title: M.moneyGroup, rows: money },
       { key: 'coaching', title: M.coaching, rows: coaching },
       { key: 'settings', title: M.settings, rows: settings },

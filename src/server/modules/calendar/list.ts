@@ -110,7 +110,7 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
       items.push({
         id: it.id, kind: KIND_OF[it.kind as Exclude<CalendarKind, 'booking'>], startsAt: it.startsAt, endsAt: it.endsAt, ...place(tz, it.startsAt, it.endsAt),
         title: it.dayText ? C.campDay.replace('{title}', it.title).replace('{n}', it.dayText.replace(/^Day (\d+) of \d+$/, '$1')) : it.title,
-        place: it.place, who: it.who, whose: who.teach, pay: null, notPaid: it.notPaid, status: it.cancelled ? { key: 'cancelled', label: C.cancelled } : null,
+        place: it.place, who: it.who, whose: who.teach, pay: null, notPaid: it.notPaid, status: it.cancelled ? { key: 'cancelled', label: C.cancelled } : it.statusLabel ? { key: 'late_cancelled', label: it.statusLabel } : null,
         alerts: it.alerts, clash: null, path: it.link.sessionId ? `/sessions/${it.link.sessionId}` : `/events/${it.link.eventId}`, link: it.link,
       })
     }

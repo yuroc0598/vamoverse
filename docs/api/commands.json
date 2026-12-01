@@ -868,7 +868,7 @@
       "name": "bookings.declineInvite",
       "access": "user",
       "mutates": true,
-      "summary": "Decline a coach’s invitation to a session.",
+      "summary": "Decline a coach’s invitation to a session (or, with `allInSeries`, every open invite in that series for the same player; the coach gets one notice).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -886,6 +886,10 @@
                 "type": "null"
               }
             ]
+          },
+          "allInSeries": {
+            "default": false,
+            "type": "boolean"
           }
         },
         "required": [

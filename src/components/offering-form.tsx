@@ -6,10 +6,11 @@ import { CheckboxField, ChoiceGroup, MoneyField, SelectField, TextAreaField, Tex
 import { CommandError, call, callConfirmingOverlap } from '@/lib/client/api'
 import type { CommandInput } from '@/server/commands/registry'
 import { toast } from 'sonner'
-import { JUNIOR_TIERS, KIND_LABELS, OFFERING_COPY, OFFERING_REPEAT_LABELS, OFFERING_SLOTS_LABEL, TIERS, TIER_LABELS, WEEKDAY_LABELS, type OfferingKind, type Tier, LESSON_FOR_COPY, COACH_LESSON_COPY } from '@/lib/format'
+import { JUNIOR_TIERS, KIND_LABELS, OFFERING_COPY, OFFERING_SLOTS_LABEL, TIERS, TIER_LABELS, WEEKDAY_LABELS, type OfferingKind, type Tier, LESSON_FOR_COPY, COACH_LESSON_COPY } from '@/lib/format'
 import type { OfferingCardTiming as CardTiming, PayMethod } from '@/lib/pay-methods'
 import type { PayHow } from '@/server/modules/payments/payhow'
 import { PayMethodsField } from '@/components/pay-methods-field'
+import { StickyActions } from '@/components/sticky-actions'
 import { weekdayOf } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import type { Court } from '@/server/modules/providers/courts'
@@ -24,8 +25,8 @@ function defaultPrice(kind: OfferingKind, s: ProviderSettings): number | null {
   return { private: s.ratePrivateCents, semi_private: s.rateSemiPrivateCents, group: s.rateGroupCents, hitting: s.rateHittingCents }[kind]
 }
 
-export function OfferingForm({ settings, courts, offering, today, start, fromDay = false, initialKind: wanted, students = [] }: {
-  settings: ProviderSettings & { payHow: PayHow; weeklyCardText?: string }; courts: Court[]; offering?: Offering; today: string; start?: { date: string; time: string }; fromDay?: boolean; initialKind?: OfferingKind; students?: { id: string; name: string }[]
+export function OfferingForm({ settings, courts, offering, today, start, initialKind: wanted, students = [] }: {
+  settings: ProviderSettings & { payHow: PayHow; weeklyCardText?: string }; courts: Court[]; offering?: Offering; today: string; start?: { date: string; time: string }; initialKind?: OfferingKind; students?: { id: string; name: string }[]
 }) {
   const router = useRouter()
   const kinds = (Object.keys(KIND_LABELS) as OfferingKind[]).filter((k) => (k === 'hitting' ? settings.offersHitting : settings.offersCoaching))
@@ -34,7 +35,7 @@ export function OfferingForm({ settings, courts, offering, today, start, fromDay
     kind: initialKind,
     title: offering?.title ?? '',
     description: offering?.description ?? '',
-    repeat: (offering ? (offering.slotsPerDay > 1 ? 'slots' : offering.repeatWeekdays ? 'weekly' : 'once') : fromDay ? 'once' : 'weekly') as Repeat,
+    repeat: (offering ? (offering.slotsPerDay > 1 ? 'slots' : offering.repeatWeekdays ? 'weekly' : 'once') : 'once') as Repeat,
     startDate: offering?.startDate ?? start?.date ?? today,
     startTime: offering?.startTime ?? start?.time ?? '18:00',
     durationMinutes: offering?.durationMinutes ?? 60,
@@ -81,7 +82,7 @@ export function OfferingForm({ settings, courts, offering, today, start, fromDay
     setForm((f) => ({
       ...f, kind, capacity: DEFAULT_CAPACITY[kind], priceCents: defaultPrice(kind, settings),
       title: Object.values(KIND_LABELS).includes(f.title) ? '' : f.title,
-      repeat: f.repeat === 'slots' && !(kind === 'private' || kind === 'hitting') ? 'weekly' : f.repeat,
+      repeat: f.repeat === 'slots' && !(kind === 'private' || kind === 'hitting') ? 'once' : f.repeat,
     }))
   }
 
@@ -124,8 +125,8 @@ export function OfferingForm({ settings, courts, offering, today, start, fromDay
       }
       if (result) toast.success(result.message)
       if (!result) return
-      if (result.keptWithBookings) window.alert(`${result.keptWithBookings} booked one(s) kept their original time. Move them one by one if needed.`)
-      if (result.notice) window.alert(result.notice)
+      if (result.keptWithBookings) toast(`${result.keptWithBookings} booked one(s) kept their original time. Move them one by one if needed.`)
+      if (result.notice) toast(result.notice)
       router.refresh()
     } else {
       const result = await createConfirmingOverlap({ kind: form.kind, ...payload, forPlayerId: canPickFor && form.playerId ? form.playerId : null })
@@ -145,12 +146,17 @@ export function OfferingForm({ settings, courts, offering, today, start, fromDay
         <legend className="px-1 text-sm font-semibold">When</legend>
         {oneOnOne && !form.playerId && (
           <CheckboxField label={OFFERING_SLOTS_LABEL} checked={form.repeat === 'slots'}
-            onChange={(e) => setForm((f) => ({ ...f, repeat: e.target.checked ? 'slots' : 'weekly', repeatEveryWeeks: 1 }))} />
+            onChange={(e) => setForm((f) => ({ ...f, repeat: e.target.checked ? 'slots' : 'once', repeatEveryWeeks: 1 }))} />
         )}
         {form.repeat !== 'slots' && (
-          <ChoiceGroup label="How often" value={form.repeat === 'weekly' && form.repeatEveryWeeks > 1 ? 'biweekly' : form.repeat}
-            onChange={(v) => setForm((f) => ({ ...f, repeat: v === 'biweekly' ? 'weekly' : v as Repeat, repeatEveryWeeks: v === 'biweekly' ? 2 : 1 }))}
-            options={(Object.keys(OFFERING_REPEAT_LABELS) as (keyof typeof OFFERING_REPEAT_LABELS)[]).map((value) => ({ value, label: OFFERING_REPEAT_LABELS[value] }))} />
+          <div className="space-y-3">
+            <CheckboxField label={LESSON_FOR_COPY.repeatWeekly} checked={form.repeat === 'weekly'}
+              onChange={(e) => setForm((f) => ({ ...f, repeat: e.target.checked ? 'weekly' : 'once', repeatEveryWeeks: 1 }))} />
+            {form.repeat === 'weekly' && (
+              <SelectField label={LESSON_FOR_COPY.repeats} value={String(form.repeatEveryWeeks)} onChange={(e) => set('repeatEveryWeeks', Number(e.target.value))}
+                options={[{ value: '1', label: LESSON_FOR_COPY.everyWeek }, { value: '2', label: LESSON_FOR_COPY.everyTwoWeeks }]} />
+            )}
+          </div>
         )}
         <div className="grid gap-4 sm:grid-cols-3">
           <TextField label={form.repeat === 'once' ? 'Date' : 'Starting'} type="date" required min={offering ? undefined : today} value={form.startDate} onChange={(e) => set('startDate', e.target.value)} />
@@ -232,9 +238,11 @@ export function OfferingForm({ settings, courts, offering, today, start, fromDay
               ))}
             </div>
           </fieldset>
-          <SelectField label="For" value={form.audience} onChange={(e) => set('audience', e.target.value as typeof form.audience)}
-            hint={settings.safetyStatus !== 'verified' ? 'Junior lessons unlock after your safety check.' : undefined}
-            options={[{ value: 'adults', label: 'Adults' }, { value: 'juniors', label: 'Juniors' }, { value: 'all', label: 'Adults and juniors' }]} />
+          {!(canPickFor && form.playerId) && (
+            <SelectField label={LESSON_FOR_COPY.whoFor} value={form.audience} onChange={(e) => set('audience', e.target.value as typeof form.audience)}
+              hint={settings.safetyStatus !== 'verified' ? 'Kids’ lessons unlock after your safety check.' : undefined}
+              options={[{ value: 'adults', label: 'Adults' }, { value: 'juniors', label: 'Kids' }, { value: 'all', label: 'Adults and kids' }]} />
+          )}
           <SelectField label="Who can see it" value={form.visibility} onChange={(e) => set('visibility', e.target.value as typeof form.visibility)} options={[
             { value: 'public', label: 'Anyone with my page link' },
             { value: 'clients', label: 'Only my students' },
@@ -269,9 +277,11 @@ export function OfferingForm({ settings, courts, offering, today, start, fromDay
           </div>
         </div>
       )}
-      <Button className="w-full sm:w-auto" disabled={publishing}>
-        {offering ? (publishing ? 'Saving…' : 'Save changes') : publishing ? 'Publishing…' : 'Publish'}
-      </Button>
+      <StickyActions>
+        <Button className="w-full sm:w-auto" disabled={publishing}>
+          {offering ? (publishing ? 'Saving…' : 'Save changes') : publishing ? 'Publishing…' : 'Publish'}
+        </Button>
+      </StickyActions>
     </form>
   )
 }

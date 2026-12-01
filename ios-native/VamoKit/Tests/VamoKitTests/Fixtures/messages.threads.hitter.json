@@ -1,23 +1,9 @@
 {
   "data": [
     {
-      "id": "cnv_a53e52d46ef24ffba593f82d12ad16d4",
+      "id": "cnv_556b80ccf75e4455a5a75313911ea232",
       "kind": "event",
-      "providerId": "pro_ecc71b7ee6d8461096531c58c18c695b",
-      "title": "Junior Camp",
-      "mode": "announcement",
-      "lastMessageAt": "2026-12-01T09:10:22.763Z",
-      "question": false,
-      "muted": false,
-      "past": false,
-      "lastMessage": "Welcome to camp! Courts 1–4, bring water and a hat.",
-      "unread": 1,
-      "subtitle": "Dec 28, 2026 – Jan 1, 2027"
-    },
-    {
-      "id": "cnv_d318f58193074d538694d33e34ef7d95",
-      "kind": "event",
-      "providerId": "pro_ecc71b7ee6d8461096531c58c18c695b",
+      "providerId": "pro_60cfba06a3b94b5693bc409f94a3b7d5",
       "title": "Fremont Open",
       "mode": "chat",
       "lastMessageAt": null,
