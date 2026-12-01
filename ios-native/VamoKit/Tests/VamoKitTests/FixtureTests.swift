@@ -97,6 +97,12 @@ struct FixtureTests {
         try APIClient.decode(data, status: 200, label: "fixture")
     }
 
+    @Test func zelleWithOnlyAContactDecodes() throws {
+        let json = #"{"data":{"method":"zelle","payNow":true,"amountCents":3500,"amountText":"35.00","note":"Lesson","payeeName":"Alex","venmo":null,"zelle":{"qr":null,"contact":"alex@example.com"},"cash":false,"sent":null,"notReceivedAt":null,"canMarkSent":true,"sentLabel":"I’ve sent it by Zelle"}}"#
+        let how = try Self.decode(Data(json.utf8), as: HowToPay.self)
+        #expect(how.zelle?.qr == nil && how.zelle?.contact == "alex@example.com")
+    }
+
     @Test func thereAreFixturesForEveryModelledCommand() {
         #expect(Self.fixtures.count > 50)
         for command in Self.decoders.keys { #expect(Self.fixtures.contains { $0.command == command && !$0.isError }, "no fixture for \(command)") }
