@@ -8,7 +8,7 @@ const SMS_KINDS = new Set([
   'session.cancelled', 'session.moved', 'waitlist.offered', 'waitlist.confirmed', 'booking.invited',
   'reminder.2h', 'payment.failed', 'payment.card_needed', 'booking.requested', 'message.broadcast', 'payment.reminder',
   'event.waitlist_offered', 'event.waitlist_confirmed', 'event.withdrawn', 'event.day_moved', 'event.day_cancelled', 'event.cancelled', 'event.location_changed',
-  'draw.published', 'match.scheduled', 'booking.confirm_reminder', 'booking.partly_confirmed',
+  'draw.published', 'match.scheduled', 'booking.confirm_reminder', 'booking.partly_confirmed', 'session.move_reminder', 'invite.event', 'invite.offering',
 ])
 
 const MAX_ATTEMPTS = 5

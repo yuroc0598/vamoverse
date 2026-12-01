@@ -1,3 +1,4 @@
+import { todayIn } from '@/lib/time'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import { processingFeeCents } from '@/lib/fees'
@@ -50,10 +51,10 @@ describe('charges', () => {
     await startSession(sessionId, 4)
     await runEffects(db, await completeSessions(db))
     expect(charge).toHaveBeenCalledWith(expect.objectContaining({ amountCents: 9_000, processingFeeCents: 300, platformFeeCents: 180 }))
-    const month = await as(coach)('money.month', { month: new Date().toISOString().slice(0, 7) })
+    const month = await as(coach)('money.month', { month: todayIn('America/Los_Angeles').slice(0, 7) })
     expect(month.rows.find((r) => r.type === 'payment')).toMatchObject({ amountCents: 9_000, processingFeeCents: 300, platformFeeCents: 180, netCents: 8_820 })
     expect(month).toMatchObject({ collectedCents: 9_000, processingFeesCents: 300, netCents: 8_820 })
-    const { csv } = await as(coach)('money.monthCsv', { month: new Date().toISOString().slice(0, 7) })
+    const { csv } = await as(coach)('money.monthCsv', { month: todayIn('America/Los_Angeles').slice(0, 7) })
     expect(csv.split('\r\n')[0]).toBe('Date,Type,Description,Payer,Purpose,Price,Processing fee,Platform fee,Net,Payment ID')
     expect(csv).toContain(',90.00,3.00,1.80,88.20,')
     expect(bookingId).toBeTruthy()

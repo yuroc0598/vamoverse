@@ -1,7 +1,7 @@
 import { openClaimCheck } from '../payments/claim-checks'
 import { processingFeeCents, processingFeeSql } from '@/lib/fees'
 import { collectionOf, type CardTiming, type PayMethod } from '@/lib/pay-methods'
-import { ADMIT_COPY, BOOKING_COPY, CLAIMS_COPY, ERROR_REASONS, formatMoney, HOLD_COPY, INVITE_COPY, MOVE_COPY, KIND_LABELS, nameList, NO_SHOW_COPY, OFFERING_NOUNS, ORDER_COPY, PAY_METHOD_LABELS } from '@/lib/format'
+import { ADMIT_COPY, BOOKING_COPY, CLAIMS_COPY, ERROR_REASONS, formatMoney, CANCEL_RULE_COPY, HOLD_COPY, INVITE_COPY, MOVE_COPY, KIND_LABELS, nameList, NO_SHOW_COPY, OFFERING_NOUNS, ORDER_COPY, PAY_METHOD_LABELS } from '@/lib/format'
 import { formatDateTime, formatTime } from '@/lib/time'
 import { maybeOne, tx, type Db } from '../../db'
 import { forEachIsolated } from '../../isolate'
@@ -372,6 +372,7 @@ export async function admitBooking(t: Db, providerId: string, bookingId: string)
 
 export interface CancellationTerms {
   late: boolean
+  rule: string
   newStatus: 'cancelled' | 'late_cancelled'
   refundCents: number
   returnCredit: boolean
@@ -393,7 +394,7 @@ function cardFeeText(cents: number): string {
 }
 
 export function cancellationTerms(booking: Booking, session: SessionView, opts: { byProvider: boolean; waiveFee?: boolean; claim?: SentClaim | null }, now = Date.now()): CancellationTerms {
-  const base = baseCancellationTerms(booking, session, opts, now)
+  const base = { ...baseCancellationTerms(booking, session, opts, now), rule: cancelRule(booking, session, opts, now) }
   const claim = opts.claim ?? null
   const why = booking.movedByCoach && !opts.byProvider ? `${BOOKING_COPY.movedFree.replace('{coach}', firstName(session.providerName))} ` : ''
   if (!claim) return { ...base, summary: `${why}${base.summary}` }
@@ -402,7 +403,19 @@ export function cancellationTerms(booking: Booking, session: SessionView, opts: 
   return { ...base, claimBackCents: back, summary: `${why}${claimPreviewText(session.providerName, claim, back)}` }
 }
 
-function baseCancellationTerms(booking: Booking, session: SessionView, opts: { byProvider: boolean; waiveFee?: boolean }, now: number): CancellationTerms {
+function cancelRule(booking: Booking, session: SessionView, opts: { byProvider: boolean }, now: number): string {
+  const coach = firstName(session.providerName)
+  if (booking.movedByCoach && !opts.byProvider) return BOOKING_COPY.movedFree.replace('{coach}', coach)
+  if (booking.status !== 'confirmed') return CANCEL_RULE_COPY.free
+  const deadline = new Date(new Date(session.startsAt).getTime() - session.cancelWindowHours * 3_600_000)
+  if (deadline.getTime() > now) return CANCEL_RULE_COPY.freeUntil.replace('{when}', formatDateTime(deadline, session.timezone))
+  const hours = `${session.cancelWindowHours} ${session.cancelWindowHours === 1 ? 'hour' : 'hours'}`
+  if (booking.paymentStatus === 'credit' && session.lateCancelFeePct > 0) return CANCEL_RULE_COPY.package.replace('{hours}', hours)
+  const fee = pct(booking.priceCents, session.lateCancelFeePct)
+  return (fee > 0 ? CANCEL_RULE_COPY.charges.replace('{amount}', formatMoney(fee)) : CANCEL_RULE_COPY.noCharge).replace('{hours}', hours).replace('{coach}', coach)
+}
+
+function baseCancellationTerms(booking: Booking, session: SessionView, opts: { byProvider: boolean; waiveFee?: boolean }, now: number): Omit<CancellationTerms, 'rule'> {
   const late = !opts.byProvider && !booking.movedByCoach && booking.status === 'confirmed'
     && new Date(session.startsAt).getTime() - now < session.cancelWindowHours * 3_600_000
   const feePct = late && !opts.waiveFee ? session.lateCancelFeePct : 0
@@ -736,6 +749,7 @@ export async function acceptInvite(t: Db, bookingId: string, method?: PayMethod 
   const picked = choosePayMethod(payable(session), method ?? booking.payMethod, creditInstead)
   const choice = picked.payMethod === 'card' && picked.cardTiming !== 'after_session' && await isWeekly(t, booking.offeringId) ? { ...picked, cardTiming: 'day_before' as const } : picked
   await setChoice(t, booking.id, choice)
+  if (booking.playerId) await addClient(t, session.providerId, booking.playerId, 'booking')
   const allocation = await decideAllocation(t, session, choice, booking.bookedByUserId, true, 'invited')
   await applyAllocation(t, booking.id, session, booking.bookedByUserId,
     allocation.status === 'invited' ? { ...allocation, expiresAt: booking.offerExpiresAt ?? inviteExpiry(session) } : allocation)

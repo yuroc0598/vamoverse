@@ -5,7 +5,7 @@ import type { Actor } from './accounts'
 
 type TabKey = 'calendar' | 'students' | 'chat' | 'find' | 'me'
 
-const PATHS: Record<TabKey, string> = { calendar: '/calendar', students: '/crew', chat: '/messages', find: '/find', me: '/settings' }
+const PATHS: Record<TabKey, string> = { calendar: '/calendar', students: '/crew', chat: '/messages', find: '/find', me: '/me' }
 
 export async function appLayout(db: Db, actor: Actor) {
   const provider = actor.providerId

@@ -331,6 +331,14 @@ export const SERIES_MOVE_COPY = {
   methodGoneNone: '{coach} no longer takes {methods}. Ask {coach} how to pay.',
 } as const
 
+export const CANCEL_RULE_COPY = {
+  free: 'Free to cancel.',
+  freeUntil: 'Free to cancel until {when}.',
+  charges: 'It’s less than {hours} away. {coach} charges {amount} for that.',
+  package: 'It’s less than {hours} away, so it uses one lesson from your package.',
+  noCharge: 'It’s less than {hours} away, but {coach} doesn’t charge for that.',
+} as const
+
 export const PICK_TIME_COPY = {
   askCoach: 'Message {coach}',
   draft: 'Hi {coach}, I can’t make {when}. Could we find another time?',
