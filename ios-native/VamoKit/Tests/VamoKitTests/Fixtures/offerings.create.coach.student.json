@@ -1,8 +1,8 @@
 {
   "data": {
     "offering": {
-      "id": "off_fb064f69750d43a49bb43f900f07266b",
-      "providerId": "pro_ba16fc781b5d4dd69e2a3adbc3990316",
+      "id": "off_6ad37a7e03a24ae3843815a178afbb0e",
+      "providerId": "pro_da0b1ba2022847149df46692231ee3ff",
       "kind": "private",
       "title": "Private lesson",
       "description": null,
@@ -25,7 +25,7 @@
       "locationNote": null,
       "timezone": "America/Los_Angeles",
       "startDate": "2026-12-05",
-      "startTime": "07:00",
+      "startTime": "12:30",
       "durationMinutes": 60,
       "slotsPerDay": 1,
       "repeatWeekdays": null,
@@ -35,14 +35,14 @@
     },
     "sessionsCreated": 1,
     "eventOverlaps": [],
-    "sessionId": "ses_b0746389632c4117b51532dae911420f",
+    "sessionId": "ses_ad7cb3bcd86044d59e8ca492b8cfcbe7",
     "booking": {
-      "id": "bkg_0798b77bb9374984844056d8644361c3",
+      "id": "bkg_2d9c7366ce2c4dc883b46912cec560aa",
       "status": "invited"
     },
     "booked": 1,
     "onlyFor": {
-      "playerId": "ply_a5ddce4b0edd489b8c06691e92e7b057",
+      "playerId": "ply_1de09ccaaedf4cfeb536ea70417ec21e",
       "name": "Maya Chen",
       "text": "Only Maya Chen can see this lesson"
     },

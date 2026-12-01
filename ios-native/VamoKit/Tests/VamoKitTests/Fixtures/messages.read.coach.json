@@ -1,7 +1,7 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_939a810d2f474635b75a5a77147a1586",
+      "id": "cnv_99d1f2734e1642f7b61a8fe1796fbbfe",
       "kind": "direct",
       "mode": null,
       "muted": false,
@@ -10,26 +10,27 @@
       "coach": true,
       "past": false,
       "title": "Dave Kim",
+      "subtitle": null,
       "cantSend": null,
       "replyPrivately": null,
       "people": [
         {
-          "playerId": "ply_57835ff661b1489ebbd3623dd0c84f5d",
+          "playerId": "ply_3994a0f30951470ba66ab9949b9760fe",
           "name": "Leo Kim"
         },
         {
-          "playerId": "ply_29e94cae12f945ceb0cb4f835c36b195",
+          "playerId": "ply_57995ac5cb684089a981757e3c22fa72",
           "name": "Mia Kim"
         }
       ],
       "bookThemIn": {
         "players": [
           {
-            "playerId": "ply_57835ff661b1489ebbd3623dd0c84f5d",
+            "playerId": "ply_3994a0f30951470ba66ab9949b9760fe",
             "name": "Leo Kim"
           },
           {
-            "playerId": "ply_29e94cae12f945ceb0cb4f835c36b195",
+            "playerId": "ply_57995ac5cb684089a981757e3c22fa72",
             "name": "Mia Kim"
           }
         ]
@@ -38,10 +39,10 @@
     },
     "messages": [
       {
-        "id": "msg_fde0fa1648fb4b34b32b487a3fe332ec",
+        "id": "msg_6f0d6d32660b40498c4c95e22b48261b",
         "kind": "system",
-        "body": "Leo Kim joined Alex Rivera’s students",
-        "createdAt": "2026-12-01T04:13:13.997Z",
+        "body": "Dave joined through Alex’s link",
+        "createdAt": "2026-12-01T04:20:35.450Z",
         "mine": false,
         "fromCoach": false,
         "senderName": "",
@@ -51,10 +52,10 @@
         }
       },
       {
-        "id": "msg_96b473d9edfa4fc09d3825f6de73743b",
+        "id": "msg_e198ab522c074b57a938d4fc2575d80a",
         "kind": "text",
         "body": "Leo can bring his own racquet on Friday for the tournament.",
-        "createdAt": "2026-12-01T04:13:14.294Z",
+        "createdAt": "2026-12-01T04:20:35.630Z",
         "mine": true,
         "fromCoach": true,
         "senderName": "Alex Rivera",

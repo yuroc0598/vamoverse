@@ -1,48 +1,51 @@
 {
   "data": [
     {
-      "id": "cnv_939a810d2f474635b75a5a77147a1586",
+      "id": "cnv_99d1f2734e1642f7b61a8fe1796fbbfe",
       "kind": "direct",
-      "providerId": "pro_ba16fc781b5d4dd69e2a3adbc3990316",
+      "providerId": "pro_da0b1ba2022847149df46692231ee3ff",
       "title": "Dave Kim",
       "mode": null,
-      "lastMessageAt": "2026-12-01T04:13:14.294Z",
+      "lastMessageAt": "2026-12-01T04:20:35.630Z",
       "question": false,
       "muted": false,
       "past": false,
       "lastMessage": "Leo can bring his own racquet on Friday for the tournament.",
-      "unread": 0
+      "unread": 0,
+      "subtitle": null
     },
     {
-      "id": "cnv_18407c9998f641929a3e5cef29decc53",
+      "id": "cnv_1ed17c7af6624238806b4b64c8238975",
       "kind": "event",
-      "providerId": "pro_ba16fc781b5d4dd69e2a3adbc3990316",
+      "providerId": "pro_da0b1ba2022847149df46692231ee3ff",
       "title": "Junior Camp",
       "mode": "announcement",
-      "lastMessageAt": "2026-12-01T04:13:14.275Z",
+      "lastMessageAt": "2026-12-01T04:20:35.616Z",
       "question": false,
       "muted": false,
       "past": false,
       "lastMessage": "Welcome to camp! Courts 1–4, bring water and a hat.",
-      "unread": 0
+      "unread": 0,
+      "subtitle": "Dec 21–25"
     },
     {
-      "id": "cnv_9f987c1b7e96463cb0f3fe32233a3bac",
+      "id": "cnv_9cfdc89390924025af0955c5a6f6f8da",
       "kind": "direct",
-      "providerId": "pro_ba16fc781b5d4dd69e2a3adbc3990316",
+      "providerId": "pro_da0b1ba2022847149df46692231ee3ff",
       "title": "Maya Chen",
       "mode": null,
-      "lastMessageAt": "2026-12-01T04:13:14.220Z",
+      "lastMessageAt": "2026-12-01T04:20:35.564Z",
       "question": false,
       "muted": false,
       "past": false,
       "lastMessage": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
-      "unread": 0
+      "unread": 0,
+      "subtitle": null
     },
     {
-      "id": "cnv_7ab8d297da8e4fca9a01faaf48908f50",
+      "id": "cnv_fb4b9a8aa5f64a7f8fbd1e7e26654fff",
       "kind": "event",
-      "providerId": "pro_ba16fc781b5d4dd69e2a3adbc3990316",
+      "providerId": "pro_da0b1ba2022847149df46692231ee3ff",
       "title": "Fremont Open",
       "mode": "chat",
       "lastMessageAt": null,
@@ -50,12 +53,13 @@
       "muted": false,
       "past": false,
       "lastMessage": null,
-      "unread": 0
+      "unread": 0,
+      "subtitle": "Jan 2–3"
     },
     {
-      "id": "cnv_19e90d3dc4924354bfe5e46a596c5ace",
+      "id": "cnv_de3e997fca3d4535b55143376632672d",
       "kind": "offering",
-      "providerId": "pro_ba16fc781b5d4dd69e2a3adbc3990316",
+      "providerId": "pro_da0b1ba2022847149df46692231ee3ff",
       "title": "Saturday Match Play",
       "mode": "chat",
       "lastMessageAt": null,
@@ -63,12 +67,13 @@
       "muted": false,
       "past": false,
       "lastMessage": null,
-      "unread": 0
+      "unread": 0,
+      "subtitle": "Sat Dec 5"
     },
     {
-      "id": "cnv_5bb743a2ca91429795ccf7a79d87207e",
+      "id": "cnv_df080f2458e54067aa68d4408d855e5c",
       "kind": "offering",
-      "providerId": "pro_ba16fc781b5d4dd69e2a3adbc3990316",
+      "providerId": "pro_da0b1ba2022847149df46692231ee3ff",
       "title": "Junior Development (10–14)",
       "mode": "announcement",
       "lastMessageAt": null,
@@ -76,12 +81,13 @@
       "muted": false,
       "past": false,
       "lastMessage": null,
-      "unread": 0
+      "unread": 0,
+      "subtitle": "Thu 3:30 PM · 1 kid"
     },
     {
-      "id": "cnv_2587ec5234a640198906a3e3755f4870",
+      "id": "cnv_24cd1323f8834c4f9b33d79d5b0679fd",
       "kind": "offering",
-      "providerId": "pro_ba16fc781b5d4dd69e2a3adbc3990316",
+      "providerId": "pro_da0b1ba2022847149df46692231ee3ff",
       "title": "3.5 Doubles Clinic",
       "mode": "chat",
       "lastMessageAt": null,
@@ -89,7 +95,8 @@
       "muted": false,
       "past": false,
       "lastMessage": null,
-      "unread": 0
+      "unread": 0,
+      "subtitle": "Tue 6:30 PM · 2 players"
     }
   ]
 }

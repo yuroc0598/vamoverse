@@ -53,7 +53,7 @@ describe('the one system line in a family’s chat', () => {
     const { sessionIds: [privateId] } = await makeSeries(r.coach, { kind: 'private', title: 'Private lesson', capacity: 1, methods: ['cash'], priceCents: 9000, startDate: daysFromToday(6), startTime: '10:00', repeatWeekdays: null })
     await as(kim)('bookings.create', { sessionId: privateId, method: 'cash' })
     const lines = () => db.query<{ body: string }>(`SELECT m.body FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE c.kind = 'direct' ORDER BY m.created_at`)
-    expect(await lines()).toEqual([{ body: expect.stringMatching(/Private lesson/) }])
+    expect(await lines()).toEqual([{ body: expect.stringMatching(/^Kim booked a private lesson with Alex · /) }])
     await as(r.coach)('sessions.move', { sessionId: privateId, startTime: '11:00' })
     await as(r.coach)('sessions.cancel', { sessionId: r.clinic.sessionIds[0], reason: 'Rain' })
     const { sessionIds: [second] } = await makeSeries(r.coach, { kind: 'private', title: 'Private lesson 2', capacity: 1, methods: ['cash'], priceCents: 9000, startDate: daysFromToday(7), startTime: '10:00', repeatWeekdays: null })

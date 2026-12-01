@@ -1,7 +1,7 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_18407c9998f641929a3e5cef29decc53",
+      "id": "cnv_1ed17c7af6624238806b4b64c8238975",
       "kind": "event",
       "mode": "announcement",
       "muted": false,
@@ -10,6 +10,7 @@
       "coach": false,
       "past": false,
       "title": "Junior Camp",
+      "subtitle": "Dec 21–25",
       "cantSend": null,
       "replyPrivately": null,
       "people": [],
@@ -18,10 +19,10 @@
     },
     "messages": [
       {
-        "id": "msg_fb7fe4816a2e434596d7375174cfb022",
+        "id": "msg_b0e37a48f5064004880a2df4c27e1842",
         "kind": "text",
         "body": "Welcome to camp! Courts 1–4, bring water and a hat.",
-        "createdAt": "2026-12-01T04:13:14.275Z",
+        "createdAt": "2026-12-01T04:20:35.616Z",
         "mine": false,
         "fromCoach": true,
         "senderName": "Alex Rivera",

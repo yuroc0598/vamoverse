@@ -1,22 +1,23 @@
 {
   "data": [
     {
-      "id": "cnv_18407c9998f641929a3e5cef29decc53",
+      "id": "cnv_1ed17c7af6624238806b4b64c8238975",
       "kind": "event",
-      "providerId": "pro_ba16fc781b5d4dd69e2a3adbc3990316",
+      "providerId": "pro_da0b1ba2022847149df46692231ee3ff",
       "title": "Junior Camp",
       "mode": "announcement",
-      "lastMessageAt": "2026-12-01T04:13:14.275Z",
+      "lastMessageAt": "2026-12-01T04:20:35.616Z",
       "question": false,
       "muted": false,
       "past": false,
       "lastMessage": "Welcome to camp! Courts 1–4, bring water and a hat.",
-      "unread": 1
+      "unread": 1,
+      "subtitle": "Dec 21–25"
     },
     {
-      "id": "cnv_7ab8d297da8e4fca9a01faaf48908f50",
+      "id": "cnv_fb4b9a8aa5f64a7f8fbd1e7e26654fff",
       "kind": "event",
-      "providerId": "pro_ba16fc781b5d4dd69e2a3adbc3990316",
+      "providerId": "pro_da0b1ba2022847149df46692231ee3ff",
       "title": "Fremont Open",
       "mode": "chat",
       "lastMessageAt": null,
@@ -24,7 +25,8 @@
       "muted": false,
       "past": false,
       "lastMessage": null,
-      "unread": 0
+      "unread": 0,
+      "subtitle": "Jan 2–3"
     }
   ]
 }

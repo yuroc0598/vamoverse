@@ -2,58 +2,58 @@
   "data": {
     "items": [
       {
-        "id": "ntf_fed72100cc58409cbf41a9eda386d9bd",
+        "id": "ntf_a67758a7bf3f429cb98d1f0cf63144d3",
         "kind": "event.registered",
         "title": "You’re signed up: Fremont Open",
         "body": "Sam Okafor · Open doubles.",
-        "link": "/r/reg_4efe6e7e8e454623898c9656e05dafa8?t=3OO1LhAHUk-qL3HNrsvxapOFHLNCvm0F",
+        "link": "/r/reg_d5434b8a02c94c0cb10b311e0500a669?t=HYq6GJcvjCV7Cjc4h24gNzlz5DhhVxz7",
         "readAt": null,
-        "createdAt": "2026-12-01T04:13:14.467Z"
+        "createdAt": "2026-12-01T04:20:35.798Z"
       },
       {
-        "id": "ntf_8a912b3f2e5144f7a7e6bf8ab78e6112",
+        "id": "ntf_31fa3179cc6a4143a2d817b291d01e8c",
         "kind": "message.broadcast",
         "title": "Alex Rivera in Junior Camp",
         "body": "Welcome to camp! Courts 1–4, bring water and a hat.",
-        "link": "/messages/cnv_18407c9998f641929a3e5cef29decc53",
+        "link": "/messages/cnv_1ed17c7af6624238806b4b64c8238975",
         "readAt": null,
-        "createdAt": "2026-12-01T04:13:14.278Z"
+        "createdAt": "2026-12-01T04:20:35.618Z"
       },
       {
-        "id": "ntf_822e16e53f424a3b9f5f8eba868b9fa3",
+        "id": "ntf_c20ce96fdcd14761ae3bd529cde28bff",
         "kind": "event.waitlisted",
         "title": "Ava Patel is waiting for Mon–Wed in Junior Camp.",
         "body": "",
-        "link": "/events/evt_d7789af7343744d395c271f58a1d63be?tab=signups",
+        "link": "/events/evt_8ac20a4ada4c4f75914beeb01c20ce72?tab=signups",
         "readAt": null,
-        "createdAt": "2026-12-01T04:13:14.263Z"
+        "createdAt": "2026-12-01T04:20:35.604Z"
       },
       {
-        "id": "ntf_295a1ab5abc84f4383875d6eeda41e94",
+        "id": "ntf_502f7e212d304d30aa512dfcf6378ece",
         "kind": "event.signup",
         "title": "Mia Kim signed up for Junior Camp",
         "body": "Mon–Wed.",
-        "link": "/events/evt_d7789af7343744d395c271f58a1d63be?tab=signups",
+        "link": "/events/evt_8ac20a4ada4c4f75914beeb01c20ce72?tab=signups",
         "readAt": null,
-        "createdAt": "2026-12-01T04:13:14.257Z"
+        "createdAt": "2026-12-01T04:20:35.597Z"
       },
       {
-        "id": "ntf_486b34beba6144a6bc1e9023c1aa4cec",
+        "id": "ntf_c76409be75604bb9a4f33164ad4796ec",
         "kind": "event.signup",
         "title": "Leo Kim signed up for Junior Camp",
         "body": "Whole week. No photos.",
-        "link": "/events/evt_d7789af7343744d395c271f58a1d63be?tab=signups",
+        "link": "/events/evt_8ac20a4ada4c4f75914beeb01c20ce72?tab=signups",
         "readAt": null,
-        "createdAt": "2026-12-01T04:13:14.251Z"
+        "createdAt": "2026-12-01T04:20:35.590Z"
       },
       {
-        "id": "ntf_1ad47229456341acad428508301a5bae",
+        "id": "ntf_26a2cd8af2c64e5082b5b244ccc56205",
         "kind": "event.host_invited",
         "title": "Alex Rivera invited you to co-host Junior Camp",
         "body": "Accept to help run sign-ups and the event days.",
-        "link": "/events/evt_d7789af7343744d395c271f58a1d63be",
+        "link": "/events/evt_8ac20a4ada4c4f75914beeb01c20ce72",
         "readAt": null,
-        "createdAt": "2026-12-01T04:13:14.178Z"
+        "createdAt": "2026-12-01T04:20:35.542Z"
       }
     ],
     "unread": 6

@@ -36,13 +36,13 @@
     "hold": null,
     "moveAsk": null,
     "booking": {
-      "id": "bkg_f0b3de3a540648968569ac3e53bd212c",
-      "sessionId": "ses_9630769f750e41a3961bba02957e7374",
-      "offeringId": "off_6ccdff20690942868fcf11e87a1b2e66",
-      "providerId": "pro_ba16fc781b5d4dd69e2a3adbc3990316",
-      "playerId": "ply_57835ff661b1489ebbd3623dd0c84f5d",
+      "id": "bkg_015931024dc44297af80a24ed15b5f8a",
+      "sessionId": "ses_48b36f80c1ff4ad4ae86042b14c20917",
+      "offeringId": "off_1b07ea19fda34c5f9324b3723e837668",
+      "providerId": "pro_da0b1ba2022847149df46692231ee3ff",
+      "playerId": "ply_3994a0f30951470ba66ab9949b9760fe",
       "playerName": "Leo Kim",
-      "bookedByUserId": "usr_8ef63bc4d99043448e24a68c827df4cc",
+      "bookedByUserId": "usr_32884dcf3e8348fba2acf30e0d40dfa0",
       "status": "confirmed",
       "payMethod": "venmo",
       "cardTiming": null,
@@ -53,16 +53,16 @@
       "holdExpiresAt": null,
       "offerExpiresAt": null,
       "waitlistedAt": null,
-      "createdAt": "2026-12-01T04:13:47.131Z",
+      "createdAt": "2026-12-01T04:21:28.149Z",
       "movedByCoach": false,
       "orderId": null,
       "feeShareCents": null
     },
     "session": {
-      "id": "ses_9630769f750e41a3961bba02957e7374",
-      "offeringId": "off_6ccdff20690942868fcf11e87a1b2e66",
-      "providerId": "pro_ba16fc781b5d4dd69e2a3adbc3990316",
-      "providerUserId": "usr_e05fd38f966242d88c9b6ed4a80122f3",
+      "id": "ses_48b36f80c1ff4ad4ae86042b14c20917",
+      "offeringId": "off_1b07ea19fda34c5f9324b3723e837668",
+      "providerId": "pro_da0b1ba2022847149df46692231ee3ff",
+      "providerUserId": "usr_118be04570c9496fad17937e28eabff4",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -71,8 +71,8 @@
       "discipline": null,
       "audience": "juniors",
       "visibility": "invite",
-      "startsAt": "2026-12-06T16:00:00.000Z",
-      "endsAt": "2026-12-06T17:00:00.000Z",
+      "startsAt": "2026-12-06T21:30:00.000Z",
+      "endsAt": "2026-12-06T22:30:00.000Z",
       "timezone": "America/Los_Angeles",
       "capacity": 1,
       "priceCents": 9000,
@@ -122,20 +122,20 @@
       "returnCredit": false,
       "feeCents": 0,
       "summary": "No charge.",
-      "rule": "Free to cancel until Sat, Dec 5, 8:00 AM."
+      "rule": "Free to cancel until Sat, Dec 5, 1:30 PM."
     },
     "headline": {
       "tone": "wait",
-      "title": "You’re booked · pay Alex Rivera by Sat, Dec 5, 8:00 AM",
-      "body": "Please pay by Sat, Dec 5, 8:00 AM."
+      "title": "You’re booked · pay Alex Rivera by Sat, Dec 5, 1:30 PM",
+      "body": "Please pay by Sat, Dec 5, 1:30 PM."
     },
     "confirmAll": null,
     "invite": null,
     "summaryText": null,
     "seriesWaiting": {
       "text": "3 more lessons are waiting for you to confirm",
-      "nextBookingId": "bkg_dd54b91eeb604f8594968d60ba6857de",
-      "nextToken": "w7m20iV-Ydjz8IsGq7M1Vjlrpewe2QSk",
+      "nextBookingId": "bkg_d704a30c1887432898eaf1c76f0323d8",
+      "nextToken": "V3GRa-L2Htyn3AB9om_2EssjIXFsgTy7",
       "nextLabel": "Confirm the next lesson"
     },
     "cancelLabel": null,
@@ -143,7 +143,7 @@
     "priceText": "$90 · Venmo",
     "claimState": null,
     "changeMethod": null,
-    "calendarUrl": "/api/bookings/bkg_f0b3de3a540648968569ac3e53bd212c/calendar",
+    "calendarUrl": "/api/bookings/bkg_015931024dc44297af80a24ed15b5f8a/calendar",
     "cancelConfirm": "Cancel Leo’s lesson on Sun, Dec 6? No charge."
   }
 }
