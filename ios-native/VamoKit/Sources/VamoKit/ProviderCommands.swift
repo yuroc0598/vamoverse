@@ -64,6 +64,11 @@ public struct CancelSessionInput: Encodable, Sendable {
     public init(sessionId: String, reason: String?) { self.sessionId = sessionId; self.reason = reason }
 }
 
+public struct DayInput: Encodable, Sendable {
+    public let date: String
+    public init(date: String) { self.date = date }
+}
+
 public struct CancelDayInput: Encodable, Sendable {
     public let date: String
     public let reason: String?
@@ -520,6 +525,8 @@ extension Command where Input == UpdateSessionInput, Output == Notified { public
 extension Command where Input == BookingInput, Output == AdmitResult { public static var bookingsAdmit: Self { .init("bookings.admit") } }
 extension Command where Input == CancelSessionInput, Output == DayCancelled { public static var sessionsCancel: Self { .init("sessions.cancel") } }
 extension Command where Input == CancelDayInput, Output == DayCancelled { public static var sessionsCancelDay: Self { .init("sessions.cancelDay") } }
+extension Command where Input == DayInput, Output == DayCancelPreview { public static var dayCancelPreview: Self { .init("day.cancelPreview") } }
+extension Command where Input == CancelDayInput, Output == DayCancelDone { public static var dayCancel: Self { .init("day.cancel") } }
 extension Command where Input == AddPlayerInput, Output == PlayersAdded { public static var bookingsAddPlayer: Self { .init("bookings.addPlayer") } }
 extension Command where Input == BookingInput, Output == Answered {
     public static var bookingsApprove: Self { .init("bookings.approve") }

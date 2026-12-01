@@ -1,14 +1,14 @@
 {
   "data": {
     "event": {
-      "id": "evt_d3aed394812e44539aeb7dacc03c51db",
+      "id": "evt_676789bf8d74486ab5fc1f1109ddbf50",
       "kind": "camp",
       "status": "published",
       "title": "Junior Camp",
       "description": "Five mornings of technique, footwork and match play. Bring water and a hat.",
       "audience": "juniors",
       "timezone": "America/Los_Angeles",
-      "courtId": "crt_3de903f3222c4af2bc7335ffec5b1d41",
+      "courtId": "crt_143d02c561aa4a36b9d48a5b70bc473e",
       "locationName": "Fremont Tennis Center",
       "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
       "locationNote": null,
@@ -54,7 +54,7 @@
     ],
     "days": [
       {
-        "id": "evd_7b5ab90b4d6844b9983329da1ce36ded",
+        "id": "evd_7e7a7fa8cd084046b99ef54a2c1040b1",
         "date": "2026-12-28",
         "startsAt": "2026-12-28T17:00:00.000Z",
         "endsAt": "2026-12-28T20:00:00.000Z",
@@ -65,7 +65,7 @@
         "seatsTaken": 3
       },
       {
-        "id": "evd_9ddc5b1fcf5d430fbd5ee5a22109c0c0",
+        "id": "evd_d762126ec1fe41fe9b53275ea5cb5538",
         "date": "2026-12-29",
         "startsAt": "2026-12-29T17:00:00.000Z",
         "endsAt": "2026-12-29T20:00:00.000Z",
@@ -76,7 +76,7 @@
         "seatsTaken": 3
       },
       {
-        "id": "evd_eb8645cb8f2744ddbb4a1427bc46441c",
+        "id": "evd_9d346a7511984d289204b668dff9eb95",
         "date": "2026-12-30",
         "startsAt": "2026-12-30T17:00:00.000Z",
         "endsAt": "2026-12-30T20:00:00.000Z",
@@ -87,7 +87,7 @@
         "seatsTaken": 3
       },
       {
-        "id": "evd_2fe3f676b4924ffba02fd9a60e4703dd",
+        "id": "evd_846cec4ffd8a46bf9771752405c04491",
         "date": "2026-12-31",
         "startsAt": "2026-12-31T17:00:00.000Z",
         "endsAt": "2026-12-31T20:00:00.000Z",
@@ -98,7 +98,7 @@
         "seatsTaken": 2
       },
       {
-        "id": "evd_47d11da67f3943288e8b99f043c2e254",
+        "id": "evd_4b2a3feb3e304e9aa717c33caeb5d0c9",
         "date": "2027-01-01",
         "startsAt": "2027-01-01T17:00:00.000Z",
         "endsAt": "2027-01-01T20:00:00.000Z",
@@ -111,7 +111,7 @@
     ],
     "options": [
       {
-        "id": "eop_f59088274a1c4173aebc051703e067b1",
+        "id": "eop_e0491ff901034ab4bc15733990d1421f",
         "label": "Whole week",
         "priceCents": 42500,
         "earlyPriceCents": 37500,
@@ -121,11 +121,11 @@
         "capacity": 12,
         "groupCapacity": null,
         "dayIds": [
-          "evd_7b5ab90b4d6844b9983329da1ce36ded",
-          "evd_9ddc5b1fcf5d430fbd5ee5a22109c0c0",
-          "evd_eb8645cb8f2744ddbb4a1427bc46441c",
-          "evd_2fe3f676b4924ffba02fd9a60e4703dd",
-          "evd_47d11da67f3943288e8b99f043c2e254"
+          "evd_7e7a7fa8cd084046b99ef54a2c1040b1",
+          "evd_d762126ec1fe41fe9b53275ea5cb5538",
+          "evd_9d346a7511984d289204b668dff9eb95",
+          "evd_846cec4ffd8a46bf9771752405c04491",
+          "evd_4b2a3feb3e304e9aa717c33caeb5d0c9"
         ],
         "seatsLeft": 9,
         "waitlistCount": 0,
@@ -154,7 +154,7 @@
         ]
       },
       {
-        "id": "eop_fc477e9e917b4849949f969a258b57c8",
+        "id": "eop_22a4e8f0a2584fad9c754df04295597e",
         "label": "Mon–Wed",
         "priceCents": 27000,
         "earlyPriceCents": null,
@@ -164,9 +164,9 @@
         "capacity": 1,
         "groupCapacity": 1,
         "dayIds": [
-          "evd_7b5ab90b4d6844b9983329da1ce36ded",
-          "evd_9ddc5b1fcf5d430fbd5ee5a22109c0c0",
-          "evd_eb8645cb8f2744ddbb4a1427bc46441c"
+          "evd_7e7a7fa8cd084046b99ef54a2c1040b1",
+          "evd_d762126ec1fe41fe9b53275ea5cb5538",
+          "evd_9d346a7511984d289204b668dff9eb95"
         ],
         "seatsLeft": 0,
         "waitlistCount": 1,
@@ -196,7 +196,7 @@
       }
     ],
     "waiver": {
-      "id": "ewv_2c2ba76c3e9043379e15da9aebc1225d",
+      "id": "ewv_53651f376a5b4216b1586b3e75394ce4",
       "version": 1,
       "body": "I understand tennis involves physical activity and some risk of injury. I allow my child to take part and agree to follow the coaches’ instructions."
     },
@@ -213,9 +213,9 @@
     },
     "family": [
       {
-        "id": "ply_99b051da096d4ba59f27d99076a504bc",
+        "id": "ply_ea8a8c56bd844afaada4daecbd4c4389",
         "userId": null,
-        "guardianUserId": "usr_f34c921d9f4248498a2ec6e2b36191ff",
+        "guardianUserId": "usr_cd5f89c7ab954e1e87714ae8f784a370",
         "displayName": "Leo Kim",
         "birthDate": "2014-07-04",
         "gender": "male",
@@ -231,17 +231,17 @@
         "attend": "signed_up",
         "state": "signed_up",
         "attendText": "Signed up",
-        "path": "/r/reg_9127fc696b05416faa55049999f128ca",
+        "path": "/r/reg_19d792dfa1b445728ebea50fd2504530",
         "options": [
           {
-            "optionId": "eop_f59088274a1c4173aebc051703e067b1",
+            "optionId": "eop_e0491ff901034ab4bc15733990d1421f",
             "eligible": false,
             "waitlist": false,
             "reason": "already_registered",
             "message": "Already signed up."
           },
           {
-            "optionId": "eop_fc477e9e917b4849949f969a258b57c8",
+            "optionId": "eop_22a4e8f0a2584fad9c754df04295597e",
             "eligible": true,
             "waitlist": true,
             "reason": null,
@@ -250,9 +250,9 @@
         ]
       },
       {
-        "id": "ply_4332806f99c64ed3ae2289a1bf32f271",
+        "id": "ply_1ebb20d54754422fa19b4e8be77e058c",
         "userId": null,
-        "guardianUserId": "usr_f34c921d9f4248498a2ec6e2b36191ff",
+        "guardianUserId": "usr_cd5f89c7ab954e1e87714ae8f784a370",
         "displayName": "Mia Kim",
         "birthDate": "2018-09-12",
         "gender": "female",
@@ -268,17 +268,17 @@
         "attend": "signed_up",
         "state": "signed_up",
         "attendText": "Signed up",
-        "path": "/r/reg_eed7aa85e9a14e6a9a8e3940f06c3b30",
+        "path": "/r/reg_93008fdd3f084f76ae3f2b4b6d39e276",
         "options": [
           {
-            "optionId": "eop_f59088274a1c4173aebc051703e067b1",
+            "optionId": "eop_e0491ff901034ab4bc15733990d1421f",
             "eligible": true,
             "waitlist": false,
             "reason": null,
             "message": null
           },
           {
-            "optionId": "eop_fc477e9e917b4849949f969a258b57c8",
+            "optionId": "eop_22a4e8f0a2584fad9c754df04295597e",
             "eligible": false,
             "waitlist": false,
             "reason": "already_registered",
@@ -287,9 +287,9 @@
         ]
       },
       {
-        "id": "ply_709361b3f7714aadbd18778f28b98e2f",
+        "id": "ply_d239475cd054469a9bfed35d68803c54",
         "userId": null,
-        "guardianUserId": "usr_f34c921d9f4248498a2ec6e2b36191ff",
+        "guardianUserId": "usr_cd5f89c7ab954e1e87714ae8f784a370",
         "displayName": "Noah Kim",
         "birthDate": "2016-08-23",
         "gender": "male",
@@ -308,14 +308,14 @@
         "path": null,
         "options": [
           {
-            "optionId": "eop_f59088274a1c4173aebc051703e067b1",
+            "optionId": "eop_e0491ff901034ab4bc15733990d1421f",
             "eligible": false,
             "waitlist": false,
             "reason": "rating_or_tier_missing",
             "message": "Add a rating or level to this player’s profile first."
           },
           {
-            "optionId": "eop_fc477e9e917b4849949f969a258b57c8",
+            "optionId": "eop_22a4e8f0a2584fad9c754df04295597e",
             "eligible": false,
             "waitlist": false,
             "reason": "rating_or_tier_missing",
@@ -326,11 +326,11 @@
     ],
     "myRegistrations": [
       {
-        "id": "reg_9127fc696b05416faa55049999f128ca",
-        "eventId": "evt_d3aed394812e44539aeb7dacc03c51db",
-        "optionId": "eop_f59088274a1c4173aebc051703e067b1",
+        "id": "reg_19d792dfa1b445728ebea50fd2504530",
+        "eventId": "evt_676789bf8d74486ab5fc1f1109ddbf50",
+        "optionId": "eop_e0491ff901034ab4bc15733990d1421f",
         "optionLabel": "Whole week",
-        "playerId": "ply_99b051da096d4ba59f27d99076a504bc",
+        "playerId": "ply_ea8a8c56bd844afaada4daecbd4c4389",
         "playerName": "Leo Kim",
         "status": "confirmed",
         "payMethod": "card",
@@ -342,14 +342,14 @@
         "waitlistedAt": null,
         "waiverVersion": 1,
         "photoConsent": false,
-        "createdAt": "2026-12-01T20:23:50.888Z"
+        "createdAt": "2026-12-01T20:29:15.962Z"
       },
       {
-        "id": "reg_eed7aa85e9a14e6a9a8e3940f06c3b30",
-        "eventId": "evt_d3aed394812e44539aeb7dacc03c51db",
-        "optionId": "eop_fc477e9e917b4849949f969a258b57c8",
+        "id": "reg_93008fdd3f084f76ae3f2b4b6d39e276",
+        "eventId": "evt_676789bf8d74486ab5fc1f1109ddbf50",
+        "optionId": "eop_22a4e8f0a2584fad9c754df04295597e",
         "optionLabel": "Mon–Wed",
-        "playerId": "ply_4332806f99c64ed3ae2289a1bf32f271",
+        "playerId": "ply_1ebb20d54754422fa19b4e8be77e058c",
         "playerName": "Mia Kim",
         "status": "confirmed",
         "payMethod": "venmo",
@@ -361,7 +361,7 @@
         "waitlistedAt": null,
         "waiverVersion": 1,
         "photoConsent": true,
-        "createdAt": "2026-12-01T20:23:50.905Z"
+        "createdAt": "2026-12-01T20:29:15.977Z"
       }
     ],
     "partnerInvite": null,

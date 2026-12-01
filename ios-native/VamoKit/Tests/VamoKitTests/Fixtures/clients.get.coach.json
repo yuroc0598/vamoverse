@@ -1,10 +1,10 @@
 {
   "data": {
-    "playerId": "ply_80adb10a62b1460a97d4c84ac775b21c",
+    "playerId": "ply_b6034b21cdbd4079b695d6ace3bb0dbe",
     "playerName": "Maya Chen",
     "junior": false,
     "age": null,
-    "contactUserId": "usr_68b4898c63874a59bd1c3590d56bf908",
+    "contactUserId": "usr_df26dcfd04364ec5a94d8d7f75d25d0d",
     "contactName": "Maya Chen",
     "status": "active",
     "source": "booking",
@@ -17,31 +17,31 @@
     "paid": null,
     "lessons": [
       {
-        "sessionId": "ses_cc47f556ab1c4dd78ad2216009d819ba",
+        "sessionId": "ses_a3d4583518304f3e8ec4fc4524e5bc9d",
         "title": "3.5 Doubles Clinic",
         "whenText": "Wed, Dec 2 · 6:30 PM – 8:00 PM",
         "statusLabel": "Booked"
       },
       {
-        "sessionId": "ses_e34807c14b47476c900afd79374df1f7",
+        "sessionId": "ses_fc388249a3474733a3ed66c205a24cce",
         "title": "Cardio Tennis",
         "whenText": "Thu, Dec 3 · 9:00 AM – 10:00 AM",
         "statusLabel": "Booked"
       },
       {
-        "sessionId": "ses_b0e21c15a4cf4b389ae4e2052552d659",
+        "sessionId": "ses_c7ddd958f0ea4a32a6a98a0cb89dddda",
         "title": "Semi-private lesson",
         "whenText": "Sat, Dec 5 · 9:00 AM – 10:00 AM",
         "statusLabel": "Booked"
       },
       {
-        "sessionId": "ses_dbb810dfa1ae4b379eb9319764debf95",
+        "sessionId": "ses_64c0b2feb8844b18abae308bb405dc2a",
         "title": "Private lesson",
         "whenText": "Fri, Dec 11 · 11:00 AM – 12:00 PM",
         "statusLabel": "Invited · not confirmed yet"
       },
       {
-        "sessionId": "ses_24d2c91622734c16a318a8f1230fd728",
+        "sessionId": "ses_fd27c017d49945e18df24b0e95a3a0b0",
         "title": "Saturday Match Play",
         "whenText": "Sat, Dec 12 · 10:00 AM – 11:30 AM",
         "statusLabel": "Booked"
@@ -49,8 +49,8 @@
     ],
     "camps": [
       {
-        "eventId": "evt_fc33f46841144ce1aae294db9b36649d",
-        "registrationId": "reg_9ea234cab59443da86161e9b4bb4f49c",
+        "eventId": "evt_1de6627846874f389607b6e541884416",
+        "registrationId": "reg_65c6839ce5b945319c4c427115f28536",
         "title": "Fremont Open · Open doubles",
         "dateText": "Jan 2–3",
         "statusLabel": "Signed up"
@@ -62,7 +62,7 @@
       "text": "$120 not paid",
       "rows": [
         {
-          "bookingId": "bkg_a9d304f4ee03421c9024a6d67f720526",
+          "bookingId": "bkg_ca675d996b634a81844d7579b6543612",
           "registrationId": null,
           "title": "Private lesson",
           "whenText": "Sun, Nov 29 · 4:00 PM – 5:00 PM",
@@ -75,7 +75,7 @@
         },
         {
           "bookingId": null,
-          "registrationId": "reg_9ea234cab59443da86161e9b4bb4f49c",
+          "registrationId": "reg_65c6839ce5b945319c4c427115f28536",
           "title": "Fremont Open",
           "whenText": "Jan 2–3",
           "amountCents": 3000,
@@ -92,8 +92,8 @@
       "amountCents": 11500,
       "rows": [
         {
-          "sessionId": "ses_cc47f556ab1c4dd78ad2216009d819ba",
-          "bookingId": "bkg_d37b189ac4744fe4bb01718a420731c6",
+          "sessionId": "ses_a3d4583518304f3e8ec4fc4524e5bc9d",
+          "bookingId": "bkg_df4acfdc7511412db2615d780356a213",
           "title": "3.5 Doubles Clinic",
           "whenText": "Wed, Dec 2 · 6:30 PM – 8:00 PM",
           "statusLabel": "Booked",
@@ -104,8 +104,8 @@
           "markPaidMethod": null
         },
         {
-          "sessionId": "ses_e34807c14b47476c900afd79374df1f7",
-          "bookingId": "bkg_84e29529ab4840b79999db909df5de72",
+          "sessionId": "ses_fc388249a3474733a3ed66c205a24cce",
+          "bookingId": "bkg_85a568b8209b4522999defb6d3c95b04",
           "title": "Cardio Tennis",
           "whenText": "Thu, Dec 3 · 9:00 AM – 10:00 AM",
           "statusLabel": "Booked",
@@ -119,8 +119,8 @@
           "markPaidMethod": "venmo"
         },
         {
-          "sessionId": "ses_b0e21c15a4cf4b389ae4e2052552d659",
-          "bookingId": "bkg_50b3a2b063d44b6b9169886b12947ead",
+          "sessionId": "ses_c7ddd958f0ea4a32a6a98a0cb89dddda",
+          "bookingId": "bkg_06608d884c3e4a74a5a383e5730d552f",
           "title": "Semi-private lesson",
           "whenText": "Sat, Dec 5 · 9:00 AM – 10:00 AM",
           "statusLabel": "Booked",
@@ -135,8 +135,8 @@
           "markPaidMethod": "cash"
         },
         {
-          "sessionId": "ses_dbb810dfa1ae4b379eb9319764debf95",
-          "bookingId": "bkg_602b6c7397374f12bce80d091f9d0d26",
+          "sessionId": "ses_64c0b2feb8844b18abae308bb405dc2a",
+          "bookingId": "bkg_b10a8ccda71544658cc58aa1a39f171b",
           "title": "Private lesson",
           "whenText": "Fri, Dec 11 · 11:00 AM – 12:00 PM",
           "statusLabel": "Invited · not confirmed yet",
@@ -147,8 +147,8 @@
           "markPaidMethod": null
         },
         {
-          "sessionId": "ses_24d2c91622734c16a318a8f1230fd728",
-          "bookingId": "bkg_5bfc120a88b04a1abf5976e9c457ede0",
+          "sessionId": "ses_fd27c017d49945e18df24b0e95a3a0b0",
+          "bookingId": "bkg_faffc1b70f5e483f821f0bb6d880a701",
           "title": "Saturday Match Play",
           "whenText": "Sat, Dec 12 · 10:00 AM – 11:30 AM",
           "statusLabel": "Booked",
@@ -164,7 +164,7 @@
       ]
     },
     "threadTarget": {
-      "playerId": "ply_80adb10a62b1460a97d4c84ac775b21c"
+      "playerId": "ply_b6034b21cdbd4079b695d6ace3bb0dbe"
     }
   }
 }

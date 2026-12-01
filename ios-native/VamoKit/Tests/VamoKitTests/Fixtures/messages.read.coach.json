@@ -1,7 +1,7 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_d6593103ee364747b92e8ff989ad0a7c",
+      "id": "cnv_85befd0897ba4e698c791986ffcff57f",
       "kind": "direct",
       "mode": null,
       "muted": false,
@@ -15,30 +15,30 @@
       "replyPrivately": null,
       "people": [
         {
-          "playerId": "ply_99b051da096d4ba59f27d99076a504bc",
+          "playerId": "ply_ea8a8c56bd844afaada4daecbd4c4389",
           "name": "Leo Kim"
         },
         {
-          "playerId": "ply_4332806f99c64ed3ae2289a1bf32f271",
+          "playerId": "ply_1ebb20d54754422fa19b4e8be77e058c",
           "name": "Mia Kim"
         },
         {
-          "playerId": "ply_709361b3f7714aadbd18778f28b98e2f",
+          "playerId": "ply_d239475cd054469a9bfed35d68803c54",
           "name": "Noah Kim"
         }
       ],
       "bookThemIn": {
         "players": [
           {
-            "playerId": "ply_99b051da096d4ba59f27d99076a504bc",
+            "playerId": "ply_ea8a8c56bd844afaada4daecbd4c4389",
             "name": "Leo Kim"
           },
           {
-            "playerId": "ply_4332806f99c64ed3ae2289a1bf32f271",
+            "playerId": "ply_1ebb20d54754422fa19b4e8be77e058c",
             "name": "Mia Kim"
           },
           {
-            "playerId": "ply_709361b3f7714aadbd18778f28b98e2f",
+            "playerId": "ply_d239475cd054469a9bfed35d68803c54",
             "name": "Noah Kim"
           }
         ]
@@ -47,10 +47,10 @@
     },
     "messages": [
       {
-        "id": "msg_af6ec27963e94c0faf67762091760ec9",
+        "id": "msg_854b7381af0f4dd5bfa61bca4844b58b",
         "kind": "system",
         "body": "Noah booked a private lesson with Alex · Wed Dec 2, 8:30 AM",
-        "createdAt": "2026-12-01T20:23:50.746Z",
+        "createdAt": "2026-12-01T20:29:15.795Z",
         "mine": false,
         "fromCoach": false,
         "senderName": "",
@@ -60,10 +60,10 @@
         }
       },
       {
-        "id": "msg_e97604c64ee34f8d894b37073c882351",
+        "id": "msg_24a9a6038ba749edb16993e0b8c0c5bd",
         "kind": "text",
         "body": "Leo can bring his own racquet on Friday for the tournament.",
-        "createdAt": "2026-12-01T20:23:50.959Z",
+        "createdAt": "2026-12-01T20:29:16.030Z",
         "mine": true,
         "fromCoach": true,
         "senderName": "Alex Rivera",

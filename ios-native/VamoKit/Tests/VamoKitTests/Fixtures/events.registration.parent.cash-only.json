@@ -2,11 +2,11 @@
   "data": {
     "order": null,
     "registration": {
-      "id": "reg_773dd996713a46058e5adc9a9099422d",
-      "eventId": "evt_fc33f46841144ce1aae294db9b36649d",
-      "optionId": "eop_89f0e3ce195a4bbea84379cffebfc430",
+      "id": "reg_4862e9615e394a79b6e8467bd929eba7",
+      "eventId": "evt_1de6627846874f389607b6e541884416",
+      "optionId": "eop_ef42c02689db41779d7948844ce847aa",
       "optionLabel": "Boys 14U singles",
-      "playerId": "ply_99b051da096d4ba59f27d99076a504bc",
+      "playerId": "ply_ea8a8c56bd844afaada4daecbd4c4389",
       "playerName": "Leo Kim",
       "status": "confirmed",
       "payMethod": "cash",
@@ -18,17 +18,17 @@
       "waitlistedAt": null,
       "waiverVersion": null,
       "photoConsent": false,
-      "createdAt": "2026-12-01T20:23:50.990Z"
+      "createdAt": "2026-12-01T20:29:16.057Z"
     },
     "event": {
-      "id": "evt_fc33f46841144ce1aae294db9b36649d",
+      "id": "evt_1de6627846874f389607b6e541884416",
       "kind": "match",
       "status": "published",
       "title": "Fremont Open",
       "description": "Boys 14U singles and open doubles. Check in 20 minutes before your match.",
       "audience": "all",
       "timezone": "America/Los_Angeles",
-      "courtId": "crt_3de903f3222c4af2bc7335ffec5b1d41",
+      "courtId": "crt_143d02c561aa4a36b9d48a5b70bc473e",
       "locationName": "Fremont Tennis Center",
       "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
       "locationNote": null,
@@ -58,7 +58,7 @@
     ],
     "days": [
       {
-        "id": "evd_90a58be56d8443ce815ad0cfcd79f2b0",
+        "id": "evd_2aab2ff16df8482bb96e87920782b18f",
         "date": "2027-01-02",
         "startsAt": "2027-01-02T16:00:00.000Z",
         "endsAt": "2027-01-03T02:00:00.000Z",
@@ -69,7 +69,7 @@
         "seatsTaken": 7
       },
       {
-        "id": "evd_9e34dd6961ce420eab6b44f6938009eb",
+        "id": "evd_e2ed8cfde4454fb1a8ff1838655ae164",
         "date": "2027-01-03",
         "startsAt": "2027-01-03T16:00:00.000Z",
         "endsAt": "2027-01-04T02:00:00.000Z",
@@ -120,7 +120,7 @@
     },
     "groupLine": "Fremont Open · Boys 14U singles · Jan 2–3",
     "claimState": null,
-    "calendarUrl": "/api/registrations/reg_773dd996713a46058e5adc9a9099422d/calendar",
+    "calendarUrl": "/api/registrations/reg_4862e9615e394a79b6e8467bd929eba7/calendar",
     "notice": null,
     "partnerLink": null,
     "partnerName": null,

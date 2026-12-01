@@ -189,7 +189,7 @@ private struct BookingContent: View {
                 if how.method == nil, let quote = detail.payByCard {
                     PayByCardButton(quote: quote) { Task { await payBalance() } }
                 }
-                HowToPayCard(how: how, othersBehindDisclosure: true,
+                HowToPayCard(how: how, othersBehindDisclosure: true, sentShownAbove: how.sent != nil && detail.headline.tone == "wait",
                              anotherWay: how.method != nil ? detail.payByCard.map { quote in AnyView(PayByCardButton(quote: quote) { Task { await payBalance() } }) } : nil) { await markSent($0, order: detail.order) }
             } else if balance > 0 && detail.access != "provider" {
                 if let quote = detail.payByCard {

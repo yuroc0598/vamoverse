@@ -1,12 +1,12 @@
 {
   "data": [
     {
-      "id": "cnv_d6593103ee364747b92e8ff989ad0a7c",
+      "id": "cnv_85befd0897ba4e698c791986ffcff57f",
       "kind": "direct",
-      "providerId": "pro_09c16fe7405d4536a66d56ac23205630",
+      "providerId": "pro_a127ae2aee2649a8b27ee31334c0eae1",
       "title": "Alex Rivera",
       "mode": null,
-      "lastMessageAt": "2026-12-01T20:23:50.959Z",
+      "lastMessageAt": "2026-12-01T20:29:16.030Z",
       "question": false,
       "muted": false,
       "past": false,
@@ -15,12 +15,12 @@
       "subtitle": null
     },
     {
-      "id": "cnv_72e854f25a2b499c888599db92bbcc36",
+      "id": "cnv_2d13928f8a7f45a8a0fd935019f88d0a",
       "kind": "event",
-      "providerId": "pro_09c16fe7405d4536a66d56ac23205630",
+      "providerId": "pro_a127ae2aee2649a8b27ee31334c0eae1",
       "title": "Junior Camp",
       "mode": "announcement",
-      "lastMessageAt": "2026-12-01T20:23:50.945Z",
+      "lastMessageAt": "2026-12-01T20:29:16.015Z",
       "question": false,
       "muted": false,
       "past": false,
@@ -29,9 +29,9 @@
       "subtitle": "Dec 28, 2026 – Jan 1, 2027"
     },
     {
-      "id": "cnv_97e37b80ddca4a90909299db1be8f430",
+      "id": "cnv_1b9b8b69a5884681bc47c3870aab2eb7",
       "kind": "event",
-      "providerId": "pro_09c16fe7405d4536a66d56ac23205630",
+      "providerId": "pro_a127ae2aee2649a8b27ee31334c0eae1",
       "title": "Fremont Open",
       "mode": "chat",
       "lastMessageAt": null,
@@ -43,9 +43,9 @@
       "subtitle": "Jan 2–3"
     },
     {
-      "id": "cnv_5f635e0182f043b0934e5b9bd599cf8c",
+      "id": "cnv_d99607540fad4288a53427fd09645b8d",
       "kind": "offering",
-      "providerId": "pro_09c16fe7405d4536a66d56ac23205630",
+      "providerId": "pro_a127ae2aee2649a8b27ee31334c0eae1",
       "title": "Junior Development (10–14)",
       "mode": "announcement",
       "lastMessageAt": null,

@@ -185,35 +185,65 @@ struct PayByCardButton: View {
     }
 }
 
-struct ToPayRows: View {
+struct ToPaySections: View {
     let toPay: ToPay
 
+    private var bills: [ToPay.Item] { toPay.items.filter { $0.waiting != true } }
+    private var waiting: [ToPay.Item] { toPay.items.filter { $0.waiting == true } }
+    private var waitingTitle: String {
+        let coaches = Set(waiting.compactMap(\.coachName))
+        if coaches.count == 1, let coach = coaches.first {
+            return Labels.shared.moneyPage("waitingFor", fallback: "Waiting for {coach}").replacingOccurrences(of: "{coach}", with: coach)
+        }
+        return Labels.shared.moneyPage("waitingSeveral", fallback: "Waiting to confirm")
+    }
+
     var body: some View {
-        ForEach(toPay.items) { item in
-            NavigationLink(value: AppLink.parse(item.link)) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title).fontWeight(.medium)
-                        Text("\(item.playerName) · \(item.whenText)").font(.caption).foregroundStyle(.secondary)
-                        if item.waiting != true, let how = item.howText { Text(how).font(.caption) }
-                        if let note = item.note { Text(note).font(.caption).foregroundStyle(.orange).accessibilityIdentifier("toPay.note") }
-                        if let due = item.dueText {
-                            Text(due).font(.caption).foregroundStyle(item.waiting == true ? Color.secondary : Color.orange)
-                                .accessibilityIdentifier(item.waiting == true ? "toPay.waiting" : "toPay.due")
+        if !bills.isEmpty {
+            Section(toPay.title) {
+                ForEach(bills) { item in
+                    NavigationLink(value: AppLink.parse(item.link)) {
+                        HStack(alignment: .top) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(item.playerName) · \(item.title)").fontWeight(.medium)
+                                Text(Self.billLine(item)).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("toPay.line")
+                            }
+                            Spacer()
+                            Text(item.amountText).fontWeight(.medium)
                         }
+                        .frame(minHeight: 44)
                     }
-                    Spacer()
-                    Text(item.amountText).fontWeight(.medium).foregroundStyle(item.waiting == true ? .secondary : .primary)
+                    .accessibilityIdentifier("toPay.item")
                 }
             }
-            .accessibilityIdentifier("toPay.item")
         }
+        if !waiting.isEmpty {
+            Section(waitingTitle) {
+                ForEach(waiting) { item in
+                    NavigationLink(value: AppLink.parse(item.link)) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(item.playerName) · \(item.title)")
+                            Text(item.dueText ?? item.whenText).font(.caption.weight(.medium)).foregroundStyle(.blue).accessibilityIdentifier("toPay.waiting")
+                        }
+                        .frame(minHeight: 44)
+                    }
+                    .accessibilityIdentifier("toPay.waitingItem")
+                }
+            }
+        }
+    }
+
+    static func billLine(_ item: ToPay.Item) -> String {
+        let fee = item.feeKind == "no_show" ? Labels.shared.paymentPurpose("no_show_fee") : item.feeKind == "late_cancel" ? Labels.shared.paymentPurpose("late_cancel_fee") : nil
+        let failed = item.cardFailed == true ? Labels.shared.markPaidCopy("cardFailed", fallback: "Card didn’t go through") : nil
+        return [fee, failed, item.note, item.dueText ?? item.whenText, item.howText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
 
 struct HowToPayCard: View {
     let how: HowToPay
     var othersBehindDisclosure = false
+    var sentShownAbove = false
     var anotherWay: AnyView? = nil
     let markSent: (PayMethod) async -> Void
     @Environment(\.openURL) private var openURL
@@ -248,7 +278,13 @@ struct HowToPayCard: View {
         }
     }
 
+    private var nothingLeft: Bool { sentShownAbove && how.sent != nil && !how.payNow && !(how.canMarkSent && !sendable.isEmpty) && anotherWay == nil }
+
     var body: some View {
+        if !nothingLeft { card }
+    }
+
+    private var card: some View {
         Card {
             if how.payNow || how.sent == nil {
                 Text(Labels.shared.pay("howToPay")).font(.headline)
@@ -256,7 +292,7 @@ struct HowToPayCard: View {
             if how.payNow {
                 Text("\(amount) to \(how.payeeName)").font(.title3.bold()).accessibilityIdentifier("howToPay.amount")
             }
-            if let sent = how.sent {
+            if let sent = how.sent, !sentShownAbove {
                 Text(VamoFormat.sentNote(sent, coach: how.payeeName))
                     .font(.subheadline).padding(10).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color.green.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))

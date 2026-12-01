@@ -321,7 +321,15 @@ struct OfferingForm<Header: View>: View {
             Button(eventClashCancel ?? "Pick another time", role: .cancel) {}
         }
         .alert(movePrompt ?? "", isPresented: Binding { movePrompt != nil } set: { if !$0 { movePrompt = nil } }) {
-            Button("Cancel", role: .cancel) {}
+            Button("Cancel", role: .cancel) {
+                if let pristine {
+                    form.startDate = pristine.startDate
+                    form.startTime = pristine.startTime
+                    form.durationMinutes = pristine.durationMinutes
+                    form.repeatWeekdays = pristine.repeatWeekdays
+                    form.repeatEveryWeeks = pristine.repeatEveryWeeks
+                }
+            }
             Button("Move") { if let moveRequest { send(moveRequest, move: true) } }
         }
         .alert(overlap ?? "", isPresented: Binding { overlap != nil } set: { if !$0 { overlap = nil } }) {

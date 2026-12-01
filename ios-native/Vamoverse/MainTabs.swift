@@ -5,6 +5,7 @@ struct MainTabs: View {
     let account: Account
     @Environment(Navigator.self) private var navigator
     @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
     @Environment(\.scenePhase) private var scenePhase
     @State private var navError: APIError?
 
@@ -106,6 +107,7 @@ struct MainTabs: View {
                         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { navigator.sheet = nil }.accessibilityIdentifier("sheet.done") } }
                         .navigationDestination(for: AppLink.self) { LinkDestination(link: $0, account: account) }
                 }
+                .toastLayer(toasts)
             }
         }
         .onChange(of: session.assistantEnabled) { _, enabled in
@@ -146,7 +148,7 @@ struct TopBar: ToolbarContent {
         if account.isProvider {
             ToolbarItem(placement: .topBarLeading) {
                 Button { navigator.present(.settings) } label: {
-                    Image(systemName: "person.crop.circle")
+                    Image(systemName: "person.crop.circle").frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Me")
                 .accessibilityIdentifier("topbar.profile")
@@ -157,7 +159,7 @@ struct TopBar: ToolbarContent {
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
             if account.isProvider {
-                Button { navigator.present(.messages) } label: { Image(systemName: "message") }
+                Button { navigator.present(.messages) } label: { Image(systemName: "message").frame(width: 44, height: 44).contentShape(Rectangle()) }
                     .accessibilityLabel("Messages")
                     .accessibilityIdentifier("topbar.messages")
             }
@@ -168,6 +170,8 @@ struct TopBar: ToolbarContent {
                             Circle().fill(Color.accentColor).frame(width: 8, height: 8).offset(x: 2, y: -2)
                         }
                     }
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel(session.unread > 0 ? "Notifications, \(session.unread) unread" : "Notifications")
             .accessibilityIdentifier("topbar.notifications")
