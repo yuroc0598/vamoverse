@@ -241,7 +241,8 @@ export async function signInWithPassword(db: Db, rawPhone: string, password: str
 export async function setPassword(db: Db, actor: Actor, password: string, keepToken: string | null = null, currentPassword?: string | null): Promise<{ next: NextStep; actor: Actor }> {
   checkPassword(password)
   const row = await maybeOne<{ hash: string | null; phone: string | null }>(db, `SELECT password_hash AS hash, phone FROM users WHERE id = $1`, [actor.userId])
-  if (row?.hash && actor.next === 'done' && !(await takePasswordReset(db, keepToken))) {
+  const resetting = await takePasswordReset(db, keepToken)
+  if (row?.hash && actor.next === 'done' && !resetting) {
     if (!currentPassword) throw fail.badRequest(AUTH_COPY.currentPasswordNeeded, { reason: 'current_password_required', field: 'currentPassword' })
     const tried = await tryPassword(db, row.phone ?? actor.userId, currentPassword, row.hash)
     if (!tried.ok) throw wrongPassword(tried.left, 'currentPassword')

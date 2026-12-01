@@ -74,7 +74,7 @@ private struct AccountSection: View {
                 if on && pushCenter.status == .notDetermined { Task { await pushCenter.requestPermission() } }
             }
             .accessibilityIdentifier("account.notifyPush")
-            Button(saving ? "Saving…" : "Save", action: save).disabled(saving)
+            Button(saving ? "Saving…" : "Save", action: save).disabled(saving).transaction { $0.animation = nil }
         } header: {
             Text("Account")
         } footer: {
@@ -259,7 +259,7 @@ private struct BusinessForm: View {
                     ForEach(Self.percents, id: \.self) { Text($0 == 0 ? "No fee" : "\($0)% of the price").tag($0) }
                 }
                 Toggle("Show me in Find (players searching for coaches and hitters)", isOn: binding.listed)
-                Button(saving ? "Saving…" : "Save settings") { endEditingThen { save() } }.disabled(saving)
+                Button(saving ? "Saving…" : "Save settings") { endEditingThen { save() } }.disabled(saving).transaction { $0.animation = nil }
             } header: {
                 Text("Cancellation policy")
             } footer: {

@@ -147,7 +147,7 @@ export async function notifyProvider(t: Db, session: SessionView, kind: string, 
   await enqueue(t, { userId: session.providerUserId, kind, title, body, link: `/sessions/${session.id}`, dedupeKey: dedupe ?? null })
 }
 
-function offerExpiry(session: SessionView, now = Date.now()): Date {
+export function offerExpiry(session: Pick<SessionView, 'startsAt'>, now = Date.now()): Date {
   const start = new Date(session.startsAt).getTime()
   return new Date(Math.min(start, Math.max(now + HOLD_MS, Math.min(now + OFFER_MS, start - 3_600_000))))
 }
@@ -412,7 +412,23 @@ function cancelRule(booking: Booking, session: SessionView, opts: { byProvider: 
   const hours = `${session.cancelWindowHours} ${session.cancelWindowHours === 1 ? 'hour' : 'hours'}`
   if (booking.paymentStatus === 'credit' && session.lateCancelFeePct > 0) return CANCEL_RULE_COPY.package.replace('{hours}', hours)
   const fee = pct(booking.priceCents, session.lateCancelFeePct)
-  return (fee > 0 ? CANCEL_RULE_COPY.charges.replace('{amount}', formatMoney(fee)) : CANCEL_RULE_COPY.noCharge).replace('{hours}', hours).replace('{coach}', coach)
+  const rule = (fee > 0 ? CANCEL_RULE_COPY.charges.replace('{amount}', formatMoney(fee)) : CANCEL_RULE_COPY.noCharge).replace('{hours}', hours).replace('{coach}', coach)
+  return `${rule}${backSentence(booking, fee, coach)}`
+}
+
+function backSentence(booking: Booking, fee: number, coach: string): string {
+  if (booking.paymentStatus === 'paid') {
+    const cardFee = booking.feeShareCents ?? processingFeeCents(booking.priceCents)
+    const back = booking.priceCents - fee
+    const paid = formatMoney(booking.priceCents + cardFee)
+    if (back <= 0) return ` ${CANCEL_RULE_COPY.nothingBack.replace('{paid}', paid)}`
+    return ` ${(cardFee ? CANCEL_RULE_COPY.cardBackFeeKept : CANCEL_RULE_COPY.cardBack).replace('{back}', formatMoney(back)).replace('{paid}', paid).replace('{fee}', formatMoney(cardFee))}`
+  }
+  if (booking.paymentStatus === 'paid_external') {
+    const back = booking.priceCents - fee
+    return ` ${(back > 0 ? CANCEL_RULE_COPY.sendsBack.replace('{back}', formatMoney(back)) : CANCEL_RULE_COPY.nothingBack).replace('{coach}', coach).replace('{paid}', formatMoney(booking.priceCents))}`
+  }
+  return ''
 }
 
 function baseCancellationTerms(booking: Booking, session: SessionView, opts: { byProvider: boolean; waiveFee?: boolean }, now: number): Omit<CancellationTerms, 'rule'> {
@@ -435,7 +451,7 @@ function baseCancellationTerms(booking: Booking, session: SessionView, opts: { b
     case 'due':
     case 'charging':
       return { ...base, refundCents: 0, returnCredit: false, feeCents: collectionOf(booking) === 'card_after' ? fee : 0,
-        summary: fee ? (collectionOf(booking) === 'card_after' ? `Late cancellation fee: ${cardFeeText(fee)}.` : `Late cancellation: ${session.providerName} may ask for ${formatMoney(fee)}.`) : 'No charge.' }
+        summary: fee ? (collectionOf(booking) === 'card_after' ? `Late cancellation fee: ${cardFeeText(fee)}.` : `Late cancellation: ${session.providerName} may ask for ${formatMoney(fee)}.`) : CANCEL_RULE_COPY.nothingDue }
     case 'paid_external': {
       const back = booking.priceCents - fee
       const sends = sendsBackText(session.providerName, back, booking.payMethod)
@@ -443,7 +459,7 @@ function baseCancellationTerms(booking: Booking, session: SessionView, opts: { b
         summary: back <= 0 ? 'Late cancellation: no refund.' : fee ? `Late cancellation (${feePct}% fee): ${sends}` : sends }
     }
     default:
-      return { ...base, refundCents: 0, returnCredit: false, feeCents: 0, summary: 'No charge.' }
+      return { ...base, refundCents: 0, returnCredit: false, feeCents: 0, summary: CANCEL_RULE_COPY.nothingDue }
   }
 }
 
@@ -789,14 +805,29 @@ export async function acceptInvite(t: Db, bookingId: string, method?: PayMethod 
   return { booking: (await getBooking(t, booking.id))!, needsPayment: allocation.status !== 'confirmed', session }
 }
 
-export async function declineInvite(t: Db, bookingId: string): Promise<Booking> {
+export async function declineInvite(t: Db, bookingId: string, quiet = false): Promise<Booking> {
   const { session, booking } = await lockBooking(t, bookingId)
   if (booking.status !== 'invited') throw fail.conflict('This invite was already answered.')
   await cancelPendingCheckouts(t, booking.id)
   await t.query(`UPDATE bookings SET status = 'declined', offer_expires_at = NULL, updated_at = now() WHERE id = $1`, [booking.id])
-  await notifyProvider(t, session, 'booking.declined', `${booking.playerName} can’t make it`, `${session.title}, ${when(session)}.`)
+  if (!quiet) await notifyProvider(t, session, 'booking.declined', `${booking.playerName} can’t make it`, `${session.title}, ${when(session)}.`)
   await promoteWaitlist(t, session)
   return (await getBooking(t, booking.id))!
+}
+
+export async function declineInviteSeries(t: Db, bookingId: string): Promise<Booking> {
+  const booking = (await getBooking(t, bookingId))!
+  await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [booking.providerId])
+  const ids = (await t.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id
+    WHERE b.offering_id = $1 AND b.player_id = $2 AND b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at`, [booking.offeringId, booking.playerId])).map((r) => r.id)
+  if (!ids.includes(bookingId)) throw fail.conflict('This invite was already answered.')
+  if (ids.length === 1) return declineInvite(t, bookingId)
+  for (const id of ids) await declineInvite(t, id, true)
+  const first = (await getBooking(t, ids[0]))!
+  const session = await requireSession(t, first.sessionId)
+  await notifyProvider(t, session, 'booking.declined', INVITE_COPY.declinedAll.replace('{name}', booking.playerName).replace('{n}', String(ids.length)),
+    `${session.title}, from ${when(session)}.`)
+  return (await getBooking(t, bookingId))!
 }
 
 export async function markAttendance(t: Db, providerId: string, bookingId: string, outcome: 'attended' | 'no_show', waiveFee = false): Promise<{ booking: Booking; effects: Effects }> {

@@ -98,5 +98,7 @@ export async function orderSummary(db: Db, orderId: string | null | undefined): 
   if (items.length < 2) return null
   const totalCents = items.reduce((n, i) => n + i.priceCents + i.feeCents, 0)
   const players = playersText(items.map((i) => i.playerName))
-  return { id: order.id, totalCents, totalText: formatMoney(totalCents), playersText: players, text: ORDER_COPY.players.replace('{players}', players).replace('{amount}', formatMoney(totalCents)) }
+  const same = items.every((i) => i.priceCents === items[0].priceCents && i.feeCents === 0)
+  const text = (same ? ORDER_COPY.playersEach.replace('{each}', formatMoney(items[0].priceCents)) : ORDER_COPY.players).replace('{players}', players).replace('{amount}', formatMoney(totalCents))
+  return { id: order.id, totalCents, totalText: formatMoney(totalCents), playersText: players, text }
 }

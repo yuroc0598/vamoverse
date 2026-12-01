@@ -1,7 +1,7 @@
 {
   "data": {
-    "id": "off_0931cbe5a85c4beeaa52e9721bd49f8f",
-    "providerId": "pro_8c26074b9d36447da86bd1d6214fced8",
+    "id": "off_06d12c2a7bc24215a513ced1e4fe3bab",
+    "providerId": "pro_752616a74b254343b471a7a98e735182",
     "kind": "private",
     "title": "Leo’s private lesson",
     "description": null,
@@ -22,7 +22,7 @@
     "levelMax": null,
     "levelTiers": null,
     "visibility": "invite",
-    "courtId": "crt_ae30cd7a8cf941169540ffe5f46bfbff",
+    "courtId": "crt_1c30466c8c1c44b28786d981f92f1af1",
     "locationName": null,
     "locationNote": null,
     "timezone": "America/Los_Angeles",
@@ -38,10 +38,10 @@
     "status": "active",
     "upcoming": [
       {
-        "id": "ses_0227ffe479254b69a6aa494868f9e5d1",
-        "offeringId": "off_0931cbe5a85c4beeaa52e9721bd49f8f",
-        "providerId": "pro_8c26074b9d36447da86bd1d6214fced8",
-        "providerUserId": "usr_bb6026e51f0d4a2094edf30ab5db0842",
+        "id": "ses_6ea7056ab49d48549fc0feae05e82f0f",
+        "offeringId": "off_06d12c2a7bc24215a513ced1e4fe3bab",
+        "providerId": "pro_752616a74b254343b471a7a98e735182",
+        "providerUserId": "usr_203beabc204a472c84adaf4fd0844248",
         "providerSlug": "alex-rivera",
         "providerName": "Alex Rivera",
         "kind": "private",
@@ -92,10 +92,10 @@
         "statusLabel": "Invited · not confirmed yet"
       },
       {
-        "id": "ses_2a451a6d4d5046e996c5f1af1b77ff0c",
-        "offeringId": "off_0931cbe5a85c4beeaa52e9721bd49f8f",
-        "providerId": "pro_8c26074b9d36447da86bd1d6214fced8",
-        "providerUserId": "usr_bb6026e51f0d4a2094edf30ab5db0842",
+        "id": "ses_58e2f0cc4be846a2b4087f1bca4e5d54",
+        "offeringId": "off_06d12c2a7bc24215a513ced1e4fe3bab",
+        "providerId": "pro_752616a74b254343b471a7a98e735182",
+        "providerUserId": "usr_203beabc204a472c84adaf4fd0844248",
         "providerSlug": "alex-rivera",
         "providerName": "Alex Rivera",
         "kind": "private",
@@ -146,10 +146,10 @@
         "statusLabel": "Invited · not confirmed yet"
       },
       {
-        "id": "ses_bb3eceea6ac24d589189e75eea5b813d",
-        "offeringId": "off_0931cbe5a85c4beeaa52e9721bd49f8f",
-        "providerId": "pro_8c26074b9d36447da86bd1d6214fced8",
-        "providerUserId": "usr_bb6026e51f0d4a2094edf30ab5db0842",
+        "id": "ses_4f7b037fac9f4f04a77589250fbf20ee",
+        "offeringId": "off_06d12c2a7bc24215a513ced1e4fe3bab",
+        "providerId": "pro_752616a74b254343b471a7a98e735182",
+        "providerUserId": "usr_203beabc204a472c84adaf4fd0844248",
         "providerSlug": "alex-rivera",
         "providerName": "Alex Rivera",
         "kind": "private",
@@ -200,10 +200,10 @@
         "statusLabel": "Invited · not confirmed yet"
       },
       {
-        "id": "ses_41c32b23247441a384be3bc1145b0255",
-        "offeringId": "off_0931cbe5a85c4beeaa52e9721bd49f8f",
-        "providerId": "pro_8c26074b9d36447da86bd1d6214fced8",
-        "providerUserId": "usr_bb6026e51f0d4a2094edf30ab5db0842",
+        "id": "ses_6c5e6aa937da497ba1728e45d96f0fbd",
+        "offeringId": "off_06d12c2a7bc24215a513ced1e4fe3bab",
+        "providerId": "pro_752616a74b254343b471a7a98e735182",
+        "providerUserId": "usr_203beabc204a472c84adaf4fd0844248",
         "providerSlug": "alex-rivera",
         "providerName": "Alex Rivera",
         "kind": "private",
@@ -254,10 +254,10 @@
         "statusLabel": "Invited · not confirmed yet"
       },
       {
-        "id": "ses_1470e731d4fc4ab69cf4eaee4cb12c58",
-        "offeringId": "off_0931cbe5a85c4beeaa52e9721bd49f8f",
-        "providerId": "pro_8c26074b9d36447da86bd1d6214fced8",
-        "providerUserId": "usr_bb6026e51f0d4a2094edf30ab5db0842",
+        "id": "ses_64418138b1934f6ca1749f4f11099496",
+        "offeringId": "off_06d12c2a7bc24215a513ced1e4fe3bab",
+        "providerId": "pro_752616a74b254343b471a7a98e735182",
+        "providerUserId": "usr_203beabc204a472c84adaf4fd0844248",
         "providerSlug": "alex-rivera",
         "providerName": "Alex Rivera",
         "kind": "private",

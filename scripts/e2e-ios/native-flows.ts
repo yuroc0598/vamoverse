@@ -8,6 +8,7 @@ import type { Simulator } from './simulator'
 import { NATIVE_APP_ID } from './xcode'
 
 interface Shared {
+  awayRun?: string
   bookedSessionId?: string
   bookingId?: string
   lesson?: { id: string; next: string }
@@ -1272,5 +1273,27 @@ export const nativeJourneys: NativeStep[] = [
     name: 'After a reinstall, a token left in the Keychain is dropped and the app starts at sign-in',
     test: 'Journeys/test68_ReinstallStartsAtSignIn',
     check: async () => 'reinstall: old token dropped, straight to sign-in',
+  },
+  {
+    name: 'A coach whose phone is in another time zone still gets the lesson day, hour and weekday in the coach\'s own zone',
+    test: 'Journeys/test69_LessonDaysStayInTheCoachsZone',
+    prepare: async (db, shared) => {
+      const alex = await alexInfo(db)
+      const date = new Intl.DateTimeFormat('en-CA', { timeZone: alex.timezone }).format(new Date(Date.now() + 9 * 86_400_000))
+      shared.awayRun = date
+      return { VAMO_DATE: date, VAMO_TIME: '06:00' }
+    },
+    check: async (db, shared) => {
+      const alex = await alexInfo(db)
+      const row = await one<{ day: string; hour: string; dow: string }>(db, `
+        SELECT to_char(s.starts_at AT TIME ZONE $2, 'YYYY-MM-DD') AS day, to_char(s.starts_at AT TIME ZONE $2, 'HH24:MI') AS hour,
+               trim(to_char(s.starts_at AT TIME ZONE $2, 'Dy')) AS dow
+        FROM sessions s JOIN offerings o ON o.id = s.offering_id
+        WHERE o.provider_id = $1 ORDER BY o.created_at DESC, s.starts_at LIMIT 1`, [alex.providerId, alex.timezone])
+      const want = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short' }).format(new Date(`${shared.awayRun}T12:00:00Z`))
+      check(row.day === shared.awayRun && row.hour === '06:00' && row.dow === want,
+        `Phone on UTC+14 saved the lesson as ${row.day} ${row.hour} (${row.dow}); the coach picked ${shared.awayRun} 06:00 (${want}) in ${alex.timezone}`)
+      return `phone on UTC+14: saved ${row.day} 06:00 ${row.dow} in the coach's zone`
+    },
   },
 ]
