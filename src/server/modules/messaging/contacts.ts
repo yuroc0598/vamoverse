@@ -1,25 +1,50 @@
 import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
-import { MESSAGE_COPY } from '@/lib/format'
-import { whoText } from '../bookings/owed'
-import type { StartTarget } from './messages'
+import { listThreads, type Thread } from './messages'
 
-export interface Contact { label: string; target: StartTarget | { playerId: string } }
+type Target = { providerId: string } | { playerId: string }
 
-export async function listContacts(db: Db, actor: Actor): Promise<{ coaches: Contact[]; students: Contact[] }> {
-  const coachRows = await db.query<{ providerId: string; coachName: string; playerId: string; playerName: string; junior: boolean }>(
-    `SELECT pr.id AS "providerId", u.display_name AS "coachName", p.id AS "playerId", p.display_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior
+interface Contact { label: string; target: Target }
+
+interface Found { name: string; playerId: string | null; target: Target }
+
+async function coachesOf(db: Db, actor: Actor): Promise<Contact[]> {
+  const rows = await db.query<{ providerId: string; name: string }>(
+    `SELECT DISTINCT pr.id AS "providerId", u.display_name AS name
      FROM clients c JOIN players p ON p.id = c.player_id JOIN providers pr ON pr.id = c.provider_id JOIN users u ON u.id = pr.user_id
      WHERE c.status = 'active' AND (p.user_id = $1 OR p.guardian_user_id = $1) AND pr.user_id <> $1
        AND NOT EXISTS (SELECT 1 FROM provider_blocks bl WHERE bl.provider_id = pr.id AND bl.user_id = $1)
-     ORDER BY u.display_name, p.guardian_user_id IS NOT NULL, p.display_name`, [actor.userId])
-  const coaches = coachRows.map((r) => r.junior
-    ? { label: MESSAGE_COPY.about.replace('{name}', r.coachName).replace('{kid}', r.playerName), target: { providerId: r.providerId, aboutPlayerId: r.playerId } }
-    : { label: r.coachName, target: { providerId: r.providerId } })
+     ORDER BY name`, [actor.userId])
+  return rows.map((r) => ({ label: r.name, target: { providerId: r.providerId } }))
+}
+
+async function familiesOf(db: Db, providerId: string): Promise<(Contact & { names: string[]; firstPlayerId: string })[]> {
+  const rows = await db.query<{ contactName: string; names: string[]; ids: string[] }>(
+    `SELECT u.display_name AS "contactName", array_agg(p.display_name ORDER BY p.guardian_user_id IS NOT NULL, p.display_name) AS names,
+       array_agg(p.id ORDER BY p.guardian_user_id IS NOT NULL, p.display_name) AS ids
+     FROM clients c JOIN players p ON p.id = c.player_id JOIN users u ON u.id = COALESCE(p.guardian_user_id, p.user_id)
+     WHERE c.provider_id = $1 AND c.status = 'active' GROUP BY u.id, u.display_name ORDER BY u.display_name`, [providerId])
+  return rows.map((r) => ({
+    label: r.names.length === 1 && r.names[0] === r.contactName ? r.contactName : `${r.contactName} · ${r.names.join(', ')}`,
+    target: { playerId: r.ids[0] }, names: [r.contactName, ...r.names], firstPlayerId: r.ids[0],
+  }))
+}
+
+export async function listContacts(db: Db, actor: Actor): Promise<{ coaches: Contact[]; students: Contact[] }> {
+  const coaches = await coachesOf(db, actor)
   if (!actor.providerId) return { coaches, students: [] }
-  const studentRows = await db.query<{ playerId: string; playerName: string; parentName: string | null }>(
-    `SELECT p.id AS "playerId", p.display_name AS "playerName", g.display_name AS "parentName"
-     FROM clients c JOIN players p ON p.id = c.player_id LEFT JOIN users g ON g.id = p.guardian_user_id
-     WHERE c.provider_id = $1 AND c.status = 'active' ORDER BY p.display_name`, [actor.providerId])
-  return { coaches, students: studentRows.map((r) => ({ label: whoText(r.playerName, r.parentName), target: { playerId: r.playerId } })) }
+  return { coaches, students: (await familiesOf(db, actor.providerId)).map(({ label, target }) => ({ label, target })) }
+}
+
+export async function searchChat(db: Db, actor: Actor, q: string): Promise<{ threads: Thread[]; people: Found[] }> {
+  const needle = q.trim().toLowerCase()
+  const has = (text: string) => text.toLowerCase().includes(needle)
+  const threads = (await listThreads(db, actor)).filter((t) => has(t.title))
+  const people: Found[] = (await coachesOf(db, actor)).filter((c) => has(c.label)).map((c) => ({ name: c.label, playerId: null, target: c.target }))
+  if (actor.providerId) {
+    for (const f of await familiesOf(db, actor.providerId)) {
+      if (f.names.some(has)) people.push({ name: f.label, playerId: f.firstPlayerId, target: f.target })
+    }
+  }
+  return { threads, people }
 }

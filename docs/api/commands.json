@@ -1425,7 +1425,7 @@
       "name": "clients.get",
       "access": "provider",
       "mutates": false,
-      "summary": "One student’s page: rating, coming up, history (came / didn’t come), not paid and paid, camps, groups, who to message, Book a lesson (bookFor) and what Remove means (removeConfirm).",
+      "summary": "One student’s page: their upcoming lessons and camps, anything not paid, and who to message.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4754,7 +4754,7 @@
       "name": "groups.create",
       "access": "provider",
       "mutates": true,
-      "summary": "Make a group of your students, like “Saturday drill crew”.",
+      "summary": "Make a group of your students, like “Saturday drill crew”. Returns the group and its chat.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4846,6 +4846,17 @@
           "groupId",
           "name"
         ]
+      }
+    },
+    {
+      "name": "invites.page",
+      "access": "provider",
+      "mutates": false,
+      "summary": "Your invite page: the link and QR that let someone join your students, and the people you invited who haven’t joined yet.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
       }
     },
     {
@@ -5075,7 +5086,7 @@
       "name": "messages.bookDraft",
       "access": "provider",
       "mutates": false,
-      "summary": "Coach: what to pre-fill when you tap Book them in from a 1:1 chat. The student, plus the day and time if the chat mentions one (like “Sat 9”), in your time zone.",
+      "summary": "Coach: what to pre-fill when you tap Book them in from a 1:1 chat. The family’s players, plus the day and time if the chat mentions one (like “Sat 9”), in your time zone.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5093,7 +5104,7 @@
       "name": "messages.contacts",
       "access": "user",
       "mutates": false,
-      "summary": "People you can start a chat with from the pencil: your coaches (once per kid who trains with them) and, for coaches, your students.",
+      "summary": "People you can start a chat with from the pencil: your coaches and, for coaches, each student family (also used to pick a student for a lesson or a new group).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5122,7 +5133,7 @@
       "name": "messages.members",
       "access": "user",
       "mutates": false,
-      "summary": "Who is in a conversation, whether you muted it, and whether you can leave it (not while you’re booked in that lesson group or camp).",
+      "summary": "Who is in a conversation (other families show as “Member N” unless they chose to show their name; the coach sees names and each family’s players), whether you muted it, and whether you can leave it (not while you’re booked in that group).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5162,7 +5173,7 @@
       "name": "messages.read",
       "access": "user",
       "mutates": false,
-      "summary": "Messages in one conversation (marks it read), booking cards with their buttons, and what you can do here: why you can’t send, where a private reply goes, Book them in.",
+      "summary": "Messages in one conversation (marks it read), including grey system lines (booked, reminder, moved, cancelled, signed up, invited with its buttons). In groups other families show as “Member N” unless they chose to show their name; the coach sees names. Also what you can do here: why you can’t send, where a private reply goes, the family’s players and Book them in.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5199,6 +5210,26 @@
       }
     },
     {
+      "name": "messages.search",
+      "access": "user",
+      "mutates": false,
+      "summary": "Search Chat: your conversations by name, plus people you can message. A coach finds any of their students’ families, even ones only in a group; anyone finds their coaches. Other families in your groups never show.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "q"
+        ]
+      }
+    },
+    {
       "name": "messages.send",
       "access": "user",
       "mutates": true,
@@ -5218,35 +5249,6 @@
         },
         "required": [
           "threadId",
-          "body"
-        ]
-      }
-    },
-    {
-      "name": "messages.sendMany",
-      "access": "provider",
-      "mutates": true,
-      "summary": "Send the same message to several students at once. Each family gets it once: in that kid’s chat if one of their kids was picked, otherwise in your chat with the parent.",
-      "input": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "playerIds": {
-            "minItems": 1,
-            "maxItems": 500,
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "body": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 4000
-          }
-        },
-        "required": [
-          "playerIds",
           "body"
         ]
       }
@@ -5278,10 +5280,32 @@
       }
     },
     {
+      "name": "messages.setShowName",
+      "access": "user",
+      "mutates": true,
+      "summary": "In one group, show your real name and photo to the other families instead of your made-up group name. Off by default.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "show": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "threadId",
+          "show"
+        ]
+      }
+    },
+    {
       "name": "messages.start",
       "access": "user",
       "mutates": true,
-      "summary": "Open a conversation. A coach: with a student or a junior’s parent (playerId), a lesson group (offeringId), a camp (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId), optionally about one of your kids (aboutPlayerId); if you aren’t their student yet, it’s a question.",
+      "summary": "Open a conversation. A coach: with a student’s family (playerId), a lesson group (offeringId), a camp or tournament (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId); if you haven’t booked with them yet, it’s a question.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5303,9 +5327,6 @@
           },
           "groupId": {
             "type": "string"
-          },
-          "aboutPlayerId": {
-            "type": "string"
           }
         }
       }
@@ -5314,7 +5335,7 @@
       "name": "messages.threads",
       "access": "user",
       "mutates": false,
-      "summary": "Your conversations, newest first, with unread counts. Each says whether it is a question from someone who isn’t a student yet, whether you muted it, and for group chats whether it is an announcement or a chat.",
+      "summary": "Your conversations, newest first: one per family with each coach, plus every group you’re in (lesson groups, clinics, camps, tournaments, groups a coach made). Each says whether it is a question from someone who hasn’t booked yet, whether you muted it, whether a group is past, and for groups whether it is an announcement or a chat.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -7374,6 +7395,24 @@
       }
     },
     {
+      "name": "people.get",
+      "access": "provider",
+      "mutates": false,
+      "summary": "A person’s page, opened from a chat or a group’s member list: rating, coming up, history (came / didn’t come), your private notes, Message, Book a lesson and what Remove means.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "playerId"
+        ]
+      }
+    },
+    {
       "name": "plan.get",
       "access": "provider",
       "mutates": false,
@@ -8249,26 +8288,6 @@
         "required": [
           "sessionId"
         ]
-      }
-    },
-    {
-      "name": "students.list",
-      "access": "provider",
-      "mutates": false,
-      "summary": "The Students tab: chips (All, Not paid, each lesson group, each camp including past ones, groups you made, Juniors, Adults, Not back in 30+ days) with counts, the picked chip’s students grouped by family, the bar for that chip (who Message reaches, Invite, Rename, Delete), and your invite link.",
-      "input": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "chip": {
-            "type": "string",
-            "maxLength": 80
-          },
-          "search": {
-            "type": "string",
-            "maxLength": 80
-          }
-        }
       }
     },
     {

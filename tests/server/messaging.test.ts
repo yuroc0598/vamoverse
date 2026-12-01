@@ -19,7 +19,8 @@ describe('messaging', () => {
     expect((await as(sam)('messages.threads', {}))[0]).toMatchObject({ title: 'Clinic', unread: 1, lastMessage: 'Court 4 tonight — bring water' })
     await as(sam)('messages.send', { threadId, body: 'See you there' })
     const read = await as(maya)('messages.read', { threadId })
-    expect(read.messages.map((m) => [m.senderName, m.body])).toEqual([['Coach Alex', 'Court 4 tonight — bring water'], ['Sam', 'See you there']])
+    expect(read.messages.map((m) => m.body)).toEqual(['Court 4 tonight — bring water', 'See you there'])
+    expect(read.messages.map((m) => m.senderName)).toEqual(['Coach Alex', expect.not.stringMatching(/Sam/)])
     expect((await as(maya)('messages.threads', {}))[0].unread).toBe(0)
     await expect(as(outsider)('messages.read', { threadId })).rejects.toMatchObject({ code: 'not_found' })
   })
@@ -50,10 +51,9 @@ describe('messaging', () => {
     expect((await db.query<{ user_id: string }>(`SELECT user_id FROM conversation_members WHERE conversation_id = $1 ORDER BY user_id`, [threadId])).map((r) => r.user_id).sort())
       .toEqual([coach.userId, dave.userId].sort())
     await as(coach)('messages.send', { threadId, body: 'Leo did great today' })
-    expect((await as(dave)('messages.read', { threadId })).thread.title).toBe('Coach Alex · about Leo')
-    expect((await as(coach)('messages.read', { threadId })).thread.title).toBe('Dave · about Leo')
-    expect((await as(dave)('messages.start', { providerId: coach.providerId, aboutPlayerId: leo.id })).threadId).toBe(threadId)
-    expect((await as(dave)('messages.start', { providerId: coach.providerId })).threadId).not.toBe(threadId)
+    expect((await as(dave)('messages.read', { threadId })).thread.title).toBe('Coach Alex')
+    expect((await as(coach)('messages.read', { threadId })).thread.title).toBe('Dave')
+    expect((await as(dave)('messages.start', { providerId: coach.providerId })).threadId).toBe(threadId)
   })
 
   it('lets anyone ask a coach a question, but only coaches open chats with their students', async () => {

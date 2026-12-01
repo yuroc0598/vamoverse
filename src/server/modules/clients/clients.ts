@@ -11,6 +11,7 @@ import { unclaimedSql } from '../payments/direct'
 import { REG_OPEN_SQL, REG_OWED_SQL } from '../events/events'
 import { newId } from '../../ids'
 import { requireNotBlocked } from './blocks'
+import { postJoined } from '../messaging/system'
 import { normalizeEmail, normalizePhone, type Actor } from '../users/accounts'
 import { requireManagedPlayer } from '../users/players'
 import { formatPhone } from '@/lib/phone'
@@ -339,6 +340,7 @@ export async function joinCrew(db: Db, actor: Actor, code: string, playerId?: st
   const existing = await maybeOne<{ status: string }>(db, `SELECT status FROM clients WHERE provider_id = $1 AND player_id = $2`, [provider.id, player.id])
   if (existing?.status === 'archived') throw fail.forbidden(MESSAGE_COPY.rejoin.replace('{coach}', provider.displayName))
   await addClient(db, provider.id, player.id, 'join')
+  await postJoined(db, provider.id, player.guardianUserId ?? actor.userId, player.displayName)
   return { providerName: provider.displayName }
 }
 

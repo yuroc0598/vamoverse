@@ -3,7 +3,7 @@ import type { Actor } from '../users/accounts'
 import { addDays, todayIn, weekdayOf, zonedParts } from '@/lib/time'
 import { bookThemIn, requireCoachThread } from './messages'
 
-export interface BookDraft { playerId: string | null; date: string | null; startTime: string | null }
+interface BookDraft { players: { playerId: string; name: string }[]; date: string | null; startTime: string | null }
 
 const WEEKDAYS: [RegExp, number][] = [
   [/^sun(day)?$/, 0], [/^mon(day)?$/, 1], [/^tue(s|sday)?$/, 2], [/^wed(s|nesday)?$/, 3],
@@ -66,12 +66,12 @@ export function parseDayTime(text: string, today: string): { date: string; start
 export async function bookDraft(db: Db, actor: Actor, threadId: string): Promise<BookDraft> {
   const convo = await requireCoachThread(db, actor, threadId)
   const tz = (await maybeOne<{ timezone: string }>(db, `SELECT timezone FROM providers WHERE id = $1`, [convo.providerId]))!.timezone
-  const player = convo.directUserId ? await bookThemIn(db, convo) : null
+  const players = (await bookThemIn(db, convo))?.players ?? []
   const recent = await db.query<{ body: string; createdAt: Date }>(
     `SELECT body, created_at AS "createdAt" FROM messages WHERE conversation_id = $1 AND kind = 'text' ORDER BY created_at DESC LIMIT 20`, [threadId])
   for (const m of recent) {
     const found = parseDayTime(m.body, zonedParts(new Date(m.createdAt), tz).date)
-    if (found && found.date >= todayIn(tz)) return { playerId: player?.playerId ?? null, ...found }
+    if (found && found.date >= todayIn(tz)) return { players, ...found }
   }
-  return { playerId: player?.playerId ?? null, date: null, startTime: null }
+  return { players, date: null, startTime: null }
 }

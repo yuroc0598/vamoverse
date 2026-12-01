@@ -29,7 +29,6 @@ DROP INDEX conversations_one_direct;
 ALTER TABLE conversations DROP CONSTRAINT conversations_kind_check;
 ALTER TABLE conversations DROP CONSTRAINT conversations_direct_check;
 ALTER TABLE conversations DROP CONSTRAINT conversations_event_check;
-ALTER TABLE conversations ADD COLUMN player_id text REFERENCES players(id) ON DELETE CASCADE;
 ALTER TABLE conversations ADD COLUMN group_id text REFERENCES student_groups(id) ON DELETE CASCADE;
 ALTER TABLE conversations ADD COLUMN mode text CHECK (mode IN ('chat', 'announcement'));
 UPDATE conversations c SET mode = CASE WHEN c.kind = 'event' OR (SELECT o.audience FROM offerings o WHERE o.id = c.offering_id) = 'juniors' THEN 'announcement' ELSE 'chat' END
@@ -38,18 +37,22 @@ ALTER TABLE conversations ADD CONSTRAINT conversations_kind_check CHECK (kind IN
 ALTER TABLE conversations ADD CONSTRAINT conversations_direct_check CHECK ((kind = 'direct') = (direct_user_id IS NOT NULL));
 ALTER TABLE conversations ADD CONSTRAINT conversations_event_check CHECK ((kind = 'event') = (event_id IS NOT NULL));
 ALTER TABLE conversations ADD CONSTRAINT conversations_group_check CHECK ((kind = 'group') = (group_id IS NOT NULL));
-ALTER TABLE conversations ADD CONSTRAINT conversations_player_check CHECK (kind = 'direct' OR player_id IS NULL);
 ALTER TABLE conversations ADD CONSTRAINT conversations_mode_kind_check CHECK ((kind = 'direct') = (mode IS NULL));
-CREATE UNIQUE INDEX conversations_one_direct ON conversations (provider_id, direct_user_id, COALESCE(player_id, '')) WHERE kind = 'direct';
+CREATE UNIQUE INDEX conversations_one_direct ON conversations (provider_id, direct_user_id) WHERE kind = 'direct';
 CREATE UNIQUE INDEX conversations_one_group ON conversations (group_id) WHERE kind = 'group';
 
 ALTER TABLE conversation_members ADD COLUMN muted_at timestamptz;
 ALTER TABLE conversation_members ADD COLUMN left_at timestamptz;
+ALTER TABLE conversation_members ADD COLUMN alias text;
+ALTER TABLE conversation_members ADD COLUMN alias_noun text;
+ALTER TABLE conversation_members ADD COLUMN show_name boolean NOT NULL DEFAULT false;
+CREATE UNIQUE INDEX conversation_members_alias ON conversation_members (conversation_id, alias);
 
-ALTER TABLE messages ADD COLUMN kind text NOT NULL DEFAULT 'text' CHECK (kind IN ('text', 'booking'));
-ALTER TABLE messages ADD COLUMN booking_id text REFERENCES bookings(id) ON DELETE CASCADE;
-ALTER TABLE messages ADD COLUMN card text CHECK (card IN ('invited', 'moved', 'cancelled'));
-ALTER TABLE messages ADD CONSTRAINT messages_booking_card_check CHECK ((kind = 'booking') = (booking_id IS NOT NULL AND card IS NOT NULL));
+ALTER TABLE messages ADD COLUMN kind text NOT NULL DEFAULT 'text' CHECK (kind IN ('text', 'system'));
+ALTER TABLE messages ALTER COLUMN sender_user_id DROP NOT NULL;
+ALTER TABLE messages ADD COLUMN system_kind text CHECK (system_kind IN ('booked', 'joined'));
+ALTER TABLE messages ADD CONSTRAINT messages_text_sender_check CHECK ((kind = 'text') = (sender_user_id IS NOT NULL));
+ALTER TABLE messages ADD CONSTRAINT messages_system_kind_check2 CHECK ((kind = 'system') = (system_kind IS NOT NULL));
 
 CREATE TABLE message_reports (
   id                text PRIMARY KEY,

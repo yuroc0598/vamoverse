@@ -716,11 +716,8 @@
       "verifyPhone": "Verify your phone number to message a coach.",
       "announcement": "Only {coach} can post here. Your reply goes to them privately.",
       "leaveBooked": "You can leave once you’re not booked in it.",
-      "about": "{name} · about {kid}",
-      "parentOf": "{kids}’s parent",
-      "and": " and ",
-      "coach": "Coach",
-      "families": "{n} famil{s}",
+      "memberNoName": "Member",
+      "listAnd": " and ",
       "needsInvite": "Ask the coach for their invite link to join their students.",
       "rejoin": "Book with {coach} to be one of their students again.",
       "ownPage": "That’s you.",
@@ -729,10 +726,8 @@
       "cantLeave": "You can’t leave this chat.",
       "onlyGroups": "Only group chats can be switched.",
       "oneToOneOnly": "You can do this from a 1:1 chat.",
-      "cardInvited": "{coach} invited {who} to {what} · {when}",
-      "cardMoved": "{coach} moved {who}’s {what} to {when}",
-      "cardCancelled": "{coach} cancelled {who}’s {what} · {when}",
-      "cardMore": " and {n} more"
+      "sysBooked": "{who} booked {what} · {when}",
+      "sysJoined": "{who} joined {coach}’s students"
     },
     "chatLabels": {
       "members": "Members",
@@ -748,18 +743,11 @@
       "decline": "Can’t go",
       "view": "View",
       "announcement": "Announcement",
-      "chat": "Group chat"
-    },
-    "studentChipLabels": {
-      "all": "All",
-      "not_paid": "Not paid",
-      "juniors": "Juniors",
-      "adults": "Adults",
-      "not_back": "Not back in 30+ days"
+      "chat": "Group chat",
+      "showName": "Show my name and photo"
     },
     "studentLabels": {
       "invite": "Invite",
-      "select": "Select",
       "message": "Message",
       "addToGroup": "Add to group",
       "rename": "Rename",

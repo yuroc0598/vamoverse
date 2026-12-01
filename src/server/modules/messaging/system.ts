@@ -1,0 +1,39 @@
+import { maybeOne, type Db } from '../../db'
+import { newId } from '../../ids'
+import { MESSAGE_COPY } from '@/lib/format'
+import { formatDateTime } from '@/lib/time'
+import { directThread } from './messages'
+
+async function existingThread(t: Db, providerId: string, familyUserId: string): Promise<string | null> {
+  return (await maybeOne<{ id: string }>(t, `SELECT id FROM conversations WHERE provider_id = $1 AND direct_user_id = $2 AND kind = 'direct'`, [providerId, familyUserId]))?.id ?? null
+}
+
+async function createWithLine(t: Db, providerId: string, familyUserId: string, kind: 'booked' | 'joined', body: string): Promise<void> {
+  const threadId = await directThread(t, providerId, familyUserId)
+  await t.query(`INSERT INTO messages (id, conversation_id, body, kind, system_kind) VALUES ($1, $2, $3, 'system', $4)`, [newId('msg'), threadId, body, kind])
+  await t.query(`UPDATE conversations SET last_message_at = now() WHERE id = $1`, [threadId])
+}
+
+export async function postSystemMessage(t: Db, input: { kind: 'booked'; bookingIds: string[] }): Promise<void> {
+  if (!input.bookingIds.length) return
+  const rows = await t.query<{ providerId: string; familyUserId: string; who: string; what: string; startsAt: Date; timezone: string }>(
+    `SELECT b.provider_id AS "providerId", b.booked_by_user_id AS "familyUserId", p.display_name AS who, o.title AS what, s.starts_at AS "startsAt", o.timezone
+     FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN players p ON p.id = b.player_id
+     WHERE b.id = ANY($1::text[]) AND o.kind <> 'group' ORDER BY s.starts_at`, [input.bookingIds])
+  const done = new Set<string>()
+  for (const r of rows) {
+    const key = `${r.providerId}:${r.familyUserId}`
+    if (done.has(key)) continue
+    done.add(key)
+    if (await existingThread(t, r.providerId, r.familyUserId)) continue
+    const who = [...new Set(rows.filter((x) => `${x.providerId}:${x.familyUserId}` === key).map((x) => x.who))].join(MESSAGE_COPY.listAnd)
+    const body = MESSAGE_COPY.sysBooked.replace('{who}', who).replace('{what}', r.what).replace('{when}', formatDateTime(r.startsAt, r.timezone))
+    await createWithLine(t, r.providerId, r.familyUserId, 'booked', body)
+  }
+}
+
+export async function postJoined(t: Db, providerId: string, familyUserId: string, playerName: string): Promise<void> {
+  if (await existingThread(t, providerId, familyUserId)) return
+  const coach = (await maybeOne<{ name: string }>(t, `SELECT u.display_name AS name FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = $1`, [providerId]))!.name
+  await createWithLine(t, providerId, familyUserId, 'joined', MESSAGE_COPY.sysJoined.replace('{who}', playerName).replace('{coach}', coach))
+}
