@@ -35,20 +35,20 @@
         "start": "2026-12-20",
         "end": "2026-12-26",
         "title": "Dec 20 – 26",
-        "hours": "15 h on court",
+        "hours": null,
         "counts": null,
         "notBooked": "Not booked yet: 6 open times",
-        "events": "Junior Camp · Dec 21–25",
+        "events": null,
         "emptyText": null
       },
       {
         "start": "2026-12-27",
         "end": "2027-01-02",
         "title": "Dec 27 – Jan 2",
-        "hours": null,
+        "hours": "15 h on court",
         "counts": null,
         "notBooked": "Not booked yet: 6 open times",
-        "events": null,
+        "events": "Junior Camp · Dec 28, 2026 – Jan 1, 2027",
         "emptyText": null
       },
       {

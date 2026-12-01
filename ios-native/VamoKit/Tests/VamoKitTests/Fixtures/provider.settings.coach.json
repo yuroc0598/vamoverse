@@ -1,7 +1,7 @@
 {
   "data": {
-    "id": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
-    "userId": "usr_d683dcf2908f459086e34ac9d595a6ea",
+    "id": "pro_8c26074b9d36447da86bd1d6214fced8",
+    "userId": "usr_bb6026e51f0d4a2094edf30ab5db0842",
     "slug": "alex-rivera",
     "displayName": "Alex Rivera",
     "offersCoaching": true,
@@ -22,13 +22,14 @@
     "planStatus": null,
     "chargesEnabled": true,
     "payoutsEnabled": true,
-    "stripeAccountId": "acct_dev_6946e3420c8d",
+    "stripeAccountId": "acct_dev_d1d6214fced8",
     "safetyStatus": "verified",
     "payHow": {
       "venmoHandle": "alex-rivera-tennis",
       "venmoQr": "https://venmo.com/code?user_id=3141592653589793238&created=1732500000",
       "zelleQr": "https://enroll.zellepay.com/qr-codes?data=eyJuYW1lIjoiQWxleCBSaXZlcmEiLCJ0b2tlbiI6ImFsZXhAZGVtby52YW1vdmVyc2UuYXBwIiwiYWN0aW9uIjoicGF5bWVudCJ9",
       "zelleContact": "alex@demo.vamoverse.app",
+      "takesCash": true,
       "methodChoices": [
         {
           "value": "card",
@@ -57,8 +58,8 @@
       ]
     },
     "defaultStart": {
-      "date": "2026-11-30",
-      "time": "19:00"
+      "date": "2026-12-01",
+      "time": "17:00"
     },
     "weeklyCardText": "Card · charged the day before each lesson (when free cancelling ends)"
   }

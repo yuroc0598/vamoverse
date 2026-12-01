@@ -38,10 +38,6 @@
     ],
     "menu": [
       {
-        "key": "students",
-        "label": "Students"
-      },
-      {
         "key": "settings",
         "label": "Settings"
       },
@@ -54,8 +50,8 @@
         "label": "Calendar sync"
       }
     ],
-    "unreadNotifications": 20,
-    "today": "2026-11-30",
+    "unreadNotifications": 28,
+    "today": "2026-12-01",
     "moneyNotice": null
   }
 }

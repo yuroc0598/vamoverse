@@ -1,25 +1,25 @@
 {
   "data": {
     "day": {
-      "id": "evd_f82a646a212c40e585ffdf2b278f4eca",
-      "date": "2026-12-21",
-      "startsAt": "2026-12-21T17:00:00.000Z",
-      "endsAt": "2026-12-21T20:00:00.000Z",
+      "id": "evd_651e6f8ae30747cfb1c22272789a843e",
+      "date": "2026-12-28",
+      "startsAt": "2026-12-28T17:00:00.000Z",
+      "endsAt": "2026-12-28T20:00:00.000Z",
       "status": "scheduled",
       "cancelReason": null,
       "canCancel": true,
-      "seatsTaken": 2
+      "seatsTaken": 3
     },
     "rows": [
       {
-        "registrationId": "reg_8806b35c59f8423488746e87851fde18",
+        "registrationId": "reg_74691f99519a403096ee956244716f9e",
         "playerName": "Leo Kim",
         "junior": true,
         "noPhotos": true,
         "status": null
       },
       {
-        "registrationId": "reg_456da2cf29e749be9120d111b20f0826",
+        "registrationId": "reg_8bab0ae9be4040e7b12de791ca71708d",
         "playerName": "Mia Kim",
         "junior": true,
         "noPhotos": false,

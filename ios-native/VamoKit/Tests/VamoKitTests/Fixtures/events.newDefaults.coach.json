@@ -53,8 +53,8 @@
     "timezone": "America/Los_Angeles",
     "timezoneText": "Pacific time",
     "camp": {
-      "startDate": "2026-12-14",
-      "endDate": "2026-12-18",
+      "startDate": "2027-01-04",
+      "endDate": "2027-01-08",
       "weekdays": [
         1,
         2,
@@ -67,12 +67,12 @@
     },
     "courts": [
       {
-        "id": "crt_47bf9f04469c42b19bfb31a4506a4c02",
+        "id": "crt_ae30cd7a8cf941169540ffe5f46bfbff",
         "name": "Fremont Tennis Center",
         "address": "1801 Stevenson Blvd, Fremont, CA 94538"
       }
     ],
-    "defaultCourtId": "crt_47bf9f04469c42b19bfb31a4506a4c02",
+    "defaultCourtId": "crt_ae30cd7a8cf941169540ffe5f46bfbff",
     "limits": {
       "maxCapacity": 500,
       "maxOptions": 10,
