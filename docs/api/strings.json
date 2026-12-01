@@ -381,7 +381,7 @@
       "amountChangedRefund": "The amount changed before your payment went through, so we refunded it in full. {amount} is still to pay.",
       "sharedOne": "Shared with 1 other family",
       "sharedMany": "Shared with {n} other families",
-      "claimPending": "You told {coach} you paid {amount} by {method}. Waiting for {coach} to confirm.",
+      "claimPending": "You told {coach} you paid {amount} by {method}.",
       "waitCard": "#{n} on the waitlist. If a spot opens, we’ll text you and you’ll have {window} to pay {amount}.",
       "waitDirect": "#{n} on the waitlist. If a spot opens, we’ll book you and text you; then pay {coach} {amount} {how}.",
       "waitFree": "#{n} on the waitlist. If a spot opens, we’ll book you and text you.",

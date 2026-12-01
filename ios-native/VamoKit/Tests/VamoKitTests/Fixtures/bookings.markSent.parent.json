@@ -23,7 +23,7 @@
       "cash": true,
       "sent": {
         "method": "venmo",
-        "at": "2026-12-01T15:00:08.593Z",
+        "at": "2026-12-01T16:00:14.126Z",
         "amountCents": 3500,
         "backCents": 0
       },
@@ -37,13 +37,13 @@
     "hold": null,
     "moveAsk": null,
     "booking": {
-      "id": "bkg_e6175e61e05c4458bc01a180a5f9f248",
-      "sessionId": "ses_20e5e4fe436348e7864f010f711a00f0",
-      "offeringId": "off_3d7afff3e3924505b1da9624e0b24d45",
-      "providerId": "pro_54f1e82a90bc472bae23b553bfa2bc66",
-      "playerId": "ply_690cff6c47b84a93874bb8736f9e3d8b",
+      "id": "bkg_af7deb803d1c49e7a4cde8b0ae7e970f",
+      "sessionId": "ses_d02c096ba2ba4b68a5a730ea054f9fab",
+      "offeringId": "off_bb61926a1f1943639012afb983e0e972",
+      "providerId": "pro_d8e192a3310343c585fe17e2efabdfa5",
+      "playerId": "ply_a421613520f94e1c8dee27577af5516b",
       "playerName": "Leo Kim",
-      "bookedByUserId": "usr_9e73044aac4a4b75bb844e07ca15a4af",
+      "bookedByUserId": "usr_7de380c415244689a0da86343ad80e0a",
       "status": "confirmed",
       "payMethod": "venmo",
       "cardTiming": null,
@@ -54,16 +54,16 @@
       "holdExpiresAt": null,
       "offerExpiresAt": null,
       "waitlistedAt": null,
-      "createdAt": "2026-12-01T14:59:59.462Z",
+      "createdAt": "2026-12-01T16:00:04.495Z",
       "movedByCoach": false,
       "orderId": null,
       "feeShareCents": null
     },
     "session": {
-      "id": "ses_20e5e4fe436348e7864f010f711a00f0",
-      "offeringId": "off_3d7afff3e3924505b1da9624e0b24d45",
-      "providerId": "pro_54f1e82a90bc472bae23b553bfa2bc66",
-      "providerUserId": "usr_27436cbe896b4f22a5675137945ebfac",
+      "id": "ses_d02c096ba2ba4b68a5a730ea054f9fab",
+      "offeringId": "off_bb61926a1f1943639012afb983e0e972",
+      "providerId": "pro_d8e192a3310343c585fe17e2efabdfa5",
+      "providerUserId": "usr_5b8b8968d1a14e549b612871f78e20a8",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -118,7 +118,7 @@
     "headline": {
       "tone": "wait",
       "title": "Waiting for Alex to confirm",
-      "body": "You told Alex you paid $35 by Venmo. Waiting for Alex to confirm."
+      "body": "You told Alex you paid $35 by Venmo."
     },
     "confirmAll": null,
     "invite": null,

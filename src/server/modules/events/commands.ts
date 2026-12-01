@@ -1,6 +1,6 @@
 import { optionDaysText, REGISTRATION_STATUS_LABELS } from '@/lib/events-format'
+import { releaseExpiredHolds } from '../bookings/sweep'
 import { closeCheckouts } from '../payments/core'
-import { payHowText } from '../payments/to-pay'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
 import { getPayHow } from '../payments/payhow'
@@ -14,7 +14,7 @@ import { optionalText, personName } from '../../schemas'
 import type { Effects } from '../bookings/engine'
 import { runEffects } from '../payments/settlement'
 import { defaultCampWeek, timeZoneText, todayIn } from '@/lib/time'
-import { BOOKING_COPY, ERROR_REASONS, formatMoney, MARK_PAID_COPY, MINE_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS, paymentLabel } from '@/lib/format'
+import { BOOKING_COPY, ERROR_REASONS, MARK_PAID_COPY, MINE_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS } from '@/lib/format'
 import { UNDO_MINUTES } from '../payments/receipts'
 import { listCourts } from '../providers/courts'
 import { requireProvider } from '../providers/profile'
@@ -29,7 +29,7 @@ import { MAX_ORDER_PLAYERS, orderSummary } from '../payments/orders'
 import { registrationPath } from './links'
 import {
   admitRegistration, cancelEventDay, cancelRegistration, cancelWholeEvent, getRegistration, moveRegistration, promoteEventWaitlist, moveTargets, register, registerOrder, registrationView, removeRegistration,
-  requireRegistration, registrationOwed, settleOutside, unsettleOutside, changeRegistrationPaidMethod, markRegistrationNotPaid, withdrawRegistration, type DirectRefund,
+  requireRegistration, settleOutside, unsettleOutside, changeRegistrationPaidMethod, markRegistrationNotPaid, withdrawRegistration, type DirectRefund,
 } from './registrations'
 import { attendanceFor, listRegistrations, markAttendance, myRegistrations, registrationAccess, registrationDetail, registrationsCsv } from './signups'
 import { markRegistrationSent, registrationNotReceived, registrationRefundSent } from './sent'
@@ -363,6 +363,7 @@ export const eventCommands = {
     mutates: false,
     input: z.object({ scope: z.enum(['upcoming', 'past']).default('upcoming') }),
     run: async ({ actor, db }, { scope }) => {
+      await releaseExpiredHolds(db)
       const rows = await myRegistrations(db, actor, scope)
       const out = []
       for (const r of rows) {
@@ -371,11 +372,7 @@ export const eventCommands = {
         const nextMatch = event.kind === 'match' && r.status === 'confirmed' ? await nextMatchFor(db, r.id, await requireDivision(db, r.optionId).catch(() => null)) : null
         const days = (await listDays(db, r.eventId)).filter((d) => reg.dayIds.includes(d.id))
         const live = days.filter((d) => d.status === 'scheduled').map((d) => d.date)
-        const owed = r.status === 'confirmed' && (reg.paymentStatus === 'due' || reg.paymentStatus === 'failed') ? registrationOwed(reg) : 0
-        const statusText = r.status === 'confirmed'
-          ? [MINE_COPY.signedUp, owed > 0 ? MINE_COPY.notPaid.replace('{amount}', formatMoney(owed)) : reg.paymentStatus === 'paid' || reg.paymentStatus === 'paid_external' ? paymentLabel(reg.paymentStatus, reg.payMethod) : null,
-            owed > 0 ? payHowText(event.creatorName, reg.payMethod, reg.paymentStatus === 'failed') : null].filter(Boolean).join(' · ')
-          : REGISTRATION_STATUS_LABELS[r.status] ?? r.status
+        const statusText = r.status === 'confirmed' ? MINE_COPY.signedUp : REGISTRATION_STATUS_LABELS[r.status] ?? r.status
         out.push({ ...r, event: await toEventCard(db, event), days, nextMatch, groupLine: [r.optionLabel, live.length ? optionDaysText(live, r.optionLabel) : null].filter(Boolean).join(' · '), statusText })
       }
       return out
@@ -388,6 +385,7 @@ export const eventCommands = {
     mutates: false,
     input: z.object({ registrationId: z.string(), token: z.string().max(64).nullish() }),
     run: async ({ actor, db }, { registrationId, token }) => {
+      await releaseExpiredHolds(db)
       const reg = await requireRegistration(db, registrationId)
       return registrationDetail(db, actor, registrationId, token, (await getEventRow(db, reg.eventId))!)
     },
@@ -443,6 +441,7 @@ export const eventCommands = {
     mutates: false,
     input: z.object({ eventId: z.string(), optionId: z.string().optional() }),
     run: async ({ actor, db }, { eventId: id, optionId }) => {
+      await releaseExpiredHolds(db)
       const { event, perms } = await requirePerms(db, actor, id, 'canViewSignups')
       return listRegistrations(db, event, { optionId, canManageMoney: perms.canManageMoney, canMove: perms.canMove, canWithdraw: perms.canWithdraw, canAttendance: perms.canAttendance, canRunDraw: perms.canRunDraw })
     },

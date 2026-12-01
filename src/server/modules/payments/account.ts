@@ -59,7 +59,7 @@ export async function billingPortal(db: Db, providerId: string): Promise<string>
 export interface MoneySummary {
   collectedCents: number
   paidOutsideCents: number
-  rows: MoneyRow[]
+  rows: (MoneyRow & PlayerLink)[]
   refundedCents: number
   feesCents: number
   processingFeesCents: number
@@ -77,17 +77,19 @@ export interface MoneySummary {
     markPaidMethods: OutsideMethod[]
     markPaidMethod: OutsideMethod | null
     actions: { notReceived: boolean; markPaid: boolean }
+    playerId: string | null
+    student: boolean
   }[]
-  recent: (Payment & { payerName: string })[]
-  owedEvents: OwedRegistration[]
-  toRefund: ToRefund[]
+  recent: (Payment & { payerName: string } & PlayerLink)[]
+  owedEvents: (OwedRegistration & PlayerLink)[]
+  toRefund: (ToRefund & PlayerLink)[]
   notPaidPlayers: number
   notPaidTodo: string | null
   notPaidTitle: string
-  claims: { title: string; rows: ClaimRow[] } | null
+  claims: { title: string; rows: (ClaimRow & PlayerLink)[] } | null
   claimChecks: { title: string; rows: ClaimCheckRow[] } | null
   feeLabel: string
-  comingUp: { title: string; amountCents: number; rows: { bookingId: string; sessionId: string; whoText: string; sessionTitle: string; startsAt: Date; amountCents: number; payMethod: string | null; methodText: string | null; markPaidConfirm: string; markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null; actions: { markPaid: boolean } }[] } | null
+  comingUp: { title: string; amountCents: number; rows: ({ bookingId: string; sessionId: string; whoText: string; sessionTitle: string; startsAt: Date; amountCents: number; payMethod: string | null; methodText: string | null; markPaidConfirm: string; markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null; actions: { markPaid: boolean } } & PlayerLink)[] } | null
 }
 
 type PlayerLink = { playerId: string | null; student: boolean }

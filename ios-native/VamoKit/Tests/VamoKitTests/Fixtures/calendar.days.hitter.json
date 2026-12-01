@@ -10,7 +10,7 @@
         "canAdd": true,
         "addStart": {
           "date": "2026-12-01",
-          "time": "08:00"
+          "time": "09:00"
         },
         "title": "Today · Tue, Dec 1",
         "emptyText": "Nothing on today.",
@@ -28,7 +28,7 @@
         "emptyText": "Nothing on tomorrow.",
         "items": [
           {
-            "id": "session:ses_0203d9be01c640fe9419cd677608a2cb",
+            "id": "session:ses_8d50f1eb37f946489d5c8685d7822f0a",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -44,7 +44,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_0203d9be01c640fe9419cd677608a2cb",
+              "sessionId": "ses_8d50f1eb37f946489d5c8685d7822f0a",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -52,7 +52,7 @@
             }
           },
           {
-            "id": "session:ses_b46c514678f54349a5b9e77860026a72",
+            "id": "session:ses_965763314cff401292cda25001562574",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -68,7 +68,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_b46c514678f54349a5b9e77860026a72",
+              "sessionId": "ses_965763314cff401292cda25001562574",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
