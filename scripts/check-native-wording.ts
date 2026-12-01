@@ -5,6 +5,7 @@ const ROOT = resolve(__dirname, '..')
 
 const EXPECTED = new Set([
   "Earlier",
+  "Paid hitting",
   "Later",
   "Saved as a draft; publish it when it’s ready.",
   "Search students",

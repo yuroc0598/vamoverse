@@ -389,7 +389,7 @@ struct FixtureTests {
                 #expect(error.reason == reason, "\(file)")
             }
         }
-        #expect(Labels.shared.payHow("title") == "Getting paid")
+        #expect(Labels.shared.payHow("title") == "How you get paid")
     }
 
     @Test func levelsComeFromTheServer() throws {

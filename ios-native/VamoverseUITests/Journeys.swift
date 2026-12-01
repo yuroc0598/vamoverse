@@ -429,7 +429,7 @@ final class Journeys: XCTestCase {
         let run = env("VAMO_RUN")
         var app = launch(as: "alex@demo.vamoverse.app", open: "/settings/business")
         let save = app.buttons["certification.save"]
-        XCTAssertTrue(app.navigationBars["Coaching & hitting"].waitForExistence(timeout: 20), "the business screen")
+        XCTAssertTrue(app.navigationBars["Coaching & paid hitting"].waitForExistence(timeout: 20), "the business screen")
         let level = scrolledTo(app.textFields["Level (optional)"], in: app)
         XCTAssertTrue(level.exists, "the level field")
         focus(level, in: app)
@@ -787,7 +787,7 @@ final class Journeys: XCTestCase {
     func test25_CoachSetsRateAndOpensSlots() {
         let run = env("VAMO_RUN")
         var app = launch(as: "alex@demo.vamoverse.app", open: "/settings/business")
-        XCTAssertTrue(app.navigationBars["Coaching & hitting"].waitForExistence(timeout: 20), "the business screen")
+        XCTAssertTrue(app.navigationBars["Coaching & paid hitting"].waitForExistence(timeout: 20), "the business screen")
         let rate = scrolledTo(app.textFields["Private lesson"], in: app)
         XCTAssertTrue(rate.exists, "the private lesson rate")
         let current = rate.value as? String
@@ -1047,7 +1047,7 @@ final class Journeys: XCTestCase {
     @MainActor
     func test38_CoachRateTooHigh() {
         let app = launch(as: "alex@demo.vamoverse.app", open: "/settings/business")
-        XCTAssertTrue(app.navigationBars["Coaching & hitting"].waitForExistence(timeout: 20), "the business screen")
+        XCTAssertTrue(app.navigationBars["Coaching & paid hitting"].waitForExistence(timeout: 20), "the business screen")
         let rate = scrolledTo(app.textFields["Private lesson"], in: app)
         XCTAssertEqual(rate.value as? String, env("VAMO_RATE"), "the current private rate")
         let semi = app.textFields["Semi-private lesson"]
@@ -1076,7 +1076,7 @@ final class Journeys: XCTestCase {
     @MainActor
     func test39_CoachSetsUpVenmoAndZelle() {
         let app = launch(as: "sam@demo.vamoverse.app", open: "/settings/getting-paid")
-        XCTAssertTrue(app.navigationBars["Getting paid"].waitForExistence(timeout: 20), "the Getting paid screen")
+        XCTAssertTrue(app.navigationBars["How you get paid"].waitForExistence(timeout: 20), "the How you get paid screen")
         let handle = app.textFields["Venmo username"]
         XCTAssertTrue(handle.waitForExistence(timeout: 10), "the Venmo username field")
         focus(handle, in: app)

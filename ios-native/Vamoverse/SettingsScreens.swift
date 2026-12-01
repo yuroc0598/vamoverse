@@ -169,7 +169,7 @@ struct BusinessScreen: View {
                 ProviderSetupForm()
             }
         }
-        .navigationTitle("Coaching & hitting")
+        .navigationTitle("Coaching & paid hitting")
     }
 
     private func saved() {
@@ -201,9 +201,9 @@ private struct ProviderSetupForm: View {
                 }
                 .disabled(saving || (!coaching && !hitting))
             } header: {
-                Text("Coach or hit with Vamoverse")
+                Text("Coach or offer paid hitting")
             } footer: {
-                Text("Run lessons and hitting sessions; get paid automatically.")
+                Text("Run lessons and paid hitting sessions; get paid automatically.")
             }
         }
     }

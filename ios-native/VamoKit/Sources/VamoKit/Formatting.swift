@@ -97,9 +97,10 @@ public enum VamoFormat {
 
     public static func coachSeatsLabel(taken: Int, capacity: Int, waitlist: Int = 0, invited: Int = 0) -> String {
         let waiting = waitlist > 0 ? " · \(waitlist) waiting" : ""
-        if taken > capacity { return "\(taken) booked · limit \(capacity)" + waiting }
-        if invited > 0 && invited >= taken { return "\(taken) of \(capacity) · not confirmed" + waiting }
-        return "\(taken - invited) of \(capacity) booked" + (invited > 0 ? " · \(invited) not confirmed" : "") + waiting
+        let shown = max(capacity, taken)
+        let confirmed = taken - invited
+        if invited > 0 && confirmed == 0 { return "\(taken) of \(shown) · not confirmed" + waiting }
+        return "\(confirmed) of \(shown) booked" + (invited > 0 ? " · \(invited) not confirmed" : "") + waiting
     }
 
     public static func policyLabel(windowHours: Int, lateFeePct: Int, noShowPct: Int) -> String {
