@@ -22,7 +22,7 @@ export function SessionDetails({ session, showSeats = true, coach = false, price
         </p>
       )}
       <p className="flex items-start gap-2"><DollarSign className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        {priceText ? <span>{priceText}</span> : <span>{priceLabel(session.priceCents, session.methods)}{session.priceCents > 0 && session.acceptsCredits ? ' · Package credits accepted' : ''}{session.priceCents > 0 && session.cardTiming === 'after_session' && session.methods.includes('card') && <span className="block text-muted-foreground">{CARD_TIMING_LABELS.after_session}</span>}</span>}
+        {priceText ? <span>{priceText}</span> : <span>{priceLabel(session.priceCents, session.methods)}{session.priceCents > 0 && session.acceptsCredits ? ' · Package credits accepted' : ''}{session.priceCents > 0 && session.cardTiming === 'after_session' && session.methods.length === 1 && session.methods[0] === 'card' && <span className="block text-muted-foreground">{CARD_TIMING_LABELS.after_session}</span>}</span>}
       </p>
       <p className="flex items-start gap-2"><Users className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
         <span>{KIND_LABELS[session.kind]}{level ? ` · ${level}` : ''}{session.audience !== 'adults' ? ` · ${session.audience === 'juniors' ? 'Juniors' : 'Adults and juniors'}` : ''}
