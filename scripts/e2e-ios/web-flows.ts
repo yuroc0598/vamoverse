@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -391,7 +391,13 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const counts = await ui.run<{ told: number; full: number }>(`const t = text(); return { told: t.split(${q(told)}).length - 1, full: t.split('Alex Rivera to confirm').length - 1 }`)
         check(counts.told === 1, `"${told}…" shows ${counts.told} times`)
         check(counts.full === 0, 'The waiting line still uses the full name')
-        return `${b.method} claim: "You told Alex…" shows once, first name only`
+        await ui.goto('/money')
+        const waitingStart = TO_PAY_COPY.waitingConfirm.split('{coach}')[0]
+        const row = await ui.waitFor<{ text: string; buttons: number }>('the waiting row in You pay', `
+          const li = $$('#you-pay li').find((x) => norm(x.innerText).includes(${q(waitingStart)})); if (!li) return null;
+          return { text: norm(li.innerText), buttons: li.querySelectorAll('button').length }`)
+        check(row.buttons === 0 && !row.text.includes(TO_PAY_COPY.byCard), `Waiting row offers a way to pay: ${row.text}`)
+        return `${b.method} claim: "You told Alex…" shows once, first name only; You pay: ${row.text}`
       },
     },
     {

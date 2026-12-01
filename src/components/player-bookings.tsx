@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState, Section } from '@/components/page'
 import { SessionRow } from '@/components/session-row'
-import { BOOKING_STATUS_LABELS, MINE_COPY } from '@/lib/format'
+import { BOOKING_STATUS_LABELS } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { runAs } from '@/server/commands/run'
@@ -36,7 +36,7 @@ export async function PlayerBookings({ actor, compact = false }: { actor: Actor;
                 <Link key={r.id} href={registrationPath(r.id)} className="block rounded-xl border bg-white p-3 text-sm hover:border-clay-500">
                   <span className="font-medium">{r.event.title}</span>
                   <span className="block text-muted-foreground">{[r.playerName === actor.displayName ? null : r.playerName, r.groupLine].filter(Boolean).join(' · ')}</span>
-                  <span className="block">{r.status === 'confirmed' ? MINE_COPY.signedUp : r.statusText}</span>
+                  <span className="block">{r.statusText}</span>
                 </Link>
               ) })),
             ].sort((a, b) => a.at - b.at).map((x) => x.node)}
