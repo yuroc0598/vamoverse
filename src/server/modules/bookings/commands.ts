@@ -1,4 +1,5 @@
 import { processingFeeCents } from '@/lib/fees'
+import { requireNotBlocked } from '../clients/blocks'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
 import { formatDateTime } from '@/lib/time'
@@ -122,6 +123,7 @@ export const bookingCommands = {
       const ids = [...new Set(input.playerIds ?? [actor.playerId])]
       const players = await Promise.all(ids.map((id) => requireManagedPlayer(db, actor, id)))
       players.forEach(requireLevel)
+      await requireNotBlocked(db, (await requireSession(db, input.sessionId)).providerId, actor.userId)
       if (players.length > 1) {
         const requestId = input.requestId ?? newId('ord')
         const placed = await tx(async (t) => {
@@ -222,7 +224,8 @@ export const bookingCommands = {
     mutates: true,
     input: z.object({ bookingId: z.string(), sessionId: z.string(), token: tokenField }),
     run: async ({ actor, db }, { bookingId, sessionId, token }) => {
-      await requirePlayerSide(db, actor, bookingId, token, 'pick another time')
+      const booking = await requirePlayerSide(db, actor, bookingId, token, 'pick another time')
+      await requireNotBlocked(db, booking.providerId, booking.bookedByUserId)
       return tx((t) => moveToTime(t, bookingId, sessionId))
     },
   }),
@@ -247,6 +250,7 @@ export const bookingCommands = {
     run: async ({ actor, db }, { bookingId, token, allInSeries, method }) => {
       const booking = await requirePlayerSide(db, actor, bookingId, token, 'accept')
       if (booking.playerId) requireLevel((await getPlayer(db, booking.playerId))!)
+      await requireNotBlocked(db, booking.providerId, booking.bookedByUserId)
       const series = allInSeries
       const { confirmed, firstCheckout, doneIds } = await tx(async (t) => {
         await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [booking.providerId])
@@ -329,6 +333,7 @@ export const bookingCommands = {
       if (!player || !(await isClientOf(db, actor.providerId, playerId))) {
         throw fail.notFound('Student')
       }
+      await requireNotBlocked(db, actor.providerId, player.userId ?? player.guardianUserId!)
       const sessionIds = allFuture
         ? (await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at >= $2 ORDER BY starts_at`, [first.offeringId, first.startsAt])).map((r) => r.id)
         : [sessionId]

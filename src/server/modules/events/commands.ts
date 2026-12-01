@@ -1,4 +1,5 @@
 import { optionDaysText, REGISTRATION_STATUS_LABELS } from '@/lib/events-format'
+import { requireNotBlocked } from '../clients/blocks'
 import { payHowText } from '../payments/to-pay'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
@@ -335,6 +336,7 @@ export const eventCommands = {
     run: async ({ actor, db, ip }, input) => {
       const entries = input.entries ?? (input.optionId && input.playerId ? [{ playerId: input.playerId, optionId: input.optionId, partnerCode: null, lookingForPartner: null }] : [])
       if (!entries.length) throw fail.badRequest('Pick who’s playing.', { reason: 'players_required', field: 'entries' })
+      await requireNotBlocked(db, (await requireEventRow(db, input.eventId)).creatorProviderId, actor.userId)
       if (new Set(entries.map((e) => e.playerId)).size !== entries.length) throw fail.badRequest('Each player can only be picked once.', { reason: 'players_repeated', field: 'entries' })
       if (entries.length > 1) {
         if (entries.some((e) => e.partnerCode || e.lookingForPartner) || input.partner) throw fail.badRequest('Sign up doubles players one at a time.', { reason: 'partner_invalid' })

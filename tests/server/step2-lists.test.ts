@@ -164,15 +164,15 @@ describe('tabs, the + menu, the Me page and account settings', () => {
   it('gives each person their tabs and the coach’s + menu', async () => {
     const r = await busyParentCoach()
     const me = (await as(r.dave)('account.me', {}))!
-    expect(me.tabs.map((t) => [t.key, t.label, t.path])).toEqual([['calendar', 'Calendar', '/calendar'], ['students', 'Students', '/crew'], ['chat', 'Chat', '/messages'], ['find', 'Find', '/find'], ['me', 'Me', '/me']])
+    expect(me.tabs.map((t) => [t.key, t.label, t.path])).toEqual([['calendar', 'Calendar', '/calendar'], ['chat', 'Chat', '/messages'], ['find', 'Find', '/find'], ['me', 'Me', '/me']])
     expect(me.add).toEqual([{ key: 'lesson', label: 'Lesson', path: '/offerings/new' }, { key: 'camp', label: 'Camp', path: '/events/new' }])
     const player = (await as(await makeUser('Sam Park'))('account.me', {}))!
-    expect(player.tabs.map((t) => t.key)).toEqual(['calendar', 'find', 'chat', 'me'])
+    expect(player.tabs.map((t) => t.key)).toEqual(['calendar', 'chat', 'find', 'me'])
     expect(player.add).toEqual([])
     const hitter = await makeProvider('Hit Partner')
     await db.query(`UPDATE providers SET offers_coaching = false, offers_hitting = true WHERE id = $1`, [hitter.providerId])
     const h = (await as(hitter)('account.me', {}))!
-    expect(h.tabs.map((t) => t.key)).toEqual(['calendar', 'find', 'chat', 'me'])
+    expect(h.tabs.map((t) => t.key)).toEqual(['calendar', 'chat', 'find', 'me'])
     expect(h.add).toEqual([{ key: 'lesson', label: 'Lesson', path: '/offerings/new?kind=hitting' }])
   })
 

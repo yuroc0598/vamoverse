@@ -1,18 +1,66 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_d0f255aa6d0e4910acb4aa22ff11843b",
-      "title": "Junior Camp · Dave Kim",
-      "kind": "event_direct"
+      "id": "cnv_99d1f2734e1642f7b61a8fe1796fbbfe",
+      "kind": "direct",
+      "mode": null,
+      "muted": false,
+      "question": false,
+      "blocked": false,
+      "coach": true,
+      "past": false,
+      "title": "Dave Kim",
+      "subtitle": null,
+      "cantSend": null,
+      "replyPrivately": null,
+      "people": [
+        {
+          "playerId": "ply_3994a0f30951470ba66ab9949b9760fe",
+          "name": "Leo Kim"
+        },
+        {
+          "playerId": "ply_57995ac5cb684089a981757e3c22fa72",
+          "name": "Mia Kim"
+        }
+      ],
+      "bookThemIn": {
+        "players": [
+          {
+            "playerId": "ply_3994a0f30951470ba66ab9949b9760fe",
+            "name": "Leo Kim"
+          },
+          {
+            "playerId": "ply_57995ac5cb684089a981757e3c22fa72",
+            "name": "Mia Kim"
+          }
+        ]
+      },
+      "canBlock": true
     },
     "messages": [
       {
-        "id": "msg_902edddcbd7d4d57a126005e03e23d0d",
-        "senderUserId": "usr_449f0f8bd18c4d94951601bf6fba0515",
-        "senderName": "Sam Okafor",
+        "id": "msg_6f0d6d32660b40498c4c95e22b48261b",
+        "kind": "system",
+        "body": "Dave joined through Alex’s link",
+        "createdAt": "2026-12-01T04:20:35.450Z",
+        "mine": false,
+        "fromCoach": false,
+        "senderName": "",
+        "senderPhotoUrl": null,
+        "system": {
+          "kind": "joined"
+        }
+      },
+      {
+        "id": "msg_e198ab522c074b57a938d4fc2575d80a",
+        "kind": "text",
         "body": "Leo can bring his own racquet on Friday for the tournament.",
-        "createdAt": "2026-12-01T01:11:14.421Z",
-        "mine": false
+        "createdAt": "2026-12-01T04:20:35.630Z",
+        "mine": true,
+        "fromCoach": true,
+        "senderName": "Alex Rivera",
+        "senderPhotoUrl": null,
+        "system": null
       }
     ]
   }

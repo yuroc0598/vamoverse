@@ -1,14 +1,14 @@
 {
   "data": {
-    "userId": "usr_d683dcf2908f459086e34ac9d595a6ea",
+    "userId": "usr_118be04570c9496fad17937e28eabff4",
     "email": "alex@demo.vamoverse.app",
     "phone": "+14155550101",
     "displayName": "Alex Rivera",
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_8d7c3d8a2c6e4882a99a9671a05b6d06",
-    "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
+    "playerId": "ply_8145577047bd43bb8f56ba76da5dcc2c",
+    "providerId": "pro_da0b1ba2022847149df46692231ee3ff",
     "phoneVerified": true,
     "next": "done",
     "needsRatingOrTier": false,
@@ -22,16 +22,10 @@
         "badge": 3
       },
       {
-        "key": "students",
-        "label": "Students",
-        "path": "/crew",
-        "badge": null
-      },
-      {
         "key": "chat",
         "label": "Chat",
         "path": "/messages",
-        "badge": 1
+        "badge": null
       },
       {
         "key": "find",

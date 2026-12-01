@@ -1,9 +1,11 @@
 {
   "error": {
     "code": "bad_request",
-    "message": "Send a code to this number first.",
+    "message": "That code isn’t right.",
     "details": {
-      "reason": "no_code"
+      "reason": "code_wrong",
+      "attemptsLeft": 4,
+      "field": "code"
     }
   }
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { requireNotBlocked } from '../clients/blocks'
 import { command } from '../../commands/define'
 import { isoDate, optionalText, profileSlug } from '../../schemas'
 import { BOOKING_COPY, formatMoney, OFFERING_COPY, OFFERING_NOUNS, SERIES_GAP_COPY, SERIES_STATUS_COPY, TOLD_COPY, toldWho } from '@/lib/format'
@@ -101,6 +102,7 @@ export const scheduleCommands = {
       const player = playerId ? await getPlayer(db, playerId) : null
       if (playerId) {
         if (!player || !(await isClientOf(db, actor.providerId, playerId))) throw fail.notFound('Student')
+        await requireNotBlocked(db, actor.providerId, player.userId ?? player.guardianUserId!)
         if (raw.slotsPerDay > 1 || raw.kind === 'group') throw fail.badRequest('Pick a student only for a private, semi-private or hitting lesson.', { reason: 'student_kind' })
       }
       const input = player ? { ...raw, visibility: 'invite' as const, audience: player.guardianUserId ? 'juniors' as const : 'adults' as const, levelSystem: null, levelMin: null, levelMax: null, levelTiers: null } : raw

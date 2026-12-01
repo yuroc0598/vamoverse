@@ -1,13 +1,13 @@
 {
   "data": {
-    "userId": "usr_1760e75c259440c79c3b8aa7210d5f41",
+    "userId": "usr_0092566584a64f39b4dfa0f291d6ee6b",
     "email": "newbie@demo.vamoverse.app",
     "phone": "+14155550108",
     "displayName": "Nico Newbie",
     "isAdmin": false,
     "adultConfirmed": false,
     "onboarded": false,
-    "playerId": "ply_5dd2c19b346140ba92840c6bfed0eac4",
+    "playerId": "ply_d5da1df4cfef46dc817ca50adb7919c8",
     "providerId": null,
     "phoneVerified": true,
     "next": "setup",
@@ -22,15 +22,15 @@
         "badge": null
       },
       {
-        "key": "find",
-        "label": "Find",
-        "path": "/find",
-        "badge": null
-      },
-      {
         "key": "chat",
         "label": "Chat",
         "path": "/messages",
+        "badge": null
+      },
+      {
+        "key": "find",
+        "label": "Find",
+        "path": "/find",
         "badge": null
       },
       {

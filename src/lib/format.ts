@@ -361,7 +361,6 @@ export const ME_COPY = {
 
 export const ME_TABS_COPY = {
   calendar: 'Calendar',
-  students: 'Students',
   chat: 'Chat',
   find: 'Find',
   me: 'Me',
@@ -385,6 +384,8 @@ export const TODO_LIST_COPY = {
   pay: 'Pay {amount} for {title} ({name})',
   request: '{name} asked to join {title} on {when}.',
   attendance: 'Who came to {title}, {when}?',
+  question: '{name} asked a question',
+  reply: 'Reply',
   your: 'your',
   kids: '{kid}’s',
   you: 'you',

@@ -111,7 +111,10 @@ export async function archiveOffering(db: Db, providerId: string, offeringId: st
       const withdrawn = before.filter((r) => r.status === 'invited').map((r) => r.bookingId)
       if (withdrawn.length) await t.query(`UPDATE bookings SET invite_withdrawn = true WHERE id = ANY($1)`, [withdrawn])
       const paidBefore = new Map(families.map((f) => [f.userId, before.filter((r) => r.payerId === f.userId)]))
-      for (const id of booked) addEffects(effects, (await cancelSession(t, providerId, id, null, { quiet: true })).effects)
+      for (const id of booked) {
+        const res = await cancelSession(t, providerId, id, null, { quiet: true })
+        addEffects(effects, res.effects)
+      }
       await notifyFamilies(t, families, 'session.cancelled',
         (f) => fill(STOP_SERIES_COPY.noticeTitle, { series: offering.title, coach: f.providerName }),
         async (f) => {

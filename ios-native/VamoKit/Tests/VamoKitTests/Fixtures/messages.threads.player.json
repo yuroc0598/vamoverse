@@ -1,13 +1,60 @@
 {
   "data": [
     {
-      "id": "cnv_704f8f8eafac4489a074e751d805a866",
+      "id": "cnv_9cfdc89390924025af0955c5a6f6f8da",
       "kind": "direct",
-      "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
-      "lastMessageAt": "2026-12-01T01:11:14.333Z",
+      "providerId": "pro_da0b1ba2022847149df46692231ee3ff",
       "title": "Alex Rivera",
+      "mode": null,
+      "lastMessageAt": "2026-12-01T04:20:35.564Z",
+      "question": false,
+      "muted": false,
+      "past": false,
       "lastMessage": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
-      "unread": 1
+      "unread": 1,
+      "subtitle": null
+    },
+    {
+      "id": "cnv_fb4b9a8aa5f64a7f8fbd1e7e26654fff",
+      "kind": "event",
+      "providerId": "pro_da0b1ba2022847149df46692231ee3ff",
+      "title": "Fremont Open",
+      "mode": "chat",
+      "lastMessageAt": null,
+      "question": false,
+      "muted": false,
+      "past": false,
+      "lastMessage": null,
+      "unread": 0,
+      "subtitle": "Jan 2–3"
+    },
+    {
+      "id": "cnv_de3e997fca3d4535b55143376632672d",
+      "kind": "offering",
+      "providerId": "pro_da0b1ba2022847149df46692231ee3ff",
+      "title": "Saturday Match Play",
+      "mode": "chat",
+      "lastMessageAt": null,
+      "question": false,
+      "muted": false,
+      "past": false,
+      "lastMessage": null,
+      "unread": 0,
+      "subtitle": "Sat Dec 5"
+    },
+    {
+      "id": "cnv_24cd1323f8834c4f9b33d79d5b0679fd",
+      "kind": "offering",
+      "providerId": "pro_da0b1ba2022847149df46692231ee3ff",
+      "title": "3.5 Doubles Clinic",
+      "mode": "chat",
+      "lastMessageAt": null,
+      "question": false,
+      "muted": false,
+      "past": false,
+      "lastMessage": null,
+      "unread": 0,
+      "subtitle": "Tue 6:30 PM · 2 players"
     }
   ]
 }

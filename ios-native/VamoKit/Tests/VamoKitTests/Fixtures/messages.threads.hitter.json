@@ -1,22 +1,32 @@
 {
   "data": [
     {
-      "id": "cnv_d0f255aa6d0e4910acb4aa22ff11843b",
-      "kind": "event_direct",
-      "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
-      "lastMessageAt": "2026-12-01T01:11:14.421Z",
-      "title": "Junior Camp · Dave Kim",
-      "lastMessage": "Leo can bring his own racquet on Friday for the tournament.",
-      "unread": 0
+      "id": "cnv_1ed17c7af6624238806b4b64c8238975",
+      "kind": "event",
+      "providerId": "pro_da0b1ba2022847149df46692231ee3ff",
+      "title": "Junior Camp",
+      "mode": "announcement",
+      "lastMessageAt": "2026-12-01T04:20:35.616Z",
+      "question": false,
+      "muted": false,
+      "past": false,
+      "lastMessage": "Welcome to camp! Courts 1–4, bring water and a hat.",
+      "unread": 1,
+      "subtitle": "Dec 21–25"
     },
     {
-      "id": "cnv_2f39a437c25147dd8c8c635836199700",
+      "id": "cnv_fb4b9a8aa5f64a7f8fbd1e7e26654fff",
       "kind": "event",
-      "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
-      "lastMessageAt": "2026-12-01T01:11:14.397Z",
-      "title": "Junior Camp",
-      "lastMessage": "Welcome to camp! Courts 1–4, bring water and a hat.",
-      "unread": 1
+      "providerId": "pro_da0b1ba2022847149df46692231ee3ff",
+      "title": "Fremont Open",
+      "mode": "chat",
+      "lastMessageAt": null,
+      "question": false,
+      "muted": false,
+      "past": false,
+      "lastMessage": null,
+      "unread": 0,
+      "subtitle": "Jan 2–3"
     }
   ]
 }
