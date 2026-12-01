@@ -12,14 +12,11 @@ import { MonthControls } from './month-controls'
 import { MONEY_NOTICE } from '@/lib/calendar-format'
 import { MONTH_PATTERN, monthOf, previousMonthOf } from '@/server/modules/payments/month'
 
-type PlayerLink = { playerId?: string | null; student?: boolean }
-
-function Who({ text, row }: { text: string; row: object }) {
-  const { playerId, student } = row as PlayerLink
-  return student && playerId ? <Link href={`/crew/${playerId}`} className="hover:underline">{text}</Link> : <>{text}</>
+function Who({ text, row }: { text: string; row: { playerId?: string | null; student?: boolean } }) {
+  return row.student && row.playerId ? <Link href={`/crew/${row.playerId}`} className="hover:underline">{text}</Link> : <>{text}</>
 }
 
-function MoneyRowList({ rows, timeZone, empty }: { rows: { at: Date; type: string; paymentId: string | null; whoText: string; description: string; detail: string | null; amountCents: number; fix: PaidFix | null }[]; timeZone: string; empty: string }) {
+function MoneyRowList({ rows, timeZone, empty }: { rows: { at: Date; type: string; paymentId: string | null; whoText: string; playerId?: string | null; student?: boolean; description: string; detail: string | null; amountCents: number; fix: PaidFix | null }[]; timeZone: string; empty: string }) {
   if (!rows.length) return <p className="text-sm text-muted-foreground">{empty}</p>
   return (
     <ul className="divide-y text-sm">

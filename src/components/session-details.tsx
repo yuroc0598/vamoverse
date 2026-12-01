@@ -1,9 +1,13 @@
 import { CalendarDays, DollarSign, MapPin, Users } from 'lucide-react'
-import { CARD_TIMING_LABELS, KIND_LABELS, SERIES_GAP_COPY, SESSION_STATUS_COPY, coachSeatsLabel, levelLabel, policyLabel, priceLabel, seatsLabel } from '@/lib/format'
+import { CARD_TIMING_LABELS, KIND_LABELS, PAY_METHOD_LABELS, SERIES_GAP_COPY, SESSION_STATUS_COPY, coachSeatsLabel, formatMoney, levelLabel, policyLabel, priceLabel, seatsLabel } from '@/lib/format'
+import { PAY_METHODS, type PayMethod } from '@/lib/pay-methods'
 import { formatSessionRange } from '@/lib/time'
 import type { SessionView } from '@/server/modules/schedule/sessions'
 
-export function SessionDetails({ session, showSeats = true, coach = false, priceText = null }: { session: SessionView; showSeats?: boolean; coach?: boolean; priceText?: string | null }) {
+export function SessionDetails({ session, showSeats = true, coach = false, priceText = null, firstMethod = null }: { session: SessionView; showSeats?: boolean; coach?: boolean; priceText?: string | null; firstMethod?: PayMethod | null }) {
+  const ways = PAY_METHODS.filter((m) => session.methods.includes(m))
+  const ordered = firstMethod && ways.includes(firstMethod) ? [firstMethod, ...ways.filter((m) => m !== firstMethod)] : ways
+  const price = session.priceCents > 0 && ordered.length ? `${formatMoney(session.priceCents)} · ${ordered.map((m) => PAY_METHOD_LABELS[m]).join(', ')}` : priceLabel(session.priceCents, session.methods)
   const level = levelLabel(session.levelSystem, session.levelMin, session.levelMax)
   const mapsQuery = encodeURIComponent([session.locationName, session.locationAddress].filter(Boolean).join(', '))
   return (
@@ -22,7 +26,7 @@ export function SessionDetails({ session, showSeats = true, coach = false, price
         </p>
       )}
       <p className="flex items-start gap-2"><DollarSign className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        {priceText ? <span>{priceText}</span> : <span>{priceLabel(session.priceCents, session.methods)}{session.priceCents > 0 && session.acceptsCredits ? ' · Package credits accepted' : ''}{session.priceCents > 0 && session.cardTiming === 'after_session' && session.methods.length === 1 && session.methods[0] === 'card' && <span className="block text-muted-foreground">{CARD_TIMING_LABELS.after_session}</span>}</span>}
+        {priceText ? <span>{priceText}</span> : <span>{price}{session.priceCents > 0 && session.acceptsCredits ? ' · Package credits accepted' : ''}{session.priceCents > 0 && session.cardTiming === 'after_session' && session.methods.length === 1 && session.methods[0] === 'card' && <span className="block text-muted-foreground">{CARD_TIMING_LABELS.after_session}</span>}</span>}
       </p>
       <p className="flex items-start gap-2"><Users className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
         <span>{KIND_LABELS[session.kind]}{level ? ` · ${level}` : ''}{session.audience !== 'adults' ? ` · ${session.audience === 'juniors' ? 'Juniors' : 'Adults and juniors'}` : ''}

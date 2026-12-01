@@ -821,7 +821,7 @@ export const CLAIMS_COPY = {
   waitingConfirm: 'You told {coach} you paid. Waiting for {coach} to confirm.',
   title: 'Say they’ve paid · {n}',
   says: 'Says they sent {amount} by {method}',
-  notReceived: 'Didn’t get it',
+  notReceived: 'Not yet',
   onlyIfArrived: 'Only if it arrived',
   claimBack: '{name} says {amount} was sent by {method}. You’ll be asked if it arrived.',
   gotIt: '{coach} got your {amount} by {method} for {what}.',
@@ -1093,7 +1093,7 @@ export const PAY_COPY = {
   copy: 'Copy',
   copied: 'Copied',
   sentClaim: 'Says they sent {amount} by {method} · {when}',
-  notReceivedButton: 'Didn’t get it',
+  notReceivedButton: 'Not yet',
   notReceivedConfirm: 'Tell {player} the money hasn’t arrived?',
   notReceivedDone: 'We told {player} it hasn’t arrived.',
   markPaidButton: 'Mark paid',
@@ -1333,6 +1333,8 @@ export const cardWithFee = (cents: number, fee: number) => (fee ? `${formatMoney
 
 export const MONEY_PAGE_COPY = {
   title: 'Money',
+  waitingFor: 'Waiting for {coach}',
+  waitingSeveral: 'Waiting to confirm',
   youPay: 'You pay',
   youGetPaid: 'You get paid',
   howYouGetPaid: 'How you get paid',

@@ -8,6 +8,7 @@ import { MARK_PAID_COPY, PAY_COPY, PAY_METHOD_LABELS, PAYMENT_REMINDER_COPY } fr
 
 import type { PaidFix } from '@/server/modules/payments/paid-fix'
 import { ask } from '@/lib/client/ask'
+import { useKeepInView } from '@/lib/client/keep-in-view'
 
 type Target = { bookingId: string } | { registrationId: string }
 type PaidTarget = Target | { orderId: string }
@@ -31,10 +32,11 @@ export function NotReceivedButton({ target, playerName }: { target: PaidTarget; 
   const pending = booking.pending || event.pending || order.pending
   return (
     <Button size="sm" variant="outline" disabled={pending} onClick={async () => {
-      if (!await ask(PAY_COPY.notReceivedConfirm.replace('{player}', playerName))) return
-      const done = 'orderId' in target ? await order.run(target) : 'bookingId' in target ? await booking.run(target) : await event.run(target)
+      if (!await ask(PAY_COPY.notReceivedConfirm.replace('{player}', playerName), PAY_COPY.notReceivedButton)) return
+      const done: unknown = 'orderId' in target ? await order.run(target) : 'bookingId' in target ? await booking.run(target) : await event.run(target)
       if (!done) return
-      toast.success(PAY_COPY.notReceivedDone.replace('{player}', playerName))
+      const message = typeof done === 'object' && done && 'message' in done && typeof done.message === 'string' ? done.message : null
+      if (message) toast.success(message)
       router.refresh()
     }}>{PAY_COPY.notReceivedButton}</Button>
   )
@@ -63,10 +65,11 @@ export function MarkPaidButton({ target, confirm, onDone, methods = ['cash', 've
   const undoBooking = useCommand('bookings.unmarkPaid')
   const undoEvent = useCommand('events.unmarkPaid')
   const [asking, setAsking] = useState(false)
+  const panel = useKeepInView<HTMLSpanElement>(asking)
   const pending = booking.pending || event.pending || order.pending
   if (!asking) return <Button size="sm" variant="outline" onClick={() => setAsking(true)}>{PAY_COPY.markPaidButton}</Button>
   return (
-    <span className="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 p-2 text-sm">
+    <span ref={panel} className="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 p-2 text-sm">
       <span className="w-full">{confirm}</span>
       {(preferred ? [preferred, ...methods.filter((m) => m !== preferred)] : methods).map((method) => (
         <Button key={method} size="sm" variant={method === preferred ? 'default' : 'outline'} disabled={pending} onClick={async () => {
@@ -100,12 +103,13 @@ export function FixPaidButton({ fix, onDone }: { fix: PaidFix; onDone?: () => vo
   const notPaidBooking = useCommand('bookings.markNotPaid')
   const notPaidEvent = useCommand('events.markNotPaid')
   const [open, setOpen] = useState(false)
+  const panel = useKeepInView<HTMLSpanElement>(open)
   const pending = changeBooking.pending || changeEvent.pending || notPaidBooking.pending || notPaidEvent.pending
   const refresh = () => (onDone ? onDone() : router.refresh())
   const target = fix.target
   if (!open) return <button type="button" className="text-xs text-court-500 underline" onClick={() => setOpen(true)}>{fix.changeLabel}</button>
   return (
-    <span className="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 p-2 text-sm">
+    <span ref={panel} className="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 p-2 text-sm">
       {fix.methods.filter((m) => m !== fix.current).map((method) => (
         <Button key={method} size="sm" variant="outline" disabled={pending} onClick={async () => {
           const done = 'bookingId' in target ? await changeBooking.run({ bookingId: target.bookingId, method }) : await changeEvent.run({ registrationId: target.registrationId, method })

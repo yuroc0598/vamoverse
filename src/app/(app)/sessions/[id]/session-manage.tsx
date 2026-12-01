@@ -66,8 +66,11 @@ export function Roster({ entries, timeZone, noun = 'lesson', hitting = false, st
               {e.paidFix && <FixPaidButton fix={e.paidFix} />}
               {e.actions.notReceived && (
                 <Button size="sm" variant="outline" disabled={notReceived.pending} onClick={async () => {
-                  if (!await ask(PAY_COPY.notReceivedConfirm.replace('{player}', e.playerName))) return
-                  void act(notReceived.run({ bookingId: e.bookingId }).then((r) => { if (r) toast.success(PAY_COPY.notReceivedDone.replace('{player}', e.playerName)); return r }))
+                  if (!await ask(PAY_COPY.notReceivedConfirm.replace('{player}', e.playerName), PAY_COPY.notReceivedButton)) return
+                  const r: unknown = await notReceived.run({ bookingId: e.bookingId })
+                  if (!r) return
+                  if (typeof r === 'object' && 'message' in r && typeof r.message === 'string') toast.success(r.message)
+                  router.refresh()
                 }}>{PAY_COPY.notReceivedButton}</Button>
               )}
               {e.owedCents > 0 && !e.sentClaim && (e.actions.remind || e.remindedText) && (

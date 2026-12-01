@@ -62,8 +62,8 @@ export function Signups({ eventId, rows, canExport, canMessage, timeZone, option
                 {r.paidFix && <FixPaidButton fix={r.paidFix} />}
                 {r.actions.notReceived && (
                   <Button size="sm" variant="outline" disabled={notReceived.pending} onClick={async () => {
-                    if (!await ask(PAY_COPY.notReceivedConfirm.replace('{player}', r.playerName))) return
-                    void act(notReceived.run({ registrationId: r.registrationId }).then((x) => { if (x) toast.success(PAY_COPY.notReceivedDone.replace('{player}', r.playerName)); return x }))
+                    if (!await ask(PAY_COPY.notReceivedConfirm.replace('{player}', r.playerName), PAY_COPY.notReceivedButton)) return
+                    void act(notReceived.run({ registrationId: r.registrationId }).then((x: unknown) => { if (x && typeof x === 'object' && 'message' in x && typeof x.message === 'string') toast.success(x.message); return x }))
                   }}>{PAY_COPY.notReceivedButton}</Button>
                 )}
                 {r.owedCents > 0 && r.actions.markPaid && !r.sentClaim && (
