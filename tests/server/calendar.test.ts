@@ -88,7 +88,7 @@ describe('coach calendar', () => {
       { key: 'events', label: 'Camps & tournaments', badge: null }, { key: 'money', label: 'Money', badge: null },
     ])
     expect(nav.add.map((a) => a.label)).toEqual(['Add a lesson', 'New camp', 'New tournament'])
-    expect(nav.menu.map((m) => m.label)).toEqual(['Students', 'Settings', 'Getting paid', 'Calendar sync'])
+    expect(nav.menu.map((m) => m.label)).toEqual(['Settings', 'Getting paid', 'Calendar sync'])
     expect(nav.moneyNotice).toBe('Set up card payments to take cards and sell packages')
     const hitter = await makeProvider('Hana Hitter', { coaching: false, hitting: true })
     const hitterNav = await as(hitter)('coach.nav', {})

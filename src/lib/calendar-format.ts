@@ -34,7 +34,7 @@ export const COACH_TAB_LABELS = { calendar: 'Calendar', lessons: 'Lessons', hitt
 
 export const COACH_ADD_LABELS = { lesson: 'Add a lesson', hitting: 'Add paid hitting times', camp: 'New camp', tournament: 'New tournament' } as const
 
-export const COACH_MENU_LABELS = { students: 'Students', settings: 'Settings', gettingPaid: 'Getting paid', calendarSync: 'Calendar sync' } as const
+export const COACH_MENU_LABELS = { settings: 'Settings', gettingPaid: 'Getting paid', calendarSync: 'Calendar sync' } as const
 
 export const MONEY_NOTICE = 'Set up card payments to take cards and sell packages'
 
