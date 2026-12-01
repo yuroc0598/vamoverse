@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import { command } from '../../commands/define'
-import { profileSlug } from '../../schemas'
 import { clientUpdateInput, contactRow, getStudent, importInviteText, importInvites, previewInviteText, joinCrew, leaveCrew, listClients, listInvites, listMyCoaches, removeInvite, updateClient } from './clients'
 
 export const clientCommands = {
@@ -70,12 +69,12 @@ export const clientCommands = {
   }),
 
   'clients.join': command({
-    summary: 'Join a coach’s students from their link (yourself, or a junior you manage).',
+    summary: 'Join a coach’s students from their invite link or QR (code), yourself or a junior you manage. Someone the coach removed comes back only by booking.',
     access: 'user',
     mutates: true,
     assistant: false,
-    input: z.object({ slug: profileSlug, playerId: z.string().optional() }),
-    run: ({ actor, db }, { slug, playerId }) => joinCrew(db, actor, slug, playerId),
+    input: z.object({ code: z.string().min(1).max(40), playerId: z.string().optional() }),
+    run: ({ actor, db }, { code, playerId }) => joinCrew(db, actor, code, playerId),
   }),
 
   'clients.leave': command({

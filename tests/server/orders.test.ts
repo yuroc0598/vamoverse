@@ -6,7 +6,7 @@ import { processingFeeCents } from '@/lib/fees'
 import { feeShares } from '@/server/modules/payments/orders'
 import { expireHolds } from '@/server/modules/bookings/engine'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, verifySafety } from '../helpers/factories'
+import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, verifySafety, inviteCode } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { ProviderActor } from '@/server/commands/define'
 import type { Actor } from '@/server/modules/users/accounts'
@@ -20,7 +20,7 @@ async function parentWithKids(coach: ProviderActor): Promise<{ dave: Actor; mia:
   const dave = await makeUser('Dave Kim')
   const mia = (await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${y - 11}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
   const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${y - 12}-05-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
-  await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: mia })
+  await as(dave)('clients.join', { code: await inviteCode(coach), playerId: mia })
   return { dave, mia, leo }
 }
 

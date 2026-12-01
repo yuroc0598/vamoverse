@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { daysFromToday, formatDateTime, weekdayOf, zonedToUtc } from '@/lib/time'
 import { resetDb } from '../helpers/db'
-import { answerClaimChecks, makePaidSeries, makeProvider, makeSeries, makeUser, payCheckout, startSession, verifySafety, openPayWindow } from '../helpers/factories'
+import { answerClaimChecks, makePaidSeries, makeProvider, makeSeries, makeUser, payCheckout, startSession, verifySafety, openPayWindow, inviteCode } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { ProviderActor } from '@/server/commands/define'
 
@@ -13,7 +13,7 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 async function juniorStudent(coach: ProviderActor) {
   const dave = await makeUser('Dave Kim')
   const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
-  await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
+  await as(dave)('clients.join', { code: await inviteCode(coach), playerId: leo.id })
   return { dave, leo }
 }
 

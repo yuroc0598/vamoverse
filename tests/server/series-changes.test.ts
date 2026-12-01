@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { daysFromToday, weekdayOf } from '@/lib/time'
 import { resetDb } from '../helpers/db'
-import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { makeProvider, makeSeries, makeUser, verifySafety, inviteCode } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -122,7 +122,7 @@ describe('adding a student to every week', () => {
     const { offering } = await makeSeries(coach, { title: 'Clinic', capacity: 6, methods: ['cash'], priceCents: 3000, startDate: start, startTime: '17:00', repeatWeekdays: [weekdayOf(start)], endDate: daysFromToday(30) })
     const dave = await makeUser('Dave Kim')
     const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
-    await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
+    await as(dave)('clients.join', { code: await inviteCode(coach), playerId: leo.id })
     const [first] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 1`, [offering.id])
     const result = await as(coach)('bookings.addPlayer', { sessionId: first.id, playerId: leo.id, allFuture: true })
     expect(result.added).toBeGreaterThan(1)
@@ -180,7 +180,7 @@ describe('series page gaps and stopped series', () => {
     await verifySafety(coach)
     const dave = await makeUser('Dave Kim')
     const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
-    await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
+    await as(dave)('clients.join', { code: await inviteCode(coach), playerId: leo.id })
     const start = daysFromToday(3)
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: start, startTime: '17:00', durationMinutes: 60,
