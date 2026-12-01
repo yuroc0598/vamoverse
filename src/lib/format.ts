@@ -1006,7 +1006,9 @@ export const PAY_HOW_COPY = {
   cardTitle: 'Card',
   cardConnected: 'Card payments are on. Players pay the card fee.',
   cardNotConnected: 'Set up card payments to take cards.',
-  cashNote: 'Players can always pay cash; tap Mark paid when you get it.',
+  cashNote: 'Tap Mark paid when you get cash.',
+  takesCash: 'I take cash',
+  lastMethod: 'Keep at least one way to get paid.',
 } as const
 
 export const PAY_COPY = {
