@@ -194,10 +194,19 @@ describe('tabs, the + menu, the Me page and account settings', () => {
     const page = await as(r.dave)('me.get', {})
     expect(page.groups.map((g) => g.key)).toEqual(['you', 'family', 'money', 'coaching', 'settings'])
     expect(page.groups[0].rows.map((x) => x.title)).toEqual(['Dave Kim', 'Public page', 'Share'])
-    expect(page.groups[1].rows.map((x) => x.title)).toEqual(['Mia Kim', 'Add a child'])
-    expect(page.groups[3].rows.map((x) => x.title)).toEqual(['What you offer', 'Prices and cancel rules', 'Bio', 'Where you teach', 'Certifications'])
+    expect(page.groups[1].rows.map((x) => [x.title, x.path])).toEqual([['Mia Kim', `/settings/family#${r.mia}`], ['Add child', '/settings/family#add']])
+    expect(page.groups[3].rows.map((x) => [x.title, x.path])).toEqual([
+      ['Lessons & camps', '/lessons'], ['Packages', '/settings/payouts'], ['Prices', '/settings/business#rates'], ['Cancel rules', '/settings/business#cancel-rules'],
+      ['Bio', '/settings/business#profile'], ['Locations', '/settings/business#courts'], ['Certifications', '/settings/business#certifications'],
+    ])
+    expect(page.groups[4].rows.map((x) => x.title)).toEqual(['Notifications', 'Calendar sync', 'Account', 'Password', 'Sign out', 'Delete account'])
     expect(JSON.stringify(page)).not.toMatch(/Plan/)
     const player = await as(await makeUser('Sam Park'))('me.get', {})
-    expect(player.groups[3].rows).toEqual([expect.objectContaining({ key: 'start', title: 'Start coaching or hitting' })])
+    expect(player.groups[3].rows).toEqual([expect.objectContaining({ key: 'start', title: 'Start coaching' })])
+    expect(player.groups[1].rows.map((x) => x.title)).toEqual(['Add child'])
+    const hitter = await makeProvider('Hit Partner')
+    await db.query(`UPDATE providers SET offers_coaching = false, offers_hitting = true WHERE id = $1`, [hitter.providerId])
+    const rows = (await as(hitter)('me.get', {})).groups[3].rows
+    expect([rows[0].title, rows.at(-1)!.title, rows.at(-1)!.path]).toEqual(['Hitting', 'Your players', '/crew'])
   })
 })
