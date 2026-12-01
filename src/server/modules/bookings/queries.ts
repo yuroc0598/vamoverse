@@ -6,11 +6,11 @@ import { spanText } from './series-span'
 import { lessonsNoun } from '../schedule/series-notice'
 import { formatDateTime } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
-import { cardFeeNow, cardQuote, processingFeeCents, type CardQuote } from '@/lib/fees'
+import { cardFeeNow, processingFeeCents, type CardQuote } from '@/lib/fees'
 import { fail } from '../../errors'
 import { SESSION_SELECT, getSession, type SessionView } from '../schedule/sessions'
 import type { Actor } from '../users/accounts'
-import { BOOKING_COLUMNS, cancellationTerms, payable, requireBooking, type Booking, type CancellationTerms, moveAskText, whoseBooking } from './engine'
+import { BOOKING_COLUMNS, bookingCard, cancellationTerms, payable, requireBooking, type Booking, type CancellationTerms, moveAskText, whoseBooking } from './engine'
 import { bookingHeadline, type BookingHeadline } from './headline'
 import { verifyBookingToken } from './links'
 import { OPEN_STATUSES } from './status'
@@ -103,20 +103,30 @@ async function shareTextFor(db: Db, booking: Booking, session: SessionView): Pro
   return (n === 1 ? BOOKING_COPY.sharedOne : BOOKING_COPY.sharedMany).replace('{n}', String(n))
 }
 
+function requestTextFor(booking: Booking, session: SessionView): string {
+  const coach = session.providerName.trim().split(/\s+/)[0] || session.providerName
+  const head = BOOKING_COPY.requestSoon.replace('{coach}', coach)
+  if (booking.priceCents <= 0) return head
+  if (!booking.payMethod || booking.payMethod === 'card') return `${head} ${BOOKING_COPY.requestCard.replace('{coach}', coach).replace('{amount}', formatMoney(booking.priceCents + processingFeeCents(booking.priceCents)))}`
+  const by = formatDateTime(new Date(new Date(session.startsAt).getTime() - session.cancelWindowHours * 3_600_000), session.timezone, { hour: undefined, minute: undefined })
+  return `${head} ${BOOKING_COPY.requestPay.replace('{coach}', coach).replace('{amount}', formatMoney(booking.priceCents)).replace('{when}', by)}`
+}
+
 async function waitlistText(db: Db, booking: Booking, session: SessionView): Promise<string> {
   const [{ n }] = await db.query<{ n: number }>(
     `SELECT count(*)::int + 1 AS n FROM bookings WHERE session_id = $1 AND status = 'waitlisted' AND (waitlisted_at, created_at, id) < ($2, $3, $4)`,
     [booking.sessionId, booking.waitlistedAt ?? booking.createdAt, booking.createdAt, booking.id])
   const fill = (text: string) => text.replace('{n}', String(n))
-  if (booking.priceCents <= 0) return fill(BOOKING_COPY.waitFree)
+  const ends = ` ${BOOKING_COPY.waitEnds.replace('{when}', formatDateTime(session.startsAt, session.timezone))}`
+  if (booking.priceCents <= 0) return `${fill(BOOKING_COPY.waitFree)}${ends}`
   const method = booking.payMethod
   if (!method || method === 'card') {
     const minutes = Math.round((offerExpiry(session).getTime() - Date.now()) / 60_000)
     const window = minutes >= 120 ? `${Math.round(minutes / 60)} hours` : minutes >= 60 ? '1 hour' : `${minutes} minutes`
-    return fill(BOOKING_COPY.waitCard).replace('{window}', window).replace('{amount}', formatMoney(booking.priceCents + processingFeeCents(booking.priceCents)))
+    return `${fill(BOOKING_COPY.waitCard).replace('{window}', window).replace('{amount}', formatMoney(booking.priceCents + processingFeeCents(booking.priceCents)))}${ends}`
   }
   const coach = session.providerName.trim().split(/\s+/)[0] || session.providerName
-  return fill(BOOKING_COPY.waitDirect).replace('{coach}', coach).replace('{amount}', formatMoney(booking.priceCents)).replace('{how}', method === 'cash' ? 'in cash' : `by ${PAY_METHOD_LABELS[method]}`)
+  return `${fill(BOOKING_COPY.waitDirect).replace('{coach}', coach).replace('{amount}', formatMoney(booking.priceCents)).replace('{how}', method === 'cash' ? 'in cash' : `by ${PAY_METHOD_LABELS[method]}`)}${ends}`
 }
 
 export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, token?: string | null): Promise<BookingDetail> {
@@ -144,23 +154,27 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
   const coachFirst = session!.providerName.trim().split(/\s+/)[0] || session!.providerName
   const claimText = claim ? BOOKING_COPY.claimPending.replaceAll('{coach}', coachFirst).replace('{amount}', formatMoney(claim.amountCents)).replace('{method}', PAY_METHOD_LABELS[claim.method]) : null
   const waitText = booking.status === 'waitlisted' && access !== 'provider' ? await waitlistText(db, booking, session!) : null
+  const requestText = booking.status === 'requested' && access !== 'provider' ? requestTextFor(booking, session!) : null
   const together = access === 'provider' || !owed || owed.sentAt ? null : await orderOwed(db, booking)
   const owedNow = owed && together ? { ...owed, amountCents: together.cents } : owed
-  const cardDueCents = booking.paymentStatus === 'failed' && owedNow ? owedNow.amountCents + (together ? processingFeeCents(owedNow.amountCents)
-    : cardFeeNow(owedNow.amountCents, ['confirmed', 'attended'].includes(booking.status) ? { priceCents: booking.priceCents, feeShareCents: booking.feeShareCents ?? null } : null)) : null
+  const claimOpen = Boolean(owedNow && sentClaimOf(owedNow))
+  const leftCents = owedNow ? unclaimed(owedNow.amountCents, sentClaimOf(owedNow)) : 0
+  const cardCents = claimOpen || !owedNow ? 0 : owedNow.amountCents
+  const cardFee = together ? processingFeeCents(cardCents) : cardFeeNow(cardCents, ['confirmed', 'attended'].includes(booking.status) ? { priceCents: booking.priceCents, feeShareCents: booking.feeShareCents ?? null } : null)
+  const cardDueCents = booking.paymentStatus === 'failed' && cardCents > 0 ? cardCents + cardFee : null
   return {
     order,
-    balanceDueCents: owedNow ? unclaimed(owedNow.amountCents, sentClaimOf(owedNow)) : 0,
-    canPayBalance: Boolean(owedNow?.canPayByCard) && access !== 'provider' && !sentClaimOf(owedNow!),
-    payByCard: owedNow?.canPayByCard && access !== 'provider' && !sentClaimOf(owedNow) ? cardQuote(owedNow.amountCents) : null,
+    balanceDueCents: leftCents,
+    canPayBalance: Boolean(owedNow?.canPayByCard) && access !== 'provider' && cardCents > 0,
+    payByCard: owedNow?.canPayByCard && access !== 'provider' && cardCents > 0 ? { amountCents: cardCents, processingFeeCents: cardFee, totalCents: cardCents + cardFee } : null,
     howToPay: access === 'provider' ? null : await bookingHowToPay(db, together ? { ...booking, playerName: together.players } : booking, owedNow),
     ...(access === 'provider' ? { refundDirect: null, refundSent: null } : await refundsFor(db, { bookingId: booking.id }, { playerName: booking.playerName, payeeName: session!.providerName, timeZone: session!.timezone })),
     paidCents: paid?.n ?? 0,
     hold: access !== 'provider' && booking.status === 'held' ? await heldFor(db, 'booking_id', booking.id, booking.holdExpiresAt ?? null, session!.timezone, playerIsBooker ? null : booking.playerName.trim().split(/\s+/)[0]) : null,
     moveAsk: await moveAskFor(db, booking, session!, access),
     booking, session: session!, playerName: booking.playerName, pendingPayment: Boolean(pending), refundedCents: payment?.n ?? 0, access,
-    cancelTerms: open ? cancellationTerms(booking, session!, { byProvider: access === 'provider', claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!) }) : null,
-    headline: closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, cardDueCents }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, cardDueCents }),
+    cancelTerms: open ? cancellationTerms(booking, session!, { byProvider: access === 'provider', claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!), ...(await bookingCard(db, booking.id)) }) : null,
+    headline: closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents }),
     confirmAll, invite, ...booked, ...cancels, priceText, shareText: access === 'provider' ? null : await shareTextFor(db, booking, session!),
     suggestedMethod: invite ? invite.preferredMethod : null,
     claimState: access === 'provider' ? null : await claimStateFor(db, { bookingId: booking.id }),
@@ -168,7 +182,7 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
       ? { title: BOOKING_COPY.howWillYouPay, options: payOptionsFor(payable(session!)) } : null,
     calendarUrl: ['confirmed', 'held', 'offered', 'invited'].includes(booking.status) && new Date(session!.endsAt).getTime() > Date.now() ? `/api/bookings/${booking.id}/calendar${token ? `?t=${encodeURIComponent(token)}` : ''}` : null,
     cancelConfirm: open && access !== 'provider' ? BOOKING_COPY.cancelOne.replace('{whose}', playerIsBooker ? 'your' : `${booking.playerName.trim().split(/\s+/)[0]}’s`).replace('{noun}', OFFERING_NOUNS[session!.kind])
-      .replace('{date}', formatDateTime(session!.startsAt, session!.timezone, { hour: undefined, minute: undefined })).replace('{money}', cancellationTerms(booking, session!, { byProvider: false, claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!) }).summary) : null,
+      .replace('{date}', formatDateTime(session!.startsAt, session!.timezone, { hour: undefined, minute: undefined })).replace('{money}', cancellationTerms(booking, session!, { byProvider: false, claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!), ...(await bookingCard(db, booking.id)) }).summary) : null,
   }
 }
 
@@ -315,6 +329,7 @@ export async function listRoster(db: Db, providerId: string, sessionId: string):
   const clash = new Map<string, string | null>()
   if (session && session.capacity === 1) for (const r of rows) if (admittable(r.status)) clash.set(r.bookingId, await clashText(db, session, r.playerName.trim().split(/\s+/)[0] || r.playerName))
   const payWays = outsideMethods(session?.methods ?? [])
+  const rowWays = (r: { paymentStatus: string; payMethod: string | null }) => payWays.length || !(r.paymentStatus === 'failed' || r.paymentStatus === 'charging' || (r.payMethod === 'card' && started)) ? payWays : outsideMethods(['venmo', 'zelle', 'cash'])
   const waiter = rows.find((r) => r.status === 'waitlisted')
   const seatHolders = rows.filter((r) => ['confirmed', 'held', 'offered'].includes(r.status)).length
   const freedLine = waiter && session && seatHolders - 1 < session.capacity
@@ -332,10 +347,10 @@ export async function listRoster(db: Db, providerId: string, sessionId: string):
       paymentText: CLOSED_ROSTER.includes(r.status) ? moneyFateText({ cardBackCents, cardFeeBackCents, sentBackCents: refundSentCents, openBackCents: refundOpenCents, openBackMethod: refundOpenMethod }) ?? rosterPaymentText(r.status, r.paymentStatus, r.payMethod, 0, false)
         : rosterPaymentText(r.status, r.paymentStatus, r.payMethod, owed ? unclaimed(owedAmount, sentClaim) : 0, Boolean(sentClaim)),
       whoText: whoText(r.playerName, r.junior ? r.contactName : null),
-      noShowConfirm: started && session && r.status === 'confirmed' ? noShowConfirmText({ ...r, payerName: r.contactName, sentMethod, sentAt, sentCents, notReceivedAt, priceCents: owedAmount, cardLeftCents, cardTiming }, session) : null,
+      noShowConfirm: started && session && (r.status === 'confirmed' || r.status === 'attended') ? noShowConfirmText({ ...r, payerName: r.contactName, sentMethod, sentAt, sentCents, notReceivedAt, priceCents: owedAmount, cardLeftCents, cardTiming }, session) : null,
       removeConfirm: OPEN_STATUSES.includes(r.status) ? `${removeConfirmText({ ...r, payerName: r.contactName, sentMethod, sentAt, sentCents, notReceivedAt, priceCents: owedAmount, cardLeftCents })}${freedLine && ['confirmed', 'held', 'offered'].includes(r.status) ? ` ${freedLine}` : ''}` : null,
-      paidFix: fixes.get(r.bookingId) ?? null, markPaidMethods: payWays,
-      markPaidMethod: payWays.find((m) => m === (sentMethod ?? r.payMethod)) ?? null,
+      paidFix: fixes.get(r.bookingId) ?? null, markPaidMethods: rowWays(r),
+      markPaidMethod: rowWays(r).find((m) => m === (sentMethod ?? r.payMethod)) ?? null,
       owedCents: owed ? unclaimed(owedAmount, sentClaim) : 0, remindedText: remindedText(r.lastRemindedAt, timeZone), canRemind: remindable, sentClaim,
       ...refundViews({ refundOpenCents, refundOpenMethod, refundSentCents, refundSentMethod, refundSentAt }, { playerName: r.contactName, payeeName: session?.providerName ?? '', timeZone: session?.timezone ?? 'UTC' }),
       ...withClash(admitTexts(admittable(r.status) ? r : null, session), admittable(r.status) ? clash.get(r.bookingId) ?? null : null),

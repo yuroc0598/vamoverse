@@ -1,4 +1,4 @@
-import { formatMoney, ORDER_COPY, PAY_METHOD_LABELS } from '@/lib/format'
+import { CLAIMS_COPY, formatMoney, ORDER_COPY, PAY_METHOD_LABELS  } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
 import { collectionOf, type PayMethod, type SentMethod } from '@/lib/pay-methods'
 import { maybeOne, tx, type Db } from '../../db'
@@ -118,10 +118,13 @@ export async function bookingOrderCheckoutUrl(db: Db, orderId: string): Promise<
 
 export async function bookingOrderBalanceUrl(db: Db, order: OrderRow): Promise<string> {
   const owing: { b: Booking; owed: OwedBooking }[] = []
+  const claimed: string[] = []
   for (const b of await orderBookings(db, order.id)) {
     const owed = await getOwed(db, b.id)
     if (owed && !owed.sentAt) owing.push({ b, owed })
+    else if (owed) claimed.push(owed.providerName)
   }
+  if (!owing.length && claimed.length) throw fail.conflict(CLAIMS_COPY.waitingConfirm.replaceAll('{coach}', claimed[0].trim().split(/\s+/)[0]), { reason: 'claim_pending' })
   if (!owing.length) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
   if (owing.some((o) => !o.owed.canPayByCard)) throw fail.conflict(`${owing[0].owed.providerName} doesn’t take cards. Pay them another way.`, { reason: 'coach_cannot_take_cards' })
   const shares = feeShares(owing.map((o) => o.owed.amountCents))

@@ -10,10 +10,10 @@ import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
 import { creditBalance, lockUsableCredit, returnCredit, spendCredit } from '../packages/packages'
 import { choosePayMethod, type PayChoice } from '../payments/payhow'
-import { bookingPayment, cancelOpenCheckouts, createCheckoutPayment, createOffSessionPayment, defaultPaymentMethod, requestRefund, type Payment } from '../payments/core'
+import { cancelOpenCheckouts, createCheckoutPayment, createOffSessionPayment, defaultPaymentMethod, requestRefund, type Payment } from '../payments/core'
 import { reshareOrder } from '../payments/orders'
 import { cancelOpenPayments, claimKey, recordReceipt, SNAPSHOT_COLUMNS, undoCheck, type MarkPaidUndo, changeReceiptMethod, fixCheck, reverseAllReceipts } from '../payments/receipts'
-import { askBackText, sendsBackText, payLine, claimCoachText, claimFor, claimPreviewText, CLEAR_CLAIM, PAID_WITH_CLAIMED_METHOD, sentClaimOf, type SentClaim } from '../payments/direct'
+import { askBackText, sendsBackText, payLine, claimCoachText, claimFor, claimLeft, claimPreviewText, CLEAR_CLAIM, PAID_WITH_CLAIMED_METHOD, sentClaimOf, type SentClaim } from '../payments/direct'
 import { reconcileBookingClaim } from './owed'
 import { HOSTED_EVENT_DAY_SQL, requireSession, type SessionView } from '../schedule/sessions'
 import { assertJuniorBookable } from '../users/guardians'
@@ -22,7 +22,7 @@ import { addClient } from '../clients/clients'
 import { checkEligibility } from './eligibility'
 import { bookingPath } from './links'
 import { allCancelledText, cancelledManyText, confirmedManyText, payingText, spanText, youCancelledText } from './series-span'
-import { outsideMethods } from '../payments/paid-fix'
+import { outsideMethods, checkOutsideMethod } from '../payments/paid-fix'
 import { addRefundDue, paidYouText } from '../payments/refunds-due'
 import { OPEN_STATUSES, SEAT_SQL, SEAT_STATUSES, type BookingStatus } from './status'
 
@@ -393,10 +393,22 @@ function cardFeeText(cents: number): string {
   return `${formatMoney(cents)} (+ ${formatMoney(processingFeeCents(cents))} card fee)`
 }
 
-export function cancellationTerms(booking: Booking, session: SessionView, opts: { byProvider: boolean; waiveFee?: boolean; claim?: SentClaim | null }, now = Date.now()): CancellationTerms {
+export async function bookingCard(t: Db, bookingId: string): Promise<{ cardCents: number; cardFeeCents: number }> {
+  return (await maybeOne<{ cardCents: number; cardFeeCents: number }>(t,
+    `SELECT COALESCE(sum(amount_cents - refund_requested_cents), 0)::int AS "cardCents", COALESCE(sum(processing_fee_cents - fee_refund_requested_cents), 0)::int AS "cardFeeCents"
+     FROM payments WHERE booking_id = $1 AND status IN ('succeeded','partially_refunded')`, [bookingId])) ?? { cardCents: 0, cardFeeCents: 0 }
+}
+
+export const bookingCardCents = async (t: Db, bookingId: string): Promise<number> => (await bookingCard(t, bookingId)).cardCents
+
+const refundedSoFar = async (t: Db, bookingId: string): Promise<number> => (await maybeOne<{ n: number }>(t,
+  `SELECT COALESCE(sum(refund_requested_cents + fee_refund_requested_cents), 0)::int AS n FROM payments WHERE booking_id = $1`, [bookingId]))?.n ?? 0
+
+export function cancellationTerms(booking: Booking, session: SessionView, opts: { byProvider: boolean; waiveFee?: boolean; claim?: SentClaim | null; cardCents?: number; cardFeeCents?: number }, now = Date.now()): CancellationTerms {
   const base = { ...baseCancellationTerms(booking, session, opts, now), rule: cancelRule(booking, session, opts, now) }
   const claim = opts.claim ?? null
   const why = booking.movedByCoach && !opts.byProvider ? `${BOOKING_COPY.movedFree.replace('{coach}', firstName(session.providerName))} ` : ''
+  if (booking.status === 'requested' || booking.status === 'waitlisted') return { ...base, summary: CANCEL_RULE_COPY.withdrawFree }
   if (!claim) return { ...base, summary: `${why}${base.summary}` }
   const keepPct = base.late && !opts.waiveFee ? session.lateCancelFeePct : 0
   const back = claim.amountCents - pct(claim.amountCents, keepPct)
@@ -407,6 +419,7 @@ function cancelRule(booking: Booking, session: SessionView, opts: { byProvider: 
   const coach = firstName(session.providerName)
   if (opts.byProvider) return booking.status === 'confirmed' && ['paid', 'paid_external', 'credit'].includes(booking.paymentStatus) ? CANCEL_RULE_COPY.coachFull : CANCEL_RULE_COPY.free
   if (booking.movedByCoach && !opts.byProvider) return BOOKING_COPY.movedFree.replace('{coach}', coach)
+  if (booking.status === 'requested' || booking.status === 'waitlisted') return CANCEL_RULE_COPY.withdrawFree
   if (booking.status !== 'confirmed') return CANCEL_RULE_COPY.free
   const deadline = new Date(new Date(session.startsAt).getTime() - session.cancelWindowHours * 3_600_000)
   if (deadline.getTime() > now) return CANCEL_RULE_COPY.freeUntil.replace('{when}', formatDateTime(deadline, session.timezone))
@@ -433,7 +446,7 @@ function backSentence(booking: Booking, fee: number, coach: string): string {
   return ''
 }
 
-function baseCancellationTerms(booking: Booking, session: SessionView, opts: { byProvider: boolean; waiveFee?: boolean }, now: number): Omit<CancellationTerms, 'rule'> {
+function baseCancellationTerms(booking: Booking, session: SessionView, opts: { byProvider: boolean; waiveFee?: boolean; cardFeeCents?: number }, now: number): Omit<CancellationTerms, 'rule'> {
   const late = !opts.byProvider && !booking.movedByCoach && booking.status === 'confirmed'
     && new Date(session.startsAt).getTime() - now < session.cancelWindowHours * 3_600_000
   const feePct = late && !opts.waiveFee ? session.lateCancelFeePct : 0
@@ -441,7 +454,7 @@ function baseCancellationTerms(booking: Booking, session: SessionView, opts: { b
   const base = { late, newStatus: late ? 'late_cancelled' as const : 'cancelled' as const, outsideBackCents: 0, claimBackCents: 0 }
   switch (booking.paymentStatus) {
     case 'paid': {
-      const cardFee = booking.feeShareCents ?? processingFeeCents(booking.priceCents)
+      const cardFee = opts.cardFeeCents ?? booking.feeShareCents ?? processingFeeCents(booking.priceCents)
       if (opts.byProvider) return { ...base, refundCents: booking.priceCents, returnCredit: false, feeCents: 0, summary: `Full refund of ${formatMoney(booking.priceCents + cardFee)}.` }
       const keptFee = cardFee ? ` The ${formatMoney(cardFee)} card fee isn’t given back.` : ''
       return { ...base, refundCents: booking.priceCents - fee, returnCredit: false, feeCents: 0,
@@ -501,16 +514,28 @@ async function chargeLater(t: Db, booking: Booking, session: SessionView, purpos
   return 'due'
 }
 
+async function refundBookingUpTo(t: Db, bookingId: string, cents: number, effects: Effects, withFee: boolean): Promise<void> {
+  if (cents <= 0) return
+  const payments = await t.query<{ id: string; refundable: number }>(
+    `SELECT id, amount_cents - refund_requested_cents AS refundable FROM payments
+     WHERE booking_id = $1 AND status IN ('succeeded','partially_refunded') AND amount_cents > refund_requested_cents ORDER BY created_at DESC, id`, [bookingId])
+  let left = cents
+  for (const p of payments) {
+    if (left <= 0) break
+    const amount = Math.min(left, p.refundable)
+    await requestRefund(t, p.id, amount, { withFee })
+    effects.refunds.push(p.id)
+    left -= amount
+  }
+}
+
 async function settleEnd(t: Db, booking: Booking, session: SessionView, terms: Pick<CancellationTerms, 'refundCents' | 'returnCredit' | 'feeCents'>, feePurpose: 'late_cancel_fee' | 'no_show_fee', byCoach: boolean): Promise<{ effects: Effects; paymentStatus: PaymentStatus }> {
   const effects = noEffects()
   let paymentStatus = booking.paymentStatus
-  if (booking.paymentStatus === 'paid' && terms.refundCents > 0) {
-    const payment = await bookingPayment(t, booking.id)
-    if (payment) {
-      await requestRefund(t, payment.id, terms.refundCents, { withFee: byCoach || terms.refundCents >= booking.priceCents })
-      effects.refunds.push(payment.id)
-    }
-    if (terms.refundCents >= booking.priceCents) paymentStatus = 'refunded'
+  if (terms.refundCents > 0) {
+    const card = await bookingCardCents(t, booking.id)
+    await refundBookingUpTo(t, booking.id, Math.min(terms.refundCents, card), effects, byCoach || terms.refundCents >= card)
+    if (booking.paymentStatus === 'paid' && terms.refundCents >= booking.priceCents) paymentStatus = 'refunded'
   }
   if (booking.paymentStatus === 'credit' && booking.packagePurchaseId && terms.returnCredit) {
     await returnCredit(t, booking.packagePurchaseId)
@@ -539,7 +564,7 @@ export async function cancelBooking(t: Db, bookingId: string, opts: { byProvider
     throw fail.conflict('This session has started; ask the coach to update it.')
   }
   const claim = sentClaimOf((await claimFor(t, 'bookings', booking.id))!)
-  const terms = cancellationTerms(booking, session, { ...opts, claim })
+  const terms = cancellationTerms(booking, session, { ...opts, claim, ...(await bookingCard(t, booking.id)) })
   const { effects, paymentStatus } = await settleEnd(t, booking, session, terms, 'late_cancel_fee', opts.byProvider)
   await closeBooking(t, booking.id, terms.newStatus, paymentStatus)
   if (booking.orderId) await reshareOrder(t, booking.orderId)
@@ -571,19 +596,20 @@ export async function cancelBooking(t: Db, bookingId: string, opts: { byProvider
 
 export async function cancelFamilySeries(t: Db, ids: string[], primaryId: string): Promise<{ booking: Booking; effects: Effects; summary: string }> {
   const effects = noEffects()
-  const done: { booking: Booking; before: Booking; session: SessionView; terms: CancellationTerms }[] = []
+  const done: { booking: Booking; before: Booking; session: SessionView; terms: CancellationTerms; cardBack: number }[] = []
   for (const id of ids) {
     const before = (await getBooking(t, id))!
+    const refundedBefore = await refundedSoFar(t, id)
     const result = await cancelBooking(t, id, { byProvider: false, quiet: true })
     addEffects(effects, result.effects)
-    done.push({ booking: result.booking, before, session: (await requireSession(t, before.sessionId)), terms: result.terms })
+    done.push({ booking: result.booking, before, session: (await requireSession(t, before.sessionId)), terms: result.terms, cardBack: (await refundedSoFar(t, id)) - refundedBefore })
   }
   const first = done.find((d) => d.booking.id === primaryId) ?? done[0]
   const sessions = done.map((d) => d.session)
   const tz = first.session.timezone
   let card = 0, outside = 0, lateCard = 0, credits = 0
   for (const d of done) {
-    if (d.before.paymentStatus === 'paid') card += d.terms.refundCents + (d.terms.late ? 0 : d.before.feeShareCents ?? processingFeeCents(d.before.priceCents))
+    card += d.cardBack
     outside += d.terms.outsideBackCents + d.terms.claimBackCents
     lateCard += d.terms.feeCents
     if (d.terms.returnCredit) credits++
@@ -616,7 +642,7 @@ export async function cancelSession(t: Db, providerId: string, sessionId: string
     const settled = await settleEnd(t, booking, session, { refundCents: booking.priceCents, returnCredit: true, feeCents: 0 }, 'late_cancel_fee', true)
     addEffects(effects, settled.effects)
     await closeBooking(t, booking.id, 'cancelled', settled.paymentStatus)
-    const outside = booking.paymentStatus === 'paid_external' ? booking.priceCents : claim?.amountCents ?? 0
+    const outside = booking.paymentStatus === 'paid_external' ? booking.priceCents : claim ? claimLeft(claim) : 0
     const money = booking.paymentStatus === 'paid' ? ' You’ll get a full refund.' : booking.paymentStatus === 'credit' ? ' It goes back on your package.' : askBackText(session.providerName, outside, booking.payMethod)
     if (!opts.quiet) await notifyBooker(t, booking, 'session.cancelled', `Cancelled: ${session.title}, ${when(session)}`, `${reason ? `${reason}. ` : ''}${session.providerName} cancelled this ${OFFERING_NOUNS[session.kind]}.${money}`, `session.cancelled:${booking.id}`)
     await owesBack(t, booking, claim, outside, 'Lesson cancelled')
@@ -711,8 +737,13 @@ export async function approveRequest(t: Db, providerId: string, bookingId: strin
   } else {
     const allocation = await decideAllocation(t, session, choiceOf(booking), booking.bookedByUserId, true, 'offered')
     await applyAllocation(t, booking.id, session, booking.bookedByUserId, allocation)
+    const coach = firstName(session.providerName)
+    const owes = allocation.status === 'confirmed' && allocation.paymentStatus === 'due' && collectionOf(choiceOf(booking)) === 'direct'
+    const payBy = formatDateTime(new Date(new Date(session.startsAt).getTime() - session.cancelWindowHours * 3_600_000), session.timezone, { hour: undefined, minute: undefined })
     await notifyBooker(t, booking, 'booking.approved', `Approved for ${session.title}`,
-      allocation.status === 'confirmed' ? `${when(session)}. You’re booked.` : `${when(session)}. Confirm by ${formatDateTime(allocation.expiresAt!, session.timezone)}.`)
+      allocation.status === 'confirmed'
+        ? `${when(session)}. ${ADMIT_COPY.letIn.replace('{coach}', coach)}${owes ? ` ${ADMIT_COPY.payBy.replace('{amount}', formatMoney(booking.priceCents)).replace('{when}', payBy)}` : ''}`
+        : `${when(session)}. Confirm by ${formatDateTime(allocation.expiresAt!, session.timezone)}.`)
   }
   return (await getBooking(t, booking.id))!
 }
@@ -766,7 +797,7 @@ export async function chargeDayBefore(db: Db, bookingIds?: string[]): Promise<Ef
   const effects = noEffects()
   const due = await db.query<{ id: string }>(
     `SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id
-     WHERE b.status = 'confirmed' AND b.payment_status = 'due' AND b.card_timing = 'day_before' AND s.status = 'scheduled'
+     WHERE b.status = 'confirmed' AND b.payment_status = 'due' AND b.card_timing = 'day_before' AND b.sent_at IS NULL AND s.status = 'scheduled'
        AND s.starts_at <= now() + (SELECT make_interval(hours => pr.cancel_window_hours) FROM providers pr WHERE pr.id = b.provider_id) AND s.ends_at > now() AND ($1::text[] IS NULL OR b.id = ANY($1))
        AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = b.id AND p.purpose = 'booking' AND p.status IN ('pending','succeeded','partially_refunded','refunded'))
      ORDER BY s.starts_at LIMIT 200`, [bookingIds ?? null])
@@ -778,6 +809,7 @@ export async function chargeDayBefore(db: Db, bookingIds?: string[]): Promise<Ef
       if (new Date(session.startsAt).getTime() - Date.now() > session.cancelWindowHours * 3_600_000 || session.status !== 'scheduled') return charges
       const open = await maybeOne(t, `SELECT 1 FROM payments WHERE booking_id = $1 AND purpose = 'booking' AND status IN ('pending','succeeded','partially_refunded','refunded') FOR UPDATE`, [booking.id])
       if (open) return charges
+      if (await maybeOne(t, `SELECT 1 FROM bookings WHERE id = $1 AND sent_at IS NOT NULL`, [booking.id])) return charges
       const status = await chargeLater(t, booking, session, 'booking', booking.priceCents, charges)
       await t.query(`UPDATE bookings SET payment_status = $2, updated_at = now() WHERE id = $1`, [booking.id, status === 'due' ? 'charging' : status])
       return charges
@@ -853,7 +885,7 @@ export async function markAttendance(t: Db, providerId: string, bookingId: strin
   const paidOutside = !claim && outcome === 'no_show' && booking.paymentStatus === 'paid_external'
   const outsideBack = paidOutside ? Math.max(0, booking.priceCents - keptFee) : 0
   if (claim && outcome === 'no_show') {
-    await cancelPendingCheckouts(t, booking.id)
+    effects.checkouts = [...(effects.checkouts ?? []), ...(await cancelPendingCheckouts(t, booking.id))]
     paymentStatus = keptFee > 0 ? 'paid_external' : 'waived'
     await t.query(`UPDATE bookings SET ${PAID_WITH_CLAIMED_METHOD}, balance_due_cents = $2, paid_external_at = CASE WHEN $2::int > 0 THEN now() END WHERE id = $1`, [booking.id, keptFee])
   } else if (collectionOf(booking) === 'card_after' && (booking.paymentStatus === 'due' || (outcome === 'no_show' && booking.paymentStatus === 'failed'))) {
@@ -863,10 +895,11 @@ export async function markAttendance(t: Db, providerId: string, bookingId: strin
   } else if (paidOutside) {
     await t.query(`UPDATE bookings SET balance_due_cents = $2 WHERE id = $1`, [booking.id, keptFee])
   } else if (outcome === 'no_show' && direct && (booking.paymentStatus === 'due' || booking.paymentStatus === 'failed')) {
-    await cancelPendingCheckouts(t, booking.id)
+    effects.checkouts = [...(effects.checkouts ?? []), ...(await cancelPendingCheckouts(t, booking.id))]
     paymentStatus = keptFee > 0 ? 'due' : 'waived'
     await t.query(`UPDATE bookings SET balance_due_cents = $2 WHERE id = $1`, [booking.id, keptFee > 0 && keptFee < booking.priceCents ? keptFee : null])
   } else if (outcome === 'attended' && booking.status === 'no_show' && direct && ['due', 'waived'].includes(booking.paymentStatus)) {
+    effects.checkouts = [...(effects.checkouts ?? []), ...(await cancelPendingCheckouts(t, booking.id))]
     const claimed = await maybeOne<{ sentBack: boolean }>(t,
       `SELECT EXISTS (SELECT 1 FROM refunds_due d WHERE d.booking_id = $1 AND d.from_claim AND d.sent_at IS NOT NULL) AS "sentBack"
        FROM outside_receipts r WHERE r.booking_id = $1 AND r.claim_key IS NOT NULL AND NOT EXISTS (SELECT 1 FROM outside_receipts x WHERE x.reverses_id = r.id) LIMIT 1`, [booking.id])
@@ -935,6 +968,7 @@ export async function waiveFee(t: Db, providerId: string, bookingId: string): Pr
 export async function markPaidExternally(t: Db, providerId: string, bookingId: string, method: 'cash' | 'venmo' | 'zelle' | null = null, quiet = false): Promise<Booking> {
   const { booking, session } = await lockBooking(t, bookingId, providerId)
   if ((booking.paymentStatus !== 'due' && booking.paymentStatus !== 'failed' && booking.paymentStatus !== 'charging') || !BALANCE_STATUSES.includes(booking.status)) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
+  checkOutsideMethod(session.methods, method, booking.paymentStatus === 'failed' || booking.paymentStatus === 'charging' || (booking.payMethod === 'card' && new Date(session.startsAt).getTime() <= Date.now()))
   const before = (await maybeOne<Omit<MarkPaidUndo, 'receiptId' | 'payments'>>(t, `SELECT ${SNAPSHOT_COLUMNS}, card_timing AS "cardTiming" FROM bookings WHERE id = $1`, [bookingId]))!
   const payments = await cancelOpenPayments(t, 'booking_id', bookingId)
   const owed = (await maybeOne<{ cents: number; method: string | null; claimAt: Date | null }>(t,
@@ -1180,6 +1214,13 @@ async function onBalancePaid(t: Db, payment: Payment, booking: Booking, session:
     await requestRefund(t, payment.id, payment.amountCents, { withFee: true })
     effects.refunds.push(payment.id)
     await notifyBooker(t, booking, 'booking.refunded', `Refunded: ${session.title}`, 'This was already paid, so we refunded your payment in full.', `balance.refunded:${payment.id}`)
+    return effects
+  }
+  const owedNow = (await maybeOne<{ cents: number }>(t, `SELECT COALESCE(balance_due_cents, price_cents) AS cents FROM bookings WHERE id = $1`, [booking.id]))!.cents
+  if (payment.amountCents !== owedNow) {
+    await requestRefund(t, payment.id, payment.amountCents, { withFee: true })
+    effects.refunds.push(payment.id)
+    await notifyBooker(t, booking, 'booking.refunded', `Refunded: ${session.title}`, BOOKING_COPY.amountChangedRefund.replace('{amount}', formatMoney(owedNow)), `balance.refunded:${payment.id}`)
     return effects
   }
   await t.query(`UPDATE payments SET status = 'canceled', updated_at = now() WHERE booking_id = $1 AND id <> $2 AND status IN ('pending','failed')`, [booking.id, payment.id])

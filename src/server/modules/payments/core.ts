@@ -150,6 +150,18 @@ export async function cancelOpenCheckouts(t: Db, target: { bookingId: string } |
   return rows.map((r) => r.id)
 }
 
+export async function closeCheckouts(db: Db, target: { bookingId: string } | { registrationId: string } | { orderId: string }): Promise<void> {
+  let member: { bookingId: string } | { registrationId: string } | null = 'orderId' in target ? null : target
+  if ('orderId' in target) {
+    const b = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE order_id = $1 LIMIT 1`, [target.orderId])
+    const r = b.length ? [] : await db.query<{ id: string }>(`SELECT id FROM event_registrations WHERE order_id = $1 LIMIT 1`, [target.orderId])
+    member = b.length ? { bookingId: b[0].id } : r.length ? { registrationId: r[0].id } : null
+  }
+  if (!member) return
+  const found = member
+  await expireCheckouts(await tx((t) => cancelOpenCheckouts(t, found)))
+}
+
 export async function expireCheckouts(sessionIds: string[]): Promise<void> {
   const processor = await getProcessor()
   for (const id of new Set(sessionIds)) {

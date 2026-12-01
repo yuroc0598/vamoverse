@@ -137,7 +137,7 @@ describe('todo.list', () => {
     await db.query(`UPDATE sessions SET starts_at = now() + interval '3 hours', ends_at = now() + interval '4 hours' WHERE id = $1`, [r.kids.sessionIds[0]])
     const pay = (await as(r.dave)('todo.list', {})).cards.filter((c) => c.kind === 'pay')
     expect(pay.length).toBeGreaterThan(0)
-    expect(pay.every((c) => !c.badge && c.actions[0].label === 'Pay')).toBe(true)
+    expect(pay.every((c) => !c.badge && c.actions[0].label === (c.detail === 'Cash' ? 'Open' : 'Pay'))).toBe(true)
     await as(r.dave)('bookings.markSent', { bookingId: r.miaBooking.id, method: 'venmo' })
     const coach = await as(r.alex)('todo.list', {})
     const claim = coach.cards.find((c) => c.kind === 'claim')!

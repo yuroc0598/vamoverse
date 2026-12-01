@@ -1,4 +1,4 @@
-import { formatMoney, type OfferingKind, TODO_COPY, TODO_LIST_COPY as T } from '@/lib/format'
+import { formatMoney, type OfferingKind, PAY_METHOD_LABELS, TODO_COPY, TODO_LIST_COPY as T } from '@/lib/format'
 import { moveAskText } from '../bookings/engine'
 import { formatDateTime, formatTime } from '@/lib/time'
 import type { Db } from '../../db'
@@ -21,7 +21,7 @@ interface Action {
   confirm: { text: string; confirmLabel: string } | null
 }
 
-export interface TodoCard { id: string; kind: string; text: string; badge: boolean; actions: Action[]; path: string }
+export interface TodoCard { id: string; kind: string; text: string; detail?: string | null; badge: boolean; actions: Action[]; path: string }
 
 const run = (key: string, label: string, command: string, input: Record<string, unknown>, style: Action['style'] = 'primary', confirm: Action['confirm'] = null): Action =>
   ({ key, label, style, command, input, path: null, confirm })
@@ -87,9 +87,12 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
       actions: [open('confirm', T.confirm, `/r/${r.id}`)] })
   }
   for (const item of (await familyToPay(db, actor.userId))?.items ?? []) {
+    const cash = item.method === 'cash'
+    const due = item.dueText ? item.dueText.replace(/^Pay by /, 'by ') : null
     cards.push({ id: `pay:${item.bookingId ?? item.registrationId}`, kind: 'pay', badge: false, path: item.link,
-      text: T.pay.replace('{amount}', item.amountText).replace('{title}', item.title).replace('{name}', first(item.playerName)),
-      actions: [open('pay', T.pay_, item.link)] })
+      text: `${T.pay.replace('{amount}', item.amountText).replace('{title}', item.title).replace('{name}', first(item.playerName))}${due ? ` · ${due}` : ''}`,
+      detail: item.method ? PAY_METHOD_LABELS[item.method as keyof typeof PAY_METHOD_LABELS] : null,
+      actions: [cash ? open('open', T.open, item.link) : open('pay', T.pay_, item.link)] })
   }
   return cards
 }

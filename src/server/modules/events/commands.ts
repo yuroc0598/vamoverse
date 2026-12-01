@@ -1,4 +1,5 @@
 import { optionDaysText, REGISTRATION_STATUS_LABELS } from '@/lib/events-format'
+import { closeCheckouts } from '../payments/core'
 import { payHowText } from '../payments/to-pay'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
@@ -556,6 +557,7 @@ export const eventCommands = {
       const reg = await requireRegistration(db, registrationId)
       await requirePerms(db, actor, reg.eventId, 'canManageMoney')
       await tx((t) => settleOutside(t, registrationId, 'paid', method ?? null))
+      await closeCheckouts(db, { registrationId })
       return { ...(await registrationView(db, registrationId)), message: MARK_PAID_COPY.done, undoLabel: MARK_PAID_COPY.undo, undoUntil: new Date(Date.now() + UNDO_MINUTES * 60_000) }
     },
   }),
@@ -607,6 +609,7 @@ export const eventCommands = {
     run: async ({ actor, db }, { registrationId, token, method }) => {
       if (await registrationAccess(db, actor, registrationId, token) !== 'owner') throw fail.forbidden('Only the family can say it was paid.', { reason: 'not_allowed' })
       await tx((t) => markRegistrationSent(t, registrationId, method))
+      await closeCheckouts(db, { registrationId })
       const reg = await requireRegistration(db, registrationId)
       return registrationDetail(db, actor, registrationId, token, (await getEventRow(db, reg.eventId))!)
     },
@@ -621,6 +624,7 @@ export const eventCommands = {
       const reg = await requireRegistration(db, registrationId)
       await requirePerms(db, actor, reg.eventId, 'canManageMoney')
       await tx((t) => registrationNotReceived(t, registrationId))
+      await closeCheckouts(db, { registrationId })
       return registrationView(db, registrationId)
     },
   }),

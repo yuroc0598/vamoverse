@@ -4,7 +4,7 @@ import { orderSummary, playersText, type OrderSummary } from '../payments/orders
 import { ADMIT_COPY, admitConfirmText, PAY_COPY, PAY_METHOD_LABELS, formatMoney, markPaidConfirm, MONEY_FATE_COPY, moneyFateText, notPaidAmount, paymentLabel, PAYMENT_REMINDER_COPY, TO_PAY_COPY } from '@/lib/format'
 import type { PayMethod } from '@/lib/pay-methods'
 import { cardQuote, type CardQuote } from '@/lib/fees'
-import { addDays, formatDateTime, zonedParts, zonedToUtc } from '@/lib/time'
+import { addDays, formatDateTime, formatTime, zonedParts, zonedToUtc } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
@@ -101,7 +101,7 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
     return {
       admitLabel: ADMIT_COPY.button.replace('{name}', name),
       admitConfirm: admitConfirmText({ group: r.optionLabel, capacity: size.limit, taken: size.taken, name, count: daily ? size.event! : size.size, kids: event.audience === 'juniors', daily,
-        payer: r.bookerName, amountCents: r.priceCents, method: r.payMethod }),
+        payer: r.bookerName, amountCents: r.priceCents, method: r.payMethod, methods: event.methods }),
     }
   }
   const fixes = opts.canManageMoney ? await paidFixes(db, { registrationIds: rows.map((r) => r.registrationId) }) : new Map<string, PaidFix>()
@@ -115,6 +115,8 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
       if (full) freedTexts.set(r.registrationId, await freedSpotText(db, event, full))
     }
   }
+  const holds = new Map((await db.query<{ id: string; until: Date }>(`SELECT id, hold_expires_at AS until FROM event_registrations WHERE id = ANY($1) AND status = 'held' AND hold_expires_at > now()`,
+    [rows.filter((r) => r.status === 'held').map((r) => r.registrationId)])).map((h) => [h.id, h.until]))
   return rows.map((r) => {
     const owed = r.status === 'confirmed' && (r.paymentStatus === 'due' || r.paymentStatus === 'failed')
     const remindable = owed && opts.canManageMoney && (!r.lastRemindedAt || Date.now() - new Date(r.lastRemindedAt).getTime() >= MANUAL_GAP_MS)
@@ -125,7 +127,7 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
     return {
       registrationId: r.registrationId, playerId: r.playerId, playerName: r.playerName, junior: r.junior,
       age: r.birthDate && ageDate ? ageOn(r.birthDate, ageDate) : null, ratings: playerRatings(r), tier: r.tier, noPhotos: !r.photoConsent,
-      bookerName: r.bookerName, optionId: r.optionId, optionLabel: r.optionLabel, status: r.status, statusLabel: REGISTRATION_STATUS_LABELS[r.status] ?? r.status, whoText: whoText(r.playerName, r.junior ? r.bookerName : null),
+      bookerName: r.bookerName, optionId: r.optionId, optionLabel: r.optionLabel, status: r.status, statusLabel: holds.has(r.registrationId) ? TO_PAY_COPY.heldUntil.replace('{time}', formatTime(holds.get(r.registrationId)!, event.timezone).replace(/\u202f/g, ' ')) : REGISTRATION_STATUS_LABELS[r.status] ?? r.status, whoText: whoText(r.playerName, r.junior ? r.bookerName : null),
       paymentText: signupPaymentText(r, owed, owed ? unclaimed(r.balanceDueCents ?? r.priceCents, sentClaim) : 0),
       freedText: removable ? freedTexts.get(r.registrationId) ?? null : null,
       paidFix: fixes.get(r.registrationId) ?? null, markPaidMethods: payWays, markPaidMethod: payWays.find((m) => m === (r.sentMethod ?? r.payMethod)) ?? null, closed: CLOSED_STATUSES.includes(r.status), payMethod: r.payMethod,

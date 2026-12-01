@@ -96,13 +96,14 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
   const now = Date.now()
   const sessions = await db.query<{
     id: string; offeringId: string; kind: OfferingKind; title: string; startsAt: Date; endsAt: Date; status: string; capacity: number
-    courtStatus: string; place: string | null; names: string | null; cancelledNames: string | null; seats: number; confirmed: number; requested: number; weekly: boolean; slots: boolean
+    courtStatus: string; place: string | null; names: string | null; cancelledNames: string | null; lateNames: string | null; seats: number; confirmed: number; requested: number; weekly: boolean; slots: boolean
   }>(
     `SELECT s.id, o.id AS "offeringId", o.kind, o.title, s.starts_at AS "startsAt", s.ends_at AS "endsAt", s.status, s.capacity,
        s.court_status AS "courtStatus", COALESCE(c.name, o.location_name) AS place, o.repeat_weekdays IS NOT NULL AS weekly, o.slots_per_day > 1 AS slots,
        CASE WHEN s.status = 'cancelled' THEN (SELECT string_agg(DISTINCT b.player_name, ', ') FROM bookings b WHERE b.session_id = s.id AND b.status = 'cancelled')
          ELSE (SELECT string_agg(b.player_name || CASE WHEN b.status = 'invited' THEN ' · ' || $4 ELSE '' END, ', ' ORDER BY b.created_at) FROM bookings b WHERE b.session_id = s.id AND b.status IN ${SEAT_SQL}) END AS names,
        CASE WHEN o.visibility = 'invite' AND s.status = 'scheduled' THEN (SELECT string_agg(DISTINCT split_part(b.player_name, ' ', 1), ', ') FROM bookings b WHERE b.session_id = s.id AND b.status IN ('cancelled','late_cancelled','declined')) END AS "cancelledNames",
+       CASE WHEN s.status = 'scheduled' THEN (SELECT string_agg(DISTINCT split_part(b.player_name, ' ', 1), ', ') FROM bookings b WHERE b.session_id = s.id AND b.status = 'late_cancelled') END AS "lateNames",
        (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status IN ${SEAT_SQL})::int AS seats,
        (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status IN ('confirmed','attended','no_show'))::int AS confirmed,
        (SELECT count(*) FROM bookings b WHERE b.session_id = s.id AND b.status = 'requested')::int AS requested
@@ -125,9 +126,9 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
       item: {
         id: `session:${s.id}`, kind, kindLabel: CALENDAR_KIND_LABELS[kind], title: s.title, startsAt: s.startsAt, endsAt: s.endsAt,
         timeText: timeRangeText(s.startsAt, s.endsAt, timeZone), place: s.place,
-        who: named ? (s.names ?? (s.cancelledNames ? COACH_CALENDAR_COPY.cancelledBy.replace('{name}', s.cancelledNames) : COACH_CALENDAR_COPY.noOneBooked)) : `${s.seats} of ${Math.max(s.seats, s.capacity)}`,
+        who: named ? (s.names ?? (s.lateNames ? COACH_CALENDAR_COPY.cancelledLateBy.replace('{name}', s.lateNames) : s.cancelledNames ? COACH_CALENDAR_COPY.cancelledBy.replace('{name}', s.cancelledNames) : COACH_CALENDAR_COPY.noOneBooked)) : `${s.seats} of ${Math.max(s.seats, s.capacity)}`,
         dayText: null, notPaid: cancelled ? null : notPaidText(unpaid.sessions.get(s.id)), alerts, open, cancelled,
-        statusLabel: cancelled ? COACH_CALENDAR_COPY.cancelled : null, link: { sessionId: s.id, eventId: null, dayId: null, bookingId: null, registrationId: null },
+        statusLabel: cancelled ? COACH_CALENDAR_COPY.cancelled : !s.seats && s.lateNames ? COACH_CALENDAR_COPY.cancelledLate : null, link: { sessionId: s.id, eventId: null, dayId: null, bookingId: null, registrationId: null },
       },
     }
   })
@@ -223,7 +224,7 @@ export async function calendarDays(db: Db, providerId: string, userId: string, f
   return { timezone: timeZone, today, title: weekRangeText(from, to), days }
 }
 
-export interface CalendarWeek { start: string; end: string; title: string; hours: string | null; counts: string | null; notBooked: string | null; events: string | null; emptyText: string | null }
+export interface CalendarWeek { start: string; end: string; title: string; hours: string | null; counts: string | null; notBooked: string | null; openTimes: number | null; notConfirmed: number | null; events: string | null; emptyText: string | null }
 
 export const weekStartOf = (date: string, weekStart: number) => addDays(date, -((weekdayOf(date) - weekStart + 7) % 7))
 
@@ -248,15 +249,18 @@ function notBookedText(entries: Pick<Entry, 'counted' | 'pending' | 'offeringKin
   return parts ? COACH_CALENDAR_COPY.notBookedYet.replace('{counts}', parts) : null
 }
 
-function weekSummary(entries: Pick<Entry, 'date' | 'counted' | 'pending' | 'eventId' | 'eventTitle' | 'offeringKind' | 'slots' | 'item'>[], now = Date.now()): Pick<CalendarWeek, 'hours' | 'counts' | 'notBooked' | 'events' | 'emptyText'> {
+function weekSummary(entries: Pick<Entry, 'date' | 'counted' | 'pending' | 'eventId' | 'eventTitle' | 'offeringKind' | 'slots' | 'item'>[], now = Date.now()): Pick<CalendarWeek, 'hours' | 'counts' | 'notBooked' | 'openTimes' | 'notConfirmed' | 'events' | 'emptyText'> {
   const counted = entries.filter((e) => e.counted)
   const notBooked = notBookedText(entries, now)
-  if (!counted.length) return { hours: null, counts: null, notBooked, events: null, emptyText: notBooked ? null : COACH_CALENDAR_COPY.nothingBooked }
+  const ahead = entries.filter((e) => e.offeringKind && !e.counted && !e.item.cancelled && new Date(e.item.startsAt).getTime() > now)
+  const openTimes = ahead.filter((e) => !e.pending && e.slots).length || null
+  const notConfirmed = ahead.filter((e) => e.pending).length || null
+  if (!counted.length) return { hours: null, counts: null, notBooked, openTimes, notConfirmed, events: null, emptyText: notBooked ? null : COACH_CALENDAR_COPY.nothingBooked }
   const byEvent = new Map<string, { title: string; dates: string[] }>()
   for (const e of counted) if (e.eventId) byEvent.set(e.eventId, { title: e.eventTitle!, dates: [] })
   for (const e of entries) if (e.eventId && byEvent.has(e.eventId) && !e.item.cancelled) byEvent.get(e.eventId)!.dates.push(e.date)
   const events = [...byEvent.values()].map((e) => { const d = [...e.dates].sort(); return d.length ? `${e.title} · ${eventDateRange(d[0], d.at(-1)!)}` : e.title }).join(' · ')
-  return { hours: hoursText(coveredMs(counted.map((e) => e.item))), counts: kindCounts(counted), notBooked, events: events || null, emptyText: null }
+  return { hours: hoursText(coveredMs(counted.map((e) => e.item))), counts: kindCounts(counted), notBooked, openTimes, notConfirmed, events: events || null, emptyText: null }
 }
 
 export async function calendarWeeks(db: Db, providerId: string, userId: string, from: string, count: number, weekStart: number): Promise<{ weeks: CalendarWeek[] }> {

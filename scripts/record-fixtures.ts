@@ -78,6 +78,12 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   const lee = await signIn('lee@demo.vamoverse.app', false)
   await record('lee', lee, 'account.me')
   await record('lee', lee, 'family.list', {}, '.error-level-required')
+  await record('newbie', newbie, 'todo.list', {}, '.error-setup-required')
+  await record('newbie', newbie, 'me.get', {}, '.error-setup-required')
+  for (const who of ['coach', 'hitter', 'player', 'parent'] as const) {
+    await record(who, tokens[who], 'todo.list')
+    await record(who, tokens[who], 'me.get')
+  }
   await record('guest', null, 'profile.tierOptions', {}, '.adult')
   await record('guest', null, 'profile.tierOptions', { junior: true }, '.junior')
 
@@ -345,7 +351,7 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
     const campRows = await call<{ registrationId: string; actions: { markPaid: boolean } }[]>(tokens.coach, 'events.registrations', { eventId: campId })
     const owedCamp = campRows.find((r) => r.actions.markPaid)
     if (owedCamp) {
-      await call(tokens.coach, 'events.markPaid', { registrationId: owedCamp.registrationId, method: 'cash' })
+      await call(tokens.coach, 'events.markPaid', { registrationId: owedCamp.registrationId, method: 'venmo' })
       await record('coach', tokens.coach, 'events.registrations', { eventId: campId }, '.paid-outside')
     }
   }

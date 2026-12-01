@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "registrationId": "reg_5ed5371844ec44ed8f7cff6f81cca07d",
-      "playerId": "ply_30198e3c900140b2b2d85435de6652be",
+      "registrationId": "reg_762effb673ad4ed287fa8dbace4b3d2d",
+      "playerId": "ply_690cff6c47b84a93874bb8736f9e3d8b",
       "playerName": "Leo Kim",
       "junior": true,
       "age": 12,
@@ -10,7 +10,7 @@
       "tier": "green_ball",
       "noPhotos": true,
       "bookerName": "Dave Kim",
-      "optionId": "eop_621536542ede4603b99c88901d7a873b",
+      "optionId": "eop_014d2f9c58a94d72bd43fff0520d01f8",
       "optionLabel": "Whole week",
       "status": "confirmed",
       "statusLabel": "Signed up",
@@ -19,8 +19,7 @@
       "freedText": null,
       "paidFix": null,
       "markPaidMethods": [
-        "venmo",
-        "cash"
+        "venmo"
       ],
       "markPaidMethod": null,
       "closed": false,
@@ -45,12 +44,12 @@
       "photoConsent": false,
       "waiver": {
         "version": 1,
-        "agreedAt": "2026-12-01T10:55:50.011Z",
+        "agreedAt": "2026-12-01T14:59:59.509Z",
         "agreedByName": "Dave Kim"
       },
       "attendance": {},
       "waitlistedAt": null,
-      "createdAt": "2026-12-01T10:55:50.007Z",
+      "createdAt": "2026-12-01T14:59:59.506Z",
       "actions": {
         "markPaid": false,
         "waive": false,
@@ -72,8 +71,8 @@
       "seed": null
     },
     {
-      "registrationId": "reg_3239ff3cad074df29b8df394a0bf1686",
-      "playerId": "ply_db4deff3f45b459bbd439b00fdd8afb9",
+      "registrationId": "reg_e0acc077a04e4ae7b28872f4ade13cb8",
+      "playerId": "ply_c24a14fb028641d4a163eaf168645fc2",
       "playerName": "Mia Kim",
       "junior": true,
       "age": 8,
@@ -81,7 +80,7 @@
       "tier": "orange_ball",
       "noPhotos": false,
       "bookerName": "Dave Kim",
-      "optionId": "eop_9a709cbd860f45eb81fea4417b210a4c",
+      "optionId": "eop_5eb99ce2ca68411eab73025a5efb6052",
       "optionLabel": "Mon–Wed",
       "status": "confirmed",
       "statusLabel": "Signed up",
@@ -90,8 +89,7 @@
       "freedText": "Ava Patel, who is waiting for Mon–Wed, gets the spot, and Sarah Patel will be asked to pay $270.",
       "paidFix": null,
       "markPaidMethods": [
-        "venmo",
-        "cash"
+        "venmo"
       ],
       "markPaidMethod": "venmo",
       "closed": false,
@@ -112,12 +110,12 @@
       "photoConsent": true,
       "waiver": {
         "version": 1,
-        "agreedAt": "2026-12-01T10:55:50.029Z",
+        "agreedAt": "2026-12-01T14:59:59.523Z",
         "agreedByName": "Dave Kim"
       },
       "attendance": {},
       "waitlistedAt": null,
-      "createdAt": "2026-12-01T10:55:50.026Z",
+      "createdAt": "2026-12-01T14:59:59.520Z",
       "actions": {
         "markPaid": true,
         "waive": true,
@@ -139,8 +137,8 @@
       "seed": null
     },
     {
-      "registrationId": "reg_b107213feadf4d7890ff3d0e5fc490a5",
-      "playerId": "ply_36ac98b04494423b97bd522b610e5194",
+      "registrationId": "reg_d13196650bce44ca9fe69277f75388cc",
+      "playerId": "ply_b6f865791c0b4c9ba7d437d8bceae511",
       "playerName": "Ren Ito",
       "junior": true,
       "age": 12,
@@ -148,17 +146,16 @@
       "tier": "green_ball",
       "noPhotos": false,
       "bookerName": "Ken Ito",
-      "optionId": "eop_621536542ede4603b99c88901d7a873b",
+      "optionId": "eop_014d2f9c58a94d72bd43fff0520d01f8",
       "optionLabel": "Whole week",
       "status": "held",
-      "statusLabel": "Paying",
+      "statusLabel": "Held until 10:59 AM",
       "whoText": "Ren Ito · parent Ken Ito",
       "paymentText": null,
       "freedText": null,
       "paidFix": null,
       "markPaidMethods": [
-        "venmo",
-        "cash"
+        "venmo"
       ],
       "markPaidMethod": null,
       "closed": false,
@@ -179,12 +176,12 @@
       "photoConsent": true,
       "waiver": {
         "version": 1,
-        "agreedAt": "2026-12-01T10:55:50.041Z",
+        "agreedAt": "2026-12-01T14:59:59.533Z",
         "agreedByName": "Ken Ito"
       },
       "attendance": {},
       "waitlistedAt": null,
-      "createdAt": "2026-12-01T10:55:50.037Z",
+      "createdAt": "2026-12-01T14:59:59.530Z",
       "actions": {
         "markPaid": false,
         "waive": false,
@@ -206,8 +203,8 @@
       "seed": null
     },
     {
-      "registrationId": "reg_4265dc89e4bb48c99f26cac060f45c74",
-      "playerId": "ply_2bd11eadf01b4b6a92f294f1f3c10914",
+      "registrationId": "reg_7c617ba7851d43b39c7825f9be6fd8b2",
+      "playerId": "ply_77daa4e66e124bf9a182f0396f53ef05",
       "playerName": "Ava Patel",
       "junior": true,
       "age": 10,
@@ -215,7 +212,7 @@
       "tier": "green_ball",
       "noPhotos": false,
       "bookerName": "Sarah Patel",
-      "optionId": "eop_9a709cbd860f45eb81fea4417b210a4c",
+      "optionId": "eop_5eb99ce2ca68411eab73025a5efb6052",
       "optionLabel": "Mon–Wed",
       "status": "waitlisted",
       "statusLabel": "Waitlist",
@@ -224,8 +221,7 @@
       "freedText": null,
       "paidFix": null,
       "markPaidMethods": [
-        "venmo",
-        "cash"
+        "venmo"
       ],
       "markPaidMethod": "venmo",
       "closed": false,
@@ -240,18 +236,18 @@
       "lastRemindedAt": null,
       "remindedText": null,
       "admitLabel": "Admit Ava",
-      "admitConfirm": "Mon–Wed is full (1 spot). Admit Ava anyway? That makes 2 kids, and Sarah Patel will be asked to pay $270 by Venmo.",
+      "admitConfirm": "Mon–Wed is full (1 spot). Admit Ava anyway? That makes 2 kids, and Sarah Patel will be asked to pay $270 (Venmo) or $278.38 by card.",
       "canRemind": false,
       "sentClaim": null,
       "photoConsent": true,
       "waiver": {
         "version": 1,
-        "agreedAt": "2026-12-01T10:55:50.036Z",
+        "agreedAt": "2026-12-01T14:59:59.528Z",
         "agreedByName": "Sarah Patel"
       },
       "attendance": {},
-      "waitlistedAt": "2026-12-01T10:55:50.036Z",
-      "createdAt": "2026-12-01T10:55:50.033Z",
+      "waitlistedAt": "2026-12-01T14:59:59.528Z",
+      "createdAt": "2026-12-01T14:59:59.526Z",
       "actions": {
         "markPaid": false,
         "waive": false,

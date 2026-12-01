@@ -1,13 +1,13 @@
 {
   "data": {
-    "userId": "usr_780c2b22af0443e2966cb14e8c3a4086",
+    "userId": "usr_52e957b03ce94031aaced7a2fb6bdcb1",
     "email": "lee@demo.vamoverse.app",
     "phone": "+14155550106",
     "displayName": "Lee Park",
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_e9fbceabd53f40b7bc4b59fdda8c8345",
+    "playerId": "ply_e28281186172441b81017dda7a55642c",
     "providerId": null,
     "phoneVerified": true,
     "next": "done",

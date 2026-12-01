@@ -32,8 +32,8 @@ describe('moving one lesson, with a preview', () => {
     const preview = await as(r.coach)('sessions.movePreview', { sessionId: r.sessionId, startTime: '18:00' })
     expect(preview).toEqual({
       affected: [{ bookingId: r.mayaBookingId, name: 'Maya Chen' }, { bookingId: r.samBookingId, name: 'Sam Park' }],
-      paidByCard: ['Maya Chen'],
-      text: 'Maya and Sam will be told. They can cancel free until it starts. Maya paid by card. They get a full refund only if they cancel.',
+      paidByCard: ['Maya Chen'], changeText: expect.stringMatching(/^[A-Z][a-z]{2} 5 PM → 6 PM$/),
+      text: expect.stringMatching(/^[A-Z][a-z]{2} 5 PM → 6 PM\. Maya Chen and Sam Park will be told\. They can cancel free until it starts\. Maya Chen paid by card\. They get a full refund only if they cancel\.$/),
     })
     expect(await moved(r.maya.userId)).toHaveLength(0)
     const done = await as(r.coach)('sessions.move', { sessionId: r.sessionId, startTime: '18:00' })
@@ -62,5 +62,14 @@ describe('moving one lesson, with a preview', () => {
     await as(late.coach)('sessions.move', { sessionId: late.sessionId, durationMinutes: 90 })
     await db.query(`UPDATE sessions SET starts_at = now() + interval '20 hours', ends_at = now() + interval '21 hours' WHERE id = $1`, [late.sessionId])
     expect(await remindMoved(db)).toBe(0)
+  })
+})
+
+describe('the change line in a move preview', () => {
+  it('shows only the times on the same day, and the dates when the day changes', async () => {
+    const { changeText } = await import('@/server/modules/schedule/move-preview')
+    const tz = 'America/Los_Angeles'
+    expect(changeText(new Date('2026-12-05T18:30:00Z'), new Date('2026-12-05T19:30:00Z'), tz)).toBe('Sat 10:30 AM → 11:30 AM')
+    expect(changeText(new Date('2026-12-05T18:30:00Z'), new Date('2026-12-12T18:30:00Z'), tz)).toBe('Sat, Dec 5 10:30 AM → Sat, Dec 12 10:30 AM')
   })
 })

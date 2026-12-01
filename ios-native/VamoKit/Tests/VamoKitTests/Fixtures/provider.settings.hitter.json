@@ -1,7 +1,7 @@
 {
   "data": {
-    "id": "pro_c0ee334867154381a07b856742b8eb38",
-    "userId": "usr_6a0be78d5844442d83db617e1c770ac8",
+    "id": "pro_e1e865a6bea845cb8c5b79003c8ffdc9",
+    "userId": "usr_7dc351b1b93e4f61b15e5cce511d39c1",
     "slug": "sam-okafor",
     "displayName": "Sam Okafor",
     "offersCoaching": false,
@@ -22,7 +22,7 @@
     "planStatus": null,
     "chargesEnabled": true,
     "payoutsEnabled": true,
-    "stripeAccountId": "acct_dev_856742b8eb38",
+    "stripeAccountId": "acct_dev_79003c8ffdc9",
     "safetyStatus": "none",
     "payHow": {
       "venmoHandle": null,
@@ -59,7 +59,7 @@
     },
     "defaultStart": {
       "date": "2026-12-01",
-      "time": "07:00"
+      "time": "08:00"
     },
     "weeklyCardText": "Card · charged the day before each lesson (when free cancelling ends)"
   }

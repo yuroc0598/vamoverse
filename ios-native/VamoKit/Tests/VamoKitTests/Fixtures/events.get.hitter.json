@@ -1,14 +1,14 @@
 {
   "data": {
     "event": {
-      "id": "evt_6c88b02980404f588d4a4d79d91e2745",
+      "id": "evt_e45e3ee0422a447b8c1cdc38ee35171f",
       "kind": "camp",
       "status": "published",
       "title": "Junior Camp",
       "description": "Five mornings of technique, footwork and match play. Bring water and a hat.",
       "audience": "juniors",
       "timezone": "America/Los_Angeles",
-      "courtId": "crt_db541bbef32b4dee91bfb6964aaea02a",
+      "courtId": "crt_37083b22f8e0420a9f4bc9d97e578f0e",
       "locationName": "Fremont Tennis Center",
       "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
       "locationNote": null,
@@ -44,7 +44,7 @@
     },
     "days": [
       {
-        "id": "evd_383190deb3d14cfd8c92e93028c239a9",
+        "id": "evd_55e56b9a8ded4c09881de3aff7f81c93",
         "date": "2026-12-28",
         "startsAt": "2026-12-28T17:00:00.000Z",
         "endsAt": "2026-12-28T20:00:00.000Z",
@@ -54,7 +54,7 @@
         "seatsTaken": 3
       },
       {
-        "id": "evd_91849a15b6874072a63c7e1cd78b6014",
+        "id": "evd_60424bcf658a44f5ba13ac05ea2762e9",
         "date": "2026-12-29",
         "startsAt": "2026-12-29T17:00:00.000Z",
         "endsAt": "2026-12-29T20:00:00.000Z",
@@ -64,7 +64,7 @@
         "seatsTaken": 3
       },
       {
-        "id": "evd_0f03f2b0b6ac4ce581f20236a43ce62a",
+        "id": "evd_ea2e22ee69f1484eab1c5f99cc6be6c3",
         "date": "2026-12-30",
         "startsAt": "2026-12-30T17:00:00.000Z",
         "endsAt": "2026-12-30T20:00:00.000Z",
@@ -74,7 +74,7 @@
         "seatsTaken": 3
       },
       {
-        "id": "evd_955fc5a9924c47e9935180f7a09d8934",
+        "id": "evd_241503b41a1642e6a88b1f2b270511b6",
         "date": "2026-12-31",
         "startsAt": "2026-12-31T17:00:00.000Z",
         "endsAt": "2026-12-31T20:00:00.000Z",
@@ -84,7 +84,7 @@
         "seatsTaken": 2
       },
       {
-        "id": "evd_9584b422d7fe472e9537d72b3e737ea6",
+        "id": "evd_09c870aa41ba4323bde382eb484a4d9b",
         "date": "2027-01-01",
         "startsAt": "2027-01-01T17:00:00.000Z",
         "endsAt": "2027-01-01T20:00:00.000Z",
@@ -96,7 +96,7 @@
     ],
     "options": [
       {
-        "id": "eop_621536542ede4603b99c88901d7a873b",
+        "id": "eop_014d2f9c58a94d72bd43fff0520d01f8",
         "label": "Whole week",
         "priceCents": 42500,
         "earlyPriceCents": 37500,
@@ -106,11 +106,11 @@
         "capacity": 12,
         "groupCapacity": null,
         "dayIds": [
-          "evd_383190deb3d14cfd8c92e93028c239a9",
-          "evd_91849a15b6874072a63c7e1cd78b6014",
-          "evd_0f03f2b0b6ac4ce581f20236a43ce62a",
-          "evd_955fc5a9924c47e9935180f7a09d8934",
-          "evd_9584b422d7fe472e9537d72b3e737ea6"
+          "evd_55e56b9a8ded4c09881de3aff7f81c93",
+          "evd_60424bcf658a44f5ba13ac05ea2762e9",
+          "evd_ea2e22ee69f1484eab1c5f99cc6be6c3",
+          "evd_241503b41a1642e6a88b1f2b270511b6",
+          "evd_09c870aa41ba4323bde382eb484a4d9b"
         ],
         "seatsLeft": 9,
         "waitlistCount": 0,
@@ -123,7 +123,7 @@
         "division": null
       },
       {
-        "id": "eop_9a709cbd860f45eb81fea4417b210a4c",
+        "id": "eop_5eb99ce2ca68411eab73025a5efb6052",
         "label": "Mon–Wed",
         "priceCents": 27000,
         "earlyPriceCents": null,
@@ -133,9 +133,9 @@
         "capacity": 1,
         "groupCapacity": 1,
         "dayIds": [
-          "evd_383190deb3d14cfd8c92e93028c239a9",
-          "evd_91849a15b6874072a63c7e1cd78b6014",
-          "evd_0f03f2b0b6ac4ce581f20236a43ce62a"
+          "evd_55e56b9a8ded4c09881de3aff7f81c93",
+          "evd_60424bcf658a44f5ba13ac05ea2762e9",
+          "evd_ea2e22ee69f1484eab1c5f99cc6be6c3"
         ],
         "seatsLeft": 0,
         "waitlistCount": 1,
@@ -150,24 +150,24 @@
     ],
     "hosts": [
       {
-        "hostId": "eho_dc80822da8b845f6be1559f740dfeb1a",
-        "userId": "usr_e14237faff314f4798e0e57fbc5f73ba",
+        "hostId": "eho_7d630b56f98a4b4f8dc5042656cf923a",
+        "userId": "usr_27436cbe896b4f22a5675137945ebfac",
         "name": "Alex Rivera",
         "slug": "alex-rivera",
         "role": "creator",
         "status": "accepted"
       },
       {
-        "hostId": "eho_5a5dc295cdae45c4925aa7d3117248f7",
-        "userId": "usr_6a0be78d5844442d83db617e1c770ac8",
+        "hostId": "eho_c07d1312945b4979a5a6cbd11fd22cdd",
+        "userId": "usr_7dc351b1b93e4f61b15e5cce511d39c1",
         "name": "Sam Okafor",
         "slug": "sam-okafor",
         "role": "cohost",
         "status": "accepted"
       },
       {
-        "hostId": "eho_8e3798129e1d44cf94c097e15e0214ba",
-        "userId": "usr_6c5fdd0fe4ba48c18f08b5b9a2da3af9",
+        "hostId": "eho_a400744432374b478995e471c391b024",
+        "userId": "usr_f4bb8adb7dd44801bc25f1e84b79d15c",
         "name": "Maya Chen",
         "slug": null,
         "role": "cohost",
@@ -175,10 +175,10 @@
       }
     ],
     "waiver": {
-      "id": "ewv_4aa7c01efb8748489414fe14b16b771f",
+      "id": "ewv_7676b06d96ff4587b668d640bdb9cb53",
       "version": 1,
       "body": "I understand tennis involves physical activity and some risk of injury. I allow my child to take part and agree to follow the coaches’ instructions.",
-      "createdAt": "2026-12-01T10:55:49.973Z"
+      "createdAt": "2026-12-01T14:59:59.479Z"
     },
     "myRole": "cohost",
     "permissions": {
@@ -205,6 +205,6 @@
       "owedCents": 27000,
       "text": "2 signed up · 1 paying now · 1 waiting · $270 not paid yet"
     },
-    "shareUrl": "http://localhost:3111/e/evt_6c88b02980404f588d4a4d79d91e2745"
+    "shareUrl": "http://localhost:3111/e/evt_e45e3ee0422a447b8c1cdc38ee35171f"
   }
 }
