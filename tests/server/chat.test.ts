@@ -207,3 +207,95 @@ describe('message several people', () => {
     expect((await as(ana)('messages.threads', {})).map((t) => t.title)).toEqual(['Alex Rivera · about Zoe'])
   })
 })
+
+describe('review fixes', () => {
+  it('keeps a blocked person out of group chats too', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const { offering, sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4 })
+    const [maya, dana] = [await makeUser('Maya'), await makeUser('Dana')]
+    await as(maya)('bookings.create', { sessionId })
+    await as(dana)('bookings.create', { sessionId })
+    const { threadId } = await as(coach)('messages.start', { offeringId: offering.id })
+    const direct = (await as(coach)('messages.start', { playerId: dana.playerId })).threadId
+    await as(coach)('messages.block', { threadId: direct })
+    await expect(as(dana)('messages.send', { threadId, body: 'hi all' })).rejects.toMatchObject({ code: 'not_found' })
+    await as(coach)('messages.send', { threadId, body: 'Courts 3 and 4' })
+    expect(await notificationsFor(dana.userId)).not.toContain('message.new')
+    expect(await notificationsFor(maya.userId)).toContain('message.new')
+  })
+
+  it('counts a stranger’s 3 messages across all their chats with the coach, and refuses any link-like text', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const dave = await makeUser('Dave')
+    const [mia, leo] = [await addKid(dave, 'Mia'), await addKid(dave, 'Leo')]
+    const plain = (await as(dave)('messages.start', { providerId: coach.providerId })).threadId
+    const aboutMia = (await as(dave)('messages.start', { providerId: coach.providerId, aboutPlayerId: mia.id })).threadId
+    const aboutLeo = (await as(dave)('messages.start', { providerId: coach.providerId, aboutPlayerId: leo.id })).threadId
+    for (const body of ['evil.xyz', 'shop.site/x', 'see example . com']) {
+      await expect(as(dave)('messages.send', { threadId: plain, body })).rejects.toMatchObject({ message: 'You can send links once Alex Rivera replies.' })
+    }
+    await as(dave)('messages.send', { threadId: plain, body: 'Hi. My kids are 10 and 12.' })
+    await as(dave)('messages.send', { threadId: aboutMia, body: 'Mia plays twice a week' })
+    await as(dave)('messages.send', { threadId: aboutLeo, body: 'Leo is new' })
+    await expect(as(dave)('messages.send', { threadId: aboutLeo, body: 'Saturday?' })).rejects.toMatchObject({ message: 'You can send more once Alex Rivera replies.' })
+    await as(coach)('messages.send', { threadId: aboutMia, body: 'Happy to help' })
+    await as(dave)('messages.send', { threadId: aboutLeo, body: 'Saturday?' })
+  })
+
+  it('texts only coach posts in announcements; chat messages are pushes', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await verifySafety(coach)
+    const { offering, sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4 })
+    const maya = await makeUser('Maya')
+    await as(maya)('bookings.create', { sessionId })
+    const { threadId } = await as(coach)('messages.start', { offeringId: offering.id })
+    await as(coach)('messages.send', { threadId, body: 'In chat mode' })
+    expect(await notificationsFor(maya.userId)).toContain('message.new')
+    expect(await notificationsFor(maya.userId)).not.toContain('message.broadcast')
+    await as(coach)('messages.setMode', { threadId, mode: 'announcement' })
+    await as(coach)('messages.send', { threadId, body: 'Announcement' })
+    expect(await notificationsFor(maya.userId)).toContain('message.broadcast')
+  })
+
+  it('shows parents only the coach and a count in announcements, and first names in chats; coaches see everyone', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await verifySafety(coach)
+    const { offering, sessionIds: [sessionId] } = await makeSeries(coach, { audience: 'juniors', capacity: 6 })
+    const [dave, ana] = [await makeUser('Dave Chen'), await makeUser('Ana Ruiz')]
+    await as(dave)('bookings.create', { sessionId, playerIds: [(await addKid(dave, 'Mia Chen')).id] })
+    await as(ana)('bookings.create', { sessionId, playerIds: [(await addKid(ana, 'Zoe Ruiz')).id] })
+    const { threadId } = await as(coach)('messages.start', { offeringId: offering.id })
+    const announcement = await as(dave)('messages.members', { threadId })
+    expect(announcement.members.map((m) => m.name)).toEqual(['Alex Rivera'])
+    expect(announcement.countText).toBe('2 families')
+    expect((await as(coach)('messages.members', { threadId })).members.map((m) => m.name)).toEqual(['Alex Rivera', 'Ana Ruiz', 'Dave Chen'])
+    await as(coach)('messages.setMode', { threadId, mode: 'chat' })
+    const chat = await as(dave)('messages.members', { threadId })
+    expect(chat.members.find((m) => m.name === 'Ana')).toMatchObject({ aboutText: 'Zoe’s parent' })
+    expect(chat.countText).toBeNull()
+  })
+
+  it('keeps families in a cancelled camp’s chat so the coach can reach them', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const start = addDays(todayIn('America/Los_Angeles'), 14)
+    const detail = await as(coach)('events.create', {
+      title: 'Camp', audience: 'adults', methods: [], capacity: 10,
+      schedule: { startDate: start, endDate: addDays(start, 2), startTime: '09:00', endTime: '12:00' },
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Whole week', priceCents: 0 }], waiverBody: null,
+    } as never)
+    await as(coach)('events.publish', { eventId: detail.event.id })
+    const optionId = (await as(coach)('events.get', { eventId: detail.event.id })).options[0].id
+    const maya = await makeUser('Maya')
+    await as(maya)('events.register', { eventId: detail.event.id, optionId, playerId: maya.playerId, photoConsent: true, waiver: null })
+    const { threadId } = await as(coach)('messages.start', { eventId: detail.event.id })
+    await as(coach)('clients.update', { playerId: maya.playerId, status: 'archived' })
+    await as(coach)('events.cancel', { eventId: detail.event.id, reason: 'Rain all week' })
+    await as(coach)('messages.send', { threadId, body: 'Refunds are on the way' })
+    expect((await as(maya)('messages.read', { threadId })).messages.map((m) => m.body)).toEqual(['Refunds are on the way'])
+  })
+
+  it('reads “tonight 7” as 7 pm', () => {
+    expect(parseDayTime('tonight 7?', '2026-12-01')).toEqual({ date: '2026-12-01', startTime: '19:00' })
+    expect(parseDayTime('Sat after school, 3 or 4', '2026-12-01')!.startTime).toBe('15:00')
+  })
+})

@@ -247,6 +247,7 @@ export const MESSAGE_COPY = {
   parentOf: '{kids}’s parent',
   and: ' and ',
   coach: 'Coach',
+  families: '{n} famil{s}',
   needsInvite: 'Ask the coach for their invite link to join their students.',
   rejoin: 'Book with {coach} to be one of their students again.',
   ownPage: 'That’s you.',

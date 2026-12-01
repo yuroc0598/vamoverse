@@ -64,7 +64,10 @@ const OPEN_REG = `(r.status IN ('held','confirmed','waitlisted','offered') OR (r
 const ACTIVE = (player: string, provider: string) => `EXISTS (SELECT 1 FROM clients cl WHERE cl.player_id = ${player} AND cl.provider_id = ${provider} AND cl.status = 'active')`
 const UPCOMING_BOOKING = `b.status IN ('confirmed','invited','requested','held','offered') AND s.status = 'scheduled' AND s.starts_at > now()`
 const UPCOMING_REG = `r.status IN ('held','confirmed','waitlisted','offered') AND e.status = 'published' AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) > now()`
-const LINK = /(https?:\/\/|www\.|\b[a-z0-9-]+\.(com|net|org|io|app|co|us|me|ly|gg|tv|info|biz)\b)/i
+const LINKS = [/https?:\/\//i, /\bwww\s*\./i, /\b[a-z0-9-]{2,}\.[a-z]{2,}\b/i,
+  /\b[a-z0-9-]{2,}\s*\.\s*(com|net|org|io|co|app|xyz|site|shop|store|online|info|biz|me|us|ly|gg|tv|link|club|top|live|pro)\b/i]
+const hasLink = (body: string) => LINKS.some((re) => re.test(body))
+const NOT_BLOCKED = `NOT EXISTS (SELECT 1 FROM provider_blocks bl JOIN conversations cb ON cb.provider_id = bl.provider_id WHERE cb.id = $1 AND bl.user_id = q.u)`
 
 function qualifyingSql(kind: ThreadKind): string | null {
   if (kind === 'offering') {
@@ -78,7 +81,7 @@ function qualifyingSql(kind: ThreadKind): string | null {
       WHERE c.id = $1 AND h.status = 'accepted' AND h.user_id IS NOT NULL
       UNION ALL
       SELECT r.booked_by_user_id, max(r.created_at) FROM conversations c JOIN event_registrations r ON r.event_id = c.event_id JOIN events e ON e.id = r.event_id
-      WHERE c.id = $1 AND ${OPEN_REG} AND (${ACTIVE('r.player_id', 'e.creator_provider_id')} OR ${UPCOMING_REG}) GROUP BY 1`
+      WHERE c.id = $1 AND ${OPEN_REG} AND (${ACTIVE('r.player_id', 'e.creator_provider_id')} OR ${UPCOMING_REG} OR e.status = 'cancelled') GROUP BY 1`
   }
   if (kind === 'group') {
     return `SELECT COALESCE(p.user_id, p.guardian_user_id) AS u, max(gm.added_at) AS since FROM conversations c
@@ -94,10 +97,10 @@ async function syncMembers(db: Db, conversationId: string, kind: ThreadKind): Pr
   if (!sql) return
   const q = `SELECT pr.user_id AS u, '-infinity'::timestamptz AS since FROM conversations c JOIN providers pr ON pr.id = c.provider_id WHERE c.id = $1
     UNION ALL ${sql}`
-  await db.query(`DELETE FROM conversation_members WHERE conversation_id = $1 AND user_id NOT IN (SELECT u FROM (${q}) q WHERE u IS NOT NULL)`, [conversationId])
-  await db.query(`INSERT INTO conversation_members (conversation_id, user_id) SELECT DISTINCT $1, u FROM (${q}) q WHERE u IS NOT NULL ON CONFLICT DO NOTHING`, [conversationId])
+  await db.query(`DELETE FROM conversation_members WHERE conversation_id = $1 AND user_id NOT IN (SELECT u FROM (${q}) q WHERE u IS NOT NULL AND ${NOT_BLOCKED})`, [conversationId])
+  await db.query(`INSERT INTO conversation_members (conversation_id, user_id) SELECT DISTINCT $1, u FROM (${q}) q WHERE u IS NOT NULL AND ${NOT_BLOCKED} ON CONFLICT DO NOTHING`, [conversationId])
   await db.query(
-    `UPDATE conversation_members m SET left_at = NULL FROM (SELECT u, max(since) AS since FROM (${q}) q GROUP BY u) q
+    `UPDATE conversation_members m SET left_at = NULL FROM (SELECT u, max(since) AS since FROM (${q}) q WHERE ${NOT_BLOCKED} GROUP BY u) q
      WHERE m.conversation_id = $1 AND m.user_id = q.u AND m.left_at IS NOT NULL AND q.since > m.left_at`, [conversationId])
 }
 
@@ -152,13 +155,21 @@ async function removedName(db: Db, providerId: string, userId: string, playerId:
   return row?.name ?? ''
 }
 
-async function coachMessages(db: Db, convo: Convo): Promise<number> {
+const ASKER_THREADS = `SELECT id FROM conversations WHERE provider_id = $1 AND kind = 'direct' AND direct_user_id = $2`
+
+async function coachReplied(db: Db, convo: Convo): Promise<boolean> {
+  return Boolean(await maybeOne(db,
+    `SELECT 1 FROM messages WHERE conversation_id IN (${ASKER_THREADS}) AND sender_user_id = $3 LIMIT 1`, [convo.providerId, convo.directUserId, convo.providerUserId]))
+}
+
+async function askedCount(db: Db, convo: Convo): Promise<number> {
   return (await maybeOne<{ n: number }>(db,
-    `SELECT count(*)::int AS n FROM messages WHERE conversation_id = $1 AND sender_user_id = $2`, [convo.id, convo.providerUserId]))!.n
+    `SELECT count(*)::int AS n FROM messages WHERE conversation_id IN (${ASKER_THREADS}) AND sender_user_id = $2`, [convo.providerId, convo.directUserId]))!.n
 }
 
 async function sendBlocker(db: Db, actor: Actor, convo: Convo): Promise<string | null> {
   if (convo.kind !== 'direct') {
+    if (actor.userId !== convo.providerUserId && await isBlocked(db, convo.providerId, actor.userId)) return MESSAGE_COPY.blocked.replace('{coach}', convo.coachName)
     if (convo.mode === 'announcement' && !(await isHost(db, convo, actor.userId))) return MESSAGE_COPY.announcement.replace('{coach}', convo.coachName)
     return null
   }
@@ -176,10 +187,8 @@ async function sendBlocker(db: Db, actor: Actor, convo: Convo): Promise<string |
   }
   if (coachSide || s.clientRows > 0) return null
   if (!actor.phoneVerified) return MESSAGE_COPY.verifyPhone
-  if (await coachMessages(db, convo) > 0) return null
-  const asked = (await maybeOne<{ n: number }>(db,
-    `SELECT count(*)::int AS n FROM messages WHERE conversation_id = $1 AND sender_user_id = $2`, [convo.id, actor.userId]))!.n
-  return asked >= 3 ? MESSAGE_COPY.askLimit.replace('{coach}', convo.coachName) : null
+  if (await coachReplied(db, convo)) return null
+  return await askedCount(db, convo) >= 3 ? MESSAGE_COPY.askLimit.replace('{coach}', convo.coachName) : null
 }
 
 const TITLE_FIELDS = `pu.display_name AS "coachName", du.display_name AS "directName", ap.display_name AS "aboutPlayerName", pr.user_id AS "providerUserId"`
@@ -285,8 +294,8 @@ export async function sendMessage(db: Db, actor: Actor, conversationId: string, 
   const convo = await requireMember(db, actor, conversationId)
   const blocker = await sendBlocker(db, actor, convo)
   if (blocker) throw fail.forbidden(blocker)
-  if (convo.kind === 'direct' && actor.userId !== convo.providerUserId && LINK.test(body)
-    && (await standing(db, convo.providerId, actor.userId, null)).clientRows === 0 && await coachMessages(db, convo) === 0) {
+  if (convo.kind === 'direct' && actor.userId !== convo.providerUserId && hasLink(body)
+    && (await standing(db, convo.providerId, actor.userId, null)).clientRows === 0 && !(await coachReplied(db, convo))) {
     throw fail.forbidden(MESSAGE_COPY.askLinks.replace('{coach}', convo.coachName))
   }
   const id = newId('msg')
@@ -297,12 +306,15 @@ export async function sendMessage(db: Db, actor: Actor, conversationId: string, 
     const recipients = await t.query<{ userId: string }>(
       `SELECT user_id AS "userId" FROM conversation_members WHERE conversation_id = $1 AND user_id <> $2 AND left_at IS NULL AND muted_at IS NULL`,
       [conversationId, actor.userId])
-    const broadcast = convo.kind !== 'direct' && await isHost(t, convo, actor.userId)
+    const broadcast = convo.kind !== 'direct' && convo.mode === 'announcement' && await isHost(t, convo, actor.userId)
+    const link = `/messages/${conversationId}`
     const title = convo.kind === 'direct' ? MESSAGE_COPY.from.replace('{name}', actor.displayName) : MESSAGE_COPY.fromIn.replace('{name}', actor.displayName).replace('{title}', convo.title)
     for (const r of recipients) {
+      const emailed = await maybeOne(t,
+        `SELECT 1 FROM notifications WHERE user_id = $1 AND link = $2 AND email_status <> 'skipped' AND created_at > now() - interval '10 minutes'`, [r.userId, link])
       await enqueue(t, {
         userId: r.userId, kind: broadcast ? 'message.broadcast' : 'message.new', title, body: preview(body),
-        link: `/messages/${conversationId}`, dedupeKey: `msg:${id}:${r.userId}`,
+        link, dedupeKey: `msg:${id}:${r.userId}`, ...(emailed ? { email: false as const } : {}),
       })
     }
     return { id, senderUserId: actor.userId, senderName: actor.displayName, body, createdAt: new Date(), mine: true, kind: 'text' as const, card: null }
@@ -397,6 +409,8 @@ export async function groupThread(db: Db, providerId: string, groupId: string): 
 
 export interface Member { userId: string; name: string; aboutText: string | null; coach: boolean }
 
+const firstName = (name: string) => name.trim().split(/\s+/)[0] || name
+
 function kidsText(names: string[]): string | null {
   if (!names.length) return null
   const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')}${MESSAGE_COPY.and}${names[names.length - 1]}`
@@ -420,22 +434,27 @@ async function leaveBlocker(db: Db, convo: Convo, userId: string): Promise<strin
   return null
 }
 
-export async function listMembers(db: Db, actor: Actor, conversationId: string): Promise<{ members: Member[]; muted: boolean; canLeave: boolean; leaveReason: string | null }> {
+export async function listMembers(db: Db, actor: Actor, conversationId: string): Promise<{ members: Member[]; countText: string | null; muted: boolean; canLeave: boolean; leaveReason: string | null }> {
   const convo = await requireMember(db, actor, conversationId)
+  const viewerHost = await isHost(db, convo, actor.userId)
   const rows = await db.query<{ userId: string; name: string }>(
     `SELECT u.id AS "userId", u.display_name AS name FROM conversation_members m JOIN users u ON u.id = m.user_id
      WHERE m.conversation_id = $1 AND m.left_at IS NULL ORDER BY u.id = $2 DESC, u.display_name`, [conversationId, convo.providerUserId])
   const members: Member[] = []
   for (const r of rows) {
     const coach = await isHost(db, convo, r.userId)
+    if (!coach && !viewerHost && convo.kind !== 'direct' && convo.mode === 'announcement') continue
     const kids = coach ? [] : convo.kind === 'direct'
       ? (convo.playerId ? [(await maybeOne<{ name: string }>(db, `SELECT display_name AS name FROM players WHERE id = $1`, [convo.playerId]))!.name] : [])
       : (await sourcePlayers(db, convo, r.userId)).filter((p) => p.junior).map((p) => p.name)
-    members.push({ ...r, coach, aboutText: coach ? MESSAGE_COPY.coach : kidsText(kids) })
+    const shown = viewerHost || coach ? { name: r.name, kids } : { name: firstName(r.name), kids: kids.map(firstName) }
+    members.push({ userId: r.userId, name: shown.name, coach, aboutText: coach ? MESSAGE_COPY.coach : kidsText(shown.kids) })
   }
-  const host = await isHost(db, convo, actor.userId)
-  const leaveReason = convo.kind === 'direct' || host ? null : await leaveBlocker(db, convo, actor.userId)
-  return { members, muted: convo.muted, canLeave: convo.kind !== 'direct' && !host && !leaveReason, leaveReason }
+  const families = rows.length - members.filter((m) => m.coach).length
+  const hidden = !viewerHost && convo.kind !== 'direct' && convo.mode === 'announcement'
+  const countText = hidden ? MESSAGE_COPY.families.replace('{n}', String(families)).replace('{s}', families === 1 ? 'y' : 'ies') : null
+  const leaveReason = convo.kind === 'direct' || viewerHost ? null : await leaveBlocker(db, convo, actor.userId)
+  return { members, countText, muted: convo.muted, canLeave: convo.kind !== 'direct' && !viewerHost && !leaveReason, leaveReason }
 }
 
 export async function setMuted(db: Db, actor: Actor, conversationId: string, muted: boolean): Promise<void> {

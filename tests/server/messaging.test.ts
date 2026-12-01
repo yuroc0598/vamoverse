@@ -7,7 +7,7 @@ import { as } from '../helpers/run'
 beforeEach(resetDb)
 
 describe('messaging', () => {
-  it('runs a series group thread for the coach and everyone booked, and texts coach broadcasts', async () => {
+  it('runs a series group thread for the coach and everyone booked', async () => {
     const coach = await makeProvider()
     const { offering, sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4 })
     const [maya, sam, outsider] = await Promise.all([makeUser('Maya'), makeUser('Sam'), makeUser('Out')])
@@ -15,7 +15,7 @@ describe('messaging', () => {
     await as(sam)('bookings.create', { sessionId })
     const { threadId } = await as(coach)('messages.start', { offeringId: offering.id })
     await as(coach)('messages.send', { threadId, body: 'Court 4 tonight — bring water' })
-    expect(await notificationsFor(maya.userId)).toContain('message.broadcast')
+    expect(await notificationsFor(maya.userId)).toContain('message.new')
     expect((await as(sam)('messages.threads', {}))[0]).toMatchObject({ title: 'Clinic', unread: 1, lastMessage: 'Court 4 tonight — bring water' })
     await as(sam)('messages.send', { threadId, body: 'See you there' })
     const read = await as(maya)('messages.read', { threadId })
@@ -36,7 +36,7 @@ describe('messaging', () => {
     await as(coach)('sessions.cancel', { sessionId, reason: 'Rain' })
     await as(coach)('messages.send', { threadId, body: 'Sorry about today. Same time next week?' })
     expect((await as(maya)('messages.read', { threadId })).messages.map((m) => m.body)).toEqual(['Sorry about today. Same time next week?'])
-    expect(await notificationsFor(sam.userId)).toContain('message.broadcast')
+    expect(await notificationsFor(sam.userId)).toContain('message.new')
   })
 
   it('connects a coach and a junior’s parent directly — never the junior', async () => {

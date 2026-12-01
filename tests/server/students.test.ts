@@ -73,7 +73,7 @@ describe('groups the coach makes', () => {
     await as(coach)('groups.add', { groupId, playerIds: [mia.id, leo.id] })
     await as(coach)('messages.send', { threadId, body: 'Courts 3 and 4' })
     expect((await as(dave)('messages.threads', {}))[0]).toMatchObject({ id: threadId, title: 'Saturday drill crew', unread: 1 })
-    expect((await as(dave)('messages.members', { threadId })).members.find((m) => m.name === 'Dave Chen')).toMatchObject({ aboutText: 'Leo and Mia’s parent' })
+    expect((await as(dave)('messages.members', { threadId })).members.find((m) => m.name === 'Dave')).toMatchObject({ aboutText: 'Leo and Mia’s parent' })
     await as(maya)('messages.leave', { threadId })
     expect(await as(maya)('messages.threads', {})).toEqual([])
     await as(coach)('groups.add', { groupId, playerIds: [maya.playerId] })
