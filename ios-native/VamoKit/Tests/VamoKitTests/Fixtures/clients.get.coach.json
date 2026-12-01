@@ -1,10 +1,10 @@
 {
   "data": {
-    "playerId": "ply_ad13c9aeb5494dd8ad52e04fca428d38",
+    "playerId": "ply_a5ddce4b0edd489b8c06691e92e7b057",
     "playerName": "Maya Chen",
     "junior": false,
     "age": null,
-    "contactUserId": "usr_8d325ed558e9483a9b1445f89a831fac",
+    "contactUserId": "usr_ea74457325a14512b1a84f1472623451",
     "contactName": "Maya Chen",
     "status": "active",
     "source": "booking",
@@ -17,19 +17,19 @@
     "paid": null,
     "lessons": [
       {
-        "sessionId": "ses_bd225d22b0e940c58ba142a3eab523a2",
+        "sessionId": "ses_b79bed9a7f854cf4bed15ad1894bd685",
         "title": "3.5 Doubles Clinic",
         "whenText": "Tue, Dec 1 · 6:30 PM – 8:00 PM",
         "statusLabel": "Booked"
       },
       {
-        "sessionId": "ses_0fa3683bf69f417fa2b355d8591dd956",
+        "sessionId": "ses_c3d3ea07d6f54e3d8f93428edb5b817c",
         "title": "Saturday Match Play",
         "whenText": "Sat, Dec 5 · 10:00 AM – 11:30 AM",
         "statusLabel": "Booked"
       },
       {
-        "sessionId": "ses_7fc6a21af21e41ac86a2a6e79cee604a",
+        "sessionId": "ses_ba89bbc6f70f4ac5bfe154512c4f23dc",
         "title": "Private lesson",
         "whenText": "Thu, Dec 10 · 11:00 AM – 12:00 PM",
         "statusLabel": "Invited · not confirmed yet"
@@ -37,8 +37,8 @@
     ],
     "camps": [
       {
-        "eventId": "evt_3083b6410f404ab78d43a3d65efcc4c8",
-        "registrationId": "reg_987aeebecd884bd299be9e94a92109da",
+        "eventId": "evt_10054fa904384488a739141f99b0cede",
+        "registrationId": "reg_447cd96013584dfa9eff28e2c7d52463",
         "title": "Fremont Open · Open doubles",
         "dateText": "Jan 2–3",
         "statusLabel": "Signed up"
@@ -50,7 +50,7 @@
       "text": "$120 not paid",
       "rows": [
         {
-          "bookingId": "bkg_710ef65231064372acced34436e58571",
+          "bookingId": "bkg_fda37de4a33f4e5aba226acca8d1c085",
           "registrationId": null,
           "title": "Private lesson",
           "whenText": "Sat, Nov 28 · 4:00 PM – 5:00 PM",
@@ -59,7 +59,7 @@
         },
         {
           "bookingId": null,
-          "registrationId": "reg_987aeebecd884bd299be9e94a92109da",
+          "registrationId": "reg_447cd96013584dfa9eff28e2c7d52463",
           "title": "Fremont Open",
           "whenText": "Jan 2–3",
           "amountCents": 3000,
@@ -72,8 +72,8 @@
       "amountCents": 3000,
       "rows": [
         {
-          "sessionId": "ses_bd225d22b0e940c58ba142a3eab523a2",
-          "bookingId": "bkg_52100f9912be40b9891e57af8cb63f54",
+          "sessionId": "ses_b79bed9a7f854cf4bed15ad1894bd685",
+          "bookingId": "bkg_0e294de01e6745ffb00c76d047bb6769",
           "title": "3.5 Doubles Clinic",
           "whenText": "Tue, Dec 1 · 6:30 PM – 8:00 PM",
           "statusLabel": "Booked",
@@ -82,8 +82,8 @@
           "markPaidConfirm": null
         },
         {
-          "sessionId": "ses_0fa3683bf69f417fa2b355d8591dd956",
-          "bookingId": "bkg_4968a3f967dc4c86988a5c865730def4",
+          "sessionId": "ses_c3d3ea07d6f54e3d8f93428edb5b817c",
+          "bookingId": "bkg_83ddd8a4beef47ba927dc46fe34414f6",
           "title": "Saturday Match Play",
           "whenText": "Sat, Dec 5 · 10:00 AM – 11:30 AM",
           "statusLabel": "Booked",
@@ -92,8 +92,8 @@
           "markPaidConfirm": "Mark Maya Chen’s $30 for Saturday Match Play on Sat, Dec 5 paid? How did they pay?"
         },
         {
-          "sessionId": "ses_7fc6a21af21e41ac86a2a6e79cee604a",
-          "bookingId": "bkg_f581d719300448cd920c097db87776ae",
+          "sessionId": "ses_ba89bbc6f70f4ac5bfe154512c4f23dc",
+          "bookingId": "bkg_9074ade5702b4fb78b8c3afb6cb9c43e",
           "title": "Private lesson",
           "whenText": "Thu, Dec 10 · 11:00 AM – 12:00 PM",
           "statusLabel": "Invited · not confirmed yet",
@@ -104,29 +104,7 @@
       ]
     },
     "threadTarget": {
-      "playerId": "ply_ad13c9aeb5494dd8ad52e04fca428d38"
-    },
-    "rating": "NTRP 3.5",
-    "history": {
-      "title": "History",
-      "rows": []
-    },
-    "groups": {
-      "title": "Groups",
-      "rows": [
-        {
-          "key": "offering:off_43c444c121c145698c6c68b3cc75f14c",
-          "label": "3.5 Doubles Clinic"
-        },
-        {
-          "key": "offering:off_b23f9988137b41379d3cb451b3d9a942",
-          "label": "Saturday Match Play"
-        }
-      ]
-    },
-    "bookFor": {
-      "playerId": "ply_ad13c9aeb5494dd8ad52e04fca428d38"
-    },
-    "removeConfirm": "Maya Chen won’t show in your students. You can still message about lessons already booked. Maya Chen comes back if they book again."
+      "playerId": "ply_a5ddce4b0edd489b8c06691e92e7b057"
+    }
   }
 }

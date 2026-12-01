@@ -1,5 +1,4 @@
 import { processingFeeCents } from '@/lib/fees'
-import { postBookingCard } from '../messaging/cards'
 import { requireNotBlocked } from '../clients/blocks'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
@@ -355,7 +354,6 @@ export const bookingCommands = {
         }))
       }
       const added = results.filter((r) => r.status !== 'skipped').length
-      await postBookingCard(db, { bookingIds: results.flatMap((r) => (r.status === 'invited' && r.bookingId ? [r.bookingId] : [])), card: 'invited' })
       if (quiet && added) await tellAddedSeries(db, first, player, results.filter((r) => r.bookingId))
       const skipped = results.flatMap((r) => (r.message ? [r.message] : []))
       const invited = results.some((r) => r.status === 'invited')

@@ -1,60 +1,56 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_97ac1d126edb4460a353cc75357da772",
+      "id": "cnv_9f987c1b7e96463cb0f3fe32233a3bac",
       "kind": "direct",
       "mode": null,
       "muted": false,
       "question": false,
       "blocked": false,
       "coach": false,
+      "past": false,
       "title": "Alex Rivera",
       "cantSend": null,
       "replyPrivately": null,
+      "people": [],
       "bookThemIn": null,
       "canBlock": false
     },
     "messages": [
       {
-        "id": "msg_50e18520ead5470eb11a9c0a3a1dbf1b",
-        "senderUserId": "usr_6fc413b140aa4ecebad2c4c24db37003",
-        "senderName": "Alex Rivera",
-        "body": "Alex Rivera invited Maya Chen to Private lesson · Thu, Dec 10, 11:00 AM",
-        "createdAt": "2026-12-01T02:23:41.317Z",
+        "id": "msg_03e3c1d696fb4e718c7ead4af75adc0f",
+        "kind": "system",
+        "body": "Maya Chen joined Alex Rivera’s students",
+        "createdAt": "2026-12-01T04:13:14.004Z",
         "mine": false,
-        "kind": "booking",
-        "card": {
-          "kind": "invited",
-          "bookingId": "bkg_f581d719300448cd920c097db87776ae",
-          "sessionId": "ses_7fc6a21af21e41ac86a2a6e79cee604a",
-          "whenText": "Thu, Dec 10, 11:00 AM",
-          "statusText": "Invited: confirm",
-          "actions": [
-            "accept",
-            "decline",
-            "view"
-          ]
+        "fromCoach": false,
+        "senderName": "",
+        "senderPhotoUrl": null,
+        "system": {
+          "kind": "joined"
         }
       },
       {
-        "id": "msg_4cf79d17abb148bdb119ff86aeb190f0",
-        "senderUserId": "usr_8d325ed558e9483a9b1445f89a831fac",
-        "senderName": "Maya Chen",
-        "body": "Hi Alex! Could we work on my second serve at the clinic this week?",
-        "createdAt": "2026-12-01T02:23:41.400Z",
-        "mine": true,
+        "id": "msg_27c381c2d651417d9469e004683999e3",
         "kind": "text",
-        "card": null
+        "body": "Hi Alex! Could we work on my second serve at the clinic this week?",
+        "createdAt": "2026-12-01T04:13:14.215Z",
+        "mine": true,
+        "fromCoach": false,
+        "senderName": "Maya Chen",
+        "senderPhotoUrl": null,
+        "system": null
       },
       {
-        "id": "msg_a8aedb3030514cfb85aa8909926de787",
-        "senderUserId": "usr_6fc413b140aa4ecebad2c4c24db37003",
-        "senderName": "Alex Rivera",
-        "body": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
-        "createdAt": "2026-12-01T02:23:41.404Z",
-        "mine": false,
+        "id": "msg_1df981e7a6c84687adf6664edea1d3b3",
         "kind": "text",
-        "card": null
+        "body": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
+        "createdAt": "2026-12-01T04:13:14.220Z",
+        "mine": false,
+        "fromCoach": true,
+        "senderName": "Alex Rivera",
+        "senderPhotoUrl": null,
+        "system": null
       }
     ]
   }

@@ -14,7 +14,7 @@ export async function appLayout(db: Db, actor: Actor) {
     : null
   const unread = await unreadCount(db, actor.userId)
   const todo = (await todoList(db, actor)).badge
-  const keys: TabKey[] = provider?.coaching ? ['calendar', 'chat', 'find', 'me'] : ['calendar', 'find', 'chat', 'me']
+  const keys: TabKey[] = ['calendar', 'chat', 'find', 'me']
   const badge = (key: TabKey) => (key === 'calendar' && todo ? todo : key === 'chat' && unread ? unread : null)
   const add = provider?.coaching
     ? [{ key: 'lesson', label: T.lesson, path: '/offerings/new' }, { key: 'camp', label: T.camp, path: '/events/new' }]

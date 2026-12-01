@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "bookingId": "bkg_52100f9912be40b9891e57af8cb63f54",
-      "playerId": "ply_ad13c9aeb5494dd8ad52e04fca428d38",
+      "bookingId": "bkg_0e294de01e6745ffb00c76d047bb6769",
+      "playerId": "ply_a5ddce4b0edd489b8c06691e92e7b057",
       "playerName": "Maya Chen",
       "junior": false,
       "tier": null,
@@ -54,8 +54,8 @@
       }
     },
     {
-      "bookingId": "bkg_769a463759b74dce990c2cdc6bfb4e44",
-      "playerId": "ply_49b790f938ef4bea818000a787977032",
+      "bookingId": "bkg_8697df48492a4d6fac7c915bb3e630e4",
+      "playerId": "ply_144e8917e20e4d82a9ab28e802f90739",
       "playerName": "Sarah Patel",
       "junior": false,
       "tier": null,
@@ -87,7 +87,7 @@
       "markPaidMethod": "venmo",
       "owedCents": 4000,
       "remindedText": null,
-      "canRemind": false,
+      "canRemind": true,
       "sentClaim": null,
       "refundDirect": null,
       "refundSent": null,
@@ -97,7 +97,7 @@
         "markPaid": true,
         "admit": false,
         "waive": false,
-        "remind": false,
+        "remind": true,
         "remove": true,
         "approve": false,
         "decline": false,

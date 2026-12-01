@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { postBookingCard } from '../messaging/cards'
 import { requireNotBlocked } from '../clients/blocks'
 import { command } from '../../commands/define'
 import { isoDate, optionalText, profileSlug } from '../../schemas'
@@ -117,13 +116,10 @@ export const scheduleCommands = {
         if (!player) return { sessionId, booking: null, booked: 0 }
         await addClient(t, actor.providerId, player.id, 'booking')
         let first: { id: string; status: string } | null = null
-        const invited: string[] = []
         for (const id of ids) {
           const placed = await placeBooking(t, { session: await lockSession(t, id), player, bookedByUserId: player.userId ?? player.guardianUserId!, useCredit: true, byProvider: true, quiet: !oneTime })
           first ??= { id: placed.booking.id, status: placed.booking.status }
-          if (placed.booking.status === 'invited') invited.push(placed.booking.id)
         }
-        await postBookingCard(t, { bookingIds: invited, card: 'invited' })
         if (!oneTime && ids.length) {
           const session = await lockSession(t, ids[0])
           const from = await seriesFrom(t, ids, offering.timezone)

@@ -2,67 +2,67 @@
   "data": {
     "items": [
       {
-        "id": "ntf_1738eb9f055a4a798a7e7ea61672ab2b",
+        "id": "ntf_71bcc9bc21114018b2c6d404eb2dd7bf",
         "kind": "event.paired",
         "title": "Partners: Maya Chen & Sarah Patel",
         "body": "Fremont Open · Open doubles.",
-        "link": "/r/reg_987aeebecd884bd299be9e94a92109da?t=NuGf3ju9cxw5cuE_awOEdOAxi6Gk_aPS",
+        "link": "/r/reg_447cd96013584dfa9eff28e2c7d52463?t=qfcZ24l-r8jARVCaQRLyzaXdYcU_Nju_",
         "readAt": null,
-        "createdAt": "2026-12-01T02:23:41.721Z"
+        "createdAt": "2026-12-01T04:13:14.456Z"
       },
       {
-        "id": "ntf_e19838beda5b48de897a352f8e0d18cc",
+        "id": "ntf_b765eb4ac4004c23a7df0acdc6b9675b",
         "kind": "event.registered",
         "title": "You’re signed up: Fremont Open",
         "body": "Maya Chen · Open doubles.",
-        "link": "/r/reg_987aeebecd884bd299be9e94a92109da?t=NuGf3ju9cxw5cuE_awOEdOAxi6Gk_aPS",
+        "link": "/r/reg_447cd96013584dfa9eff28e2c7d52463?t=qfcZ24l-r8jARVCaQRLyzaXdYcU_Nju_",
         "readAt": null,
-        "createdAt": "2026-12-01T02:23:41.701Z"
+        "createdAt": "2026-12-01T04:13:14.435Z"
       },
       {
-        "id": "ntf_0957cb4f0d0340f9aa497aa2981d0155",
+        "id": "ntf_193cd7736abf428d95f7e29435d547c7",
         "kind": "message.new",
         "title": "Message from Alex Rivera",
         "body": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
-        "link": "/messages/cnv_97ac1d126edb4460a353cc75357da772",
+        "link": "/messages/cnv_9f987c1b7e96463cb0f3fe32233a3bac",
         "readAt": null,
-        "createdAt": "2026-12-01T02:23:41.406Z"
+        "createdAt": "2026-12-01T04:13:14.223Z"
       },
       {
-        "id": "ntf_c9fa4a3c2e1f46d7935b4cc739f655d1",
+        "id": "ntf_58c60794fa2d4f80b63ea753c587f8ec",
         "kind": "event.host_invited",
         "title": "Alex Rivera invited you to co-host Junior Camp",
         "body": "Accept to help run sign-ups and the event days.",
-        "link": "/events/evt_55181bb74c5f4eeba0e209e011a66a0f",
+        "link": "/events/evt_d7789af7343744d395c271f58a1d63be",
         "readAt": null,
-        "createdAt": "2026-12-01T02:23:41.388Z"
+        "createdAt": "2026-12-01T04:13:14.192Z"
       },
       {
-        "id": "ntf_402db799df3b4f9aa9346ae64f14bb02",
+        "id": "ntf_5270db5748714bb9babeb1df9e44c49a",
         "kind": "booking.invited",
         "title": "Alex Rivera added you to a private lesson on Thu, Dec 10, 11:00 AM",
         "body": "$90. Confirm by Wed, Dec 9, 11:00 AM to keep the spot.",
-        "link": "/b/bkg_f581d719300448cd920c097db87776ae?t=KW60rZzWVvkJQ3SGY_MCggeykbnKbPJ7",
+        "link": "/b/bkg_9074ade5702b4fb78b8c3afb6cb9c43e?t=ctgAwKi4PuQlVvSSeK7KtlRh79jt96ub",
         "readAt": null,
-        "createdAt": "2026-12-01T02:23:41.326Z"
+        "createdAt": "2026-12-01T04:13:14.101Z"
       },
       {
-        "id": "ntf_6d41b3db9f4a4b5cb883dd9d50fbc219",
+        "id": "ntf_f25f90d5bc5b485b82673316fc8d4abb",
         "kind": "booking.confirmed",
         "title": "You’re booked: Saturday Match Play",
         "body": "Sat, Dec 5, 10:00 AM at Fremont Tennis Center.",
-        "link": "/b/bkg_4968a3f967dc4c86988a5c865730def4?t=V4eb9HzZvLJP2oHq8IoL8Cz6E0bqNQgx",
+        "link": "/b/bkg_83ddd8a4beef47ba927dc46fe34414f6?t=ikaoTgWhTEUCXDUrrAsaLeBdOIMyk8j_",
         "readAt": null,
-        "createdAt": "2026-12-01T02:23:41.244Z"
+        "createdAt": "2026-12-01T04:13:13.955Z"
       },
       {
-        "id": "ntf_97b139470026449590619f5a917295d2",
+        "id": "ntf_b920ce8d8ff84cde91d619fd14d2a62d",
         "kind": "booking.confirmed",
         "title": "You’re booked: 3.5 Doubles Clinic",
         "body": "Tue, Dec 1, 6:30 PM at Fremont Tennis Center.",
-        "link": "/b/bkg_52100f9912be40b9891e57af8cb63f54?t=XKWVettyXoQ7Q7dIPgx3o8f6FdtzUt8B",
+        "link": "/b/bkg_0e294de01e6745ffb00c76d047bb6769?t=sts-peNgQ04R1eH_ohKqI1rJzUmDJRpz",
         "readAt": null,
-        "createdAt": "2026-12-01T02:23:41.176Z"
+        "createdAt": "2026-12-01T04:13:13.837Z"
       }
     ],
     "unread": 7

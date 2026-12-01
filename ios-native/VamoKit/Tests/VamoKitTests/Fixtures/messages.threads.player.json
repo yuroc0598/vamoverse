@@ -1,17 +1,56 @@
 {
   "data": [
     {
-      "id": "cnv_97ac1d126edb4460a353cc75357da772",
+      "id": "cnv_9f987c1b7e96463cb0f3fe32233a3bac",
       "kind": "direct",
-      "providerId": "pro_0728b56bd4de48a7a9821851e4339d82",
+      "providerId": "pro_ba16fc781b5d4dd69e2a3adbc3990316",
       "title": "Alex Rivera",
       "mode": null,
-      "lastMessageAt": "2026-12-01T02:23:41.404Z",
-      "aboutPlayerName": null,
+      "lastMessageAt": "2026-12-01T04:13:14.220Z",
       "question": false,
       "muted": false,
+      "past": false,
       "lastMessage": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
       "unread": 1
+    },
+    {
+      "id": "cnv_7ab8d297da8e4fca9a01faaf48908f50",
+      "kind": "event",
+      "providerId": "pro_ba16fc781b5d4dd69e2a3adbc3990316",
+      "title": "Fremont Open",
+      "mode": "chat",
+      "lastMessageAt": null,
+      "question": false,
+      "muted": false,
+      "past": false,
+      "lastMessage": null,
+      "unread": 0
+    },
+    {
+      "id": "cnv_19e90d3dc4924354bfe5e46a596c5ace",
+      "kind": "offering",
+      "providerId": "pro_ba16fc781b5d4dd69e2a3adbc3990316",
+      "title": "Saturday Match Play",
+      "mode": "chat",
+      "lastMessageAt": null,
+      "question": false,
+      "muted": false,
+      "past": false,
+      "lastMessage": null,
+      "unread": 0
+    },
+    {
+      "id": "cnv_2587ec5234a640198906a3e3755f4870",
+      "kind": "offering",
+      "providerId": "pro_ba16fc781b5d4dd69e2a3adbc3990316",
+      "title": "3.5 Doubles Clinic",
+      "mode": "chat",
+      "lastMessageAt": null,
+      "question": false,
+      "muted": false,
+      "past": false,
+      "lastMessage": null,
+      "unread": 0
     }
   ]
 }

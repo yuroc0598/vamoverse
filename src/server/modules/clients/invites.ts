@@ -42,7 +42,7 @@ export async function inviteTo(db: Db, providerId: string, playerIds: string[], 
   const today = todayIn(coach.timezone)
   for (const [userId, kids] of families) {
     const kidNames = names(kids.map((k) => k.name))
-    const link = 'eventId' in target ? `${what.link}?players=${kids.map((k) => k.playerId).join(',')}` : what.link
+    const link = `${what.link}?players=${kids.map((k) => k.playerId).join(',')}`
     const dedupeKey = `invite:${what.id}:${userId}:${today}`
     if (await maybeOne(db, `SELECT 1 FROM notifications WHERE dedupe_key = $1`, [dedupeKey])) {
       result.skipped.push({ name: kidNames, reason: INVITE_TO_COPY.today })

@@ -8,9 +8,6 @@ import { as } from '../helpers/run'
 
 beforeEach(resetDb)
 
-const cards = (card?: string) => db.query<{ card: string; body: string; conversationId: string }>(
-  `SELECT card, body, conversation_id AS "conversationId" FROM messages WHERE kind = 'booking' ${card ? 'AND card = $1' : ''} ORDER BY created_at, id`, card ? [card] : [])
-
 async function coachAndStudent() {
   const coach = await makeProvider('Alex Rivera')
   await verifySafety(coach)
@@ -45,31 +42,23 @@ describe('a blocked person can’t book with the coach', () => {
   })
 })
 
-describe('booking cards in the coach’s chat', () => {
-  it('a weekly invite posts one card, not one per week', async () => {
+describe('the one system line in a family’s chat', () => {
+  it('the first private lesson creates the 1:1 with one line; a group booking creates nothing; coach changes add nothing', async () => {
     const r = await coachAndStudent()
-    const made = await as(r.coach)('offerings.create', { kind: 'private', title: 'Private', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(2), startTime: '08:00', durationMinutes: 60, repeatWeekdays: [new Date(`${daysFromToday(2)}T12:00:00Z`).getUTCDay()], holidays: 'keep', forPlayerId: r.sam.playerId } as never)
-    expect(made.sessionsCreated).toBeGreaterThan(1)
-    expect((await cards('invited')).length).toBe(1)
-  })
-
-  it('a coach adding, moving and cancelling each post a card in the student’s chat', async () => {
-    const r = await coachAndStudent()
-    await as(r.coach)('bookings.addPlayer', { sessionId: r.clinic.sessionIds[0], playerId: r.sam.playerId })
-    await as(r.coach)('sessions.move', { sessionId: r.clinic.sessionIds[0], startTime: '18:00' })
+    const kim = await makeUser('Kim Lee')
+    await db.query(`UPDATE players SET tier = 'intermediate' WHERE id = $1`, [kim.playerId])
+    await db.query(`DELETE FROM messages; DELETE FROM conversation_members; DELETE FROM conversations`)
+    await as(kim)('bookings.create', { sessionId: r.clinic.sessionIds[0], method: 'cash' })
+    expect(await db.query(`SELECT 1 FROM conversations WHERE kind = 'direct'`)).toEqual([])
+    const { sessionIds: [privateId] } = await makeSeries(r.coach, { kind: 'private', title: 'Private lesson', capacity: 1, methods: ['cash'], priceCents: 9000, startDate: daysFromToday(6), startTime: '10:00', repeatWeekdays: null })
+    await as(kim)('bookings.create', { sessionId: privateId, method: 'cash' })
+    const lines = () => db.query<{ body: string }>(`SELECT m.body FROM messages m JOIN conversations c ON c.id = m.conversation_id WHERE c.kind = 'direct' ORDER BY m.created_at`)
+    expect(await lines()).toEqual([{ body: expect.stringMatching(/Private lesson/) }])
+    await as(r.coach)('sessions.move', { sessionId: privateId, startTime: '11:00' })
     await as(r.coach)('sessions.cancel', { sessionId: r.clinic.sessionIds[0], reason: 'Rain' })
-    const all = await cards()
-    expect(all.map((c) => c.card)).toEqual(['invited', 'moved', 'cancelled'])
-    expect(new Set(all.map((c) => c.conversationId)).size).toBe(1)
-    const thread = (await as(r.sam)('messages.threads', {})).find((t) => t.id === all[0].conversationId)
-    expect(thread).toBeDefined()
-  })
-
-  it('a coach removing someone posts a cancelled card', async () => {
-    const r = await coachAndStudent()
-    const { booking } = await as(r.sam)('bookings.create', { sessionId: r.clinic.sessionIds[0], method: 'cash' })
-    await as(r.coach)('bookings.cancel', { bookingId: booking.id })
-    expect((await cards('cancelled')).length).toBe(1)
+    const { sessionIds: [second] } = await makeSeries(r.coach, { kind: 'private', title: 'Private lesson 2', capacity: 1, methods: ['cash'], priceCents: 9000, startDate: daysFromToday(7), startTime: '10:00', repeatWeekdays: null })
+    await as(kim)('bookings.create', { sessionId: second, method: 'cash' })
+    expect(await lines()).toHaveLength(1)
   })
 })
 

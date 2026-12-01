@@ -179,29 +179,16 @@ export const STUDENT_COPY = {
   lessons: '{n} lesson|{n} lessons',
   camps: '{n} camp|{n} camps',
   tournaments: '{n} tournament|{n} tournaments',
-  family: '{name} family',
-  familyOf: '{name}’s family',
-  next: 'Next {when}',
-  last: 'Last {when}',
   deleteGroup: '{name} and its chat will be deleted. Nobody is removed from your students.',
+  comingUpTitle: 'Coming up',
   came: 'Came',
   missed: 'Didn’t come',
   historyTitle: 'History',
-  groupsTitle: 'Groups',
   removeConfirm: '{name} won’t show in your students. You can still message about lessons already booked. {name} comes back if they book again.',
-} as const
-
-export const STUDENT_CHIP_LABELS = {
-  all: 'All',
-  not_paid: 'Not paid',
-  juniors: 'Juniors',
-  adults: 'Adults',
-  not_back: 'Not back in 30+ days',
 } as const
 
 export const STUDENT_LABELS = {
   invite: 'Invite',
-  select: 'Select',
   message: 'Message',
   addToGroup: 'Add to group',
   rename: 'Rename',
@@ -243,11 +230,8 @@ export const MESSAGE_COPY = {
   verifyPhone: 'Verify your phone number to message a coach.',
   announcement: 'Only {coach} can post here. Your reply goes to them privately.',
   leaveBooked: 'You can leave once you’re not booked in it.',
-  about: '{name} · about {kid}',
-  parentOf: '{kids}’s parent',
-  and: ' and ',
-  coach: 'Coach',
-  families: '{n} famil{s}',
+  memberNoName: 'Member',
+  listAnd: ' and ',
   needsInvite: 'Ask the coach for their invite link to join their students.',
   rejoin: 'Book with {coach} to be one of their students again.',
   ownPage: 'That’s you.',
@@ -256,10 +240,8 @@ export const MESSAGE_COPY = {
   cantLeave: 'You can’t leave this chat.',
   onlyGroups: 'Only group chats can be switched.',
   oneToOneOnly: 'You can do this from a 1:1 chat.',
-  cardInvited: '{coach} invited {who} to {what} · {when}',
-  cardMoved: '{coach} moved {who}’s {what} to {when}',
-  cardCancelled: '{coach} cancelled {who}’s {what} · {when}',
-  cardMore: ' and {n} more',
+  sysBooked: '{who} booked {what} · {when}',
+  sysJoined: '{who} joined {coach}’s students',
 } as const
 
 export const CHAT_LABELS = {
@@ -277,6 +259,7 @@ export const CHAT_LABELS = {
   view: 'View',
   announcement: 'Announcement',
   chat: 'Group chat',
+  showName: 'Show my name and photo',
 } as const
 
 export const OFFERING_COPY = {

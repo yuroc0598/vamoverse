@@ -1,50 +1,45 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_947a99c3499245cd89df7d22f98229c5",
+      "id": "cnv_939a810d2f474635b75a5a77147a1586",
       "kind": "direct",
       "mode": null,
       "muted": false,
       "question": false,
       "blocked": false,
       "coach": false,
-      "title": "Alex Rivera · about Leo Kim",
+      "past": false,
+      "title": "Alex Rivera",
       "cantSend": null,
       "replyPrivately": null,
+      "people": [],
       "bookThemIn": null,
       "canBlock": false
     },
     "messages": [
       {
-        "id": "msg_b9d71e1213624914aca0066d4ab5a48e",
-        "senderUserId": "usr_6fc413b140aa4ecebad2c4c24db37003",
-        "senderName": "Alex Rivera",
-        "body": "Alex Rivera invited Leo Kim to Leo’s private lesson · Sun, Dec 6, 5:00 PM and 4 more",
-        "createdAt": "2026-12-01T02:23:41.273Z",
+        "id": "msg_fde0fa1648fb4b34b32b487a3fe332ec",
+        "kind": "system",
+        "body": "Leo Kim joined Alex Rivera’s students",
+        "createdAt": "2026-12-01T04:13:13.997Z",
         "mine": false,
-        "kind": "booking",
-        "card": {
-          "kind": "invited",
-          "bookingId": "bkg_6ac90085e6c043c691ce9b7a32b6ec8a",
-          "sessionId": "ses_71054af2f6b1461ca021417a1d50546e",
-          "whenText": "Sun, Dec 6, 5:00 PM",
-          "statusText": "Invited: confirm",
-          "actions": [
-            "accept",
-            "decline",
-            "view"
-          ]
+        "fromCoach": false,
+        "senderName": "",
+        "senderPhotoUrl": null,
+        "system": {
+          "kind": "joined"
         }
       },
       {
-        "id": "msg_c9dd60322e7847f0a7673b14647992ed",
-        "senderUserId": "usr_6fc413b140aa4ecebad2c4c24db37003",
-        "senderName": "Alex Rivera",
-        "body": "Leo can bring his own racquet on Friday for the tournament.",
-        "createdAt": "2026-12-01T02:23:41.481Z",
-        "mine": false,
+        "id": "msg_96b473d9edfa4fc09d3825f6de73743b",
         "kind": "text",
-        "card": null
+        "body": "Leo can bring his own racquet on Friday for the tournament.",
+        "createdAt": "2026-12-01T04:13:14.294Z",
+        "mine": false,
+        "fromCoach": true,
+        "senderName": "Alex Rivera",
+        "senderPhotoUrl": null,
+        "system": null
       }
     ]
   }

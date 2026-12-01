@@ -1,5 +1,5 @@
 import { openClaimCheck } from '../payments/claim-checks'
-import { postBookingCard } from '../messaging/cards'
+import { postSystemMessage } from '../messaging/system'
 import { processingFeeCents, processingFeeSql } from '@/lib/fees'
 import { collectionOf, type CardTiming, type PayMethod } from '@/lib/pay-methods'
 import { ADMIT_COPY, BOOKING_COPY, CLAIMS_COPY, ERROR_REASONS, formatMoney, CANCEL_RULE_COPY, HOLD_COPY, INVITE_COPY, MOVE_COPY, KIND_LABELS, nameList, NO_SHOW_COPY, OFFERING_NOUNS, ORDER_COPY, PAY_METHOD_LABELS } from '@/lib/format'
@@ -297,6 +297,7 @@ export async function placeBooking(t: Db, input: {
       allocation = await decideAllocation(t, session, choice, bookedByUserId, input.useCredit, 'held')
     }
     paymentId = await applyAllocation(t, id, session, bookedByUserId, allocation, input.order ?? null)
+    if (allocation.status === 'confirmed' && !input.order) await postSystemMessage(t, { kind: 'booked', bookingIds: [id] })
     const who = player.userId === bookedByUserId ? 'you' : firstName(player.displayName)
     const what = `a ${KIND_LABELS[session.kind].toLowerCase()} on ${when(session)}`
     if (!input.quiet && allocation.status === 'confirmed') {
@@ -527,7 +528,6 @@ export async function cancelBooking(t: Db, bookingId: string, opts: { byProvider
   await closeBooking(t, booking.id, terms.newStatus, paymentStatus)
   if (booking.orderId) await reshareOrder(t, booking.orderId)
   if (opts.byProvider) await t.query(`UPDATE bookings SET removed_by_provider = true, invite_withdrawn = $2 WHERE id = $1`, [booking.id, booking.status === 'invited'])
-  if (opts.byProvider && !opts.quiet) await postBookingCard(t, { bookingIds: [booking.id], card: 'cancelled' })
   const claimBack = terms.claimBackCents
   const playerBack = claim ? ` ${claimPreviewText(session.providerName, claim, claimBack)}` : ''
   const payerName = (await maybeOne<{ name: string }>(t, `SELECT display_name AS name FROM users WHERE id = $1`, [booking.bookedByUserId]))?.name ?? booking.playerName
@@ -588,7 +588,7 @@ export async function cancelFamilySeries(t: Db, ids: string[], primaryId: string
   return { booking: first.booking, effects, summary: allCancelledText(sessions, tz) }
 }
 
-export async function cancelSession(t: Db, providerId: string, sessionId: string, reason: string | null, opts: { quiet?: boolean; bySeries?: boolean } = {}): Promise<{ notified: number; effects: Effects; bookingIds: string[] }> {
+export async function cancelSession(t: Db, providerId: string, sessionId: string, reason: string | null, opts: { quiet?: boolean; bySeries?: boolean } = {}): Promise<{ notified: number; effects: Effects }> {
   const session = await lockSession(t, sessionId)
   if (session.providerId !== providerId) throw fail.notFound('Session')
   if (session.status !== 'scheduled') throw fail.conflict('This session is not scheduled.')
@@ -610,8 +610,7 @@ export async function cancelSession(t: Db, providerId: string, sessionId: string
     }
   }
   await t.query(`UPDATE sessions SET status = 'cancelled', cancel_reason = $2, series_cancel = $3, updated_at = now() WHERE id = $1`, [sessionId, reason, Boolean(opts.bySeries)])
-  if (!opts.quiet) await postBookingCard(t, { bookingIds: open.map((b) => b.id), card: 'cancelled' })
-  return { notified: open.length, effects, bookingIds: open.map((b) => b.id) }
+  return { notified: open.length, effects }
 }
 
 export async function refreshOfferDeadlines(t: Db, session: SessionView): Promise<void> {
@@ -651,7 +650,6 @@ export async function remindMoved(db: Db): Promise<number> {
 export async function notifySessionMoved(t: Db, session: SessionView): Promise<number> {
   await markMovedByCoach(t, [session.id])
   const open = await t.query<Booking>(`SELECT ${BOOKING_COLUMNS} FROM bookings b WHERE b.session_id = $1 AND b.status = ANY($2)`, [session.id, OPEN_STATUSES])
-  await postBookingCard(t, { bookingIds: open.map((b) => b.id), card: 'moved' })
   for (const booking of open) {
     await notifyBooker(t, booking, 'session.moved', `${session.title} moved`, `Now ${when(session)}${session.locationName ? ` at ${session.locationName}` : ''}. Can’t make it? Cancel free from your booking.`)
   }
@@ -669,6 +667,7 @@ export async function approveRequest(t: Db, providerId: string, bookingId: strin
   } else {
     const allocation = await decideAllocation(t, session, choiceOf(booking), booking.bookedByUserId, true, 'offered')
     await applyAllocation(t, booking.id, session, booking.bookedByUserId, allocation)
+    if (allocation.status === 'confirmed') await postSystemMessage(t, { kind: 'booked', bookingIds: [booking.id] })
     await notifyBooker(t, booking, 'booking.approved', `Approved for ${session.title}`,
       allocation.status === 'confirmed' ? `${when(session)}. You’re booked.` : `${when(session)}. Confirm by ${formatDateTime(allocation.expiresAt!, session.timezone)}.`)
   }
@@ -761,7 +760,10 @@ export async function acceptInvite(t: Db, bookingId: string, method?: PayMethod 
     const notice = await confirmedNotice(t, booking, session)
     await notifyProvider(t, session, 'booking.new', notice.title, notice.body)
   }
-  if (allocation.status === 'confirmed') await markInviteNoticesDone(t, booking)
+  if (allocation.status === 'confirmed') {
+    await markInviteNoticesDone(t, booking)
+    await postSystemMessage(t, { kind: 'booked', bookingIds: [booking.id] })
+  }
   return { booking: (await getBooking(t, booking.id))!, needsPayment: allocation.status !== 'confirmed', session }
 }
 
@@ -1024,6 +1026,7 @@ export async function onBookingPaid(t: Db, payment: Payment, kind: 'paid' | 'car
       }
     }
     if (booking.status === 'invited') await markInviteNoticesDone(t, booking)
+    if (!booking.orderId) await postSystemMessage(t, { kind: 'booked', bookingIds: [booking.id] })
     if (!quiet) await notifyBooker(t, booking, 'booking.confirmed', `You’re booked: ${session.title}`, `${when(session)}${session.locationName ? ` at ${session.locationName}` : ''}.`, `booking.confirmed:${booking.id}`)
     if (quiet) {
       await reconcileBookingClaim(t, booking.id, { byCard: true })
@@ -1107,6 +1110,7 @@ export async function onBookingOrderPaid(t: Db, all: Payment[], kind: 'paid' | '
 }
 
 export async function tellBooked(t: Db, session: SessionView, bookings: Booking[]): Promise<void> {
+  await postSystemMessage(t, { kind: 'booked', bookingIds: bookings.map((b) => b.id) })
   const names = nameList(bookings.map((b) => firstName(b.playerName)))
   const payer = (await maybeOne<{ name: string }>(t, `SELECT display_name AS name FROM users WHERE id = $1`, [bookings[0].bookedByUserId]))?.name ?? ''
   await notifyBooker(t, bookings[0], 'booking.confirmed', ORDER_COPY.bookedTitle.replace('{title}', session.title),

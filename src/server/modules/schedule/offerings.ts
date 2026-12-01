@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { postBookingCard } from '../messaging/cards'
 import { BOOKING_COPY, ERROR_REASONS, MOVE_COPY, nameList, OFFERING_KINDS, PAY_METHOD_LABELS, SERIES_GAP_COPY, SERIES_MOVE_COPY, TIERS, type LevelSystem, type OfferingKind, type Tier } from '@/lib/format'
 import { CARD_TIMINGS, PAY_METHODS, type OfferingCardTiming, type PayMethod } from '@/lib/pay-methods'
 import { checkMethods } from '../payments/payhow'
@@ -326,11 +325,6 @@ export async function createOffering<T = null>(db: Db, providerId: string, raw: 
   })
 }
 
-async function cardsForSessions(t: Db, sessionIds: string[], card: 'invited' | 'moved'): Promise<void> {
-  if (!sessionIds.length) return
-  const rows = await t.query<{ id: string }>(`SELECT id FROM bookings WHERE session_id = ANY($1) AND status IN ${OPEN_SQL}`, [sessionIds])
-  await postBookingCard(t, { bookingIds: rows.map((r) => r.id), card })
-}
 
 const SCHEDULE_KEYS = ['startDate', 'startTime', 'durationMinutes', 'slotsPerDay', 'repeatWeekdays', 'repeatEveryWeeks', 'endDate'] as const
 
@@ -398,7 +392,6 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
     }
     await checkOverlaps(t, providerId, moved, choice)
     await markMovedByCoach(t, moved)
-    await cardsForSessions(t, moved, 'moved')
     for (const id of moved) await refreshOfferDeadlines(t, await lockSession(t, id))
     const ids = moved
     const from = await seriesFrom(t, ids, current.timezone)
@@ -412,13 +405,10 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
       const after = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at >= $2 AND starts_at > now() ORDER BY starts_at`, [offeringId, cutoff])).map((r) => r.id)
       const families = await familiesOf(t, after)
       tell(families.map((f) => f.userId))
-      const gone: string[] = []
       for (const id of after) {
         const res = await cancelSession(t, providerId, id, null, { quiet: true, bySeries: true })
         collect(res.effects)
-        gone.push(...res.bookingIds)
       }
-      await postBookingCard(t, { bookingIds: gone, card: 'cancelled' })
       const [last] = await t.query<{ startsAt: Date | null }>(`SELECT max(starts_at) AS "startsAt" FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > now()`, [offeringId])
       const endText = last?.startsAt ? formatDateTime(last.startsAt, current.timezone, { hour: undefined, minute: undefined }) : formatDateTime(zonedToUtc(next.endDate!, '12:00', current.timezone), current.timezone, { hour: undefined, minute: undefined })
       const days = next.repeatWeekdays?.length ? `${daysText(next.repeatWeekdays, false)} ` : ''
@@ -438,7 +428,6 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
         const player = (await getPlayer(t, playerId))!
         for (const id of added) await placeBooking(t, { session: await lockSession(t, id), player, bookedByUserId: player.userId ?? player.guardianUserId!, useCredit: true, byProvider: true, quiet: true })
       }
-      await cardsForSessions(t, added, 'invited')
       const first = await lockSession(t, added[0])
       tell(await notifySeries(t, added, 'booking.invited', (who) => `${whose(who)} ${lessonsNoun(next.kind)} with ${first.providerName} now continue${next.endDate ? ` through ${formatDateTime(zonedToUtc(next.endDate, '12:00', current.timezone), current.timezone, { hour: undefined, minute: undefined })}` : ''}.`,
         `${BOOKING_COPY.confirmAll.replace('{n}', String(added.length))}.`, `${offeringId}:end:${next.endDate}`))
@@ -449,13 +438,10 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
        WHERE b.offering_id = $1 AND b.player_id IS NOT NULL AND b.status IN ${OPEN_SQL} AND s.starts_at > now() AND s.status = 'scheduled'`, [offeringId])
     const old = await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' ORDER BY starts_at`, [offeringId])
     const oldFamilies = new Map((await familiesOf(t, old.map((o) => o.id))).map((f) => [f.userId, f]))
-    const gone: string[] = []
     for (const o of old) {
       const res = await cancelSession(t, providerId, o.id, null, { quiet: true, bySeries: true })
       collect(res.effects)
-      gone.push(...res.bookingIds)
     }
-    await postBookingCard(t, { bookingIds: gone, card: 'cancelled' })
     const today = todayIn(current.timezone)
     await generateSessions(t, (await getOffering(t, offeringId))!, today, addDays(today, GENERATION_HORIZON_DAYS), skipDays)
     const fresh = await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' ORDER BY starts_at`, [offeringId])
@@ -467,7 +453,6 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
       const player = (await getPlayer(t, playerId))!
       for (const id of freshIds) await placeBooking(t, { session: await lockSession(t, id), player, bookedByUserId: player.userId ?? player.guardianUserId!, useCredit: true, byProvider: true, quiet: true })
     }
-    await cardsForSessions(t, freshIds, 'invited')
     if (freshIds.length) {
       const first = await lockSession(t, freshIds[0])
       const from = await seriesFrom(t, freshIds, current.timezone)
@@ -486,7 +471,6 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
         const player = (await getPlayer(t, playerId))!
         for (const id of moved.fresh) await placeBooking(t, { session: await lockSession(t, id), player, bookedByUserId: player.userId ?? player.guardianUserId!, useCredit: true, byProvider: true, quiet: true })
       }
-      await cardsForSessions(t, moved.fresh, 'invited')
       const first = await lockSession(t, moved.fresh[0])
       tell(await notifySeries(t, moved.fresh, 'booking.invited', (who) => `${whose(who)} ${lessonsNoun(next.kind)} with ${first.providerName} have new dates.`,
         `${BOOKING_COPY.confirmAll.replace('{n}', String(moved.fresh.length))}.`, `${offeringId}:added:${JSON.stringify(next.repeatWeekdays)}:${next.startTime}`))
@@ -540,10 +524,7 @@ async function tellPlace(t: Db, offeringId: string, next: Offering, newPlace: bo
     `SELECT s.id FROM sessions s WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > now()
        AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status IN ${OPEN_SQL}) ORDER BY s.starts_at`, [offeringId])).map((r) => r.id)
   if (!ids.length) return []
-  if (newPlace) {
-    await markMovedByCoach(t, ids)
-    await cardsForSessions(t, ids, 'moved')
-  }
+  if (newPlace) await markMovedByCoach(t, ids)
   const families = await familiesOf(t, ids)
   const place = await placeText(t, next)
   const from = await seriesFrom(t, ids, next.timezone)
@@ -593,17 +574,13 @@ async function movePublicSeries(t: Db, providerId: string, current: Offering, ne
     await t.query(`UPDATE sessions SET starts_at = $2, ends_at = $3, detached = false, updated_at = now() WHERE id = $1`, [b.id, target.startsAt, target.endsAt])
     moved.set(b.id, target.startsAt)
   }
-  const gone: string[] = []
   for (const id of cancelled) {
     const res = await cancelSession(t, providerId, id, null, { quiet: true, bySeries: true })
     effects.refunds.push(...res.effects.refunds)
     effects.charges.push(...res.effects.charges)
-    gone.push(...res.bookingIds)
   }
-  await postBookingCard(t, { bookingIds: gone, card: 'cancelled' })
   if (moved.size) await checkOverlaps(t, providerId, [...moved.keys()], choice)
   await markMovedByCoach(t, [...moved.keys()])
-  await cardsForSessions(t, [...moved.keys()], 'moved')
   for (const id of moved.keys()) await refreshOfferDeadlines(t, await lockSession(t, id))
   await generateSessions(t, (await getOffering(t, current.id))!, today, addDays(today, GENERATION_HORIZON_DAYS), skipDays)
   const fresh = (await t.query<{ id: string }>(

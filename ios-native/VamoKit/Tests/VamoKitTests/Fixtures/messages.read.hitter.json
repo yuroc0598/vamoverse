@@ -1,29 +1,32 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_ac918e7c7c33456686cf19c0b10e4720",
+      "id": "cnv_18407c9998f641929a3e5cef29decc53",
       "kind": "event",
       "mode": "announcement",
       "muted": false,
       "question": false,
       "blocked": false,
       "coach": false,
+      "past": false,
       "title": "Junior Camp",
       "cantSend": null,
       "replyPrivately": null,
+      "people": [],
       "bookThemIn": null,
       "canBlock": false
     },
     "messages": [
       {
-        "id": "msg_33ac8cd3f32d4259836080595c26b458",
-        "senderUserId": "usr_6fc413b140aa4ecebad2c4c24db37003",
-        "senderName": "Alex Rivera",
-        "body": "Welcome to camp! Courts 1–4, bring water and a hat.",
-        "createdAt": "2026-12-01T02:23:41.463Z",
-        "mine": false,
+        "id": "msg_fb7fe4816a2e434596d7375174cfb022",
         "kind": "text",
-        "card": null
+        "body": "Welcome to camp! Courts 1–4, bring water and a hat.",
+        "createdAt": "2026-12-01T04:13:14.275Z",
+        "mine": false,
+        "fromCoach": true,
+        "senderName": "Alex Rivera",
+        "senderPhotoUrl": null,
+        "system": null
       }
     ]
   }

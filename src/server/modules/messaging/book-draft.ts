@@ -3,7 +3,7 @@ import type { Actor } from '../users/accounts'
 import { addDays, todayIn, weekdayOf, zonedParts } from '@/lib/time'
 import { bookThemIn, requireCoachThread } from './messages'
 
-export interface BookDraft { playerId: string | null; date: string | null; startTime: string | null }
+interface BookDraft { players: { playerId: string; name: string }[]; date: string | null; startTime: string | null }
 
 const WEEKDAYS: [RegExp, number][] = [
   [/^sun(day)?$/, 0], [/^mon(day)?$/, 1], [/^tue(s|sday)?$/, 2], [/^wed(s|nesday)?$/, 3],
@@ -39,15 +39,16 @@ function findDay(text: string, today: string): { date: string; end: number } | n
 
 const LATER = /\b(tonight|evening|after school|afternoon)\b/i
 const EARLY = /\bmorning\b/i
+const GAP = /^[\s,]*((morning|afternoon|evening|night|tonight|after school)[\s,]*)?$/i
 
 function findTime(text: string, from: number): string | null {
   TIME.lastIndex = 0
   for (let m = TIME.exec(text); m; m = TIME.exec(text)) {
     const [whole, h, min, ampm] = m
     const hour = Number(h)
-    const explicit = Boolean(min || ampm || /^at\s/i.test(whole) || LATER.test(text) || EARLY.test(text))
-    const nearDay = m.index >= from && m.index - from <= 4
-    if (hour < 1 || hour > 12 || (!explicit && !nearDay)) continue
+    const afterAt = /^at\s/i.test(whole)
+    const nearDay = m.index >= from && GAP.test(text.slice(from, m.index))
+    if (hour < 1 || hour > 12 || (!afterAt && !nearDay)) continue
     if (min && Number(min) > 59) continue
     const pm = ampm ? ampm.toLowerCase().startsWith('p') : LATER.test(text) ? true : EARLY.test(text) ? false : hour <= 6 || hour === 12
     const h24 = pm ? (hour % 12) + 12 : hour % 12
@@ -65,12 +66,12 @@ export function parseDayTime(text: string, today: string): { date: string; start
 export async function bookDraft(db: Db, actor: Actor, threadId: string): Promise<BookDraft> {
   const convo = await requireCoachThread(db, actor, threadId)
   const tz = (await maybeOne<{ timezone: string }>(db, `SELECT timezone FROM providers WHERE id = $1`, [convo.providerId]))!.timezone
-  const player = convo.directUserId ? await bookThemIn(db, convo) : null
+  const players = (await bookThemIn(db, convo))?.players ?? []
   const recent = await db.query<{ body: string; createdAt: Date }>(
     `SELECT body, created_at AS "createdAt" FROM messages WHERE conversation_id = $1 AND kind = 'text' ORDER BY created_at DESC LIMIT 20`, [threadId])
   for (const m of recent) {
     const found = parseDayTime(m.body, zonedParts(new Date(m.createdAt), tz).date)
-    if (found && found.date >= todayIn(tz)) return { playerId: player?.playerId ?? null, ...found }
+    if (found && found.date >= todayIn(tz)) return { players, ...found }
   }
-  return { playerId: player?.playerId ?? null, date: null, startTime: null }
+  return { players, date: null, startTime: null }
 }

@@ -7,11 +7,8 @@
       {
         "date": "2026-11-30",
         "isToday": true,
-        "canAdd": true,
-        "addStart": {
-          "date": "2026-11-30",
-          "time": "20:00"
-        },
+        "canAdd": false,
+        "addStart": null,
         "title": "Today · Mon, Nov 30",
         "emptyText": "Nothing on today.",
         "items": []
@@ -28,7 +25,7 @@
         "emptyText": "Nothing on tomorrow.",
         "items": [
           {
-            "id": "session:ses_804c146f8e8c4d0b94128dd54203f716",
+            "id": "session:ses_aaa2149890f44d43ac2c9a6a66c125cb",
             "kind": "hitting",
             "kindLabel": "Hitting",
             "title": "Hitting session",
@@ -44,7 +41,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_804c146f8e8c4d0b94128dd54203f716",
+              "sessionId": "ses_aaa2149890f44d43ac2c9a6a66c125cb",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -52,7 +49,7 @@
             }
           },
           {
-            "id": "session:ses_498ba32532f8414492b197b7d678d338",
+            "id": "session:ses_c5b0800dccdb4cf1bbc3621780524449",
             "kind": "hitting",
             "kindLabel": "Hitting",
             "title": "Hitting session",
@@ -68,7 +65,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_498ba32532f8414492b197b7d678d338",
+              "sessionId": "ses_c5b0800dccdb4cf1bbc3621780524449",
               "eventId": null,
               "dayId": null,
               "bookingId": null,

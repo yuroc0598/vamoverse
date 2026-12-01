@@ -2,19 +2,18 @@ import { z } from 'zod'
 import { command } from '../../commands/define'
 import { fail } from '../../errors'
 import { block, unblock } from '../clients/blocks'
-import { eventThread, groupThread, leaveThread, listMembers, listThreads, offeringThread, readThread, requireCoachThread, sendMessage, setMode, setMuted, startForRegistration, startWithClient, startWithProvider } from './messages'
+import { eventThread, groupThread, leaveThread, listMembers, listThreads, offeringThread, readThread, requireCoachThread, sendMessage, setMode, setMuted, setShowName, startForRegistration, startWithClient, startWithProvider } from './messages'
 import { maybeOne } from '../../db'
 import { reportThread } from './questions'
 import { bookDraft } from './book-draft'
-import { listContacts } from './contacts'
-import { sendMany } from './send-many'
+import { listContacts, searchChat } from './contacts'
 import { MESSAGE_COPY } from '@/lib/format'
 
 const threadInput = z.object({ threadId: z.string() })
 
 export const messagingCommands = {
   'messages.threads': command({
-    summary: 'Your conversations, newest first, with unread counts. Each says whether it is a question from someone who isn’t a student yet, whether you muted it, and for group chats whether it is an announcement or a chat.',
+    summary: 'Your conversations, newest first: one per family with each coach, plus every group you’re in (lesson groups, clinics, camps, tournaments, groups a coach made). Each says whether it is a question from someone who hasn’t booked yet, whether you muted it, whether a group is past, and for groups whether it is an announcement or a chat.',
     access: 'user',
     mutates: false,
     input: z.object({}),
@@ -22,7 +21,7 @@ export const messagingCommands = {
   }),
 
   'messages.read': command({
-    summary: 'Messages in one conversation (marks it read), booking cards with their buttons, and what you can do here: why you can’t send, where a private reply goes, Book them in.',
+    summary: 'Messages in one conversation (marks it read), including grey system lines (booked, reminder, moved, cancelled, signed up, invited with its buttons). In groups other families show as “Member N” unless they chose to show their name; the coach sees names. Also what you can do here: why you can’t send, where a private reply goes, the family’s players and Book them in.',
     access: 'user',
     mutates: false,
     input: threadInput,
@@ -38,16 +37,15 @@ export const messagingCommands = {
   }),
 
   'messages.start': command({
-    summary: 'Open a conversation. A coach: with a student or a junior’s parent (playerId), a lesson group (offeringId), a camp (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId), optionally about one of your kids (aboutPlayerId); if you aren’t their student yet, it’s a question.',
+    summary: 'Open a conversation. A coach: with a student’s family (playerId), a lesson group (offeringId), a camp or tournament (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId); if you haven’t booked with them yet, it’s a question.',
     access: 'user',
     mutates: true,
     input: z.object({
       playerId: z.string().optional(), offeringId: z.string().optional(), providerId: z.string().optional(), eventId: z.string().optional(),
-      registrationId: z.string().optional(), groupId: z.string().optional(), aboutPlayerId: z.string().optional(),
-    }).refine((v) => [v.playerId, v.offeringId, v.providerId, v.eventId, v.registrationId, v.groupId].filter(Boolean).length === 1, 'Choose who to message')
-      .refine((v) => !v.aboutPlayerId || v.providerId, 'Choose who to message'),
+      registrationId: z.string().optional(), groupId: z.string().optional(),
+    }).refine((v) => [v.playerId, v.offeringId, v.providerId, v.eventId, v.registrationId, v.groupId].filter(Boolean).length === 1, 'Choose who to message'),
     run: async ({ actor, db }, input) => {
-      if (input.providerId) return { threadId: await startWithProvider(db, actor, input.providerId, input.aboutPlayerId) }
+      if (input.providerId) return { threadId: await startWithProvider(db, actor, input.providerId) }
       if (input.registrationId) return { threadId: await startForRegistration(db, actor, input.registrationId) }
       if (input.eventId) {
         const host = await maybeOne(db, `SELECT 1 FROM event_hosts WHERE event_id = $1 AND user_id = $2 AND status = 'accepted'`, [input.eventId, actor.userId])
@@ -62,16 +60,16 @@ export const messagingCommands = {
     },
   }),
 
-  'messages.sendMany': command({
-    summary: 'Send the same message to several students at once. Each family gets it once: in that kid’s chat if one of their kids was picked, otherwise in your chat with the parent.',
-    access: 'provider',
-    mutates: true,
-    input: z.object({ playerIds: z.array(z.string()).min(1).max(500), body: z.string().trim().min(1).max(4000) }),
-    run: ({ actor, db }, input) => sendMany(db, actor, input.playerIds, input.body),
+  'messages.search': command({
+    summary: 'Search Chat: your conversations by name, plus people you can message. A coach finds any of their students’ families, even ones only in a group; anyone finds their coaches. Other families in your groups never show.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ q: z.string().trim().min(1).max(80) }),
+    run: ({ actor, db }, { q }) => searchChat(db, actor, q),
   }),
 
   'messages.members': command({
-    summary: 'Who is in a conversation, whether you muted it, and whether you can leave it (not while you’re booked in that lesson group or camp).',
+    summary: 'Who is in a conversation (other families show as “Member N” unless they chose to show their name; the coach sees names and each family’s players), whether you muted it, and whether you can leave it (not while you’re booked in that group).',
     access: 'user',
     mutates: false,
     input: threadInput,
@@ -86,6 +84,17 @@ export const messagingCommands = {
     run: async ({ actor, db }, { threadId, muted }) => {
       await setMuted(db, actor, threadId, muted)
       return { muted }
+    },
+  }),
+
+  'messages.setShowName': command({
+    summary: 'In one group, show your real name and photo to the other families instead of your made-up group name. Off by default.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ threadId: z.string(), show: z.boolean() }),
+    run: async ({ actor, db }, { threadId, show }) => {
+      await setShowName(db, actor, threadId, show)
+      return { show }
     },
   }),
 
@@ -148,7 +157,7 @@ export const messagingCommands = {
   }),
 
   'messages.bookDraft': command({
-    summary: 'Coach: what to pre-fill when you tap Book them in from a 1:1 chat. The student, plus the day and time if the chat mentions one (like “Sat 9”), in your time zone.',
+    summary: 'Coach: what to pre-fill when you tap Book them in from a 1:1 chat. The family’s players, plus the day and time if the chat mentions one (like “Sat 9”), in your time zone.',
     access: 'provider',
     mutates: false,
     input: threadInput,
@@ -156,7 +165,7 @@ export const messagingCommands = {
   }),
 
   'messages.contacts': command({
-    summary: 'People you can start a chat with from the pencil: your coaches (once per kid who trains with them) and, for coaches, your students.',
+    summary: 'People you can start a chat with from the pencil: your coaches and, for coaches, each student family (also used to pick a student for a lesson or a new group).',
     access: 'user',
     mutates: false,
     input: z.object({}),
