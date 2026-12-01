@@ -6,7 +6,7 @@ const requestInput = z.object({ requestId: z.string() })
 
 export const connectionCommands = {
   'connections.request': command({
-    summary: 'From Find → Players: ask someone to connect, with an optional note. Needs a verified phone; 20 a day. Refused if you’re already connected, if they asked you first (accept theirs), or if you can’t see them in Players. One request per pair at a time; a declined request keeps showing as sent to you for 30 days, and you can’t send another until then.',
+    summary: 'From Find → Players: ask someone to connect, with an optional note. Needs a verified phone; 20 a day. Refused if you’re already connected, if they asked you first (accept theirs), or if you can’t see them in Players. One request per pair at a time. A request lasts 30 days: until then it shows as sent to you whether or not they declined (declining is silent), and after that it’s gone and you can ask again.',
     access: 'user',
     mutates: true,
     input: z.object({ userId: z.string(), note: z.string().trim().max(300).transform((v) => v || null).nullish() }),
@@ -30,7 +30,7 @@ export const connectionCommands = {
   }),
 
   'connections.decline': command({
-    summary: 'Decline a request. The other person isn’t told, and can’t ask again for 30 days.',
+    summary: 'Decline a request. The other person isn’t told: to them it looks the same as a request nobody answered, and they can ask again 30 days after they sent it.',
     access: 'user',
     mutates: true,
     input: requestInput,

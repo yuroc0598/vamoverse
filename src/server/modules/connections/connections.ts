@@ -14,7 +14,7 @@ export type ConnectionState = 'connected' | 'sent' | 'received' | null
 
 const ordered = (a: string, b: string): [string, string] => (a < b ? [a, b] : [b, a])
 const first = (name: string) => name.trim().split(/\s+/)[0] || name
-const DECLINE_QUIET = `interval '30 days'`
+const LIVE = (r: string) => `${r}created_at > now() - interval '30 days'`
 
 async function connect(db: Db, a: string, b: string, source: Source): Promise<{ created: boolean }> {
   if (a === b) return { created: false }
@@ -55,9 +55,9 @@ export async function connectionStates(db: Db, userId: string, others: string[])
        WHERE (user_a = $1 AND user_b = ANY($2)) OR (user_b = $1 AND user_a = ANY($2))
      UNION ALL
      SELECT to_user_id, 'sent' FROM connection_requests
-       WHERE from_user_id = $1 AND to_user_id = ANY($2) AND (status = 'pending' OR (status = 'declined' AND decided_at > now() - ${DECLINE_QUIET}))
+       WHERE from_user_id = $1 AND to_user_id = ANY($2) AND status IN ('pending', 'declined') AND ${LIVE('')}
      UNION ALL
-     SELECT from_user_id, 'received' FROM connection_requests WHERE to_user_id = $1 AND from_user_id = ANY($2) AND status = 'pending'`, [userId, others])
+     SELECT from_user_id, 'received' FROM connection_requests WHERE to_user_id = $1 AND from_user_id = ANY($2) AND status = 'pending' AND ${LIVE('')}`, [userId, others])
   const rank = { connected: 3, received: 2, sent: 1 }
   for (const r of rows) {
     const now = states.get(r.other)
@@ -74,14 +74,16 @@ export async function requestConnection(db: Db, actor: Actor, userId: string, no
   if (await isConnected(db, actor.userId, userId)) throw fail.conflict(CONNECT_COPY.already.replace('{name}', target.name), { reason: 'connected' })
   const open = await maybeOne<{ id: string; mine: boolean }>(db,
     `SELECT id, from_user_id = $1 AS mine FROM connection_requests
-     WHERE ((from_user_id = $1 AND to_user_id = $2) AND (status = 'pending' OR (status = 'declined' AND decided_at > now() - ${DECLINE_QUIET})))
-        OR (from_user_id = $2 AND to_user_id = $1 AND status = 'pending')
+     WHERE ((from_user_id = $1 AND to_user_id = $2 AND status IN ('pending', 'declined')) OR (from_user_id = $2 AND to_user_id = $1 AND status = 'pending'))
+       AND ${LIVE('')}
      ORDER BY created_at DESC LIMIT 1`, [actor.userId, userId])
   if (open && !open.mine) throw fail.conflict(CONNECT_COPY.theyAsked.replace('{name}', target.name), { reason: 'they_asked' })
   if (open) return { requestId: open.id, state: 'sent' }
   await enforceRateLimit(db, `connections.request:${actor.userId}`, 20, 86_400)
   const id = newId('crq')
   await tx(async (t) => {
+    await t.query(`UPDATE connection_requests SET status = 'expired', decided_at = now()
+      WHERE status = 'pending' AND NOT ${LIVE('')} AND LEAST(from_user_id, to_user_id) = $1 AND GREATEST(from_user_id, to_user_id) = $2`, ordered(actor.userId, userId))
     await t.query(`INSERT INTO connection_requests (id, from_user_id, to_user_id, note) VALUES ($1, $2, $3, $4)`, [id, actor.userId, userId, note])
     await enqueue(t, {
       userId, kind: 'connection.request', title: CONNECT_COPY.requestTitle.replace('{name}', actor.displayName),
@@ -94,7 +96,7 @@ export async function requestConnection(db: Db, actor: Actor, userId: string, no
 async function incoming(db: Db, actor: Actor, requestId: string): Promise<{ id: string; fromUserId: string; fromName: string }> {
   const r = await maybeOne<{ id: string; fromUserId: string; fromName: string }>(db,
     `SELECT r.id, r.from_user_id AS "fromUserId", u.display_name AS "fromName" FROM connection_requests r JOIN users u ON u.id = r.from_user_id
-     WHERE r.id = $1 AND r.to_user_id = $2 AND r.status = 'pending' FOR UPDATE OF r`, [requestId, actor.userId])
+     WHERE r.id = $1 AND r.to_user_id = $2 AND r.status = 'pending' AND ${LIVE('r.')} FOR UPDATE OF r`, [requestId, actor.userId])
   if (!r) throw fail.notFound('Request')
   return r
 }
@@ -148,13 +150,13 @@ export async function listRequests(db: Db, actor: Actor): Promise<{ incoming: { 
   const inc = await db.query<{ requestId: string; person: RawPerson; note: string | null; sentAt: Date }>(
     `SELECT r.id AS "requestId", ${PERSON_SQL('u')} AS person, r.note, r.created_at AS "sentAt"
      FROM connection_requests r JOIN users u ON u.id = r.from_user_id LEFT JOIN providers pr ON pr.user_id = u.id
-     WHERE r.to_user_id = $1 AND r.status = 'pending'
+     WHERE r.to_user_id = $1 AND r.status = 'pending' AND ${LIVE('r.')}
        AND NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE (ub.blocker_user_id = $1 AND ub.blocked_user_id = u.id) OR (ub.blocker_user_id = u.id AND ub.blocked_user_id = $1))
      ORDER BY r.created_at DESC`, [actor.userId])
   const out = await db.query<{ requestId: string; person: RawPerson; sentAt: Date }>(
     `SELECT r.id AS "requestId", ${PERSON_SQL('u')} AS person, r.created_at AS "sentAt"
      FROM connection_requests r JOIN users u ON u.id = r.to_user_id LEFT JOIN providers pr ON pr.user_id = u.id
-     WHERE r.from_user_id = $1 AND (r.status = 'pending' OR (r.status = 'declined' AND r.decided_at > now() - ${DECLINE_QUIET}))
+     WHERE r.from_user_id = $1 AND r.status IN ('pending', 'declined') AND ${LIVE('r.')}
      ORDER BY r.created_at DESC`, [actor.userId])
   return { incoming: inc.map((r) => ({ ...r, person: person(r.person) })), outgoing: out.map((r) => ({ ...r, person: person(r.person) })) }
 }

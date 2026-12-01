@@ -1,7 +1,7 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_76bb541c0cfb423997db719a49fbcbfe",
+      "id": "cnv_5a2ff39bfb5942ffa8d6cb049d0c21e1",
       "kind": "direct",
       "mode": null,
       "muted": false,
@@ -19,10 +19,10 @@
     },
     "messages": [
       {
-        "id": "msg_5ec1b46f156f4aed848a237dd691246c",
+        "id": "msg_9c6a7d843d3244f9b020060a74be3634",
         "kind": "system",
         "body": "Noah booked a private lesson with Alex · Wed Dec 2, 10:30 AM",
-        "createdAt": "2026-12-01T22:02:36.789Z",
+        "createdAt": "2026-12-01T22:11:54.732Z",
         "mine": false,
         "fromCoach": false,
         "senderName": "",
@@ -32,10 +32,10 @@
         }
       },
       {
-        "id": "msg_4340dcca8aa7483bb8ace4f97a99fbf6",
+        "id": "msg_0c6ae697f1d540bc9b03f223b05993c9",
         "kind": "text",
         "body": "Leo can bring his own racquet on Friday for the tournament.",
-        "createdAt": "2026-12-01T22:02:37.211Z",
+        "createdAt": "2026-12-01T22:11:54.960Z",
         "mine": false,
         "fromCoach": true,
         "senderName": "Alex Rivera",

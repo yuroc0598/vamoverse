@@ -14,7 +14,7 @@ CREATE TABLE connection_requests (
   from_user_id  text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   to_user_id    text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   note          text CHECK (length(note) BETWEEN 1 AND 300),
-  status        text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'declined')),
+  status        text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'declined', 'expired')),
   created_at    timestamptz NOT NULL DEFAULT now(),
   decided_at    timestamptz,
   CHECK (from_user_id <> to_user_id),

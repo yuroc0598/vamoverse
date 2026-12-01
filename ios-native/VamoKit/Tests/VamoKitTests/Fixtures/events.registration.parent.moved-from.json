@@ -2,11 +2,11 @@
   "data": {
     "order": null,
     "registration": {
-      "id": "reg_a9bc3572574e4555ac1a5390343328f9",
-      "eventId": "evt_bf30d39c1f424542958479e6e6453b75",
-      "optionId": "eop_0c5785af4f9c44d9a707f6bf1663325c",
+      "id": "reg_fb27aaebee714b678c3f5f950be3f082",
+      "eventId": "evt_b372fc64ebee49439439e468cfe77697",
+      "optionId": "eop_504745e6dd0b4b80bf48c2b68b1303c6",
       "optionLabel": "Mon–Wed",
-      "playerId": "ply_2fa4e9563a114aacadba9d154c1e408f",
+      "playerId": "ply_b42e7c8b2d1e42258c678db007507dd3",
       "playerName": "Mia Kim",
       "status": "cancelled",
       "payMethod": "venmo",
@@ -18,17 +18,17 @@
       "waitlistedAt": null,
       "waiverVersion": 1,
       "photoConsent": true,
-      "createdAt": "2026-12-01T22:02:37.109Z"
+      "createdAt": "2026-12-01T22:11:54.903Z"
     },
     "event": {
-      "id": "evt_bf30d39c1f424542958479e6e6453b75",
+      "id": "evt_b372fc64ebee49439439e468cfe77697",
       "kind": "camp",
       "status": "published",
       "title": "Junior Camp",
       "description": "Five mornings of technique, footwork and match play. Bring water and a hat.",
       "audience": "juniors",
       "timezone": "America/Los_Angeles",
-      "courtId": "crt_ff07daa11f0a4238ac16d2ee3b7dc535",
+      "courtId": "crt_6d1e8bf20d454a8187f295be25e6e093",
       "locationName": "Fremont Tennis Center",
       "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
       "locationNote": null,
@@ -74,7 +74,7 @@
     ],
     "days": [
       {
-        "id": "evd_9fb11ec52bbc4f9baee5c3164f952fd0",
+        "id": "evd_e5532cd26d9748c8ba0bc54940c78e60",
         "date": "2026-12-28",
         "startsAt": "2026-12-28T17:00:00.000Z",
         "endsAt": "2026-12-28T20:00:00.000Z",
@@ -85,7 +85,7 @@
         "seatsTaken": 4
       },
       {
-        "id": "evd_3c0e63ddb7ea4e7eba5eea59d834bc92",
+        "id": "evd_4118f7fcabb44231b5edb847f83e1ec4",
         "date": "2026-12-29",
         "startsAt": "2026-12-29T17:00:00.000Z",
         "endsAt": "2026-12-29T20:00:00.000Z",
@@ -96,7 +96,7 @@
         "seatsTaken": 4
       },
       {
-        "id": "evd_2f8c6c878bcf4fe69754d97be932cfa7",
+        "id": "evd_84766113b32f4be3a091f0fa77581bf4",
         "date": "2026-12-30",
         "startsAt": "2026-12-30T17:00:00.000Z",
         "endsAt": "2026-12-30T20:00:00.000Z",
@@ -121,7 +121,7 @@
     "howToPay": null,
     "cancelTerms": null,
     "movedTo": {
-      "registrationId": "reg_6a9ff98ed3eb47d987485e5dff777f58",
+      "registrationId": "reg_5448a44487a14f2e8e368a408e8577e9",
       "optionLabel": "Whole week"
     },
     "headline": {
@@ -132,7 +132,7 @@
     "claimState": {
       "text": "Alex is checking that your $270 arrived. If it did, Alex sends it back by Venmo.",
       "messageLabel": null,
-      "providerId": "pro_b57f6170a76a4610af85131635c59ec9"
+      "providerId": "pro_7a69b1961de64e27abb9d360bd915fb6"
     },
     "calendarUrl": null,
     "notice": null,

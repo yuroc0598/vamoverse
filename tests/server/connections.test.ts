@@ -43,11 +43,27 @@ describe('connection requests', () => {
     expect(await stateOf(dana, maya)).toBeNull()
     expect(await as(maya)('connections.request', { userId: dana.userId })).toEqual({ requestId, state: 'sent' })
     expect((await notes(dana.userId)).length).toBe(1)
-    await db.query(`UPDATE connection_requests SET decided_at = now() - interval '31 days' WHERE id = $1`, [requestId])
+    await db.query(`UPDATE connection_requests SET created_at = now() - interval '31 days' WHERE id = $1`, [requestId])
     expect((await as(maya)('connections.requests', {})).outgoing).toEqual([])
     const again = await as(maya)('connections.request', { userId: dana.userId })
     expect(again.requestId).not.toBe(requestId)
     await expect(as(dana)('connections.accept', { requestId })).rejects.toMatchObject({ code: 'not_found' })
+  })
+
+  it('lets an unanswered request lapse after 30 days exactly like a declined one', async () => {
+    const [maya, dana] = [await makeUser('Maya'), await makeUser('Dana')]
+    const { requestId } = await as(maya)('connections.request', { userId: dana.userId })
+    await db.query(`UPDATE connection_requests SET created_at = now() - interval '29 days' WHERE id = $1`, [requestId])
+    expect([await stateOf(maya, dana), await stateOf(dana, maya)]).toEqual(['sent', 'received'])
+    await db.query(`UPDATE connection_requests SET created_at = now() - interval '31 days' WHERE id = $1`, [requestId])
+    expect(await as(maya)('connections.requests', {})).toEqual({ incoming: [], outgoing: [] })
+    expect(await as(dana)('connections.requests', {})).toEqual({ incoming: [], outgoing: [] })
+    expect([await stateOf(maya, dana), await stateOf(dana, maya)]).toEqual([null, null])
+    await expect(as(dana)('connections.accept', { requestId })).rejects.toMatchObject({ code: 'not_found' })
+    const again = await as(maya)('connections.request', { userId: dana.userId })
+    expect(again.requestId).not.toBe(requestId)
+    expect(await db.query(`SELECT status FROM connection_requests WHERE id = $1`, [requestId])).toEqual([{ status: 'expired' }])
+    await as(dana)('connections.accept', { requestId: again.requestId })
   })
 
   it('allows one request per pair, points you to theirs if they asked first, and refuses yourself', async () => {
