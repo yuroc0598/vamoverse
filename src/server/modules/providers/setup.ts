@@ -23,7 +23,7 @@ const METHOD_HREF: Record<PayMethod, string> = {
 export async function coachSetup(db: Db, providerId: string): Promise<CoachSetup | null> {
   const row = await maybeOne<{ slug: string; dismissed: boolean; card: boolean; venmo: boolean; zelle: boolean; offerings: boolean; booked: boolean; cash: boolean }>(db,
     `SELECT pr.slug, pr.setup_dismissed_at IS NOT NULL AS dismissed, pr.charges_enabled AND pr.stripe_account_id IS NOT NULL AS card,
-       pr.venmo_handle IS NOT NULL AS venmo, pr.zelle_qr IS NOT NULL AS zelle,
+       pr.venmo_handle IS NOT NULL AS venmo, (pr.zelle_qr IS NOT NULL OR pr.zelle_contact IS NOT NULL) AS zelle,
        EXISTS (SELECT 1 FROM offerings o WHERE o.provider_id = pr.id) AS offerings,
        EXISTS (SELECT 1 FROM offerings o WHERE o.provider_id = pr.id AND 'cash' = ANY(o.pay_methods)) AS cash,
        EXISTS (SELECT 1 FROM bookings b WHERE b.provider_id = pr.id AND b.status NOT IN ('invited','declined')) AS booked

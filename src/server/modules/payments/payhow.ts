@@ -39,15 +39,15 @@ async function row(db: Db, providerId: string): Promise<PayHowRow> {
 const METHOD_SETUP_MESSAGES = {
   payouts_not_connected: 'Connect payouts to take cards in the app.',
   venmo_not_set_up: 'Add your Venmo username in How you get paid.',
-  zelle_not_set_up: 'Add your Zelle QR code in How you get paid.',
+  zelle_not_set_up: 'Add your Zelle email or phone in How you get paid.',
   cash_off: 'Turn cash on in How you get paid first.',
 } as const
 
-function methodChoicesFor(r: Pick<PayHowRow, 'venmoHandle' | 'zelleQr' | 'chargesEnabled' | 'hasAccount' | 'takesCash'>): MethodChoice[] {
+function methodChoicesFor(r: Pick<PayHowRow, 'venmoHandle' | 'zelleQr' | 'zelleContact' | 'chargesEnabled' | 'hasAccount' | 'takesCash'>): MethodChoice[] {
   const blocked: Record<PayMethod, MethodChoice['reason']> = {
     card: r.chargesEnabled && r.hasAccount ? null : 'payouts_not_connected',
     venmo: r.venmoHandle ? null : 'venmo_not_set_up',
-    zelle: r.zelleQr ? null : 'zelle_not_set_up',
+    zelle: r.zelleContact || r.zelleQr ? null : 'zelle_not_set_up',
     cash: r.takesCash ? null : 'cash_off',
   }
   return PAY_METHODS.map((value) => {
@@ -126,8 +126,9 @@ export async function updatePayHow(db: Db, providerId: string, input: { venmoHan
   if (handle === null) await refuseIfInUse(db, providerId, 'venmo')
   if (input.takesCash === false) await refuseIfInUse(db, providerId, 'cash')
   const now = await row(db, providerId)
-  const after = { ...now, venmoHandle: handle === undefined ? now.venmoHandle : handle, takesCash: input.takesCash ?? now.takesCash }
-  if ((handle === null || input.takesCash === false) && !methodChoicesFor(after).some((c) => c.allowed)) {
+  if (contact === null && !now.zelleQr) await refuseIfInUse(db, providerId, 'zelle')
+  const after = { ...now, venmoHandle: handle === undefined ? now.venmoHandle : handle, zelleContact: contact === undefined ? now.zelleContact : contact, takesCash: input.takesCash ?? now.takesCash }
+  if ((handle === null || contact === null || input.takesCash === false) && !methodChoicesFor(after).some((c) => c.allowed)) {
     throw fail.badRequest(PAY_HOW_COPY.lastMethod, { reason: 'last_method' })
   }
   await db.query(
@@ -174,7 +175,7 @@ export async function uploadQr(db: Db, providerId: string, input: { kind: QrKind
 }
 
 export async function removeQr(db: Db, providerId: string, kind: QrKind): Promise<PayHow> {
-  if (kind === 'zelle') await refuseIfInUse(db, providerId, 'zelle')
+  if (kind === 'zelle' && !(await row(db, providerId)).zelleContact) await refuseIfInUse(db, providerId, 'zelle')
   await db.query(`UPDATE providers SET ${kind === 'venmo' ? 'venmo_qr' : 'zelle_qr'} = NULL, updated_at = now() WHERE id = $1`, [providerId])
   return getPayHow(db, providerId)
 }

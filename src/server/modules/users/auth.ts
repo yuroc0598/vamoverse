@@ -225,7 +225,7 @@ async function tryPassword(db: Db, key: string, password: string, stored: string
 
 function wrongPassword(left: number, field?: string) {
   const warn = left <= 3 ? ` ${AUTH_COPY.triesLeft.replace('{n}', String(left)).replace('{tries}', left === 1 ? 'try' : 'tries')}` : ''
-  return fail.badRequest(`${ERROR_REASONS.wrong_password}${warn}`, { reason: 'wrong_password', attemptsLeft: left, ...(field ? { field } : {}) })
+  return fail.badRequest(`${field === 'currentPassword' ? AUTH_COPY.currentPasswordWrong : ERROR_REASONS.wrong_password}${warn}`, { reason: 'wrong_password', attemptsLeft: left, ...(field ? { field } : {}) })
 }
 
 export async function signInWithPassword(db: Db, rawPhone: string, password: string, ip: string | null, device: Device = {}): Promise<SignedIn> {
