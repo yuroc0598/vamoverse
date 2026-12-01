@@ -14,7 +14,7 @@ import { BOOKING_COLUMNS, bookingCard, cancellationTerms, payable, requireBookin
 import { bookingHeadline, type BookingHeadline } from './headline'
 import { verifyBookingToken } from './links'
 import { OPEN_STATUSES } from './status'
-import { ADMIT_COPY, admitConfirmText, BOOKING_COPY, INVITE_COPY, formatMoney, MOVE_COPY, OFFERING_NOUNS, PAY_METHOD_LABELS, lessonWhat, markPaidConfirm, moneyFateText, notPaidAmount, paymentLabel, ROSTER_PAYMENT_LABELS, type Tier } from '@/lib/format'
+import { MARK_PAID_COPY, ADMIT_COPY, admitConfirmText, BOOKING_COPY, INVITE_COPY, formatMoney, MOVE_COPY, OFFERING_NOUNS, PAY_METHOD_LABELS, lessonWhat, markPaidConfirm, moneyFateText, notPaidAmount, paymentLabel, ROSTER_PAYMENT_LABELS, type Tier  } from '@/lib/format'
 import { playerRatings, type Rating } from '../users/players'
 import { admitMax, clashText, offerExpiry } from './engine'
 import { CARD_LEFT_SQL, noShowConfirmText, removeConfirmText } from './confirm-texts'
@@ -241,6 +241,8 @@ export interface RosterEntry {
   admitConfirm: string | null
   markPaidConfirm: string | null
   paymentText: string | null
+  markPaidLabel: string
+  notReceivedLabel: string
   whoText: string
   noShowConfirm: string | null
   removeConfirm: string | null
@@ -263,7 +265,7 @@ interface RosterActions {
   refundSent: boolean
 }
 
-type RosterRow = Omit<RosterEntry, 'owedCents' | 'removeConfirm' | 'paidFix' | 'markPaidMethods' | 'markPaidMethod' | 'remindedText' | 'admitLabel' | 'admitConfirm' | 'markPaidConfirm' | 'paymentText' | 'whoText' | 'noShowConfirm' | 'canRemind' | 'actions' | 'ratings' | 'sentClaim' | 'refundDirect' | 'refundSent'> & { owed: boolean; playerOwes: boolean; owedAmount: number; cardTiming: Booking['cardTiming'] }
+type RosterRow = Omit<RosterEntry, 'markPaidLabel' | 'notReceivedLabel' | 'owedCents' | 'removeConfirm' | 'paidFix' | 'markPaidMethods' | 'markPaidMethod' | 'remindedText' | 'admitLabel' | 'admitConfirm' | 'markPaidConfirm' | 'paymentText' | 'whoText' | 'noShowConfirm' | 'canRemind' | 'actions' | 'ratings' | 'sentClaim' | 'refundDirect' | 'refundSent'> & { owed: boolean; playerOwes: boolean; owedAmount: number; cardTiming: Booking['cardTiming'] }
 type RosterLevel = { utrSingles: number | null; utrDoubles: number | null; ntrp: number | null; wtn: number | null; utrProfileId: string | null }
 
 function rosterActions(r: RosterRow, started: boolean, remindable: boolean, claimed: boolean, scheduled = true): Omit<RosterActions, 'refundSent'> {
@@ -345,7 +347,8 @@ export async function listRoster(db: Db, providerId: string, sessionId: string):
       ...r, ratings: playerRatings({ utrSingles, utrDoubles, ntrp, wtn, utrProfileId }),
       markPaidConfirm: owed || early ? markPaidConfirm(r.playerName, unclaimed(owedAmount, sentClaim) || owedAmount, session ? lessonWhat(session.title, session.startsAt, session.timezone) : null) : null,
       paymentText: CLOSED_ROSTER.includes(r.status) ? moneyFateText({ cardBackCents, cardFeeBackCents, sentBackCents: refundSentCents, openBackCents: refundOpenCents, openBackMethod: refundOpenMethod }) ?? rosterPaymentText(r.status, r.paymentStatus, r.payMethod, 0, false)
-        : rosterPaymentText(r.status, r.paymentStatus, r.payMethod, owed ? unclaimed(owedAmount, sentClaim) : 0, Boolean(sentClaim)),
+        : [rosterPaymentText(r.status, r.paymentStatus, r.payMethod, owed ? unclaimed(owedAmount, sentClaim) : 0, Boolean(sentClaim)), owed && !sentClaim && notReceivedAt ? MARK_PAID_COPY.notArrived : null].filter(Boolean).join(' · ') || null,
+      markPaidLabel: sentClaim ? MARK_PAID_COPY.gotIt : MARK_PAID_COPY.button, notReceivedLabel: MARK_PAID_COPY.notYet,
       whoText: whoText(r.playerName, r.junior ? r.contactName : null),
       noShowConfirm: started && session && (r.status === 'confirmed' || r.status === 'attended') ? noShowConfirmText({ ...r, payerName: r.contactName, sentMethod, sentAt, sentCents, notReceivedAt, priceCents: owedAmount, cardLeftCents, cardTiming }, session) : null,
       removeConfirm: OPEN_STATUSES.includes(r.status) ? `${removeConfirmText({ ...r, payerName: r.contactName, sentMethod, sentAt, sentCents, notReceivedAt, priceCents: owedAmount, cardLeftCents })}${freedLine && ['confirmed', 'held', 'offered'].includes(r.status) ? ` ${freedLine}` : ''}` : null,

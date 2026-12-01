@@ -303,3 +303,25 @@ describe('Not yet puts the bill back everywhere', () => {
     expect(await line(maya, booking.id)).toMatchObject({ dueText: expect.stringMatching(/^Bring \$25 cash to the lesson/), howText: null })
   })
 })
+
+describe('the same words on every row', () => {
+  it('while a claim is open, rows offer Got it / Not yet; after Not yet, both sides say it has not arrived', async () => {
+    const { coach, maya, sessionId, bookingId } = await claimed(null)
+    const roster = (await as(coach)('sessions.roster', { sessionId })).find((r) => r.bookingId === bookingId)!
+    expect(roster).toMatchObject({ markPaidLabel: 'Got it', notReceivedLabel: 'Not yet' })
+    await as(coach)('bookings.notReceived', { bookingId })
+    const after = (await as(coach)('sessions.roster', { sessionId })).find((r) => r.bookingId === bookingId)!
+    expect(after.markPaidLabel).toBe('Mark paid')
+    expect(after.paymentText).toMatch(/ · Not arrived yet$/)
+    expect((await as(coach)('money.summary', {})).comingUp!.rows.find((o) => o.bookingId === bookingId)).toMatchObject({ markPaidLabel: 'Mark paid' })
+    expect(await line(maya, bookingId)).toMatchObject({ note: 'Alex says it hasn’t arrived' })
+    const card = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.path.includes(bookingId))!
+    expect(card.detail).toBe('Venmo · Alex says it hasn’t arrived')
+  })
+
+  it('the I’ve sent it button names the way when it is known', async () => {
+    const { coach, maya, bookingId } = await claimed(null)
+    await as(coach)('bookings.notReceived', { bookingId })
+    expect((await as(maya)('bookings.get', { bookingId })).howToPay?.sentLabel).toBe('I’ve sent it by Venmo')
+  })
+})

@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "bookingId": "bkg_bde1e202101e4b9c9a0e137c28e94ff3",
-      "playerId": "ply_d38aa114057941ab8fd0bf68d92d7d0f",
+      "bookingId": "bkg_4a2c59e999624f04b8549831ea57fa5a",
+      "playerId": "ply_e3e6809a17d44a9ab2476592f8eccd3b",
       "playerName": "Leo Kim",
       "junior": true,
       "tier": "green_ball",
@@ -12,16 +12,18 @@
       "paymentStatus": "paid_external",
       "priceCents": 3500,
       "waitlistedAt": null,
-      "lastRemindedAt": "2026-12-01T16:39:01.084Z",
+      "lastRemindedAt": "2026-12-01T17:19:18.881Z",
       "ratings": [],
       "markPaidConfirm": null,
       "paymentText": "Paid · Cash",
+      "markPaidLabel": "Mark paid",
+      "notReceivedLabel": "Not yet",
       "whoText": "Leo Kim · parent Dave Kim",
       "noShowConfirm": "Mark Leo Kim as a no-show? Per your policy you keep the full $35, and Dave will be told.",
       "removeConfirm": "Remove Leo Kim? You’ll need to send Dave $35 back in cash. Dave Kim will be told.",
       "paidFix": {
         "target": {
-          "bookingId": "bkg_bde1e202101e4b9c9a0e137c28e94ff3"
+          "bookingId": "bkg_4a2c59e999624f04b8549831ea57fa5a"
         },
         "methods": [
           "venmo",
@@ -40,7 +42,7 @@
       ],
       "markPaidMethod": "cash",
       "owedCents": 0,
-      "remindedText": "Reminded Dec 1, 8:39 AM",
+      "remindedText": "Reminded Dec 1, 9:19 AM",
       "canRemind": false,
       "sentClaim": null,
       "refundDirect": null,

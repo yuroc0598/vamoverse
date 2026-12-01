@@ -1,4 +1,4 @@
-import { formatMoney, PAY_METHOD_LABELS, CLAIMS_COPY } from '@/lib/format'
+import { PAY_COPY, formatMoney, PAY_METHOD_LABELS, CLAIMS_COPY  } from '@/lib/format'
 import type { DirectMethod, PayMethod, SentMethod } from '@/lib/pay-methods'
 import { processingFeeCents } from '@/lib/fees'
 import { formatDateTime } from '@/lib/time'
@@ -19,6 +19,7 @@ export interface HowToPay {
   sent: SentClaim | null
   notReceivedAt: Date | null
   canMarkSent: boolean
+  sentLabel: string
   payNow: boolean
 }
 
@@ -127,6 +128,7 @@ export function howToPay(input: {
     sent,
     notReceivedAt: sent ? null : claim.notReceivedAt,
     canMarkSent: !sent && (methods.includes('venmo') || methods.includes('zelle')),
+    sentLabel: (() => { const known = input.chosen && input.chosen !== 'card' && input.chosen !== 'cash' && methods.includes(input.chosen) ? input.chosen : methods.filter((m) => m === 'venmo' || m === 'zelle').length === 1 ? methods.find((m) => m === 'venmo' || m === 'zelle')! : null; return known ? PAY_COPY.sentWith.replace('{method}', PAY_METHOD_LABELS[known]) : PAY_COPY.sentButton })(),
     payNow: amountCents > 0,
   }
 }

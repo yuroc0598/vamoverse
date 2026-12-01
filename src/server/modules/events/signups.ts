@@ -1,7 +1,7 @@
 import { claimStateFor, type ClaimState } from '../payments/claim-checks'
 import { heldFor, type HeldNotice } from '../payments/holds'
 import { orderSummary, playersText, type OrderSummary } from '../payments/orders'
-import { EVENT_COPY, ADMIT_COPY, admitConfirmText, PAY_COPY, PAY_METHOD_LABELS, formatMoney, markPaidConfirm, MONEY_FATE_COPY, moneyFateText, notPaidAmount, paymentLabel, PAYMENT_REMINDER_COPY, TO_PAY_COPY  } from '@/lib/format'
+import { MARK_PAID_COPY, EVENT_COPY, ADMIT_COPY, admitConfirmText, PAY_COPY, PAY_METHOD_LABELS, formatMoney, markPaidConfirm, MONEY_FATE_COPY, moneyFateText, notPaidAmount, paymentLabel, PAYMENT_REMINDER_COPY, TO_PAY_COPY   } from '@/lib/format'
 import type { PayMethod } from '@/lib/pay-methods'
 import { cardQuote, type CardQuote } from '@/lib/fees'
 import { addDays, formatDateTime, formatTime, zonedParts, zonedToUtc } from '@/lib/time'
@@ -35,7 +35,7 @@ interface RegistrationActions {
 export interface RegistrationRowView {
   registrationId: string; playerId: string | null; playerName: string; junior: boolean; age: number | null; ageText: string | null
   ratings: Rating[]; tier: Tier | null; noPhotos: boolean; bookerName: string
-  optionId: string; optionLabel: string; status: RegistrationView['status']; statusLabel: string; whoText: string; paymentText: string | null; freedText: string | null; paidFix: PaidFix | null; markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null; closed: boolean; payMethod: string | null; paymentStatus: string; refundOptions: RefundOptions | null
+  optionId: string; optionLabel: string; status: RegistrationView['status']; statusLabel: string; markPaidLabel: string; notReceivedLabel: string; whoText: string; paymentText: string | null; freedText: string | null; paidFix: PaidFix | null; markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null; closed: boolean; payMethod: string | null; paymentStatus: string; refundOptions: RefundOptions | null
   refundDirect: RefundDue | null; refundSent: RefundSent | null
   priceCents: number; owedCents: number; markPaidConfirm: string | null; lastRemindedAt: Date | null; remindedText: string | null; admitLabel: string | null; admitConfirm: string | null; canRemind: boolean; sentClaim: SentClaim | null; photoConsent: boolean
   waiver: { version: number; agreedAt: Date; agreedByName: string } | null
@@ -128,7 +128,7 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
       registrationId: r.registrationId, playerId: r.playerId, playerName: r.playerName, junior: r.junior,
       age: r.birthDate && ageDate ? ageOn(r.birthDate, ageDate) : null,
       ageText: r.birthDate && ageDate ? (event.kind === 'match' ? EVENT_COPY.ageOnDec31.replace('{age}', String(ageOn(r.birthDate, ageDate))) : String(ageOn(r.birthDate, ageDate))) : null, ratings: playerRatings(r), tier: r.tier, noPhotos: !r.photoConsent,
-      bookerName: r.bookerName, optionId: r.optionId, optionLabel: r.optionLabel, status: r.status, statusLabel: holds.has(r.registrationId) ? TO_PAY_COPY.heldUntil.replace('{time}', formatTime(holds.get(r.registrationId)!, event.timezone).replace(/\u202f/g, ' ')) : REGISTRATION_STATUS_LABELS[r.status] ?? r.status, whoText: whoText(r.playerName, r.junior ? r.bookerName : null),
+      bookerName: r.bookerName, optionId: r.optionId, optionLabel: r.optionLabel, status: r.status, markPaidLabel: sentClaim ? MARK_PAID_COPY.gotIt : MARK_PAID_COPY.button, notReceivedLabel: MARK_PAID_COPY.notYet, statusLabel: holds.has(r.registrationId) ? TO_PAY_COPY.heldUntil.replace('{time}', formatTime(holds.get(r.registrationId)!, event.timezone).replace(/\u202f/g, ' ')) : REGISTRATION_STATUS_LABELS[r.status] ?? r.status, whoText: whoText(r.playerName, r.junior ? r.bookerName : null),
       paymentText: signupPaymentText(r, owed, owed ? unclaimed(r.balanceDueCents ?? r.priceCents, sentClaim) : 0),
       freedText: removable ? freedTexts.get(r.registrationId) ?? null : null,
       paidFix: fixes.get(r.registrationId) ?? null, markPaidMethods: payWays, markPaidMethod: payWays.find((m) => m === (r.sentMethod ?? r.payMethod)) ?? null, closed: CLOSED_STATUSES.includes(r.status), payMethod: r.payMethod,
@@ -309,7 +309,7 @@ export async function myRegistrations(db: Db, actor: Actor, scope: 'upcoming' | 
   })
 }
 
-export interface OwedRegistration { registrationId: string; eventId: string; playerName: string; whoText: string; markPaidConfirm: string; payMethod: PayMethod | null; methodText: string | null; markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null; eventTitle: string; firstDay: string; amountCents: number; lastRemindedAt: Date | null; remindedText: string | null; remindersSent: number; canRemind: boolean; sentClaim: SentClaim | null; actions: { notReceived: boolean; markPaid: boolean } }
+export interface OwedRegistration { markPaidLabel: string; notReceivedLabel: string; registrationId: string; eventId: string; playerName: string; whoText: string; markPaidConfirm: string; payMethod: PayMethod | null; methodText: string | null; markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null; eventTitle: string; firstDay: string; amountCents: number; lastRemindedAt: Date | null; remindedText: string | null; remindersSent: number; canRemind: boolean; sentClaim: SentClaim | null; actions: { notReceived: boolean; markPaid: boolean } }
 
 export async function listOwedRegistrations(db: Db, providerId: string): Promise<OwedRegistration[]> {
   const rows = await db.query<Omit<OwedRegistration, 'canRemind' | 'sentClaim' | 'actions' | 'remindedText' | 'whoText' | 'markPaidConfirm' | 'methodText' | 'markPaidMethods' | 'markPaidMethod'> & ClaimColumns & { timezone: string; payerName: string | null; methods: string[] }>(
@@ -326,7 +326,7 @@ export async function listOwedRegistrations(db: Db, providerId: string): Promise
     const sentClaim = sentClaimOf(claim)
     return {
       ...r, amountCents: unclaimed(r.amountCents, sentClaim), remindedText: remindedText(r.lastRemindedAt, timezone), whoText: whoText(r.playerName, payerName), markPaidConfirm: markPaidConfirm(r.playerName, unclaimed(r.amountCents, sentClaim) || r.amountCents, r.eventTitle), canRemind: !r.lastRemindedAt || Date.now() - new Date(r.lastRemindedAt).getTime() >= MANUAL_GAP_MS,
-      sentClaim, actions: { notReceived: Boolean(sentClaim), markPaid: true }, methodText: r.payMethod ? PAY_METHOD_LABELS[r.payMethod] : null, markPaidMethods: outsideMethods(methods), markPaidMethod: outsideMethods(methods).find((m) => m === (sentMethod ?? r.payMethod)) ?? null,
+      sentClaim, markPaidLabel: sentClaim ? MARK_PAID_COPY.gotIt : MARK_PAID_COPY.button, notReceivedLabel: MARK_PAID_COPY.notYet, actions: { notReceived: Boolean(sentClaim), markPaid: true }, methodText: r.payMethod ? PAY_METHOD_LABELS[r.payMethod] : null, markPaidMethods: outsideMethods(methods), markPaidMethod: outsideMethods(methods).find((m) => m === (sentMethod ?? r.payMethod)) ?? null,
     }
   })
 }

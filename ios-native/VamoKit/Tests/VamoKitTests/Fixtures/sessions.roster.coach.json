@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "bookingId": "bkg_db49e857e107430ea4a3ee3308f62f45",
-      "playerId": "ply_a6ae038720534efbb7dbe2bf97cec7c7",
+      "bookingId": "bkg_1b742c45480d451490f74ae3e9048d9f",
+      "playerId": "ply_9c376e10942248b7aab7c5e8fe6b7f25",
       "playerName": "Maya Chen",
       "junior": false,
       "tier": null,
@@ -22,6 +22,8 @@
       ],
       "markPaidConfirm": null,
       "paymentText": "Paid · Card",
+      "markPaidLabel": "Mark paid",
+      "notReceivedLabel": "Not yet",
       "whoText": "Maya Chen",
       "noShowConfirm": null,
       "removeConfirm": "Remove Maya Chen? Maya gets $41.51 back on their card. Maya will be told.",
@@ -53,8 +55,8 @@
       }
     },
     {
-      "bookingId": "bkg_a7945da9ffb5442a9483c6ff08460231",
-      "playerId": "ply_f952d2537ed5417186fbf2656ccbd60b",
+      "bookingId": "bkg_1bfc2620b1af4efb83cce3662d3af0cd",
+      "playerId": "ply_3ee764efc47b46fbb74f14c488b5c179",
       "playerName": "Sarah Patel",
       "junior": false,
       "tier": null,
@@ -74,6 +76,8 @@
       ],
       "markPaidConfirm": "Mark Sarah Patel’s $40 for 3.5 Doubles Clinic on Wed, Dec 2 paid? How did they pay?",
       "paymentText": "$40 not paid",
+      "markPaidLabel": "Mark paid",
+      "notReceivedLabel": "Not yet",
       "whoText": "Sarah Patel",
       "noShowConfirm": null,
       "removeConfirm": "Remove Sarah Patel? Nothing was paid, so there’s nothing to refund. Sarah will be told.",
