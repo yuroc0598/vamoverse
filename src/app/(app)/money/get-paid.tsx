@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { Section } from '@/components/page'
 import { sentClaimText } from '@/components/sent-claim'
-import { FEE_COPY, MONEY_COPY, MONEY_LINE_LABELS, PAY_COPY, PAY_METHOD_LABELS, ROSTER_PAYMENT_LABELS, formatMoney, monthLabel } from '@/lib/format'
+import { FEE_COPY, MONEY_COPY, MONEY_LINE_LABELS, PAY_COPY, PAY_METHOD_LABELS, ROSTER_PAYMENT_LABELS, TODO_LIST_COPY, formatMoney, monthLabel } from '@/lib/format'
 import { formatDateTime, todayIn } from '@/lib/time'
 import { eventDateRange } from '@/lib/events-format'
 import type { ProviderActor } from '@/server/commands/define'
@@ -95,8 +95,8 @@ export async function YouGetPaid({ actor, month, title }: { actor: ProviderActor
                   <span className="block text-xs font-medium text-blue-700">{c.text}</span>
                 </span>
                 <span className="flex flex-wrap items-center gap-2 sm:shrink-0">
-                  <MarkPaidButton target={c.orderId ? { orderId: c.orderId } : c.bookingId ? { bookingId: c.bookingId } : { registrationId: c.registrationId! }} confirm={c.markPaidConfirm} methods={c.markPaidMethods} preferred={c.markPaidMethod} />
-                  <NotReceivedButton target={c.orderId ? { orderId: c.orderId } : c.bookingId ? { bookingId: c.bookingId } : { registrationId: c.registrationId! }} playerName={c.playerName} />
+                  <MarkPaidButton target={c.orderId ? { orderId: c.orderId } : c.bookingId ? { bookingId: c.bookingId } : { registrationId: c.registrationId! }} confirm={c.markPaidConfirm} methods={c.markPaidMethods} preferred={c.markPaidMethod} label={TODO_LIST_COPY.gotIt} />
+                  <NotReceivedButton target={c.orderId ? { orderId: c.orderId } : c.bookingId ? { bookingId: c.bookingId } : { registrationId: c.registrationId! }} playerName={c.playerName} label={TODO_LIST_COPY.notYet} />
                 </span>
               </li>
             ))}
