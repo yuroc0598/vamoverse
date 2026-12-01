@@ -47,7 +47,7 @@ describe('passwords', () => {
     const wrong = await timed(maya.phone!)
     const unknown = await timed('+14155550998')
     expect(unknown.error).toEqual(wrong.error)
-    expect(wrong.error.details).toEqual({ reason: 'wrong_password' })
+    expect(wrong.error.details).toEqual({ reason: 'wrong_password', attemptsLeft: 9 })
     expect(unknown.ms).toBeGreaterThan(wrong.ms * 0.3)
   })
 })

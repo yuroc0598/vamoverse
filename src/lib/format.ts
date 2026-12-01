@@ -1191,6 +1191,8 @@ export const AUTH_COPY = {
   newPasswordLabel: 'Password',
   passwordRule: 'At least 8 characters.',
   commonPassword: 'That password is too easy to guess. Pick another one.',
+  tryAgainIn: 'Too many tries. Try again in {wait}.',
+  triesLeft: '{n} {tries} left before a 1-hour pause.',
   currentPasswordNeeded: 'Enter your current password.',
   savePassword: 'Save password',
   passwordChanged: 'Password changed',

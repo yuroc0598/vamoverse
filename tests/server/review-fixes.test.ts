@@ -63,9 +63,9 @@ describe('server review queue', () => {
     expect(row.noShowConfirm).toBeNull()
   })
 
-  it('R10: only US and Canada numbers, and at most 10 codes an hour from one address', async () => {
+  it('R10: only US and Canada numbers, and at most 60 codes an hour from one address', async () => {
     await expect(as(null)('auth.start', { phone: '+44 7911 123456' })).rejects.toMatchObject({ details: { reason: 'phone_not_supported' } })
-    for (let i = 0; i < 10; i++) await startSignIn(db, `(415) 555-01${String(i).padStart(2, '0')}`, '203.0.113.9')
+    for (let i = 0; i < 60; i++) await startSignIn(db, `(415) 555-${String(1000 + i)}`, '203.0.113.9')
     await expect(startSignIn(db, '(415) 555-0150', '203.0.113.9')).rejects.toMatchObject({ details: { reason: 'rate_limited' } })
     await expect(startSignIn(db, '(415) 555-0150', '198.51.100.7')).resolves.toMatchObject({ phone: '+14155550150', step: 'code' })
   })
