@@ -1,0 +1,334 @@
+import { ACCOUNT_COPY, CANT_MAKE_IT_COPY, COACH_LESSON_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MOVE_COPY, OFFERING_REPEAT_LABELS, TODO_LIST_COPY } from '../../src/lib/format'
+import { check, one, type Db, type Step } from './flows'
+import type { Surface } from './surface'
+
+interface Ctx { ui: Surface; db: Db; baseUrl: string }
+
+const ALEX = 'alex@demo.vamoverse.app'
+const MAYA = 'maya@demo.vamoverse.app'
+const DAVE = 'dave@demo.vamoverse.app'
+const SAM = 'sam@demo.vamoverse.app'
+
+const HELPERS = `
+const field = (label, root) => {
+  const l = [...(root ? document.querySelector(root) : document).querySelectorAll('label')].find((x) => norm(x.innerText).startsWith(label));
+  if (!l) throw new Error('No field labelled "' + label + '"');
+  const el = l.control || l.querySelector('input,select,textarea') || document.getElementById(l.htmlFor);
+  if (!el) throw new Error('No input for "' + label + '"');
+  return el;
+};
+const pick = (label) => {
+  const l = $$('label').find((x) => norm(x.innerText).startsWith(label));
+  if (!l) throw new Error('No choice labelled "' + label + '"');
+  const input = l.querySelector('input') || l.control;
+  if (!input.checked) input.click();
+  return true;
+};
+const hasButton = (label) => $$('button,a').some((b) => norm(b.innerText) === label && !b.disabled);
+const exactCall = (name) => e2e.calls.filter((c) => c.url.split('?')[0].endsWith('/api/commands/' + name)).at(-1) || null;
+`
+
+const js = (body: string) => `${HELPERS}\n${body}`
+const q = (value: unknown) => JSON.stringify(value)
+
+function localDate(days: number, timeZone = 'America/Los_Angeles'): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(Date.now() + days * 86_400_000))
+}
+
+async function devCookie(baseUrl: string, email: string): Promise<string> {
+  const response = await fetch(`${baseUrl}/api/auth/dev`, { method: 'POST', headers: { 'content-type': 'application/json', origin: baseUrl }, body: JSON.stringify({ email }) })
+  check(response.ok, `Dev sign-in for ${email} failed: ${response.status}`)
+  return response.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ')
+}
+
+async function waitCall(ui: Surface, name: string): Promise<{ status: number; body: string }> {
+  return ui.waitFor<{ status: number; body: string }>(`the ${name} result`, js(`return exactCall(${q(name)})`))
+}
+
+async function tapWhenReady(ui: Surface, label: string): Promise<void> {
+  await ui.waitFor(`the "${label}" button`, js(`return hasButton(${q(label)})`))
+  await ui.run(`e2e.calls.length = 0; return tap(${q(label)})`)
+}
+
+async function fill(ui: Surface, label: string, value: string, root: string | null = null): Promise<void> {
+  await ui.run(js(`setv(field(${q(label)}, ${q(root)}), ${q(value)}); return true`))
+  await ui.waitFor(`${label} to hold its value`, js(`return field(${q(label)}, ${q(root)}).value === ${q(value)}`), { timeoutMs: 10_000 })
+}
+
+async function meGroups(ui: Surface): Promise<string[]> {
+  await ui.goto('/me')
+  return ui.waitFor<string[]>('the Me groups', `const h = $$('main h2').map((e) => norm(e.innerText)); return h.length >= 5 ? h : null`)
+}
+
+export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
+  const run = Date.now().toString(36)
+
+  return [
+    {
+      name: 'Player reschedules a lesson to another open time',
+      run: async () => {
+        const candidates = (await db.query<{ id: string; sessionId: string; email: string }>(`
+          SELECT b.id, b.session_id AS "sessionId", u.email FROM bookings b JOIN users u ON u.id = b.booked_by_user_id JOIN sessions s ON s.id = b.session_id
+          WHERE u.email LIKE '%@demo.vamoverse.app' AND b.status = 'confirmed' AND s.status = 'scheduled' AND s.starts_at > now() + interval '30 hours'
+          ORDER BY s.starts_at`)).rows
+        const cookies = new Map<string, string>()
+        let booking: { id: string; sessionId: string; email: string } | null = null
+        for (const c of candidates) {
+          if (!cookies.has(c.email)) cookies.set(c.email, await devCookie(baseUrl, c.email))
+          const res = await fetch(`${baseUrl}/api/commands/bookings.moveTargets`, { method: 'POST', headers: { 'content-type': 'application/json', origin: baseUrl, cookie: cookies.get(c.email)! }, body: JSON.stringify({ bookingId: c.id }) })
+          const body = await res.json() as { data?: { allowed: boolean; times: unknown[] } }
+          if (body.data?.allowed && body.data.times.length) { booking = c; break }
+        }
+        check(booking, `None of ${candidates.length} confirmed bookings has another open time to move to`)
+        await ui.signInAs(booking.email)
+        await ui.goto(`/b/${booking.id}`)
+        await tapWhenReady(ui, CANT_MAKE_IT_COPY.open)
+        await tapWhenReady(ui, CANT_MAKE_IT_COPY.reschedule)
+        const time = await ui.waitFor<string>('an open time', `const b = $$('ul button').find((x) => norm(x.innerText).includes(' · ')); return b ? norm(b.innerText) : null`)
+        await ui.run(`$$('ul button').find((x) => norm(x.innerText).includes(' · ')).click(); return true`)
+        await tapWhenReady(ui, CANT_MAKE_IT_COPY.save)
+        const moved = await waitCall(ui, 'bookings.move')
+        check(moved.status === 200, `bookings.move answered ${moved.status} ${moved.body}`)
+        const after = await one<{ sessionId: string; status: string }>(db, `SELECT session_id AS "sessionId", status FROM bookings WHERE id = $1`, [booking.id])
+        check(after.sessionId !== booking.sessionId && after.status === 'confirmed', `Booking did not move: ${JSON.stringify(after)}`)
+        const left = await one<{ n: number }>(db, `SELECT count(*)::int AS n FROM bookings WHERE id = $1 AND session_id = $2`, [booking.id, booking.sessionId])
+        check(left.n === 0, 'The old spot is still taken')
+        return `${booking.id} moved to ${time.split(' · ').slice(0, 2).join(' ')}`
+      },
+    },
+    {
+      name: 'After the free-cancel deadline the player only sees Message Alex',
+      run: async () => {
+        const booking = await one<{ id: string; sessionId: string }>(db, `
+          SELECT b.id, b.session_id AS "sessionId" FROM bookings b JOIN users u ON u.id = b.booked_by_user_id JOIN sessions s ON s.id = b.session_id
+          WHERE u.email = $1 AND b.status = 'confirmed' AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1`, [MAYA])
+        await db.query(`UPDATE sessions SET starts_at = now() + interval '3 hours', ends_at = now() + interval '4 hours' WHERE id = $1`, [booking.sessionId])
+        await ui.signInAs(MAYA)
+        await ui.goto(`/b/${booking.id}`)
+        await tapWhenReady(ui, CANT_MAKE_IT_COPY.open)
+        await ui.waitFor('Message Alex', js(`return hasButton('Message Alex')`))
+        const targets = await waitCall(ui, 'bookings.moveTargets')
+        check(targets.status === 200 && targets.body.includes('"allowed":false'), `Expected allowed:false, got ${targets.body}`)
+        const reschedule = await ui.run<boolean>(js(`return hasButton(${q(CANT_MAKE_IT_COPY.reschedule)})`))
+        check(!reschedule, 'Reschedule is still offered after the deadline')
+        return 'too late to switch; Message Alex offered'
+      },
+    },
+    {
+      name: 'Coach moves a lesson with a preview; the family taps OK',
+      run: async () => {
+        const target = await one<{ bookingId: string; sessionId: string; email: string; timezone: string }>(db, `
+          SELECT b.id AS "bookingId", s.id AS "sessionId", u.email, pr.timezone FROM bookings b JOIN sessions s ON s.id = b.session_id
+          JOIN providers pr ON pr.id = s.provider_id JOIN users pu ON pu.id = pr.user_id JOIN users u ON u.id = b.booked_by_user_id
+          WHERE pu.email = $1 AND u.email <> $2 AND u.email LIKE '%@demo.vamoverse.app' AND b.status = 'confirmed' AND s.status = 'scheduled'
+            AND s.starts_at > now() + interval '48 hours' ORDER BY s.starts_at LIMIT 1`, [ALEX, MAYA])
+        await ui.signInAs(ALEX)
+        await ui.goto(`/sessions/${target.sessionId}`)
+        await ui.waitFor('the Move form', `return !!$$('input[type=time]')[0]`)
+        await ui.run(`setv($$('input[type=time]')[0], '05:30'); return true`)
+        await ui.waitFor('the new time', `return $$('input[type=time]')[0].value === '05:30'`, { timeoutMs: 10_000 })
+        await tapWhenReady(ui, COACH_LESSON_COPY.move)
+        const preview = await waitCall(ui, 'sessions.movePreview')
+        check(preview.status === 200, `movePreview answered ${preview.status} ${preview.body}`)
+        const text = (JSON.parse(preview.body) as { data: { text: string } }).data.text
+        await ui.waitFor('the preview text', `return text().includes(${q(text)})`)
+        await tapWhenReady(ui, COACH_LESSON_COPY.save)
+        const saved = await waitCall(ui, 'sessions.move')
+        check(saved.status === 200, `sessions.move answered ${saved.status} ${saved.body}`)
+        const session = await one<{ clock: string }>(db, `SELECT to_char(starts_at AT TIME ZONE $2, 'HH24:MI') AS clock FROM sessions WHERE id = $1`, [target.sessionId, target.timezone])
+        check(session.clock === '05:30', `Session starts at ${session.clock}`)
+        const asked = await one<{ movedAt: Date | null }>(db, `SELECT moved_at AS "movedAt" FROM bookings WHERE id = $1`, [target.bookingId])
+        check(asked.movedAt, 'The booking was not marked as moved')
+
+        await ui.signInAs(target.email)
+        await ui.goto(`/b/${target.bookingId}`)
+        await tapWhenReady(ui, MOVE_COPY.okLabel)
+        const answer = await waitCall(ui, 'bookings.moveAnswer')
+        check(answer.status === 200, `moveAnswer answered ${answer.status} ${answer.body}`)
+        const answered = await one<{ at: Date | null }>(db, `SELECT move_answered_at AS at FROM bookings WHERE id = $1`, [target.bookingId])
+        check(answered.at, 'move_answered_at is empty')
+        await ui.waitFor('the OK card to go', js(`return !hasButton(${q(MOVE_COPY.okLabel)})`))
+        return `${text} → OK from ${target.email.split('@')[0]}`
+      },
+    },
+    {
+      name: 'Coach cancels a whole day: lessons and the camp day',
+      run: async () => {
+        const day = await one<{ date: string }>(db, `
+          SELECT d.date::text AS date FROM event_days d JOIN events e ON e.id = d.event_id JOIN event_hosts h ON h.event_id = e.id AND h.role = 'creator'
+          JOIN users u ON u.id = h.user_id
+          WHERE u.email = $1 AND d.status = 'scheduled' AND d.starts_at > now() ORDER BY d.starts_at LIMIT 1`, [ALEX])
+        const provider = await one<{ id: string; timezone: string }>(db, `SELECT pr.id, pr.timezone FROM providers pr JOIN users u ON u.id = pr.user_id WHERE u.email = $1`, [ALEX])
+        const sessionsThatDay = `SELECT count(*)::int AS n FROM sessions WHERE provider_id = $1 AND status = 'scheduled' AND (starts_at AT TIME ZONE $2)::date = $3::date`
+        let lessons = (await one<{ n: number }>(db, sessionsThatDay, [provider.id, provider.timezone, day.date])).n
+        if (!lessons) {
+          const offering = await one<{ id: string }>(db, `SELECT id FROM offerings WHERE provider_id = $1 AND status = 'active' ORDER BY created_at LIMIT 1`, [provider.id])
+          await db.query(`INSERT INTO sessions (id, offering_id, provider_id, starts_at, ends_at, capacity, price_cents, status)
+            SELECT 'ses_e2e_${run}', o.id, o.provider_id, ($2::date + time '13:00') AT TIME ZONE $3, ($2::date + time '14:00') AT TIME ZONE $3, o.capacity, o.price_cents, 'scheduled'
+            FROM offerings o WHERE o.id = $1`, [offering.id, day.date, provider.timezone])
+          lessons = 1
+        }
+        await ui.signInAs(ALEX)
+        await ui.goto(`/calendar?view=day&date=${day.date}`)
+        await tapWhenReady(ui, COACH_LESSON_COPY.cancelDay)
+        const preview = await waitCall(ui, 'day.cancelPreview')
+        check(preview.status === 200, `cancelPreview answered ${preview.status} ${preview.body}`)
+        const shown = (JSON.parse(preview.body) as { data: { text: string; campDays: number; lessons: number } }).data
+        check(shown.campDays >= 1 && shown.lessons >= 1, `Preview should cover lessons and the camp day: ${preview.body}`)
+        await ui.waitFor('the preview text', `return text().includes(${q(shown.text)})`)
+        await ui.run(`e2e.calls.length = 0; $$('button').filter((b) => norm(b.innerText) === ${q(COACH_LESSON_COPY.cancelDay)} && !b.disabled).at(-1).click(); return true`)
+        const done = await waitCall(ui, 'day.cancel')
+        check(done.status === 200, `day.cancel answered ${done.status} ${done.body}`)
+        const left = await one<{ n: number }>(db, sessionsThatDay, [provider.id, provider.timezone, day.date])
+        check(left.n === 0, `${left.n} lesson(s) still scheduled on ${day.date}`)
+        const campLeft = await one<{ n: number }>(db, `
+          SELECT count(*)::int AS n FROM event_days d JOIN event_hosts h ON h.event_id = d.event_id AND h.role = 'creator' JOIN users u ON u.id = h.user_id
+          WHERE u.email = $1 AND d.date = $2::date AND d.status = 'scheduled'`, [ALEX, day.date])
+        check(campLeft.n === 0, `${campLeft.n} camp day(s) still scheduled on ${day.date}`)
+        return `${day.date}: ${shown.lessons} lesson(s) and ${shown.campDays} camp day(s) cancelled`
+      },
+    },
+    {
+      name: 'Player backs out of card checkout, sees the hold and lets it go',
+      run: async () => {
+        const session = await one<{ id: string }>(db, `
+          SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id
+          WHERE s.status = 'scheduled' AND s.starts_at > now() + interval '2 hours' AND o.kind = 'hitting' AND 'card' = ANY(o.pay_methods) AND o.card_timing = 'at_booking'
+            AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id) ORDER BY s.starts_at LIMIT 1`)
+        await ui.signInAs(MAYA)
+        await ui.goto(`/s/${session.id}`)
+        await ui.waitFor('the Book and pay button', `return text().includes('Book and pay')`)
+        const checkout = await ui.tapAndWait('Book and pay', 'the checkout page')
+        check(checkout.startsWith('/dev/simulate'), `Expected the checkout page, got ${checkout}`)
+        const held = await one<{ id: string; status: string }>(db, `SELECT b.id, b.status FROM bookings b JOIN users u ON u.id = b.booked_by_user_id WHERE b.session_id = $1 AND u.email = $2`, [session.id, MAYA])
+        check(held.status === 'held', `Booking is ${held.status}, expected held`)
+        await ui.goto(`/pay/return?status=cancelled&to=${encodeURIComponent(`/b/${held.id}`)}`)
+        await ui.waitFor('the held note', `return location.search.includes('checkout=cancelled') && text().includes(${q(HOLD_COPY.held.split('{time}')[0].trim())})`)
+        await tapWhenReady(ui, HOLD_COPY.letGo)
+        const letGo = await waitCall(ui, 'checkout.letGo')
+        check(letGo.status === 200, `letGo answered ${letGo.status} ${letGo.body}`)
+        const after = await one<{ status: string; hold: Date | null }>(db, `SELECT status, hold_expires_at AS hold FROM bookings WHERE id = $1`, [held.id])
+        check(after.status !== 'held' && !after.hold, `Spot still held: ${JSON.stringify(after)}`)
+        const open = await one<{ n: number }>(db, `SELECT count(*)::int AS n FROM bookings WHERE session_id = $1 AND status IN ('held','confirmed','offered','invited','requested')`, [session.id])
+        check(open.n === 0, 'The spot is not free')
+        return `${held.id}: ${after.status}, spot free`
+      },
+    },
+    {
+      name: 'Coach marks All came after a lesson',
+      run: async () => {
+        const session = await one<{ id: string }>(db, `
+          SELECT s.id FROM sessions s JOIN providers pr ON pr.id = s.provider_id JOIN users u ON u.id = pr.user_id
+          WHERE u.email = $1 AND s.status = 'scheduled' AND s.starts_at > now() + interval '2 hours'
+            AND EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id AND b.status = 'confirmed')
+          ORDER BY s.starts_at DESC LIMIT 1`, [ALEX])
+        const confirmed = (await db.query<{ id: string }>(`SELECT id FROM bookings WHERE session_id = $1 AND status = 'confirmed'`, [session.id])).rows.map((r) => r.id)
+        await db.query(`UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1`, [session.id])
+        await ui.signInAs(ALEX)
+        await ui.goto(`/sessions/${session.id}`)
+        await tapWhenReady(ui, TODO_LIST_COPY.allCame)
+        const marked = await waitCall(ui, 'attendance.everyoneCame')
+        check(marked.status === 200, `everyoneCame answered ${marked.status} ${marked.body}`)
+        const rows = (await db.query<{ status: string }>(`SELECT status FROM bookings WHERE id = ANY($1)`, [confirmed])).rows
+        check(rows.length === confirmed.length && rows.length > 0 && rows.every((r) => r.status === 'attended'), `Not everyone booked is marked attended: ${JSON.stringify(rows)}`)
+        return `${rows.length} marked attended`
+      },
+    },
+    {
+      name: 'Parent adds a child from a camp page and comes back with the child ticked',
+      run: async () => {
+        const camp = await one<{ id: string }>(db, `SELECT e.id FROM events e WHERE e.kind = 'camp' AND e.status = 'published' ORDER BY e.created_at LIMIT 1`)
+        const name = `Zoe ${run}`
+        await ui.signInAs(DAVE)
+        await ui.goto(`/e/${camp.id}`)
+        await ui.waitFor('the Add them in Family link', js(`return hasButton(${q(FAMILY_LINK_COPY.addInFamily)})`))
+        const family = await ui.tapAndWait(FAMILY_LINK_COPY.addInFamily, 'the Family page')
+        check(family.startsWith('/settings/family?next='), `Expected /settings/family?next=…, got ${family}`)
+        await fill(ui, 'Junior’s name', name, '#add')
+        await fill(ui, 'Birth date', '2015-04-02', '#add')
+        const tier = await ui.run<string>(js(`return [...field(${q(LEVEL_FIELDS_COPY.kidLevel)}, '#add').options].find((o) => norm(o.textContent) === 'Green ball').value`))
+        await fill(ui, LEVEL_FIELDS_COPY.kidLevel, tier, '#add')
+        await ui.run(js(`pick('I’m Zoe’s parent'); return true`))
+        await ui.waitFor('the consent tick', js(`const l = $$('label').find((x) => norm(x.innerText).startsWith('I’m Zoe’s parent')); return !!l && (l.querySelector('input') || l.control).checked`), { timeoutMs: 10_000 })
+        const back = await ui.tapAndWait('Add junior', 'the camp page')
+        const kid = await one<{ id: string }>(db, `SELECT p.id FROM players p JOIN users u ON u.id = p.guardian_user_id WHERE u.email = $1 AND p.display_name = $2`, [DAVE, name])
+        check(back.startsWith(`/e/${camp.id}`) && back.includes(kid.id), `Expected /e/${camp.id}?players=${kid.id}, got ${back}`)
+        await ui.waitFor('the child ticked', js(`const l = $$('label').find((x) => norm(x.innerText).startsWith(${q(name)})); return !!l && (l.querySelector('input') || l.control).checked`))
+        return `${name} added and ticked`
+      },
+    },
+    {
+      name: 'Coach adds a lesson For a student, and the student gets the invite',
+      run: async () => {
+        const maya = await one<{ id: string }>(db, `SELECT p.id FROM players p JOIN users u ON u.id = p.user_id WHERE u.email = $1`, [MAYA])
+        const title = `For Maya ${run}`
+        await ui.signInAs(ALEX)
+        await ui.goto('/offerings/new?kind=private')
+        await ui.waitFor('the For picker', js(`return !!field(${q(LESSON_FOR_COPY.label)})`))
+        await fill(ui, 'Title', title)
+        await tapWhenReady(ui, OFFERING_REPEAT_LABELS.once)
+        await ui.waitFor('one-time picked', js(`return $$('button[aria-pressed=true]').some((b) => norm(b.innerText) === ${q(OFFERING_REPEAT_LABELS.once)})`), { timeoutMs: 10_000 })
+        await fill(ui, 'Date', localDate(12))
+        await ui.run(`setv($$('input[type=time]')[0], '05:00'); return true`)
+        await ui.waitFor('the start time', `return $$('input[type=time]')[0].value === '05:00'`, { timeoutMs: 10_000 })
+        await fill(ui, LESSON_FOR_COPY.label, maya.id)
+        const page = await ui.tapAndWait('Publish', 'the new lesson')
+        check(page.startsWith('/sessions/') || page.startsWith('/offerings/'), `Expected the lesson page, got ${page}`)
+        const invite = await one<{ status: string; visibility: string }>(db, `
+          SELECT b.status, o.visibility FROM offerings o JOIN bookings b ON b.offering_id = o.id WHERE o.title = $1 AND b.player_id = $2`, [title, maya.id])
+        check(invite.status === 'invited' && invite.visibility === 'invite', `Expected an invite-only lesson with Maya invited: ${JSON.stringify(invite)}`)
+        await ui.signInAs(MAYA)
+        await ui.goto('/calendar')
+        await ui.waitFor('the invite on Maya’s calendar', `return text().includes(${q(title)})`)
+        return `${title}: Maya invited`
+      },
+    },
+    {
+      name: 'Change password signs out the other session',
+      run: async () => {
+        const other = await devCookie(baseUrl, MAYA)
+        const before = await fetch(`${baseUrl}/me`, { headers: { cookie: other }, redirect: 'manual' })
+        check(before.status === 200, `The other session could not open /me (${before.status})`)
+        const started = new Date()
+        await ui.signInAs(MAYA)
+        await ui.goto('/settings/account')
+        await ui.waitFor('the password fields', js(`return !!field(${q(ACCOUNT_COPY.currentPassword)})`))
+        await fill(ui, ACCOUNT_COPY.currentPassword, 'vamoverse-dev')
+        await fill(ui, ACCOUNT_COPY.newPassword, `new-pass-${run}`)
+        await tapWhenReady(ui, ACCOUNT_COPY.savePassword)
+        const saved = await waitCall(ui, 'account.setPassword')
+        check(saved.status === 200, `setPassword answered ${saved.status} ${saved.body}`)
+        await ui.waitFor('the confirmation', `return text().includes(${q(ACCOUNT_COPY.passwordChanged)})`)
+        const row = await one<{ setAt: Date }>(db, `SELECT password_set_at AS "setAt" FROM users WHERE email = $1`, [MAYA])
+        check(new Date(row.setAt).getTime() >= started.getTime() - 5000, 'password_set_at did not change')
+        const after = await fetch(`${baseUrl}/me`, { headers: { cookie: other }, redirect: 'manual' })
+        check(after.status >= 300 && after.status < 400 && (after.headers.get('location') ?? '').includes('/login'), `The other session still works (${after.status})`)
+        await ui.goto('/me')
+        return 'other session sent to /login; this one kept'
+      },
+    },
+    {
+      name: 'Me shows the five groups for a coach, a parent and a hitter',
+      run: async () => {
+        const expected = [ME_COPY.you, ME_COPY.family, ME_COPY.moneyGroup, ME_COPY.coaching, ME_COPY.settings]
+        const seen: string[] = []
+        for (const email of [ALEX, DAVE, SAM]) {
+          await ui.signInAs(email)
+          const groups = await meGroups(ui)
+          check(JSON.stringify(groups) === JSON.stringify(expected), `${email}: groups ${JSON.stringify(groups)}`)
+          seen.push(email.split('@')[0])
+        }
+        const kids = (await db.query<{ name: string }>(`SELECT p.display_name AS name FROM players p JOIN users u ON u.id = p.guardian_user_id WHERE u.email = $1`, [DAVE])).rows
+        await ui.signInAs(DAVE)
+        await meGroups(ui)
+        const missing = await ui.run<string[]>(`return ${q(kids.map((k) => k.name))}.filter((n) => !text().includes(n))`)
+        check(!missing.length, `Dave's Family is missing ${missing.join(', ')}`)
+        await ui.signInAs(SAM)
+        await meGroups(ui)
+        const startRow = await ui.run<boolean>(`return text().includes(${q(ME_COPY.startCoaching)})`)
+        check(!startRow, 'Sam is a hitter but Me offers to start coaching')
+        return `${seen.join(', ')}: ${expected.join(' · ')}; Dave's ${kids.length} kids listed`
+      },
+    },
+  ]
+}

@@ -49,7 +49,7 @@ export function journeys({ ui, db }: Ctx): Step[] {
         await ui.run(`setv(document.querySelector('input[type=tel]'), '(415) 555-0103'); return tap('Continue')`)
         await ui.waitFor('the password field', `return !!document.querySelector('input[type=password]')`)
         await ui.run(`window.__e2eLeaving = location.href; setv(document.querySelector('input[type=password]'), 'vamoverse-dev'); return tap('Sign in')`)
-        await ui.waitFor('the player home', `return location.pathname === '/today' && text().includes('Hi, Maya')`)
+        await ui.waitFor('the player home', `return location.pathname === '/calendar' && text().includes('Your bookings')`)
       },
     },
     {
@@ -77,7 +77,11 @@ export function journeys({ ui, db }: Ctx): Step[] {
       name: 'Player cancels and is refunded per the policy',
       run: async () => {
         check(bookingPath, 'No booking from the previous step')
-        await ui.run(`return tap('Cancel booking')`)
+        await ui.run(`return tap('Can’t make it')`)
+        await ui.waitFor('the Cancel choice', `return $$('button').some((b) => norm(b.innerText) === 'Cancel' && !b.disabled)`)
+        await ui.run(`return tap('Cancel')`)
+        await ui.waitFor('the confirm step', `return $$('button').some((b) => norm(b.innerText) === 'Back')`)
+        await ui.run(`$$('button').filter((b) => norm(b.innerText) === 'Cancel' && !b.disabled).at(-1).click(); return true`)
         await ui.waitFor('the cancellation', `return text().includes('Cancelled')`)
         const bookingId = bookingPath.split('/')[2].split('?')[0]
         const row = await one<{ status: string; paymentStatus: string; payment: string; amount: number; requested: number; refunded: number }>(db, `
@@ -145,9 +149,9 @@ export function journeys({ ui, db }: Ctx): Step[] {
           const [h, m] = time.value.split(':').map(Number);
           const later = h * 60 + m + 30;
           setv(time, String(Math.floor(later / 60)).padStart(2, '0') + ':' + String(later % 60).padStart(2, '0'));
-          setTimeout(() => tap('Save'), 50);
+          setTimeout(() => tap('Move'), 50);
           return true`)
-        const result = await ui.waitFor<{ status: number; body: string }>('the save result', `return call('sessions.update')`)
+        const result = await ui.waitFor<{ status: number; body: string }>('the move preview result', `return call('sessions.movePreview')`)
         check(result.status === 409 && result.body.includes('"reason":"overlap_booked"'), `Expected a 409 overlap refusal, got ${result.status} ${result.body}`)
         await ui.waitFor('the error toast', `return toasts().some((t) => t.startsWith('You already have '))`, { timeoutMs: 10_000 })
         const after = await one<{ startsAt: Date }>(db, `SELECT starts_at AS "startsAt" FROM sessions WHERE id = $1`, [lesson.id])
@@ -220,7 +224,7 @@ export function journeys({ ui, db }: Ctx): Step[] {
         const bookingId = created.data?.booking?.id
         check(bookingId && created.data?.offering, `Could not invite Leo: ${created.error?.message ?? JSON.stringify(created)}`)
         await ui.signInAs('dave@demo.vamoverse.app')
-        await ui.waitFor('the parent home', `return ['/today', '/calendar'].includes(location.pathname) && !text().includes('Calendar')`)
+        await ui.waitFor('the parent home', `return location.pathname === '/calendar' && text().includes('Your bookings')`)
         await ui.goto(`/b/${bookingId}`)
         await ui.waitFor('the pay choices', `return text().includes('How will you pay?') && $$('label').some((l) => norm(l.innerText).startsWith('Venmo'))`)
         await ui.run(`$$('label').find((l) => norm(l.innerText).startsWith('Venmo')).querySelector('input').click(); return true`)

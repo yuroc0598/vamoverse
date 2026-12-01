@@ -30,23 +30,23 @@ export default async function BusinessSettingsPage({ searchParams }: { searchPar
         <p className="rounded-xl bg-green-50 p-4 text-sm text-green-900">
           {back
             ? <>Welcome! Set your rates and cancellation policy, then save to go back to the page you were on.</>
-            : <>Welcome! Set your rates and cancellation policy once, then <Link className="underline" href="/settings/payouts">connect payouts</Link> to take payments.</>}
+            : <>Welcome! Set your rates and cancellation policy once, then <Link className="underline" href="/money#card">connect payouts</Link> to take payments.</>}
         </p>
       )}
       {setup && <CoachSetupCard setup={setup} />}
       <Section title="Your public page" description="Share this link anywhere: players can book and pay without downloading anything.">
         <a href={publicUrl} className="break-all text-sm font-medium text-court-500 underline">{publicUrl}</a>
       </Section>
-      <Section title="Business settings" description="Rates fill in automatically when you add lessons. Policies are shown to players before they book.">
+      <Section id="profile" className="scroll-mt-20" title="Business settings" description="Rates fill in automatically when you add lessons. Policies are shown to players before they book.">
         <BusinessForm settings={settings} back={back} />
       </Section>
-      <Section title="Your courts" description="Save the courts you use so lessons, reminders, and directions are one tap.">
+      <Section id="courts" className="scroll-mt-20" title="Your courts" description="Save the courts you use so lessons, reminders, and directions are one tap.">
         <CourtsManager courts={courts} />
       </Section>
-      <Section title="Certifications" description="USPTA, PTR, USTA High Performance… Shown on your public page as self-reported. We’ll remind you 30 days before one expires.">
+      <Section id="certifications" className="scroll-mt-20" title="Certifications" description="USPTA, PTR, USTA High Performance… Shown on your public page as self-reported. We’ll remind you 30 days before one expires.">
         <CertificationsManager certifications={certifications} />
       </Section>
-      <Section title="Safety check for junior lessons" description="Required before you can offer lessons for players under 18. Parents see a verified badge on your page.">
+      <Section id="safety" className="scroll-mt-20" title="Safety check for junior lessons" description="Required before you can offer lessons for players under 18. Parents see a verified badge on your page.">
         <SafetyForm status={settings.safetyStatus} />
       </Section>
     </>

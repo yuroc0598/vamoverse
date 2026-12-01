@@ -15,6 +15,7 @@
     "test:coverage": "vitest run --coverage",
     "test:ios": "tsx scripts/e2e-ios/run.ts",
     "test:ios-native": "tsx scripts/e2e-ios/run-native.ts",
+    "test:web": "tsx scripts/e2e-ios/run-web.ts",
     "ios:sim": "tsx scripts/ios-sim.ts",
     "ios:sim:native": "tsx scripts/ios-sim-native.ts",
     "ios:phone": "tsx scripts/ios-phone.ts",

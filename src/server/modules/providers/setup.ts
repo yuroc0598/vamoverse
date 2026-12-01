@@ -17,7 +17,7 @@ interface SetupItem {
 export interface CoachSetup { title: string; items: SetupItem[]; share: { url: string; text: string; label: string } }
 
 const METHOD_HREF: Record<PayMethod, string> = {
-  card: '/settings/payouts', venmo: '/settings/payments#venmo', zelle: '/settings/payments#zelle', cash: '/settings/payments#cash',
+  card: '/money#card', venmo: '/money#venmo', zelle: '/money#zelle', cash: '/money#cash',
 }
 
 export async function coachSetup(db: Db, providerId: string): Promise<CoachSetup | null> {
@@ -36,7 +36,7 @@ export async function coachSetup(db: Db, providerId: string): Promise<CoachSetup
     {
       key: 'getPaid', title: COACH_SETUP_COPY.getPaidTitle, done: takes.length > 0,
       text: takes.length ? COACH_SETUP_COPY.getPaidDone.replace('{methods}', nameList(takes.map((m) => PAY_METHOD_LABELS[m]))) : COACH_SETUP_COPY.getPaidText,
-      actionLabel: COACH_SETUP_COPY.getPaidAction, href: '/settings/payments',
+      actionLabel: COACH_SETUP_COPY.getPaidAction, href: '/money#how',
       options: PAY_METHODS.map((m) => ({ label: PAY_METHOD_LABELS[m], href: METHOD_HREF[m] })),
     },
     {

@@ -53,7 +53,8 @@ async function openTimes(db: Db, booking: Booking, from: SessionView, player: Pl
 export async function moveTargets(db: Db, booking: Booking, session: SessionView) {
   const coach = firstName(session.providerName)
   const when = formatDateTime(session.startsAt, session.timezone)
-  const askCoach = { label: PICK_TIME_COPY.askCoach.replace('{coach}', coach), target: { providerId: session.providerId }, draft: PICK_TIME_COPY.draft.replace('{coach}', coach).replace('{when}', when) }
+  const who = booking.playerId && (await getPlayer(db, booking.playerId))?.userId !== booking.bookedByUserId ? firstName(booking.playerName) : 'I'
+  const askCoach = { label: PICK_TIME_COPY.askCoach.replace('{coach}', coach), target: { providerId: session.providerId }, draft: PICK_TIME_COPY.draft.replace('{coach}', coach).replace('{who}', who).replace('{when}', when) }
   if (booking.status !== 'confirmed') return { allowed: false, reason: PICK_TIME_COPY.notBooked, deadlineText: null, times: [], askCoach }
   if (tooLate(booking, session)) return { allowed: false, reason: PICK_TIME_COPY.tooLate.replace('{coach}', coach), deadlineText: null, times: [], askCoach }
   const player = booking.playerId ? await getPlayer(db, booking.playerId) : null

@@ -24,10 +24,10 @@ const COACH_TAB_LINKS = {
   events: { href: '/events', icon: Trophy }, money: { href: '/money', icon: DollarSign },
 } as const
 
-const COACH_MENU_LINKS = { students: '/crew', settings: '/settings', gettingPaid: '/settings/getting-paid', calendarSync: '/settings/calendar' } as const
+const COACH_MENU_LINKS = { students: '/crew', settings: '/settings', gettingPaid: '/money#how', calendarSync: '/settings/calendar' } as const
 
 const PLAYER_TABS = [
-  { href: '/today', label: 'Home', icon: Home },
+  { href: '/calendar', label: 'Calendar', icon: CalendarDays },
   { href: '/find', label: 'Find', icon: Search },
   { href: '/messages', label: 'Messages', icon: MessageCircle },
   { href: '/settings', label: 'Profile', icon: Settings },
@@ -50,7 +50,7 @@ export function AppShell({ user, assistant, children }: { user: ShellUser; assis
   return (
     <div className="flex min-h-screen">
       <aside className="hidden w-60 flex-col border-r bg-white md:flex">
-        <div className="border-b p-5"><Logo href="/today" /></div>
+        <div className="border-b p-5"><Logo href="/calendar" /></div>
         <nav className="flex-1 space-y-1 p-3" aria-label="Main">
           {tabs.map((t) => (
             <Link key={t.href} href={t.href} aria-current={isActive(t.href) ? 'page' : undefined}
@@ -84,7 +84,7 @@ export function AppShell({ user, assistant, children }: { user: ShellUser; assis
                 <button onClick={signOut} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-muted-foreground hover:bg-gray-50">Sign out</button>
               </div>
             </details>
-          ) : <div className="md:hidden"><Logo href="/today" /></div>}
+          ) : <div className="md:hidden"><Logo href="/calendar" /></div>}
           <div className="flex items-center gap-1">
             {user.isProvider && (
               <Link href="/messages" className="rounded-lg p-2 hover:bg-gray-100 md:hidden" aria-label="Messages">

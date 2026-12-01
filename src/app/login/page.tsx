@@ -1,7 +1,6 @@
 import { redirect } from 'next/navigation'
 import { CenteredPage } from '@/components/brand'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { AUTH_COPY } from '@/lib/format'
+import { Card, CardContent } from '@/components/ui/card'
 import { safeNext } from '@/lib/navigation'
 import { currentActor } from '@/server/auth/session'
 import { devCodes } from '@/server/config'
@@ -18,11 +17,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   return (
     <CenteredPage>
       <Card>
-        <CardHeader>
-          <CardTitle>{AUTH_COPY.title}</CardTitle>
-          <CardDescription>{AUTH_COPY.subtitle}</CardDescription>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="pt-6">
           <LoginForm next={next} initialStep={actor ? 'setPassword' : 'phone'} dev={devCodes()} />
         </CardContent>
       </Card>

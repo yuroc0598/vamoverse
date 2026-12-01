@@ -332,6 +332,7 @@ export const ME_COPY = {
   coaching: 'Coaching',
   settings: 'Settings',
   addRating: 'Add your rating',
+  addKidRating: 'Add {name}’s rating',
   publicPage: 'Public page',
   share: 'Share',
   shareText: 'Book a lesson with me on Vamoverse: {url}',
@@ -350,12 +351,10 @@ export const ME_COPY = {
   bio: 'Bio',
   places: 'Locations',
   certifications: 'Certifications',
-  players: 'Your players',
   startCoaching: 'Start coaching',
   notifications: 'Notifications',
   calendarSync: 'Calendar sync',
   account: 'Account',
-  password: 'Password',
   signOut: 'Sign out',
   deleteAccount: 'Delete account',
 } as const
@@ -432,7 +431,7 @@ export const CANCEL_RULE_COPY = {
 
 export const PICK_TIME_COPY = {
   askCoach: 'Message {coach}',
-  draft: 'Hi {coach}, I can’t make {when}. Could we find another time?',
+  draft: 'Hi {coach}, {who} can’t make {when}. Could we find another time?',
   until: 'You can switch until {when}.',
   tooLate: 'It’s too close to the lesson to switch now. Message {coach} to find another time.',
   notBooked: 'Only a booked lesson can move to another time.',
@@ -951,6 +950,7 @@ export const ERROR_REASONS: Record<string, string> = {
   no_account: 'There’s no account with this number. Go back and enter it to make one.',
   wrong_password: 'That number and password don’t match.',
   weak_password: 'Use at least 8 characters.',
+  common_password: 'That password is too easy to guess. Pick another one.',
   not_adult: 'You must be 18 or older. A parent or guardian can add players under 18.',
   nothing_picked: 'Pick at least one.',
   kids_required: 'Add each child you book for.',
@@ -1173,6 +1173,8 @@ export const AUTH_COPY = {
   continue: 'Continue',
   working: 'Please wait…',
   passwordTitle: 'Welcome back',
+  stepPassword: 'Enter your password',
+  stepCode: 'Enter the code we texted to {phone}',
   passwordLabel: 'Password',
   signIn: 'Sign in',
   textCode: 'Text me a code instead',
@@ -1190,7 +1192,8 @@ export const AUTH_COPY = {
   setPasswordWhy: 'You’ll use your number and this password to sign in.',
   newPasswordLabel: 'Password',
   passwordRule: 'At least 8 characters.',
-  commonPassword: 'That password is too easy to guess. Pick another one.',
+  tryAgainIn: 'Too many tries. Try again in {wait}.',
+  triesLeft: '{n} {tries} left before a 1-hour pause.',
   currentPasswordNeeded: 'Enter your current password.',
   savePassword: 'Save password',
   passwordChanged: 'Password changed',
@@ -1333,3 +1336,78 @@ export function windowText(hours: number): string {
 }
 
 export const cardWithFee = (cents: number, fee: number) => (fee ? `${formatMoney(cents + fee)} (${formatMoney(cents)} + ${formatMoney(fee)} card fee)` : formatMoney(cents))
+
+export const MONEY_PAGE_COPY = {
+  title: 'Money',
+  youPay: 'You pay',
+  youGetPaid: 'You get paid',
+  howYouGetPaid: 'How you get paid',
+  cardTitle: 'Card',
+  cardHelp: 'Card payments go straight to your bank through Stripe. Players pay the card fee on top of your price.',
+  cardOn: 'Card payments on: money goes to your bank',
+  cardBankMissing: 'Taking payments · finish bank details',
+  cardUnfinished: 'Setup not finished',
+  cardOff: 'Not connected',
+  cashTitle: 'Cash',
+} as const
+
+export const ACCOUNT_COPY = {
+  accountTitle: 'Account',
+  notificationsTitle: 'Notifications',
+  emailLabel: 'Email (optional)',
+  emailHint: 'Only for receipts and updates. You still sign in with your phone.',
+  addEmailForEmails: 'Add an email above to get updates by email too.',
+  passwordTitle: 'Change password',
+  currentPassword: 'Current password',
+  newPassword: 'New password',
+  newPasswordHint: 'At least 8 characters.',
+  savePassword: 'Change password',
+  savingPassword: 'Changing…',
+  passwordChanged: 'Password changed. You’ve been signed out on your other devices.',
+} as const
+
+export const CANT_MAKE_IT_COPY = {
+  open: 'Can’t make it',
+  reschedule: 'Reschedule',
+  cancel: 'Cancel',
+  save: 'Save',
+  back: 'Back',
+  pickTime: 'Pick a new time',
+  noTimes: 'There are no other open times right now.',
+  moveTo: 'Move to {when}?',
+  leaveFree: 'Leave anytime, free.',
+  cancelled: 'Cancelled',
+  leaveWaitlist: 'Leave waitlist',
+  withdraw: 'Withdraw',
+} as const
+
+export const COACH_LESSON_COPY = {
+  moveTitle: 'Move',
+  move: 'Move',
+  editTitle: 'Edit',
+  save: 'Save',
+  back: 'Back',
+  saved: 'Saved',
+  cancelTitle: 'Cancel',
+  cancelDay: 'Cancel day',
+  reason: 'Reason (shared with players)',
+  reasonPlaceholder: 'e.g. Rain',
+} as const
+
+export const FAMILY_LINK_COPY = {
+  addingChild: 'Adding a child?',
+  addInFamily: 'Add them in Family',
+} as const
+
+export const LESSON_FOR_COPY = {
+  label: 'For (optional)',
+  hint: 'Pick a student to send them an invite. Leave it empty for an open time anyone can book.',
+  open: 'Open time',
+} as const
+
+export const LEVEL_FIELDS_COPY = {
+  kidLevel: 'Level',
+  adultLevel: 'No rating yet? Pick a level',
+  choose: 'Choose a level',
+  addRating: 'Add a rating',
+} as const

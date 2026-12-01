@@ -9,9 +9,9 @@ interface Item { id: string; senderName: string; body: string; createdAt: string
 
 const POLL_MS = 5000
 
-export function Conversation({ threadId, initial }: { threadId: string; initial: Item[] }) {
+export function Conversation({ threadId, initial, initialDraft = '' }: { threadId: string; initial: Item[]; initialDraft?: string }) {
   const [messages, setMessages] = useState(initial)
-  const [draft, setDraft] = useState('')
+  const [draft, setDraft] = useState(initialDraft)
   const send = useCommand('messages.send')
   const bottom = useRef<HTMLDivElement>(null)
 
@@ -24,7 +24,7 @@ export function Conversation({ threadId, initial }: { threadId: string; initial:
     return () => clearInterval(timer)
   }, [threadId])
 
-  useEffect(() => bottom.current?.scrollIntoView({ block: 'end' }), [messages.length])
+  useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }) }, [messages.length])
 
   return (
     <>

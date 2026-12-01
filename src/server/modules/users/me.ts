@@ -39,10 +39,10 @@ export async function mePage(db: Db, actor: Actor): Promise<{ groups: Group[] }>
     you.push(row('publicPage', M.publicPage, `/p/${provider.slug}`), { ...row('share', M.share, null, null, 'share'), share: { url, text: M.shareText.replace('{url}', url) } })
   }
 
-  const family: Row[] = [...kids.map((k) => row(`kid:${k.id}`, k.name, `/settings/family#${k.id}`, levelText(k) ?? M.addRating)), row('addChild', M.addChild, '/settings/family#add')]
+  const family: Row[] = [...kids.map((k) => row(`kid:${k.id}`, k.name, `/settings/family#${k.id}`, levelText(k) ?? M.addKidRating.replace('{name}', k.name.trim().split(/\s+/)[0]))), row('addChild', M.addChild, '/settings/family#add')]
 
   const moneyLine = [toPay ? M.toPay.replace('{amount}', formatMoney(toPay.totalCents)) : null, earned ? M.earned.replace('{amount}', formatMoney(earned.collectedCents)) : null].filter(Boolean).join(' · ')
-  const money: Row[] = [row('money', M.money, '/money', moneyLine || M.nothingToPay)]
+  const money: Row[] = [row('money', moneyLine || M.nothingToPay, '/money')]
 
   const offered = provider?.offers ? M.offerCount.replace('{n}', String(provider.offers)).replace('{things}', provider.offers === 1 ? 'thing' : 'things') : M.offerNone
   const coaching: Row[] = provider
@@ -54,7 +54,6 @@ export async function mePage(db: Db, actor: Actor): Promise<{ groups: Group[] }>
       row('bio', M.bio, '/settings/business#profile'),
       row('places', M.places, '/settings/business#courts'),
       row('certifications', M.certifications, '/settings/business#certifications', provider.certs ? String(provider.certs) : null),
-      ...(provider.coaching ? [] : [row('players', M.players, '/crew')]),
     ]
     : [row('start', M.startCoaching, '/settings/business?welcome=1')]
 
@@ -62,7 +61,6 @@ export async function mePage(db: Db, actor: Actor): Promise<{ groups: Group[] }>
     row('notifications', M.notifications, '/settings/account#notifications'),
     row('calendarSync', M.calendarSync, '/settings/calendar'),
     row('account', M.account, '/settings/account#account'),
-    row('password', M.password, '/settings/account#password'),
     row('signOut', M.signOut, null, null, 'signOut'),
     row('delete', M.deleteAccount, '/settings/account#delete'),
   ]

@@ -1,15 +1,16 @@
 import Link from 'next/link'
 import { EmptyState, PageHeader, Section } from '@/components/page'
 import { StartThreadButton } from '@/components/start-thread-button'
-import { DEFAULT_TIME_ZONE, formatDateTime } from '@/lib/time'
+import { formatDateTime } from '@/lib/time'
+import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 
 export default async function MessagesPage() {
   const actor = await requireOnboarded()
   const run = runAs(actor)
-  const [threads, coaches, offerings] = await Promise.all([
-    run('messages.threads', {}), run('coaches.mine', {}), actor.providerId ? run('offerings.list', {}) : Promise.resolve([]),
+  const [threads, coaches, offerings, timeZone] = await Promise.all([
+    run('messages.threads', {}), run('coaches.mine', {}), actor.providerId ? run('offerings.list', {}) : Promise.resolve([]), viewerTimeZone(),
   ])
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -24,7 +25,7 @@ export default async function MessagesPage() {
                   <div className="truncate text-sm text-muted-foreground">{t.lastMessage ?? 'No messages yet'}</div>
                 </div>
                 <div className="shrink-0 text-right text-xs text-muted-foreground">
-                  {t.lastMessageAt && formatDateTime(t.lastMessageAt, DEFAULT_TIME_ZONE)}
+                  {t.lastMessageAt && formatDateTime(t.lastMessageAt, timeZone)}
                   {t.unread > 0 && <span className="ml-2 rounded-full bg-clay-500 px-2 py-0.5 text-white">{t.unread}</span>}
                 </div>
               </Link>

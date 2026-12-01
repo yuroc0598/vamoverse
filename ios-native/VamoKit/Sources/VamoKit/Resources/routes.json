@@ -46,7 +46,9 @@
       "screen": "calendar",
       "target": "native",
       "query": [
-        "view"
+        "view",
+        "date",
+        "who"
       ]
     },
     {
@@ -215,7 +217,8 @@
       "screen": "money",
       "target": "native",
       "query": [
-        "month"
+        "month",
+        "returned"
       ]
     },
     {
@@ -231,6 +234,11 @@
     {
       "pattern": "/notifications",
       "screen": "notifications",
+      "target": "native"
+    },
+    {
+      "pattern": "/me",
+      "screen": "settings",
       "target": "native"
     },
     {

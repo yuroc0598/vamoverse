@@ -199,7 +199,10 @@ describe('tabs, the + menu, the Me page and account settings', () => {
       ['Lessons & camps', '/lessons'], ['Packages', '/settings/payouts'], ['Prices', '/settings/business#rates'], ['Cancel rules', '/settings/business#cancel-rules'],
       ['Bio', '/settings/business#profile'], ['Locations', '/settings/business#courts'], ['Certifications', '/settings/business#certifications'],
     ])
-    expect(page.groups[4].rows.map((x) => x.title)).toEqual(['Notifications', 'Calendar sync', 'Account', 'Password', 'Sign out', 'Delete account'])
+    expect(page.groups[4].rows.map((x) => x.title)).toEqual(['Notifications', 'Calendar sync', 'Account', 'Sign out', 'Delete account'])
+    expect(page.groups[2].rows).toEqual([expect.objectContaining({ key: 'money', path: '/money', detail: null })])
+    expect(page.groups[2].rows[0].title).not.toBe('Money')
+    expect(page.groups[1].rows[0].detail).toBe('Green ball')
     expect(JSON.stringify(page)).not.toMatch(/Plan/)
     const player = await as(await makeUser('Sam Park'))('me.get', {})
     expect(player.groups[3].rows).toEqual([expect.objectContaining({ key: 'start', title: 'Start coaching' })])
@@ -207,6 +210,7 @@ describe('tabs, the + menu, the Me page and account settings', () => {
     const hitter = await makeProvider('Hit Partner')
     await db.query(`UPDATE providers SET offers_coaching = false, offers_hitting = true WHERE id = $1`, [hitter.providerId])
     const rows = (await as(hitter)('me.get', {})).groups[3].rows
-    expect([rows[0].title, rows.at(-1)!.title, rows.at(-1)!.path]).toEqual(['Hitting', 'Your players', '/crew'])
+    expect([rows[0].title, rows[0].path]).toEqual(['Hitting', '/hitting'])
+    expect(rows.some((x) => x.path === '/crew')).toBe(false)
   })
 })

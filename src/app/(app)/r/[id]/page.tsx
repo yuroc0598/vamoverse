@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { CalendarPlus } from 'lucide-react'
-import { EVENT_COPY, PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
+import { EVENT_COPY, HOLD_COPY, PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
 import { formatSessionRange } from '@/lib/time'
 import { orNotFound, requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -9,11 +9,12 @@ import { AppError } from '@/server/errors'
 import { HowToPayCard } from '@/components/how-to-pay'
 import { qrSvg } from '@/server/qr-svg'
 import { RegistrationActions, RegistrationPayByCard } from './registration-actions'
+import { HoldNotice } from '@/components/hold-notice'
 
 const TONE = { success: 'bg-green-50 text-green-900', warning: 'bg-amber-50 text-amber-900', muted: 'bg-gray-100 text-gray-800', danger: 'bg-red-50 text-red-900' }
 
-export default async function RegistrationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string; paid?: string }> }) {
-  const [{ id }, { t: token, paid }] = await Promise.all([params, searchParams])
+export default async function RegistrationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string; paid?: string; checkout?: string }> }) {
+  const [{ id }, { t: token, paid, checkout }] = await Promise.all([params, searchParams])
   const actor = await requireOnboarded()
   let d
   try {
@@ -33,6 +34,8 @@ export default async function RegistrationPage({ params, searchParams }: { param
   return (
     <div className="mx-auto max-w-xl space-y-6">
       {paid && r.status !== 'confirmed' && <p className="rounded-xl bg-blue-50 p-4 text-sm">Payment received. Confirming… refresh in a moment.</p>}
+      {d.hold && <HoldNotice hold={d.hold} target={{ registrationId: r.id }} token={token ?? null} />}
+      {checkout === 'cancelled' && !d.hold && r.status !== 'confirmed' && <p className="rounded-xl bg-gray-100 p-4 text-sm">{HOLD_COPY.notHeld}</p>}
       <section className={`rounded-2xl p-5 ${TONE[d.headline.tone]}`}>
         <h1 className="text-xl font-bold">{d.headline.title}</h1>
         <p className="text-sm">{r.playerName} · {d.groupLine}</p>
@@ -60,7 +63,7 @@ export default async function RegistrationPage({ params, searchParams }: { param
       </section>
       {howToPay && d.howToPay?.method && howToPay}
       {d.access === 'owner' && <RegistrationActions registrationId={r.id} token={token ?? null} status={r.status} cancelSummary={d.cancelTerms?.summary ?? null}
-        canCancel={Boolean(d.cancelTerms)} pendingPayment={d.pendingPayment} payByCard={d.howToPay?.method ? null : d.payByCard} />}
+        canCancel={Boolean(d.cancelTerms)} held={Boolean(d.hold)} pendingPayment={d.pendingPayment} payByCard={d.howToPay?.method ? null : d.payByCard} />}
       {howToPay && !d.howToPay?.method && howToPay}
     </div>
   )
