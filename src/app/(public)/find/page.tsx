@@ -32,9 +32,9 @@ export default async function FindPage({ searchParams }: { searchParams: Promise
       <form className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]" role="search">
         <input type="hidden" name="type" value={type} />
         <label className="sr-only" htmlFor="area">Area</label>
-        <input id="area" name="area" defaultValue={params.area} placeholder="City or courts (e.g. Fremont)" className="h-11 rounded-xl border px-4 text-sm" />
+        <input id="area" name="area" defaultValue={params.area} placeholder="City or courts (e.g. Fremont)" className="h-11 rounded-xl border px-4 text-base sm:text-sm" />
         <label className="sr-only" htmlFor="q">Name or keyword</label>
-        <input id="q" name="q" defaultValue={params.q} placeholder="Name or keyword" className="h-11 rounded-xl border px-4 text-sm" />
+        <input id="q" name="q" defaultValue={params.q} placeholder="Name or keyword" className="h-11 rounded-xl border px-4 text-base sm:text-sm" />
         <Button>Search</Button>
       </form>
       <nav className="flex gap-2" aria-label="Type">

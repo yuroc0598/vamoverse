@@ -85,7 +85,7 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           <>
             {page.waitlistOpen && (
               <div className="mt-4">
-                <SignupForm eventId={e.id} optionNoun={EVENT_OPTION_NOUNS[e.kind]} free={!e.methods.length} options={page.options} family={e.audience === 'juniors' ? page.family.filter((p) => p.guardianUserId) : page.family} waiver={page.waiver}
+                <SignupForm eventId={e.id} optionNoun={EVENT_OPTION_NOUNS[e.kind]} free={!e.methods.length} options={page.options} family={page.family} waiver={page.waiver}
                   partner={invite?.valid && partner ? { optionId: invite.optionId, code: partner, name: invite.partnerName } : null} picked={query.players?.split(',').filter(Boolean) ?? []} />
               </div>
             )}

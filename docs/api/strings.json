@@ -563,7 +563,7 @@
       "intro": "Your Venmo, Zelle and cash details. Only people paying you see these, on their booking.",
       "venmoTitle": "Venmo",
       "venmoHandleLabel": "Venmo username",
-      "venmoHandlePlaceholder": "@alex-rivera",
+      "venmoHandlePlaceholder": "@your-venmo-name",
       "venmoQrLabel": "Venmo QR code (optional)",
       "venmoQrHelp": "In Venmo, tap your QR code, take a screenshot, and upload it here.",
       "zelleTitle": "Zelle",

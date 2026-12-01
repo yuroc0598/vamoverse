@@ -56,7 +56,7 @@ export function LoginForm({ next, initialStep, dev }: { next: string; initialSte
     router.refresh()
   }
 
-  async function attempt(work: () => Promise<void>) {
+  async function attempt(work: () => Promise<void>, onFail?: () => void) {
     setPending(true)
     setError(null)
     try {
@@ -64,6 +64,7 @@ export function LoginForm({ next, initialStep, dev }: { next: string; initialSte
     } catch (failure) {
       if (failure instanceof CommandError && failure.reason === 'resend_too_soon' && typeof failure.details?.resendAt === 'string') setResendAt(failure.details.resendAt)
       setError(failure instanceof Error ? failure.message : 'Something went wrong.')
+      onFail?.()
     } finally {
       setPending(false)
     }
@@ -90,6 +91,11 @@ export function LoginForm({ next, initialStep, dev }: { next: string; initialSte
     setCodeFor(purpose)
     codeSent(await call('auth.sendCode', { phone, purpose }))
   })
+
+  const retryCode = () => {
+    setCode('')
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>('input[autocomplete="one-time-code"]')?.focus())
+  }
 
   const changeNumber = () => { setStep('phone'); setPassword(''); setCode(''); setResendAt(null) }
   const typed = <T,>(set: (v: T) => void) => (v: T) => { setError(null); set(v) }
@@ -130,7 +136,7 @@ export function LoginForm({ next, initialStep, dev }: { next: string; initialSte
 
   if (step === 'code') {
     return (
-      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void attempt(async () => go((await call('auth.verifyCode', { phone, code })).next)) }}>
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void attempt(async () => go((await call('auth.verifyCode', { phone, code })).next), retryCode) }}>
         <StepHead title={AUTH_COPY.stepCode.replace('{phone}', phoneText)} />
         <TextField label={AUTH_COPY.codeLabel} inputMode="numeric" autoComplete="one-time-code" maxLength={6} required
           value={code} onChange={(e) => typed(setCode)(e.target.value.replace(/\D/g, ''))} />

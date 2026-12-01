@@ -1,10 +1,10 @@
 import { addDays } from '@/lib/time'
 
-export const CALENDAR_VIEWS = ['list', 'day', 'week', 'month'] as const
+const CALENDAR_VIEWS = ['list', 'day', 'week', 'month'] as const
 export type CalendarView = (typeof CALENDAR_VIEWS)[number]
 export const CALENDAR_VIEW_COOKIE = 'calendar_view'
 export const CALENDAR_VIEW_LABELS: Record<CalendarView, string> = { list: 'List', day: 'Day', week: 'Week', month: 'Month' }
-export const CALENDAR_RANGE_DAYS = 366
+const CALENDAR_RANGE_DAYS = 366
 export const WEEK_START = 0
 
 export interface CalendarState { view: CalendarView; date: string; who: string | null }
