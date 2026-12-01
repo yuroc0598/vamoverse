@@ -144,7 +144,7 @@ describe('ways to get paid', () => {
     await expect(as(sam)('payHow.update', { takesCash: false })).rejects.toMatchObject({ code: 'bad_request', details: { reason: 'last_method' }, message: 'Keep at least one way to get paid.' })
     await as(sam)('payHow.update', { venmoHandle: 'sam-hits' })
     const { offering } = await makeSeries(sam, { title: 'Hit', capacity: 1, methods: ['cash'], priceCents: 5000, startDate: daysFromToday(3), startTime: '10:00', repeatWeekdays: null })
-    await expect(as(sam)('payHow.update', { takesCash: false })).rejects.toMatchObject({ details: { reason: 'method_in_use', method: 'cash' } })
+    await expect(as(sam)('payHow.update', { takesCash: false })).rejects.toMatchObject({ details: { reason: 'method_in_use', method: 'cash' }, message: 'Hit still takes cash. Change it first.' })
     await as(sam)('offerings.update', { offeringId: offering.id, methods: ['venmo'] })
     expect(await as(sam)('payHow.update', { takesCash: false })).toMatchObject({ takesCash: false, methodChoices: expect.arrayContaining([expect.objectContaining({ value: 'cash', allowed: false, reason: 'cash_off' })]) })
     await expect(makeSeries(sam, { title: 'Cash hit', capacity: 1, methods: ['cash'], priceCents: 5000, startDate: daysFromToday(4), startTime: '10:00', repeatWeekdays: null })).rejects.toMatchObject({ details: { reason: 'method_not_set_up', method: 'cash' } })
