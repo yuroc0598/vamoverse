@@ -174,10 +174,12 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
   it('To do pay cards say how and by when; cash has no Pay button', async () => {
     const sam = await byPhone('+14155550102')
     const cash = (await as(sam)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.text.includes('Fremont Open'))!
-    expect(cash.detail).toMatch(/^Bring \$30 cash on Sat, [A-Z][a-z]{2} \d{1,2}$/)
+    expect(cash.detail).toBe('Cash')
+    expect(cash.text).toMatch(/ · Bring \$30 cash on Sat, [A-Z][a-z]{2} \d{1,2}$/)
     expect(cash.actions.map((a) => a.label)).toEqual(['Open'])
-    const zelle = (await as(dave)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.detail?.startsWith('Zelle'))!
-    expect(zelle.detail).toMatch(/^Zelle · by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
+    const zelle = (await as(dave)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.detail === 'Zelle')!
+    expect(zelle.detail).toBe('Zelle')
+    expect(zelle.text).toMatch(/ · by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
     expect(zelle.actions.map((a) => a.label)).toEqual(['Pay'])
   })
 

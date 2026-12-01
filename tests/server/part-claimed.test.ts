@@ -129,3 +129,60 @@ describe('Mark paid takes only the ways the lesson takes', () => {
     await expect(as(coach)('bookings.markPaid', { bookingId: b.booking.id, method: null })).rejects.toMatchObject({ details: { reason: 'card_only' } })
   })
 })
+
+describe('a card payment counts only if it is what is owed now', () => {
+  async function venmoLesson() {
+    const coach = await makeProvider('Alex Rivera')
+    await connectPayouts(coach)
+    await as(coach)('payHow.update', { venmoHandle: 'alex-rivera-tennis' })
+    await db.query(`UPDATE providers SET no_show_fee_pct = 50 WHERE id = $1`, [coach.providerId])
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo', 'card'], cardTiming: 'at_booking' })
+    const maya = await makeUser('Maya Chen')
+    const { booking } = await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    return { coach, maya, sessionId, bookingId: booking.id }
+  }
+  const pending = (bookingId: string) => db.query<{ status: string }>(`SELECT status FROM payments WHERE booking_id = $1 AND mode = 'checkout' ORDER BY created_at`, [bookingId])
+
+  it('(a) a $30 no-show page finished after the coach changed it to Attended is refunded, and $60 is still owed', async () => {
+    const { coach, maya, sessionId, bookingId } = await venmoLesson()
+    await db.query(`UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1`, [sessionId])
+    await as(coach)('bookings.attendance', { bookingId, outcome: 'no_show' })
+    const { checkoutUrl } = await as(maya)('bookings.payBalance', { bookingId })
+    await as(coach)('bookings.attendance', { bookingId, outcome: 'attended' })
+    expect(await pending(bookingId)).toEqual([{ status: 'canceled' }])
+    await db.query(`UPDATE payments SET status = 'pending' WHERE booking_id = $1 AND mode = 'checkout'`, [bookingId])
+    await payCheckout(checkoutUrl)
+    expect(await db.query(`SELECT payment_status AS s, COALESCE(balance_due_cents, price_cents) AS owed FROM bookings WHERE id = $1`, [bookingId])).toEqual([{ s: 'due', owed: 6000 }])
+    expect(await db.query(`SELECT amount_cents AS a, refund_requested_cents AS r FROM payments WHERE booking_id = $1 AND mode = 'checkout'`, [bookingId])).toEqual([{ a: 3000, r: 3000 }])
+  })
+
+  it('(b) a $60 page open before the lesson is closed when the coach marks a no-show, and a late $60 payment is refunded', async () => {
+    const { coach, maya, sessionId, bookingId } = await venmoLesson()
+    const { checkoutUrl } = await as(maya)('bookings.payBalance', { bookingId })
+    await db.query(`UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1`, [sessionId])
+    await as(coach)('bookings.attendance', { bookingId, outcome: 'no_show' })
+    expect(await pending(bookingId)).toEqual([{ status: 'canceled' }])
+    await db.query(`UPDATE payments SET status = 'pending' WHERE booking_id = $1 AND mode = 'checkout'`, [bookingId])
+    await payCheckout(checkoutUrl)
+    expect(await db.query(`SELECT payment_status AS s, balance_due_cents AS owed FROM bookings WHERE id = $1`, [bookingId])).toEqual([{ s: 'due', owed: 3000 }])
+    expect(await db.query(`SELECT refund_requested_cents AS r FROM payments WHERE booking_id = $1 AND mode = 'checkout'`, [bookingId])).toEqual([{ r: 6000 }])
+  })
+})
+
+describe('a day-before card is not charged once the family says they sent it another way', () => {
+  it('skips the charge when I’ve sent it is open', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await connectPayouts(coach)
+    await as(coach)('payHow.update', { venmoHandle: 'alex-rivera-tennis' })
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo', 'card'], cardTiming: 'after_session' })
+    const maya = await makeUser('Maya Chen')
+    const booked = await as(maya)('bookings.create', { sessionId, method: 'card' })
+    await payCheckout(booked.checkoutUrl)
+    await db.query(`UPDATE bookings SET status = 'confirmed', payment_status = 'due', card_timing = 'day_before', sent_method = 'venmo', sent_at = now(), sent_cents = price_cents WHERE id = $1`, [booked.booking.id])
+    await db.query(`UPDATE sessions SET starts_at = now() + interval '5 hours', ends_at = now() + interval '6 hours' WHERE id = $1`, [sessionId])
+    const { chargeDayBefore } = await import('@/server/modules/bookings/engine')
+    const effects = await chargeDayBefore(db, [booked.booking.id])
+    expect(effects.charges).toEqual([])
+    expect(await db.query(`SELECT 1 FROM payments WHERE booking_id = $1 AND purpose = 'booking' AND mode = 'off_session'`, [booked.booking.id])).toEqual([])
+  })
+})

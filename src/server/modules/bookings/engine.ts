@@ -797,7 +797,7 @@ export async function chargeDayBefore(db: Db, bookingIds?: string[]): Promise<Ef
   const effects = noEffects()
   const due = await db.query<{ id: string }>(
     `SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id
-     WHERE b.status = 'confirmed' AND b.payment_status = 'due' AND b.card_timing = 'day_before' AND s.status = 'scheduled'
+     WHERE b.status = 'confirmed' AND b.payment_status = 'due' AND b.card_timing = 'day_before' AND b.sent_at IS NULL AND s.status = 'scheduled'
        AND s.starts_at <= now() + (SELECT make_interval(hours => pr.cancel_window_hours) FROM providers pr WHERE pr.id = b.provider_id) AND s.ends_at > now() AND ($1::text[] IS NULL OR b.id = ANY($1))
        AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = b.id AND p.purpose = 'booking' AND p.status IN ('pending','succeeded','partially_refunded','refunded'))
      ORDER BY s.starts_at LIMIT 200`, [bookingIds ?? null])
@@ -809,6 +809,7 @@ export async function chargeDayBefore(db: Db, bookingIds?: string[]): Promise<Ef
       if (new Date(session.startsAt).getTime() - Date.now() > session.cancelWindowHours * 3_600_000 || session.status !== 'scheduled') return charges
       const open = await maybeOne(t, `SELECT 1 FROM payments WHERE booking_id = $1 AND purpose = 'booking' AND status IN ('pending','succeeded','partially_refunded','refunded') FOR UPDATE`, [booking.id])
       if (open) return charges
+      if (await maybeOne(t, `SELECT 1 FROM bookings WHERE id = $1 AND sent_at IS NOT NULL`, [booking.id])) return charges
       const status = await chargeLater(t, booking, session, 'booking', booking.priceCents, charges)
       await t.query(`UPDATE bookings SET payment_status = $2, updated_at = now() WHERE id = $1`, [booking.id, status === 'due' ? 'charging' : status])
       return charges
@@ -884,7 +885,7 @@ export async function markAttendance(t: Db, providerId: string, bookingId: strin
   const paidOutside = !claim && outcome === 'no_show' && booking.paymentStatus === 'paid_external'
   const outsideBack = paidOutside ? Math.max(0, booking.priceCents - keptFee) : 0
   if (claim && outcome === 'no_show') {
-    await cancelPendingCheckouts(t, booking.id)
+    effects.checkouts = [...(effects.checkouts ?? []), ...(await cancelPendingCheckouts(t, booking.id))]
     paymentStatus = keptFee > 0 ? 'paid_external' : 'waived'
     await t.query(`UPDATE bookings SET ${PAID_WITH_CLAIMED_METHOD}, balance_due_cents = $2, paid_external_at = CASE WHEN $2::int > 0 THEN now() END WHERE id = $1`, [booking.id, keptFee])
   } else if (collectionOf(booking) === 'card_after' && (booking.paymentStatus === 'due' || (outcome === 'no_show' && booking.paymentStatus === 'failed'))) {
@@ -894,10 +895,11 @@ export async function markAttendance(t: Db, providerId: string, bookingId: strin
   } else if (paidOutside) {
     await t.query(`UPDATE bookings SET balance_due_cents = $2 WHERE id = $1`, [booking.id, keptFee])
   } else if (outcome === 'no_show' && direct && (booking.paymentStatus === 'due' || booking.paymentStatus === 'failed')) {
-    await cancelPendingCheckouts(t, booking.id)
+    effects.checkouts = [...(effects.checkouts ?? []), ...(await cancelPendingCheckouts(t, booking.id))]
     paymentStatus = keptFee > 0 ? 'due' : 'waived'
     await t.query(`UPDATE bookings SET balance_due_cents = $2 WHERE id = $1`, [booking.id, keptFee > 0 && keptFee < booking.priceCents ? keptFee : null])
   } else if (outcome === 'attended' && booking.status === 'no_show' && direct && ['due', 'waived'].includes(booking.paymentStatus)) {
+    effects.checkouts = [...(effects.checkouts ?? []), ...(await cancelPendingCheckouts(t, booking.id))]
     const claimed = await maybeOne<{ sentBack: boolean }>(t,
       `SELECT EXISTS (SELECT 1 FROM refunds_due d WHERE d.booking_id = $1 AND d.from_claim AND d.sent_at IS NOT NULL) AS "sentBack"
        FROM outside_receipts r WHERE r.booking_id = $1 AND r.claim_key IS NOT NULL AND NOT EXISTS (SELECT 1 FROM outside_receipts x WHERE x.reverses_id = r.id) LIMIT 1`, [booking.id])
@@ -1212,6 +1214,13 @@ async function onBalancePaid(t: Db, payment: Payment, booking: Booking, session:
     await requestRefund(t, payment.id, payment.amountCents, { withFee: true })
     effects.refunds.push(payment.id)
     await notifyBooker(t, booking, 'booking.refunded', `Refunded: ${session.title}`, 'This was already paid, so we refunded your payment in full.', `balance.refunded:${payment.id}`)
+    return effects
+  }
+  const owedNow = (await maybeOne<{ cents: number }>(t, `SELECT COALESCE(balance_due_cents, price_cents) AS cents FROM bookings WHERE id = $1`, [booking.id]))!.cents
+  if (payment.amountCents !== owedNow) {
+    await requestRefund(t, payment.id, payment.amountCents, { withFee: true })
+    effects.refunds.push(payment.id)
+    await notifyBooker(t, booking, 'booking.refunded', `Refunded: ${session.title}`, BOOKING_COPY.amountChangedRefund.replace('{amount}', formatMoney(owedNow)), `balance.refunded:${payment.id}`)
     return effects
   }
   await t.query(`UPDATE payments SET status = 'canceled', updated_at = now() WHERE booking_id = $1 AND id <> $2 AND status IN ('pending','failed')`, [booking.id, payment.id])

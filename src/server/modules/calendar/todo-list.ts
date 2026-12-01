@@ -91,7 +91,7 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
     const due = item.dueText ? item.dueText.replace(/^Pay by /, 'by ') : null
     cards.push({ id: `pay:${item.bookingId ?? item.registrationId}`, kind: 'pay', badge: false, path: item.link,
       text: `${T.pay.replace('{amount}', item.amountText).replace('{title}', item.title).replace('{name}', first(item.playerName))}${due ? ` · ${due}` : ''}`,
-      detail: cash ? item.dueText : [item.method ? PAY_METHOD_LABELS[item.method as keyof typeof PAY_METHOD_LABELS] : null, due].filter(Boolean).join(' · ') || null,
+      detail: item.method ? PAY_METHOD_LABELS[item.method as keyof typeof PAY_METHOD_LABELS] : null,
       actions: [cash ? open('open', T.open, item.link) : open('pay', T.pay_, item.link)] })
   }
   return cards

@@ -349,3 +349,15 @@ describe('an order where only one kid’s card didn’t go through', () => {
     expect(item.howText).toBe('Pay by card')
   })
 })
+
+describe('paying an order by card while every kid has an open I’ve sent it', () => {
+  it('refuses with claim_pending, naming the coach', async () => {
+    const coach = await cardCoach()
+    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['venmo', 'card'], cardTiming: 'at_booking', priceCents: 4000, startDate: daysFromToday(5) })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'venmo', requestId: 'req-claim-order' })
+    await as(dave)('orders.markSent', { orderId: booked.order!.id, method: 'venmo' })
+    await expect(as(dave)('orders.payByCard', { orderId: booked.order!.id })).rejects.toMatchObject({ details: { reason: 'claim_pending' }, message: expect.stringMatching(/^You told \S+ you paid\. Waiting for \S+ to confirm\.$/) })
+  })
+})

@@ -49,7 +49,7 @@ export async function balanceCheckoutUrl(db: Db, bookingId: string): Promise<str
   if (!owed.canPayByCard) throw fail.conflict(`${owed.providerName} doesn’t take cards. Pay them another way.`, { reason: 'coach_cannot_take_cards' })
   const purpose = owed.status === 'late_cancelled' ? 'late_cancel_fee' : owed.status === 'no_show' ? 'no_show_fee' : 'booking'
   const amountCents = owed.amountCents
-  if (sentClaimOf(owed)) throw fail.conflict(CLAIMS_COPY.waitingConfirm.replace('{coach}', owed.providerName.trim().split(/\s+/)[0] || owed.providerName), { reason: 'claim_pending' })
+  if (sentClaimOf(owed)) throw fail.conflict(CLAIMS_COPY.waitingConfirm.replaceAll('{coach}', owed.providerName.trim().split(/\s+/)[0] || owed.providerName), { reason: 'claim_pending' })
   let pending = await maybeOne<{ id: string }>(db,
     `SELECT id FROM payments WHERE booking_id = $1 AND status = 'pending' AND mode = 'checkout' AND purpose = $2 AND amount_cents = $3
      ORDER BY created_at DESC LIMIT 1`, [bookingId, purpose, amountCents])
