@@ -289,7 +289,7 @@ struct HowToPayCard: View {
                 Divider()
                 Button {
                     if sendable.count == 1 { send(sendable[0]) } else { choosingSentMethod = true }
-                } label: { Text(how.sentLabel ?? Labels.shared.pay("sentButton")).frame(maxWidth: .infinity) }
+                } label: { Text((sendable.count == 1 ? how.sentLabel : nil) ?? Labels.shared.pay("sentButton")).frame(maxWidth: .infinity) }
                     .buttonStyle(.bordered)
                     .controlSize(.large)
                     .disabled(busy)

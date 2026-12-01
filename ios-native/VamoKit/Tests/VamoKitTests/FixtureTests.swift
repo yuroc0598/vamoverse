@@ -319,7 +319,7 @@ struct FixtureTests {
         let signups = try detail("events.registrations.coach.sent-claim.json", [RegistrationRow].self)
         #expect(signups.contains { $0.sentClaim != nil && $0.actions.notReceived })
         let money = try detail("money.summary.coach.sent-claim.json", MoneySummary.self)
-        #expect(money.claims?.title.hasPrefix("Say they’ve paid") == true && money.claims?.rows.contains { $0.text.hasPrefix("Says they sent") && $0.markPaidConfirm != nil } == true)
+        #expect(money.claims?.title.hasPrefix("Say they sent · ") == true && money.claims?.rows.contains { $0.text.hasPrefix("Says they sent") && $0.markPaidConfirm != nil } == true)
         let refused = try #require(Self.fixtures.first { $0.file == "bookings.notReceived.coach.error-not-marked-sent.json" })
         do { let _: JSONValue = try APIClient.decode(refused.data, status: 400, label: "x"); Issue.record("expected an error") } catch {
             #expect(error.reason == "not_marked_sent")
