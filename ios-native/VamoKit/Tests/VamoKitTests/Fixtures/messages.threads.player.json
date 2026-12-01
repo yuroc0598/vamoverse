@@ -1,11 +1,15 @@
 {
   "data": [
     {
-      "id": "cnv_704f8f8eafac4489a074e751d805a866",
+      "id": "cnv_798ace0810c84b4184f1fc32da628989",
       "kind": "direct",
-      "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
-      "lastMessageAt": "2026-12-01T01:11:14.333Z",
+      "providerId": "pro_79226bcfde9f46be8d9b1125cb77cb9b",
       "title": "Alex Rivera",
+      "mode": null,
+      "lastMessageAt": "2026-12-01T02:17:47.229Z",
+      "aboutPlayerName": null,
+      "question": false,
+      "muted": false,
       "lastMessage": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
       "unread": 1
     }

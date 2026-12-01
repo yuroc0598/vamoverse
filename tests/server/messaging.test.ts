@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
-import { makeProvider, makeSeries, makeUser, notificationsFor, verifySafety } from '../helpers/factories'
+import { inviteCode, makeProvider, makeSeries, makeUser, notificationsFor, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -50,14 +50,43 @@ describe('messaging', () => {
     expect((await db.query<{ user_id: string }>(`SELECT user_id FROM conversation_members WHERE conversation_id = $1 ORDER BY user_id`, [threadId])).map((r) => r.user_id).sort())
       .toEqual([coach.userId, dave.userId].sort())
     await as(coach)('messages.send', { threadId, body: 'Leo did great today' })
-    expect((await as(dave)('messages.read', { threadId })).thread.title).toBe('Coach Alex')
-    expect((await as(dave)('messages.start', { providerId: coach.providerId })).threadId).toBe(threadId)
+    expect((await as(dave)('messages.read', { threadId })).thread.title).toBe('Coach Alex · about Leo')
+    expect((await as(coach)('messages.read', { threadId })).thread.title).toBe('Dave · about Leo')
+    expect((await as(dave)('messages.start', { providerId: coach.providerId, aboutPlayerId: leo.id })).threadId).toBe(threadId)
+    expect((await as(dave)('messages.start', { providerId: coach.providerId })).threadId).not.toBe(threadId)
   })
 
-  it('lets players message only coaches they train with', async () => {
+  it('lets anyone ask a coach a question, but only coaches open chats with their students', async () => {
     const coach = await makeProvider()
     const stranger = await makeUser('Stranger')
-    await expect(as(stranger)('messages.start', { providerId: coach.providerId })).rejects.toMatchObject({ code: 'forbidden' })
+    const { threadId } = await as(stranger)('messages.start', { providerId: coach.providerId })
+    expect((await as(stranger)('messages.threads', {}))[0]).toMatchObject({ id: threadId, question: true })
     await expect(as(stranger)('messages.start', { playerId: stranger.playerId })).rejects.toMatchObject({ code: 'forbidden' })
+    await expect(as(coach)('messages.start', { playerId: stranger.playerId })).rejects.toMatchObject({ code: 'not_found' })
+  })
+
+  it('stops a removed student and their coach messaging each other until the student books again', async () => {
+    const coach = await makeProvider()
+    const { sessionIds: [first] } = await makeSeries(coach, { capacity: 4 })
+    const { sessionIds: [second] } = await makeSeries(coach, { capacity: 4, startTime: '08:00' })
+    const maya = await makeUser('Maya')
+    const { booking } = await as(maya)('bookings.create', { sessionId: first })
+    const { threadId } = await as(maya)('messages.start', { providerId: coach.providerId })
+    await as(maya)('messages.send', { threadId, body: 'See you Tuesday' })
+    await as(coach)('clients.update', { playerId: maya.playerId, status: 'archived' })
+    await as(maya)('messages.send', { threadId, body: 'Still on for Tuesday?' })
+    await as(maya)('bookings.cancel', { bookingId: booking.id })
+    const studentReason = { code: 'forbidden', message: 'You can message Coach Alex again once you book with them.' }
+    await expect(as(maya)('messages.send', { threadId, body: 'Hello?' })).rejects.toMatchObject(studentReason)
+    await expect(as(maya)('messages.start', { providerId: coach.providerId })).rejects.toMatchObject(studentReason)
+    const coachReason = { code: 'forbidden', message: 'Maya isn’t in your students anymore.' }
+    await expect(as(coach)('messages.send', { threadId, body: 'Hi Maya' })).rejects.toMatchObject(coachReason)
+    await expect(as(coach)('messages.start', { playerId: maya.playerId })).rejects.toMatchObject(coachReason)
+    expect((await as(maya)('messages.read', { threadId })).thread.cantSend).toBe(studentReason.message)
+    await expect(as(maya)('clients.join', { code: await inviteCode(coach) })).rejects.toMatchObject({ code: 'forbidden' })
+    await as(maya)('bookings.create', { sessionId: second })
+    await as(maya)('messages.send', { threadId, body: 'Booked again' })
+    await as(coach)('messages.send', { threadId, body: 'Great' })
+    expect((await as(coach)('messages.read', { threadId })).messages.map((m) => m.body)).toEqual(['See you Tuesday', 'Still on for Tuesday?', 'Booked again', 'Great'])
   })
 })

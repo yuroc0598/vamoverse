@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { daysFromToday, weekdayOf, zonedToUtc } from '@/lib/time'
 import { coveredMs, hoursText, timeRangeText, weekRangeText } from '@/server/modules/calendar/coach'
 import { resetDb } from '../helpers/db'
-import { forceBooking, makeProvider, makeSeries, makeUser, startSession } from '../helpers/factories'
+import { forceBooking, makeProvider, makeSeries, makeUser, startSession, inviteCode } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { ProviderActor } from '@/server/commands/define'
 
@@ -120,7 +120,7 @@ describe('adding a one-time lesson for a student', () => {
   it('books the chosen student in and returns the lesson to open', async () => {
     const coach = await makeProvider()
     const maya = await makeUser('Maya Chen')
-    await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
     const created = await as(coach)('offerings.create', { ...(lesson() as object), playerId: maya.playerId } as never)
     expect(created.sessionId).toEqual(expect.any(String))
     expect(created.booking).toMatchObject({ status: 'invited' })
@@ -134,7 +134,7 @@ describe('adding a one-time lesson for a student', () => {
     const coach = await makeProvider()
     await db.query(`UPDATE providers SET offers_hitting = true WHERE id = $1`, [coach.providerId])
     const maya = await makeUser('Maya Chen')
-    await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
     const hit = await as(coach)('offerings.create', { ...(lesson({ kind: 'hitting', title: 'Hitting', startTime: '11:00' }) as object), forPlayerId: maya.playerId } as never)
     expect(hit).toMatchObject({ booking: { status: 'invited' }, offering: { visibility: 'invite' } })
     await expect(as(coach)('offerings.create', { ...(lesson({ kind: 'group', title: 'Group', capacity: 6, startTime: '12:00' }) as object), forPlayerId: maya.playerId } as never))
@@ -146,7 +146,7 @@ describe('adding a one-time lesson for a student', () => {
     const stranger = await makeUser('Sam')
     await expect(as(coach)('offerings.create', { ...(lesson() as object), playerId: stranger.playerId } as never)).rejects.toMatchObject({ code: 'not_found' })
     const maya = await makeUser('Maya Chen')
-    await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
     await expect(as(coach)('offerings.create', { ...(lesson({ repeatWeekdays: [2], holidays: 'keep', slotsPerDay: 3 }) as object), playerId: maya.playerId } as never)).rejects.toMatchObject({ details: { reason: 'student_kind' } })
     expect(await as(coach)('offerings.list', {})).toEqual([])
   })
@@ -155,11 +155,11 @@ describe('adding a one-time lesson for a student', () => {
 describe('adding a lesson for a student is all or nothing', () => {
   it('when the student can’t be placed, no lesson is left behind and nobody else’s booking is touched', async () => {
     const coach = await makeProvider()
-    const slug = (await as(coach)('provider.settings', {})).slug
+    const code = await inviteCode(coach)
     const maya = await makeUser('Maya Chen')
     const leo = await makeUser('Leo Kim')
-    await as(maya)('clients.join', { slug })
-    await as(leo)('clients.join', { slug })
+    await as(maya)('clients.join', { code })
+    await as(leo)('clients.join', { code })
     const lesson = { kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(3), startTime: '18:00', durationMinutes: 60 }
     const first = await as(coach)('offerings.create', { ...lesson, playerId: maya.playerId } as never)
     await expect(as(coach)('offerings.create', { ...lesson, title: 'Second', playerId: leo.playerId } as never)).rejects.toMatchObject({ code: 'conflict' })
@@ -297,7 +297,7 @@ describe('website coach follow-ups', () => {
     expect(coachSeatsLabel(3, 8, 0, 1)).toBe('2 of 8 booked · 1 not confirmed')
     const coach = await makeProvider()
     const maya = await makeUser('Maya Chen')
-    await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(2), startTime: '18:00', durationMinutes: 60, playerId: maya.playerId,
     } as never)

@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { postBookingCard } from '../messaging/cards'
+import { requireNotBlocked } from '../clients/blocks'
 import { command } from '../../commands/define'
 import { isoDate, optionalText, profileSlug } from '../../schemas'
 import { BOOKING_COPY, formatMoney, OFFERING_COPY, OFFERING_NOUNS, SERIES_GAP_COPY, SERIES_STATUS_COPY, TOLD_COPY, toldWho } from '@/lib/format'
@@ -101,6 +103,7 @@ export const scheduleCommands = {
       const player = playerId ? await getPlayer(db, playerId) : null
       if (playerId) {
         if (!player || !(await isClientOf(db, actor.providerId, playerId))) throw fail.notFound('Student')
+        await requireNotBlocked(db, actor.providerId, player.userId ?? player.guardianUserId!)
         if (raw.slotsPerDay > 1 || raw.kind === 'group') throw fail.badRequest('Pick a student only for a private, semi-private or hitting lesson.', { reason: 'student_kind' })
       }
       const input = player ? { ...raw, visibility: 'invite' as const, audience: player.guardianUserId ? 'juniors' as const : 'adults' as const, levelSystem: null, levelMin: null, levelMax: null, levelTiers: null } : raw
@@ -114,10 +117,13 @@ export const scheduleCommands = {
         if (!player) return { sessionId, booking: null, booked: 0 }
         await addClient(t, actor.providerId, player.id, 'booking')
         let first: { id: string; status: string } | null = null
+        const invited: string[] = []
         for (const id of ids) {
           const placed = await placeBooking(t, { session: await lockSession(t, id), player, bookedByUserId: player.userId ?? player.guardianUserId!, useCredit: true, byProvider: true, quiet: !oneTime })
           first ??= { id: placed.booking.id, status: placed.booking.status }
+          if (placed.booking.status === 'invited') invited.push(placed.booking.id)
         }
+        await postBookingCard(t, { bookingIds: invited, card: 'invited' })
         if (!oneTime && ids.length) {
           const session = await lockSession(t, ids[0])
           const from = await seriesFrom(t, ids, offering.timezone)

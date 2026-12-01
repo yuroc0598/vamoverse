@@ -3,7 +3,7 @@ import { db } from '@/server/db'
 import { daysFromToday, weekdayOf } from '@/lib/time'
 import { chargeDayBefore } from '@/server/modules/bookings/engine'
 import { resetDb } from '../helpers/db'
-import { bookPayAfterPrivate, connectPayouts, makePaidSeries, makeProvider, makeSeries, makeUser, payCheckout, verifySafety } from '../helpers/factories'
+import { bookPayAfterPrivate, connectPayouts, makePaidSeries, makeProvider, makeSeries, makeUser, payCheckout, verifySafety, inviteCode } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { ProviderActor } from '@/server/commands/define'
 
@@ -48,7 +48,7 @@ describe('a lesson the coach moved can be cancelled free up to the start', () =>
     await verifySafety(coach)
     const dave = await makeUser('Dave Kim')
     const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
-    await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
+    await as(dave)('clients.join', { code: await inviteCode(coach), playerId: leo.id })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card'], cardTiming: 'at_booking', startDate: daysFromToday(4), startTime: '19:00', durationMinutes: 60,
       repeatWeekdays: [weekdayOf(daysFromToday(4))], holidays: 'keep', playerId: leo.id,

@@ -10,13 +10,13 @@ import { COACH_OWED_SQL, OWED_AMOUNT_SQL, PLAYER_OWES_SQL, UPCOMING_UNPAID_SQL }
 import { unclaimedSql } from '../payments/direct'
 import { REG_OPEN_SQL, REG_OWED_SQL } from '../events/events'
 import { newId } from '../../ids'
-import { requirePublicProvider } from '../providers/profile'
+import { requireNotBlocked } from './blocks'
 import { normalizeEmail, normalizePhone, type Actor } from '../users/accounts'
 import { requireManagedPlayer } from '../users/players'
 import { formatPhone } from '@/lib/phone'
 import { formatDateTime, formatSessionRange } from '@/lib/time'
 import { eventDateRange, REGISTRATION_STATUS_LABELS } from '@/lib/events-format'
-import { formatMoney, INVITE_COPY, lessonWhat, studentComingUpTitle, markPaidConfirm, notPaidAmount, paymentLabel, ROSTER_STATUS_LABELS, STUDENT_COPY, upcomingText } from '@/lib/format'
+import { formatMoney, INVITE_COPY, MESSAGE_COPY, lessonWhat, studentComingUpTitle, markPaidConfirm, notPaidAmount, paymentLabel, ROSTER_STATUS_LABELS, STUDENT_COPY, upcomingText } from '@/lib/format'
 import { whoText } from '../bookings/owed'
 
 export interface Client {
@@ -293,11 +293,15 @@ function inviteText(inviteeName: string, coachName: string, joinUrl: string): { 
 }
 
 export async function listInvites(db: Db, providerId: string): Promise<Invite[]> {
-  const rows = await db.query<Omit<Invite, 'subject' | 'message' | 'phoneText'> & { coachName: string; slug: string }>(
-    `SELECT i.id, i.name, i.email, i.phone, i.created_at AS "createdAt", u.display_name AS "coachName", pr.slug
+  const rows = await db.query<Omit<Invite, 'subject' | 'message' | 'phoneText'> & { coachName: string; slug: string; code: string }>(
+    `SELECT i.id, i.name, i.email, i.phone, i.created_at AS "createdAt", u.display_name AS "coachName", pr.slug, pr.invite_code AS code
      FROM client_invites i JOIN providers pr ON pr.id = i.provider_id JOIN users u ON u.id = pr.user_id
      WHERE i.provider_id = $1 AND i.status = 'pending' ORDER BY i.name`, [providerId])
-  return rows.map(({ coachName, slug, ...invite }) => ({ ...invite, phoneText: formatPhone(invite.phone), ...inviteText(invite.name, coachName, `${appUrl()}/p/${slug}`) }))
+  return rows.map(({ coachName, slug, code, ...invite }) => ({ ...invite, phoneText: formatPhone(invite.phone), ...inviteText(invite.name, coachName, inviteUrl(slug, code)) }))
+}
+
+function inviteUrl(slug: string, code: string): string {
+  return `${appUrl()}/p/${slug}?invite=${code}`
 }
 
 export async function removeInvite(db: Db, providerId: string, inviteId: string): Promise<void> {
@@ -307,7 +311,7 @@ export async function removeInvite(db: Db, providerId: string, inviteId: string)
 export async function addClient(db: Db, providerId: string, playerId: string, source: 'booking' | 'join'): Promise<void> {
   await db.query(
     `INSERT INTO clients (provider_id, player_id, source) VALUES ($1, $2, $3)
-     ON CONFLICT (provider_id, player_id) DO UPDATE SET status = 'active'`, [providerId, playerId, source])
+     ON CONFLICT (provider_id, player_id) DO UPDATE SET status = CASE WHEN $3 = 'booking' THEN 'active' ELSE clients.status END`, [providerId, playerId, source])
   await db.query(
     `UPDATE client_invites i SET status = 'joined', joined_player_id = $2, joined_at = now()
      FROM players p JOIN users u ON u.id = COALESCE(p.user_id, p.guardian_user_id)
@@ -326,9 +330,14 @@ export async function updateClient(db: Db, providerId: string, input: z.output<t
   if (!rows.length) throw fail.notFound('Student')
 }
 
-export async function joinCrew(db: Db, actor: Actor, slug: string, playerId?: string): Promise<{ providerName: string }> {
-  const provider = await requirePublicProvider(db, slug)
+export async function joinCrew(db: Db, actor: Actor, code: string, playerId?: string): Promise<{ providerName: string }> {
+  const provider = await maybeOne<{ id: string; displayName: string }>(db,
+    `SELECT pr.id, u.display_name AS "displayName" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.invite_code = $1`, [code])
+  if (!provider) throw fail.forbidden(MESSAGE_COPY.needsInvite)
   const player = await requireManagedPlayer(db, actor, playerId ?? actor.playerId)
+  await requireNotBlocked(db, provider.id, actor.userId)
+  const existing = await maybeOne<{ status: string }>(db, `SELECT status FROM clients WHERE provider_id = $1 AND player_id = $2`, [provider.id, player.id])
+  if (existing?.status === 'archived') throw fail.forbidden(MESSAGE_COPY.rejoin.replace('{coach}', provider.displayName))
   await addClient(db, provider.id, player.id, 'join')
   return { providerName: provider.displayName }
 }

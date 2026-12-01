@@ -1,18 +1,50 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_d0f255aa6d0e4910acb4aa22ff11843b",
-      "title": "Junior Camp · Organizers",
-      "kind": "event_direct"
+      "id": "cnv_1f823a26ed1448daa0d7db5a594f4f21",
+      "kind": "direct",
+      "mode": null,
+      "muted": false,
+      "question": false,
+      "blocked": false,
+      "coach": false,
+      "title": "Alex Rivera · about Leo Kim",
+      "cantSend": null,
+      "replyPrivately": null,
+      "bookThemIn": null,
+      "canBlock": false
     },
     "messages": [
       {
-        "id": "msg_902edddcbd7d4d57a126005e03e23d0d",
-        "senderUserId": "usr_449f0f8bd18c4d94951601bf6fba0515",
-        "senderName": "Sam Okafor",
+        "id": "msg_80d6fa54c0884d3ab15580819bec09c3",
+        "senderUserId": "usr_26164b990d354256a3f7e381f1c9a166",
+        "senderName": "Alex Rivera",
+        "body": "Alex Rivera invited Leo Kim to Leo’s private lesson · Sun, Dec 6, 5:00 PM and 4 more",
+        "createdAt": "2026-12-01T02:17:47.111Z",
+        "mine": false,
+        "kind": "booking",
+        "card": {
+          "kind": "invited",
+          "bookingId": "bkg_3929ef6cd3b2418fb68eec82f9e9dd2f",
+          "sessionId": "ses_39caabf31e1b416882ccf986eb897236",
+          "whenText": "Sun, Dec 6, 5:00 PM",
+          "statusText": "Invited: confirm",
+          "actions": [
+            "accept",
+            "decline",
+            "view"
+          ]
+        }
+      },
+      {
+        "id": "msg_b48a382200e2487a981d3510f5742dab",
+        "senderUserId": "usr_26164b990d354256a3f7e381f1c9a166",
+        "senderName": "Alex Rivera",
         "body": "Leo can bring his own racquet on Friday for the tournament.",
-        "createdAt": "2026-12-01T01:11:14.421Z",
-        "mine": false
+        "createdAt": "2026-12-01T02:17:47.291Z",
+        "mine": false,
+        "kind": "text",
+        "card": null
       }
     ]
   }

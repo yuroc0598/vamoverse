@@ -111,3 +111,8 @@ export async function openPayWindow(sessionId: string): Promise<void> {
 export async function openPayWindowKeepFee(sessionId: string): Promise<void> {
   await db.query(`UPDATE providers SET cancel_window_hours = 168 WHERE id = (SELECT provider_id FROM sessions WHERE id = $1)`, [sessionId])
 }
+
+export async function inviteCode(provider: ProviderActor): Promise<string> {
+  const [row] = await db.query<{ code: string }>(`SELECT invite_code AS code FROM providers WHERE id = $1`, [provider.providerId])
+  return row.code
+}

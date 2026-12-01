@@ -1512,12 +1512,12 @@
       "name": "clients.join",
       "access": "user",
       "mutates": true,
-      "summary": "Join a coach’s students from their link (yourself, or a junior you manage).",
+      "summary": "Join a coach’s students from their invite link or QR (code), yourself or a junior you manage. Someone the coach removed comes back only by booking.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "slug": {
+          "code": {
             "type": "string",
             "minLength": 1,
             "maxLength": 40
@@ -1527,7 +1527,7 @@
           }
         },
         "required": [
-          "slug"
+          "code"
         ]
       }
     },
@@ -4882,16 +4882,143 @@
       }
     },
     {
-      "name": "messages.read",
-      "access": "user",
-      "mutates": false,
-      "summary": "Messages in one conversation (marks it read).",
+      "name": "messages.block",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Coach: block the person in a 1:1 chat. They can’t message you, book with you, or join your students.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "threadId": {
             "type": "string"
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      }
+    },
+    {
+      "name": "messages.bookDraft",
+      "access": "provider",
+      "mutates": false,
+      "summary": "Coach: what to pre-fill when you tap Book them in from a 1:1 chat. The student, plus the day and time if the chat mentions one (like “Sat 9”), in your time zone.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      }
+    },
+    {
+      "name": "messages.contacts",
+      "access": "user",
+      "mutates": false,
+      "summary": "People you can start a chat with from the pencil: your coaches (once per kid who trains with them) and, for coaches, your students.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "messages.leave",
+      "access": "user",
+      "mutates": true,
+      "summary": "Leave a group chat. You come back if you book or sign up again.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      }
+    },
+    {
+      "name": "messages.members",
+      "access": "user",
+      "mutates": false,
+      "summary": "Who is in a conversation, whether you muted it, and whether you can leave it (not while you’re booked in that lesson group or camp).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      }
+    },
+    {
+      "name": "messages.mute",
+      "access": "user",
+      "mutates": true,
+      "summary": "Mute or unmute a conversation. Muted chats send no phone notifications and don’t count toward the Chat badge.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "muted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "threadId",
+          "muted"
+        ]
+      }
+    },
+    {
+      "name": "messages.read",
+      "access": "user",
+      "mutates": false,
+      "summary": "Messages in one conversation (marks it read), booking cards with their buttons, and what you can do here: why you can’t send, where a private reply goes, Book them in.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      }
+    },
+    {
+      "name": "messages.report",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Coach: report the person in a 1:1 chat. We save the report, and they are blocked.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
           }
         },
         "required": [
@@ -4924,10 +5051,65 @@
       }
     },
     {
+      "name": "messages.sendMany",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Send the same message to several students at once. Each family gets it once: in that kid’s chat if one of their kids was picked, otherwise in your chat with the parent.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "playerIds": {
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "playerIds",
+          "body"
+        ]
+      }
+    },
+    {
+      "name": "messages.setMode",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Coach: make a group chat an announcement (only you post; replies go to you privately) or a group chat (everyone talks).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "announcement"
+            ]
+          }
+        },
+        "required": [
+          "threadId",
+          "mode"
+        ]
+      }
+    },
+    {
       "name": "messages.start",
       "access": "user",
       "mutates": true,
-      "summary": "Open a conversation: a coach with a student (playerId), everyone in a series (offeringId), a player with a coach (providerId), event hosts with everyone signed up (eventId) or with one family (registrationId).",
+      "summary": "Open a conversation. A coach: with a student or a junior’s parent (playerId), a lesson group (offeringId), a camp (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId), optionally about one of your kids (aboutPlayerId); if you aren’t their student yet, it’s a question.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4946,6 +5128,12 @@
           },
           "registrationId": {
             "type": "string"
+          },
+          "groupId": {
+            "type": "string"
+          },
+          "aboutPlayerId": {
+            "type": "string"
           }
         }
       }
@@ -4954,11 +5142,29 @@
       "name": "messages.threads",
       "access": "user",
       "mutates": false,
-      "summary": "Your conversations with unread counts.",
+      "summary": "Your conversations, newest first, with unread counts. Each says whether it is a question from someone who isn’t a student yet, whether you muted it, and for group chats whether it is an announcement or a chat.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {}
+      }
+    },
+    {
+      "name": "messages.unblock",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Coach: undo a block from that chat.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId"
+        ]
       }
     },
     {

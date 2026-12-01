@@ -30,7 +30,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title, description, openGraph: { title, description, type: 'profile' } }
 }
 
-export default async function ProviderPublicPage({ params }: { params: Promise<{ slug: string }> }) {
+export default async function ProviderPublicPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ invite?: string }> }) {
+  const { invite } = await searchParams
   const slug = (await params).slug
   const { provider, sessions, events } = await load(slug)
   const [me, packages] = await Promise.all([viewer(provider.id), runAs(null)('packages.public', { slug })])
@@ -46,7 +47,7 @@ export default async function ProviderPublicPage({ params }: { params: Promise<{
           </div>
           <div className="flex shrink-0 flex-col gap-2">
             <ShareButton title={provider.displayName} />
-            <JoinCrewButton coachName={provider.displayName} slug={provider.slug} providerId={provider.id} signedIn={me.signedIn} joined={me.joined} isSelf={me.isSelf} />
+            <JoinCrewButton coachName={provider.displayName} slug={provider.slug} inviteCode={invite ?? null} providerId={provider.id} signedIn={me.signedIn} joined={me.joined} isSelf={me.isSelf} />
             {me.joined && !me.isSelf && <StartThreadButton target={{ providerId: provider.id }} />}
           </div>
         </div>

@@ -1,4 +1,5 @@
 import { openClaimCheck } from '../payments/claim-checks'
+import { postBookingCard } from '../messaging/cards'
 import { processingFeeCents, processingFeeSql } from '@/lib/fees'
 import { collectionOf, type CardTiming, type PayMethod } from '@/lib/pay-methods'
 import { ADMIT_COPY, BOOKING_COPY, CLAIMS_COPY, ERROR_REASONS, formatMoney, CANCEL_RULE_COPY, HOLD_COPY, INVITE_COPY, MOVE_COPY, KIND_LABELS, nameList, NO_SHOW_COPY, OFFERING_NOUNS, ORDER_COPY, PAY_METHOD_LABELS } from '@/lib/format'
@@ -526,6 +527,7 @@ export async function cancelBooking(t: Db, bookingId: string, opts: { byProvider
   await closeBooking(t, booking.id, terms.newStatus, paymentStatus)
   if (booking.orderId) await reshareOrder(t, booking.orderId)
   if (opts.byProvider) await t.query(`UPDATE bookings SET removed_by_provider = true, invite_withdrawn = $2 WHERE id = $1`, [booking.id, booking.status === 'invited'])
+  if (opts.byProvider && !opts.quiet) await postBookingCard(t, { bookingIds: [booking.id], card: 'cancelled' })
   const claimBack = terms.claimBackCents
   const playerBack = claim ? ` ${claimPreviewText(session.providerName, claim, claimBack)}` : ''
   const payerName = (await maybeOne<{ name: string }>(t, `SELECT display_name AS name FROM users WHERE id = $1`, [booking.bookedByUserId]))?.name ?? booking.playerName
@@ -586,7 +588,7 @@ export async function cancelFamilySeries(t: Db, ids: string[], primaryId: string
   return { booking: first.booking, effects, summary: allCancelledText(sessions, tz) }
 }
 
-export async function cancelSession(t: Db, providerId: string, sessionId: string, reason: string | null, opts: { quiet?: boolean; bySeries?: boolean } = {}): Promise<{ notified: number; effects: Effects }> {
+export async function cancelSession(t: Db, providerId: string, sessionId: string, reason: string | null, opts: { quiet?: boolean; bySeries?: boolean } = {}): Promise<{ notified: number; effects: Effects; bookingIds: string[] }> {
   const session = await lockSession(t, sessionId)
   if (session.providerId !== providerId) throw fail.notFound('Session')
   if (session.status !== 'scheduled') throw fail.conflict('This session is not scheduled.')
@@ -608,7 +610,8 @@ export async function cancelSession(t: Db, providerId: string, sessionId: string
     }
   }
   await t.query(`UPDATE sessions SET status = 'cancelled', cancel_reason = $2, series_cancel = $3, updated_at = now() WHERE id = $1`, [sessionId, reason, Boolean(opts.bySeries)])
-  return { notified: open.length, effects }
+  if (!opts.quiet) await postBookingCard(t, { bookingIds: open.map((b) => b.id), card: 'cancelled' })
+  return { notified: open.length, effects, bookingIds: open.map((b) => b.id) }
 }
 
 export async function refreshOfferDeadlines(t: Db, session: SessionView): Promise<void> {
@@ -648,6 +651,7 @@ export async function remindMoved(db: Db): Promise<number> {
 export async function notifySessionMoved(t: Db, session: SessionView): Promise<number> {
   await markMovedByCoach(t, [session.id])
   const open = await t.query<Booking>(`SELECT ${BOOKING_COLUMNS} FROM bookings b WHERE b.session_id = $1 AND b.status = ANY($2)`, [session.id, OPEN_STATUSES])
+  await postBookingCard(t, { bookingIds: open.map((b) => b.id), card: 'moved' })
   for (const booking of open) {
     await notifyBooker(t, booking, 'session.moved', `${session.title} moved`, `Now ${when(session)}${session.locationName ? ` at ${session.locationName}` : ''}. Can’t make it? Cancel free from your booking.`)
   }

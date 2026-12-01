@@ -112,8 +112,8 @@ async function main() {
   const noah = await runAs(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${new Date().getFullYear() - 10}-01-20`, gender: 'male', guardianConsent: true, level: { tier: 'green_ball' } })
   await db.query(`UPDATE players SET tier = NULL WHERE id = $1`, [noah.id])
   const leo = await runAs(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getFullYear() - 12}-04-02`, gender: 'male', guardianConsent: true, level: { tier: 'green_ball' } })
-  const coachSlug = (await coach('provider.settings', {})).slug
-  for (const [who, playerId] of [[dave, leo.id], [maya, maya.playerId!]] as const) await runAs(who)('clients.join', { slug: coachSlug, playerId }).catch(() => null)
+  const [{ code }] = await db.query<{ code: string }>(`SELECT invite_code AS code FROM providers WHERE id = $1`, [alex.providerId])
+  for (const [who, playerId] of [[dave, leo.id], [maya, maya.playerId!]] as const) await runAs(who)('clients.join', { code, playerId }).catch(() => null)
   const leoDay = inDays(6)
   await coach('offerings.create', { holidays: 'keep',
     kind: 'private', title: 'Leo’s private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'zelle', 'cash'], cardTiming: 'at_booking', courtId: court.id,
@@ -173,8 +173,8 @@ async function main() {
   const campThread = await coach('messages.start', { eventId: camp.event.id })
   await coach('messages.send', { threadId: campThread.threadId, body: 'Welcome to camp! Courts 1–4, bring water and a hat.' })
   const leoSignup = (await coach('events.registrations', { eventId: camp.event.id })).find((r) => r.playerName === 'Leo Kim')!
-  const familyThread = await hitter('messages.start', { registrationId: leoSignup.registrationId })
-  await hitter('messages.send', { threadId: familyThread.threadId, body: 'Leo can bring his own racquet on Friday for the tournament.' })
+  const familyThread = await coach('messages.start', { registrationId: leoSignup.registrationId })
+  await coach('messages.send', { threadId: familyThread.threadId, body: 'Leo can bring his own racquet on Friday for the tournament.' })
 
   const ken = await person('ken@demo.vamoverse.app', 'Ken Ito', '+14155550107', {
     playsTennis: false, kid: { displayName: 'Kai Ito', birthDate: `${new Date().getFullYear() - 13}-07-19`, gender: 'male', level: { tier: 'green_ball' } },
