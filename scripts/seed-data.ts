@@ -164,8 +164,8 @@ export async function seed(): Promise<boolean> {
   })
   const miaId = (await runAs(dave)('family.list', {})).find((p) => p.displayName === 'Mia Kim')!.id
   await runAs(dave)('bookings.create', { sessionId: miaLesson.sessionId!, playerIds: [miaId], method: 'venmo' })
-  const coachSlug = (await coach('provider.settings', {})).slug
-  for (const [who, playerId] of [[dave, leo.id], [maya, maya.playerId!]] as const) await runAs(who)('clients.join', { slug: coachSlug, playerId }).catch(() => null)
+  const [{ code }] = await db.query<{ code: string }>(`SELECT invite_code AS code FROM providers WHERE id = $1`, [alex.providerId])
+  for (const [who, playerId] of [[dave, leo.id], [maya, maya.playerId!]] as const) await runAs(who)('clients.join', { code, playerId }).catch(() => null)
   const leoDay = inDays(6)
   await coach('offerings.create', { holidays: 'keep',
     kind: 'private', title: 'Leo’s private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'zelle', 'cash'], cardTiming: 'at_booking', courtId: court.id,
