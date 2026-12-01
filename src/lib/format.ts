@@ -181,6 +181,7 @@ export const STUDENT_COPY = {
   tournaments: '{n} tournament|{n} tournaments',
   deleteGroup: '{name} and its chat will be deleted. Nobody is removed from your students.',
   comingUpTitle: 'Coming up',
+  allPaid: 'All paid',
   came: 'Came',
   missed: 'Didn’t come',
   historyTitle: 'History',
@@ -188,13 +189,13 @@ export const STUDENT_COPY = {
 } as const
 
 export const STUDENT_LABELS = {
-  invite: 'Invite',
+  invite: 'Invite to',
   message: 'Message',
   addToGroup: 'Add to group',
   rename: 'Rename',
   delete: 'Delete',
   remove: 'Remove',
-  bookFor: 'Book a lesson',
+  bookFor: 'Book',
   newGroup: 'New group',
 } as const
 
@@ -231,6 +232,8 @@ export const MESSAGE_COPY = {
   announcement: 'Only {coach} can post here. Your reply goes to them privately.',
   leaveBooked: 'You can leave once you’re not booked in it.',
   memberNoName: 'Member',
+  kids: '{n} kid|{n} kids',
+  players: '{n} player|{n} players',
   listAnd: ' and ',
   needsInvite: 'Ask the coach for their invite link to join their students.',
   rejoin: 'Book with {coach} to be one of their students again.',
@@ -240,8 +243,9 @@ export const MESSAGE_COPY = {
   cantLeave: 'You can’t leave this chat.',
   onlyGroups: 'Only group chats can be switched.',
   oneToOneOnly: 'You can do this from a 1:1 chat.',
-  sysBooked: '{who} booked {what} · {when}',
-  sysJoined: '{who} joined {coach}’s students',
+  sysBooked: '{who} booked {what} with {coach} · {when}',
+  sysJoined: '{who} joined through {coach}’s link',
+  sysWhat: { private: 'a private lesson', semi_private: 'a semi-private lesson', hitting: 'a hitting session', group: 'a group lesson' },
 } as const
 
 export const CHAT_LABELS = {

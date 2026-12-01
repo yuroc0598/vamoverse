@@ -6,6 +6,7 @@ import type { Actor } from '../users/accounts'
 import { isBlocked, requireNotBlocked } from '../clients/blocks'
 import { MESSAGE_COPY } from '@/lib/format'
 import { assignAliases } from './aliases'
+import { groupSubtitles } from './subtitles'
 
 type ThreadKind = 'direct' | 'offering' | 'event' | 'group'
 export type ChatMode = 'chat' | 'announcement'
@@ -14,6 +15,7 @@ export interface Thread {
   id: string
   kind: ThreadKind
   title: string
+  subtitle: string | null
   providerId: string
   mode: ChatMode | null
   question: boolean
@@ -32,6 +34,7 @@ export interface ThreadView {
   id: string
   kind: ThreadKind
   title: string
+  subtitle: string | null
   mode: ChatMode | null
   muted: boolean
   question: boolean
@@ -219,7 +222,7 @@ export async function listThreads(db: Db, actor: Actor): Promise<Thread[]> {
        OR (c.kind = 'group' AND (pr.user_id = $1 OR EXISTS (SELECT 1 FROM student_group_members gm JOIN players p ON p.id = gm.player_id
          WHERE gm.group_id = c.group_id AND (p.user_id = $1 OR p.guardian_user_id = $1))))`, [actor.userId])
   for (const t of synced) await syncMembers(db, t.id, t.kind)
-  const rows = await db.query<Omit<Thread, 'title'> & { title: string; providerUserId: string; coachName: string; directName: string | null }>(
+  const rows = await db.query<Omit<Thread, 'title' | 'subtitle'> & { title: string; providerUserId: string; coachName: string; directName: string | null }>(
     `SELECT c.id, c.kind, c.provider_id AS "providerId", c.title, c.mode, c.last_message_at AS "lastMessageAt",
        pu.display_name AS "coachName", du.display_name AS "directName", pr.user_id AS "providerUserId",
        ${QUESTION_SQL} AS question, cm.muted_at IS NOT NULL AS muted, ${PAST_SQL} AS past,
@@ -229,8 +232,10 @@ export async function listThreads(db: Db, actor: Actor): Promise<Thread[]> {
      FROM conversation_members cm JOIN conversations c ON c.id = cm.conversation_id
      JOIN providers pr ON pr.id = c.provider_id JOIN users pu ON pu.id = pr.user_id LEFT JOIN users du ON du.id = c.direct_user_id
      WHERE cm.user_id = $1 AND cm.left_at IS NULL ORDER BY c.last_message_at DESC NULLS LAST, c.created_at DESC`, [actor.userId])
+  const subtitles = await groupSubtitles(db, rows.map((r) => r.id))
   return rows.map(({ providerUserId, coachName, directName, ...r }) => ({
     ...r, title: r.kind !== 'direct' ? r.title : actor.userId === providerUserId ? directName ?? r.title : coachName,
+    subtitle: subtitles.get(r.id) ?? null,
   }))
 }
 
@@ -304,6 +309,7 @@ export async function readThread(db: Db, actor: Actor, conversationId: string): 
     thread: {
       id: convo.id, kind: convo.kind, mode: convo.mode, muted: convo.muted, question, blocked, coach, past: extra.past,
       title: !direct ? convo.title : coach ? extra.directName ?? convo.title : convo.coachName,
+      subtitle: (await groupSubtitles(db, [convo.id])).get(convo.id) ?? null,
       cantSend: await sendBlocker(db, actor, convo),
       replyPrivately: !direct && convo.mode === 'announcement' && !viewerHost ? { providerId: convo.providerId } : null,
       people: direct && coach ? await familyPlayers(db, convo.providerId, convo.directUserId!, false) : [],

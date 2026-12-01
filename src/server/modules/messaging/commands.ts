@@ -13,7 +13,7 @@ const threadInput = z.object({ threadId: z.string() })
 
 export const messagingCommands = {
   'messages.threads': command({
-    summary: 'Your conversations, newest first: one per family with each coach, plus every group you’re in (lesson groups, clinics, camps, tournaments, groups a coach made). Each says whether it is a question from someone who hasn’t booked yet, whether you muted it, whether a group is past, and for groups whether it is an announcement or a chat.',
+    summary: 'Your conversations, newest first: one per family with each coach, plus every group you’re in (lesson groups, clinics, camps, tournaments, groups a coach made). Each says whether it is a question from someone who hasn’t booked yet, whether you muted it, and for groups a live subtitle (“Tue/Thu 4 PM · 8 kids”, “Dec 21–23”), whether it is past, and whether it is an announcement or a chat.',
     access: 'user',
     mutates: false,
     input: z.object({}),
@@ -21,7 +21,7 @@ export const messagingCommands = {
   }),
 
   'messages.read': command({
-    summary: 'Messages in one conversation (marks it read), including grey system lines (booked, reminder, moved, cancelled, signed up, invited with its buttons). In groups other families show as “Member N” unless they chose to show their name; the coach sees names. Also what you can do here: why you can’t send, where a private reply goes, the family’s players and Book them in.',
+    summary: 'Messages in one conversation (marks it read). A 1:1 starts with one grey line saying how it began (first booking or joining through the coach’s link); nothing else is posted automatically. In groups other families show under a made-up two-word name with a plain avatar unless they chose to show their name and photo in that group; the coach sees real names. Also the group’s live subtitle and what you can do here: why you can’t send, where a private reply goes, the family’s players and Book.',
     access: 'user',
     mutates: false,
     input: threadInput,
@@ -69,7 +69,7 @@ export const messagingCommands = {
   }),
 
   'messages.members': command({
-    summary: 'Who is in a conversation (other families show as “Member N” unless they chose to show their name; the coach sees names and each family’s players), whether you muted it, and whether you can leave it (not while you’re booked in that group).',
+    summary: 'Who is in a conversation (other families show under their made-up group name unless they chose to show their name and photo; the coach sees real names and each family’s players), whether you muted it, whether you show your name in this group, and whether you can leave it (not while you’re booked in that group).',
     access: 'user',
     mutates: false,
     input: threadInput,
