@@ -9,7 +9,7 @@ import { calendarHref } from '@/lib/calendar-view'
 import { COACH_LESSON_COPY, PAY_METHOD_LABELS } from '@/lib/format'
 import type { CommandOutput } from '@/server/commands/registry'
 
-export function CancelDay({ date, size = 'default' }: { date: string; size?: 'default' | 'sm' }) {
+export function CancelDay({ date, size = 'default', reason: sharedReason }: { date: string; size?: 'default' | 'sm'; reason?: string }) {
   const router = useRouter()
   const preview = useCommand('day.cancelPreview')
   const cancel = useCommand('day.cancel')
@@ -25,10 +25,10 @@ export function CancelDay({ date, size = 'default' }: { date: string; size?: 'de
       {shown.directRefunds.length > 0 && (
         <ul className="text-sm text-muted-foreground">{shown.directRefunds.map((r) => <li key={`${r.name}-${r.method}`}>{r.name} · {r.amountText} · {PAY_METHOD_LABELS[r.method as keyof typeof PAY_METHOD_LABELS] ?? r.method}</li>)}</ul>
       )}
-      <TextField label={COACH_LESSON_COPY.reason} placeholder={COACH_LESSON_COPY.reasonPlaceholder} value={reason} onChange={(e) => setReason(e.target.value)} />
+      {sharedReason === undefined && <TextField label={COACH_LESSON_COPY.reason} placeholder={COACH_LESSON_COPY.reasonPlaceholder} value={reason} onChange={(e) => setReason(e.target.value)} />}
       <div className="grid gap-2 sm:grid-cols-2">
         <Button variant="destructive" disabled={cancel.pending || shown.lessons + shown.campDays === 0} onClick={async () => {
-          const result = await cancel.run({ date, reason: reason || null })
+          const result = await cancel.run({ date, reason: (sharedReason ?? reason) || null })
           if (!result) return
           toast.success(result.message)
           setShown(null)
