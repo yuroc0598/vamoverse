@@ -78,7 +78,7 @@ export default async function FindPage({ searchParams }: { searchParams: Promise
               <div>
                 <div className="font-semibold">{p.name} {p.safetyVerified && <ShieldCheck className="inline h-4 w-4 text-green-700" aria-label="Safety check completed" />}</div>
                 <div className="text-sm text-muted-foreground">
-                  {[p.offersCoaching && 'Coach', p.offersHitting && 'Hitting partner'].filter(Boolean).join(' · ')}
+                  {[p.offersCoaching && 'Coach', p.offersHitting && 'Paid hitting partner'].filter(Boolean).join(' · ')}
                   {p.homeArea && ` · ${p.homeArea}`}
                   {p.offersHitting && (p.ownUtr || p.ownNtrp) && ` · plays ${p.ownUtr ? `UTR ${p.ownUtr}` : `NTRP ${p.ownNtrp}`}`}
                 </div>

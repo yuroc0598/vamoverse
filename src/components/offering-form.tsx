@@ -202,7 +202,7 @@ export function OfferingForm({ settings, courts, offering, today, start, fromDay
         <legend className="px-1 text-sm font-semibold">Who</legend>
         <div className="grid gap-4 sm:grid-cols-2">
           {!oneOnOne && form.repeat !== 'slots' && (
-            <TextField label={form.kind === 'hitting' ? 'Players per hitting session' : 'Players per lesson'} type="number" min={form.kind === 'semi_private' ? 2 : 1} max={form.kind === 'semi_private' ? 4 : 40}
+            <TextField label={form.kind === 'hitting' ? 'Players per paid hitting session' : 'Players per lesson'} type="number" min={form.kind === 'semi_private' ? 2 : 1} max={form.kind === 'semi_private' ? 4 : 40}
               required value={form.capacity} onChange={(e) => set('capacity', Number(e.target.value))} />
           )}
           {!oneOnOne && (
