@@ -13,7 +13,7 @@ const PAY_LABEL: Record<string, string> = { venmo: 'Venmo', zelle: 'Zelle' }
 
 export interface MoneyRow {
   playerName: string; payerName: string; payMethod: PayMethod | null; paymentStatus: string; priceCents: number; status?: string
-  sentCents: number | null; sentMethod: string | null; sentAt: Date | string | null; notReceivedAt: Date | string | null; cardLeftCents?: number; cardTiming?: CardTiming | null
+  sentCents: number | null; sentMethod: string | null; sentAt: Date | string | null; notReceivedAt: Date | string | null; cardLeftCents?: number; cardCents?: number; cardTiming?: CardTiming | null
 }
 
 export const CARD_LEFT_SQL = (ref: string) => `(SELECT COALESCE(sum(p.amount_cents - p.refund_requested_cents + p.processing_fee_cents - p.fee_refund_requested_cents), 0)
@@ -51,7 +51,16 @@ type Line = { line: string; kind: 'card' | 'outside' | 'package' | 'unpaid' | 'i
 function moneyLine(r: MoneyRow): Line {
   const sent = claimed(r)
   const payer = r.payerName || r.playerName
-  if (r.status === 'invited') return { line: fill(CANCEL_COPY.inviteWithdrawn, { name: payer }), kind: 'invited', outside: 0, name: payer }
+  if (r.status === 'invited') {
+    const who = r.payerName && r.payerName !== r.playerName ? firstName(r.playerName) : r.playerName
+    return { line: fill(CANCEL_COPY.inviteWithdrawn, { name: who }), kind: 'invited', outside: 0, name: who }
+  }
+  if ((r.cardLeftCents ?? 0) > 0 && r.paymentStatus !== 'paid' && r.paymentStatus !== 'credit') {
+    const outside = sent || (r.paymentStatus === 'paid_external' ? Math.max(0, r.priceCents - (r.cardCents ?? 0)) : 0)
+    const how = sent ? `by ${PAY_LABEL[r.sentMethod ?? 'venmo'] ?? 'Venmo'}` : HOW[r.payMethod ?? 'cash'] ?? 'in cash'
+    const card = fill(CANCEL_COPY.cardBack, { name: payer, amount: formatMoney(r.cardLeftCents!) })
+    return { line: outside ? `${card} ${fill(CANCEL_COPY.outsideBack, { name: payer, amount: formatMoney(outside), how })}` : card, kind: 'card', outside, name: r.playerName }
+  }
   if (sent && r.paymentStatus !== 'paid_external') {
     return { line: fill(CLAIMS_COPY.claimBack, { name: payer, amount: formatMoney(sent), method: PAY_LABEL[r.sentMethod ?? 'venmo'] ?? 'Venmo' }), kind: 'outside', outside: sent, name: r.playerName }
   }
@@ -84,7 +93,7 @@ function groupedLines(rows: (MoneyRow & { startsAt: Date | string; timezone: str
       const text = kind === 'card' ? fill(CANCEL_COPY.cardBack, { name: payer, amount: formatMoney(total) })
         : kind === 'outside' ? fill(CANCEL_COPY.outsideBack, { name: payer, amount: formatMoney(total), how: HOW[k.rows[0].sentMethod ?? k.rows[0].payMethod ?? 'cash'] ?? 'in cash' })
           : kind === 'package' ? fill(CANCEL_COPY.packageBackMany, { name })
-            : kind === 'invited' ? fill(CANCEL_COPY.inviteWithdrawn, { name: payer })
+            : kind === 'invited' ? fill(CANCEL_COPY.inviteWithdrawn, { name: payer !== name ? firstName(name) : name })
             : players.length === 1 ? CANCEL_COPY.notPaidPlain : fill(CANCEL_COPY.notPaid, { name: payer })
       out.push(`${dates}: ${text}`)
     }
@@ -117,7 +126,8 @@ export function moneyLines(rows: (MoneyRow & { startsAt?: Date | string; timezon
 
 export const MONEY_ROW_SQL = `b.player_name AS "playerName", u.display_name AS "payerName", u.id AS "payerId", b.pay_method AS "payMethod", b.payment_status AS "paymentStatus", b.status,
   COALESCE(b.balance_due_cents, b.price_cents) AS "priceCents", b.sent_cents AS "sentCents", b.sent_method AS "sentMethod", b.sent_at AS "sentAt", b.not_received_at AS "notReceivedAt",
-  ${CARD_LEFT_SQL('b.id')} AS "cardLeftCents"`
+  ${CARD_LEFT_SQL('b.id')} AS "cardLeftCents",
+  (SELECT COALESCE(sum(p.amount_cents - p.refund_requested_cents), 0) FROM payments p WHERE p.booking_id = b.id AND p.status IN ('succeeded','partially_refunded'))::int AS "cardCents"`
 
 export type PayerRow = MoneyRow & { payerId: string }
 

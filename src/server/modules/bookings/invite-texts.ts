@@ -7,7 +7,7 @@ import type { Db } from '../../db'
 import { payOptionsFor, type PayOption } from '../payments/payhow'
 import { allCancelledText, seriesLine, spanText } from './series-span'
 import type { SessionView } from '../schedule/sessions'
-import { BOOKING_COLUMNS, cancellationTerms, isWeekly, payable, type Booking } from './engine'
+import { BOOKING_COLUMNS, cancellationTerms, isWeekly, payable, type Booking, bookingCardCents } from './engine'
 import { getSession } from '../schedule/sessions'
 import { collectionOf } from '@/lib/pay-methods'
 import { processingFeeCents } from '@/lib/fees'
@@ -135,9 +135,15 @@ export async function seriesCancelTexts(db: Db, booking: Booking, session: Sessi
     const b = (await db.query<Booking & ClaimColumns>(`SELECT ${BOOKING_COLUMNS}, ${claimColumns('b')} FROM bookings b WHERE b.id = $1`, [id]))[0]
     const s = (await getSession(db, b.sessionId))!
     const claim = sentClaimOf(b)
-    const terms = cancellationTerms(b, s, { byProvider: false, claim })
+    const card = await bookingCardCents(db, b.id)
+    const terms = cancellationTerms(b, s, { byProvider: false, claim, cardCents: card })
     const at = new Date(s.startsAt)
-    if (claim) { add(`claim:${claim.amountCents}`, at, terms.claimBackCents); claimInfo = claim; continue }
+    if (claim) {
+      if (card) add('card', at, terms.refundCents)
+      add(`claim:${claim.amountCents}`, at, terms.claimBackCents)
+      claimInfo = claim
+      continue
+    }
     if (b.paymentStatus === 'paid') add('card', at, terms.refundCents + (terms.late ? 0 : b.feeShareCents ?? processingFeeCents(b.priceCents)))
     else if (terms.outsideBackCents + terms.claimBackCents > 0) add('outside', at, terms.outsideBackCents + terms.claimBackCents)
     else if (terms.returnCredit) add('package', at, 0)

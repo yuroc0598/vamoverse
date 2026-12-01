@@ -7,7 +7,7 @@
       {
         "orderId": null,
         "dueText": "Was due Fri, Nov 27",
-        "bookingId": "bkg_fc336e6212134a34a37eb818571a6cd6",
+        "bookingId": "bkg_1e9d57fd779341419bd45aa2f7879af0",
         "registrationId": null,
         "playerName": "Leo Kim",
         "title": "Junior Development (10–14)",
@@ -15,12 +15,13 @@
         "amountCents": 3500,
         "amountText": "$35",
         "howText": "Pay Alex by Venmo",
-        "link": "/b/bkg_fc336e6212134a34a37eb818571a6cd6?t=QVJp3cJDNe6GLfIAOdfR21OJ01iKZq5J"
+        "method": "venmo",
+        "link": "/b/bkg_1e9d57fd779341419bd45aa2f7879af0?t=36rWAlpr2o6bEF5U2PBRhIdz5X3fCyA_"
       },
       {
         "orderId": null,
         "dueText": "Pay by Thu, Dec 3",
-        "bookingId": "bkg_6b00a2de201e4df38bd69bdc76322abf",
+        "bookingId": "bkg_e89a80cedffe4264bd2893b3e748504d",
         "registrationId": null,
         "playerName": "Leo Kim",
         "title": "Junior Development (10–14)",
@@ -28,12 +29,13 @@
         "amountCents": 3500,
         "amountText": "$35",
         "howText": "Pay Alex by Zelle",
-        "link": "/b/bkg_6b00a2de201e4df38bd69bdc76322abf?t=T1PWMfzWPfzHjGEoAuDQUcGoP6G2qFOQ"
+        "method": "zelle",
+        "link": "/b/bkg_e89a80cedffe4264bd2893b3e748504d?t=NzUbuYWvUIIL_Ngc-etW8HgKgoMWdGtW"
       },
       {
         "orderId": null,
         "dueText": "Pay by Thu, Dec 3",
-        "bookingId": "bkg_a657b08d020540bcaaec9af4d3764722",
+        "bookingId": "bkg_039f569fbe154636b625eb47100c1245",
         "registrationId": null,
         "playerName": "Mia Kim",
         "title": "Private lesson",
@@ -41,33 +43,36 @@
         "amountCents": 9000,
         "amountText": "$90",
         "howText": "Pay Alex by Venmo",
-        "link": "/b/bkg_a657b08d020540bcaaec9af4d3764722?t=nGjAyU1xdTmNXMgi2N7tBIlSwd06cp-X"
+        "method": "venmo",
+        "link": "/b/bkg_039f569fbe154636b625eb47100c1245?t=dDkmw9N54HYwmFcnlAIIcZ5buLwqj6J8"
       },
       {
         "orderId": null,
         "dueText": "Pay by Mon, Dec 21",
         "bookingId": null,
-        "registrationId": "reg_79393058f3f44a5dbcaa1b253112048d",
+        "registrationId": "reg_7d36a086d131473e9ea8a029cfdc515e",
         "playerName": "Mia Kim",
         "title": "Junior Camp · Mon–Wed",
         "whenText": "Dec 28–30",
         "amountCents": 27000,
         "amountText": "$270",
         "howText": "Pay Alex by Venmo",
-        "link": "/r/reg_79393058f3f44a5dbcaa1b253112048d?t=N-_98hlBUs0ozFbzcEPh0e43TV8VJNkd"
+        "method": "venmo",
+        "link": "/r/reg_7d36a086d131473e9ea8a029cfdc515e?t=YIuCdd31bOAD8iXSDVo0N4IFdwDbkk1-"
       },
       {
         "orderId": null,
-        "dueText": "Bring $45 cash on the first day (Sat 8 AM)",
+        "dueText": "Bring $45 cash on Sat, Jan 2",
         "bookingId": null,
-        "registrationId": "reg_11e709fadffb433680e0006f3394daba",
+        "registrationId": "reg_51baf8cc243c40de8ba2243b03f8a43e",
         "playerName": "Leo Kim",
         "title": "Fremont Open · Boys 14U singles",
         "whenText": "Jan 2–3",
         "amountCents": 4500,
         "amountText": "$45",
         "howText": "Pay Alex in cash",
-        "link": "/r/reg_11e709fadffb433680e0006f3394daba?t=Csf8Y3FccOpccH0JrnIBkmzNfLw5VLgB"
+        "method": "cash",
+        "link": "/r/reg_51baf8cc243c40de8ba2243b03f8a43e?t=10lfyl333bJnUkF9g5_JKM4uBTRnjUqT"
       }
     ]
   }

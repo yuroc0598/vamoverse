@@ -224,7 +224,7 @@ describe('overlap review fixes', () => {
     await expect(as(coach)('offerings.update', { offeringId: created.offering.id, repeatWeekdays: [newDay], startDate: daysFromToday(4), startTime: '18:00' }))
       .rejects.toMatchObject({ code: 'conflict', details: { reason: 'move_needed', preview: 'offering', id: created.offering.id } })
     const preview = await as(coach)('offerings.movePreview', { offeringId: created.offering.id, repeatWeekdays: [newDay], startDate: daysFromToday(4), startTime: '18:00' })
-    expect(preview.text).toMatch(/^[A-Z][a-z]{2} .+ → .+\. Maya Chen will be told\. They can cancel free until it starts\./)
+    expect(preview.text).toMatch(/^[A-Z][a-z]{2}.* → .+\. Maya Chen will be told\. They can cancel free until it starts\./)
     expect(await db.query(`SELECT 1 FROM notifications WHERE user_id = $1 AND kind = 'session.moved'`, [maya.userId])).toHaveLength(0)
     await as(coach)('offerings.move', { offeringId: created.offering.id, repeatWeekdays: [newDay], startDate: daysFromToday(4), startTime: '18:00' })
     const rows = await db.query<{ weekday: number; local: string; invited: number }>(

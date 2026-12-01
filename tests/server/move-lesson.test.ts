@@ -64,3 +64,12 @@ describe('moving one lesson, with a preview', () => {
     expect(await remindMoved(db)).toBe(0)
   })
 })
+
+describe('the change line in a move preview', () => {
+  it('shows only the times on the same day, and the dates when the day changes', async () => {
+    const { changeText } = await import('@/server/modules/schedule/move-preview')
+    const tz = 'America/Los_Angeles'
+    expect(changeText(new Date('2026-12-05T18:30:00Z'), new Date('2026-12-05T19:30:00Z'), tz)).toBe('Sat 10:30 AM → 11:30 AM')
+    expect(changeText(new Date('2026-12-05T18:30:00Z'), new Date('2026-12-12T18:30:00Z'), tz)).toBe('Sat, Dec 5 10:30 AM → Sat, Dec 12 10:30 AM')
+  })
+})

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { closeCheckouts } from './core'
 import { processingFeeCents } from '@/lib/fees'
 import { CLAIMS_COPY, FEE_COPY, formatMoney, nameList, PAY_METHOD_LABELS } from '@/lib/format'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
@@ -110,6 +111,7 @@ export const orderCommands = {
     run: async ({ actor, db }, { orderId, method }) => {
       const order = await requirePayer(db, actor, orderId)
       await tx((t) => (order.kind === 'booking' ? markBookingOrderSent(t, order, method) : markRegistrationOrderSent(t, order.id, method)))
+      await closeCheckouts(db, { orderId })
       return orderPage(db, order)
     },
   }),
@@ -147,6 +149,7 @@ export const orderCommands = {
           await tellGotIt(t, order, claimed, event.title, event.creatorName, registrationPath(reg.id))
         }
       })
+      await closeCheckouts(db, { orderId })
       return orderPage(db, order)
     },
   }),
@@ -178,6 +181,7 @@ export const orderCommands = {
           link: target ? bookingPath(target.id) : registrationPath(reg!.id), dedupeKey: `order.not_received:${order.id}:${Date.now()}`,
         })
       })
+      await closeCheckouts(db, { orderId })
       return orderPage(db, order)
     },
   }),

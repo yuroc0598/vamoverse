@@ -77,3 +77,112 @@ describe('the same rule for a camp', () => {
     expect((await as(maya)('payments.toPay', {}))!.items[0].amountCents).toBe(10000)
   })
 })
+
+const cardRefunds = (bookingId: string) => db.query<{ a: number; r: number; f: number }>(
+  `SELECT amount_cents AS a, refund_requested_cents AS r, fee_refund_requested_cents AS f FROM payments WHERE booking_id = $1 AND status IN ('succeeded','partially_refunded','refunded') ORDER BY created_at`, [bookingId])
+const owedBack = async (bookingId: string) => {
+  const checks = await db.query<{ back: number }>(`SELECT back_cents AS back FROM claim_checks WHERE booking_id = $1`, [bookingId])
+  const due = await db.query<{ cents: number }>(`SELECT amount_cents AS cents FROM refunds_due WHERE booking_id = $1`, [bookingId])
+  return checks.reduce((n, c) => n + c.back, 0) + due.reduce((n, d) => n + d.cents, 0)
+}
+const lateSoon = async (coach: { providerId: string }, bookingId: string) => {
+  await db.query(`UPDATE providers SET late_cancel_fee_pct = 50 WHERE id = $1`, [coach.providerId])
+  await db.query(`UPDATE sessions SET starts_at = now() + interval '3 hours', ends_at = now() + interval '4 hours' WHERE id = (SELECT session_id FROM bookings WHERE id = $1)`, [bookingId])
+}
+
+describe('cancelling a lesson paid partly by card and partly outside', () => {
+  it('a) $40 card + $20 claimed: a free cancel gives the $40 back to the card (fee too) and the $20 back from the coach', async () => {
+    const { maya, bookingId } = await partlyClaimed()
+    await payCheckout((await as(maya)('bookings.payBalance', { bookingId })).checkoutUrl)
+    const terms = (await as(maya)('bookings.get', { bookingId })).cancelTerms!
+    expect(terms).toMatchObject({ refundCents: 4000, claimBackCents: 2000, summary: '$40 back to your card. Alex sends you $20 back.' })
+    await as(maya)('bookings.cancel', { bookingId })
+    expect(await cardRefunds(bookingId)).toEqual([{ a: 4000, r: 4000, f: processingFeeCents(4000) }])
+    expect(await owedBack(bookingId)).toBe(2000)
+  })
+
+  it('a) the coach removing them, or a rain-out, gives everything back the same way', async () => {
+    const first = await partlyClaimed()
+    await payCheckout((await as(first.maya)('bookings.payBalance', { bookingId: first.bookingId })).checkoutUrl)
+    await as(first.coach)('bookings.cancel', { bookingId: first.bookingId })
+    expect(await cardRefunds(first.bookingId)).toEqual([{ a: 4000, r: 4000, f: processingFeeCents(4000) }])
+    expect(await owedBack(first.bookingId)).toBe(2000)
+    await resetDb()
+    const rain = await partlyClaimed()
+    await payCheckout((await as(rain.maya)('bookings.payBalance', { bookingId: rain.bookingId })).checkoutUrl)
+    const [{ id: sessionId }] = await db.query<{ id: string }>(`SELECT session_id AS id FROM bookings WHERE id = $1`, [rain.bookingId])
+    await as(rain.coach)('sessions.cancel', { sessionId, reason: 'Rain' })
+    expect(await cardRefunds(rain.bookingId)).toEqual([{ a: 4000, r: 4000, f: processingFeeCents(4000) }])
+    expect(await owedBack(rain.bookingId)).toBe(2000)
+  })
+
+  it('a) late: the $30 fee comes out of the $20 sent first, then $10 from the card', async () => {
+    const { coach, maya, bookingId } = await partlyClaimed()
+    await payCheckout((await as(maya)('bookings.payBalance', { bookingId })).checkoutUrl)
+    await lateSoon(coach, bookingId)
+    expect((await as(maya)('bookings.get', { bookingId })).cancelTerms).toMatchObject({ refundCents: 3000, claimBackCents: 0, summary: '$30 back to your card. Alex keeps what you sent.' })
+    await as(maya)('bookings.cancel', { bookingId })
+    expect(await cardRefunds(bookingId)).toEqual([{ a: 4000, r: 3000, f: 0 }])
+    expect(await owedBack(bookingId)).toBe(0)
+  })
+
+  it('b) after Not yet and a second card payment, a free cancel refunds both card payments', async () => {
+    const { coach, maya, bookingId } = await partlyClaimed()
+    await payCheckout((await as(maya)('bookings.payBalance', { bookingId })).checkoutUrl)
+    await as(coach)('bookings.notReceived', { bookingId })
+    await payCheckout((await as(maya)('bookings.payBalance', { bookingId })).checkoutUrl)
+    expect(await db.query(`SELECT payment_status AS s FROM bookings WHERE id = $1`, [bookingId])).toEqual([{ s: 'paid' }])
+    await as(maya)('bookings.cancel', { bookingId })
+    expect((await cardRefunds(bookingId)).map((p) => [p.a, p.r])).toEqual([[4000, 4000], [2000, 2000]])
+  })
+
+  it('b) late: the fee is kept across both card payments', async () => {
+    const { coach, maya, bookingId } = await partlyClaimed()
+    await payCheckout((await as(maya)('bookings.payBalance', { bookingId })).checkoutUrl)
+    await as(coach)('bookings.notReceived', { bookingId })
+    await payCheckout((await as(maya)('bookings.payBalance', { bookingId })).checkoutUrl)
+    await lateSoon(coach, bookingId)
+    await as(maya)('bookings.cancel', { bookingId })
+    expect((await cardRefunds(bookingId)).reduce((n, p) => n + p.r, 0)).toBe(3000)
+  })
+
+  it('c) after Got it, the coach sends back only the $20 that came outside; the card part goes back to the card', async () => {
+    const { coach, maya, bookingId } = await partlyClaimed()
+    await payCheckout((await as(maya)('bookings.payBalance', { bookingId })).checkoutUrl)
+    await as(coach)('bookings.markPaid', { bookingId, method: 'venmo' })
+    expect((await as(maya)('bookings.get', { bookingId })).cancelTerms).toMatchObject({ refundCents: 4000, outsideBackCents: 2000 })
+    await as(maya)('bookings.cancel', { bookingId })
+    expect(await cardRefunds(bookingId)).toEqual([{ a: 4000, r: 4000, f: processingFeeCents(4000) }])
+    expect(await owedBack(bookingId)).toBe(2000)
+  })
+
+  it('c) late: the fee comes out of the $20 first, then the card', async () => {
+    const { coach, maya, bookingId } = await partlyClaimed()
+    await payCheckout((await as(maya)('bookings.payBalance', { bookingId })).checkoutUrl)
+    await as(coach)('bookings.markPaid', { bookingId, method: 'venmo' })
+    await lateSoon(coach, bookingId)
+    await as(maya)('bookings.cancel', { bookingId })
+    expect(await cardRefunds(bookingId)).toEqual([{ a: 4000, r: 3000, f: 0 }])
+    expect(await owedBack(bookingId)).toBe(0)
+  })
+})
+
+describe('telling the coach about money closes any card page still open', () => {
+  it('I’ve sent it, Not yet and Mark paid each close an open balance checkout', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await connectPayouts(coach)
+    await as(coach)('payHow.update', { venmoHandle: 'alex-rivera-tennis' })
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo', 'card'], cardTiming: 'at_booking' })
+    const maya = await makeUser('Maya Chen')
+    const { booking } = await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    const open = () => db.query(`SELECT 1 FROM payments WHERE booking_id = $1 AND status = 'pending'`, [booking.id])
+    await as(maya)('bookings.payBalance', { bookingId: booking.id })
+    expect(await open()).toHaveLength(1)
+    await as(maya)('bookings.markSent', { bookingId: booking.id, method: 'venmo' })
+    expect(await open()).toEqual([])
+    await as(coach)('bookings.notReceived', { bookingId: booking.id })
+    await as(maya)('bookings.payBalance', { bookingId: booking.id })
+    await as(coach)('bookings.markPaid', { bookingId: booking.id, method: 'cash' })
+    expect(await open()).toEqual([])
+  })
+})

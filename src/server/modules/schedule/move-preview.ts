@@ -10,7 +10,7 @@ export interface MovePreview { affected: { bookingId: string; name: string }[]; 
 export async function bookedIn(t: Db, sessionIds: string[]): Promise<Booked[]> {
   return t.query<Booked>(
     `SELECT b.id AS "bookingId", b.player_name AS name, u.display_name AS payer, (b.player_id IS NULL OR p.user_id = b.booked_by_user_id) IS TRUE AS self,
-       b.session_id AS "sessionId", (b.payment_status = 'paid') AS "paidByCard", s.starts_at AS "startsAt", o.timezone
+       b.session_id AS "sessionId", (b.payment_status = 'paid' OR EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = b.id AND p.status IN ('succeeded','partially_refunded') AND p.amount_cents > p.refund_requested_cents)) AS "paidByCard", s.starts_at AS "startsAt", o.timezone
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = s.offering_id
      JOIN users u ON u.id = b.booked_by_user_id LEFT JOIN players p ON p.id = b.player_id
      WHERE b.session_id = ANY($1) AND b.status = ANY($2) ORDER BY s.starts_at, b.order_position NULLS LAST, b.created_at, b.id`, [sessionIds, OPEN_STATUSES])
@@ -36,8 +36,9 @@ function clock(at: Date, timeZone: string): string {
 export function changeText(from: Date, to: Date, timeZone: string): string {
   const day = (at: Date) => new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short' }).format(new Date(at))
   const date = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(at))
-  const fromText = `${day(from)} ${clock(from, timeZone)}`
-  return date(from) === date(to) ? `${fromText} → ${clock(to, timeZone)}` : `${fromText} → ${day(to)} ${clock(to, timeZone)}`
+  if (date(from) === date(to)) return `${day(from)} ${clock(from, timeZone)} → ${clock(to, timeZone)}`
+  const full = (at: Date) => `${new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(at))} ${clock(at, timeZone)}`
+  return `${full(from)} → ${full(to)}`
 }
 
 export function movePreview(booked: Booked[], cancelledSessionIds: string[] = [], change: string | null = null): MovePreview {

@@ -69,8 +69,8 @@ const offeringMoveInput = offeringUpdateInput.extend({ allowOverlap: z.boolean()
 const startOf = (t: Db, sessionId: string) => maybeOne<{ startsAt: Date; timezone: string }>(t,
   `SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [sessionId])
 
-const firstStartOf = (t: Db, offeringId: string) => maybeOne<{ startsAt: Date; timezone: string }>(t,
-  `SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1`, [offeringId])
+const firstStartOf = (t: Db, offeringId: string) => maybeOne<{ id: string; startsAt: Date; timezone: string }>(t,
+  `SELECT s.id, s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1`, [offeringId])
 
 export const scheduleCommands = {
   'day.cancelPreview': command({
@@ -321,7 +321,8 @@ export const scheduleCommands = {
         const booked = await bookedIn(t, sessionIds)
         const before = await firstStartOf(t, input.offeringId)
         await applyOfferingUpdate(t, actor.providerId, input, { allowOverlap, removeEmpty, skipEventDays, holidays }, { allowMove: true })
-        const after = await firstStartOf(t, input.offeringId)
+        const same = before ? await maybeOne<{ startsAt: Date; timezone: string }>(t, `SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1 AND s.status = 'scheduled'`, [before.id]) : null
+        const after = same ?? await firstStartOf(t, input.offeringId)
         const cancelled = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE id = ANY($1) AND status = 'cancelled'`, [sessionIds])).map((r) => r.id)
         return movePreview(booked, cancelled, before && after && before.startsAt.getTime() !== after.startsAt.getTime() ? changeText(before.startsAt, after.startsAt, after.timezone) : null)
       })

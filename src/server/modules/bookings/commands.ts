@@ -29,6 +29,7 @@ import { getOrder, MAX_ORDER_PLAYERS, orderSummary } from '../payments/orders'
 import { newId } from '../../ids'
 import { confirmedManyText, payingText, spanText } from './series-span'
 import { seriesBookingIds, suggestedMethod } from './invite-texts'
+import { closeCheckouts } from '../payments/core'
 import { checkEligibility } from './eligibility'
 import { bookingAccess, getBookingDetail, listMyBookings, listRoster } from './queries'
 import { bookingNotReceived, bookingRefundSent, markBookingSent } from './sent'
@@ -384,8 +385,9 @@ export const bookingCommands = {
     summary: 'Record that a player paid you outside the app, and how (cash, Venmo, Zelle).',
     access: 'provider', mutates: true,
     input: z.object({ bookingId: z.string(), method: z.enum(['cash', 'venmo', 'zelle']).nullish() }),
-    run: async ({ actor }, { bookingId, method }) => {
+    run: async ({ actor, db }, { bookingId, method }) => {
       const booking = await tx((t) => markPaidExternally(t, actor.providerId, bookingId, method ?? null))
+      await closeCheckouts(db, { bookingId })
       return { ...booking, message: MARK_PAID_COPY.done, undoLabel: MARK_PAID_COPY.undo, undoUntil: new Date(Date.now() + UNDO_MINUTES * 60_000) }
     },
   }),
@@ -417,6 +419,7 @@ export const bookingCommands = {
     run: async ({ actor, db }, { bookingId, token, method }) => {
       await requirePlayerSide(db, actor, bookingId, token, 'say it was paid')
       await tx((t) => markBookingSent(t, bookingId, method))
+      await closeCheckouts(db, { bookingId })
       return getBookingDetail(db, actor, bookingId, token)
     },
   }),
@@ -428,7 +431,15 @@ export const bookingCommands = {
     run: async ({ actor }, { bookingId }) => ({ sent: await tx((t) => bookingRefundSent(t, actor.providerId, bookingId, actor.userId)) }),
   }),
 
-  'bookings.notReceived': providerBookingAction('Tell a player their Venmo or Zelle payment hasn’t arrived yet. Payment reminders start again.', bookingNotReceived),
+  'bookings.notReceived': command({
+    summary: 'Tell a player their Venmo or Zelle payment hasn’t arrived yet. Payment reminders start again.', access: 'provider', mutates: true,
+    input: z.object({ bookingId: z.string() }),
+    run: async ({ actor, db }, { bookingId }) => {
+      const result = await tx((t) => bookingNotReceived(t, actor.providerId, bookingId))
+      await closeCheckouts(db, { bookingId })
+      return result
+    },
+  }),
 
   'sessions.roster': command({
     summary: 'Who is booked, waitlisted, or requesting for one of your sessions, with payment status and contact.',
