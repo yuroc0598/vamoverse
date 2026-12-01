@@ -9,7 +9,7 @@
         "href": "/money",
         "bookingId": null,
         "registrationId": null,
-        "sessionId": "ses_721afd668c38423b8d3a2e40e58f1404",
+        "sessionId": "ses_b1ea5eef035e4b57abdb17aaf6c51245",
         "eventId": null
       },
       {
@@ -17,19 +17,19 @@
         "text": "Sarah Patel says they sent $30 by Venmo for Saturday Match Play",
         "actionLabel": "Check",
         "href": "/money",
-        "bookingId": "bkg_6ccd4e82665042f490fac97e9f3f973e",
+        "bookingId": "bkg_d6dea3dd96ae4b4a88bcf250c88e8006",
         "registrationId": null,
-        "sessionId": "ses_64d65a29a8234d629cbf4fda95d0031a",
+        "sessionId": "ses_d682edf5e8494c03b99e1ebc0fea0928",
         "eventId": null
       },
       {
         "kind": "waiting",
         "text": "Sam Okafor is waiting for Saturday Match Play",
         "actionLabel": "Admit",
-        "href": "/sessions/ses_64d65a29a8234d629cbf4fda95d0031a",
-        "bookingId": "bkg_4e35d0de6489409ca30baaa73e0fbd35",
+        "href": "/sessions/ses_d682edf5e8494c03b99e1ebc0fea0928",
+        "bookingId": "bkg_899aa17f7fef4d7fb36a1634b9f5f956",
         "registrationId": null,
-        "sessionId": "ses_64d65a29a8234d629cbf4fda95d0031a",
+        "sessionId": "ses_d682edf5e8494c03b99e1ebc0fea0928",
         "eventId": null
       },
       {
@@ -37,9 +37,9 @@
         "text": "Maya Chen hasn’t paid for Sun, Nov 29 · $90",
         "actionLabel": null,
         "href": "/money",
-        "bookingId": "bkg_3102f8b1737843819cb0699d642b3bea",
+        "bookingId": "bkg_7ed181335dde4836bf97fdd9aec40905",
         "registrationId": null,
-        "sessionId": "ses_a698cc16f5c64253aac834838ad3c2c1",
+        "sessionId": "ses_f93b42f0f6b247778cf60ad1b902eb78",
         "eventId": null
       },
       {
@@ -48,7 +48,7 @@
         "actionLabel": null,
         "href": "/money",
         "bookingId": null,
-        "registrationId": "reg_b91946643f804a1f883c56605ec6ad55",
+        "registrationId": "reg_ba3f3d3138a2472eb2f948c05303175d",
         "sessionId": null,
         "eventId": null
       }

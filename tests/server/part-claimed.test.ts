@@ -186,3 +186,16 @@ describe('a day-before card is not charged once the family says they sent it ano
     expect(await db.query(`SELECT 1 FROM payments WHERE booking_id = $1 AND purpose = 'booking' AND mode = 'off_session'`, [booked.booking.id])).toEqual([])
   })
 })
+
+describe('a card that didn’t go through, then a part I’ve sent it', () => {
+  it('To pay, To do and the booking page name the claimed way, not card', async () => {
+    const { maya, bookingId } = await claimed()
+    await db.query(`UPDATE bookings SET pay_method = 'card', card_timing = 'after_session', payment_status = 'failed' WHERE id = $1`, [bookingId])
+    expect(await line(maya, bookingId)).toMatchObject({ amountCents: 4000, howText: 'Pay Alex by Venmo', method: 'venmo', dueText: 'Waiting for Alex to confirm your $20' })
+    const card = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.path.includes(bookingId))!
+    expect(card.detail).toBe('Venmo')
+    expect(card.actions.map((a) => a.label)).toEqual(['Pay'])
+    const page = await as(maya)('bookings.get', { bookingId })
+    expect(page).toMatchObject({ payByCard: null, canPayBalance: false, headline: { title: 'Waiting for Alex to confirm' } })
+  })
+})

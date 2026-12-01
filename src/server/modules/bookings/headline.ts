@@ -26,8 +26,8 @@ export function bookingHeadline(booking: Booking, session: SessionView, opts: { 
   }
   switch (booking.status) {
     case 'confirmed':
+      if ((booking.paymentStatus === 'failed' || owesDirect) && opts.claimText) return wait(BOOKING_COPY.claimPendingTitle.replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName), opts.claimText)
       if (booking.paymentStatus === 'failed') return declined()
-      if (owesDirect && opts.claimText) return wait(BOOKING_COPY.claimPendingTitle.replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName), opts.claimText)
       if (owesDirect) {
         const deadline = new Date(new Date(session.startsAt).getTime() - session.cancelWindowHours * 3_600_000)
         if (deadline.getTime() > Date.now()) {
@@ -38,7 +38,7 @@ export function bookingHeadline(booking: Booking, session: SessionView, opts: { 
       }
       return good(booking.paymentStatus === 'due' && collectionOf(booking) === 'card_after' ? 'Booked; you’ll be charged afterwards' : 'You’re booked')
     case 'attended':
-      if (owesDirect && opts.claimText) return wait(BOOKING_COPY.claimPendingTitle.replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName), opts.claimText)
+      if ((booking.paymentStatus === 'failed' || owesDirect) && opts.claimText) return wait(BOOKING_COPY.claimPendingTitle.replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName), opts.claimText)
       if (owesDirect) return wait(`Done · pay ${session.providerName}`)
       if (booking.paymentStatus === 'failed') return declined()
       return good('Done')
