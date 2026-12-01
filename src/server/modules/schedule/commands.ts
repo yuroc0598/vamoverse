@@ -12,7 +12,7 @@ import { clockText, daysText, lessonsNoun, namesOf, notifySeries, seriesFrom } f
 const fill = (text: string, values: Record<string, string | number>) => Object.entries(values).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), text)
 import { fail } from '../../errors'
 import { lockSession, notifySessionMoved, placeBooking, promoteWaitlist, refreshOfferDeadlines } from '../bookings/engine'
-import { isClientOf } from '../clients/clients'
+import { addClient, isClientOf } from '../clients/clients'
 import { getPlayer } from '../users/players'
 import { requirePublicProvider } from '../providers/profile'
 import { eventCards } from '../events/lists'
@@ -112,6 +112,7 @@ export const scheduleCommands = {
         const ids = all.filter((id) => !skipped.includes(id))
         const sessionId = oneTime ? ids[0] ?? null : null
         if (!player) return { sessionId, booking: null, booked: 0 }
+        await addClient(t, actor.providerId, player.id, 'booking')
         let first: { id: string; status: string } | null = null
         for (const id of ids) {
           const placed = await placeBooking(t, { session: await lockSession(t, id), player, bookedByUserId: player.userId ?? player.guardianUserId!, useCredit: true, byProvider: true, quiet: !oneTime })

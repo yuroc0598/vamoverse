@@ -86,8 +86,7 @@ function statusOf(status: string, coach: string, until: Date | null, tz: string)
 }
 
 export async function calendarList(db: Db, actor: Actor, input: { from: string; to: string; timezone?: string | null }) {
-  const saved = (await maybeOne<{ tz: string | null }>(db, `SELECT timezone AS tz FROM users WHERE id = $1`, [actor.userId]))?.tz ?? null
-  const viewTz = validTimeZone(input.timezone) ?? validTimeZone(saved)
+  const viewTz = validTimeZone(input.timezone) ?? (await fallbackZone(db, actor))
   const rangeTz = viewTz ?? 'UTC'
   const today = todayIn(rangeTz)
   const from = input.from < addDays(today, -366) ? addDays(today, -366) : input.from
@@ -164,7 +163,8 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
   items.sort((a, b) => new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime() || a.id.localeCompare(b.id))
   const live = items.filter((i) => i.status?.key !== 'cancelled')
   for (const item of live) {
-    const other = live.find((o) => o !== item && new Date(o.startsAt) < new Date(item.endsAt) && new Date(item.startsAt) < new Date(o.endsAt))
+    const together = (o: ListItem) => (o.link.sessionId !== null && o.link.sessionId === item.link.sessionId) || (o.link.dayId !== null && o.link.dayId === item.link.dayId)
+    const other = live.find((o) => o !== item && !together(o) && new Date(o.startsAt) < new Date(item.endsAt) && new Date(item.startsAt) < new Date(o.endsAt))
     if (!other) continue
     const noun = CALENDAR_NOUNS[other.kind]
     const what = other.whose.key === 'me' || other.whose.key === 'teach' ? C.yourThing.replace('{noun}', noun) : C.kidThing.replace('{kid}', other.whose.label).replace('{noun}', noun)
@@ -172,6 +172,20 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
   }
 
   return { today, chips: who.chips, items, empty: items.length ? null : await emptyState(db, actor), nextDate: await nextDate(db, actor, end, rangeTz) }
+}
+
+async function fallbackZone(db: Db, actor: Actor): Promise<string | null> {
+  const row = await maybeOne<{ saved: string | null; coach: string | null; nearest: string | null }>(db,
+    `SELECT (SELECT timezone FROM users WHERE id = $1) AS saved,
+       (SELECT timezone FROM providers WHERE id = $2) AS coach,
+       (SELECT tz FROM (
+          SELECT o.timezone AS tz, s.starts_at AS at FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id LEFT JOIN players p ON p.id = b.player_id
+          WHERE b.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1
+          UNION ALL
+          SELECT e.timezone, d.starts_at FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_days d ON d.event_id = e.id LEFT JOIN players p ON p.id = r.player_id
+          WHERE r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1
+        ) x ORDER BY abs(extract(epoch FROM at - now())) LIMIT 1) AS nearest`, [actor.userId, actor.providerId])
+  return validTimeZone(row?.saved) ?? validTimeZone(row?.coach) ?? validTimeZone(row?.nearest)
 }
 
 async function emptyState(db: Db, actor: Actor) {

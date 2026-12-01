@@ -249,22 +249,27 @@ export const ME_COPY = {
   publicPage: 'Public page',
   share: 'Share',
   shareText: 'Book a lesson with me on Vamoverse: {url}',
-  addChild: 'Add a child',
+  addChild: 'Add child',
   money: 'Money',
   toPay: '{amount} to pay',
   earned: '{amount} in the last 30 days',
   nothingToPay: 'Nothing to pay',
-  offer: 'What you offer',
+  offer: 'Lessons & camps',
+  hitting: 'Hitting',
   offerCount: '{n} {things}',
   offerNone: 'Nothing yet',
-  rules: 'Prices and cancel rules',
+  packages: 'Packages',
+  prices: 'Prices',
+  cancelRules: 'Cancel rules',
   bio: 'Bio',
-  places: 'Where you teach',
+  places: 'Locations',
   certifications: 'Certifications',
-  startCoaching: 'Start coaching or hitting',
+  players: 'Your players',
+  startCoaching: 'Start coaching',
   notifications: 'Notifications',
   calendarSync: 'Calendar sync',
   account: 'Account',
+  password: 'Password',
   signOut: 'Sign out',
   deleteAccount: 'Delete account',
 } as const
@@ -329,6 +334,14 @@ export const SERIES_MOVE_COPY = {
   methodGoneTitle: '{title}: new ways to pay',
   methodGoneBody: '{coach} no longer takes {methods}, so pay {how}.',
   methodGoneNone: '{coach} no longer takes {methods}. Ask {coach} how to pay.',
+} as const
+
+export const CANCEL_RULE_COPY = {
+  free: 'Free to cancel.',
+  freeUntil: 'Free to cancel until {when}.',
+  charges: 'It’s less than {hours} away. {coach} charges {amount} for that.',
+  package: 'It’s less than {hours} away, so it uses one lesson from your package.',
+  noCharge: 'It’s less than {hours} away, but {coach} doesn’t charge for that.',
 } as const
 
 export const PICK_TIME_COPY = {
