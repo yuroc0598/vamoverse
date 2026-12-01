@@ -46,7 +46,7 @@ async function withEffects<T>(db: Db, fn: (t: Db) => Promise<{ result: T; effect
 async function assertCanSee(db: Db, session: SessionView, actor: Actor | null): Promise<void> {
   if (session.visibility === 'public') return
   if (session.visibility === 'clients' && actor && (actor.providerId === session.providerId || (await isClientUser(db, session.providerId, actor.userId)))) return
-  throw fail.forbidden(session.visibility === 'invite' ? 'This session is by invitation from the coach.' : 'This session is for the coach’s current students.')
+  throw fail.forbidden(session.visibility === 'invite' ? 'This session is by invitation from the coach.' : 'This session is for people the coach already coaches.')
 }
 
 const tokenField = z.string().max(64).nullish()
@@ -330,7 +330,7 @@ export const bookingCommands = {
   }),
 
   'bookings.addPlayer': command({
-    summary: 'Add one of your students (or their junior) to a session — optionally every future session in the series (e.g. “book Maya Thursdays at 3”).',
+    summary: 'Add someone on your client list (or their junior) to a session — optionally every future session in the series (e.g. “book Maya Thursdays at 3”).',
     access: 'provider',
     mutates: true,
     input: z.object({ sessionId: z.string(), playerId: z.string(), allFuture: z.boolean().default(false) }),

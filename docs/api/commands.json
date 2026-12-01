@@ -542,7 +542,7 @@
       "name": "bookings.addPlayer",
       "access": "provider",
       "mutates": true,
-      "summary": "Add one of your students (or their junior) to a session — optionally every future session in the series (e.g. “book Maya Thursdays at 3”).",
+      "summary": "Add someone on your client list (or their junior) to a session — optionally every future session in the series (e.g. “book Maya Thursdays at 3”).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1481,7 +1481,7 @@
       "name": "clients.import",
       "access": "provider",
       "mutates": true,
-      "summary": "Save students you want to invite (name plus email or phone), as rows or as pasted text with one person per line. You send the invite from your own phone or email; they join your students from your invite link.",
+      "summary": "Save people you want to invite (name plus email or phone), as rows or as pasted text with one person per line. You send the invite from your own phone or email; they join your client list from your invite link.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1539,7 +1539,7 @@
       "name": "clients.invites",
       "access": "provider",
       "mutates": false,
-      "summary": "People you’ve invited who haven’t joined your students yet, with the invite text to send them.",
+      "summary": "People you’ve invited who haven’t joined your client list yet, with the invite text to send them.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1550,7 +1550,7 @@
       "name": "clients.join",
       "access": "user",
       "mutates": true,
-      "summary": "Join a coach’s students from their invite link or QR (code), yourself or a junior you manage. Someone the coach removed comes back only by booking.",
+      "summary": "Join a coach’s client list from their invite link or QR (code), yourself or a junior you manage. Someone the coach removed comes back only by booking.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1591,7 +1591,7 @@
       "name": "clients.list",
       "access": "provider",
       "mutates": false,
-      "summary": "Your students: contact, upcoming bookings, last session, and anything owed. Optional name search.",
+      "summary": "Your client list: contact, upcoming bookings, last session, and anything owed. Optional name search.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4853,7 +4853,7 @@
       "name": "groups.add",
       "access": "provider",
       "mutates": true,
-      "summary": "Add students to a group you made.",
+      "summary": "Add people to a group you made.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4880,7 +4880,7 @@
       "name": "groups.create",
       "access": "provider",
       "mutates": true,
-      "summary": "Make a group of your students, like “Saturday drill crew”. Returns the group and its chat.",
+      "summary": "Make a group of people you coach, like “Saturday drills”. Returns the group and its chat.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4909,7 +4909,7 @@
       "name": "groups.delete",
       "access": "provider",
       "mutates": true,
-      "summary": "Delete a group you made, and its chat. Nobody is removed from your students.",
+      "summary": "Delete a group you made, and its chat. Everyone in it stays on your client list.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4927,7 +4927,7 @@
       "name": "groups.remove",
       "access": "provider",
       "mutates": true,
-      "summary": "Take students out of a group you made. They stay your students.",
+      "summary": "Take people out of a group you made. They stay on your client list.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4978,7 +4978,7 @@
       "name": "invites.page",
       "access": "provider",
       "mutates": false,
-      "summary": "Your invite page: the link and QR that let someone join your students, and the people you invited who haven’t joined yet.",
+      "summary": "Your invite page: the link and QR that add someone to your client list, and the people you invited who haven’t joined yet.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4989,7 +4989,7 @@
       "name": "invites.send",
       "access": "provider",
       "mutates": true,
-      "summary": "Invite students to a camp (eventId) or lesson group (offeringId). Each family gets one notification and text with a sign-up link, their kids already picked. Says who was skipped and why.",
+      "summary": "Invite people you coach to a camp (eventId) or lesson group (offeringId). Each family gets one notification and text with a sign-up link, their kids already picked. Says who was skipped and why.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

@@ -17,7 +17,7 @@ export const clientCommands = {
   }),
 
   'invites.page': command({
-    summary: 'Your invite page: the link and QR that let someone join your students, and the people you invited who haven’t joined yet.',
+    summary: 'Your invite page: the link and QR that add someone to your client list, and the people you invited who haven’t joined yet.',
     access: 'provider',
     mutates: false,
     input: z.object({}),
@@ -36,7 +36,7 @@ export const clientCommands = {
   }),
 
   'groups.create': command({
-    summary: 'Make a group of your students, like “Saturday drill crew”. Returns the group and its chat.',
+    summary: 'Make a group of people you coach, like “Saturday drills”. Returns the group and its chat.',
     access: 'provider',
     mutates: true,
     input: z.object({ name: groupName, playerIds }),
@@ -55,7 +55,7 @@ export const clientCommands = {
   }),
 
   'groups.delete': command({
-    summary: 'Delete a group you made, and its chat. Nobody is removed from your students.',
+    summary: 'Delete a group you made, and its chat. Everyone in it stays on your client list.',
     access: 'provider',
     mutates: true,
     input: z.object({ groupId: z.string() }),
@@ -66,7 +66,7 @@ export const clientCommands = {
   }),
 
   'groups.add': command({
-    summary: 'Add students to a group you made.',
+    summary: 'Add people to a group you made.',
     access: 'provider',
     mutates: true,
     input: z.object({ groupId: z.string(), playerIds }),
@@ -77,7 +77,7 @@ export const clientCommands = {
   }),
 
   'groups.remove': command({
-    summary: 'Take students out of a group you made. They stay your students.',
+    summary: 'Take people out of a group you made. They stay on your client list.',
     access: 'provider',
     mutates: true,
     input: z.object({ groupId: z.string(), playerIds }),
@@ -88,7 +88,7 @@ export const clientCommands = {
   }),
 
   'invites.send': command({
-    summary: 'Invite students to a camp (eventId) or lesson group (offeringId). Each family gets one notification and text with a sign-up link, their kids already picked. Says who was skipped and why.',
+    summary: 'Invite people you coach to a camp (eventId) or lesson group (offeringId). Each family gets one notification and text with a sign-up link, their kids already picked. Says who was skipped and why.',
     access: 'provider',
     mutates: true,
     input: z.object({ playerIds, offeringId: z.string().optional(), eventId: z.string().optional() })
@@ -97,7 +97,7 @@ export const clientCommands = {
   }),
 
   'clients.list': command({
-    summary: 'Your students: contact, upcoming bookings, last session, and anything owed. Optional name search.',
+    summary: 'Your client list: contact, upcoming bookings, last session, and anything owed. Optional name search.',
     access: 'provider',
     mutates: false,
     input: z.object({ search: z.string().max(80).optional(), includeArchived: z.boolean().default(false) }),
@@ -113,7 +113,7 @@ export const clientCommands = {
   }),
 
   'clients.import': command({
-    summary: 'Save students you want to invite (name plus email or phone), as rows or as pasted text with one person per line. You send the invite from your own phone or email; they join your students from your invite link.',
+    summary: 'Save people you want to invite (name plus email or phone), as rows or as pasted text with one person per line. You send the invite from your own phone or email; they join your client list from your invite link.',
     access: 'provider',
     mutates: true,
     input: z.object({
@@ -132,7 +132,7 @@ export const clientCommands = {
   }),
 
   'clients.invites': command({
-    summary: 'People you’ve invited who haven’t joined your students yet, with the invite text to send them.',
+    summary: 'People you’ve invited who haven’t joined your client list yet, with the invite text to send them.',
     access: 'provider',
     mutates: false,
     input: z.object({}),
@@ -162,7 +162,7 @@ export const clientCommands = {
   }),
 
   'clients.join': command({
-    summary: 'Join a coach’s students from their invite link or QR (code), yourself or a junior you manage. Someone the coach removed comes back only by booking.',
+    summary: 'Join a coach’s client list from their invite link or QR (code), yourself or a junior you manage. Someone the coach removed comes back only by booking.',
     access: 'user',
     mutates: true,
     assistant: false,

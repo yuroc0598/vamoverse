@@ -1,24 +1,24 @@
 {
   "data": [
     {
-      "id": "inv_589357e9d9244baf84a8aa9335e51c17",
+      "id": "inv_d3614234a643417f8f0ae3118ff3ffd0",
       "name": "Priya Shah",
       "email": "priya@demo.vamoverse.app",
       "phone": null,
-      "createdAt": "2026-12-01T19:28:55.806Z",
+      "createdAt": "2026-12-01T19:32:43.794Z",
       "phoneText": null,
       "subject": "Book with Alex Rivera",
-      "message": "Hi Priya, it’s Alex Rivera. I’m using Vamoverse for lessons now. Book and pay here: http://localhost:3141/p/alex-rivera?invite=88ee9ff379e5"
+      "message": "Hi Priya, it’s Alex Rivera. I’m using Vamoverse for lessons now. Book and pay here: http://localhost:3141/p/alex-rivera?invite=366b45a29292"
     },
     {
-      "id": "inv_06cb7a66eef44f6cbcc4fb6eb419eaab",
+      "id": "inv_b976304441c44b15b2a2a8fc8bf6c018",
       "name": "Tom Lee",
       "email": null,
       "phone": "+14155550142",
-      "createdAt": "2026-12-01T19:28:55.807Z",
+      "createdAt": "2026-12-01T19:32:43.795Z",
       "phoneText": "(415) 555-0142",
       "subject": "Book with Alex Rivera",
-      "message": "Hi Tom, it’s Alex Rivera. I’m using Vamoverse for lessons now. Book and pay here: http://localhost:3141/p/alex-rivera?invite=88ee9ff379e5"
+      "message": "Hi Tom, it’s Alex Rivera. I’m using Vamoverse for lessons now. Book and pay here: http://localhost:3141/p/alex-rivera?invite=366b45a29292"
     }
   ]
 }
