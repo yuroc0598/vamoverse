@@ -130,7 +130,7 @@ export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null,
         <div className="grid gap-2 sm:grid-cols-2">
           {sentShown.map((m) => (
             <Button key={m} variant="outline" disabled={pending} onClick={() => markSent(m)}>
-              {sendable.length > 1 ? PAY_COPY.sentWith.replace('{method}', PAY_METHOD_LABELS[m]) : PAY_COPY.sentButton}
+              {sentShown.length === 1 ? h.sentLabel : PAY_COPY.sentWith.replace('{method}', PAY_METHOD_LABELS[m])}
             </Button>
           ))}
         </div>

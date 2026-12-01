@@ -62,16 +62,16 @@ export function Roster({ entries, timeZone, noun = 'lesson', hitting = false, st
                 {e.status !== 'no_show' && <Button size="sm" variant="outline" onClick={async () => { if (await ask(e.noShowConfirm ?? NO_SHOW_FALLBACK.replace('{name}', e.playerName.trim().split(/\s+/)[0]))) void act(attendance.run({ bookingId: e.bookingId, outcome: 'no_show' })) }}>No-show</Button>}
               </>}
               {e.actions.admit && e.admitLabel && <Button size="sm" variant="outline" disabled={admit.pending} onClick={async () => { if (await ask(e.admitConfirm ?? e.admitLabel!)) void act(admit.run({ bookingId: e.bookingId })) }}>{e.admitLabel}</Button>}
-              {e.actions.markPaid && e.markPaidConfirm && <MarkPaidButton target={{ bookingId: e.bookingId }} confirm={e.markPaidConfirm} methods={e.markPaidMethods} preferred={e.markPaidMethod} />}
+              {e.actions.markPaid && e.markPaidConfirm && <MarkPaidButton target={{ bookingId: e.bookingId }} confirm={e.markPaidConfirm} methods={e.markPaidMethods} preferred={e.markPaidMethod} label={e.markPaidLabel} />}
               {e.paidFix && <FixPaidButton fix={e.paidFix} />}
               {e.actions.notReceived && (
                 <Button size="sm" variant="outline" disabled={notReceived.pending} onClick={async () => {
-                  if (!await ask(PAY_COPY.notReceivedConfirm.replace('{player}', e.playerName), PAY_COPY.notReceivedButton)) return
+                  if (!await ask(PAY_COPY.notReceivedConfirm.replace('{player}', e.playerName), e.notReceivedLabel)) return
                   const r: unknown = await notReceived.run({ bookingId: e.bookingId })
                   if (!r) return
                   if (typeof r === 'object' && 'message' in r && typeof r.message === 'string') toast.success(r.message)
                   router.refresh()
-                }}>{PAY_COPY.notReceivedButton}</Button>
+                }}>{e.notReceivedLabel}</Button>
               )}
               {e.owedCents > 0 && !e.sentClaim && (e.actions.remind || e.remindedText) && (
                 <Button size="sm" variant="outline" disabled={!e.actions.remind || remind.pending} onClick={() => act(remind.run({ bookingId: e.bookingId }))}>

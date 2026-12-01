@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -529,6 +529,10 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await ui.goto('/money')
         await ui.waitFor(`a ${PAY_COPY.notReceivedButton} button`, `return $$('button').some((b) => norm(b.innerText) === ${q(PAY_COPY.notReceivedButton)})`)
         check(!(await ui.run<boolean>(`return text().includes('Didn’t get it')`)), 'Money still says Didn’t get it')
+        const claimRows = await ui.run<string[][]>(`return $$('#claims li').map((li) => [...li.querySelectorAll('button')].map((b) => norm(b.innerText)))`)
+        check(claimRows.length > 0, 'No claim rows on Money')
+        const wrong = claimRows.filter((b) => !b.includes(TODO_LIST_COPY.gotIt) || b.includes(PAY_COPY.markPaidButton))
+        check(!wrong.length, `Claim rows without ${TODO_LIST_COPY.gotIt}: ${JSON.stringify(wrong)}`)
         await ui.run(`e2e.calls.length = 0; $$('button').find((b) => norm(b.innerText) === ${q(PAY_COPY.notReceivedButton)}).click(); return true`)
         await ui.waitFor('the in-page confirm', `return !!document.querySelector('[role=dialog]')`)
         const yes = await ui.run<string>(`return norm(document.querySelector('[role=dialog] button').innerText)`)
@@ -547,6 +551,7 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const notYet = async (path: string, command: string): Promise<string> => {
           await ui.goto(path)
           await ui.waitFor(`a ${PAY_COPY.notReceivedButton} button`, `return $$('button').some((b) => norm(b.innerText) === ${q(PAY_COPY.notReceivedButton)})`)
+          check(await ui.run<boolean>(`return $$('button').some((b) => norm(b.innerText) === ${q(MARK_PAID_COPY.gotIt)})`), `No ${MARK_PAID_COPY.gotIt} button next to Not yet on ${path}`)
           await ui.run(`e2e.calls.length = 0; $$('button').find((b) => norm(b.innerText) === ${q(PAY_COPY.notReceivedButton)}).click(); return true`)
           await ui.waitFor('the in-page confirm', `return !!document.querySelector('[role=dialog]')`)
           await ui.run(`document.querySelector('[role=dialog] button').click(); return true`)
@@ -555,8 +560,8 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
           const told = PAY_COPY.notReceivedDone.split('{player}')[0]
           return ui.waitFor<string>('the We told toast', `return toasts().find((t) => t.startsWith(${q(told)})) || null`)
         }
-        const lesson = await one<{ id: string; sessionId: string }>(db, `
-          SELECT b.id, b.session_id AS "sessionId" FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id
+        const lesson = await one<{ id: string; sessionId: string; booker: string }>(db, `
+          SELECT b.id, b.session_id AS "sessionId", (SELECT x.email FROM users x WHERE x.id = b.booked_by_user_id) AS booker FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id
           WHERE u.email = $1 AND b.status = 'confirmed' AND b.payment_status = 'due' AND b.pay_method IN ('venmo','zelle') AND b.sent_at IS NULL AND s.starts_at > now()
           ORDER BY s.starts_at LIMIT 1`, [ALEX])
         await db.query(`UPDATE bookings SET sent_method = pay_method, sent_at = now(), sent_cents = price_cents WHERE id = $1`, [lesson.id])
@@ -567,7 +572,28 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await ui.signInAs(ALEX)
         const roster = await notYet(`/sessions/${lesson.sessionId}`, 'bookings.notReceived')
         const signups = await notYet(`/events/${camp.eventId}?tab=signups`, 'events.notReceived')
-        return `roster: "${roster}"; camp sign-ups: "${signups}"`
+        const note = TO_PAY_COPY.notArrived.replace('{coach}', 'Alex')
+        await ui.signInAs(lesson.booker)
+        await ui.goto('/money')
+        await ui.waitFor(`"${note}" in You pay`, `return $$('#you-pay li').some((li) => norm(li.innerText).includes(${q(note)}))`)
+        await ui.goto('/calendar')
+        await ui.waitFor(`"${note}" on the To do card`, `return $$('main li').some((li) => norm(li.innerText).includes(${q(note)}))`)
+        return `roster: "${roster}"; camp sign-ups: "${signups}"; both had ${MARK_PAID_COPY.gotIt}; ${lesson.booker.split('@')[0]} sees "${note}" in You pay and To do`
+      },
+    },
+    {
+      name: 'Mark paid on the student page offers the server’s ways',
+      run: async () => {
+        const student = await one<{ playerId: string }>(db, `
+          SELECT c.player_id AS "playerId" FROM clients c JOIN providers pr ON pr.id = c.provider_id JOIN users u ON u.id = pr.user_id JOIN players p ON p.id = c.player_id JOIN users m ON m.id = p.user_id
+          WHERE u.email = $1 AND m.email = $2 AND c.status = 'active' LIMIT 1`, [ALEX, MAYA])
+        await ui.signInAs(ALEX)
+        await ui.goto(`/crew/${student.playerId}`)
+        await ui.waitFor('a Mark paid button', `return $$('button').some((b) => norm(b.innerText) === ${q(PAY_COPY.markPaidButton)})`)
+        await ui.run(`$$('button').find((b) => norm(b.innerText) === ${q(PAY_COPY.markPaidButton)}).click(); return true`)
+        const offered = await ui.waitFor<string[]>('the ways', `const c = $$('button').find((b) => norm(b.innerText) === 'Cancel'); if (!c) return null; return [...c.parentElement.querySelectorAll('button')].map((b) => norm(b.innerText)).filter((t) => t !== 'Cancel')`)
+        check(offered.length > 0 && offered.every((w) => (Object.values(PAY_METHOD_LABELS) as string[]).includes(w)), `Mark paid offers ${offered.join(', ')}`)
+        return `Maya's page offers ${offered.join(', ')}`
       },
     },
     {
