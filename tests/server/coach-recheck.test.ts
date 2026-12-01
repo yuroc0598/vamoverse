@@ -794,7 +794,7 @@ describe('round 6 C', () => {
     const signed = await as(dave)('events.registration', { registrationId: (await db.query<{ id: string }>(`SELECT id FROM event_registrations WHERE player_id = $1`, [mia.id]))[0].id })
     expect(signed.headline.title).toBe('Signed up · pay Coach Alex')
     const view = await as(dave)('events.view', { eventId: c.eventId })
-    expect(view.family.find((m) => m.displayName === 'Dave Kim')).toMatchObject({ attend: 'hidden', attendText: null })
+    expect(view.family.find((m) => m.displayName === 'Dave Kim')).toBeUndefined()
     expect(view.family.find((m) => m.displayName === 'Noah Kim')).toMatchObject({ attend: 'pick' })
     const mine = await as(dave)('events.mine', {})
     const miaRow = mine.find((r) => r.playerName === 'Mia Kim')!
