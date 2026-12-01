@@ -49,7 +49,7 @@ describe('two kids in one lesson, paid by card', () => {
     const { dave, mia, leo } = await parentWithKids(coach)
     const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['card'], cardTiming: 'at_booking', priceCents: 4000, startDate: daysFromToday(5) })
     const quote = await as(dave)('orders.quote', { sessionId, playerIds: [mia, leo], method: 'card' })
-    expect(quote).toEqual({ playersText: 'Mia and Leo', lines: [{ label: 'Mia', amountText: '$40' }, { label: 'Leo', amountText: '$40' }], feeText: 'Card fee $2.70', totalText: '$82.70', totalCents: 8270 })
+    expect(quote).toMatchObject({ playersText: 'Mia and Leo', lines: [{ label: 'Mia', amountText: '$40' }, { label: 'Leo', amountText: '$40' }], feeText: 'Card fee $2.70', totalText: '$82.70', totalCents: 8270, ask: null })
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'card', requestId: 'req-card-1' })
     expect(booked.order).toMatchObject({ totalCents: 8270, playersText: 'Mia and Leo', text: 'Mia and Leo · $82.70' })
     expect(booked.bookings.map((b) => b.status)).toEqual(['held', 'held'])

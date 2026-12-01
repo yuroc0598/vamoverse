@@ -852,6 +852,7 @@ export const ORDER_COPY = {
   sentTotal: 'You sent {amount} for {players}.',
   and: ' and ',
   notWeekly: 'This one isn’t weekly, so it can’t repeat.',
+  noDates: 'There are no lessons left before that date.',
   isBooked: '{names} is booked.',
   areBooked: '{names} are booked.',
   isBookedFor: '{names} is booked for {n} lessons.',
@@ -872,6 +873,13 @@ export const ORDER_COPY = {
   bookName: 'Book {name}',
   joinWaitlist: 'Join waitlist',
   repeatLine: 'Every {weekday} until {until} · {n} lessons',
+  spotOpenedFor: 'A spot opened in {title} for {names}',
+  spotsOpenedFor: 'Spots opened in {title} for {names}',
+  takeBy: '{when}. Take it by {keepBy}.',
+  takeThemBy: '{when}. Take them by {keepBy}.',
+  youreIn: '{when}. You’re in.',
+  stillWaitingOne: '{names} is still on the waitlist.',
+  stillWaitingMany: '{names} are still on the waitlist.',
 } as const
 
 export const CLAIMS_COPY = {

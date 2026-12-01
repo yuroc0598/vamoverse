@@ -320,18 +320,42 @@ export async function promoteWaitlist(t: Db, session: SessionView): Promise<void
   if (await oneOnOneClash(t, session)) return
   const waiting = await t.query<Booking>(
     `SELECT ${BOOKING_COLUMNS} FROM bookings b WHERE b.session_id = $1 AND b.status = 'waitlisted' ORDER BY b.waitlisted_at, b.created_at FOR UPDATE`, [session.id])
+  const given: { candidate: Booking; allocation: Allocation }[] = []
   for (const candidate of waiting) {
     const genders = await seatGenders(t, session.id)
-    if (genders.length >= session.capacity) return
+    if (genders.length >= session.capacity) break
     const player = candidate.playerId ? await getPlayer(t, candidate.playerId) : null
     if (!player || !checkEligibility(session, player, genders.filter((g) => g === player.gender).length).ok) continue
-    await giveSpot(t, session, candidate)
+    given.push({ candidate, allocation: await giveSpot(t, session, candidate, false, false) })
+  }
+  await tellFamilies(t, session, given)
+}
+
+async function tellFamilies(t: Db, session: SessionView, given: { candidate: Booking; allocation: Allocation }[]): Promise<void> {
+  const families = new Map<string, typeof given>()
+  for (const g of given) families.set(g.candidate.bookedByUserId, [...(families.get(g.candidate.bookedByUserId) ?? []), g])
+  for (const [userId, list] of families) {
+    const waitingKids = (await t.query<{ name: string }>(
+      `SELECT player_name AS name FROM bookings WHERE session_id = $1 AND booked_by_user_id = $2 AND status = 'waitlisted' ORDER BY waitlisted_at`, [session.id, userId])).map((r) => firstName(r.name))
+    if (list.length === 1 && !waitingKids.length) { await tellSpot(t, session, list[0].candidate, list[0].allocation); continue }
+    const names = list.map((g) => firstName(g.candidate.playerName))
+    const nameText = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')}${ORDER_COPY.and}${names[names.length - 1]}`
+    const title = (list.length === 1 ? ORDER_COPY.spotOpenedFor : ORDER_COPY.spotsOpenedFor).replace('{title}', session.title).replace('{names}', nameText)
+    const offered = list.find((g) => g.allocation.status !== 'confirmed')
+    const body = offered ? (list.length > 1 ? ORDER_COPY.takeThemBy : ORDER_COPY.takeBy).replace('{when}', when(session)).replace('{keepBy}', formatDateTime(offered.allocation.expiresAt!, session.timezone)) : ORDER_COPY.youreIn.replace('{when}', when(session))
+    const still = waitingKids.length ? ` ${(waitingKids.length === 1 ? ORDER_COPY.stillWaitingOne : ORDER_COPY.stillWaitingMany).replace('{names}', waitingKids.join(ORDER_COPY.and))}` : ''
+    await notifyBooker(t, list[0].candidate, offered ? 'waitlist.offered' : 'waitlist.confirmed', title, `${body}${still}`)
   }
 }
 
-async function giveSpot(t: Db, session: SessionView, candidate: Booking, admitted = false): Promise<Allocation> {
+async function giveSpot(t: Db, session: SessionView, candidate: Booking, admitted = false, tell = true): Promise<Allocation> {
   const allocation = await decideAllocation(t, session, choiceOf(candidate), candidate.bookedByUserId, true, 'offered')
   await applyAllocation(t, candidate.id, session, candidate.bookedByUserId, allocation)
+  if (tell) await tellSpot(t, session, candidate, allocation, admitted)
+  return allocation
+}
+
+async function tellSpot(t: Db, session: SessionView, candidate: Booking, allocation: Allocation, admitted = false): Promise<void> {
   const coach = firstName(session.providerName)
   const self = !candidate.playerId || (await maybeOne<{ userId: string | null }>(t, `SELECT user_id AS "userId" FROM players WHERE id = $1`, [candidate.playerId]))?.userId === candidate.bookedByUserId
   if (allocation.status === 'confirmed') {
@@ -346,7 +370,6 @@ async function giveSpot(t: Db, session: SessionView, candidate: Booking, admitte
     await notifyBooker(t, candidate, 'waitlist.offered', title,
       `${candidate.playerName} · ${when(session)}.${card || ` Take it by ${keepBy}.`}`)
   }
-  return allocation
 }
 
 const MAX_SESSION_CAPACITY = 40
@@ -985,6 +1008,27 @@ export async function completeSessions(db: Db): Promise<Effects> {
   return effects
 }
 
+async function confirmRepeat(t: Db, booking: Booking, session: SessionView, paymentId: string, confirmed: SessionView[]): Promise<Effects> {
+  const siblings = await t.query<{ id: string; status: string; sessionId: string }>(
+    `SELECT b.id, b.status, b.session_id AS "sessionId" FROM bookings b JOIN sessions s ON s.id = b.session_id
+     WHERE b.booked_by_user_id = $1 AND b.offering_id = $2 AND b.id <> $3 AND b.created_at = $4 ORDER BY s.starts_at`,
+    [booking.bookedByUserId, booking.offeringId, booking.id, booking.createdAt])
+  const skipped: string[] = []
+  for (const sibling of siblings) {
+    const other = await lockSession(t, sibling.sessionId)
+    if (sibling.status === 'held' && other.status === 'scheduled' && new Date(other.startsAt).getTime() > Date.now()) {
+      await t.query(`UPDATE bookings SET status = 'confirmed', payment_status = 'due', hold_expires_at = NULL, updated_at = now() WHERE id = $1`, [sibling.id])
+      confirmed.push(other)
+    } else skipped.push(formatDateTime(other.startsAt, other.timezone, { weekday: undefined, hour: undefined, minute: undefined }))
+  }
+  if (skipped.length) {
+    const total = siblings.length + 1
+    await notifyBooker(t, booking, 'booking.partly_confirmed', `${total - skipped.length} of ${total} lessons confirmed`,
+      `${skipped.join(', ')} couldn’t be confirmed; ask ${session.providerName.trim().split(/\s+/)[0]}.`, `booking.partly_confirmed:${paymentId}`)
+  }
+  return chargeDayBefore(t, [booking.id, ...siblings.map((x) => x.id)])
+}
+
 export async function onBookingPaid(t: Db, payment: Payment, kind: 'paid' | 'card_saved', quiet = false): Promise<Effects> {
   const effects = noEffects()
   if (!payment.bookingId) return effects
@@ -1000,8 +1044,10 @@ export async function onBookingPaid(t: Db, payment: Payment, kind: 'paid' | 'car
     && session.status === 'scheduled' && new Date(session.startsAt).getTime() > Date.now() && !(await oneOnOneClash(t, session)))
   if (canTakeSeat) {
     await t.query(`UPDATE bookings SET status = 'confirmed', payment_status = $2, hold_expires_at = NULL, offer_expires_at = NULL, updated_at = now() WHERE id = $1`, [booking.id, paymentStatus])
-    const series = kind === 'card_saved' && booking.status === 'invited' && (await maybeOne<{ on: boolean }>(t, `SELECT accept_series AS on FROM payments WHERE id = $1`, [payment.id]))?.on
+    const seriesOn = kind === 'card_saved' && ['invited', 'held'].includes(booking.status) && (await maybeOne<{ on: boolean }>(t, `SELECT accept_series AS on FROM payments WHERE id = $1`, [payment.id]))?.on
+    const series = seriesOn && booking.status === 'invited'
     const alsoConfirmed: SessionView[] = []
+    if (seriesOn && booking.status === 'held') addEffects(effects, await confirmRepeat(t, booking, session, payment.id, alsoConfirmed))
     if (series) {
       const others = await t.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN sessions s ON s.id = b.session_id
         WHERE b.offering_id = $1 AND b.player_id = $2 AND b.id <> $3 AND b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at`, [booking.offeringId, booking.playerId, booking.id])
