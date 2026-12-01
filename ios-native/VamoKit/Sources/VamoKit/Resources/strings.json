@@ -558,8 +558,22 @@
     },
     "sessionCopy": {
       "cancelledHeading": "Cancelled",
-      "rainOut": "Rain out the whole day",
+      "rainOut": "Cancel day",
       "cancelRestOfToday": "Cancel the rest of today"
+    },
+    "moneyPageCopy": {
+      "title": "Money",
+      "youPay": "You pay",
+      "youGetPaid": "You get paid",
+      "howYouGetPaid": "How you get paid",
+      "cardTitle": "Card",
+      "cardHelp": "Card payments go straight to your bank through Stripe. Players pay the card fee on top of your price.",
+      "cardOn": "Card payments on: money goes to your bank",
+      "cardBankMissing": "Taking payments · finish bank details",
+      "cardUnfinished": "Setup not finished",
+      "cardOff": "Not connected",
+      "cashTitle": "Cash",
+      "takesCash": "I take cash"
     },
     "feeCopy": {
       "processingFee": "Card fee",

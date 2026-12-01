@@ -80,7 +80,9 @@ describe('double booking', () => {
 describe('Mark paid asks how they paid', () => {
   it('records the method on the booking and in Money, with a plain confirm on the rows', async () => {
     const coach = await makeProvider()
+    await as(coach)('payHow.update', { zelleContact: 'coach@example.com' }).catch(() => null)
     const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Development', methods: ['cash'], priceCents: 3500 })
+    await db.query(`UPDATE offerings SET pay_methods = ARRAY['cash','zelle'] WHERE id = (SELECT offering_id FROM sessions WHERE id = $1)`, [sessionId])
     const leo = await makeUser('Leo Kim')
     const { booking } = await as(leo)('bookings.create', { sessionId, method: 'cash' })
     await startSession(sessionId, 2)

@@ -1,4 +1,4 @@
-import { sentClaimOf, unclaimed } from '../payments/direct'
+import { sentClaimOf } from '../payments/direct'
 import { cardFeeNow } from '@/lib/fees'
 import { maybeOne, tx, type Db } from '../../db'
 import { fail } from '../../errors'
@@ -48,8 +48,8 @@ export async function registrationBalanceUrl(db: Db, regId: string): Promise<str
      FROM providers pr JOIN events e ON e.id = $2 WHERE pr.id = $1`, [reg.providerId, reg.eventId])
   if (!takesCards?.card) throw fail.badRequest('This doesn’t take cards. Pay the organizer another way.', { reason: 'method_not_accepted', method: 'card' })
   if (!takesCards.ok) throw fail.conflict('The organizer doesn’t take cards. Pay them another way.', { reason: 'coach_cannot_take_cards' })
-  const amount = unclaimed(reg.balanceDueCents ?? reg.priceCents, sentClaimOf(reg))
-  if (amount <= 0) throw fail.conflict('You told the organizer you paid. Waiting for them to confirm.', { reason: 'claim_pending' })
+  const amount = reg.balanceDueCents ?? reg.priceCents
+  if (sentClaimOf(reg)) throw fail.conflict('You told the organizer you paid. Waiting for them to confirm.', { reason: 'claim_pending' })
   let pending = await maybeOne<{ id: string }>(db,
     `SELECT id FROM payments WHERE registration_id = $1 AND status = 'pending' AND mode = 'checkout' AND amount_cents = $2 ORDER BY created_at DESC LIMIT 1`, [regId, amount])
   if (!pending) pending = { id: await tx((t) => createCheckoutPayment(t, { providerId: reg.providerId, payerUserId: reg.bookedByUserId, purpose: 'event', amountCents: amount, registrationId: regId, processingFeeCents: cardFeeNow(amount) })) }

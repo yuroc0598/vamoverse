@@ -224,7 +224,7 @@ export async function calendarDays(db: Db, providerId: string, userId: string, f
   return { timezone: timeZone, today, title: weekRangeText(from, to), days }
 }
 
-export interface CalendarWeek { start: string; end: string; title: string; hours: string | null; counts: string | null; notBooked: string | null; events: string | null; emptyText: string | null }
+export interface CalendarWeek { start: string; end: string; title: string; hours: string | null; counts: string | null; notBooked: string | null; openTimes: number | null; notConfirmed: number | null; events: string | null; emptyText: string | null }
 
 export const weekStartOf = (date: string, weekStart: number) => addDays(date, -((weekdayOf(date) - weekStart + 7) % 7))
 
@@ -249,15 +249,18 @@ function notBookedText(entries: Pick<Entry, 'counted' | 'pending' | 'offeringKin
   return parts ? COACH_CALENDAR_COPY.notBookedYet.replace('{counts}', parts) : null
 }
 
-function weekSummary(entries: Pick<Entry, 'date' | 'counted' | 'pending' | 'eventId' | 'eventTitle' | 'offeringKind' | 'slots' | 'item'>[], now = Date.now()): Pick<CalendarWeek, 'hours' | 'counts' | 'notBooked' | 'events' | 'emptyText'> {
+function weekSummary(entries: Pick<Entry, 'date' | 'counted' | 'pending' | 'eventId' | 'eventTitle' | 'offeringKind' | 'slots' | 'item'>[], now = Date.now()): Pick<CalendarWeek, 'hours' | 'counts' | 'notBooked' | 'openTimes' | 'notConfirmed' | 'events' | 'emptyText'> {
   const counted = entries.filter((e) => e.counted)
   const notBooked = notBookedText(entries, now)
-  if (!counted.length) return { hours: null, counts: null, notBooked, events: null, emptyText: notBooked ? null : COACH_CALENDAR_COPY.nothingBooked }
+  const ahead = entries.filter((e) => e.offeringKind && !e.counted && !e.item.cancelled && new Date(e.item.startsAt).getTime() > now)
+  const openTimes = ahead.filter((e) => !e.pending && e.slots).length || null
+  const notConfirmed = ahead.filter((e) => e.pending).length || null
+  if (!counted.length) return { hours: null, counts: null, notBooked, openTimes, notConfirmed, events: null, emptyText: notBooked ? null : COACH_CALENDAR_COPY.nothingBooked }
   const byEvent = new Map<string, { title: string; dates: string[] }>()
   for (const e of counted) if (e.eventId) byEvent.set(e.eventId, { title: e.eventTitle!, dates: [] })
   for (const e of entries) if (e.eventId && byEvent.has(e.eventId) && !e.item.cancelled) byEvent.get(e.eventId)!.dates.push(e.date)
   const events = [...byEvent.values()].map((e) => { const d = [...e.dates].sort(); return d.length ? `${e.title} · ${eventDateRange(d[0], d.at(-1)!)}` : e.title }).join(' · ')
-  return { hours: hoursText(coveredMs(counted.map((e) => e.item))), counts: kindCounts(counted), notBooked, events: events || null, emptyText: null }
+  return { hours: hoursText(coveredMs(counted.map((e) => e.item))), counts: kindCounts(counted), notBooked, openTimes, notConfirmed, events: events || null, emptyText: null }
 }
 
 export async function calendarWeeks(db: Db, providerId: string, userId: string, from: string, count: number, weekStart: number): Promise<{ weeks: CalendarWeek[] }> {

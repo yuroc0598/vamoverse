@@ -202,4 +202,12 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     await db.query(`UPDATE clients SET status = 'active' WHERE player_id = $1`, [leoPlayer.id])
     expect(money.rows.every((r) => 'student' in r)).toBe(true)
   })
+
+  it('the coach’s camp list says how long a held spot is kept; pay cards carry their due line', async () => {
+    const [camp] = await db.query<{ id: string }>(`SELECT id FROM events WHERE title = 'Junior Camp'`)
+    const ren = (await as(alex)('events.registrations', { eventId: camp.id })).find((r) => r.playerName === 'Ren Ito')!
+    expect(ren.statusLabel).toMatch(/^Held until \d{1,2}:\d\d [AP]M$/)
+    const cards = (await as(dave)('todo.list', {})).cards.filter((c) => c.kind === 'pay')
+    expect(cards.some((c) => / · (by|Was due) /.test(c.text))).toBe(true)
+  })
 })

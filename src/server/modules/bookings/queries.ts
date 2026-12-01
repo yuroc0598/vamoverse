@@ -157,14 +157,16 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
   const requestText = booking.status === 'requested' && access !== 'provider' ? requestTextFor(booking, session!) : null
   const together = access === 'provider' || !owed || owed.sentAt ? null : await orderOwed(db, booking)
   const owedNow = owed && together ? { ...owed, amountCents: together.cents } : owed
+  const claimOpen = Boolean(owedNow && sentClaimOf(owedNow))
   const leftCents = owedNow ? unclaimed(owedNow.amountCents, sentClaimOf(owedNow)) : 0
-  const cardFee = together ? processingFeeCents(leftCents) : cardFeeNow(leftCents, ['confirmed', 'attended'].includes(booking.status) ? { priceCents: booking.priceCents, feeShareCents: booking.feeShareCents ?? null } : null)
-  const cardDueCents = booking.paymentStatus === 'failed' && leftCents > 0 ? leftCents + cardFee : null
+  const cardCents = claimOpen || !owedNow ? 0 : owedNow.amountCents
+  const cardFee = together ? processingFeeCents(cardCents) : cardFeeNow(cardCents, ['confirmed', 'attended'].includes(booking.status) ? { priceCents: booking.priceCents, feeShareCents: booking.feeShareCents ?? null } : null)
+  const cardDueCents = booking.paymentStatus === 'failed' && cardCents > 0 ? cardCents + cardFee : null
   return {
     order,
     balanceDueCents: leftCents,
-    canPayBalance: Boolean(owedNow?.canPayByCard) && access !== 'provider' && leftCents > 0,
-    payByCard: owedNow?.canPayByCard && access !== 'provider' && leftCents > 0 ? { amountCents: leftCents, processingFeeCents: cardFee, totalCents: leftCents + cardFee } : null,
+    canPayBalance: Boolean(owedNow?.canPayByCard) && access !== 'provider' && cardCents > 0,
+    payByCard: owedNow?.canPayByCard && access !== 'provider' && cardCents > 0 ? { amountCents: cardCents, processingFeeCents: cardFee, totalCents: cardCents + cardFee } : null,
     howToPay: access === 'provider' ? null : await bookingHowToPay(db, together ? { ...booking, playerName: together.players } : booking, owedNow),
     ...(access === 'provider' ? { refundDirect: null, refundSent: null } : await refundsFor(db, { bookingId: booking.id }, { playerName: booking.playerName, payeeName: session!.providerName, timeZone: session!.timezone })),
     paidCents: paid?.n ?? 0,
@@ -327,6 +329,7 @@ export async function listRoster(db: Db, providerId: string, sessionId: string):
   const clash = new Map<string, string | null>()
   if (session && session.capacity === 1) for (const r of rows) if (admittable(r.status)) clash.set(r.bookingId, await clashText(db, session, r.playerName.trim().split(/\s+/)[0] || r.playerName))
   const payWays = outsideMethods(session?.methods ?? [])
+  const rowWays = (r: { paymentStatus: string; payMethod: string | null }) => payWays.length || !(r.paymentStatus === 'failed' || r.paymentStatus === 'charging' || (r.payMethod === 'card' && started)) ? payWays : outsideMethods(['venmo', 'zelle', 'cash'])
   const waiter = rows.find((r) => r.status === 'waitlisted')
   const seatHolders = rows.filter((r) => ['confirmed', 'held', 'offered'].includes(r.status)).length
   const freedLine = waiter && session && seatHolders - 1 < session.capacity
@@ -346,8 +349,8 @@ export async function listRoster(db: Db, providerId: string, sessionId: string):
       whoText: whoText(r.playerName, r.junior ? r.contactName : null),
       noShowConfirm: started && session && (r.status === 'confirmed' || r.status === 'attended') ? noShowConfirmText({ ...r, payerName: r.contactName, sentMethod, sentAt, sentCents, notReceivedAt, priceCents: owedAmount, cardLeftCents, cardTiming }, session) : null,
       removeConfirm: OPEN_STATUSES.includes(r.status) ? `${removeConfirmText({ ...r, payerName: r.contactName, sentMethod, sentAt, sentCents, notReceivedAt, priceCents: owedAmount, cardLeftCents })}${freedLine && ['confirmed', 'held', 'offered'].includes(r.status) ? ` ${freedLine}` : ''}` : null,
-      paidFix: fixes.get(r.bookingId) ?? null, markPaidMethods: payWays,
-      markPaidMethod: payWays.find((m) => m === (sentMethod ?? r.payMethod)) ?? null,
+      paidFix: fixes.get(r.bookingId) ?? null, markPaidMethods: rowWays(r),
+      markPaidMethod: rowWays(r).find((m) => m === (sentMethod ?? r.payMethod)) ?? null,
       owedCents: owed ? unclaimed(owedAmount, sentClaim) : 0, remindedText: remindedText(r.lastRemindedAt, timeZone), canRemind: remindable, sentClaim,
       ...refundViews({ refundOpenCents, refundOpenMethod, refundSentCents, refundSentMethod, refundSentAt }, { playerName: r.contactName, payeeName: session?.providerName ?? '', timeZone: session?.timezone ?? 'UTC' }),
       ...withClash(admitTexts(admittable(r.status) ? r : null, session), admittable(r.status) ? clash.get(r.bookingId) ?? null : null),

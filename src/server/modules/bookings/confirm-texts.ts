@@ -55,12 +55,6 @@ function moneyLine(r: MoneyRow): Line {
     const who = r.payerName && r.payerName !== r.playerName ? firstName(r.playerName) : r.playerName
     return { line: fill(CANCEL_COPY.inviteWithdrawn, { name: who }), kind: 'invited', outside: 0, name: who }
   }
-  if ((r.cardLeftCents ?? 0) > 0 && r.paymentStatus !== 'paid' && r.paymentStatus !== 'credit') {
-    const outside = sent || (r.paymentStatus === 'paid_external' ? Math.max(0, r.priceCents - (r.cardCents ?? 0)) : 0)
-    const how = sent ? `by ${PAY_LABEL[r.sentMethod ?? 'venmo'] ?? 'Venmo'}` : HOW[r.payMethod ?? 'cash'] ?? 'in cash'
-    const card = fill(CANCEL_COPY.cardBack, { name: payer, amount: formatMoney(r.cardLeftCents!) })
-    return { line: outside ? `${card} ${fill(CANCEL_COPY.outsideBack, { name: payer, amount: formatMoney(outside), how })}` : card, kind: 'card', outside, name: r.playerName }
-  }
   if (sent && r.paymentStatus !== 'paid_external') {
     return { line: fill(CLAIMS_COPY.claimBack, { name: payer, amount: formatMoney(sent), method: PAY_LABEL[r.sentMethod ?? 'venmo'] ?? 'Venmo' }), kind: 'outside', outside: sent, name: r.playerName }
   }

@@ -140,7 +140,6 @@ export async function seriesCancelTexts(db: Db, booking: Booking, session: Sessi
     const terms = cancellationTerms(b, s, { byProvider: false, claim, ...money })
     const at = new Date(s.startsAt)
     if (claim) {
-      if (card) add('card', at, terms.refundCents + (terms.refundCents >= card ? money.cardFeeCents : 0))
       add(`claim:${claim.amountCents}`, at, terms.claimBackCents)
       claimInfo = claim
       continue

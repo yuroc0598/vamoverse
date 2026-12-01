@@ -354,9 +354,6 @@ export const CANCEL_RULE_COPY = {
   cardBack: 'You get {back} back of {paid}.',
   allBack: 'You get {back} back.',
   withdrawFree: 'Withdrawing is free.',
-  mixedCard: '{amount} back to your card.',
-  mixedOutside: '{coach} sends you {amount} back.',
-  mixedOutsideKept: '{coach} keeps what you sent.',
   coachFull: 'They get everything back.',
   cardBackFeeKept: 'You get {back} back of {paid}; the {fee} card fee is kept.',
   sendsBack: '{coach} sends you {back} back of {paid}.',
@@ -864,6 +861,7 @@ export const TO_PAY_COPY = {
   bringCash: 'Bring {amount} cash to the lesson ({when})',
   bringCashCamp: 'Bring {amount} cash on {when}',
   heldUntil: 'Held until {time}',
+  waitingConfirm: 'Waiting for {coach} to confirm your {amount}',
   bringCashOn: 'Bring {amount} cash on {when}',
 } as const
 
@@ -1113,7 +1111,7 @@ export const PAY_COPY = {
 
 export const SESSION_COPY = {
   cancelledHeading: 'Cancelled',
-  rainOut: 'Rain out the whole day',
+  rainOut: 'Cancel day',
   cancelRestOfToday: 'Cancel the rest of today',
 }
 

@@ -10,7 +10,7 @@ import { assertNotStarted, requireBooking, type Booking } from './engine'
 import { bookingPath } from './links'
 import { returnUrl } from '../../return-url'
 import { getOwed } from './owed'
-import { sentClaimOf, unclaimed } from '../payments/direct'
+import { sentClaimOf } from '../payments/direct'
 
 const MIN_CHECKOUT_MS = 31 * 60_000
 const MAX_CHECKOUT_MS = 23 * 3_600_000
@@ -48,8 +48,8 @@ export async function balanceCheckoutUrl(db: Db, bookingId: string): Promise<str
   if (!owed) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
   if (!owed.canPayByCard) throw fail.conflict(`${owed.providerName} doesn’t take cards. Pay them another way.`, { reason: 'coach_cannot_take_cards' })
   const purpose = owed.status === 'late_cancelled' ? 'late_cancel_fee' : owed.status === 'no_show' ? 'no_show_fee' : 'booking'
-  const amountCents = unclaimed(owed.amountCents, sentClaimOf(owed))
-  if (amountCents <= 0) throw fail.conflict(CLAIMS_COPY.waitingConfirm.replace('{coach}', owed.providerName.trim().split(/\s+/)[0] || owed.providerName), { reason: 'claim_pending' })
+  const amountCents = owed.amountCents
+  if (sentClaimOf(owed)) throw fail.conflict(CLAIMS_COPY.waitingConfirm.replace('{coach}', owed.providerName.trim().split(/\s+/)[0] || owed.providerName), { reason: 'claim_pending' })
   let pending = await maybeOne<{ id: string }>(db,
     `SELECT id FROM payments WHERE booking_id = $1 AND status = 'pending' AND mode = 'checkout' AND purpose = $2 AND amount_cents = $3
      ORDER BY created_at DESC LIMIT 1`, [bookingId, purpose, amountCents])

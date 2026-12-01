@@ -1,9 +1,16 @@
 import { lessonWhat, PAID_FIX_COPY } from '@/lib/format'
+import { fail } from '../../errors'
 import type { Db } from '../../db'
 
 export type OutsideMethod = 'cash' | 'venmo' | 'zelle'
 
 export const outsideMethods = (methods: readonly string[]): OutsideMethod[] => (['venmo', 'zelle', 'cash'] as const).filter((m) => methods.includes(m))
+
+export function checkOutsideMethod(methods: readonly string[], method: string | null, cardTrouble = false): void {
+  const allowed = outsideMethods(methods).length || !cardTrouble ? outsideMethods(methods) : (['venmo', 'zelle', 'cash'] as OutsideMethod[])
+  if (!allowed.length) throw fail.badRequest('This only takes card payments, so it can’t be marked paid another way.', { reason: 'card_only' })
+  if (method && !allowed.includes(method as OutsideMethod)) throw fail.badRequest('That way to pay isn’t offered here.', { reason: 'method_not_accepted', method })
+}
 
 export interface PaidFix {
   target: { bookingId: string } | { registrationId: string }
