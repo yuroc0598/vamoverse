@@ -1,25 +1,25 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_95141d1aaf714df88a0a9d743eff495e",
+      "id": "cnv_b979504f4e3c4a3da713c0fa41fc7ec6",
       "title": "Alex Rivera",
       "kind": "direct"
     },
     "messages": [
       {
-        "id": "msg_7a4a17d2829f4d1eae2d6adfa2f887c5",
-        "senderUserId": "usr_6908090bef054a89bdfc8a734b60570c",
+        "id": "msg_74ca3d51b9d042f1afbfdb42ddaf0162",
+        "senderUserId": "usr_b034c306eeda4b57a1f329bd7f594934",
         "senderName": "Maya Chen",
         "body": "Hi Alex! Could we work on my second serve at the clinic this week?",
-        "createdAt": "2026-12-01T18:29:19.583Z",
+        "createdAt": "2026-12-01T18:38:56.902Z",
         "mine": true
       },
       {
-        "id": "msg_98242308478f4e4b86a637ee34e9a7c0",
-        "senderUserId": "usr_2da8c783b6dd47f0a9de98373216edd6",
+        "id": "msg_791dd7ddf6b74f1295fdbaa2d27f1751",
+        "senderUserId": "usr_9a735d42241f4e1b8874d964bc7d96f9",
         "senderName": "Alex Rivera",
         "body": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
-        "createdAt": "2026-12-01T18:29:19.585Z",
+        "createdAt": "2026-12-01T18:38:56.905Z",
         "mine": false
       }
     ]

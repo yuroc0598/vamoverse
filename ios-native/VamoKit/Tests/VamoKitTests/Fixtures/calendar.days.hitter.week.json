@@ -28,7 +28,7 @@
         "emptyText": "Nothing on tomorrow.",
         "items": [
           {
-            "id": "session:ses_c60a891ddbb84dcc85d33475d7f95114",
+            "id": "session:ses_29060f0cd045472c874dd95c82c49875",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -44,7 +44,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_c60a891ddbb84dcc85d33475d7f95114",
+              "sessionId": "ses_29060f0cd045472c874dd95c82c49875",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -52,7 +52,7 @@
             }
           },
           {
-            "id": "session:ses_45b99147bf9844bca5ecd412d6df001b",
+            "id": "session:ses_05b92e61b103430f826430e4ec594b78",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -68,7 +68,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_45b99147bf9844bca5ecd412d6df001b",
+              "sessionId": "ses_05b92e61b103430f826430e4ec594b78",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -113,7 +113,7 @@
         "emptyText": "Free",
         "items": [
           {
-            "id": "session:ses_ce385e29b0bc4eac9a450cc422ce07d0",
+            "id": "session:ses_fb5fd00eef5b476abbe74422190edc7d",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -129,7 +129,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_ce385e29b0bc4eac9a450cc422ce07d0",
+              "sessionId": "ses_fb5fd00eef5b476abbe74422190edc7d",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -137,7 +137,7 @@
             }
           },
           {
-            "id": "session:ses_b73e4ac6d7ce4701a0e5245235ceb9fa",
+            "id": "session:ses_b13dc7be771e46f0818d0d31ae9e9dfd",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -153,7 +153,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_b73e4ac6d7ce4701a0e5245235ceb9fa",
+              "sessionId": "ses_b13dc7be771e46f0818d0d31ae9e9dfd",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -174,7 +174,7 @@
         "emptyText": "Free",
         "items": [
           {
-            "id": "session:ses_2342895821ef4c59a0d7b991fe91d0de",
+            "id": "session:ses_09915ff584424d31a7ece72d608ce731",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -190,7 +190,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_2342895821ef4c59a0d7b991fe91d0de",
+              "sessionId": "ses_09915ff584424d31a7ece72d608ce731",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -198,7 +198,7 @@
             }
           },
           {
-            "id": "session:ses_0ea47b8799b04181b2b61df31a44e0f9",
+            "id": "session:ses_16272e060f084d5fbbf531bb17b61947",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -214,7 +214,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_0ea47b8799b04181b2b61df31a44e0f9",
+              "sessionId": "ses_16272e060f084d5fbbf531bb17b61947",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
