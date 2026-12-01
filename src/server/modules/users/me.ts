@@ -41,7 +41,7 @@ export async function mePage(db: Db, actor: Actor): Promise<{ groups: Group[] }>
 
   const family: Row[] = [...kids.map((k) => row(`kid:${k.id}`, k.name, `/settings/family#${k.id}`, levelText(k) ?? M.addKidRating.replace('{name}', k.name.trim().split(/\s+/)[0]))), row('addChild', M.addChild, '/settings/family#add')]
 
-  const moneyLine = [toPay ? M.toPay.replace('{amount}', formatMoney(toPay.totalCents)) : null, earned ? M.earned.replace('{amount}', formatMoney(earned.collectedCents)) : null].filter(Boolean).join(' · ')
+  const moneyLine = [toPay && toPay.totalCents > 0 ? M.toPay.replace('{amount}', formatMoney(toPay.totalCents)) : null, earned ? M.earned.replace('{amount}', formatMoney(earned.collectedCents)) : null].filter(Boolean).join(' · ')
   const money: Row[] = [row('money', moneyLine || M.nothingToPay, '/money')]
 
   const offered = provider?.offers ? M.offerCount.replace('{n}', String(provider.offers)).replace('{things}', provider.offers === 1 ? 'thing' : 'things') : M.offerNone

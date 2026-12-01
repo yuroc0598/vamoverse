@@ -1,10 +1,10 @@
 {
   "data": {
     "session": {
-      "id": "ses_d153bb6486be4f2a84207f7ff1946d76",
-      "offeringId": "off_ff65b5d0dea94db9aed3d47062212469",
-      "providerId": "pro_31644c24910f4d09ab1e68d0131833dc",
-      "providerUserId": "usr_ded9f68de3b14c8c94ebecca0bd2c415",
+      "id": "ses_87fec20ce9a9443f80f15c977e4c8541",
+      "offeringId": "off_56fd57b47c724e4b81359c2d839c4a60",
+      "providerId": "pro_ed89f9f369b143ce843c74a78aef63a8",
+      "providerUserId": "usr_6fa85429acc54456a72793bf6bc49d6a",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -77,8 +77,8 @@
     "suggestedMethod": "venmo",
     "family": [
       {
-        "id": "ply_c15783b1acae4eea8533cf225619de4e",
-        "userId": "usr_4a5f7af4c65240b0b1b59ad0a844b12f",
+        "id": "ply_c18adc90856243939cd1b5d712d0c1a9",
+        "userId": "usr_7a13f8b58c6e4d49810c7b24dc180284",
         "guardianUserId": null,
         "displayName": "Dave Kim",
         "birthDate": null,
@@ -99,9 +99,9 @@
         }
       },
       {
-        "id": "ply_8e181e2006a14f45b84275d07a9f5c93",
+        "id": "ply_8437070dc9e74939a99bf6ff004ad921",
         "userId": null,
-        "guardianUserId": "usr_4a5f7af4c65240b0b1b59ad0a844b12f",
+        "guardianUserId": "usr_7a13f8b58c6e4d49810c7b24dc180284",
         "displayName": "Leo Kim",
         "birthDate": "2014-07-04",
         "gender": "male",
@@ -121,9 +121,9 @@
         }
       },
       {
-        "id": "ply_fd2e4d5bf5044c448d827a8438be5c06",
+        "id": "ply_9755798c52f942eb85a4e2a97dbec3b6",
         "userId": null,
-        "guardianUserId": "usr_4a5f7af4c65240b0b1b59ad0a844b12f",
+        "guardianUserId": "usr_7a13f8b58c6e4d49810c7b24dc180284",
         "displayName": "Mia Kim",
         "birthDate": "2018-09-12",
         "gender": "female",
@@ -143,9 +143,9 @@
         }
       },
       {
-        "id": "ply_673a8ea8d2a4470ca22786b473fd5cc1",
+        "id": "ply_61377485536446c4b7834a8b1bd6d1f3",
         "userId": null,
-        "guardianUserId": "usr_4a5f7af4c65240b0b1b59ad0a844b12f",
+        "guardianUserId": "usr_7a13f8b58c6e4d49810c7b24dc180284",
         "displayName": "Noah Kim",
         "birthDate": "2016-08-23",
         "gender": "male",
@@ -160,8 +160,8 @@
         "eligibility": {
           "eligible": false,
           "needsApproval": false,
-          "reason": "rating_or_tier_missing",
-          "message": "Add a rating or level to Noah Kim’s profile first."
+          "reason": "not_eligible",
+          "message": "This session is for adults."
         }
       }
     ],

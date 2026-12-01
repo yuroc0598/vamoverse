@@ -304,6 +304,10 @@ export const TODO_LIST_COPY = {
   declineSeries: 'Decline all {n} lessons?',
   offered: 'A spot opened in {title} on {when}. Confirm by {time}.',
   pay: 'Pay {amount} for {title} ({name})',
+  payFee: 'Pay {amount} {fee} for {title} ({name})',
+  noShowFee: 'no-show fee',
+  lateFee: 'late cancel fee',
+  cardFailed: 'Card didn’t go through',
   request: '{name} asked to join {title} on {when}.',
   waiting: '{name} is waiting for a spot in {title} on {when}.',
   admit: 'Admit',
@@ -861,6 +865,7 @@ export const TO_PAY_COPY = {
   bringCash: 'Bring {amount} cash to the lesson ({when})',
   bringCashCamp: 'Bring {amount} cash on {when}',
   heldUntil: 'Held until {time}',
+  nothingNow: 'Nothing to pay now',
   waitingConfirm: 'Waiting for {coach} to confirm your {amount}',
   bringCashOn: 'Bring {amount} cash on {when}',
 } as const

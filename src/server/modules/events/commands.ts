@@ -1,4 +1,5 @@
 import { optionDaysText, REGISTRATION_STATUS_LABELS } from '@/lib/events-format'
+import { releaseExpiredHolds } from '../bookings/sweep'
 import { closeCheckouts } from '../payments/core'
 import { payHowText } from '../payments/to-pay'
 import { z } from 'zod'
@@ -363,6 +364,7 @@ export const eventCommands = {
     mutates: false,
     input: z.object({ scope: z.enum(['upcoming', 'past']).default('upcoming') }),
     run: async ({ actor, db }, { scope }) => {
+      await releaseExpiredHolds(db)
       const rows = await myRegistrations(db, actor, scope)
       const out = []
       for (const r of rows) {
@@ -388,6 +390,7 @@ export const eventCommands = {
     mutates: false,
     input: z.object({ registrationId: z.string(), token: z.string().max(64).nullish() }),
     run: async ({ actor, db }, { registrationId, token }) => {
+      await releaseExpiredHolds(db)
       const reg = await requireRegistration(db, registrationId)
       return registrationDetail(db, actor, registrationId, token, (await getEventRow(db, reg.eventId))!)
     },
@@ -443,6 +446,7 @@ export const eventCommands = {
     mutates: false,
     input: z.object({ eventId: z.string(), optionId: z.string().optional() }),
     run: async ({ actor, db }, { eventId: id, optionId }) => {
+      await releaseExpiredHolds(db)
       const { event, perms } = await requirePerms(db, actor, id, 'canViewSignups')
       return listRegistrations(db, event, { optionId, canManageMoney: perms.canManageMoney, canMove: perms.canMove, canWithdraw: perms.canWithdraw, canAttendance: perms.canAttendance, canRunDraw: perms.canRunDraw })
     },

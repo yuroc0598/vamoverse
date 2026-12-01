@@ -1,13 +1,13 @@
 {
   "data": {
-    "userId": "usr_4a5f7af4c65240b0b1b59ad0a844b12f",
+    "userId": "usr_7a13f8b58c6e4d49810c7b24dc180284",
     "email": "dave@demo.vamoverse.app",
     "phone": "+14155550105",
     "displayName": "Dave Kim",
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_c15783b1acae4eea8533cf225619de4e",
+    "playerId": "ply_c18adc90856243939cd1b5d712d0c1a9",
     "providerId": null,
     "phoneVerified": true,
     "next": "done",

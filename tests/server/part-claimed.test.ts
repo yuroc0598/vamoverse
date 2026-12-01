@@ -30,9 +30,13 @@ describe('one booking is paid one way: no card while an “I’ve sent it” is 
     await expect(as(maya)('bookings.payBalance', { bookingId })).rejects.toMatchObject({ details: { reason: 'claim_pending' } })
   })
 
-  it('a full claim: nothing to pay and no card', async () => {
+  it('a full claim: the bill stays in To pay as waiting, counts for nothing, has no To do card, and no card is offered', async () => {
     const { maya, bookingId } = await claimed(null)
-    expect(await line(maya, bookingId)).toBeUndefined()
+    expect(await line(maya, bookingId)).toMatchObject({ amountCents: 0, waiting: true, dueText: 'Waiting for Alex to confirm your $60' })
+    expect(await as(maya)('payments.toPay', {})).toMatchObject({ title: 'Nothing to pay now', totalCents: 0, count: 0 })
+    expect((await as(maya)('todo.list', {})).cards.filter((c) => c.kind === 'pay')).toEqual([])
+    const money = (await as(maya)('me.get', {})).groups.find((g) => g.key === 'money')!
+    expect(money.rows[0].title).toBe('Nothing to pay')
     expect((await as(maya)('bookings.get', { bookingId })).payByCard).toBeNull()
     await expect(as(maya)('bookings.payBalance', { bookingId })).rejects.toMatchObject({ details: { reason: 'claim_pending' } })
   })
@@ -197,5 +201,25 @@ describe('a card that didn’t go through, then a part I’ve sent it', () => {
     expect(card.actions.map((a) => a.label)).toEqual(['Pay'])
     const page = await as(maya)('bookings.get', { bookingId })
     expect(page).toMatchObject({ payByCard: null, canPayBalance: false, headline: { title: 'Waiting for Alex to confirm' } })
+  })
+})
+
+describe('To do pay cards say what the money is for', () => {
+  it('a no-show fee says so, and the notice is sent once even if attendance is changed back and forth', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await connectPayouts(coach)
+    await as(coach)('payHow.update', { venmoHandle: 'alex-rivera-tennis' })
+    await db.query(`UPDATE providers SET no_show_fee_pct = 50 WHERE id = $1`, [coach.providerId])
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo'] })
+    const maya = await makeUser('Maya Chen')
+    const { booking } = await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    await db.query(`UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1`, [sessionId])
+    await as(coach)('bookings.attendance', { bookingId: booking.id, outcome: 'no_show' })
+    await as(coach)('bookings.attendance', { bookingId: booking.id, outcome: 'attended' })
+    await as(coach)('bookings.attendance', { bookingId: booking.id, outcome: 'no_show' })
+    expect(await db.query(`SELECT 1 FROM notifications WHERE user_id = $1 AND kind = 'booking.no_show'`, [maya.userId])).toHaveLength(1)
+    const card = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay')!
+    expect(card.text).toMatch(/^Pay \$30 no-show fee for Clinic \(Maya\)/)
+    expect(card.detail).toBe('Venmo')
   })
 })
