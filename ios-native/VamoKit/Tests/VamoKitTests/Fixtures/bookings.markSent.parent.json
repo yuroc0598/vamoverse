@@ -1,6 +1,15 @@
 {
   "data": {
     "order": null,
+    "focus": {
+      "skills": [],
+      "text": null
+    },
+    "tags": {
+      "skills": [],
+      "text": null,
+      "canEdit": true
+    },
     "balanceDueCents": 0,
     "canPayBalance": false,
     "payByCard": null,
@@ -23,7 +32,7 @@
       "cash": true,
       "sent": {
         "method": "venmo",
-        "at": "2026-12-01T20:02:40.748Z",
+        "at": "2026-12-01T20:24:00.487Z",
         "amountCents": 3500,
         "backCents": 0
       },
@@ -38,13 +47,13 @@
     "hold": null,
     "moveAsk": null,
     "booking": {
-      "id": "bkg_2742e0fc6ea0423eacde747ccd10d38f",
-      "sessionId": "ses_8aba26ee7a614ab8a7eba5279b454e70",
-      "offeringId": "off_d75f9889c66c46738b425681fa17014c",
-      "providerId": "pro_b575b883adcc46bbb4b853977020a615",
-      "playerId": "ply_8f80ce60c2264745bbebad287e05b67a",
+      "id": "bkg_0264bb9447bd437c825b347edcaa54cc",
+      "sessionId": "ses_6d52731bbf64407caea8ad39bfc60638",
+      "offeringId": "off_d1d8e090b1df40d3879c69b713c6e491",
+      "providerId": "pro_09c16fe7405d4536a66d56ac23205630",
+      "playerId": "ply_99b051da096d4ba59f27d99076a504bc",
       "playerName": "Leo Kim",
-      "bookedByUserId": "usr_f304cefdbb2f41cfbb107608a7332a60",
+      "bookedByUserId": "usr_f34c921d9f4248498a2ec6e2b36191ff",
       "status": "confirmed",
       "payMethod": "venmo",
       "cardTiming": null,
@@ -55,16 +64,16 @@
       "holdExpiresAt": null,
       "offerExpiresAt": null,
       "waitlistedAt": null,
-      "createdAt": "2026-12-01T20:02:20.070Z",
+      "createdAt": "2026-12-01T20:23:50.836Z",
       "movedByCoach": false,
       "orderId": null,
       "feeShareCents": null
     },
     "session": {
-      "id": "ses_8aba26ee7a614ab8a7eba5279b454e70",
-      "offeringId": "off_d75f9889c66c46738b425681fa17014c",
-      "providerId": "pro_b575b883adcc46bbb4b853977020a615",
-      "providerUserId": "usr_7ac832bb2aed44488910410b180f328b",
+      "id": "ses_6d52731bbf64407caea8ad39bfc60638",
+      "offeringId": "off_d1d8e090b1df40d3879c69b713c6e491",
+      "providerId": "pro_09c16fe7405d4536a66d56ac23205630",
+      "providerUserId": "usr_d35332fb655249aead9cd58704a95ad2",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",

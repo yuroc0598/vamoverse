@@ -12,6 +12,7 @@ import { notificationCommands } from '../modules/notifications/commands'
 import { packageCommands } from '../modules/packages/commands'
 import { paymentCommands } from '../modules/payments/commands'
 import { orderCommands } from '../modules/payments/order-commands'
+import { progressCommands } from '../modules/progress/commands'
 import { providerCommands } from '../modules/providers/commands'
 import { scheduleCommands } from '../modules/schedule/commands'
 import { userCommands } from '../modules/users/commands'
@@ -33,6 +34,7 @@ export const commands = {
   ...drawCommands,
   ...calendarCommands,
   ...assistantCommands,
+  ...progressCommands,
 }
 
 type Commands = typeof commands

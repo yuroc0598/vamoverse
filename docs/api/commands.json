@@ -1196,6 +1196,53 @@
       }
     },
     {
+      "name": "bookings.tagSkills",
+      "access": "user",
+      "mutates": true,
+      "summary": "Say what you worked on in a lesson you booked. It counts toward that player’s progress once the lesson is over. Not for paid hitting.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skills": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "forehand",
+                "backhand",
+                "serve",
+                "return",
+                "volley",
+                "footwork",
+                "strategy",
+                "mental"
+              ]
+            }
+          }
+        },
+        "required": [
+          "bookingId",
+          "skills"
+        ]
+      }
+    },
+    {
       "name": "bookings.unmarkPaid",
       "access": "provider",
       "mutates": true,
@@ -2770,6 +2817,41 @@
                 "type": "null"
               }
             ]
+          },
+          "dayPlan": {
+            "maxItems": 120,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "skills": {
+                  "maxItems": 8,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "forehand",
+                      "backhand",
+                      "serve",
+                      "return",
+                      "volley",
+                      "footwork",
+                      "strategy",
+                      "mental"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "date",
+                "skills"
+              ]
+            }
           }
         },
         "required": [
@@ -3546,6 +3628,46 @@
       }
     },
     {
+      "name": "events.setDayPlan",
+      "access": "user",
+      "mutates": true,
+      "summary": "Set what one camp day works on. Only the camp’s creator can.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "dayId": {
+            "type": "string"
+          },
+          "skills": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "forehand",
+                "backhand",
+                "serve",
+                "return",
+                "volley",
+                "footwork",
+                "strategy",
+                "mental"
+              ]
+            }
+          }
+        },
+        "required": [
+          "eventId",
+          "dayId",
+          "skills"
+        ]
+      }
+    },
+    {
       "name": "events.setWaiver",
       "access": "user",
       "mutates": true,
@@ -4015,6 +4137,41 @@
                 "priceCents"
               ]
             }
+          },
+          "dayPlan": {
+            "maxItems": 120,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "skills": {
+                  "maxItems": 8,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "forehand",
+                      "backhand",
+                      "serve",
+                      "return",
+                      "volley",
+                      "footwork",
+                      "strategy",
+                      "mental"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "date",
+                "skills"
+              ]
+            }
           }
         },
         "required": [
@@ -4430,6 +4587,41 @@
               "required": [
                 "label",
                 "priceCents"
+              ]
+            }
+          },
+          "dayPlan": {
+            "maxItems": 120,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "skills": {
+                  "maxItems": 8,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "forehand",
+                      "backhand",
+                      "serve",
+                      "return",
+                      "volley",
+                      "footwork",
+                      "strategy",
+                      "mental"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "date",
+                "skills"
               ]
             }
           }
@@ -6550,6 +6742,42 @@
       }
     },
     {
+      "name": "offerings.setFocus",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Set a series’ usual focus. Upcoming and new lessons use it unless you changed that lesson’s focus; past lessons keep what they had. Not for paid hitting.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "offeringId": {
+            "type": "string"
+          },
+          "skills": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "forehand",
+                "backhand",
+                "serve",
+                "return",
+                "volley",
+                "footwork",
+                "strategy",
+                "mental"
+              ]
+            }
+          }
+        },
+        "required": [
+          "offeringId",
+          "skills"
+        ]
+      }
+    },
+    {
       "name": "offerings.stopPreview",
       "access": "provider",
       "mutates": false,
@@ -7743,6 +7971,62 @@
       }
     },
     {
+      "name": "progress.get",
+      "access": "user",
+      "mutates": false,
+      "summary": "A player’s progress: the latest level on each skill (and which coach set it, when), and how many lessons and camp days worked on it.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "playerId"
+        ]
+      }
+    },
+    {
+      "name": "progress.setLevel",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Set a player’s level on one skill, from 1 (New) to 5 (Excellent). They must be on your client list. Levels can be changed, not cleared. Skills: forehand, backhand, serve, return, volley, footwork, strategy, mental.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string"
+          },
+          "skill": {
+            "type": "string",
+            "enum": [
+              "forehand",
+              "backhand",
+              "serve",
+              "return",
+              "volley",
+              "footwork",
+              "strategy",
+              "mental"
+            ]
+          },
+          "tier": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          }
+        },
+        "required": [
+          "playerId",
+          "skill",
+          "tier"
+        ]
+      }
+    },
+    {
       "name": "provider.settings",
       "access": "provider",
       "mutates": false,
@@ -8236,6 +8520,42 @@
         },
         "required": [
           "sessionId"
+        ]
+      }
+    },
+    {
+      "name": "sessions.setFocus",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Set what one of your lessons works on (forehand, serve, footwork…). Overrides the series’ usual focus for that lesson. Not for paid hitting.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "skills": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "forehand",
+                "backhand",
+                "serve",
+                "return",
+                "volley",
+                "footwork",
+                "strategy",
+                "mental"
+              ]
+            }
+          }
+        },
+        "required": [
+          "sessionId",
+          "skills"
         ]
       }
     },

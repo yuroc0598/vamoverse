@@ -294,7 +294,9 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
     options: [{ label: 'Both days', priceCents: 10000 }, { label: 'Day one', priceCents: 6000, dates: [dayOut(3)] }],
   })
   await call(tokens.coach, 'events.publish', { eventId: soon.event.id })
-  const soonView = await call<{ options: { id: string }[] }>(tokens.coach, 'events.get', { eventId: soon.event.id })
+  const soonView = await call<{ options: { id: string }[]; days: { id: string }[] }>(tokens.coach, 'events.get', { eventId: soon.event.id })
+  await record('coach', tokens.coach, 'events.setDayPlan', { eventId: soon.event.id, dayId: soonView.days[0].id, skills: ['volley', 'footwork'] })
+  await record('coach', tokens.coach, 'events.get', { eventId: soon.event.id }, '.day-plan')
   const kids = await call<{ id: string; displayName: string }[]>(tokens.parent, 'family.list', {})
   const leo = kids.find((k) => k.displayName === 'Leo Kim')
   if (!leo) throw new Error('Leo Kim is missing from the seed.')
@@ -308,6 +310,26 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   const student = students.find((c) => c.playerName === 'Maya Chen')
   if (!student) throw new Error('Maya Chen is missing from the coach’s students.')
   await record('coach', tokens.coach, 'clients.get', { playerId: student.playerId })
+  const focusOffering = (await call<{ id: string; kind: string }[]>(tokens.coach, 'offerings.list', {})).find((o) => o.kind !== 'hitting')
+  if (!focusOffering) throw new Error('The coach has no lesson series in the seed.')
+  await record('coach', tokens.coach, 'offerings.setFocus', { offeringId: focusOffering.id, skills: ['forehand', 'footwork'] })
+  await record('coach', tokens.coach, 'offerings.get', { offeringId: focusOffering.id }, '.focus')
+  const focusSession = (await call<{ upcoming: { id: string }[] }>(tokens.coach, 'offerings.get', { offeringId: focusOffering.id })).upcoming[0]?.id
+  if (focusSession) {
+    await record('coach', tokens.coach, 'sessions.setFocus', { sessionId: focusSession, skills: ['serve', 'return'] })
+    await record('coach', tokens.coach, 'sessions.get', { sessionId: focusSession }, '.focus')
+  }
+  const hitting = (await call<{ id: string; kind: string }[]>(tokens.hitter, 'offerings.list', {})).find((o) => o.kind === 'hitting')
+  if (hitting) await record('hitter', tokens.hitter, 'offerings.setFocus', { offeringId: hitting.id, skills: ['serve'] }, '.error-hitting')
+  await record('coach', tokens.coach, 'progress.setLevel', { playerId: student.playerId, skill: 'serve', tier: 3 })
+  await record('coach', tokens.coach, 'progress.setLevel', { playerId: student.playerId, skill: 'serve', tier: 0 }, '.error-tier')
+  await record('coach', tokens.coach, 'people.get', { playerId: student.playerId })
+  await record('player', tokens.player, 'progress.get', { playerId: student.playerId })
+  const tagged = firstId(await call(tokens.player, 'bookings.mine', {}), 'id')
+  if (tagged) {
+    await record('player', tokens.player, 'bookings.tagSkills', { bookingId: tagged, skills: ['backhand', 'mental'] })
+    await record('player', tokens.player, 'bookings.get', { bookingId: tagged }, '.tags')
+  }
   const lessonDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date(Date.now() + 5 * 86_400_000))
   await record('coach', tokens.coach, 'offerings.create', { holidays: 'keep', kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: lessonDay, startTime: '07:00', durationMinutes: 60, playerId: student.playerId }, '.student')
 

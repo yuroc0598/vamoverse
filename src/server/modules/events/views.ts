@@ -1,6 +1,7 @@
 import { todayIn, formatTime } from '@/lib/time'
-import { EVENT_COUNTS_COPY, formatMoney, type Tier } from '@/lib/format'
+import { EVENT_COUNTS_COPY, formatMoney, type Skill, type Tier } from '@/lib/format'
 import { DRAW_LINK_LABELS, optionDaysText, optionSeatsText, shortDate, OPTION_SEATS_COPY, ATTEND_COPY } from '@/lib/events-format'
+import { SKILL_ORDER_SQL } from '../progress/progress'
 import type { PayMethod } from '@/lib/pay-methods'
 import { processingFeeSql } from '@/lib/fees'
 import { payOptionsFor, type PayOption } from '../payments/payhow'
@@ -86,12 +87,13 @@ export async function toEventView(db: Db, e: EventRow): Promise<EventView> {
   }
 }
 
-export interface EventDayView { id: string; date: string; startsAt: Date; endsAt: Date; status: 'scheduled' | 'cancelled'; cancelReason: string | null; seatsTaken: number; canCancel: boolean }
+export interface EventDayView { id: string; date: string; startsAt: Date; endsAt: Date; status: 'scheduled' | 'cancelled'; cancelReason: string | null; seatsTaken: number; canCancel: boolean; skills: Skill[] }
 
 export async function listDays(db: Db, eventId: string): Promise<EventDayView[]> {
   return db.query<EventDayView>(
     `SELECT d.id, d.date::text AS date, d.starts_at AS "startsAt", d.ends_at AS "endsAt", d.status, d.cancel_reason AS "cancelReason",
        (d.status = 'scheduled' AND d.starts_at > now()) AS "canCancel",
+       ARRAY(SELECT skill FROM event_day_focus f WHERE f.event_day_id = d.id ORDER BY ${SKILL_ORDER_SQL}) AS skills,
        (SELECT count(*) FROM event_registrations r JOIN event_options o ON o.id = r.option_id
          WHERE o.event_id = d.event_id AND d.id = ANY(o.day_ids) AND r.status IN ${REG_SEAT_SQL})::int AS "seatsTaken"
      FROM event_days d WHERE d.event_id = $1 ORDER BY d.date`, [eventId])

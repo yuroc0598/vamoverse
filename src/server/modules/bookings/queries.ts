@@ -26,6 +26,7 @@ import { bookingHowToPay } from './sent'
 import { outsideMethods, paidFixes, type OutsideMethod, type PaidFix } from '../payments/paid-fix'
 import { bookedTexts, inviteTexts, seriesCancelTexts, type CancelAll, type InvitePicker, type SeriesWaiting } from './invite-texts'
 import { heldFor, type HeldNotice } from '../payments/holds'
+import { bookingTags, focusView, LIVE_BOOKING_SQL, sessionFocus, type EditableFocus, type FocusView } from '../progress/progress'
 
 export type BookingAccess = 'owner' | 'provider'
 
@@ -72,6 +73,8 @@ export interface BookingDetail {
   claimState: ClaimState | null
   changeMethod: { title: string; options: PayOption[] } | null
   order: OrderSummary | null
+  focus: FocusView | null
+  tags: EditableFocus | null
 }
 
 async function orderOwed(db: Db, booking: Booking): Promise<{ cents: number; players: string } | null> {
@@ -165,8 +168,11 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
   const otherWays = (['venmo', 'zelle', 'cash'] as const).filter((m) => session!.methods.includes(m))
   const orCard = cardDueCents !== null && otherWays.length
     ? { plainCents: cardCents, how: `Pay ${TO_PAY_COPY.orCard.replace('{amount}', formatMoney(cardCents)).replace('{ways}', otherWays.map((m) => (m === 'cash' ? 'cash' : PAY_METHOD_LABELS[m])).join(' or ')).replace('{card}', formatMoney(cardDueCents))}` } : null
+  const hitting = session!.kind === 'hitting'
   return {
     order,
+    focus: hitting ? null : focusView((await sessionFocus(db, [booking.sessionId])).get(booking.sessionId) ?? []),
+    tags: hitting ? null : { ...focusView(await bookingTags(db, booking.id)), canEdit: access === 'owner' && LIVE_BOOKING_SQL.includes(`'${booking.status}'`) },
     balanceDueCents: leftCents,
     canPayBalance: Boolean(owedNow?.canPayByCard) && access !== 'provider' && cardCents > 0,
     payByCard: owedNow?.canPayByCard && access !== 'provider' && cardCents > 0 ? { amountCents: cardCents, processingFeeCents: cardFee, totalCents: cardCents + cardFee } : null,

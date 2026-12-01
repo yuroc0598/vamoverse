@@ -9,6 +9,7 @@ import { PAY_METHODS, type PayMethod } from '@/lib/pay-methods'
 import { checkMethods } from '../payments/payhow'
 import { getCourt } from '../providers/courts'
 import { requireProvider, type ProviderSettings } from '../providers/profile'
+import { refuseMatchPlan, saveDayPlans, skillList } from '../progress/progress'
 
 export type EventKind = 'camp' | 'match'
 export type EventStatus = 'draft' | 'published' | 'cancelled' | 'completed'
@@ -109,12 +110,15 @@ const detailFields = {
   listed: z.boolean().default(true),
 }
 
+const dayPlanInput = z.object({ date: isoDate, skills: skillList })
+
 export const eventInput = z.object({
   kind: z.enum(['camp', 'match']).default('camp'),
   ...detailFields,
   schedule: scheduleInput,
   options: z.array(optionInput).min(1).max(MAX_OPTIONS),
   waiverBody: z.string().trim().max(20000).nullish().transform((v) => v || null),
+  dayPlan: z.array(dayPlanInput).max(MAX_DAYS).optional(),
 })
 export type EventInput = z.output<typeof eventInput>
 
@@ -123,7 +127,7 @@ const optionUpdateInput = optionInput.extend({
   dates: z.array(isoDate).max(MAX_DAYS).nullish().transform((v) => (v === undefined ? undefined : v?.length ? [...new Set(v)].sort() : null)),
 })
 
-export const eventUpdateInput = z.object({ eventId: z.string(), ...updateShape(detailFields), options: z.array(optionUpdateInput).min(1).max(MAX_OPTIONS).optional() })
+export const eventUpdateInput = z.object({ eventId: z.string(), ...updateShape(detailFields), options: z.array(optionUpdateInput).min(1).max(MAX_OPTIONS).optional(), dayPlan: z.array(dayPlanInput).max(MAX_DAYS).optional() })
 
 async function keepCapacities(db: Db, eventId: string, options: z.output<typeof optionUpdateInput>[]): Promise<z.output<typeof optionInput>[]> {
   const rows = await db.query<{ id: string; capacity: number | null; dates: string[]; allDays: boolean }>(
@@ -256,6 +260,7 @@ export async function createEvent(db: Db, providerId: string, userId: string, ra
   const provider = await requireProvider(db, providerId)
   const { methods } = await checkMethods(db, providerId, topPrice(raw.options), raw.methods)
   const input = { ...raw, methods }
+  refuseMatchPlan(input.kind, input.dayPlan)
   await validate(db, provider, { ...input, level: input.level })
   const dates = scheduleDates(input.schedule)
   const id = newId('evt')
@@ -270,6 +275,7 @@ export async function createEvent(db: Db, providerId: string, userId: string, ra
       level?.tiers ?? null, level?.requireLinkedRating ?? false, input.signupDeadline, input.refund.fullRefundDaysBefore, input.refund.lateRefundPct, input.listed])
   for (const date of dates) await insertDay(db, id, provider.timezone, date, input.schedule.startTime, input.schedule.endTime)
   await saveOptions(db, id, input.options)
+  await saveDayPlans(db, id, input.dayPlan ?? [])
   await db.query(`INSERT INTO event_hosts (id, event_id, user_id, role, status, invited_by_user_id, responded_at) VALUES ($1, $2, $3, 'creator', 'accepted', $3, now())`,
     [newId('eho'), id, userId])
   if (input.waiverBody) await db.query(`INSERT INTO event_waivers (id, event_id, version, body, created_by_user_id) VALUES ($1, $2, 1, $3, $4)`, [newId('ewv'), id, input.waiverBody, userId])
@@ -310,6 +316,7 @@ async function checkGroups(db: Db, eventId: string, before: SeatLoad): Promise<v
 
 export async function updateEvent(db: Db, event: EventRow, input: EventUpdateInput): Promise<number> {
   const provider = await requireProvider(db, event.creatorProviderId)
+  refuseMatchPlan(event.kind, input.dayPlan)
   const level = input.level !== undefined ? input.level : event.levelSystem || event.levelTiers
     ? { system: event.levelSystem, min: event.levelMin, max: event.levelMax, tiers: event.levelTiers, requireLinkedRating: event.requireLinkedRating } : null
   const given = input.options ? await keepCapacities(db, event.id, input.options) : null
@@ -349,6 +356,7 @@ export async function updateEvent(db: Db, event: EventRow, input: EventUpdateInp
     await checkGroups(db, event.id, before)
     await checkDaily(db, event.id, next.capacity, lowering ? null : before.busiest)
   }
+  await saveDayPlans(db, event.id, input.dayPlan ?? [])
   const nextCourt = next.courtId
   const nextPlace = next.courtId ? null : input.locationName !== undefined ? input.locationName : event.courtId ? null : event.locationName
   const movedPlace = nextCourt !== event.courtId || (!nextCourt && nextPlace !== (event.courtId ? null : event.locationName))

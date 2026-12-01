@@ -1,10 +1,10 @@
 {
   "data": {
     "session": {
-      "id": "ses_d1a90255843c471bb5ee6fa36061d326",
-      "offeringId": "off_24089cc2ed4c48f58ff39cef6788e0d0",
-      "providerId": "pro_b575b883adcc46bbb4b853977020a615",
-      "providerUserId": "usr_7ac832bb2aed44488910410b180f328b",
+      "id": "ses_cc47f556ab1c4dd78ad2216009d819ba",
+      "offeringId": "off_f6b9300ddd694b54b48ff3dc0cbc8596",
+      "providerId": "pro_09c16fe7405d4536a66d56ac23205630",
+      "providerUserId": "usr_d35332fb655249aead9cd58704a95ad2",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -81,6 +81,10 @@
     "isOwner": false,
     "bookable": true,
     "busyText": null,
-    "signedOutNote": "You’ll make an account next."
+    "signedOutNote": "You’ll make an account next.",
+    "focus": {
+      "skills": [],
+      "text": null
+    }
   }
 }

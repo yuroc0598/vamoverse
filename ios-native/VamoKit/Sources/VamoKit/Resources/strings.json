@@ -1104,6 +1104,38 @@
       "full": "Full",
       "fullWaiting": "Full · {n} waiting",
       "fullJoin": "Full, join the waitlist"
+    },
+    "progressCopy": {
+      "title": "Progress",
+      "skills": {
+        "forehand": "Forehand",
+        "backhand": "Backhand",
+        "serve": "Serve",
+        "return": "Return",
+        "volley": "Volley",
+        "footwork": "Footwork",
+        "strategy": "Strategy",
+        "mental": "Mental"
+      },
+      "tiers": [
+        "New",
+        "Learning",
+        "Solid",
+        "Strong",
+        "Excellent"
+      ],
+      "noLevel": "No level yet",
+      "setBy": "{name} · {date}",
+      "countNone": "Not worked on yet",
+      "countOne": "Worked on once",
+      "countMany": "Worked on {n} times",
+      "focusTitle": "Focus",
+      "usualFocusTitle": "Usual focus",
+      "tagsTitle": "What I worked on",
+      "noFocus": "No focus set",
+      "usualFocusSaved": "Saved. {n} upcoming lessons use it.",
+      "usualFocusSavedOne": "Saved. 1 upcoming lesson uses it.",
+      "usualFocusSavedNone": "Saved. New lessons will use it."
     }
   },
   "vectors": {

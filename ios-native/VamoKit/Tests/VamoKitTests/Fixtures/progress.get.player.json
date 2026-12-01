@@ -1,0 +1,120 @@
+{
+  "data": {
+    "title": "Progress",
+    "axes": [
+      {
+        "skill": "forehand",
+        "label": "Forehand",
+        "tier": null,
+        "tierLabel": "No level yet",
+        "setBy": null,
+        "setAt": null,
+        "setByText": null,
+        "lessons": 0,
+        "lessonsText": "Not worked on yet"
+      },
+      {
+        "skill": "backhand",
+        "label": "Backhand",
+        "tier": null,
+        "tierLabel": "No level yet",
+        "setBy": null,
+        "setAt": null,
+        "setByText": null,
+        "lessons": 0,
+        "lessonsText": "Not worked on yet"
+      },
+      {
+        "skill": "serve",
+        "label": "Serve",
+        "tier": 3,
+        "tierLabel": "Solid",
+        "setBy": {
+          "name": "Alex Rivera"
+        },
+        "setAt": "2026-12-01T20:24:01.322Z",
+        "setByText": "Alex Rivera · Dec 1",
+        "lessons": 0,
+        "lessonsText": "Not worked on yet"
+      },
+      {
+        "skill": "return",
+        "label": "Return",
+        "tier": null,
+        "tierLabel": "No level yet",
+        "setBy": null,
+        "setAt": null,
+        "setByText": null,
+        "lessons": 0,
+        "lessonsText": "Not worked on yet"
+      },
+      {
+        "skill": "volley",
+        "label": "Volley",
+        "tier": null,
+        "tierLabel": "No level yet",
+        "setBy": null,
+        "setAt": null,
+        "setByText": null,
+        "lessons": 0,
+        "lessonsText": "Not worked on yet"
+      },
+      {
+        "skill": "footwork",
+        "label": "Footwork",
+        "tier": null,
+        "tierLabel": "No level yet",
+        "setBy": null,
+        "setAt": null,
+        "setByText": null,
+        "lessons": 0,
+        "lessonsText": "Not worked on yet"
+      },
+      {
+        "skill": "strategy",
+        "label": "Strategy",
+        "tier": null,
+        "tierLabel": "No level yet",
+        "setBy": null,
+        "setAt": null,
+        "setByText": null,
+        "lessons": 0,
+        "lessonsText": "Not worked on yet"
+      },
+      {
+        "skill": "mental",
+        "label": "Mental",
+        "tier": null,
+        "tierLabel": "No level yet",
+        "setBy": null,
+        "setAt": null,
+        "setByText": null,
+        "lessons": 0,
+        "lessonsText": "Not worked on yet"
+      }
+    ],
+    "tiers": [
+      {
+        "tier": 1,
+        "label": "New"
+      },
+      {
+        "tier": 2,
+        "label": "Learning"
+      },
+      {
+        "tier": 3,
+        "label": "Solid"
+      },
+      {
+        "tier": 4,
+        "label": "Strong"
+      },
+      {
+        "tier": 5,
+        "label": "Excellent"
+      }
+    ],
+    "canSetLevel": false
+  }
+}

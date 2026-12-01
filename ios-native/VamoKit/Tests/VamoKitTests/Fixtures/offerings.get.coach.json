@@ -1,7 +1,7 @@
 {
   "data": {
-    "id": "off_6b974c04a635425393ab6babd7389805",
-    "providerId": "pro_b575b883adcc46bbb4b853977020a615",
+    "id": "off_bfefdcd852794fff8ca45a77a7db45fc",
+    "providerId": "pro_09c16fe7405d4536a66d56ac23205630",
     "kind": "private",
     "title": "Leo’s private lesson",
     "description": null,
@@ -22,7 +22,7 @@
     "levelMax": null,
     "levelTiers": null,
     "visibility": "invite",
-    "courtId": "crt_cc68bc18199148cf8fa1f5f22dce0a2b",
+    "courtId": "crt_3de903f3222c4af2bc7335ffec5b1d41",
     "locationName": null,
     "locationNote": null,
     "timezone": "America/Los_Angeles",
@@ -38,10 +38,10 @@
     "status": "active",
     "upcoming": [
       {
-        "id": "ses_011f176aa53b42aba2ba60132f01dc3e",
-        "offeringId": "off_6b974c04a635425393ab6babd7389805",
-        "providerId": "pro_b575b883adcc46bbb4b853977020a615",
-        "providerUserId": "usr_7ac832bb2aed44488910410b180f328b",
+        "id": "ses_37984dbece8a43c196fe5390de37633d",
+        "offeringId": "off_bfefdcd852794fff8ca45a77a7db45fc",
+        "providerId": "pro_09c16fe7405d4536a66d56ac23205630",
+        "providerUserId": "usr_d35332fb655249aead9cd58704a95ad2",
         "providerSlug": "alex-rivera",
         "providerName": "Alex Rivera",
         "kind": "private",
@@ -92,10 +92,10 @@
         "statusLabel": "Invited · not confirmed yet"
       },
       {
-        "id": "ses_00240800577f404ebc2a18413b2f5273",
-        "offeringId": "off_6b974c04a635425393ab6babd7389805",
-        "providerId": "pro_b575b883adcc46bbb4b853977020a615",
-        "providerUserId": "usr_7ac832bb2aed44488910410b180f328b",
+        "id": "ses_b2064d8c7c074c1e80994238de7a7e73",
+        "offeringId": "off_bfefdcd852794fff8ca45a77a7db45fc",
+        "providerId": "pro_09c16fe7405d4536a66d56ac23205630",
+        "providerUserId": "usr_d35332fb655249aead9cd58704a95ad2",
         "providerSlug": "alex-rivera",
         "providerName": "Alex Rivera",
         "kind": "private",
@@ -146,10 +146,10 @@
         "statusLabel": "Invited · not confirmed yet"
       },
       {
-        "id": "ses_54fa94cad7a24fab8e3e5cab68165e62",
-        "offeringId": "off_6b974c04a635425393ab6babd7389805",
-        "providerId": "pro_b575b883adcc46bbb4b853977020a615",
-        "providerUserId": "usr_7ac832bb2aed44488910410b180f328b",
+        "id": "ses_4735cbdfea734e719bf3d5b77e5d429b",
+        "offeringId": "off_bfefdcd852794fff8ca45a77a7db45fc",
+        "providerId": "pro_09c16fe7405d4536a66d56ac23205630",
+        "providerUserId": "usr_d35332fb655249aead9cd58704a95ad2",
         "providerSlug": "alex-rivera",
         "providerName": "Alex Rivera",
         "kind": "private",
@@ -200,10 +200,10 @@
         "statusLabel": "Invited · not confirmed yet"
       },
       {
-        "id": "ses_ad3becd44c83432a84886ced8c7505ef",
-        "offeringId": "off_6b974c04a635425393ab6babd7389805",
-        "providerId": "pro_b575b883adcc46bbb4b853977020a615",
-        "providerUserId": "usr_7ac832bb2aed44488910410b180f328b",
+        "id": "ses_900772816be242d08eea21fafbd11815",
+        "offeringId": "off_bfefdcd852794fff8ca45a77a7db45fc",
+        "providerId": "pro_09c16fe7405d4536a66d56ac23205630",
+        "providerUserId": "usr_d35332fb655249aead9cd58704a95ad2",
         "providerSlug": "alex-rivera",
         "providerName": "Alex Rivera",
         "kind": "private",
@@ -254,10 +254,10 @@
         "statusLabel": "Invited · not confirmed yet"
       },
       {
-        "id": "ses_b9a75a48aa6c400a9a3eda7b7975c45b",
-        "offeringId": "off_6b974c04a635425393ab6babd7389805",
-        "providerId": "pro_b575b883adcc46bbb4b853977020a615",
-        "providerUserId": "usr_7ac832bb2aed44488910410b180f328b",
+        "id": "ses_1f7e89bba1cc4347a6805bc2a1a30acc",
+        "offeringId": "off_bfefdcd852794fff8ca45a77a7db45fc",
+        "providerId": "pro_09c16fe7405d4536a66d56ac23205630",
+        "providerUserId": "usr_d35332fb655249aead9cd58704a95ad2",
         "providerSlug": "alex-rivera",
         "providerName": "Alex Rivera",
         "kind": "private",
@@ -312,6 +312,11 @@
     "emptyDates": null,
     "upcomingTitle": "5 lessons",
     "statusText": "Leo Kim · not confirmed",
-    "inviteText": "Invitation sent to Dave Kim · not confirmed yet"
+    "inviteText": "Invitation sent to Dave Kim · not confirmed yet",
+    "usualFocus": {
+      "skills": [],
+      "text": null,
+      "canEdit": true
+    }
   }
 }

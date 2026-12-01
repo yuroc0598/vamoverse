@@ -1412,6 +1412,27 @@ export const TIER_LABELS: Record<Tier, string> = {
   advanced_beginner: 'Advanced beginner', intermediate: 'Intermediate', advanced: 'Advanced',
 }
 
+export const SKILLS = ['forehand', 'backhand', 'serve', 'return', 'volley', 'footwork', 'strategy', 'mental'] as const
+export type Skill = (typeof SKILLS)[number]
+
+export const PROGRESS_COPY = {
+  title: 'Progress',
+  skills: { forehand: 'Forehand', backhand: 'Backhand', serve: 'Serve', return: 'Return', volley: 'Volley', footwork: 'Footwork', strategy: 'Strategy', mental: 'Mental' } as Record<Skill, string>,
+  tiers: ['New', 'Learning', 'Solid', 'Strong', 'Excellent'],
+  noLevel: 'No level yet',
+  setBy: '{name} · {date}',
+  countNone: 'Not worked on yet',
+  countOne: 'Worked on once',
+  countMany: 'Worked on {n} times',
+  focusTitle: 'Focus',
+  usualFocusTitle: 'Usual focus',
+  tagsTitle: 'What I worked on',
+  noFocus: 'No focus set',
+  usualFocusSaved: 'Saved. {n} upcoming lessons use it.',
+  usualFocusSavedOne: 'Saved. 1 upcoming lesson uses it.',
+  usualFocusSavedNone: 'Saved. New lessons will use it.',
+}
+
 export type RatingSystem = 'utr_singles' | 'utr_doubles' | 'ntrp' | 'wtn'
 export type RatingSource = 'utr_profile_linked' | 'self_reported'
 export const RATING_SYSTEM_LABELS: Record<RatingSystem, string> = { utr_singles: 'UTR', utr_doubles: 'UTR doubles', ntrp: 'NTRP', wtn: 'WTN' }

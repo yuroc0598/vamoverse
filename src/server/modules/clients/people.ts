@@ -7,6 +7,7 @@ import { BOOKING_STATUS_LABELS, notPaidAmount, RATING_SYSTEM_LABELS, STUDENT_COP
 import { playerRatings } from '../users/players'
 import { groupThread } from '../messaging/messages'
 import { inviteUrl, listClients, listInvites, type Invite } from './clients'
+import { onClientList, progressFor, type Progress } from '../progress/progress'
 
 interface Row { title: string; whenText: string; statusText: string | null; sessionId: string | null; eventId: string | null }
 
@@ -25,6 +26,7 @@ interface PersonPage {
   threadTarget: { playerId: string }
   bookFor: { playerId: string }
   removeConfirm: string
+  progress: Progress
 }
 
 export type Level = { utrSingles: number | null; utrDoubles: number | null; ntrp: number | null; wtn: number | null; utrProfileId: string | null; tier: Tier | null }
@@ -80,6 +82,7 @@ export async function personPage(db: Db, providerId: string, playerId: string): 
     history: { title: STUDENT_COPY.historyTitle, rows: past.map((r) => ({ sessionId: r.sessionId, title: r.title, whenText: formatSessionRange(r.startsAt, r.endsAt, r.timezone), came: r.came, text: r.came ? STUDENT_COPY.came : STUDENT_COPY.missed })) },
     threadTarget: { playerId }, bookFor: { playerId },
     removeConfirm: STUDENT_COPY.removeConfirm.replaceAll('{name}', person.playerName),
+    progress: await progressFor(db, playerId, await onClientList(db, providerId, playerId)),
   }
 }
 

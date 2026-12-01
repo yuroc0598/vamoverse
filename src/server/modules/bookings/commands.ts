@@ -36,6 +36,7 @@ import { bookingAccess, getBookingDetail, listMyBookings, listRoster } from './q
 import { bookFamily } from './family'
 import { bookingNotReceived, bookingRefundSent, markBookingSent } from './sent'
 import { moveTargets, moveToTime } from './move-time'
+import { focusView, sessionFocus } from '../progress/progress'
 
 async function withEffects<T>(db: Db, fn: (t: Db) => Promise<{ result: T; effects: Effects }>): Promise<T> {
   const { result, effects } = await tx(fn)
@@ -105,6 +106,7 @@ export const bookingCommands = {
         bookable: session.status === 'scheduled' && session.offeringStatus === 'active' && new Date(session.startsAt).getTime() > Date.now() && !(await coachBusyAt(db, session.id)),
         busyText: await coachBusyAt(db, session.id) ? BOOKING_COPY.coachBusy.replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName) : null,
         signedOutNote: actor ? null : BOOKING_COPY.signedOutNote,
+        focus: session.kind === 'hitting' ? null : focusView((await sessionFocus(db, [session.id])).get(session.id) ?? []),
       }
     },
   }),

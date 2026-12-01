@@ -1,0 +1,206 @@
+{
+  "data": {
+    "playerId": "ply_80adb10a62b1460a97d4c84ac775b21c",
+    "playerName": "Maya Chen",
+    "junior": false,
+    "age": null,
+    "contactName": "Maya Chen",
+    "notes": null,
+    "family": [
+      {
+        "playerId": "ply_80adb10a62b1460a97d4c84ac775b21c",
+        "name": "Maya Chen",
+        "age": null
+      }
+    ],
+    "paid": {
+      "notPaidCents": 12000,
+      "text": "$120 not paid"
+    },
+    "rating": "NTRP 3.5",
+    "comingUp": {
+      "title": "Coming up",
+      "rows": [
+        {
+          "title": "3.5 Doubles Clinic",
+          "whenText": "Wed, Dec 2 · 6:30 PM – 8:00 PM",
+          "statusText": "Booked",
+          "sessionId": "ses_cc47f556ab1c4dd78ad2216009d819ba",
+          "eventId": null
+        },
+        {
+          "title": "Cardio Tennis",
+          "whenText": "Thu, Dec 3 · 9:00 AM – 10:00 AM",
+          "statusText": "Booked",
+          "sessionId": "ses_e34807c14b47476c900afd79374df1f7",
+          "eventId": null
+        },
+        {
+          "title": "Semi-private lesson",
+          "whenText": "Sat, Dec 5 · 9:00 AM – 10:00 AM",
+          "statusText": "Booked",
+          "sessionId": "ses_b0e21c15a4cf4b389ae4e2052552d659",
+          "eventId": null
+        },
+        {
+          "title": "Private lesson",
+          "whenText": "Fri, Dec 11 · 11:00 AM – 12:00 PM",
+          "statusText": "Invited: confirm",
+          "sessionId": "ses_dbb810dfa1ae4b379eb9319764debf95",
+          "eventId": null
+        },
+        {
+          "title": "Saturday Match Play",
+          "whenText": "Sat, Dec 12 · 10:00 AM – 11:30 AM",
+          "statusText": "Booked",
+          "sessionId": "ses_24d2c91622734c16a318a8f1230fd728",
+          "eventId": null
+        },
+        {
+          "title": "Fremont Open",
+          "whenText": "Jan 2–3",
+          "statusText": "Signed up",
+          "sessionId": null,
+          "eventId": "evt_fc33f46841144ce1aae294db9b36649d"
+        }
+      ]
+    },
+    "history": {
+      "title": "History",
+      "rows": [
+        {
+          "sessionId": "ses_c94273c100084423885c3dcb1033a3fa",
+          "title": "Private lesson",
+          "whenText": "Sun, Nov 29 · 4:00 PM – 5:00 PM",
+          "came": true,
+          "text": "Came"
+        }
+      ]
+    },
+    "threadTarget": {
+      "playerId": "ply_80adb10a62b1460a97d4c84ac775b21c"
+    },
+    "bookFor": {
+      "playerId": "ply_80adb10a62b1460a97d4c84ac775b21c"
+    },
+    "removeConfirm": "Maya Chen won’t show in your chats and groups. You can still message about lessons already booked. Maya Chen comes back if they book again.",
+    "progress": {
+      "title": "Progress",
+      "axes": [
+        {
+          "skill": "forehand",
+          "label": "Forehand",
+          "tier": null,
+          "tierLabel": "No level yet",
+          "setBy": null,
+          "setAt": null,
+          "setByText": null,
+          "lessons": 0,
+          "lessonsText": "Not worked on yet"
+        },
+        {
+          "skill": "backhand",
+          "label": "Backhand",
+          "tier": null,
+          "tierLabel": "No level yet",
+          "setBy": null,
+          "setAt": null,
+          "setByText": null,
+          "lessons": 0,
+          "lessonsText": "Not worked on yet"
+        },
+        {
+          "skill": "serve",
+          "label": "Serve",
+          "tier": 3,
+          "tierLabel": "Solid",
+          "setBy": {
+            "name": "Alex Rivera"
+          },
+          "setAt": "2026-12-01T20:24:01.322Z",
+          "setByText": "Alex Rivera · Dec 1",
+          "lessons": 0,
+          "lessonsText": "Not worked on yet"
+        },
+        {
+          "skill": "return",
+          "label": "Return",
+          "tier": null,
+          "tierLabel": "No level yet",
+          "setBy": null,
+          "setAt": null,
+          "setByText": null,
+          "lessons": 0,
+          "lessonsText": "Not worked on yet"
+        },
+        {
+          "skill": "volley",
+          "label": "Volley",
+          "tier": null,
+          "tierLabel": "No level yet",
+          "setBy": null,
+          "setAt": null,
+          "setByText": null,
+          "lessons": 0,
+          "lessonsText": "Not worked on yet"
+        },
+        {
+          "skill": "footwork",
+          "label": "Footwork",
+          "tier": null,
+          "tierLabel": "No level yet",
+          "setBy": null,
+          "setAt": null,
+          "setByText": null,
+          "lessons": 0,
+          "lessonsText": "Not worked on yet"
+        },
+        {
+          "skill": "strategy",
+          "label": "Strategy",
+          "tier": null,
+          "tierLabel": "No level yet",
+          "setBy": null,
+          "setAt": null,
+          "setByText": null,
+          "lessons": 0,
+          "lessonsText": "Not worked on yet"
+        },
+        {
+          "skill": "mental",
+          "label": "Mental",
+          "tier": null,
+          "tierLabel": "No level yet",
+          "setBy": null,
+          "setAt": null,
+          "setByText": null,
+          "lessons": 0,
+          "lessonsText": "Not worked on yet"
+        }
+      ],
+      "tiers": [
+        {
+          "tier": 1,
+          "label": "New"
+        },
+        {
+          "tier": 2,
+          "label": "Learning"
+        },
+        {
+          "tier": 3,
+          "label": "Solid"
+        },
+        {
+          "tier": 4,
+          "label": "Strong"
+        },
+        {
+          "tier": 5,
+          "label": "Excellent"
+        }
+      ],
+      "canSetLevel": true
+    }
+  }
+}

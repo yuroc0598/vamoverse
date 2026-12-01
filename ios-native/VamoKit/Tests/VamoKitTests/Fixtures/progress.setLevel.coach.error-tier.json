@@ -1,0 +1,15 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "tier: Too small: expected number to be >=1",
+    "details": {
+      "formErrors": [],
+      "fieldErrors": {
+        "tier": [
+          "Too small: expected number to be >=1"
+        ]
+      },
+      "field": "tier"
+    }
+  }
+}

@@ -8,6 +8,7 @@ import { OPEN_STATUSES, SEAT_SQL } from '../bookings/status'
 import { inviteText, sessionWho } from './series-status'
 import { cancelConfirmText, rainOutConfirmText } from '../bookings/confirm-texts'
 import type { LevelSystem, OfferingKind, Tier } from '@/lib/format'
+import { focusView, sessionFocus, type EditableFocus } from '../progress/progress'
 import type { CardTiming, PayMethod } from '@/lib/pay-methods'
 
 export interface SessionView {
@@ -101,7 +102,7 @@ export async function requireOwnSession(db: Db, providerId: string, sessionId: s
 }
 
 interface SessionActions { change: boolean; cancel: boolean; rainOut: boolean; addStudent: boolean; addEveryWeek: boolean; editSeries: boolean }
-export interface ManagedSession extends SessionView { ended: boolean; seatsText: string; queueText: string | null; whoText: string | null; inviteText: string | null; cancelConfirm: string | null; rainOutConfirm: string | null; actions: SessionActions }
+export interface ManagedSession extends SessionView { ended: boolean; seatsText: string; queueText: string | null; whoText: string | null; inviteText: string | null; cancelConfirm: string | null; rainOutConfirm: string | null; focus: EditableFocus | null; actions: SessionActions }
 
 export async function managedSession(db: Db, providerId: string, sessionId: string): Promise<ManagedSession> {
   const session = await requireOwnSession(db, providerId, sessionId)
@@ -127,6 +128,7 @@ export async function managedSession(db: Db, providerId: string, sessionId: stri
   return {
     ...session, ended, seatsText: session.status === 'cancelled' ? SESSION_STATUS_COPY.cancelled : stopped ? (names ? SERIES_GAP_COPY.stoppedBooked.replace('{names}', names) : SERIES_GAP_COPY.stoppedSeats) : coachSeatsLabel(session.seatsTaken, session.capacity, session.waitlistCount, session.invitedCount), queueText: queueText(session.waitlistCount, session.requestedCount), rainOutConfirm: rainOut ? await rainOutConfirmText(db, dayIds, dayText, session.started) : null, whoText: (await sessionWho(db, [sessionId])).get(sessionId) ?? null, inviteText: scheduled ? await inviteText(db, { sessionId }) : null,
     cancelConfirm: scheduled && !ended ? await cancelConfirmText(db, session) : null,
+    focus: session.kind === 'hitting' ? null : { ...focusView((await sessionFocus(db, [sessionId])).get(sessionId) ?? []), canEdit: true },
     actions: {
       change: scheduled && !session.started, cancel: scheduled && !ended, rainOut: scheduled && (!session.started || laterToday),
       addStudent: scheduled && !session.started && session.seatsTaken < session.capacity && !stopped, addEveryWeek: !session.oneTime && !stopped, editSeries: !stopped,

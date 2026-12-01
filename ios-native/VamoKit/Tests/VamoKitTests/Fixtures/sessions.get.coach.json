@@ -1,9 +1,9 @@
 {
   "data": {
-    "id": "ses_d1a90255843c471bb5ee6fa36061d326",
-    "offeringId": "off_24089cc2ed4c48f58ff39cef6788e0d0",
-    "providerId": "pro_b575b883adcc46bbb4b853977020a615",
-    "providerUserId": "usr_7ac832bb2aed44488910410b180f328b",
+    "id": "ses_cc47f556ab1c4dd78ad2216009d819ba",
+    "offeringId": "off_f6b9300ddd694b54b48ff3dc0cbc8596",
+    "providerId": "pro_09c16fe7405d4536a66d56ac23205630",
+    "providerUserId": "usr_d35332fb655249aead9cd58704a95ad2",
     "providerSlug": "alex-rivera",
     "providerName": "Alex Rivera",
     "kind": "group",
@@ -56,6 +56,11 @@
     "whoText": null,
     "inviteText": null,
     "cancelConfirm": "Cancel 3.5 Doubles Clinic on Wed, Dec 2? Maya Chen gets $41.51 back on their card. Sarah Patel hasn’t paid, so there’s nothing to refund. 2 players will be told.",
+    "focus": {
+      "skills": [],
+      "text": null,
+      "canEdit": true
+    },
     "actions": {
       "change": true,
       "cancel": true,

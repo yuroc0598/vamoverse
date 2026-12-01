@@ -40,7 +40,7 @@ import { eventDetail, eventPublic, hostAccess, listDays, permissionsFor, signupC
 
 type Need = 'creator' | 'host' | 'invitee'
 
-async function requireRole(db: Db, actor: Actor, eventId: string, need: Need, can?: keyof EventPermissions): Promise<{ event: EventRow; access: HostAccess }> {
+export async function requireRole(db: Db, actor: Actor, eventId: string, need: Need, can?: keyof EventPermissions): Promise<{ event: EventRow; access: HostAccess }> {
   const event = await requireEventRow(db, eventId)
   const access = await hostAccess(db, eventId, actor.userId)
   if (!access || (need !== 'invitee' && access.status !== 'accepted')) throw fail.notFound('Event')

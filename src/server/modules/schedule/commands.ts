@@ -23,6 +23,7 @@ import { cancelDay, dayCancelDoneText } from './day-cancel'
 import { addDateBack, applyOfferingUpdate, createOffering, listOfferings, offeringInput, offeringUpdateInput, requireOwnOffering, seriesGaps, updateOffering } from './offerings'
 import { inviteText, seriesStatuses, emptyInviteDates, sessionWho } from './series-status'
 import { listOfferingSessions, listProviderSessions, listPublicSessions, managedSession, sessionUpdateInput, updateSession } from './sessions'
+import { focusView, offeringFocus } from '../progress/progress'
 
 const DAY_MS = 86_400_000
 
@@ -243,6 +244,7 @@ export const scheduleCommands = {
         upcomingTitle: SERIES_STATUS_COPY.upcoming.replace('{total}', String(upcoming.length)).replace('{lessons}', upcoming.length === 1 ? noun : `${noun}s`),
         statusText: (await seriesStatuses(db, [offeringId])).get(offeringId) ?? null,
         inviteText: await inviteText(db, { offeringId }),
+        usualFocus: offering.kind === 'hitting' ? null : { ...focusView(await offeringFocus(db, offeringId)), canEdit: true },
       }
     },
   }),
