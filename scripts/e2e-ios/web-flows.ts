@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -489,7 +489,11 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const flipped = (Object.entries(PAY_METHOD_LABELS).find(([, v]) => v === flip!.label) ?? [''])[0]
         check(after.methods.includes(flipped) !== flip!.checked, `${flip!.label} is still ${flip!.checked ? 'on' : 'off'}: ${after.methods.join(', ')}`)
         await db.query(`UPDATE events SET pay_methods = $2 WHERE id = $1`, [camp.id, camp.methods])
-        return `camp takes ${ways}; Edit showed the same; turning ${flip!.label} ${flip!.checked ? 'off' : 'on'} saved`
+        await ui.goto(`/events/${camp.id}/edit`)
+        await ui.waitFor('the Cancel link', `return $$('a').some((a) => norm(a.innerText) === 'Cancel')`)
+        await ui.run(`$$('a').find((a) => norm(a.innerText) === 'Cancel').click(); return true`)
+        await ui.waitFor('the camp page after Cancel', `return location.pathname === ${q(`/events/${camp.id}`)}`)
+        return `camp takes ${ways}; Edit showed the same; turning ${flip!.label} ${flip!.checked ? 'off' : 'on'} saved; Cancel goes back to the camp`
       },
     },
     {
@@ -503,6 +507,9 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const markPaid = await ui.waitFor<{ bottom: number; tab: number }>('Cancel above the tab bar', `
           const c = $$('button').find((b) => norm(b.innerText) === 'Cancel'); if (!c) return null;
           const r = { bottom: c.getBoundingClientRect().bottom, tab: ${tabTop} }; return r.bottom <= r.tab ? r : null`, { timeoutMs: 10_000 })
+        const offered = await ui.run<string[]>(`const c = $$('button').find((b) => norm(b.innerText) === 'Cancel'); return [...c.parentElement.querySelectorAll('button')].map((b) => norm(b.innerText)).filter((t) => t !== 'Cancel')`)
+        const canonical = (Object.values(PAY_METHOD_LABELS) as string[]).filter((w) => offered.includes(w))
+        check(offered.join(', ') === canonical.join(', '), `Mark paid offers ${offered.join(', ')}, not in the lesson’s order ${canonical.join(', ')}`)
         const session = await one<{ id: string }>(db, `
           SELECT s.id FROM sessions s JOIN providers pr ON pr.id = s.provider_id JOIN users u ON u.id = pr.user_id
           WHERE u.email = $1 AND s.status = 'scheduled' AND s.starts_at > now() + interval '1 day' ORDER BY s.starts_at LIMIT 1`, [ALEX])
@@ -561,6 +568,20 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const roster = await notYet(`/sessions/${lesson.sessionId}`, 'bookings.notReceived')
         const signups = await notYet(`/events/${camp.eventId}?tab=signups`, 'events.notReceived')
         return `roster: "${roster}"; camp sign-ups: "${signups}"`
+      },
+    },
+    {
+      name: 'Tournament sign-ups show each age on Dec 31',
+      run: async () => {
+        const match = await one<{ id: string }>(db, `
+          SELECT e.id FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.role = 'creator' JOIN users u ON u.id = h.user_id
+          WHERE u.email = $1 AND e.kind = 'match' AND EXISTS (SELECT 1 FROM event_registrations r JOIN players p ON p.id = r.player_id WHERE r.event_id = e.id AND p.birth_date IS NOT NULL)
+          ORDER BY e.created_at LIMIT 1`, [ALEX])
+        await ui.signInAs(ALEX)
+        await ui.goto(`/events/${match.id}?tab=signups`)
+        const suffix = EVENT_COPY.ageOnDec31.replace('{age}', '')
+        const ages = await ui.waitFor<string[]>('ages on Dec 31', `const m = text().match(new RegExp('\\\\d+' + ${q(suffix)}, 'g')); return m && m.length ? m : null`)
+        return ages.join(' | ')
       },
     },
     {

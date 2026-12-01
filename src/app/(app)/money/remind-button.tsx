@@ -57,7 +57,7 @@ export function RefundSentButton({ target, confirm }: { target: Target; confirm:
 
 type Way = 'cash' | 'venmo' | 'zelle'
 
-export function MarkPaidButton({ target, confirm, onDone, methods = ['cash', 'venmo', 'zelle'], preferred = null }: { target: PaidTarget; confirm: string; onDone?: () => void; methods?: Way[]; preferred?: Way | null }) {
+export function MarkPaidButton({ target, confirm, onDone, methods, preferred = null }: { target: PaidTarget; confirm: string; onDone?: () => void; methods: Way[]; preferred?: Way | null }) {
   const router = useRouter()
   const order = useCommand('orders.markPaid')
   const booking = useCommand('bookings.markPaid')
@@ -71,7 +71,7 @@ export function MarkPaidButton({ target, confirm, onDone, methods = ['cash', 've
   return (
     <span ref={panel} className="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 p-2 text-sm">
       <span className="w-full">{confirm}</span>
-      {(preferred ? [preferred, ...methods.filter((m) => m !== preferred)] : methods).map((method) => (
+      {methods.map((method) => (
         <Button key={method} size="sm" variant={method === preferred ? 'default' : 'outline'} disabled={pending} onClick={async () => {
           if ('orderId' in target) {
             if (await order.run({ ...target, method })) { setAsking(false); toast.success(MARK_PAID_COPY.done); if (onDone) onDone(); else router.refresh() }
