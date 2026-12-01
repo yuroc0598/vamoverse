@@ -325,3 +325,41 @@ describe('the same words on every row', () => {
     expect((await as(maya)('bookings.get', { bookingId })).howToPay?.sentLabel).toBe('I’ve sent it by Venmo')
   })
 })
+
+describe('a declined card on a card-only lesson or camp can be marked paid another way everywhere', () => {
+  it('Money offers every outside way for a declined card lesson', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await connectPayouts(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { kind: 'private', title: 'Private', capacity: 1, priceCents: 9000, methods: ['card'], cardTiming: 'after_session' })
+    const maya = await makeUser('Maya Chen')
+    const first = await as(maya)('bookings.create', { sessionId })
+    await payCheckout(first.checkoutUrl)
+    await db.query(`UPDATE payment_methods SET id = id || '0002' WHERE user_id = $1`, [maya.userId])
+    await db.query(`UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1`, [sessionId])
+    await as(coach)('bookings.attendance', { bookingId: first.booking.id, outcome: 'attended' })
+    expect(await db.query(`SELECT payment_status AS s FROM bookings WHERE id = $1`, [first.booking.id])).toEqual([{ s: 'failed' }])
+    const row = (await as(coach)('money.summary', {})).owed.find((o) => o.bookingId === first.booking.id)!
+    expect(row.markPaidMethods).toEqual(['venmo', 'zelle', 'cash'])
+  })
+
+  it('the camp sign-ups list and Money offer every outside way for a declined card camp', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await connectPayouts(coach)
+    const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10)
+    const made = await as(coach)('events.create', {
+      title: 'Winter Camp', audience: 'adults', methods: ['card'], capacity: 10,
+      schedule: { startDate: day(20), endDate: day(21), startTime: '09:00', endTime: '12:00' },
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Whole camp', priceCents: 30000 }],
+    } as never)
+    await as(coach)('events.publish', { eventId: made.event.id })
+    const optionId = (await as(coach)('events.get', { eventId: made.event.id })).options[0].id
+    const maya = await makeUser('Maya Chen')
+    const signed = await as(maya)('events.register', { eventId: made.event.id, photoConsent: true, method: 'card', entries: [{ playerId: maya.playerId, optionId }] })
+    const registrationId = signed.registrations[0].id
+    await db.query(`UPDATE event_registrations SET status = 'confirmed', payment_status = 'failed', hold_expires_at = NULL WHERE id = $1`, [registrationId])
+    const row = (await as(coach)('events.registrations', { eventId: made.event.id })).find((r) => r.registrationId === registrationId)!
+    expect(row.markPaidMethods).toEqual(['venmo', 'zelle', 'cash'])
+    const owed = (await as(coach)('money.summary', {})).owedEvents.find((o) => o.registrationId === registrationId)!
+    expect(owed.markPaidMethods).toEqual(['venmo', 'zelle', 'cash'])
+  })
+})

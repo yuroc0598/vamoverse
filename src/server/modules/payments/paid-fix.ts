@@ -7,8 +7,11 @@ export type OutsideMethod = 'cash' | 'venmo' | 'zelle'
 
 export const outsideMethods = (methods: readonly string[]): OutsideMethod[] => PAY_METHODS.filter((m): m is OutsideMethod => m !== 'card' && methods.includes(m))
 
+export const markPaidWaysFor = (methods: readonly string[], cardTrouble: boolean): OutsideMethod[] =>
+  outsideMethods(methods).length || !cardTrouble ? outsideMethods(methods) : outsideMethods(['venmo', 'zelle', 'cash'])
+
 export function checkOutsideMethod(methods: readonly string[], method: string | null, cardTrouble = false): void {
-  const allowed = outsideMethods(methods).length || !cardTrouble ? outsideMethods(methods) : (['venmo', 'zelle', 'cash'] as OutsideMethod[])
+  const allowed = markPaidWaysFor(methods, cardTrouble)
   if (!allowed.length) throw fail.badRequest('This only takes card payments, so it can’t be marked paid another way.', { reason: 'card_only' })
   if (method && !allowed.includes(method as OutsideMethod)) throw fail.badRequest('That way to pay isn’t offered here.', { reason: 'method_not_accepted', method })
 }
@@ -62,7 +65,7 @@ export async function markPaidWays(db: Db, ids: { bookingIds: string[]; registra
      SELECT 'r:' || r.id, e.pay_methods, COALESCE(r.sent_method, r.pay_method), r.payment_status = 'failed'
      FROM event_registrations r JOIN events e ON e.id = r.event_id WHERE r.id = ANY($2)`, [ids.bookingIds, ids.registrationIds])
   return new Map(rows.map((r) => {
-    const ways = outsideMethods(r.methods).length || !r.trouble ? outsideMethods(r.methods) : outsideMethods(['venmo', 'zelle', 'cash'])
+    const ways = markPaidWaysFor(r.methods, r.trouble)
     return [r.key, { markPaidMethods: ways, markPaidMethod: ways.find((m) => m === r.method) ?? null }]
   }))
 }
