@@ -12,6 +12,7 @@ import { REG_OPEN_SQL, REG_OWED_SQL } from '../events/events'
 import { newId } from '../../ids'
 import { requireNotBlocked } from './blocks'
 import { postJoined } from '../messaging/system'
+import { connectClient } from '../connections/connections'
 import { normalizeEmail, normalizePhone, type Actor } from '../users/accounts'
 import { requireManagedPlayer } from '../users/players'
 import { formatPhone } from '@/lib/phone'
@@ -325,6 +326,7 @@ export async function addClient(db: Db, providerId: string, playerId: string, so
      WHERE p.id = $2 AND i.provider_id = $1 AND i.status = 'pending'
        AND ((i.email IS NOT NULL AND lower(i.email) = lower(u.email)) OR (i.phone IS NOT NULL AND i.phone = u.phone))`,
     [providerId, playerId])
+  await connectClient(db, providerId, playerId, source === 'join' ? 'invite' : 'booking')
 }
 
 export const clientUpdateInput = z.object({ playerId: z.string(), notes: optionalText(2000).optional(), status: z.enum(['active', 'archived']).optional() })

@@ -4,7 +4,7 @@ import { removePhoto, setPhoto } from './photos'
 
 export const photoCommands = {
   'photos.set': command({
-    summary: 'Set or change a profile photo: yours (no playerId), or a junior you manage (playerId). image is the file as base64 (a data URL is fine): JPEG, PNG, WebP or HEIC, up to 10 MB. It’s cropped square to 512px and saved without its metadata. Returns the new photoUrl; the old photo is deleted.',
+    summary: 'Set or change a profile photo: yours (no playerId), or a junior you manage (playerId). image is the file as base64 (a data URL is fine): JPEG, PNG or WebP (AVIF works too), up to 10 MB. It’s cropped square to 512px and saved without its metadata. Returns the new photoUrl; the old photo is deleted.',
     access: 'user',
     mutates: true,
     assistant: false,

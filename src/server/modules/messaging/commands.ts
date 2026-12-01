@@ -5,7 +5,7 @@ import { block, blockUser, unblock, unblockUser } from '../clients/blocks'
 import { eventThread, groupThread, leaveThread, listMembers, listThreads, offeringThread, userBlockTarget, readThread, requireCoachThread, sendMessage, setMode, setMuted, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider, startWithUser } from './messages'
 import { maybeOne, tx } from '../../db'
 import { runEffects } from '../payments/settlement'
-import { reportThread } from './questions'
+import { reportThread } from './reports'
 import { bookDraft } from './book-draft'
 import { listContacts, searchChat } from './contacts'
 import { MESSAGE_COPY } from '@/lib/format'
@@ -38,7 +38,7 @@ export const messagingCommands = {
   }),
 
   'messages.start': command({
-    summary: 'Open a conversation. A coach: with a family on your client list (playerId), a lesson group (offeringId), a camp or tournament (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId), or with anyone found in Players (userId). If you haven’t booked with them or chatted before, it’s a first contact: at most 3 messages and no links until they reply, phone verified.',
+    summary: 'Open a conversation. A coach: with a family on your client list (playerId), a lesson group (offeringId), a camp or tournament (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId) or a person (userId) you’re connected with. A 1:1 needs a connection (booking, joining through an invite, or an accepted request); otherwise it’s refused with reason not_connected.',
     access: 'user',
     mutates: true,
     input: z.object({
@@ -200,7 +200,7 @@ export const messagingCommands = {
   }),
 
   'messages.contacts': command({
-    summary: 'People you can start a chat with from the pencil: your coaches and, for coaches, each family on your client list (also used to pick someone for a lesson or a new group).',
+    summary: 'People you can start a chat with from the pencil: your coaches, for coaches each family on your client list (also used to pick someone for a lesson or a new group), and your other connections (others).',
     access: 'user',
     mutates: false,
     input: z.object({}),

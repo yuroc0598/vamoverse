@@ -2,7 +2,7 @@ import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
 import { listThreads, type Thread } from './messages'
 
-type Target = { providerId: string } | { playerId: string }
+type Target = { providerId: string } | { playerId: string } | { userId: string }
 
 interface Contact { label: string; target: Target }
 
@@ -30,10 +30,22 @@ async function familiesOf(db: Db, providerId: string): Promise<(Contact & { name
   }))
 }
 
-export async function listContacts(db: Db, actor: Actor): Promise<{ coaches: Contact[]; students: Contact[] }> {
+async function othersOf(db: Db, actor: Actor): Promise<Contact[]> {
+  const rows = await db.query<{ userId: string; name: string }>(
+    `SELECT u.id AS "userId", u.display_name AS name FROM connections c JOIN users u ON u.id = CASE WHEN c.user_a = $1 THEN c.user_b ELSE c.user_a END
+     WHERE (c.user_a = $1 OR c.user_b = $1)
+       AND NOT EXISTS (SELECT 1 FROM clients cl JOIN players p ON p.id = cl.player_id JOIN providers pr ON pr.id = cl.provider_id
+         WHERE cl.status = 'active' AND ((pr.user_id = u.id AND (p.user_id = $1 OR p.guardian_user_id = $1)) OR (pr.user_id = $1 AND (p.user_id = u.id OR p.guardian_user_id = u.id))))
+       AND NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE (ub.blocker_user_id = $1 AND ub.blocked_user_id = u.id) OR (ub.blocker_user_id = u.id AND ub.blocked_user_id = $1))
+     ORDER BY u.display_name`, [actor.userId])
+  return rows.map((r) => ({ label: r.name, target: { userId: r.userId } }))
+}
+
+export async function listContacts(db: Db, actor: Actor): Promise<{ coaches: Contact[]; students: Contact[]; others: Contact[] }> {
   const coaches = await coachesOf(db, actor)
-  if (!actor.providerId) return { coaches, students: [] }
-  return { coaches, students: (await familiesOf(db, actor.providerId)).map(({ label, target }) => ({ label, target })) }
+  const others = await othersOf(db, actor)
+  if (!actor.providerId) return { coaches, students: [], others }
+  return { coaches, students: (await familiesOf(db, actor.providerId)).map(({ label, target }) => ({ label, target })), others }
 }
 
 export async function searchChat(db: Db, actor: Actor, q: string): Promise<{ threads: Thread[]; people: Found[] }> {

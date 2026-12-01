@@ -40,7 +40,7 @@ describe('profile photos', () => {
 
   it('refuses files that aren’t photos, and photos over 10 MB', async () => {
     const maya = await makeUser('Maya')
-    const notImage = { code: 'bad_request', message: 'That file isn’t a photo. Use a JPEG, PNG, WebP or HEIC.' }
+    const notImage = { code: 'bad_request', message: 'That file isn’t a photo. Use a JPEG, PNG or WebP.' }
     await expect(as(maya)('photos.set', { image: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString('base64') })).rejects.toMatchObject(notImage)
     await expect(as(maya)('photos.set', { image: Buffer.from('%PDF-1.4 hello').toString('base64') })).rejects.toMatchObject(notImage)
     await expect(as(maya)('photos.set', { image: 'not base64 at all!' })).rejects.toMatchObject(notImage)
@@ -80,6 +80,8 @@ describe('profile photos', () => {
       await as(sara)('players.search', { query: 'Kim' }), await as(coach)('players.search', { query: 'Kim' }),
     ])
     expect(seen).not.toContain(kidPhoto)
+    await as(coach)('clients.update', { playerId: mia.id, status: 'archived' })
+    expect(JSON.stringify(await as(coach)('people.get', { playerId: mia.id }))).not.toContain(kidPhoto)
   })
 
   it('keeps group members on the generated avatar until they turn on Show my name; coaches and 1:1s see the photo', async () => {

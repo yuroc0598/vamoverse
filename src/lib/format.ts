@@ -200,11 +200,30 @@ export const STUDENT_LABELS = {
   newGroup: 'New group',
 } as const
 
+export const CONNECT_COPY = {
+  connect: 'Connect',
+  pending: 'Pending',
+  message: 'Message',
+  accept: 'Accept',
+  decline: 'Decline',
+  requests: 'Requests',
+  notConnected: 'Connect with {name} first.',
+  verifyPhone: 'Verify your phone number to send a request.',
+  self: 'That’s you.',
+  already: 'You’re already connected with {name}.',
+  theyAsked: '{name} already asked you. Accept it under Requests.',
+  requestTitle: '{name} wants to connect',
+  requestBody: 'Accept or decline under Requests in Chat.',
+  acceptedTitle: '{name} accepted your request',
+  acceptedBody: 'You can message each other now.',
+  sysConnected: '{a} and {b} are connected',
+} as const
+
 export const PHOTO_COPY = {
   add: 'Add photo',
   change: 'Change photo',
   remove: 'Remove photo',
-  notImage: 'That file isn’t a photo. Use a JPEG, PNG, WebP or HEIC.',
+  notImage: 'That file isn’t a photo. Use a JPEG, PNG or WebP.',
   tooBig: 'That photo is too big. Pick one under 10 MB.',
 } as const
 
@@ -260,9 +279,6 @@ export const MESSAGE_COPY = {
   removedByCoach: '{name} isn’t on your client list anymore.',
   blocked: '{coach} isn’t taking bookings or messages from you.',
   youBlocked: 'You blocked {name}.',
-  askLimit: 'You can send more once {coach} replies.',
-  askLinks: 'You can send links once {coach} replies.',
-  verifyPhone: 'Verify your phone number to message someone new.',
   cantMessage: 'You can’t message {name}.',
   cantInvite: 'You can’t book or invite {name}.',
   announcement: 'Only {coach} can post here. Your reply goes to them privately.',
@@ -419,8 +435,6 @@ export const TODO_LIST_COPY = {
   waiting: '{name} is waiting for a spot in {title} on {when}.',
   admit: 'Admit',
   attendance: 'Who came to {title}, {when}?',
-  question: '{name} asked a question',
-  reply: 'Reply',
   your: 'your',
   kids: '{kid}’s',
   you: 'you',

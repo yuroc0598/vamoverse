@@ -1815,6 +1815,122 @@
       }
     },
     {
+      "name": "connections.accept",
+      "access": "user",
+      "mutates": true,
+      "summary": "Accept a request: you’re connected, and your 1:1 opens with one first line. The other person is told.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId"
+        ]
+      }
+    },
+    {
+      "name": "connections.block",
+      "access": "user",
+      "mutates": true,
+      "summary": "Block the person who sent you a request: the request is declined and neither of you can find or message the other.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId"
+        ]
+      }
+    },
+    {
+      "name": "connections.decline",
+      "access": "user",
+      "mutates": true,
+      "summary": "Decline a request. The other person isn’t told, and can’t ask again for 30 days.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId"
+        ]
+      }
+    },
+    {
+      "name": "connections.report",
+      "access": "user",
+      "mutates": true,
+      "summary": "Report the person who sent you a request. We save the report, decline the request and block them.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "requestId"
+        ]
+      }
+    },
+    {
+      "name": "connections.request",
+      "access": "user",
+      "mutates": true,
+      "summary": "From Find → Players: ask someone to connect, with an optional note. Needs a verified phone; 20 a day. Refused if you’re already connected, if they asked you first (accept theirs), or if you can’t see them in Players. One request per pair at a time; a declined request keeps showing as sent to you for 30 days, and you can’t send another until then.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "userId"
+        ]
+      }
+    },
+    {
+      "name": "connections.requests",
+      "access": "user",
+      "mutates": false,
+      "summary": "The Requests filter in Chat: requests people sent you (Accept, Decline, Block, Report), and the ones you sent that are still waiting.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
       "name": "courts.delete",
       "access": "provider",
       "mutates": true,
@@ -5436,7 +5552,7 @@
       "name": "messages.contacts",
       "access": "user",
       "mutates": false,
-      "summary": "People you can start a chat with from the pencil: your coaches and, for coaches, each family on your client list (also used to pick someone for a lesson or a new group).",
+      "summary": "People you can start a chat with from the pencil: your coaches, for coaches each family on your client list (also used to pick someone for a lesson or a new group), and your other connections (others).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5677,7 +5793,7 @@
       "name": "messages.start",
       "access": "user",
       "mutates": true,
-      "summary": "Open a conversation. A coach: with a family on your client list (playerId), a lesson group (offeringId), a camp or tournament (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId), or with anyone found in Players (userId). If you haven’t booked with them or chatted before, it’s a first contact: at most 3 messages and no links until they reply, phone verified.",
+      "summary": "Open a conversation. A coach: with a family on your client list (playerId), a lesson group (offeringId), a camp or tournament (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId) or a person (userId) you’re connected with. A 1:1 needs a connection (booking, joining through an invite, or an accepted request); otherwise it’s refused with reason not_connected.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -7865,7 +7981,7 @@
       "name": "photos.set",
       "access": "user",
       "mutates": true,
-      "summary": "Set or change a profile photo: yours (no playerId), or a junior you manage (playerId). image is the file as base64 (a data URL is fine): JPEG, PNG, WebP or HEIC, up to 10 MB. It’s cropped square to 512px and saved without its metadata. Returns the new photoUrl; the old photo is deleted.",
+      "summary": "Set or change a profile photo: yours (no playerId), or a junior you manage (playerId). image is the file as base64 (a data URL is fine): JPEG, PNG or WebP (AVIF works too), up to 10 MB. It’s cropped square to 512px and saved without its metadata. Returns the new photoUrl; the old photo is deleted.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

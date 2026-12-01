@@ -2,6 +2,7 @@ import { maybeOne, type Db } from '../../db'
 import { enforceRateLimit } from '../../ratelimit'
 import { normalizePhone, type Actor } from '../users/accounts'
 import { ratingText, type Level } from '../clients/people'
+import { connectionStates, type ConnectionState } from '../connections/connections'
 import { PLAYERS_COPY } from '@/lib/format'
 
 type PlayerRole = 'coach' | 'hitter' | 'both' | 'player'
@@ -17,6 +18,7 @@ export interface PlayerResult {
   roleLabel: string
   city: string | null
   ratingText: string | null
+  connection: ConnectionState
   kids: { playerId: string; name: string; age: number | null }[]
 }
 
@@ -27,6 +29,7 @@ const VISIBLE_SQL = (viewer: string, viewerProvider: string, target: string) => 
   AND ((SELECT show_in_find FROM users WHERE id = ${target})
     OR EXISTS (SELECT 1 FROM clients cl JOIN players cp ON cp.id = cl.player_id
       WHERE cl.provider_id = ${viewerProvider} AND cl.status = 'active' AND (cp.user_id = ${target} OR cp.guardian_user_id = ${target}))
+    OR EXISTS (SELECT 1 FROM connections cn WHERE (cn.user_a = ${viewer} AND cn.user_b = ${target}) OR (cn.user_b = ${viewer} AND cn.user_a = ${target}))
     OR EXISTS (SELECT 1 FROM conversation_members a JOIN conversation_members b ON b.conversation_id = a.conversation_id
       JOIN conversations cv ON cv.id = a.conversation_id
       WHERE cv.kind IN ('direct', 'pair') AND a.user_id = ${viewer} AND b.user_id = ${target}
@@ -69,13 +72,14 @@ export async function searchPlayers(db: Db, actor: Actor, query: string): Promis
   const kids = coach && rows.length ? await db.query<{ guardian: string; playerId: string; name: string; age: number | null }>(
     `SELECT guardian_user_id AS guardian, id AS "playerId", display_name AS name, date_part('year', age(birth_date))::int AS age
      FROM players WHERE guardian_user_id = ANY($1) ORDER BY display_name`, [rows.map((r) => r.userId)]) : []
+  const states = await connectionStates(db, actor.userId, rows.map((r) => r.userId))
   return {
     phone,
     results: rows.map((r) => {
       const role = roleOf(r)
       return {
         userId: r.userId, playerId: r.playerId, providerId: r.providerId, slug: r.slug, name: r.name, photoUrl: r.photoUrl,
-        role, roleLabel: PLAYERS_COPY.roles[role], city: r.providerId ? r.area : r.city, ratingText: ratingText(r),
+        role, roleLabel: PLAYERS_COPY.roles[role], city: r.providerId ? r.area : r.city, ratingText: ratingText(r), connection: states.get(r.userId) ?? null,
         kids: kids.filter((k) => k.guardian === r.userId).map(({ playerId, name, age }) => ({ playerId, name, age })),
       }
     }),

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { requireCanReach } from '../clients/blocks'
+import { requireConnectedPlayer } from '../connections/connections'
 import { command } from '../../commands/define'
 import { isoDate, optionalText, profileSlug } from '../../schemas'
 import { BOOKING_COPY, formatMoney, OFFERING_COPY, OFFERING_NOUNS, SERIES_GAP_COPY, SERIES_STATUS_COPY, TOLD_COPY, toldWho } from '@/lib/format'
@@ -13,7 +14,7 @@ import { clockText, daysText, lessonsNoun, namesOf, notifySeries, seriesFrom } f
 const fill = (text: string, values: Record<string, string | number>) => Object.entries(values).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), text)
 import { fail } from '../../errors'
 import { lockSession, notifySessionMoved, placeBooking, promoteWaitlist, refreshOfferDeadlines } from '../bookings/engine'
-import { addClient, isClientOf } from '../clients/clients'
+import { addClient } from '../clients/clients'
 import { getPlayer } from '../users/players'
 import { requirePublicProvider } from '../providers/profile'
 import { eventCards } from '../events/lists'
@@ -108,7 +109,8 @@ export const scheduleCommands = {
       const oneTime = !raw.repeatWeekdays && raw.slotsPerDay === 1
       const player = playerId ? await getPlayer(db, playerId) : null
       if (playerId) {
-        if (!player || !(await isClientOf(db, actor.providerId, playerId))) throw fail.notFound('Student')
+        if (!player) throw fail.notFound('Student')
+        await requireConnectedPlayer(db, actor.providerId, playerId)
         await requireCanReach(db, actor.providerId, player.userId ?? player.guardianUserId!)
         if (raw.slotsPerDay > 1 || raw.kind === 'group') throw fail.badRequest('Pick a student only for a private, semi-private or paid hitting lesson.', { reason: 'student_kind' })
       }

@@ -1,13 +1,12 @@
 {
   "data": [
     {
-      "id": "cnv_305f541629b949cc9835984dd4606a3e",
+      "id": "cnv_7ebf4782f4fe48ce8a5116b6728a6d6d",
       "kind": "direct",
-      "providerId": "pro_e7835ffeeca34299aee13ea402e48d0d",
+      "providerId": "pro_b57f6170a76a4610af85131635c59ec9",
       "title": "Alex Rivera",
       "mode": null,
-      "lastMessageAt": "2026-12-01T21:35:14.930Z",
-      "question": false,
+      "lastMessageAt": "2026-12-01T22:02:37.034Z",
       "muted": false,
       "past": false,
       "lastMessage": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
@@ -16,13 +15,12 @@
       "swipeLeft": "delete"
     },
     {
-      "id": "cnv_8d6720bd5a934f89b737ed97e0c66e09",
+      "id": "cnv_d20e49126d5b4420b450393a6070604a",
       "kind": "event",
-      "providerId": "pro_e7835ffeeca34299aee13ea402e48d0d",
+      "providerId": "pro_b57f6170a76a4610af85131635c59ec9",
       "title": "Fremont Open",
       "mode": "chat",
       "lastMessageAt": null,
-      "question": false,
       "muted": false,
       "past": false,
       "lastMessage": null,
@@ -31,13 +29,12 @@
       "swipeLeft": "mute"
     },
     {
-      "id": "cnv_c671df64081a42918a6fb60de3235d8f",
+      "id": "cnv_53572c50286d446390e7bfa0fc5849bc",
       "kind": "offering",
-      "providerId": "pro_e7835ffeeca34299aee13ea402e48d0d",
+      "providerId": "pro_b57f6170a76a4610af85131635c59ec9",
       "title": "3.5 Doubles Clinic",
       "mode": "chat",
       "lastMessageAt": null,
-      "question": false,
       "muted": false,
       "past": false,
       "lastMessage": null,
@@ -46,13 +43,12 @@
       "swipeLeft": "mute"
     },
     {
-      "id": "cnv_aa8aed47820b471581d1b07b7afcb64d",
+      "id": "cnv_90e7461d91b34e2f9e59cf7a4fad1b78",
       "kind": "offering",
-      "providerId": "pro_e7835ffeeca34299aee13ea402e48d0d",
+      "providerId": "pro_b57f6170a76a4610af85131635c59ec9",
       "title": "Saturday Match Play",
       "mode": "chat",
       "lastMessageAt": null,
-      "question": false,
       "muted": false,
       "past": false,
       "lastMessage": null,
@@ -61,13 +57,12 @@
       "swipeLeft": "mute"
     },
     {
-      "id": "cnv_233d857aff964d7086c82d81b50954a3",
+      "id": "cnv_ecccb8ed44aa4396a04fbe351a480633",
       "kind": "offering",
-      "providerId": "pro_e7835ffeeca34299aee13ea402e48d0d",
+      "providerId": "pro_b57f6170a76a4610af85131635c59ec9",
       "title": "Cardio Tennis",
       "mode": "chat",
       "lastMessageAt": null,
-      "question": false,
       "muted": false,
       "past": false,
       "lastMessage": null,
@@ -76,13 +71,12 @@
       "swipeLeft": "mute"
     },
     {
-      "id": "cnv_784f64da72184e0fafa5b116e0350da9",
+      "id": "cnv_4dc13b673a084429824a2373e6a2d951",
       "kind": "offering",
-      "providerId": "pro_e7835ffeeca34299aee13ea402e48d0d",
+      "providerId": "pro_b57f6170a76a4610af85131635c59ec9",
       "title": "Semi-private lesson",
       "mode": "chat",
       "lastMessageAt": null,
-      "question": false,
       "muted": false,
       "past": false,
       "lastMessage": null,

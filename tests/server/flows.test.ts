@@ -169,18 +169,22 @@ describe('F1–F12 walked through the server', () => {
     expect((await as(emma)('messages.read', { threadId })).messages.filter((m) => m.kind === 'system')).toHaveLength(1)
   })
 
-  it('F7: a stranger asks about adult groups, Alex replies with a link, the stranger books, and the chat leaves Questions', async () => {
+  it('F7: a stranger finds Alex in Players, asks to connect with a note, Alex accepts and replies with a link, and the stranger books', async () => {
     const alex = await freshCoach('Alex Rivera')
     const { sessionIds: [sessionId] } = await makeSeries(alex, { title: 'Adult Group', capacity: 6, repeatWeekdays: null })
     const stranger = await signUp('Jo Park', { playsTennis: true, level: { tier: 'intermediate' } })
-    const { threadId } = await as(stranger)('messages.start', { providerId: alex.providerId })
-    await as(stranger)('messages.send', { threadId, body: 'Do you have adult groups?' })
-    expect((await as(alex)('todo.list', {})).cards.some((c) => c.kind === 'question')).toBe(true)
-    expect((await as(alex)('messages.threads', {})).find((t) => t.id === threadId)).toMatchObject({ question: true })
+    await expect(as(stranger)('messages.start', { providerId: alex.providerId })).rejects.toMatchObject({ details: { reason: 'not_connected' } })
+    const [found] = (await as(stranger)('players.search', { query: 'Alex' })).results
+    expect(found).toMatchObject({ name: 'Alex Rivera', role: 'coach', connection: null })
+    await as(stranger)('connections.request', { userId: found.userId, note: 'Do you have adult groups?' })
+    const { incoming: [request] } = await as(alex)('connections.requests', {})
+    expect(request).toMatchObject({ person: { name: 'Jo Park' }, note: 'Do you have adult groups?' })
+    const { threadId } = await as(alex)('connections.accept', { requestId: request.requestId })
+    expect((await as(alex)('messages.read', { threadId })).messages.map((m) => m.body)).toEqual(['Jo and Alex are connected'])
     await as(alex)('messages.send', { threadId, body: `Yes! Book here: http://localhost:3000/s/${sessionId}` })
+    expect((await as(stranger)('messages.start', { providerId: alex.providerId })).threadId).toBe(threadId)
     await as(stranger)('bookings.create', { sessionId })
-    expect((await as(alex)('messages.threads', {})).find((t) => t.id === threadId)).toMatchObject({ question: false })
-    expect((await as(alex)('todo.list', {})).cards.some((c) => c.kind === 'question')).toBe(false)
+    expect((await as(alex)('todo.list', {})).cards.some((c) => (c.kind as string) === 'question')).toBe(false)
   })
 
   it('F8: Alex takes a lesson from Bea and books Mia’s, and sees teaching, his own and Mia’s on one calendar, with You pay and You get paid', async () => {

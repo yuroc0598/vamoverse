@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db, tx } from '@/server/db'
 import { postSystemMessage } from '@/server/modules/messaging/system'
 import { parseDayTime } from '@/server/modules/messaging/book-draft'
-import { openQuestions } from '@/server/modules/messaging/questions'
 import { unreadCount } from '@/server/modules/messaging/messages'
 import { requireNotBlocked } from '@/server/modules/clients/blocks'
 import { ALIAS_ADJECTIVES, ALIAS_NOUNS } from '@/server/modules/messaging/aliases'
@@ -68,7 +67,7 @@ describe('one chat per family', () => {
     await as(dave)('clients.join', { code: await inviteCode(coach), playerId: mia.id })
     await as(dave)('clients.join', { code: await inviteCode(coach), playerId: leo.id })
     const [thread] = await as(coach)('messages.threads', {})
-    expect(thread).toMatchObject({ kind: 'direct', title: 'Dave Chen', question: false })
+    expect(thread).toMatchObject({ kind: 'direct', title: 'Dave Chen' })
     expect((await as(coach)('messages.read', { threadId: thread.id })).messages.map((m) => m.body)).toEqual(['Dave joined through Alex’s link'])
     expect(await as(coach)('messages.contacts', {})).toMatchObject({ students: [{ label: 'Dave Chen · Leo, Mia' }] })
   })
@@ -83,41 +82,27 @@ describe('one chat per family', () => {
   })
 })
 
-describe('questions from people who haven’t booked', () => {
-  it('allows 3 messages and no links until the coach replies, then moves out of Questions once they book', async () => {
+describe('1:1s need a connection', () => {
+  it('refuses a 1:1 with a coach you aren’t connected with, and opens one once you book', async () => {
     const coach = await makeProvider('Alex Rivera')
     const emma = await makeUser('Emma')
-    const { threadId } = await as(emma)('messages.start', { providerId: coach.providerId })
-    for (const body of ['evil.xyz', 'shop.site/x', 'see example . com']) {
-      await expect(as(emma)('messages.send', { threadId, body })).rejects.toMatchObject({ message: 'You can send links once Alex Rivera replies.' })
-    }
-    for (const body of ['Hi. My son is 10.', 'Do you run junior groups?', 'Saturday mornings?']) await as(emma)('messages.send', { threadId, body })
-    await expect(as(emma)('messages.send', { threadId, body: 'Hello?' })).rejects.toMatchObject({ code: 'forbidden', message: 'You can send more once Alex Rivera replies.' })
-    expect((await as(emma)('messages.read', { threadId })).thread.cantSend).toBe('You can send more once Alex Rivera replies.')
-    expect(await openQuestions(db, coach.providerId)).toMatchObject([{ threadId, name: 'Emma', lastMessage: 'Saturday mornings?' }])
-    expect((await as(coach)('messages.threads', {}))[0]).toMatchObject({ id: threadId, question: true, title: 'Emma' })
-    await as(coach)('messages.send', { threadId, body: 'Yes! Sat 9am' })
-    expect(await openQuestions(db, coach.providerId)).toEqual([])
-    await as(emma)('messages.send', { threadId, body: 'Great, see alexrivera.com?' })
-    const { sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4 })
+    await expect(as(emma)('messages.start', { providerId: coach.providerId })).rejects.toMatchObject({ code: 'forbidden', message: 'Connect with Alex Rivera first.', details: { reason: 'not_connected' } })
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4, repeatWeekdays: null })
     await as(emma)('bookings.create', { sessionId })
-    expect((await as(coach)('messages.threads', {})).find((t) => t.id === threadId)).toMatchObject({ question: false })
-  })
-
-  it('shows a 1:1 in nobody’s list until someone writes in it', async () => {
-    const coach = await makeProvider('Alex Rivera')
-    const emma = await makeUser('Emma')
     const { threadId } = await as(emma)('messages.start', { providerId: coach.providerId })
-    expect(await as(emma)('messages.threads', {})).toEqual([])
-    expect(await as(coach)('messages.threads', {})).toEqual([])
-    await as(emma)('messages.send', { threadId, body: 'Hi' })
-    expect((await as(emma)('messages.threads', {})).map((t) => t.id)).toEqual([threadId])
-    expect((await as(coach)('messages.threads', {})).map((t) => t.id)).toEqual([threadId])
+    const directs = async (who: Actor) => (await as(who)('messages.threads', {})).filter((t) => t.kind === 'direct')
+    expect(await directs(emma)).toEqual([])
+    expect(await directs(coach)).toEqual([])
+    await as(emma)('messages.send', { threadId, body: 'Hi, see alexrivera.com?' })
+    expect((await directs(emma)).map((t) => t.id)).toEqual([threadId])
+    expect((await directs(coach))[0]).toMatchObject({ id: threadId, title: 'Emma' })
+    expect((await directs(coach))[0]).not.toHaveProperty('question')
   })
 
   it('lets the coach block and report; a blocked person can’t message, join or book, and Unblock undoes it', async () => {
     const coach = await makeProvider('Alex Rivera')
     const spam = await makeUser('Spam')
+    await as(spam)('clients.join', { code: await inviteCode(coach) })
     const { threadId } = await as(spam)('messages.start', { providerId: coach.providerId })
     await as(spam)('messages.send', { threadId, body: 'buy now' })
     expect(await as(coach)('messages.report', { threadId, reason: 'Selling things' })).toEqual({ reported: true, blocked: true })
@@ -127,8 +112,7 @@ describe('questions from people who haven’t booked', () => {
     await expect(as(spam)('messages.start', { providerId: coach.providerId })).rejects.toMatchObject(blocked)
     await expect(as(spam)('clients.join', { code: await inviteCode(coach) })).rejects.toMatchObject(blocked)
     await expect(requireNotBlocked(db, coach.providerId, spam.userId)).rejects.toMatchObject(blocked)
-    expect(await openQuestions(db, coach.providerId)).toEqual([])
-    expect((await as(coach)('messages.read', { threadId })).thread).toMatchObject({ blocked: true, cantSend: 'You blocked Spam.', canBlock: true })
+    expect((await as(coach)('messages.read', { threadId })).thread).toMatchObject({ blocked: true, cantSend: 'You blocked Spam.', canBlock: true, iBlocked: true })
     await as(coach)('messages.unblock', { threadId })
     await as(spam)('messages.send', { threadId, body: 'sorry' })
   })

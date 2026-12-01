@@ -1,13 +1,12 @@
 {
   "data": [
     {
-      "id": "cnv_8d6720bd5a934f89b737ed97e0c66e09",
+      "id": "cnv_d20e49126d5b4420b450393a6070604a",
       "kind": "event",
-      "providerId": "pro_e7835ffeeca34299aee13ea402e48d0d",
+      "providerId": "pro_b57f6170a76a4610af85131635c59ec9",
       "title": "Fremont Open",
       "mode": "chat",
       "lastMessageAt": null,
-      "question": false,
       "muted": false,
       "past": false,
       "lastMessage": null,

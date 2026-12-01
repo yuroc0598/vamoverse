@@ -1,13 +1,12 @@
 {
   "data": [
     {
-      "id": "cnv_2f8552c14ffc4bafb86dcfab8b39fb8f",
+      "id": "cnv_76bb541c0cfb423997db719a49fbcbfe",
       "kind": "direct",
-      "providerId": "pro_e7835ffeeca34299aee13ea402e48d0d",
+      "providerId": "pro_b57f6170a76a4610af85131635c59ec9",
       "title": "Alex Rivera",
       "mode": null,
-      "lastMessageAt": "2026-12-01T21:35:15.029Z",
-      "question": false,
+      "lastMessageAt": "2026-12-01T22:02:37.211Z",
       "muted": false,
       "past": false,
       "lastMessage": "Leo can bring his own racquet on Friday for the tournament.",
@@ -16,13 +15,12 @@
       "swipeLeft": "delete"
     },
     {
-      "id": "cnv_29ae7d21261c4b2a897e96e3833e23db",
+      "id": "cnv_0f547e561683455cb159d667ef306533",
       "kind": "event",
-      "providerId": "pro_e7835ffeeca34299aee13ea402e48d0d",
+      "providerId": "pro_b57f6170a76a4610af85131635c59ec9",
       "title": "Junior Camp",
       "mode": "announcement",
-      "lastMessageAt": "2026-12-01T21:35:15.009Z",
-      "question": false,
+      "lastMessageAt": "2026-12-01T22:02:37.177Z",
       "muted": false,
       "past": false,
       "lastMessage": "Welcome to camp! Courts 1–4, bring water and a hat.",
@@ -31,13 +29,12 @@
       "swipeLeft": "mute"
     },
     {
-      "id": "cnv_8d6720bd5a934f89b737ed97e0c66e09",
+      "id": "cnv_d20e49126d5b4420b450393a6070604a",
       "kind": "event",
-      "providerId": "pro_e7835ffeeca34299aee13ea402e48d0d",
+      "providerId": "pro_b57f6170a76a4610af85131635c59ec9",
       "title": "Fremont Open",
       "mode": "chat",
       "lastMessageAt": null,
-      "question": false,
       "muted": false,
       "past": false,
       "lastMessage": null,
@@ -46,13 +43,12 @@
       "swipeLeft": "mute"
     },
     {
-      "id": "cnv_640914c0f4b74b55a21dfce647d0f6a6",
+      "id": "cnv_b492dcb5f10544edb84af789fabdb1c9",
       "kind": "offering",
-      "providerId": "pro_e7835ffeeca34299aee13ea402e48d0d",
+      "providerId": "pro_b57f6170a76a4610af85131635c59ec9",
       "title": "Junior Development (10–14)",
       "mode": "announcement",
       "lastMessageAt": null,
-      "question": false,
       "muted": false,
       "past": false,
       "lastMessage": null,

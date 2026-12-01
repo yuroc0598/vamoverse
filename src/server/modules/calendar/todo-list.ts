@@ -1,5 +1,4 @@
 import { formatMoney, type OfferingKind, PAY_METHOD_LABELS, TODO_COPY, TODO_LIST_COPY as T } from '@/lib/format'
-import { openQuestions } from '../messaging/questions'
 import { moveAskText } from '../bookings/engine'
 import { formatDateTime, formatTime } from '@/lib/time'
 import type { Db } from '../../db'
@@ -144,10 +143,6 @@ async function coachCards(db: Db, providerId: string): Promise<TodoCard[]> {
     cards.push({ id: `attendance:${s.id}`, kind: 'attendance', badge: true, path: `/sessions/${s.id}`,
       text: T.attendance.replace('{title}', s.title).replace('{when}', formatDateTime(s.startsAt, s.timezone, { hour: undefined, minute: undefined })),
       actions: [run('all', T.allCame, 'attendance.everyoneCame', { sessionId: s.id }), open('mark', T.attendanceButton, `/sessions/${s.id}`, 'secondary')] })
-  }
-  for (const q of [...(await openQuestions(db, providerId))].sort((a, b) => new Date(b.askedAt).getTime() - new Date(a.askedAt).getTime())) {
-    cards.push({ id: `question:${q.threadId}`, kind: 'question', badge: true, path: `/messages/${q.threadId}`, text: T.question.replace('{name}', q.name),
-      actions: [open('reply', T.reply, `/messages/${q.threadId}`)] })
   }
   for (const r of await listToRefund(db, providerId)) {
     cards.push({ id: `sendback:${r.bookingId ?? r.registrationId}`, kind: 'send_back', badge: false, path: '/money',

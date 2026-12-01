@@ -73,18 +73,17 @@ describe('chat emails', () => {
   })
 })
 
-describe('chat badge and questions', () => {
-  it('a question from someone who isn’t a student shows in To do with Reply until the coach answers', async () => {
+describe('chat badge', () => {
+  it('counts a family’s message on the coach’s Chat badge until the coach answers, with no To do card for it', async () => {
     const coach = await makeProvider('Alex Rivera')
     await verifySafety(coach)
     const kim = await makeUser('Kim Lee')
+    await as(kim)('clients.join', { code: await inviteCode(coach) })
     const { threadId } = await as(kim)('messages.start', { providerId: coach.providerId })
     await as(kim)('messages.send', { threadId, body: 'Do you have room for my son on Saturdays?' })
-    const card = (await as(coach)('todo.list', {})).cards.find((c) => c.kind === 'question')!
-    expect(card).toMatchObject({ badge: true, text: 'Kim Lee asked a question', actions: [{ label: 'Reply', path: `/messages/${threadId}` }] })
+    expect((await as(coach)('todo.list', {})).cards.map((c) => c.path)).not.toContain(`/messages/${threadId}`)
     expect((await as(coach)('account.me', {}))!.tabs.find((t) => t.key === 'chat')!.badge).toBe(1)
     await as(coach)('messages.send', { threadId, body: 'Yes, 9am works.' })
-    expect((await as(coach)('todo.list', {})).cards.find((c) => c.kind === 'question')).toBeUndefined()
     expect((await as(coach)('account.me', {}))!.tabs.find((t) => t.key === 'chat')!.badge).toBeNull()
   })
 })

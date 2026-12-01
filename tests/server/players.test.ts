@@ -9,6 +9,10 @@ beforeEach(resetDb)
 
 const names = async (who: Actor, query: string) => (await as(who)('players.search', { query })).results.map((r) => r.name)
 const phoneOf = async (who: Actor) => (await db.query<{ phone: string }>(`SELECT phone FROM users WHERE id = $1`, [who.userId]))[0].phone
+const connectPair = async (from: Actor, to: Actor) => {
+  const { requestId } = await as(from)('connections.request', { userId: to.userId })
+  return (await as(to)('connections.accept', { requestId })).threadId
+}
 const addKid = (parent: Actor, name: string) =>
   as(parent)('family.addJunior', { displayName: name, birthDate: '2014-03-03', guardianConsent: true, level: { tier: 'green_ball' } })
 
@@ -69,8 +73,7 @@ describe('players search', () => {
     const maya = await makeUser('Maya')
     await as(maya)('bookings.create', { sessionId })
     const [dana, friend] = [await makeUser('Dana'), await makeUser('Friend')]
-    const { threadId } = await as(friend)('messages.start', { userId: maya.userId })
-    await as(friend)('messages.send', { threadId, body: 'Hi Maya' })
+    await connectPair(friend, maya)
     await as(maya)('account.update', { showInFind: false })
     expect(await as(maya)('account.get', {})).toMatchObject({ showInFind: false })
     expect(await names(dana, 'Maya')).toEqual([])
@@ -83,8 +86,7 @@ describe('players search', () => {
   it('leaves out people blocked either way, by a player or a coach', async () => {
     const coach = await makeProvider('Alex Rivera')
     const [maya, dana] = [await makeUser('Maya'), await makeUser('Dana')]
-    const { threadId } = await as(maya)('messages.start', { userId: dana.userId })
-    await as(maya)('messages.send', { threadId, body: 'Hi' })
+    const threadId = await connectPair(maya, dana)
     await as(dana)('messages.block', { threadId })
     expect(await names(maya, 'Dana')).toEqual([])
     expect(await names(dana, 'Maya')).toEqual([])
@@ -104,55 +106,49 @@ describe('players search', () => {
 })
 
 describe('chats between two players', () => {
-  it('is one chat per pair, a question for the person who got it, with the first-contact limits until they reply', async () => {
+  it('is one chat per pair once two players connect, with no limits after that', async () => {
     const [maya, dana] = [await makeUser('Maya'), await makeUser('Dana')]
-    const { threadId } = await as(maya)('messages.start', { userId: dana.userId })
+    await expect(as(maya)('messages.start', { userId: dana.userId })).rejects.toMatchObject({ code: 'forbidden', message: 'Connect with Dana first.', details: { reason: 'not_connected' } })
+    const threadId = await connectPair(maya, dana)
     expect((await as(dana)('messages.start', { userId: maya.userId })).threadId).toBe(threadId)
-    expect(await as(dana)('messages.threads', {})).toEqual([])
-    await expect(as(maya)('messages.send', { threadId, body: 'see maya.com' })).rejects.toMatchObject({ message: 'You can send links once Dana replies.' })
-    for (const body of ['Hi Dana', 'Want to hit?', 'Saturday?']) await as(maya)('messages.send', { threadId, body })
-    await expect(as(maya)('messages.send', { threadId, body: 'Hello?' })).rejects.toMatchObject({ code: 'forbidden', message: 'You can send more once Dana replies.' })
-    expect((await as(dana)('messages.threads', {}))[0]).toMatchObject({ id: threadId, kind: 'pair', title: 'Maya', question: true, swipeLeft: 'delete', providerId: null })
-    expect((await as(maya)('messages.threads', {}))[0]).toMatchObject({ title: 'Dana', question: false })
-    expect((await as(dana)('messages.read', { threadId })).thread).toMatchObject({ title: 'Maya', question: true, canBlock: true, blocked: false, bookThemIn: null })
-    await as(dana)('messages.send', { threadId, body: 'Sure, at the club: club.com' })
-    expect((await as(dana)('messages.threads', {}))[0]).toMatchObject({ question: false })
-    await as(maya)('messages.send', { threadId, body: 'Great, see maya.com' })
+    expect((await as(maya)('messages.start', { userId: dana.userId })).threadId).toBe(threadId)
+    for (const body of ['Hi Dana', 'see maya.com', 'Saturday?', 'Hello?']) await as(maya)('messages.send', { threadId, body })
+    expect((await as(dana)('messages.threads', {}))[0]).toMatchObject({ id: threadId, kind: 'pair', title: 'Maya', swipeLeft: 'delete', providerId: null })
+    expect((await as(maya)('messages.threads', {}))[0]).toMatchObject({ title: 'Dana' })
+    expect((await as(dana)('messages.read', { threadId })).thread).toMatchObject({ title: 'Maya', canBlock: true, blocked: false, bookThemIn: null })
   })
 
   it('lets either player block or report, so the other can’t write, and Unblock undoes only your own block', async () => {
     const [maya, dana] = [await makeUser('Maya'), await makeUser('Dana')]
-    const { threadId } = await as(maya)('messages.start', { userId: dana.userId })
+    const threadId = await connectPair(maya, dana)
     await as(maya)('messages.send', { threadId, body: 'Hi' })
     expect(await as(dana)('messages.report', { threadId, reason: 'Spam' })).toEqual({ reported: true, blocked: true })
     expect(await db.query(`SELECT provider_id, reported_user_id FROM message_reports`)).toEqual([{ provider_id: null, reported_user_id: maya.userId }])
     await expect(as(maya)('messages.send', { threadId, body: 'Hello?' })).rejects.toMatchObject({ code: 'forbidden', message: 'You can’t message Dana.' })
     expect((await as(maya)('messages.read', { threadId })).thread).toMatchObject({ blocked: true, canBlock: false, cantSend: 'You can’t message Dana.' })
     expect((await as(dana)('messages.read', { threadId })).thread).toMatchObject({ blocked: true, canBlock: true, cantSend: 'You blocked Maya.' })
-    await expect(as(maya)('messages.start', { userId: dana.userId })).rejects.toMatchObject({ code: 'not_found' })
+    await expect(as(maya)('messages.start', { userId: dana.userId })).rejects.toMatchObject({ code: 'forbidden' })
     await as(maya)('messages.unblock', { threadId })
     await expect(as(maya)('messages.send', { threadId, body: 'Hello?' })).rejects.toMatchObject({ code: 'forbidden' })
     await as(dana)('messages.unblock', { threadId })
     await as(dana)('messages.send', { threadId, body: 'Sorry, hi' })
   })
 
-  it('uses the coach’s 1:1 when one of the two is a coach, and limits a coach writing first to someone new', async () => {
+  it('uses the coach’s 1:1 when one of the two is a coach', async () => {
     const coach = await makeProvider('Alex Rivera')
     const maya = await makeUser('Maya')
-    const { threadId } = await as(coach)('messages.start', { userId: maya.userId })
+    const threadId = await connectPair(coach, maya)
+    expect((await as(coach)('messages.read', { threadId })).thread).toMatchObject({ kind: 'direct', title: 'Maya' })
     expect((await as(maya)('messages.start', { providerId: coach.providerId })).threadId).toBe(threadId)
     expect((await as(maya)('messages.start', { userId: coach.userId })).threadId).toBe(threadId)
-    await expect(as(coach)('messages.send', { threadId, body: 'alexrivera.com' })).rejects.toMatchObject({ message: 'You can send links once Maya replies.' })
-    for (const body of ['Hi Maya', 'I coach at the club', 'Want a lesson?']) await as(coach)('messages.send', { threadId, body })
-    await expect(as(coach)('messages.send', { threadId, body: 'Hello?' })).rejects.toMatchObject({ message: 'You can send more once Maya replies.' })
-    await as(maya)('messages.send', { threadId, body: 'Yes please' })
-    await as(coach)('messages.send', { threadId, body: 'Book here: alexrivera.com' })
+    expect((await as(coach)('messages.start', { userId: maya.userId })).threadId).toBe(threadId)
+    for (const body of ['Hi Maya', 'alexrivera.com', 'Want a lesson?', 'Hello?']) await as(coach)('messages.send', { threadId, body })
   })
 
   it('lets the player block and report a coach who wrote to them, and keeps blocks from either side out of the coach’s 1:1', async () => {
     const coach = await makeProvider('Alex Rivera')
     const maya = await makeUser('Maya')
-    const { threadId } = await as(coach)('messages.start', { userId: maya.userId })
+    const threadId = await connectPair(coach, maya)
     await as(coach)('messages.send', { threadId, body: 'Hi Maya' })
     expect((await as(maya)('messages.read', { threadId })).thread).toMatchObject({ canBlock: true, blocked: false })
     expect(await as(maya)('messages.report', { threadId, reason: 'Pushy' })).toEqual({ reported: true, blocked: true })
@@ -161,7 +157,7 @@ describe('chats between two players', () => {
     expect((await as(coach)('messages.read', { threadId })).thread).toMatchObject({ blocked: true, canBlock: true, iBlocked: false })
     expect((await as(maya)('messages.read', { threadId })).thread).toMatchObject({ blocked: true, canBlock: true, cantSend: 'You blocked Alex Rivera.' })
     expect(await names(coach, 'Maya')).toEqual([])
-    await expect(as(coach)('messages.start', { userId: maya.userId })).rejects.toMatchObject({ code: 'not_found' })
+    await expect(as(coach)('messages.start', { userId: maya.userId })).rejects.toMatchObject({ code: 'forbidden' })
     await as(maya)('messages.unblock', { threadId })
     await as(coach)('messages.send', { threadId, body: 'Sorry' })
   })
@@ -187,8 +183,7 @@ describe('chats between two players', () => {
 
   it('keeps a coach blocked by another coach in their chat from writing through the coach’s page', async () => {
     const [a, b] = [await makeProvider('Alex Rivera'), await makeProvider('Bea Stone')]
-    const { threadId } = await as(b)('messages.start', { userId: a.userId })
-    await as(b)('messages.send', { threadId, body: 'Hi Alex' })
+    const threadId = await connectPair(b, a)
     await as(a)('messages.block', { threadId })
     await expect(as(b)('messages.start', { providerId: a.providerId })).rejects.toMatchObject({ code: 'forbidden', message: 'You can’t message Alex Rivera.' })
     await expect(as(a)('messages.start', { providerId: b.providerId })).rejects.toMatchObject({ code: 'forbidden' })
@@ -196,8 +191,7 @@ describe('chats between two players', () => {
 
   it('can’t leave, switch or show-name a chat between two players, but can hide it', async () => {
     const [maya, dana] = [await makeUser('Maya'), await makeUser('Dana')]
-    const { threadId } = await as(maya)('messages.start', { userId: dana.userId })
-    await as(maya)('messages.send', { threadId, body: 'Hi' })
+    const threadId = await connectPair(maya, dana)
     await expect(as(maya)('messages.leave', { threadId })).rejects.toMatchObject({ code: 'bad_request' })
     await expect(as(maya)('messages.setShowName', { threadId, show: true })).rejects.toMatchObject({ code: 'bad_request' })
     await as(dana)('messages.hide', { threadId })

@@ -70,10 +70,11 @@ export async function personPage(db: Db, providerId: string, playerId: string): 
      FROM clients c JOIN players p ON p.id = c.player_id
      WHERE c.provider_id = $1 AND COALESCE(p.guardian_user_id, p.user_id) = (SELECT COALESCE(guardian_user_id, user_id) FROM players WHERE id = $2)
      ORDER BY p.guardian_user_id IS NOT NULL, p.display_name`, [providerId, playerId])
+  const active = await onClientList(db, providerId, playerId)
   const [owed] = await listClients(db, providerId, { playerId, includeArchived: true })
   const notPaidCents = owed?.owedCents ?? 0
   return {
-    playerId, playerName: person.playerName, junior: person.junior, age: person.age, contactName: person.contactName, notes: person.notes, family, photoUrl: person.photoUrl,
+    playerId, playerName: person.playerName, junior: person.junior, age: person.age, contactName: person.contactName, notes: person.notes, family: family.map((f) => ({ ...f, photoUrl: active ? f.photoUrl : null })), photoUrl: active ? person.photoUrl : null,
     paid: { notPaidCents, text: notPaidCents > 0 ? notPaidAmount(notPaidCents) : STUDENT_COPY.allPaid },
     rating: ratingText(person),
     comingUp: {
@@ -86,7 +87,7 @@ export async function personPage(db: Db, providerId: string, playerId: string): 
     history: { title: STUDENT_COPY.historyTitle, rows: past.map((r) => ({ sessionId: r.sessionId, title: r.title, whenText: formatSessionRange(r.startsAt, r.endsAt, r.timezone), came: r.came, text: r.came ? STUDENT_COPY.came : STUDENT_COPY.missed })) },
     threadTarget: { playerId }, bookFor: { playerId },
     removeConfirm: STUDENT_COPY.removeConfirm.replaceAll('{name}', person.playerName),
-    progress: await onClientList(db, providerId, playerId) ? await progressFor(db, playerId, true) : null,
+    progress: active ? await progressFor(db, playerId, true) : null,
   }
 }
 

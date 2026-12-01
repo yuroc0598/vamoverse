@@ -1,14 +1,14 @@
 {
   "data": {
-    "userId": "usr_8b0a96174bbe426cba4b3a0fe1c1dc60",
+    "userId": "usr_cf02e9b1096b400f8627252cc75fc1d0",
     "email": "alex@demo.vamoverse.app",
     "phone": "+14155550101",
     "displayName": "Alex Rivera",
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_da5f44c451a646f69743ea13803275d7",
-    "providerId": "pro_e7835ffeeca34299aee13ea402e48d0d",
+    "playerId": "ply_b04f991d477b47d3a0e88229cb543194",
+    "providerId": "pro_b57f6170a76a4610af85131635c59ec9",
     "phoneVerified": true,
     "next": "done",
     "hasPassword": true,
