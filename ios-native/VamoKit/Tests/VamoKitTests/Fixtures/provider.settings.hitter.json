@@ -1,7 +1,7 @@
 {
   "data": {
-    "id": "pro_5cf6ed9b849d4f4db09204648680836d",
-    "userId": "usr_0e6a4e443b33476a8b9aa46b1807876b",
+    "id": "pro_e27da9f79ffb4b01aa65bb9fc1e56b25",
+    "userId": "usr_188f0977c0924967acfc0bcab5d7be31",
     "slug": "sam-okafor",
     "displayName": "Sam Okafor",
     "offersCoaching": false,
@@ -22,7 +22,7 @@
     "planStatus": null,
     "chargesEnabled": true,
     "payoutsEnabled": true,
-    "stripeAccountId": "acct_dev_04648680836d",
+    "stripeAccountId": "acct_dev_bb9fc1e56b25",
     "safetyStatus": "none",
     "payHow": {
       "venmoHandle": null,

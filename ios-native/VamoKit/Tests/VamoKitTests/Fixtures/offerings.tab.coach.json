@@ -6,7 +6,7 @@
         "title": "Tomorrow · Wed, Dec 2",
         "items": [
           {
-            "id": "session:ses_16e05eaff1744f26be22c4338db86ce4",
+            "id": "session:ses_4d115fed50804ad68dadac5c6fa420a0",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "3.5 Doubles Clinic",
@@ -22,7 +22,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_16e05eaff1744f26be22c4338db86ce4",
+              "sessionId": "ses_4d115fed50804ad68dadac5c6fa420a0",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -36,7 +36,7 @@
         "title": "Thu, Dec 3",
         "items": [
           {
-            "id": "session:ses_769e719a07724e549a8d9bea40a8c0c2",
+            "id": "session:ses_4d1892984e1d420dad0983989d3840d2",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "Cardio Tennis",
@@ -52,7 +52,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_769e719a07724e549a8d9bea40a8c0c2",
+              "sessionId": "ses_4d1892984e1d420dad0983989d3840d2",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -60,7 +60,7 @@
             }
           },
           {
-            "id": "session:ses_e81430984f1f4c888059abbb48ecb6a9",
+            "id": "session:ses_f2efd19165c7478aa87af38baa8fb6ae",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -76,7 +76,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_e81430984f1f4c888059abbb48ecb6a9",
+              "sessionId": "ses_f2efd19165c7478aa87af38baa8fb6ae",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -84,7 +84,7 @@
             }
           },
           {
-            "id": "session:ses_8179275d66414f5cbd915216a0f3ffe2",
+            "id": "session:ses_c9c327aba41c4291a130c3cb0a41f804",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -100,7 +100,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_8179275d66414f5cbd915216a0f3ffe2",
+              "sessionId": "ses_c9c327aba41c4291a130c3cb0a41f804",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -108,7 +108,7 @@
             }
           },
           {
-            "id": "session:ses_439ef100865849b9b6b35b4654a73496",
+            "id": "session:ses_bd81f7957dab40da88dd03fa5cb02987",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -124,7 +124,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_439ef100865849b9b6b35b4654a73496",
+              "sessionId": "ses_bd81f7957dab40da88dd03fa5cb02987",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -138,7 +138,7 @@
         "title": "Fri, Dec 4",
         "items": [
           {
-            "id": "session:ses_0920b913e2b043858a3491385db34786",
+            "id": "session:ses_aed030e01feb473089056a5b7131e7af",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "Junior Development (10–14)",
@@ -154,7 +154,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_0920b913e2b043858a3491385db34786",
+              "sessionId": "ses_aed030e01feb473089056a5b7131e7af",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -168,7 +168,7 @@
         "title": "Sat, Dec 5",
         "items": [
           {
-            "id": "session:ses_8862b3e0a9fe451f85658c7fea8a4e6d",
+            "id": "session:ses_3771a233e6214a809c7859d0ecc8877e",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -184,7 +184,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_8862b3e0a9fe451f85658c7fea8a4e6d",
+              "sessionId": "ses_3771a233e6214a809c7859d0ecc8877e",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -192,7 +192,7 @@
             }
           },
           {
-            "id": "session:ses_b9d11d7dcc654dcf8b266de0c69e3419",
+            "id": "session:ses_dc69ced24c6a4736a630de2eecf9bb9d",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -208,7 +208,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_b9d11d7dcc654dcf8b266de0c69e3419",
+              "sessionId": "ses_dc69ced24c6a4736a630de2eecf9bb9d",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -216,7 +216,7 @@
             }
           },
           {
-            "id": "session:ses_f797ea831da2416c9283aa1ba9b8cc54",
+            "id": "session:ses_95307d506c0f4538941507ff95ea62c7",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -232,7 +232,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_f797ea831da2416c9283aa1ba9b8cc54",
+              "sessionId": "ses_95307d506c0f4538941507ff95ea62c7",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -246,7 +246,7 @@
         "title": "Mon, Dec 7",
         "items": [
           {
-            "id": "session:ses_b1a17e1dfc614b92ade6fa270d7df078",
+            "id": "session:ses_ae1edb2669be4b3d95dddd095feee7e1",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Leo’s private lesson",
@@ -262,7 +262,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_b1a17e1dfc614b92ade6fa270d7df078",
+              "sessionId": "ses_ae1edb2669be4b3d95dddd095feee7e1",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -276,7 +276,7 @@
         "title": "Wed, Dec 9",
         "items": [
           {
-            "id": "session:ses_d4f75dc89cb64f43b8a95f16fe052234",
+            "id": "session:ses_f1d9f81b3d3446cc8a1a5b6792d73989",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "3.5 Doubles Clinic",
@@ -294,7 +294,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_d4f75dc89cb64f43b8a95f16fe052234",
+              "sessionId": "ses_f1d9f81b3d3446cc8a1a5b6792d73989",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -308,7 +308,7 @@
         "title": "Thu, Dec 10",
         "items": [
           {
-            "id": "session:ses_bb6e6370bd39480db67d9080fc4eb416",
+            "id": "session:ses_9f1f9f84ca0a453b9f0fce88bd97c82b",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "Cardio Tennis",
@@ -324,7 +324,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_bb6e6370bd39480db67d9080fc4eb416",
+              "sessionId": "ses_9f1f9f84ca0a453b9f0fce88bd97c82b",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -332,7 +332,7 @@
             }
           },
           {
-            "id": "session:ses_726b886be3924413a8fc2040e5bcc95a",
+            "id": "session:ses_df5ed4861ed74aad85f9913baf112a5a",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -348,7 +348,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_726b886be3924413a8fc2040e5bcc95a",
+              "sessionId": "ses_df5ed4861ed74aad85f9913baf112a5a",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -356,7 +356,7 @@
             }
           },
           {
-            "id": "session:ses_ba9d1eada4c54f4c9d83590a41aa033d",
+            "id": "session:ses_e1edeb1dedb741d3ab8e365789d8f9f4",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -372,7 +372,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_ba9d1eada4c54f4c9d83590a41aa033d",
+              "sessionId": "ses_e1edeb1dedb741d3ab8e365789d8f9f4",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -380,7 +380,7 @@
             }
           },
           {
-            "id": "session:ses_cf44dbf7b7bf40fb8960934717689339",
+            "id": "session:ses_f193d512949e4e0c98cba71856e80b58",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -396,7 +396,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_cf44dbf7b7bf40fb8960934717689339",
+              "sessionId": "ses_f193d512949e4e0c98cba71856e80b58",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -410,7 +410,7 @@
         "title": "Sat, Dec 12",
         "items": [
           {
-            "id": "session:ses_481853110721440aadf94ba8c95daac7",
+            "id": "session:ses_fd062a35afb3400f94a17343f15bda73",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "Saturday Match Play",
@@ -426,7 +426,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_481853110721440aadf94ba8c95daac7",
+              "sessionId": "ses_fd062a35afb3400f94a17343f15bda73",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -434,7 +434,7 @@
             }
           },
           {
-            "id": "session:ses_e8e9c0f2cd684922b1bedd2a7429c7c7",
+            "id": "session:ses_5608d5295a804943887555624f8811e9",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -450,7 +450,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_e8e9c0f2cd684922b1bedd2a7429c7c7",
+              "sessionId": "ses_5608d5295a804943887555624f8811e9",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -458,7 +458,7 @@
             }
           },
           {
-            "id": "session:ses_7c698cce04214591a56e5c576dd2d4e7",
+            "id": "session:ses_ee1d66819d45460793db6c5f019217c6",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -474,7 +474,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_7c698cce04214591a56e5c576dd2d4e7",
+              "sessionId": "ses_ee1d66819d45460793db6c5f019217c6",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -482,7 +482,7 @@
             }
           },
           {
-            "id": "session:ses_47a8af93668c4c1382a565a7d487345f",
+            "id": "session:ses_efae8fa396d44481bc80ad836d61e8a5",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -498,7 +498,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_47a8af93668c4c1382a565a7d487345f",
+              "sessionId": "ses_efae8fa396d44481bc80ad836d61e8a5",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -512,7 +512,7 @@
         "title": "Mon, Dec 14",
         "items": [
           {
-            "id": "session:ses_f5b2dc8bf95c40a99370889978d2142d",
+            "id": "session:ses_22a7d9d2bf0b427ca0ca2ecee21cdba4",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Leo’s private lesson",
@@ -528,7 +528,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_f5b2dc8bf95c40a99370889978d2142d",
+              "sessionId": "ses_22a7d9d2bf0b427ca0ca2ecee21cdba4",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -540,7 +540,7 @@
     ],
     "offerings": [
       {
-        "id": "off_644cb0d9b1a045a4a3f0f7cec41c5b32",
+        "id": "off_c77191daf0a44d77a2c20cc889043e99",
         "title": "3.5 Doubles Clinic",
         "kind": "group",
         "kindLabel": "Group lesson",
@@ -549,7 +549,7 @@
         "statusLabel": null
       },
       {
-        "id": "off_1d920137f2ba4eff8d41ed23a7b45b01",
+        "id": "off_812847c6c3cd4bd68a151da4b331f7a3",
         "title": "Cardio Tennis",
         "kind": "group",
         "kindLabel": "Group lesson",
@@ -558,7 +558,7 @@
         "statusLabel": null
       },
       {
-        "id": "off_37ede23d91854f42a7149378d9e03d0d",
+        "id": "off_3ef6f784a28e4f3fa39f9857c83c4e98",
         "title": "Private lesson",
         "kind": "private",
         "kindLabel": "Lesson",
@@ -567,7 +567,7 @@
         "statusLabel": null
       },
       {
-        "id": "off_5df6a7dc90d1426c950e611a1eb5d3e4",
+        "id": "off_3c8d97130cc24879a09664bf382ed5ea",
         "title": "Junior Development (10–14)",
         "kind": "group",
         "kindLabel": "Group lesson",
@@ -576,7 +576,7 @@
         "statusLabel": null
       },
       {
-        "id": "off_a07b8e14d6e64818a30fae692a72a7ae",
+        "id": "off_24a2c9222d99422b9f3bbcde213e5cd0",
         "title": "Leo’s private lesson",
         "kind": "private",
         "kindLabel": "Lesson",
@@ -585,7 +585,7 @@
         "statusLabel": "Leo Kim · not confirmed"
       },
       {
-        "id": "off_2722f7c58493449d8a69b40b752d1530",
+        "id": "off_fc29d324dfc143af878a0fa747d9eec1",
         "title": "Saturday Match Play",
         "kind": "group",
         "kindLabel": "Group lesson",

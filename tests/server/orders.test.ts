@@ -374,3 +374,18 @@ describe('Not yet on a family order', () => {
     expect((await as(coach)('orders.notReceived', { orderId: booked.order!.id })).message).toBe('We told Mia and Leo it hasn’t arrived.')
   })
 })
+
+describe('Not yet on an order after one kid was cancelled', () => {
+  it('names only the kids whose claim it cleared', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await verifySafety(coach)
+    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['venmo'], priceCents: 4000, startDate: daysFromToday(5) })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'venmo', requestId: 'req-notyet-cancelled' })
+    const leoBooking = booked.bookings.find((b) => b.playerName.startsWith('Leo'))!
+    await as(dave)('bookings.cancel', { bookingId: leoBooking.id })
+    await as(dave)('orders.markSent', { orderId: booked.order!.id, method: 'venmo' })
+    expect((await as(coach)('orders.notReceived', { orderId: booked.order!.id })).message).toBe('We told Mia it hasn’t arrived.')
+  })
+})
