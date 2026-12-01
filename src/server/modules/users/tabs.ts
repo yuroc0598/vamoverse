@@ -4,9 +4,9 @@ import { maybeOne, type Db } from '../../db'
 import { todoList } from '../calendar/todo-list'
 import type { Actor } from './accounts'
 
-type TabKey = 'calendar' | 'students' | 'chat' | 'find' | 'me'
+type TabKey = 'calendar' | 'chat' | 'find' | 'me'
 
-const PATHS: Record<TabKey, string> = { calendar: '/calendar', students: '/crew', chat: '/messages', find: '/find', me: '/me' }
+const PATHS: Record<TabKey, string> = { calendar: '/calendar', chat: '/messages', find: '/find', me: '/me' }
 
 export async function appLayout(db: Db, actor: Actor) {
   const provider = actor.providerId
@@ -14,7 +14,7 @@ export async function appLayout(db: Db, actor: Actor) {
     : null
   const unread = await unreadCount(db, actor.userId)
   const todo = (await todoList(db, actor)).badge
-  const keys: TabKey[] = provider?.coaching ? ['calendar', 'students', 'chat', 'find', 'me'] : ['calendar', 'find', 'chat', 'me']
+  const keys: TabKey[] = provider?.coaching ? ['calendar', 'chat', 'find', 'me'] : ['calendar', 'find', 'chat', 'me']
   const badge = (key: TabKey) => (key === 'calendar' && todo ? todo : key === 'chat' && unread ? unread : null)
   const add = provider?.coaching
     ? [{ key: 'lesson', label: T.lesson, path: '/offerings/new' }, { key: 'camp', label: T.camp, path: '/events/new' }]

@@ -360,7 +360,6 @@ export const ME_COPY = {
 
 export const ME_TABS_COPY = {
   calendar: 'Calendar',
-  students: 'Students',
   chat: 'Chat',
   find: 'Find',
   me: 'Me',
@@ -951,6 +950,7 @@ export const ERROR_REASONS: Record<string, string> = {
   no_account: 'There’s no account with this number. Go back and enter it to make one.',
   wrong_password: 'That number and password don’t match.',
   weak_password: 'Use at least 8 characters.',
+  common_password: 'That password is too easy to guess. Pick another one.',
   not_adult: 'You must be 18 or older. A parent or guardian can add players under 18.',
   nothing_picked: 'Pick at least one.',
   kids_required: 'Add each child you book for.',
@@ -1190,7 +1190,6 @@ export const AUTH_COPY = {
   setPasswordWhy: 'You’ll use your number and this password to sign in.',
   newPasswordLabel: 'Password',
   passwordRule: 'At least 8 characters.',
-  commonPassword: 'That password is too easy to guess. Pick another one.',
   tryAgainIn: 'Too many tries. Try again in {wait}.',
   triesLeft: '{n} {tries} left before a 1-hour pause.',
   currentPasswordNeeded: 'Enter your current password.',
