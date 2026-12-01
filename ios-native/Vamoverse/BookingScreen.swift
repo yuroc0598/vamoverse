@@ -100,8 +100,6 @@ private struct BookingContent: View {
                 Text(detail.headline.title).font(.title3.bold())
                 Text(detail.summaryText ?? "\(detail.playerName) · \(detail.session.title)" + (detail.headline.body.map { " · \($0)" } ?? "")).font(.subheadline)
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("booking.headline")
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

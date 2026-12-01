@@ -19,24 +19,24 @@
         "title": "Family",
         "rows": [
           {
-            "key": "kid:ply_b229a653e3404ead93095b8fe2a91870",
+            "key": "kid:ply_6efea8e580d14aab928b4fa5371faaa7",
             "title": "Mia Kim",
             "detail": "Orange ball",
-            "path": "/settings/family#ply_b229a653e3404ead93095b8fe2a91870",
+            "path": "/settings/family#ply_6efea8e580d14aab928b4fa5371faaa7",
             "action": null
           },
           {
-            "key": "kid:ply_008c7c81ee4b4d7d9907ab28add3996f",
+            "key": "kid:ply_56ed0b29370948319b4455f36b79a422",
             "title": "Noah Kim",
             "detail": "Add Noah’s rating",
-            "path": "/settings/family#ply_008c7c81ee4b4d7d9907ab28add3996f",
+            "path": "/settings/family#ply_56ed0b29370948319b4455f36b79a422",
             "action": null
           },
           {
-            "key": "kid:ply_7b2d6802c6eb419dbe3de4f146b88f11",
+            "key": "kid:ply_86178e13dd1d4da28edb70b762d37893",
             "title": "Leo Kim",
             "detail": "Green ball",
-            "path": "/settings/family#ply_7b2d6802c6eb419dbe3de4f146b88f11",
+            "path": "/settings/family#ply_86178e13dd1d4da28edb70b762d37893",
             "action": null
           },
           {

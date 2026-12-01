@@ -1,14 +1,14 @@
 {
   "data": {
     "event": {
-      "id": "evt_d8c6338b890a41c5b167773feaeab73c",
+      "id": "evt_f2676b3d61a349e8970cbd8fd8f896aa",
       "kind": "match",
       "status": "published",
       "title": "Fremont Open",
       "description": "Boys 14U singles and open doubles. Check in 20 minutes before your match.",
       "audience": "all",
       "timezone": "America/Los_Angeles",
-      "courtId": "crt_0b09a5754ec549088f1fb94ac0ffe5d1",
+      "courtId": "crt_55ac276d6d64488fac67ab3dae7d09b4",
       "locationName": "Fremont Tennis Center",
       "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
       "locationNote": null,
@@ -32,7 +32,7 @@
     },
     "days": [
       {
-        "id": "evd_93e4677c7c0f4312844796177b00b17d",
+        "id": "evd_f1dc6336763f457e9a53e2a69041c474",
         "date": "2027-01-02",
         "startsAt": "2027-01-02T16:00:00.000Z",
         "endsAt": "2027-01-03T02:00:00.000Z",
@@ -42,7 +42,7 @@
         "seatsTaken": 7
       },
       {
-        "id": "evd_04a430425b9247b5b284d2e574e7a842",
+        "id": "evd_67daa5617be44b99bd0517fcd8a932af",
         "date": "2027-01-03",
         "startsAt": "2027-01-03T16:00:00.000Z",
         "endsAt": "2027-01-04T02:00:00.000Z",
@@ -54,7 +54,7 @@
     ],
     "options": [
       {
-        "id": "eop_fbba7858bb1f47dca58a19a97e1c4459",
+        "id": "eop_ccf866b1c5fb4e21af3bed5d246ce91f",
         "label": "Boys 14U singles",
         "priceCents": 4500,
         "earlyPriceCents": null,
@@ -64,8 +64,8 @@
         "capacity": 16,
         "groupCapacity": 16,
         "dayIds": [
-          "evd_93e4677c7c0f4312844796177b00b17d",
-          "evd_04a430425b9247b5b284d2e574e7a842"
+          "evd_f1dc6336763f457e9a53e2a69041c474",
+          "evd_67daa5617be44b99bd0517fcd8a932af"
         ],
         "seatsLeft": 12,
         "waitlistCount": 0,
@@ -88,7 +88,7 @@
         }
       },
       {
-        "id": "eop_313da76fd2bc44cc8ecf4d565546ca54",
+        "id": "eop_cb2bb84f1af44a8eb5ae7563648429cd",
         "label": "Open doubles",
         "priceCents": 3000,
         "earlyPriceCents": null,
@@ -98,8 +98,8 @@
         "capacity": 16,
         "groupCapacity": 16,
         "dayIds": [
-          "evd_93e4677c7c0f4312844796177b00b17d",
-          "evd_04a430425b9247b5b284d2e574e7a842"
+          "evd_f1dc6336763f457e9a53e2a69041c474",
+          "evd_67daa5617be44b99bd0517fcd8a932af"
         ],
         "seatsLeft": 13,
         "waitlistCount": 0,
@@ -130,8 +130,8 @@
     ],
     "hosts": [
       {
-        "hostId": "eho_15cb55132cf24c2fa46ff9dc3bab6209",
-        "userId": "usr_85a81f462877401f8b6712134a8c312e",
+        "hostId": "eho_9c6c4f93594e4ea3b031192421ea7a32",
+        "userId": "usr_7a0adcb46d124410a6ec0271fc81b47e",
         "name": "Alex Rivera",
         "slug": "alex-rivera",
         "role": "creator",
@@ -164,6 +164,6 @@
       "owedCents": 27000,
       "text": "7 signed up · $270 not paid yet"
     },
-    "shareUrl": "http://localhost:3111/e/evt_d8c6338b890a41c5b167773feaeab73c"
+    "shareUrl": "http://localhost:3131/e/evt_f2676b3d61a349e8970cbd8fd8f896aa"
   }
 }

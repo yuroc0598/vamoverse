@@ -1,19 +1,19 @@
 {
   "data": [
     {
-      "id": "cnv_63ef8a806f364f6a91966efcb7e77ee4",
+      "id": "cnv_d17ff8b469af4a60bde51bd2bad139e6",
       "kind": "event_direct",
-      "providerId": "pro_7da0e110432948568cb9166c1644a7c0",
-      "lastMessageAt": "2026-12-01T19:34:28.703Z",
+      "providerId": "pro_f47b8dcf014546358c7faf4a740f84e4",
+      "lastMessageAt": "2026-12-01T19:51:41.696Z",
       "title": "Junior Camp · Organizers",
       "lastMessage": "Leo can bring his own racquet on Friday for the tournament.",
       "unread": 1
     },
     {
-      "id": "cnv_42391c706d35498eb438e14962f8dbb9",
+      "id": "cnv_bd71e24efd0d45b49180748fefb0d9c1",
       "kind": "event",
-      "providerId": "pro_7da0e110432948568cb9166c1644a7c0",
-      "lastMessageAt": "2026-12-01T19:34:28.688Z",
+      "providerId": "pro_f47b8dcf014546358c7faf4a740f84e4",
+      "lastMessageAt": "2026-12-01T19:51:41.681Z",
       "title": "Junior Camp",
       "lastMessage": "Welcome to camp! Courts 1–4, bring water and a hat.",
       "unread": 1

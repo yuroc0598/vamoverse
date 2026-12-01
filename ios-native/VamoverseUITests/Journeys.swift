@@ -1022,10 +1022,11 @@ final class Journeys: XCTestCase {
         let tomorrow = text(containing: "Tomorrow · ", in: app)
         XCTAssertTrue(tomorrow.exists || scrolledTo(tomorrow, in: app).exists, "the Tomorrow section")
         app.buttons["By week"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "To do")).firstMatch.waitForExistence(timeout: 20), "To do on the week view too")
         let thisWeek = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "This week · ")).firstMatch
-        XCTAssertTrue(thisWeek.waitForExistence(timeout: 20), "the week cards")
+        XCTAssertTrue(thisWeek.waitForExistence(timeout: 5) || scrolledTo(thisWeek, in: app).exists, "the week cards")
         let nextWeek = app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Next week · ")).firstMatch
-        XCTAssertTrue(nextWeek.exists, "next week's card")
+        XCTAssertTrue(nextWeek.exists || scrolledTo(nextWeek, in: app).exists, "next week's card")
         nextWeek.tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "calendar.item").firstMatch.waitForExistence(timeout: 15), "next week's lessons in the week detail")
         let title = app.staticTexts["week.title"].label
