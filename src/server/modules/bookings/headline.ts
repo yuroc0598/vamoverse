@@ -10,7 +10,7 @@ export interface BookingHeadline {
   body: string | null
 }
 
-export function bookingHeadline(booking: Booking, session: SessionView, opts: { playerIsBooker?: boolean; claimText?: string | null; waitText?: string | null; cardDueCents?: number | null } = {}): BookingHeadline {
+export function bookingHeadline(booking: Booking, session: SessionView, opts: { playerIsBooker?: boolean; claimText?: string | null; waitText?: string | null; requestText?: string | null; cardDueCents?: number | null } = {}): BookingHeadline {
   const until = (d: Date | string | null) => (d ? formatDateTime(d, session.timezone) : 'soon')
   const good = (title: string, body: string | null = null): BookingHeadline => ({ tone: 'good', title, body })
   const wait = (title: string, body: string | null = null): BookingHeadline => ({ tone: 'wait', title, body })
@@ -45,7 +45,7 @@ export function bookingHeadline(booking: Booking, session: SessionView, opts: { 
     case 'held': return wait(collectionOf(booking) === 'card_now' ? 'Finish paying to confirm' : 'Save a card to confirm', `Your spot is held until ${until(booking.holdExpiresAt)}.`)
     case 'offered': return wait('A spot opened for you', `Take it by ${until(booking.offerExpiresAt)}.`)
     case 'invited': return wait(`${session.providerName} added ${opts.playerIsBooker === false ? booking.playerName.trim().split(/\s+/)[0] : 'you'}`, `${BOOKING_COPY.confirmBy.replace('{when}', until(booking.offerExpiresAt))}.`)
-    case 'requested': return wait('Waiting for the coach to confirm', 'We’ll text and email you as soon as they do.')
+    case 'requested': return wait('Waiting for the coach to confirm', opts.requestText ?? 'We’ll text and email you as soon as they do.')
     case 'waitlisted': return wait('You’re on the waitlist', opts.waitText ?? 'If a spot opens we’ll let you know right away. Nothing is charged until then.')
     case 'no_show': return bad('Marked as a no-show')
     case 'declined': return bad('Not booked', 'Check the coach’s page for other times.')

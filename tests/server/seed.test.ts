@@ -113,7 +113,9 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
   it('Sam’s waitlist spot says the position and what happens next', async () => {
     const sam = await byPhone('+14155550102')
     const [w] = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE player_name = 'Sam Okafor' AND status = 'waitlisted'`)
-    expect((await as(sam)('bookings.get', { bookingId: w.id })).headline.body).toBe('#1 on the waitlist. If a spot opens, we’ll book you and text you; then pay Alex $30 in cash.')
+    const page = await as(sam)('bookings.get', { bookingId: w.id })
+    expect(page.headline.body).toMatch(/^#1 on the waitlist\. If a spot opens, we’ll book you and text you; then pay Alex \$30 in cash\. The waitlist closes when it starts \(.+\)\.$/)
+    expect(page.cancelTerms).toMatchObject({ rule: 'Withdrawing is free.', summary: 'Withdrawing is free.' })
   })
 
   it('a late cancel says how much comes back before you confirm', async () => {
@@ -177,5 +179,27 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     const zelle = (await as(dave)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.detail?.startsWith('Zelle'))!
     expect(zelle.detail).toMatch(/^Zelle · by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
     expect(zelle.actions.map((a) => a.label)).toEqual(['Pay'])
+  })
+
+  it('Sam’s request says what happens next; approving tells Sam the amount and the date', async () => {
+    const sam = await byPhone('+14155550102')
+    const [r] = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE player_name = 'Sam Okafor' AND status = 'requested'`)
+    const page = await as(sam)('bookings.get', { bookingId: r.id })
+    expect(page.headline.body).toMatch(/^Alex will answer soon\. If Alex says yes, pay \$40 by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}\.$/)
+    expect(page.cancelTerms?.rule).toBe('Withdrawing is free.')
+    expect((await as(alex)('bookings.approve', { bookingId: r.id })).message).toBe('Sam is in. Sam Okafor was told.')
+    const [note] = await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'booking.approved'`, [sam.userId])
+    expect(note.body).toMatch(/Alex let you in\. Pay \$40 by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}\.$/)
+  })
+
+  it('Money rows say which player they are and whether they are a student', async () => {
+    const money = await as(alex)('money.summary', {})
+    const leo = money.owed.find((o) => o.playerName === 'Leo Kim')!
+    const [leoPlayer] = await db.query<{ id: string }>(`SELECT id FROM players WHERE display_name = 'Leo Kim'`)
+    expect(leo).toMatchObject({ playerId: leoPlayer.id, student: true })
+    await db.query(`UPDATE clients SET status = 'archived' WHERE player_id = $1`, [leoPlayer.id])
+    expect((await as(alex)('money.summary', {})).owed.find((o) => o.playerName === 'Leo Kim')).toMatchObject({ playerId: leoPlayer.id, student: false })
+    await db.query(`UPDATE clients SET status = 'active' WHERE player_id = $1`, [leoPlayer.id])
+    expect(money.rows.every((r) => 'student' in r)).toBe(true)
   })
 })

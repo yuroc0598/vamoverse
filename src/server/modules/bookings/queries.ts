@@ -103,20 +103,30 @@ async function shareTextFor(db: Db, booking: Booking, session: SessionView): Pro
   return (n === 1 ? BOOKING_COPY.sharedOne : BOOKING_COPY.sharedMany).replace('{n}', String(n))
 }
 
+function requestTextFor(booking: Booking, session: SessionView): string {
+  const coach = session.providerName.trim().split(/\s+/)[0] || session.providerName
+  const head = BOOKING_COPY.requestSoon.replace('{coach}', coach)
+  if (booking.priceCents <= 0) return head
+  if (!booking.payMethod || booking.payMethod === 'card') return `${head} ${BOOKING_COPY.requestCard.replace('{coach}', coach).replace('{amount}', formatMoney(booking.priceCents + processingFeeCents(booking.priceCents)))}`
+  const by = formatDateTime(new Date(new Date(session.startsAt).getTime() - session.cancelWindowHours * 3_600_000), session.timezone, { hour: undefined, minute: undefined })
+  return `${head} ${BOOKING_COPY.requestPay.replace('{coach}', coach).replace('{amount}', formatMoney(booking.priceCents)).replace('{when}', by)}`
+}
+
 async function waitlistText(db: Db, booking: Booking, session: SessionView): Promise<string> {
   const [{ n }] = await db.query<{ n: number }>(
     `SELECT count(*)::int + 1 AS n FROM bookings WHERE session_id = $1 AND status = 'waitlisted' AND (waitlisted_at, created_at, id) < ($2, $3, $4)`,
     [booking.sessionId, booking.waitlistedAt ?? booking.createdAt, booking.createdAt, booking.id])
   const fill = (text: string) => text.replace('{n}', String(n))
-  if (booking.priceCents <= 0) return fill(BOOKING_COPY.waitFree)
+  const ends = ` ${BOOKING_COPY.waitEnds.replace('{when}', formatDateTime(session.startsAt, session.timezone))}`
+  if (booking.priceCents <= 0) return `${fill(BOOKING_COPY.waitFree)}${ends}`
   const method = booking.payMethod
   if (!method || method === 'card') {
     const minutes = Math.round((offerExpiry(session).getTime() - Date.now()) / 60_000)
     const window = minutes >= 120 ? `${Math.round(minutes / 60)} hours` : minutes >= 60 ? '1 hour' : `${minutes} minutes`
-    return fill(BOOKING_COPY.waitCard).replace('{window}', window).replace('{amount}', formatMoney(booking.priceCents + processingFeeCents(booking.priceCents)))
+    return `${fill(BOOKING_COPY.waitCard).replace('{window}', window).replace('{amount}', formatMoney(booking.priceCents + processingFeeCents(booking.priceCents)))}${ends}`
   }
   const coach = session.providerName.trim().split(/\s+/)[0] || session.providerName
-  return fill(BOOKING_COPY.waitDirect).replace('{coach}', coach).replace('{amount}', formatMoney(booking.priceCents)).replace('{how}', method === 'cash' ? 'in cash' : `by ${PAY_METHOD_LABELS[method]}`)
+  return `${fill(BOOKING_COPY.waitDirect).replace('{coach}', coach).replace('{amount}', formatMoney(booking.priceCents)).replace('{how}', method === 'cash' ? 'in cash' : `by ${PAY_METHOD_LABELS[method]}`)}${ends}`
 }
 
 export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, token?: string | null): Promise<BookingDetail> {
@@ -144,6 +154,7 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
   const coachFirst = session!.providerName.trim().split(/\s+/)[0] || session!.providerName
   const claimText = claim ? BOOKING_COPY.claimPending.replaceAll('{coach}', coachFirst).replace('{amount}', formatMoney(claim.amountCents)).replace('{method}', PAY_METHOD_LABELS[claim.method]) : null
   const waitText = booking.status === 'waitlisted' && access !== 'provider' ? await waitlistText(db, booking, session!) : null
+  const requestText = booking.status === 'requested' && access !== 'provider' ? requestTextFor(booking, session!) : null
   const together = access === 'provider' || !owed || owed.sentAt ? null : await orderOwed(db, booking)
   const owedNow = owed && together ? { ...owed, amountCents: together.cents } : owed
   const leftCents = owedNow ? unclaimed(owedNow.amountCents, sentClaimOf(owedNow)) : 0
@@ -161,7 +172,7 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
     moveAsk: await moveAskFor(db, booking, session!, access),
     booking, session: session!, playerName: booking.playerName, pendingPayment: Boolean(pending), refundedCents: payment?.n ?? 0, access,
     cancelTerms: open ? cancellationTerms(booking, session!, { byProvider: access === 'provider', claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!), cardCents: await bookingCardCents(db, booking.id) }) : null,
-    headline: closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, cardDueCents }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, cardDueCents }),
+    headline: closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents }),
     confirmAll, invite, ...booked, ...cancels, priceText, shareText: access === 'provider' ? null : await shareTextFor(db, booking, session!),
     suggestedMethod: invite ? invite.preferredMethod : null,
     claimState: access === 'provider' ? null : await claimStateFor(db, { bookingId: booking.id }),

@@ -417,6 +417,7 @@ export function cancellationTerms(booking: Booking, session: SessionView, opts: 
   const base = { ...baseCancellationTerms(booking, session, opts, now), rule: cancelRule(booking, session, opts, now) }
   const claim = opts.claim ?? null
   const why = booking.movedByCoach && !opts.byProvider ? `${BOOKING_COPY.movedFree.replace('{coach}', firstName(session.providerName))} ` : ''
+  if (booking.status === 'requested' || booking.status === 'waitlisted') return { ...base, summary: CANCEL_RULE_COPY.withdrawFree }
   if (opts.cardCents && MIXED.has(booking.paymentStatus)) return mixedTerms(booking, session, { ...opts, cardCents: opts.cardCents }, base, why)
   if (!claim) return { ...base, summary: `${why}${base.summary}` }
   const keepPct = base.late && !opts.waiveFee ? session.lateCancelFeePct : 0
@@ -428,6 +429,7 @@ function cancelRule(booking: Booking, session: SessionView, opts: { byProvider: 
   const coach = firstName(session.providerName)
   if (opts.byProvider) return booking.status === 'confirmed' && ['paid', 'paid_external', 'credit'].includes(booking.paymentStatus) ? CANCEL_RULE_COPY.coachFull : CANCEL_RULE_COPY.free
   if (booking.movedByCoach && !opts.byProvider) return BOOKING_COPY.movedFree.replace('{coach}', coach)
+  if (booking.status === 'requested' || booking.status === 'waitlisted') return CANCEL_RULE_COPY.withdrawFree
   if (booking.status !== 'confirmed') return CANCEL_RULE_COPY.free
   const deadline = new Date(new Date(session.startsAt).getTime() - session.cancelWindowHours * 3_600_000)
   if (deadline.getTime() > now) return CANCEL_RULE_COPY.freeUntil.replace('{when}', formatDateTime(deadline, session.timezone))
@@ -744,8 +746,13 @@ export async function approveRequest(t: Db, providerId: string, bookingId: strin
   } else {
     const allocation = await decideAllocation(t, session, choiceOf(booking), booking.bookedByUserId, true, 'offered')
     await applyAllocation(t, booking.id, session, booking.bookedByUserId, allocation)
+    const coach = firstName(session.providerName)
+    const owes = allocation.status === 'confirmed' && allocation.paymentStatus === 'due' && collectionOf(choiceOf(booking)) === 'direct'
+    const payBy = formatDateTime(new Date(new Date(session.startsAt).getTime() - session.cancelWindowHours * 3_600_000), session.timezone, { hour: undefined, minute: undefined })
     await notifyBooker(t, booking, 'booking.approved', `Approved for ${session.title}`,
-      allocation.status === 'confirmed' ? `${when(session)}. You’re booked.` : `${when(session)}. Confirm by ${formatDateTime(allocation.expiresAt!, session.timezone)}.`)
+      allocation.status === 'confirmed'
+        ? `${when(session)}. ${ADMIT_COPY.letIn.replace('{coach}', coach)}${owes ? ` ${ADMIT_COPY.payBy.replace('{amount}', formatMoney(booking.priceCents)).replace('{when}', payBy)}` : ''}`
+        : `${when(session)}. Confirm by ${formatDateTime(allocation.expiresAt!, session.timezone)}.`)
   }
   return (await getBooking(t, booking.id))!
 }

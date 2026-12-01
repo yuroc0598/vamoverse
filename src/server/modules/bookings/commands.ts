@@ -2,7 +2,7 @@ import { processingFeeCents } from '@/lib/fees'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
 import { formatDateTime } from '@/lib/time'
-import { BOOKING_COPY, CANCEL_RULE_COPY, cancelDoneText, formatMoney, MOVE_COPY, REMOVE_COPY, MARK_PAID_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS, TOLD_COPY } from '@/lib/format'
+import { ADMIT_COPY, BOOKING_COPY, CANCEL_RULE_COPY, cancelDoneText, formatMoney, MOVE_COPY, REMOVE_COPY, MARK_PAID_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS, TOLD_COPY  } from '@/lib/format'
 import { UNDO_MINUTES } from '../payments/receipts'
 import { payOptionsFor } from '../payments/payhow'
 import { command } from '../../commands/define'
@@ -363,9 +363,24 @@ export const bookingCommands = {
     },
   }),
 
-  'bookings.approve': providerBookingAction('Approve a player’s request to join (outside the level range or unrated).', approveRequest),
+  'bookings.approve': command({
+    summary: 'Approve a player’s request to join (outside the level range or unrated).', access: 'provider', mutates: true,
+    input: z.object({ bookingId: z.string() }),
+    run: async ({ actor, db }, { bookingId }) => {
+      const booking = await tx((t) => approveRequest(t, actor.providerId, bookingId))
+      const payer = (await maybeOne<{ name: string }>(db, `SELECT display_name AS name FROM users WHERE id = $1`, [booking.bookedByUserId]))?.name ?? booking.playerName
+      return { ...booking, message: (booking.status === 'waitlisted' ? ADMIT_COPY.firstInLine : ADMIT_COPY.inTold).replace('{name}', booking.playerName.trim().split(/\s+/)[0]).replace('{payer}', payer) }
+    },
+  }),
 
-  'bookings.decline': providerBookingAction('Decline a player’s request to join.', declineRequest),
+  'bookings.decline': command({
+    summary: 'Decline a player’s request to join.', access: 'provider', mutates: true,
+    input: z.object({ bookingId: z.string() }),
+    run: async ({ actor }, { bookingId }) => {
+      const booking = await tx((t) => declineRequest(t, actor.providerId, bookingId))
+      return { ...booking, message: ADMIT_COPY.declinedTold.replace('{name}', booking.playerName.trim().split(/\s+/)[0]) }
+    },
+  }),
 
   'bookings.attendance': command({
     summary: 'Mark a player attended or no-show. Pay-after bookings are charged when marked attended; no-shows follow your policy unless you waive the fee.',
