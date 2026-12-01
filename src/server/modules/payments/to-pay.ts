@@ -101,24 +101,29 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
       amountCents: c.amountCents, amountText: formatMoney(c.amountCents), howText: payHowText(c.coach, c.method, c.status === 'failed'), link: registrationPath(c.id),
     })),
   ]
-  const grouped: (ToPayItem & { due: Due | null; card: Card; lines: number })[] = []
-  const byOrder = new Map<string, { item: ToPayItem & { due: Due | null; card: Card; lines: number }; names: string[] }>()
+  const grouped: (ToPayItem & { due: Due | null; card: Card; lines: number; failedCents: number })[] = []
+  const byOrder = new Map<string, { item: ToPayItem & { due: Due | null; card: Card; lines: number; failedCents: number }; names: string[] }>()
   for (const r of rows) {
     const together = r.orderId ? byOrder.get(r.orderId) : null
     if (!together) {
-      const entry = { item: { ...r, lines: 1 }, names: [r.playerName] }
+      const entry = { item: { ...r, lines: 1, failedCents: r.card ? r.amountCents : 0 }, names: [r.playerName] }
       if (r.orderId) byOrder.set(r.orderId, entry)
       grouped.push(entry.item)
       continue
     }
     together.names.push(r.playerName)
     together.item.lines += 1
+    if (r.card) {
+      together.item.failedCents += r.amountCents
+      together.item.card ??= r.card
+      together.item.howText = r.howText
+    }
     together.item.amountCents += r.amountCents
     together.item.amountText = formatMoney(together.item.amountCents)
     together.item.playerName = playersText(together.names)
   }
-  const items: ToPayItem[] = grouped.map(({ due, card, lines, ...raw }) => {
-    const cents = card ? raw.amountCents + (lines > 1 ? processingFeeCents(raw.amountCents) : cardFeeNow(raw.amountCents, card.priceCents >= 0 ? card : null)) : raw.amountCents
+  const items: ToPayItem[] = grouped.map(({ due, card, lines, failedCents, ...raw }) => {
+    const cents = card ? raw.amountCents + (lines > 1 ? processingFeeCents(failedCents) : cardFeeNow(raw.amountCents, card.priceCents >= 0 ? card : null)) : raw.amountCents
     const item = { ...raw, amountCents: cents, amountText: formatMoney(cents) }
     return { ...item, dueText: due ? dueText(due, item.amountCents) : item.dueText }
   })

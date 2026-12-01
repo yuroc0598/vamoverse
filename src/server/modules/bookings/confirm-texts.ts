@@ -12,7 +12,7 @@ const HOW: Record<string, string> = { cash: 'in cash', venmo: 'by Venmo', zelle:
 const PAY_LABEL: Record<string, string> = { venmo: 'Venmo', zelle: 'Zelle' }
 
 export interface MoneyRow {
-  playerName: string; payerName: string; payMethod: PayMethod | null; paymentStatus: string; priceCents: number
+  playerName: string; payerName: string; payMethod: PayMethod | null; paymentStatus: string; priceCents: number; status?: string
   sentCents: number | null; sentMethod: string | null; sentAt: Date | string | null; notReceivedAt: Date | string | null; cardLeftCents?: number; cardTiming?: CardTiming | null
 }
 
@@ -46,11 +46,12 @@ export function noShowConfirmText(r: MoneyRow, session: { noShowFeePct: number; 
   return fill(NO_SHOW_COPY.confirm, { name: r.playerName, money, payer: firstName(r.payerName) || first })
 }
 
-type Line = { line: string; kind: 'card' | 'outside' | 'package' | 'unpaid'; outside: number; name: string }
+type Line = { line: string; kind: 'card' | 'outside' | 'package' | 'unpaid' | 'invited'; outside: number; name: string }
 
 function moneyLine(r: MoneyRow): Line {
   const sent = claimed(r)
   const payer = r.payerName || r.playerName
+  if (r.status === 'invited') return { line: fill(CANCEL_COPY.inviteWithdrawn, { name: payer }), kind: 'invited', outside: 0, name: payer }
   if (sent && r.paymentStatus !== 'paid_external') {
     return { line: fill(CLAIMS_COPY.claimBack, { name: payer, amount: formatMoney(sent), method: PAY_LABEL[r.sentMethod ?? 'venmo'] ?? 'Venmo' }), kind: 'outside', outside: sent, name: r.playerName }
   }
@@ -83,6 +84,7 @@ function groupedLines(rows: (MoneyRow & { startsAt: Date | string; timezone: str
       const text = kind === 'card' ? fill(CANCEL_COPY.cardBack, { name: payer, amount: formatMoney(total) })
         : kind === 'outside' ? fill(CANCEL_COPY.outsideBack, { name: payer, amount: formatMoney(total), how: HOW[k.rows[0].sentMethod ?? k.rows[0].payMethod ?? 'cash'] ?? 'in cash' })
           : kind === 'package' ? fill(CANCEL_COPY.packageBackMany, { name })
+            : kind === 'invited' ? fill(CANCEL_COPY.inviteWithdrawn, { name: payer })
             : players.length === 1 ? CANCEL_COPY.notPaidPlain : fill(CANCEL_COPY.notPaid, { name: payer })
       out.push(`${dates}: ${text}`)
     }
@@ -96,7 +98,8 @@ export function moneyLines(rows: (MoneyRow & { startsAt?: Date | string; timezon
   if (rows.every((r) => r.startsAt && r.timezone) && [...counts.values()].some((n) => n > 1)) return groupedLines(rows as (MoneyRow & { startsAt: Date | string; timezone: string })[])
   const lines = rows.map(moneyLine)
   const unpaid = [...new Set(lines.filter((l) => l.kind === 'unpaid').map((l) => l.name))]
-  const paid = lines.filter((l) => l.kind !== 'unpaid')
+  const invited = [...new Set(lines.filter((l) => l.kind === 'invited').map((l) => l.line))]
+  const paid = lines.filter((l) => l.kind !== 'unpaid' && l.kind !== 'invited')
   const out: string[] = []
   if (paid.length <= 3) out.push(...paid.map((l) => l.line))
   else {
@@ -105,13 +108,14 @@ export function moneyLines(rows: (MoneyRow & { startsAt?: Date | string; timezon
     if (card) out.push(fill(CANCEL_COPY.summaryCard, { n: card }))
     if (outside) out.push(fill(CANCEL_COPY.summaryOutside, { amount: formatMoney(outside) }))
   }
-  if (unpaid.length && !paid.length && rows.length > 1) out.push(CANCEL_COPY.noOnePaid)
+  out.push(...invited)
+  if (unpaid.length && !paid.length && rows.length - invited.length > 1) out.push(CANCEL_COPY.noOnePaid)
   else if (unpaid.length === 1) out.push(fill(CANCEL_COPY.notPaid, { name: unpaid[0] }))
   else if (unpaid.length > 1) out.push(fill(CANCEL_COPY.notPaidSome, { names: nameList(unpaid) }))
   return out
 }
 
-export const MONEY_ROW_SQL = `b.player_name AS "playerName", u.display_name AS "payerName", u.id AS "payerId", b.pay_method AS "payMethod", b.payment_status AS "paymentStatus",
+export const MONEY_ROW_SQL = `b.player_name AS "playerName", u.display_name AS "payerName", u.id AS "payerId", b.pay_method AS "payMethod", b.payment_status AS "paymentStatus", b.status,
   COALESCE(b.balance_due_cents, b.price_cents) AS "priceCents", b.sent_cents AS "sentCents", b.sent_method AS "sentMethod", b.sent_at AS "sentAt", b.not_received_at AS "notReceivedAt",
   ${CARD_LEFT_SQL('b.id')} AS "cardLeftCents"`
 

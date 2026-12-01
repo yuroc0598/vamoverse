@@ -6,7 +6,7 @@ import { spanText } from './series-span'
 import { lessonsNoun } from '../schedule/series-notice'
 import { formatDateTime } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
-import { cardFeeNow, cardQuote, processingFeeCents, type CardQuote } from '@/lib/fees'
+import { cardFeeNow, processingFeeCents, type CardQuote } from '@/lib/fees'
 import { fail } from '../../errors'
 import { SESSION_SELECT, getSession, type SessionView } from '../schedule/sessions'
 import type { Actor } from '../users/accounts'
@@ -146,13 +146,14 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
   const waitText = booking.status === 'waitlisted' && access !== 'provider' ? await waitlistText(db, booking, session!) : null
   const together = access === 'provider' || !owed || owed.sentAt ? null : await orderOwed(db, booking)
   const owedNow = owed && together ? { ...owed, amountCents: together.cents } : owed
-  const cardDueCents = booking.paymentStatus === 'failed' && owedNow ? owedNow.amountCents + (together ? processingFeeCents(owedNow.amountCents)
-    : cardFeeNow(owedNow.amountCents, ['confirmed', 'attended'].includes(booking.status) ? { priceCents: booking.priceCents, feeShareCents: booking.feeShareCents ?? null } : null)) : null
+  const leftCents = owedNow ? unclaimed(owedNow.amountCents, sentClaimOf(owedNow)) : 0
+  const cardFee = together ? processingFeeCents(leftCents) : cardFeeNow(leftCents, ['confirmed', 'attended'].includes(booking.status) ? { priceCents: booking.priceCents, feeShareCents: booking.feeShareCents ?? null } : null)
+  const cardDueCents = booking.paymentStatus === 'failed' && leftCents > 0 ? leftCents + cardFee : null
   return {
     order,
-    balanceDueCents: owedNow ? unclaimed(owedNow.amountCents, sentClaimOf(owedNow)) : 0,
-    canPayBalance: Boolean(owedNow?.canPayByCard) && access !== 'provider' && !sentClaimOf(owedNow!),
-    payByCard: owedNow?.canPayByCard && access !== 'provider' && !sentClaimOf(owedNow) ? cardQuote(owedNow.amountCents) : null,
+    balanceDueCents: leftCents,
+    canPayBalance: Boolean(owedNow?.canPayByCard) && access !== 'provider' && leftCents > 0,
+    payByCard: owedNow?.canPayByCard && access !== 'provider' && leftCents > 0 ? { amountCents: leftCents, processingFeeCents: cardFee, totalCents: leftCents + cardFee } : null,
     howToPay: access === 'provider' ? null : await bookingHowToPay(db, together ? { ...booking, playerName: together.players } : booking, owedNow),
     ...(access === 'provider' ? { refundDirect: null, refundSent: null } : await refundsFor(db, { bookingId: booking.id }, { playerName: booking.playerName, payeeName: session!.providerName, timeZone: session!.timezone })),
     paidCents: paid?.n ?? 0,

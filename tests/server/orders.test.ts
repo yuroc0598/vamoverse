@@ -334,3 +334,18 @@ describe('a card that didn’t go through on one kid of an order', () => {
     expect(charge.total).toBe(expected)
   })
 })
+
+describe('an order where only one kid’s card didn’t go through', () => {
+  it('To pay adds the card fee on that kid’s part only', async () => {
+    const coach = await cardCoach()
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['card'], cardTiming: 'at_booking', priceCents: 4000, startDate: daysFromToday(5) })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'card', requestId: 'req-one-failed' })
+    await payCheckout(booked.checkoutUrl)
+    await db.query(`UPDATE bookings SET payment_status = 'due', pay_method = 'cash', card_timing = NULL WHERE id = $1`, [booked.bookings[0].id])
+    await db.query(`UPDATE bookings SET payment_status = 'failed' WHERE id = $1`, [booked.bookings[1].id])
+    const item = (await as(dave)('payments.toPay', {}))!.items.find((i) => i.orderId === booked.order!.id)!
+    expect(item.amountCents).toBe(8000 + processingFeeCents(4000))
+    expect(item.howText).toBe('Pay by card')
+  })
+})

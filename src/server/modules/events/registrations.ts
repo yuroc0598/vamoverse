@@ -475,7 +475,7 @@ export async function onRegistrationPaid(t: Db, payment: { id: string; registrat
   } else {
     await notifyHosts(t, event, 'payment.received', `${reg.playerName} paid ${formatMoney(payment.amountCents)}`, `${event.title}.`, { dedupe: `payment.received:${payment.id}`, coHostsOnly: false })
   }
-  if (balance > 0) await notifyBooker(t, reg, 'event.balance_due', `${event.title}: ${formatMoney(balance)} left to pay`, `${reg.playerName} · ${label}. The price changed before your payment finished.`, `event.balance_due:${payment.id}`)
+  if (balance > 0 && !reg.sentAt) await notifyBooker(t, reg, 'event.balance_due', `${event.title}: ${formatMoney(balance)} left to pay`, `${reg.playerName} · ${label}. The price changed before your payment finished.`, `event.balance_due:${payment.id}`)
   return effects
 }
 

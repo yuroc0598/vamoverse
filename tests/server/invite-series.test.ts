@@ -91,3 +91,14 @@ describe('a coach’s weekly invite is one To do card for the family', () => {
     expect((await as(await makeUser('New Person'))('sessions.view', { sessionId: open })).suggestedMethod).toBeNull()
   })
 })
+
+describe('cancelling a lesson someone was only invited to', () => {
+  it('says the invite is withdrawn, not that nothing was paid', async () => {
+    const { coach, leo } = await family()
+    await as(coach)('offerings.create', weeklyFor(leo.id, inDays(3), { repeatWeekdays: null, endDate: null }))
+    const [{ id: sessionId }] = await db.query<{ id: string }>(`SELECT session_id AS id FROM bookings WHERE player_id = $1`, [leo.id])
+    const confirm = (await as(coach)('sessions.get', { sessionId })).cancelConfirm!
+    expect(confirm).toContain('Dave Kim’s invite is withdrawn.')
+    expect(confirm).not.toContain('nothing to refund')
+  })
+})

@@ -1,17 +1,17 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_8efd074525b84f52b27cba1b036862fb",
+      "id": "cnv_7b62f6a23360489f833d4b9fc62a440c",
       "title": "Junior Camp · Organizers",
       "kind": "event_direct"
     },
     "messages": [
       {
-        "id": "msg_f09999256f1e4659b96b49ef3e006759",
-        "senderUserId": "usr_e14237faff314f4798e0e57fbc5f73ba",
+        "id": "msg_3c3f78aa28dd4cb383c54ef1d95e13e7",
+        "senderUserId": "usr_a4fc8b9e60574743a6cca719c444d958",
         "senderName": "Alex Rivera",
         "body": "Leo can bring his own racquet on Friday for the tournament.",
-        "createdAt": "2026-12-01T10:55:50.076Z",
+        "createdAt": "2026-12-01T11:14:44.936Z",
         "mine": false
       }
     ]

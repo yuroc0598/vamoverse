@@ -28,7 +28,7 @@
         "emptyText": "Nothing on tomorrow.",
         "items": [
           {
-            "id": "session:ses_597ff48422e645c4960169dd4929eb77",
+            "id": "session:ses_3feb7a58ad6e4aa6bf023aed123f432e",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -44,7 +44,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_597ff48422e645c4960169dd4929eb77",
+              "sessionId": "ses_3feb7a58ad6e4aa6bf023aed123f432e",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -52,7 +52,7 @@
             }
           },
           {
-            "id": "session:ses_bbc47d217b2748c5adb2d472eee5abdb",
+            "id": "session:ses_c386f5e2f9e94b7ba9b8e26cb8e2c457",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -68,7 +68,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_bbc47d217b2748c5adb2d472eee5abdb",
+              "sessionId": "ses_c386f5e2f9e94b7ba9b8e26cb8e2c457",
               "eventId": null,
               "dayId": null,
               "bookingId": null,

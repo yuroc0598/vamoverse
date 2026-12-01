@@ -1,8 +1,8 @@
 {
   "data": {
     "offering": {
-      "id": "off_383b18b3bda74f98b8dd7581665241c8",
-      "providerId": "pro_92eca778b8e245bebe50b51a9122d142",
+      "id": "off_d2385f184ec94f3ab23270c471b3a64c",
+      "providerId": "pro_e5a091618d0d436092b04130971cf1e2",
       "kind": "private",
       "title": "Private lesson",
       "description": null,
@@ -35,14 +35,14 @@
     },
     "sessionsCreated": 1,
     "eventOverlaps": [],
-    "sessionId": "ses_0159edb246fe4d16a59219442b65a71d",
+    "sessionId": "ses_007a5a42660741a09abdd926d6a367b9",
     "booking": {
-      "id": "bkg_b65d24a6975948bf85d22f7dd6b6e462",
+      "id": "bkg_5b216b2c09bc432e9727aa1b0c3c776f",
       "status": "invited"
     },
     "booked": 1,
     "onlyFor": {
-      "playerId": "ply_ed6d027e51c244ecbb29161a8e3b3fef",
+      "playerId": "ply_658857848b7549d1b42c0feecd487c56",
       "name": "Maya Chen",
       "text": "Only Maya Chen can see this lesson"
     },

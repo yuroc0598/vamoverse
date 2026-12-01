@@ -1183,7 +1183,12 @@ async function onBalancePaid(t: Db, payment: Payment, booking: Booking, session:
     return effects
   }
   await t.query(`UPDATE payments SET status = 'canceled', updated_at = now() WHERE booking_id = $1 AND id <> $2 AND status IN ('pending','failed')`, [booking.id, payment.id])
-  await t.query(`UPDATE bookings SET payment_status = 'paid', updated_at = now() WHERE id = $1`, [booking.id])
+  const owedBefore = (await maybeOne<{ cents: number }>(t, `SELECT COALESCE(balance_due_cents, price_cents) AS cents FROM bookings WHERE id = $1`, [booking.id]))!.cents
+  if (payment.amountCents < owedBefore) {
+    await t.query(`UPDATE bookings SET payment_status = 'due', balance_due_cents = $2, pay_method = COALESCE(sent_method, pay_method), card_timing = CASE WHEN sent_method IS NULL THEN card_timing END, updated_at = now() WHERE id = $1`, [booking.id, owedBefore - payment.amountCents])
+  } else {
+    await t.query(`UPDATE bookings SET payment_status = 'paid', updated_at = now() WHERE id = $1`, [booking.id])
+  }
   await reconcileBookingClaim(t, booking.id, { byCard: true })
   await notifyProvider(t, session, 'payment.received', `${booking.playerName} paid ${formatMoney(payment.amountCents)}`, `${session.title}, ${when(session)}.`, `payment.received:${payment.id}`)
   return effects

@@ -1,5 +1,6 @@
 import { formatDateTime } from './time'
 import { PAY_METHODS, type CardTiming, type PayMethod } from './pay-methods'
+import { processingFeeCents } from './fees'
 
 export const OFFERING_KINDS = ['private', 'semi_private', 'group', 'hitting'] as const
 export type OfferingKind = (typeof OFFERING_KINDS)[number]
@@ -532,7 +533,8 @@ export const ADMIT_COPY = {
   confirmDaily: '{group} is full: the daily limit is {capacity}. Admit {name} anyway? That makes {count} on the busiest day{pay}.',
   confirmOver: '{group} is full: {taken} signed up, limit {limit}. Admit {name} anyway? That makes {count} {people}{pay}.',
   confirmDailyOver: '{group} is full: {taken} on the busiest day, daily limit {limit}. Admit {name} anyway? That makes {count} that day{pay}.',
-  pay: ', and {payer} will be asked to pay {amount} {how}',
+  pay: ', and {payer} will be asked to pay {what}',
+  payOrCard: '{amount} ({how}) or {card} by card',
   moveFull: '{group} is full ({capacity}).{waiting} Move {name} anyway? That makes {count} {people}.',
   moveFullDaily: '{group} is full: the daily limit is {capacity}.{waiting} Move {name} anyway? That makes {count} on the busiest day.',
   moveFullOver: '{group} is full: {taken} signed up, limit {limit}.{waiting} Move {name} anyway? That makes {count} {people}.',
@@ -576,9 +578,13 @@ const methodWord = (m: string) => (m === 'card' || m === 'cash' ? m : PAY_METHOD
 const orList = (words: string[]) => (words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} or ${words.at(-1)}`)
 
 export function admitConfirmText(o: { group: string; capacity: number; taken: number; name: string; count: number; kids: boolean; daily: boolean; payer: string | null; amountCents: number; method: string | null; methods?: readonly string[] }): string {
-  const how = o.methods && o.methods.length > 1 ? `(${orList(o.methods.map(methodWord))})`
-    : o.method === 'card' ? 'by card' : o.method === 'cash' ? 'in cash' : o.method ? `by ${PAY_METHOD_LABELS[o.method as PayMethod] ?? o.method}` : ''
-  const pay = o.payer && o.amountCents > 0 && how ? ADMIT_COPY.pay.replace('{payer}', o.payer).replace('{amount}', formatMoney(o.amountCents)).replace('{how}', how) : ''
+  const single = o.method === 'card' ? 'by card' : o.method === 'cash' ? 'in cash' : o.method ? `by ${PAY_METHOD_LABELS[o.method as PayMethod] ?? o.method}` : ''
+  const direct = (o.methods ?? []).filter((m) => m !== 'card')
+  const card = formatMoney(o.amountCents + processingFeeCents(o.amountCents))
+  const what = o.methods && o.methods.length > 1
+    ? (o.methods.includes('card') ? ADMIT_COPY.payOrCard.replace('{amount}', formatMoney(o.amountCents)).replace('{how}', orList(direct.map(methodWord))).replace('{card}', card) : `${formatMoney(o.amountCents)} (${orList(direct.map(methodWord))})`)
+    : o.method === 'card' ? `${card} ${single}` : single ? `${formatMoney(o.amountCents)} ${single}` : ''
+  const pay = o.payer && o.amountCents > 0 && what ? ADMIT_COPY.pay.replace('{payer}', o.payer).replace('{what}', what) : ''
   const over = o.taken > o.capacity
   const text = over ? (o.daily ? ADMIT_COPY.confirmDailyOver : ADMIT_COPY.confirmOver) : o.daily ? ADMIT_COPY.confirmDaily : ADMIT_COPY.confirm
   return text.replace('{group}', o.group).replace('{capacity}', spots(o.capacity)).replace('{taken}', String(o.taken)).replace('{limit}', String(o.capacity))
@@ -672,6 +678,7 @@ export const NO_SHOW_COPY = {
 export const CANCEL_COPY = {
   confirm: 'Cancel {title} on {date}?',
   notPaid: '{name} hasn’t paid, so there’s nothing to refund.',
+  inviteWithdrawn: '{name}’s invite is withdrawn.',
   noOnePaid: 'No one has paid yet, so there’s nothing to refund.',
   notPaidPlain: 'not paid, so there’s nothing to refund.',
   packageBackMany: '{name} gets the lessons back on their package.',
@@ -802,6 +809,7 @@ export const ORDER_COPY = {
 } as const
 
 export const CLAIMS_COPY = {
+  waitingConfirm: 'You told {coach} you paid. Waiting for {coach} to confirm.',
   title: 'Say they’ve paid · {n}',
   says: 'Says they sent {amount} by {method}',
   notReceived: 'Didn’t get it',

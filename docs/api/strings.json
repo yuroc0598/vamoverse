@@ -726,7 +726,8 @@
       "confirmDaily": "{group} is full: the daily limit is {capacity}. Admit {name} anyway? That makes {count} on the busiest day{pay}.",
       "confirmOver": "{group} is full: {taken} signed up, limit {limit}. Admit {name} anyway? That makes {count} {people}{pay}.",
       "confirmDailyOver": "{group} is full: {taken} on the busiest day, daily limit {limit}. Admit {name} anyway? That makes {count} that day{pay}.",
-      "pay": ", and {payer} will be asked to pay {amount} {how}",
+      "pay": ", and {payer} will be asked to pay {what}",
+      "payOrCard": "{amount} ({how}) or {card} by card",
       "moveFull": "{group} is full ({capacity}).{waiting} Move {name} anyway? That makes {count} {people}.",
       "moveFullDaily": "{group} is full: the daily limit is {capacity}.{waiting} Move {name} anyway? That makes {count} on the busiest day.",
       "moveFullOver": "{group} is full: {taken} signed up, limit {limit}.{waiting} Move {name} anyway? That makes {count} {people}.",
@@ -944,6 +945,7 @@
     "cancelCopy": {
       "confirm": "Cancel {title} on {date}?",
       "notPaid": "{name} hasn’t paid, so there’s nothing to refund.",
+      "inviteWithdrawn": "{name}’s invite is withdrawn.",
       "noOnePaid": "No one has paid yet, so there’s nothing to refund.",
       "notPaidPlain": "not paid, so there’s nothing to refund.",
       "packageBackMany": "{name} gets the lessons back on their package.",

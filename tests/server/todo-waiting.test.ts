@@ -43,4 +43,10 @@ describe('someone waiting for a spot is one tap on the coach’s To do', () => {
     expect((await as(coach)('attendance.everyoneCame', { sessionId })).message).toBe('Marked 1 as there.')
     expect((await as(coach)('attendance.everyoneCame', { sessionId })).message).toBe('Everyone was already marked.')
   })
+
+  it('with card among the ways, the card amount includes its fee', () => {
+    const text = admitConfirmText({ group: 'Match Play', capacity: 2, taken: 2, name: 'Sam', count: 3, kids: false, daily: false, payer: 'Sam Okafor', amountCents: 6000, method: 'venmo', methods: ['venmo', 'card'] })
+    expect(text).toContain('Sam Okafor will be asked to pay $60 (Venmo) or $62.')
+    expect(text).toMatch(/or \$62\.\d\d by card/)
+  })
 })
