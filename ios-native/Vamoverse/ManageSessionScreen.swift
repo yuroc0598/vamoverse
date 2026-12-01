@@ -168,13 +168,13 @@ private struct RosterList: View {
             })
         }
         if can?.notReceived == true {
-            list.append(RowAction(id: "notReceived", label: Labels.shared.pay("notReceivedButton"),
-                                  confirm: .init(title: Labels.shared.pay("notReceivedConfirm", ["player": e.playerName]), yes: Labels.shared.pay("notReceivedButton"))) {
+            list.append(RowAction(id: "notReceived", label: e.notReceivedLabel ?? Labels.shared.pay("notReceivedButton"),
+                                  confirm: .init(title: Labels.shared.pay("notReceivedConfirm", ["player": e.playerName]), yes: e.notReceivedLabel ?? Labels.shared.pay("notReceivedButton"))) {
                 await act(.notReceived(e.bookingId))
             })
         }
         if can?.markPaid == true {
-            list.append(.markPaid(e.markPaidConfirm ?? "Mark \(e.playerName) paid?", methods: e.markPaidMethods, preferred: e.markPaidMethod) { method in await markPaid(e.bookingId, method) })
+            list.append(.markPaid(e.markPaidConfirm ?? "Mark \(e.playerName) paid?", label: e.markPaidLabel, methods: e.markPaidMethods, preferred: e.markPaidMethod) { method in await markPaid(e.bookingId, method) })
         }
         if (e.owedCents ?? 0) > 0 && e.sentClaim == nil && (can?.remind == true || e.remindedText != nil) {
             let remind = can?.remind == true

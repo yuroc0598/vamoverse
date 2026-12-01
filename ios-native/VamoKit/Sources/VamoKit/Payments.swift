@@ -65,6 +65,7 @@ public struct ToPay: Decodable, Sendable, Equatable {
         public let amountText: String
         public let howText: String?
         public let dueText: String?
+        public let note: String?
         public let waiting: Bool?
         public let link: String
         public var id: String { bookingId ?? registrationId ?? link }
@@ -140,6 +141,7 @@ public struct PayByCard: Decodable, Sendable, Equatable {
 }
 
 public struct HowToPay: Decodable, Sendable, Equatable {
+    public let sentLabel: String?
     public struct Venmo: Decodable, Sendable, Equatable {
         public let handle: String
         public let appUrl: URL

@@ -202,6 +202,7 @@ export const bookingCommands = {
     input: z.object({ bookingId: z.string(), token: tokenField, method: z.enum(['venmo', 'zelle', 'cash']) }),
     run: async ({ actor, db }, { bookingId, token, method }) => {
       await requirePlayerSide(db, actor, bookingId, token, 'pay')
+      await closeCheckouts(db, { bookingId })
       const booking = await tx((t) => changeBookingMethod(t, bookingId, method))
       return { booking, message: BOOKING_COPY.methodChanged.replace('{method}', PAY_METHOD_LABELS[method]) }
     },

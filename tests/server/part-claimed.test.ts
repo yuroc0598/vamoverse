@@ -377,3 +377,27 @@ describe('a waiting payment is not counted as unpaid', () => {
     expect((await as(coach)('coach.nav', {})).tabs.find((t) => t.key === 'money')?.badge).toBe(1)
   })
 })
+
+describe('switching to Venmo closes an open card page', () => {
+  it('cancels and expires the card checkout so it can’t be paid after the switch', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await connectPayouts(coach)
+    await as(coach)('payHow.update', { venmoHandle: 'alex-rivera-tennis' })
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo', 'card'], cardTiming: 'at_booking' })
+    const maya = await makeUser('Maya Chen')
+    const { booking } = await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    await as(maya)('bookings.payBalance', { bookingId: booking.id })
+    const { getProcessor } = await import('@/server/modules/payments/processor')
+    const processor = await getProcessor()
+    const expired: string[] = []
+    const original = processor.expireCheckout.bind(processor)
+    processor.expireCheckout = async (id: string) => { expired.push(id); return original(id) }
+    try {
+      await as(maya)('bookings.changeMethod', { bookingId: booking.id, method: 'venmo' })
+    } finally {
+      processor.expireCheckout = original
+    }
+    expect(await db.query(`SELECT status FROM payments WHERE booking_id = $1 AND mode = 'checkout'`, [booking.id])).toEqual([{ status: 'canceled' }])
+    expect(expired).toHaveLength(1)
+  })
+})

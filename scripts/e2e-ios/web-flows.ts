@@ -621,7 +621,7 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
       },
     },
     {
-      name: 'Week → Day opens the day in view, and Money says Say they sent',
+      name: 'Week → Day opens the day in view, and Money says To confirm',
       run: async () => {
         await ui.signInAs(ALEX)
         const today = localDate(0)

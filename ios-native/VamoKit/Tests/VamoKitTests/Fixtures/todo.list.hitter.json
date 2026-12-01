@@ -3,10 +3,10 @@
     "badge": 0,
     "cards": [
       {
-        "id": "pay:reg_0667484e64214c728c94ee812bd5e4b0",
+        "id": "pay:reg_fd96d95d30e3439eaebbb98fcf1f2c17",
         "kind": "pay",
         "badge": false,
-        "path": "/r/reg_0667484e64214c728c94ee812bd5e4b0?t=o5sI9S1rag7OHWZGTGNzASyCMF7lWu_J",
+        "path": "/r/reg_fd96d95d30e3439eaebbb98fcf1f2c17?t=2V4DEmMZ1Xh-I5Pr5r9WsrO8FyjCw6SW",
         "text": "Pay $30 for Fremont Open · Open doubles (Sam) · Bring $30 cash on Sat, Jan 2",
         "detail": "Cash",
         "actions": [
@@ -16,7 +16,7 @@
             "style": "primary",
             "command": null,
             "input": null,
-            "path": "/r/reg_0667484e64214c728c94ee812bd5e4b0?t=o5sI9S1rag7OHWZGTGNzASyCMF7lWu_J",
+            "path": "/r/reg_fd96d95d30e3439eaebbb98fcf1f2c17?t=2V4DEmMZ1Xh-I5Pr5r9WsrO8FyjCw6SW",
             "confirm": null
           }
         ]
