@@ -399,6 +399,7 @@ struct RowAction: Identifiable {
 
     struct Choice: Identifiable {
         let label: String
+        var preferred = false
         let run: @MainActor () async -> Void
         var id: String { label }
     }
@@ -413,15 +414,9 @@ struct RowAction: Identifiable {
 }
 
 extension RowAction {
-    static func payMethods(_ methods: [PayMethod]?, first: PayMethod?) -> [PayMethod] {
-        let list = methods ?? ["cash", "venmo", "zelle"]
-        guard let first, list.contains(first) else { return list }
-        return [first] + list.filter { $0 != first }
-    }
-
-    static func markPaid(_ title: String, methods: [PayMethod]? = nil, preferred: PayMethod? = nil, run: @escaping @MainActor (PayMethod) async -> Void) -> RowAction {
-        RowAction(id: "Mark paid", label: "Mark paid", confirm: .init(title: title, yes: ""),
-                  choices: payMethods(methods, first: preferred).map { method in Choice(label: Labels.shared.payMethod(method)) { await run(method) } }) {}
+    static func markPaid(_ title: String, label: String? = nil, methods: [PayMethod]?, preferred: PayMethod? = nil, run: @escaping @MainActor (PayMethod) async -> Void) -> RowAction {
+        RowAction(id: "Mark paid", label: label ?? "Mark paid", confirm: .init(title: title, yes: ""),
+                  choices: (methods ?? []).map { method in Choice(label: Labels.shared.payMethod(method), preferred: method == preferred) { await run(method) } }) {}
     }
 }
 
@@ -485,6 +480,7 @@ func paidFixActions(_ fix: PaidFix, session: SessionStore, toasts: Toasts, reloa
 
 struct RowActionBar: View {
     let actions: [RowAction]
+    private var shown: [RowAction] { actions.filter { $0.choices?.isEmpty != true } }
     @State private var pending: RowAction?
     @State private var choosing: RowAction?
     @State private var inline: RowAction?
@@ -511,15 +507,15 @@ struct RowActionBar: View {
 
     private var bar: some View {
         HStack(spacing: 8) {
-            ForEach(Array(actions.prefix(2))) { action in
+            ForEach(Array(shown.prefix(2))) { action in
                 Button(action.label, role: action.role) { start(action) }
                     .lineLimit(1).fixedSize()
                     .disabled(action.disabled || busy)
                     .accessibilityIdentifier(action.id)
             }
-            if actions.count > 2 {
+            if shown.count > 2 {
                 Menu {
-                    ForEach(Array(actions.dropFirst(2))) { action in
+                    ForEach(Array(shown.dropFirst(2))) { action in
                         Button(action.label, role: action.role) { start(action) }
                             .disabled(action.disabled || busy)
                             .accessibilityIdentifier(action.id)
@@ -547,6 +543,7 @@ struct RowActionBar: View {
                         busy = false
                     }
                 }
+                .keyboardShortcut(choice.preferred ? .defaultAction : nil)
             }
             Button("Cancel", role: .cancel) {}
         }

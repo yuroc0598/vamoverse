@@ -68,6 +68,8 @@ public struct RosterEntry: Decodable, Sendable, Equatable, Identifiable {
     public let markPaidConfirm: String?
     public let markPaidMethods: [PayMethod]?
     public let markPaidMethod: PayMethod?
+    public let markPaidLabel: String?
+    public let notReceivedLabel: String?
     public let paidFix: PaidFix?
     public let admitLabel: String?
     public let admitConfirm: String?
@@ -204,6 +206,8 @@ public struct MoneySummary: Decodable, Sendable, Equatable {
         public let markPaidConfirm: String?
         public let markPaidMethods: [PayMethod]?
         public let markPaidMethod: PayMethod?
+        public let markPaidLabel: String?
+        public let notReceivedLabel: String?
         public let remindersSent: Int?
         public let canRemind: Bool?
         public let canPayByCard: Bool?
@@ -244,6 +248,8 @@ public struct MoneySummary: Decodable, Sendable, Equatable {
             public let markPaidConfirm: String?
             public let markPaidMethods: [PayMethod]?
             public let markPaidMethod: PayMethod?
+            public let markPaidLabel: String?
+            public let notReceivedLabel: String?
             public let actions: Actions?
             public var id: String { bookingId }
         }
@@ -271,6 +277,8 @@ public struct MoneySummary: Decodable, Sendable, Equatable {
             public let markPaidConfirm: String?
             public let markPaidMethods: [PayMethod]?
             public let markPaidMethod: PayMethod?
+            public let markPaidLabel: String?
+            public let notReceivedLabel: String?
             public var id: String { orderId ?? bookingId ?? registrationId ?? text }
         }
         public let title: String
@@ -325,6 +333,8 @@ public struct MoneySummary: Decodable, Sendable, Equatable {
         public let markPaidConfirm: String?
         public let markPaidMethods: [PayMethod]?
         public let markPaidMethod: PayMethod?
+        public let markPaidLabel: String?
+        public let notReceivedLabel: String?
         public let remindersSent: Int?
         public let canRemind: Bool?
         public let sentClaim: SentClaim?

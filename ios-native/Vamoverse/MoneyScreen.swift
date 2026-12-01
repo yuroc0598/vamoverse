@@ -305,7 +305,7 @@ private struct ClaimRow: View {
         let api = session.api
         var list: [RowAction] = []
         if let confirm = row.markPaidConfirm {
-            list.append(.markPaid(confirm, methods: row.markPaidMethods, preferred: row.markPaidMethod) { method in
+            list.append(.markPaid(confirm, label: row.markPaidLabel, methods: row.markPaidMethods, preferred: row.markPaidMethod) { method in
                 if let id = row.orderId {
                     if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.ordersMarkPaid, OrderMarkPaidInput(orderId: id, method: method)) }) {
                         toasts.success(result.message ?? Labels.shared.markPaidCopy("done", fallback: "Marked paid"))
@@ -322,8 +322,8 @@ private struct ClaimRow: View {
                 await reload()
             })
         }
-        list.append(RowAction(id: "notReceived", label: Labels.shared.pay("notReceivedButton"),
-                              confirm: .init(title: Labels.shared.pay("notReceivedConfirm", ["player": row.playerName]), yes: Labels.shared.pay("notReceivedButton"))) {
+        list.append(RowAction(id: "notReceived", label: row.notReceivedLabel ?? Labels.shared.pay("notReceivedButton"),
+                              confirm: .init(title: Labels.shared.pay("notReceivedConfirm", ["player": row.playerName]), yes: row.notReceivedLabel ?? Labels.shared.pay("notReceivedButton"))) {
             if let id = row.orderId {
                 if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.ordersNotReceived, OrderIdInput(orderId: id)) }) {
                     if let message = result.message { toasts.success(message) }
@@ -363,7 +363,7 @@ private struct ComingUpRow: View {
             HStack {
                 Text(VamoFormat.money(row.amountCents)).fontWeight(.medium)
                 if row.actions?.markPaid == true || (row.actions == nil && row.markPaidConfirm != nil) {
-                    RowActionBar(actions: [.markPaid(row.markPaidConfirm ?? "Mark \(row.whoText) paid?", methods: row.markPaidMethods, preferred: row.markPaidMethod) { method in await markPaid(method) }])
+                    RowActionBar(actions: [.markPaid(row.markPaidConfirm ?? "Mark \(row.whoText) paid?", label: row.markPaidLabel, methods: row.markPaidMethods, preferred: row.markPaidMethod) { method in await markPaid(method) }])
                 }
             }
         }
@@ -405,15 +405,15 @@ private struct OwedRow: View {
             ActionRow {
                 if o.amountCents > 0 { Text(VamoFormat.money(o.amountCents)).fontWeight(.medium) }
                 let canRemind = o.canRemind == true
-                if o.actions.markPaid {
-                    Button("Mark paid") { choosing = true }.buttonStyle(.bordered).controlSize(.small).disabled(sending).accessibilityIdentifier("money.markPaid")
+                if o.actions.markPaid, !(o.markPaidMethods ?? []).isEmpty {
+                    Button(o.markPaidLabel ?? "Mark paid") { choosing = true }.buttonStyle(.bordered).controlSize(.small).disabled(sending).accessibilityIdentifier("money.markPaid")
                         .alert(o.markPaidConfirm ?? "Mark \(o.playerName) paid?", isPresented: $choosing) {
-                            ForEach(RowAction.payMethods(o.markPaidMethods, first: o.markPaidMethod), id: \.self) { method in Button(Labels.shared.payMethod(method)) { markPaid(method) } }
+                            ForEach(o.markPaidMethods ?? [], id: \.self) { method in Button(Labels.shared.payMethod(method)) { markPaid(method) }.keyboardShortcut(method == o.markPaidMethod ? .defaultAction : nil) }
                             Button("Cancel", role: .cancel) {}
                         }
                 }
                 if o.actions.notReceived {
-                    NotReceivedButton(player: o.playerName) {
+                    NotReceivedButton(player: o.playerName, label: o.notReceivedLabel) {
                         if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.bookingsNotReceived, BookingInput(bookingId: o.bookingId)) }) {
                             if let message = result.message { toasts.success(message) }
                             await reload()
@@ -481,11 +481,11 @@ private struct OwedEventRow: View {
             SentClaimLine(claim: o.sentClaim, timeZone: timeZone, id: "money.sentClaim")
             ActionRow {
                 if o.amountCents > 0 { Text(VamoFormat.money(o.amountCents)).fontWeight(.medium) }
-                if o.actions.markPaid {
-                    Button("Mark paid") { choosing = true }
+                if o.actions.markPaid, !(o.markPaidMethods ?? []).isEmpty {
+                    Button(o.markPaidLabel ?? "Mark paid") { choosing = true }
                         .buttonStyle(.bordered).controlSize(.small).disabled(sending).accessibilityIdentifier("money.markPaid")
                         .alert(o.markPaidConfirm ?? "Mark \(o.playerName) paid?", isPresented: $choosing) {
-                            ForEach(RowAction.payMethods(o.markPaidMethods, first: o.markPaidMethod), id: \.self) { method in
+                            ForEach(o.markPaidMethods ?? [], id: \.self) { method in
                                 Button(Labels.shared.payMethod(method)) {
                                     sending = true
                                     Task {
@@ -498,12 +498,13 @@ private struct OwedEventRow: View {
                                         }
                                     }
                                 }
+                                .keyboardShortcut(method == o.markPaidMethod ? .defaultAction : nil)
                             }
                             Button("Cancel", role: .cancel) {}
                         }
                 }
                 if o.actions.notReceived {
-                    NotReceivedButton(player: o.playerName) {
+                    NotReceivedButton(player: o.playerName, label: o.notReceivedLabel) {
                         if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsNotReceived, RegistrationIdInput(registrationId: o.registrationId)) }) {
                             if let message = result.message { toasts.success(message) }
                             await reload()
