@@ -340,7 +340,7 @@ export async function joinCrew(db: Db, actor: Actor, code: string, playerId?: st
   const existing = await maybeOne<{ status: string }>(db, `SELECT status FROM clients WHERE provider_id = $1 AND player_id = $2`, [provider.id, player.id])
   if (existing?.status === 'archived') throw fail.forbidden(MESSAGE_COPY.rejoin.replace('{coach}', provider.displayName))
   await addClient(db, provider.id, player.id, 'join')
-  await postJoined(db, provider.id, player.guardianUserId ?? actor.userId, player.displayName)
+  await postJoined(db, provider.id, actor.userId, actor.displayName)
   return { providerName: provider.displayName }
 }
 

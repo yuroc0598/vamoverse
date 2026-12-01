@@ -3,10 +3,10 @@ import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { formatSessionRange } from '@/lib/time'
 import { eventDateRange, REGISTRATION_STATUS_LABELS } from '@/lib/events-format'
-import { BOOKING_STATUS_LABELS, RATING_SYSTEM_LABELS, STUDENT_COPY, TIER_LABELS, type Tier } from '@/lib/format'
+import { BOOKING_STATUS_LABELS, notPaidAmount, RATING_SYSTEM_LABELS, STUDENT_COPY, TIER_LABELS, type Tier } from '@/lib/format'
 import { playerRatings } from '../users/players'
 import { groupThread } from '../messaging/messages'
-import { inviteUrl, listInvites, type Invite } from './clients'
+import { inviteUrl, listClients, listInvites, type Invite } from './clients'
 
 interface Row { title: string; whenText: string; statusText: string | null; sessionId: string | null; eventId: string | null }
 
@@ -16,6 +16,8 @@ interface PersonPage {
   junior: boolean
   age: number | null
   contactName: string
+  family: { playerId: string; name: string; age: number | null }[]
+  paid: { notPaidCents: number; text: string }
   rating: string | null
   notes: string | null
   comingUp: { title: string; rows: Row[] }
@@ -57,8 +59,16 @@ export async function personPage(db: Db, providerId: string, playerId: string): 
     `SELECT s.id AS "sessionId", o.title, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone, b.status = 'attended' AS came
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
      WHERE b.player_id = $1 AND b.provider_id = $2 AND b.status IN ('attended', 'no_show') ORDER BY s.starts_at DESC LIMIT 30`, [playerId, providerId])
+  const family = await db.query<{ playerId: string; name: string; age: number | null }>(
+    `SELECT p.id AS "playerId", p.display_name AS name, CASE WHEN p.birth_date IS NOT NULL THEN date_part('year', age(p.birth_date))::int END AS age
+     FROM clients c JOIN players p ON p.id = c.player_id
+     WHERE c.provider_id = $1 AND COALESCE(p.guardian_user_id, p.user_id) = (SELECT COALESCE(guardian_user_id, user_id) FROM players WHERE id = $2)
+     ORDER BY p.guardian_user_id IS NOT NULL, p.display_name`, [providerId, playerId])
+  const [owed] = await listClients(db, providerId, { playerId, includeArchived: true })
+  const notPaidCents = owed?.owedCents ?? 0
   return {
-    playerId, playerName: person.playerName, junior: person.junior, age: person.age, contactName: person.contactName, notes: person.notes,
+    playerId, playerName: person.playerName, junior: person.junior, age: person.age, contactName: person.contactName, notes: person.notes, family,
+    paid: { notPaidCents, text: notPaidCents > 0 ? notPaidAmount(notPaidCents) : STUDENT_COPY.allPaid },
     rating: ratingText(person),
     comingUp: {
       title: STUDENT_COPY.comingUpTitle,

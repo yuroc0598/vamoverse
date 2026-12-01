@@ -173,8 +173,8 @@ async function main() {
   const campThread = await coach('messages.start', { eventId: camp.event.id })
   await coach('messages.send', { threadId: campThread.threadId, body: 'Welcome to camp! Courts 1–4, bring water and a hat.' })
   const leoSignup = (await coach('events.registrations', { eventId: camp.event.id })).find((r) => r.playerName === 'Leo Kim')!
-  const familyThread = await hitter('messages.start', { registrationId: leoSignup.registrationId })
-  await hitter('messages.send', { threadId: familyThread.threadId, body: 'Leo can bring his own racquet on Friday for the tournament.' })
+  const familyThread = await coach('messages.start', { registrationId: leoSignup.registrationId })
+  await coach('messages.send', { threadId: familyThread.threadId, body: 'Leo can bring his own racquet on Friday for the tournament.' })
 
   const ken = await person('ken@demo.vamoverse.app', 'Ken Ito', '+14155550107', {
     playsTennis: false, kid: { displayName: 'Kai Ito', birthDate: `${new Date().getFullYear() - 13}-07-19`, gender: 'male', level: { tier: 'green_ball' } },

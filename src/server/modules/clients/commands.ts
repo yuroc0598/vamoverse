@@ -9,7 +9,7 @@ const playerIds = z.array(z.string()).min(1).max(500)
 
 export const clientCommands = {
   'people.get': command({
-    summary: 'A person’s page, opened from a chat or a group’s member list: rating, coming up, history (came / didn’t come), your private notes, Message, Book a lesson and what Remove means.',
+    summary: 'A person’s page, opened from a chat or a group’s member list: their family’s kids, rating, coming up, history (came / didn’t come), paid or not, your private notes, and the targets for Message, Book and Invite to.',
     access: 'provider',
     mutates: false,
     input: z.object({ playerId: z.string() }),

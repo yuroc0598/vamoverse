@@ -46,7 +46,7 @@ describe('person page', () => {
     await as(coach)('clients.update', { playerId: maya.playerId, notes: 'Works on her backhand' })
     const page = await as(coach)('people.get', { playerId: maya.playerId })
     expect(page).toMatchObject({
-      playerName: 'Maya Lopez', rating: 'Intermediate', notes: 'Works on her backhand', bookFor: { playerId: maya.playerId }, threadTarget: { playerId: maya.playerId },
+      playerName: 'Maya Lopez', family: [{ playerId: maya.playerId, name: 'Maya Lopez' }], paid: { notPaidCents: 0, text: 'All paid' }, rating: 'Intermediate', notes: 'Works on her backhand', bookFor: { playerId: maya.playerId }, threadTarget: { playerId: maya.playerId },
       comingUp: { title: 'Coming up', rows: [{ title: 'Drills', sessionId: nextId, statusText: 'Booked' }] },
       history: { title: 'History', rows: [{ sessionId: pastId, title: 'Clinic', came: true, text: 'Came' }] },
       removeConfirm: 'Maya Lopez won’t show in your students. You can still message about lessons already booked. Maya Lopez comes back if they book again.',

@@ -22,7 +22,7 @@ const ALIAS = new RegExp(`^(${ALIAS_ADJECTIVES.join('|')}) (${ALIAS_NOUNS.join('
 
 async function juniorGroup(coach: ProviderActor, capacity = 8) {
   await verifySafety(coach)
-  return makeSeries(coach, { title: 'Junior Group', audience: 'juniors', capacity })
+  return makeSeries(coach, { title: 'Junior Group', audience: 'juniors', capacity, repeatWeekdays: [weekdayOf(addDays(todayIn('America/Los_Angeles'), 2))], endDate: addDays(todayIn('America/Los_Angeles'), 20) })
 }
 
 async function freeCamp(coach: ProviderActor, title: string) {
@@ -55,7 +55,7 @@ describe('one chat per family', () => {
     const read = await as(dave)('messages.read', { threadId: direct.id })
     expect(read.messages).toHaveLength(1)
     expect(read.messages[0]).toMatchObject({ kind: 'system', system: { kind: 'booked' }, senderName: '' })
-    expect(read.messages[0].body).toMatch(/^Mia booked Private lesson · /)
+    expect(read.messages[0].body).toMatch(/^Mia booked a private lesson with Alex · [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}, 6 PM$/)
     expect((await as(coach)('messages.start', { playerId: leo.id })).threadId).toBe(direct.id)
     const coachView = await as(coach)('messages.read', { threadId: direct.id })
     expect(coachView.thread).toMatchObject({ title: 'Dave Chen', people: [{ name: 'Leo' }, { name: 'Mia' }], bookThemIn: { players: [{ name: 'Leo' }, { name: 'Mia' }] } })
@@ -69,7 +69,7 @@ describe('one chat per family', () => {
     await as(dave)('clients.join', { code: await inviteCode(coach), playerId: leo.id })
     const [thread] = await as(coach)('messages.threads', {})
     expect(thread).toMatchObject({ kind: 'direct', title: 'Dave Chen', question: false })
-    expect((await as(coach)('messages.read', { threadId: thread.id })).messages.map((m) => m.body)).toEqual(['Mia joined Alex Rivera’s students'])
+    expect((await as(coach)('messages.read', { threadId: thread.id })).messages.map((m) => m.body)).toEqual(['Dave joined through Alex’s link'])
     expect(await as(coach)('messages.contacts', {})).toMatchObject({ students: [{ label: 'Dave Chen · Leo, Mia' }] })
   })
 
@@ -130,7 +130,7 @@ describe('groups', () => {
     const maya = await makeUser('Maya')
     await as(maya)('bookings.create', { sessionId })
     const [thread] = await as(maya)('messages.threads', {})
-    expect(thread).toMatchObject({ kind: 'offering', title: 'Adult Clinic', mode: 'chat', past: false })
+    expect(thread).toMatchObject({ kind: 'offering', title: 'Adult Clinic', mode: 'chat', past: false, subtitle: expect.stringMatching(/^[A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2}$/) })
     await db.query(`UPDATE sessions SET starts_at = now() - interval '40 days', ends_at = now() - interval '40 days' + interval '1 hour' WHERE id = $1`, [sessionId])
     await db.query(`UPDATE bookings SET status = 'attended' WHERE session_id = $1`, [sessionId])
     expect((await as(maya)('messages.threads', {}))[0]).toMatchObject({ id: thread.id, past: true })
@@ -144,7 +144,7 @@ describe('groups', () => {
     await as(dave)('bookings.create', { sessionId, playerIds: [(await addKid(dave, 'Leo')).id] })
     const { threadId } = await as(coach)('messages.start', { offeringId: offering.id })
     expect((await as(dave)('messages.read', { threadId })).thread).toMatchObject({
-      mode: 'announcement', cantSend: 'Only Alex Rivera can post here. Your reply goes to them privately.', replyPrivately: { providerId: coach.providerId },
+      subtitle: expect.stringMatching(/^[A-Z][a-z]{2} 6 PM · 1 kid$/), mode: 'announcement', cantSend: 'Only Alex Rivera can post here. Your reply goes to them privately.', replyPrivately: { providerId: coach.providerId },
     })
     for (let i = 0; i < 10; i++) {
       const parent = await makeUser(`Parent ${i}`)
