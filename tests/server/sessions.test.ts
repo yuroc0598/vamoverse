@@ -288,8 +288,9 @@ describe('security limits', () => {
   it('refuses the most common passwords', async () => {
     const maya = await makeUser('Maya')
     for (const password of ['password123', 'Password1', '12345678', 'qwertyuiop', 'aaaaaaaaaa', 'tennis123']) {
-      await expect(setPassword(db, maya, password)).rejects.toMatchObject({ details: { reason: 'weak_password', field: 'password' }, message: 'That password is too easy to guess. Pick another one.' })
+      await expect(setPassword(db, maya, password)).rejects.toMatchObject({ details: { reason: 'common_password', field: 'password' }, message: 'That password is too easy to guess. Pick another one.' })
     }
+    await expect(setPassword(db, maya, 'short')).rejects.toMatchObject({ details: { reason: 'weak_password', field: 'password' } })
     await expect(setPassword(db, maya, 'clay court sunsets')).resolves.toMatchObject({ next: expect.any(String) })
   })
 
