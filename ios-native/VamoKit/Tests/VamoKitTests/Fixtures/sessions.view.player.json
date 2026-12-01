@@ -1,10 +1,10 @@
 {
   "data": {
     "session": {
-      "id": "ses_5430d50e9e124beabd0d0da86f15f987",
-      "offeringId": "off_ed8560a0ee8e4ccda669d285193fdcda",
-      "providerId": "pro_1a0f09f85240459cbeda2f2832dbd10f",
-      "providerUserId": "usr_735c254f4a5743d9b186a68fc63d2abd",
+      "id": "ses_97db3affe8ca481092caf923a13d6e28",
+      "offeringId": "off_12ef812e1c1542cf8368c6ad5f1c7ae8",
+      "providerId": "pro_c6487d2fa36d4902803d106d2d239f33",
+      "providerUserId": "usr_de8a58aad6c941ccb1e1d25c70e6a7a2",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -77,8 +77,8 @@
     "suggestedMethod": "card",
     "family": [
       {
-        "id": "ply_2a3b0f6a91ce47799164547109f0a6c7",
-        "userId": "usr_a81902a7cabb416f8dec8509068d8571",
+        "id": "ply_186c9f2568064317a3acc373e0c7ad14",
+        "userId": "usr_c3bf47118d2440bc9b854838db754fdf",
         "guardianUserId": null,
         "displayName": "Maya Chen",
         "birthDate": null,
@@ -107,8 +107,8 @@
     ],
     "bookings": [
       {
-        "id": "bkg_cc83f639a785457a9eea079fd01bd1ee",
-        "playerId": "ply_2a3b0f6a91ce47799164547109f0a6c7",
+        "id": "bkg_cdadec0a794b4dcd878b5b92272f8959",
+        "playerId": "ply_186c9f2568064317a3acc373e0c7ad14",
         "status": "confirmed"
       }
     ],

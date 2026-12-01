@@ -408,3 +408,22 @@ describe('two kids in one order, both cards declined, on a lesson that also take
     expect(feeShares([9000, 9000]).reduce((n, s) => n + s, 0)).toBe(processingFeeCents(18000))
   })
 })
+
+describe('an order where one kid’s card was declined and the other switched to Venmo', () => {
+  it('quotes the card on the whole order total, as the order checkout charges it', async () => {
+    const coach = await cardCoach()
+    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['venmo', 'card'], cardTiming: 'at_booking', priceCents: 9000, startDate: daysFromToday(5) })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'card', requestId: 'req-mixed-order' })
+    await payCheckout(booked.checkoutUrl)
+    await db.query(`UPDATE bookings SET payment_status = 'failed' WHERE order_id = $1`, [booked.order!.id])
+    const [a, b] = booked.bookings
+    await as(dave)('bookings.changeMethod', { bookingId: b.id, method: 'venmo' })
+    expect(await db.query(`SELECT pay_method AS m, payment_status AS s FROM bookings WHERE id = ANY($1) ORDER BY order_position`, [[a.id, b.id]])).toEqual([{ m: 'card', s: 'failed' }, { m: 'venmo', s: 'due' }])
+    const item = (await as(dave)('payments.toPay', {}))!.items.find((i) => i.orderId === booked.order!.id)!
+    const dollars = (cents: number) => '$' + (cents / 100).toFixed(2)
+    expect(item.amountCents).toBe(18000)
+    expect(item.howText).toBe('$180 by Venmo, or ' + dollars(18000 + processingFeeCents(18000)) + ' by card')
+  })
+})

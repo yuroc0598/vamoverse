@@ -1,20 +1,20 @@
 {
   "data": {
     "order": {
-      "id": "ord_1437c64383b848f0936e5915f79889f9",
+      "id": "ord_0997b1f0c76240148759b2ba589e1ba0",
       "totalCents": 8000,
       "totalText": "$80",
       "playersText": "Leo and Mia",
       "text": "Leo and Mia · $80 ($40 each)"
     },
     "booking": {
-      "id": "bkg_56e37080b4894d87b44b7efc1ffa1664",
-      "sessionId": "ses_2b9f034fe79248388928ca5d4ff7bc03",
-      "offeringId": "off_fd49c24972e4469ea80d838f68bf40fd",
-      "providerId": "pro_1a0f09f85240459cbeda2f2832dbd10f",
-      "playerId": "ply_cfb28c1656ba4408938048a8780c97c7",
+      "id": "bkg_9264194f8b85424baba253fb47964797",
+      "sessionId": "ses_ed5fc3a4156348ec88c3bf7e94ebd3fe",
+      "offeringId": "off_8adbd0cb147243569068f629477b6103",
+      "providerId": "pro_c6487d2fa36d4902803d106d2d239f33",
+      "playerId": "ply_37b21d1b5cd4443ba2e21e498a12da4c",
       "playerName": "Leo Kim",
-      "bookedByUserId": "usr_1cd22e8654c7431ab44e9e43952e8e26",
+      "bookedByUserId": "usr_191807c690dd414aadd022dbb8969289",
       "status": "confirmed",
       "payMethod": "venmo",
       "cardTiming": null,
@@ -25,20 +25,20 @@
       "holdExpiresAt": null,
       "offerExpiresAt": null,
       "waitlistedAt": null,
-      "createdAt": "2026-12-01T18:27:06.071Z",
+      "createdAt": "2026-12-01T18:34:42.665Z",
       "movedByCoach": false,
-      "orderId": "ord_1437c64383b848f0936e5915f79889f9",
+      "orderId": "ord_0997b1f0c76240148759b2ba589e1ba0",
       "feeShareCents": 0
     },
     "bookings": [
       {
-        "id": "bkg_56e37080b4894d87b44b7efc1ffa1664",
-        "sessionId": "ses_2b9f034fe79248388928ca5d4ff7bc03",
-        "offeringId": "off_fd49c24972e4469ea80d838f68bf40fd",
-        "providerId": "pro_1a0f09f85240459cbeda2f2832dbd10f",
-        "playerId": "ply_cfb28c1656ba4408938048a8780c97c7",
+        "id": "bkg_9264194f8b85424baba253fb47964797",
+        "sessionId": "ses_ed5fc3a4156348ec88c3bf7e94ebd3fe",
+        "offeringId": "off_8adbd0cb147243569068f629477b6103",
+        "providerId": "pro_c6487d2fa36d4902803d106d2d239f33",
+        "playerId": "ply_37b21d1b5cd4443ba2e21e498a12da4c",
         "playerName": "Leo Kim",
-        "bookedByUserId": "usr_1cd22e8654c7431ab44e9e43952e8e26",
+        "bookedByUserId": "usr_191807c690dd414aadd022dbb8969289",
         "status": "confirmed",
         "payMethod": "venmo",
         "cardTiming": null,
@@ -49,19 +49,19 @@
         "holdExpiresAt": null,
         "offerExpiresAt": null,
         "waitlistedAt": null,
-        "createdAt": "2026-12-01T18:27:06.071Z",
+        "createdAt": "2026-12-01T18:34:42.665Z",
         "movedByCoach": false,
-        "orderId": "ord_1437c64383b848f0936e5915f79889f9",
+        "orderId": "ord_0997b1f0c76240148759b2ba589e1ba0",
         "feeShareCents": 0
       },
       {
-        "id": "bkg_c03f57bbc92449818fa0a7650f7e138d",
-        "sessionId": "ses_2b9f034fe79248388928ca5d4ff7bc03",
-        "offeringId": "off_fd49c24972e4469ea80d838f68bf40fd",
-        "providerId": "pro_1a0f09f85240459cbeda2f2832dbd10f",
-        "playerId": "ply_71f5f3052d6245e18a08f97de5f59c05",
+        "id": "bkg_092ca096c9dc49dba68b061fa21abce6",
+        "sessionId": "ses_ed5fc3a4156348ec88c3bf7e94ebd3fe",
+        "offeringId": "off_8adbd0cb147243569068f629477b6103",
+        "providerId": "pro_c6487d2fa36d4902803d106d2d239f33",
+        "playerId": "ply_beb3d7ff3d9243ce8456dd7af4df2fd3",
         "playerName": "Mia Kim",
-        "bookedByUserId": "usr_1cd22e8654c7431ab44e9e43952e8e26",
+        "bookedByUserId": "usr_191807c690dd414aadd022dbb8969289",
         "status": "confirmed",
         "payMethod": "venmo",
         "cardTiming": null,
@@ -72,14 +72,14 @@
         "holdExpiresAt": null,
         "offerExpiresAt": null,
         "waitlistedAt": null,
-        "createdAt": "2026-12-01T18:27:06.071Z",
+        "createdAt": "2026-12-01T18:34:42.665Z",
         "movedByCoach": false,
-        "orderId": "ord_1437c64383b848f0936e5915f79889f9",
+        "orderId": "ord_0997b1f0c76240148759b2ba589e1ba0",
         "feeShareCents": 0
       }
     ],
     "message": "You’re booked: Junior Squad · Leo and Mia.",
     "checkoutUrl": null,
-    "manageUrl": "/b/bkg_56e37080b4894d87b44b7efc1ffa1664?t=lV9N4Pn3AvgGjbc_sB0V8oTNZSiuucln"
+    "manageUrl": "/b/bkg_9264194f8b85424baba253fb47964797?t=m2LhgYff0k55o3tIAEvLL4134fbMg4OX"
   }
 }

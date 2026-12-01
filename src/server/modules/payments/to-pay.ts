@@ -122,14 +122,14 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
       amountCents: c.amountCents, amountText: formatMoney(c.amountCents), howText: c.claimCents !== null ? payHowText(c.coach, c.sentMethod ?? c.method) : payHowText(c.coach, c.method, c.status === 'failed'), method: c.claimCents !== null ? c.sentMethod ?? c.method : c.status === 'failed' ? 'card' : c.method, link: registrationPath(c.id),
     })),
   ]
-  type Row = ToPayItem & { due: Due | null; card: Card; orCard: OrCard; claim: string | null; claimCents: number; lines: number; failedCents: number; orFailedCents: number }
+  type Row = ToPayItem & { due: Due | null; card: Card; orCard: OrCard; claim: string | null; claimCents: number; lines: number; failedCents: number }
   const grouped: Row[] = []
   const byOrder = new Map<string, { item: Row; names: string[] }>()
   for (const r of rows) {
     const key = r.orderId ? `${r.orderId}:${r.waiting}` : null
     const together = key ? byOrder.get(key) : null
     if (!together) {
-      const entry = { item: { ...r, lines: 1, failedCents: r.card ? r.amountCents : 0, orFailedCents: r.orCard ? r.amountCents : 0 }, names: [r.playerName] }
+      const entry = { item: { ...r, lines: 1, failedCents: r.card ? r.amountCents : 0 }, names: [r.playerName] }
       if (key) byOrder.set(key, entry)
       grouped.push(entry.item)
       continue
@@ -144,7 +144,6 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
       together.item.due = r.due
     }
     if (r.orCard) {
-      together.item.orFailedCents += r.amountCents
       together.item.orCard ??= r.orCard
       together.item.due = r.due
     }
@@ -157,9 +156,9 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
     together.item.cardFailed = together.item.cardFailed || r.cardFailed
     together.item.note ??= r.note
   }
-  const items: ToPayItem[] = grouped.map(({ due, card, orCard, claim, claimCents, lines, failedCents, orFailedCents, ...raw }) => {
+  const items: ToPayItem[] = grouped.map(({ due, card, orCard, claim, claimCents, lines, failedCents, ...raw }) => {
     const cents = card ? raw.amountCents + (lines > 1 ? processingFeeCents(failedCents) : cardFeeNow(raw.amountCents, card.priceCents >= 0 ? card : null)) : raw.amountCents
-    const orCardTotal = orCard ? cents + (lines > 1 ? processingFeeCents(orFailedCents) : cardFeeNow(cents, orCard.card)) : 0
+    const orCardTotal = orCard ? cents + (lines > 1 ? processingFeeCents(cents) : cardFeeNow(cents, orCard.card)) : 0
     const orCardHow = orCard && !card ? TO_PAY_COPY.orCard.replace('{amount}', formatMoney(cents)).replace('{ways}', nameOr(orCard.ways)).replace('{card}', formatMoney(orCardTotal)) : null
     const item = { ...raw, amountCents: cents, amountText: formatMoney(raw.waiting ? claimCents : cents), ...(orCardHow ? { howText: orCardHow, method: orCard!.ways[0] } : {}), ...(raw.waiting ? { howText: null, method: null } : {}) }
     const waitingLine = claim ? TO_PAY_COPY.waitingConfirm.replace('{coach}', claim).replace('{amount}', formatMoney(claimCents)) : null
