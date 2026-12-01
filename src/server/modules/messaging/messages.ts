@@ -188,13 +188,26 @@ async function firstContactBlocker(db: Db, actor: Actor, convoId: string, other:
   return null
 }
 
+interface BlockState { other: string; mine: boolean; theirs: boolean; coachBlocked: boolean }
+
+async function blockState(db: Db, convo: Convo, userId: string): Promise<BlockState> {
+  const other = convo.kind === 'pair' ? otherOf(convo, userId) : userId === convo.providerUserId ? convo.directUserId! : convo.providerUserId!
+  const r = (await maybeOne<{ mine: boolean; theirs: boolean }>(db,
+    `SELECT EXISTS (SELECT 1 FROM user_blocks WHERE blocker_user_id = $1 AND blocked_user_id = $2) AS mine,
+       EXISTS (SELECT 1 FROM user_blocks WHERE blocker_user_id = $2 AND blocked_user_id = $1) AS theirs`, [userId, other]))!
+  const coachBlocked = convo.kind === 'direct' && await isBlocked(db, convo.providerId!, convo.directUserId!)
+  const coachSide = userId === convo.providerUserId
+  const crossPair = convo.kind === 'pair' && !r.mine && !r.theirs && await eitherBlocked(db, userId, other)
+  return { other, mine: r.mine || (coachSide && coachBlocked), theirs: r.theirs || (!coachSide && coachBlocked) || crossPair, coachBlocked }
+}
+
 async function sendBlocker(db: Db, actor: Actor, convo: Convo, body?: string): Promise<string | null> {
   if (convo.kind === 'pair') {
-    const other = otherOf(convo, actor.userId)
-    const name = await nameOf(db, other)
-    if (await maybeOne(db, `SELECT 1 FROM user_blocks WHERE blocker_user_id = $1 AND blocked_user_id = $2`, [actor.userId, other])) return MESSAGE_COPY.youBlocked.replace('{name}', name)
-    if (await eitherBlocked(db, actor.userId, other)) return MESSAGE_COPY.cantMessage.replace('{name}', name)
-    return firstContactBlocker(db, actor, convo.id, { userId: other, name }, false, body)
+    const b = await blockState(db, convo, actor.userId)
+    const name = await nameOf(db, b.other)
+    if (b.mine) return MESSAGE_COPY.youBlocked.replace('{name}', name)
+    if (b.theirs) return MESSAGE_COPY.cantMessage.replace('{name}', name)
+    return firstContactBlocker(db, actor, convo.id, { userId: b.other, name }, false, body)
   }
   const providerId = convo.providerId!
   const coachName = convo.coachName!
@@ -205,10 +218,9 @@ async function sendBlocker(db: Db, actor: Actor, convo: Convo, body?: string): P
   }
   const familyUserId = convo.directUserId!
   const coachSide = actor.userId === convo.providerUserId
-  if (await isBlocked(db, providerId, familyUserId)) {
-    if (!coachSide) return MESSAGE_COPY.blocked.replace('{coach}', coachName)
-    return MESSAGE_COPY.youBlocked.replace('{name}', await nameOf(db, familyUserId))
-  }
+  const b = await blockState(db, convo, actor.userId)
+  if (b.mine) return MESSAGE_COPY.youBlocked.replace('{name}', coachSide ? await nameOf(db, familyUserId) : coachName)
+  if (b.theirs) return !coachSide && b.coachBlocked ? MESSAGE_COPY.blocked.replace('{coach}', coachName) : MESSAGE_COPY.cantMessage.replace('{name}', coachSide ? await nameOf(db, familyUserId) : coachName)
   const s = await standing(db, providerId, familyUserId)
   if (removed(s)) {
     return coachSide ? MESSAGE_COPY.removedByCoach.replace('{name}', await removedName(db, providerId, familyUserId))
@@ -337,7 +349,8 @@ export async function readThread(db: Db, actor: Actor, conversationId: string): 
     `SELECT du.display_name AS "directName", ${PAST_SQL} AS past FROM conversations c LEFT JOIN users du ON du.id = c.direct_user_id WHERE c.id = $1`, [conversationId]))!
   const coach = actor.userId === convo.providerUserId
   const pair = convo.kind === 'pair' ? await pairState(db, convo, actor.userId) : null
-  const blocked = pair ? pair.blocked : convo.kind === 'direct' && await isBlocked(db, convo.providerId!, convo.directUserId!)
+  const blocks = direct ? await blockState(db, convo, actor.userId) : null
+  const blocked = Boolean(blocks && (blocks.mine || blocks.theirs))
   const question = pair ? pair.question : convo.kind === 'direct' && (await standing(db, convo.providerId!, convo.directUserId!)).clientRows === 0
   return {
     thread: {
@@ -348,21 +361,17 @@ export async function readThread(db: Db, actor: Actor, conversationId: string): 
       replyPrivately: !direct && convo.mode === 'announcement' && !viewerHost ? { providerId: convo.providerId! } : null,
       people: convo.kind === 'direct' && coach ? await familyPlayers(db, convo.providerId!, convo.directUserId!, false) : [],
       bookThemIn: coach && !blocked ? await bookThemIn(db, convo) : null,
-      canBlock: pair ? pair.canBlock : convo.kind === 'direct' && coach,
+      canBlock: Boolean(blocks && !blocks.theirs),
     },
     messages,
   }
 }
 
-async function pairState(db: Db, convo: Convo, userId: string): Promise<{ name: string; blocked: boolean; canBlock: boolean; question: boolean }> {
-  const other = otherOf(convo, userId)
-  const r = (await maybeOne<{ name: string; mine: boolean; theirs: boolean; wrote: boolean }>(db,
+async function pairState(db: Db, convo: Convo, userId: string): Promise<{ name: string; question: boolean }> {
+  const r = (await maybeOne<{ name: string; wrote: boolean }>(db,
     `SELECT (SELECT display_name FROM users WHERE id = $3) AS name,
-       EXISTS (SELECT 1 FROM user_blocks WHERE blocker_user_id = $2 AND blocked_user_id = $3) AS mine,
-       EXISTS (SELECT 1 FROM user_blocks WHERE blocker_user_id = $3 AND blocked_user_id = $2) AS theirs,
-       EXISTS (SELECT 1 FROM messages WHERE conversation_id = $1 AND sender_user_id = $2) AS wrote`, [convo.id, userId, other]))!
-  const anyBlock = r.mine || r.theirs || await eitherBlocked(db, userId, other)
-  return { name: r.name, blocked: anyBlock, canBlock: !r.theirs, question: !r.wrote }
+       EXISTS (SELECT 1 FROM messages WHERE conversation_id = $1 AND sender_user_id = $2) AS wrote`, [convo.id, userId, otherOf(convo, userId)]))!
+  return { name: r.name, question: !r.wrote }
 }
 
 function preview(body: string): string {
@@ -438,6 +447,7 @@ export async function startWithProvider(db: Db, actor: Actor, providerId: string
   if (!provider) throw fail.notFound('Coach')
   if (provider.userId === actor.userId) throw fail.badRequest(MESSAGE_COPY.ownPage)
   await requireNotBlocked(db, providerId, actor.userId)
+  if (await eitherBlocked(db, actor.userId, provider.userId)) throw fail.forbidden(MESSAGE_COPY.cantMessage.replace('{name}', provider.name))
   const s = await standing(db, providerId, actor.userId)
   if (removed(s)) throw fail.forbidden(MESSAGE_COPY.removedStudent.replace('{coach}', provider.name))
   if (s.clientRows === 0 && !actor.phoneVerified) throw fail.forbidden(MESSAGE_COPY.verifyPhone)
@@ -584,9 +594,12 @@ export async function requireCoachThread(db: Db, actor: Actor, conversationId: s
   return { ...convo, providerId: convo.providerId, providerUserId: convo.providerUserId, coachName: convo.coachName ?? '' }
 }
 
-export async function pairOther(db: Db, actor: Actor, conversationId: string): Promise<string | null> {
+export async function userBlockTarget(db: Db, actor: Actor, conversationId: string): Promise<string | null> {
   const convo = await requireMember(db, actor, conversationId)
-  return convo.kind === 'pair' ? otherOf(convo, actor.userId) : null
+  if (convo.kind === 'pair') return otherOf(convo, actor.userId)
+  if (convo.kind === 'direct' && actor.userId !== convo.providerUserId) return convo.providerUserId
+  if (convo.kind === 'direct') return null
+  throw fail.badRequest(MESSAGE_COPY.oneToOneOnly)
 }
 
 export async function setMode(db: Db, actor: Actor, conversationId: string, mode: ChatMode): Promise<void> {

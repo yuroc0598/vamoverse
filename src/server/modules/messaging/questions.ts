@@ -5,7 +5,7 @@ import { newId } from '../../ids'
 import type { Actor } from '../users/accounts'
 import { block, blockUser } from '../clients/blocks'
 import { MESSAGE_COPY } from '@/lib/format'
-import { pairOther, requireCoachThread } from './messages'
+import { userBlockTarget, requireCoachThread } from './messages'
 
 export interface OpenQuestion { threadId: string; name: string; lastMessage: string; askedAt: Date }
 
@@ -25,7 +25,7 @@ export async function openQuestions(db: Db, providerId: string): Promise<OpenQue
 }
 
 export async function reportThread(db: Db, actor: Actor, threadId: string, reason: string | null): Promise<void> {
-  const other = await pairOther(db, actor, threadId)
+  const other = await userBlockTarget(db, actor, threadId)
   if (other) {
     await tx(async (t) => {
       await t.query(`INSERT INTO message_reports (id, conversation_id, reporter_user_id, reported_user_id, reason) VALUES ($1, $2, $3, $4, $5)`,

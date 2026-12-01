@@ -149,6 +149,32 @@ describe('chats between two players', () => {
     await as(coach)('messages.send', { threadId, body: 'Book here: alexrivera.com' })
   })
 
+  it('lets the player block and report a coach who wrote to them, and keeps blocks from either side out of the coach’s 1:1', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const maya = await makeUser('Maya')
+    const { threadId } = await as(coach)('messages.start', { userId: maya.userId })
+    await as(coach)('messages.send', { threadId, body: 'Hi Maya' })
+    expect((await as(maya)('messages.read', { threadId })).thread).toMatchObject({ canBlock: true, blocked: false })
+    expect(await as(maya)('messages.report', { threadId, reason: 'Pushy' })).toEqual({ reported: true, blocked: true })
+    expect(await db.query(`SELECT reported_user_id FROM message_reports`)).toEqual([{ reported_user_id: coach.userId }])
+    await expect(as(coach)('messages.send', { threadId, body: 'Hello?' })).rejects.toMatchObject({ code: 'forbidden', message: 'You can’t message Maya.' })
+    expect((await as(coach)('messages.read', { threadId })).thread).toMatchObject({ blocked: true, canBlock: false })
+    expect((await as(maya)('messages.read', { threadId })).thread).toMatchObject({ blocked: true, canBlock: true, cantSend: 'You blocked Alex Rivera.' })
+    expect(await names(coach, 'Maya')).toEqual([])
+    await expect(as(coach)('messages.start', { userId: maya.userId })).rejects.toMatchObject({ code: 'not_found' })
+    await as(maya)('messages.unblock', { threadId })
+    await as(coach)('messages.send', { threadId, body: 'Sorry' })
+  })
+
+  it('keeps a coach blocked by another coach in their chat from writing through the coach’s page', async () => {
+    const [a, b] = [await makeProvider('Alex Rivera'), await makeProvider('Bea Stone')]
+    const { threadId } = await as(b)('messages.start', { userId: a.userId })
+    await as(b)('messages.send', { threadId, body: 'Hi Alex' })
+    await as(a)('messages.block', { threadId })
+    await expect(as(b)('messages.start', { providerId: a.providerId })).rejects.toMatchObject({ code: 'forbidden', message: 'You can’t message Alex Rivera.' })
+    await expect(as(a)('messages.start', { providerId: b.providerId })).rejects.toMatchObject({ code: 'forbidden' })
+  })
+
   it('can’t leave, switch or show-name a chat between two players, but can hide it', async () => {
     const [maya, dana] = [await makeUser('Maya'), await makeUser('Dana')]
     const { threadId } = await as(maya)('messages.start', { userId: dana.userId })

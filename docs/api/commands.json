@@ -5400,7 +5400,7 @@
       "name": "messages.block",
       "access": "user",
       "mutates": true,
-      "summary": "Block the other person in a 1:1 chat. A coach blocking a family: they can’t message you, book with you, or join your client list, and their waitlist spots, offers, holds, invites and requests with you are cancelled (money taken goes back). Between two players: neither can message or find the other.",
+      "summary": "Block the other person in a 1:1 chat. A coach blocking a family: they can’t message you, book with you, or join your client list, and their waitlist spots, offers, holds, invites and requests with you are cancelled (money taken goes back). Between two players, or a player blocking a coach: neither can message or find the other.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5563,7 +5563,7 @@
       "name": "messages.report",
       "access": "user",
       "mutates": true,
-      "summary": "Report the other person in a 1:1 chat (a coach, about a family; or either player in a chat between two players). We save the report, and they are blocked.",
+      "summary": "Report the other person in a 1:1 chat (either side). We save the report, and they are blocked.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { command } from '../../commands/define'
 import { fail } from '../../errors'
 import { block, blockUser, unblock, unblockUser } from '../clients/blocks'
-import { eventThread, groupThread, leaveThread, listMembers, listThreads, offeringThread, pairOther, readThread, requireCoachThread, sendMessage, setMode, setMuted, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider, startWithUser } from './messages'
+import { eventThread, groupThread, leaveThread, listMembers, listThreads, offeringThread, userBlockTarget, readThread, requireCoachThread, sendMessage, setMode, setMuted, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider, startWithUser } from './messages'
 import { maybeOne, tx } from '../../db'
 import { runEffects } from '../payments/settlement'
 import { reportThread } from './questions'
@@ -145,12 +145,12 @@ export const messagingCommands = {
   }),
 
   'messages.block': command({
-    summary: 'Block the other person in a 1:1 chat. A coach blocking a family: they can’t message you, book with you, or join your client list, and their waitlist spots, offers, holds, invites and requests with you are cancelled (money taken goes back). Between two players: neither can message or find the other.',
+    summary: 'Block the other person in a 1:1 chat. A coach blocking a family: they can’t message you, book with you, or join your client list, and their waitlist spots, offers, holds, invites and requests with you are cancelled (money taken goes back). Between two players, or a player blocking a coach: neither can message or find the other.',
     access: 'user',
     mutates: true,
     input: threadInput,
     run: async ({ actor, db }, { threadId }) => {
-      const other = await pairOther(db, actor, threadId)
+      const other = await userBlockTarget(db, actor, threadId)
       if (other) {
         await blockUser(db, actor.userId, other)
         return { blocked: true }
@@ -169,7 +169,7 @@ export const messagingCommands = {
     mutates: true,
     input: threadInput,
     run: async ({ actor, db }, { threadId }) => {
-      const other = await pairOther(db, actor, threadId)
+      const other = await userBlockTarget(db, actor, threadId)
       if (other) {
         await unblockUser(db, actor.userId, other)
         return { blocked: false }
@@ -181,7 +181,7 @@ export const messagingCommands = {
   }),
 
   'messages.report': command({
-    summary: 'Report the other person in a 1:1 chat (a coach, about a family; or either player in a chat between two players). We save the report, and they are blocked.',
+    summary: 'Report the other person in a 1:1 chat (either side). We save the report, and they are blocked.',
     access: 'user',
     mutates: true,
     input: z.object({ threadId: z.string(), reason: z.string().trim().max(500).optional() }),
