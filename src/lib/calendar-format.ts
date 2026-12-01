@@ -50,7 +50,7 @@ export const CALENDAR_LIST_COPY = {
   requested: 'Waiting for {coach}’s OK',
   waitlisted: 'Waitlist',
   offered: 'Spot offered until {time}',
-  held: 'Spot held until {time}',
+  held: 'Held until {time}',
   cancelled: 'Cancelled',
   campDay: '{title} day {n}',
   kidWho: '{kid} · {coach}',

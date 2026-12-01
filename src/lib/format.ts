@@ -38,7 +38,7 @@ export const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export const overLimitText = (taken: number, limit: number, noun = 'booked') => `${taken} ${noun} · limit ${limit}`
 
 export function coachSeatsLabel(seatsTaken: number, capacity: number, waitlist = 0, invited = 0): string {
-  if (seatsTaken > capacity) return `${overLimitText(seatsTaken, capacity)}${waitlist ? ` · ${waitlist} waiting` : ''}`
+  capacity = Math.max(capacity, seatsTaken)
   const confirmed = seatsTaken - invited
   const base = invited && !confirmed ? `${seatsTaken} of ${capacity} · not confirmed` : `${confirmed} of ${capacity} booked${invited ? ` · ${invited} not confirmed` : ''}`
   return `${base}${waitlist ? ` · ${waitlist} waiting` : ''}`
@@ -303,6 +303,8 @@ export const TODO_LIST_COPY = {
   offered: 'A spot opened in {title} on {when}. Confirm by {time}.',
   pay: 'Pay {amount} for {title} ({name})',
   request: '{name} asked to join {title} on {when}.',
+  waiting: '{name} is waiting for a spot in {title} on {when}.',
+  admit: 'Admit',
   attendance: 'Who came to {title}, {when}?',
   your: 'your',
   kids: '{kid}’s',
@@ -347,6 +349,10 @@ export const CANCEL_RULE_COPY = {
   package: 'It’s less than {hours} away, so it uses one lesson from your package.',
   noCharge: 'It’s less than {hours} away, but {coach} doesn’t charge for that.',
   nothingDue: 'No charge.',
+  cardBack: 'You get {back} back of {paid}.',
+  cardBackFeeKept: 'You get {back} back of {paid}; the {fee} card fee is kept.',
+  sendsBack: '{coach} sends you {back} back of {paid}.',
+  nothingBack: 'Nothing comes back of the {paid} you paid.',
   nothingCharged: 'Cancelled. Nothing was charged.',
 } as const
 
@@ -759,6 +765,7 @@ export const HOLD_COPY = {
 
 export const ORDER_COPY = {
   players: '{players} · {amount}',
+  playersEach: '{players} · {amount} ({each} each)',
   bookedTitle: 'You’re booked: {title}',
   bookedBody: '{players} · {when}.',
   coachBookedTitle: '{players} booked',
@@ -828,6 +835,10 @@ export const TO_PAY_COPY = {
   campSigned: 'Signed up',
   campNotPaid: '{amount} not paid',
   payBy: 'Pay by {when}',
+  wasDue: 'Was due {when}',
+  bringCash: 'Bring {amount} cash to the lesson ({when})',
+  bringCashCamp: 'Bring {amount} cash on the first day ({when})',
+  heldUntil: 'Held until {time}',
 } as const
 
 export const PAID_FIX_COPY = {
@@ -1193,6 +1204,11 @@ export const BOOKING_COPY = {
   howWillYouPay: 'How will you pay?',
   methodChanged: 'You’ll pay by {method}.',
   payByTitle: 'You’re booked · pay {coach} by {when}',
+  claimPendingTitle: 'Waiting for {coach} to confirm',
+  claimPending: 'You told {coach} you paid {amount} by {method}. Waiting for {coach} to confirm.',
+  waitCard: '#{n} on the waitlist. If a spot opens, we’ll text you and you’ll have {window} to pay {amount}.',
+  waitDirect: '#{n} on the waitlist. If a spot opens, we’ll book you and text you; then pay {coach} {amount} {how}.',
+  waitFree: '#{n} on the waitlist. If a spot opens, we’ll book you and text you.',
   payByBody: 'Please pay by {when}.',
   declinedTitle: 'Card declined · {amount} to pay',
   declinedBody: 'Your card was declined. Pay {amount} with another card, or pay {coach} another way.',

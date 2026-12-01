@@ -229,7 +229,7 @@ describe('two kids paid by Venmo: one “I’ve sent it”, one “Yes, got it�
     expect(booked.bookings.map((b) => [b.status, b.paymentStatus])).toEqual([['confirmed', 'due'], ['confirmed', 'due']])
     expect(booked.checkoutUrl).toBeNull()
     const page = await as(dave)('bookings.get', { bookingId: booked.bookings[0].id })
-    expect(page.order).toMatchObject({ text: 'Mia and Leo · $80' })
+    expect(page.order).toMatchObject({ text: 'Mia and Leo · $80 ($40 each)' })
     expect(page.howToPay).toMatchObject({ amountCents: 8000 })
     await as(dave)('orders.markSent', { orderId: booked.order!.id, method: 'venmo' })
     expect((await notes(coach.userId, 'payment.sent'))[0].title).toBe('Dave Kim says they sent $80 by Venmo for Mia and Leo')

@@ -147,7 +147,7 @@ export async function notifyProvider(t: Db, session: SessionView, kind: string, 
   await enqueue(t, { userId: session.providerUserId, kind, title, body, link: `/sessions/${session.id}`, dedupeKey: dedupe ?? null })
 }
 
-function offerExpiry(session: SessionView, now = Date.now()): Date {
+export function offerExpiry(session: Pick<SessionView, 'startsAt'>, now = Date.now()): Date {
   const start = new Date(session.startsAt).getTime()
   return new Date(Math.min(start, Math.max(now + HOLD_MS, Math.min(now + OFFER_MS, start - 3_600_000))))
 }
@@ -412,7 +412,23 @@ function cancelRule(booking: Booking, session: SessionView, opts: { byProvider: 
   const hours = `${session.cancelWindowHours} ${session.cancelWindowHours === 1 ? 'hour' : 'hours'}`
   if (booking.paymentStatus === 'credit' && session.lateCancelFeePct > 0) return CANCEL_RULE_COPY.package.replace('{hours}', hours)
   const fee = pct(booking.priceCents, session.lateCancelFeePct)
-  return (fee > 0 ? CANCEL_RULE_COPY.charges.replace('{amount}', formatMoney(fee)) : CANCEL_RULE_COPY.noCharge).replace('{hours}', hours).replace('{coach}', coach)
+  const rule = (fee > 0 ? CANCEL_RULE_COPY.charges.replace('{amount}', formatMoney(fee)) : CANCEL_RULE_COPY.noCharge).replace('{hours}', hours).replace('{coach}', coach)
+  return `${rule}${backSentence(booking, fee, coach)}`
+}
+
+function backSentence(booking: Booking, fee: number, coach: string): string {
+  if (booking.paymentStatus === 'paid') {
+    const cardFee = booking.feeShareCents ?? processingFeeCents(booking.priceCents)
+    const back = booking.priceCents - fee
+    const paid = formatMoney(booking.priceCents + cardFee)
+    if (back <= 0) return ` ${CANCEL_RULE_COPY.nothingBack.replace('{paid}', paid)}`
+    return ` ${(cardFee ? CANCEL_RULE_COPY.cardBackFeeKept : CANCEL_RULE_COPY.cardBack).replace('{back}', formatMoney(back)).replace('{paid}', paid).replace('{fee}', formatMoney(cardFee))}`
+  }
+  if (booking.paymentStatus === 'paid_external') {
+    const back = booking.priceCents - fee
+    return ` ${(back > 0 ? CANCEL_RULE_COPY.sendsBack.replace('{back}', formatMoney(back)) : CANCEL_RULE_COPY.nothingBack).replace('{coach}', coach).replace('{paid}', formatMoney(booking.priceCents))}`
+  }
+  return ''
 }
 
 function baseCancellationTerms(booking: Booking, session: SessionView, opts: { byProvider: boolean; waiveFee?: boolean }, now: number): Omit<CancellationTerms, 'rule'> {

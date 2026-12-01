@@ -1,21 +1,21 @@
 {
   "data": [
     {
-      "id": "inv_427aac644d7045769838b4a67ac6314c",
+      "id": "inv_4d76bae30aee49788ae4b7149460eb09",
       "name": "Priya Shah",
       "email": "priya@demo.vamoverse.app",
       "phone": null,
-      "createdAt": "2026-12-01T08:47:37.047Z",
+      "createdAt": "2026-12-01T10:24:11.728Z",
       "phoneText": null,
       "subject": "Book with Alex Rivera",
       "message": "Hi Priya, it’s Alex Rivera. I’m using Vamoverse for lessons now. Book and pay here: http://localhost:3111/p/alex-rivera"
     },
     {
-      "id": "inv_2ee869a482984cbfb6c719bf042afe27",
+      "id": "inv_d429b84977db4880933c3c40b05be1c0",
       "name": "Tom Lee",
       "email": null,
       "phone": "+14155550142",
-      "createdAt": "2026-12-01T08:47:37.048Z",
+      "createdAt": "2026-12-01T10:24:11.729Z",
       "phoneText": "(415) 555-0142",
       "subject": "Book with Alex Rivera",
       "message": "Hi Tom, it’s Alex Rivera. I’m using Vamoverse for lessons now. Book and pay here: http://localhost:3111/p/alex-rivera"

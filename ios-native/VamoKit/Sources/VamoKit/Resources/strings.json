@@ -377,6 +377,11 @@
       "howWillYouPay": "How will you pay?",
       "methodChanged": "You’ll pay by {method}.",
       "payByTitle": "You’re booked · pay {coach} by {when}",
+      "claimPendingTitle": "Waiting for {coach} to confirm",
+      "claimPending": "You told {coach} you paid {amount} by {method}. Waiting for {coach} to confirm.",
+      "waitCard": "#{n} on the waitlist. If a spot opens, we’ll text you and you’ll have {window} to pay {amount}.",
+      "waitDirect": "#{n} on the waitlist. If a spot opens, we’ll book you and text you; then pay {coach} {amount} {how}.",
+      "waitFree": "#{n} on the waitlist. If a spot opens, we’ll book you and text you.",
       "payByBody": "Please pay by {when}.",
       "declinedTitle": "Card declined · {amount} to pay",
       "declinedBody": "Your card was declined. Pay {amount} with another card, or pay {coach} another way.",
@@ -1488,7 +1493,7 @@
           0,
           0
         ],
-        "out": "4 booked · limit 3"
+        "out": "4 of 4 booked"
       },
       {
         "args": [
@@ -1497,7 +1502,7 @@
           1,
           0
         ],
-        "out": "4 booked · limit 3 · 1 waiting"
+        "out": "4 of 4 booked · 1 waiting"
       }
     ],
     "certificationLabel": [
