@@ -118,7 +118,7 @@ async function validate(db: Db, provider: ProviderSettings, o: OfferingFields): 
     throw fail.badRequest('Choose a rating system for the level range.')
   }
   if (o.audience !== 'adults' && provider.safetyStatus !== 'verified') {
-    throw fail.forbidden('Sessions for juniors need a completed safety check (Settings → Coaching & hitting).')
+    throw fail.forbidden('Sessions for juniors need a completed safety check (Settings → Coaching & paid hitting).')
   }
   if (o.courtId && !(await getCourt(db, provider.id, o.courtId))) throw fail.notFound('Court')
   if (o.endDate && o.endDate < o.startDate) throw fail.badRequest('End date is before the start date.')

@@ -93,7 +93,7 @@ describe('coach calendar', () => {
     const hitter = await makeProvider('Hana Hitter', { coaching: false, hitting: true })
     const hitterNav = await as(hitter)('coach.nav', {})
     expect(hitterNav.tabs.map((t) => t.key)).toEqual(['calendar', 'hitting', 'money'])
-    expect(hitterNav.add).toEqual([{ key: 'hitting', label: 'Add hitting times' }])
+    expect(hitterNav.add).toEqual([{ key: 'hitting', label: 'Add paid hitting times' }])
   })
 
   it('fills the Lessons tab by schedule and filters camps and tournaments by kind', async () => {
@@ -106,7 +106,7 @@ describe('coach calendar', () => {
     expect(weekly.offerings).toEqual([expect.objectContaining({ title: 'Tuesday group', kindLabel: 'Group lesson', summary: 'Tuesdays · 8:00 – 9:30 PM · $40' })])
     expect(weekly).toMatchObject({ addLabel: 'Add a lesson', upcomingEmpty: 'Nothing coming up.' })
     const hitting = await as(coach)('offerings.tab', { kind: 'hitting', schedule: 'weekly' })
-    expect(hitting).toMatchObject({ upcoming: [], offerings: [], offeringsEmpty: 'No weekly hitting times yet.', addLabel: 'Add hitting times' })
+    expect(hitting).toMatchObject({ upcoming: [], offerings: [], offeringsEmpty: 'No weekly paid hitting times yet.', addLabel: 'Add paid hitting times' })
     expect((await as(coach)('events.hosting', { kind: 'camp' })).events).toHaveLength(1)
     expect((await as(coach)('events.hosting', { kind: 'match' })).events).toHaveLength(0)
   })

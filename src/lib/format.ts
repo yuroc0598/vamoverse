@@ -10,10 +10,10 @@ export function formatMoney(cents: number): string {
 }
 
 export const KIND_LABELS: Record<OfferingKind, string> = {
-  private: 'Private lesson', semi_private: 'Semi-private lesson', group: 'Group lesson', hitting: 'Hitting session',
+  private: 'Private lesson', semi_private: 'Semi-private lesson', group: 'Group lesson', hitting: 'Paid hitting',
 }
 
-export const OFFERING_NOUNS: Record<OfferingKind, string> = { private: 'lesson', semi_private: 'lesson', group: 'lesson', hitting: 'hitting session' }
+export const OFFERING_NOUNS: Record<OfferingKind, string> = { private: 'lesson', semi_private: 'lesson', group: 'lesson', hitting: 'paid hitting session' }
 
 export const PAY_METHOD_LABELS: Record<PayMethod, string> = { card: 'Card', venmo: 'Venmo', zelle: 'Zelle', cash: 'Cash' }
 
@@ -256,7 +256,7 @@ export const ME_COPY = {
   earned: '{amount} in the last 30 days',
   nothingToPay: 'Nothing to pay',
   offer: 'Lessons & camps',
-  hitting: 'Hitting',
+  hitting: 'Paid hitting',
   offerCount: '{n} {things}',
   offerNone: 'Nothing yet',
   packages: 'Packages',
@@ -1135,7 +1135,7 @@ export const ONBOARDING_COPY = {
   coach: 'I coach',
   coachHint: 'Run lessons, get paid, manage your students.',
   hitting: 'I offer paid hitting',
-  hittingHint: 'Offer hitting sessions by the hour.',
+  hittingHint: 'Offer paid hitting by the hour.',
   childNumber: 'Child {number}',
   kidName: 'Name',
   kidBirth: 'Birth date',
@@ -1156,7 +1156,7 @@ export const COACH_SETUP_COPY = {
   getPaidDone: 'You take {methods}.',
   getPaidAction: 'Set up',
   firstLessonTitle: 'Add your first lesson time',
-  firstLessonText: 'A private lesson, a group, or hitting. Families book from your page.',
+  firstLessonText: 'A private lesson, a group, or paid hitting. Families book from your page.',
   firstLessonDone: 'Done.',
   firstLessonAction: 'Add a lesson time',
   shareTitle: 'Share your link',

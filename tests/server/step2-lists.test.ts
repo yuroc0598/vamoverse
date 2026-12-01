@@ -210,7 +210,7 @@ describe('tabs, the + menu, the Me page and account settings', () => {
     const hitter = await makeProvider('Hit Partner')
     await db.query(`UPDATE providers SET offers_coaching = false, offers_hitting = true WHERE id = $1`, [hitter.providerId])
     const rows = (await as(hitter)('me.get', {})).groups[3].rows
-    expect([rows[0].title, rows[0].path]).toEqual(['Hitting', '/hitting'])
+    expect([rows[0].title, rows[0].path]).toEqual(['Paid hitting', '/hitting'])
     expect(rows.some((x) => x.path === '/crew')).toBe(false)
   })
 })
