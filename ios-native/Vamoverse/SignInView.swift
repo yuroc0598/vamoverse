@@ -294,6 +294,10 @@ struct SetPasswordScreen: View {
 
     private func save() async {
         guard !busy, !password.isEmpty else { return }
+        guard password.count >= 8 else {
+            error = Labels.shared.errorReason("weak_password") ?? "Use at least 8 characters."
+            return
+        }
         busy = true
         error = nil
         defer { busy = false }
