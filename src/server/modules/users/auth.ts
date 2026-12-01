@@ -84,7 +84,27 @@ function checkPassword(password: string): void {
 }
 
 const wrongCodesKey = (phone: string) => `auth-code:wrong:${phone}`
-const codeLocked = () => fail.rateLimited({ reason: 'code_locked' })
+const codeLocked = async (db: Db, phone: string) => fail.rateLimited({ reason: 'code_locked', retryAt: await retryAt(db, wrongCodesKey(phone), DAY) })
+
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
+const countsIp = (ip: string | null): ip is string => Boolean(ip) && !(devToolsEnabled() && LOOPBACK.has(ip!))
+
+async function retryAt(db: Db, key: string, windowSeconds: number): Promise<Date> {
+  const row = await maybeOne<{ start: Date }>(db, `SELECT window_start AS start FROM rate_limits WHERE key = $1`, [key])
+  return new Date((row ? new Date(row.start).getTime() : Date.now()) + windowSeconds * 1000)
+}
+
+function waitText(until: Date): string {
+  const minutes = Math.max(1, Math.ceil((until.getTime() - Date.now()) / 60_000))
+  if (minutes < 60) return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`
+  const hours = Math.ceil(minutes / 60)
+  return `${hours} ${hours === 1 ? 'hour' : 'hours'}`
+}
+
+async function tooMany(db: Db, key: string, windowSeconds: number): Promise<never> {
+  const at = await retryAt(db, key, windowSeconds)
+  throw fail.rateLimited({ reason: 'rate_limited', retryAt: at }, AUTH_COPY.tryAgainIn.replace('{wait}', waitText(at)))
+}
 
 async function spendTextBudget(db: Db): Promise<void> {
   const budget = smsDailyBudget()
@@ -112,15 +132,15 @@ async function textCode(phone: string, code: string): Promise<void> {
 
 async function limit(db: Db, keys: [string, number, number?][]): Promise<void> {
   for (const [key, max, window = HOUR] of keys) {
-    if (!(await consume(db, key, max, window))) throw fail.rateLimited({ reason: 'rate_limited' })
+    if (!(await consume(db, key, max, window))) await tooMany(db, key, window)
   }
 }
 
 async function issueCode(db: Db, phone: string, purpose: CodePurpose, ip: string | null): Promise<CodeSent> {
   const live = await maybeOne<{ resendAt: Date }>(db, `SELECT resend_at AS "resendAt" FROM auth_codes WHERE phone = $1`, [phone])
   if (live && new Date(live.resendAt).getTime() > Date.now()) throw fail.rateLimited({ reason: 'resend_too_soon', resendAt: live.resendAt })
-  if (await isLimited(db, wrongCodesKey(phone), MAX_WRONG_CODES_PER_DAY, DAY)) throw codeLocked()
-  await limit(db, [...(ip ? [[`phone-code:ip:${ip}`, 10] as [string, number]] : []), [`phone-code:number:${phone}`, 5], [`phone-code:day:${phone}`, MAX_CODES_PER_DAY, DAY]])
+  if (await isLimited(db, wrongCodesKey(phone), MAX_WRONG_CODES_PER_DAY, DAY)) throw await codeLocked(db, phone)
+  await limit(db, [...(countsIp(ip) ? [[`phone-code:ip:${ip}`, 60] as [string, number]] : []), [`phone-code:number:${phone}`, 5], [`phone-code:day:${phone}`, MAX_CODES_PER_DAY, DAY]])
   const code = devCodes() ? DEV_PHONE_CODE : String(randomInt(1_000_000)).padStart(6, '0')
   if (!devCodes()) {
     await spendTextBudget(db)
@@ -138,7 +158,7 @@ async function issueCode(db: Db, phone: string, purpose: CodePurpose, ip: string
 
 export async function startSignIn(db: Db, rawPhone: string, ip: string | null): Promise<Started> {
   const phone = requirePhone(rawPhone)
-  if (ip) await limit(db, [[`auth-start:ip:${ip}`, 30]])
+  if (countsIp(ip)) await limit(db, [[`auth-start:ip:${ip}`, 120]])
   const account = await accountFor(db, phone)
   if (account?.hasPassword) return { phone, phoneText: formatPhone(phone)!, step: 'password', code: null }
   return { phone, phoneText: formatPhone(phone)!, step: 'code', code: await issueCode(db, phone, account ? 'signIn' : 'signUp', ip) }
@@ -163,7 +183,7 @@ async function finish(db: Db, userId: string, phone: string, purpose: CodePurpos
 export async function verifyCode(db: Db, rawPhone: string, rawCode: string, device: Device = {}): Promise<SignedIn> {
   const phone = requirePhone(rawPhone)
   const code = rawCode.trim()
-  if (await isLimited(db, wrongCodesKey(phone), MAX_WRONG_CODES_PER_DAY, DAY)) throw codeLocked()
+  if (await isLimited(db, wrongCodesKey(phone), MAX_WRONG_CODES_PER_DAY, DAY)) throw await codeLocked(db, phone)
   const [claimed] = await db.query<{ purpose: CodePurpose; codeHash: string; attempts: number }>(
     `UPDATE auth_codes SET attempts = attempts + 1 WHERE phone = $1 AND attempts < $2 AND expires_at > now()
      RETURNING purpose, code_hash AS "codeHash", attempts`, [phone, MAX_ATTEMPTS])
@@ -174,11 +194,11 @@ export async function verifyCode(db: Db, rawPhone: string, rawCode: string, devi
     throw fail.badRequest(ERROR_REASONS.code_expired, { reason: 'code_expired' })
   }
   const tries = await bump(db, wrongCodesKey(phone), DAY)
-  if (tries > MAX_WRONG_CODES_PER_DAY) throw codeLocked()
+  if (tries > MAX_WRONG_CODES_PER_DAY) throw await codeLocked(db, phone)
   if (!same(claimed.codeHash, codeHash(phone, claimed.purpose, code))) {
     if (tries >= MAX_WRONG_CODES_PER_DAY) {
       await db.query(`DELETE FROM auth_codes WHERE phone = $1`, [phone])
-      throw codeLocked()
+      throw await codeLocked(db, phone)
     }
     const attemptsLeft = Math.max(0, MAX_ATTEMPTS - claimed.attempts)
     throw fail.badRequest(attemptsLeft ? ERROR_REASONS.code_wrong : ERROR_REASONS.too_many_attempts, { reason: attemptsLeft ? 'code_wrong' : 'too_many_attempts', attemptsLeft, field: 'code' })
@@ -190,24 +210,31 @@ export async function verifyCode(db: Db, rawPhone: string, rawCode: string, devi
   return finish(db, userId, phone, claimed.purpose, device)
 }
 
-async function tryPassword(db: Db, key: string, password: string, stored: string | null): Promise<boolean> {
+async function tryPassword(db: Db, key: string, password: string, stored: string | null): Promise<{ ok: boolean; left: number }> {
   const wrongKey = `auth-password:wrong:${key}`
   const wrongDayKey = `auth-password:wrong-day:${key}`
   const [hour, day] = [await bump(db, wrongKey, HOUR), await bump(db, wrongDayKey, DAY)]
-  if (hour > MAX_WRONG_PASSWORDS || day > MAX_WRONG_PASSWORDS_PER_DAY) throw fail.rateLimited({ reason: 'rate_limited' })
+  if (hour > MAX_WRONG_PASSWORDS) await tooMany(db, wrongKey, HOUR)
+  if (day > MAX_WRONG_PASSWORDS_PER_DAY) await tooMany(db, wrongDayKey, DAY)
   const matches = await passwordMatches(password, stored ?? (await (noAccountHash ??= hashPassword(randomBytes(16).toString('hex')))))
-  if (!stored || !matches) return false
+  if (!stored || !matches) return { ok: false, left: MAX_WRONG_PASSWORDS - hour }
   await clearLimit(db, wrongKey)
   await clearLimit(db, wrongDayKey)
-  return true
+  return { ok: true, left: MAX_WRONG_PASSWORDS }
+}
+
+function wrongPassword(left: number, field?: string) {
+  const warn = left <= 3 ? ` ${AUTH_COPY.triesLeft.replace('{n}', String(left)).replace('{tries}', left === 1 ? 'try' : 'tries')}` : ''
+  return fail.badRequest(`${ERROR_REASONS.wrong_password}${warn}`, { reason: 'wrong_password', attemptsLeft: left, ...(field ? { field } : {}) })
 }
 
 export async function signInWithPassword(db: Db, rawPhone: string, password: string, ip: string | null, device: Device = {}): Promise<SignedIn> {
   const phone = requirePhone(rawPhone)
-  if (ip) await limit(db, [[`auth-password:ip:${ip}`, 30]])
+  if (countsIp(ip)) await limit(db, [[`auth-password:ip:${ip}`, 120]])
   const row = await maybeOne<{ id: string; hash: string | null }>(db,
     `SELECT id, password_hash AS hash FROM users WHERE phone = $1 AND phone_verified_at IS NOT NULL`, [phone])
-  if (!(await tryPassword(db, phone, password, row?.hash ?? null))) throw fail.badRequest(ERROR_REASONS.wrong_password, { reason: 'wrong_password' })
+  const tried = await tryPassword(db, phone, password, row?.hash ?? null)
+  if (!tried.ok) throw wrongPassword(tried.left)
   return finish(db, row!.id, phone, null, device)
 }
 
@@ -216,7 +243,8 @@ export async function setPassword(db: Db, actor: Actor, password: string, keepTo
   const row = await maybeOne<{ hash: string | null; phone: string | null }>(db, `SELECT password_hash AS hash, phone FROM users WHERE id = $1`, [actor.userId])
   if (row?.hash && actor.next === 'done' && !(await takePasswordReset(db, keepToken))) {
     if (!currentPassword) throw fail.badRequest(AUTH_COPY.currentPasswordNeeded, { reason: 'current_password_required', field: 'currentPassword' })
-    if (!(await tryPassword(db, row.phone ?? actor.userId, currentPassword, row.hash))) throw fail.badRequest(ERROR_REASONS.wrong_password, { reason: 'wrong_password', field: 'currentPassword' })
+    const tried = await tryPassword(db, row.phone ?? actor.userId, currentPassword, row.hash)
+    if (!tried.ok) throw wrongPassword(tried.left, 'currentPassword')
   }
   await db.query(`UPDATE users SET password_hash = $2, password_set_at = now(), updated_at = now() WHERE id = $1`, [actor.userId, await hashPassword(password)])
   await revokeUserSessions(db, actor.userId, keepToken)
