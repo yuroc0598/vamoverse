@@ -344,7 +344,7 @@ struct WeekCard: View {
             if let emptyText = week.emptyText {
                 Text(emptyText).font(.subheadline).foregroundStyle(.secondary)
             }
-            if let hours = week.hours { Text(hours).font(.subheadline.weight(.medium)) }
+            if Features.courtHours, let hours = week.hours { Text(hours).font(.subheadline.weight(.medium)) }
             if let notBooked = week.notBooked { Text(notBooked).font(.subheadline).foregroundStyle(.orange) }
             if let counts = week.counts { Text(counts).font(.subheadline).foregroundStyle(.secondary) }
             if let events = week.events { Text(events).font(.subheadline).foregroundStyle(.secondary) }

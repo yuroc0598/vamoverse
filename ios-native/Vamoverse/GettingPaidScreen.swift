@@ -9,7 +9,7 @@ struct GettingPaidScreen: View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.providerSettings) }) { settings, reload in
             GettingPaidForm(payHow: settings.payHow, chargesEnabled: settings.chargesEnabled) {
                 Section {
-                    NavigationLink(value: AppLink.payouts(returned: false)) { Label("Card payments & plan", systemImage: "banknote") }
+                    NavigationLink(value: AppLink.payouts(returned: false)) { Label(Features.proPlan ? "Card payments & plan" : "Card payments", systemImage: "banknote") }
                     NavigationLink(value: AppLink.payments) { Label("Your own payments", systemImage: "creditcard") }
                 }
             }

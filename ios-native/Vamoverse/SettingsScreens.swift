@@ -464,6 +464,7 @@ struct PayoutsScreen: View {
                 } footer: {
                     Text("Card payments go straight to your bank through Stripe. Players pay the card fee on top of your price.")
                 }
+                if Features.proPlan {
                 Section {
                     ForEach([("free", data.plan.plans.free), ("pro", data.plan.plans.pro)], id: \.0) { id, plan in
                         VStack(alignment: .leading, spacing: 4) {
@@ -477,12 +478,13 @@ struct PayoutsScreen: View {
                 } header: {
                     Text("Plan")
                 }
+                }
                 PackagesSection(packages: data.packages, canSell: data.settings.chargesEnabled, reload: reload)
             }
             .refreshable { await reload() }
             .checkoutSession($onboarding) { _ in Task { _ = try? await session.api.run(.payoutsRefresh); await reload() } }
         }
-        .navigationTitle("Card payments & plan")
+        .navigationTitle(Features.proPlan ? "Card payments & plan" : "Card payments")
     }
 
     private func load() async throws(APIError) -> Data {

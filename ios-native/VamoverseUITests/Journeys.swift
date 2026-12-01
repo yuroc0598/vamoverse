@@ -250,8 +250,11 @@ final class Journeys: XCTestCase {
         let app = launch(as: "maya@demo.vamoverse.app", open: "/b/\(env("VAMO_BOOKING_ID"))")
         let cancel = app.buttons["booking.cancel"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 20), "the cancel button")
+        XCTAssertEqual(cancel.label, "Cancel", "the button just says Cancel")
         cancel.tap()
-        let confirm = app.alerts.buttons["Cancel booking"]
+        let rule = app.staticTexts["booking.cancelRule"]
+        XCTAssertTrue(rule.waitForExistence(timeout: 5) && !rule.label.isEmpty, "one plain sentence before confirming")
+        let confirm = app.buttons["booking.cancelConfirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "the confirmation")
         confirm.tap()
 
@@ -591,7 +594,7 @@ final class Journeys: XCTestCase {
         signUp.tap()
         let noah = app.buttons["signup.player.Noah Kim"]
         XCTAssertTrue(noah.waitForExistence(timeout: 10), "Noah in who's attending")
-        noah.tap()
+        if !noah.isSelected { noah.tap() }
         let option = app.buttons["signup.option.Whole week"]
         XCTAssertTrue(option.waitForExistence(timeout: 5), "the Whole week option")
         option.tap()
@@ -615,13 +618,13 @@ final class Journeys: XCTestCase {
 
     @MainActor
     func test20_ParentJoinsWaitlist() {
-        let app = launch(as: "dave@demo.vamoverse.app", open: "/e/\(env("VAMO_EVENT_ID"))")
+        let app = launch(as: env("VAMO_PARENT_EMAIL"), open: "/e/\(env("VAMO_EVENT_ID"))")
         let signUp = app.buttons["event.signup"]
         XCTAssertTrue(scrolledTo(signUp, in: app).waitForExistence(timeout: 20), "Sign up on the camp page")
         signUp.tap()
-        let leo = app.buttons["signup.player.Leo Kim"]
-        XCTAssertTrue(leo.waitForExistence(timeout: 10), "Leo in who's attending")
-        leo.tap()
+        let kid = app.buttons["signup.player.\(env("VAMO_KID"))"]
+        XCTAssertTrue(kid.waitForExistence(timeout: 10), "\(env("VAMO_KID")) in who's attending")
+        if !kid.isSelected { kid.tap() }
         let option = app.buttons["signup.option.Mon–Wed"]
         XCTAssertTrue(option.waitForExistence(timeout: 5), "the full Mon–Wed option")
         option.tap()
@@ -938,8 +941,8 @@ final class Journeys: XCTestCase {
         let cancel = app.buttons["booking.cancel"]
         XCTAssertTrue(scrolledTo(cancel, in: app).waitForExistence(timeout: 20), "the cancel button")
         cancel.tap()
-        let confirm = app.alerts.buttons["Cancel booking"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "the confirmation")
+        let confirm = app.buttons["booking.cancelConfirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5) || scrolledTo(confirm, in: app).exists, "the confirmation")
         confirm.tap()
         waitFor(app.descendants(matching: .any)["booking.headline"], named: "booking headline", "label BEGINSWITH %@", "Cancelled")
 
@@ -1011,8 +1014,11 @@ final class Journeys: XCTestCase {
         app.tabBars.buttons["Lessons"].tap()
         XCTAssertTrue(scrolledTo(text(containing: "3.5 Doubles Clinic", in: app), in: app).exists, "the weekly lessons")
         app.buttons["topbar.profile"].tap()
-        XCTAssertTrue(app.buttons["Students"].waitForExistence(timeout: 5), "Students under the profile button")
-        app.buttons["Students"].tap()
+        XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 5), "Settings under the profile button")
+        app.buttons["Settings"].tap()
+        let students = app.buttons["Students"].exists ? app.buttons["Students"] : app.staticTexts["Students"]
+        XCTAssertTrue(scrolledTo(students, in: app).waitForExistence(timeout: 15), "Students in Settings")
+        students.tap()
         XCTAssertTrue(app.navigationBars["Students"].waitForExistence(timeout: 15), "the students screen")
         app.terminate()
         app = launch(as: "alex@demo.vamoverse.app", open: "/settings/calendar")
@@ -1622,6 +1628,14 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(app.buttons["setup.action.firstLesson"].exists, "add your first lesson time")
         XCTAssertTrue(app.buttons["setup.share"].exists, "a real Share button")
         XCTAssertTrue(app.tabBars.buttons.element(boundBy: 0).isSelected, "on Calendar")
+        app.buttons["setup.option.Card"].tap()
+        XCTAssertTrue(app.navigationBars["Card payments"].waitForExistence(timeout: 15), "Card opens card setup")
+        app.navigationBars.buttons["BackButton"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["setup.option.Venmo"].waitForExistence(timeout: 15), "back on the checklist")
+        app.buttons["setup.option.Venmo"].tap()
+        XCTAssertTrue(app.navigationBars["How you get paid"].waitForExistence(timeout: 15), "Venmo opens how you get paid")
+        app.navigationBars.buttons["BackButton"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["setup.close"].waitForExistence(timeout: 15), "back on the checklist")
         app.buttons["setup.close"].tap()
         XCTAssertTrue(app.buttons["setup.close"].waitForNonExistence(timeout: 5), "closed with ✕")
     }
@@ -1790,5 +1804,28 @@ final class Journeys: XCTestCase {
         }
         let manage = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Cancel this ")).firstMatch
         XCTAssertTrue(manage.waitForExistence(timeout: 20) || scrolledTo(manage, in: app).exists, "the lesson saved and open to manage")
+    }
+
+    @MainActor
+    func test70_ParentAddsChildFromCampAndComesBack() {
+        let kid = "Ava \(env("VAMO_RUN"))"
+        let app = launch(as: "dave@demo.vamoverse.app", open: "/e/\(env("VAMO_EVENT_ID"))")
+        let register = app.buttons["event.signup"]
+        XCTAssertTrue(scrolledTo(register, in: app).waitForExistence(timeout: 30), "Register on the camp")
+        register.tap()
+        let addChild = app.buttons["signup.addChild"]
+        XCTAssertTrue(addChild.waitForExistence(timeout: 15), "Add them in Family on the sign-up")
+        addChild.tap()
+        let name = app.textFields["Junior’s name"]
+        XCTAssertTrue(scrolledTo(name, in: app).waitForExistence(timeout: 20), "the add-a-junior form")
+        focus(name, in: app)
+        name.typeText(kid)
+        scrolledTo(app.buttons["level.tier"], in: app).tap()
+        let tier = app.buttons["Orange ball"]
+        XCTAssertTrue(tier.waitForExistence(timeout: 5), "the Orange ball level")
+        tier.tap()
+        turnOn(app.switches["family.consent"], in: app, named: "guardian consent")
+        scrolledTo(app.buttons["Add junior"], in: app).tap()
+        checkPicked("signup.player.\(kid)", in: app, named: "\(kid) back on the camp sign-up")
     }
 }

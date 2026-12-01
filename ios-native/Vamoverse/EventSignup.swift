@@ -63,7 +63,12 @@ struct EventSignUpSheet: View {
                     ForEach(family.filter { $0.attend != "hidden" }) { m in memberRow(m) }
                     HStack {
                         Text("Adding a child?").font(.subheadline).foregroundStyle(.secondary)
-                        Button("Add them in Family") { dismiss(); navigator.open(.family(welcome: false), isProvider: session.account?.isProvider ?? false) }
+                        Button("Add them in Family") {
+                            navigator.resume = Resume(link: .event(id: page.event.id, partner: partnerCode.isEmpty ? nil : partnerCode), playerIds: playerIds, openSignUp: true, backAfterAddingChild: true)
+                            dismiss()
+                            navigator.open(.family(welcome: false), isProvider: session.account?.isProvider ?? false)
+                        }
+                        .accessibilityIdentifier("signup.addChild")
                             .font(.subheadline).buttonStyle(.borderless)
                     }
                 }

@@ -8,6 +8,8 @@ import type { Simulator } from './simulator'
 import { NATIVE_APP_ID } from './xcode'
 
 interface Shared {
+  waitlistKid?: string
+  childRun?: string
   awayRun?: string
   bookedSessionId?: string
   bookingId?: string
@@ -72,6 +74,35 @@ const shownPrivateSession = async (db: Db, slug: string) => {
     SELECT s.id FROM sessions s WHERE s.id = ANY($1) AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = s.id)
     ORDER BY s.starts_at LIMIT 1`, [shown])
 }
+const asParent = async (email: string) => {
+  const port = Number(process.env.E2E_NATIVE_PORT || 3101)
+  const base = `http://localhost:${port}`
+  const headers = { 'content-type': 'application/json', ...(process.env.VAMO_DEV_KEY ? { 'x-vamo-dev-key': process.env.VAMO_DEV_KEY } : {}) }
+  const signedIn = await (await fetch(`${base}/api/auth/dev`, { method: 'POST', headers, body: JSON.stringify({ email }) })).json() as { token?: string; data?: { token: string } }
+  const token = signedIn.token ?? signedIn.data?.token
+  return async <T>(command: string, input: object) => {
+    const response = await fetch(`${base}/api/commands/${command}`, { method: 'POST', headers: { ...headers, authorization: `Bearer ${token}` }, body: JSON.stringify(input) })
+    return ((await response.json()) as { data: T }).data
+  }
+}
+
+const offeredKid = async (eventId: string, optionLabel: string) => {
+  for (const email of ['dave@demo.vamoverse.app', 'ken@demo.vamoverse.app', 'sarah@demo.vamoverse.app']) {
+    const call = await asParent(email)
+    const page = await call<{ options: { id: string; label: string }[]; family: { attend: string | null; guardianUserId: string | null; displayName: string; options: { optionId: string; eligible: boolean; waitlist?: boolean }[] }[] }>('events.view', { eventId })
+    const option = page.options.find((o) => o.label === optionLabel)
+    const kid = page.family.find((m) => m.guardianUserId && (m.attend === null || m.attend === 'pick') && m.options.some((o) => o.optionId === option?.id && (o.eligible || o.waitlist)))
+    if (kid) return { email, name: kid.displayName }
+  }
+  const seen: string[] = []
+  for (const email of ['dave@demo.vamoverse.app', 'ken@demo.vamoverse.app', 'sarah@demo.vamoverse.app']) {
+    const call = await asParent(email)
+    const page = await call<{ options: { id: string; label: string }[]; family: { attend: string | null; guardianUserId: string | null; displayName: string; options: { optionId: string; eligible: boolean; waitlist?: boolean; reason?: string | null }[] }[] } | null>('events.view', { eventId })
+    seen.push(`${email}: ${page ? page.family.map((m) => `${m.displayName}[${m.attend}|${m.guardianUserId ? 'kid' : 'adult'}|${m.options.map((o) => `${page.options.find((x) => x.id === o.optionId)?.label}:${o.eligible}/${o.waitlist}/${o.reason}`).join(',')}]`).join(' ') : 'no page'}`)
+  }
+  throw new Error(`No seeded child is offered ${optionLabel} on this camp. ${seen.join(' || ')}`)
+}
+
 const signedUp = (db: Db, phone: string) => one<{ id: string; onboarded: boolean; passwordSet: boolean; name: string; notifySms: boolean }>(db, `
   SELECT id, onboarded_at IS NOT NULL AS onboarded, password_set_at IS NOT NULL AS "passwordSet", display_name AS name, notify_sms AS "notifySms"
   FROM users WHERE phone = $1`, [phone])
@@ -81,6 +112,7 @@ const weekdayLabel = (timezone: string, days: number) =>
 
 export interface NativeStep {
   name: string
+  hidden?: string
   test?: string
   prepare?: (db: Db, shared: Shared, sim: Simulator) => Promise<Record<string, string>>
   check?: (db: Db, shared: Shared) => Promise<string | void>
@@ -347,6 +379,7 @@ export const nativeJourneys: NativeStep[] = [
   },
   {
     name: 'An invited co-host accepts from Hosting',
+    hidden: 'co-hosts are hidden in the app for now',
     test: 'Journeys/test17_CoHostAcceptsInvite',
     check: async (db) => {
       const row = await one<{ status: string }>(db, `
@@ -401,14 +434,18 @@ export const nativeJourneys: NativeStep[] = [
     prepare: async (db, shared) => {
       const camp = await one<{ id: string }>(db, `SELECT id FROM events WHERE title = 'Junior Camp'`)
       shared.campId = camp.id
-      return { VAMO_EVENT_ID: camp.id }
+      await db.query(`UPDATE players SET tier = COALESCE((SELECT o.level_tiers[1] FROM event_options o WHERE o.event_id = $1 AND o.label = 'Mon–Wed'), 'orange_ball')
+        WHERE display_name = 'Kai Ito' AND tier IS NULL`, [camp.id])
+      const kid = await offeredKid(camp.id, 'Mon–Wed')
+      shared.waitlistKid = kid.name
+      return { VAMO_EVENT_ID: camp.id, VAMO_PARENT_EMAIL: kid.email, VAMO_KID: kid.name }
     },
     check: async (db, shared) => {
       const row = await one<{ status: string; paymentStatus: string }>(db, `
         SELECT r.status, r.payment_status AS "paymentStatus" FROM event_registrations r JOIN event_options o ON o.id = r.option_id
-        WHERE r.event_id = $1 AND r.player_name = 'Leo Kim' AND o.label = 'Mon–Wed'`, [shared.campId])
+        WHERE r.event_id = $1 AND r.player_name = $2 AND o.label = 'Mon–Wed'`, [shared.campId, shared.waitlistKid])
       check(row.status === 'waitlisted' && row.paymentStatus !== 'paid', `Expected a waitlist entry, got ${JSON.stringify(row)}`)
-      return 'Leo waitlisted on the full Mon–Wed option, nothing charged'
+      return `${shared.waitlistKid} waitlisted on the full Mon–Wed option, nothing charged`
     },
   },
   {
@@ -1294,6 +1331,25 @@ export const nativeJourneys: NativeStep[] = [
       check(row.day === shared.awayRun && row.hour === '06:00' && row.dow === want,
         `Phone on UTC+14 saved the lesson as ${row.day} ${row.hour} (${row.dow}); the coach picked ${shared.awayRun} 06:00 (${want}) in ${alex.timezone}`)
       return `phone on UTC+14: saved ${row.day} 06:00 ${row.dow} in the coach's zone`
+    },
+  },
+  {
+    name: 'A parent on a camp sign-up adds a child in Family and comes straight back with the child ticked',
+    test: 'Journeys/test70_ParentAddsChildFromCampAndComesBack',
+    prepare: async (db, shared) => {
+      const camp = await one<{ id: string }>(db, `
+        SELECT e.id FROM events e WHERE e.status = 'published' AND e.kind = 'camp' AND e.audience <> 'adults'
+          AND EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.starts_at > now())
+        ORDER BY e.created_at LIMIT 1`)
+      shared.childRun = String(Date.now()).slice(-5)
+      return { VAMO_EVENT_ID: camp.id, VAMO_RUN: shared.childRun }
+    },
+    check: async (db, shared) => {
+      const row = await one<{ n: number }>(db, `
+        SELECT count(*)::int AS n FROM players pl JOIN users u ON u.id = pl.guardian_user_id
+        WHERE u.email = 'dave@demo.vamoverse.app' AND pl.display_name = $1`, [`Ava ${shared.childRun}`])
+      check(row.n === 1, `Expected Dave's new child Ava ${shared.childRun}, found ${row.n}`)
+      return `Ava ${shared.childRun} added from the camp and ticked on return`
     },
   },
 ]

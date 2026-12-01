@@ -118,7 +118,7 @@ final class SessionStore {
         signedOutNotice = nil
         guard let account, (account.next ?? "done") == "done", account.onboarded, !choosingPassword else { return }
         await refreshUnread()
-        assistantEnabled = (try? await api.run(.assistantHistory))?.enabled ?? false
+        assistantEnabled = Features.assistant ? (try? await api.run(.assistantHistory))?.enabled ?? false : false
         await registerPendingDevice()
     }
 
