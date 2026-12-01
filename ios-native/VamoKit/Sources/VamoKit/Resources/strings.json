@@ -5,13 +5,13 @@
       "private": "Private lesson",
       "semi_private": "Semi-private lesson",
       "group": "Group lesson",
-      "hitting": "Hitting session"
+      "hitting": "Paid hitting"
     },
     "offeringNoun": {
       "private": "lesson",
       "semi_private": "lesson",
       "group": "lesson",
-      "hitting": "hitting session"
+      "hitting": "paid hitting session"
     },
     "payMethod": {
       "card": "Card",
@@ -342,7 +342,7 @@
       "coach": "I coach",
       "coachHint": "Run lessons, get paid, manage your students.",
       "hitting": "I offer paid hitting",
-      "hittingHint": "Offer hitting sessions by the hour.",
+      "hittingHint": "Offer paid hitting by the hour.",
       "childNumber": "Child {number}",
       "kidName": "Name",
       "kidBirth": "Birth date",
@@ -362,7 +362,7 @@
       "getPaidDone": "You take {methods}.",
       "getPaidAction": "Set up",
       "firstLessonTitle": "Add your first lesson time",
-      "firstLessonText": "A private lesson, a group, or hitting. Families book from your page.",
+      "firstLessonText": "A private lesson, a group, or paid hitting. Families book from your page.",
       "firstLessonDone": "Done.",
       "firstLessonAction": "Add a lesson time",
       "shareTitle": "Share your link",
@@ -579,7 +579,9 @@
       "cardTitle": "Card",
       "cardConnected": "Card payments are on. Players pay the card fee.",
       "cardNotConnected": "Set up card payments to take cards.",
-      "cashNote": "Players can always pay cash; tap Mark paid when you get it."
+      "cashNote": "Tap Mark paid when you get cash.",
+      "takesCash": "I take cash",
+      "lastMethod": "Keep at least one way to get paid."
     },
     "payCopy": {
       "total": "Total",
@@ -652,7 +654,7 @@
     "calendarKind": {
       "lesson": "Lesson",
       "group_lesson": "Group lesson",
-      "hitting": "Hitting",
+      "hitting": "Paid hitting",
       "camp": "Camp",
       "tournament": "Tournament",
       "booking": "Your booking"
@@ -685,18 +687,17 @@
     "coachTabs": {
       "calendar": "Calendar",
       "lessons": "Lessons",
-      "hitting": "Hitting",
+      "hitting": "Paid hitting",
       "events": "Camps & tournaments",
       "money": "Money"
     },
     "coachAdd": {
       "lesson": "Add a lesson",
-      "hitting": "Add hitting times",
+      "hitting": "Add paid hitting times",
       "camp": "New camp",
       "tournament": "New tournament"
     },
     "coachMenu": {
-      "students": "Students",
       "settings": "Settings",
       "gettingPaid": "Getting paid",
       "calendarSync": "Calendar sync"

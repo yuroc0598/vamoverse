@@ -67,7 +67,7 @@ export const calendarCommands = {
   }),
 
   'coach.nav': command({
-    summary: 'The coach app layout: which tabs to show (Calendar, Lessons, Hitting, Camps & tournaments, Money) with badges, the add menu, the profile menu, unread notifications, and a note for Money when card payments are not set up.',
+    summary: 'The coach app layout: which tabs to show (Calendar, Lessons, Paid hitting, Camps & tournaments, Money) with badges, the add menu, the profile menu, unread notifications, and a note for Money when card payments are not set up.',
     access: 'provider',
     mutates: false,
     assistant: false,
@@ -92,7 +92,7 @@ export const calendarCommands = {
   }),
 
   'offerings.tab': command({
-    summary: 'The Lessons or Hitting tab: what is coming up in the next 14 days, and your weekly or one-time lesson types, each with a one-line summary.',
+    summary: 'The Lessons or Paid hitting tab: what is coming up in the next 14 days, and your weekly or one-time lesson types, each with a one-line summary.',
     access: 'provider',
     mutates: false,
     input: z.object({ kind: z.enum(['lessons', 'hitting']), schedule: z.enum(['weekly', 'once']).default('weekly') }),

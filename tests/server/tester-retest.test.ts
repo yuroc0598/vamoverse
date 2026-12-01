@@ -101,7 +101,7 @@ describe('raising capacity', () => {
 })
 
 describe('Students from camps', () => {
-  it('adds camp kids when they get a place, including from the waitlist, and never tournament players', async () => {
+  it('adds camp kids when they get a place, including from the waitlist, and tournament players too', async () => {
     const coach = await makeProvider()
     const c = await camp(coach, 1)
     const leo = await makeUser('Leo Kim')
@@ -114,7 +114,7 @@ describe('Students from camps', () => {
     const open = await camp(coach, 16, 'match')
     const sam = await makeUser('Sam Okafor')
     await signUp(sam, open, null)
-    expect((await as(coach)('clients.list', {})).map((s) => s.playerName)).toEqual(['Ava Patel', 'Leo Kim'])
+    expect((await as(coach)('clients.list', {})).map((s) => s.playerName)).toEqual(['Ava Patel', 'Leo Kim', 'Sam Okafor'])
   })
 })
 
