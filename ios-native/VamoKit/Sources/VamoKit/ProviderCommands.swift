@@ -193,6 +193,9 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
             public let whenText: String
             public let amountCents: Int
             public let markPaidConfirm: String?
+            public let markPaidMethods: [PayMethod]?
+            public let markPaidMethod: PayMethod?
+            public let markPaidLabel: String?
             public var id: String { bookingId ?? registrationId ?? title }
         }
         public let amountCents: Int
@@ -215,6 +218,9 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
             public let methodText: String?
             public let amountCents: Int
             public let markPaidConfirm: String?
+            public let markPaidMethods: [PayMethod]?
+            public let markPaidMethod: PayMethod?
+            public let markPaidLabel: String?
             public var id: String { bookingId ?? sessionId }
         }
         public let title: String
