@@ -1,27 +1,27 @@
 {
   "data": {
-    "month": "2026-11",
+    "month": "2026-12",
     "timezone": "America/Los_Angeles",
-    "collectedCents": 82000,
+    "collectedCents": 91000,
     "refundedCents": 27000,
-    "platformFeesCents": 830,
-    "netCents": 54170,
-    "processingFeesCents": 1302,
+    "platformFeesCents": 1010,
+    "netCents": 62990,
+    "processingFeesCents": 1602,
     "disputedCents": 0,
     "paidOutsideCents": 40500,
     "paidOutsideCount": 3,
     "feeLabel": "Vamoverse fee (2% of card payments)",
-    "monthText": "2 lessons taught · 3 paid by cash, Venmo or Zelle: $405",
-    "sessionsCount": 2,
-    "eventDaysCount": 0,
-    "firstMonth": "2026-10",
+    "monthText": "9 lessons taught · 3 paid by cash, Venmo or Zelle: $405",
+    "sessionsCount": 9,
+    "eventDaysCount": 4,
+    "firstMonth": "2026-11",
     "rows": [
       {
-        "at": "2026-12-01T01:11:13.609Z",
+        "at": "2026-12-01T08:11:54.327Z",
         "type": "payment",
-        "paymentId": "pay_6f43112303654d1cb8e30682a836b298",
+        "paymentId": "pay_3d771ae8709e4d44b6c39cb40827c989",
         "purpose": "booking",
-        "description": "3.5 Doubles Clinic · Dec 1",
+        "description": "3.5 Doubles Clinic · Dec 2",
         "payerName": "Maya Chen",
         "amountCents": 4000,
         "processingFeeCents": 151,
@@ -32,9 +32,24 @@
         "detail": null
       },
       {
-        "at": "2026-12-01T01:11:14.360Z",
+        "at": "2026-12-01T08:11:54.540Z",
         "type": "payment",
-        "paymentId": "pay_0db03318db3d42a3a0aea5d12016cfde",
+        "paymentId": "pay_44558f4b81914ca0b932d6ae7cd7e55c",
+        "purpose": "booking",
+        "description": "Private lesson · Dec 1",
+        "payerName": "Dave Kim",
+        "amountCents": 9000,
+        "processingFeeCents": 300,
+        "platformFeeCents": 180,
+        "netCents": 8820,
+        "fix": null,
+        "whoText": "Noah Kim · parent Dave Kim",
+        "detail": null
+      },
+      {
+        "at": "2026-12-01T08:11:54.688Z",
+        "type": "payment",
+        "paymentId": "pay_2461fd276c404a849d589db02ec318d6",
         "purpose": "event",
         "description": "Junior Camp",
         "payerName": "Dave Kim",
@@ -47,7 +62,7 @@
         "detail": null
       },
       {
-        "at": "2026-12-01T01:13:06.099Z",
+        "at": "2026-12-01T08:13:22.321Z",
         "type": "paid_outside",
         "paymentId": null,
         "purpose": "event",
@@ -62,7 +77,7 @@
         "detail": "Marked paid · Venmo"
       },
       {
-        "at": "2026-12-01T01:13:06.923Z",
+        "at": "2026-12-01T08:13:22.699Z",
         "type": "sent_back",
         "paymentId": null,
         "purpose": "event",
@@ -77,7 +92,7 @@
         "detail": "Sent back by Venmo"
       },
       {
-        "at": "2026-12-01T01:13:07.300Z",
+        "at": "2026-12-01T08:13:23.229Z",
         "type": "paid_outside",
         "paymentId": null,
         "purpose": "event",
@@ -92,11 +107,11 @@
         "detail": "Marked paid · Cash"
       },
       {
-        "at": "2026-12-01T01:13:08.084Z",
+        "at": "2026-12-01T08:13:23.589Z",
         "type": "paid_outside",
         "paymentId": null,
         "purpose": "booking",
-        "description": "Junior Development (10–14) · Nov 27",
+        "description": "Junior Development (10–14) · Nov 28",
         "payerName": "Dave Kim",
         "amountCents": 3500,
         "processingFeeCents": 0,
@@ -104,7 +119,7 @@
         "netCents": 3500,
         "fix": {
           "target": {
-            "bookingId": "bkg_941c05386e5343dd992000b86dc2f1de"
+            "bookingId": "bkg_2d4c5db73f8f43d5b3f33f2527e29f9e"
           },
           "methods": [
             "venmo",
@@ -114,7 +129,7 @@
           "current": "cash",
           "changeLabel": "Change how they paid",
           "notPaidLabel": "Mark not paid",
-          "notPaidConfirm": "Mark Leo Kim’s Junior Development (10–14) on Fri, Nov 27 as not paid? Dave Kim isn’t told now; the usual payment reminders will go out."
+          "notPaidConfirm": "Mark Leo Kim’s Junior Development (10–14) on Sat, Nov 28 as not paid? Dave Kim isn’t told now; the usual payment reminders will go out."
         },
         "whoText": "Leo Kim · parent Dave Kim",
         "detail": "Marked paid · Cash"

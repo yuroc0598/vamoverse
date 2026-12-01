@@ -8,7 +8,7 @@
       },
       {
         "key": "hitting",
-        "label": "Hitting",
+        "label": "Paid hitting",
         "badge": null
       },
       {
@@ -25,14 +25,10 @@
     "add": [
       {
         "key": "hitting",
-        "label": "Add hitting times"
+        "label": "Add paid hitting times"
       }
     ],
     "menu": [
-      {
-        "key": "students",
-        "label": "Students"
-      },
       {
         "key": "settings",
         "label": "Settings"
@@ -46,8 +42,8 @@
         "label": "Calendar sync"
       }
     ],
-    "unreadNotifications": 6,
-    "today": "2026-11-30",
+    "unreadNotifications": 7,
+    "today": "2026-12-01",
     "moneyNotice": null
   }
 }

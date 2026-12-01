@@ -4,6 +4,7 @@
     "venmoQr": null,
     "zelleQr": null,
     "zelleContact": null,
+    "takesCash": true,
     "methodChoices": [
       {
         "value": "card",

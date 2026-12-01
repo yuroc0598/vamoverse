@@ -5,8 +5,8 @@
         "start": "2026-11-29",
         "end": "2026-12-05",
         "title": "This week · Nov 29 – Dec 5",
-        "hours": "4 h 15 min on court",
-        "counts": "3 group lessons",
+        "hours": "8 h 45 min on court",
+        "counts": "5 lessons · 3 group lessons",
         "notBooked": "Not booked yet: 6 open times",
         "events": null,
         "emptyText": null
@@ -15,9 +15,9 @@
         "start": "2026-12-06",
         "end": "2026-12-12",
         "title": "Next week · Dec 6 – 12",
-        "hours": null,
-        "counts": null,
-        "notBooked": "Not booked yet: 1 group lesson · 6 open times · 2 not confirmed",
+        "hours": "1 h 30 min on court",
+        "counts": "1 group lesson",
+        "notBooked": "Not booked yet: 2 group lessons · 6 open times · 2 not confirmed",
         "events": null,
         "emptyText": null
       },
@@ -27,7 +27,7 @@
         "title": "Dec 13 – 19",
         "hours": null,
         "counts": null,
-        "notBooked": "Not booked yet: 2 group lessons · 6 open times · 1 not confirmed",
+        "notBooked": "Not booked yet: 4 group lessons · 6 open times · 1 not confirmed",
         "events": null,
         "emptyText": null
       },
@@ -35,20 +35,20 @@
         "start": "2026-12-20",
         "end": "2026-12-26",
         "title": "Dec 20 – 26",
-        "hours": "15 h on court",
+        "hours": null,
         "counts": null,
-        "notBooked": "Not booked yet: 2 group lessons · 6 open times · 1 not confirmed",
-        "events": "Junior Camp · Dec 21–25",
+        "notBooked": "Not booked yet: 4 group lessons · 6 open times · 1 not confirmed",
+        "events": null,
         "emptyText": null
       },
       {
         "start": "2026-12-27",
         "end": "2027-01-02",
         "title": "Dec 27 – Jan 2",
-        "hours": "10 h on court",
+        "hours": "25 h on court",
         "counts": null,
-        "notBooked": "Not booked yet: 2 group lessons · 6 open times · 1 not confirmed",
-        "events": "Fremont Open · Jan 2",
+        "notBooked": "Not booked yet: 4 group lessons · 6 open times · 1 not confirmed",
+        "events": "Junior Camp · Dec 28, 2026 – Jan 1, 2027 · Fremont Open · Jan 2",
         "emptyText": null
       },
       {
@@ -57,7 +57,7 @@
         "title": "Jan 3 – 9",
         "hours": "10 h on court",
         "counts": null,
-        "notBooked": "Not booked yet: 2 group lessons · 6 open times · 1 not confirmed",
+        "notBooked": "Not booked yet: 4 group lessons · 6 open times · 1 not confirmed",
         "events": "Fremont Open · Jan 3",
         "emptyText": null
       },
@@ -67,7 +67,7 @@
         "title": "Jan 10 – 16",
         "hours": null,
         "counts": null,
-        "notBooked": "Not booked yet: 2 group lessons · 6 open times",
+        "notBooked": "Not booked yet: 4 group lessons · 6 open times · Winter Camp (no sign-ups yet)",
         "events": null,
         "emptyText": null
       },
@@ -77,7 +77,7 @@
         "title": "Jan 17 – 23",
         "hours": null,
         "counts": null,
-        "notBooked": "Not booked yet: 2 group lessons · 6 open times",
+        "notBooked": "Not booked yet: 4 group lessons · 6 open times",
         "events": null,
         "emptyText": null
       }

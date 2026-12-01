@@ -1,11 +1,27 @@
 {
   "data": [
     {
-      "playerId": "ply_c96539393d154c808ecada089e97373c",
+      "playerId": "ply_de50ef7349354edebc273663b065a1f2",
+      "playerName": "Kai Ito",
+      "junior": true,
+      "age": 13,
+      "contactUserId": "usr_701d3a06c20f48829b954ca8dd77fc2a",
+      "contactName": "Ken Ito",
+      "status": "active",
+      "source": "booking",
+      "notes": null,
+      "lastSessionAt": null,
+      "owedCents": 4500,
+      "whoText": "Kai Ito · parent Ken Ito",
+      "upcoming": 2,
+      "upcomingText": "1 lesson · 1 tournament"
+    },
+    {
+      "playerId": "ply_a9ef033decc0414fa29d8ffe06d67058",
       "playerName": "Leo Kim",
       "junior": true,
       "age": 12,
-      "contactUserId": "usr_e6b622cf6a3548e29972cc4f6985ebd7",
+      "contactUserId": "usr_1bb73f35cdd4429486a377b6371f9994",
       "contactName": "Dave Kim",
       "status": "active",
       "source": "join",
@@ -17,27 +33,27 @@
       "upcomingText": "1 lesson · 1 camp · 1 tournament"
     },
     {
-      "playerId": "ply_5b6db5ab8b2d4b27a130bd45bb4bacbc",
+      "playerId": "ply_d1251c8f83e54448a9426049efd73a78",
       "playerName": "Maya Chen",
       "junior": false,
       "age": null,
-      "contactUserId": "usr_0b5dad70983542ab848a09133bb61316",
+      "contactUserId": "usr_d1bf6a4cc09f41129f1acaaab809b2a1",
       "contactName": "Maya Chen",
       "status": "active",
       "source": "booking",
       "notes": null,
-      "lastSessionAt": null,
+      "lastSessionAt": "2026-11-30T00:00:00.000Z",
       "owedCents": 12000,
       "whoText": "Maya Chen",
-      "upcoming": 3,
-      "upcomingText": "2 lessons · 1 tournament"
+      "upcoming": 5,
+      "upcomingText": "4 lessons · 1 tournament"
     },
     {
-      "playerId": "ply_1818c2df1dbe4995be8e970036aee0a6",
+      "playerId": "ply_e303865ef09c4d84b6dcec78c5dd5c76",
       "playerName": "Mia Kim",
       "junior": true,
       "age": 8,
-      "contactUserId": "usr_e6b622cf6a3548e29972cc4f6985ebd7",
+      "contactUserId": "usr_1bb73f35cdd4429486a377b6371f9994",
       "contactName": "Dave Kim",
       "status": "active",
       "source": "booking",
@@ -45,15 +61,63 @@
       "lastSessionAt": null,
       "owedCents": 27000,
       "whoText": "Mia Kim · parent Dave Kim",
-      "upcoming": 1,
-      "upcomingText": "1 camp"
+      "upcoming": 2,
+      "upcomingText": "1 lesson · 1 camp"
     },
     {
-      "playerId": "ply_e82e0c487eb94f068a371e077cb87c54",
+      "playerId": "ply_862439ce642d440a8a1eb346cc7b07c2",
+      "playerName": "Noah Kim",
+      "junior": true,
+      "age": 10,
+      "contactUserId": "usr_1bb73f35cdd4429486a377b6371f9994",
+      "contactName": "Dave Kim",
+      "status": "active",
+      "source": "booking",
+      "notes": null,
+      "lastSessionAt": null,
+      "owedCents": 0,
+      "whoText": "Noah Kim · parent Dave Kim",
+      "upcoming": 1,
+      "upcomingText": "1 lesson"
+    },
+    {
+      "playerId": "ply_de07d9574d984b87ab67958342f93b3d",
+      "playerName": "Ravi Patel",
+      "junior": true,
+      "age": 13,
+      "contactUserId": "usr_ac65a5073a38485184e481c163c9a306",
+      "contactName": "Sarah Patel",
+      "status": "active",
+      "source": "booking",
+      "notes": null,
+      "lastSessionAt": null,
+      "owedCents": 4500,
+      "whoText": "Ravi Patel · parent Sarah Patel",
+      "upcoming": 1,
+      "upcomingText": "1 tournament"
+    },
+    {
+      "playerId": "ply_b24046c2887b467d8e584ed0dc19aa8b",
+      "playerName": "Ren Ito",
+      "junior": true,
+      "age": 12,
+      "contactUserId": "usr_701d3a06c20f48829b954ca8dd77fc2a",
+      "contactName": "Ken Ito",
+      "status": "active",
+      "source": "booking",
+      "notes": null,
+      "lastSessionAt": null,
+      "owedCents": 4500,
+      "whoText": "Ren Ito · parent Ken Ito",
+      "upcoming": 2,
+      "upcomingText": "1 lesson · 1 tournament"
+    },
+    {
+      "playerId": "ply_ad152337bea54b4ea2ff04b9bf486caa",
       "playerName": "Sam Okafor",
       "junior": false,
       "age": null,
-      "contactUserId": "usr_449f0f8bd18c4d94951601bf6fba0515",
+      "contactUserId": "usr_95f1f5e156ac4f5bb79e24bf8fa4d889",
       "contactName": "Sam Okafor",
       "status": "active",
       "source": "booking",
@@ -65,11 +129,11 @@
       "upcomingText": "1 tournament"
     },
     {
-      "playerId": "ply_402c094c650744b4b969806e80f2b95f",
+      "playerId": "ply_5ddd45cbc0bc4ac28c3906723e4a51ca",
       "playerName": "Sarah Patel",
       "junior": false,
       "age": null,
-      "contactUserId": "usr_7d5daf9f67df4d0897a6c096f5c04d05",
+      "contactUserId": "usr_ac65a5073a38485184e481c163c9a306",
       "contactName": "Sarah Patel",
       "status": "active",
       "source": "booking",
@@ -77,8 +141,8 @@
       "lastSessionAt": null,
       "owedCents": 3000,
       "whoText": "Sarah Patel",
-      "upcoming": 3,
-      "upcomingText": "2 lessons · 1 tournament"
+      "upcoming": 5,
+      "upcomingText": "4 lessons · 1 tournament"
     }
   ]
 }

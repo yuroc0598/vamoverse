@@ -1,6 +1,6 @@
 {
   "data": {
-    "month": "2026-11",
+    "month": "2026-12",
     "timezone": "America/Los_Angeles",
     "collectedCents": 0,
     "refundedCents": 0,
@@ -14,7 +14,7 @@
     "monthText": "0 lessons taught",
     "sessionsCount": 0,
     "eventDaysCount": 0,
-    "firstMonth": "2026-11",
+    "firstMonth": "2026-12",
     "rows": []
   }
 }

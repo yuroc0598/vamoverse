@@ -1,10 +1,10 @@
 {
   "data": {
     "session": {
-      "id": "ses_2f0194b313c5411190fee7cfdd0b392e",
-      "offeringId": "off_85244c4982d647f69a530ec254386bcd",
-      "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
-      "providerUserId": "usr_d683dcf2908f459086e34ac9d595a6ea",
+      "id": "ses_1ab49da42bc147348cd64bf0e78ee577",
+      "offeringId": "off_c4c8675b40a04c139039bb11c47e6665",
+      "providerId": "pro_8c26074b9d36447da86bd1d6214fced8",
+      "providerUserId": "usr_bb6026e51f0d4a2094edf30ab5db0842",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -13,8 +13,8 @@
       "discipline": "doubles",
       "audience": "adults",
       "visibility": "public",
-      "startsAt": "2026-12-02T02:30:00.000Z",
-      "endsAt": "2026-12-02T04:00:00.000Z",
+      "startsAt": "2026-12-03T02:30:00.000Z",
+      "endsAt": "2026-12-03T04:00:00.000Z",
       "timezone": "America/Los_Angeles",
       "capacity": 8,
       "priceCents": 4000,
