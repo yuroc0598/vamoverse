@@ -140,13 +140,13 @@ private struct QRRow: View {
             }
             HStack {
                 PhotosPicker(selection: $picked, matching: .images) {
-                    Text(uploading ? "…" : Labels.shared.payHow(qr == nil ? "uploadQr" : "replaceQr"))
+                    Text(uploading ? "…" : Labels.shared.payHow(qr == nil ? "uploadQr" : "replaceQr")).frame(minHeight: 44)
                 }
                 .disabled(uploading)
                 .accessibilityIdentifier("payHow.\(kind).pick")
                 if qr != nil {
                     Spacer()
-                    Button(Labels.shared.payHow("removeQr"), role: .destructive) { Task { await remove() } }
+                    Button(role: .destructive) { Task { await remove() } } label: { Text(Labels.shared.payHow("removeQr")).frame(minHeight: 44) }
                         .accessibilityIdentifier("payHow.\(kind).remove")
                 }
             }

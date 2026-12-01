@@ -67,6 +67,9 @@ public struct ToPay: Decodable, Sendable, Equatable {
         public let dueText: String?
         public let note: String?
         public let waiting: Bool?
+        public let coachName: String?
+        public let cardFailed: Bool?
+        public let feeKind: String?
         public let link: String
         public var id: String { bookingId ?? registrationId ?? link }
     }

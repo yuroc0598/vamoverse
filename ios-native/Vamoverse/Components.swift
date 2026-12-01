@@ -498,7 +498,7 @@ struct RowActionBar: View {
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("row.confirm.back")
                 }
-                .controlSize(.small)
+                .controlSize(.large)
             }
         } else {
             bar
@@ -527,7 +527,7 @@ struct RowActionBar: View {
             }
         }
         .buttonStyle(.bordered)
-        .controlSize(.small)
+        .controlSize(.large)
         .alert(pending?.confirm?.title ?? "", isPresented: Binding { pending != nil } set: { if !$0 { pending = nil } }) {
             Button("Cancel", role: .cancel) {}
             if let action = pending, let confirm = action.confirm {

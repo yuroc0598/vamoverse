@@ -427,6 +427,30 @@ public struct HostedLink: Decodable, Sendable, Equatable {
     public let url: URL
 }
 
+public struct DayCancelPreview: Decodable, Sendable, Equatable {
+    public struct Item: Decodable, Sendable, Equatable {
+        public let kind: String
+        public let title: String
+        public let timeText: String
+        public let namesText: String
+    }
+    public struct DirectRefund: Decodable, Sendable, Equatable {
+        public let name: String
+        public let method: PayMethod
+        public let amountText: String
+    }
+    public let dayText: String
+    public let lessons: Int
+    public let campDays: Int
+    public let items: [Item]
+    public let directRefunds: [DirectRefund]
+    public let text: String
+}
+
+public struct DayCancelDone: Decodable, Sendable, Equatable {
+    public let message: String?
+}
+
 public struct Answered: Decodable, Sendable, Equatable {
     public let message: String?
 }

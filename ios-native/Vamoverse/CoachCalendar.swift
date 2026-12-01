@@ -147,7 +147,7 @@ struct CoachAddMenu: View {
                     }
                 }
             } label: {
-                Image(systemName: "plus")
+                Image(systemName: "plus").frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .accessibilityLabel(date == nil ? "Add" : "Add on \(date ?? "")")
             .accessibilityIdentifier(date.map { "calendar.add.\($0)" } ?? "calendar.add")
@@ -209,7 +209,11 @@ struct TodayAndTomorrow: View {
                         }
                         ForEach(day.items) { item in CalendarItemRow(item: item) }
                     } header: {
-                        Text(day.title).foregroundStyle(day.isToday ? Color.accentColor : .secondary)
+                        HStack {
+                            Text(day.title).foregroundStyle(day.isToday ? Color.accentColor : .secondary)
+                            Spacer()
+                            if !day.items.isEmpty { CancelDayLink(date: day.date) }
+                        }
                     }
                 }
                 Section {
@@ -231,6 +235,7 @@ struct CalendarWeeksList: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var weeks: [CalendarWeek] = []
+    @State private var todo: TodoList?
     @State private var hidden = false
     @State private var error: APIError?
     @State private var busy = false
@@ -238,6 +243,7 @@ struct CalendarWeeksList: View {
     var body: some View {
         List {
             CoachSetupSection(setup: $setup)
+            if let todo { TodoSection(list: todo, reload: loadTodo) }
             if !weeks.isEmpty {
                 Section {
                     Button { Task { await earlier() } } label: { Label(Labels.shared.coachCalendar("earlierWeeks"), systemImage: "chevron.up") }
@@ -265,18 +271,35 @@ struct CalendarWeeksList: View {
                 }
             }
         }
-        .task { if weeks.isEmpty { await later() } }
+        .task {
+            if weeks.isEmpty { await later() }
+            await loadTodo()
+        }
         .onDisappear { hidden = true }
         .onAppear {
             guard hidden, !weeks.isEmpty else { return }
             hidden = false
-            Task { await refresh() }
+            Task {
+                await refresh()
+                await loadTodo()
+            }
         }
-        .onChange(of: session.dataVersion) { _, _ in if !weeks.isEmpty { Task { await refresh() } } }
+        .onChange(of: session.dataVersion) { _, _ in
+            Task {
+                if !weeks.isEmpty { await refresh() }
+                await loadTodo()
+            }
+        }
         .refreshable {
             weeks = []
             await later()
+            await loadTodo()
         }
+    }
+
+    @MainActor
+    private func loadTodo() async {
+        if let fresh = try? await session.api.run(.todoList), fresh != todo { todo = fresh }
     }
 
     private func fetch(from: String) async -> [CalendarWeek]? {
@@ -365,6 +388,7 @@ struct CalendarWeekScreen: View {
                         HStack {
                             Text(day.title).foregroundStyle(day.isToday ? Color.accentColor : .secondary).fontWeight(day.isToday ? .bold : .regular)
                             Spacer()
+                            if !day.items.isEmpty { CancelDayLink(date: day.date) }
                             if day.canAdd == true, let start = day.addStart { CoachAddMenu(date: start.date, time: start.time).textCase(nil) }
                         }
                     }
@@ -464,5 +488,17 @@ struct OfferingsTabScreen: View {
         }
         .navigationTitle(navigator.coachNav?.tabs.first { $0.key == kind }?.label ?? (kind == "hitting" ? "Hitting" : "Lessons"))
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct CancelDayLink: View {
+    let date: String
+
+    var body: some View {
+        NavigationLink { CancelDayScreen(date: date) } label: {
+            Text(Labels.shared.coachLesson("cancelDay", fallback: "Cancel day")).font(.caption.weight(.medium)).frame(minHeight: 44)
+        }
+        .textCase(nil)
+        .accessibilityIdentifier("calendar.cancelDay.\(date)")
     }
 }

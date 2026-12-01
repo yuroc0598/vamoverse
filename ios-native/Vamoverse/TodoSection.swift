@@ -47,7 +47,7 @@ private struct TodoCardRow: View {
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("todo.confirm.back")
                 }
-                .controlSize(.small)
+                .controlSize(.large)
             } else if !card.actions.isEmpty {
                 HStack {
                     ForEach(card.actions, id: \.key) { action in
@@ -58,7 +58,7 @@ private struct TodoCardRow: View {
                         }
                     }
                 }
-                .controlSize(.small)
+                .controlSize(.large)
             }
         }
         .disabled(busy)

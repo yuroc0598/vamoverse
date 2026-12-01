@@ -39,7 +39,7 @@ struct HomeScreen: View {
                                 .accessibilityIdentifier("home.inviteGroup")
                             } else {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    SessionRow(session: item.session) {
+                                    SessionRow(session: item.session, showPrice: item.priceText == nil) {
                                         StatusBadge(text: badge(item.booking), variant: item.booking.status == "confirmed" ? "success" : "warning")
                                     }
                                     if let price = item.priceText { Text(price).font(.caption).foregroundStyle(.secondary) }
@@ -79,7 +79,7 @@ struct HomeScreen: View {
                         }
                     }
                 }
-                if let hosting = data.hosting, !hosting.events.isEmpty || !hosting.invites.isEmpty {
+                if Features.coHosts || account.isProvider, let hosting = data.hosting, !hosting.events.isEmpty || !hosting.invites.isEmpty {
                     Section {
                         ForEach(hosting.events.prefix(3)) { event in NavigationLink(value: AppLink.manageEvent(id: event.id)) { EventRow(event: event) } }
                         NavigationLink(value: AppLink.hosting()) {

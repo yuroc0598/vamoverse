@@ -43,7 +43,7 @@ private struct ManageSessionContent: View {
                     if let who = s.whoText { Text(who).font(.subheadline) }
                     if let invite = s.inviteText { Text(invite).font(.subheadline).foregroundStyle(.secondary) }
                     if s.actions?.editSeries != false && !s.isCancelled {
-                        NavigationLink(value: AppLink.offering(id: s.offeringId)) { Text(s.oneTime == true ? "Edit details" : "All lessons in this series").font(.subheadline) }
+                        NavigationLink(value: AppLink.offering(id: s.offeringId)) { Text(s.oneTime == true ? "Edit details" : "All lessons in this series").font(.subheadline).frame(minHeight: 44) }
                     }
                 }
                 HStack {
@@ -113,14 +113,8 @@ private struct RosterList: View {
                 HStack(spacing: 8) {
                     let status = Labels.shared.rosterStatus(e.status)
                     StatusBadge(text: status.label, variant: status.variant)
-                    let payment = Labels.shared.paymentLabel(e.paymentStatus, method: e.payMethod)
-                    let owed = e.owedCents ?? 0
                     if let text = e.paymentText {
-                        Text(text).font(.caption).foregroundStyle(.secondary)
-                    } else if e.paymentStatus == "due" && owed > 0 {
-                        Text(VamoFormat.notPaid(owed)).font(.caption).foregroundStyle(.secondary)
-                    } else if !payment.isEmpty {
-                        Text(payment + (owed > 0 ? " \(VamoFormat.money(owed))" : "")).font(.caption).foregroundStyle(.secondary)
+                        Text(text).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("roster.paymentText")
                     }
                 }
                 SentClaimLine(claim: e.sentClaim, timeZone: timeZone, id: "roster.sentClaim")
@@ -167,14 +161,14 @@ private struct RosterList: View {
                 await act(.refundSent(e.bookingId), success: Labels.shared.pay("refundSentButton"))
             })
         }
+        if can?.markPaid == true {
+            list.append(.markPaid(e.markPaidConfirm ?? "Mark \(e.playerName) paid?", label: e.markPaidLabel, methods: e.markPaidMethods, preferred: e.markPaidMethod) { method in await markPaid(e.bookingId, method) })
+        }
         if can?.notReceived == true {
             list.append(RowAction(id: "notReceived", label: e.notReceivedLabel ?? Labels.shared.pay("notReceivedButton"),
                                   confirm: .init(title: Labels.shared.pay("notReceivedConfirm", ["player": e.playerName]), yes: e.notReceivedLabel ?? Labels.shared.pay("notReceivedButton"))) {
                 await act(.notReceived(e.bookingId))
             })
-        }
-        if can?.markPaid == true {
-            list.append(.markPaid(e.markPaidConfirm ?? "Mark \(e.playerName) paid?", label: e.markPaidLabel, methods: e.markPaidMethods, preferred: e.markPaidMethod) { method in await markPaid(e.bookingId, method) })
         }
         if (e.owedCents ?? 0) > 0 && e.sentClaim == nil && (can?.remind == true || e.remindedText != nil) {
             let remind = can?.remind == true
@@ -336,7 +330,10 @@ private struct EditSessionSection: View {
             Button("Save") { Task { await commit(input) } }
         }
         .alert(movePrompt ?? "", isPresented: Binding { movePrompt != nil } set: { if !$0 { movePrompt = nil } }) {
-            Button("Cancel", role: .cancel) {}
+            Button("Cancel", role: .cancel) {
+                start = session.startsAt
+                duration = Int(session.endsAt.timeIntervalSince(session.startsAt) / 60)
+            }
             Button("Move") { if let pendingMove { Task { await commit(pendingMove, move: true) } } }
                 .accessibilityIdentifier("manage.move.confirm")
         }
@@ -451,7 +448,14 @@ private struct CancelSessionSection: View {
     var body: some View {
         Section {
             if canCancel { Button(role: .destructive) { confirm = .one } label: { Text("Cancel this \(Labels.shared.offeringNoun(session.kind))").frame(minHeight: 44) }.disabled(busy) }
-            if canRainOut { Button { confirm = .day } label: { Text(rainOutLabel).frame(minHeight: 44) }.disabled(busy).accessibilityIdentifier("manage.cancelDay") }
+            if canRainOut {
+                if restOfDay {
+                    Button { confirm = .day } label: { Text(rainOutLabel).frame(minHeight: 44) }.disabled(busy).accessibilityIdentifier("manage.cancelDay")
+                } else {
+                    NavigationLink { CancelDayScreen(date: Zoned.strings(session.startsAt, timeZone: session.timezone).date) } label: { Text(rainOutLabel).frame(minHeight: 44) }
+                        .disabled(busy).accessibilityIdentifier("manage.cancelDay")
+                }
+            }
         } header: {
             Text("Cancel")
                 .sheet(isPresented: Binding { confirm != nil } set: { if !$0 { confirm = nil } }) {

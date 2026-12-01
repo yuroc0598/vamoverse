@@ -85,7 +85,7 @@ private struct ChangePasswordScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var current = ""
     @State private var new = ""
-    @State private var error: String?
+    @State private var error: FieldError?
     @State private var busy = false
 
     private var hasPassword: Bool { session.account?.hasPassword ?? true }
@@ -96,13 +96,11 @@ private struct ChangePasswordScreen: View {
                 if hasPassword {
                     KeypadField(label: "Current password", placeholder: "Current password", text: $current, alignment: .natural, keyboard: .default,
                                 contentType: .password, focusOnAppear: true, capitalization: .none, autocorrect: false, identifier: "password.current", secure: true)
+                    errorLine(for: "currentPassword")
                 }
                 KeypadField(label: Labels.shared.authCopy("newPasswordLabel", fallback: "New password"), placeholder: "New password", text: $new, alignment: .natural,
                             keyboard: .default, contentType: .newPassword, focusOnAppear: !hasPassword, capitalization: .none, autocorrect: false, identifier: "password.new", secure: true)
-            } header: {
-                if let error {
-                    Text(error).font(.subheadline).foregroundStyle(.red).textCase(nil).accessibilityIdentifier("password.error")
-                }
+                errorLine(for: "password")
             } footer: {
                 Text(Labels.shared.authCopy("passwordRule", fallback: "At least 8 characters."))
             }
@@ -115,10 +113,19 @@ private struct ChangePasswordScreen: View {
         }
         .navigationTitle("Change password")
         .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: current) { _, _ in if error?.field == "currentPassword" { error = nil } }
+        .onChange(of: new) { _, _ in if error?.field == "password" { error = nil } }
+    }
+
+    @ViewBuilder
+    private func errorLine(for field: String) -> some View {
+        if let error, error.field == field {
+            Text(error.message).font(.subheadline).foregroundStyle(.red).accessibilityIdentifier("password.error")
+        }
     }
 
     private func save() async {
-        guard new.count >= 8 else { error = Labels.shared.errorReason("weak_password") ?? "Use at least 8 characters."; return }
+        guard new.count >= 8 else { error = FieldError(field: "password", message: Labels.shared.errorReason("weak_password") ?? "Use at least 8 characters."); return }
         busy = true
         error = nil
         defer { busy = false }
@@ -128,7 +135,8 @@ private struct ChangePasswordScreen: View {
             dismiss()
             await session.reload()
         } catch {
-            self.error = error.message
+            let field = FieldError(error)
+            self.error = FieldError(field: field?.field == "currentPassword" && hasPassword ? "currentPassword" : "password", message: error.message)
         }
     }
 }
@@ -525,7 +533,7 @@ struct YouPayList: View {
             let (data, toPay) = loaded
             List {
                 if let toPay, !toPay.items.isEmpty {
-                    Section(toPay.title) { ToPayRows(toPay: toPay) }
+                    ToPaySections(toPay: toPay)
                 }
                 Section {
                     Text(data.card.map { "\($0.brand ?? "Card") •••• \($0.last4)" } ?? "No card saved yet. You’ll add one the first time you book a lesson that’s paid after it happens.")

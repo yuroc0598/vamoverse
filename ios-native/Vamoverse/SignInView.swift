@@ -131,7 +131,7 @@ private struct PhoneSignInForm: View {
             HStack {
                 Text(phoneText).font(.subheadline)
                 Spacer()
-                Button(auth("changeNumber", "Change number")) { reset() }.font(.subheadline).accessibilityIdentifier("signin.changeNumber")
+                Button { reset() } label: { Text(auth("changeNumber", "Change number")).frame(minHeight: 44) }.font(.subheadline).accessibilityIdentifier("signin.changeNumber")
             }
             field(auth("passwordLabel", "Password")) {
                 KeypadField(label: auth("passwordLabel", "Password"), placeholder: "", text: $password, alignment: .natural, keyboard: .default,
@@ -143,10 +143,10 @@ private struct PhoneSignInForm: View {
             }
             primary(busy ? auth("working", "Please wait…") : auth("signIn", "Sign in"), id: "signin.submit", disabled: password.isEmpty) { await signIn(phone: phone) }
             HStack {
-                Button(auth("textCode", "Text me a code instead")) { Task { await sendCode(phone: phone, purpose: "signIn") } }
+                Button { Task { await sendCode(phone: phone, purpose: "signIn") } } label: { Text(auth("textCode", "Text me a code instead")).frame(minHeight: 44) }
                     .accessibilityIdentifier("signin.textCode")
                 Spacer()
-                Button(auth("forgot", "Forgot password?")) { Task { await sendCode(phone: phone, purpose: "resetPassword") } }
+                Button { Task { await sendCode(phone: phone, purpose: "resetPassword") } } label: { Text(auth("forgot", "Forgot password?")).frame(minHeight: 44) }
                     .accessibilityIdentifier("signin.forgot")
             }
             .font(.subheadline)
@@ -168,13 +168,13 @@ private struct PhoneSignInForm: View {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let wait = Int(sent.resendAt.timeIntervalSince(context.date).rounded(.up))
                 HStack {
-                    Button(wait > 0 ? auth("resendIn", ["seconds": "\(wait)"], "Send again in \(wait)s") : auth("resend", "Send again")) {
-                        Task { await resend(sent.phone, purpose: purpose) }
+                    Button { Task { await resend(sent.phone, purpose: purpose) } } label: {
+                        Text(wait > 0 ? auth("resendIn", ["seconds": "\(wait)"], "Send again in \(wait)s") : auth("resend", "Send again")).frame(minHeight: 44)
                     }
                     .disabled(wait > 0)
                     .accessibilityIdentifier("signin.resend")
                     Spacer()
-                    Button(auth("changeNumber", "Change number")) { reset() }.accessibilityIdentifier("signin.changeNumber")
+                    Button { reset() } label: { Text(auth("changeNumber", "Change number")).frame(minHeight: 44) }.accessibilityIdentifier("signin.changeNumber")
                 }
                 .font(.subheadline)
             }
@@ -322,7 +322,7 @@ struct DifferentNumberButton: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        Button(auth("differentNumber", "Not you? Use a different number")) { session.useDifferentNumber() }
+        Button { session.useDifferentNumber() } label: { Text(auth("differentNumber", "Not you? Use a different number")).frame(minHeight: 44) }
             .font(.footnote)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity)
