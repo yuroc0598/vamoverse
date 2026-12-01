@@ -4,10 +4,16 @@
     "email": "newbie@demo.vamoverse.app",
     "phone": "+14155550108",
     "phoneVerified": true,
-    "phoneVerifiedAt": "2026-11-30T22:43:24.680Z",
+    "phoneVerifiedAt": "2026-11-30T20:29:51.462Z",
     "notifyEmail": true,
     "notifySms": true,
     "notifyPush": true,
-    "phoneText": "(415) 555-0108"
+    "timezone": null,
+    "phoneText": "(415) 555-0108",
+    "emailNotifications": {
+      "available": true,
+      "on": true,
+      "hint": null
+    }
   }
 }

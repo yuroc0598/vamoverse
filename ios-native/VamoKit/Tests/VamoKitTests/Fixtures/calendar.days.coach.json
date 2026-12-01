@@ -10,7 +10,7 @@
         "canAdd": true,
         "addStart": {
           "date": "2026-11-30",
-          "time": "17:00"
+          "time": "20:00"
         },
         "title": "Today · Mon, Nov 30",
         "emptyText": "Nothing on today.",
@@ -28,7 +28,7 @@
         "emptyText": "Nothing on tomorrow.",
         "items": [
           {
-            "id": "session:ses_c120ee67d8674e828aa1f75a4c6e6e9a",
+            "id": "session:ses_afb0f1ee3a064ef1b8d3846fefa8f4d0",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "3.5 Doubles Clinic",
@@ -44,7 +44,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_c120ee67d8674e828aa1f75a4c6e6e9a",
+              "sessionId": "ses_afb0f1ee3a064ef1b8d3846fefa8f4d0",
               "eventId": null,
               "dayId": null,
               "bookingId": null,

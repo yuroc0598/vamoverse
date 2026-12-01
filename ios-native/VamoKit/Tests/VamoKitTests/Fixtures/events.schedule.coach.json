@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "eventId": "evt_b4095901f5304741901db9ef0408de6b",
-      "dayId": "evd_d7b00ca64b684427bd5034d385bf7c78",
+      "eventId": "evt_830594865c1b4f4aa2e152a961727f2a",
+      "dayId": "evd_dec69410a54142e5a866ec2d400ec9b5",
       "kind": "camp",
       "title": "Junior Camp",
       "startsAt": "2026-12-21T17:00:00.000Z",
@@ -10,12 +10,12 @@
       "timezone": "America/Los_Angeles",
       "status": "scheduled",
       "role": "creator",
-      "seatsTaken": 2,
+      "seatsTaken": 4,
       "locationName": "Fremont Tennis Center"
     },
     {
-      "eventId": "evt_b4095901f5304741901db9ef0408de6b",
-      "dayId": "evd_d77c88a0e1af422d933825ba6c8deeaf",
+      "eventId": "evt_830594865c1b4f4aa2e152a961727f2a",
+      "dayId": "evd_b21195f695bb4a479805828b4a551a8c",
       "kind": "camp",
       "title": "Junior Camp",
       "startsAt": "2026-12-22T17:00:00.000Z",
@@ -23,12 +23,12 @@
       "timezone": "America/Los_Angeles",
       "status": "scheduled",
       "role": "creator",
-      "seatsTaken": 2,
+      "seatsTaken": 4,
       "locationName": "Fremont Tennis Center"
     },
     {
-      "eventId": "evt_b4095901f5304741901db9ef0408de6b",
-      "dayId": "evd_f173ffd79bc04e81aec75f6d576b0c38",
+      "eventId": "evt_830594865c1b4f4aa2e152a961727f2a",
+      "dayId": "evd_8785281c7ccf4dd0a1943d0e895940dc",
       "kind": "camp",
       "title": "Junior Camp",
       "startsAt": "2026-12-23T17:00:00.000Z",
@@ -36,12 +36,12 @@
       "timezone": "America/Los_Angeles",
       "status": "scheduled",
       "role": "creator",
-      "seatsTaken": 2,
+      "seatsTaken": 4,
       "locationName": "Fremont Tennis Center"
     },
     {
-      "eventId": "evt_b4095901f5304741901db9ef0408de6b",
-      "dayId": "evd_fa805ac37bd94d0a95cb8c8740dda3a5",
+      "eventId": "evt_830594865c1b4f4aa2e152a961727f2a",
+      "dayId": "evd_747ceb1d37f646ed8053f0614bb8bd25",
       "kind": "camp",
       "title": "Junior Camp",
       "startsAt": "2026-12-24T17:00:00.000Z",
@@ -49,12 +49,12 @@
       "timezone": "America/Los_Angeles",
       "status": "scheduled",
       "role": "creator",
-      "seatsTaken": 1,
+      "seatsTaken": 3,
       "locationName": "Fremont Tennis Center"
     },
     {
-      "eventId": "evt_b4095901f5304741901db9ef0408de6b",
-      "dayId": "evd_75599ae8b07942a6ad818400b400b948",
+      "eventId": "evt_830594865c1b4f4aa2e152a961727f2a",
+      "dayId": "evd_7faf4a112bcf49cdb39f9ac572cdbf0e",
       "kind": "camp",
       "title": "Junior Camp",
       "startsAt": "2026-12-25T17:00:00.000Z",
@@ -62,12 +62,12 @@
       "timezone": "America/Los_Angeles",
       "status": "scheduled",
       "role": "creator",
-      "seatsTaken": 1,
+      "seatsTaken": 3,
       "locationName": "Fremont Tennis Center"
     },
     {
-      "eventId": "evt_ec1250a0e313402fbde30c6e701ba18b",
-      "dayId": "evd_7397aa4ba21748bdafb9c2547561aa76",
+      "eventId": "evt_36a39a3ed124499d9c5e5b3b791a53cf",
+      "dayId": "evd_c4dca9ac1cb34787a76f5bf0b002ab1f",
       "kind": "match",
       "title": "Fremont Open",
       "startsAt": "2027-01-02T16:00:00.000Z",
@@ -79,8 +79,8 @@
       "locationName": "Fremont Tennis Center"
     },
     {
-      "eventId": "evt_ec1250a0e313402fbde30c6e701ba18b",
-      "dayId": "evd_ce946347bc094fe1b23094c5e55cd116",
+      "eventId": "evt_36a39a3ed124499d9c5e5b3b791a53cf",
+      "dayId": "evd_481d9b14b10149f2ae9c856e03f122dd",
       "kind": "match",
       "title": "Fremont Open",
       "startsAt": "2027-01-03T16:00:00.000Z",

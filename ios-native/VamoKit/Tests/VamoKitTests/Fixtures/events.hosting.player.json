@@ -3,7 +3,7 @@
     "events": [],
     "invites": [
       {
-        "id": "evt_b4095901f5304741901db9ef0408de6b",
+        "id": "evt_830594865c1b4f4aa2e152a961727f2a",
         "kind": "camp",
         "status": "published",
         "title": "Junior Camp",
@@ -45,7 +45,7 @@
           "venmo"
         ],
         "priceFromCents": 37500,
-        "spotsLeft": 10,
+        "spotsLeft": 8,
         "full": false,
         "waitlistOpen": true,
         "signupDeadline": null,

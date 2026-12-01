@@ -30,14 +30,15 @@
     "refundSent": null,
     "paidCents": 0,
     "hold": null,
+    "moveAsk": null,
     "booking": {
-      "id": "bkg_32616fdadb1546b2a351a8fbab0d683c",
-      "sessionId": "ses_596aefe0167243cc8e931bb52386e46b",
-      "offeringId": "off_d26aaa7ae6ba48d2870434234ebbbfd3",
-      "providerId": "pro_5a177c8532a84f1fb216ca8a0b3e9964",
-      "playerId": "ply_40329d0b62e64bc39c89bf85e2cb26e1",
+      "id": "bkg_bba2448f4f6f498485fa66577f054742",
+      "sessionId": "ses_29ce1ce7e41d429285a34b07dee5710e",
+      "offeringId": "off_f81ff33d07874740bd072a4420f5caa1",
+      "providerId": "pro_df7d22f1d71043ad99517d3af7957117",
+      "playerId": "ply_91b9264fd9a3479aac776220cd8bf8c2",
       "playerName": "Leo Kim",
-      "bookedByUserId": "usr_a3e70f9e4ba94b3da1b3df95f74e1e47",
+      "bookedByUserId": "usr_2f9d78b6d3da4c8d96d1f28271b4516f",
       "status": "confirmed",
       "payMethod": "zelle",
       "cardTiming": null,
@@ -48,16 +49,16 @@
       "holdExpiresAt": null,
       "offerExpiresAt": null,
       "waitlistedAt": null,
-      "createdAt": "2026-11-30T22:43:24.932Z",
+      "createdAt": "2026-11-30T20:29:51.739Z",
       "movedByCoach": false,
       "orderId": null,
       "feeShareCents": null
     },
     "session": {
-      "id": "ses_596aefe0167243cc8e931bb52386e46b",
-      "offeringId": "off_d26aaa7ae6ba48d2870434234ebbbfd3",
-      "providerId": "pro_5a177c8532a84f1fb216ca8a0b3e9964",
-      "providerUserId": "usr_a7b47a97c01e4e029a23b1aa7b8e6bd7",
+      "id": "ses_29ce1ce7e41d429285a34b07dee5710e",
+      "offeringId": "off_f81ff33d07874740bd072a4420f5caa1",
+      "providerId": "pro_df7d22f1d71043ad99517d3af7957117",
+      "providerUserId": "usr_f8fb52ae78f7454889269a4b27bd6d7f",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -116,7 +117,8 @@
       "refundCents": 0,
       "returnCredit": false,
       "feeCents": 0,
-      "summary": "No charge."
+      "summary": "No charge.",
+      "rule": "Free to cancel until Wed, Dec 2, 3:30 PM."
     },
     "headline": {
       "tone": "wait",
@@ -132,7 +134,7 @@
     "priceText": "$35 · Zelle",
     "claimState": null,
     "changeMethod": null,
-    "calendarUrl": "/api/bookings/bkg_32616fdadb1546b2a351a8fbab0d683c/calendar",
+    "calendarUrl": "/api/bookings/bkg_bba2448f4f6f498485fa66577f054742/calendar",
     "cancelConfirm": "Cancel Leo’s lesson on Thu, Dec 3? No charge."
   }
 }

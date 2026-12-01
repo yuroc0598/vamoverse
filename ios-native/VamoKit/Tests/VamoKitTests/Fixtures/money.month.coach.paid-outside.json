@@ -1,124 +1,20 @@
 {
   "data": {
-    "month": "2026-11",
+    "month": "2026-12",
     "timezone": "America/Los_Angeles",
-    "collectedCents": 82000,
-    "refundedCents": 27000,
-    "platformFeesCents": 830,
-    "netCents": 54170,
-    "processingFeesCents": 1302,
+    "collectedCents": 0,
+    "refundedCents": 0,
+    "platformFeesCents": 0,
+    "netCents": 0,
+    "processingFeesCents": 0,
     "disputedCents": 0,
-    "paidOutsideCents": 40500,
-    "paidOutsideCount": 3,
+    "paidOutsideCents": 0,
+    "paidOutsideCount": 0,
     "feeLabel": "Vamoverse fee (2% of card payments)",
-    "monthText": "2 lessons taught · 3 paid by cash, Venmo or Zelle: $405",
-    "sessionsCount": 2,
-    "eventDaysCount": 0,
+    "monthText": "4 lessons taught",
+    "sessionsCount": 4,
+    "eventDaysCount": 5,
     "firstMonth": "2026-10",
-    "rows": [
-      {
-        "at": "2026-11-30T22:43:24.808Z",
-        "type": "payment",
-        "paymentId": "pay_39bed264b59c4f62956b7caa95c24e37",
-        "purpose": "booking",
-        "description": "3.5 Doubles Clinic · Dec 1",
-        "payerName": "Maya Chen",
-        "amountCents": 4000,
-        "processingFeeCents": 151,
-        "platformFeeCents": 80,
-        "netCents": 3920,
-        "fix": null,
-        "whoText": "Maya Chen",
-        "detail": null
-      },
-      {
-        "at": "2026-11-30T22:43:25.001Z",
-        "type": "payment",
-        "paymentId": "pay_b5f6bd84eef545a7b7e6bbd50f111fc7",
-        "purpose": "event",
-        "description": "Junior Camp",
-        "payerName": "Dave Kim",
-        "amountCents": 37500,
-        "processingFeeCents": 1151,
-        "platformFeeCents": 750,
-        "netCents": 36750,
-        "fix": null,
-        "whoText": "Leo Kim · parent Dave Kim",
-        "detail": null
-      },
-      {
-        "at": "2026-11-30T22:43:35.857Z",
-        "type": "paid_outside",
-        "paymentId": null,
-        "purpose": "event",
-        "description": "Junior Camp",
-        "payerName": "Dave Kim",
-        "amountCents": 27000,
-        "processingFeeCents": 0,
-        "platformFeeCents": 0,
-        "netCents": 27000,
-        "fix": null,
-        "whoText": "Mia Kim · parent Dave Kim",
-        "detail": "Marked paid · Venmo"
-      },
-      {
-        "at": "2026-11-30T22:43:36.129Z",
-        "type": "sent_back",
-        "paymentId": null,
-        "purpose": "event",
-        "description": "Junior Camp",
-        "payerName": "Dave Kim",
-        "amountCents": -27000,
-        "processingFeeCents": 0,
-        "platformFeeCents": 0,
-        "netCents": -27000,
-        "fix": null,
-        "whoText": "Mia Kim · parent Dave Kim",
-        "detail": "Sent back by Venmo"
-      },
-      {
-        "at": "2026-11-30T22:43:36.254Z",
-        "type": "paid_outside",
-        "paymentId": null,
-        "purpose": "event",
-        "description": "Holiday clinic",
-        "payerName": "Dave Kim",
-        "amountCents": 10000,
-        "processingFeeCents": 0,
-        "platformFeeCents": 0,
-        "netCents": 10000,
-        "fix": null,
-        "whoText": "Leo Kim · parent Dave Kim",
-        "detail": "Marked paid · Cash"
-      },
-      {
-        "at": "2026-11-30T22:43:36.623Z",
-        "type": "paid_outside",
-        "paymentId": null,
-        "purpose": "booking",
-        "description": "Junior Development (10–14) · Nov 27",
-        "payerName": "Dave Kim",
-        "amountCents": 3500,
-        "processingFeeCents": 0,
-        "platformFeeCents": 0,
-        "netCents": 3500,
-        "fix": {
-          "target": {
-            "bookingId": "bkg_2ec0dd6cfc7f40d49abbc22b90f349dc"
-          },
-          "methods": [
-            "venmo",
-            "zelle",
-            "cash"
-          ],
-          "current": "cash",
-          "changeLabel": "Change how they paid",
-          "notPaidLabel": "Mark not paid",
-          "notPaidConfirm": "Mark Leo Kim’s Junior Development (10–14) on Fri, Nov 27 as not paid? Dave Kim isn’t told now; the usual payment reminders will go out."
-        },
-        "whoText": "Leo Kim · parent Dave Kim",
-        "detail": "Marked paid · Cash"
-      }
-    ]
+    "rows": []
   }
 }
