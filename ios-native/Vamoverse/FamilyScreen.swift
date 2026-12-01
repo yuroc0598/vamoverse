@@ -4,6 +4,7 @@ import VamoKit
 struct FamilyScreen: View {
     let welcome: Bool
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.familyList).filter(\.isJunior) }) { juniors, reload in
@@ -17,6 +18,7 @@ struct FamilyScreen: View {
             .refreshable { await reload() }
         }
         .navigationTitle("Family")
+        .onDisappear { if navigator.resume?.backAfterAddingChild == true { navigator.resume = nil } }
     }
 }
 

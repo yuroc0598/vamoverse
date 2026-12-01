@@ -210,12 +210,12 @@ private struct BookingContent: View {
             if canCancel && status != "invited" {
                 Card {
                     if confirmCancel {
-                        Text(status == "waitlisted" || status == "requested" ? "Leave anytime, free." : detail.cancelTerms?.rule ?? detail.cancelTerms?.summary ?? "")
+                        Text(cancelSentence)
                             .font(.subheadline)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityIdentifier("booking.cancelRule")
                         HStack {
-                            Button(role: .destructive) { Task { await cancel() } } label: { Text(cancelLabel).frame(maxWidth: .infinity) }
+                            Button(role: .destructive) { Task { await cancel() } } label: { Text(detail.cancelLabel ?? shortCancelLabel).frame(maxWidth: .infinity) }
                                 .buttonStyle(.borderedProminent)
                                 .accessibilityIdentifier("booking.cancelConfirm")
                             Button { confirmCancel = false } label: { Text("Back").frame(maxWidth: .infinity) }
@@ -242,6 +242,16 @@ private struct BookingContent: View {
         .controlSize(.large)
         .disabled(busy)
         .onAppear { if method == nil { method = detail.invite?.preferredMethod.flatMap { m in invitePay.contains { $0.method == m } ? m : nil } } }
+    }
+
+    private var cancelSentence: String {
+        if status == "waitlisted" || status == "requested" { return "Leave anytime, free." }
+        if let confirm = detail.cancelConfirm, !confirm.isEmpty { return confirm }
+        let rule = detail.cancelTerms?.rule ?? ""
+        let summary = detail.cancelTerms?.summary ?? ""
+        if rule.isEmpty { return summary }
+        if summary.isEmpty || rule.contains(summary) { return rule }
+        return "\(rule) \(summary)"
     }
 
     private var shortCancelLabel: String {
