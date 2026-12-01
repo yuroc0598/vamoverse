@@ -53,7 +53,7 @@ describe('person page', () => {
     })
     expect(page).not.toHaveProperty('notPaid')
     expect(page.progress).toMatchObject({ title: 'Progress', canSetLevel: true })
-    expect(page.progress.axes.map((x) => x.label)).toEqual(['Forehand', 'Backhand', 'Serve', 'Return', 'Volley', 'Footwork', 'Strategy', 'Mental'])
+    expect(page.progress!.axes.map((x) => x.label)).toEqual(['Forehand', 'Backhand', 'Serve', 'Return', 'Volley', 'Footwork', 'Strategy', 'Mental'])
     const stranger = await makeUser('Stranger')
     await expect(as(coach)('people.get', { playerId: stranger.playerId })).rejects.toMatchObject({ code: 'not_found' })
   })

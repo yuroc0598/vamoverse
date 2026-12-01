@@ -26,7 +26,7 @@ interface PersonPage {
   threadTarget: { playerId: string }
   bookFor: { playerId: string }
   removeConfirm: string
-  progress: Progress
+  progress: Progress | null
 }
 
 export type Level = { utrSingles: number | null; utrDoubles: number | null; ntrp: number | null; wtn: number | null; utrProfileId: string | null; tier: Tier | null }
@@ -82,7 +82,7 @@ export async function personPage(db: Db, providerId: string, playerId: string): 
     history: { title: STUDENT_COPY.historyTitle, rows: past.map((r) => ({ sessionId: r.sessionId, title: r.title, whenText: formatSessionRange(r.startsAt, r.endsAt, r.timezone), came: r.came, text: r.came ? STUDENT_COPY.came : STUDENT_COPY.missed })) },
     threadTarget: { playerId }, bookFor: { playerId },
     removeConfirm: STUDENT_COPY.removeConfirm.replaceAll('{name}', person.playerName),
-    progress: await progressFor(db, playerId, await onClientList(db, providerId, playerId)),
+    progress: await onClientList(db, providerId, playerId) ? await progressFor(db, playerId, true) : null,
   }
 }
 
