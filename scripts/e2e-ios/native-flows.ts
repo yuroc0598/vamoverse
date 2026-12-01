@@ -388,9 +388,9 @@ export const nativeJourneys: NativeStep[] = [
     check: async (db) => {
       const row = await one<{ status: string }>(db, `
         SELECT h.status FROM event_hosts h JOIN users u ON u.id = h.user_id JOIN events e ON e.id = h.event_id
-        WHERE u.email = 'maya@demo.vamoverse.app' AND e.title = 'Junior Camp'`)
-      check(row.status === 'accepted', `Maya's co-host invite is ${row.status}`)
-      return 'Maya co-hosts Junior Camp'
+        WHERE u.email = 'sam@demo.vamoverse.app' AND e.title = 'Junior Camp'`)
+      check(row.status === 'accepted', `Sam's co-host invite is ${row.status}`)
+      return 'Sam co-hosts Junior Camp'
     },
   },
   {

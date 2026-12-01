@@ -195,10 +195,14 @@ struct ToPayRows: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.title).fontWeight(.medium)
                         Text("\(item.playerName) · \(item.whenText)").font(.caption).foregroundStyle(.secondary)
-                        if let how = item.howText { Text(how).font(.caption) }
+                        if item.waiting != true, let how = item.howText { Text(how).font(.caption) }
+                        if let due = item.dueText {
+                            Text(due).font(.caption).foregroundStyle(item.waiting == true ? Color.secondary : Color.orange)
+                                .accessibilityIdentifier(item.waiting == true ? "toPay.waiting" : "toPay.due")
+                        }
                     }
                     Spacer()
-                    Text(item.amountText).fontWeight(.medium)
+                    Text(item.amountText).fontWeight(.medium).foregroundStyle(item.waiting == true ? .secondary : .primary)
                 }
             }
             .accessibilityIdentifier("toPay.item")

@@ -52,7 +52,7 @@ struct MoneyScreen: View {
             async let mine = try? session.api.run(.paymentsMine)
             async let toPay = try? session.api.run(.paymentsToPay)
             let (m, t) = await (mine, toPay)
-            if (t?.count ?? 0) > 0 || !(m?.payments.isEmpty ?? true) || m?.card != nil { pays = true }
+            if !(t?.items.isEmpty ?? true) || !(m?.payments.isEmpty ?? true) || m?.card != nil { pays = true }
         }
         .navigationTitle(Labels.shared.moneyPage("title", fallback: "Money"))
     }

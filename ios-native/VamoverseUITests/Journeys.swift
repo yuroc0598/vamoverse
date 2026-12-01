@@ -564,7 +564,7 @@ final class Journeys: XCTestCase {
 
     @MainActor
     func test17_CoHostAcceptsInvite() {
-        let app = launch(as: "maya@demo.vamoverse.app", open: "/events")
+        let app = launch(as: "sam@demo.vamoverse.app", open: "/events")
         let accept = app.buttons["Accept"].firstMatch
         XCTAssertTrue(accept.waitForExistence(timeout: 20), "the co-host invitation")
         accept.tap()

@@ -524,7 +524,7 @@ struct YouPayList: View {
         Loaded(load: { () async throws(APIError) in (try await session.api.run(.paymentsMine), try? await session.api.run(.paymentsToPay)) }) { loaded, reload in
             let (data, toPay) = loaded
             List {
-                if let toPay, toPay.count > 0 {
+                if let toPay, !toPay.items.isEmpty {
                     Section(toPay.title) { ToPayRows(toPay: toPay) }
                 }
                 Section {
