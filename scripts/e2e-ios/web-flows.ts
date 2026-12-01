@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -391,7 +391,15 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const counts = await ui.run<{ told: number; full: number }>(`const t = text(); return { told: t.split(${q(told)}).length - 1, full: t.split('Alex Rivera to confirm').length - 1 }`)
         check(counts.told === 1, `"${told}…" shows ${counts.told} times`)
         check(counts.full === 0, 'The waiting line still uses the full name')
-        return `${b.method} claim: "You told Alex…" shows once, first name only`
+        await ui.goto('/money')
+        const waitingStart = TO_PAY_COPY.waitingConfirm.split('{coach}')[0]
+        const row = await ui.waitFor<{ text: string; buttons: number; heading: string; amount: boolean }>('the waiting row in You pay', `
+          const li = $$('#you-pay li').find((x) => norm(x.innerText).includes(${q(waitingStart)})); if (!li) return null;
+          const h = li.closest('ul').previousElementSibling;
+          return { text: norm(li.innerText), buttons: li.querySelectorAll('button').length, heading: h ? norm(h.innerText) : '', amount: !!li.querySelector('.shrink-0') }`)
+        check(row.buttons === 0 && !row.amount && !/Pay (by|[A-Z][a-z]+ (by|in))/.test(row.text), `Waiting row offers a way to pay: ${row.text}`)
+        check(row.heading === MONEY_PAGE_COPY.waitingFor.replace('{coach}', 'Alex') || row.heading === MONEY_PAGE_COPY.waitingSeveral, `Waiting row heading: "${row.heading}"`)
+        return `${b.method} claim: "You told Alex…" shows once, first name only; You pay: ${row.heading} › ${row.text}`
       },
     },
     {
@@ -417,7 +425,12 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const cards = await ui.waitFor<{ text: string; detail: string | null }[]>('the pay cards', `const c = $$('main li').map((li) => ({ text: norm(li.querySelector('a .font-medium')?.innerText || ''), detail: li.querySelector('a .text-xs')?.innerText || null })).filter((c) => c.text.startsWith(${q(prefix)})); return c.length ? c : null`)
         const bare = cards.filter((c) => !c.detail)
         check(!bare.length, `Pay cards without a detail line: ${bare.map((c) => c.text).join(' | ')}`)
-        return cards.map((c) => `${c.text} — ${c.detail}`).join(' | ')
+        const failed = cards.filter((c) => c.detail === TODO_LIST_COPY.cardFailed).length
+        await ui.goto('/money')
+        const rows = await ui.waitFor<string[]>('the You pay rows', `const r = $$('#you-pay li').map((li) => norm(li.innerText)); return r.length ? r : null`)
+        const failedRows = rows.filter((r) => r.includes(TODO_LIST_COPY.cardFailed)).length
+        check(failedRows === failed, `To do has ${failed} card(s) that didn’t go through, You pay shows ${failedRows}`)
+        return `${cards.map((c) => `${c.text} — ${c.detail}`).join(' | ')}; You pay names ${failedRows} failed card(s)`
       },
     },
     {
@@ -432,16 +445,97 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
           ORDER BY (extract(hour FROM s.starts_at AT TIME ZONE o.timezone) = 16) DESC, s.starts_at LIMIT 1`, [ALEX])
         await ui.signInAs(DAVE)
         await ui.goto(`/s/${slot.id}`)
-        const picker = await ui.waitFor<{ labels: string[]; checked: number; outside: string }>('the pay picker', `
+        const picker = await ui.waitFor<{ labels: string[]; checked: number; outside: string; ticked: number }>('the pay picker', `
           const radios = $$('input[name="pay-method"]');
           if (radios.length < 2) return null;
           const m = document.querySelector('main').cloneNode(true);
           m.querySelectorAll('fieldset').forEach((f) => f.remove());
-          return { labels: radios.map((r) => norm(r.closest('label').innerText)), checked: radios.findIndex((r) => r.checked), outside: norm(m.innerText) }`)
+          return { labels: radios.map((r) => norm(r.closest('label').innerText)), checked: radios.findIndex((r) => r.checked), outside: norm(m.innerText), ticked: $$('input[type=checkbox]').filter((c) => c.checked && c.closest('fieldset')).length }`)
         check(picker.checked === 0, `Picked option is #${picker.checked + 1}: ${picker.labels.join(' | ')}`)
+        check(picker.ticked === 0, `${picker.ticked} player(s) ticked before Dave chose`)
         const cardPicked = picker.labels[0].startsWith(PAY_METHOD_LABELS.card)
         check(cardPicked || !picker.outside.includes(CARD_TIMING_LABELS.after_session), `The slot header says "${CARD_TIMING_LABELS.after_session}" with ${picker.labels[0]} picked`)
-        return `${slot.hour}:00 slot: ${picker.labels.join(' | ')}; header has no card line`
+        const ways = picker.labels.map((l) => (Object.values(PAY_METHOD_LABELS) as string[]).find((w) => l.startsWith(w))).join(', ')
+        check(picker.outside.includes(`· ${ways}`), `The price line doesn’t list "${ways}" in the picker’s order`)
+        return `${slot.hour}:00 slot: ${picker.labels.join(' | ')}; nobody ticked; price line "${ways}"; header has no card line`
+      },
+    },
+    {
+      name: 'The camp page shows the ways to pay, and Edit changes them',
+      run: async () => {
+        const camp = await one<{ id: string; methods: string[] }>(db, `
+          SELECT e.id, e.pay_methods AS methods FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.role = 'creator' JOIN users u ON u.id = h.user_id
+          WHERE u.email = $1 AND e.kind = 'camp' AND e.status = 'published' AND cardinality(e.pay_methods) > 0 ORDER BY e.created_at LIMIT 1`, [ALEX])
+        const ways = (camp.methods as (keyof typeof PAY_METHOD_LABELS)[]).map((m) => PAY_METHOD_LABELS[m]).join(', ')
+        await ui.signInAs(ALEX)
+        await ui.goto(`/events/${camp.id}`)
+        await ui.waitFor(`"${ways}" on the camp page`, `return text().includes(${q(ways)})`)
+        await ui.goto(`/events/${camp.id}/edit`)
+        const boxes = await ui.waitFor<{ label: string; checked: boolean; disabled: boolean }[]>('the pay checkboxes', `
+          const head = $$('div').find((d) => norm(d.innerText) === 'How players can pay' && d.children.length === 0);
+          if (!head) return null;
+          const box = (l) => l.control || l.querySelector('input') || document.getElementById(l.htmlFor);
+          return [...head.parentElement.querySelectorAll('label')].filter((l) => box(l)?.type === 'checkbox').map((l) => ({ label: norm(l.innerText).split(' ')[0], checked: box(l).checked, disabled: box(l).disabled }))`)
+        const checked = boxes.filter((b) => b.checked).map((b) => b.label).join(', ')
+        check(checked === ways, `Edit shows ${checked} but the camp takes ${ways}`)
+        const flip = boxes.find((b) => !b.disabled && b.label !== PAY_METHOD_LABELS.card && boxes.filter((x) => x.checked).length > (b.checked ? 1 : 0))
+        check(Boolean(flip), `No way to change: ${JSON.stringify(boxes)}`)
+        await ui.run(js(`const l = $$('label').find((x) => norm(x.innerText).startsWith(${q(flip!.label)}) && (x.control || x.querySelector('input'))?.type === 'checkbox'); (l.control || l.querySelector('input')).click(); return true`))
+        await ui.run(`e2e.calls.length = 0; $$('button').find((b) => norm(b.innerText) === 'Save changes').click(); return true`)
+        const saved = await waitCall(ui, 'events.update')
+        check(saved.status === 200, `events.update answered ${saved.status} ${saved.body}`)
+        const after = await one<{ methods: string[] }>(db, `SELECT pay_methods AS methods FROM events WHERE id = $1`, [camp.id])
+        const flipped = (Object.entries(PAY_METHOD_LABELS).find(([, v]) => v === flip!.label) ?? [''])[0]
+        check(after.methods.includes(flipped) !== flip!.checked, `${flip!.label} is still ${flip!.checked ? 'on' : 'off'}: ${after.methods.join(', ')}`)
+        await db.query(`UPDATE events SET pay_methods = $2 WHERE id = $1`, [camp.id, camp.methods])
+        return `camp takes ${ways}; Edit showed the same; turning ${flip!.label} ${flip!.checked ? 'off' : 'on'} saved`
+      },
+    },
+    {
+      name: 'Mark paid and Cancel day open above the tab bar',
+      run: async () => {
+        const tabTop = `document.querySelector('nav.fixed').getBoundingClientRect().top`
+        await ui.signInAs(ALEX)
+        await ui.goto('/money')
+        await ui.waitFor('a Mark paid button', `return $$('button').some((b) => norm(b.innerText) === ${q(PAY_COPY.markPaidButton)})`)
+        await ui.run(`$$('button').filter((b) => norm(b.innerText) === ${q(PAY_COPY.markPaidButton)}).at(-1).click(); return true`)
+        const markPaid = await ui.waitFor<{ bottom: number; tab: number }>('Cancel above the tab bar', `
+          const c = $$('button').find((b) => norm(b.innerText) === 'Cancel'); if (!c) return null;
+          const r = { bottom: c.getBoundingClientRect().bottom, tab: ${tabTop} }; return r.bottom <= r.tab ? r : null`, { timeoutMs: 10_000 })
+        const session = await one<{ id: string }>(db, `
+          SELECT s.id FROM sessions s JOIN providers pr ON pr.id = s.provider_id JOIN users u ON u.id = pr.user_id
+          WHERE u.email = $1 AND s.status = 'scheduled' AND s.starts_at > now() + interval '1 day' ORDER BY s.starts_at LIMIT 1`, [ALEX])
+        await ui.goto(`/sessions/${session.id}`)
+        await tapWhenReady(ui, COACH_LESSON_COPY.cancelDay)
+        await waitCall(ui, 'day.cancelPreview')
+        const cancelDay = await ui.waitFor<{ bottom: number; tab: number }>('Back above the tab bar', `
+          const c = $$('button').filter((b) => norm(b.innerText) === ${q(COACH_LESSON_COPY.back)}).at(-1); if (!c) return null;
+          const r = { bottom: c.getBoundingClientRect().bottom, tab: ${tabTop} }; return r.bottom <= r.tab ? r : null`, { timeoutMs: 10_000 })
+        return `Mark paid Cancel ends at ${Math.round(markPaid.bottom)} and Cancel day Back at ${Math.round(cancelDay.bottom)}; tab bar starts at ${Math.round(markPaid.tab)}`
+      },
+    },
+    {
+      name: 'Not yet is the one label, and nothing extra shows after it',
+      run: async () => {
+        await ui.signInAs(ALEX)
+        await ui.goto('/money')
+        await ui.waitFor(`a ${PAY_COPY.notReceivedButton} button`, `return $$('button').some((b) => norm(b.innerText) === ${q(PAY_COPY.notReceivedButton)})`)
+        check(!(await ui.run<boolean>(`return text().includes('Didn’t get it')`)), 'Money still says Didn’t get it')
+        await ui.run(`e2e.calls.length = 0; $$('button').find((b) => norm(b.innerText) === ${q(PAY_COPY.notReceivedButton)}).click(); return true`)
+        await ui.waitFor('the in-page confirm', `return !!document.querySelector('[role=dialog]')`)
+        const yes = await ui.run<string>(`return norm(document.querySelector('[role=dialog] button').innerText)`)
+        check(yes === PAY_COPY.notReceivedButton, `The confirm button says ${yes}`)
+        await ui.run(`document.querySelector('[role=dialog] button').click(); return true`)
+        const answer = await ui.waitFor<{ status: number; body: string }>('the notReceived result', js(`return exactCall('orders.notReceived') || exactCall('bookings.notReceived') || exactCall('events.notReceived')`))
+        check(answer.status === 200, `notReceived answered ${answer.status} ${answer.body}`)
+        const message = /"message":"((?:[^"\\]|\\.)*)"/.exec(answer.body)?.[1] ?? null
+        if (message) await ui.waitFor('the server message as a toast', `return toasts().includes(${q(message)})`)
+        else {
+          await new Promise((done) => setTimeout(done, 1500))
+          const shown = await ui.run<string[]>(`return toasts()`)
+          check(!shown.length, `Toasts after Not yet: ${JSON.stringify(shown)}`)
+        }
+        return message ? `toast: ${message}` : 'no message from the server yet, so no toast'
       },
     },
     {

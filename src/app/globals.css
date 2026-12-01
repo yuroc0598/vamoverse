@@ -73,3 +73,9 @@ input[type="time"] {
 html {
   scroll-padding-top: calc(5rem + env(safe-area-inset-top));
 }
+
+@media (max-width: 767px) {
+  html {
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+}

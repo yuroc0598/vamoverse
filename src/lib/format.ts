@@ -534,7 +534,7 @@ export const INVITE_COPY = {
 
 export const ADMIT_COPY = {
   button: 'Admit {name}',
-  confirm: '{group} is full ({capacity}). Admit {name} anyway? That makes {count} {people}{pay}.',
+  confirm: '{group} is full ({taken} of {limit}). Admit {name} anyway? That makes {count} {people}{pay}.',
   confirmDaily: '{group} is full: the daily limit is {capacity}. Admit {name} anyway? That makes {count} on the busiest day{pay}.',
   confirmOver: '{group} is full: {taken} signed up, limit {limit}. Admit {name} anyway? That makes {count} {people}{pay}.',
   confirmDailyOver: '{group} is full: {taken} on the busiest day, daily limit {limit}. Admit {name} anyway? That makes {count} that day{pay}.',
@@ -821,7 +821,7 @@ export const CLAIMS_COPY = {
   waitingConfirm: 'You told {coach} you paid. Waiting for {coach} to confirm.',
   title: 'Say they’ve paid · {n}',
   says: 'Says they sent {amount} by {method}',
-  notReceived: 'Didn’t get it',
+  notReceived: 'Not yet',
   onlyIfArrived: 'Only if it arrived',
   claimBack: '{name} says {amount} was sent by {method}. You’ll be asked if it arrived.',
   gotIt: '{coach} got your {amount} by {method} for {what}.',
@@ -1019,6 +1019,8 @@ export const ERROR_REASONS: Record<string, string> = {
 }
 
 export const EVENT_COPY = {
+  cohostNotCoach: 'Co-hosts need to be coaches on Vamoverse.',
+  ageOnDec31: '{age} on Dec 31',
   movedTo: 'Moved to {option}',
   waiverSigned: 'Waiver signed',
   noPhotosJunior: 'No photos, please (parent’s choice)',
@@ -1091,7 +1093,7 @@ export const PAY_COPY = {
   copy: 'Copy',
   copied: 'Copied',
   sentClaim: 'Says they sent {amount} by {method} · {when}',
-  notReceivedButton: 'Didn’t get it',
+  notReceivedButton: 'Not yet',
   notReceivedConfirm: 'Tell {player} the money hasn’t arrived?',
   notReceivedDone: 'We told {player} it hasn’t arrived.',
   markPaidButton: 'Mark paid',
@@ -1331,6 +1333,8 @@ export const cardWithFee = (cents: number, fee: number) => (fee ? `${formatMoney
 
 export const MONEY_PAGE_COPY = {
   title: 'Money',
+  waitingFor: 'Waiting for {coach}',
+  waitingSeveral: 'Waiting to confirm',
   youPay: 'You pay',
   youGetPaid: 'You get paid',
   howYouGetPaid: 'How you get paid',

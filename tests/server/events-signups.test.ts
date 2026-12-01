@@ -45,7 +45,7 @@ async function signUp(player: Actor, c: Awaited<ReturnType<typeof camp>>, option
 describe('signing up', () => {
   it('holds a pay-now spot, confirms on payment, and tells the family and every host (No photos)', async () => {
     const c = await camp()
-    const sam = await makeUser('Sam')
+    const sam = await makeProvider('Sam')
     await as(c.coach)('events.inviteHost', { eventId: c.eventId, email: sam.email })
     await as(sam)('events.respondHost', { eventId: c.eventId, accept: true })
     const maya = await makeUser('Maya')
@@ -252,7 +252,7 @@ describe('cancelling and refunds (D8, D9)', () => {
 describe('organizer-only money and co-host actions (D2)', () => {
   async function withCohost() {
     const c = await camp({ rule: 'external' })
-    const sam = await makeUser('Sam')
+    const sam = await makeProvider('Sam')
     await as(c.coach)('events.inviteHost', { eventId: c.eventId, email: sam.email })
     await as(sam)('events.respondHost', { eventId: c.eventId, accept: true })
     const maya = await makeUser('Maya')
@@ -360,7 +360,7 @@ describe('messaging (R6: in the app, no phone numbers)', () => {
 
   it('runs an event thread for everyone signed up and a family thread shared by the hosts', async () => {
     const c = await camp({ rule: 'free' })
-    const sam = await makeUser('Sam')
+    const sam = await makeProvider('Sam')
     await as(c.coach)('events.inviteHost', { eventId: c.eventId, email: sam.email })
     await as(sam)('events.respondHost', { eventId: c.eventId, accept: true })
     const maya = await makeUser('Maya')

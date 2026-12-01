@@ -148,7 +148,6 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   if (hostedCamp) {
     await quiet(tokens.coach, 'events.inviteHost', { eventId: hostedCamp, email: 'sam@demo.vamoverse.app' })
     await quiet(tokens.hitter, 'events.respondHost', { eventId: hostedCamp, accept: true })
-    await quiet(tokens.coach, 'events.inviteHost', { eventId: hostedCamp, email: 'maya@demo.vamoverse.app' })
   }
   for (const who of ['coach', 'hitter', 'player'] as const) await record(who, tokens[who], 'events.hosting')
   await record('coach', tokens.coach, 'events.hosting', { kind: 'match' }, '.tournaments')
@@ -158,7 +157,7 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   const campId = hosting.data?.events.find((e) => e.kind === 'camp')?.id
   const matchId = hosting.data?.events.find((e) => e.kind === 'match')?.id
   if (campId) {
-    for (const who of ['coach', 'hitter', 'player'] as const) await record(who, tokens[who], 'events.get', { eventId: campId })
+    for (const who of ['coach', 'hitter'] as const) await record(who, tokens[who], 'events.get', { eventId: campId })
     await record('guest', null, 'events.view', { eventId: campId })
     for (const who of ['parent', 'hitter'] as const) await record(who, tokens[who], 'events.view', { eventId: campId })
     await record('coach', tokens.coach, 'events.schedule', { days: 40 })

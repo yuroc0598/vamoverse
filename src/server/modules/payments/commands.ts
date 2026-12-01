@@ -1,5 +1,4 @@
 import { answerClaimCheck } from './claim-checks'
-import { releaseExpiredHolds } from '../bookings/sweep'
 import { familyReceipts } from './family-receipts'
 import { familyToPay } from './to-pay'
 import { z } from 'zod'
@@ -141,7 +140,6 @@ export const paymentCommands = {
     mutates: false,
     input: z.object({}),
     run: async ({ actor, db }) => {
-      await releaseExpiredHolds(db)
       return familyToPay(db, actor.userId)
     },
   }),

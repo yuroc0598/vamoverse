@@ -1,11 +1,12 @@
 {
   "data": [
     {
-      "registrationId": "reg_c015fa2c3ec94f2eb2e4f73fee9617aa",
-      "playerId": "ply_c3450b95d31e4102933f7cc32486b4a6",
+      "registrationId": "reg_d273a4b23fdc4d69939309a2f350ad4c",
+      "playerId": "ply_7eaa0e2f8ae34c6e970cfc21b4adfc97",
       "playerName": "Maya Chen",
       "junior": false,
       "age": null,
+      "ageText": null,
       "ratings": [
         {
           "system": "ntrp",
@@ -16,7 +17,7 @@
       "tier": null,
       "noPhotos": false,
       "bookerName": "Maya Chen",
-      "optionId": "eop_a3e7fd738c73442ba6fc3e66e85a6b50",
+      "optionId": "eop_3757e82de4df40d4869ae3c3b3102a50",
       "optionLabel": "Open doubles",
       "status": "confirmed",
       "statusLabel": "Signed up",
@@ -47,7 +48,7 @@
       "waiver": null,
       "attendance": {},
       "waitlistedAt": null,
-      "createdAt": "2026-12-01T16:04:52.995Z",
+      "createdAt": "2026-12-01T16:42:44.429Z",
       "actions": {
         "markPaid": true,
         "waive": true,
@@ -63,17 +64,18 @@
         "refundSent": false,
         "admit": false
       },
-      "partnerRegistrationId": "reg_8801d35e5f6d40d89784479b96f07425",
+      "partnerRegistrationId": "reg_85f3a891822f4e5488b30e9c723c14a8",
       "partnerName": "Sarah Patel",
       "lookingForPartner": false,
       "seed": null
     },
     {
-      "registrationId": "reg_8801d35e5f6d40d89784479b96f07425",
-      "playerId": "ply_f344f808b0dd41c398c398929c1263b8",
+      "registrationId": "reg_85f3a891822f4e5488b30e9c723c14a8",
+      "playerId": "ply_ed1b189bd6064f719d96a605dad79c4f",
       "playerName": "Sarah Patel",
       "junior": false,
       "age": null,
+      "ageText": null,
       "ratings": [
         {
           "system": "ntrp",
@@ -84,7 +86,7 @@
       "tier": null,
       "noPhotos": false,
       "bookerName": "Sarah Patel",
-      "optionId": "eop_a3e7fd738c73442ba6fc3e66e85a6b50",
+      "optionId": "eop_3757e82de4df40d4869ae3c3b3102a50",
       "optionLabel": "Open doubles",
       "status": "confirmed",
       "statusLabel": "Signed up",
@@ -115,7 +117,7 @@
       "waiver": null,
       "attendance": {},
       "waitlistedAt": null,
-      "createdAt": "2026-12-01T16:04:53.010Z",
+      "createdAt": "2026-12-01T16:42:44.440Z",
       "actions": {
         "markPaid": true,
         "waive": true,
@@ -131,17 +133,18 @@
         "refundSent": false,
         "admit": false
       },
-      "partnerRegistrationId": "reg_c015fa2c3ec94f2eb2e4f73fee9617aa",
+      "partnerRegistrationId": "reg_d273a4b23fdc4d69939309a2f350ad4c",
       "partnerName": "Maya Chen",
       "lookingForPartner": false,
       "seed": null
     },
     {
-      "registrationId": "reg_e0dec8b9aa1b4d4a860a8d4459675677",
-      "playerId": "ply_47e54fb11c9f425dab981faac69db48b",
+      "registrationId": "reg_1accda9f11aa4b4b84c98637124d6ed8",
+      "playerId": "ply_ca50001f543a4976981a35795fa6c3a8",
       "playerName": "Sam Okafor",
       "junior": false,
       "age": null,
+      "ageText": null,
       "ratings": [
         {
           "system": "ntrp",
@@ -152,7 +155,7 @@
       "tier": null,
       "noPhotos": false,
       "bookerName": "Sam Okafor",
-      "optionId": "eop_a3e7fd738c73442ba6fc3e66e85a6b50",
+      "optionId": "eop_3757e82de4df40d4869ae3c3b3102a50",
       "optionLabel": "Open doubles",
       "status": "confirmed",
       "statusLabel": "Signed up",
@@ -183,7 +186,7 @@
       "waiver": null,
       "attendance": {},
       "waitlistedAt": null,
-      "createdAt": "2026-12-01T16:04:53.019Z",
+      "createdAt": "2026-12-01T16:42:44.447Z",
       "actions": {
         "markPaid": true,
         "waive": true,

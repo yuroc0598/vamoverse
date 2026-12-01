@@ -1,10 +1,11 @@
 import { lessonWhat, PAID_FIX_COPY } from '@/lib/format'
+import { PAY_METHODS } from '@/lib/pay-methods'
 import { fail } from '../../errors'
 import type { Db } from '../../db'
 
 export type OutsideMethod = 'cash' | 'venmo' | 'zelle'
 
-export const outsideMethods = (methods: readonly string[]): OutsideMethod[] => (['venmo', 'zelle', 'cash'] as const).filter((m) => methods.includes(m))
+export const outsideMethods = (methods: readonly string[]): OutsideMethod[] => PAY_METHODS.filter((m): m is OutsideMethod => m !== 'card' && methods.includes(m))
 
 export function checkOutsideMethod(methods: readonly string[], method: string | null, cardTrouble = false): void {
   const allowed = outsideMethods(methods).length || !cardTrouble ? outsideMethods(methods) : (['venmo', 'zelle', 'cash'] as OutsideMethod[])

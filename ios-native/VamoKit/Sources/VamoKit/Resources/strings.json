@@ -564,6 +564,8 @@
     },
     "moneyPageCopy": {
       "title": "Money",
+      "waitingFor": "Waiting for {coach}",
+      "waitingSeveral": "Waiting to confirm",
       "youPay": "You pay",
       "youGetPaid": "You get paid",
       "howYouGetPaid": "How you get paid",
@@ -638,7 +640,7 @@
       "copy": "Copy",
       "copied": "Copied",
       "sentClaim": "Says they sent {amount} by {method} · {when}",
-      "notReceivedButton": "Didn’t get it",
+      "notReceivedButton": "Not yet",
       "notReceivedConfirm": "Tell {player} the money hasn’t arrived?",
       "notReceivedDone": "We told {player} it hasn’t arrived.",
       "markPaidButton": "Mark paid",
@@ -661,6 +663,8 @@
       "toRefundHelp": "Send this back by Venmo, Zelle or cash, then tap Sent back. We’ll tell the family."
     },
     "eventCopy": {
+      "cohostNotCoach": "Co-hosts need to be coaches on Vamoverse.",
+      "ageOnDec31": "{age} on Dec 31",
       "movedTo": "Moved to {option}",
       "waiverSigned": "Waiver signed",
       "noPhotosJunior": "No photos, please (parent’s choice)",
@@ -743,7 +747,7 @@
     },
     "admitCopy": {
       "button": "Admit {name}",
-      "confirm": "{group} is full ({capacity}). Admit {name} anyway? That makes {count} {people}{pay}.",
+      "confirm": "{group} is full ({taken} of {limit}). Admit {name} anyway? That makes {count} {people}{pay}.",
       "confirmDaily": "{group} is full: the daily limit is {capacity}. Admit {name} anyway? That makes {count} on the busiest day{pay}.",
       "confirmOver": "{group} is full: {taken} signed up, limit {limit}. Admit {name} anyway? That makes {count} {people}{pay}.",
       "confirmDailyOver": "{group} is full: {taken} on the busiest day, daily limit {limit}. Admit {name} anyway? That makes {count} that day{pay}.",

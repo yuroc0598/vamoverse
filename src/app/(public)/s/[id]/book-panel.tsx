@@ -32,7 +32,7 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
   const book = useCommand('bookings.create')
   const open = family.filter((p) => !p.blocked)
   const start = picked.filter((id) => open.some((p) => p.id === id))
-  const [playerIds, setPlayerIds] = useState<string[]>(start.length ? start : open.length === 1 ? [open[0].id] : [])
+  const [playerIds, setPlayerIds] = useState<string[]>(start.length ? start : family.length === 1 && open.length === 1 ? [open[0].id] : [])
   const [useCredit, setUseCredit] = useState(true)
   const suggested = payOptions.find((o) => o.method === suggestedMethod)?.method ?? null
   const [method, setMethod] = useState<PayMethod | null>(payOptions.length === 1 ? payOptions[0].method : suggested)
@@ -110,7 +110,7 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
       )}
       {signedIn ? (
         <>
-          <Button className="w-full" disabled={busy || !playerIds.length || (!creditPays && payOptions.length > 1 && !method)}>{busy ? 'Booking…' : label}</Button>
+          <Button className="w-full" disabled={busy || !playerIds.length || missingLevel.length > 0 || (!creditPays && payOptions.length > 1 && !method)}>{busy ? 'Booking…' : label}</Button>
           <p className="text-center text-xs text-muted-foreground">{FAMILY_LINK_COPY.addingChild} <Link className="underline" href={familyHref(here, 'add')}>{FAMILY_LINK_COPY.addInFamily}</Link></p>
         </>
       ) : (

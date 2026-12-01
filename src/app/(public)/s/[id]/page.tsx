@@ -40,7 +40,7 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
           <ShareButton title={session.title} />
         </div>
         {session.status === 'cancelled' && <Badge variant="error" className="mt-2">Cancelled{session.cancelReason ? `: ${session.cancelReason}` : ''}</Badge>}
-        <div className="mt-4"><SessionDetails session={session} /></div>
+        <div className="mt-4"><SessionDetails session={session} firstMethod={view.bookable && !view.isOwner ? view.suggestedMethod : null} /></div>
       </section>
 
       {query.cancelled && <p className="rounded-xl bg-amber-50 p-4 text-sm">Payment was cancelled. Your spot is held for a few minutes; book again to finish.</p>}
