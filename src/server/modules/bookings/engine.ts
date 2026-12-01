@@ -435,7 +435,7 @@ function baseCancellationTerms(booking: Booking, session: SessionView, opts: { b
     case 'due':
     case 'charging':
       return { ...base, refundCents: 0, returnCredit: false, feeCents: collectionOf(booking) === 'card_after' ? fee : 0,
-        summary: fee ? (collectionOf(booking) === 'card_after' ? `Late cancellation fee: ${cardFeeText(fee)}.` : `Late cancellation: ${session.providerName} may ask for ${formatMoney(fee)}.`) : 'No charge.' }
+        summary: fee ? (collectionOf(booking) === 'card_after' ? `Late cancellation fee: ${cardFeeText(fee)}.` : `Late cancellation: ${session.providerName} may ask for ${formatMoney(fee)}.`) : CANCEL_RULE_COPY.nothingDue }
     case 'paid_external': {
       const back = booking.priceCents - fee
       const sends = sendsBackText(session.providerName, back, booking.payMethod)
@@ -443,7 +443,7 @@ function baseCancellationTerms(booking: Booking, session: SessionView, opts: { b
         summary: back <= 0 ? 'Late cancellation: no refund.' : fee ? `Late cancellation (${feePct}% fee): ${sends}` : sends }
     }
     default:
-      return { ...base, refundCents: 0, returnCredit: false, feeCents: 0, summary: 'No charge.' }
+      return { ...base, refundCents: 0, returnCredit: false, feeCents: 0, summary: CANCEL_RULE_COPY.nothingDue }
   }
 }
 

@@ -281,7 +281,7 @@
       "method_required": "Choose how you’ll pay.",
       "method_not_accepted": "That way of paying isn’t offered here.",
       "no_payment_method": "Choose at least one way to get paid.",
-      "method_not_set_up": "Set this up in Getting paid first.",
+      "method_not_set_up": "Set this up in How you get paid first.",
       "not_marked_sent": "They haven’t said they paid yet.",
       "entries_paying": "Some entries are still paying or deciding on an offered spot.",
       "phone_not_supported": "Only US and Canada mobile numbers are supported for now.",
@@ -559,7 +559,7 @@
       "payWithFee": "Pay {total} ({amount} + {fee} card fee)"
     },
     "payHowCopy": {
-      "title": "Getting paid",
+      "title": "How you get paid",
       "intro": "Your Venmo, Zelle and cash details. Only people paying you see these, on their booking.",
       "venmoTitle": "Venmo",
       "venmoHandleLabel": "Venmo username",
@@ -699,7 +699,7 @@
     },
     "coachMenu": {
       "settings": "Settings",
-      "gettingPaid": "Getting paid",
+      "gettingPaid": "How you get paid",
       "calendarSync": "Calendar sync"
     },
     "offeringRepeat": {

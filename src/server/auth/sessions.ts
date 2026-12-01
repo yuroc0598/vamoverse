@@ -45,17 +45,21 @@ export async function createSession(db: Db, userId: string, kind: SessionKind, o
   return { token, refreshToken: `${id}.${refreshSecret}`, expiresAt: expiresAt.toISOString() }
 }
 
-export async function sessionForToken(db: Db, token: string): Promise<{ id: string; userId: string } | null> {
-  const row = await maybeOne<{ id: string; userId: string; stale: boolean }>(db,
-    `SELECT id, user_id AS "userId", last_used_at < now() - $2 * interval '1 second' AS stale
+export async function sessionForToken(db: Db, token: string): Promise<{ id: string; userId: string; resettingPassword: boolean } | null> {
+  const row = await maybeOne<{ id: string; userId: string; stale: boolean; resetting: boolean | null }>(db,
+    `SELECT id, user_id AS "userId", last_used_at < now() - $2 * interval '1 second' AS stale, password_reset_until > now() AS resetting
      FROM auth_sessions WHERE access_hash = $1 AND revoked_at IS NULL AND access_expires_at > now()`, [tokenHash(token), TOUCH_SECONDS])
   if (!row) return null
+  if (row.resetting === false) {
+    await db.query(`UPDATE auth_sessions SET revoked_at = now() WHERE id = $1`, [row.id])
+    return null
+  }
   if (row.stale) {
     await db.query(
       `UPDATE auth_sessions SET last_used_at = now(), access_expires_at = CASE WHEN kind = 'web' THEN LEAST($2, ${MAX_AGE}) ELSE access_expires_at END WHERE id = $1`,
       [row.id, secondsFromNow(WEB_SECONDS)])
   }
-  return { id: row.id, userId: row.userId }
+  return { id: row.id, userId: row.userId, resettingPassword: row.resetting === true }
 }
 
 export async function rotateSession(refreshToken: string): Promise<{ userId: string; session: AuthSession } | null> {

@@ -346,6 +346,8 @@ export const CANCEL_RULE_COPY = {
   charges: 'It’s less than {hours} away. {coach} charges {amount} for that.',
   package: 'It’s less than {hours} away, so it uses one lesson from your package.',
   noCharge: 'It’s less than {hours} away, but {coach} doesn’t charge for that.',
+  nothingDue: 'No charge.',
+  nothingCharged: 'Cancelled. Nothing was charged.',
 } as const
 
 export const PICK_TIME_COPY = {
@@ -744,6 +746,12 @@ export const RECEIPT_COPY = {
 export const HOLD_COPY = {
   held: 'You didn’t finish paying. Your spot is held until {time}.',
   payNow: 'Pay',
+  payToKeep: 'Pay {amount} by card to keep {whose} (until {time}).',
+  saveToKeep: 'Save a card to keep {whose} (until {time}). Nothing is charged now.',
+  saveCard: 'Save card',
+  your: 'your spot',
+  kids: '{kid}’s spot',
+  several: '{names}’s spots',
   letGo: 'Let go',
   letGoDone: 'Done. The spot is free for someone else.',
   notHeld: 'This spot isn’t held any more.',
@@ -960,7 +968,7 @@ export const ERROR_REASONS: Record<string, string> = {
   method_required: 'Choose how you’ll pay.',
   method_not_accepted: 'That way of paying isn’t offered here.',
   no_payment_method: 'Choose at least one way to get paid.',
-  method_not_set_up: 'Set this up in Getting paid first.',
+  method_not_set_up: 'Set this up in How you get paid first.',
   not_marked_sent: 'They haven’t said they paid yet.',
   entries_paying: 'Some entries are still paying or deciding on an offered spot.',
   phone_not_supported: 'Only US and Canada mobile numbers are supported for now.',
@@ -991,7 +999,7 @@ export const EVENT_COPY = {
 } as const
 
 export const PAY_HOW_COPY = {
-  title: 'Getting paid',
+  title: 'How you get paid',
   intro: 'Your Venmo, Zelle and cash details. Only people paying you see these, on their booking.',
   venmoTitle: 'Venmo',
   venmoHandleLabel: 'Venmo username',

@@ -38,9 +38,9 @@ async function row(db: Db, providerId: string): Promise<PayHowRow> {
 
 const METHOD_SETUP_MESSAGES = {
   payouts_not_connected: 'Connect payouts to take cards in the app.',
-  venmo_not_set_up: 'Add your Venmo username in Getting paid.',
-  zelle_not_set_up: 'Add your Zelle QR code in Getting paid.',
-  cash_off: 'Turn cash on in Getting paid first.',
+  venmo_not_set_up: 'Add your Venmo username in How you get paid.',
+  zelle_not_set_up: 'Add your Zelle QR code in How you get paid.',
+  cash_off: 'Turn cash on in How you get paid first.',
 } as const
 
 function methodChoicesFor(r: Pick<PayHowRow, 'venmoHandle' | 'zelleQr' | 'chargesEnabled' | 'hasAccount' | 'takesCash'>): MethodChoice[] {
