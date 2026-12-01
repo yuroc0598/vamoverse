@@ -324,10 +324,12 @@ struct HowToPayCard: View {
     private func zelleBlock(_ zelle: HowToPay.Zelle) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(Labels.shared.pay("payWithZelle")).font(.subheadline.weight(.semibold))
-            QRCodeView(text: zelle.qr, label: VamoFormat.qrLabel(coach: how.payeeName, method: "zelle"), fallback: "Use the Zelle details below.")
-                .frame(maxWidth: 260).frame(maxWidth: .infinity)
-                .accessibilityIdentifier("howToPay.zelleQr")
-            SaveQRButton(qr: zelle.qr).frame(maxWidth: .infinity)
+            if let qr = zelle.qr {
+                QRCodeView(text: qr, label: VamoFormat.qrLabel(coach: how.payeeName, method: "zelle"), fallback: "Use the Zelle details below.")
+                    .frame(maxWidth: 260).frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("howToPay.zelleQr")
+                SaveQRButton(qr: qr).frame(maxWidth: .infinity)
+            }
             if let contact = zelle.contact { CopyRow(label: "Zelle", value: contact, id: "contact") }
             CopyRow(label: "Amount", value: how.amountText, display: amount, id: "amount")
             CopyRow(label: "Note", value: how.note, id: "note")

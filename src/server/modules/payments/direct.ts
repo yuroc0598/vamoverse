@@ -14,7 +14,7 @@ export interface HowToPay {
   note: string
   payeeName: string
   venmo: { handle: string; appUrl: string; webUrl: string; qr: string | null } | null
-  zelle: { qr: string; contact: string | null } | null
+  zelle: { qr: string | null; contact: string | null } | null
   cash: boolean
   sent: SentClaim | null
   notReceivedAt: Date | null
@@ -95,7 +95,7 @@ export async function getPayee(db: Db, providerId: string): Promise<Payee> {
 function directMethods(payee: Payee, accepted: readonly PayMethod[]): DirectMethod[] {
   const out: DirectMethod[] = []
   if (accepted.includes('venmo') && payee.venmoHandle) out.push('venmo')
-  if (accepted.includes('zelle') && payee.zelleQr) out.push('zelle')
+  if (accepted.includes('zelle') && (payee.zelleContact || payee.zelleQr)) out.push('zelle')
   if (accepted.includes('cash')) out.push('cash')
   return out
 }
@@ -123,7 +123,7 @@ export function howToPay(input: {
     venmo: methods.includes('venmo')
       ? { handle, appUrl: `venmo://paycharge?txn=pay&recipients=${encodeURIComponent(handle)}&${q}`, webUrl: `https://venmo.com/${encodeURIComponent(handle)}?txn=pay&${q}`, qr: payee.venmoQr }
       : null,
-    zelle: methods.includes('zelle') ? { qr: payee.zelleQr!, contact: payee.zelleContact } : null,
+    zelle: methods.includes('zelle') ? { qr: payee.zelleQr, contact: payee.zelleContact } : null,
     cash: methods.includes('cash'),
     sent,
     notReceivedAt: sent ? null : claim.notReceivedAt,

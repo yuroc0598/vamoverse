@@ -154,7 +154,7 @@ describe('signing out and revoking', () => {
     const here = await createSession(db, maya.userId, 'app')
     const run = runAs(maya, { token: here.token })
     await expect(run('account.setPassword', { password: 'brandnew1' })).rejects.toMatchObject({ details: { reason: 'current_password_required', field: 'currentPassword' }, message: 'Enter your current password.' })
-    await expect(run('account.setPassword', { password: 'brandnew1', currentPassword: 'wrongwrong' })).rejects.toMatchObject({ details: { reason: 'wrong_password', field: 'currentPassword' } })
+    await expect(run('account.setPassword', { password: 'brandnew1', currentPassword: 'wrongwrong' })).rejects.toMatchObject({ message: 'That password isn’t right.', details: { reason: 'wrong_password', field: 'currentPassword' } })
     expect(await db.query(`SELECT count FROM rate_limits WHERE key = $1`, [`auth-password:wrong:${maya.phone}`])).toEqual([{ count: 1 }])
     expect(await run('account.setPassword', { password: 'brandnew1', currentPassword: 'longenough' })).toEqual({ next: 'done' })
     await expect(anon('auth.signIn', { phone: maya.phone!, password: 'brandnew1' })).resolves.toMatchObject({ next: 'done' })

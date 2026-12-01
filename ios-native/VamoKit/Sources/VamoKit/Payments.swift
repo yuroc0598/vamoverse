@@ -149,7 +149,7 @@ public struct HowToPay: Decodable, Sendable, Equatable {
         public let qr: String?
     }
     public struct Zelle: Decodable, Sendable, Equatable {
-        public let qr: String
+        public let qr: String?
         public let contact: String?
     }
     public struct Sent: Decodable, Sendable, Equatable {

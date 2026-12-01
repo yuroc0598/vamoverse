@@ -291,6 +291,7 @@
       "organizer_only": "Only the organizer can change this."
     },
     "phoneVerifyCopy": {
+      "currentPasswordWrong": "That password isn’t right.",
       "title": "Sign in or sign up",
       "subtitle": "Enter your mobile number. New here? We’ll text you a code to make your account.",
       "phoneLabel": "Mobile number",
@@ -577,6 +578,18 @@
       "cardOff": "Not connected",
       "cashTitle": "Cash",
       "takesCash": "I take cash"
+    },
+    "coachLessonCopy": {
+      "moveTitle": "Move",
+      "move": "Move",
+      "editTitle": "Edit",
+      "save": "Save",
+      "back": "Back",
+      "saved": "Saved",
+      "cancelTitle": "Cancel",
+      "cancelDay": "Cancel day",
+      "reason": "Reason (shared with everyone)",
+      "reasonPlaceholder": "e.g. Rain"
     },
     "feeCopy": {
       "processingFee": "Card fee",
@@ -938,6 +951,8 @@
       "noCharge": "No charge."
     },
     "myCoachesCopy": {
+      "join": "Join {coach}’s client list",
+      "joined": "You’ve joined {coach}’s client list.",
       "remove": "Remove {coach} from my coaches",
       "confirm": "Remove {coach} from your coaches? You won’t get their messages or invites.",
       "confirmButton": "Remove",

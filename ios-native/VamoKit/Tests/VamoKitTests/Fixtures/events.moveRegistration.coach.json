@@ -1,8 +1,8 @@
 {
   "data": {
     "registration": {
-      "registrationId": "reg_87f921aab7394b88b376b01921addb3d",
-      "playerId": "ply_5e350687e977454597849b156482ff85",
+      "registrationId": "reg_b990145b91e848cd9ced04518a65adfa",
+      "playerId": "ply_adc09227194f4fcba098afccda30afa2",
       "playerName": "Mia Kim",
       "junior": true,
       "age": 8,
@@ -11,7 +11,7 @@
       "tier": "orange_ball",
       "noPhotos": false,
       "bookerName": "Dave Kim",
-      "optionId": "eop_227926c630c64ba88f5970f648b2a130",
+      "optionId": "eop_37f5f442cea345378108b2e1c114bebd",
       "optionLabel": "Whole week",
       "status": "confirmed",
       "markPaidLabel": "Mark paid",
@@ -43,12 +43,12 @@
       "photoConsent": true,
       "waiver": {
         "version": 1,
-        "agreedAt": "2026-12-01T19:32:43.843Z",
+        "agreedAt": "2026-12-01T20:02:20.140Z",
         "agreedByName": "Dave Kim"
       },
       "attendance": {},
       "waitlistedAt": null,
-      "createdAt": "2026-12-01T19:33:03.390Z",
+      "createdAt": "2026-12-01T20:02:41.255Z",
       "actions": {
         "markPaid": true,
         "waive": true,
