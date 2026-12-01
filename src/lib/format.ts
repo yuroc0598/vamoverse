@@ -823,7 +823,7 @@ export const ORDER_COPY = {
 
 export const CLAIMS_COPY = {
   waitingConfirm: 'You told {coach} you paid. Waiting for {coach} to confirm.',
-  title: 'Say they’ve paid · {n}',
+  title: 'Say they sent · {n}',
   says: 'Says they sent {amount} by {method}',
   notReceived: 'Not yet',
   onlyIfArrived: 'Only if it arrived',

@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -31,6 +31,7 @@ const exactCall = (name) => e2e.calls.filter((c) => c.url.split('?')[0].endsWith
 
 const js = (body: string) => `${HELPERS}\n${body}`
 const q = (value: unknown) => JSON.stringify(value)
+const CLAIMS_TITLE = CLAIMS_COPY.title.split(' · ')[0]
 
 function localDate(days: number, timeZone = 'America/Los_Angeles'): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(Date.now() + days * 86_400_000))
@@ -594,6 +595,57 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const offered = await ui.waitFor<string[]>('the ways', `const c = $$('button').find((b) => norm(b.innerText) === 'Cancel'); if (!c) return null; return [...c.parentElement.querySelectorAll('button')].map((b) => norm(b.innerText)).filter((t) => t !== 'Cancel')`)
         check(offered.length > 0 && offered.every((w) => (Object.values(PAY_METHOD_LABELS) as string[]).includes(w)), `Mark paid offers ${offered.join(', ')}`)
         return `Maya's page offers ${offered.join(', ')}`
+      },
+    },
+    {
+      name: 'Every page ends above the tab bar',
+      run: async () => {
+        const student = await one<{ playerId: string }>(db, `SELECT c.player_id AS "playerId" FROM clients c JOIN providers pr ON pr.id = c.provider_id JOIN users u ON u.id = pr.user_id WHERE u.email = $1 AND c.status = 'active' LIMIT 1`, [ALEX])
+        const session = await one<{ id: string }>(db, `SELECT s.id FROM sessions s JOIN providers pr ON pr.id = s.provider_id JOIN users u ON u.id = pr.user_id WHERE u.email = $1 AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1`, [ALEX])
+        await ui.signInAs(ALEX)
+        const seen: string[] = []
+        for (const path of [`/crew/${student.playerId}`, '/money', '/calendar', `/sessions/${session.id}`, '/me', '/events']) {
+          await ui.goto(path)
+          await ui.waitFor(`${path} to load`, `return document.querySelector('main') && document.querySelector('nav.fixed') ? true : null`)
+          const r = await ui.waitFor<{ last: number; tab: number; label: string }>(`${path} scrolled to the end`, `
+            window.scrollTo(0, document.documentElement.scrollHeight);
+            const tab = document.querySelector('nav.fixed').getBoundingClientRect().top;
+            const all = [...document.querySelectorAll('main button, main a, main input, main select, main textarea')].filter((e) => e.getClientRects().length);
+            const last = all.reduce((m, e) => (e.getBoundingClientRect().bottom > m.getBoundingClientRect().bottom ? e : m), all[0]);
+            if (!last) return null;
+            return { last: last.getBoundingClientRect().bottom, tab, label: norm(last.innerText || last.getAttribute('aria-label') || last.tagName).slice(0, 30) }`)
+          check(r.last <= r.tab, `${path}: "${r.label}" ends at ${Math.round(r.last)}, under the tab bar at ${Math.round(r.tab)}`)
+          seen.push(`${path.split('/')[1]} ${Math.round(r.tab - r.last)}pt`)
+        }
+        return `space above the tab bar at the end: ${seen.join(', ')}`
+      },
+    },
+    {
+      name: 'Week → Day opens the day in view, and Money says Say they sent',
+      run: async () => {
+        await ui.signInAs(ALEX)
+        const today = localDate(0)
+        const dayHref = `const a = $$('a').find((x) => norm(x.innerText) === 'Day'); return a ? new URL(a.href).searchParams.get('date') : null`
+        await ui.goto(`/calendar?view=week&date=${localDate(14)}`)
+        const later = await ui.waitFor<string>('the Day link', dayHref)
+        const first = localDate(14)
+        const weekday = new Date(`${first}T12:00:00Z`).getUTCDay()
+        const sunday = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC' }).format(new Date(Date.parse(`${first}T12:00:00Z`) - weekday * 86_400_000))
+        check(later === sunday, `Week of ${first}: Day opens ${later}, not ${sunday}`)
+        const sameWeek = [1, 2, 3, 4, 5, 6, -1, -2, -3, -4, -5, -6].map((n) => localDate(n)).find((d) => {
+          const w = new Date(`${today}T12:00:00Z`).getUTCDay()
+          const start = Date.parse(`${today}T12:00:00Z`) - w * 86_400_000
+          const t = Date.parse(`${d}T12:00:00Z`)
+          return t >= start && t < start + 7 * 86_400_000
+        })
+        if (sameWeek) {
+          await ui.goto(`/calendar?view=week&date=${sameWeek}`)
+          const now = await ui.waitFor<string>('the Day link', dayHref)
+          check(now === today, `This week (from ${sameWeek}): Day opens ${now}, not today ${today}`)
+        }
+        await ui.goto('/money')
+        await ui.waitFor('the claims heading', `return text().includes(${q(CLAIMS_TITLE)})`)
+        return `week of ${first} → Day ${later}; this week → Day ${today}; Money: "${CLAIMS_TITLE}…"`
       },
     },
     {
