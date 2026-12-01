@@ -10,13 +10,13 @@ export interface BookingHeadline {
   body: string | null
 }
 
-export function bookingHeadline(booking: Booking, session: SessionView, opts: { playerIsBooker?: boolean; claimText?: string | null; waitText?: string | null } = {}): BookingHeadline {
+export function bookingHeadline(booking: Booking, session: SessionView, opts: { playerIsBooker?: boolean; claimText?: string | null; waitText?: string | null; cardDueCents?: number | null } = {}): BookingHeadline {
   const until = (d: Date | string | null) => (d ? formatDateTime(d, session.timezone) : 'soon')
   const good = (title: string, body: string | null = null): BookingHeadline => ({ tone: 'good', title, body })
   const wait = (title: string, body: string | null = null): BookingHeadline => ({ tone: 'wait', title, body })
   const bad = (title: string, body: string | null = null): BookingHeadline => ({ tone: 'bad', title, body })
   const owesDirect = booking.paymentStatus === 'due' && collectionOf(booking) === 'direct'
-  const toPay = formatMoney(booking.priceCents + booking.processingFeeCents)
+  const toPay = formatMoney(opts.cardDueCents ?? booking.priceCents + booking.processingFeeCents)
   const declined = () => bad(BOOKING_COPY.declinedTitle.replace('{amount}', toPay), [BOOKING_COPY.declinedBody.replace('{amount}', toPay).replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName), dueLine()].filter(Boolean).join(' '))
   const dueLine = () => {
     if (!session.startsAt) return null

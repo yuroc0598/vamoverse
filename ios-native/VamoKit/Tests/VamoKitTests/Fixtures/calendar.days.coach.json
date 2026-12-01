@@ -16,7 +16,7 @@
         "emptyText": "Nothing on today.",
         "items": [
           {
-            "id": "session:ses_94b9c8b54f754688b9e57f1ff8dcb62b",
+            "id": "session:ses_b093d5dcf22742ebb4c9396d278fb42f",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -32,7 +32,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_94b9c8b54f754688b9e57f1ff8dcb62b",
+              "sessionId": "ses_b093d5dcf22742ebb4c9396d278fb42f",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -53,7 +53,7 @@
         "emptyText": "Nothing on tomorrow.",
         "items": [
           {
-            "id": "session:ses_4f1135363c8a4164a47c9c0871eb48f4",
+            "id": "session:ses_83af0a5a838a45199e09edb613c6e16b",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "3.5 Doubles Clinic",
@@ -69,7 +69,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_4f1135363c8a4164a47c9c0871eb48f4",
+              "sessionId": "ses_83af0a5a838a45199e09edb613c6e16b",
               "eventId": null,
               "dayId": null,
               "bookingId": null,

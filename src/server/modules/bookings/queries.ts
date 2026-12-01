@@ -6,7 +6,7 @@ import { spanText } from './series-span'
 import { lessonsNoun } from '../schedule/series-notice'
 import { formatDateTime } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
-import { cardQuote, processingFeeCents, type CardQuote } from '@/lib/fees'
+import { cardFeeNow, cardQuote, processingFeeCents, type CardQuote } from '@/lib/fees'
 import { fail } from '../../errors'
 import { SESSION_SELECT, getSession, type SessionView } from '../schedule/sessions'
 import type { Actor } from '../users/accounts'
@@ -100,8 +100,7 @@ async function shareTextFor(db: Db, booking: Booking, session: SessionView): Pro
   const [{ n }] = await db.query<{ n: number }>(
     `SELECT count(DISTINCT booked_by_user_id)::int AS n FROM bookings WHERE session_id = $1 AND booked_by_user_id <> $2 AND status IN ('confirmed','held','attended')`, [booking.sessionId, booking.bookedByUserId])
   if (!n) return null
-  const mine = await db.query<{ cents: number }>(`SELECT COALESCE(sum(price_cents), 0)::int AS cents FROM bookings WHERE session_id = $1 AND booked_by_user_id = $2 AND status IN ('confirmed','held','attended')`, [booking.sessionId, booking.bookedByUserId])
-  return (n === 1 ? BOOKING_COPY.sharedOne : BOOKING_COPY.sharedMany).replace('{n}', String(n)).replace('{amount}', formatMoney(mine[0].cents))
+  return (n === 1 ? BOOKING_COPY.sharedOne : BOOKING_COPY.sharedMany).replace('{n}', String(n))
 }
 
 async function waitlistText(db: Db, booking: Booking, session: SessionView): Promise<string> {
@@ -147,6 +146,8 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
   const waitText = booking.status === 'waitlisted' && access !== 'provider' ? await waitlistText(db, booking, session!) : null
   const together = access === 'provider' || !owed || owed.sentAt ? null : await orderOwed(db, booking)
   const owedNow = owed && together ? { ...owed, amountCents: together.cents } : owed
+  const cardDueCents = booking.paymentStatus === 'failed' && owedNow ? owedNow.amountCents + (together ? processingFeeCents(owedNow.amountCents)
+    : cardFeeNow(owedNow.amountCents, ['confirmed', 'attended'].includes(booking.status) ? { priceCents: booking.priceCents, feeShareCents: booking.feeShareCents ?? null } : null)) : null
   return {
     order,
     balanceDueCents: owedNow ? unclaimed(owedNow.amountCents, sentClaimOf(owedNow)) : 0,
@@ -159,7 +160,7 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
     moveAsk: await moveAskFor(db, booking, session!, access),
     booking, session: session!, playerName: booking.playerName, pendingPayment: Boolean(pending), refundedCents: payment?.n ?? 0, access,
     cancelTerms: open ? cancellationTerms(booking, session!, { byProvider: access === 'provider', claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!) }) : null,
-    headline: closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText }),
+    headline: closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, cardDueCents }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, cardDueCents }),
     confirmAll, invite, ...booked, ...cancels, priceText, shareText: access === 'provider' ? null : await shareTextFor(db, booking, session!),
     suggestedMethod: invite ? invite.preferredMethod : null,
     claimState: access === 'provider' ? null : await claimStateFor(db, { bookingId: booking.id }),

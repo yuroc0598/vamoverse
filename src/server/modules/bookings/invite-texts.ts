@@ -29,10 +29,10 @@ const CHOSEN = `b.status NOT IN ('invited','offered','held','requested','waitlis
 
 export async function suggestedMethod(db: Db, who: { userId: string; providerId: string; offeringId?: string; playerId?: string | null; exceptId?: string }, methods: readonly PayMethod[]): Promise<PayMethod | null> {
   if (methods.length === 1) return methods[0]
-  if (who.offeringId) {
+  if (who.offeringId && who.playerId) {
     const series = await db.query<{ method: PayMethod }>(
-      `SELECT b.pay_method AS method FROM bookings b WHERE b.offering_id = $1 AND b.player_id IS NOT DISTINCT FROM $2 AND b.pay_method IS NOT NULL AND b.id IS DISTINCT FROM $3 AND ${CHOSEN}
-       ORDER BY b.updated_at DESC LIMIT 5`, [who.offeringId, who.playerId ?? null, who.exceptId ?? null])
+      `SELECT b.pay_method AS method FROM bookings b WHERE b.offering_id = $1 AND b.player_id = $2 AND b.pay_method IS NOT NULL AND b.id IS DISTINCT FROM $3 AND ${CHOSEN}
+       ORDER BY b.updated_at DESC LIMIT 5`, [who.offeringId, who.playerId, who.exceptId ?? null])
     const fromSeries = series.map((r) => r.method).find((m) => methods.includes(m))
     if (fromSeries) return fromSeries
   }

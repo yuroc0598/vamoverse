@@ -2,11 +2,11 @@
   "data": {
     "order": null,
     "registration": {
-      "id": "reg_1f60731688ef4a44947c1117317a27a8",
-      "eventId": "evt_62daa52129c94ab3998a0cbb172c49d8",
-      "optionId": "eop_5e471dbc95104020991a2a0ef79a3d07",
+      "id": "reg_c506dc37b8a44246a417222897cba814",
+      "eventId": "evt_7923e089e04e4a41a971ec26f2095825",
+      "optionId": "eop_376bdba6b05e481bb42a642840809562",
       "optionLabel": "Open doubles",
-      "playerId": "ply_39d681078bd1404fb1d17b9dbfb5e52f",
+      "playerId": "ply_036cdb8f9f964d0088e63bae1a246282",
       "playerName": "Sam Okafor",
       "status": "confirmed",
       "payMethod": "cash",
@@ -18,17 +18,17 @@
       "waitlistedAt": null,
       "waiverVersion": null,
       "photoConsent": true,
-      "createdAt": "2026-12-01T10:43:37.570Z"
+      "createdAt": "2026-12-01T10:55:50.193Z"
     },
     "event": {
-      "id": "evt_62daa52129c94ab3998a0cbb172c49d8",
+      "id": "evt_7923e089e04e4a41a971ec26f2095825",
       "kind": "match",
       "status": "published",
       "title": "Fremont Open",
       "description": "Boys 14U singles and open doubles. Check in 20 minutes before your match.",
       "audience": "all",
       "timezone": "America/Los_Angeles",
-      "courtId": "crt_d58c47e40fd34aebb88ea41bfb33edb6",
+      "courtId": "crt_db541bbef32b4dee91bfb6964aaea02a",
       "locationName": "Fremont Tennis Center",
       "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
       "locationNote": null,
@@ -58,7 +58,7 @@
     ],
     "days": [
       {
-        "id": "evd_4c6998adec6a48a6b5f6e5f1fa3e23c9",
+        "id": "evd_0051c4c1d4764042ab78dc410a2cf73e",
         "date": "2027-01-02",
         "startsAt": "2027-01-02T16:00:00.000Z",
         "endsAt": "2027-01-03T02:00:00.000Z",
@@ -68,7 +68,7 @@
         "seatsTaken": 7
       },
       {
-        "id": "evd_9fdfeb9ba7ec43a9b0eb8f17d52ac4a4",
+        "id": "evd_453fffdd09fb4ee59a46a93e68c15afa",
         "date": "2027-01-03",
         "startsAt": "2027-01-03T16:00:00.000Z",
         "endsAt": "2027-01-04T02:00:00.000Z",
@@ -117,9 +117,9 @@
     },
     "groupLine": "Fremont Open · Open doubles · Jan 2–3",
     "claimState": null,
-    "calendarUrl": "/api/registrations/reg_1f60731688ef4a44947c1117317a27a8/calendar",
+    "calendarUrl": "/api/registrations/reg_c506dc37b8a44246a417222897cba814/calendar",
     "notice": null,
-    "partnerLink": "http://localhost:3111/e/evt_62daa52129c94ab3998a0cbb172c49d8?option=eop_5e471dbc95104020991a2a0ef79a3d07&partner=FIw9W01N",
+    "partnerLink": "http://localhost:3111/e/evt_7923e089e04e4a41a971ec26f2095825?option=eop_376bdba6b05e481bb42a642840809562&partner=qR4hYZek",
     "partnerName": null,
     "lookingForPartner": true
   }

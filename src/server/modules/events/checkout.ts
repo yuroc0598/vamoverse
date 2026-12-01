@@ -1,3 +1,4 @@
+import { cardFeeNow } from '@/lib/fees'
 import { maybeOne, tx, type Db } from '../../db'
 import { fail } from '../../errors'
 import { createCheckoutPayment, expireCheckouts, openCheckout } from '../payments/core'
@@ -49,7 +50,7 @@ export async function registrationBalanceUrl(db: Db, regId: string): Promise<str
   const amount = reg.balanceDueCents ?? reg.priceCents
   let pending = await maybeOne<{ id: string }>(db,
     `SELECT id FROM payments WHERE registration_id = $1 AND status = 'pending' AND mode = 'checkout' AND amount_cents = $2 ORDER BY created_at DESC LIMIT 1`, [regId, amount])
-  if (!pending) pending = { id: await tx((t) => createCheckoutPayment(t, { providerId: reg.providerId, payerUserId: reg.bookedByUserId, purpose: 'event', amountCents: amount, registrationId: regId })) }
+  if (!pending) pending = { id: await tx((t) => createCheckoutPayment(t, { providerId: reg.providerId, payerUserId: reg.bookedByUserId, purpose: 'event', amountCents: amount, registrationId: regId, processingFeeCents: cardFeeNow(amount) })) }
   return open(db, regId, pending.id, null)
 }
 

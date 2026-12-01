@@ -1,6 +1,6 @@
 import { datesList, formatDateTime } from '@/lib/time'
 import { cardWithFee, INVITE_COPY, windowText } from '@/lib/format'
-import { processingFeeCents } from '@/lib/fees'
+import { processingFeeCents, cardFeeNow } from '@/lib/fees'
 import { collectionOf } from '@/lib/pay-methods'
 import { maybeOne, tx, type Db } from '../../db'
 import { fail } from '../../errors'
@@ -52,10 +52,9 @@ export async function balanceCheckoutUrl(db: Db, bookingId: string): Promise<str
      ORDER BY created_at DESC LIMIT 1`, [bookingId, purpose, owed.amountCents])
   if (!pending) {
     const owner = await requireBooking(db, bookingId)
-    const share = purpose === 'booking' && owed.amountCents === owner.priceCents ? owner.feeShareCents : null
     const id = await tx((t) => createCheckoutPayment(t, {
       providerId: owed.providerId, payerUserId: owed.bookedByUserId, bookingId, purpose, amountCents: owed.amountCents,
-      ...(share != null && purpose === 'booking' ? { processingFeeCents: share } : {}),
+      processingFeeCents: cardFeeNow(owed.amountCents, purpose === 'booking' ? { priceCents: owner.priceCents, feeShareCents: owner.feeShareCents ?? null } : null),
     }))
     pending = { id }
   }

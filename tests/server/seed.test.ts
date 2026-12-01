@@ -141,7 +141,8 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     const maya = await byPhone('+14155550103')
     const [b] = await db.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN offerings o ON o.id = b.offering_id WHERE o.title = 'Semi-private lesson' AND b.player_name = 'Maya Chen'`)
     const page = await as(maya)('bookings.get', { bookingId: b.id })
-    expect(page.shareText).toBe('Shared with 1 other family · $60 is your share')
+    expect(page.shareText).toBe('Shared with 1 other family')
+    expect(page.priceText).toBe('$60 · Cash')
     expect(JSON.stringify(page)).not.toContain('Sarah')
   })
 
