@@ -101,7 +101,7 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
     return {
       admitLabel: ADMIT_COPY.button.replace('{name}', name),
       admitConfirm: admitConfirmText({ group: r.optionLabel, capacity: size.limit, taken: size.taken, name, count: daily ? size.event! : size.size, kids: event.audience === 'juniors', daily,
-        payer: r.bookerName, amountCents: r.priceCents, method: r.payMethod }),
+        payer: r.bookerName, amountCents: r.priceCents, method: r.payMethod, methods: event.methods }),
     }
   }
   const fixes = opts.canManageMoney ? await paidFixes(db, { registrationIds: rows.map((r) => r.registrationId) }) : new Map<string, PaidFix>()

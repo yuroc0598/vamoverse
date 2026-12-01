@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { admitConfirmText, coachSeatsLabel } from '@/lib/format'
+import { outsideMethods } from '@/server/modules/payments/paid-fix'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, startSession } from '../helpers/factories'
 import { as } from '../helpers/run'
@@ -48,5 +49,11 @@ describe('someone waiting for a spot is one tap on the coach’s To do', () => {
     const text = admitConfirmText({ group: 'Match Play', capacity: 2, taken: 2, name: 'Sam', count: 3, kids: false, daily: false, payer: 'Sam Okafor', amountCents: 6000, method: 'venmo', methods: ['venmo', 'card'] })
     expect(text).toContain('Sam Okafor will be asked to pay $60 (Venmo) or $62.')
     expect(text).toMatch(/or \$62\.\d\d by card/)
+  })
+
+  it('Mark paid offers only the outside ways the lesson takes', () => {
+    expect(outsideMethods(['card', 'venmo'])).toEqual(['venmo'])
+    expect(outsideMethods(['venmo', 'zelle', 'cash', 'card'])).toEqual(['venmo', 'zelle', 'cash'])
+    expect(outsideMethods(['card'])).toEqual([])
   })
 })

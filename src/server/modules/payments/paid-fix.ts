@@ -3,7 +3,7 @@ import type { Db } from '../../db'
 
 export type OutsideMethod = 'cash' | 'venmo' | 'zelle'
 
-export const outsideMethods = (methods: readonly string[]): OutsideMethod[] => [...(['venmo', 'zelle'] as const).filter((m) => methods.includes(m)), 'cash']
+export const outsideMethods = (methods: readonly string[]): OutsideMethod[] => (['venmo', 'zelle', 'cash'] as const).filter((m) => methods.includes(m))
 
 export interface PaidFix {
   target: { bookingId: string } | { registrationId: string }
