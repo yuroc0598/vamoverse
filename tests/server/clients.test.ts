@@ -65,7 +65,7 @@ describe('crew', () => {
     const coach = await makeProvider('Alex Rivera')
     const dave = await makeUser('Dave')
     const leo = await as(dave)('family.addJunior', { displayName: 'Leo', birthDate: '2015-01-01', guardianConsent: true, level: { tier: 'green_ball' } })
-    expect(await as(dave)('clients.join', { code: await inviteCode(coach), playerId: leo.id })).toEqual({ providerName: 'Alex Rivera' })
+    expect(await as(dave)('clients.join', { code: await inviteCode(coach), playerId: leo.id })).toEqual({ providerName: 'Alex Rivera', invitedLessons: 0 })
     expect((await as(coach)('clients.list', {}))[0]).toMatchObject({ playerName: 'Leo', junior: true, contactName: 'Dave' })
     const stranger = await makeUser('Stranger')
     await expect(as(stranger)('clients.join', { code: await inviteCode(coach), playerId: leo.id })).rejects.toMatchObject({ code: 'forbidden' })

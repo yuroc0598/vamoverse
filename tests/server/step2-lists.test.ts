@@ -97,7 +97,7 @@ describe('calendar.list review fixes', () => {
 })
 
 describe('a removed student comes back when the coach books them again', () => {
-  it('the For invite, adding them to a lesson, and accepting an invite all make them a student again', async () => {
+  it('adding them to a lesson or their accepting a For invite makes them a student again; sending the invite alone doesn’t', async () => {
     const r = await busyParentCoach()
     const sam = await makeUser('Sam Park')
     await db.query(`UPDATE players SET tier = 'intermediate' WHERE id = $1`, [sam.playerId])
@@ -106,8 +106,7 @@ describe('a removed student comes back when the coach books them again', () => {
     const remove = () => as(r.alex)('clients.update', { playerId: sam.playerId, status: 'archived' })
     await remove()
     const made = await as(r.alex)('offerings.create', { kind: 'private', title: 'Private', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(10), startTime: '08:00', durationMinutes: 60, holidays: 'keep', forPlayerId: sam.playerId } as never)
-    expect(await status()).toBe('active')
-    await remove()
+    expect(await status()).toBe('archived')
     const extra = await makeSeries(r.alex, { title: 'Extra', capacity: 4, startDate: daysFromToday(11), startTime: '08:00', repeatWeekdays: null })
     await as(r.alex)('bookings.addPlayer', { sessionId: extra.sessionIds[0], playerId: sam.playerId })
     expect(await status()).toBe('active')

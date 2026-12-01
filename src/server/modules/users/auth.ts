@@ -106,14 +106,21 @@ async function tooMany(db: Db, key: string, windowSeconds: number): Promise<neve
   throw fail.rateLimited({ reason: 'rate_limited', retryAt: at }, AUTH_COPY.tryAgainIn.replace('{wait}', waitText(at)))
 }
 
-async function spendTextBudget(db: Db): Promise<void> {
+export async function withinTextBudget(db: Db): Promise<boolean> {
   const budget = smsDailyBudget()
   const used = await bump(db, 'sms-budget:day', DAY)
   if (used === Math.ceil(budget * 0.8)) logger.error('auth.sms_budget_80', { used, budget })
-  if (used > budget) {
-    if (used === budget + 1) logger.error('auth.sms_budget_reached', { budget })
-    throw fail.unavailable(ERROR_REASONS.auth_unavailable, { reason: 'auth_unavailable' })
-  }
+  if (used === budget + 1) logger.error('auth.sms_budget_reached', { budget })
+  return used <= budget
+}
+
+export async function withinInviteTextBudget(db: Db): Promise<boolean> {
+  if ((await bump(db, 'sms-budget:invites:day', DAY)) > Math.floor(smsDailyBudget() / 2)) return false
+  return withinTextBudget(db)
+}
+
+async function spendTextBudget(db: Db): Promise<void> {
+  if (!(await withinTextBudget(db))) throw fail.unavailable(ERROR_REASONS.auth_unavailable, { reason: 'auth_unavailable' })
 }
 
 async function accountFor(db: Db, phone: string): Promise<{ id: string; hasPassword: boolean } | null> {

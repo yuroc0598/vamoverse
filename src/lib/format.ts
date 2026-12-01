@@ -326,6 +326,14 @@ export const OFFERING_COPY = {
   onlyForStudent: 'Only {name} can see this lesson',
 } as const
 
+export const PHONE_INVITE_COPY = {
+  text: 'Hi {first}, it’s {coach}. I set up a lesson for you on Vamoverse. Join with this number to accept it: {link}',
+  onlyFor: 'Only {name} ({phone}) can see this lesson.',
+  published: 'Published. {name} gets it at {phone}. You can also share your invite link with them.',
+  noticeTitle: '{coach} set up a lesson for you',
+  noticeBody: 'Connect to see it and accept.',
+} as const
+
 export const SERIES_GAP_COPY = {
   cancelled: '{date} · cancelled',
   skipped: '{date} · skipped',

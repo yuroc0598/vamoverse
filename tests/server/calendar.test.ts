@@ -141,10 +141,11 @@ describe('adding a one-time lesson for a student', () => {
       .rejects.toMatchObject({ details: { reason: 'student_kind' } })
   })
 
-  it('refuses a stranger or open slots, and leaves nothing behind', async () => {
+  it('refuses a stranger, a missing player or open slots, and leaves nothing behind', async () => {
     const coach = await makeProvider()
     const stranger = await makeUser('Sam')
     await expect(as(coach)('offerings.create', { ...(lesson() as object), playerId: stranger.playerId } as never)).rejects.toMatchObject({ code: 'forbidden', message: 'Connect with Sam first.', details: { reason: 'not_connected' } })
+    await expect(as(coach)('offerings.create', { ...(lesson() as object), playerId: 'ply_missing' } as never)).rejects.toMatchObject({ code: 'not_found' })
     const maya = await makeUser('Maya Chen')
     await as(maya)('clients.join', { code: await inviteCode(coach) })
     await expect(as(coach)('offerings.create', { ...(lesson({ repeatWeekdays: [2], holidays: 'keep', slotsPerDay: 3 }) as object), playerId: maya.playerId } as never)).rejects.toMatchObject({ details: { reason: 'student_kind' } })

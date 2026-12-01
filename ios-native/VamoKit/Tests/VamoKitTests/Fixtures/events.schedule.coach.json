@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "eventId": "evt_bf30d39c1f424542958479e6e6453b75",
-      "dayId": "evd_9fb11ec52bbc4f9baee5c3164f952fd0",
+      "eventId": "evt_e04442c461f64af3a4c599b2690bac2b",
+      "dayId": "evd_1ddff2dd1f004bc993fda9039085bed2",
       "kind": "camp",
       "title": "Junior Camp",
       "startsAt": "2026-12-28T17:00:00.000Z",
@@ -14,8 +14,8 @@
       "locationName": "Fremont Tennis Center"
     },
     {
-      "eventId": "evt_bf30d39c1f424542958479e6e6453b75",
-      "dayId": "evd_3c0e63ddb7ea4e7eba5eea59d834bc92",
+      "eventId": "evt_e04442c461f64af3a4c599b2690bac2b",
+      "dayId": "evd_c4aeeccb42e74e298fc979c9c121b50e",
       "kind": "camp",
       "title": "Junior Camp",
       "startsAt": "2026-12-29T17:00:00.000Z",
@@ -27,8 +27,8 @@
       "locationName": "Fremont Tennis Center"
     },
     {
-      "eventId": "evt_bf30d39c1f424542958479e6e6453b75",
-      "dayId": "evd_2f8c6c878bcf4fe69754d97be932cfa7",
+      "eventId": "evt_e04442c461f64af3a4c599b2690bac2b",
+      "dayId": "evd_7316398e7b904300bbf92a79a63b3973",
       "kind": "camp",
       "title": "Junior Camp",
       "startsAt": "2026-12-30T17:00:00.000Z",
@@ -40,8 +40,8 @@
       "locationName": "Fremont Tennis Center"
     },
     {
-      "eventId": "evt_bf30d39c1f424542958479e6e6453b75",
-      "dayId": "evd_4e2557ed223e4490b321a3691e27467a",
+      "eventId": "evt_e04442c461f64af3a4c599b2690bac2b",
+      "dayId": "evd_53bbc966ad9f43358e7a909736696808",
       "kind": "camp",
       "title": "Junior Camp",
       "startsAt": "2026-12-31T17:00:00.000Z",
@@ -53,8 +53,8 @@
       "locationName": "Fremont Tennis Center"
     },
     {
-      "eventId": "evt_bf30d39c1f424542958479e6e6453b75",
-      "dayId": "evd_eb05948a38df4a7588ff01ca3a93dfa4",
+      "eventId": "evt_e04442c461f64af3a4c599b2690bac2b",
+      "dayId": "evd_92f01236ae65419b82e4067c2d872e99",
       "kind": "camp",
       "title": "Junior Camp",
       "startsAt": "2027-01-01T17:00:00.000Z",
@@ -66,8 +66,8 @@
       "locationName": "Fremont Tennis Center"
     },
     {
-      "eventId": "evt_6460db1696ab469588c44c24da82ea82",
-      "dayId": "evd_490df284c2374f2aa93a6ba01ed22810",
+      "eventId": "evt_cf3ebdc3a7234dfdb45474f29fd86177",
+      "dayId": "evd_71d7d66bcb2f4d57b1c820d63b338ea3",
       "kind": "match",
       "title": "Fremont Open",
       "startsAt": "2027-01-02T16:00:00.000Z",
@@ -79,8 +79,8 @@
       "locationName": "Fremont Tennis Center"
     },
     {
-      "eventId": "evt_6460db1696ab469588c44c24da82ea82",
-      "dayId": "evd_7fb85620787248ca8078ce7a02b05431",
+      "eventId": "evt_cf3ebdc3a7234dfdb45474f29fd86177",
+      "dayId": "evd_e3ca4e34fd3e4afa8f916830a3b2330a",
       "kind": "match",
       "title": "Fremont Open",
       "startsAt": "2027-01-03T16:00:00.000Z",

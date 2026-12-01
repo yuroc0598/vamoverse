@@ -1,20 +1,19 @@
 import { z } from 'zod'
-import { requireCanReach } from '../clients/blocks'
-import { requireConnectedPlayer } from '../connections/connections'
+import { eitherBlocked, isBlocked, requireCanReach } from '../clients/blocks'
+import { isConnected, requireConnectedPlayer } from '../connections/connections'
 import { command } from '../../commands/define'
-import { isoDate, optionalText, profileSlug } from '../../schemas'
-import { BOOKING_COPY, formatMoney, OFFERING_COPY, OFFERING_NOUNS, SERIES_GAP_COPY, SERIES_STATUS_COPY, TOLD_COPY, toldWho } from '@/lib/format'
+import { isoDate, optionalText, personName, profileSlug } from '../../schemas'
+import { BOOKING_COPY, OFFERING_COPY, OFFERING_NOUNS, PHONE_INVITE_COPY, SERIES_GAP_COPY, SERIES_STATUS_COPY, TOLD_COPY, toldWho } from '@/lib/format'
 import { formatDateTime, zonedToUtc } from '@/lib/time'
 import { dryRun, maybeOne, tx, type Db } from '../../db'
 import { movingIn } from '../bookings/waitlist-preview'
 import { checkHolidays, checkOverlaps } from './overlap'
 import { runEffects } from '../payments/settlement'
-import { clockText, daysText, lessonsNoun, namesOf, notifySeries, seriesFrom } from './series-notice'
+import { namesOf } from './series-notice'
 
 const fill = (text: string, values: Record<string, string | number>) => Object.entries(values).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), text)
 import { fail } from '../../errors'
-import { lockSession, notifySessionMoved, placeBooking, promoteWaitlist, refreshOfferDeadlines } from '../bookings/engine'
-import { addClient } from '../clients/clients'
+import { lockSession, notifySessionMoved, promoteWaitlist, refreshOfferDeadlines } from '../bookings/engine'
 import { getPlayer } from '../users/players'
 import { requirePublicProvider } from '../providers/profile'
 import { eventCards } from '../events/lists'
@@ -25,6 +24,9 @@ import { addDateBack, applyOfferingUpdate, createOffering, listOfferings, offeri
 import { inviteText, seriesStatuses, emptyInviteDates, sessionWho } from './series-status'
 import { listOfferingSessions, listProviderSessions, listPublicSessions, managedSession, sessionUpdateInput, updateSession } from './sessions'
 import { focusView, offeringFocus } from '../progress/progress'
+import { holdForPhone, inviteToLessons, playerWithPhone, textInvite } from './phone-invites'
+import { normalizePhone } from '../users/accounts'
+import { formatPhone } from '@/lib/phone'
 
 const DAY_MS = 86_400_000
 
@@ -100,21 +102,28 @@ export const scheduleCommands = {
   }),
 
   'offerings.create': command({
-    summary: 'Create a group lesson, private lesson, semi-private lesson, or paid hitting — one-time or weekly (choose weekdays), or open slots players book themselves. For a private, semi-private or hitting lesson, give forPlayerId (someone on your client list, or a family’s player) and they get an invite to accept and pay for every session; only they can see it. Leave it out for an open time anyone can book. Returns sessionId for a one-time lesson.',
+    summary: 'Create a group lesson, private lesson, semi-private lesson, or paid hitting — one-time or weekly (choose weekdays), or open slots players book themselves. For a private, semi-private or hitting lesson, say who it’s for. forPlayerId must be someone you’re connected with (a kid counts through their parent): they get an invite to accept and pay for every session, and only they can see it. For anyone else, give forPhone and forName: the reply is the same whatever is behind the number. If it belongs to someone you’re connected with, the invite goes to them straight away; otherwise the lesson waits for that number, they get one message with your join link (a text, or an app notice if they already have an account), and joining with that number connects you and puts the invite in their To do. They show under Not joined yet until they accept or join, and join your client list only when they accept. Leave both out for an open time anyone can book. Returns sessionId for a one-time lesson.',
     access: 'provider',
     mutates: true,
-    input: offeringInput.and(z.object({ forPlayerId: z.string().nullish(), playerId: z.string().nullish(), allowOverlap: z.boolean().default(false), removeEmpty: z.boolean().default(false), skipEventDays: z.boolean().default(false), holidays: z.enum(['skip', 'keep']).nullish() })),
-    run: async ({ actor, db }, { forPlayerId, playerId: legacyPlayerId, allowOverlap, removeEmpty, skipEventDays, holidays, ...raw }) => {
+    input: offeringInput.and(z.object({ forPlayerId: z.string().nullish(), playerId: z.string().nullish(), forPhone: z.string().trim().max(32).nullish(), forName: personName.nullish(), allowOverlap: z.boolean().default(false), removeEmpty: z.boolean().default(false), skipEventDays: z.boolean().default(false), holidays: z.enum(['skip', 'keep']).nullish() })),
+    run: async ({ actor, db }, { forPlayerId, playerId: legacyPlayerId, forPhone, forName, allowOverlap, removeEmpty, skipEventDays, holidays, ...raw }) => {
       const playerId = forPlayerId ?? legacyPlayerId
+      if (playerId && forPhone) throw fail.badRequest('Pick one person: a player or a phone number.', { reason: 'for_one_person' })
+      const phone = forPhone ? normalizePhone(forPhone) : null
+      if (phone && !forName) throw fail.badRequest('Add their name for the text.', { reason: 'name_required', field: 'forName' })
       const oneTime = !raw.repeatWeekdays && raw.slotsPerDay === 1
       const player = playerId ? await getPlayer(db, playerId) : null
-      if (playerId) {
-        if (!player) throw fail.notFound('Student')
-        await requireConnectedPlayer(db, actor.providerId, playerId)
+      if (playerId && !player) throw fail.notFound('Student')
+      if (player) {
+        await requireConnectedPlayer(db, actor.providerId, player.id)
         await requireCanReach(db, actor.providerId, player.userId ?? player.guardianUserId!)
-        if (raw.slotsPerDay > 1 || raw.kind === 'group') throw fail.badRequest('Pick a student only for a private, semi-private or paid hitting lesson.', { reason: 'student_kind' })
       }
-      const input = player ? { ...raw, visibility: 'invite' as const, audience: player.guardianUserId ? 'juniors' as const : 'adults' as const, levelSystem: null, levelMin: null, levelMax: null, levelTiers: null } : raw
+      const account = phone ? await playerWithPhone(db, phone) : null
+      const blocked = account ? (await isBlocked(db, actor.providerId, account.userId!)) || (await eitherBlocked(db, actor.userId, account.userId!)) : false
+      const connected = account && !blocked ? await isConnected(db, actor.userId, account.userId!) : false
+      const forSomeone = Boolean(player || phone)
+      if (forSomeone && (raw.slotsPerDay > 1 || raw.kind === 'group')) throw fail.badRequest('Pick a student only for a private, semi-private or paid hitting lesson.', { reason: 'student_kind' })
+      const input = forSomeone ? { ...raw, visibility: 'invite' as const, audience: player?.guardianUserId ? 'juniors' as const : 'adults' as const, levelSystem: null, levelMin: null, levelMax: null, levelTiers: null } : raw
       const { extra, ...created } = await createOffering(db, actor.providerId, input, async (t, offering) => {
         const generated = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at`, [offering.id])).map((r) => r.id)
         const holidaySkipped = raw.repeatWeekdays?.length ? await checkHolidays(t, generated, { holidays }) : []
@@ -122,31 +131,29 @@ export const scheduleCommands = {
         const skipped = await checkOverlaps(t, actor.providerId, all, { allowOverlap, removeEmpty, skipEventDays, events: true })
         const ids = all.filter((id) => !skipped.includes(id))
         const sessionId = oneTime ? ids[0] ?? null : null
-        if (!player) return { sessionId, booking: null, booked: 0 }
-        await addClient(t, actor.providerId, player.id, 'booking')
-        let first: { id: string; status: string } | null = null
-        for (const id of ids) {
-          const placed = await placeBooking(t, { session: await lockSession(t, id), player, bookedByUserId: player.userId ?? player.guardianUserId!, useCredit: true, byProvider: true, quiet: !oneTime })
-          first ??= { id: placed.booking.id, status: placed.booking.status }
+        if (phone) {
+          const inviteId = await holdForPhone(t, actor.providerId, offering.id, phone, forName!, connected)
+          if (connected) await inviteToLessons(t, offering, { ...account!, displayName: forName! }, ids, oneTime)
+          return { sessionId, booking: null, booked: 0, textInviteId: connected || blocked ? null : inviteId }
         }
-        if (!oneTime && ids.length) {
-          const session = await lockSession(t, ids[0])
-          const from = await seriesFrom(t, ids, offering.timezone)
-          const often = offering.repeatEveryWeeks > 1 ? `every-${offering.repeatEveryWeeks}-weeks` : 'weekly'
-          const days = offering.repeatWeekdays?.length ? ` on ${daysText(offering.repeatWeekdays, true)}` : ''
-          await notifySeries(t, ids, 'booking.invited', ({ you, name }) => `${session.providerName} added ${you ? 'you' : name} to ${often} ${lessonsNoun(offering.kind)}${days} at ${clockText(offering.startTime)}${from ? `, from ${from}` : ''}.`,
-            `${offering.priceCents > 0 ? `${formatMoney(offering.priceCents)} each. ` : ''}${BOOKING_COPY.confirmAll.replace('{n}', String(ids.length))}.`, `${offering.id}:created`)
-        }
-        return { sessionId, booking: first, booked: ids.length }
+        if (!player) return { sessionId, booking: null, booked: 0, textInviteId: null }
+        return { sessionId, booking: await inviteToLessons(t, offering, player, ids, oneTime), booked: ids.length, textInviteId: null }
       })
-      const onlyFor = player ? { playerId: player.id, name: player.displayName, text: OFFERING_COPY.onlyForStudent.replace('{name}', player.displayName) } : null
-      const booked = extra?.booked ?? 0
+      if (extra?.textInviteId) await textInvite(db, extra.textInviteId, account?.userId ?? null)
+      const base = { ...created, sessionId: extra?.sessionId ?? null, booking: extra?.booking ?? null, booked: extra?.booked ?? 0 }
+      if (phone) {
+        const phoneText = formatPhone(phone)!
+        return { ...base, onlyFor: { playerId: null, name: forName!, text: PHONE_INVITE_COPY.onlyFor.replace('{name}', forName!).replace('{phone}', phoneText), phoneText },
+          message: PHONE_INVITE_COPY.published.replace('{name}', forName!).replace('{phone}', phoneText) }
+      }
+      const booked = base.booked
+      const onlyFor = player ? { playerId: player.id, name: player.displayName, text: OFFERING_COPY.onlyForStudent.replace('{name}', player.displayName), phoneText: null } : null
       const booker = player ? (await namesOf(db, [player.userId ?? player.guardianUserId!]))[0] ?? player.displayName : null
       const noun = OFFERING_NOUNS[created.offering.kind]
       const message = !booker || !booked ? TOLD_COPY.published
         : booked === 1 ? fill(TOLD_COPY.publishedInvitedOne, { who: booker })
         : fill(TOLD_COPY.publishedInvitedAll, { who: booker, n: booked, lessons: `${noun}s` })
-      return { ...created, sessionId: extra?.sessionId ?? null, booking: extra?.booking ?? null, booked, onlyFor, message }
+      return { ...base, onlyFor, message }
     },
   }),
 
