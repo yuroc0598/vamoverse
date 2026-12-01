@@ -20,7 +20,7 @@ export const paymentCommands = {
     summary: 'Set how players pay you outside the app: your Venmo username, and the email or mobile your Zelle uses (null clears).',
     access: 'provider',
     mutates: true,
-    input: z.object({ venmoHandle: z.string().max(40).nullish(), zelleContact: z.string().max(254).nullish() }),
+    input: z.object({ venmoHandle: z.string().max(40).nullish(), zelleContact: z.string().max(254).nullish(), takesCash: z.boolean().optional() }),
     run: ({ actor, db }, input) => updatePayHow(db, actor.providerId, input),
   }),
 

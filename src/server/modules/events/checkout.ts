@@ -17,7 +17,7 @@ async function open(db: Db, regId: string, paymentId: string, until: Date | null
   return openCheckout(db, paymentId, {
     description: `${event.title} · ${reg.playerName}`,
     successUrl: returnUrl(`${registrationPath(regId)}&paid=1`, 'paid'),
-    cancelUrl: returnUrl(`/e/${event.id}`, 'cancelled'),
+    cancelUrl: returnUrl(`${registrationPath(regId)}&checkout=cancelled`, 'cancelled'),
     expiresAt: new Date(Math.min(Date.now() + MAX_CHECKOUT_MS, Math.max(Date.now() + MIN_CHECKOUT_MS, deadline))),
   })
 }
@@ -83,7 +83,7 @@ export async function registrationOrderCheckoutUrl(db: Db, orderId: string): Pro
   return openCheckout(db, ids[0], {
     description: `${event.title} · ${playersText(live.map((r) => r.playerName))}`,
     successUrl: returnUrl(`${registrationPath(live[0].id)}&paid=1`, 'paid'),
-    cancelUrl: returnUrl(`/e/${event.id}`, 'cancelled'),
+    cancelUrl: returnUrl(`${registrationPath(live[0].id)}&checkout=cancelled`, 'cancelled'),
     expiresAt: new Date(Math.min(Date.now() + MAX_CHECKOUT_MS, Math.max(Date.now() + MIN_CHECKOUT_MS, deadline))),
     items: live.map((r, i) => ({ paymentId: ids[i], name: `${event.title} · ${r.playerName}` })),
   })

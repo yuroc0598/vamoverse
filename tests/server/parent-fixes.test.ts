@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DevProcessor } from '@/server/modules/payments/dev'
 import { db } from '@/server/db'
 import { daysFromToday } from '@/lib/time'
 import { resetDb } from '../helpers/db'
@@ -6,6 +7,7 @@ import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, verify
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
+afterEach(() => vi.restoreAllMocks())
 
 const y = new Date().getUTCFullYear()
 
@@ -90,5 +92,63 @@ describe('a coach’s move names the kid and the old time', () => {
     await as(coach)('sessions.move', { sessionId, date: daysFromToday(6) })
     expect((await as(f.dave)('bookings.get', { bookingId: booking.id })).moveAsk!.text)
       .toMatch(/^Alex moved Leo’s Junior Development from [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 3:30\s?PM to [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 4:30\s?PM\. Can you make it\?$/)
+  })
+})
+
+describe('camp page: who can sign up', () => {
+  it('a kid outside the age range is refused with a plain reason, and greyed out on the page; an adult isn’t listed for a junior camp', async () => {
+    const c = await coachWithCamp(['card'])
+    const dave = await makeUser('Dave Kim')
+    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${y - 7}-01-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    const noah = (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${y - 12}-01-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    const page = await as(dave)('events.view', { eventId: c.eventId })
+    expect(page.family.map((m) => m.displayName)).toEqual(['Leo Kim', 'Noah Kim'])
+    expect(page.family.find((m) => m.id === leo)).toMatchObject({ state: 'not_eligible', attend: 'hidden', attendText: expect.stringMatching(/^Leo is \d\. This camp is for ages 8–14\.$/) })
+    expect(page.family.find((m) => m.id === noah)).toMatchObject({ state: 'pick', attend: 'pick' })
+  })
+
+  it('refuses an age outside the range in a family order, naming the kid once', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await connectPayouts(coach)
+    await verifySafety(coach)
+    const made = await as(coach)('events.create', {
+      title: 'Older Juniors Camp', audience: 'juniors', methods: ['card'], capacity: 10, ageMin: 10, ageMax: 14,
+      schedule: { startDate: daysFromToday(20), endDate: daysFromToday(21), startTime: '09:00', endTime: '12:00' },
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Whole camp', priceCents: 20000 }],
+    } as never)
+    await as(coach)('events.publish', { eventId: made.event.id })
+    const optionId = (await as(coach)('events.get', { eventId: made.event.id })).options[0].id
+    const dave = await makeUser('Dave Kim')
+    const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${y - 9}-01-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    const noah = (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${y - 12}-01-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    const error = await as(dave)('events.register', { eventId: made.event.id, photoConsent: true, method: 'card', requestId: 'req-age-order', entries: [{ playerId: noah, optionId }, { playerId: leo, optionId }] }).catch((e) => e)
+    expect(error).toMatchObject({ code: 'forbidden', details: { reason: 'too_young', playerId: leo } })
+    expect(error.message).toMatch(/^Leo is \d+\. This camp is for ages 10–14\.$/)
+  })
+
+  it('backing out of card checkout returns to the sign-up page, and the camp page shows the held kid as held', async () => {
+    const spy = vi.spyOn(DevProcessor.prototype, 'createCheckout')
+    const c = await coachWithCamp(['card'])
+    const f = await family()
+    const signed = await as(f.dave)('events.register', { eventId: c.eventId, optionId: c.optionId, playerId: f.noah, photoConsent: true, method: 'card' } as never)
+    expect(spy.mock.calls.at(-1)![0].cancelUrl).toContain(encodeURIComponent(`/r/${signed.registration.id}`))
+    expect(decodeURIComponent(spy.mock.calls.at(-1)![0].cancelUrl)).toMatch(/&checkout=cancelled$/)
+    const noah = (await as(f.dave)('events.view', { eventId: c.eventId })).family.find((m) => m.id === f.noah)!
+    expect(noah).toMatchObject({ state: 'held', attend: 'signed_up', path: `/r/${signed.registration.id}`, attendText: expect.stringMatching(/^Held until \d{1,2}:\d{2} [AP]M · finish paying$/) })
+  })
+})
+
+describe('ways to get paid', () => {
+  it('cash can be switched off, but not the last way to get paid, and not while a lesson still takes it', async () => {
+    const sam = await makeProvider('Sam Okafor')
+    await expect(as(sam)('payHow.update', { takesCash: false })).rejects.toMatchObject({ code: 'bad_request', details: { reason: 'last_method' }, message: 'Keep at least one way to get paid.' })
+    await as(sam)('payHow.update', { venmoHandle: 'sam-hits' })
+    const { offering } = await makeSeries(sam, { title: 'Hit', capacity: 1, methods: ['cash'], priceCents: 5000, startDate: daysFromToday(3), startTime: '10:00', repeatWeekdays: null })
+    await expect(as(sam)('payHow.update', { takesCash: false })).rejects.toMatchObject({ details: { reason: 'method_in_use', method: 'cash' } })
+    await as(sam)('offerings.update', { offeringId: offering.id, methods: ['venmo'] })
+    expect(await as(sam)('payHow.update', { takesCash: false })).toMatchObject({ takesCash: false, methodChoices: expect.arrayContaining([expect.objectContaining({ value: 'cash', allowed: false, reason: 'cash_off' })]) })
+    await expect(makeSeries(sam, { title: 'Cash hit', capacity: 1, methods: ['cash'], priceCents: 5000, startDate: daysFromToday(4), startTime: '10:00', repeatWeekdays: null })).rejects.toMatchObject({ details: { reason: 'method_not_set_up', method: 'cash' } })
+    await expect(as(sam)('payHow.update', { venmoHandle: null })).rejects.toMatchObject({ details: { reason: 'method_in_use' } })
+    expect(await as(sam)('payHow.update', { takesCash: true })).toMatchObject({ takesCash: true })
   })
 })

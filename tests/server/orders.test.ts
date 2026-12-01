@@ -284,7 +284,7 @@ describe('two kids at one camp', () => {
     const tiny = (await as(dave)('family.addJunior', { displayName: 'Tia Kim', birthDate: `${y - 5}-01-01`, guardianConsent: true, level: { tier: 'red_ball' } }))!.id
     const { eventId, optionId } = await camp(coach, ['card'])
     await expect(as(dave)('events.register', { eventId, photoConsent: true, method: 'card', requestId: 'req-camp-2', entries: [{ playerId: mia, optionId }, { playerId: tiny, optionId }] }))
-      .rejects.toMatchObject({ message: expect.stringMatching(/^Tia: /) })
+      .rejects.toMatchObject({ message: expect.stringMatching(/^Tia is \d+\. This camp is for ages 8–14\.$/) })
     expect(await db.query(`SELECT 1 FROM event_registrations WHERE event_id = $1`, [eventId])).toEqual([])
   })
 
