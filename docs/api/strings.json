@@ -638,7 +638,7 @@
       "copy": "Copy",
       "copied": "Copied",
       "sentClaim": "Says they sent {amount} by {method} · {when}",
-      "notReceivedButton": "Didn’t get it",
+      "notReceivedButton": "Not yet",
       "notReceivedConfirm": "Tell {player} the money hasn’t arrived?",
       "notReceivedDone": "We told {player} it hasn’t arrived.",
       "markPaidButton": "Mark paid",

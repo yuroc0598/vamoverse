@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { useCommand } from '@/lib/client/api'
+import { useKeepInView } from '@/lib/client/keep-in-view'
 import { calendarHref } from '@/lib/calendar-view'
 import { COACH_LESSON_COPY, PAY_METHOD_LABELS } from '@/lib/format'
 import type { CommandOutput } from '@/server/commands/registry'
@@ -15,11 +16,12 @@ export function CancelDay({ date, size = 'default', reason: sharedReason }: { da
   const cancel = useCommand('day.cancel')
   const [shown, setShown] = useState<CommandOutput<'day.cancelPreview'> | null>(null)
   const [reason, setReason] = useState('')
+  const panel = useKeepInView<HTMLDivElement>(Boolean(shown))
   if (!shown) {
     return <Button variant="outline" size={size} disabled={preview.pending} onClick={async () => { const p = await preview.run({ date }); if (p) setShown(p) }}>{COACH_LESSON_COPY.cancelDay}</Button>
   }
   return (
-    <div className="w-full space-y-3 rounded-xl border bg-white p-4">
+    <div ref={panel} className="w-full space-y-3 rounded-xl border bg-white p-4">
       <p className="font-semibold">{shown.dayText}</p>
       {shown.items.length > 0 && (
         <ul className="space-y-1 text-sm">{shown.items.map((item, i) => <li key={`${item.kind}-${i}`}><span className="font-medium">{item.title} {item.timeText}</span> · {item.namesText}</li>)}</ul>

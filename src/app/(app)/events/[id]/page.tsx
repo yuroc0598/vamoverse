@@ -4,7 +4,7 @@ import { PageHeader, Section } from '@/components/page'
 import { buttonVariants } from '@/components/ui/button'
 import { ShareButton } from '@/components/share-button'
 import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS, EVENT_KIND_LABELS, EVENT_NOUNS, EVENT_OPTION_NOUNS, EVENT_STATUS_LABELS, ageRangeLabel, eventDateRange, shortDate } from '@/lib/events-format'
-import { EVENT_COPY, formatMoney, levelLimitLabel } from '@/lib/format'
+import { EVENT_COPY, PAY_METHOD_LABELS, formatMoney, levelLimitLabel } from '@/lib/format'
 import { formatSessionRange } from '@/lib/time'
 import { orNotFound, requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -64,7 +64,7 @@ export default async function ManageEventPage({ params }: { params: Promise<{ id
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-xs text-muted-foreground">{[ageRangeLabel(e.ageMin, e.ageMax), level, e.refundSummary].filter(Boolean).join(' · ')}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{[e.methods.length ? e.methods.map((m) => PAY_METHOD_LABELS[m]).join(', ') : 'Free', ageRangeLabel(e.ageMin, e.ageMax), level, e.refundSummary].filter(Boolean).join(' · ')}</p>
       </Section>
       <Section title="Days">
         <ul className="divide-y text-sm">
