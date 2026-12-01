@@ -1153,6 +1153,7 @@ export function monthLabel(month: string): string {
 }
 
 export const AUTH_COPY = {
+  currentPasswordWrong: 'That password isn’t right.',
   title: 'Sign in or sign up',
   subtitle: 'Enter your mobile number. New here? We’ll text you a code to make your account.',
   phoneLabel: 'Mobile number',

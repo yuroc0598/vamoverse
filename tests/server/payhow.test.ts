@@ -4,7 +4,7 @@ import sharp from 'sharp'
 import { db } from '@/server/db'
 import { qrKindOf } from '@/server/modules/payments/payhow'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeUser } from '../helpers/factories'
+import { connectPayouts, makeProvider, makeSeries, makeUser } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -64,7 +64,7 @@ describe('getting paid (P1)', () => {
     expect(await choices()).toEqual({ card: 'payouts_not_connected', venmo: 'venmo_not_set_up', zelle: 'zelle_not_set_up', cash: null })
     await connectPayouts(coach)
     await as(coach)('payHow.update', { venmoHandle: 'alex-rivera-tennis', zelleContact: 'alex@example.com' })
-    expect((await choices()).zelle).toBe('zelle_not_set_up')
+    expect((await choices()).zelle).toBeNull()
     await as(coach)('payHow.uploadQr', { kind: 'zelle', contentType: 'image/jpeg', data: await screenshot(ZELLE_QR) })
     expect(await choices()).toEqual({ card: null, venmo: null, zelle: null, cash: null })
   })
@@ -84,5 +84,21 @@ describe('getting paid (P1)', () => {
     expect(qrKindOf(ZELLE_QR)).toBe('zelle')
     expect(qrKindOf('https://notvenmo.com/x')).toBeNull()
     expect(qrKindOf('just text')).toBeNull()
+  })
+})
+
+describe('Zelle by email or phone', () => {
+  it('a Zelle email alone sets up Zelle, the family sees it in How to pay, and it can’t be cleared while a lesson takes Zelle', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const before = (await as(coach)('provider.settings', {})).payHow
+    expect(before.methodChoices.find((c) => c.value === 'zelle')).toMatchObject({ allowed: false, message: 'Add your Zelle email or phone in How you get paid.' })
+    const after = await as(coach)('payHow.update', { zelleContact: 'alex@example.com' })
+    expect(after.methodChoices.find((c) => c.value === 'zelle')).toMatchObject({ allowed: true })
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 3000, methods: ['zelle'] })
+    const maya = await makeUser('Maya Chen')
+    const { booking } = await as(maya)('bookings.create', { sessionId, method: 'zelle' })
+    const how = (await as(maya)('bookings.get', { bookingId: booking.id })).howToPay!
+    expect(how.zelle).toEqual({ qr: null, contact: 'alex@example.com' })
+    await expect(as(coach)('payHow.update', { zelleContact: null })).rejects.toMatchObject({ details: { reason: 'method_in_use' } })
   })
 })

@@ -291,6 +291,7 @@
       "organizer_only": "Only the organizer can change this."
     },
     "phoneVerifyCopy": {
+      "currentPasswordWrong": "That password isn’t right.",
       "title": "Sign in or sign up",
       "subtitle": "Enter your mobile number. New here? We’ll text you a code to make your account.",
       "phoneLabel": "Mobile number",
