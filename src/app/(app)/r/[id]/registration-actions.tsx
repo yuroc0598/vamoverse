@@ -5,6 +5,8 @@ import { useCommand } from '@/lib/client/api'
 import { formatMoney } from '@/lib/format'
 import type { CardQuote } from '@/lib/fees'
 import { FeeNote } from '@/components/fee-note'
+import { ConfirmCancel } from '@/components/confirm-cancel'
+import { CANT_MAKE_IT_COPY } from '@/lib/format'
 
 export function RegistrationActions({ registrationId, token, status, cancelSummary, canCancel, payByCard, held = false }: {
   registrationId: string; token: string | null; status: string; cancelSummary: string | null; canCancel: boolean; held?: boolean; pendingPayment: boolean; payByCard: CardQuote | null
@@ -22,10 +24,8 @@ export function RegistrationActions({ registrationId, token, status, cancelSumma
       {payByCard && <RegistrationPayByCard registrationId={registrationId} token={token} quote={payByCard} />}
       {canCancel && (
         <div className="rounded-xl border bg-white p-4">
-          <p className="mb-3 text-sm text-muted-foreground">{cancelSummary}</p>
-          <Button variant="outline" className="w-full" disabled={cancel.pending} onClick={async () => {
-            if (window.confirm(`Cancel this sign-up? ${cancelSummary ?? ''}`) && (await cancel.run({ registrationId, token }))) router.refresh()
-          }}>{status === 'waitlisted' ? 'Leave the waitlist' : 'Cancel sign-up'}</Button>
+          <ConfirmCancel label={status === 'waitlisted' ? CANT_MAKE_IT_COPY.leaveWaitlist : CANT_MAKE_IT_COPY.cancel} sentence={status === 'waitlisted' ? CANT_MAKE_IT_COPY.leaveFree : cancelSummary}
+            pending={cancel.pending} onConfirm={async () => { if (await cancel.run({ registrationId, token })) router.refresh() }} />
         </div>
       )}
     </div>

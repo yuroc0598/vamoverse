@@ -46,7 +46,6 @@ export default async function EventPage({ params, searchParams }: { params: Prom
                 <span>
                   {d ? o.label : o.publicLine}
                   {limits && <span className="block text-xs text-muted-foreground">{limits}</span>}
-                  {d?.drawStatus === 'published' && <Link className="block text-xs underline" href={`/e/${e.id}/draws/${o.id}`}>See the draw</Link>}
                 </span>
                 {d && <span>
                   {!e.methods.length ? 'Free' : `${o.priceText}${d.format === 'doubles' ? ' per player' : ''}`} ·{' '}

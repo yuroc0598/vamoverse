@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, ChoiceGroup, SelectField, TextField } from '@/components/ui/field'
 import { call, useCommand } from '@/lib/client/api'
-import { EVENT_COPY, formatMoney, PAY_COPY } from '@/lib/format'
+import { EVENT_COPY, FAMILY_LINK_COPY, formatMoney, PAY_COPY } from '@/lib/format'
+import { familyHref, useHere } from '@/lib/client/here'
 import type { PayMethod } from '@/lib/pay-methods'
 import type { PayOption } from '@/server/modules/payments/payhow'
 import { PayOptionPicker, feeText } from '@/components/pay-option-picker'
@@ -20,6 +21,7 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
   partner: { optionId: string; code: string; name: string } | null
   picked?: string[]
 }) {
+  const here = useHere()
   const router = useRouter()
   const register = useCommand('events.register')
   const members = family.filter((m) => m.attend === 'pick' && m.options.some((o) => o.eligible))
@@ -122,7 +124,7 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
       <Button className="w-full" disabled={register.pending || !entries.length || entries.some((e) => !e.optionId) || !consent || (!free && payOptions.length > 1 && !payWith)}>
         {register.pending ? EVENT_COPY.registering : !entries.length ? PAY_COPY.pickWho : waitlist ? 'Join the waitlist' : free || payWith !== 'card' ? EVENT_COPY.register : EVENT_COPY.registerAndPay}
       </Button>
-      <p className="text-center text-xs text-muted-foreground">Adding a child? <Link className="underline" href="/settings/family">Add them in Family</Link> first.</p>
+      <p className="text-center text-xs text-muted-foreground">{FAMILY_LINK_COPY.addingChild} <Link className="underline" href={familyHref(here, 'add')}>{FAMILY_LINK_COPY.addInFamily}</Link></p>
     </form>
   )
 }

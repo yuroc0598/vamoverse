@@ -7,6 +7,7 @@ import { useCommand } from '@/lib/client/api'
 import type { CommandOutput } from '@/server/commands/registry'
 import { CANT_MAKE_IT_COPY } from '@/lib/format'
 import type { CancelAll } from '@/server/modules/bookings/invite-texts'
+import { ConfirmCancel } from '@/components/confirm-cancel'
 
 type Targets = CommandOutput<'bookings.moveTargets'>
 type Time = Targets['times'][number]
@@ -88,17 +89,9 @@ export function CantMakeIt({ bookingId, token, cancel: terms }: { bookingId: str
       {targets.allowed ? <Button className="w-full" onClick={() => setStep('pick')}>{CANT_MAKE_IT_COPY.reschedule}</Button> : targets.reason && <p className="text-sm">{targets.reason}</p>}
       {ask}
       <div className="space-y-2 border-t pt-3">
-        {terms.cancelSummary && <p className="text-sm text-muted-foreground">{terms.cancelSummary}</p>}
-        <Button variant="outline" className="w-full text-red-700" disabled={cancel.pending} onClick={async () => {
-          if (terms.cancelConfirm && !window.confirm(terms.cancelConfirm)) return
-          if (await cancel.run({ bookingId, token })) router.refresh()
-        }}>{terms.cancelLabel ?? CANT_MAKE_IT_COPY.cancel}</Button>
-        {terms.cancelAll && (
-          <Button variant="ghost" className="w-full text-red-700" disabled={cancel.pending} onClick={async () => {
-            if (!window.confirm(terms.cancelAll!.confirm)) return
-            if (await cancel.run({ bookingId, token, allInSeries: true })) router.refresh()
-          }}>{terms.cancelAll.label}</Button>
-        )}
+        <ConfirmCancel sentence={terms.cancelSummary} pending={cancel.pending} onConfirm={async () => { if (await cancel.run({ bookingId, token })) router.refresh() }} />
+        {terms.cancelAll && <ConfirmCancel variant="ghost" label={terms.cancelAll.label} sentence={terms.cancelAll.confirm} pending={cancel.pending}
+          onConfirm={async () => { if (await cancel.run({ bookingId, token, allInSeries: true })) router.refresh() }} />}
       </div>
       <Button variant="ghost" className="w-full" onClick={() => setStep(null)}>{CANT_MAKE_IT_COPY.back}</Button>
     </div>
@@ -119,10 +112,7 @@ export function MoveAskCard({ bookingId, token, ask, cancelConfirm }: { bookingI
           toast.success(result.message)
           router.refresh()
         }}>{ask.okLabel}</Button>
-        <Button variant="outline" disabled={answer.pending || cancel.pending} onClick={async () => {
-          if (cancelConfirm && !window.confirm(cancelConfirm)) return
-          if (await cancel.run({ bookingId, token })) router.refresh()
-        }}>{ask.cantLabel}</Button>
+        <ConfirmCancel label={ask.cantLabel} sentence={cancelConfirm} pending={answer.pending || cancel.pending} onConfirm={async () => { if (await cancel.run({ bookingId, token })) router.refresh() }} />
       </div>
     </section>
   )

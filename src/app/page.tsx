@@ -36,7 +36,6 @@ export default function LandingPage() {
             Find a coach or hitter
           </Link>
         </div>
-        <p className="mt-4 text-sm text-muted-foreground">Free plan: no monthly fee, small fee per payment. Pro: flat monthly price, no per-payment fee.</p>
       </section>
 
       <section className="mx-auto grid max-w-6xl gap-4 px-6 pb-20 md:grid-cols-3">

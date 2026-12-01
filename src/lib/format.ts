@@ -1170,8 +1170,8 @@ export const ME_COPY = {
   business: 'Business',
   businessHint: 'Prices, cancel rule, bio, where you teach',
   gettingPaid: 'Getting paid',
-  gettingPaidHint: 'Venmo, Zelle, cash',
-  plan: 'Card payments and plan',
+  gettingPaidHint: 'Card, Venmo, Zelle, cash',
+  packages: 'Packages',
   bookedYou: 'People who booked you',
   alsoCoach: 'I also coach or offer paid hitting',
   notifications: 'Notifications',
@@ -1188,6 +1188,14 @@ export const MONEY_PAGE_COPY = {
   title: 'Money',
   youPay: 'You pay',
   youGetPaid: 'You get paid',
+  howYouGetPaid: 'How you get paid',
+  cardTitle: 'Card',
+  cardHelp: 'Card payments go straight to your bank through Stripe. Players pay the card fee on top of your price.',
+  cardOn: 'Card payments on: money goes to your bank',
+  cardBankMissing: 'Taking payments · finish bank details',
+  cardUnfinished: 'Setup not finished',
+  cardOff: 'Not connected',
+  cashTitle: 'Cash',
 } as const
 
 export const ACCOUNT_COPY = {
@@ -1215,6 +1223,8 @@ export const CANT_MAKE_IT_COPY = {
   noTimes: 'There are no other open times right now.',
   moveTo: 'Move to {when}?',
   leaveFree: 'Leave anytime, free.',
+  leaveWaitlist: 'Leave waitlist',
+  withdraw: 'Withdraw',
 } as const
 
 export const COACH_LESSON_COPY = {
@@ -1228,4 +1238,9 @@ export const COACH_LESSON_COPY = {
   cancelDay: 'Cancel day',
   reason: 'Reason (shared with players)',
   reasonPlaceholder: 'e.g. Rain',
+} as const
+
+export const FAMILY_LINK_COPY = {
+  addingChild: 'Adding a child?',
+  addInFamily: 'Add them in Family',
 } as const

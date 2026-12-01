@@ -50,8 +50,8 @@ async function providerRows(actor: ProviderActor) {
   ]
   const business: Row[] = [
     { href: '/settings/business', label: ME_COPY.business, hint: ME_COPY.businessHint },
-    { href: '/settings/getting-paid', label: ME_COPY.gettingPaid, hint: ME_COPY.gettingPaidHint },
-    { href: '/settings/payouts', label: ME_COPY.plan },
+    { href: '/money#how', label: ME_COPY.gettingPaid, hint: ME_COPY.gettingPaidHint },
+    { href: '/settings/payouts', label: ME_COPY.packages },
     ...(tabs.has('hitting') && !tabs.has('lessons') ? [{ href: '/crew', label: ME_COPY.bookedYou }] : []),
   ]
   return { slug: settings.slug, offer, business }

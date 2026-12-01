@@ -24,7 +24,7 @@ const COACH_TAB_LINKS = {
   events: { href: '/events', icon: Trophy }, money: { href: '/money', icon: DollarSign },
 } as const
 
-const COACH_MENU_LINKS = { students: '/crew', settings: '/settings', gettingPaid: '/settings/getting-paid', calendarSync: '/settings/calendar' } as const
+const COACH_MENU_LINKS = { students: '/crew', settings: '/settings', gettingPaid: '/money#how', calendarSync: '/settings/calendar' } as const
 
 const PLAYER_TABS = [
   { href: '/calendar', label: 'Calendar', icon: CalendarDays },
