@@ -47,7 +47,7 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
        ${unclaimedSql('r', 'COALESCE(r.balance_due_cents, r.price_cents)')} AS "amountCents", r.pay_method AS method, r.payment_status AS status, u.display_name AS coach
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id
      JOIN providers pr ON pr.id = e.creator_provider_id JOIN users u ON u.id = pr.user_id LEFT JOIN players p ON p.id = r.player_id
-     WHERE (r.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND ${REG_OWED_SQL} ORDER BY 1`, [userId])
+     WHERE (r.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND ${REG_OWED_SQL} ORDER BY r.created_at, r.order_position, r.id`, [userId])
   const rows: ToPayItem[] = [
     ...lessons.filter((l) => l.amountCents > 0).map((l) => ({
       orderId: l.orderId, dueText: new Date(l.dueAt).getTime() > Date.now() ? TO_PAY_COPY.payBy.replace('{when}', formatDateTime(l.dueAt, l.timezone, { hour: undefined, minute: undefined })) : null,
