@@ -72,7 +72,7 @@ export function AppShell({ user, assistant, children }: { user: ShellUser; assis
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className={cn('sticky top-0 z-20 flex items-center justify-between border-b bg-white/95 px-4 py-3 backdrop-blur', !user.coachNav && 'md:justify-end')}>
+        <header className={cn('sticky top-0 z-20 flex items-center justify-between border-b bg-white/95 px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur', !user.coachNav && 'md:justify-end')}>
           {user.coachNav ? (
             <details className="relative">
               <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg p-1.5 text-sm font-medium hover:bg-gray-100" aria-label="Profile menu">
@@ -96,7 +96,7 @@ export function AppShell({ user, assistant, children }: { user: ShellUser; assis
             </Link>
           </div>
         </header>
-        <main className="flex-1 overflow-x-hidden p-4 pb-24 md:p-6 md:pb-6">{children}</main>
+        <main className="flex-1 overflow-x-hidden p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:p-6 md:pb-6">{children}</main>
       </div>
 
       {assistant}

@@ -16,7 +16,7 @@ function Field({ label, hint, className, children }: FieldProps) {
   const id = React.useId()
   const hintId = hint ? `${id}-hint` : undefined
   return (
-    <div className={cn('space-y-1.5', className)}>
+    <div className={cn('min-w-0 space-y-1.5', className)}>
       <label htmlFor={id} className="text-sm font-medium">{label}</label>
       {children(id, hintId)}
       {hint && <p id={hintId} className="text-xs text-muted-foreground">{hint}</p>}

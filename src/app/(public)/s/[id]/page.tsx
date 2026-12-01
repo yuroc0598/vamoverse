@@ -9,7 +9,7 @@ import { OPEN_STATUSES, type BookingStatus } from '@/server/modules/bookings/sta
 import { orNotFound, currentVisitor } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { BookPanel } from './book-panel'
-import { OFFERING_NOUNS } from '@/lib/format'
+import { OFFERING_NOUNS, ERROR_REASONS } from '@/lib/format'
 
 async function load(id: string) {
   const actor = await currentVisitor()
@@ -46,7 +46,10 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
       {query.cancelled && <p className="rounded-xl bg-amber-50 p-4 text-sm">Payment was cancelled. Your spot is held for a few minutes; book again to finish.</p>}
 
       {view.isOwner ? (
-        <Link href={`/sessions/${session.id}`} className="block rounded-xl border bg-white p-4 text-center font-medium hover:border-clay-500">{`Manage this ${OFFERING_NOUNS[session.kind]}`}</Link>
+        <div className="space-y-2">
+          <p className="text-center text-sm text-muted-foreground">{ERROR_REASONS.own_session}</p>
+          <Link href={`/sessions/${session.id}`} className="block rounded-xl border bg-white p-4 text-center font-medium hover:border-clay-500">{`Manage this ${OFFERING_NOUNS[session.kind]}`}</Link>
+        </div>
       ) : active ? (
         <Link href={bookingPath(active.id)} className="block rounded-xl border bg-white p-4 text-center font-medium hover:border-clay-500">
           You have a booking here ({active.status}). View or change it →

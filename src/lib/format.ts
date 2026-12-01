@@ -1354,5 +1354,5 @@ export const LEVEL_FIELDS_COPY = {
 export const NEW_OFFERING_COPY = {
   lesson: 'Add a lesson',
   lessonHint: 'Weekly group lessons, open times for private lessons, or a one-off.',
-  hitting: 'Add hitting time',
+  hitting: 'Add paid hitting',
 } as const

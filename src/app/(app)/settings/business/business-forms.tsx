@@ -65,7 +65,7 @@ export function BusinessForm({ settings, back }: { settings: ProviderSettings; b
           <MoneyField label="Semi-private lesson" cents={form.rateSemiPrivateCents} onCents={(v) => setForm({ ...form, rateSemiPrivateCents: v })} />
           <MoneyField label="Group lesson" cents={form.rateGroupCents} onCents={(v) => setForm({ ...form, rateGroupCents: v })} />
         </>}
-        {form.offersHitting && <MoneyField label="Hitting session" cents={form.rateHittingCents} onCents={(v) => setForm({ ...form, rateHittingCents: v })} />}
+        {form.offersHitting && <MoneyField label="Paid hitting" cents={form.rateHittingCents} onCents={(v) => setForm({ ...form, rateHittingCents: v })} />}
       </fieldset>
 
       <fieldset id="cancel-rules" className="grid scroll-mt-20 gap-4 sm:grid-cols-3">

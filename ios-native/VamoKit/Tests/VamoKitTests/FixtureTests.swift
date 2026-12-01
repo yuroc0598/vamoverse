@@ -237,7 +237,7 @@ struct FixtureTests {
         #expect(VamoFormat.notPaid(18000) == "$180 not paid" && Labels.shared.rosterPayment("due") == "Not paid")
         let me = try #require(Self.fixtures.first { $0.file == "account.me.coach.json" })
         #expect(try #require(try Self.decode(me.data, as: Account?.self)).phoneText == "(415) 555-0101")
-        #expect(Labels.shared.eventNoun("match") == "tournament" && Labels.shared.eventOptionNoun("camp") == "group" && Labels.shared.offeringNoun("hitting") == "hitting session")
+        #expect(Labels.shared.eventNoun("match") == "tournament" && Labels.shared.eventOptionNoun("camp") == "group" && Labels.shared.offeringNoun("hitting") == "paid hitting session")
         let roster = try #require(Self.fixtures.first { $0.file == "sessions.roster.coach.json" })
         #expect(try Self.decode(roster.data, as: [RosterEntry].self).allSatisfy { $0.actions != nil && $0.owedCents != nil })
     }

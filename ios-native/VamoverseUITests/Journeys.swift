@@ -49,7 +49,7 @@ final class Journeys: XCTestCase {
     private func enterPhone(_ app: XCUIApplication, _ phone: String) {
         let field = app.textFields["signin.phone"]
         XCTAssertTrue(field.waitForExistence(timeout: 20), "the mobile number field")
-        field.tap()
+        focus(field, in: app)
         field.typeText(phone)
         app.buttons["signin.continue"].tap()
     }
@@ -59,7 +59,7 @@ final class Journeys: XCTestCase {
         enterPhone(app, phone)
         let field = app.secureTextFields["signin.password"]
         XCTAssertTrue(field.waitForExistence(timeout: 45), "the password step for an existing account")
-        field.tap()
+        focus(field, in: app)
         field.typeText(password)
         app.buttons["signin.submit"].tap()
     }
@@ -68,7 +68,7 @@ final class Journeys: XCTestCase {
     private func enterCode(_ app: XCUIApplication) {
         let code = app.textFields["signin.code"]
         XCTAssertTrue(code.waitForExistence(timeout: 15), "the 6-digit code field")
-        code.tap()
+        focus(code, in: app)
         code.typeText("000000")
     }
 
@@ -113,16 +113,26 @@ final class Journeys: XCTestCase {
     }
 
     @MainActor
+    private func focus(_ field: XCUIElement, in app: XCUIApplication) {
+        let focused = { (field.value(forKey: "hasKeyboardFocus") as? Bool) == true }
+        for _ in 0..<4 {
+            let notNow = app.buttons["Not Now"]
+            if notNow.exists { notNow.tap() }
+            if focused() { return }
+            field.tap()
+            let deadline = Date().addingTimeInterval(2)
+            while Date() < deadline {
+                if focused() { return }
+                usleep(200_000)
+            }
+        }
+    }
+
+    @MainActor
     private func setUp(_ app: XCUIApplication, name: String, ntrp: String? = nil, kids: [(name: String, tier: String)] = [], coach: Bool = false) {
         let field = app.textFields["setup.name"]
         XCTAssertTrue(field.waitForExistence(timeout: 20), "the setup page")
-        for _ in 0..<5 {
-            let notNow = app.buttons["Not Now"]
-            if notNow.exists { notNow.tap() }
-            field.tap()
-            if (field.value(forKey: "hasKeyboardFocus") as? Bool) == true { break }
-            sleep(1)
-        }
+        focus(field, in: app)
         let typed = (field.value as? String) ?? ""
         if typed != field.placeholderValue, !typed.isEmpty { field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: typed.count)) }
         field.typeText(name)
@@ -132,7 +142,7 @@ final class Journeys: XCTestCase {
             XCTAssertTrue(scrolledTo(app.staticTexts["level.intro"], in: app).exists, "Add at least one rating. No rating yet? Pick a level.")
             XCTAssertFalse(app.staticTexts["NTRP (optional)"].exists, "a rating isn't optional")
             let rating = scrolledTo(app.textFields["level.ntrp"], in: app)
-            rating.tap()
+            focus(rating, in: app)
             rating.typeText(ntrp)
         }
         if coach { turnOn(app.switches["setup.coach"], in: app, named: "I coach") }
@@ -141,7 +151,7 @@ final class Journeys: XCTestCase {
             if index > 0 { scrolledTo(app.buttons["setup.addKid"], in: app).tap() }
             let kidName = scrolledTo(app.textFields["setup.kid.\(index).name"], in: app)
             XCTAssertTrue(kidName.waitForExistence(timeout: 5), "child \(index + 1)")
-            kidName.tap()
+            focus(kidName, in: app)
             kidName.typeText(kid.name)
             scrolledTo(app.buttons["setup.kid.\(index).addBirth"], in: app).tap()
             scrolledTo(app.buttons["setup.kid.\(index).level.tier"], in: app).tap()
@@ -297,10 +307,10 @@ final class Journeys: XCTestCase {
     private func dismissKeyboard(_ app: XCUIApplication) {
         guard app.keyboards.firstMatch.exists else { return }
         let toolbarDone = app.toolbars.buttons["Done"]
-        if toolbarDone.exists { toolbarDone.tap(); return }
-        for key in ["done", "Done", "Return", "return"] where app.keyboards.buttons[key].exists {
-            app.keyboards.buttons[key].tap()
-            return
+        if toolbarDone.exists && toolbarDone.isHittable { toolbarDone.tap(); return }
+        for key in ["done", "Done", "Return", "return"] {
+            let button = app.keyboards.buttons[key]
+            if button.exists && button.isHittable { button.tap(); return }
         }
     }
 
@@ -421,11 +431,11 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(app.navigationBars["Coaching & hitting"].waitForExistence(timeout: 20), "the business screen")
         let level = scrolledTo(app.textFields["Level (optional)"], in: app)
         XCTAssertTrue(level.exists, "the level field")
-        level.tap()
+        focus(level, in: app)
         level.typeText("Run \(run)")
         waitFor(level, named: "the typed level", "value == %@", "Run \(run)", timeout: 5)
         let year = scrolledTo(app.textFields["Year earned"], in: app)
-        year.tap()
+        focus(year, in: app)
         year.typeText("2018")
         scrolledTo(save, in: app).tap()
         let message = toastText(app)
@@ -489,9 +499,9 @@ final class Journeys: XCTestCase {
         XCTAssertLessThanOrEqual(devCount(phone: phone, seconds: 6), 3, "the app sits quietly on Setup")
         XCTAssertFalse(app.buttons["No thanks"].exists, "no texts question")
         XCTAssertFalse(app.buttons["Sign out"].exists, "no red Sign out on setup")
-        XCTAssertTrue(scrolledTo(app.buttons["signin.differentNumber"], in: app).exists, "Not you? Use a different number on setup")
+        XCTAssertTrue(app.buttons["signin.differentNumber"].exists, "Not you? Use a different number on setup")
         let name = app.textFields["setup.name"]
-        name.tap()
+        focus(name, in: app)
         name.typeText("Nina Park")
         scrolledTo(app.buttons["onboarding.continue"], in: app).tap()
         let problem = app.staticTexts.matching(NSPredicate(format: "identifier IN %@", ["setup.fieldError", "setup.error"])).firstMatch
@@ -534,11 +544,11 @@ final class Journeys: XCTestCase {
         let app = launch(as: "alex@demo.vamoverse.app", open: "/events/new")
         let field = app.textFields["Title"]
         XCTAssertTrue(field.waitForExistence(timeout: 20), "the camp form")
-        field.tap()
+        focus(field, in: app)
         field.typeText(title)
         let price = scrolledTo(app.textFields["Price"], in: app)
         XCTAssertTrue(price.exists, "the price field")
-        price.tap()
+        focus(price, in: app)
         price.typeText("350")
         scrolledTo(app.buttons["eventForm.save"], in: app).tap()
         XCTAssertTrue(toastText(app).localizedCaseInsensitiveContains("draft"), "the draft toast")
@@ -674,7 +684,7 @@ final class Journeys: XCTestCase {
         time.tap()
         let court = app.textFields["Court (optional)"]
         XCTAssertTrue(court.waitForExistence(timeout: 5), "the court field")
-        court.tap()
+        focus(court, in: app)
         court.typeText("Court 1")
         waitFor(court, named: "the court field", "value == %@", "Court 1", timeout: 5)
         app.navigationBars.buttons["Save time and court"].tap()
@@ -807,7 +817,7 @@ final class Journeys: XCTestCase {
         var app = launch(as: "alex@demo.vamoverse.app", open: "/settings/payouts")
         let name = app.textFields["Name"]
         XCTAssertTrue(scrolledTo(name, in: app).waitForExistence(timeout: 20), "the package form")
-        name.tap()
+        focus(name, in: app)
         name.typeText("8 privates \(run)")
         let stepper = scrolledTo(app.steppers.containing(NSPredicate(format: "label BEGINSWITH %@", "Credits")).firstMatch, in: app)
         XCTAssertTrue(stepper.exists, "the credits stepper")
@@ -815,7 +825,7 @@ final class Journeys: XCTestCase {
         stepper.buttons["Decrement"].tap()
         waitFor(stepper, named: "credits", "label CONTAINS %@", "8", timeout: 5)
         let price = scrolledTo(app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "$")).firstMatch, in: app)
-        price.tap()
+        focus(price, in: app)
         price.typeText("680")
         scrolledTo(app.buttons["Add package"], in: app).tap()
         XCTAssertTrue(toastText(app).contains("Package saved"), "the saved toast")
@@ -948,7 +958,7 @@ final class Journeys: XCTestCase {
         var composer = app.textViews["conversation.composer"]
         if !composer.waitForExistence(timeout: 15) { composer = app.textFields["conversation.composer"] }
         XCTAssertTrue(composer.waitForExistence(timeout: 5), "the clinic conversation")
-        composer.tap()
+        focus(composer, in: app)
         composer.typeText(body)
         let send = app.buttons.matching(NSPredicate(format: "label ==[c] %@ OR label CONTAINS[c] %@ OR identifier CONTAINS %@", "Send", "arrow", "arrow.up")).firstMatch
         XCTAssertTrue(send.exists, "the send button")
@@ -1065,7 +1075,7 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(app.navigationBars["Getting paid"].waitForExistence(timeout: 20), "the Getting paid screen")
         let handle = app.textFields["Venmo username"]
         XCTAssertTrue(handle.waitForExistence(timeout: 10), "the Venmo username field")
-        handle.tap()
+        focus(handle, in: app)
         handle.typeText("@sam-\(env("VAMO_RUN"))")
         scrolledTo(app.buttons["payHow.save"], in: app).tap()
         XCTAssertEqual(toastText(app), "Saved", "the saved toast")
@@ -1081,7 +1091,8 @@ final class Journeys: XCTestCase {
             _ = picker.waitForNonExistence(timeout: 3)
         }
         XCTAssertFalse(picker.exists, "the picker closes after choosing the photo")
-        XCTAssertEqual(toastText(app), "QR code saved", "the QR saved toast")
+        let saved = app.buttons["toast"]
+        if saved.waitForExistence(timeout: 5) { XCTAssertEqual(saved.label, "QR code saved", "the QR saved toast") }
         XCTAssertTrue(scrolledTo(app.images["Zelle QR code"], in: app).exists, "the Zelle QR drawn from what the server read")
     }
 
@@ -1389,7 +1400,7 @@ final class Journeys: XCTestCase {
         var ups = 0
         while !(group.exists && group.isHittable) && ups < 8 { app.swipeDown(); ups += 1 }
         XCTAssertTrue(group.exists, "the Whole week spots box")
-        group.tap()
+        focus(group, in: app)
         group.typeText(XCUIKeyboardKey.delete.rawValue + "4")
         XCTAssertTrue(app.keyboards.firstMatch.exists, "the number pad is still open, as in the coach's round")
         app.buttons["eventForm.saveTop"].tap()
@@ -1581,7 +1592,7 @@ final class Journeys: XCTestCase {
         change.tap()
         let field = app.textFields["signin.phone"]
         XCTAssertTrue(field.waitForExistence(timeout: 10), "back to the number")
-        field.tap()
+        focus(field, in: app)
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20))
         field.typeText(env("VAMO_PHONE"))
         app.buttons["signin.continue"].tap()

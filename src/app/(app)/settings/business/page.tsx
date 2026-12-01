@@ -16,7 +16,7 @@ export default async function BusinessSettingsPage({ searchParams }: { searchPar
   const back = params.next ? safeNext(params.next) : null
   if (!actor.providerId) {
     return (
-      <Section title="Coach or hit with Vamoverse" description="Run lessons and hitting sessions; get paid automatically.">
+      <Section title="Coach or offer paid hitting" description="Run lessons and paid hitting sessions; get paid automatically.">
         <ProviderSetupForm />
       </Section>
     )

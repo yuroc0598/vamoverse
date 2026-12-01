@@ -4,6 +4,8 @@ import { join, relative, resolve } from 'node:path'
 const ROOT = resolve(__dirname, '..')
 
 const EXPECTED = new Set([
+  "Earlier",
+  "Later",
   "Saved as a draft; publish it when it’s ready.",
   "Search students",
   "Back to the event",

@@ -38,7 +38,7 @@ export function Conversation({ threadId, initial, initialDraft = '' }: { threadI
         ))}
         <div ref={bottom} />
       </ol>
-      <form className="mt-3 flex gap-2" onSubmit={async (e) => {
+      <form className="mt-3 flex gap-2 pb-3" onSubmit={async (e) => {
         e.preventDefault()
         const body = draft.trim()
         if (!body) return
@@ -50,7 +50,7 @@ export function Conversation({ threadId, initial, initialDraft = '' }: { threadI
         <label htmlFor="composer" className="sr-only">Message</label>
         <textarea id="composer" rows={1} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Message"
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }}
-          className="min-h-11 flex-1 resize-none rounded-xl border px-4 py-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500" />
+          className="min-h-11 flex-1 resize-none rounded-xl border px-4 py-2.5 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500" />
         <Button size="icon" aria-label="Send" disabled={send.pending || !draft.trim()}><Send className="h-4 w-4" aria-hidden /></Button>
       </form>
     </>

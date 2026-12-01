@@ -598,11 +598,25 @@ struct KeypadField: UIViewRepresentable {
         context.coordinator.onSubmit = onSubmit
         context.coordinator.format = format
         field.accessibilityLabel = label
-        field.isEnabled = context.environment.isEnabled
+        let enabled = context.environment.isEnabled
+        let coordinator = context.coordinator
+        coordinator.wantsEnabled = enabled
+        if field.isEnabled != enabled {
+            if !enabled && field.isFirstResponder {
+                DispatchQueue.main.async { [weak field, weak coordinator] in
+                    guard let field, coordinator?.wantsEnabled == false else { return }
+                    field.resignFirstResponder()
+                    field.isEnabled = false
+                }
+            } else {
+                field.isEnabled = enabled
+            }
+        }
         if !field.isFirstResponder && field.text != text { field.text = text }
     }
 
     @MainActor final class Coordinator: NSObject {
+        var wantsEnabled = true
         var text: Binding<String>
         var onSubmit: (@MainActor () -> Void)?
         var format: (@MainActor (String) -> String)?
@@ -679,7 +693,20 @@ struct MultilineField: UIViewRepresentable {
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.text = $text
         view.accessibilityLabel = label
-        view.isEditable = context.environment.isEnabled
+        let editable = context.environment.isEnabled
+        let coordinator = context.coordinator
+        coordinator.wantsEnabled = editable
+        if view.isEditable != editable {
+            if !editable && view.isFirstResponder {
+                DispatchQueue.main.async { [weak view, weak coordinator] in
+                    guard let view, coordinator?.wantsEnabled == false else { return }
+                    view.resignFirstResponder()
+                    view.isEditable = false
+                }
+            } else {
+                view.isEditable = editable
+            }
+        }
         if !view.isFirstResponder && view.text != text {
             view.text = text
             context.coordinator.hint?.isHidden = !text.isEmpty
@@ -701,6 +728,7 @@ struct MultilineField: UIViewRepresentable {
     }
 
     @MainActor final class Coordinator: NSObject, UITextViewDelegate {
+        var wantsEnabled = true
         var text: Binding<String>
         var hint: UILabel?
         var focusRequest = 0

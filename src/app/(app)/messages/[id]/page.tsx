@@ -8,7 +8,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
   const [{ id }, { draft }] = await Promise.all([params, searchParams])
   const { thread, messages } = await orNotFound(runAs(actor)('messages.read', { threadId: id }))
   return (
-    <div className="mx-auto flex h-[calc(100vh-10rem)] max-w-2xl flex-col">
+    <div className="mx-auto flex h-[calc(100dvh-13rem-env(safe-area-inset-bottom))] max-w-2xl flex-col md:h-[calc(100dvh-8rem)]">
       <div className="mb-3 flex items-center gap-3">
         <Link href="/messages" className="text-sm text-court-500 hover:underline">← Messages</Link>
         <h1 className="truncate text-lg font-semibold">{thread.kind === 'offering' ? `👥 ${thread.title}` : thread.title}</h1>
