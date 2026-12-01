@@ -737,7 +737,7 @@
       "sysWhat": {
         "private": "a private lesson",
         "semi_private": "a semi-private lesson",
-        "hitting": "a hitting session",
+        "hitting": "a paid hitting session",
         "group": "a group lesson"
       }
     },
@@ -746,7 +746,7 @@
       "mute": "Mute",
       "unmute": "Unmute",
       "leave": "Leave",
-      "bookThemIn": "Book them in",
+      "bookThemIn": "Book",
       "block": "Block",
       "unblock": "Unblock",
       "report": "Report",
@@ -776,10 +776,18 @@
       "kidsOnly": "Kids only",
       "needsOk": "{coach} will need to OK it",
       "coach": "Coach",
-      "hitter": "Hitting partner",
-      "both": "Coach · Hitting partner",
+      "hitter": "Paid hitting",
+      "both": "Coach · Paid hitting",
       "book": "Book",
-      "bookHitting": "Book hitting",
+      "paidHitting": "Paid hitting",
+      "what": {
+        "private": "Private",
+        "semi_private": "Semi-private",
+        "group": "Group",
+        "hitting": "Paid hitting",
+        "camp": "Camp",
+        "tournament": "Tournament"
+      },
       "free": "Free"
     },
     "admitCopy": {

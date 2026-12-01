@@ -25,6 +25,7 @@ export const findSearchInput = z.object({
   times: z.array(z.enum(['morning', 'afternoon', 'evening'])).max(3).optional(),
   q: z.string().trim().max(80).optional(),
   area: z.string().trim().max(80).optional(),
+  maxPriceCents: z.number().int().min(0).max(1_000_000).optional(),
 })
 
 interface CoachChip { providerId: string; slug: string; name: string; photoUrl: string | null }
@@ -124,7 +125,8 @@ const KIND_OF: Record<string, What> = { private: 'private', semi_private: 'semi_
 export async function findSearch(db: Db, actor: Actor | null, input: z.output<typeof findSearchInput>) {
   const player = await searchPlayer(db, actor, input.forPlayerId)
   const what = new Set<What>(input.what?.length ? input.what : WHAT)
-  const narrowed = Boolean(input.what?.length || input.days?.length || input.times?.length)
+  const narrowed = Boolean(input.what?.length || input.days?.length || input.times?.length || input.maxPriceCents !== undefined)
+  const affordable = (cents: number) => input.maxPriceCents === undefined || cents <= input.maxPriceCents
   const text = input.q || null
   const sessions = await db.query<SessionView>(
     `${SESSION_SELECT}
@@ -137,7 +139,7 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
      ORDER BY s.starts_at LIMIT 400`, [actor?.userId ?? null, text, input.area || null])
   const usable: { s: SessionView; needsOk: boolean }[] = []
   for (const s of sessions) {
-    if (!what.has(KIND_OF[s.kind]) || !fitsWhen(s.startsAt, s.timezone, input.days, input.times)) continue
+    if (!what.has(KIND_OF[s.kind]) || !affordable(s.priceCents) || !fitsWhen(s.startsAt, s.timezone, input.days, input.times)) continue
     const f = fit(s, player)
     if (f === 'no' || (f === 'needsOk' && input.matchLevel)) continue
     usable.push({ s, needsOk: f === 'needsOk' })
@@ -149,7 +151,7 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
   for (const kind of eventKinds) {
     for (const e of await findEvents(db, { kind: kind === 'camp' ? 'camp' : 'match', area: input.area, query: input.q })) {
       if (ownSlug && e.hosts.some((h) => h.slug === ownSlug)) continue
-      if (e.firstStartsAt && !fitsWhen(e.firstStartsAt, e.timezone, input.days, input.times)) continue
+      if (!affordable(e.priceFromCents) || (e.firstStartsAt && !fitsWhen(e.firstStartsAt, e.timezone, input.days, input.times))) continue
       const f = eventFit(e, player)
       if (f === 'no' || (f === 'needsOk' && input.matchLevel)) continue
       sessionCards.push(eventCard(e, f === 'needsOk'))
@@ -203,7 +205,7 @@ export async function findPage(db: Db, actor: Actor | null, slug: string): Promi
   const rates = (await maybeOne<{ semi: number | null; group: number | null }>(db,
     `SELECT rate_semi_private_cents AS semi, rate_group_cents AS "group" FROM providers WHERE id = $1`, [provider.id]))!
   const prices = ([
-    ['Private', provider.ratePrivateCents], ['Semi-private', rates.semi], ['Group', rates.group], ['Hitting', provider.rateHittingCents],
+    ['Private', provider.ratePrivateCents], ['Semi-private', rates.semi], ['Group', rates.group], [FIND_CARD_COPY.paidHitting, provider.rateHittingCents],
   ] as const).flatMap(([label, cents]) => (cents ? [{ label, priceText: formatMoney(cents) }] : []))
   const courts = await db.query<{ name: string; address: string | null }>(`SELECT name, address FROM courts WHERE provider_id = $1 ORDER BY name`, [provider.id])
   const sessions = await db.query<SessionView>(
@@ -215,7 +217,7 @@ export async function findPage(db: Db, actor: Actor | null, slug: string): Promi
     if (!spotsLeft) continue
     const date = zonedParts(new Date(s.startsAt), s.timezone).date
     const day = days.get(date) ?? { date, label: formatDateTime(s.startsAt, s.timezone, { hour: undefined, minute: undefined }), slots: [] }
-    day.slots.push({ sessionId: s.id, timeText: formatTime(s.startsAt, s.timezone), title: s.title, priceText: priceText(s.priceCents), spotsLeft, bookLabel: s.kind === 'hitting' ? FIND_CARD_COPY.bookHitting : FIND_CARD_COPY.book })
+    day.slots.push({ sessionId: s.id, timeText: formatTime(s.startsAt, s.timezone), title: s.kind === 'hitting' ? FIND_CARD_COPY.paidHitting : s.title, priceText: priceText(s.priceCents), spotsLeft, bookLabel: FIND_CARD_COPY.book })
     days.set(date, day)
   }
   const groups = await db.query<{ offeringId: string; title: string; weekdays: number[]; startTime: string; levelSystem: SessionView['levelSystem']; levelMin: number | null; levelMax: number | null; levelTiers: SessionView['levelTiers']; priceCents: number; nextSessionId: string | null }>(

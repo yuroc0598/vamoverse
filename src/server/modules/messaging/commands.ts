@@ -157,7 +157,7 @@ export const messagingCommands = {
   }),
 
   'messages.bookDraft': command({
-    summary: 'Coach: what to pre-fill when you tap Book them in from a 1:1 chat. The family’s players, plus the day and time if the chat mentions one (like “Sat 9”), in your time zone.',
+    summary: 'Coach: what to pre-fill when you tap Book in a 1:1 chat (the Lesson form with For). The family’s players, plus the day and time if the chat mentions one (like “Sat 9”), in your time zone.',
     access: 'provider',
     mutates: false,
     input: threadInput,

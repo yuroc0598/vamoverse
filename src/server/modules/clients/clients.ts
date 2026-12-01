@@ -348,9 +348,6 @@ export async function leaveCrew(db: Db, actor: Actor, providerId: string): Promi
   await db.query(
     `DELETE FROM clients c USING players p WHERE c.provider_id = $1 AND p.id = c.player_id AND (p.user_id = $2 OR p.guardian_user_id = $2)`,
     [providerId, actor.userId])
-  await db.query(
-    `DELETE FROM conversation_members m USING conversations c
-     WHERE m.conversation_id = c.id AND c.provider_id = $1 AND m.user_id = $2`, [providerId, actor.userId])
 }
 
 export interface MyCoach { providerId: string; slug: string; name: string; headline: string | null; offersCoaching: boolean; offersHitting: boolean }

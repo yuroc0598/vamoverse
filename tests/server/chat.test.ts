@@ -286,3 +286,80 @@ describe('Book them in', () => {
     })
   })
 })
+
+describe('review fixes, round 2', () => {
+  it('keeps the one 1:1 after the family leaves the coach, and brings both people back into it', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const maya = await makeUser('Maya')
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
+    const { threadId } = await as(maya)('messages.start', { providerId: coach.providerId })
+    await as(maya)('clients.leave', { providerId: coach.providerId })
+    await db.query(`UPDATE conversation_members SET left_at = now() WHERE conversation_id = $1`, [threadId])
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
+    expect((await as(maya)('messages.start', { providerId: coach.providerId })).threadId).toBe(threadId)
+    await as(maya)('messages.send', { threadId, body: 'Back again' })
+    expect((await as(coach)('messages.read', { threadId })).messages.map((m) => m.body)).toContain('Back again')
+  })
+
+  it('gives a returning group member their old name back', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const { offering, sessionIds: [first, second] } = await makeSeries(coach, { capacity: 4, repeatWeekdays: [weekdayOf(addDays(todayIn('America/Los_Angeles'), 2))], endDate: addDays(todayIn('America/Los_Angeles'), 20) })
+    const [maya, sam] = [await makeUser('Maya'), await makeUser('Sam')]
+    await as(maya)('bookings.create', { sessionId: first })
+    const { booking } = await as(sam)('bookings.create', { sessionId: first })
+    const { threadId } = await as(coach)('messages.start', { offeringId: offering.id })
+    await as(sam)('messages.send', { threadId, body: 'Hi' })
+    const before = (await as(maya)('messages.read', { threadId })).messages[0].senderName
+    await as(coach)('clients.update', { playerId: sam.playerId, status: 'archived' })
+    await as(sam)('bookings.cancel', { bookingId: booking.id })
+    await expect(as(sam)('messages.read', { threadId })).rejects.toMatchObject({ code: 'not_found' })
+    expect((await as(maya)('messages.read', { threadId })).messages[0].senderName).toBe(before)
+    await as(sam)('bookings.create', { sessionId: second })
+    await as(sam)('messages.read', { threadId })
+    expect((await as(maya)('messages.read', { threadId })).messages[0].senderName).toBe(before)
+  })
+
+  it('puts only confirmed families in a camp’s group, not held or waitlisted ones', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const camp = await freeCamp(coach, 'Camp')
+    const [maya, sam] = [await makeUser('Maya'), await makeUser('Sam')]
+    const { registration } = await as(maya)('events.register', { eventId: camp.eventId, optionId: camp.optionId, playerId: maya.playerId, photoConsent: true, waiver: null })
+    const { registration: held } = await as(sam)('events.register', { eventId: camp.eventId, optionId: camp.optionId, playerId: sam.playerId, photoConsent: true, waiver: null })
+    await db.query(`UPDATE event_registrations SET status = 'waitlisted' WHERE id = $1`, [held.id])
+    const { threadId } = await as(coach)('messages.start', { eventId: camp.eventId })
+    expect(registration.status).toBe('confirmed')
+    await as(maya)('messages.read', { threadId })
+    await expect(as(sam)('messages.read', { threadId })).rejects.toMatchObject({ code: 'not_found' })
+    expect((await as(maya)('messages.read', { threadId })).thread.mode).toBe('chat')
+  })
+
+  it('gives every member of a big group a different noun, numbering only past the list', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await db.query(`INSERT INTO student_groups (id, provider_id, name) VALUES ('grp_big', $1, 'Big')`, [coach.providerId])
+    const [conv] = await db.query<{ id: string }>(`INSERT INTO conversations (id, provider_id, kind, group_id, title, mode) VALUES ('cnv_big', $1, 'group', 'grp_big', 'Big', 'chat') RETURNING id`, [coach.providerId])
+    await db.query(`INSERT INTO users (id, email, display_name) SELECT 'usr_big' || i, 'big' || i || '@example.com', 'Big ' || i FROM generate_series(1, 300) i`)
+    await db.query(`INSERT INTO conversation_members (conversation_id, user_id) SELECT $1, 'usr_big' || i FROM generate_series(1, 300) i`, [conv.id])
+    const { assignAliases } = await import('@/server/modules/messaging/aliases')
+    await assignAliases(db, conv.id)
+    const rows = await db.query<{ alias: string; noun: string }>(`SELECT alias, alias_noun AS noun FROM conversation_members WHERE conversation_id = $1`, [conv.id])
+    expect(rows).toHaveLength(300)
+    expect(new Set(rows.map((r) => r.noun)).size).toBe(300)
+    expect(rows.filter((r) => /\d$/.test(r.noun))).toHaveLength(300 - ALIAS_NOUNS.length)
+  })
+
+  it('makes a semi-private lesson a group only when a second family books', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await verifySafety(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { kind: 'semi_private', title: 'Semi', audience: 'juniors', capacity: 4, repeatWeekdays: null })
+    const [dave, ana] = [await makeUser('Dave Chen'), await makeUser('Ana Ruiz')]
+    await as(dave)('bookings.create', { sessionId, playerIds: [(await addKid(dave, 'Mia')).id, (await addKid(dave, 'Leo')).id] })
+    expect((await as(dave)('messages.threads', {})).filter((t) => t.kind === 'offering')).toEqual([])
+    await as(ana)('bookings.create', { sessionId, playerIds: [(await addKid(ana, 'Zoe')).id] })
+    const group = (await as(ana)('messages.threads', {})).find((t) => t.kind === 'offering')!
+    expect(group).toMatchObject({ title: 'Semi', mode: 'announcement' })
+    expect((await as(dave)('messages.threads', {})).find((t) => t.kind === 'offering')!.id).toBe(group.id)
+    const labels = (await as(dave)('messages.members', { threadId: group.id })).members.map((m) => m.label)
+    expect(labels).toContain('Dave Chen')
+    expect(labels).not.toContain('Ana Ruiz')
+  })
+})

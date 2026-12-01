@@ -6,7 +6,7 @@ import { findInput, findProviders, findSessions } from './discovery'
 
 export const discoveryCommands = {
   'find.search': command({
-    summary: 'Find: your coaches, people (coaches and hitting partners) and sessions or camps, filtered by what (private, semi-private, group, hitting, camp, tournament), who it’s for (you or a kid), level (on by default: only what fits that player’s rating; off: everything, marked when the coach will need to OK it), day, time of day and a search box (name, club or area). Soonest open time first.',
+    summary: 'Find: your coaches, people (coaches and paid hitting partners) and sessions or camps, filtered by what (private, semi-private, group, paid hitting, camp, tournament), who it’s for (you or a kid), level (on by default: only what fits that player’s rating; off: everything, marked when the coach will need to OK it), day, time of day, a maximum price and a search box (name, club or area). Soonest open time first.',
     access: 'public',
     mutates: false,
     input: findSearchInput,
@@ -14,7 +14,7 @@ export const discoveryCommands = {
   }),
 
   'find.page': command({
-    summary: 'A coach or hitting partner’s page: profile, where they teach, prices, a 14-day strip of open times (each with Book or Book hitting), weekly groups, camps, lesson packs, and Ask a question.',
+    summary: 'A coach or paid hitting partner’s page: profile, where they teach, prices, a 14-day strip of open times (each with Book), weekly groups, camps, lesson packs, and Ask a question.',
     access: 'public',
     mutates: false,
     input: z.object({ slug: profileSlug }),

@@ -63,7 +63,7 @@ export interface Convo {
 }
 
 const IN_GROUP = `(b.status IN ('confirmed','attended') OR (b.status = 'cancelled' AND s.status = 'cancelled'))`
-const OPEN_REG = `(r.status IN ('held','confirmed','waitlisted','offered') OR (r.status = 'cancelled' AND e.status = 'cancelled'))`
+const OPEN_REG = `(r.status = 'confirmed' OR (r.status = 'cancelled' AND e.status = 'cancelled'))`
 const ACTIVE = (player: string, provider: string) => `EXISTS (SELECT 1 FROM clients cl WHERE cl.player_id = ${player} AND cl.provider_id = ${provider} AND cl.status = 'active')`
 const UPCOMING_BOOKING = `b.status IN ('confirmed','invited','requested','held','offered') AND s.status = 'scheduled' AND s.starts_at > now()`
 const UPCOMING_REG = `r.status IN ('held','confirmed','waitlisted','offered') AND e.status = 'published' AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) > now()`
@@ -71,6 +71,8 @@ const LINKS = [/https?:\/\//i, /\bwww\s*\./i, /\b[a-z0-9-]{2,}\.[a-z]{2,}\b/i,
   /\b[a-z0-9-]{2,}\s*\.\s*(com|net|org|io|co|app|xyz|site|shop|store|online|info|biz|me|us|ly|gg|tv|link|club|top|live|pro)\b/i]
 const hasLink = (body: string) => LINKS.some((re) => re.test(body))
 const NOT_BLOCKED = `NOT EXISTS (SELECT 1 FROM provider_blocks bl JOIN conversations cb ON cb.provider_id = bl.provider_id WHERE cb.id = $1 AND bl.user_id = q.u)`
+const GROUP_OFFERING = (o: string) => `(${o}.kind = 'group' OR (${o}.kind = 'semi_private' AND (SELECT count(DISTINCT b.booked_by_user_id) FROM bookings b
+  JOIN sessions s ON s.id = b.session_id WHERE b.offering_id = ${o}.id AND ${IN_GROUP}) >= 2))`
 const PAST_SQL = `CASE c.kind
     WHEN 'offering' THEN NOT EXISTS (SELECT 1 FROM sessions s WHERE s.offering_id = c.offering_id AND s.status = 'scheduled' AND s.ends_at > now())
     WHEN 'event' THEN (SELECT e.status IN ('cancelled', 'completed') OR COALESCE((SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) < now(), false) FROM events e WHERE e.id = c.event_id)
@@ -104,7 +106,9 @@ async function syncMembers(db: Db, conversationId: string, kind: ThreadKind): Pr
   if (!sql) return
   const q = `SELECT pr.user_id AS u, '-infinity'::timestamptz AS since FROM conversations c JOIN providers pr ON pr.id = c.provider_id WHERE c.id = $1
     UNION ALL ${sql}`
-  await db.query(`DELETE FROM conversation_members WHERE conversation_id = $1 AND user_id NOT IN (SELECT u FROM (${q}) q WHERE u IS NOT NULL AND ${NOT_BLOCKED})`, [conversationId])
+  await db.query(
+    `UPDATE conversation_members SET left_at = now() WHERE conversation_id = $1 AND left_at IS NULL
+       AND user_id NOT IN (SELECT u FROM (${q}) q WHERE u IS NOT NULL AND ${NOT_BLOCKED})`, [conversationId])
   await db.query(`INSERT INTO conversation_members (conversation_id, user_id) SELECT DISTINCT $1, u FROM (${q}) q WHERE u IS NOT NULL AND ${NOT_BLOCKED} ON CONFLICT DO NOTHING`, [conversationId])
   await assignAliases(db, conversationId)
   await db.query(
@@ -196,7 +200,7 @@ const QUESTION_SQL = `(c.kind = 'direct' AND NOT EXISTS (SELECT 1 FROM clients c
 async function ensureGroupThreads(db: Db, userId: string): Promise<void> {
   const missing = await db.query<{ offeringId: string | null; eventId: string | null }>(
     `SELECT o.id AS "offeringId", NULL AS "eventId" FROM offerings o JOIN providers pr ON pr.id = o.provider_id
-     WHERE o.kind = 'group' AND NOT EXISTS (SELECT 1 FROM conversations c WHERE c.offering_id = o.id)
+     WHERE ${GROUP_OFFERING('o')} AND NOT EXISTS (SELECT 1 FROM conversations c WHERE c.offering_id = o.id)
        AND EXISTS (SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.offering_id = o.id AND ${IN_GROUP}
          AND (b.booked_by_user_id = $1 OR pr.user_id = $1))
      UNION ALL
@@ -363,14 +367,16 @@ export async function sendMessage(db: Db, actor: Actor, conversationId: string, 
 
 export async function directThread(db: Db, providerId: string, familyUserId: string): Promise<string> {
   const find = () => maybeOne<{ id: string }>(db, `SELECT id FROM conversations WHERE provider_id = $1 AND direct_user_id = $2 AND kind = 'direct'`, [providerId, familyUserId])
-  const existing = await find()
-  if (existing) return existing.id
   const names = (await maybeOne<{ title: string; providerUserId: string }>(db,
     `SELECT u.display_name AS title, pr.user_id AS "providerUserId" FROM users u, providers pr WHERE u.id = $2 AND pr.id = $1`, [providerId, familyUserId]))!
-  await db.query(`INSERT INTO conversations (id, provider_id, kind, direct_user_id, title) VALUES ($1, $2, 'direct', $3, $4) ON CONFLICT DO NOTHING`,
-    [newId('cnv'), providerId, familyUserId, names.title])
+  if (!(await find())) {
+    await db.query(`INSERT INTO conversations (id, provider_id, kind, direct_user_id, title) VALUES ($1, $2, 'direct', $3, $4) ON CONFLICT DO NOTHING`,
+      [newId('cnv'), providerId, familyUserId, names.title])
+  }
   const id = (await find())!.id
-  await db.query(`INSERT INTO conversation_members (conversation_id, user_id) VALUES ($1, $2), ($1, $3) ON CONFLICT DO NOTHING`, [id, names.providerUserId, familyUserId])
+  await db.query(
+    `INSERT INTO conversation_members (conversation_id, user_id) VALUES ($1, $2), ($1, $3)
+     ON CONFLICT (conversation_id, user_id) DO UPDATE SET left_at = NULL`, [id, names.providerUserId, familyUserId])
   return id
 }
 
@@ -419,7 +425,7 @@ async function groupConvo(db: Db, insert: { kind: ThreadKind; providerId: string
 
 export async function offeringThread(db: Db, providerId: string, offeringId: string): Promise<string> {
   const offering = await maybeOne<{ title: string; audience: string }>(db,
-    `SELECT title, audience FROM offerings WHERE id = $1 AND provider_id = $2 AND kind = 'group'`, [offeringId, providerId])
+    `SELECT o.title, o.audience FROM offerings o WHERE o.id = $1 AND o.provider_id = $2 AND ${GROUP_OFFERING('o')}`, [offeringId, providerId])
   if (!offering) throw fail.notFound('Group')
   return groupConvo(db, { kind: 'offering', providerId, title: offering.title, mode: offering.audience === 'juniors' ? 'announcement' : 'chat', column: 'offering_id', value: offeringId })
 }
@@ -428,7 +434,7 @@ export async function eventThread(db: Db, eventId: string): Promise<string> {
   const event = await maybeOne<{ title: string; providerId: string; audience: string; kind: string }>(db,
     `SELECT title, creator_provider_id AS "providerId", audience, kind FROM events WHERE id = $1`, [eventId])
   if (!event) throw fail.notFound('Event')
-  const mode: ChatMode = event.kind === 'camp' || event.audience === 'juniors' ? 'announcement' : 'chat'
+  const mode: ChatMode = event.audience === 'juniors' ? 'announcement' : 'chat'
   return groupConvo(db, { kind: 'event', providerId: event.providerId, title: event.title, mode, column: 'event_id', value: eventId })
 }
 

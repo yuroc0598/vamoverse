@@ -185,7 +185,7 @@ export const STUDENT_COPY = {
   came: 'Came',
   missed: 'Didn’t come',
   historyTitle: 'History',
-  removeConfirm: '{name} won’t show in your students. You can still message about lessons already booked. {name} comes back if they book again.',
+  removeConfirm: '{name} won’t show in your chats and groups. You can still message about lessons already booked. {name} comes back if they book again.',
 } as const
 
 export const STUDENT_LABELS = {
@@ -207,10 +207,11 @@ export const FIND_CARD_COPY = {
   kidsOnly: 'Kids only',
   needsOk: '{coach} will need to OK it',
   coach: 'Coach',
-  hitter: 'Hitting partner',
-  both: 'Coach · Hitting partner',
+  hitter: 'Paid hitting',
+  both: 'Coach · Paid hitting',
   book: 'Book',
-  bookHitting: 'Book hitting',
+  paidHitting: 'Paid hitting',
+  what: { private: 'Private', semi_private: 'Semi-private', group: 'Group', hitting: 'Paid hitting', camp: 'Camp', tournament: 'Tournament' },
   free: 'Free',
 } as const
 
@@ -260,7 +261,7 @@ export const MESSAGE_COPY = {
   oneToOneOnly: 'You can do this from a 1:1 chat.',
   sysBooked: '{who} booked {what} with {coach} · {when}',
   sysJoined: '{who} joined through {coach}’s link',
-  sysWhat: { private: 'a private lesson', semi_private: 'a semi-private lesson', hitting: 'a hitting session', group: 'a group lesson' },
+  sysWhat: { private: 'a private lesson', semi_private: 'a semi-private lesson', hitting: 'a paid hitting session', group: 'a group lesson' },
 } as const
 
 export const CHAT_LABELS = {
@@ -268,7 +269,7 @@ export const CHAT_LABELS = {
   mute: 'Mute',
   unmute: 'Unmute',
   leave: 'Leave',
-  bookThemIn: 'Book them in',
+  bookThemIn: 'Book',
   block: 'Block',
   unblock: 'Unblock',
   report: 'Report',
@@ -849,6 +850,28 @@ export const ORDER_COPY = {
   noneLeft: 'It’s full, so there isn’t room for everyone you picked.',
   quoteLine: '{name}',
   sentTotal: 'You sent {amount} for {players}.',
+  and: ' and ',
+  notWeekly: 'This one isn’t weekly, so it can’t repeat.',
+  isBooked: '{names} is booked.',
+  areBooked: '{names} are booked.',
+  isBookedFor: '{names} is booked for {n} lessons.',
+  areBookedFor: '{names} are booked for {n} lessons.',
+  payNow: 'Complete payment to confirm your spots.',
+  saveCard: 'Save a card to confirm. You’ll be charged the day before each lesson.',
+  isWaiting: '{names} is on the waitlist{dates}.',
+  areWaiting: '{names} are on the waitlist{dates}.',
+  onDates: ' for {n} of the dates',
+  askedOne: '{names} needs {coach}’s OK, so we’ve asked {coach}.',
+  askedMany: '{names} need {coach}’s OK, so we’ve asked {coach}.',
+  askIneligible: '{names} can’t join: {reason}. Book {others} only?',
+  askFull: 'No spot for {names}. Book {others} and put {names} on the waitlist?',
+  askFullSomeDates: 'Some dates are full for {names}. Book the rest and put {names} on the waitlist for those?',
+  askAllFull: 'It’s full. Put {names} on the waitlist?',
+  askNeedsOk: '{names} needs {coach}’s OK. Book {others} and ask {coach} about {names}?',
+  book: 'Book',
+  bookName: 'Book {name}',
+  joinWaitlist: 'Join waitlist',
+  repeatLine: 'Every {weekday} until {until} · {n} lessons',
 } as const
 
 export const CLAIMS_COPY = {

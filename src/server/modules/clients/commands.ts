@@ -25,7 +25,7 @@ export const clientCommands = {
   }),
 
   'clients.remove': command({
-    summary: 'Remove a student: they no longer show in Students and can’t message you, except about lessons already booked. They come back if they book again.',
+    summary: 'Remove a student: they no longer show in your chats and groups and can’t message you, except about lessons already booked. They come back if they book again.',
     access: 'provider',
     mutates: true,
     input: z.object({ playerId: z.string() }),
@@ -113,7 +113,7 @@ export const clientCommands = {
   }),
 
   'clients.import': command({
-    summary: 'Save students you want to invite (name plus email or phone), as rows or as pasted text with one person per line. You send the invite from your own phone or email; they join your crew from your link.',
+    summary: 'Save students you want to invite (name plus email or phone), as rows or as pasted text with one person per line. You send the invite from your own phone or email; they join your students from your invite link.',
     access: 'provider',
     mutates: true,
     input: z.object({
@@ -132,7 +132,7 @@ export const clientCommands = {
   }),
 
   'clients.invites': command({
-    summary: 'People you’ve invited who haven’t joined your crew yet, with the invite text to send them.',
+    summary: 'People you’ve invited who haven’t joined your students yet, with the invite text to send them.',
     access: 'provider',
     mutates: false,
     input: z.object({}),
@@ -171,7 +171,7 @@ export const clientCommands = {
   }),
 
   'clients.leave': command({
-    summary: 'Leave a coach’s crew (stops their messages and invites).',
+    summary: 'Stop being a coach’s student.',
     access: 'user',
     mutates: true,
     input: z.object({ providerId: z.string() }),

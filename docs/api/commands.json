@@ -1443,7 +1443,7 @@
       "name": "clients.import",
       "access": "provider",
       "mutates": true,
-      "summary": "Save students you want to invite (name plus email or phone), as rows or as pasted text with one person per line. You send the invite from your own phone or email; they join your crew from your link.",
+      "summary": "Save students you want to invite (name plus email or phone), as rows or as pasted text with one person per line. You send the invite from your own phone or email; they join your students from your invite link.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1501,7 +1501,7 @@
       "name": "clients.invites",
       "access": "provider",
       "mutates": false,
-      "summary": "People you’ve invited who haven’t joined your crew yet, with the invite text to send them.",
+      "summary": "People you’ve invited who haven’t joined your students yet, with the invite text to send them.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1535,7 +1535,7 @@
       "name": "clients.leave",
       "access": "user",
       "mutates": true,
-      "summary": "Leave a coach’s crew (stops their messages and invites).",
+      "summary": "Stop being a coach’s student.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1592,7 +1592,7 @@
       "name": "clients.remove",
       "access": "provider",
       "mutates": true,
-      "summary": "Remove a student: they no longer show in Students and can’t message you, except about lessons already booked. They come back if they book again.",
+      "summary": "Remove a student: they no longer show in your chats and groups and can’t message you, except about lessons already booked. They come back if they book again.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4669,7 +4669,7 @@
       "name": "find.page",
       "access": "public",
       "mutates": false,
-      "summary": "A coach or hitting partner’s page: profile, where they teach, prices, a 14-day strip of open times (each with Book or Book hitting), weekly groups, camps, lesson packs, and Ask a question.",
+      "summary": "A coach or paid hitting partner’s page: profile, where they teach, prices, a 14-day strip of open times (each with Book), weekly groups, camps, lesson packs, and Ask a question.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4718,7 +4718,7 @@
       "name": "find.search",
       "access": "public",
       "mutates": false,
-      "summary": "Find: your coaches, people (coaches and hitting partners) and sessions or camps, filtered by what (private, semi-private, group, hitting, camp, tournament), who it’s for (you or a kid), level (on by default: only what fits that player’s rating; off: everything, marked when the coach will need to OK it), day, time of day and a search box (name, club or area). Soonest open time first.",
+      "summary": "Find: your coaches, people (coaches and paid hitting partners) and sessions or camps, filtered by what (private, semi-private, group, paid hitting, camp, tournament), who it’s for (you or a kid), level (on by default: only what fits that player’s rating; off: everything, marked when the coach will need to OK it), day, time of day, a maximum price and a search box (name, club or area). Soonest open time first.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4773,6 +4773,11 @@
           "area": {
             "type": "string",
             "maxLength": 80
+          },
+          "maxPriceCents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
           }
         }
       }
@@ -5169,7 +5174,7 @@
       "name": "messages.bookDraft",
       "access": "provider",
       "mutates": false,
-      "summary": "Coach: what to pre-fill when you tap Book them in from a 1:1 chat. The family’s players, plus the day and time if the chat mentions one (like “Sat 9”), in your time zone.",
+      "summary": "Coach: what to pre-fill when you tap Book in a 1:1 chat (the Lesson form with For). The family’s players, plus the day and time if the chat mentions one (like “Sat 9”), in your time zone.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

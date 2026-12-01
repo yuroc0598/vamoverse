@@ -358,16 +358,16 @@ describe('messaging (R6: in the app, no phone numbers)', () => {
     expect((await as(maya)('messages.read', { threadId })).messages.map((m) => m.body)).toEqual(['We’ll run it again in spring.'])
   })
 
-  it('runs a camp announcement for everyone signed up, and a family’s private chat is their 1:1 with the coach', async () => {
+  it('runs an adult camp’s group chat for everyone signed up, and a family’s private chat is their 1:1 with the coach', async () => {
     const c = await camp({ rule: 'free' })
     const maya = await makeUser('Maya')
     const signed = await signUp(maya, c)
     const { threadId } = await as(c.coach)('messages.start', { eventId: c.eventId })
     await as(c.coach)('messages.send', { threadId, body: 'See you Monday!' })
     expect((await as(maya)('messages.threads', {})).find((t) => t.id === threadId)).toMatchObject({ kind: 'event', title: 'Camp' })
-    expect(await notes(maya.userId, 'message.broadcast')).toHaveLength(1)
-    expect((await as(maya)('messages.read', { threadId })).thread).toMatchObject({ mode: 'announcement', replyPrivately: { providerId: c.coach.providerId } })
-    await expect(as(maya)('messages.send', { threadId, body: 'Thanks!' })).rejects.toMatchObject({ code: 'forbidden' })
+    expect(await notes(maya.userId, 'message.new')).toHaveLength(1)
+    expect((await as(maya)('messages.read', { threadId })).thread).toMatchObject({ mode: 'chat', replyPrivately: null })
+    await as(maya)('messages.send', { threadId, body: 'Thanks!' })
     const family = await as(c.coach)('messages.start', { registrationId: signed.registration.id })
     await as(c.coach)('messages.send', { threadId: family.threadId, body: 'Hi Maya' })
     expect(family.threadId).toBe((await as(maya)('messages.start', { providerId: c.coach.providerId })).threadId)

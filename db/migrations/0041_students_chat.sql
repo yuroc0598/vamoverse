@@ -47,6 +47,7 @@ ALTER TABLE conversation_members ADD COLUMN alias text;
 ALTER TABLE conversation_members ADD COLUMN alias_noun text;
 ALTER TABLE conversation_members ADD COLUMN show_name boolean NOT NULL DEFAULT false;
 CREATE UNIQUE INDEX conversation_members_alias ON conversation_members (conversation_id, alias);
+CREATE UNIQUE INDEX conversation_members_alias_noun ON conversation_members (conversation_id, alias_noun);
 
 ALTER TABLE messages ADD COLUMN kind text NOT NULL DEFAULT 'text' CHECK (kind IN ('text', 'system'));
 ALTER TABLE messages ALTER COLUMN sender_user_id DROP NOT NULL;
