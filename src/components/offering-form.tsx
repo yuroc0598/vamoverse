@@ -82,7 +82,7 @@ export function OfferingForm({ settings, courts, offering, today, start, initial
     setForm((f) => ({
       ...f, kind, capacity: DEFAULT_CAPACITY[kind], priceCents: defaultPrice(kind, settings),
       title: Object.values(KIND_LABELS).includes(f.title) ? '' : f.title,
-      repeat: f.repeat === 'slots' && !(kind === 'private' || kind === 'hitting') ? 'weekly' : f.repeat,
+      repeat: f.repeat === 'slots' && !(kind === 'private' || kind === 'hitting') ? 'once' : f.repeat,
     }))
   }
 
@@ -240,7 +240,7 @@ export function OfferingForm({ settings, courts, offering, today, start, initial
           </fieldset>
           {!(canPickFor && form.playerId) && (
             <SelectField label={LESSON_FOR_COPY.whoFor} value={form.audience} onChange={(e) => set('audience', e.target.value as typeof form.audience)}
-              hint={settings.safetyStatus !== 'verified' ? 'Junior lessons unlock after your safety check.' : undefined}
+              hint={settings.safetyStatus !== 'verified' ? 'Kids’ lessons unlock after your safety check.' : undefined}
               options={[{ value: 'adults', label: 'Adults' }, { value: 'juniors', label: 'Kids' }, { value: 'all', label: 'Adults and kids' }]} />
           )}
           <SelectField label="Who can see it" value={form.visibility} onChange={(e) => set('visibility', e.target.value as typeof form.visibility)} options={[
