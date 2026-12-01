@@ -7,8 +7,11 @@ export type OutsideMethod = 'cash' | 'venmo' | 'zelle'
 
 export const outsideMethods = (methods: readonly string[]): OutsideMethod[] => PAY_METHODS.filter((m): m is OutsideMethod => m !== 'card' && methods.includes(m))
 
+export const markPaidWaysFor = (methods: readonly string[], cardTrouble: boolean): OutsideMethod[] =>
+  outsideMethods(methods).length || !cardTrouble ? outsideMethods(methods) : outsideMethods(['venmo', 'zelle', 'cash'])
+
 export function checkOutsideMethod(methods: readonly string[], method: string | null, cardTrouble = false): void {
-  const allowed = outsideMethods(methods).length || !cardTrouble ? outsideMethods(methods) : (['venmo', 'zelle', 'cash'] as OutsideMethod[])
+  const allowed = markPaidWaysFor(methods, cardTrouble)
   if (!allowed.length) throw fail.badRequest('This only takes card payments, so it can’t be marked paid another way.', { reason: 'card_only' })
   if (method && !allowed.includes(method as OutsideMethod)) throw fail.badRequest('That way to pay isn’t offered here.', { reason: 'method_not_accepted', method })
 }
@@ -51,4 +54,18 @@ export async function paidFixes(db: Db, ids: { bookingIds?: string[]; registrati
     for (const r of rows) out.set(r.id, view({ registrationId: r.id }, r))
   }
   return out
+}
+
+export async function markPaidWays(db: Db, ids: { bookingIds: string[]; registrationIds: string[] }): Promise<Map<string, { markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null }>> {
+  const rows = await db.query<{ key: string; methods: string[]; method: string | null; trouble: boolean }>(
+    `SELECT 'b:' || b.id AS key, o.pay_methods AS methods, COALESCE(b.sent_method, b.pay_method) AS method,
+       (b.payment_status IN ('failed','charging') OR (b.pay_method = 'card' AND s.starts_at <= now())) AS trouble
+     FROM bookings b JOIN offerings o ON o.id = b.offering_id JOIN sessions s ON s.id = b.session_id WHERE b.id = ANY($1)
+     UNION ALL
+     SELECT 'r:' || r.id, e.pay_methods, COALESCE(r.sent_method, r.pay_method), r.payment_status = 'failed'
+     FROM event_registrations r JOIN events e ON e.id = r.event_id WHERE r.id = ANY($2)`, [ids.bookingIds, ids.registrationIds])
+  return new Map(rows.map((r) => {
+    const ways = markPaidWaysFor(r.methods, r.trouble)
+    return [r.key, { markPaidMethods: ways, markPaidMethod: ways.find((m) => m === r.method) ?? null }]
+  }))
 }

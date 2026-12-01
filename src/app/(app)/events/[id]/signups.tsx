@@ -42,7 +42,7 @@ export function Signups({ eventId, rows, canExport, canMessage, timeZone, option
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="font-medium">{r.whoText}</span>
-                  {r.age !== null && <span className="text-muted-foreground"> · {r.age}</span>}
+                  {r.ageText && <span className="text-muted-foreground"> · {r.ageText}</span>}
                   <span className="text-muted-foreground"> · {r.ratings.length ? r.ratings.map(ratingLabel).join(', ') : r.tier ? TIER_LABELS[r.tier] : 'no level'}</span>
                 </div>
                 <div className="flex flex-wrap gap-1">

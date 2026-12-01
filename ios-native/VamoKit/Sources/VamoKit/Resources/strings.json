@@ -867,6 +867,10 @@
       "removed": "{coach} was removed from your coaches."
     },
     "markPaidCopy": {
+      "button": "Mark paid",
+      "gotIt": "Got it",
+      "notYet": "Not yet",
+      "notArrived": "Not arrived yet",
       "done": "Marked paid",
       "undo": "Undo",
       "undone": "Back to not paid",

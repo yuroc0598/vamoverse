@@ -736,6 +736,10 @@ export const DAY_CANCEL_COPY = {
 } as const
 
 export const MARK_PAID_COPY = {
+  button: 'Mark paid',
+  gotIt: 'Got it',
+  notYet: 'Not yet',
+  notArrived: 'Not arrived yet',
   done: 'Marked paid',
   undo: 'Undo',
   undone: 'Back to not paid',
@@ -865,6 +869,7 @@ export const TO_PAY_COPY = {
   bringCash: 'Bring {amount} cash to the lesson ({when})',
   bringCashCamp: 'Bring {amount} cash on {when}',
   heldUntil: 'Held until {time}',
+  notArrived: '{coach} says it hasn’t arrived',
   nothingNow: 'Nothing to pay now',
   waitingConfirm: 'Waiting for {coach} to confirm your {amount}',
   bringCashOn: 'Bring {amount} cash on {when}',
@@ -1388,7 +1393,7 @@ export const COACH_LESSON_COPY = {
   saved: 'Saved',
   cancelTitle: 'Cancel',
   cancelDay: 'Cancel day',
-  reason: 'Reason (shared with players)',
+  reason: 'Reason (shared with everyone)',
   reasonPlaceholder: 'e.g. Rain',
 } as const
 

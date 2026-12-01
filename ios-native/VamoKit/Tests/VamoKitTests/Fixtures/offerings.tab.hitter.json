@@ -6,7 +6,7 @@
         "title": "Tomorrow · Wed, Dec 2",
         "items": [
           {
-            "id": "session:ses_9003068f9f3e4ab2b40b3d7230348f47",
+            "id": "session:ses_85a570bc939d44c1847654c2f204c4d2",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -22,7 +22,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_9003068f9f3e4ab2b40b3d7230348f47",
+              "sessionId": "ses_85a570bc939d44c1847654c2f204c4d2",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -30,7 +30,7 @@
             }
           },
           {
-            "id": "session:ses_4777e2315673432d807861ea7cac8bfe",
+            "id": "session:ses_2587ebef4d4743e9ae2f2afa98f3164a",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -46,7 +46,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_4777e2315673432d807861ea7cac8bfe",
+              "sessionId": "ses_2587ebef4d4743e9ae2f2afa98f3164a",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -60,7 +60,7 @@
         "title": "Sat, Dec 5",
         "items": [
           {
-            "id": "session:ses_10f47e52616c4c7caf4dc6c898e0a437",
+            "id": "session:ses_3d9f51c6f1ee41fe854cb03cdc5100cf",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -76,7 +76,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_10f47e52616c4c7caf4dc6c898e0a437",
+              "sessionId": "ses_3d9f51c6f1ee41fe854cb03cdc5100cf",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -84,7 +84,7 @@
             }
           },
           {
-            "id": "session:ses_2a8b938e37aa4d05a7ee15fde22f4ba6",
+            "id": "session:ses_1f0fa3d7cf2349008013b16dc5ced5e8",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -100,7 +100,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_2a8b938e37aa4d05a7ee15fde22f4ba6",
+              "sessionId": "ses_1f0fa3d7cf2349008013b16dc5ced5e8",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -114,7 +114,7 @@
         "title": "Sun, Dec 6",
         "items": [
           {
-            "id": "session:ses_3a1c5220b1d546a2b6aef2748544dfdb",
+            "id": "session:ses_e359b25307c7458f9536be2eb3cc924f",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -130,7 +130,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_3a1c5220b1d546a2b6aef2748544dfdb",
+              "sessionId": "ses_e359b25307c7458f9536be2eb3cc924f",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -138,7 +138,7 @@
             }
           },
           {
-            "id": "session:ses_88c1490e1e434846b29c72551494b184",
+            "id": "session:ses_8f2392370b45411f9dbd47800ba93c51",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -154,7 +154,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_88c1490e1e434846b29c72551494b184",
+              "sessionId": "ses_8f2392370b45411f9dbd47800ba93c51",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -168,7 +168,7 @@
         "title": "Wed, Dec 9",
         "items": [
           {
-            "id": "session:ses_338052699b3c49cb87958d907e78c203",
+            "id": "session:ses_0da2c43a593e45c790587c8e0017d34d",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -184,7 +184,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_338052699b3c49cb87958d907e78c203",
+              "sessionId": "ses_0da2c43a593e45c790587c8e0017d34d",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -192,7 +192,7 @@
             }
           },
           {
-            "id": "session:ses_dcb097f49844433ca33c45dfecb24f71",
+            "id": "session:ses_92311ffc66694bcf95e34f91b523db61",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -208,7 +208,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_dcb097f49844433ca33c45dfecb24f71",
+              "sessionId": "ses_92311ffc66694bcf95e34f91b523db61",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -222,7 +222,7 @@
         "title": "Sat, Dec 12",
         "items": [
           {
-            "id": "session:ses_8d0a1b41ea78458fad21f8f3e97afea8",
+            "id": "session:ses_3a44ee06cc6e459bb98669d7f92285e7",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -238,7 +238,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_8d0a1b41ea78458fad21f8f3e97afea8",
+              "sessionId": "ses_3a44ee06cc6e459bb98669d7f92285e7",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -246,7 +246,7 @@
             }
           },
           {
-            "id": "session:ses_fde3fd511db94ff0addd6e5b39da1c69",
+            "id": "session:ses_ec35b182c5874ac29e17d152552420d1",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -262,7 +262,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_fde3fd511db94ff0addd6e5b39da1c69",
+              "sessionId": "ses_ec35b182c5874ac29e17d152552420d1",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -276,7 +276,7 @@
         "title": "Sun, Dec 13",
         "items": [
           {
-            "id": "session:ses_71bfcd0b5e394825b9e30eee8221b6a8",
+            "id": "session:ses_4368dac6ae2a4e00b92461178d296045",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -292,7 +292,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_71bfcd0b5e394825b9e30eee8221b6a8",
+              "sessionId": "ses_4368dac6ae2a4e00b92461178d296045",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -300,7 +300,7 @@
             }
           },
           {
-            "id": "session:ses_c609b81392c94691b1f401f4dedba5c3",
+            "id": "session:ses_73af18ca64a143c2a85b082acb78eed4",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -316,7 +316,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_c609b81392c94691b1f401f4dedba5c3",
+              "sessionId": "ses_73af18ca64a143c2a85b082acb78eed4",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -328,7 +328,7 @@
     ],
     "offerings": [
       {
-        "id": "off_18ecb5fc3db54388aeec59bd7450c02a",
+        "id": "off_b84e886d1dde4af2a3a89fee979f77c9",
         "title": "Paid hitting",
         "kind": "hitting",
         "kindLabel": "Paid hitting",

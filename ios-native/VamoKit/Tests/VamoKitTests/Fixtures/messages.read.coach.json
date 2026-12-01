@@ -1,17 +1,17 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_644851c9f6cb4db0be2a665cf5301bdc",
+      "id": "cnv_458fc8a77b484bfe839d06b3578370a1",
       "title": "Junior Camp · Dave Kim",
       "kind": "event_direct"
     },
     "messages": [
       {
-        "id": "msg_e3a527039ca84c44a8ebb7bae15fbed5",
-        "senderUserId": "usr_514034ff2a3041659703ddb0d1ddbfff",
+        "id": "msg_590e542304764d218241f3efea283693",
+        "senderUserId": "usr_1a15aed50bc14ffdb7c6c73fb5c855ca",
         "senderName": "Alex Rivera",
         "body": "Leo can bring his own racquet on Friday for the tournament.",
-        "createdAt": "2026-12-01T16:42:44.351Z",
+        "createdAt": "2026-12-01T17:46:08.383Z",
         "mine": true
       }
     ]

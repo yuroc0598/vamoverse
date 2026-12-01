@@ -48,7 +48,7 @@ describe('how to pay a coach directly (P3)', () => {
         webUrl: `https://venmo.com/alex-rivera-tennis?txn=pay&amount=60.00&note=${encodeURIComponent(note)}`,
       },
       zelle: { qr: ZELLE_QR, contact: 'alex@example.com' },
-      cash: true, sent: null, notReceivedAt: null, canMarkSent: true, payNow: true,
+      cash: true, sent: null, notReceivedAt: null, canMarkSent: true, sentLabel: 'I’ve sent it by Venmo', payNow: true,
     })
     expect((await as(coach)('bookings.get', { bookingId })).howToPay).toBeNull()
   })

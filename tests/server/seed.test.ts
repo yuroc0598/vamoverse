@@ -244,4 +244,14 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
       WHERE e.title = 'Junior Camp' AND (r.status = 'confirmed' OR (r.status = 'held' AND r.hold_expires_at > now()))`)
     expect(preview.told).toBe(n)
   })
+
+  it('the student page offers Mark paid only by the ways each lesson takes', async () => {
+    const [leo] = await db.query<{ id: string }>(`SELECT id FROM players WHERE display_name = 'Leo Kim'`)
+    const page = await as(alex)('clients.get', { playerId: leo.id })
+    const owed = page.notPaid!.rows.find((r) => r.bookingId)!
+    expect(owed).toMatchObject({ markPaidMethods: ['venmo', 'zelle', 'cash'], markPaidMethod: 'venmo' })
+    const fremont = page.notPaid!.rows.find((r) => r.title === 'Fremont Open')!
+    expect(fremont).toMatchObject({ markPaidMethods: ['cash'], markPaidMethod: 'cash' })
+    for (const r of page.comingUp?.rows ?? []) if (!r.markPaidConfirm) expect(r.markPaidMethods).toEqual([])
+  })
 })

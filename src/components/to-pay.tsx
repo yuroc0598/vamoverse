@@ -1,12 +1,10 @@
 import Link from 'next/link'
-import { MONEY_PAGE_COPY, TODO_LIST_COPY, TO_PAY_COPY } from '@/lib/format'
+import { MONEY_PAGE_COPY, TODO_LIST_COPY } from '@/lib/format'
 import type { ToPay } from '@/server/modules/payments/to-pay'
 
 type Item = ToPay['items'][number]
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-const WAITING = new RegExp(`^${escape(TO_PAY_COPY.waitingConfirm).replace(escape('{coach}'), '(.+?)').replace(escape('{amount}'), '.+')}$`)
 
 const key = (i: Item) => i.orderId ?? i.bookingId ?? i.registrationId ?? i.link
 
@@ -18,7 +16,7 @@ function billLine(i: Item): string {
 export function ToPayList({ toPay }: { toPay: ToPay }) {
   const bills = toPay.items.filter((i) => !i.waiting)
   const waiting = toPay.items.filter((i) => i.waiting)
-  const coaches = [...new Set(waiting.map((i) => WAITING.exec(i.dueText ?? '')?.[1] ?? null))]
+  const coaches = [...new Set(waiting.map((i) => i.coachName))]
   const waitingTitle = coaches.length === 1 && coaches[0] ? MONEY_PAGE_COPY.waitingFor.replace('{coach}', coaches[0]) : MONEY_PAGE_COPY.waitingSeveral
   return (
     <div className="space-y-4">

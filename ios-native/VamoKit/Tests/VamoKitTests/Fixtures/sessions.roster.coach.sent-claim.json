@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "bookingId": "bkg_12a21b56f4944638b8512ff2198fc3c4",
-      "playerId": "ply_be94176d1bbc43b9810292d0d81b7bc4",
+      "bookingId": "bkg_0cc6fa05460c4c1580c7c8315570dbb8",
+      "playerId": "ply_c3cc7c5393a848febfa1eb0c5dc7c9db",
       "playerName": "Leo Kim",
       "junior": true,
       "tier": "green_ball",
@@ -12,10 +12,12 @@
       "paymentStatus": "due",
       "priceCents": 3500,
       "waitlistedAt": null,
-      "lastRemindedAt": "2026-12-01T16:42:44.255Z",
+      "lastRemindedAt": "2026-12-01T17:46:08.292Z",
       "ratings": [],
       "markPaidConfirm": "Mark Leo Kim’s $35 for Junior Development (10–14) on Sat, Nov 28 paid? How did they pay?",
       "paymentText": null,
+      "markPaidLabel": "Got it",
+      "notReceivedLabel": "Not yet",
       "whoText": "Leo Kim · parent Dave Kim",
       "noShowConfirm": "Mark Leo Kim as a no-show? Per your policy you keep the full $35, and Dave will be told.",
       "removeConfirm": "Remove Leo Kim? Dave Kim says $35 was sent by Venmo. You’ll be asked if it arrived Dave Kim will be told.",
@@ -27,11 +29,11 @@
       ],
       "markPaidMethod": "venmo",
       "owedCents": 0,
-      "remindedText": "Reminded Dec 1, 8:42 AM",
+      "remindedText": "Reminded Dec 1, 9:46 AM",
       "canRemind": false,
       "sentClaim": {
         "method": "venmo",
-        "at": "2026-12-01T16:42:58.355Z",
+        "at": "2026-12-01T17:46:21.691Z",
         "amountCents": 3500,
         "backCents": 0
       },

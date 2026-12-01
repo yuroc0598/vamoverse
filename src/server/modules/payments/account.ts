@@ -1,9 +1,9 @@
 import { openClaimChecks, type ClaimCheckRow } from './claim-checks'
 import { feeLabel } from './plans'
-import { CLAIMS_COPY } from '@/lib/format'
+import { MARK_PAID_COPY, CLAIMS_COPY  } from '@/lib/format'
 import { openClaims, type ClaimRow } from './claims-list'
 import { formatDateTime } from '@/lib/time'
-import { outsideMethods, type OutsideMethod } from './paid-fix'
+import { type OutsideMethod, markPaidWaysFor } from './paid-fix'
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import type { Actor } from '../users/accounts'
@@ -77,6 +77,8 @@ export interface MoneySummary {
     markPaidMethods: OutsideMethod[]
     markPaidMethod: OutsideMethod | null
     actions: { notReceived: boolean; markPaid: boolean }
+    markPaidLabel: string
+    notReceivedLabel: string
     playerId: string | null
     student: boolean
   }[]
@@ -89,7 +91,7 @@ export interface MoneySummary {
   claims: { title: string; rows: (ClaimRow & PlayerLink)[] } | null
   claimChecks: { title: string; rows: ClaimCheckRow[] } | null
   feeLabel: string
-  comingUp: { title: string; amountCents: number; rows: ({ bookingId: string; sessionId: string; whoText: string; sessionTitle: string; startsAt: Date; amountCents: number; payMethod: string | null; methodText: string | null; markPaidConfirm: string; markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null; actions: { markPaid: boolean } } & PlayerLink)[] } | null
+  comingUp: { title: string; amountCents: number; rows: ({ bookingId: string; sessionId: string; whoText: string; sessionTitle: string; startsAt: Date; amountCents: number; payMethod: string | null; methodText: string | null; markPaidConfirm: string; markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null; markPaidLabel: string; actions: { markPaid: boolean } } & PlayerLink)[] } | null
 }
 
 type PlayerLink = { playerId: string | null; student: boolean }
@@ -106,6 +108,9 @@ async function playerLinks(db: Db, providerId: string, ids: { bookingIds: (strin
   return new Map(rows.map((r) => [r.key, { playerId: r.playerId, student: r.student }]))
 }
 
+const cardTrouble = (o: { paymentStatus: string; payMethod: string | null; startsAt: Date | string }) =>
+  o.paymentStatus === 'failed' || o.paymentStatus === 'charging' || (o.payMethod === 'card' && new Date(o.startsAt).getTime() <= Date.now())
+
 export async function moneySummary(db: Db, providerId: string, days = 30): Promise<MoneySummary> {
   const timeZone = await providerTimeZone(db, providerId)
   const to = new Date()
@@ -118,8 +123,9 @@ export async function moneySummary(db: Db, providerId: string, days = 30): Promi
       payMethod: o.payMethod, paymentStatus: o.paymentStatus, lastRemindedAt: o.lastRemindedAt, remindersSent: o.remindersSent, remindedText: remindedText(o.lastRemindedAt, timeZone),
       canRemind: canRemind(o), canPayByCard: o.canPayByCard, sentClaim,
       markPaidConfirm: markPaidConfirm(o.playerName, unclaimed(o.amountCents, sentClaim) || o.amountCents, lessonWhat(o.sessionTitle, o.startsAt, timeZone)),
-      markPaidMethods: outsideMethods(o.acceptedMethods), markPaidMethod: outsideMethods(o.acceptedMethods).find((m) => m === (o.sentMethod ?? o.payMethod)) ?? null,
+      markPaidMethods: markPaidWaysFor(o.acceptedMethods, cardTrouble(o)), markPaidMethod: markPaidWaysFor(o.acceptedMethods, cardTrouble(o)).find((m) => m === (o.sentMethod ?? o.payMethod)) ?? null,
       actions: { notReceived: Boolean(sentClaim), markPaid: true },
+      markPaidLabel: sentClaim ? MARK_PAID_COPY.gotIt : MARK_PAID_COPY.button, notReceivedLabel: MARK_PAID_COPY.notYet,
     }
   })
   const upcoming = (await listUpcomingUnpaid(db, providerId)).map((o) => {
@@ -129,7 +135,8 @@ export async function moneySummary(db: Db, providerId: string, days = 30): Promi
       methodText: o.paymentStatus === 'charging' ? INVITE_COPY.charging : o.payMethod === 'card' && o.cardTiming === 'day_before' ? INVITE_COPY.chargedOn.replace('{date}', formatDateTime(new Date(new Date(o.startsAt).getTime() - o.cancelWindowHours * 3_600_000), timeZone, { hour: undefined, minute: undefined }))
         : o.payMethod ? PAY_METHOD_LABELS[o.payMethod] : null,
       markPaidConfirm: markPaidConfirm(o.playerName, amountCents || o.amountCents, lessonWhat(o.sessionTitle, o.startsAt, timeZone)), actions: { markPaid: !(o.paymentStatus === 'charging' || (o.payMethod === 'card' && o.cardTiming === 'day_before')) },
-      markPaidMethods: outsideMethods(o.acceptedMethods), markPaidMethod: outsideMethods(o.acceptedMethods).find((m) => m === o.payMethod) ?? null,
+      markPaidMethods: markPaidWaysFor(o.acceptedMethods, cardTrouble(o)), markPaidMethod: markPaidWaysFor(o.acceptedMethods, cardTrouble(o)).find((m) => m === o.payMethod) ?? null,
+      markPaidLabel: o.playerOwes && sentClaimOf(o) ? MARK_PAID_COPY.gotIt : MARK_PAID_COPY.button,
     }
   }).filter((o) => o.amountCents > 0 || o.methodText === INVITE_COPY.charging)
   const upcomingCents = upcoming.reduce((sum, o) => sum + o.amountCents, 0)
