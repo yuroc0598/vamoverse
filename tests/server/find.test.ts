@@ -23,6 +23,18 @@ describe('find', () => {
     expect(all.people[0]).toMatchObject({ name: 'Alex Rivera', roleLabel: 'Coach', nextOpenText: expect.stringMatching(/^Next open: [A-Z][a-z]{2} \d{1,2}:\d{2} [AP]M$/) })
   })
 
+  it('hides a mixed doubles session once your side of it is full', async () => {
+    const alex = await makeProvider('Alex Rivera')
+    await makeSeries(alex, { title: 'Mixed Doubles', discipline: 'mixed_doubles', capacity: 4, repeatWeekdays: null })
+    const [w1, w2, w3, m1] = await Promise.all(['W1', 'W2', 'W3', 'M1'].map((n) => makeUser(n)))
+    for (const [p, gender] of [[w1, 'female'], [w2, 'female'], [w3, 'female'], [m1, 'male']] as const) await as(p)('players.update', { playerId: p.playerId, gender })
+    const sessionId = (await as(w1)('find.search', {})).sessions[0].sessionId!
+    await as(w1)('bookings.create', { sessionId })
+    await as(w2)('bookings.create', { sessionId })
+    expect((await as(w3)('find.search', {})).sessions).toEqual([])
+    expect((await as(m1)('find.search', {})).sessions.map((s) => [s.title, s.spotsText])).toEqual([['Mixed Doubles', '2 spots left']])
+  })
+
   it('uses the kid’s rating when searching for a kid, and hides adult sessions', async () => {
     const alex = await makeProvider('Alex Rivera')
     await verifySafety(alex)
