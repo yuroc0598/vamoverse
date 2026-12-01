@@ -33,7 +33,7 @@ describe('pick another time', () => {
     expect(targets).toMatchObject({
       allowed: true, reason: null, deadlineText: expect.stringMatching(/^You can switch until /),
       times: [{ sessionId: r.other.sessionIds[0], priceText: '$40', spotsText: '4 spots left' }],
-      askCoach: { label: 'Ask Alex for a time', target: { providerId: r.coach.providerId }, draft: expect.stringMatching(/^Hi Alex, I can’t make .+\. Could we find another time\?$/) },
+      askCoach: { label: 'Message Alex', target: { providerId: r.coach.providerId }, draft: expect.stringMatching(/^Hi Alex, I can’t make .+\. Could we find another time\?$/) },
     })
   })
 
@@ -57,11 +57,11 @@ describe('pick another time', () => {
       .toEqual([{ s: r.other.sessionIds[0], sent: true, method: 'venmo' }])
   })
 
-  it('after the free-cancel deadline there is no switching, only “Ask Alex for a time”', async () => {
+  it('after the free-cancel deadline there is no switching, only “Message Alex”', async () => {
     const r = await coachWithTimes()
     await db.query(`UPDATE sessions SET starts_at = now() + interval '3 hours', ends_at = now() + interval '4 hours' WHERE id = $1`, [r.mine.sessionIds[0]])
     expect(await as(r.maya)('bookings.moveTargets', { bookingId: r.mayaBookingId })).toMatchObject({
-      allowed: false, times: [], reason: 'It’s too close to the lesson to switch now. Ask Alex for a time instead.', askCoach: { label: 'Ask Alex for a time' },
+      allowed: false, times: [], reason: 'It’s too close to the lesson to switch now. Message Alex to find another time.', askCoach: { label: 'Message Alex' },
     })
     await expect(as(r.maya)('bookings.move', { bookingId: r.mayaBookingId, sessionId: r.other.sessionIds[0] })).rejects.toMatchObject({ code: 'conflict', details: { reason: 'past_deadline' } })
     await expect(as(r.coach)('bookings.moveTargets', { bookingId: r.mayaBookingId })).rejects.toMatchObject({ code: 'forbidden' })

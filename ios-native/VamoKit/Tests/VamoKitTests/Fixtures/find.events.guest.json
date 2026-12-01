@@ -1,7 +1,7 @@
 {
   "data": [
     {
-      "id": "evt_830594865c1b4f4aa2e152a961727f2a",
+      "id": "evt_f400dd47b7fd43e0b6262569eadc6350",
       "kind": "camp",
       "status": "published",
       "title": "Junior Camp",
@@ -43,14 +43,14 @@
         "venmo"
       ],
       "priceFromCents": 37500,
-      "spotsLeft": 8,
+      "spotsLeft": 10,
       "full": false,
       "waitlistOpen": true,
       "signupDeadline": null,
       "open": true
     },
     {
-      "id": "evt_36a39a3ed124499d9c5e5b3b791a53cf",
+      "id": "evt_bf09b192e9624a8cba4c29e2ba3a3c4d",
       "kind": "match",
       "status": "published",
       "title": "Fremont Open",

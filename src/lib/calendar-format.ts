@@ -37,3 +37,32 @@ export const COACH_ADD_LABELS = { lesson: 'Add a lesson', hitting: 'Add hitting 
 export const COACH_MENU_LABELS = { students: 'Students', settings: 'Settings', gettingPaid: 'Getting paid', calendarSync: 'Calendar sync' } as const
 
 export const MONEY_NOTICE = 'Set up card payments to take cards and sell packages'
+
+export const CALENDAR_LIST_COPY = {
+  all: 'All',
+  teach: 'I teach',
+  play: 'I play',
+  me: 'Me',
+  paid: 'Paid',
+  notPaid: 'Not paid',
+  payAtCourt: 'Pay at court',
+  invited: 'Invited',
+  requested: 'Waiting for {coach}’s OK',
+  waitlisted: 'Waitlist',
+  offered: 'Spot offered until {time}',
+  held: 'Spot held until {time}',
+  cancelled: 'Cancelled',
+  campDay: '{title} day {n}',
+  kidWho: '{kid} · {coach}',
+  clash: 'Clashes with {what} at {time}',
+  yourThing: 'your {noun}',
+  kidThing: '{kid}’s {noun}',
+  nothingYet: 'Nothing booked yet.',
+  findCoach: 'Find a coach',
+  newCoach: 'Add your first lesson time.',
+  addFirst: 'Add your first lesson time',
+  rangeTooBig: 'Ask for at most 92 days at a time.',
+  zone: '{zone}',
+} as const
+
+export const CALENDAR_NOUNS = { lesson: 'lesson', group: 'group lesson', hitting: 'hitting session', camp: 'camp', tournament: 'tournament' } as const

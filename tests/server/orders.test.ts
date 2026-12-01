@@ -181,7 +181,7 @@ describe('backing out of card checkout', () => {
     const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['card'], cardTiming: 'at_booking', priceCents: 4000, startDate: daysFromToday(5) })
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'card', requestId: 'req-letgo-1' })
     const page = await as(dave)('bookings.get', { bookingId: booked.bookings[0].id })
-    expect(page.hold).toMatchObject({ payLabel: 'Pay now', letGoLabel: 'Let it go' })
+    expect(page.hold).toMatchObject({ payLabel: 'Pay', letGoLabel: 'Let go' })
     expect(page.hold!.text).toMatch(/^You didn’t finish paying\. Your spot is held until \d{1,2}:\d{2} [AP]M\.$/)
     expect((await as(coach)('bookings.get', { bookingId: booked.bookings[0].id })).hold).toBeNull()
     const stranger = await makeUser('Sam')

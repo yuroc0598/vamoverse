@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
-import { daysFromToday } from '@/lib/time'
+import { daysFromToday, todayIn } from '@/lib/time'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, openPayWindow, startSession, verifySafety, inviteCode } from '../helpers/factories'
 import { as } from '../helpers/run'
@@ -140,7 +140,7 @@ describe('small wording from the website round', () => {
   it('Money carries the fee label as server text', async () => {
     const coach = await makeProvider('Alex Rivera')
     expect((await as(coach)('money.summary', {})).feeLabel).toBe('Vamoverse fee (2% of card payments)')
-    expect((await as(coach)('money.month', { month: new Date().toISOString().slice(0, 7) })).feeLabel).toBe('Vamoverse fee (2% of card payments)')
+    expect((await as(coach)('money.month', { month: todayIn('America/Los_Angeles').slice(0, 7) })).feeLabel).toBe('Vamoverse fee (2% of card payments)')
   })
 
   it('the booked series line names a cancelled date inside the range', async () => {

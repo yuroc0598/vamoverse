@@ -210,6 +210,17 @@
                 "type": "null"
               }
             ]
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       }
@@ -313,6 +324,27 @@
         "required": [
           "text"
         ]
+      }
+    },
+    {
+      "name": "attendance.everyoneCame",
+      "access": "user",
+      "mutates": true,
+      "summary": "Mark everyone booked as there, in one step: a lesson (sessionId) or a camp day (eventId and dayId). Anyone already marked stays as marked.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string"
+          },
+          "dayId": {
+            "type": "string"
+          }
+        }
       }
     },
     {
@@ -1196,6 +1228,43 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {}
+      }
+    },
+    {
+      "name": "calendar.list",
+      "access": "user",
+      "mutates": false,
+      "summary": "Everything you’re part of for a date range (YYYY-MM-DD, at most 92 days, within 12 months back and ahead): lessons you teach, your own lessons, each kid’s, and camp days, including invites, requests, waitlist spots, held and unpaid ones. Each item has its time in your zone (pass timezone from the device), who it belongs to (for the person chips and colours), a pay tag, a status, a clash line, and the page to open.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
       }
     },
     {
@@ -4974,6 +5043,17 @@
       }
     },
     {
+      "name": "me.get",
+      "access": "user",
+      "mutates": false,
+      "summary": "The Me page, ready to show: five groups in order (You, Family, Money, Coaching, Settings), each with its rows, wording and the page to open.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
       "name": "messages.block",
       "access": "provider",
       "mutates": true,
@@ -5457,7 +5537,7 @@
       "name": "offerings.create",
       "access": "provider",
       "mutates": true,
-      "summary": "Create a group lesson, private lesson, semi-private lesson, or hitting session — one-time or weekly (choose weekdays), or open slots players book themselves. For a private or semi-private lesson, give playerId (one of your students) to book them into every session; only they can see it. Returns sessionId for a one-time lesson.",
+      "summary": "Create a group lesson, private lesson, semi-private lesson, or hitting session — one-time or weekly (choose weekdays), or open slots players book themselves. For a private, semi-private or hitting lesson, give forPlayerId (one of your students, or a family’s player) and they get an invite to accept and pay for every session; only they can see it. Leave it out for an open time anyone can book. Returns sessionId for a one-time lesson.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5695,6 +5775,12 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "forPlayerId": {
+            "type": [
+              "string",
+              "null"
             ]
           },
           "playerId": {
@@ -8183,6 +8269,17 @@
             "maxLength": 80
           }
         }
+      }
+    },
+    {
+      "name": "todo.list",
+      "access": "user",
+      "mutates": false,
+      "summary": "To do: one list across everything you do. Each card says what’s waiting, carries its buttons (a command to run, or a page to open), and goes away once it’s dealt with. badge counts only things waiting on you; “Pay” and “send back” cards never count.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
       }
     }
   ]

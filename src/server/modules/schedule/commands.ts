@@ -12,7 +12,7 @@ import { clockText, daysText, lessonsNoun, namesOf, notifySeries, seriesFrom } f
 const fill = (text: string, values: Record<string, string | number>) => Object.entries(values).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), text)
 import { fail } from '../../errors'
 import { lockSession, notifySessionMoved, placeBooking, promoteWaitlist, refreshOfferDeadlines } from '../bookings/engine'
-import { isClientOf } from '../clients/clients'
+import { addClient, isClientOf } from '../clients/clients'
 import { getPlayer } from '../users/players'
 import { requirePublicProvider } from '../providers/profile'
 import { eventCards } from '../events/lists'
@@ -91,16 +91,17 @@ export const scheduleCommands = {
   }),
 
   'offerings.create': command({
-    summary: 'Create a group lesson, private lesson, semi-private lesson, or hitting session — one-time or weekly (choose weekdays), or open slots players book themselves. For a private or semi-private lesson, give playerId (one of your students) to book them into every session; only they can see it. Returns sessionId for a one-time lesson.',
+    summary: 'Create a group lesson, private lesson, semi-private lesson, or hitting session — one-time or weekly (choose weekdays), or open slots players book themselves. For a private, semi-private or hitting lesson, give forPlayerId (one of your students, or a family’s player) and they get an invite to accept and pay for every session; only they can see it. Leave it out for an open time anyone can book. Returns sessionId for a one-time lesson.',
     access: 'provider',
     mutates: true,
-    input: offeringInput.and(z.object({ playerId: z.string().nullish(), allowOverlap: z.boolean().default(false), removeEmpty: z.boolean().default(false), skipEventDays: z.boolean().default(false), holidays: z.enum(['skip', 'keep']).nullish() })),
-    run: async ({ actor, db }, { playerId, allowOverlap, removeEmpty, skipEventDays, holidays, ...raw }) => {
+    input: offeringInput.and(z.object({ forPlayerId: z.string().nullish(), playerId: z.string().nullish(), allowOverlap: z.boolean().default(false), removeEmpty: z.boolean().default(false), skipEventDays: z.boolean().default(false), holidays: z.enum(['skip', 'keep']).nullish() })),
+    run: async ({ actor, db }, { forPlayerId, playerId: legacyPlayerId, allowOverlap, removeEmpty, skipEventDays, holidays, ...raw }) => {
+      const playerId = forPlayerId ?? legacyPlayerId
       const oneTime = !raw.repeatWeekdays && raw.slotsPerDay === 1
       const player = playerId ? await getPlayer(db, playerId) : null
       if (playerId) {
         if (!player || !(await isClientOf(db, actor.providerId, playerId))) throw fail.notFound('Student')
-        if (raw.slotsPerDay > 1 || !(raw.kind === 'private' || raw.kind === 'semi_private')) throw fail.badRequest('Pick a student only for a private or semi-private lesson.', { reason: 'student_kind' })
+        if (raw.slotsPerDay > 1 || raw.kind === 'group') throw fail.badRequest('Pick a student only for a private, semi-private or hitting lesson.', { reason: 'student_kind' })
       }
       const input = player ? { ...raw, visibility: 'invite' as const, audience: player.guardianUserId ? 'juniors' as const : 'adults' as const, levelSystem: null, levelMin: null, levelMax: null, levelTiers: null } : raw
       const { extra, ...created } = await createOffering(db, actor.providerId, input, async (t, offering) => {
@@ -111,6 +112,7 @@ export const scheduleCommands = {
         const ids = all.filter((id) => !skipped.includes(id))
         const sessionId = oneTime ? ids[0] ?? null : null
         if (!player) return { sessionId, booking: null, booked: 0 }
+        await addClient(t, actor.providerId, player.id, 'booking')
         let first: { id: string; status: string } | null = null
         for (const id of ids) {
           const placed = await placeBooking(t, { session: await lockSession(t, id), player, bookedByUserId: player.userId ?? player.guardianUserId!, useCredit: true, byProvider: true, quiet: !oneTime })

@@ -17,7 +17,7 @@ import type { Actor } from '../users/accounts'
 import { hasLevel, listFamily, requireManagedPlayer, getPlayer, type Player } from '../users/players'
 import { creditBalance } from '../packages/packages'
 import { zonedToUtc, addDays } from '@/lib/time'
-import { isClientOf, isClientUser } from '../clients/clients'
+import { addClient, isClientOf, isClientUser } from '../clients/clients'
 import { balanceCheckoutUrl, bookingCheckoutUrl } from './checkout'
 import {
   acceptInvite, admitBooking, answerMove, changeBookingMethod, chargeDayBefore, notifyProvider, changePaidMethod, markNotPaid, approveRequest, cancelBooking, cancelSession, declineInvite, declineRequest, lockSession, markAttendance,
@@ -338,6 +338,7 @@ export const bookingCommands = {
         results.push(await tx(async (t) => {
           const session = await lockSession(t, id)
           const placed = await placeBooking(t, { session, player, bookedByUserId: player.userId ?? player.guardianUserId!, useCredit: true, byProvider: true, quiet })
+          await addClient(t, session.providerId, player.id, 'booking')
           return { sessionId: id, status: placed.booking.status as string, bookingId: placed.booking.id }
         }).catch(async (error) => {
           const reason = error instanceof Error ? error.message : 'Could not add'
