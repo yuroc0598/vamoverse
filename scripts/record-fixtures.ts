@@ -351,7 +351,7 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
     const campRows = await call<{ registrationId: string; actions: { markPaid: boolean } }[]>(tokens.coach, 'events.registrations', { eventId: campId })
     const owedCamp = campRows.find((r) => r.actions.markPaid)
     if (owedCamp) {
-      await call(tokens.coach, 'events.markPaid', { registrationId: owedCamp.registrationId, method: 'cash' })
+      await call(tokens.coach, 'events.markPaid', { registrationId: owedCamp.registrationId, method: 'venmo' })
       await record('coach', tokens.coach, 'events.registrations', { eventId: campId }, '.paid-outside')
     }
   }

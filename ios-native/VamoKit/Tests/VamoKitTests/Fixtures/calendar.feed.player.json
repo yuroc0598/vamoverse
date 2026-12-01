@@ -1,8 +1,8 @@
 {
   "data": {
-    "httpsUrl": "http://localhost:3111/api/calendar/r_VfqJk8s7-XsKfo9-EBu8Oo-b8oyVd1OOfOw0MbZKM.ics",
-    "webcalUrl": "webcal://localhost:3111/api/calendar/r_VfqJk8s7-XsKfo9-EBu8Oo-b8oyVd1OOfOw0MbZKM.ics",
-    "googleUrl": "https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Flocalhost%3A3111%2Fapi%2Fcalendar%2Fr_VfqJk8s7-XsKfo9-EBu8Oo-b8oyVd1OOfOw0MbZKM.ics",
-    "createdAt": "2026-12-01T14:45:30.891Z"
+    "httpsUrl": "http://localhost:3111/api/calendar/sC3bVK2yAAX_tERv0znOob8lWGFWB7tVaBTHPMTX_ZI.ics",
+    "webcalUrl": "webcal://localhost:3111/api/calendar/sC3bVK2yAAX_tERv0znOob8lWGFWB7tVaBTHPMTX_ZI.ics",
+    "googleUrl": "https://calendar.google.com/calendar/r?cid=webcal%3A%2F%2Flocalhost%3A3111%2Fapi%2Fcalendar%2FsC3bVK2yAAX_tERv0znOob8lWGFWB7tVaBTHPMTX_ZI.ics",
+    "createdAt": "2026-12-01T14:46:24.950Z"
   }
 }

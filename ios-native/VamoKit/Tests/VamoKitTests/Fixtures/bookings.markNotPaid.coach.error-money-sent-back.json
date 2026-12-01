@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "conflict",
+    "message": "You already sent money back for this, so it can’t be changed.",
+    "details": {
+      "reason": "money_sent_back"
+    }
+  }
+}
