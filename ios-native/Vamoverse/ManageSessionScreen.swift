@@ -317,6 +317,7 @@ private struct EditSessionSection: View {
             Text("Booked players are notified automatically if the time changes." + (session.courtBookingNote.map { " Booking opens: \($0)" } ?? ""))
         }
         .environment(\.timeZone, TimeZone(identifier: session.timezone) ?? .current)
+        .environment(\.calendar, Zoned.calendar(session.timezone))
         .onAppear(perform: fill)
         .alert(moveIn ?? "", isPresented: Binding { moveIn != nil } set: { if !$0 { moveIn = nil } }) {
             Button("Cancel", role: .cancel) {}
@@ -451,6 +452,13 @@ private struct CancelSessionSection: View {
 }
 
 enum Zoned {
+    static func calendar(_ timeZone: String) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: timeZone) ?? .current
+        calendar.locale = Locale.current
+        return calendar
+    }
+
     static func strings(_ date: Date, timeZone: String) -> (date: String, time: String) {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: timeZone) ?? .current

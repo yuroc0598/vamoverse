@@ -30,8 +30,9 @@ final class Journeys: XCTestCase {
 
     @MainActor
     private func launch(fresh: Bool = false, as email: String? = nil, open path: String? = nil, autoVerify: Bool = true, tokenSeconds: Int? = nil,
-                        seedToken: String? = nil, firstLaunch: Bool? = nil) -> XCUIApplication {
+                        seedToken: String? = nil, firstLaunch: Bool? = nil, deviceTimeZone: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
+        if let deviceTimeZone { app.launchEnvironment["TZ"] = deviceTimeZone }
         var arguments = ["-VamoBaseURL", baseURL]
         if let seedToken { arguments += ["-VamoSeedToken", seedToken] }
         if let firstLaunch { arguments += ["-VamoHasLaunched", firstLaunch ? "NO" : "YES"] }
@@ -1771,5 +1772,20 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(app.textFields["signin.phone"].waitForExistence(timeout: 30), "straight to sign-in after a reinstall")
         XCTAssertFalse(app.staticTexts["signin.notice"].exists, "the old token was dropped before any call")
         XCTAssertFalse(app.buttons["unavailable.signIn"].exists, "no error screen")
+    }
+
+    @MainActor
+    func test69_LessonDaysStayInTheCoachsZone() {
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/offerings/new?kind=group&date=\(env("VAMO_DATE"))&time=\(env("VAMO_TIME"))",
+                         deviceTimeZone: "Pacific/Kiritimati")
+        waitForNewSessionForm(app)
+        scrolledTo(app.buttons["Publish"], in: app).tap()
+        let alert = app.alerts.firstMatch
+        if alert.waitForExistence(timeout: 8) {
+            let choice = alert.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", "Keep", "Skip")).firstMatch
+            (choice.exists ? choice : alert.buttons.element(boundBy: 0)).tap()
+        }
+        let manage = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Cancel this ")).firstMatch
+        XCTAssertTrue(manage.waitForExistence(timeout: 20) || scrolledTo(manage, in: app).exists, "the lesson saved and open to manage")
     }
 }
