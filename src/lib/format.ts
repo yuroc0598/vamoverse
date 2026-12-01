@@ -756,6 +756,8 @@ export const REMOVE_COPY = {
 } as const
 
 export const MY_COACHES_COPY = {
+  join: 'Join {coach}’s client list',
+  joined: 'You’ve joined {coach}’s client list.',
   remove: 'Remove {coach} from my coaches',
   confirm: 'Remove {coach} from your coaches? You won’t get their messages or invites.',
   confirmButton: 'Remove',
