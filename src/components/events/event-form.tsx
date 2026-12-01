@@ -8,6 +8,7 @@ import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS } from '@/lib/events-for
 import type { PayMethod } from '@/lib/pay-methods'
 import type { PayHow } from '@/server/modules/payments/payhow'
 import { PayMethodsField } from '@/components/pay-methods-field'
+import { StickyActions } from '@/components/sticky-actions'
 import { TIERS, TIER_LABELS, WEEKDAY_LABELS, type Tier } from '@/lib/format'
 import { addDays, weekdayOf } from '@/lib/time'
 import { optionDates } from '@/lib/event-option-dates'
@@ -225,7 +226,7 @@ export function EventForm({ defaults, initial, today, kind: newKind = 'camp', st
           <TextAreaField label="Waiver (each parent or adult agrees when signing up)" rows={6} value={f.waiverBody} onChange={(e) => set('waiverBody', e.target.value)} />
         </section>
       )}
-      <Button className="w-full" disabled={pending}>{pending ? 'Saving…' : initial ? 'Save changes' : 'Save draft'}</Button>
+      <StickyActions><Button className="w-full" disabled={pending}>{pending ? 'Saving…' : initial ? 'Save changes' : 'Save draft'}</Button></StickyActions>
     </form>
   )
 }

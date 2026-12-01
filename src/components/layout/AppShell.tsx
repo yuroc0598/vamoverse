@@ -96,7 +96,7 @@ export function AppShell({ user, assistant, children }: { user: ShellUser; assis
             </Link>
           </div>
         </header>
-        <main className="flex-1 overflow-x-hidden p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:p-6 md:pb-6">{children}</main>
+        <main className="flex-1 overflow-x-hidden p-4 pb-[calc(7rem+env(safe-area-inset-bottom))] md:p-6 md:pb-6">{children}</main>
       </div>
 
       {assistant}
