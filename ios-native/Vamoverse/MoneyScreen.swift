@@ -6,9 +6,9 @@ enum MoneyPart: String, CaseIterable, Hashable {
 
     var title: String {
         switch self {
-        case .getPaid: "You get paid"
-        case .how: "How you get paid"
-        case .pay: "You pay"
+        case .getPaid: Labels.shared.moneyPage("youGetPaid", fallback: "You get paid")
+        case .how: Labels.shared.moneyPage("howYouGetPaid", fallback: "How you get paid")
+        case .pay: Labels.shared.moneyPage("youPay", fallback: "You pay")
         }
     }
 }
@@ -54,7 +54,7 @@ struct MoneyScreen: View {
             let (m, t) = await (mine, toPay)
             if (t?.count ?? 0) > 0 || !(m?.payments.isEmpty ?? true) || m?.card != nil { pays = true }
         }
-        .navigationTitle("Money")
+        .navigationTitle(Labels.shared.moneyPage("title", fallback: "Money"))
     }
 }
 
@@ -287,7 +287,12 @@ private struct ClaimRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("\(row.whoText) · \(row.title) · \(row.whenText)").font(.subheadline)
+            if let link = StudentNameLink(name: row.whoText, playerId: row.playerId, student: row.student) {
+                link
+                Text("\(row.title) · \(row.whenText)").font(.subheadline)
+            } else {
+                Text("\(row.whoText) · \(row.title) · \(row.whenText)").font(.subheadline)
+            }
             Text(row.text).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("money.sentClaim")
             HStack {
                 Text(VamoFormat.money(row.amountCents)).fontWeight(.medium)
@@ -347,8 +352,10 @@ private struct ComingUpRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            let link = StudentNameLink(name: row.whoText, playerId: row.playerId, student: row.student)
+            if let link { link }
             NavigationLink(value: AppLink.manageSession(id: row.sessionId)) {
-                Text("\(row.whoText) · \(row.sessionTitle) · \(VamoFormat.dateTime(row.startsAt, timeZone: timeZone))"
+                Text((link == nil ? "\(row.whoText) · " : "") + "\(row.sessionTitle) · \(VamoFormat.dateTime(row.startsAt, timeZone: timeZone))"
                      + (row.methodText.map { " · \($0)" } ?? row.payMethod.map { $0 == "card" ? "" : " · \(Labels.shared.payMethod($0))" } ?? ""))
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -385,8 +392,10 @@ private struct OwedRow: View {
     var body: some View {
         let o = owed
         VStack(alignment: .leading, spacing: 6) {
+            let link = StudentNameLink(name: o.whoText ?? o.playerName, playerId: o.playerId, student: o.student)
+            if let link { link }
             NavigationLink(value: AppLink.manageSession(id: o.sessionId)) {
-                Text("\(o.whoText ?? o.playerName) · \(o.sessionTitle) · \(VamoFormat.dateTime(o.startsAt, timeZone: timeZone))"
+                Text((link == nil ? "\(o.whoText ?? o.playerName) · " : "") + "\(o.sessionTitle) · \(VamoFormat.dateTime(o.startsAt, timeZone: timeZone))"
                      + (o.paymentStatus == "failed" ? " · card declined" : o.payMethod.map { $0 == "card" ? "" : " · \(Labels.shared.payMethod($0))" } ?? "")
                      + (o.remindedText == nil ? o.lastRemindedAt.map { " · reminded \(VamoFormat.dateTime($0, timeZone: timeZone))" } ?? "" : ""))
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -459,8 +468,10 @@ private struct OwedEventRow: View {
     var body: some View {
         let o = owed
         VStack(alignment: .leading, spacing: 6) {
+            let link = StudentNameLink(name: o.whoText ?? o.playerName, playerId: o.playerId, student: o.student)
+            if let link { link }
             NavigationLink(value: AppLink.manageEvent(id: o.eventId, tab: "signups")) {
-                Text("\(o.whoText ?? o.playerName) · \(o.eventTitle) · \(VamoFormat.eventDateRange(o.firstDay, o.firstDay))"
+                Text((link == nil ? "\(o.whoText ?? o.playerName) · " : "") + "\(o.eventTitle) · \(VamoFormat.eventDateRange(o.firstDay, o.firstDay))"
                      + (o.methodText.map { " · \($0)" } ?? "")
                      + (o.remindedText == nil ? o.lastRemindedAt.map { " · reminded \(VamoFormat.dateTime($0, timeZone: timeZone))" } ?? "" : ""))
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -558,7 +569,12 @@ private struct ToRefundRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("\(item.title) · \(item.playerName)").font(.subheadline.weight(.medium))
+            if let link = StudentNameLink(name: item.playerName, playerId: item.playerId, student: item.student) {
+                link
+                Text(item.title).font(.subheadline)
+            } else {
+                Text("\(item.title) · \(item.playerName)").font(.subheadline.weight(.medium))
+            }
             if let reason = item.reasonText {
                 Text(reason).font(.caption).foregroundStyle(.secondary)
             } else if !item.reasons.isEmpty {
@@ -610,13 +626,40 @@ private struct MoneyRowLine: View {
     }
 
     private var line: some View {
+        let link = StudentNameLink(name: row.whoText ?? row.payerName, playerId: row.playerId, student: row.student)
+        return VStack(alignment: .leading, spacing: 2) {
+            if let link { link }
+            lineText(named: link == nil)
+        }
+    }
+
+    private func lineText(named: Bool) -> some View {
         HStack(alignment: .top) {
-            Text("\(VamoFormat.dateTimeNoWeekday(row.at, timeZone: timeZone)) · \(row.whoText ?? row.payerName) · \(row.description)"
+            Text("\(VamoFormat.dateTimeNoWeekday(row.at, timeZone: timeZone)) · " + (named ? "\(row.whoText ?? row.payerName) · " : "") + "\(row.description)"
                  + (row.detail.map { " · \($0)" } ?? YouGetPaidList.typeSuffix(row.type)))
             Spacer()
             Text(VamoFormat.money(row.amountCents)).fontWeight(.medium)
                 .foregroundStyle(row.type == "dispute" || row.type == "paid_outside" ? .secondary : .primary)
         }
         .font(.subheadline)
+    }
+}
+
+struct StudentNameLink: View {
+    let name: String
+    let playerId: String
+
+    init?(name: String, playerId: String?, student: Bool?) {
+        guard student == true, let playerId else { return nil }
+        self.name = name
+        self.playerId = playerId
+    }
+
+    var body: some View {
+        NavigationLink(value: AppLink.student(id: playerId)) {
+            Text(name).font(.subheadline.weight(.medium)).foregroundStyle(.tint)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("money.student")
     }
 }

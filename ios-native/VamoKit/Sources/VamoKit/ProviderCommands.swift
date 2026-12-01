@@ -515,9 +515,11 @@ extension Command where Input == BookingInput, Output == AdmitResult { public st
 extension Command where Input == CancelSessionInput, Output == DayCancelled { public static var sessionsCancel: Self { .init("sessions.cancel") } }
 extension Command where Input == CancelDayInput, Output == DayCancelled { public static var sessionsCancelDay: Self { .init("sessions.cancelDay") } }
 extension Command where Input == AddPlayerInput, Output == PlayersAdded { public static var bookingsAddPlayer: Self { .init("bookings.addPlayer") } }
-extension Command where Input == BookingInput, Output == Ignored {
+extension Command where Input == BookingInput, Output == Answered {
     public static var bookingsApprove: Self { .init("bookings.approve") }
     public static var bookingsDecline: Self { .init("bookings.decline") }
+}
+extension Command where Input == BookingInput, Output == Ignored {
     public static var bookingsWaiveFee: Self { .init("bookings.waiveFee") }
 }
 extension Command where Input == AttendanceInput, Output == Ignored { public static var bookingsAttendance: Self { .init("bookings.attendance") } }

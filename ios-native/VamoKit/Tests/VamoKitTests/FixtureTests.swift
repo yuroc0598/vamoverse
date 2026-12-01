@@ -179,8 +179,12 @@ struct FixtureTests {
         #expect(Labels.shared.inviteCopy("payAnotherWay", fallback: "") == "Pay another way")
         #expect(invited.invite?.seriesText?.contains(" lessons · ") == true)
         let fixRows = try detail("events.registrations.coach.json", [RegistrationRow].self)
-        #expect(fixRows.contains { $0.markPaidMethods?.contains("cash") == true })
-        #expect(try detail("money.summary.coach.json", MoneySummary.self).owed.allSatisfy { $0.markPaidMethods.map { $0.contains("cash") } ?? true })
+        let outside: Set<String> = ["venmo", "zelle", "cash"]
+        #expect(fixRows.contains { $0.markPaidMethods?.isEmpty == false })
+        #expect(fixRows.allSatisfy { Set($0.markPaidMethods ?? []).isSubset(of: outside) })
+        let owed = try detail("money.summary.coach.json", MoneySummary.self).owed
+        #expect(owed.contains { $0.markPaidMethods == ["venmo"] }, "only the ways the lesson takes, no default cash")
+        #expect(owed.allSatisfy { Set($0.markPaidMethods ?? []).isSubset(of: outside) })
         let rosterFix = try #require(try detail("sessions.roster.coach.paid-outside.json", [RosterEntry].self).compactMap(\.paidFix).first)
         #expect(rosterFix.target.bookingId != nil && rosterFix.current == "cash" && rosterFix.methods.contains("venmo") && !rosterFix.notPaidConfirm.isEmpty)
         #expect(try detail("clients.get.coach.paid-outside.json", ClientDetail.self).paid?.rows.contains { $0.fix != nil } == true)

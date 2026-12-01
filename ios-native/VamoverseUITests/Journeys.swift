@@ -1931,4 +1931,19 @@ final class Journeys: XCTestCase {
         pay.tap()
         XCTAssertTrue(app.navigationBars.buttons["BackButton"].firstMatch.waitForExistence(timeout: 20) || app.buttons["sheet.done"].waitForExistence(timeout: 5), "Pay opens the bill")
     }
+
+    @MainActor
+    func test74_NoPasswordYetSetsOneFromAccount() {
+        let app = launch(as: "sarah@demo.vamoverse.app", open: "/settings/account")
+        let change = app.buttons["account.changePassword"]
+        XCTAssertTrue(scrolledTo(change, in: app).waitForExistence(timeout: 30), "Change password on the account page")
+        change.tap()
+        let new = app.secureTextFields["password.new"]
+        XCTAssertTrue(new.waitForExistence(timeout: 15), "the new password field")
+        XCTAssertFalse(app.secureTextFields["password.current"].exists, "no current password asked when there is none")
+        focus(new, in: app)
+        new.typeText(env("VAMO_NEW_PASSWORD"))
+        app.buttons["password.save"].tap()
+        XCTAssertEqual(toastText(app), "Password changed")
+    }
 }

@@ -214,8 +214,8 @@ private struct RosterList: View {
         let api = store.api
         let done = await perform(store, toasts) { () async throws(APIError) -> String? in
             switch action {
-            case .approve(let id): _ = try await api.run(.bookingsApprove, BookingInput(bookingId: id))
-            case .decline(let id): _ = try await api.run(.bookingsDecline, BookingInput(bookingId: id))
+            case .approve(let id): return try await api.run(.bookingsApprove, BookingInput(bookingId: id)).message
+            case .decline(let id): return try await api.run(.bookingsDecline, BookingInput(bookingId: id)).message
             case .attendance(let id, let outcome): _ = try await api.run(.bookingsAttendance, AttendanceInput(bookingId: id, outcome: outcome))
             case .markPaid(let id, let method): _ = try await api.run(.bookingsMarkPaid, MarkPaidInput(bookingId: id, method: method))
             case .notReceived(let id): _ = try await api.run(.bookingsNotReceived, BookingInput(bookingId: id))
@@ -446,7 +446,7 @@ private struct CancelSessionSection: View {
     private var canCancel: Bool { session.actions?.cancel ?? true }
     private var canRainOut: Bool { session.actions?.rainOut ?? true }
     private var restOfDay: Bool { session.started == true }
-    private var rainOutLabel: String { restOfDay ? Labels.shared.session("cancelRestOfToday") : "Cancel day" }
+    private var rainOutLabel: String { Labels.shared.session(restOfDay ? "cancelRestOfToday" : "rainOut") }
 
     var body: some View {
         Section {

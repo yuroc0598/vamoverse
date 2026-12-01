@@ -24,6 +24,7 @@ interface Shared {
   requestId?: string
   kenEmail?: string | null
   kenNotifyEmail?: boolean
+  sarahPassword?: { hash: string | null; setAt: Date | null }
   visitor?: { phone: string; run: string; sessionId?: string; eventId?: string }
   juniorRun?: string
   campRun?: string
@@ -1396,5 +1397,21 @@ export const nativeJourneys: NativeStep[] = [
     name: 'A parent sees each bill once on Home, as a To do pay card, and Pay opens it',
     test: 'Journeys/test73_ParentSeesEachBillOnceInToDo',
     check: async () => 'pay cards on Home, no second to-pay list',
+  },
+  {
+    name: 'Someone with no password yet sets one from the account page without being asked for a current one',
+    test: 'Journeys/test74_NoPasswordYetSetsOneFromAccount',
+    prepare: async (db, shared) => {
+      const before = await one<{ hash: string | null; setAt: Date | null }>(db, `SELECT password_hash AS hash, password_set_at AS "setAt" FROM users WHERE email = 'sarah@demo.vamoverse.app'`)
+      if (!shared.sarahPassword) shared.sarahPassword = before
+      await db.query(`UPDATE users SET password_hash = NULL, password_set_at = NULL WHERE email = 'sarah@demo.vamoverse.app'`)
+      return { VAMO_NEW_PASSWORD: 'Crosscourt-dink-5521' }
+    },
+    check: async (db, shared) => {
+      const row = await one<{ hash: string | null; setAt: Date | null }>(db, `SELECT password_hash AS hash, password_set_at AS "setAt" FROM users WHERE email = 'sarah@demo.vamoverse.app'`)
+      check(row.hash !== null && row.setAt !== null, 'No password set')
+      await db.query(`UPDATE users SET password_hash = $1, password_set_at = $2 WHERE email = 'sarah@demo.vamoverse.app'`, [shared.sarahPassword!.hash, shared.sarahPassword!.setAt])
+      return 'Sarah set a password with only the new-password field'
+    },
   },
 ]
