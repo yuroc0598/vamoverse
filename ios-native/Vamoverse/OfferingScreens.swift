@@ -279,7 +279,8 @@ struct OfferingForm<Header: View>: View {
                     .frame(maxWidth: .infinity).disabled(saving).transaction { $0.animation = nil }
             }
         }
-        .environment(\.timeZone, TimeZone(identifier: settings.timezone) ?? .current)
+        .environment(\.timeZone, coachCalendar.timeZone)
+        .environment(\.calendar, coachCalendar)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button(offering == nil ? "Publish" : "Save") { guard !saving else { return }; endEditingThen { submit() } }
@@ -526,12 +527,12 @@ struct OfferingForm<Header: View>: View {
             let picked = initialDate.flatMap { day in initialTime.flatMap { Zoned.date(day, $0, timeZone: tz) } }
             let day = initialDate.flatMap { $0 > start.date ? $0 : nil } ?? start.date
             if let first = picked ?? Zoned.date(day, start.time, timeZone: tz) { form.startDate = first; form.startTime = first }
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.timeZone = TimeZone(identifier: tz) ?? .current
-            form.repeatWeekdays = [calendar.component(.weekday, from: form.startDate) - 1]
+            form.repeatWeekdays = [Zoned.calendar(tz).component(.weekday, from: form.startDate) - 1]
             form.courtId = courts.first?.id ?? ""
         }
     }
+
+    private var coachCalendar: Calendar { Zoned.calendar(settings.timezone) }
 
     private func dollars(_ cents: Int) -> String { cents % 100 == 0 ? String(cents / 100) : String(format: "%.2f", Double(cents) / 100) }
     private func number(_ value: Double) -> String { value == value.rounded() ? String(Int(value)) : String(value) }

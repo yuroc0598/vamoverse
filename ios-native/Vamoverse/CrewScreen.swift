@@ -89,7 +89,7 @@ private struct CrewContent: View {
                         .font(.caption).foregroundStyle(.secondary)
                         .accessibilityIdentifier("crew.import.preview")
                 }
-                Button(importing ? "Saving…" : saveLabel) { endEditingThen { Task { await importText() } } }
+                Button(importing ? "Saving…" : saveLabel) { endEditingThen { Task { await importText() } } }.transaction { $0.animation = nil }
                     .disabled(importing || (preview?.rows.isEmpty ?? true))
                     .accessibilityIdentifier("crew.import.save")
                 Button { pickingContacts = true } label: { Label("Choose from Contacts", systemImage: "person.crop.circle.badge.plus") }
