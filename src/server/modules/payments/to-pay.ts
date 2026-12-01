@@ -35,7 +35,7 @@ export interface ToPay { title: string; totalCents: number; count: number; items
 
 const first = (name: string) => name.trim().split(/\s+/)[0] || name
 
-export function payHowText(coach: string, method: string | null, failed = false): string {
+function payHowText(coach: string, method: string | null, failed = false): string {
   if (failed || method === 'card') return TO_PAY_COPY.byCard
   if (method === 'cash') return TO_PAY_COPY.cash.replace('{coach}', first(coach))
   if (method && method in PAY_METHOD_LABELS) return TO_PAY_COPY.by.replace('{coach}', first(coach)).replace('{method}', PAY_METHOD_LABELS[method as keyof typeof PAY_METHOD_LABELS])

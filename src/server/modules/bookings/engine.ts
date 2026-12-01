@@ -399,7 +399,7 @@ export async function bookingCard(t: Db, bookingId: string): Promise<{ cardCents
      FROM payments WHERE booking_id = $1 AND status IN ('succeeded','partially_refunded')`, [bookingId])) ?? { cardCents: 0, cardFeeCents: 0 }
 }
 
-export const bookingCardCents = async (t: Db, bookingId: string): Promise<number> => (await bookingCard(t, bookingId)).cardCents
+const bookingCardCents = async (t: Db, bookingId: string): Promise<number> => (await bookingCard(t, bookingId)).cardCents
 
 const refundedSoFar = async (t: Db, bookingId: string): Promise<number> => (await maybeOne<{ n: number }>(t,
   `SELECT COALESCE(sum(refund_requested_cents + fee_refund_requested_cents), 0)::int AS n FROM payments WHERE booking_id = $1`, [bookingId]))?.n ?? 0

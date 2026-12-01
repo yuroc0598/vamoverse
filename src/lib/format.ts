@@ -36,8 +36,6 @@ export function levelLabel(system: LevelSystem | null, min: number | null, max: 
 
 export const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-export const overLimitText = (taken: number, limit: number, noun = 'booked') => `${taken} ${noun} · limit ${limit}`
-
 export function coachSeatsLabel(seatsTaken: number, capacity: number, waitlist = 0, invited = 0): string {
   capacity = Math.max(capacity, seatsTaken)
   const confirmed = seatsTaken - invited
