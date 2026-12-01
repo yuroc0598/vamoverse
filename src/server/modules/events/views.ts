@@ -1,4 +1,4 @@
-import { todayIn } from '@/lib/time'
+import { todayIn, formatTime } from '@/lib/time'
 import { EVENT_COUNTS_COPY, formatMoney, type Tier } from '@/lib/format'
 import { DRAW_LINK_LABELS, optionDaysText, optionSeatsText, shortDate, OPTION_SEATS_COPY, ATTEND_COPY } from '@/lib/events-format'
 import type { PayMethod } from '@/lib/pay-methods'
@@ -310,7 +310,7 @@ export const INELIGIBLE_MESSAGES: Record<IneligibleReason, string> = {
 const LEVEL_FIELD = { utr: null, ntrp: 'ntrp', wtn: 'wtn' } as const
 
 export function eligibilityFor(e: LimitSource & Partial<Pick<Limits, 'gender' | 'drawMade' | 'doubles'>>,
-  player: Player, opts: { ageOnDate: string | null; seatsLeft: number; open: boolean; alreadyRegistered: boolean }): Eligibility {
+  player: Player, opts: { ageOnDate: string | null; seatsLeft: number; open: boolean; alreadyRegistered: boolean; what?: 'camp' | 'division' }): Eligibility {
   const no = (reason: IneligibleReason): Eligibility => ({ eligible: false, waitlist: false, reason, message: INELIGIBLE_MESSAGES[reason] })
   if (opts.alreadyRegistered) return no('already_registered')
   const junior = player.guardianUserId !== null
@@ -322,8 +322,10 @@ export function eligibilityFor(e: LimitSource & Partial<Pick<Limits, 'gender' | 
   if ((e.ageMin !== null || e.ageMax !== null) && opts.ageOnDate) {
     if (!player.birthDate) return no(e.ageMin !== null ? 'too_young' : 'too_old')
     const age = ageOn(player.birthDate, opts.ageOnDate)
-    if (e.ageMin !== null && age < e.ageMin) return no('too_young')
-    if (e.ageMax !== null && age > e.ageMax) return no('too_old')
+    const range = e.ageMin !== null && e.ageMax !== null ? `${e.ageMin}–${e.ageMax}` : e.ageMin !== null ? ATTEND_COPY.andUp.replace('{min}', String(e.ageMin)) : ATTEND_COPY.andUnder.replace('{max}', String(e.ageMax))
+    const ageText = ATTEND_COPY.age.replace('{name}', player.displayName.trim().split(/\s+/)[0] || player.displayName).replace('{age}', String(age)).replace('{what}', opts.what ?? 'camp').replace('{range}', range)
+    if (e.ageMin !== null && age < e.ageMin) return { ...no('too_young'), message: ageText }
+    if (e.ageMax !== null && age > e.ageMax) return { ...no('too_old'), message: ageText }
   }
   const tiers = e.levelTiers?.length ? e.levelTiers : null
   if (e.levelSystem || tiers) {
@@ -364,7 +366,7 @@ export interface EventPublic {
   event: EventView; hosts: { name: string; slug: string | null }[]; days: EventDayView[]; options: (EventOptionView & { payOptions: PayOption[] })[]
   waiver: { id: string; version: number; body: string } | null; open: boolean; closedReason: string | null; waitlistOpen: boolean
   viewer: { signedIn: boolean; phoneVerified: boolean; isHost: boolean; eligible: boolean; reason: IneligibleReason | null; message: string | null }
-  family: (PlayerView & { lastPhotoConsent: boolean | null; attend: 'pick' | 'signed_up' | 'hidden'; attendText: string | null; options: ({ optionId: string } & Eligibility)[] })[]
+  family: (PlayerView & { lastPhotoConsent: boolean | null; attend: 'pick' | 'signed_up' | 'hidden'; state: 'pick' | 'signed_up' | 'held' | 'not_eligible'; attendText: string | null; path: string | null; options: ({ optionId: string } & Eligibility)[] })[]
   myRegistrations: RegistrationView[]
 }
 
@@ -392,12 +394,20 @@ export async function eventPublic(db: Db, eventId: string, actor: Actor | null, 
     const open = new Set(myRegistrations.filter((r) => ['held', 'confirmed', 'waitlisted', 'offered'].includes(r.status)).map((r) => `${r.optionId}:${r.playerId}`))
     const ageDate = e.kind === 'match' && span ? `${span.startDate.slice(0, 4)}-12-31` : span?.startDate ?? null
     family = []
+    const what = e.kind === 'match' ? 'division' as const : 'camp' as const
     for (const p of players) {
+      const choices = options.map((o) => ({ optionId: o.id, ...eligibilityFor(limitsFor(e, o), p, { ageOnDate: ageDate, seatsLeft: o.seatsLeft, open: state.open, alreadyRegistered: open.has(`${o.id}:${p.id}`), what }) }))
+      if (choices.length && choices.every((c) => c.reason === 'audience_adults' || c.reason === 'audience_juniors')) continue
       const last = await maybeOne<{ consent: boolean }>(db, `SELECT photo_consent AS consent FROM event_registrations WHERE player_id = $1 ORDER BY created_at DESC LIMIT 1`, [p.id])
-      const choices = options.map((o) => ({ optionId: o.id, ...eligibilityFor(limitsFor(e, o), p, { ageOnDate: ageDate, seatsLeft: o.seatsLeft, open: state.open, alreadyRegistered: open.has(`${o.id}:${p.id}`) }) }))
-      const signedUp = myRegistrations.some((r) => r.playerId === p.id && ['held', 'confirmed', 'waitlisted', 'offered'].includes(r.status))
-      const attend = choices.some((c) => c.eligible) ? 'pick' as const : signedUp ? 'signed_up' as const : 'hidden' as const
-      family.push({ ...p, lastPhotoConsent: last?.consent ?? null, attend, attendText: attend === 'signed_up' ? ATTEND_COPY.signedUp : null, options: choices })
+      const held = myRegistrations.find((r) => r.playerId === p.id && r.status === 'held')
+      const live = myRegistrations.find((r) => r.playerId === p.id && ['confirmed', 'offered'].includes(r.status))
+      const blocked = choices.find((c) => !c.eligible && c.message)
+      const row = held
+        ? { attend: 'signed_up' as const, state: 'held' as const, attendText: held.holdExpiresAt ? ATTEND_COPY.held.replace('{time}', formatTime(held.holdExpiresAt, e.timezone).replace(/\u202f/g, ' ')) : ATTEND_COPY.signedUp, path: `/r/${held.id}` }
+        : live ? { attend: 'signed_up' as const, state: 'signed_up' as const, attendText: ATTEND_COPY.signedUp, path: `/r/${live.id}` }
+          : choices.some((c) => c.eligible) ? { attend: 'pick' as const, state: 'pick' as const, attendText: null, path: null }
+            : { attend: 'hidden' as const, state: 'not_eligible' as const, attendText: blocked?.message ?? null, path: null }
+      family.push({ ...p, lastPhotoConsent: last?.consent ?? null, ...row, options: choices })
     }
   }
   const viewer = (() => {

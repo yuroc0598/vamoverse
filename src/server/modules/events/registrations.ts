@@ -111,7 +111,7 @@ export async function register(t: Db, actor: Actor, input: RegisterInput, ip: st
   }
   try { await assertJuniorBookable(t, player) } catch { throw fail.forbidden(INELIGIBLE_MESSAGES.consent_missing, { reason: 'consent_missing' }) }
   const ageDate = event.kind === 'match' && span ? `${span.startDate.slice(0, 4)}-12-31` : span?.startDate ?? null
-  const eligibility = eligibilityFor(limitsFor(event, option), player, { ageOnDate: ageDate, seatsLeft: option.seatsLeft, open: true, alreadyRegistered: false })
+  const eligibility = eligibilityFor(limitsFor(event, option), player, { ageOnDate: ageDate, seatsLeft: option.seatsLeft, open: true, alreadyRegistered: false, what: event.kind === 'match' ? 'division' : 'camp' })
   if (!eligibility.eligible) throw fail.forbidden(eligibility.message ?? 'Not eligible.', { reason: eligibility.reason ?? 'not_eligible', playerId: player.id })
   const doubles = option.division?.format === 'doubles'
   if (input.partner && !doubles) throw fail.badRequest('Partners are only for doubles divisions.', { reason: 'partner_invalid' })
@@ -860,7 +860,7 @@ export async function registerOrder(t: Db, actor: Actor, input: Omit<RegisterInp
     try {
       placed = await register(t, actor, { ...input, optionId: entry.optionId, playerId: entry.playerId, partner: null }, ip, { order: { id: orderId, feeShareCents: shares[i], position: i } })
     } catch (error) {
-      if (error instanceof AppError) throw new AppError(error.code, ORDER_COPY.notEligible.replace('{name}', name).replace('{reason}', error.message), { ...(error.details as object), playerId: player.id })
+      if (error instanceof AppError) throw new AppError(error.code, error.message.startsWith(`${name} `) ? error.message : ORDER_COPY.notEligible.replace('{name}', name).replace('{reason}', error.message), { ...(error.details as object), playerId: player.id })
       throw error
     }
     if (placed.status === 'existing') throw fail.conflict(ORDER_COPY.alreadyBooked.replace('{name}', name), { reason: 'already_booked', playerId: player.id })
