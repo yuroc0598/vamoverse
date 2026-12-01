@@ -1,4 +1,4 @@
-import { paidFixes, type PaidFix } from '../payments/paid-fix'
+import { paidFixes, type PaidFix, markPaidWays, type OutsideMethod } from '../payments/paid-fix'
 import { z } from 'zod'
 import { parseContacts, type ContactRow } from '@/lib/contacts'
 import { appUrl } from '../../config'
@@ -67,12 +67,14 @@ export async function listClients(db: Db, providerId: string, opts: { search?: s
   }))
 }
 
+type MarkPaidWays = { markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null }
+
 export interface StudentPage extends Client {
   lessons: { sessionId: string; title: string; whenText: string; statusLabel: string }[]
   camps: { eventId: string; registrationId: string; title: string; dateText: string; statusLabel: string }[]
   campsTitle: string
-  notPaid: { amountCents: number; text: string; rows: { bookingId: string | null; registrationId: string | null; title: string; whenText: string; amountCents: number; markPaidConfirm: string }[] } | null
-  comingUp: { title: string; amountCents: number; rows: { sessionId: string; bookingId: string; title: string; whenText: string; statusLabel: string; paymentText: string | null; amountCents: number; markPaidConfirm: string | null }[] } | null
+  notPaid: { amountCents: number; text: string; rows: ({ bookingId: string | null; registrationId: string | null; title: string; whenText: string; amountCents: number; markPaidConfirm: string } & MarkPaidWays)[] } | null
+  comingUp: { title: string; amountCents: number; rows: ({ sessionId: string; bookingId: string; title: string; whenText: string; statusLabel: string; paymentText: string | null; amountCents: number; markPaidConfirm: string | null } & MarkPaidWays)[] } | null
   paid: { title: string; rows: { bookingId: string | null; registrationId: string | null; title: string; whenText: string; amountCents: number; text: string; fix: PaidFix | null }[] } | null
   threadTarget: { playerId: string }
 }
@@ -105,7 +107,7 @@ export async function getStudent(db: Db, providerId: string, playerId: string): 
        CASE WHEN ${UPCOMING_UNPAID_SQL} THEN ${unclaimedSql('b', OWED_AMOUNT_SQL, PLAYER_OWES_SQL)} ELSE 0 END AS "unpaidCents"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id
      WHERE b.player_id = $1 AND b.provider_id = $2 AND s.starts_at > now() AND b.status IN ${OPEN_SQL} ORDER BY s.starts_at LIMIT 60`, [playerId, providerId])
-  const comingRows: NonNullable<StudentPage['comingUp']>['rows'] = []
+  const comingRows: Omit<NonNullable<StudentPage['comingUp']>['rows'][number], keyof MarkPaidWays>[] = []
   const invitedSeries = new Map<string, typeof lessons>()
   for (const l of lessons) if (l.status === 'invited' && l.weekdays?.length) invitedSeries.set(l.offeringId, [...(invitedSeries.get(l.offeringId) ?? []), l])
   const lessonRows: StudentPage['lessons'] = []
@@ -188,6 +190,10 @@ export async function getStudent(db: Db, providerId: string, playerId: string): 
        WHERE r.player_id = $1 AND r.provider_id = $2 AND (r.payment_status IN ('paid','paid_external') OR (r.payment_status IN ('refunded','partially_refunded') AND r.status IN ('cancelled','withdrawn')))
      ) x WHERE "paidAt" > now() - interval '90 days' ORDER BY "paidAt" DESC LIMIT 20`, [playerId, providerId])
   const fixes = await paidFixes(db, { bookingIds: paidRows.flatMap((r) => (r.bookingId ? [r.bookingId] : [])), registrationIds: paidRows.flatMap((r) => (r.registrationId ? [r.registrationId] : [])) })
+  const ways = await markPaidWays(db, { bookingIds: [...rows.map((r) => r.bookingId), ...comingRows.map((r) => r.bookingId)].filter((x): x is string => Boolean(x)), registrationIds: rows.map((r) => r.registrationId).filter((x): x is string => Boolean(x)) })
+  const waysFor = (r: { bookingId: string | null; registrationId?: string | null; markPaidConfirm: string | null }): MarkPaidWays => (r.markPaidConfirm
+    ? (r.bookingId && ways.get(`b:${r.bookingId}`)) || (r.registrationId && ways.get(`r:${r.registrationId}`)) || { markPaidMethods: [], markPaidMethod: null }
+    : { markPaidMethods: [], markPaidMethod: null })
   return {
     ...client,
     paid: paidRows.length ? {
@@ -202,8 +208,8 @@ export async function getStudent(db: Db, providerId: string, playerId: string): 
     lessons: lessonRows,
     camps: camps.map((c) => ({ eventId: c.eventId, registrationId: c.registrationId, title: c.title, dateText: eventDateRange(c.startDate, c.endDate), statusLabel: REGISTRATION_STATUS_LABELS[c.status] ?? c.status })),
     campsTitle: STUDENT_COPY.campsTitle,
-    notPaid: client.owedCents > 0 ? { amountCents: client.owedCents, text: notPaidAmount(client.owedCents), rows } : null,
-    comingUp: lessons.length ? { title: studentComingUpTitle(lessons.length, upcomingCents), amountCents: upcomingCents, rows: comingRows } : null,
+    notPaid: client.owedCents > 0 ? { amountCents: client.owedCents, text: notPaidAmount(client.owedCents), rows: rows.map((r) => ({ ...r, ...waysFor(r) })) } : null,
+    comingUp: lessons.length ? { title: studentComingUpTitle(lessons.length, upcomingCents), amountCents: upcomingCents, rows: comingRows.map((r) => ({ ...r, ...waysFor(r) })) } : null,
     threadTarget: { playerId },
   }
 }

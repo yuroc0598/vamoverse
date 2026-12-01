@@ -1,10 +1,10 @@
 {
   "data": {
-    "playerId": "ply_9c376e10942248b7aab7c5e8fe6b7f25",
+    "playerId": "ply_300b5ed6c30c410e8952bff5191bedf9",
     "playerName": "Maya Chen",
     "junior": false,
     "age": null,
-    "contactUserId": "usr_6b683fd036cd4085a2315d452ffe5b86",
+    "contactUserId": "usr_b6f6d152bf9847f5a911898a7e8b40d6",
     "contactName": "Maya Chen",
     "status": "active",
     "source": "booking",
@@ -17,31 +17,31 @@
     "paid": null,
     "lessons": [
       {
-        "sessionId": "ses_843e0f03e216425a8402a39b6d4ec362",
+        "sessionId": "ses_5716064212184261bb5a44f13df15964",
         "title": "3.5 Doubles Clinic",
         "whenText": "Wed, Dec 2 · 6:30 PM – 8:00 PM",
         "statusLabel": "Booked"
       },
       {
-        "sessionId": "ses_b17281c448464a96bad7b4bf74d9fccb",
+        "sessionId": "ses_a1f9a34eb64c4e4b97d99f74ce418809",
         "title": "Cardio Tennis",
         "whenText": "Thu, Dec 3 · 9:00 AM – 10:00 AM",
         "statusLabel": "Booked"
       },
       {
-        "sessionId": "ses_7dc5cbfb5e09434a906dbe561eff8cac",
+        "sessionId": "ses_0c9f0d83641245e4ae3d44fe408b3d37",
         "title": "Semi-private lesson",
         "whenText": "Sat, Dec 5 · 9:00 AM – 10:00 AM",
         "statusLabel": "Booked"
       },
       {
-        "sessionId": "ses_67436af7273549cc8e062df32d19baf8",
+        "sessionId": "ses_45823c7939c043e6bade28b6410f3113",
         "title": "Private lesson",
         "whenText": "Fri, Dec 11 · 11:00 AM – 12:00 PM",
         "statusLabel": "Invited · not confirmed yet"
       },
       {
-        "sessionId": "ses_3eee1c6d5f264feba31b83fa95c65a7b",
+        "sessionId": "ses_35a850321efd4b07b4cf4c3594cf14a1",
         "title": "Saturday Match Play",
         "whenText": "Sat, Dec 12 · 10:00 AM – 11:30 AM",
         "statusLabel": "Booked"
@@ -49,8 +49,8 @@
     ],
     "camps": [
       {
-        "eventId": "evt_7f9465e58b9d4dfe8176c8b5bbea0ae8",
-        "registrationId": "reg_083acfaaa2034bf48f53729973b486ee",
+        "eventId": "evt_f44b7341e4014c1cb3dc0cf2a09fe941",
+        "registrationId": "reg_7b5a01bc9812445ca96b66de6a99a403",
         "title": "Fremont Open · Open doubles",
         "dateText": "Jan 2–3",
         "statusLabel": "Signed up"
@@ -62,20 +62,28 @@
       "text": "$120 not paid",
       "rows": [
         {
-          "bookingId": "bkg_76d90aa845e542bbbd175d22dc07f36e",
+          "bookingId": "bkg_0dfde52d58f04940a603d9f143a5af5d",
           "registrationId": null,
           "title": "Private lesson",
           "whenText": "Sun, Nov 29 · 4:00 PM – 5:00 PM",
           "amountCents": 9000,
-          "markPaidConfirm": "Mark Maya Chen’s $90 for Private lesson on Sun, Nov 29 paid? How did they pay?"
+          "markPaidConfirm": "Mark Maya Chen’s $90 for Private lesson on Sun, Nov 29 paid? How did they pay?",
+          "markPaidMethods": [
+            "venmo"
+          ],
+          "markPaidMethod": null
         },
         {
           "bookingId": null,
-          "registrationId": "reg_083acfaaa2034bf48f53729973b486ee",
+          "registrationId": "reg_7b5a01bc9812445ca96b66de6a99a403",
           "title": "Fremont Open",
           "whenText": "Jan 2–3",
           "amountCents": 3000,
-          "markPaidConfirm": "Mark Maya Chen’s $30 for Fremont Open paid? How did they pay?"
+          "markPaidConfirm": "Mark Maya Chen’s $30 for Fremont Open paid? How did they pay?",
+          "markPaidMethods": [
+            "cash"
+          ],
+          "markPaidMethod": "cash"
         }
       ]
     },
@@ -84,59 +92,79 @@
       "amountCents": 11500,
       "rows": [
         {
-          "sessionId": "ses_843e0f03e216425a8402a39b6d4ec362",
-          "bookingId": "bkg_1b742c45480d451490f74ae3e9048d9f",
+          "sessionId": "ses_5716064212184261bb5a44f13df15964",
+          "bookingId": "bkg_196db54728e341f691f03b7c5d291ec0",
           "title": "3.5 Doubles Clinic",
           "whenText": "Wed, Dec 2 · 6:30 PM – 8:00 PM",
           "statusLabel": "Booked",
           "amountCents": 0,
           "paymentText": "Paid · Card · $40",
-          "markPaidConfirm": null
+          "markPaidConfirm": null,
+          "markPaidMethods": [],
+          "markPaidMethod": null
         },
         {
-          "sessionId": "ses_b17281c448464a96bad7b4bf74d9fccb",
-          "bookingId": "bkg_750dd9dc9aa74e12b2863728e5dc84e0",
+          "sessionId": "ses_a1f9a34eb64c4e4b97d99f74ce418809",
+          "bookingId": "bkg_55e8342fd7424e8cb436798bb862375f",
           "title": "Cardio Tennis",
           "whenText": "Thu, Dec 3 · 9:00 AM – 10:00 AM",
           "statusLabel": "Booked",
           "amountCents": 2500,
           "paymentText": "$25 not paid yet",
-          "markPaidConfirm": "Mark Maya Chen’s $25 for Cardio Tennis on Thu, Dec 3 paid? How did they pay?"
+          "markPaidConfirm": "Mark Maya Chen’s $25 for Cardio Tennis on Thu, Dec 3 paid? How did they pay?",
+          "markPaidMethods": [
+            "venmo",
+            "cash"
+          ],
+          "markPaidMethod": "venmo"
         },
         {
-          "sessionId": "ses_7dc5cbfb5e09434a906dbe561eff8cac",
-          "bookingId": "bkg_52164fba160244c7a877d1a3d82083fc",
+          "sessionId": "ses_0c9f0d83641245e4ae3d44fe408b3d37",
+          "bookingId": "bkg_d3368213bda8460a8467c2534f9aadb5",
           "title": "Semi-private lesson",
           "whenText": "Sat, Dec 5 · 9:00 AM – 10:00 AM",
           "statusLabel": "Booked",
           "amountCents": 6000,
           "paymentText": "$60 not paid yet",
-          "markPaidConfirm": "Mark Maya Chen’s $60 for Semi-private lesson on Sat, Dec 5 paid? How did they pay?"
+          "markPaidConfirm": "Mark Maya Chen’s $60 for Semi-private lesson on Sat, Dec 5 paid? How did they pay?",
+          "markPaidMethods": [
+            "venmo",
+            "zelle",
+            "cash"
+          ],
+          "markPaidMethod": "cash"
         },
         {
-          "sessionId": "ses_67436af7273549cc8e062df32d19baf8",
-          "bookingId": "bkg_53fbf8a9d9b6411a99f5fd4c256f722b",
+          "sessionId": "ses_45823c7939c043e6bade28b6410f3113",
+          "bookingId": "bkg_c400efaa76214901b500c25f18374378",
           "title": "Private lesson",
           "whenText": "Fri, Dec 11 · 11:00 AM – 12:00 PM",
           "statusLabel": "Invited · not confirmed yet",
           "amountCents": 0,
           "paymentText": null,
-          "markPaidConfirm": null
+          "markPaidConfirm": null,
+          "markPaidMethods": [],
+          "markPaidMethod": null
         },
         {
-          "sessionId": "ses_3eee1c6d5f264feba31b83fa95c65a7b",
-          "bookingId": "bkg_931da16fcbba4db4a9fe304873d74316",
+          "sessionId": "ses_35a850321efd4b07b4cf4c3594cf14a1",
+          "bookingId": "bkg_444de5adbc114c28a53f78647c2d88be",
           "title": "Saturday Match Play",
           "whenText": "Sat, Dec 12 · 10:00 AM – 11:30 AM",
           "statusLabel": "Booked",
           "amountCents": 3000,
           "paymentText": "$30 not paid yet",
-          "markPaidConfirm": "Mark Maya Chen’s $30 for Saturday Match Play on Sat, Dec 12 paid? How did they pay?"
+          "markPaidConfirm": "Mark Maya Chen’s $30 for Saturday Match Play on Sat, Dec 12 paid? How did they pay?",
+          "markPaidMethods": [
+            "venmo",
+            "cash"
+          ],
+          "markPaidMethod": "cash"
         }
       ]
     },
     "threadTarget": {
-      "playerId": "ply_9c376e10942248b7aab7c5e8fe6b7f25"
+      "playerId": "ply_300b5ed6c30c410e8952bff5191bedf9"
     }
   }
 }

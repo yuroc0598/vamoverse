@@ -52,3 +52,17 @@ export async function paidFixes(db: Db, ids: { bookingIds?: string[]; registrati
   }
   return out
 }
+
+export async function markPaidWays(db: Db, ids: { bookingIds: string[]; registrationIds: string[] }): Promise<Map<string, { markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null }>> {
+  const rows = await db.query<{ key: string; methods: string[]; method: string | null; trouble: boolean }>(
+    `SELECT 'b:' || b.id AS key, o.pay_methods AS methods, COALESCE(b.sent_method, b.pay_method) AS method,
+       (b.payment_status IN ('failed','charging') OR (b.pay_method = 'card' AND s.starts_at <= now())) AS trouble
+     FROM bookings b JOIN offerings o ON o.id = b.offering_id JOIN sessions s ON s.id = b.session_id WHERE b.id = ANY($1)
+     UNION ALL
+     SELECT 'r:' || r.id, e.pay_methods, COALESCE(r.sent_method, r.pay_method), r.payment_status = 'failed'
+     FROM event_registrations r JOIN events e ON e.id = r.event_id WHERE r.id = ANY($2)`, [ids.bookingIds, ids.registrationIds])
+  return new Map(rows.map((r) => {
+    const ways = outsideMethods(r.methods).length || !r.trouble ? outsideMethods(r.methods) : outsideMethods(['venmo', 'zelle', 'cash'])
+    return [r.key, { markPaidMethods: ways, markPaidMethod: ways.find((m) => m === r.method) ?? null }]
+  }))
+}
