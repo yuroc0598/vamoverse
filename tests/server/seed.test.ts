@@ -128,7 +128,7 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     const [mia] = await db.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN offerings o ON o.id = b.offering_id WHERE b.player_name = 'Mia Kim' AND o.title = 'Private lesson'`)
     await as(dave)('bookings.markSent', { bookingId: mia.id, method: 'venmo' })
     const page = await as(dave)('bookings.get', { bookingId: mia.id })
-    expect(page.headline).toMatchObject({ title: 'Waiting for Alex to confirm', body: 'You told Alex you paid $90 by Venmo. Waiting for Alex to confirm.' })
+    expect(page.headline).toMatchObject({ title: 'Waiting for Alex to confirm', body: 'You told Alex you paid $90 by Venmo.' })
     expect(page.howToPay?.payNow ?? false).toBe(false)
   })
 

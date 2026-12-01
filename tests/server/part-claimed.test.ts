@@ -223,3 +223,57 @@ describe('To do pay cards say what the money is for', () => {
     expect(card.detail).toBe('Venmo')
   })
 })
+
+describe('reviewer round on waiting bills, hold expiry and the no-show notice', () => {
+  it('a waiting bill shows the claimed amount, and a waiting kid is kept apart from a kid who still owes', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await connectPayouts(coach)
+    await db.query(`UPDATE providers SET safety_status = 'verified' WHERE id = $1`, [coach.providerId])
+    await as(coach)('payHow.update', { venmoHandle: 'alex-rivera-tennis' })
+    const dave = await makeUser('Dave Kim')
+    const kid = async (name: string) => (await as(dave)('family.addJunior', { displayName: name, birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    const leo = await kid('Leo Kim')
+    const mia = await kid('Mia Kim')
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, priceCents: 6000, methods: ['venmo'] })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [leo, mia], method: 'venmo' })
+    const leoBooking = booked.bookings.find((b) => b.playerName === 'Leo Kim')!
+    await db.query(`UPDATE bookings SET sent_method = 'venmo', sent_at = now(), sent_cents = price_cents WHERE id = $1`, [leoBooking.id])
+    const items = (await as(dave)('payments.toPay', {}))!.items
+    expect(items.map((i) => [i.names, i.amountCents, i.amountText, i.waiting])).toEqual([['Mia', 6000, '$60', false], ['Leo', 0, '$60', true]])
+    expect(items[1].dueText).toBe('Waiting for Alex to confirm your $60')
+    expect(items[0].dueText).not.toContain('Waiting')
+    const cards = (await as(dave)('todo.list', {})).cards.filter((c) => c.kind === 'pay')
+    expect(cards.map((c) => c.text)).toEqual([expect.stringMatching(/^Pay \$60 for Junior Clinic \(Mia\)/)])
+  })
+
+  it('a hold that fails to expire does not break the pages that release holds', async () => {
+    const { releaseExpiredHolds } = await import('@/server/modules/bookings/sweep')
+    const broken = { query: async () => { throw new Error('boom') } } as unknown as Parameters<typeof releaseExpiredHolds>[0]
+    await expect(releaseExpiredHolds(broken)).resolves.toBeUndefined()
+    const coach = await makeProvider('Alex Rivera')
+    await connectPayouts(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['card'], cardTiming: 'at_booking' })
+    const maya = await makeUser('Maya Chen')
+    const { booking } = await as(maya)('bookings.create', { sessionId, method: 'card' })
+    await db.query(`UPDATE bookings SET hold_expires_at = now() - interval '1 minute' WHERE id = $1`, [booking.id])
+    await as(maya)('todo.list', {})
+    expect(await db.query(`SELECT status FROM bookings WHERE id = $1`, [booking.id])).toEqual([{ status: 'expired' }])
+  })
+
+  it('a no-show corrected to Attended and marked again with the fee waived sends the new notice', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await as(coach)('payHow.update', { venmoHandle: 'alex-rivera-tennis' })
+    await db.query(`UPDATE providers SET no_show_fee_pct = 50 WHERE id = $1`, [coach.providerId])
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo'] })
+    const maya = await makeUser('Maya Chen')
+    const { booking } = await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    await db.query(`UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1`, [sessionId])
+    await as(coach)('bookings.attendance', { bookingId: booking.id, outcome: 'no_show' })
+    await db.query(`UPDATE notifications SET read_at = now() WHERE user_id = $1 AND kind = 'booking.no_show'`, [maya.userId])
+    await as(coach)('bookings.attendance', { bookingId: booking.id, outcome: 'attended' })
+    await as(coach)('bookings.attendance', { bookingId: booking.id, outcome: 'no_show', waiveFee: true })
+    const notes = await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'booking.no_show' ORDER BY created_at`, [maya.userId])
+    expect(notes).toHaveLength(2)
+    expect(notes[1].body).not.toContain('$30')
+  })
+})
