@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "id": "off_baafacc395c84aeab954239cf2092be0",
-      "providerId": "pro_9b0861d27aa14b00b08fa68ffb1eb536",
+      "id": "off_e10333d9f0a74e3d920c7a46640d7097",
+      "providerId": "pro_e92cbccaf32f4e5fa1d1f6f2d2ea2d2a",
       "kind": "hitting",
       "title": "Hitting session",
       "description": null,
@@ -24,19 +24,19 @@
       "locationName": null,
       "locationNote": null,
       "timezone": "America/Los_Angeles",
-      "startDate": "2026-12-01",
+      "startDate": "2026-12-02",
       "startTime": "07:00",
       "durationMinutes": 60,
       "slotsPerDay": 2,
       "repeatWeekdays": [
         0,
-        2,
+        3,
         6
       ],
       "repeatEveryWeeks": 1,
       "endDate": null,
       "status": "active",
-      "label": "Hitting session · Sun, Tue, Sat 7 AM"
+      "label": "Hitting session · Sun, Wed, Sat 7 AM"
     }
   ]
 }

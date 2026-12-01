@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/badge'
 import { MONEY_PAGE_COPY, PAY_HOW_COPY } from '@/lib/format'
 import type { ProviderActor } from '@/server/commands/define'
 import { runAs } from '@/server/commands/run'
-import { PayHowForm, QrUpload } from '../settings/getting-paid/pay-how-forms'
+import { CashSwitch, PayHowForm, QrUpload } from '../settings/getting-paid/pay-how-forms'
 import { PayoutsButton } from '../settings/payouts/payouts-forms'
 
 export async function HowYouGetPaid({ actor, returned, title }: { actor: ProviderActor; returned: boolean; title: string | null }) {
@@ -36,7 +36,10 @@ export async function HowYouGetPaid({ actor, returned, title }: { actor: Provide
         </div>
       </Section>
       <Section id="cash" className="scroll-mt-20" title={MONEY_PAGE_COPY.cashTitle}>
-        <p className="text-sm text-muted-foreground">{PAY_HOW_COPY.cashNote}</p>
+        <div className="space-y-2">
+          <CashSwitch on={payHow.takesCash} label={MONEY_PAGE_COPY.takesCash} />
+          {payHow.takesCash && <p className="text-sm text-muted-foreground">{PAY_HOW_COPY.cashNote}</p>}
+        </div>
       </Section>
     </div>
   )

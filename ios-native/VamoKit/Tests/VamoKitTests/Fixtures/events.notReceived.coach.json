@@ -1,10 +1,10 @@
 {
   "data": {
-    "id": "reg_8f67b4c4d398487a830a2a2198597981",
-    "eventId": "evt_dbccdeb7fa064466bc2d5c82677285ec",
-    "optionId": "eop_642e4660079d4706929a5bd73b28f5aa",
+    "id": "reg_8bab0ae9be4040e7b12de791ca71708d",
+    "eventId": "evt_07177cc6580e461785a31c74f5ecfd29",
+    "optionId": "eop_eea28d65fdc348a294eb6b16d0552bcf",
     "optionLabel": "Mon–Wed",
-    "playerId": "ply_ca9bc520ce0c4a4cb9610144013778e5",
+    "playerId": "ply_e303865ef09c4d84b6dcec78c5dd5c76",
     "playerName": "Mia Kim",
     "status": "confirmed",
     "payMethod": "venmo",
@@ -16,6 +16,6 @@
     "waitlistedAt": null,
     "waiverVersion": 1,
     "photoConsent": true,
-    "createdAt": "2026-12-01T07:34:45.938Z"
+    "createdAt": "2026-12-01T08:11:54.695Z"
   }
 }

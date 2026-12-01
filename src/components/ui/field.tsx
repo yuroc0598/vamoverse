@@ -3,7 +3,7 @@ import * as React from 'react'
 import { cn } from '@/lib/utils'
 import { Input } from './input'
 
-const controlClass = 'flex w-full rounded-xl border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500 disabled:opacity-50'
+const controlClass = 'flex w-full rounded-xl border border-input bg-background px-4 py-2 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500 disabled:opacity-50'
 
 interface FieldProps {
   label: string

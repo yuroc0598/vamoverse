@@ -1,47 +1,75 @@
 {
   "data": {
     "timezone": "America/Los_Angeles",
-    "today": "2026-11-30",
-    "title": "Nov 30 – Dec 1",
+    "today": "2026-12-01",
+    "title": "Dec 1 – 2",
     "days": [
       {
-        "date": "2026-11-30",
-        "isToday": true,
-        "canAdd": false,
-        "addStart": null,
-        "title": "Today · Mon, Nov 30",
-        "emptyText": "Nothing on today.",
-        "items": []
-      },
-      {
         "date": "2026-12-01",
-        "isToday": false,
+        "isToday": true,
         "canAdd": true,
         "addStart": {
           "date": "2026-12-01",
-          "time": "20:00"
+          "time": "17:00"
         },
-        "title": "Tomorrow · Tue, Dec 1",
-        "emptyText": "Nothing on tomorrow.",
+        "title": "Today · Tue, Dec 1",
+        "emptyText": "Nothing on today.",
         "items": [
           {
-            "id": "session:ses_e0cec77797bb4eed9dbdacfb6c7720a3",
-            "kind": "group_lesson",
-            "kindLabel": "Group lesson",
-            "title": "3.5 Doubles Clinic",
-            "startsAt": "2026-12-02T02:30:00.000Z",
-            "endsAt": "2026-12-02T04:00:00.000Z",
-            "timeText": "6:30 – 8:00 PM",
+            "id": "session:ses_0829caf44cb34b0386530f9ac36744d8",
+            "kind": "lesson",
+            "kindLabel": "Lesson",
+            "title": "Private lesson",
+            "startsAt": "2026-12-02T04:30:00.000Z",
+            "endsAt": "2026-12-02T05:30:00.000Z",
+            "timeText": "8:30 – 9:30 PM",
             "place": "Fremont Tennis Center",
-            "who": "2 of 8",
+            "who": "Noah Kim",
             "dayText": null,
-            "notPaid": "1 hasn’t paid",
+            "notPaid": null,
             "alerts": [],
             "open": false,
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_e0cec77797bb4eed9dbdacfb6c7720a3",
+              "sessionId": "ses_0829caf44cb34b0386530f9ac36744d8",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          }
+        ]
+      },
+      {
+        "date": "2026-12-02",
+        "isToday": false,
+        "canAdd": true,
+        "addStart": {
+          "date": "2026-12-02",
+          "time": "20:00"
+        },
+        "title": "Tomorrow · Wed, Dec 2",
+        "emptyText": "Nothing on tomorrow.",
+        "items": [
+          {
+            "id": "session:ses_1ab49da42bc147348cd64bf0e78ee577",
+            "kind": "group_lesson",
+            "kindLabel": "Group lesson",
+            "title": "3.5 Doubles Clinic",
+            "startsAt": "2026-12-03T02:30:00.000Z",
+            "endsAt": "2026-12-03T04:00:00.000Z",
+            "timeText": "6:30 – 8:00 PM",
+            "place": "Fremont Tennis Center",
+            "who": "2 of 8",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": false,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_1ab49da42bc147348cd64bf0e78ee577",
               "eventId": null,
               "dayId": null,
               "bookingId": null,

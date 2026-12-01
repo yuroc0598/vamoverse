@@ -25,7 +25,7 @@ async function viewer(providerId: string) {
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { provider } = await load((await params).slug)
-  const title = `${provider.displayName} · ${provider.offersCoaching ? 'Tennis coach' : 'Hitting partner'}`
+  const title = `${provider.displayName} · ${provider.offersCoaching ? 'Tennis coach' : 'Paid hitting partner'}`
   const description = provider.headline ?? `Book lessons with ${provider.displayName}${provider.homeArea ? ` in ${provider.homeArea}` : ''}.`
   return { title, description, openGraph: { title, description, type: 'profile' } }
 }
@@ -35,7 +35,7 @@ export default async function ProviderPublicPage({ params, searchParams }: { par
   const slug = (await params).slug
   const { provider, sessions, events } = await load(slug)
   const [me, packages] = await Promise.all([viewer(provider.id), runAs(null)('packages.public', { slug })])
-  const roles = [provider.offersCoaching && 'Tennis coach', provider.offersHitting && 'Hitting partner'].filter(Boolean).join(' · ')
+  const roles = [provider.offersCoaching && 'Tennis coach', provider.offersHitting && 'Paid hitting partner'].filter(Boolean).join(' · ')
   return (
     <div className="space-y-6">
       <section className="rounded-2xl border bg-white p-6">

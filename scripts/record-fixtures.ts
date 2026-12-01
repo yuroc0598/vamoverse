@@ -112,7 +112,7 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
     await record(who, token, 'money.month', { month: previous }, '.previous')
     await record(who, token, 'money.monthCsv', { month: previous }, '.previous')
     const sessions = await record(who, token, 'sessions.list', { days: 14 })
-    const sessionId = firstId(sessions.body.data, 'id')
+    const sessionId = (sessions.body.data as { id: string; title: string }[] | undefined)?.find((s) => s.title === '3.5 Doubles Clinic')?.id ?? firstId(sessions.body.data, 'id')
     if (sessionId) {
       await record(who, token, 'sessions.get', { sessionId })
       await record(who, token, 'sessions.roster', { sessionId })

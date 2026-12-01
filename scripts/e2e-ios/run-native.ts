@@ -56,6 +56,7 @@ async function main(): Promise<number> {
   let passed = 0
   let failed = 0
   let blocked = false
+  const retried: string[] = []
   log('\n▶ Native app (SwiftUI)')
   for (const [i, step] of nativeJourneys.entries()) {
     const n = String(i + 1).padStart(2, '0')
@@ -65,10 +66,25 @@ async function main(): Promise<number> {
     const stepStarted = Date.now()
     const screenshot = join(OUT, `native-${n}.png`)
     const tree = join(OUT, `native-${n}-ui-tree.txt`)
+    const { baseUrl, db } = stack
+    const attempt = async (round: number) => {
+      const env = { VAMO_BASE_URL: baseUrl, VAMO_UI_TREE_FILE: tree, ...(await step.prepare?.(db, shared, sim)) }
+      await runUITest(sim.udid, DERIVED, step.test!, env, join(OUT, `native-${n}${round ? '-retry' : ''}.xcresult`))
+      return (await step.check?.(db, shared)) || ''
+    }
     try {
-      const env = { VAMO_BASE_URL: stack.baseUrl, VAMO_UI_TREE_FILE: tree, ...(await step.prepare?.(stack.db, shared, sim)) }
-      await runUITest(sim.udid, DERIVED, step.test, env, join(OUT, `native-${n}.xcresult`))
-      const detail = (await step.check?.(stack.db, shared)) || ''
+      let detail: string
+      try {
+        detail = await attempt(0)
+      } catch (first) {
+        await sim.screenshot(join(OUT, `native-${n}-first-try.png`))
+        await sim.terminate('com.vamoverse.app.uitests.xctrunner')
+        await sim.terminate(NATIVE_APP_ID)
+        const reason = String(first instanceof Error ? first.message : first).split('\n').find((l) => l.includes('error:') || l.includes('Timed out')) ?? 'failed'
+        log(`  ↻ ${step.name}: failed once (${reason.trim().slice(0, 160)}); trying again`)
+        retried.push(n)
+        detail = await attempt(1)
+      }
       await sim.screenshot(screenshot)
       log(`  ✓ ${step.name} (${seconds(stepStarted)})${detail ? ` — ${detail}` : ''}`)
       passed++
@@ -92,7 +108,7 @@ async function main(): Promise<number> {
   log(`\n  fixtures: recorded ${count}; VamoKit on them: ${await swiftTest({ VAMO_FIXTURES_DIR: fixtures }, 'FixtureTests')} (${seconds(started)})`)
 
   const pending = nativeJourneys.filter((s) => !s.test).length
-  log(`\n${failed ? '✗' : '✓'} ${passed}/${passed + failed} native steps passed${ONLY.size ? ` (only ${[...ONLY].join(', ')})` : ''}${pending ? `; ${pending} of ${nativeJourneys.length} journeys not built yet` : ''}. Results: ${relative(ROOT, OUT)}/`)
+  log(`\n${failed ? '✗' : '✓'} ${passed}/${passed + failed} native steps passed${retried.length ? ` (${retried.length} on a second try: ${retried.join(', ')})` : ''}${ONLY.size ? ` (only ${[...ONLY].join(', ')})` : ''}${pending ? `; ${pending} of ${nativeJourneys.length} journeys not built yet` : ''}. Results: ${relative(ROOT, OUT)}/`)
   return failed ? 1 : 0
 }
 

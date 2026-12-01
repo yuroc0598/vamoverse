@@ -1,7 +1,7 @@
 "use client"
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Bell, CalendarDays, CircleUser, DollarSign, GraduationCap, Home, LogOut, MessageCircle, Search, Settings, Trophy, Users, Zap } from 'lucide-react'
+import { Bell, CalendarDays, CircleUser, DollarSign, GraduationCap, Home, LogOut, MessageCircle, Search, Trophy, Users, Zap } from 'lucide-react'
 import { Logo } from '@/components/brand'
 import { apiUrl } from '@/lib/client/api'
 import { cn } from '@/lib/utils'
@@ -24,13 +24,13 @@ const COACH_TAB_LINKS = {
   events: { href: '/events', icon: Trophy }, money: { href: '/money', icon: DollarSign },
 } as const
 
-const COACH_MENU_LINKS = { students: '/crew', settings: '/settings', gettingPaid: '/money#how', calendarSync: '/settings/calendar' } as const
+const COACH_MENU_LINKS = { students: '/crew', settings: '/me', gettingPaid: '/money#how', calendarSync: '/settings/calendar' } as const
 
 const PLAYER_TABS = [
   { href: '/calendar', label: 'Calendar', icon: CalendarDays },
   { href: '/find', label: 'Find', icon: Search },
   { href: '/messages', label: 'Messages', icon: MessageCircle },
-  { href: '/settings', label: 'Profile', icon: Settings },
+  { href: '/me', label: 'Me', icon: CircleUser },
 ]
 
 export function AppShell({ user, assistant, children }: { user: ShellUser; assistant?: React.ReactNode; children: React.ReactNode }) {
@@ -61,7 +61,6 @@ export function AppShell({ user, assistant, children }: { user: ShellUser; assis
             </Link>
           ))}
           {user.isProvider && <SideLink href="/messages" label="Messages" icon={MessageCircle} active={isActive('/messages')} />}
-          {!user.coachNav && <SideLink href="/settings" label="Settings" icon={Settings} active={isActive('/settings')} />}
           {user.isAdmin && <SideLink href="/admin" label="Admin" icon={Users} active={isActive('/admin')} />}
         </nav>
         <div className="border-t p-4">

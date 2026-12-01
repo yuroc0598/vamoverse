@@ -12,7 +12,7 @@ import type { PayOption } from '@/server/modules/payments/payhow'
 import { PayOptionPicker, feeText } from '@/components/pay-option-picker'
 
 interface Option { id: string; label: string; currentPriceCents: number; full: boolean; division: { format: 'singles' | 'doubles' } | null; payOptions: PayOption[] }
-interface Member { id: string; displayName: string; guardianUserId: string | null; lastPhotoConsent: boolean | null; attend: 'pick' | 'signed_up' | 'hidden'; attendText: string | null; options: { optionId: string; eligible: boolean; waitlist: boolean; message: string | null }[] }
+interface Member { id: string; displayName: string; guardianUserId: string | null; lastPhotoConsent: boolean | null; attend: 'pick' | 'signed_up' | 'hidden'; state: 'pick' | 'signed_up' | 'held' | 'not_eligible'; attendText: string | null; path: string | null; options: { optionId: string; eligible: boolean; waitlist: boolean; message: string | null }[] }
 type Quote = { lines: { label: string; amountText: string }[]; feeText: string | null; totalText: string }
 
 export function SignupForm({ eventId, free, options, family, waiver, partner, optionNoun, picked = [] }: {
@@ -26,7 +26,7 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
   const register = useCommand('events.register')
   const [leaving, setLeaving] = useState(false)
   const busy = register.pending || leaving
-  const members = family.filter((m) => m.attend === 'pick' && m.options.some((o) => o.eligible))
+  const members = family.filter((m) => m.state === 'pick' && m.options.some((o) => o.eligible))
   const firstOption = (m: Member) => {
     const eligible = options.filter((o) => m.options.find((x) => x.optionId === o.id)?.eligible)
     return (partner && eligible.some((o) => o.id === partner.optionId) ? partner.optionId : eligible[0]?.id) ?? ''
@@ -61,16 +61,16 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
   }, [free, eventId, key, payWith])
 
   if (!members.length) {
-    const shown = family.filter((m) => m.attend !== 'hidden')
-    if (!shown.length) return null
+    const shown = family
     return (
       <ul className="space-y-2 text-sm">
         {shown.map((m) => (
           <li key={m.id} className="text-muted-foreground">
             <span className="font-medium">{m.displayName}</span>
-            {(m.attendText ?? m.options.find((o) => o.message)?.message) && <span className="block text-xs">{m.attendText ?? m.options.find((o) => o.message)?.message}</span>}
+            {m.attendText && (m.path ? <Link href={m.path} className="block text-xs underline">{m.attendText}</Link> : <span className="block text-xs">{m.attendText}</span>)}
           </li>
         ))}
+        <li className="pt-1 text-xs text-muted-foreground">{FAMILY_LINK_COPY.addingChild} <Link className="underline" href={familyHref(here, 'add')}>{FAMILY_LINK_COPY.addInFamily}</Link></li>
       </ul>
     )
   }
@@ -96,13 +96,15 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
     }}>
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium">Who’s attending?</legend>
-        {family.filter((m) => m.attend !== 'hidden').map((m) => {
+        {family.map((m) => {
           const eligible = options.filter((o) => m.options.find((x) => x.optionId === o.id)?.eligible)
           return (
             <div key={m.id} className="space-y-2">
-              <CheckboxField label={`${m.guardianUserId ? m.displayName : `${m.displayName} (me)`}${m.attendText ? ` · ${m.attendText}` : ''}`}
-                disabled={m.attend !== 'pick' || !eligible.length} checked={m.id in choice} onChange={(e) => toggle(m, e.target.checked)} />
-              {m.attend === 'pick' && !eligible.length && <p className="ml-7 text-xs text-muted-foreground">{m.options.find((o) => o.message)?.message}</p>}
+              <div className={m.state === 'pick' ? undefined : 'text-muted-foreground'}>
+                <CheckboxField label={m.guardianUserId ? m.displayName : `${m.displayName} (me)`}
+                  disabled={m.state !== 'pick' || !eligible.length} checked={m.id in choice} onChange={(e) => toggle(m, e.target.checked)} />
+                {m.attendText && (m.path ? <Link href={m.path} className="ml-7 block text-xs underline">{m.attendText}</Link> : <p className="ml-7 text-xs">{m.attendText}</p>)}
+              </div>
               {m.id in choice && (
                 <SelectField label={optionNoun === 'division' ? 'Division' : 'Group'} required value={choice[m.id]} onChange={(e) => setChoice({ ...choice, [m.id]: e.target.value })}
                   options={[{ value: '', label: 'Choose' }, ...eligible.map((o) => ({ value: o.id, label: `${o.label}${free ? '' : ` · ${formatMoney(o.currentPriceCents)}`}${o.full ? ' · waitlist' : ''}` }))]} />

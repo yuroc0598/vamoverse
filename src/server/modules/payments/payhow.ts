@@ -1,4 +1,4 @@
-import { ERROR_REASONS, PAY_HOW_COPY } from '@/lib/format'
+import { ERROR_REASONS, nameList, PAY_HOW_COPY } from '@/lib/format'
 import jsQR from 'jsqr'
 import sharp, { type Metadata } from 'sharp'
 import { maybeOne, type Db } from '../../db'
@@ -112,8 +112,9 @@ export async function checkMethods(db: Db, providerId: string, priceCents: numbe
 async function refuseIfInUse(db: Db, providerId: string, method: PayMethod) {
   const { titles, owedCount } = await titlesUsing(db, providerId, method)
   if (titles.length || owedCount) {
-    const label = method === 'venmo' ? 'Venmo' : method === 'zelle' ? 'Zelle' : 'Cash'
-    const offered = titles.length ? `${titles.slice(0, 3).join(', ')}${titles.length > 3 ? ` and ${titles.length - 3} more` : ''} still take${titles.length === 1 ? 's' : ''} ${label}. Remove ${label} there first.` : ''
+    const label = method === 'venmo' ? 'Venmo' : method === 'zelle' ? 'Zelle' : 'cash'
+    const shown = titles.length > 3 ? [...titles.slice(0, 3), `${titles.length - 3} more`] : titles
+    const offered = titles.length ? `${nameList(shown)} still take${titles.length === 1 ? 's' : ''} ${label}. Change ${titles.length === 1 ? 'it' : 'them'} first.` : ''
     const owed = owedCount ? `${owedCount} ${owedCount === 1 ? 'player hasn’t' : 'players haven’t'} paid you by ${label} yet. Mark them paid or drop the charge first.` : ''
     throw fail.conflict([offered, owed].filter(Boolean).join(' '), { reason: 'method_in_use', method, titles, owedCount })
   }

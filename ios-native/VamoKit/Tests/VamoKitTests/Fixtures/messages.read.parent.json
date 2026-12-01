@@ -1,46 +1,18 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_36910246f1734bb3a8f0654d1e04c470",
-      "kind": "direct",
-      "mode": null,
-      "muted": false,
-      "question": false,
-      "blocked": false,
-      "coach": false,
-      "past": false,
-      "title": "Alex Rivera",
-      "subtitle": null,
-      "cantSend": null,
-      "replyPrivately": null,
-      "people": [],
-      "bookThemIn": null,
-      "canBlock": false
+      "id": "cnv_bafb6f7baed447678172722ed617cc5a",
+      "title": "Junior Camp · Organizers",
+      "kind": "event_direct"
     },
     "messages": [
       {
-        "id": "msg_ca138b2cf8984e2786cb1f9a7344e285",
-        "kind": "system",
-        "body": "Dave joined through Alex’s link",
-        "createdAt": "2026-12-01T07:34:45.729Z",
-        "mine": false,
-        "fromCoach": false,
-        "senderName": "",
-        "senderPhotoUrl": null,
-        "system": {
-          "kind": "joined"
-        }
-      },
-      {
-        "id": "msg_b6c0f11dde6e4e23a165526df5c46cef",
-        "kind": "text",
-        "body": "Leo can bring his own racquet on Friday for the tournament.",
-        "createdAt": "2026-12-01T07:34:45.980Z",
-        "mine": false,
-        "fromCoach": true,
+        "id": "msg_31bb839888ac4746b8619e5dc60e69dc",
+        "senderUserId": "usr_bb6026e51f0d4a2094edf30ab5db0842",
         "senderName": "Alex Rivera",
-        "senderPhotoUrl": null,
-        "system": null
+        "body": "Leo can bring his own racquet on Friday for the tournament.",
+        "createdAt": "2026-12-01T08:11:54.743Z",
+        "mine": false
       }
     ]
   }

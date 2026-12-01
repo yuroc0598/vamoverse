@@ -24,7 +24,7 @@ export async function PlayerBookings({ actor }: { actor: Actor }) {
       )}
       <Section title="Your bookings">
         {bookings.length === 0 && signUps.length === 0 ? (
-          <EmptyState title="Nothing booked yet" description="Find a coach, a group lesson, or a hitting partner." action={{ href: '/find', label: 'Find lessons' }} />
+          <EmptyState title="Nothing booked yet" description="Find a coach, a group lesson, or a paid hitting partner." action={{ href: '/find', label: 'Find lessons' }} />
         ) : (
           <div className="space-y-2">
             {[

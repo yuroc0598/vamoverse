@@ -1,13 +1,13 @@
 {
   "data": {
-    "userId": "usr_3e23b9c8a5934c7dacd97037915e89bc",
+    "userId": "usr_1bb73f35cdd4429486a377b6371f9994",
     "email": "dave@demo.vamoverse.app",
     "phone": "+14155550105",
     "displayName": "Dave Kim",
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_fee2b62840354c56835ebfca37fa63dc",
+    "playerId": "ply_bec4f927cf2848baa317050097b09e64",
     "providerId": null,
     "phoneVerified": true,
     "next": "done",
@@ -19,19 +19,19 @@
         "key": "calendar",
         "label": "Calendar",
         "path": "/calendar",
-        "badge": 5
-      },
-      {
-        "key": "chat",
-        "label": "Chat",
-        "path": "/messages",
-        "badge": 2
+        "badge": 6
       },
       {
         "key": "find",
         "label": "Find",
         "path": "/find",
         "badge": null
+      },
+      {
+        "key": "chat",
+        "label": "Chat",
+        "path": "/messages",
+        "badge": 2
       },
       {
         "key": "me",

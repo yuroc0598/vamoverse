@@ -1,57 +1,26 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_a3f198a44e3b4d07a7d3ebc31823529f",
-      "kind": "direct",
-      "mode": null,
-      "muted": false,
-      "question": false,
-      "blocked": false,
-      "coach": false,
-      "past": false,
+      "id": "cnv_82d354de7a974e5e9e56b43404b51deb",
       "title": "Alex Rivera",
-      "subtitle": null,
-      "cantSend": null,
-      "replyPrivately": null,
-      "people": [],
-      "bookThemIn": null,
-      "canBlock": false
+      "kind": "direct"
     },
     "messages": [
       {
-        "id": "msg_b2fc5b1771e04991b3922f17e9776c4a",
-        "kind": "system",
-        "body": "Maya joined through Alex’s link",
-        "createdAt": "2026-12-01T07:34:45.734Z",
-        "mine": false,
-        "fromCoach": false,
-        "senderName": "",
-        "senderPhotoUrl": null,
-        "system": {
-          "kind": "joined"
-        }
-      },
-      {
-        "id": "msg_b8a2e304952c47909cb8aeed38d3dbfe",
-        "kind": "text",
-        "body": "Hi Alex! Could we work on my second serve at the clinic this week?",
-        "createdAt": "2026-12-01T07:34:45.897Z",
-        "mine": true,
-        "fromCoach": false,
+        "id": "msg_3ff569af8ca343f18e81164a4b6ca877",
+        "senderUserId": "usr_d1bf6a4cc09f41129f1acaaab809b2a1",
         "senderName": "Maya Chen",
-        "senderPhotoUrl": null,
-        "system": null
+        "body": "Hi Alex! Could we work on my second serve at the clinic this week?",
+        "createdAt": "2026-12-01T08:11:54.671Z",
+        "mine": true
       },
       {
-        "id": "msg_2e4b7a1e35e14000b22f74e7a96da085",
-        "kind": "text",
-        "body": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
-        "createdAt": "2026-12-01T07:34:45.902Z",
-        "mine": false,
-        "fromCoach": true,
+        "id": "msg_6985557770884bbcaf74fe655ab818ad",
+        "senderUserId": "usr_bb6026e51f0d4a2094edf30ab5db0842",
         "senderName": "Alex Rivera",
-        "senderPhotoUrl": null,
-        "system": null
+        "body": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
+        "createdAt": "2026-12-01T08:11:54.673Z",
+        "mine": false
       }
     ]
   }

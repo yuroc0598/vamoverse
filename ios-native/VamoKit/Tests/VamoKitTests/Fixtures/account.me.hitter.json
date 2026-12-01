@@ -1,14 +1,14 @@
 {
   "data": {
-    "userId": "usr_41e2fe6aabf74fc0ab81dc2779e7216a",
+    "userId": "usr_95f1f5e156ac4f5bb79e24bf8fa4d889",
     "email": "sam@demo.vamoverse.app",
     "phone": "+14155550102",
     "displayName": "Sam Okafor",
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_8c6aef7031d54d3fb655df1520cbc2c2",
-    "providerId": "pro_9b0861d27aa14b00b08fa68ffb1eb536",
+    "playerId": "ply_ad152337bea54b4ea2ff04b9bf486caa",
+    "providerId": "pro_e92cbccaf32f4e5fa1d1f6f2d2ea2d2a",
     "phoneVerified": true,
     "next": "done",
     "needsRatingOrTier": false,
@@ -22,16 +22,16 @@
         "badge": null
       },
       {
-        "key": "chat",
-        "label": "Chat",
-        "path": "/messages",
-        "badge": 1
-      },
-      {
         "key": "find",
         "label": "Find",
         "path": "/find",
         "badge": null
+      },
+      {
+        "key": "chat",
+        "label": "Chat",
+        "path": "/messages",
+        "badge": 2
       },
       {
         "key": "me",

@@ -1,17 +1,7 @@
 {
   "data": {
-    "title": "To do · 6",
+    "title": "To do · 5",
     "rows": [
-      {
-        "kind": "claim",
-        "text": "Sarah Patel says they sent $30 by Venmo for Saturday Match Play",
-        "actionLabel": "Check",
-        "href": "/money",
-        "bookingId": "bkg_1ac822b5bd7e40c888c0ec741775200a",
-        "registrationId": null,
-        "sessionId": "ses_c379eb40f46b4009a75cfbdccf4ad88c",
-        "eventId": null
-      },
       {
         "kind": "claim",
         "text": "Dave Kim says they sent $80 by Venmo for Leo’s Junior Squad",
@@ -19,37 +9,37 @@
         "href": "/money",
         "bookingId": null,
         "registrationId": null,
-        "sessionId": "ses_4fad7a078fd44b50bc2ed9f731e303f7",
+        "sessionId": "ses_7dbe5c2ac0b444748fb9f160cdae1766",
+        "eventId": null
+      },
+      {
+        "kind": "claim",
+        "text": "Sarah Patel says they sent $30 by Venmo for Saturday Match Play",
+        "actionLabel": "Check",
+        "href": "/money",
+        "bookingId": "bkg_e8cd0b0dc2d6486982daca84eff310f2",
+        "registrationId": null,
+        "sessionId": "ses_2cb15972f8cf45cb8ef1a8baaec5b17c",
         "eventId": null
       },
       {
         "kind": "waiting",
         "text": "Sam Okafor is waiting for Saturday Match Play",
         "actionLabel": "Admit",
-        "href": "/sessions/ses_c379eb40f46b4009a75cfbdccf4ad88c",
-        "bookingId": "bkg_b32db1a152594615a74417a17829914c",
+        "href": "/sessions/ses_2cb15972f8cf45cb8ef1a8baaec5b17c",
+        "bookingId": "bkg_d23b8920440c43fd9d968fdce0c67d39",
         "registrationId": null,
-        "sessionId": "ses_c379eb40f46b4009a75cfbdccf4ad88c",
+        "sessionId": "ses_2cb15972f8cf45cb8ef1a8baaec5b17c",
         "eventId": null
       },
       {
         "kind": "not_paid",
-        "text": "Sarah Patel hasn’t paid for Tue, Dec 1 · $40",
+        "text": "Maya Chen hasn’t paid for Sun, Nov 29 · $90",
         "actionLabel": null,
         "href": "/money",
-        "bookingId": "bkg_aa1b7a26f4b04acfab46f8ab183d78b4",
+        "bookingId": "bkg_eb1edf318f4b41e381a8efa2776e7853",
         "registrationId": null,
-        "sessionId": "ses_e0cec77797bb4eed9dbdacfb6c7720a3",
-        "eventId": null
-      },
-      {
-        "kind": "not_paid",
-        "text": "Maya Chen hasn’t paid for Sat, Nov 28 · $90",
-        "actionLabel": null,
-        "href": "/money",
-        "bookingId": "bkg_8af90a9cefec410c87d4b6d9fcf7cc9e",
-        "registrationId": null,
-        "sessionId": "ses_5284bd4433cb4a01a633383055a375a7",
+        "sessionId": "ses_6ee3a02128814ab3aef66c755fcbbaf8",
         "eventId": null
       },
       {
@@ -58,7 +48,7 @@
         "actionLabel": null,
         "href": "/money",
         "bookingId": null,
-        "registrationId": "reg_40039b843d1a4a109ecdac8995926d30",
+        "registrationId": "reg_d65bdf9e332542d9ac9da05a3299d904",
         "sessionId": null,
         "eventId": null
       }

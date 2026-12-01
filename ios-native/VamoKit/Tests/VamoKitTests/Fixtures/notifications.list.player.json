@@ -2,69 +2,87 @@
   "data": {
     "items": [
       {
-        "id": "ntf_48dae672e78e465a87d7cabbb51982aa",
+        "id": "ntf_77e235ac70944febab3856472f111b78",
         "kind": "event.paired",
         "title": "Partners: Maya Chen & Sarah Patel",
         "body": "Fremont Open · Open doubles.",
-        "link": "/r/reg_b2c6d35f9e504defaa552924fa5c606d?t=G3QV9L8QZFekKIBtAi0uU4H4FLbWXuHp",
+        "link": "/r/reg_ab57fdc1c8784f5cba2a97337021c914?t=3mXw4QJdRrjBgDKoBx1oBd-4msvc0RH0",
         "readAt": null,
-        "createdAt": "2026-12-01T07:34:46.145Z"
+        "createdAt": "2026-12-01T08:11:54.846Z"
       },
       {
-        "id": "ntf_47f50943202946c099d44a21e119459b",
+        "id": "ntf_ab6180473e60415a8aaa0341d06f13e2",
         "kind": "event.registered",
         "title": "You’re signed up: Fremont Open",
         "body": "Maya Chen · Open doubles.",
-        "link": "/r/reg_b2c6d35f9e504defaa552924fa5c606d?t=G3QV9L8QZFekKIBtAi0uU4H4FLbWXuHp",
+        "link": "/r/reg_ab57fdc1c8784f5cba2a97337021c914?t=3mXw4QJdRrjBgDKoBx1oBd-4msvc0RH0",
         "readAt": null,
-        "createdAt": "2026-12-01T07:34:46.121Z"
+        "createdAt": "2026-12-01T08:11:54.832Z"
       },
       {
-        "id": "ntf_8a00563bdc5c4d94bcaf07fcfbf61ca2",
+        "id": "ntf_92e95818a26945bea6c67bcdaecf82e1",
         "kind": "message.new",
         "title": "Message from Alex Rivera",
         "body": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
-        "link": "/messages/cnv_a3f198a44e3b4d07a7d3ebc31823529f",
+        "link": "/messages/cnv_82d354de7a974e5e9e56b43404b51deb",
         "readAt": null,
-        "createdAt": "2026-12-01T07:34:45.904Z"
+        "createdAt": "2026-12-01T08:11:54.674Z"
       },
       {
-        "id": "ntf_6dcace5f61bf4b7dbd1c0dc697ca2873",
+        "id": "ntf_a2a477ad0170427db3f57cfc9659fd27",
         "kind": "event.host_invited",
         "title": "Alex Rivera invited you to co-host Junior Camp",
         "body": "Accept to help run sign-ups and the event days.",
-        "link": "/events/evt_dbccdeb7fa064466bc2d5c82677285ec",
+        "link": "/events/evt_07177cc6580e461785a31c74f5ecfd29",
         "readAt": null,
-        "createdAt": "2026-12-01T07:34:45.882Z"
+        "createdAt": "2026-12-01T08:11:54.661Z"
       },
       {
-        "id": "ntf_6a5e5b8105e74175b6808fb979f66b07",
+        "id": "ntf_07a370ef5f564892bcd0b1c9e8d0ac44",
         "kind": "booking.invited",
-        "title": "Alex Rivera added you to a private lesson on Thu, Dec 10, 11:00 AM",
-        "body": "$90. Confirm by Wed, Dec 9, 11:00 AM to keep the spot.",
-        "link": "/b/bkg_f75ac1cbb65c4c98b231830c0823378f?t=Skh1b6toY2A3bA2OS9qLlEjuRdrZvqGu",
+        "title": "Alex Rivera added you to a private lesson on Fri, Dec 11, 11:00 AM",
+        "body": "$90. Confirm by Thu, Dec 10, 11:00 AM to keep the spot.",
+        "link": "/b/bkg_5f785c1fcab941f184b6eb0a453d6740?t=WMnVj0zaN1y3zwsecDYjyXC4r1jYzuGq",
         "readAt": null,
-        "createdAt": "2026-12-01T07:34:45.807Z"
+        "createdAt": "2026-12-01T08:11:54.607Z"
       },
       {
-        "id": "ntf_c000bffa6c4146ceaa32fcdb62b954eb",
+        "id": "ntf_c071c9520daa4ef2a3d60b8c374bad44",
+        "kind": "booking.confirmed",
+        "title": "You’re booked: Semi-private lesson",
+        "body": "Sat, Dec 5, 9:00 AM at Fremont Tennis Center.",
+        "link": "/b/bkg_c52f460d7c464f80b0e622744c7f6233?t=GKtJPgwt-tlWULuIZCLB0-LUB92-_dX6",
+        "readAt": null,
+        "createdAt": "2026-12-01T08:11:54.496Z"
+      },
+      {
+        "id": "ntf_b04d0222fc454405992b3cddb03d45f1",
+        "kind": "booking.confirmed",
+        "title": "You’re booked: Cardio Tennis",
+        "body": "Thu, Dec 3, 9:00 AM at Fremont Tennis Center.",
+        "link": "/b/bkg_612b53122a774337bcbae144aaab9a75?t=tYyo3KzsA9g8G5hI7jki8OSuduy_rNQq",
+        "readAt": null,
+        "createdAt": "2026-12-01T08:11:54.479Z"
+      },
+      {
+        "id": "ntf_80f796bf2c5d435c946d01244373bd29",
         "kind": "booking.confirmed",
         "title": "You’re booked: Saturday Match Play",
-        "body": "Sat, Dec 5, 10:00 AM at Fremont Tennis Center.",
-        "link": "/b/bkg_8fc91d00740f49779424077ecdd78432?t=HU3oYfWrDzXIh0K2QNdYDaxYMvMmHPur",
+        "body": "Sat, Dec 12, 10:00 AM at Fremont Tennis Center.",
+        "link": "/b/bkg_6a116d536f6f403393f9356ed2f6d8d9?t=-XZ7a6wc9YGOGyR0iG9KfTKfyRa5IYuy",
         "readAt": null,
-        "createdAt": "2026-12-01T07:34:45.685Z"
+        "createdAt": "2026-12-01T08:11:54.437Z"
       },
       {
-        "id": "ntf_70d53adacdba49adba130de333f4151e",
+        "id": "ntf_1448f66a1aa64c33a84ef4df00248c05",
         "kind": "booking.confirmed",
         "title": "You’re booked: 3.5 Doubles Clinic",
-        "body": "Tue, Dec 1, 6:30 PM at Fremont Tennis Center.",
-        "link": "/b/bkg_c9f477a14da84967a9da80c9a54b5a2e?t=EX72DKb9xi7P4a3OPG4t7duhIJAejYlp",
+        "body": "Wed, Dec 2, 6:30 PM at Fremont Tennis Center.",
+        "link": "/b/bkg_ab087486fbe946c1837d58fca12043cc?t=HZKNU6qZTcc926p6rQdp4xJ1zx1XZCcu",
         "readAt": null,
-        "createdAt": "2026-12-01T07:34:45.602Z"
+        "createdAt": "2026-12-01T08:11:54.343Z"
       }
     ],
-    "unread": 7
+    "unread": 9
   }
 }

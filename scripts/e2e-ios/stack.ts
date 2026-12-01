@@ -50,7 +50,7 @@ export async function startStack({ port, dbPort, logDir, warm = [] }: Options): 
       const contents = readFileSync(path, 'utf8')
       stops.push(() => writeFileSync(path, contents))
     }
-    const child: ChildProcess = spawn('npx', ['next', 'dev', '-p', String(port)], {
+    const child: ChildProcess = spawn('npx', ['next', 'dev', '-p', String(port), '-H', '127.0.0.1'], {
       cwd: ROOT, detached: true, stdio: ['ignore', serverLog, serverLog],
       env: { ...env, APP_URL: baseUrl, NEXT_PUBLIC_APP_URL: baseUrl, NEXT_DIST_DIR: '.next-e2e', PORT: String(port) },
     })
@@ -65,6 +65,7 @@ export async function startStack({ port, dbPort, logDir, warm = [] }: Options): 
       await sleep(1000)
     }
     for (const path of warm) await fetch(baseUrl + path, { redirect: 'manual' }).catch(() => undefined)
+    await fetch(`${baseUrl}/api/commands/account.me`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => undefined)
     return { baseUrl, db, stop }
   } catch (error) {
     await stop()

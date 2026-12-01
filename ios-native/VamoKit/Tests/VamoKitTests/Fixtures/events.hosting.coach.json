@@ -2,7 +2,7 @@
   "data": {
     "events": [
       {
-        "id": "evt_dbccdeb7fa064466bc2d5c82677285ec",
+        "id": "evt_07177cc6580e461785a31c74f5ecfd29",
         "kind": "camp",
         "status": "published",
         "title": "Junior Camp",
@@ -17,9 +17,9 @@
           }
         ],
         "timezone": "America/Los_Angeles",
-        "startDate": "2026-12-21",
-        "endDate": "2026-12-25",
-        "firstStartsAt": "2026-12-21T17:00:00.000Z",
+        "startDate": "2026-12-28",
+        "endDate": "2027-01-01",
+        "firstStartsAt": "2026-12-28T17:00:00.000Z",
         "dayCount": 5,
         "locationName": "Fremont Tennis Center",
         "audience": "juniors",
@@ -44,17 +44,17 @@
           "venmo"
         ],
         "priceFromCents": 37500,
-        "spotsLeft": 10,
+        "spotsLeft": 9,
         "full": false,
         "waitlistOpen": true,
         "signupDeadline": null,
         "open": true,
         "role": "creator",
         "roleLabel": "You organize",
-        "spotsText": "Mon–Wed full · 10 spots left"
+        "spotsText": "Mon–Wed full · 9 spots left"
       },
       {
-        "id": "evt_4bdd5a1209c141c2a2428b498896c0b6",
+        "id": "evt_edcfec6888594863a5fe62c15b509959",
         "kind": "match",
         "status": "published",
         "title": "Fremont Open",
@@ -94,6 +94,42 @@
         "role": "creator",
         "roleLabel": "You organize",
         "spotsText": "25 spots left"
+      },
+      {
+        "id": "evt_6dfab7a1f5bf4fcda447a11a05d9a8a8",
+        "kind": "camp",
+        "status": "published",
+        "title": "Winter Camp",
+        "hosts": [
+          {
+            "name": "Alex Rivera",
+            "slug": "alex-rivera"
+          }
+        ],
+        "timezone": "America/Los_Angeles",
+        "startDate": "2027-01-11",
+        "endDate": "2027-01-13",
+        "firstStartsAt": "2027-01-11T17:00:00.000Z",
+        "dayCount": 3,
+        "locationName": "Fremont Tennis Center",
+        "audience": "juniors",
+        "ageMin": 10,
+        "ageMax": 14,
+        "levels": [],
+        "methods": [
+          "card",
+          "venmo",
+          "cash"
+        ],
+        "priceFromCents": 30000,
+        "spotsLeft": 16,
+        "full": false,
+        "waitlistOpen": true,
+        "signupDeadline": null,
+        "open": true,
+        "role": "creator",
+        "roleLabel": "You organize",
+        "spotsText": "16 spots left"
       }
     ],
     "invites": []

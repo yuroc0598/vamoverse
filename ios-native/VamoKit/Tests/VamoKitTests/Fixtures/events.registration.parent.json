@@ -2,11 +2,11 @@
   "data": {
     "order": null,
     "registration": {
-      "id": "reg_df1b424f0b2442519165778245738db3",
-      "eventId": "evt_dbccdeb7fa064466bc2d5c82677285ec",
-      "optionId": "eop_713e7cb14f9b4a61b1e149ac0d4e79e3",
+      "id": "reg_74691f99519a403096ee956244716f9e",
+      "eventId": "evt_07177cc6580e461785a31c74f5ecfd29",
+      "optionId": "eop_cd09c8f14226449a92847b0efc9e5fd9",
       "optionLabel": "Whole week",
-      "playerId": "ply_c4df7bd9dbca4c8f93c9d4a36b76c5b0",
+      "playerId": "ply_a9ef033decc0414fa29d8ffe06d67058",
       "playerName": "Leo Kim",
       "status": "confirmed",
       "payMethod": "card",
@@ -18,17 +18,17 @@
       "waitlistedAt": null,
       "waiverVersion": 1,
       "photoConsent": false,
-      "createdAt": "2026-12-01T07:34:45.914Z"
+      "createdAt": "2026-12-01T08:11:54.680Z"
     },
     "event": {
-      "id": "evt_dbccdeb7fa064466bc2d5c82677285ec",
+      "id": "evt_07177cc6580e461785a31c74f5ecfd29",
       "kind": "camp",
       "status": "published",
       "title": "Junior Camp",
       "description": "Five mornings of technique, footwork and match play. Bring water and a hat.",
       "audience": "juniors",
       "timezone": "America/Los_Angeles",
-      "courtId": "crt_70733a11c51146cdb6e383c9f2f346ba",
+      "courtId": "crt_ae30cd7a8cf941169540ffe5f46bfbff",
       "locationName": "Fremont Tennis Center",
       "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
       "locationNote": null,
@@ -59,8 +59,8 @@
       "refundSummary": "Full refund until 7 days before the first day, then 50% back; no refunds once it starts.",
       "listed": true,
       "cancelReason": null,
-      "startDate": "2026-12-21",
-      "endDate": "2026-12-25"
+      "startDate": "2026-12-28",
+      "endDate": "2027-01-01"
     },
     "hosts": [
       {
@@ -74,54 +74,54 @@
     ],
     "days": [
       {
-        "id": "evd_ccd3fd60cc2d4ada912e77371895af7d",
-        "date": "2026-12-21",
-        "startsAt": "2026-12-21T17:00:00.000Z",
-        "endsAt": "2026-12-21T20:00:00.000Z",
+        "id": "evd_651e6f8ae30747cfb1c22272789a843e",
+        "date": "2026-12-28",
+        "startsAt": "2026-12-28T17:00:00.000Z",
+        "endsAt": "2026-12-28T20:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 3
+      },
+      {
+        "id": "evd_02895c7b364a42318a1468c92c023d03",
+        "date": "2026-12-29",
+        "startsAt": "2026-12-29T17:00:00.000Z",
+        "endsAt": "2026-12-29T20:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 3
+      },
+      {
+        "id": "evd_a6ac28280ec84da6850fdd4ab83d596f",
+        "date": "2026-12-30",
+        "startsAt": "2026-12-30T17:00:00.000Z",
+        "endsAt": "2026-12-30T20:00:00.000Z",
+        "status": "scheduled",
+        "cancelReason": null,
+        "canCancel": true,
+        "seatsTaken": 3
+      },
+      {
+        "id": "evd_0ce32475095c4ce2a8174898c185ca83",
+        "date": "2026-12-31",
+        "startsAt": "2026-12-31T17:00:00.000Z",
+        "endsAt": "2026-12-31T20:00:00.000Z",
         "status": "scheduled",
         "cancelReason": null,
         "canCancel": true,
         "seatsTaken": 2
       },
       {
-        "id": "evd_99d33da529bc4a8aa78cd878cf5cebb7",
-        "date": "2026-12-22",
-        "startsAt": "2026-12-22T17:00:00.000Z",
-        "endsAt": "2026-12-22T20:00:00.000Z",
+        "id": "evd_052cf0d8a42f4faeb2a9d8599323ebb8",
+        "date": "2027-01-01",
+        "startsAt": "2027-01-01T17:00:00.000Z",
+        "endsAt": "2027-01-01T20:00:00.000Z",
         "status": "scheduled",
         "cancelReason": null,
         "canCancel": true,
         "seatsTaken": 2
-      },
-      {
-        "id": "evd_8c3359c18d6e4e08bfc9bbe31b3b20ed",
-        "date": "2026-12-23",
-        "startsAt": "2026-12-23T17:00:00.000Z",
-        "endsAt": "2026-12-23T20:00:00.000Z",
-        "status": "scheduled",
-        "cancelReason": null,
-        "canCancel": true,
-        "seatsTaken": 2
-      },
-      {
-        "id": "evd_f154b1db1d2b4441b694f5fb59ad0d40",
-        "date": "2026-12-24",
-        "startsAt": "2026-12-24T17:00:00.000Z",
-        "endsAt": "2026-12-24T20:00:00.000Z",
-        "status": "scheduled",
-        "cancelReason": null,
-        "canCancel": true,
-        "seatsTaken": 1
-      },
-      {
-        "id": "evd_dfbf2210fc1a4a0993c1808ce471b096",
-        "date": "2026-12-25",
-        "startsAt": "2026-12-25T17:00:00.000Z",
-        "endsAt": "2026-12-25T20:00:00.000Z",
-        "status": "scheduled",
-        "cancelReason": null,
-        "canCancel": true,
-        "seatsTaken": 1
       }
     ],
     "photoConsent": false,
@@ -147,9 +147,9 @@
       "title": "You’re signed up · Paid $386.51",
       "tone": "success"
     },
-    "groupLine": "Junior Camp · Whole week · Dec 21–25",
+    "groupLine": "Junior Camp · Whole week · Dec 28, 2026 – Jan 1, 2027",
     "claimState": null,
-    "calendarUrl": "/api/registrations/reg_df1b424f0b2442519165778245738db3/calendar",
+    "calendarUrl": "/api/registrations/reg_74691f99519a403096ee956244716f9e/calendar",
     "notice": null,
     "partnerLink": null,
     "partnerName": null,

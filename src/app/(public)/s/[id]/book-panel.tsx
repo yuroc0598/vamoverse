@@ -14,7 +14,7 @@ import { PayOptionPicker, feeText } from '@/components/pay-option-picker'
 interface Props {
   sessionId: string
   signedIn: boolean
-  family: { id: string; name: string; junior: boolean; needsRatingOrTier: boolean }[]
+  family: { id: string; name: string; junior: boolean; needsRatingOrTier: boolean; blocked: string | null; note: string | null }[]
   picked: string[]
   credits: number
   full: boolean
@@ -28,8 +28,9 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
   const here = useHere()
   const router = useRouter()
   const book = useCommand('bookings.create')
-  const start = picked.filter((id) => family.some((p) => p.id === id))
-  const [playerIds, setPlayerIds] = useState<string[]>(start.length ? start : family.length === 1 ? [family[0].id] : [])
+  const open = family.filter((p) => !p.blocked)
+  const start = picked.filter((id) => open.some((p) => p.id === id))
+  const [playerIds, setPlayerIds] = useState<string[]>(start.length ? start : open.length === 1 ? [open[0].id] : [])
   const [useCredit, setUseCredit] = useState(true)
   const [method, setMethod] = useState<PayMethod | null>(payOptions.length === 1 ? payOptions[0].method : null)
   const [requestId] = useState(() => crypto.randomUUID())
@@ -72,8 +73,11 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium">Who’s playing?</legend>
               {family.map((p) => (
-                <CheckboxField key={p.id} label={p.junior ? p.name : `${p.name} (me)`} checked={playerIds.includes(p.id)}
-                  disabled={full && !playerIds.includes(p.id) && playerIds.length > 0} onChange={(e) => toggle(p.id, e.target.checked)} />
+                <div key={p.id} className={p.blocked ? 'text-muted-foreground' : undefined}>
+                  <CheckboxField label={p.junior ? p.name : `${p.name} (me)`} checked={playerIds.includes(p.id)}
+                    disabled={Boolean(p.blocked) || (full && !playerIds.includes(p.id) && playerIds.length > 0)} onChange={(e) => toggle(p.id, e.target.checked)} />
+                  {(p.blocked ?? p.note) && <p className="ml-7 text-xs text-muted-foreground">{p.blocked ?? p.note}</p>}
+                </div>
               ))}
             </fieldset>
           )}

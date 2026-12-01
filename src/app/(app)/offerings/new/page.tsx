@@ -1,5 +1,6 @@
 import { OfferingForm } from '@/components/offering-form'
-import { OFFERING_KINDS, type OfferingKind } from '@/lib/format'
+import { studentOptions } from '@/lib/student-label'
+import { NEW_OFFERING_COPY, OFFERING_KINDS, type OfferingKind } from '@/lib/format'
 import { PageHeader } from '@/components/page'
 import { todayIn, zonedToUtc } from '@/lib/time'
 import { requireProviderPage } from '@/server/auth/guards'
@@ -21,8 +22,8 @@ export default async function NewOfferingPage({ searchParams }: { searchParams: 
   const dayStart = day?.days[0]?.addStart ?? null
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title="Add a lesson" description="Weekly group lessons, open times for private lessons, or a one-off." />
-      <OfferingForm settings={settings} courts={courts} today={todayIn(settings.timezone)} start={startFor(dayStart, query.time, settings.timezone, settings.defaultStart)} fromDay={Boolean(query.date)} students={clients.map((c) => ({ id: c.playerId, name: c.junior && c.age !== null ? `${c.playerName} · ${c.age}` : c.playerName }))} initialKind={kind && (OFFERING_KINDS as readonly string[]).includes(kind) ? kind as OfferingKind : undefined} />
+      <PageHeader title={kind === 'hitting' ? NEW_OFFERING_COPY.hitting : NEW_OFFERING_COPY.lesson} description={kind === 'hitting' ? undefined : NEW_OFFERING_COPY.lessonHint} />
+      <OfferingForm settings={settings} courts={courts} today={todayIn(settings.timezone)} start={startFor(dayStart, query.time, settings.timezone, settings.defaultStart)} fromDay={Boolean(query.date)} students={studentOptions(clients)} initialKind={kind && (OFFERING_KINDS as readonly string[]).includes(kind) ? kind as OfferingKind : undefined} />
     </div>
   )
 }
