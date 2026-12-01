@@ -564,6 +564,8 @@
     },
     "moneyPageCopy": {
       "title": "Money",
+      "waitingFor": "Waiting for {coach}",
+      "waitingSeveral": "Waiting to confirm",
       "youPay": "You pay",
       "youGetPaid": "You get paid",
       "howYouGetPaid": "How you get paid",

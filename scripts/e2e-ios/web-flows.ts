@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -393,11 +393,13 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         check(counts.full === 0, 'The waiting line still uses the full name')
         await ui.goto('/money')
         const waitingStart = TO_PAY_COPY.waitingConfirm.split('{coach}')[0]
-        const row = await ui.waitFor<{ text: string; buttons: number }>('the waiting row in You pay', `
+        const row = await ui.waitFor<{ text: string; buttons: number; heading: string; amount: boolean }>('the waiting row in You pay', `
           const li = $$('#you-pay li').find((x) => norm(x.innerText).includes(${q(waitingStart)})); if (!li) return null;
-          return { text: norm(li.innerText), buttons: li.querySelectorAll('button').length }`)
-        check(row.buttons === 0 && !row.text.includes(TO_PAY_COPY.byCard), `Waiting row offers a way to pay: ${row.text}`)
-        return `${b.method} claim: "You told Alex…" shows once, first name only; You pay: ${row.text}`
+          const h = li.closest('ul').previousElementSibling;
+          return { text: norm(li.innerText), buttons: li.querySelectorAll('button').length, heading: h ? norm(h.innerText) : '', amount: !!li.querySelector('.shrink-0') }`)
+        check(row.buttons === 0 && !row.amount && !/Pay (by|[A-Z][a-z]+ (by|in))/.test(row.text), `Waiting row offers a way to pay: ${row.text}`)
+        check(row.heading === MONEY_PAGE_COPY.waitingFor.replace('{coach}', 'Alex') || row.heading === MONEY_PAGE_COPY.waitingSeveral, `Waiting row heading: "${row.heading}"`)
+        return `${b.method} claim: "You told Alex…" shows once, first name only; You pay: ${row.heading} › ${row.text}`
       },
     },
     {
@@ -423,7 +425,12 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const cards = await ui.waitFor<{ text: string; detail: string | null }[]>('the pay cards', `const c = $$('main li').map((li) => ({ text: norm(li.querySelector('a .font-medium')?.innerText || ''), detail: li.querySelector('a .text-xs')?.innerText || null })).filter((c) => c.text.startsWith(${q(prefix)})); return c.length ? c : null`)
         const bare = cards.filter((c) => !c.detail)
         check(!bare.length, `Pay cards without a detail line: ${bare.map((c) => c.text).join(' | ')}`)
-        return cards.map((c) => `${c.text} — ${c.detail}`).join(' | ')
+        const failed = cards.filter((c) => c.detail === TODO_LIST_COPY.cardFailed).length
+        await ui.goto('/money')
+        const rows = await ui.waitFor<string[]>('the You pay rows', `const r = $$('#you-pay li').map((li) => norm(li.innerText)); return r.length ? r : null`)
+        const failedRows = rows.filter((r) => r.includes(TODO_LIST_COPY.cardFailed)).length
+        check(failedRows === failed, `To do has ${failed} card(s) that didn’t go through, You pay shows ${failedRows}`)
+        return `${cards.map((c) => `${c.text} — ${c.detail}`).join(' | ')}; You pay names ${failedRows} failed card(s)`
       },
     },
     {
@@ -438,16 +445,19 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
           ORDER BY (extract(hour FROM s.starts_at AT TIME ZONE o.timezone) = 16) DESC, s.starts_at LIMIT 1`, [ALEX])
         await ui.signInAs(DAVE)
         await ui.goto(`/s/${slot.id}`)
-        const picker = await ui.waitFor<{ labels: string[]; checked: number; outside: string }>('the pay picker', `
+        const picker = await ui.waitFor<{ labels: string[]; checked: number; outside: string; ticked: number }>('the pay picker', `
           const radios = $$('input[name="pay-method"]');
           if (radios.length < 2) return null;
           const m = document.querySelector('main').cloneNode(true);
           m.querySelectorAll('fieldset').forEach((f) => f.remove());
-          return { labels: radios.map((r) => norm(r.closest('label').innerText)), checked: radios.findIndex((r) => r.checked), outside: norm(m.innerText) }`)
+          return { labels: radios.map((r) => norm(r.closest('label').innerText)), checked: radios.findIndex((r) => r.checked), outside: norm(m.innerText), ticked: $$('input[type=checkbox]').filter((c) => c.checked && c.closest('fieldset')).length }`)
         check(picker.checked === 0, `Picked option is #${picker.checked + 1}: ${picker.labels.join(' | ')}`)
+        check(picker.ticked === 0, `${picker.ticked} player(s) ticked before Dave chose`)
         const cardPicked = picker.labels[0].startsWith(PAY_METHOD_LABELS.card)
         check(cardPicked || !picker.outside.includes(CARD_TIMING_LABELS.after_session), `The slot header says "${CARD_TIMING_LABELS.after_session}" with ${picker.labels[0]} picked`)
-        return `${slot.hour}:00 slot: ${picker.labels.join(' | ')}; header has no card line`
+        const ways = picker.labels.map((l) => (Object.values(PAY_METHOD_LABELS) as string[]).find((w) => l.startsWith(w))).join(', ')
+        check(picker.outside.includes(`· ${ways}`), `The price line doesn’t list "${ways}" in the picker’s order`)
+        return `${slot.hour}:00 slot: ${picker.labels.join(' | ')}; nobody ticked; price line "${ways}"; header has no card line`
       },
     },
     {

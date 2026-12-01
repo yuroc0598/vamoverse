@@ -1331,6 +1331,8 @@ export const cardWithFee = (cents: number, fee: number) => (fee ? `${formatMoney
 
 export const MONEY_PAGE_COPY = {
   title: 'Money',
+  waitingFor: 'Waiting for {coach}',
+  waitingSeveral: 'Waiting to confirm',
   youPay: 'You pay',
   youGetPaid: 'You get paid',
   howYouGetPaid: 'How you get paid',
