@@ -24,6 +24,8 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
   const here = useHere()
   const router = useRouter()
   const register = useCommand('events.register')
+  const [leaving, setLeaving] = useState(false)
+  const busy = register.pending || leaving
   const members = family.filter((m) => m.attend === 'pick' && m.options.some((o) => o.eligible))
   const firstOption = (m: Member) => {
     const eligible = options.filter((o) => m.options.find((x) => x.optionId === o.id)?.eligible)
@@ -58,7 +60,20 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
     return () => { live = false }
   }, [free, eventId, key, payWith])
 
-  if (!members.length) return null
+  if (!members.length) {
+    const shown = family.filter((m) => m.attend !== 'hidden')
+    if (!shown.length) return null
+    return (
+      <ul className="space-y-2 text-sm">
+        {shown.map((m) => (
+          <li key={m.id} className="text-muted-foreground">
+            <span className="font-medium">{m.displayName}</span>
+            {(m.attendText ?? m.options.find((o) => o.message)?.message) && <span className="block text-xs">{m.attendText ?? m.options.find((o) => o.message)?.message}</span>}
+          </li>
+        ))}
+      </ul>
+    )
+  }
   const toggle = (m: Member, on: boolean) => {
     const next = { ...choice }
     if (on) next[m.id] = firstOption(m)
@@ -68,12 +83,14 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
   return (
     <form className="space-y-4" onSubmit={async (e) => {
       e.preventDefault()
+      if (busy) return
+      setLeaving(true)
       const result = await register.run({
         eventId, entries: entries.map((en) => ({ ...en, partnerCode: !several && withLink ? partner!.code : null, lookingForPartner: !several && doubles && pairing === 'find' ? true : null })),
         photoConsent: consent === 'yes', waiver: waiver ? { waiverId: waiver.id, signatureName: signature, agree: agree as true } : null,
         method: payWith, requestId,
       })
-      if (!result) return
+      if (!result) return setLeaving(false)
       if (result.checkoutUrl) window.location.assign(result.checkoutUrl)
       else router.push(result.manageUrl)
     }}>
@@ -85,6 +102,7 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
             <div key={m.id} className="space-y-2">
               <CheckboxField label={`${m.guardianUserId ? m.displayName : `${m.displayName} (me)`}${m.attendText ? ` · ${m.attendText}` : ''}`}
                 disabled={m.attend !== 'pick' || !eligible.length} checked={m.id in choice} onChange={(e) => toggle(m, e.target.checked)} />
+              {m.attend === 'pick' && !eligible.length && <p className="ml-7 text-xs text-muted-foreground">{m.options.find((o) => o.message)?.message}</p>}
               {m.id in choice && (
                 <SelectField label={optionNoun === 'division' ? 'Division' : 'Group'} required value={choice[m.id]} onChange={(e) => setChoice({ ...choice, [m.id]: e.target.value })}
                   options={[{ value: '', label: 'Choose' }, ...eligible.map((o) => ({ value: o.id, label: `${o.label}${free ? '' : ` · ${formatMoney(o.currentPriceCents)}`}${o.full ? ' · waitlist' : ''}` }))]} />
@@ -101,7 +119,7 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
             { value: 'find', label: 'Find me a partner' },
           ]} />
       )}
-      {!free && <PayOptionPicker name="signup-pay-method" options={payOptions} value={payWith} onChange={setMethod} />}
+      {!free && <PayOptionPicker name="signup-pay-method" options={payOptions} value={payWith} onChange={setMethod} hideFee={several} />}
       {!free && !several && payOptions.length === 1 && <p className="text-xs text-muted-foreground">{feeText(payOptions[0])}</p>}
       {several && quote && (
         <div className="space-y-1 rounded-xl bg-gray-50 p-3 text-sm">
@@ -121,8 +139,8 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
         </div>
       )}
       {waitlist && <p className="text-sm text-muted-foreground">{`This ${optionNoun} is full: you’ll join the waitlist and we’ll tell you when a spot opens.`}</p>}
-      <Button className="w-full" disabled={register.pending || !entries.length || entries.some((e) => !e.optionId) || !consent || (!free && payOptions.length > 1 && !payWith)}>
-        {register.pending ? EVENT_COPY.registering : !entries.length ? PAY_COPY.pickWho : waitlist ? 'Join the waitlist' : free || payWith !== 'card' ? EVENT_COPY.register : EVENT_COPY.registerAndPay}
+      <Button className="w-full" disabled={busy || !entries.length || entries.some((e) => !e.optionId) || !consent || (!free && payOptions.length > 1 && !payWith)}>
+        {busy ? EVENT_COPY.registering : !entries.length ? PAY_COPY.pickWho : waitlist ? 'Join the waitlist' : free || payWith !== 'card' ? EVENT_COPY.register : EVENT_COPY.registerAndPay}
       </Button>
       <p className="text-center text-xs text-muted-foreground">{FAMILY_LINK_COPY.addingChild} <Link className="underline" href={familyHref(here, 'add')}>{FAMILY_LINK_COPY.addInFamily}</Link></p>
     </form>

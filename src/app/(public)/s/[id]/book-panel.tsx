@@ -47,10 +47,15 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
     return () => { live = false }
   }, [signedIn, several, full, sessionId, playerIds, method])
 
+  const [leaving, setLeaving] = useState(false)
+  const busy = book.pending || leaving
+
   async function submit(e: React.FormEvent) {
     e.preventDefault()
+    if (busy) return
+    setLeaving(true)
     const result = await book.run({ sessionId, playerIds, useCredit: !several && useCredit, method: creditPays ? null : method, requestId })
-    if (!result) return
+    if (!result) return setLeaving(false)
     if (result.checkoutUrl) window.location.assign(result.checkoutUrl)
     else router.push(result.manageUrl)
   }
@@ -79,7 +84,7 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
             </p>
           ))}
           {!several && credits > 0 && <CheckboxField label={`Use your package (${credits} left)`} checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} />}
-          {!creditPays && <PayOptionPicker name="pay-method" options={payOptions} value={method} onChange={setMethod} />}
+          {!creditPays && <PayOptionPicker name="pay-method" options={payOptions} value={method} onChange={setMethod} hideFee={several} />}
           {!creditPays && !several && payOptions.length === 1 && <p className="text-xs text-muted-foreground">{feeText(payOptions[0])}</p>}
           {several && quote && (
             <div className="space-y-1 rounded-xl bg-gray-50 p-3 text-sm">
@@ -94,7 +99,7 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
       )}
       {signedIn ? (
         <>
-          <Button className="w-full" disabled={book.pending || !playerIds.length || (!creditPays && payOptions.length > 1 && !method)}>{book.pending ? 'Booking…' : label}</Button>
+          <Button className="w-full" disabled={busy || !playerIds.length || (!creditPays && payOptions.length > 1 && !method)}>{busy ? 'Booking…' : label}</Button>
           <p className="text-center text-xs text-muted-foreground">{FAMILY_LINK_COPY.addingChild} <Link className="underline" href={familyHref(here, 'add')}>{FAMILY_LINK_COPY.addInFamily}</Link></p>
         </>
       ) : (

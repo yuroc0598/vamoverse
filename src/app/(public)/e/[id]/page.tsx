@@ -6,6 +6,9 @@ import { formatSessionRange } from '@/lib/time'
 import { currentVisitor, orNotFound } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { SignupForm } from './signup-form'
+import { ShareButton } from '@/components/share-button'
+import { buttonVariants } from '@/components/ui/button'
+import { appUrl } from '@/server/config'
 
 async function load(id: string, partner: string | null) {
   return orNotFound(runAs(await currentVisitor())('events.view', { eventId: id, partner }))
@@ -29,7 +32,10 @@ export default async function EventPage({ params, searchParams }: { params: Prom
         <p className="text-sm text-muted-foreground">{EVENT_KIND_LABELS[e.kind]} · {page.hosts.map((h, i) => (
           <span key={h.name}>{i > 0 && ', '}{h.slug ? <Link className="hover:underline" href={`/p/${h.slug}`}>{h.name}</Link> : h.name}</span>
         ))}</p>
-        <h1 className="text-2xl font-bold">{e.title}</h1>
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="text-2xl font-bold">{e.title}</h1>
+          <ShareButton title={e.title} url={`${appUrl()}/e/${e.id}`} />
+        </div>
         <p className="text-sm text-muted-foreground">{e.startDate && e.endDate ? eventDateRange(e.startDate, e.endDate) : ''}{e.locationName ? ` · ${e.locationName}` : ''}</p>
         {(ageRangeLabel(e.ageMin, e.ageMax) || level) && <p className="mt-3 text-sm font-medium">{[ageRangeLabel(e.ageMin, e.ageMax), level].filter(Boolean).join(' · ')}</p>}
         {e.description && <p className="mt-4 whitespace-pre-line text-sm">{e.description}</p>}
@@ -74,15 +80,12 @@ export default async function EventPage({ params, searchParams }: { params: Prom
           </Link>
         ))}
         {!page.viewer.signedIn ? (
-          <Link className="underline" href={`/login?next=${encodeURIComponent(`/e/${e.id}${partner ? `?partner=${encodeURIComponent(partner)}` : ''}`)}`}>Sign in to sign up</Link>
+          <Link className={buttonVariants({ className: 'w-full' })} href={`/login?next=${encodeURIComponent(`/e/${e.id}${partner ? `?partner=${encodeURIComponent(partner)}` : ''}`)}`}>{EVENT_COPY.register}</Link>
         ) : (
           <>
-            {page.family.filter((p) => !p.options.some((o) => o.eligible)).map((p) => (
-              <p key={p.id} className="text-muted-foreground">{p.displayName}: {p.options.find((o) => o.message)?.message ?? 'Not eligible.'}</p>
-            ))}
             {page.waitlistOpen && (
               <div className="mt-4">
-                <SignupForm eventId={e.id} optionNoun={EVENT_OPTION_NOUNS[e.kind]} free={!e.methods.length} options={page.options} family={page.family} waiver={page.waiver}
+                <SignupForm eventId={e.id} optionNoun={EVENT_OPTION_NOUNS[e.kind]} free={!e.methods.length} options={page.options} family={e.audience === 'juniors' ? page.family.filter((p) => p.guardianUserId) : page.family} waiver={page.waiver}
                   partner={invite?.valid && partner ? { optionId: invite.optionId, code: partner, name: invite.partnerName } : null} picked={query.players?.split(',').filter(Boolean) ?? []} />
               </div>
             )}

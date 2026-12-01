@@ -65,7 +65,7 @@ export function OfferingForm({ settings, courts, offering, today, start, fromDay
   const canPickFor = !offering && form.repeat !== 'slots' && form.kind !== 'group'
   const studentName = canPickFor && form.playerId ? students.find((x) => x.id === form.playerId)?.name ?? null : null
   const [publishing, setPublishing] = useState(false)
-  const [moving, setMoving] = useState<{ text: string; input: CommandInput<'offerings.move'> } | null>(null)
+  const [moving, setMoving] = useState<{ text: string; input: CommandInput<'offerings.move'>; form: typeof form } | null>(null)
   const createConfirmingOverlap = async (input: CommandInput<'offerings.create'>) => {
     setPublishing(true)
     try {
@@ -115,7 +115,7 @@ export function OfferingForm({ settings, courts, offering, today, start, fromDay
       } catch (error) {
         if (error instanceof CommandError && error.reason === 'move_needed') {
           const preview = await callConfirmingOverlap('offerings.movePreview', input).finally(() => setPublishing(false))
-          if (preview) setMoving({ text: preview.text, input })
+          if (preview) setMoving({ text: preview.text, input, form })
           return
         }
         result = await callConfirmingOverlap('offerings.update', input)
@@ -253,7 +253,7 @@ export function OfferingForm({ settings, courts, offering, today, start, fromDay
       </fieldset>
 
       <TextAreaField label="Description (optional)" value={form.description} onChange={(e) => set('description', e.target.value)} />
-      {moving && (
+      {moving && moving.form === form && (
         <div className="space-y-3 rounded-xl bg-gray-50 p-4">
           <p className="text-sm">{moving.text}</p>
           <div className="grid gap-2 sm:grid-cols-2">

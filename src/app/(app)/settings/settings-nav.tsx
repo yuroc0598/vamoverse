@@ -14,6 +14,6 @@ const ITEMS = [
 
 export function SettingsNav({ isProvider }: { isProvider: boolean }) {
   const pathname = usePathname()
-  const items = isProvider ? ITEMS : ITEMS.filter((i) => i.href !== '/settings/payouts')
+  const items = isProvider ? ITEMS : ITEMS.filter((i) => i.href !== '/settings/payouts' && i.href !== '/settings/business')
   return <SubNav items={items} active={pathname} />
 }

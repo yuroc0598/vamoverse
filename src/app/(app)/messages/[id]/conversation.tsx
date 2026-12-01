@@ -24,7 +24,7 @@ export function Conversation({ threadId, initial, initialDraft = '' }: { threadI
     return () => clearInterval(timer)
   }, [threadId])
 
-  useEffect(() => bottom.current?.scrollIntoView({ block: 'end' }), [messages.length])
+  useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }) }, [messages.length])
 
   return (
     <>

@@ -7,7 +7,7 @@ export function feeText(o: Pick<PayOption, 'processingFeeCents'>): string {
   return o.processingFeeCents ? FEE_COPY.feeLine.replace('{fee}', formatMoney(o.processingFeeCents)) : FEE_COPY.noFee
 }
 
-export function PayOptionPicker({ options, value, onChange, name, title = 'How you’ll pay' }: { options: (PayOption & { timingText?: string })[]; value: PayMethod | null; onChange: (m: PayMethod) => void; name: string; title?: string }) {
+export function PayOptionPicker({ options, value, onChange, name, title = 'How you’ll pay', hideFee = false }: { options: (PayOption & { timingText?: string })[]; value: PayMethod | null; onChange: (m: PayMethod) => void; name: string; title?: string; hideFee?: boolean }) {
   if (options.length < 2) return null
   return (
     <fieldset className="space-y-2">
@@ -18,7 +18,7 @@ export function PayOptionPicker({ options, value, onChange, name, title = 'How y
           <span>
             <span className="font-medium">{PAY_METHOD_LABELS[o.method]}</span>
             <span className="block text-xs text-muted-foreground">
-              {o.timingText ? `${o.timingText} · ` : o.cardTiming === 'after_session' || o.cardTiming === 'day_before' ? `${CARD_TIMING_LABELS[o.cardTiming]} · ` : ''}{feeText(o)}
+              {[o.timingText ?? (o.cardTiming === 'after_session' || o.cardTiming === 'day_before' ? CARD_TIMING_LABELS[o.cardTiming] : null), hideFee ? null : feeText(o)].filter(Boolean).join(' · ')}
             </span>
           </span>
         </label>
