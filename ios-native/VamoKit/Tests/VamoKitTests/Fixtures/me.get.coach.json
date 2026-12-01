@@ -26,8 +26,8 @@
             "path": null,
             "action": "share",
             "share": {
-              "url": "http://localhost:3141/p/alex-rivera",
-              "text": "Book a lesson with me on Vamoverse: http://localhost:3141/p/alex-rivera"
+              "url": "http://localhost:3111/p/alex-rivera",
+              "text": "Book a lesson with me on Vamoverse: http://localhost:3111/p/alex-rivera"
             }
           }
         ]

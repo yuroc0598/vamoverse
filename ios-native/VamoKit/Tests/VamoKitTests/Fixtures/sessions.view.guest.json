@@ -1,10 +1,10 @@
 {
   "data": {
     "session": {
-      "id": "ses_019ec2806404419d8a053858f93031d1",
-      "offeringId": "off_11536355e8ed42548585f7eed67e4adf",
-      "providerId": "pro_60cfba06a3b94b5693bc409f94a3b7d5",
-      "providerUserId": "usr_769f87e19bfa458cbdcac547576e3886",
+      "id": "ses_c4b842437291482e9af676a4547dec09",
+      "offeringId": "off_04404efdd718453192f7dcec02ce1c74",
+      "providerId": "pro_2ea871e419f04d5fa591649e30d80191",
+      "providerUserId": "usr_b4bf0892a5e14bdca10e2fd6a115980e",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",

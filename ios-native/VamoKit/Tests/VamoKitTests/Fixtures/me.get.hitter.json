@@ -26,8 +26,8 @@
             "path": null,
             "action": "share",
             "share": {
-              "url": "http://localhost:3141/p/sam-okafor",
-              "text": "Book a lesson with me on Vamoverse: http://localhost:3141/p/sam-okafor"
+              "url": "http://localhost:3111/p/sam-okafor",
+              "text": "Book a lesson with me on Vamoverse: http://localhost:3111/p/sam-okafor"
             }
           }
         ]
