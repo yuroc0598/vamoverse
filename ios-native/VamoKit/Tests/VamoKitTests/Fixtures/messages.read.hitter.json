@@ -1,7 +1,7 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_1ed17c7af6624238806b4b64c8238975",
+      "id": "cnv_7b715837405a4f74ae9064cfe22be025",
       "kind": "event",
       "mode": "announcement",
       "muted": false,
@@ -19,10 +19,10 @@
     },
     "messages": [
       {
-        "id": "msg_b0e37a48f5064004880a2df4c27e1842",
+        "id": "msg_a2328c0e19774b07856e390d1fcc5927",
         "kind": "text",
         "body": "Welcome to camp! Courts 1–4, bring water and a hat.",
-        "createdAt": "2026-12-01T04:20:35.616Z",
+        "createdAt": "2026-12-01T07:34:45.964Z",
         "mine": false,
         "fromCoach": true,
         "senderName": "Alex Rivera",

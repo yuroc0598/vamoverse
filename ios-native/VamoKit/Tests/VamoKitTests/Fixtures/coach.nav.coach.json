@@ -38,10 +38,6 @@
     ],
     "menu": [
       {
-        "key": "students",
-        "label": "Students"
-      },
-      {
         "key": "settings",
         "label": "Settings"
       },

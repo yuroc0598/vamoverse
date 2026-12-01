@@ -1,7 +1,7 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_99d1f2734e1642f7b61a8fe1796fbbfe",
+      "id": "cnv_36910246f1734bb3a8f0654d1e04c470",
       "kind": "direct",
       "mode": null,
       "muted": false,
@@ -19,10 +19,10 @@
     },
     "messages": [
       {
-        "id": "msg_6f0d6d32660b40498c4c95e22b48261b",
+        "id": "msg_ca138b2cf8984e2786cb1f9a7344e285",
         "kind": "system",
         "body": "Dave joined through Alex’s link",
-        "createdAt": "2026-12-01T04:20:35.450Z",
+        "createdAt": "2026-12-01T07:34:45.729Z",
         "mine": false,
         "fromCoach": false,
         "senderName": "",
@@ -32,10 +32,10 @@
         }
       },
       {
-        "id": "msg_e198ab522c074b57a938d4fc2575d80a",
+        "id": "msg_b6c0f11dde6e4e23a165526df5c46cef",
         "kind": "text",
         "body": "Leo can bring his own racquet on Friday for the tournament.",
-        "createdAt": "2026-12-01T04:20:35.630Z",
+        "createdAt": "2026-12-01T07:34:45.980Z",
         "mine": false,
         "fromCoach": true,
         "senderName": "Alex Rivera",

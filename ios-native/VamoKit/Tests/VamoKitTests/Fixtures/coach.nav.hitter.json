@@ -8,7 +8,7 @@
       },
       {
         "key": "hitting",
-        "label": "Hitting",
+        "label": "Paid hitting",
         "badge": null
       },
       {
@@ -25,14 +25,10 @@
     "add": [
       {
         "key": "hitting",
-        "label": "Add hitting times"
+        "label": "Add paid hitting times"
       }
     ],
     "menu": [
-      {
-        "key": "students",
-        "label": "Students"
-      },
       {
         "key": "settings",
         "label": "Settings"

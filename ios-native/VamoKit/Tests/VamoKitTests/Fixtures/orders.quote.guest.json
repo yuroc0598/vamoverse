@@ -4,6 +4,9 @@
     "lines": [],
     "feeText": "Card fee $1.51",
     "totalText": "$41.51",
-    "totalCents": 4151
+    "totalCents": 4151,
+    "players": [],
+    "ask": null,
+    "repeatText": null
   }
 }

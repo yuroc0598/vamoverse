@@ -1,13 +1,13 @@
 {
   "data": {
-    "userId": "usr_d0e42733cb9144119bfa356262b3ca82",
+    "userId": "usr_d5e9c8ac76134993b115b587d3f079b1",
     "email": "maya@demo.vamoverse.app",
     "phone": "+14155550103",
     "displayName": "Maya Chen",
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_1de09ccaaedf4cfeb536ea70417ec21e",
+    "playerId": "ply_3580a1c9b82c48f0a6a54513b53396b8",
     "providerId": null,
     "phoneVerified": true,
     "next": "done",

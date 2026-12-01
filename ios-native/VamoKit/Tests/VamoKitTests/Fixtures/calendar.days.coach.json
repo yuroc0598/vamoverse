@@ -25,7 +25,7 @@
         "emptyText": "Nothing on tomorrow.",
         "items": [
           {
-            "id": "session:ses_14ce6dd8bcb04bf7a2ea7939aa195b77",
+            "id": "session:ses_e0cec77797bb4eed9dbdacfb6c7720a3",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "3.5 Doubles Clinic",
@@ -41,7 +41,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_14ce6dd8bcb04bf7a2ea7939aa195b77",
+              "sessionId": "ses_e0cec77797bb4eed9dbdacfb6c7720a3",
               "eventId": null,
               "dayId": null,
               "bookingId": null,

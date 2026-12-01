@@ -6,7 +6,7 @@
         "title": "Sat, Dec 5",
         "items": [
           {
-            "id": "session:ses_78f5bf4cd7954cce8ada2cdc40d9e14b",
+            "id": "session:ses_c379eb40f46b4009a75cfbdccf4ad88c",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "Saturday Match Play",
@@ -22,7 +22,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_78f5bf4cd7954cce8ada2cdc40d9e14b",
+              "sessionId": "ses_c379eb40f46b4009a75cfbdccf4ad88c",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -36,7 +36,7 @@
         "title": "Thu, Dec 10",
         "items": [
           {
-            "id": "session:ses_641f0913f565417ba7da92394f4a0960",
+            "id": "session:ses_6127f50b2a2344b98f22252d374a92ee",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -52,7 +52,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_641f0913f565417ba7da92394f4a0960",
+              "sessionId": "ses_6127f50b2a2344b98f22252d374a92ee",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
