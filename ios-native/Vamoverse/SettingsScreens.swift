@@ -68,8 +68,9 @@ private struct SignInDetailsSection: View {
         saving = true
         Task {
             defer { saving = false }
-            let input = AccountUpdateInput(displayName: details.displayName, notifyEmail: details.notifyEmail, notifySms: details.notifySms,
-                                           notifyPush: details.notifyPush, email: email.trimmingCharacters(in: .whitespaces))
+            let trimmed = email.trimmingCharacters(in: .whitespaces)
+            let input = AccountUpdateInput(displayName: details.displayName, notifyEmail: details.notifyEmail && !trimmed.isEmpty, notifySms: details.notifySms,
+                                           notifyPush: details.notifyPush, email: trimmed.isEmpty ? .clear : .set(trimmed))
             if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.accountUpdate, input) }) != nil {
                 toasts.success("Saved")
                 await reload()
@@ -87,13 +88,17 @@ private struct ChangePasswordScreen: View {
     @State private var error: String?
     @State private var busy = false
 
+    private var hasPassword: Bool { session.account?.hasPassword ?? true }
+
     var body: some View {
         Form {
             Section {
-                KeypadField(label: "Current password", placeholder: "Current password", text: $current, alignment: .natural, keyboard: .default,
-                            contentType: .password, focusOnAppear: true, capitalization: .none, autocorrect: false, identifier: "password.current", secure: true)
+                if hasPassword {
+                    KeypadField(label: "Current password", placeholder: "Current password", text: $current, alignment: .natural, keyboard: .default,
+                                contentType: .password, focusOnAppear: true, capitalization: .none, autocorrect: false, identifier: "password.current", secure: true)
+                }
                 KeypadField(label: Labels.shared.authCopy("newPasswordLabel", fallback: "New password"), placeholder: "New password", text: $new, alignment: .natural,
-                            keyboard: .default, contentType: .newPassword, capitalization: .none, autocorrect: false, identifier: "password.new", secure: true)
+                            keyboard: .default, contentType: .newPassword, focusOnAppear: !hasPassword, capitalization: .none, autocorrect: false, identifier: "password.new", secure: true)
             } header: {
                 if let error {
                     Text(error).font(.subheadline).foregroundStyle(.red).textCase(nil).accessibilityIdentifier("password.error")
@@ -103,7 +108,7 @@ private struct ChangePasswordScreen: View {
             }
             Section {
                 Button(busy ? "Saving…" : "Change password") { Task { await save() } }
-                    .disabled(busy || current.isEmpty || new.isEmpty)
+                    .disabled(busy || (hasPassword && current.isEmpty) || new.isEmpty)
                     .transaction { $0.animation = nil }
                     .accessibilityIdentifier("password.save")
             }
@@ -118,9 +123,10 @@ private struct ChangePasswordScreen: View {
         error = nil
         defer { busy = false }
         do throws(APIError) {
-            _ = try await session.api.run(.accountSetPassword, SetPasswordInput(password: new, currentPassword: current))
+            _ = try await session.api.run(.accountSetPassword, SetPasswordInput(password: new, currentPassword: hasPassword ? current : nil))
             toasts.success(Labels.shared.authCopy("passwordChanged", fallback: "Password changed"))
             dismiss()
+            await session.reload()
         } catch {
             self.error = error.message
         }
@@ -179,6 +185,7 @@ private struct AccountSection: View {
             filled = true
             name = details.displayName; email = details.notifyEmail; sms = details.notifySms; push = details.notifyPush
         }
+        .onChange(of: details.notifyEmail) { _, now in email = now }
     }
 
     private func save() {

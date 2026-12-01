@@ -22,6 +22,8 @@ interface Shared {
   newPhone?: string
   oldHash?: string
   requestId?: string
+  kenEmail?: string | null
+  kenNotifyEmail?: boolean
   visitor?: { phone: string; run: string; sessionId?: string; eventId?: string }
   juniorRun?: string
   campRun?: string
@@ -1374,16 +1376,20 @@ export const nativeJourneys: NativeStep[] = [
     name: 'A wrong password is shown under the field and clears while retyping; then the person changes the password from Me',
     test: 'Journeys/test72_WrongPasswordThenChangeItFromMe',
     prepare: async (db, shared) => {
-      await db.query(`UPDATE users SET password_hash = (SELECT password_hash FROM users WHERE email = 'alex@demo.vamoverse.app') WHERE phone = '+14155550107'`)
+      const ken = await one<{ email: string | null; notifyEmail: boolean }>(db, `SELECT email, notify_email AS "notifyEmail" FROM users WHERE phone = '+14155550107'`)
+      if (shared.kenEmail === undefined) { shared.kenEmail = ken.email; shared.kenNotifyEmail = ken.notifyEmail }
+      await db.query(`UPDATE users SET password_hash = (SELECT password_hash FROM users WHERE email = 'alex@demo.vamoverse.app'), email = NULL WHERE phone = '+14155550107'`)
       const before = await one<{ hash: string }>(db, `SELECT password_hash AS hash FROM users WHERE phone = '+14155550107'`)
       shared.oldHash = before.hash
-      return { VAMO_PHONE: '4155550107', VAMO_PASSWORD: DEV_PASSWORD, VAMO_NEW_PASSWORD: 'Baseline-lob-4410' }
+      return { VAMO_PHONE: '4155550107', VAMO_PASSWORD: DEV_PASSWORD, VAMO_NEW_PASSWORD: 'Baseline-lob-4410', VAMO_EMAIL: `ken.${Date.now().toString(36)}@example.com` }
     },
     check: async (db, shared) => {
-      const row = await one<{ hash: string }>(db, `SELECT password_hash AS hash FROM users WHERE phone = '+14155550107'`)
+      const row = await one<{ hash: string; email: string | null; notifyEmail: boolean }>(db, `SELECT password_hash AS hash, email, notify_email AS "notifyEmail" FROM users WHERE phone = '+14155550107'`)
       check(row.hash !== shared.oldHash, 'Password not changed')
-      await db.query(`UPDATE users SET password_hash = $1 WHERE phone = '+14155550107'`, [shared.oldHash])
-      return 'Ken saw the wrong-password message by the field, signed in, and changed the password from Me'
+      check(row.email === null, `Expected the email removed, found ${row.email}`)
+      check(!row.notifyEmail, 'Email updates still on with no email')
+      await db.query(`UPDATE users SET password_hash = $1, email = $2, notify_email = $3 WHERE phone = '+14155550107'`, [shared.oldHash, shared.kenEmail ?? null, shared.kenNotifyEmail ?? false])
+      return 'Ken saved then removed an email, saw the wrong-password message by the field, signed in, and changed the password from Me'
     },
   },
   {

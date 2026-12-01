@@ -120,7 +120,8 @@ struct InputSamplesTests {
         Sample(.clientsUpdate, ClientNotesInput(playerId: "ply_1", notes: nil)),
         Sample(.moneySummary, MoneyInput()),
         Sample(.accountUpdate, AccountUpdateInput(displayName: "Alex", notifyEmail: true, notifySms: false, notifyPush: true)),
-        Sample(.accountUpdate, AccountUpdateInput(displayName: "Alex", notifyEmail: true, notifySms: false, notifyPush: true, email: "alex@example.com")),
+        Sample(.accountUpdate, AccountUpdateInput(displayName: "Alex", notifyEmail: true, notifySms: false, notifyPush: true, email: .set("alex@example.com"))),
+        Sample(.accountUpdate, AccountUpdateInput(displayName: "Alex", notifyEmail: true, notifySms: false, notifyPush: true, email: .clear)),
         Sample(.accountDelete, DeleteAccountInput(confirm: "DELETE")),
         Sample(.providerSetup, ProviderSetupInput(offersCoaching: true, offersHitting: false)),
         Sample(.courtsSave, CourtInput(name: "Central Park", address: "", notes: "", bookingUrl: "", bookingNote: "")),
@@ -252,6 +253,16 @@ struct InputSamplesTests {
         if let dir = ProcessInfo.processInfo.environment["VAMO_INPUT_SAMPLES"] {
             try VamoJSON.encoder().encode(edit).write(to: URL(fileURLWithPath: dir).appending(path: "events.update.cleared.json"))
         }
+    }
+
+    @Test func accountEmailIsKeptSetOrClearedOnPurpose() throws {
+        func json(_ change: AccountUpdateInput.EmailChange) throws -> [String: Any] {
+            let input = AccountUpdateInput(displayName: "Alex", notifyEmail: true, notifySms: false, notifyPush: true, email: change)
+            return try JSONSerialization.jsonObject(with: try VamoJSON.encoder().encode(input)) as! [String: Any]
+        }
+        #expect(try json(.keep)["email"] == nil, "saving notifications leaves the email alone")
+        #expect(try json(.set("a@b.co"))["email"] as? String == "a@b.co")
+        #expect(try json(.clear)["email"] is NSNull, "an emptied field removes the saved email")
     }
 
     @Test func providerUpdateEncodesTheWholeForm() throws {

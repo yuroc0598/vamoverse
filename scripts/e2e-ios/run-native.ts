@@ -81,7 +81,8 @@ async function main(): Promise<number> {
           .replace(/^.*error: -\[[^\]]+\] : /, '').slice(0, 120)
         log(`  ↻ ${step.name}: failed once (${reason}); trying again`)
         retried.push(`${n} (${reason})`)
-        await runUITest(sim.udid, DERIVED, step.test, env, join(OUT, `native-${n}-retry.xcresult`))
+        const again = { VAMO_BASE_URL: baseUrl, VAMO_UI_TREE_FILE: tree, ...(await step.prepare?.(db, shared, sim)) }
+        await runUITest(sim.udid, DERIVED, step.test, again, join(OUT, `native-${n}-retry.xcresult`))
       }
       const detail = (await step.check?.(db, shared)) || ''
       await sim.screenshot(screenshot)

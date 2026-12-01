@@ -364,13 +364,34 @@ public struct MoneyInput: Encodable, Sendable {
 }
 
 public struct AccountUpdateInput: Encodable, Sendable {
+    public enum EmailChange: Sendable, Equatable {
+        case keep
+        case set(String)
+        case clear
+    }
+
     public let displayName: String
     public let notifyEmail: Bool
     public let notifySms: Bool
     public let notifyPush: Bool
-    public let email: String?
-    public init(displayName: String, notifyEmail: Bool, notifySms: Bool, notifyPush: Bool, email: String? = nil) {
+    public let email: EmailChange
+    public init(displayName: String, notifyEmail: Bool, notifySms: Bool, notifyPush: Bool, email: EmailChange = .keep) {
         self.displayName = displayName; self.notifyEmail = notifyEmail; self.notifySms = notifySms; self.notifyPush = notifyPush; self.email = email
+    }
+
+    private enum Keys: String, CodingKey { case displayName, notifyEmail, notifySms, notifyPush, email }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(displayName, forKey: .displayName)
+        try c.encode(notifyEmail, forKey: .notifyEmail)
+        try c.encode(notifySms, forKey: .notifySms)
+        try c.encode(notifyPush, forKey: .notifyPush)
+        switch email {
+        case .keep: break
+        case .set(let value): try c.encode(value, forKey: .email)
+        case .clear: try c.encodeNil(forKey: .email)
+        }
     }
 }
 
