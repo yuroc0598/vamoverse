@@ -80,7 +80,7 @@ let noAccountHash: Promise<string> | null = null
 
 function checkPassword(password: string): void {
   if (password.length < MIN_PASSWORD) throw fail.badRequest(ERROR_REASONS.weak_password, { reason: 'weak_password', field: 'password' })
-  if (COMMON_PASSWORDS.has(password.toLowerCase()) || /^(.)\1+$/.test(password)) throw fail.badRequest(AUTH_COPY.commonPassword, { reason: 'weak_password', field: 'password' })
+  if (COMMON_PASSWORDS.has(password.toLowerCase()) || /^(.)\1+$/.test(password)) throw fail.badRequest(ERROR_REASONS.common_password, { reason: 'common_password', field: 'password' })
 }
 
 const wrongCodesKey = (phone: string) => `auth-code:wrong:${phone}`

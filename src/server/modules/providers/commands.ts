@@ -50,7 +50,7 @@ export const providerCommands = {
   }),
 
   'provider.settings': command({
-    summary: 'Get your coaching/hitting business settings: rates, policies, payouts, plan, and how players pay you (payHow: Venmo, Zelle, and which methods you can offer).',
+    summary: 'Get your coaching and paid hitting business settings: rates, policies, payouts, plan, and how players pay you (payHow: Venmo, Zelle, and which methods you can offer).',
     access: 'provider',
     mutates: false,
     input: z.object({}),
