@@ -1381,3 +1381,7 @@ export const CONFIRM_COPY = {
   back: 'Back',
   delete: 'Delete',
 } as const
+
+export const COPY_LINK_COPY = { copy: 'Copy link', copied: 'Link copied' } as const
+
+export const SESSION_PLAYERS_TITLE = 'Players'

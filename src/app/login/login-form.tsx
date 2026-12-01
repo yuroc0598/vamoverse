@@ -98,6 +98,7 @@ export function LoginForm({ next, initialStep, dev }: { next: string; initialSte
   }
 
   const changeNumber = () => { setStep('phone'); setPassword(''); setCode(''); setResendAt(null) }
+  const keepFocus = (e: React.MouseEvent) => e.preventDefault()
   const typed = <T,>(set: (v: T) => void) => (v: T) => { setError(null); set(v) }
 
   if (step === 'setPassword') {
@@ -111,21 +112,21 @@ export function LoginForm({ next, initialStep, dev }: { next: string; initialSte
         <TextField label={AUTH_COPY.newPasswordLabel} type="password" autoComplete="new-password" required hint={AUTH_COPY.passwordRule}
           value={password} onChange={(e) => typed(setPassword)(e.target.value)} />
         <FieldError text={error} />
-        <Button className="w-full" disabled={pending || !password}>{pending ? AUTH_COPY.working : AUTH_COPY.savePassword}</Button>
+        <Button className="w-full" onMouseDown={keepFocus} disabled={pending || !password}>{pending ? AUTH_COPY.working : AUTH_COPY.savePassword}</Button>
       </form>
     )
   }
 
   if (step === 'password') {
     return (
-      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void attempt(async () => go((await call('auth.signIn', { phone, password })).next)) }}>
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void attempt(async () => go((await call('auth.signIn', { phone, password })).next), () => setPassword('')) }}>
         <StepHead title={AUTH_COPY.stepPassword}>
           {phoneText} · <button type="button" className="text-court-500 underline" onClick={changeNumber}>{AUTH_COPY.changeNumber}</button>
         </StepHead>
         <input type="hidden" name="username" autoComplete="username" value={phone} readOnly />
         <TextField label={AUTH_COPY.passwordLabel} type="password" autoComplete="current-password" required value={password} onChange={(e) => typed(setPassword)(e.target.value)} />
         <FieldError text={error} />
-        <Button className="w-full" disabled={pending || !password}>{pending ? AUTH_COPY.working : AUTH_COPY.signIn}</Button>
+        <Button className="w-full" onMouseDown={keepFocus} disabled={pending || !password}>{pending ? AUTH_COPY.working : AUTH_COPY.signIn}</Button>
         <div className="flex justify-between text-sm">
           <button type="button" className="text-court-500 underline" disabled={pending} onClick={() => void sendCode('signIn')}>{AUTH_COPY.textCode}</button>
           <button type="button" className="text-court-500 underline" disabled={pending} onClick={() => void sendCode('resetPassword')}>{AUTH_COPY.forgot}</button>
@@ -141,7 +142,7 @@ export function LoginForm({ next, initialStep, dev }: { next: string; initialSte
         <TextField label={AUTH_COPY.codeLabel} inputMode="numeric" autoComplete="one-time-code" maxLength={6} required
           value={code} onChange={(e) => typed(setCode)(e.target.value.replace(/\D/g, ''))} />
         <FieldError text={error} />
-        <Button className="w-full" disabled={pending || code.length !== 6}>{pending ? AUTH_COPY.checking : AUTH_COPY.verify}</Button>
+        <Button className="w-full" onMouseDown={keepFocus} disabled={pending || code.length !== 6}>{pending ? AUTH_COPY.checking : AUTH_COPY.verify}</Button>
         <div className="flex justify-between text-sm">
           <button type="button" className="text-court-500 underline" onClick={changeNumber}>{AUTH_COPY.changeNumber}</button>
           <button type="button" className="text-court-500 underline disabled:text-muted-foreground disabled:no-underline" disabled={wait > 0 || pending}
@@ -160,7 +161,7 @@ export function LoginForm({ next, initialStep, dev }: { next: string; initialSte
       <TextField label={AUTH_COPY.phoneLabel} type="tel" autoComplete="tel" inputMode="tel" required placeholder={AUTH_COPY.phonePlaceholder}
         value={phone} onChange={(e) => typed(setPhone)(e.target.value)} />
       <FieldError text={error} />
-      <Button className="w-full" disabled={pending || !phone.trim()}>{pending ? AUTH_COPY.working : AUTH_COPY.continue}</Button>
+      <Button className="w-full" onMouseDown={keepFocus} disabled={pending || !phone.trim()}>{pending ? AUTH_COPY.working : AUTH_COPY.continue}</Button>
     </form>
   )
 }

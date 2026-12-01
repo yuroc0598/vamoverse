@@ -16,7 +16,7 @@ import { SentClaimLine } from '@/components/sent-claim'
 import { FixPaidButton, MarkPaidButton } from '../../money/remind-button'
 import { ask } from '@/lib/client/ask'
 
-export function Roster({ entries, timeZone, noun = 'lesson' }: { entries: RosterEntry[]; started?: boolean; timeZone: string; noun?: string }) {
+export function Roster({ entries, timeZone, noun = 'lesson', hitting = false }: { entries: RosterEntry[]; started?: boolean; timeZone: string; noun?: string; hitting?: boolean }) {
   const router = useRouter()
   const approve = useCommand('bookings.approve')
   const decline = useCommand('bookings.decline')
@@ -34,7 +34,7 @@ export function Roster({ entries, timeZone, noun = 'lesson' }: { entries: Roster
     router.refresh()
   }
 
-  if (!entries.length) return <p className="mb-4 text-sm text-muted-foreground">{`No one yet. Share the ${noun} link or add a student below.`}</p>
+  if (!entries.length) return <p className="mb-4 text-sm text-muted-foreground">{`No one yet. Share the ${noun} link or add a ${hitting ? 'player' : 'student'} below.`}</p>
   const gone = ['cancelled', 'late_cancelled', 'declined']
   const active = entries.filter((e) => !gone.includes(e.status))
   const cancelled = entries.filter((e) => gone.includes(e.status))
@@ -97,12 +97,12 @@ export function Roster({ entries, timeZone, noun = 'lesson' }: { entries: Roster
   )
 }
 
-export function AddStudent({ sessionId, clients, everyWeek }: { sessionId: string; clients: { id: string; name: string }[]; everyWeek: boolean }) {
+export function AddStudent({ sessionId, clients, everyWeek, hitting = false }: { sessionId: string; clients: { id: string; name: string }[]; everyWeek: boolean; hitting?: boolean }) {
   const router = useRouter()
   const add = useCommand('bookings.addPlayer')
   const [playerId, setPlayerId] = useState(clients[0]?.id ?? '')
   const [allFuture, setAllFuture] = useState(false)
-  if (!clients.length) return <p className="text-sm text-muted-foreground">Add students in Students to book them here.</p>
+  if (!clients.length) return <p className="text-sm text-muted-foreground">{hitting ? 'People who book you show up here to add.' : 'Add students in Students to book them here.'}</p>
   return (
     <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={async (e) => {
       e.preventDefault()
@@ -111,7 +111,7 @@ export function AddStudent({ sessionId, clients, everyWeek }: { sessionId: strin
       toast.success(result.message)
       router.refresh()
     }}>
-      <SelectField className="flex-1" label="Add a student" value={playerId} onChange={(e) => setPlayerId(e.target.value)} options={clients.map((c) => ({ value: c.id, label: c.name }))} />
+      <SelectField className="flex-1" label={hitting ? 'Add a player' : 'Add a student'} value={playerId} onChange={(e) => setPlayerId(e.target.value)} options={clients.map((c) => ({ value: c.id, label: c.name }))} />
       {everyWeek && <CheckboxField label="Every week" checked={allFuture} onChange={(e) => setAllFuture(e.target.checked)} />}
       <Button variant="outline" disabled={add.pending}>Add</Button>
     </form>
