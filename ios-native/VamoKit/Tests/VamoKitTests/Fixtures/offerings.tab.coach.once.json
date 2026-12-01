@@ -6,13 +6,13 @@
         "title": "Tomorrow · Wed, Dec 2",
         "items": [
           {
-            "id": "session:ses_fd7cf12c5a59459a832aa41c2b0e8b8b",
+            "id": "session:ses_ddf89b7c94fe4069b753f4b99d2490f7",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
-            "startsAt": "2026-12-02T12:00:00.000Z",
-            "endsAt": "2026-12-02T13:00:00.000Z",
-            "timeText": "4:00 – 5:00 AM",
+            "startsAt": "2026-12-02T12:30:00.000Z",
+            "endsAt": "2026-12-02T13:30:00.000Z",
+            "timeText": "4:30 – 5:30 AM",
             "place": "Fremont Tennis Center",
             "who": "Noah Kim",
             "dayText": null,
@@ -22,7 +22,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_fd7cf12c5a59459a832aa41c2b0e8b8b",
+              "sessionId": "ses_ddf89b7c94fe4069b753f4b99d2490f7",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -36,7 +36,7 @@
         "title": "Fri, Dec 4",
         "items": [
           {
-            "id": "session:ses_c9d9feb60d414522a49dff608203922f",
+            "id": "session:ses_e393ab99f22c474ba678ade853795bc9",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -52,7 +52,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_c9d9feb60d414522a49dff608203922f",
+              "sessionId": "ses_e393ab99f22c474ba678ade853795bc9",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -66,7 +66,7 @@
         "title": "Sat, Dec 5",
         "items": [
           {
-            "id": "session:ses_790cff33fe004bbda1119b2cb151b512",
+            "id": "session:ses_ca6ab2878ae942f8a135fa232a8e265f",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Semi-private lesson",
@@ -82,7 +82,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_790cff33fe004bbda1119b2cb151b512",
+              "sessionId": "ses_ca6ab2878ae942f8a135fa232a8e265f",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -90,7 +90,7 @@
             }
           },
           {
-            "id": "session:ses_3de867de8feb4465bf3d34a824498212",
+            "id": "session:ses_5a7e7c82c77446288f8fa307837d4391",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Junior semi-private",
@@ -106,7 +106,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_3de867de8feb4465bf3d34a824498212",
+              "sessionId": "ses_5a7e7c82c77446288f8fa307837d4391",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -120,7 +120,7 @@
         "title": "Fri, Dec 11",
         "items": [
           {
-            "id": "session:ses_d0adbaa279004065a06a61c5fefb84b5",
+            "id": "session:ses_687ba9a6ebe44d82bdfcc6475c6af2d3",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -136,7 +136,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_d0adbaa279004065a06a61c5fefb84b5",
+              "sessionId": "ses_687ba9a6ebe44d82bdfcc6475c6af2d3",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
