@@ -57,4 +57,15 @@ describe('changing how to pay closes the open card page, atomically', () => {
     expect(await db.query(`SELECT 1 FROM payments WHERE booking_id = $1 AND status = 'pending'`, [bookingId])).toEqual([])
     expire.mockRestore()
   })
+
+  it('if the processor fails to expire the page after the change committed, the change and the local cancel stay and the answer is unchanged', async () => {
+    const { maya, bookingId } = await owedByCard()
+    const expire = vi.spyOn(await getProcessor(), 'expireCheckout').mockRejectedValue(new Error('processor down'))
+    const done = await as(maya)('bookings.changeMethod', { bookingId, method: 'venmo' })
+    expect(done.booking).toMatchObject({ payMethod: 'venmo', paymentStatus: 'due' })
+    expect(expire).toHaveBeenCalledTimes(1)
+    expect(await states(bookingId)).toEqual(['canceled'])
+    expect((await db.query<{ m: string }>(`SELECT pay_method AS m FROM bookings WHERE id = $1`, [bookingId]))[0].m).toBe('venmo')
+    expire.mockRestore()
+  })
 })
