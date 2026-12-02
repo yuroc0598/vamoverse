@@ -239,6 +239,13 @@ export const PLAYERS_COPY = {
   nearYou: 'Near you',
 } as const
 
+export const SESSION_MINE_COPY = {
+  booked: 'You’re booked',
+  invited: 'You’re invited',
+  waitlisted: 'You’re on the waitlist',
+  requested: 'Waiting for the coach’s OK',
+} as const
+
 export const KID_COPY = {
   cantRemoveTitle: 'Can’t remove {name} yet',
   hasUpcomingOne: '{name} has 1 booking coming up. Cancel it first.',

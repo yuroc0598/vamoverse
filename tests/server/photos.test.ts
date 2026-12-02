@@ -107,3 +107,26 @@ describe('profile photos', () => {
     expect((await as(coach)('messages.read', { threadId: direct })).messages.at(-1)).toMatchObject({ senderPhotoUrl: photoUrl })
   })
 })
+
+describe('photos in the Chat list', () => {
+  it('shows the other adult’s photo on 1:1 and pair rows, never on group rows', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const { offering, sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 6, repeatWeekdays: null })
+    const [maya, dana] = [await makeUser('Maya'), await makeUser('Dana')]
+    const { photoUrl: mayaPhoto } = await as(maya)('photos.set', { image: await picture() })
+    const { photoUrl: coachPhoto } = await as(coach)('photos.set', { image: await picture('blue') })
+    const { photoUrl: danaPhoto } = await as(dana)('photos.set', { image: await picture('green') })
+    await as(maya)('bookings.create', { sessionId })
+    const group = (await as(coach)('messages.start', { offeringId: offering.id })).threadId
+    await as(coach)('messages.send', { threadId: group, body: 'Welcome' })
+    const direct = (await as(maya)('messages.start', { providerId: coach.providerId })).threadId
+    await as(maya)('messages.send', { threadId: direct, body: 'Hi coach' })
+    const { requestId } = await as(dana)('connections.request', { userId: maya.userId })
+    const pair = (await as(maya)('connections.accept', { requestId })).threadId
+    await as(dana)('messages.send', { threadId: pair, body: 'Hi Maya' })
+    const photos = async (who: Actor) => Object.fromEntries((await as(who)('messages.threads', {})).map((t) => [t.id, t.photoUrl]))
+    expect(await photos(maya)).toEqual({ [group]: null, [direct]: coachPhoto, [pair]: danaPhoto })
+    expect(await photos(coach)).toEqual({ [group]: null, [direct]: mayaPhoto })
+    expect(await photos(dana)).toEqual({ [pair]: mayaPhoto })
+  })
+})
