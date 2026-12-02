@@ -31,6 +31,7 @@ public enum AppLink: Hashable, Sendable {
     case publicEdit
     case prices
     case cancelRules
+    case myPublicPage
     case student(id: String)
     case money(month: String? = nil)
     case calendar
@@ -116,6 +117,9 @@ public enum AppLink: Hashable, Sendable {
                                                 time: query["time"].flatMap { $0.isEmpty ? nil : $0 })
         case "offering": return params["id"].map { .offering(id: $0) }
         case "crew": return .crew
+        case "publicPage": return .myPublicPage
+        case "prices": return .prices
+        case "cancelRules": return .cancelRules
         case "student": return params["id"].map { .student(id: $0) }
         case "money": return .money(month: query["month"].flatMap { $0.isEmpty ? nil : $0 })
         case "verifyPhone", "levelGate": return .account
@@ -162,8 +166,9 @@ public enum AppLink: Hashable, Sendable {
         case .students: "/students"
         case .invite: "/crew"
         case .publicEdit: "/settings/business"
-        case .prices: "/settings/business#rates"
-        case .cancelRules: "/settings/business#cancel-rules"
+        case .prices: "/me/prices"
+        case .cancelRules: "/me/cancel-rules"
+        case .myPublicPage: "/me/public"
         case .student(let id): "/crew/\(id)"
         case .money(let month): "/money" + (month.map { "?month=\($0)" } ?? "")
         case .calendar: "/settings/calendar"

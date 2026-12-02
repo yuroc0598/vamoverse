@@ -237,8 +237,9 @@ struct NameSheet: View {
         do throws(APIError) {
             _ = try await session.api.run(.accountPatch, AccountPatchInput(displayName: newName, username: newUsername))
             session.dataChanged()
-            toasts.success("Saved.")
             dismiss()
+            try? await Task.sleep(for: .milliseconds(400))
+            toasts.success("Saved.")
             await session.refreshAccount()
             await saved()
         } catch {
@@ -346,6 +347,17 @@ struct Avatar: View {
         ZStack {
             Circle().fill(Color.accentColor.opacity(0.15))
             Text(initials).font(.system(size: size * 0.36, weight: .semibold)).foregroundStyle(Color.accentColor)
+        }
+    }
+}
+
+struct MyPublicPageScreen: View {
+    let account: Account
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.providerSettings) }, reloadsOnDataChange: false) { settings, _ in
+            ProviderScreen(slug: settings.slug, account: account)
         }
     }
 }

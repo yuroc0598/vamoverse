@@ -181,8 +181,9 @@ private struct LessonPriceForm: View {
                 _ = try await session.api.run(.providerUpdate, input)
             }
             session.dataChanged()
-            toasts.success("Saved. New bookings use this.")
             dismiss()
+            try? await Task.sleep(for: .milliseconds(400))
+            toasts.success("Saved. New bookings use this.")
             await saved()
         } catch {
             session.handle(error)
