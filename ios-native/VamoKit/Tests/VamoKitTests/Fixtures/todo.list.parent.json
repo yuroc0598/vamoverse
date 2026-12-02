@@ -3,10 +3,10 @@
     "badge": 2,
     "cards": [
       {
-        "id": "move:bkg_d5a472da4edc4e059d4ac252415c3751",
+        "id": "move:bkg_5824d91c8d7f474489c239f4a4c6d55f",
         "kind": "move_ok",
         "badge": true,
-        "path": "/b/bkg_d5a472da4edc4e059d4ac252415c3751",
+        "path": "/b/bkg_5824d91c8d7f474489c239f4a4c6d55f",
         "text": "Alex moved Leo’s Junior Development (10–14) from Sat 3:30 to 4:30 PM. Can you make it?",
         "actions": [
           {
@@ -15,7 +15,7 @@
             "style": "primary",
             "command": "bookings.moveAnswer",
             "input": {
-              "bookingId": "bkg_d5a472da4edc4e059d4ac252415c3751",
+              "bookingId": "bkg_5824d91c8d7f474489c239f4a4c6d55f",
               "answer": "ok"
             },
             "path": null,
@@ -27,16 +27,16 @@
             "style": "secondary",
             "command": null,
             "input": null,
-            "path": "/b/bkg_d5a472da4edc4e059d4ac252415c3751",
+            "path": "/b/bkg_5824d91c8d7f474489c239f4a4c6d55f",
             "confirm": null
           }
         ]
       },
       {
-        "id": "invite_series:off_269aeeebcfab4de8bb05c024aba549bc:ply_768cce3d18be4cbaae68afd264d4b12b",
+        "id": "invite_series:off_5ad6e151567b4bb08da4ceff7c0201ad:ply_e85ab547ddc94a85aeaaa383aca39a2d",
         "kind": "invite_series",
         "badge": true,
-        "path": "/b/bkg_9a67d9d2c54e44279dc13b73bd6e3879",
+        "path": "/b/bkg_a3a7aa295e784ea68d9c4bf32c97cf3f",
         "text": "Alex invited Leo to weekly private lessons · Tuesdays from Dec 8",
         "actions": [
           {
@@ -45,7 +45,7 @@
             "style": "primary",
             "command": null,
             "input": null,
-            "path": "/b/bkg_9a67d9d2c54e44279dc13b73bd6e3879",
+            "path": "/b/bkg_a3a7aa295e784ea68d9c4bf32c97cf3f",
             "confirm": null
           },
           {
@@ -54,7 +54,7 @@
             "style": "secondary",
             "command": "bookings.declineInvite",
             "input": {
-              "bookingId": "bkg_9a67d9d2c54e44279dc13b73bd6e3879",
+              "bookingId": "bkg_a3a7aa295e784ea68d9c4bf32c97cf3f",
               "allInSeries": true
             },
             "path": null,
@@ -66,10 +66,10 @@
         ]
       },
       {
-        "id": "pay:bkg_e801421f263142b28cad6388521cb977",
+        "id": "pay:bkg_fa273692435b40c5af50923f95de2b28",
         "kind": "pay",
         "badge": false,
-        "path": "/b/bkg_e801421f263142b28cad6388521cb977?t=mO-JxJu7k9qvK9_jjDx58ZkKzWj91pix",
+        "path": "/b/bkg_fa273692435b40c5af50923f95de2b28?t=ekF0QI0lkhCkmpMsCn1L6MS9I3b5MwSm",
         "text": "Pay $35 for Junior Development (10–14) (Leo) · Was due Sat, Nov 28",
         "detail": "Venmo",
         "actions": [
@@ -79,16 +79,16 @@
             "style": "primary",
             "command": null,
             "input": null,
-            "path": "/b/bkg_e801421f263142b28cad6388521cb977?t=mO-JxJu7k9qvK9_jjDx58ZkKzWj91pix",
+            "path": "/b/bkg_fa273692435b40c5af50923f95de2b28?t=ekF0QI0lkhCkmpMsCn1L6MS9I3b5MwSm",
             "confirm": null
           }
         ]
       },
       {
-        "id": "pay:bkg_d5a472da4edc4e059d4ac252415c3751",
+        "id": "pay:bkg_5824d91c8d7f474489c239f4a4c6d55f",
         "kind": "pay",
         "badge": false,
-        "path": "/b/bkg_d5a472da4edc4e059d4ac252415c3751?t=KangEaHWuC_H07kQBZHVyMH5bjZmvykd",
+        "path": "/b/bkg_5824d91c8d7f474489c239f4a4c6d55f?t=I00Ukz28TaiZUX009copksJhRcU7uV-X",
         "text": "Pay $35 for Junior Development (10–14) (Leo) · by Fri, Dec 4",
         "detail": "Zelle",
         "actions": [
@@ -98,16 +98,16 @@
             "style": "primary",
             "command": null,
             "input": null,
-            "path": "/b/bkg_d5a472da4edc4e059d4ac252415c3751?t=KangEaHWuC_H07kQBZHVyMH5bjZmvykd",
+            "path": "/b/bkg_5824d91c8d7f474489c239f4a4c6d55f?t=I00Ukz28TaiZUX009copksJhRcU7uV-X",
             "confirm": null
           }
         ]
       },
       {
-        "id": "pay:bkg_e3605be46bf44bd18a7e9578558accdd",
+        "id": "pay:bkg_3d740f9347384cbea4ac71ac4f20ef0e",
         "kind": "pay",
         "badge": false,
-        "path": "/b/bkg_e3605be46bf44bd18a7e9578558accdd?t=buBP7lt2QhuLEcTSyTwzSjBtCPEvS2A2",
+        "path": "/b/bkg_3d740f9347384cbea4ac71ac4f20ef0e?t=CyYLCUdsc39MI00xbSlXhyzopzkuZ9OC",
         "text": "Pay $90 for Private lesson (Mia) · by Fri, Dec 4",
         "detail": "Venmo",
         "actions": [
@@ -117,16 +117,16 @@
             "style": "primary",
             "command": null,
             "input": null,
-            "path": "/b/bkg_e3605be46bf44bd18a7e9578558accdd?t=buBP7lt2QhuLEcTSyTwzSjBtCPEvS2A2",
+            "path": "/b/bkg_3d740f9347384cbea4ac71ac4f20ef0e?t=CyYLCUdsc39MI00xbSlXhyzopzkuZ9OC",
             "confirm": null
           }
         ]
       },
       {
-        "id": "pay:reg_7e5aec74eee048d89bc81ed608595ed5",
+        "id": "pay:reg_2edddd9cc4c445c9861fc92c682a4f79",
         "kind": "pay",
         "badge": false,
-        "path": "/r/reg_7e5aec74eee048d89bc81ed608595ed5?t=LxDy2hXNaa1eZ6njzRwNnbcxe-U7To4W",
+        "path": "/r/reg_2edddd9cc4c445c9861fc92c682a4f79?t=2mzAI6zpEzKZW_UUcpm0cehnsYQ2RrKb",
         "text": "Pay $270 for Junior Camp · Mon–Wed (Mia) · by Mon, Dec 21",
         "detail": "Venmo",
         "actions": [
@@ -136,16 +136,16 @@
             "style": "primary",
             "command": null,
             "input": null,
-            "path": "/r/reg_7e5aec74eee048d89bc81ed608595ed5?t=LxDy2hXNaa1eZ6njzRwNnbcxe-U7To4W",
+            "path": "/r/reg_2edddd9cc4c445c9861fc92c682a4f79?t=2mzAI6zpEzKZW_UUcpm0cehnsYQ2RrKb",
             "confirm": null
           }
         ]
       },
       {
-        "id": "pay:reg_bc8aa86ff8404ba2baf3938f294a6aca",
+        "id": "pay:reg_8a36ba449d244c509559676f9aa6f23b",
         "kind": "pay",
         "badge": false,
-        "path": "/r/reg_bc8aa86ff8404ba2baf3938f294a6aca?t=8Jq3_wPosIcGczI9A1rM9EM4Ejp2skVB",
+        "path": "/r/reg_8a36ba449d244c509559676f9aa6f23b?t=xX-MqIbY3OIHF5uT1xp2ZXRwHczqjKKu",
         "text": "Pay $45 for Fremont Open · Boys 14U singles (Leo) · Bring $45 cash on Sat, Jan 2",
         "detail": "Cash",
         "actions": [
@@ -155,7 +155,7 @@
             "style": "primary",
             "command": null,
             "input": null,
-            "path": "/r/reg_bc8aa86ff8404ba2baf3938f294a6aca?t=8Jq3_wPosIcGczI9A1rM9EM4Ejp2skVB",
+            "path": "/r/reg_8a36ba449d244c509559676f9aa6f23b?t=xX-MqIbY3OIHF5uT1xp2ZXRwHczqjKKu",
             "confirm": null
           }
         ]

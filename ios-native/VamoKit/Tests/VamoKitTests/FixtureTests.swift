@@ -152,6 +152,16 @@ struct FixtureTests {
         #expect(booked.contains { $0.ratingText != nil })
     }
 
+    @Test func aSignedInViewerSeesTheirOwnStateOnACoachsPage() throws {
+        let guest = try detail("schedule.public.guest.coach.json", PublicSchedule.self).sessions
+        #expect(guest.allSatisfy { $0.mine == nil })
+        for who in ["player", "parent"] {
+            let sessions = try detail("schedule.public.\(who).coach.json", PublicSchedule.self).sessions
+            #expect(sessions.contains { $0.mine == "booked" })
+            #expect(sessions.compactMap(\.mine).allSatisfy { ["booked", "invited", "waitlisted", "requested"].contains($0) })
+        }
+    }
+
     @Test func offeringsAllSplitsCurrentAndPast() throws {
         let lessons = try detail("offerings.all.coach.json", AllOfferings.self)
         #expect(!lessons.current.isEmpty)

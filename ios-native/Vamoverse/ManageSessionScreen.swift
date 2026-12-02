@@ -97,14 +97,18 @@ private struct RosterList: View {
         }
         ForEach(entries) { e in
             VStack(alignment: .leading, spacing: 8) {
-                Group {
-                    if let who = e.whoText {
-                        Text(who).fontWeight(.medium)
-                    } else {
-                        Text(e.playerName).fontWeight(.medium) + Text(e.junior ? " · parent \(e.contactName ?? "")" : "").foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    Avatar(name: e.playerName, photoUrl: e.photoUrl, size: 32)
+                    Group {
+                        if let who = e.whoText {
+                            Text(who).fontWeight(.medium)
+                        } else {
+                            Text(e.playerName).fontWeight(.medium) + Text(e.junior ? " · parent \(e.contactName ?? "")" : "").foregroundStyle(.secondary)
+                        }
                     }
+                    .foregroundStyle(e.playerId == nil ? Color.primary : Color.accentColor)
                 }
-                .foregroundStyle(e.playerId == nil ? Color.primary : Color.accentColor)
+                .contentShape(Rectangle())
                 .onTapGesture { if let id = e.playerId { navigator.open(.student(id: id), isProvider: true) } }
                 .accessibilityAddTraits(e.playerId == nil ? [] : .isLink)
                 if let level = VamoFormat.levelSummary(ratings: e.ratings, tier: e.tier) {

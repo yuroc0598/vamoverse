@@ -216,8 +216,19 @@ extension SessionRow where Aside == StatusBadge {
         self.init(session: session, showPrice: showPrice) {
             let invitedOnly = (session.invitedCount ?? 0) > 0 && (session.invitedCount ?? 0) >= session.seatsTaken
             let tag = Labels.shared.rosterStatus("invited")
-            StatusBadge(text: session.statusLabel ?? (invitedOnly ? tag.label : VamoFormat.seatsLabel(taken: session.seatsTaken, capacity: session.capacity, waitlist: session.waitlistCount)),
-                        variant: invitedOnly ? tag.variant : session.isFull ? "muted" : "success")
+            let mine = session.mine.flatMap(SessionRow.mineBadge)
+            return StatusBadge(text: mine?.text ?? session.statusLabel ?? (invitedOnly ? tag.label : VamoFormat.seatsLabel(taken: session.seatsTaken, capacity: session.capacity, waitlist: session.waitlistCount)),
+                               variant: mine?.variant ?? (invitedOnly ? tag.variant : session.isFull ? "muted" : "success"))
+        }
+    }
+
+    static func mineBadge(_ state: String) -> (text: String, variant: String)? {
+        switch state {
+        case "booked": ("You’re booked", "success")
+        case "invited": ("You’re invited", "warning")
+        case "waitlisted": ("You’re on the waitlist", "muted")
+        case "requested": ("You asked to join", "muted")
+        default: nil
         }
     }
 }

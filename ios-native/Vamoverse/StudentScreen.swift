@@ -11,11 +11,16 @@ struct StudentScreen: View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.clientsGet, PlayerIdInput(playerId: playerId)) }) { student, reload in
             List {
                 Section {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(student.playerName).font(.title2.bold())
-                        if student.junior { Text("Junior · parent \(student.contactName)").font(.subheadline).foregroundStyle(.secondary) }
-                        if let notPaid = student.notPaid { Text(notPaid.text).font(.subheadline.weight(.medium)).foregroundStyle(.orange) }
+                    HStack(alignment: .top, spacing: 12) {
+                        Avatar(name: student.playerName, photoUrl: student.photoUrl, size: 56)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(student.playerName).font(.title2.bold())
+                            if student.junior { Text("Junior · parent \(student.contactName)").font(.subheadline).foregroundStyle(.secondary) }
+                            if let notPaid = student.notPaid { Text(notPaid.text).font(.subheadline.weight(.medium)).foregroundStyle(.orange) }
+                        }
                     }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("student.header")
                     if let target = student.threadTarget {
                         Button { Task { await message(target.playerId) } } label: { Label("Message", systemImage: "message") }
                             .accessibilityIdentifier("student.message")

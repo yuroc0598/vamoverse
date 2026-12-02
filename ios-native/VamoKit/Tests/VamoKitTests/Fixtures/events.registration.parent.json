@@ -2,11 +2,11 @@
   "data": {
     "order": null,
     "registration": {
-      "id": "reg_68f421ab0c3f4aeab7c64e0e7401ba21",
-      "eventId": "evt_591829607bde4648be33710a7e022f0f",
-      "optionId": "eop_f5980e1a26a944a1a8da78b907337360",
+      "id": "reg_ae3127f25371445b9ba6a7b4ea80abba",
+      "eventId": "evt_2fb71eef675245b7a65212704a522169",
+      "optionId": "eop_a306ba46289a4a858d201710a59b2e26",
       "optionLabel": "Whole week",
-      "playerId": "ply_768cce3d18be4cbaae68afd264d4b12b",
+      "playerId": "ply_e85ab547ddc94a85aeaaa383aca39a2d",
       "playerName": "Leo Kim",
       "status": "confirmed",
       "payMethod": "card",
@@ -18,17 +18,17 @@
       "waitlistedAt": null,
       "waiverVersion": 1,
       "photoConsent": false,
-      "createdAt": "2026-12-02T11:22:04.713Z"
+      "createdAt": "2026-12-02T13:50:10.105Z"
     },
     "event": {
-      "id": "evt_591829607bde4648be33710a7e022f0f",
+      "id": "evt_2fb71eef675245b7a65212704a522169",
       "kind": "camp",
       "status": "published",
       "title": "Junior Camp",
       "description": "Five mornings of technique, footwork and match play. Bring water and a hat.",
       "audience": "juniors",
       "timezone": "America/Los_Angeles",
-      "courtId": "crt_374112247dd840278a22d5e514ed1cde",
+      "courtId": "crt_df76f6ecdaf448089a3b0717af9507c0",
       "locationName": "Fremont Tennis Center",
       "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
       "locationNote": null,
@@ -74,7 +74,7 @@
     ],
     "days": [
       {
-        "id": "evd_32f3700bb1094dedaba832b1ec8b1100",
+        "id": "evd_9b0a3ae86d40470a8193fcfd8eeeee8d",
         "date": "2026-12-28",
         "startsAt": "2026-12-28T17:00:00.000Z",
         "endsAt": "2026-12-28T20:00:00.000Z",
@@ -85,7 +85,7 @@
         "seatsTaken": 3
       },
       {
-        "id": "evd_b51913ab0d264d7899e76ebc77fa3476",
+        "id": "evd_535a658a9a83418f99271641a8983af1",
         "date": "2026-12-29",
         "startsAt": "2026-12-29T17:00:00.000Z",
         "endsAt": "2026-12-29T20:00:00.000Z",
@@ -96,7 +96,7 @@
         "seatsTaken": 3
       },
       {
-        "id": "evd_9c6556da306e4e8fb07f08a3184ee9f4",
+        "id": "evd_f264fc0e138c45799d5d83d93c792b6c",
         "date": "2026-12-30",
         "startsAt": "2026-12-30T17:00:00.000Z",
         "endsAt": "2026-12-30T20:00:00.000Z",
@@ -107,7 +107,7 @@
         "seatsTaken": 3
       },
       {
-        "id": "evd_84905eb9171f4fe09f53c61a03dd99ff",
+        "id": "evd_6a9b93da5af943d695b8c678a7b3267f",
         "date": "2026-12-31",
         "startsAt": "2026-12-31T17:00:00.000Z",
         "endsAt": "2026-12-31T20:00:00.000Z",
@@ -118,7 +118,7 @@
         "seatsTaken": 2
       },
       {
-        "id": "evd_40293f3f543d49f1bd9cb9fe8d55ba90",
+        "id": "evd_57020d440cc848e3960f92d65d8acd04",
         "date": "2027-01-01",
         "startsAt": "2027-01-01T17:00:00.000Z",
         "endsAt": "2027-01-01T20:00:00.000Z",
@@ -155,7 +155,7 @@
     },
     "groupLine": "Junior Camp · Whole week · Dec 28, 2026 – Jan 1, 2027",
     "claimState": null,
-    "calendarUrl": "/api/registrations/reg_68f421ab0c3f4aeab7c64e0e7401ba21/calendar",
+    "calendarUrl": "/api/registrations/reg_ae3127f25371445b9ba6a7b4ea80abba/calendar",
     "notice": null,
     "partnerLink": null,
     "partnerName": null,

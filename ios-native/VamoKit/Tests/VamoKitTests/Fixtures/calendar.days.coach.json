@@ -14,15 +14,27 @@
         },
         "title": "Today · Wed, Dec 2",
         "emptyText": "Nothing on today.",
+        "items": []
+      },
+      {
+        "date": "2026-12-03",
+        "isToday": false,
+        "canAdd": true,
+        "addStart": {
+          "date": "2026-12-03",
+          "time": "03:00"
+        },
+        "title": "Tomorrow · Thu, Dec 3",
+        "emptyText": "Nothing on tomorrow.",
         "items": [
           {
-            "id": "session:ses_4902d10e45f7438f89657de433da746d",
+            "id": "session:ses_0bd73d3c9bb749589cdda55462b5e46e",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
-            "startsAt": "2026-12-03T07:30:00.000Z",
-            "endsAt": "2026-12-03T08:30:00.000Z",
-            "timeText": "11:30 PM – 12:30 AM",
+            "startsAt": "2026-12-03T10:00:00.000Z",
+            "endsAt": "2026-12-03T11:00:00.000Z",
+            "timeText": "2:00 – 3:00 AM",
             "place": "Fremont Tennis Center",
             "who": "Noah Kim",
             "dayText": null,
@@ -32,28 +44,15 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_4902d10e45f7438f89657de433da746d",
+              "sessionId": "ses_0bd73d3c9bb749589cdda55462b5e46e",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
               "registrationId": null
             }
-          }
-        ]
-      },
-      {
-        "date": "2026-12-03",
-        "isToday": false,
-        "canAdd": true,
-        "addStart": {
-          "date": "2026-12-03",
-          "time": "20:00"
-        },
-        "title": "Tomorrow · Thu, Dec 3",
-        "emptyText": "Nothing on tomorrow.",
-        "items": [
+          },
           {
-            "id": "session:ses_5890850bb78547d99b6378e5bf6a0a39",
+            "id": "session:ses_3ad499dd2b234b77bfd146e7a736e8d8",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "3.5 Doubles Clinic",
@@ -69,7 +68,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_5890850bb78547d99b6378e5bf6a0a39",
+              "sessionId": "ses_3ad499dd2b234b77bfd146e7a736e8d8",
               "eventId": null,
               "dayId": null,
               "bookingId": null,

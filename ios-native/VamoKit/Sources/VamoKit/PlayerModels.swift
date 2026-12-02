@@ -52,6 +52,7 @@ public struct SessionView: Codable, Sendable, Equatable, Identifiable, Hashable 
     public let inviteText: String?
     public let lateCancelFeePct: Int
     public let noShowFeePct: Int
+    public let mine: String?
 
     public var isFull: Bool { seatsTaken >= capacity }
     public var isCancelled: Bool { status == "cancelled" }

@@ -236,6 +236,7 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
 
     public let playerId: String
     public let playerName: String
+    public let photoUrl: String?
     public let junior: Bool
     public let contactName: String
     public let notes: String?

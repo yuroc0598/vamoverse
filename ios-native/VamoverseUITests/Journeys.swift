@@ -2225,4 +2225,13 @@ final class Journeys: XCTestCase {
         app.buttons["business.save"].tap()
         waitFor(app.buttons["toast"], named: "the saved message", "label == %@", "Saved. New bookings use this.")
     }
+
+    @MainActor
+    func test80_PlayerSeesYoureBookedOnTheCoachsPage() {
+        let app = launch(as: "maya@demo.vamoverse.app", open: "/p/alex-rivera")
+        let row = slowlyScrolledTo(app.buttons["session.row.\(env("VAMO_BOOKED_SESSION"))"], in: app)
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "Maya's booked session on Alex's page")
+        XCTAssertTrue(row.label.contains("You’re booked"), "row: \(row.label)")
+        XCTAssertFalse(row.label.contains("Full"), "row: \(row.label)")
+    }
 }

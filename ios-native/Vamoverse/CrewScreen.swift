@@ -328,6 +328,8 @@ private struct ClientRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top) {
                 NavigationLink(value: AppLink.student(id: client.playerId)) {
+                    HStack(alignment: .top, spacing: 12) {
+                    Avatar(name: client.playerName, photoUrl: client.photoUrl, size: 36)
                     VStack(alignment: .leading, spacing: 2) {
                         if let who = client.whoText {
                             Text(who).fontWeight(.medium)
@@ -340,6 +342,7 @@ private struct ClientRow: View {
                          + Text(client.lastSessionAt.map { " · last played \(VamoFormat.date($0, timeZone: timeZone))" } ?? "")
                          + Text(client.owedCents > 0 ? " · \(VamoFormat.notPaid(client.owedCents))" : "").foregroundStyle(.red))
                             .font(.caption).foregroundStyle(.secondary)
+                    }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }

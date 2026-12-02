@@ -1,7 +1,7 @@
 {
   "data": {
-    "id": "pro_51f2d3a0351e4d018800095bb733f2fa",
-    "userId": "usr_8cb761473909461a8ccb1bb1a703fcbf",
+    "id": "pro_64aa6e652f594e7f8ae5e7f9a71a3e1f",
+    "userId": "usr_fd7de53fc00f4db28f3971ae4d353381",
     "slug": "alex-rivera",
     "displayName": "Alex Rivera",
     "offersCoaching": true,
@@ -22,7 +22,7 @@
     "planStatus": null,
     "chargesEnabled": true,
     "payoutsEnabled": true,
-    "stripeAccountId": "acct_dev_095bb733f2fa",
+    "stripeAccountId": "acct_dev_e7f9a71a3e1f",
     "safetyStatus": "verified",
     "payHow": {
       "venmoHandle": "alex-rivera-tennis",

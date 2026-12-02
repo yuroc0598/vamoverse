@@ -1,6 +1,6 @@
 {
   "data": {
-    "userId": "usr_02bcb18ffb9e43efa597a8388081eeed",
+    "userId": "usr_543f1de10f8f4885bd503fd08a079122",
     "email": "sam@demo.vamoverse.app",
     "phone": "+14155550102",
     "displayName": "Sam Okafor",
@@ -8,8 +8,8 @@
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_92fcfdd4548046979049910f9cf3d580",
-    "providerId": "pro_ea67a018c1854a919c5b9a71ffd3a874",
+    "playerId": "ply_4b8bc9cd7c4741dead5bd9b27eacaaef",
+    "providerId": "pro_a010b6d2ad7b481a8b11c516d8eebc85",
     "phoneVerified": true,
     "next": "done",
     "hasPassword": true,

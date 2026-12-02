@@ -47,6 +47,7 @@ public struct RosterEntry: Decodable, Sendable, Equatable, Identifiable {
     public let bookingId: String
     public let playerId: String?
     public let playerName: String
+    public let photoUrl: String?
     public let junior: Bool
     public let contactName: String?
     public let whoText: String?
@@ -144,6 +145,7 @@ public struct Offering: Decodable, Sendable, Equatable, Identifiable, Hashable {
 public struct Client: Decodable, Sendable, Equatable, Identifiable {
     public let playerId: String
     public let playerName: String
+    public let photoUrl: String?
     public let junior: Bool
     public let age: Int?
     public let upcomingText: String?

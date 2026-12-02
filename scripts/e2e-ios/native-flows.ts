@@ -9,6 +9,7 @@ import type { Simulator } from './simulator'
 import { NATIVE_APP_ID } from './xcode'
 
 interface Shared {
+  bookedSession?: string
   waitlistKid?: string
   childRun?: string
   awayRun?: string
@@ -1488,5 +1489,21 @@ export const nativeJourneys: NativeStep[] = [
       check(changed.length === 1, `Expected one private lesson at $${shared.newPrice}, found ${changed.length}`)
       return `private lesson ${changed[0].id} priced $${shared.newPrice} from the sheet (then restored); Prices and Cancel rules pages saved`
     },
+  },
+  {
+    name: 'A player sees You’re booked on a coach’s page for a full lesson they are in',
+    test: 'Journeys/test80_PlayerSeesYoureBookedOnTheCoachsPage',
+    prepare: async (db, shared) => {
+      const session = await one<{ id: string }>(db, `
+        SELECT s.id FROM sessions s JOIN bookings b ON b.session_id = s.id JOIN players p ON p.id = b.player_id JOIN users m ON m.id = p.user_id
+        JOIN offerings o ON o.id = s.offering_id JOIN providers pr ON pr.id = o.provider_id JOIN users u ON u.id = pr.user_id
+        WHERE m.email = 'maya@demo.vamoverse.app' AND u.email = 'alex@demo.vamoverse.app' AND b.status = 'confirmed'
+          AND s.status = 'scheduled' AND s.starts_at > now() + interval '1 hour' AND s.starts_at < now() + interval '20 days'
+          AND (SELECT count(*) FROM bookings x WHERE x.session_id = s.id AND x.status IN ('held', 'confirmed')) >= s.capacity
+        ORDER BY s.starts_at LIMIT 1`)
+      shared.bookedSession = session.id
+      return { VAMO_BOOKED_SESSION: session.id }
+    },
+    check: async (_db, shared) => `session ${shared.bookedSession} shows You’re booked instead of Full`,
   },
 ]

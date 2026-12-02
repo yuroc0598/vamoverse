@@ -146,6 +146,7 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
     await record(who, token, 'clients.list', { booked: true, includeArchived: true }, '.booked')
     if (settings?.slug) {
       for (const name of ['schedule.public', 'packages.public']) await record('guest', null, name, { slug: settings.slug }, `.${who}`)
+      if (who === 'coach') for (const viewer of ['player', 'parent'] as const) await record(viewer, tokens[viewer], 'schedule.public', { slug: settings.slug }, '.coach')
     }
   }
 
