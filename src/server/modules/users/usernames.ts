@@ -21,12 +21,12 @@ export async function suggestUsername(db: Db, name: string, userId: string): Pro
   const base = stem(name)
   const candidates = [base, ...Array.from({ length: 9 }, (_, i) => `${base}${randomInt(10 ** (i < 3 ? 1 : i < 6 ? 2 : 3), 10 ** (i < 3 ? 2 : i < 6 ? 3 : 4))}`)]
   const taken = new Set((await db.query<{ name: string }>(
-    `SELECT lower(username) AS name FROM users WHERE lower(username) = ANY($1) AND id <> $2`, [candidates, userId])).map((r) => r.name))
+    `SELECT username AS name FROM users WHERE username = ANY($1) AND id <> $2`, [candidates, userId])).map((r) => r.name))
   return candidates.find((c) => !taken.has(c)) ?? `${base}${randomInt(100000, 1000000)}`
 }
 
 const TAKE_SQL = `UPDATE users SET username = $2, updated_at = now() WHERE id = $1
-  AND NOT EXISTS (SELECT 1 FROM users o WHERE lower(o.username) = lower($2) AND o.id <> $1) RETURNING id`
+  AND NOT EXISTS (SELECT 1 FROM users o WHERE o.username = $2 AND o.id <> $1) RETURNING id`
 
 async function take(t: Db, userId: string, username: string): Promise<boolean> {
   await t.query('SAVEPOINT take_username')

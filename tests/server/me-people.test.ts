@@ -142,7 +142,7 @@ describe('removing a kid', () => {
     const image = (await sharp({ create: { width: 64, height: 64, channels: 3, background: 'red' } }).png().toBuffer()).toString('base64')
     await as(dave)('photos.set', { playerId: mia.id, image })
     await as(dave)('bookings.create', { sessionId, playerIds: [mia.id, leo.id] })
-    expect((await as(dave)('family.list', {})).map((p) => [p.displayName, p.upcomingCount])).toEqual([['Dave Kim', 0], ['Leo Kim', 1], ['Mia Kim', 1]])
+    expect((await as(dave)('family.list', {})).map((p) => [p.displayName, p.upcomingCount, p.settling])).toEqual([['Dave Kim', 0, false], ['Leo Kim', 1, false], ['Mia Kim', 1, false]])
     await expect(as(dave)('family.removeJunior', { playerId: mia.id })).rejects.toMatchObject({
       code: 'conflict', message: 'Mia has 1 booking coming up. Cancel it first.', details: { reason: 'kid_has_upcoming', title: 'Can’t remove Mia yet', upcomingCount: 1 },
     })
@@ -174,6 +174,25 @@ describe('removing a kid', () => {
     await expect(as(coach)('offerings.create', { kind: 'private', title: 'Private', capacity: 1, priceCents: 0, methods: [], startDate: inDays(6), startTime: '10:00', durationMinutes: 60, allowOverlap: true, holidays: 'keep', forPlayerId: mia.id } as never))
       .rejects.toMatchObject({ code: 'not_found' })
     await expect(as(coach)('invites.send', { playerIds: [mia.id], offeringId: later.offering.id })).rejects.toMatchObject({ code: 'not_found', message: 'Student not found.' })
+  })
+})
+
+describe('removing a kid right after a lesson', () => {
+  it('doesn’t count a lesson that has ended as coming up, but waits for its payment to settle', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await verifySafety(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { audience: 'juniors', capacity: 4, repeatWeekdays: null, levelTiers: ['green_ball'] })
+    const dave = await makeUser('Dave Kim')
+    const mia = await addKid(dave, 'Mia Kim')
+    const { booking } = await as(dave)('bookings.create', { sessionId, playerIds: [mia.id] })
+    await db.query(`UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1`, [sessionId])
+    expect((await as(dave)('family.list', {})).find((p) => p.id === mia.id)).toMatchObject({ upcomingCount: 0, settling: true })
+    await expect(as(dave)('family.removeJunior', { playerId: mia.id })).rejects.toMatchObject({
+      code: 'conflict', message: 'Payments for lessons that just ended go through within a few hours.', details: { reason: 'kid_payments_settling', title: 'Can’t remove Mia yet' },
+    })
+    await as(coach)('bookings.attendance', { bookingId: booking.id, outcome: 'attended' })
+    expect((await as(dave)('family.list', {})).find((p) => p.id === mia.id)).toMatchObject({ upcomingCount: 0, settling: false })
+    await as(dave)('family.removeJunior', { playerId: mia.id })
   })
 })
 

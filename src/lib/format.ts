@@ -355,6 +355,8 @@ export const PHONE_INVITE_COPY = {
   joinNoticeBody: 'Connect to book and message.',
   sent: 'Invite sent by text.',
   sentMany: 'Invites sent by text.',
+  sentSome: '{n} sent by text. The rest are under Not joined yet; you can text them tomorrow.',
+  sentNone: 'You’ve sent today’s invite texts. They’re under Not joined yet; you can text them tomorrow.',
   badPhone: 'Check the number for {name}.',
   badPhoneNoName: 'Check that number.',
 } as const

@@ -6,7 +6,8 @@ import { newId } from '../../ids'
 import { gender, isoDate, personName } from '../../schemas'
 import type { Actor } from './accounts'
 import { ERROR_REASONS, KID_COPY } from '@/lib/format'
-import { ageOn, getPlayer, levelInput, requireManagedPlayer, resolveLevel, UPCOMING_COUNT_SQL, type Player } from './players'
+import { ageOn, getPlayer, levelInput, requireManagedPlayer, resolveLevel, SETTLING_SQL, UPCOMING_COUNT_SQL, type Player } from './players'
+import { UNSETTLED_NOTE } from '../bookings/status'
 
 export const addJuniorInput = z.object({
   displayName: personName,
@@ -61,12 +62,14 @@ export async function removeJunior(db: Db, actor: Actor, playerId: string): Prom
   if (!player.guardianUserId) throw fail.badRequest('You can only remove juniors you manage.')
   await tx(async (t) => {
     await t.query(`SELECT 1 FROM players WHERE id = $1 FOR UPDATE`, [playerId])
-    const n = (await maybeOne<{ n: number }>(t, `SELECT ${UPCOMING_COUNT_SQL('$1')} AS n`, [playerId]))!.n
+    const { n, settling } = (await maybeOne<{ n: number; settling: boolean }>(t, `SELECT ${UPCOMING_COUNT_SQL('$1')} AS n, ${SETTLING_SQL('$1')} AS settling`, [playerId]))!
+    const name = player.displayName.trim().split(/\s+/)[0]
+    const title = KID_COPY.cantRemoveTitle.replace('{name}', name)
     if (n > 0) {
-      const name = player.displayName.trim().split(/\s+/)[0]
       throw fail.conflict((n === 1 ? KID_COPY.hasUpcomingOne : KID_COPY.hasUpcomingMany).replace('{name}', name).replace('{n}', String(n)),
-        { reason: 'kid_has_upcoming', title: KID_COPY.cantRemoveTitle.replace('{name}', name), upcomingCount: n })
+        { reason: 'kid_has_upcoming', title, upcomingCount: n })
     }
+    if (settling) throw fail.conflict(UNSETTLED_NOTE, { reason: 'kid_payments_settling', title })
     await t.query(`UPDATE players SET removed_at = now(), avatar_url = NULL, updated_at = now() WHERE id = $1`, [playerId])
     await t.query(`DELETE FROM photos WHERE player_id = $1`, [playerId])
     await t.query(`DELETE FROM student_group_members WHERE player_id = $1`, [playerId])

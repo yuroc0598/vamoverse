@@ -47,26 +47,28 @@ export async function holdForPhone(t: Db, providerId: string, offeringId: string
   return inviteId
 }
 
-export async function textInvite(db: Db, inviteId: string, accountUserId: string | null, kind: 'lesson' | 'join' = 'lesson'): Promise<boolean> {
+export async function textInvite(db: Db, inviteId: string, accountUserId: string | null, kind: 'lesson' | 'join' = 'lesson', send = true): Promise<{ capped: boolean }> {
+  const done = { capped: false }
   const invite = await maybeOne<{ providerId: string; phone: string; name: string; coach: string; slug: string; code: string; lastTexted: Date | null }>(db,
     `SELECT i.provider_id AS "providerId", i.phone, i.name, u.display_name AS coach, pr.slug, pr.invite_code AS code,
        (SELECT t.texted_at FROM invite_texts t WHERE t.provider_id = i.provider_id AND t.phone = i.phone) AS "lastTexted"
      FROM client_invites i JOIN providers pr ON pr.id = i.provider_id JOIN users u ON u.id = pr.user_id WHERE i.id = $1 AND i.status = 'pending'`, [inviteId])
-  if (!invite || (invite.lastTexted && Date.now() - new Date(invite.lastTexted).getTime() < TEXT_COOLDOWN_DAYS * DAY * 1000)) return false
-  if (!(await consume(db, `invite-text:coach:${invite.providerId}`, TEXTS_PER_COACH_PER_DAY, DAY))) return false
-  if (!(await consume(db, `invite-text:number:${invite.phone}`, TEXTS_PER_NUMBER_PER_DAY, DAY))) return false
-  if (!accountUserId && !(await withinInviteTextBudget(db))) return false
+  if (!invite || (invite.lastTexted && Date.now() - new Date(invite.lastTexted).getTime() < TEXT_COOLDOWN_DAYS * DAY * 1000)) return done
+  if (!(await consume(db, `invite-text:coach:${invite.providerId}`, TEXTS_PER_COACH_PER_DAY, DAY))) return { capped: true }
+  if (!send) return done
+  if (!(await consume(db, `invite-text:number:${invite.phone}`, TEXTS_PER_NUMBER_PER_DAY, DAY))) return done
+  if (!accountUserId && !(await withinInviteTextBudget(db))) return done
   const claimed = await db.query(
     `INSERT INTO invite_texts (provider_id, phone) VALUES ($1, $2)
      ON CONFLICT (provider_id, phone) DO UPDATE SET texted_at = now() WHERE invite_texts.texted_at <= now() - make_interval(days => $3) RETURNING phone`,
     [invite.providerId, invite.phone, TEXT_COOLDOWN_DAYS])
-  if (!claimed.length) return false
+  if (!claimed.length) return done
   const link = inviteUrl(invite.slug, invite.code)
   if (accountUserId) {
     const join = kind === 'join'
     await enqueue(db, { userId: accountUserId, kind: 'invite.connect', title: (join ? PHONE_INVITE_COPY.joinNoticeTitle : PHONE_INVITE_COPY.noticeTitle).replace('{coach}', invite.coach), body: join ? PHONE_INVITE_COPY.joinNoticeBody : PHONE_INVITE_COPY.noticeBody,
       link: new URL(link).pathname + new URL(link).search, dedupeKey: `phone-invite:${invite.providerId}:${accountUserId}:${Date.now()}` })
-    return true
+    return done
   }
   const first = plainWords(invite.name, 1, 20)
   const body = (kind === 'join' ? PHONE_INVITE_COPY.joinText : PHONE_INVITE_COPY.text)
@@ -76,7 +78,7 @@ export async function textInvite(db: Db, inviteId: string, accountUserId: string
     `INSERT INTO invite_text_queue (provider_id, phone, body, prev_texted_at) VALUES ($1, $2, $3, $4)
      ON CONFLICT (provider_id, phone) DO UPDATE SET body = EXCLUDED.body, prev_texted_at = EXCLUDED.prev_texted_at, attempts = 0, next_attempt_at = now(), last_error = NULL`,
     [invite.providerId, invite.phone, body, invite.lastTexted])
-  return true
+  return done
 }
 
 function plainWords(text: string, words: number, max: number): string {
