@@ -14,7 +14,7 @@ export const OWED_SQL = `b.payment_status IN ('due','failed') AND b.status IN ('
 
 const WINDOW_SQL = `(SELECT make_interval(hours => pr2.cancel_window_hours) FROM providers pr2 WHERE pr2.id = b.provider_id)`
 
-const PAY_OPEN_SQL = `(s.starts_at - ${WINDOW_SQL} <= now() OR b.payment_status = 'failed' OR b.status IN ('late_cancelled','no_show'))`
+const PAY_OPEN_SQL = `(s.starts_at - CASE WHEN b.pay_method = 'cash' THEN interval '0' ELSE ${WINDOW_SQL} END <= now() OR b.payment_status = 'failed' OR b.status IN ('late_cancelled','no_show'))`
 
 
 export const COACH_OWED_SQL = `(${OWED_SQL}) AND ${PAY_OPEN_SQL}`
@@ -94,8 +94,8 @@ export async function listUpcomingUnpaid(db: Db, providerId: string, limit = 100
   return db.query<OwedBooking>(`${OWED_SELECT} WHERE b.provider_id = $1 AND ${UPCOMING_UNPAID_SQL} ORDER BY s.starts_at LIMIT $2`, [providerId, limit])
 }
 
-const hasStarted = (o: Pick<OwedBooking, 'startsAt' | 'paymentStatus' | 'status' | 'cancelWindowHours'>, now = Date.now()) =>
-  new Date(o.startsAt).getTime() - o.cancelWindowHours * 3_600_000 <= now || o.paymentStatus === 'failed' || o.status === 'late_cancelled' || o.status === 'no_show'
+const hasStarted = (o: Pick<OwedBooking, 'startsAt' | 'paymentStatus' | 'status' | 'cancelWindowHours' | 'payMethod'>, now = Date.now()) =>
+  payDeadline(o.startsAt, o.cancelWindowHours, o.payMethod).getTime() <= now || o.paymentStatus === 'failed' || o.status === 'late_cancelled' || o.status === 'no_show'
 
 export async function getOwed(db: Db, bookingId: string): Promise<OwedBooking | null> {
   return maybeOne<OwedBooking>(db, `${OWED_SELECT} WHERE b.id = $1 AND ((${OWED_SQL} AND ${PLAYER_OWES_SQL}) OR ${EARLY_CARD_SQL})`, [bookingId])

@@ -41,7 +41,7 @@ export async function paidFixes(db: Db, ids: { bookingIds?: string[]; registrati
   if (ids.bookingIds?.length) {
     const rows = await db.query<Row>(
       `SELECT b.id, o.pay_methods AS methods, b.pay_method AS current, b.player_name || '’s ' || o.title AS what, s.starts_at AS "startsAt", o.timezone, u.display_name AS payer,
-         (s.starts_at - make_interval(hours => pr.cancel_window_hours) <= now()) AS reminds
+         (s.starts_at - CASE WHEN b.pay_method = 'cash' THEN interval '0' ELSE make_interval(hours => pr.cancel_window_hours) END <= now()) AS reminds
        FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN users u ON u.id = b.booked_by_user_id JOIN providers pr ON pr.id = b.provider_id
        WHERE b.id = ANY($1) AND b.payment_status = 'paid_external' AND NOT EXISTS (SELECT 1 FROM refunds_due d WHERE d.booking_id = b.id)`, [ids.bookingIds])
     for (const r of rows) out.set(r.id, view({ bookingId: r.id }, r))

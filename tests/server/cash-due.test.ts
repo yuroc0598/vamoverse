@@ -3,7 +3,7 @@ import { db } from '@/server/db'
 import { addDays, daysFromToday, formatDateTime } from '@/lib/time'
 import { cashWhen } from '@/server/modules/bookings/owed'
 import { resetDb } from '../helpers/db'
-import { makeProvider, makeSeries, makeUser } from '../helpers/factories'
+import { makeProvider, makeSeries, makeUser, startSession } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { ProviderActor } from '@/server/commands/define'
 
@@ -52,6 +52,43 @@ describe('a cash booking is paid at the court on the day, everywhere', () => {
     const [notice] = await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'booking.approved'`, [maya.userId])
     expect(notice.body).toContain(`Pay $30 by ${dayOnly(startsAt)}.`)
     expect(notice.body).not.toContain(dayOnly(new Date(startsAt.getTime() - 24 * 3_600_000)))
+  })
+})
+
+describe('the coach sees a cash booking as owed only once the lesson starts', () => {
+  const inHours = (sessionId: string, hours: number) =>
+    db.query(`UPDATE sessions SET starts_at = now() + make_interval(hours => $2), ends_at = now() + make_interval(hours => $2) + interval '1 hour' WHERE id = $1`, [sessionId, hours])
+
+  it('3 hours before the lesson cash is coming up and can’t be reminded, while Venmo is owed; once it starts cash is owed too', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const { sessionId } = await matchPlay(coach)
+    const [maya, sam] = await Promise.all([makeUser('Maya Chen'), makeUser('Sam Lee')])
+    const cash = (await as(maya)('bookings.create', { sessionId, method: 'cash' })).booking.id
+    const venmo = (await as(sam)('bookings.create', { sessionId, method: 'venmo' })).booking.id
+    await inHours(sessionId, 3)
+    const money = await as(coach)('money.summary', {})
+    expect(money.owed.map((o) => o.bookingId)).toEqual([venmo])
+    expect(money.comingUp!.rows.map((r) => r.bookingId)).toEqual([cash])
+    await expect(as(coach)('money.remind', { bookingId: cash })).rejects.toMatchObject({ details: { reason: 'not_started' } })
+    await as(coach)('money.remind', { bookingId: venmo })
+    await startSession(sessionId)
+    expect((await as(coach)('money.summary', {})).owed.map((o) => o.bookingId).sort()).toEqual([cash, venmo].sort())
+    await as(coach)('money.remind', { bookingId: cash })
+  })
+
+  it('marking a cash lesson not paid before it starts says no reminders go out yet', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const { sessionId } = await matchPlay(coach)
+    const maya = await makeUser('Maya Chen')
+    const { booking } = await as(maya)('bookings.create', { sessionId, method: 'cash' })
+    await inHours(sessionId, 3)
+    await as(coach)('bookings.markPaid', { bookingId: booking.id, method: 'cash' })
+    await db.query(`UPDATE bookings SET paid_external_at = now() - interval '1 day' WHERE id = $1`, [booking.id])
+    await db.query(`UPDATE outside_receipts SET received_at = now() - interval '1 day' WHERE booking_id = $1`, [booking.id])
+    const fix = async () => (await as(coach)('sessions.roster', { sessionId })).find((r) => r.bookingId === booking.id)!.paidFix!.notPaidConfirm
+    expect(await fix()).toMatch(/ as not paid\? Maya Chen isn’t told now\.$/)
+    await startSession(sessionId)
+    expect(await fix()).toMatch(/; the usual payment reminders will go out\.$/)
   })
 })
 
