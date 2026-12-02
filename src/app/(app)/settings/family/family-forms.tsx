@@ -48,7 +48,7 @@ export function AddJuniorForm({ next = null }: { next?: string | null }) {
   )
 }
 
-export function RemoveJuniorButton({ playerId, name, upcomingCount }: { playerId: string; name: string; upcomingCount: number }) {
+export function RemoveJuniorButton({ playerId, name, upcomingCount, settling }: { playerId: string; name: string; upcomingCount: number; settling: boolean }) {
   const router = useRouter()
   const [pending, setPending] = useState(false)
   const first = name.trim().split(/\s+/)[0]
@@ -58,6 +58,10 @@ export function RemoveJuniorButton({ playerId, name, upcomingCount }: { playerId
       if (upcomingCount > 0) {
         const message = upcomingCount === 1 ? KID_COPY.hasUpcomingOne.replace('{name}', first) : KID_COPY.hasUpcomingMany.replace('{name}', first).replace('{n}', String(upcomingCount))
         await refuse(KID_COPY.cantRemoveTitle.replace('{name}', first), message)
+        return
+      }
+      if (settling) {
+        await refuse(KID_COPY.cantRemoveTitle.replace('{name}', first), KID_COPY.settling)
         return
       }
       if (!await ask(REMOVE_KID_COPY.confirm.replaceAll('{name}', first), REMOVE_KID_COPY.remove)) return

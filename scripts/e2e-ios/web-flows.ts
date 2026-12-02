@@ -1018,9 +1018,14 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await db.query(`UPDATE offerings SET price_cents = $2 WHERE id = $1`, [shownId, shownOffer.price])
         const seen: string[] = []
         for (const [label, path, title] of [[ME_COPY.prices, '/me/prices', ME_COPY.prices], [ME_COPY.cancelRules, '/me/cancel-rules', ME_COPY.cancelRules]] as const) {
-          await ui.goto('/me')
+          await ui.waitFor('the sheet to close', `return !document.querySelector('[role=dialog]')`)
           const link = `[...document.querySelectorAll('main a')].find((a) => norm(a.innerText) === ${q(label)})`
-          await ui.waitFor(`the ${label} row`, `return !!${link}`)
+          for (let tries = 0; tries < 3; tries++) {
+            await ui.goto('/me')
+            const there = await ui.waitFor(`the ${label} row`, `return location.pathname === '/me' && !!${link} ? true : null`, { timeoutMs: 20_000 }).catch(() => false)
+            if (there) break
+          }
+          await ui.waitFor(`the ${label} row`, `return location.pathname === '/me' && !!${link} ? true : null`)
           const href = await ui.run<string>(`return new URL(${link}.href).pathname`)
           check(href === path, `${label} opens ${href}`)
           await ui.goto(path)
