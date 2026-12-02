@@ -113,6 +113,18 @@ code{background:#f3f4f6;padding:1px 4px;border-radius:4px;font-size:13px}pre{bac
 <li>Calls pm made and told cto: Students = people who booked only; cash-only counts once saved on purpose; lessons made before setup wait for setup; blocks stored now; no travel buffer; the 24h default counts.</li>
 </ul>
 
+<h2>Queued for resume (after the checkpoint commit)</h2>
+<ol>
+<li>cto, real1-web review: coach Me = Lessons + Students · N only (prices, cancel rule, packs, bookable hours, courts inside Lessons); Lessons is the coach's menu, never single bookings; Add child in Family; no top bar and no bell on web or iPhone, notifications in To do and badges, desktop left sidebar. server2 first (me.get rows, offerings.all menu), then web and iOS.</li>
+<li>cto, real1-ios review: iOS Me must match the spec (profile block, Public page + Share, Money row, Lessons + Students · N or Paid hitting + Players · N, Family for parents, Settings; no "You / Money / Coaching" headers, no Packages row, no bell); iOS Lessons gets the same menu fix.</li>
+<li>To do rules (server2 for the feed, then web and iOS): To do holds only things the person must act on now. "Bring $60 cash to the lesson" is not a To do; it shows on the lesson in Calendar ("Pay $60 cash at the court") and in Money. Never put the viewer's own name in their own item (keep kid names for parents). Calendar tab badge = To do count exactly. Spec example: Maya has To do (2), the Cardio payment and Alex's invite.</li>
+<li>ux real1 iOS bugs K-Q: K Who can find me as the spec's separate screen (a one-tap menu caused a mis-set); L Students row under the tab bar opens Chat; M hitter Chat empty text says Students; N Find chip "Paid hitting partn…" cut off; O private lesson rows lack an arrow; P Alex in his own Find (step 3 Find); Q badge vs To do count (server2, same as 3 above).</li>
+<li>Step 2b Calendar for everyone (List/Day/Week/Month, To do strip, person chips, entry pages) after Chat, before Find, on both platforms.</li>
+<li>Tell server2: free ($0) lessons and clinics need no pay method to take bookings.</li>
+<li>logger: move screen tracking out of RootView and re-run journeys 1, 13, 15, 23; then all journeys and test:web; then reviewer for c06053af and the hooks.</li>
+<li>Re-record iOS fixtures on this branch against the latest server.</li>
+</ol>
+
 <h2>How to resume as pm</h2>
 <ol>
 <li>Read this page, then every agent page, then the checklist and step 3 notes below.</li>
