@@ -1,10 +1,10 @@
 {
   "data": {
-    "playerId": "ply_f7f673e62a294610a2cb052b43b21a8d",
+    "playerId": "ply_768cce3d18be4cbaae68afd264d4b12b",
     "playerName": "Leo Kim",
     "junior": true,
     "age": 12,
-    "contactUserId": "usr_6e40f0c577ba4d15a6b52eae297806ce",
+    "contactUserId": "usr_bf70ab0408a443e1be08fcccecda2631",
     "contactName": "Dave Kim",
     "contactUsername": "davekim",
     "status": "active",
@@ -20,7 +20,7 @@
       "title": "Paid (last 90 days)",
       "rows": [
         {
-          "bookingId": "bkg_46da66787a194b7f8794d6207fd063ff",
+          "bookingId": "bkg_e801421f263142b28cad6388521cb977",
           "registrationId": null,
           "title": "Junior Development (10–14)",
           "amountCents": 3500,
@@ -28,7 +28,7 @@
           "text": "Paid · Cash · $35",
           "fix": {
             "target": {
-              "bookingId": "bkg_46da66787a194b7f8794d6207fd063ff"
+              "bookingId": "bkg_e801421f263142b28cad6388521cb977"
             },
             "methods": [
               "venmo",
@@ -43,7 +43,7 @@
         },
         {
           "bookingId": null,
-          "registrationId": "reg_3f402bb226ac4a2db6866c1b4711e84c",
+          "registrationId": "reg_bdddc061ab0c4e2dac0577276e9b6434",
           "title": "Holiday clinic",
           "amountCents": 10000,
           "whenText": "Dec 5–6",
@@ -52,7 +52,7 @@
         },
         {
           "bookingId": null,
-          "registrationId": "reg_1ae36cbabc89462ab9f8f026fe6d0487",
+          "registrationId": "reg_68f421ab0c3f4aeab7c64e0e7401ba21",
           "title": "Junior Camp",
           "amountCents": 37500,
           "whenText": "Dec 28, 2026 – Jan 1, 2027",
@@ -63,31 +63,31 @@
     },
     "lessons": [
       {
-        "sessionId": "ses_4f3bb54ade75447a82727120c70a6780",
+        "sessionId": "ses_43895bcfb7154255aea3972def7a7622",
         "title": "Junior Development (10–14)",
         "whenText": "Sat, Dec 5 · 4:30 PM – 5:45 PM",
         "statusLabel": "Booked"
       },
       {
-        "sessionId": "ses_2d2088ab0bcf4c9b826299be206d2b27",
+        "sessionId": "ses_54458219264f4652b548a77a57234dc5",
         "title": "Saturday private",
         "whenText": "Tue, Dec 8 · 8:00 AM – 9:00 AM",
         "statusLabel": "Booked"
       },
       {
-        "sessionId": "ses_0d6e137ea8e145a3a6dc55d4f3b7fa52",
+        "sessionId": "ses_9e67a297fe0f405bae380eeb36856d42",
         "title": "Leo’s private lesson",
         "whenText": "Tuesdays 5–6 PM · 5 weeks",
         "statusLabel": "Not confirmed"
       },
       {
-        "sessionId": "ses_804f041549804384857fc72732d5e61b",
+        "sessionId": "ses_e576deef659b4d3993281c84a1878b8b",
         "title": "One-time lesson",
         "whenText": "Thu, Dec 10 · 8:00 AM – 9:00 AM",
         "statusLabel": "Invited · not confirmed yet"
       },
       {
-        "sessionId": "ses_155a9936151e44029b66dd0fc493d677",
+        "sessionId": "ses_506174866c5e498ebe83b68a1f35d845",
         "title": "Saturday private",
         "whenText": "Tuesdays 8–9 AM · 3 weeks",
         "statusLabel": "Not confirmed"
@@ -95,15 +95,15 @@
     ],
     "camps": [
       {
-        "eventId": "evt_5579748e9fd841b28660520bcf38b564",
-        "registrationId": "reg_1ae36cbabc89462ab9f8f026fe6d0487",
+        "eventId": "evt_591829607bde4648be33710a7e022f0f",
+        "registrationId": "reg_68f421ab0c3f4aeab7c64e0e7401ba21",
         "title": "Junior Camp · Whole week",
         "dateText": "Dec 28, 2026 – Jan 1, 2027",
         "statusLabel": "Signed up"
       },
       {
-        "eventId": "evt_5fc9af665eab4a09bc309da36328dcd6",
-        "registrationId": "reg_900f903037fe4804b9a7f29952964dee",
+        "eventId": "evt_083c2967cca94d9293ad8c421f0e0e1a",
+        "registrationId": "reg_bc8aa86ff8404ba2baf3938f294a6aca",
         "title": "Fremont Open · Boys 14U singles",
         "dateText": "Jan 2–3",
         "statusLabel": "Signed up"
@@ -116,7 +116,7 @@
       "rows": [
         {
           "bookingId": null,
-          "registrationId": "reg_900f903037fe4804b9a7f29952964dee",
+          "registrationId": "reg_bc8aa86ff8404ba2baf3938f294a6aca",
           "title": "Fremont Open",
           "whenText": "Jan 2–3",
           "amountCents": 4500,
@@ -133,8 +133,8 @@
       "amountCents": 12500,
       "rows": [
         {
-          "sessionId": "ses_4f3bb54ade75447a82727120c70a6780",
-          "bookingId": "bkg_256b5304d6c04bea8749571a87a052c5",
+          "sessionId": "ses_43895bcfb7154255aea3972def7a7622",
+          "bookingId": "bkg_d5a472da4edc4e059d4ac252415c3751",
           "title": "Junior Development (10–14)",
           "whenText": "Sat, Dec 5 · 4:30 PM – 5:45 PM",
           "statusLabel": "Booked",
@@ -149,8 +149,8 @@
           "markPaidMethod": "zelle"
         },
         {
-          "sessionId": "ses_2d2088ab0bcf4c9b826299be206d2b27",
-          "bookingId": "bkg_2620fc3910194b4c904152a499077bbf",
+          "sessionId": "ses_54458219264f4652b548a77a57234dc5",
+          "bookingId": "bkg_c40fe464b2b646c5abdae5acc6e5756f",
           "title": "Saturday private",
           "whenText": "Tue, Dec 8 · 8:00 AM – 9:00 AM",
           "statusLabel": "Booked",
@@ -164,8 +164,8 @@
           "markPaidMethod": "venmo"
         },
         {
-          "sessionId": "ses_0d6e137ea8e145a3a6dc55d4f3b7fa52",
-          "bookingId": "bkg_2470505af1ea43fea6d805c12c59bde1",
+          "sessionId": "ses_9e67a297fe0f405bae380eeb36856d42",
+          "bookingId": "bkg_9a67d9d2c54e44279dc13b73bd6e3879",
           "title": "Leo’s private lesson",
           "whenText": "Tuesdays 5–6 PM · 5 weeks",
           "statusLabel": "Not confirmed",
@@ -176,8 +176,8 @@
           "markPaidMethod": null
         },
         {
-          "sessionId": "ses_804f041549804384857fc72732d5e61b",
-          "bookingId": "bkg_ad3e13a71b5b4cbfad4ef8cb9770a4cf",
+          "sessionId": "ses_e576deef659b4d3993281c84a1878b8b",
+          "bookingId": "bkg_70e42e98cf0744daace9aa6e0ca16fe5",
           "title": "One-time lesson",
           "whenText": "Thu, Dec 10 · 8:00 AM – 9:00 AM",
           "statusLabel": "Invited · not confirmed yet",
@@ -188,8 +188,8 @@
           "markPaidMethod": null
         },
         {
-          "sessionId": "ses_155a9936151e44029b66dd0fc493d677",
-          "bookingId": "bkg_26098c88a1854053ab414132de11451d",
+          "sessionId": "ses_506174866c5e498ebe83b68a1f35d845",
+          "bookingId": "bkg_010b3de60f454da6b68de053edffff3e",
           "title": "Saturday private",
           "whenText": "Tuesdays 8–9 AM · 3 weeks",
           "statusLabel": "Not confirmed",
@@ -202,7 +202,7 @@
       ]
     },
     "threadTarget": {
-      "playerId": "ply_f7f673e62a294610a2cb052b43b21a8d"
+      "playerId": "ply_768cce3d18be4cbaae68afd264d4b12b"
     }
   }
 }

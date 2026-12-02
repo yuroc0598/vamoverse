@@ -182,7 +182,7 @@ private struct AccountSection: View {
                 if on && pushCenter.status == .notDetermined { Task { await pushCenter.requestPermission() } }
             }
             .accessibilityIdentifier("account.notifyPush")
-            Button(saving ? "Saving…" : "Save", action: save).disabled(saving).transaction { $0.animation = nil }
+            Button(saving ? "Saving…" : "Save") { endEditingThen { save() } }.disabled(saving).transaction { $0.animation = nil }
         } header: {
             Text("Account")
         } footer: {
@@ -201,7 +201,7 @@ private struct AccountSection: View {
         Task {
             defer { saving = false }
             if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.accountUpdate, AccountUpdateInput(displayName: name, notifyEmail: email, notifySms: sms, notifyPush: push)) }) != nil {
-                toasts.success("Saved")
+                toasts.success("Saved.")
                 await session.reload()
                 await reload()
             }

@@ -1,13 +1,13 @@
 {
   "data": {
-    "id": "pro_bff5de6bd06c4fffaac487ff3a7c4f21",
-    "userId": "usr_5bbdba7006054f8894291ad29514e6fd",
+    "id": "pro_51f2d3a0351e4d018800095bb733f2fa",
+    "userId": "usr_8cb761473909461a8ccb1bb1a703fcbf",
     "slug": "alex-rivera",
     "displayName": "Alex Rivera",
     "offersCoaching": true,
     "offersHitting": false,
     "headline": "USPTA pro · adult doubles and junior development",
-    "bio": null,
+    "bio": "I’ve coached in Fremont and San Jose for twelve years: adult doubles, junior development and match play. Lessons are relaxed, focused and fun.",
     "homeArea": "Fremont & San Jose",
     "timezone": "America/Los_Angeles",
     "ratePrivateCents": 9000,
@@ -22,7 +22,7 @@
     "planStatus": null,
     "chargesEnabled": true,
     "payoutsEnabled": true,
-    "stripeAccountId": "acct_dev_87ff3a7c4f21",
+    "stripeAccountId": "acct_dev_095bb733f2fa",
     "safetyStatus": "verified",
     "payHow": {
       "venmoHandle": "alex-rivera-tennis",

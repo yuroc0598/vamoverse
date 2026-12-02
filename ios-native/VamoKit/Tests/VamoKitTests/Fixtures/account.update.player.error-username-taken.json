@@ -1,7 +1,7 @@
 {
   "error": {
     "code": "conflict",
-    "message": "That username is taken. Try another.",
+    "message": "@alexrivera is taken. Try another.",
     "details": {
       "reason": "username_taken",
       "field": "username"

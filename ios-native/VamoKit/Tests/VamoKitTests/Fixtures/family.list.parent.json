@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "id": "ply_29198561702d41aebbd19ac15d550c8e",
-      "userId": "usr_6e40f0c577ba4d15a6b52eae297806ce",
+      "id": "ply_4ce1643d28364edfa7cfe6d0e1af43ce",
+      "userId": "usr_bf70ab0408a443e1be08fcccecda2631",
       "guardianUserId": null,
       "displayName": "Dave Kim",
       "birthDate": null,
@@ -15,12 +15,14 @@
       "tier": null,
       "photoUrl": null,
       "ratings": [],
-      "needsRatingOrTier": true
+      "needsRatingOrTier": true,
+      "upcomingCount": 0,
+      "settling": false
     },
     {
-      "id": "ply_f7f673e62a294610a2cb052b43b21a8d",
+      "id": "ply_768cce3d18be4cbaae68afd264d4b12b",
       "userId": null,
-      "guardianUserId": "usr_6e40f0c577ba4d15a6b52eae297806ce",
+      "guardianUserId": "usr_bf70ab0408a443e1be08fcccecda2631",
       "displayName": "Leo Kim",
       "birthDate": "2014-07-05",
       "gender": "male",
@@ -32,12 +34,14 @@
       "tier": "green_ball",
       "photoUrl": null,
       "ratings": [],
-      "needsRatingOrTier": false
+      "needsRatingOrTier": false,
+      "upcomingCount": 8,
+      "settling": true
     },
     {
-      "id": "ply_7d7cbee58401427fbbc597b0b96cba2a",
+      "id": "ply_7b3c32b2b3144dd9abfb3379e86408c0",
       "userId": null,
-      "guardianUserId": "usr_6e40f0c577ba4d15a6b52eae297806ce",
+      "guardianUserId": "usr_bf70ab0408a443e1be08fcccecda2631",
       "displayName": "Mia Kim",
       "birthDate": "2018-09-13",
       "gender": "female",
@@ -49,12 +53,14 @@
       "tier": "orange_ball",
       "photoUrl": null,
       "ratings": [],
-      "needsRatingOrTier": false
+      "needsRatingOrTier": false,
+      "upcomingCount": 2,
+      "settling": false
     },
     {
-      "id": "ply_e4d0311f9b7a40beabf3044f6eb2b05f",
+      "id": "ply_21098f1a562a49a5a913f518e7745e57",
       "userId": null,
-      "guardianUserId": "usr_6e40f0c577ba4d15a6b52eae297806ce",
+      "guardianUserId": "usr_bf70ab0408a443e1be08fcccecda2631",
       "displayName": "Noah Kim",
       "birthDate": "2016-08-24",
       "gender": "male",
@@ -66,7 +72,9 @@
       "tier": null,
       "photoUrl": null,
       "ratings": [],
-      "needsRatingOrTier": true
+      "needsRatingOrTier": true,
+      "upcomingCount": 1,
+      "settling": false
     }
   ]
 }

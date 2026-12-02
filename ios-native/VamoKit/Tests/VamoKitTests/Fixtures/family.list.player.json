@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "id": "ply_b6c87cc302e745caa478dc81e537699c",
-      "userId": "usr_f8c7d6d6668048a0b7d77c2a204e0d02",
+      "id": "ply_98362cf912494e01981cdc4ccc628fff",
+      "userId": "usr_73213a4e263241fc98593a874f63e68f",
       "guardianUserId": null,
       "displayName": "Maya Chen",
       "birthDate": null,
@@ -21,7 +21,9 @@
           "source": "self_reported"
         }
       ],
-      "needsRatingOrTier": false
+      "needsRatingOrTier": false,
+      "upcomingCount": 6,
+      "settling": false
     }
   ]
 }

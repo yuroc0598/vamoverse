@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "id": "ply_3af181a4723542ba90ca2bf36e1ad5e1",
-      "userId": "usr_9c297b4582f14ec3aa4184626fb70a25",
+      "id": "ply_92fcfdd4548046979049910f9cf3d580",
+      "userId": "usr_02bcb18ffb9e43efa597a8388081eeed",
       "guardianUserId": null,
       "displayName": "Sam Okafor",
       "birthDate": null,
@@ -21,7 +21,9 @@
           "source": "self_reported"
         }
       ],
-      "needsRatingOrTier": false
+      "needsRatingOrTier": false,
+      "upcomingCount": 3,
+      "settling": false
     }
   ]
 }

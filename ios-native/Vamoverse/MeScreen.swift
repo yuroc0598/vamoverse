@@ -9,6 +9,7 @@ struct MeScreen: View {
     struct Data: Sendable {
         let page: MePage
         let details: AccountDetails
+        let kidPhotos: [String: String]
     }
 
     var body: some View {
@@ -16,7 +17,9 @@ struct MeScreen: View {
             let api = session.api
             async let page = attempt { () async throws(APIError) in try await api.run(.meGet) }
             async let details = attempt { () async throws(APIError) in try await api.run(.accountGet) }
-            return Data(page: try await page.get(), details: try await details.get())
+            async let family = attempt { () async throws(APIError) in try await api.run(.familyList) }
+            let photos = ((try? await family.get()) ?? []).reduce(into: [String: String]()) { map, p in if let url = p.photoUrl { map[p.id] = url } }
+            return Data(page: try await page.get(), details: try await details.get(), kidPhotos: photos)
         }) { data, reload in
             MeContent(account: session.account ?? account, data: data, reload: reload)
         }
@@ -67,7 +70,7 @@ private struct MeContent: View {
                 if !rows.isEmpty || group.key == "settings" {
                     Section(group.title) {
                         if group.key == "settings" { FindVisibilityRow(current: data.details.findVisibility) }
-                        ForEach(rows) { row in MeRow(row: row) }
+                        ForEach(rows) { row in MeRow(row: row, kidPhoto: row.key.hasPrefix("kid:") ? data.kidPhotos[String(row.key.dropFirst(4))] ?? "" : nil) }
                     }
                 }
             }
@@ -85,6 +88,7 @@ private struct MeContent: View {
 
 private struct MeRow: View {
     let row: MePage.Row
+    var kidPhoto: String? = nil
     @Environment(SessionStore.self) private var session
 
     var body: some View {
@@ -106,9 +110,12 @@ private struct MeRow: View {
     }
 
     private var label: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(row.title)
-            if let detail = row.detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
+        HStack(spacing: 12) {
+            if let kidPhoto { Avatar(name: row.title, photoUrl: kidPhoto.isEmpty ? nil : kidPhoto, size: 36) }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.title)
+                if let detail = row.detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
+            }
         }
         .frame(minHeight: 44, alignment: .leading)
     }

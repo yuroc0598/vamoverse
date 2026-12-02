@@ -165,7 +165,7 @@ struct LinkDestination: View {
         case .notifications: NotificationsScreen()
         case .settings: MeScreen(account: account)
         case .account: AccountScreen(account: account)
-        case .family(let welcome): FamilyScreen(welcome: welcome)
+        case .family(let welcome, let kid): FamilyScreen(welcome: welcome, kid: kid)
         case .business(let welcome): BusinessScreen(account: account, welcome: welcome)
         case .payments: if account.isProvider { MoneyScreen(part: .pay) } else { MoneyScreen(isProvider: false) }
         case .payouts(let returned): PayoutsScreen(returned: returned)

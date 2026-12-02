@@ -11,7 +11,7 @@ public enum AppLink: Hashable, Sendable {
     case notifications
     case settings
     case account
-    case family(welcome: Bool)
+    case family(welcome: Bool, kid: String? = nil)
     case business(welcome: Bool)
     case payments
     case payouts(returned: Bool)
@@ -76,6 +76,9 @@ public enum AppLink: Hashable, Sendable {
                 if p.hasPrefix(":") { params[String(p.dropFirst())] = s.removingPercentEncoding ?? s; return true }
                 return p == s
             }) else { continue }
+            if route.screen == "settingsFamily", let fragment = components.fragment, fragment.hasPrefix("ply_") {
+                return .family(welcome: query["welcome"] != nil, kid: fragment)
+            }
             if route.screen == "settingsBusiness", let fragment = components.fragment {
                 if fragment == "rates" { return .prices }
                 if fragment == "cancel-rules" { return .cancelRules }
@@ -118,6 +121,7 @@ public enum AppLink: Hashable, Sendable {
         case "offering": return params["id"].map { .offering(id: $0) }
         case "crew": return .crew
         case "publicPage": return .myPublicPage
+        case "publicPageEdit": return .publicEdit
         case "students": return .students
         case "invite": return .invite
         case "prices": return .prices
@@ -150,7 +154,7 @@ public enum AppLink: Hashable, Sendable {
         case .notifications: "/notifications"
         case .settings: "/settings"
         case .account: "/settings/account"
-        case .family: "/settings/family"
+        case .family(_, let kid): "/settings/family" + (kid.map { "#\($0)" } ?? "")
         case .business: "/settings/business"
         case .payments: "/settings/payments"
         case .payouts: "/settings/payouts"
@@ -167,7 +171,7 @@ public enum AppLink: Hashable, Sendable {
         case .crew: "/crew"
         case .students: "/students"
         case .invite: "/crew"
-        case .publicEdit: "/settings/business"
+        case .publicEdit: "/me/public-page"
         case .prices: "/me/prices"
         case .cancelRules: "/me/cancel-rules"
         case .myPublicPage: "/me/public"

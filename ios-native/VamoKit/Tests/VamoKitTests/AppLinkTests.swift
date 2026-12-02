@@ -26,6 +26,8 @@ struct AppLinkTests {
         #expect(AppLink.parse("/messages") == .messages)
         #expect(AppLink.parse("/today?package=1") == .home)
         #expect(AppLink.parse("/settings/family?welcome=1") == .family(welcome: true))
+        #expect(AppLink.parse("/settings/family#ply_abc") == .family(welcome: false, kid: "ply_abc"))
+        #expect(AppLink.parse("/settings/family#add") == .family(welcome: false))
         #expect(AppLink.parse("/settings") == .settings)
         #expect(AppLink.parse("/notifications") == .notifications)
     }
