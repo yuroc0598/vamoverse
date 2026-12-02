@@ -358,7 +358,8 @@ private struct ComingUpRow: View {
             NavigationLink(value: AppLink.manageSession(id: row.sessionId)) {
                 Text((link == nil ? "\(row.whoText) · " : "") + "\(row.sessionTitle) · \(VamoFormat.dateTime(row.startsAt, timeZone: timeZone))"
                      + (row.methodText.map { " · \($0)" } ?? row.payMethod.map { $0 == "card" ? "" : " · \(Labels.shared.payMethod($0))" } ?? ""))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             HStack {
@@ -399,7 +400,8 @@ private struct OwedRow: View {
                 Text((link == nil ? "\(o.whoText ?? o.playerName) · " : "") + "\(o.sessionTitle) · \(VamoFormat.dateTime(o.startsAt, timeZone: timeZone))"
                      + (o.paymentStatus == "failed" ? " · " + Labels.shared.markPaidCopy("cardFailed", fallback: "Card didn’t go through") : o.payMethod.map { $0 == "card" ? "" : " · \(Labels.shared.payMethod($0))" } ?? "")
                      + (o.remindedText == nil ? o.lastRemindedAt.map { " · reminded \(VamoFormat.dateTime($0, timeZone: timeZone))" } ?? "" : ""))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             SentClaimLine(claim: o.sentClaim, timeZone: timeZone, id: "money.sentClaim")
@@ -476,7 +478,8 @@ private struct OwedEventRow: View {
                 Text((link == nil ? "\(o.whoText ?? o.playerName) · " : "") + "\(o.eventTitle) · \(VamoFormat.eventDateRange(o.firstDay, o.firstDay))"
                      + (o.methodText.map { " · \($0)" } ?? "")
                      + (o.remindedText == nil ? o.lastRemindedAt.map { " · reminded \(VamoFormat.dateTime($0, timeZone: timeZone))" } ?? "" : ""))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             SentClaimLine(claim: o.sentClaim, timeZone: timeZone, id: "money.sentClaim")

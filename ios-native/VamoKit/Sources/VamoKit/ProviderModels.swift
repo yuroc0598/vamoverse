@@ -167,6 +167,7 @@ public struct Invite: Decodable, Sendable, Equatable, Identifiable {
     public let phoneText: String?
     public let subject: String
     public let message: String
+    public let createdAt: Date?
 }
 
 public struct ImportResult: Decodable, Sendable, Equatable {

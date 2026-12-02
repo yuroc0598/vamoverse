@@ -24,7 +24,7 @@ struct HomeScreen: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Nothing booked yet").font(.headline)
                             Text("Find a coach, a group lesson, or a paid hitting partner.").foregroundStyle(.secondary)
-                            Button("Find lessons") { navigator.open(.find, isProvider: account.isProvider) }.buttonStyle(.borderedProminent)
+                            Button { navigator.open(.find, isProvider: account.isProvider) } label: { Text("Find lessons").frame(minHeight: 44) }.buttonStyle(.borderedProminent)
                         }
                         .padding(.vertical, 6)
                     }

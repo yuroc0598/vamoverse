@@ -61,7 +61,11 @@ struct ProviderScreen: View {
     @ViewBuilder
     private func header(_ provider: PublicSchedule.Provider, joined: Bool, isSelf: Bool, reload: @escaping @MainActor () async -> Void) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(provider.displayName).font(.title2.bold())
+            HStack(spacing: 14) {
+                Avatar(name: provider.displayName, photoUrl: provider.avatarUrl, size: 64)
+                    .accessibilityIdentifier("provider.photo")
+                Text(provider.displayName).font(.title2.bold())
+            }
             Text(([provider.offersCoaching ? "Tennis coach" : nil, provider.offersHitting ? "Hitting partner" : nil].compactMap { $0 }.joined(separator: " · "))
                  + (provider.homeArea.map { " · \($0)" } ?? ""))
                 .font(.subheadline).foregroundStyle(.secondary)

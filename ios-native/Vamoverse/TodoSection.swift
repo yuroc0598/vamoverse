@@ -10,7 +10,7 @@ struct TodoSection: View {
             Section {
                 ForEach(list.cards) { card in TodoCardRow(card: card, reload: reload) }
             } header: {
-                Text(list.badge > 0 ? "To do · \(list.badge)" : "To do")
+                Text(list.cards.isEmpty ? "To do" : "To do · \(list.cards.count)")
             }
         }
     }

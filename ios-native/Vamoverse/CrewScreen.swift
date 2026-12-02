@@ -82,6 +82,7 @@ private struct InviteContent: View {
     @State private var phone = ""
     @State private var sendingPhone = false
     @State private var phoneError: String?
+    @State private var resending: String?
 
     private var saveLabel: String {
         let n = preview?.rows.count ?? 0
@@ -140,8 +141,6 @@ private struct InviteContent: View {
                     ForEach(data.page.pending) { invite in inviteRow(invite) }
                 } header: {
                     Text("Not joined yet")
-                } footer: {
-                    Text("Tap Text or Email to send the invite from your own phone. They show up here once they join or book.")
                 }
             }
 
@@ -180,19 +179,46 @@ private struct InviteContent: View {
         .alert(result ?? "", isPresented: Binding { result != nil } set: { if !$0 { result = nil } }) { Button("OK") {} }
     }
 
+    private func invitedText(_ invite: Invite) -> String? {
+        guard let at = invite.createdAt else { return nil }
+        if Calendar.current.isDateInToday(at) { return "Invited today" }
+        return "invited " + at.formatted(.dateTime.month(.abbreviated).day())
+    }
+
     private func inviteRow(_ invite: Invite) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(invite.name).fontWeight(.medium)
-                Text([invite.email, invite.phoneText ?? invite.phone].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+        let number = invite.phoneText ?? invite.phone
+        let title = invite.name.isEmpty ? (number ?? invite.email ?? "") : invite.name
+        let facts = [invite.name.isEmpty ? nil : number, invite.phone == nil ? invite.email : nil, invitedText(invite)].compactMap { $0 }
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(title).fontWeight(.medium)
+            if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
+            HStack {
+                if let phone = invite.phone {
+                    Button { Task { await resend(invite, phone: phone) } } label: { Text("Resend").frame(minWidth: 44, minHeight: 44) }
+                        .buttonStyle(.bordered)
+                        .disabled(resending == invite.id)
+                        .accessibilityIdentifier("invite.resend")
+                } else if let email = invite.email {
+                    Button { send(.email(to: email, subject: invite.subject, body: invite.message)) } label: { Text("Email").frame(minWidth: 44, minHeight: 44) }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("invite.email")
+                }
+                Spacer(minLength: 24)
+                Button(role: .destructive) { Task { await remove(invite) } } label: { Text("Remove").frame(minWidth: 44, minHeight: 44) }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("invite.remove")
             }
-            Spacer()
-            HStack(spacing: 14) {
-                if let phone = invite.phone { Button("Text") { send(.text(to: phone, body: invite.message)) } }
-                if let email = invite.email { Button("Email") { send(.email(to: email, subject: invite.subject, body: invite.message)) } }
-                Button("Remove", role: .destructive) { Task { await remove(invite) } }
-            }
-            .font(.subheadline).buttonStyle(.borderless)
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func resend(_ invite: Invite, phone: String) async {
+        resending = invite.id
+        defer { resending = nil }
+        let person = TextInvitesInput.Person(name: invite.name.isEmpty ? nil : invite.name, phone: phone)
+        if let sent = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.invitesText, TextInvitesInput(people: [person])) }) {
+            toasts.success(sent.message)
+            await reload()
         }
     }
 
@@ -211,7 +237,7 @@ private struct InviteContent: View {
             await reload()
         } catch {
             session.handle(error)
-            if let field = error.detail("field"), field.hasPrefix("people.") { phoneError = error.message } else { toasts.error(error) }
+            if let field = error.detail("field"), field.hasPrefix("people.") { phoneError = error.plainMessage } else { toasts.error(error) }
         }
     }
 
@@ -234,10 +260,10 @@ private struct InviteContent: View {
                     session.handle(error)
                     let parts = (error.detail("field") ?? "").split(separator: ".")
                     if parts.count >= 2, parts[0] == "people", let index = Int(parts[1]), batch.indices.contains(index) {
-                        out.refused.append(error.message)
+                        out.refused.append(error.plainMessage)
                         out.leftover.append(batch.remove(at: index))
                     } else {
-                        out.refused.append(error.message)
+                        out.refused.append(error.plainMessage)
                         out.leftover.append(contentsOf: batch)
                         break
                     }

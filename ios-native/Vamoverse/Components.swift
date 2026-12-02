@@ -140,7 +140,7 @@ struct FieldError: Equatable {
     init?(_ error: APIError) {
         guard let field = error.detail("field") else { return nil }
         self.field = field
-        self.message = error.message
+        self.message = error.plainMessage
     }
 }
 

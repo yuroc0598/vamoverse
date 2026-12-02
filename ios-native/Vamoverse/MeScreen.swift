@@ -53,7 +53,7 @@ private struct MeContent: View {
                         .accessibilityIdentifier("me.name")
                         if let profileRow, let detail = profileRow.detail, let path = profileRow.path {
                             NavigationLink(value: AppLink.parse(path)) {
-                                Text(detail).font(.subheadline).foregroundStyle(Color.accentColor)
+                                Text(detail).font(.subheadline).foregroundStyle(Color.accentColor).tapTarget()
                             }
                             .accessibilityIdentifier("me.profile")
                         }
@@ -66,7 +66,7 @@ private struct MeContent: View {
                 let rows = group.rows.filter { $0.key != "profile" }
                 if !rows.isEmpty || group.key == "settings" {
                     Section(group.title) {
-                        if group.key == "settings" { FindVisibilityRow(current: data.details.findVisibility, saved: reload) }
+                        if group.key == "settings" { FindVisibilityRow(current: data.details.findVisibility) }
                         ForEach(rows) { row in MeRow(row: row) }
                     }
                 }
@@ -134,28 +134,44 @@ extension FindVisibility {
 
 private struct FindVisibilityRow: View {
     let current: FindVisibility
-    let saved: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var choice: FindVisibility?
+    @State private var saving = false
 
     var body: some View {
-        Picker("Who can find me", selection: Binding { choice ?? current } set: { pick($0) }) {
-            ForEach(FindVisibility.allCases, id: \.self) { Text($0.label).tag($0) }
+        let shown = choice ?? current
+        Menu {
+            ForEach(FindVisibility.allCases, id: \.self) { option in
+                Button { pick(option) } label: {
+                    if option == shown { Label(option.label, systemImage: "checkmark") } else { Text(option.label) }
+                }
+            }
+        } label: {
+            HStack {
+                Text("Who can find me").foregroundStyle(.primary)
+                Spacer()
+                Text(shown.label).foregroundStyle(.secondary)
+                Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
-        .pickerStyle(.navigationLink)
+        .disabled(saving)
+        .accessibilityLabel("Who can find me")
+        .accessibilityValue(shown.label)
         .accessibilityIdentifier("me.findVisibility")
-        .onChange(of: current) { _, _ in choice = nil }
     }
 
     private func pick(_ value: FindVisibility) {
-        guard value != (choice ?? current) else { return }
+        guard value != (choice ?? current), !saving else { return }
         let before = choice
         choice = value
+        saving = true
         Task {
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.accountPatch, AccountPatchInput(findVisibility: value)) }) != nil {
+            defer { saving = false }
+            if await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.accountPatch, AccountPatchInput(findVisibility: value)) }) != nil {
                 toasts.success(value.savedText)
-                await saved()
             } else {
                 choice = before
             }
@@ -189,11 +205,9 @@ struct NameSheet: View {
                     FieldErrorText(error: error, field: "displayName")
                     HStack(spacing: 4) {
                         Text("@").foregroundStyle(.secondary)
-                        TextField("Username", text: $username, prompt: Text(details.username))
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                        KeypadField(label: "Username", placeholder: details.username, text: $username, alignment: .natural, keyboard: .asciiCapable,
+                                    capitalization: .none, autocorrect: false, identifier: "name.username", format: { $0.lowercased() })
                             .frame(minHeight: 44)
-                            .accessibilityIdentifier("name.username")
                     }
                     FieldErrorText(error: error, field: "username")
                 } footer: {
@@ -212,10 +226,7 @@ struct NameSheet: View {
                 }
             }
             .onChange(of: name) { _, _ in if error?.field == "displayName" { error = nil } }
-            .onChange(of: username) { _, now in
-                if now != now.lowercased() { username = now.lowercased() }
-                if error?.field == "username" { error = nil }
-            }
+            .onChange(of: username) { _, _ in if error?.field == "username" { error = nil } }
         }
         .presentationDetents([.medium, .large])
         .toastLayer(toasts)
@@ -270,6 +281,15 @@ struct PhotoButton: View {
         Button { choosing = true } label: {
             Avatar(name: name, photoUrl: photoUrl, size: size)
                 .overlay { if busy { ProgressView() } }
+                .overlay(alignment: .bottomTrailing) {
+                    Image(systemName: "camera.fill")
+                        .font(.system(size: max(10, size * 0.18)))
+                        .foregroundStyle(.white)
+                        .padding(max(4, size * 0.08))
+                        .background(Circle().fill(Color.accentColor))
+                        .overlay(Circle().stroke(Color(.systemBackground), lineWidth: 2))
+                        .accessibilityHidden(true)
+                }
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Circle())
         }

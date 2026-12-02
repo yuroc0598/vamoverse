@@ -1222,6 +1222,10 @@ final class Journeys: XCTestCase {
         let note = app.descendants(matching: .any)["booking.headline"]
         waitFor(note, named: "the claim in the headline", "label CONTAINS %@", "Waiting for ", timeout: 20)
         XCTAssertTrue(note.label.contains("you paid $35 by Venmo"), note.label)
+        let bar = app.navigationBars.firstMatch
+        let deadline = Date().addingTimeInterval(5)
+        while note.frame.minY < bar.frame.maxY - 1 && Date() < deadline { usleep(250_000) }
+        XCTAssertGreaterThanOrEqual(note.frame.minY, bar.frame.maxY - 1, "the headline scrolls into view below the top bar")
         XCTAssertFalse(app.staticTexts["howToPay.sentNote"].exists, "the claim shows once, in the headline")
         XCTAssertFalse(app.buttons["howToPay.sent"].exists, "no second I’ve sent it")
         app.terminate()

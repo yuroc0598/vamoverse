@@ -42,9 +42,15 @@ private struct BookingContent: View {
         chosen?.method == "card" && chosen?.cardTiming == "at_booking" ? detail.invite?.cardAtBooking : nil
     }
 
+    private var bannerKey: String {
+        [detail.headline.title, detail.headline.tone, booking.status, booking.paymentStatus, checkingPayment ? "checking" : ""].joined(separator: "|")
+    }
+
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                Color.clear.frame(height: 0).id("booking.top")
                 if checkingPayment {
                     Text("Checking your payment…")
                         .font(.subheadline).padding(12).frame(maxWidth: .infinity, alignment: .leading)
@@ -74,6 +80,10 @@ private struct BookingContent: View {
                 actions
             }
             .padding()
+        }
+        .onChange(of: bannerKey) { _, _ in
+            withAnimation { proxy.scrollTo("booking.top", anchor: .top) }
+        }
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .refreshable { await reload() }

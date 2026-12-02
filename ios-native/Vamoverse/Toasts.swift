@@ -16,7 +16,7 @@ final class Toasts {
     var alert: String?
     private var dismissal: Task<Void, Never>?
 
-    func error(_ error: APIError) { show(.init(kind: .error, message: error.message)) }
+    func error(_ error: APIError) { show(.init(kind: .error, message: error.plainMessage)) }
     func success(_ message: String) { show(.init(kind: .success, message: message)) }
 
     func success(_ message: String, actionLabel: String, action: @escaping @MainActor () async -> Void) {

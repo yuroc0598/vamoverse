@@ -63,11 +63,10 @@ struct OnboardingScreen: View {
                 Section {
                     HStack(spacing: 4) {
                         Text("@").foregroundStyle(.secondary)
-                        TextField("Username", text: Binding { username } set: { username = $0.lowercased(); usernameEdited = true })
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
+                        KeypadField(label: "Username", placeholder: "Username", text: Binding { username } set: { if $0 != username { username = $0; usernameEdited = true } },
+                                    alignment: .natural, keyboard: .asciiCapable, capitalization: .none, autocorrect: false, identifier: "setup.username",
+                                    format: { $0.lowercased() })
                             .frame(minHeight: 44)
-                            .accessibilityIdentifier("setup.username")
                     }
                     fieldError("username")
                 } header: {

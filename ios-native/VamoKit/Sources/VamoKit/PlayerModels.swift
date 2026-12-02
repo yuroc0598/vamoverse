@@ -260,6 +260,7 @@ public struct PublicSchedule: Decodable, Sendable, Equatable {
         public let id: String
         public let slug: String
         public let displayName: String
+        public let avatarUrl: String?
         public let offersCoaching: Bool
         public let offersHitting: Bool
         public let headline: String?
