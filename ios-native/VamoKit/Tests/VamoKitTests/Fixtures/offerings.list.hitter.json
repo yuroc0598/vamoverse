@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "id": "off_37887ba013a74bf9a1f7c76f10cde495",
-      "providerId": "pro_ac38343ae0aa4f8d9552a7d949040743",
+      "id": "off_7f1c368c109a42828f5951b4bd9c9dec",
+      "providerId": "pro_6e50f3641703472fa4ad4ab8a107e4c3",
       "kind": "hitting",
       "title": "Paid hitting",
       "description": null,
@@ -24,19 +24,19 @@
       "locationName": null,
       "locationNote": null,
       "timezone": "America/Los_Angeles",
-      "startDate": "2026-12-02",
+      "startDate": "2026-12-03",
       "startTime": "07:00",
       "durationMinutes": 60,
       "slotsPerDay": 2,
       "repeatWeekdays": [
         0,
-        3,
+        4,
         6
       ],
       "repeatEveryWeeks": 1,
       "endDate": null,
       "status": "active",
-      "label": "Paid hitting · Sun, Wed, Sat 7 AM"
+      "label": "Paid hitting · Sun, Thu, Sat 7 AM"
     }
   ]
 }

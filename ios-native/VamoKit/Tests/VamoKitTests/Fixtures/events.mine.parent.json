@@ -1,11 +1,11 @@
 {
   "data": [
     {
-      "id": "reg_3e1b5834c23f478da4d6188be1058d78",
-      "eventId": "evt_334ca87d23a14db0844ffb88c0ee99a3",
-      "optionId": "eop_d92dfa67ef3745baaad89ea5d3cba383",
+      "id": "reg_900f903037fe4804b9a7f29952964dee",
+      "eventId": "evt_5fc9af665eab4a09bc309da36328dcd6",
+      "optionId": "eop_1dab39f9b522417089c01a2fe5522d50",
       "optionLabel": "Boys 14U singles",
-      "playerId": "ply_a866fef0230b4ef5b14b9bde0ce6e09a",
+      "playerId": "ply_f7f673e62a294610a2cb052b43b21a8d",
       "playerName": "Leo Kim",
       "status": "confirmed",
       "payMethod": "cash",
@@ -17,10 +17,10 @@
       "waitlistedAt": null,
       "waiverVersion": null,
       "photoConsent": false,
-      "createdAt": "2026-12-02T06:54:15.192Z",
+      "createdAt": "2026-12-02T09:01:58.570Z",
       "lastEndsAt": "2027-01-04T02:00:00.000Z",
       "event": {
-        "id": "evt_334ca87d23a14db0844ffb88c0ee99a3",
+        "id": "evt_5fc9af665eab4a09bc309da36328dcd6",
         "kind": "match",
         "status": "published",
         "title": "Fremont Open",
@@ -60,7 +60,7 @@
       },
       "days": [
         {
-          "id": "evd_d04858dcffa8482eb240738bdbec95ca",
+          "id": "evd_694516eb0d034c168103453bc88a162a",
           "date": "2027-01-02",
           "startsAt": "2027-01-02T16:00:00.000Z",
           "endsAt": "2027-01-03T02:00:00.000Z",
@@ -71,7 +71,7 @@
           "seatsTaken": 7
         },
         {
-          "id": "evd_26eaf387fcd54e41a57e132cecb91d6b",
+          "id": "evd_3e8d1b7bea08440791f827ec4e53ab37",
           "date": "2027-01-03",
           "startsAt": "2027-01-03T16:00:00.000Z",
           "endsAt": "2027-01-04T02:00:00.000Z",
@@ -83,12 +83,12 @@
         }
       ],
       "nextMatch": {
-        "id": "mat_6a7d96ae82134f2ab01bc6e6c2d59b79",
+        "id": "mat_5b9d2ffdfa6a4980adce15d6dbfbac36",
         "round": 1,
         "roundLabel": "Semifinal",
         "position": 2,
         "a": {
-          "key": "reg_c58be0bd0eea4fc8aea74b7d18cd3bae",
+          "key": "reg_fe817b55c88a4f17a842dd4099ab0cdf",
           "names": [
             "Kai I."
           ],
@@ -107,11 +107,11 @@
           "seedRating": 3.2,
           "seed": 2,
           "registrationIds": [
-            "reg_c58be0bd0eea4fc8aea74b7d18cd3bae"
+            "reg_fe817b55c88a4f17a842dd4099ab0cdf"
           ]
         },
         "b": {
-          "key": "reg_3e1b5834c23f478da4d6188be1058d78",
+          "key": "reg_900f903037fe4804b9a7f29952964dee",
           "names": [
             "Leo Kim"
           ],
@@ -124,7 +124,7 @@
           "seedRating": null,
           "seed": 3,
           "registrationIds": [
-            "reg_3e1b5834c23f478da4d6188be1058d78"
+            "reg_900f903037fe4804b9a7f29952964dee"
           ]
         },
         "startsAt": "2027-01-02T17:00:00.000Z",
@@ -135,18 +135,18 @@
         "matchTiebreak": null,
         "winner": null,
         "scoreLabel": null,
-        "optionId": "eop_d92dfa67ef3745baaad89ea5d3cba383",
+        "optionId": "eop_1dab39f9b522417089c01a2fe5522d50",
         "divisionLabel": "Boys 14U singles"
       },
       "groupLine": "Boys 14U singles · Sat–Sun · Jan 2–3",
       "statusText": "Signed up"
     },
     {
-      "id": "reg_f5e8101bf8cb4857a29aa01bed803f2b",
-      "eventId": "evt_43c616242f904b7b96dd7e830f1a066f",
-      "optionId": "eop_678ec7c7f3004374bb9d35a7d0fbf9fe",
+      "id": "reg_22cd558f62634a1db180725ceb9b5741",
+      "eventId": "evt_5579748e9fd841b28660520bcf38b564",
+      "optionId": "eop_1b794c9f6c494e4695ef91c70f6e0365",
       "optionLabel": "Mon–Wed",
-      "playerId": "ply_11fcfd792a074be8a4569e48a89fdf7f",
+      "playerId": "ply_7d7cbee58401427fbbc597b0b96cba2a",
       "playerName": "Mia Kim",
       "status": "confirmed",
       "payMethod": "venmo",
@@ -158,10 +158,10 @@
       "waitlistedAt": null,
       "waiverVersion": 1,
       "photoConsent": true,
-      "createdAt": "2026-12-02T06:54:15.113Z",
+      "createdAt": "2026-12-02T09:01:58.465Z",
       "lastEndsAt": "2027-01-01T20:00:00.000Z",
       "event": {
-        "id": "evt_43c616242f904b7b96dd7e830f1a066f",
+        "id": "evt_5579748e9fd841b28660520bcf38b564",
         "kind": "camp",
         "status": "published",
         "title": "Junior Camp",
@@ -211,7 +211,7 @@
       },
       "days": [
         {
-          "id": "evd_57c6237febba41a68384d0b04b7c256e",
+          "id": "evd_ca3bbef92ba445c9aed057b0f9b09760",
           "date": "2026-12-28",
           "startsAt": "2026-12-28T17:00:00.000Z",
           "endsAt": "2026-12-28T20:00:00.000Z",
@@ -222,7 +222,7 @@
           "seatsTaken": 3
         },
         {
-          "id": "evd_06b87750b0eb4d24bc891b07d1ea9fc4",
+          "id": "evd_497eda3b4dd24062aa9f3c0598fb957e",
           "date": "2026-12-29",
           "startsAt": "2026-12-29T17:00:00.000Z",
           "endsAt": "2026-12-29T20:00:00.000Z",
@@ -233,7 +233,7 @@
           "seatsTaken": 3
         },
         {
-          "id": "evd_27313c66f5c34ed48e85a748c6b412a6",
+          "id": "evd_6d17ce1474fc480e939031e59bcf2bfe",
           "date": "2026-12-30",
           "startsAt": "2026-12-30T17:00:00.000Z",
           "endsAt": "2026-12-30T20:00:00.000Z",
@@ -249,11 +249,11 @@
       "statusText": "Signed up"
     },
     {
-      "id": "reg_f72e1c2f0ca74869a7fc0586d94388f0",
-      "eventId": "evt_43c616242f904b7b96dd7e830f1a066f",
-      "optionId": "eop_45be64a69cb74ba6b5794be899b6cd4d",
+      "id": "reg_1ae36cbabc89462ab9f8f026fe6d0487",
+      "eventId": "evt_5579748e9fd841b28660520bcf38b564",
+      "optionId": "eop_dadd3a831a944c52ae3a580717402e2d",
       "optionLabel": "Whole week",
-      "playerId": "ply_a866fef0230b4ef5b14b9bde0ce6e09a",
+      "playerId": "ply_f7f673e62a294610a2cb052b43b21a8d",
       "playerName": "Leo Kim",
       "status": "confirmed",
       "payMethod": "card",
@@ -265,10 +265,10 @@
       "waitlistedAt": null,
       "waiverVersion": 1,
       "photoConsent": false,
-      "createdAt": "2026-12-02T06:54:15.096Z",
+      "createdAt": "2026-12-02T09:01:58.445Z",
       "lastEndsAt": "2027-01-01T20:00:00.000Z",
       "event": {
-        "id": "evt_43c616242f904b7b96dd7e830f1a066f",
+        "id": "evt_5579748e9fd841b28660520bcf38b564",
         "kind": "camp",
         "status": "published",
         "title": "Junior Camp",
@@ -318,7 +318,7 @@
       },
       "days": [
         {
-          "id": "evd_57c6237febba41a68384d0b04b7c256e",
+          "id": "evd_ca3bbef92ba445c9aed057b0f9b09760",
           "date": "2026-12-28",
           "startsAt": "2026-12-28T17:00:00.000Z",
           "endsAt": "2026-12-28T20:00:00.000Z",
@@ -329,7 +329,7 @@
           "seatsTaken": 3
         },
         {
-          "id": "evd_06b87750b0eb4d24bc891b07d1ea9fc4",
+          "id": "evd_497eda3b4dd24062aa9f3c0598fb957e",
           "date": "2026-12-29",
           "startsAt": "2026-12-29T17:00:00.000Z",
           "endsAt": "2026-12-29T20:00:00.000Z",
@@ -340,7 +340,7 @@
           "seatsTaken": 3
         },
         {
-          "id": "evd_27313c66f5c34ed48e85a748c6b412a6",
+          "id": "evd_6d17ce1474fc480e939031e59bcf2bfe",
           "date": "2026-12-30",
           "startsAt": "2026-12-30T17:00:00.000Z",
           "endsAt": "2026-12-30T20:00:00.000Z",
@@ -351,7 +351,7 @@
           "seatsTaken": 3
         },
         {
-          "id": "evd_e49088c5758b4613856de1c8101eb858",
+          "id": "evd_7078806beab44149b57deea65e70186e",
           "date": "2026-12-31",
           "startsAt": "2026-12-31T17:00:00.000Z",
           "endsAt": "2026-12-31T20:00:00.000Z",
@@ -362,7 +362,7 @@
           "seatsTaken": 2
         },
         {
-          "id": "evd_86f66a6e34c04201b225cd01241032d7",
+          "id": "evd_4645e9f91c39451992c2f023f9b2d9be",
           "date": "2027-01-01",
           "startsAt": "2027-01-01T17:00:00.000Z",
           "endsAt": "2027-01-01T20:00:00.000Z",

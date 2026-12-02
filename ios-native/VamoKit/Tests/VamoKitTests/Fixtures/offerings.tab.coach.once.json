@@ -3,16 +3,16 @@
     "upcoming": [
       {
         "date": "2026-12-02",
-        "title": "Tomorrow · Wed, Dec 2",
+        "title": "Today · Wed, Dec 2",
         "items": [
           {
-            "id": "session:ses_e7f3b95045d54b389e4103db4fcbc9ea",
+            "id": "session:ses_a5bf9cb9183842abad5a71cefde2d222",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
-            "startsAt": "2026-12-03T04:00:00.000Z",
-            "endsAt": "2026-12-03T05:00:00.000Z",
-            "timeText": "8:00 – 9:00 PM",
+            "startsAt": "2026-12-03T05:30:00.000Z",
+            "endsAt": "2026-12-03T06:30:00.000Z",
+            "timeText": "9:30 – 10:30 PM",
             "place": "Fremont Tennis Center",
             "who": "Noah Kim",
             "dayText": null,
@@ -22,37 +22,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_e7f3b95045d54b389e4103db4fcbc9ea",
-              "eventId": null,
-              "dayId": null,
-              "bookingId": null,
-              "registrationId": null
-            }
-          }
-        ]
-      },
-      {
-        "date": "2026-12-04",
-        "title": "Fri, Dec 4",
-        "items": [
-          {
-            "id": "session:ses_b48e40de2c694f8fbdb9db922cd9869a",
-            "kind": "lesson",
-            "kindLabel": "Lesson",
-            "title": "Private lesson",
-            "startsAt": "2026-12-05T02:00:00.000Z",
-            "endsAt": "2026-12-05T03:00:00.000Z",
-            "timeText": "6:00 – 7:00 PM",
-            "place": "Fremont Tennis Center",
-            "who": "Mia Kim",
-            "dayText": null,
-            "notPaid": null,
-            "alerts": [],
-            "open": false,
-            "cancelled": false,
-            "statusLabel": null,
-            "link": {
-              "sessionId": "ses_b48e40de2c694f8fbdb9db922cd9869a",
+              "sessionId": "ses_a5bf9cb9183842abad5a71cefde2d222",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -66,12 +36,42 @@
         "title": "Sat, Dec 5",
         "items": [
           {
-            "id": "session:ses_6b1204f060c74b7fbf590231681e8d9b",
+            "id": "session:ses_30d10524fe214a3aaeb9fa8d33f3ab39",
+            "kind": "lesson",
+            "kindLabel": "Lesson",
+            "title": "Private lesson",
+            "startsAt": "2026-12-06T02:00:00.000Z",
+            "endsAt": "2026-12-06T03:00:00.000Z",
+            "timeText": "6:00 – 7:00 PM",
+            "place": "Fremont Tennis Center",
+            "who": "Mia Kim",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": false,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_30d10524fe214a3aaeb9fa8d33f3ab39",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          }
+        ]
+      },
+      {
+        "date": "2026-12-06",
+        "title": "Sun, Dec 6",
+        "items": [
+          {
+            "id": "session:ses_c5fceb2eebef4bcb80470ae9905faf06",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Semi-private lesson",
-            "startsAt": "2026-12-05T17:00:00.000Z",
-            "endsAt": "2026-12-05T18:00:00.000Z",
+            "startsAt": "2026-12-06T17:00:00.000Z",
+            "endsAt": "2026-12-06T18:00:00.000Z",
             "timeText": "9:00 – 10:00 AM",
             "place": "Fremont Tennis Center",
             "who": "Maya Chen, Sarah Patel",
@@ -82,7 +82,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_6b1204f060c74b7fbf590231681e8d9b",
+              "sessionId": "ses_c5fceb2eebef4bcb80470ae9905faf06",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -90,12 +90,12 @@
             }
           },
           {
-            "id": "session:ses_eeb236f37a4343459c0a522027ccac2d",
+            "id": "session:ses_fed6494c1823421391021aa97eaddf35",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Junior semi-private",
-            "startsAt": "2026-12-05T18:30:00.000Z",
-            "endsAt": "2026-12-05T19:30:00.000Z",
+            "startsAt": "2026-12-06T18:30:00.000Z",
+            "endsAt": "2026-12-06T19:30:00.000Z",
             "timeText": "10:30 – 11:30 AM",
             "place": "Fremont Tennis Center",
             "who": "Kai Ito, Ren Ito",
@@ -106,7 +106,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_eeb236f37a4343459c0a522027ccac2d",
+              "sessionId": "ses_fed6494c1823421391021aa97eaddf35",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -116,16 +116,16 @@
         ]
       },
       {
-        "date": "2026-12-11",
-        "title": "Fri, Dec 11",
+        "date": "2026-12-12",
+        "title": "Sat, Dec 12",
         "items": [
           {
-            "id": "session:ses_57815fec76df48faa524045adb1fbee5",
+            "id": "session:ses_9daf77b725d542d6959f8917fef3a1d7",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
-            "startsAt": "2026-12-11T21:00:00.000Z",
-            "endsAt": "2026-12-11T22:00:00.000Z",
+            "startsAt": "2026-12-12T21:00:00.000Z",
+            "endsAt": "2026-12-12T22:00:00.000Z",
             "timeText": "1:00 – 2:00 PM",
             "place": "Fremont Tennis Center",
             "who": "Maya Chen · invited · not confirmed yet",
@@ -136,7 +136,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_57815fec76df48faa524045adb1fbee5",
+              "sessionId": "ses_9daf77b725d542d6959f8917fef3a1d7",
               "eventId": null,
               "dayId": null,
               "bookingId": null,

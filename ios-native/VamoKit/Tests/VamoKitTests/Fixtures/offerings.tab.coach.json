@@ -2,129 +2,27 @@
   "data": {
     "upcoming": [
       {
-        "date": "2026-12-02",
-        "title": "Tomorrow · Wed, Dec 2",
+        "date": "2026-12-03",
+        "title": "Tomorrow · Thu, Dec 3",
         "items": [
           {
-            "id": "session:ses_461da87060964d159fb0c8b6ab47902b",
+            "id": "session:ses_de8be4d1f3bf42ada96b3d5a0d2d74c4",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "3.5 Doubles Clinic",
-            "startsAt": "2026-12-03T02:30:00.000Z",
-            "endsAt": "2026-12-03T04:00:00.000Z",
+            "startsAt": "2026-12-04T02:30:00.000Z",
+            "endsAt": "2026-12-04T04:00:00.000Z",
             "timeText": "6:30 – 8:00 PM",
             "place": "Fremont Tennis Center",
             "who": "2 of 8",
             "dayText": null,
-            "notPaid": "1 hasn’t paid",
-            "alerts": [],
-            "open": false,
-            "cancelled": false,
-            "statusLabel": null,
-            "link": {
-              "sessionId": "ses_461da87060964d159fb0c8b6ab47902b",
-              "eventId": null,
-              "dayId": null,
-              "bookingId": null,
-              "registrationId": null
-            }
-          }
-        ]
-      },
-      {
-        "date": "2026-12-03",
-        "title": "Thu, Dec 3",
-        "items": [
-          {
-            "id": "session:ses_c5cced4131924ebf8c268e7c091a5f6d",
-            "kind": "group_lesson",
-            "kindLabel": "Group lesson",
-            "title": "Cardio Tennis",
-            "startsAt": "2026-12-03T17:00:00.000Z",
-            "endsAt": "2026-12-03T18:00:00.000Z",
-            "timeText": "9:00 – 10:00 AM",
-            "place": "Fremont Tennis Center",
-            "who": "2 of 3",
-            "dayText": null,
             "notPaid": null,
             "alerts": [],
             "open": false,
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_c5cced4131924ebf8c268e7c091a5f6d",
-              "eventId": null,
-              "dayId": null,
-              "bookingId": null,
-              "registrationId": null
-            }
-          },
-          {
-            "id": "session:ses_b71b749b8f234b26a5a581c525fc0364",
-            "kind": "lesson",
-            "kindLabel": "Lesson",
-            "title": "Private lesson",
-            "startsAt": "2026-12-04T00:00:00.000Z",
-            "endsAt": "2026-12-04T01:00:00.000Z",
-            "timeText": "4:00 – 5:00 PM",
-            "place": "Fremont Tennis Center",
-            "who": "No one booked yet",
-            "dayText": null,
-            "notPaid": null,
-            "alerts": [],
-            "open": true,
-            "cancelled": false,
-            "statusLabel": null,
-            "link": {
-              "sessionId": "ses_b71b749b8f234b26a5a581c525fc0364",
-              "eventId": null,
-              "dayId": null,
-              "bookingId": null,
-              "registrationId": null
-            }
-          },
-          {
-            "id": "session:ses_f38a1be415f9426980fe75427db25080",
-            "kind": "lesson",
-            "kindLabel": "Lesson",
-            "title": "Private lesson",
-            "startsAt": "2026-12-04T01:00:00.000Z",
-            "endsAt": "2026-12-04T02:00:00.000Z",
-            "timeText": "5:00 – 6:00 PM",
-            "place": "Fremont Tennis Center",
-            "who": "No one booked yet",
-            "dayText": null,
-            "notPaid": null,
-            "alerts": [],
-            "open": true,
-            "cancelled": false,
-            "statusLabel": null,
-            "link": {
-              "sessionId": "ses_f38a1be415f9426980fe75427db25080",
-              "eventId": null,
-              "dayId": null,
-              "bookingId": null,
-              "registrationId": null
-            }
-          },
-          {
-            "id": "session:ses_f06e16335a4e478daa350f2957fae57a",
-            "kind": "lesson",
-            "kindLabel": "Lesson",
-            "title": "Private lesson",
-            "startsAt": "2026-12-04T02:00:00.000Z",
-            "endsAt": "2026-12-04T03:00:00.000Z",
-            "timeText": "6:00 – 7:00 PM",
-            "place": "Fremont Tennis Center",
-            "who": "No one booked yet",
-            "dayText": null,
-            "notPaid": null,
-            "alerts": [],
-            "open": true,
-            "cancelled": false,
-            "statusLabel": null,
-            "link": {
-              "sessionId": "ses_f06e16335a4e478daa350f2957fae57a",
+              "sessionId": "ses_de8be4d1f3bf42ada96b3d5a0d2d74c4",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -138,15 +36,15 @@
         "title": "Fri, Dec 4",
         "items": [
           {
-            "id": "session:ses_ada5c98f300b4cd09eaf35dad934d46f",
+            "id": "session:ses_64f6db10dd754ae889c4a918b36ba778",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
-            "title": "Junior Development (10–14)",
-            "startsAt": "2026-12-05T00:30:00.000Z",
-            "endsAt": "2026-12-05T01:45:00.000Z",
-            "timeText": "4:30 – 5:45 PM",
+            "title": "Cardio Tennis",
+            "startsAt": "2026-12-04T17:00:00.000Z",
+            "endsAt": "2026-12-04T18:00:00.000Z",
+            "timeText": "9:00 – 10:00 AM",
             "place": "Fremont Tennis Center",
-            "who": "1 of 6",
+            "who": "2 of 3",
             "dayText": null,
             "notPaid": null,
             "alerts": [],
@@ -154,7 +52,79 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_ada5c98f300b4cd09eaf35dad934d46f",
+              "sessionId": "ses_64f6db10dd754ae889c4a918b36ba778",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          },
+          {
+            "id": "session:ses_c50e7969704d4f358ae66425f37bde9b",
+            "kind": "lesson",
+            "kindLabel": "Lesson",
+            "title": "Private lesson",
+            "startsAt": "2026-12-05T00:00:00.000Z",
+            "endsAt": "2026-12-05T01:00:00.000Z",
+            "timeText": "4:00 – 5:00 PM",
+            "place": "Fremont Tennis Center",
+            "who": "No one booked yet",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": true,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_c50e7969704d4f358ae66425f37bde9b",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          },
+          {
+            "id": "session:ses_aedd739fcd624fa8951e21a6bcc2b38f",
+            "kind": "lesson",
+            "kindLabel": "Lesson",
+            "title": "Private lesson",
+            "startsAt": "2026-12-05T01:00:00.000Z",
+            "endsAt": "2026-12-05T02:00:00.000Z",
+            "timeText": "5:00 – 6:00 PM",
+            "place": "Fremont Tennis Center",
+            "who": "No one booked yet",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": true,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_aedd739fcd624fa8951e21a6bcc2b38f",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          },
+          {
+            "id": "session:ses_752b80ad31f04c1ebdd31127df0a9719",
+            "kind": "lesson",
+            "kindLabel": "Lesson",
+            "title": "Private lesson",
+            "startsAt": "2026-12-05T02:00:00.000Z",
+            "endsAt": "2026-12-05T03:00:00.000Z",
+            "timeText": "6:00 – 7:00 PM",
+            "place": "Fremont Tennis Center",
+            "who": "No one booked yet",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": true,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_752b80ad31f04c1ebdd31127df0a9719",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -168,12 +138,42 @@
         "title": "Sat, Dec 5",
         "items": [
           {
-            "id": "session:ses_b250fa4b28e14a7f93ce7e9db67c9c04",
+            "id": "session:ses_4f3bb54ade75447a82727120c70a6780",
+            "kind": "group_lesson",
+            "kindLabel": "Group lesson",
+            "title": "Junior Development (10–14)",
+            "startsAt": "2026-12-06T00:30:00.000Z",
+            "endsAt": "2026-12-06T01:45:00.000Z",
+            "timeText": "4:30 – 5:45 PM",
+            "place": "Fremont Tennis Center",
+            "who": "1 of 6",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": false,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_4f3bb54ade75447a82727120c70a6780",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          }
+        ]
+      },
+      {
+        "date": "2026-12-06",
+        "title": "Sun, Dec 6",
+        "items": [
+          {
+            "id": "session:ses_98af2df5fbdb4d9c864ed865971d1c8c",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
-            "startsAt": "2026-12-06T00:00:00.000Z",
-            "endsAt": "2026-12-06T01:00:00.000Z",
+            "startsAt": "2026-12-07T00:00:00.000Z",
+            "endsAt": "2026-12-07T01:00:00.000Z",
             "timeText": "4:00 – 5:00 PM",
             "place": "Fremont Tennis Center",
             "who": "No one booked yet",
@@ -184,7 +184,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_b250fa4b28e14a7f93ce7e9db67c9c04",
+              "sessionId": "ses_98af2df5fbdb4d9c864ed865971d1c8c",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -192,12 +192,12 @@
             }
           },
           {
-            "id": "session:ses_1dbf4e90cd574963b03c3884164c19f6",
+            "id": "session:ses_96c9495a24bc4e78a1a674b0908a3197",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
-            "startsAt": "2026-12-06T01:00:00.000Z",
-            "endsAt": "2026-12-06T02:00:00.000Z",
+            "startsAt": "2026-12-07T01:00:00.000Z",
+            "endsAt": "2026-12-07T02:00:00.000Z",
             "timeText": "5:00 – 6:00 PM",
             "place": "Fremont Tennis Center",
             "who": "No one booked yet",
@@ -208,7 +208,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_1dbf4e90cd574963b03c3884164c19f6",
+              "sessionId": "ses_96c9495a24bc4e78a1a674b0908a3197",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -216,12 +216,12 @@
             }
           },
           {
-            "id": "session:ses_481fe55f061f48bb801ef0d21d4c8a97",
+            "id": "session:ses_3c55a855fa264bd185c22c7c2ac101c2",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
-            "startsAt": "2026-12-06T02:00:00.000Z",
-            "endsAt": "2026-12-06T03:00:00.000Z",
+            "startsAt": "2026-12-07T02:00:00.000Z",
+            "endsAt": "2026-12-07T03:00:00.000Z",
             "timeText": "6:00 – 7:00 PM",
             "place": "Fremont Tennis Center",
             "who": "No one booked yet",
@@ -232,7 +232,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_481fe55f061f48bb801ef0d21d4c8a97",
+              "sessionId": "ses_3c55a855fa264bd185c22c7c2ac101c2",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -242,16 +242,16 @@
         ]
       },
       {
-        "date": "2026-12-07",
-        "title": "Mon, Dec 7",
+        "date": "2026-12-08",
+        "title": "Tue, Dec 8",
         "items": [
           {
-            "id": "session:ses_366d8365056341d0ab36d581bf036c1b",
+            "id": "session:ses_0d6e137ea8e145a3a6dc55d4f3b7fa52",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Leo’s private lesson",
-            "startsAt": "2026-12-08T01:00:00.000Z",
-            "endsAt": "2026-12-08T02:00:00.000Z",
+            "startsAt": "2026-12-09T01:00:00.000Z",
+            "endsAt": "2026-12-09T02:00:00.000Z",
             "timeText": "5:00 – 6:00 PM",
             "place": "Fremont Tennis Center",
             "who": "Leo Kim · invited · not confirmed yet",
@@ -262,39 +262,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_366d8365056341d0ab36d581bf036c1b",
-              "eventId": null,
-              "dayId": null,
-              "bookingId": null,
-              "registrationId": null
-            }
-          }
-        ]
-      },
-      {
-        "date": "2026-12-09",
-        "title": "Wed, Dec 9",
-        "items": [
-          {
-            "id": "session:ses_0ece7377e2bf47c6be471fdb47c6081d",
-            "kind": "group_lesson",
-            "kindLabel": "Group lesson",
-            "title": "3.5 Doubles Clinic",
-            "startsAt": "2026-12-10T02:30:00.000Z",
-            "endsAt": "2026-12-10T04:00:00.000Z",
-            "timeText": "6:30 – 8:00 PM",
-            "place": "Fremont Tennis Center",
-            "who": "0 of 8",
-            "dayText": null,
-            "notPaid": null,
-            "alerts": [
-              "1 asking to join"
-            ],
-            "open": false,
-            "cancelled": false,
-            "statusLabel": null,
-            "link": {
-              "sessionId": "ses_0ece7377e2bf47c6be471fdb47c6081d",
+              "sessionId": "ses_0d6e137ea8e145a3a6dc55d4f3b7fa52",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -308,12 +276,44 @@
         "title": "Thu, Dec 10",
         "items": [
           {
-            "id": "session:ses_25b04098bfb04b25925c478cd82dfdf3",
+            "id": "session:ses_8f1b0dc9a3184e17be21f0ffbb1b84f8",
+            "kind": "group_lesson",
+            "kindLabel": "Group lesson",
+            "title": "3.5 Doubles Clinic",
+            "startsAt": "2026-12-11T02:30:00.000Z",
+            "endsAt": "2026-12-11T04:00:00.000Z",
+            "timeText": "6:30 – 8:00 PM",
+            "place": "Fremont Tennis Center",
+            "who": "0 of 8",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [
+              "1 asking to join"
+            ],
+            "open": false,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_8f1b0dc9a3184e17be21f0ffbb1b84f8",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          }
+        ]
+      },
+      {
+        "date": "2026-12-11",
+        "title": "Fri, Dec 11",
+        "items": [
+          {
+            "id": "session:ses_4820e59d515242a1873078c998971c09",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "Cardio Tennis",
-            "startsAt": "2026-12-10T17:00:00.000Z",
-            "endsAt": "2026-12-10T18:00:00.000Z",
+            "startsAt": "2026-12-11T17:00:00.000Z",
+            "endsAt": "2026-12-11T18:00:00.000Z",
             "timeText": "9:00 – 10:00 AM",
             "place": "Fremont Tennis Center",
             "who": "0 of 3",
@@ -324,7 +324,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_25b04098bfb04b25925c478cd82dfdf3",
+              "sessionId": "ses_4820e59d515242a1873078c998971c09",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -332,12 +332,12 @@
             }
           },
           {
-            "id": "session:ses_5a44f2d5e4ef41618195fdd03ba50370",
+            "id": "session:ses_673809c13a7046338c918512fc119d46",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
-            "startsAt": "2026-12-11T00:00:00.000Z",
-            "endsAt": "2026-12-11T01:00:00.000Z",
+            "startsAt": "2026-12-12T00:00:00.000Z",
+            "endsAt": "2026-12-12T01:00:00.000Z",
             "timeText": "4:00 – 5:00 PM",
             "place": "Fremont Tennis Center",
             "who": "No one booked yet",
@@ -348,7 +348,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_5a44f2d5e4ef41618195fdd03ba50370",
+              "sessionId": "ses_673809c13a7046338c918512fc119d46",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -356,12 +356,12 @@
             }
           },
           {
-            "id": "session:ses_281aeae4df6e433ca7b569cfec6e2ebb",
+            "id": "session:ses_dd10fd399abd4b6dbc06f6de33e128be",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
-            "startsAt": "2026-12-11T01:00:00.000Z",
-            "endsAt": "2026-12-11T02:00:00.000Z",
+            "startsAt": "2026-12-12T01:00:00.000Z",
+            "endsAt": "2026-12-12T02:00:00.000Z",
             "timeText": "5:00 – 6:00 PM",
             "place": "Fremont Tennis Center",
             "who": "No one booked yet",
@@ -372,7 +372,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_281aeae4df6e433ca7b569cfec6e2ebb",
+              "sessionId": "ses_dd10fd399abd4b6dbc06f6de33e128be",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -380,12 +380,12 @@
             }
           },
           {
-            "id": "session:ses_1f9de0e982084909bb8e70edfe8da236",
+            "id": "session:ses_5c3b89072c1f4c08b3e5e238ac93b59f",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
-            "startsAt": "2026-12-11T02:00:00.000Z",
-            "endsAt": "2026-12-11T03:00:00.000Z",
+            "startsAt": "2026-12-12T02:00:00.000Z",
+            "endsAt": "2026-12-12T03:00:00.000Z",
             "timeText": "6:00 – 7:00 PM",
             "place": "Fremont Tennis Center",
             "who": "No one booked yet",
@@ -396,7 +396,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_1f9de0e982084909bb8e70edfe8da236",
+              "sessionId": "ses_5c3b89072c1f4c08b3e5e238ac93b59f",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -410,7 +410,7 @@
         "title": "Sat, Dec 12",
         "items": [
           {
-            "id": "session:ses_aa7216a3b2e643c2b46309ae2af2235d",
+            "id": "session:ses_b899d143a55c4980b3de35d870249b85",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "Saturday Match Play",
@@ -426,20 +426,26 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_aa7216a3b2e643c2b46309ae2af2235d",
+              "sessionId": "ses_b899d143a55c4980b3de35d870249b85",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
               "registrationId": null
             }
-          },
+          }
+        ]
+      },
+      {
+        "date": "2026-12-13",
+        "title": "Sun, Dec 13",
+        "items": [
           {
-            "id": "session:ses_7bb657b4cad64293b840d9c7bf3ddbbe",
+            "id": "session:ses_8deb1e29073d49b7afb79e70974b4643",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
-            "startsAt": "2026-12-13T00:00:00.000Z",
-            "endsAt": "2026-12-13T01:00:00.000Z",
+            "startsAt": "2026-12-14T00:00:00.000Z",
+            "endsAt": "2026-12-14T01:00:00.000Z",
             "timeText": "4:00 – 5:00 PM",
             "place": "Fremont Tennis Center",
             "who": "No one booked yet",
@@ -450,7 +456,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_7bb657b4cad64293b840d9c7bf3ddbbe",
+              "sessionId": "ses_8deb1e29073d49b7afb79e70974b4643",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -458,12 +464,12 @@
             }
           },
           {
-            "id": "session:ses_648fa6f2fb254641952990df54821e45",
+            "id": "session:ses_ee876f24ecb440249352e7210d17d039",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
-            "startsAt": "2026-12-13T01:00:00.000Z",
-            "endsAt": "2026-12-13T02:00:00.000Z",
+            "startsAt": "2026-12-14T01:00:00.000Z",
+            "endsAt": "2026-12-14T02:00:00.000Z",
             "timeText": "5:00 – 6:00 PM",
             "place": "Fremont Tennis Center",
             "who": "No one booked yet",
@@ -474,7 +480,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_648fa6f2fb254641952990df54821e45",
+              "sessionId": "ses_ee876f24ecb440249352e7210d17d039",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -482,12 +488,12 @@
             }
           },
           {
-            "id": "session:ses_d10b78c2f41c408a81cd28958bcfd357",
+            "id": "session:ses_d096ac45f015423f8432a775a30d192f",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
-            "startsAt": "2026-12-13T02:00:00.000Z",
-            "endsAt": "2026-12-13T03:00:00.000Z",
+            "startsAt": "2026-12-14T02:00:00.000Z",
+            "endsAt": "2026-12-14T03:00:00.000Z",
             "timeText": "6:00 – 7:00 PM",
             "place": "Fremont Tennis Center",
             "who": "No one booked yet",
@@ -498,7 +504,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_d10b78c2f41c408a81cd28958bcfd357",
+              "sessionId": "ses_d096ac45f015423f8432a775a30d192f",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -508,16 +514,16 @@
         ]
       },
       {
-        "date": "2026-12-14",
-        "title": "Mon, Dec 14",
+        "date": "2026-12-15",
+        "title": "Tue, Dec 15",
         "items": [
           {
-            "id": "session:ses_791c330a3c7f4e66883141a63d59b370",
+            "id": "session:ses_133fbf2a87604f22a1507f9ecb136379",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Leo’s private lesson",
-            "startsAt": "2026-12-15T01:00:00.000Z",
-            "endsAt": "2026-12-15T02:00:00.000Z",
+            "startsAt": "2026-12-16T01:00:00.000Z",
+            "endsAt": "2026-12-16T02:00:00.000Z",
             "timeText": "5:00 – 6:00 PM",
             "place": "Fremont Tennis Center",
             "who": "Leo Kim · invited · not confirmed yet",
@@ -528,7 +534,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_791c330a3c7f4e66883141a63d59b370",
+              "sessionId": "ses_133fbf2a87604f22a1507f9ecb136379",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -540,62 +546,62 @@
     ],
     "offerings": [
       {
-        "id": "off_4bfe7fadb9444b94aa50e495c352cc1d",
+        "id": "off_8b4357ecc4cb4ca39d81bebd028a33fa",
         "title": "3.5 Doubles Clinic",
         "kind": "group",
         "kindLabel": "Group lesson",
-        "summary": "Wednesdays · 6:30 – 8:00 PM · $40",
+        "summary": "Thursdays · 6:30 – 8:00 PM · $40",
         "priceText": "$40",
         "cancelText": "Free to cancel until 24 hours before.",
-        "seriesText": "Every Wednesday 6:30 PM · no end date",
+        "seriesText": "Every Thursday 6:30 PM · no end date",
         "statusLabel": null
       },
       {
-        "id": "off_9adb7715215a4d8998af6a90f8521b1c",
+        "id": "off_a51d3ce6d930411d837194f1b7be18ce",
         "title": "Cardio Tennis",
         "kind": "group",
         "kindLabel": "Group lesson",
-        "summary": "Thursdays · 9:00 – 10:00 AM · $25",
+        "summary": "Fridays · 9:00 – 10:00 AM · $25",
         "priceText": "$25",
         "cancelText": "Free to cancel until 24 hours before.",
-        "seriesText": "Every Thursday 9 AM · no end date",
+        "seriesText": "Every Friday 9 AM · no end date",
         "statusLabel": null
       },
       {
-        "id": "off_217c106a19024862a1c24b13188c823b",
+        "id": "off_6d03241b95b340b6a00cb73fe615b855",
         "title": "Private lesson",
         "kind": "private",
         "kindLabel": "Lesson",
-        "summary": "Thu, Sat · 4:00 – 5:00 PM · $90",
+        "summary": "Sun, Fri · 4:00 – 5:00 PM · $90",
         "priceText": "$90",
         "cancelText": "Free to cancel until 24 hours before.",
-        "seriesText": "Every Thursday and Saturday 4 PM · no end date",
+        "seriesText": "Every Sunday and Friday 4 PM · no end date",
         "statusLabel": null
       },
       {
-        "id": "off_9a9d9911058f44b480cf98088b9d8d23",
+        "id": "off_462613573a344e42a2de33d22a311dcf",
         "title": "Junior Development (10–14)",
         "kind": "group",
         "kindLabel": "Group lesson",
-        "summary": "Fridays · 3:30 – 4:45 PM · $35",
+        "summary": "Saturdays · 3:30 – 4:45 PM · $35",
         "priceText": "$35",
         "cancelText": "Free to cancel until 24 hours before.",
-        "seriesText": "Every Friday 3:30 PM · no end date",
+        "seriesText": "Every Saturday 3:30 PM · no end date",
         "statusLabel": null
       },
       {
-        "id": "off_cd74fcffa9814510a697986e875afbae",
+        "id": "off_356ad157ba2346e09a9e6af21d196202",
         "title": "Leo’s private lesson",
         "kind": "private",
         "kindLabel": "Lesson",
-        "summary": "Mondays · 5:00 – 6:00 PM · $90",
+        "summary": "Tuesdays · 5:00 – 6:00 PM · $90",
         "priceText": "$90",
         "cancelText": "Free to cancel until 24 hours before.",
-        "seriesText": "Every Monday 5 PM · Leo Kim · 5 weeks",
+        "seriesText": "Every Tuesday 5 PM · Leo Kim · 5 weeks",
         "statusLabel": "Leo Kim · not confirmed"
       },
       {
-        "id": "off_be0f52bc98394c6386243c4c77f44023",
+        "id": "off_e35ccd8bc883403d9a03ffd7aebf7f05",
         "title": "Saturday Match Play",
         "kind": "group",
         "kindLabel": "Group lesson",

@@ -1,10 +1,10 @@
 {
   "data": {
     "session": {
-      "id": "ses_461da87060964d159fb0c8b6ab47902b",
-      "offeringId": "off_4bfe7fadb9444b94aa50e495c352cc1d",
-      "providerId": "pro_5aa98ea4e3d2492cab6d16dc56d26ea2",
-      "providerUserId": "usr_478e3acbd487452d989a2338f71297fe",
+      "id": "ses_de8be4d1f3bf42ada96b3d5a0d2d74c4",
+      "offeringId": "off_8b4357ecc4cb4ca39d81bebd028a33fa",
+      "providerId": "pro_bff5de6bd06c4fffaac487ff3a7c4f21",
+      "providerUserId": "usr_5bbdba7006054f8894291ad29514e6fd",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -13,8 +13,8 @@
       "discipline": "doubles",
       "audience": "adults",
       "visibility": "public",
-      "startsAt": "2026-12-03T02:30:00.000Z",
-      "endsAt": "2026-12-03T04:00:00.000Z",
+      "startsAt": "2026-12-04T02:30:00.000Z",
+      "endsAt": "2026-12-04T04:00:00.000Z",
       "timezone": "America/Los_Angeles",
       "capacity": 8,
       "priceCents": 4000,
@@ -77,8 +77,8 @@
     "suggestedMethod": "venmo",
     "family": [
       {
-        "id": "ply_761e2211a8e84eafbf7fbed5f4060c48",
-        "userId": "usr_8d39d38af7de468a9fa9c60398609f3f",
+        "id": "ply_29198561702d41aebbd19ac15d550c8e",
+        "userId": "usr_6e40f0c577ba4d15a6b52eae297806ce",
         "guardianUserId": null,
         "displayName": "Dave Kim",
         "birthDate": null,
@@ -100,9 +100,9 @@
         }
       },
       {
-        "id": "ply_a866fef0230b4ef5b14b9bde0ce6e09a",
+        "id": "ply_f7f673e62a294610a2cb052b43b21a8d",
         "userId": null,
-        "guardianUserId": "usr_8d39d38af7de468a9fa9c60398609f3f",
+        "guardianUserId": "usr_6e40f0c577ba4d15a6b52eae297806ce",
         "displayName": "Leo Kim",
         "birthDate": "2014-07-05",
         "gender": "male",
@@ -123,9 +123,9 @@
         }
       },
       {
-        "id": "ply_11fcfd792a074be8a4569e48a89fdf7f",
+        "id": "ply_7d7cbee58401427fbbc597b0b96cba2a",
         "userId": null,
-        "guardianUserId": "usr_8d39d38af7de468a9fa9c60398609f3f",
+        "guardianUserId": "usr_6e40f0c577ba4d15a6b52eae297806ce",
         "displayName": "Mia Kim",
         "birthDate": "2018-09-13",
         "gender": "female",
@@ -146,9 +146,9 @@
         }
       },
       {
-        "id": "ply_608196effd8540bca5cf44fd891cfd7e",
+        "id": "ply_e4d0311f9b7a40beabf3044f6eb2b05f",
         "userId": null,
-        "guardianUserId": "usr_8d39d38af7de468a9fa9c60398609f3f",
+        "guardianUserId": "usr_6e40f0c577ba4d15a6b52eae297806ce",
         "displayName": "Noah Kim",
         "birthDate": "2016-08-24",
         "gender": "male",

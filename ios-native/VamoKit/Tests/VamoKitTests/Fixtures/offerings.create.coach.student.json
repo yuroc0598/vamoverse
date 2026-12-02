@@ -1,8 +1,8 @@
 {
   "data": {
     "offering": {
-      "id": "off_4c1ff9c4caef412ca673c521729b9a91",
-      "providerId": "pro_5aa98ea4e3d2492cab6d16dc56d26ea2",
+      "id": "off_c10b9a402e4942db99a9ee77870a471e",
+      "providerId": "pro_bff5de6bd06c4fffaac487ff3a7c4f21",
       "kind": "private",
       "title": "Private lesson",
       "description": null,
@@ -24,7 +24,7 @@
       "locationName": null,
       "locationNote": null,
       "timezone": "America/Los_Angeles",
-      "startDate": "2026-12-06",
+      "startDate": "2026-12-07",
       "startTime": "07:00",
       "durationMinutes": 60,
       "slotsPerDay": 1,
@@ -35,14 +35,14 @@
     },
     "sessionsCreated": 1,
     "eventOverlaps": [],
-    "sessionId": "ses_c0374870e72a484f8dc068a2b5c84f8e",
+    "sessionId": "ses_cbccb293157c41c0862ca7d076bd4c50",
     "booking": {
-      "id": "bkg_0985bd97e6b44db0a8328d550db7bae7",
+      "id": "bkg_0de3749d40204cc6ba0b25dd8b34a340",
       "status": "invited"
     },
     "booked": 1,
     "onlyFor": {
-      "playerId": "ply_e7c719d38455428a9b43fbfb2ec269b5",
+      "playerId": "ply_b6c87cc302e745caa478dc81e537699c",
       "name": "Maya Chen",
       "text": "Only Maya Chen can see this lesson",
       "phoneText": null

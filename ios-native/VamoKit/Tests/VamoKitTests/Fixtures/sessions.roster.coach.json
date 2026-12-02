@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "bookingId": "bkg_f2ca40b809564a3891381af1518ef012",
-      "playerId": "ply_e7c719d38455428a9b43fbfb2ec269b5",
+      "bookingId": "bkg_9d40455f753c4ad8b3ffb2324a197244",
+      "playerId": "ply_b6c87cc302e745caa478dc81e537699c",
       "playerName": "Maya Chen",
       "junior": false,
       "tier": null,
@@ -55,8 +55,8 @@
       }
     },
     {
-      "bookingId": "bkg_d8c831f9641e4bd0acc4a94ba775aa3c",
-      "playerId": "ply_48b481a7dea040b7a8543fcd23b235dd",
+      "bookingId": "bkg_b05956b1d29641a49c05aba77611f267",
+      "playerId": "ply_d4ff61c5be9b4e31a5115a4d1db9c26f",
       "playerName": "Sarah Patel",
       "junior": false,
       "tier": null,
@@ -74,7 +74,7 @@
           "source": "self_reported"
         }
       ],
-      "markPaidConfirm": "Mark Sarah Patel’s $40 for 3.5 Doubles Clinic on Wed, Dec 2 paid? How did they pay?",
+      "markPaidConfirm": "Mark Sarah Patel’s $40 for 3.5 Doubles Clinic on Thu, Dec 3 paid? How did they pay?",
       "paymentText": "$40 not paid",
       "markPaidLabel": "Mark paid",
       "notReceivedLabel": "Not yet",
@@ -89,7 +89,7 @@
       "markPaidMethod": "venmo",
       "owedCents": 4000,
       "remindedText": null,
-      "canRemind": true,
+      "canRemind": false,
       "sentClaim": null,
       "refundDirect": null,
       "refundSent": null,
@@ -99,7 +99,7 @@
         "markPaid": true,
         "admit": false,
         "waive": false,
-        "remind": true,
+        "remind": false,
         "remove": true,
         "approve": false,
         "decline": false,

@@ -93,6 +93,7 @@ struct FixtureTests {
         "money.monthCsv": { _ = try decode($0, as: CSVExport.self) },
         "offerings.all": { _ = try decode($0, as: AllOfferings.self) },
         "invites.page": { _ = try decode($0, as: InvitePage.self) },
+        "invites.text": { let sent = try decode($0, as: TextInvitesResult.self); #expect(sent.message == "Invite sent by text.") },
         "account.suggestUsername": { let s = try decode($0, as: SuggestedUsername.self); #expect(s.username.count >= 3) },
     ]
 
@@ -113,6 +114,20 @@ struct FixtureTests {
         let hitter = try detail("me.get.hitter.json", MePage.self).groups.first { $0.key == "coaching" }?.rows ?? []
         #expect(hitter.first?.key == "hitting")
         #expect(hitter.contains { $0.key == "students" && $0.title.hasPrefix("Players · ") })
+    }
+
+    @Test func aBadInviteNumberPointsAtItsRow() throws {
+        let error = try #require(Self.apiError("invites.text.coach.error-invalid-phone.json"))
+        #expect(error.detail("field") == "people.1.phone")
+        #expect(error.message.contains("Bad Number"))
+    }
+
+    @Test func theMoneyRowIsTitledMoney() throws {
+        for who in ["coach", "hitter", "player", "parent"] {
+            let row = try detail("me.get.\(who).json", MePage.self).groups.flatMap(\.rows).first { $0.key == "money" }
+            #expect(row?.title == "Money")
+            #expect(row?.detail?.isEmpty == false)
+        }
     }
 
     @Test func usernameErrorsCarryTheirReason() throws {

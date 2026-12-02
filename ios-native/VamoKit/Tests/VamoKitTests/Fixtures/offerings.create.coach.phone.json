@@ -1,8 +1,8 @@
 {
   "data": {
     "offering": {
-      "id": "off_d4492d51e7b946ceb6eac6c462d17d61",
-      "providerId": "pro_5aa98ea4e3d2492cab6d16dc56d26ea2",
+      "id": "off_5ae0281335194193b95eeaca233cb747",
+      "providerId": "pro_bff5de6bd06c4fffaac487ff3a7c4f21",
       "kind": "private",
       "title": "Private lesson",
       "description": null,
@@ -24,7 +24,7 @@
       "locationName": null,
       "locationNote": null,
       "timezone": "America/Los_Angeles",
-      "startDate": "2026-12-06",
+      "startDate": "2026-12-07",
       "startTime": "09:00",
       "durationMinutes": 60,
       "slotsPerDay": 1,
@@ -35,7 +35,7 @@
     },
     "sessionsCreated": 1,
     "eventOverlaps": [],
-    "sessionId": "ses_f11e2d9adfa642738e946471e5d1843b",
+    "sessionId": "ses_c666b8d041484dd0afb9d62872a7a494",
     "booking": null,
     "booked": 0,
     "onlyFor": {

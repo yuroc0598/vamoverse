@@ -1,12 +1,12 @@
 {
   "data": [
     {
-      "id": "cnv_bbe0b3babd234db3972106d087797c65",
+      "id": "cnv_f461a3cf6dec4a33a9309e4f6ae7499b",
       "kind": "direct",
-      "providerId": "pro_5aa98ea4e3d2492cab6d16dc56d26ea2",
+      "providerId": "pro_bff5de6bd06c4fffaac487ff3a7c4f21",
       "title": "Alex Rivera",
       "mode": null,
-      "lastMessageAt": "2026-12-02T06:54:15.164Z",
+      "lastMessageAt": "2026-12-02T09:01:58.532Z",
       "muted": false,
       "past": false,
       "lastMessage": "Leo can bring his own racquet on Friday for the tournament.",
@@ -16,12 +16,12 @@
       "swipeLeft": "delete"
     },
     {
-      "id": "cnv_eee467282c974e8e9847d668a2ac5edc",
+      "id": "cnv_812b0e0391194360949a52bb3ccf4857",
       "kind": "event",
-      "providerId": "pro_5aa98ea4e3d2492cab6d16dc56d26ea2",
+      "providerId": "pro_bff5de6bd06c4fffaac487ff3a7c4f21",
       "title": "Junior Camp",
       "mode": "announcement",
-      "lastMessageAt": "2026-12-02T06:54:15.150Z",
+      "lastMessageAt": "2026-12-02T09:01:58.515Z",
       "muted": false,
       "past": false,
       "lastMessage": "Welcome to camp! Courts 1–4, bring water and a hat.",
@@ -31,9 +31,9 @@
       "swipeLeft": "mute"
     },
     {
-      "id": "cnv_f2f7b70d128b4a93adf4e20bf4ad35c3",
+      "id": "cnv_87c766cc7a374537a654d1c9f57aec85",
       "kind": "event",
-      "providerId": "pro_5aa98ea4e3d2492cab6d16dc56d26ea2",
+      "providerId": "pro_bff5de6bd06c4fffaac487ff3a7c4f21",
       "title": "Fremont Open",
       "mode": "chat",
       "lastMessageAt": null,
@@ -46,9 +46,9 @@
       "swipeLeft": "mute"
     },
     {
-      "id": "cnv_9638f9d039b04fc889e5776cac1ec64f",
+      "id": "cnv_4afb1c2e7e9c404fb85d8edbd97fcef6",
       "kind": "offering",
-      "providerId": "pro_5aa98ea4e3d2492cab6d16dc56d26ea2",
+      "providerId": "pro_bff5de6bd06c4fffaac487ff3a7c4f21",
       "title": "Junior Development (10–14)",
       "mode": "announcement",
       "lastMessageAt": null,
@@ -57,7 +57,7 @@
       "lastMessage": null,
       "unread": 0,
       "username": null,
-      "subtitle": "Fri 3:30 PM · 1 kid",
+      "subtitle": "Sat 3:30 PM · 1 kid",
       "swipeLeft": "mute"
     }
   ]

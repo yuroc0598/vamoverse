@@ -341,6 +341,8 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   await record('coach', tokens.coach, 'offerings.create', { holidays: 'keep', kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: lessonDay, startTime: '07:00', durationMinutes: 60, playerId: student.playerId }, '.student')
   await record('coach', tokens.coach, 'offerings.create', { holidays: 'keep', kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: lessonDay, startTime: '09:00', durationMinutes: 60, forPhone: '(415) 555-0177', forName: 'Pat Doe', allowOverlap: true }, '.phone')
   await record('coach', tokens.coach, 'invites.page', {}, '.phone')
+  await record('coach', tokens.coach, 'invites.text', { people: [{ name: 'Pat Text', phone: '(415) 555-0188' }] })
+  await record('coach', tokens.coach, 'invites.text', { people: [{ name: 'Pat Text', phone: '(415) 555-0188' }, { name: 'Bad Number', phone: '555' }] }, '.error-invalid-phone')
 
   const nextChristmas = [new Date().getUTCFullYear(), new Date().getUTCFullYear() + 1].map((y) => `${y}-12-25`).find((d) => Date.parse(`${d}T12:00:00Z`) > Date.now() + 2 * 86_400_000)!
   if (Date.parse(`${nextChristmas}T12:00:00Z`) - Date.now() < 80 * 86_400_000) {

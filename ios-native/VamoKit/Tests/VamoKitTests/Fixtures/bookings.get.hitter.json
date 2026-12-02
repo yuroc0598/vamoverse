@@ -20,13 +20,13 @@
     "hold": null,
     "moveAsk": null,
     "booking": {
-      "id": "bkg_35544089743a457895770c6419266b3e",
-      "sessionId": "ses_0ece7377e2bf47c6be471fdb47c6081d",
-      "offeringId": "off_4bfe7fadb9444b94aa50e495c352cc1d",
-      "providerId": "pro_5aa98ea4e3d2492cab6d16dc56d26ea2",
-      "playerId": "ply_42bbd2be30b14a59bb35e05f5ae465bd",
+      "id": "bkg_087de2bf4a1648f2854dd188992e76f0",
+      "sessionId": "ses_8f1b0dc9a3184e17be21f0ffbb1b84f8",
+      "offeringId": "off_8b4357ecc4cb4ca39d81bebd028a33fa",
+      "providerId": "pro_bff5de6bd06c4fffaac487ff3a7c4f21",
+      "playerId": "ply_3af181a4723542ba90ca2bf36e1ad5e1",
       "playerName": "Sam Okafor",
-      "bookedByUserId": "usr_8bca4957b23b4174ab03e6990c19427c",
+      "bookedByUserId": "usr_9c297b4582f14ec3aa4184626fb70a25",
       "status": "requested",
       "payMethod": "venmo",
       "cardTiming": null,
@@ -37,16 +37,16 @@
       "holdExpiresAt": null,
       "offerExpiresAt": null,
       "waitlistedAt": null,
-      "createdAt": "2026-12-02T06:54:14.818Z",
+      "createdAt": "2026-12-02T09:01:58.092Z",
       "movedByCoach": false,
       "orderId": null,
       "feeShareCents": null
     },
     "session": {
-      "id": "ses_0ece7377e2bf47c6be471fdb47c6081d",
-      "offeringId": "off_4bfe7fadb9444b94aa50e495c352cc1d",
-      "providerId": "pro_5aa98ea4e3d2492cab6d16dc56d26ea2",
-      "providerUserId": "usr_478e3acbd487452d989a2338f71297fe",
+      "id": "ses_8f1b0dc9a3184e17be21f0ffbb1b84f8",
+      "offeringId": "off_8b4357ecc4cb4ca39d81bebd028a33fa",
+      "providerId": "pro_bff5de6bd06c4fffaac487ff3a7c4f21",
+      "providerUserId": "usr_5bbdba7006054f8894291ad29514e6fd",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -55,8 +55,8 @@
       "discipline": "doubles",
       "audience": "adults",
       "visibility": "public",
-      "startsAt": "2026-12-10T02:30:00.000Z",
-      "endsAt": "2026-12-10T04:00:00.000Z",
+      "startsAt": "2026-12-11T02:30:00.000Z",
+      "endsAt": "2026-12-11T04:00:00.000Z",
       "timezone": "America/Los_Angeles",
       "capacity": 8,
       "priceCents": 4000,
@@ -111,7 +111,7 @@
     "headline": {
       "tone": "wait",
       "title": "Waiting for the coach to confirm",
-      "body": "Alex will answer soon. If Alex says yes, pay $40 by Tue, Dec 8."
+      "body": "Alex will answer soon. If Alex says yes, pay $40 by Wed, Dec 9."
     },
     "confirmAll": null,
     "invite": null,
@@ -125,6 +125,6 @@
     "claimState": null,
     "changeMethod": null,
     "calendarUrl": null,
-    "cancelConfirm": "Cancel your lesson on Wed, Dec 9? Withdrawing is free."
+    "cancelConfirm": "Cancel your lesson on Thu, Dec 10? Withdrawing is free."
   }
 }

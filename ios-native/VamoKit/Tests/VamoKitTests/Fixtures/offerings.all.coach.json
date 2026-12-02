@@ -2,71 +2,71 @@
   "data": {
     "current": [
       {
-        "id": "off_4bfe7fadb9444b94aa50e495c352cc1d",
+        "id": "off_523be0abf99d438292f67402b0dec6d3",
+        "title": "Private lesson",
+        "kind": "private",
+        "kindLabel": "Lesson",
+        "summary": "Wed, Dec 2 · 9:30 – 10:30 PM · $90",
+        "priceText": "$90",
+        "cancelText": "Free to cancel until 24 hours before.",
+        "seriesText": null,
+        "statusLabel": null,
+        "type": "offering"
+      },
+      {
+        "id": "off_8b4357ecc4cb4ca39d81bebd028a33fa",
         "title": "3.5 Doubles Clinic",
         "kind": "group",
         "kindLabel": "Group lesson",
-        "summary": "Wednesdays · 6:30 – 8:00 PM · $40",
+        "summary": "Thursdays · 6:30 – 8:00 PM · $40",
         "priceText": "$40",
         "cancelText": "Free to cancel until 24 hours before.",
-        "seriesText": "Every Wednesday 6:30 PM · no end date",
+        "seriesText": "Every Thursday 6:30 PM · no end date",
         "statusLabel": null,
         "type": "offering"
       },
       {
-        "id": "off_f71cb3266d00460e8b160fee662b6b5b",
-        "title": "Private lesson",
-        "kind": "private",
-        "kindLabel": "Lesson",
-        "summary": "Wed, Dec 2 · 8:00 – 9:00 PM · $90",
-        "priceText": "$90",
-        "cancelText": "Free to cancel until 24 hours before.",
-        "seriesText": null,
-        "statusLabel": null,
-        "type": "offering"
-      },
-      {
-        "id": "off_9adb7715215a4d8998af6a90f8521b1c",
+        "id": "off_a51d3ce6d930411d837194f1b7be18ce",
         "title": "Cardio Tennis",
         "kind": "group",
         "kindLabel": "Group lesson",
-        "summary": "Thursdays · 9:00 – 10:00 AM · $25",
+        "summary": "Fridays · 9:00 – 10:00 AM · $25",
         "priceText": "$25",
         "cancelText": "Free to cancel until 24 hours before.",
-        "seriesText": "Every Thursday 9 AM · no end date",
+        "seriesText": "Every Friday 9 AM · no end date",
         "statusLabel": null,
         "type": "offering"
       },
       {
-        "id": "off_217c106a19024862a1c24b13188c823b",
+        "id": "off_6d03241b95b340b6a00cb73fe615b855",
         "title": "Private lesson",
         "kind": "private",
         "kindLabel": "Lesson",
-        "summary": "Thu, Sat · 4:00 – 5:00 PM · $90",
+        "summary": "Sun, Fri · 4:00 – 5:00 PM · $90",
         "priceText": "$90",
         "cancelText": "Free to cancel until 24 hours before.",
-        "seriesText": "Every Thursday and Saturday 4 PM · no end date",
+        "seriesText": "Every Sunday and Friday 4 PM · no end date",
         "statusLabel": null,
         "type": "offering"
       },
       {
-        "id": "off_9a9d9911058f44b480cf98088b9d8d23",
+        "id": "off_462613573a344e42a2de33d22a311dcf",
         "title": "Junior Development (10–14)",
         "kind": "group",
         "kindLabel": "Group lesson",
-        "summary": "Fridays · 3:30 – 4:45 PM · $35",
+        "summary": "Saturdays · 3:30 – 4:45 PM · $35",
         "priceText": "$35",
         "cancelText": "Free to cancel until 24 hours before.",
-        "seriesText": "Every Friday 3:30 PM · no end date",
+        "seriesText": "Every Saturday 3:30 PM · no end date",
         "statusLabel": null,
         "type": "offering"
       },
       {
-        "id": "off_cd230ee83cae4dc2b2ccd7b56e82f53f",
+        "id": "off_891dd1b238754f6784fe9ad5cc61c72a",
         "title": "Private lesson",
         "kind": "private",
         "kindLabel": "Lesson",
-        "summary": "Fri, Dec 4 · 6:00 – 7:00 PM · $90",
+        "summary": "Sat, Dec 5 · 6:00 – 7:00 PM · $90",
         "priceText": "$90",
         "cancelText": "Free to cancel until 24 hours before.",
         "seriesText": null,
@@ -74,11 +74,11 @@
         "type": "offering"
       },
       {
-        "id": "off_7b93fad0610548e8a6134c95e4b0c658",
+        "id": "off_dfbcb33cbc7146d58e41066cd9bf590a",
         "title": "Semi-private lesson",
         "kind": "semi_private",
         "kindLabel": "Lesson",
-        "summary": "Sat, Dec 5 · 9:00 – 10:00 AM · $60",
+        "summary": "Sun, Dec 6 · 9:00 – 10:00 AM · $60",
         "priceText": "$60",
         "cancelText": "Free to cancel until 24 hours before.",
         "seriesText": null,
@@ -86,11 +86,11 @@
         "type": "offering"
       },
       {
-        "id": "off_9493facb2f2245019cc65b9b02034900",
+        "id": "off_c1d7d50a13e046dd9bcce3ae8c9e39d5",
         "title": "Junior semi-private",
         "kind": "semi_private",
         "kindLabel": "Lesson",
-        "summary": "Sat, Dec 5 · 10:30 – 11:30 AM · $60",
+        "summary": "Sun, Dec 6 · 10:30 – 11:30 AM · $60",
         "priceText": "$60",
         "cancelText": "Free to cancel until 24 hours before.",
         "seriesText": null,
@@ -98,31 +98,19 @@
         "type": "offering"
       },
       {
-        "id": "off_cd74fcffa9814510a697986e875afbae",
+        "id": "off_356ad157ba2346e09a9e6af21d196202",
         "title": "Leo’s private lesson",
         "kind": "private",
         "kindLabel": "Lesson",
-        "summary": "Mondays · 5:00 – 6:00 PM · $90",
+        "summary": "Tuesdays · 5:00 – 6:00 PM · $90",
         "priceText": "$90",
         "cancelText": "Free to cancel until 24 hours before.",
-        "seriesText": "Every Monday 5 PM · Leo Kim · 5 weeks",
+        "seriesText": "Every Tuesday 5 PM · Leo Kim · 5 weeks",
         "statusLabel": "Leo Kim · not confirmed",
         "type": "offering"
       },
       {
-        "id": "off_5d157186cae44d34af86c5d1f26542da",
-        "title": "Private lesson",
-        "kind": "private",
-        "kindLabel": "Lesson",
-        "summary": "Fri, Dec 11 · 1:00 – 2:00 PM · $90",
-        "priceText": "$90",
-        "cancelText": "Free to cancel until 24 hours before.",
-        "seriesText": null,
-        "statusLabel": "Maya Chen · not confirmed",
-        "type": "offering"
-      },
-      {
-        "id": "off_be0f52bc98394c6386243c4c77f44023",
+        "id": "off_e35ccd8bc883403d9a03ffd7aebf7f05",
         "title": "Saturday Match Play",
         "kind": "group",
         "kindLabel": "Group lesson",
@@ -134,7 +122,19 @@
         "type": "offering"
       },
       {
-        "id": "evt_43c616242f904b7b96dd7e830f1a066f",
+        "id": "off_a823881cb24d4e9abb9eb97ac2d68217",
+        "title": "Private lesson",
+        "kind": "private",
+        "kindLabel": "Lesson",
+        "summary": "Sat, Dec 12 · 1:00 – 2:00 PM · $90",
+        "priceText": "$90",
+        "cancelText": "Free to cancel until 24 hours before.",
+        "seriesText": null,
+        "statusLabel": "Maya Chen · not confirmed",
+        "type": "offering"
+      },
+      {
+        "id": "evt_5579748e9fd841b28660520bcf38b564",
         "kind": "camp",
         "kindLabel": "Camp",
         "title": "Junior Camp",
@@ -145,7 +145,7 @@
         "type": "event"
       },
       {
-        "id": "evt_334ca87d23a14db0844ffb88c0ee99a3",
+        "id": "evt_5fc9af665eab4a09bc309da36328dcd6",
         "kind": "match",
         "kindLabel": "Tournament",
         "title": "Fremont Open",
@@ -156,7 +156,7 @@
         "type": "event"
       },
       {
-        "id": "evt_cf53d774398147bbb14ee235fcbfb896",
+        "id": "evt_99e249b9649e441e9046fc325282313e",
         "kind": "camp",
         "kindLabel": "Camp",
         "title": "Winter Camp",
