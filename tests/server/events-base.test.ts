@@ -234,7 +234,7 @@ describe('event days and the coach’s own open slots (D20)', () => {
 })
 
 describe('co-hosts are coaches', () => {
-  it('answers the same for a player, a hidden or blocked account and no account, and stores nothing when blocked', async () => {
+  it('answers the same for a player, a hidden or blocked account and no account, and a blocked invite looks like a no-account one', async () => {
     const creator = await makeProvider('Coach Alex')
     const made = await as(creator)('events.create', {
       title: 'Camp', audience: 'adults', methods: ['cash'], capacity: 10,
@@ -256,5 +256,20 @@ describe('co-hosts are coaches', () => {
     expect(await as(creator)('events.inviteHost', { eventId, email: 'nobody@example.com' })).toEqual(shape('nobody@example.com'))
     expect(await db.query(`SELECT 1 FROM event_hosts WHERE user_id = $1`, [blocker.userId])).toEqual([])
     expect(await db.query(`SELECT 1 FROM notifications WHERE user_id = $1`, [blocker.userId])).toHaveLength(0)
+    const listed = (await as(creator)('events.get', { eventId })).hosts.filter((h) => h.role === 'cohost')
+    const row = (email: string) => listed.find((h) => h.name === `${email[0]}•••@example.com`)
+    expect([row(blocker.email!), row('nobody@example.com')]).toEqual([
+      { ...shape(blocker.email!), hostId: expect.any(String) }, { ...shape('nobody@example.com'), hostId: expect.any(String) },
+    ])
+    for (const email of [blocker.email!, 'nobody@example.com']) {
+      await expect(as(creator)('events.inviteHost', { eventId, email })).rejects.toMatchObject({ code: 'conflict', details: { reason: 'already_host' } })
+    }
+    const { attachPendingInvites } = await import('@/server/modules/events/hosts')
+    expect(await attachPendingInvites(db, blocker.userId)).toBe(0)
+    expect(await db.query(`SELECT 1 FROM event_hosts WHERE user_id = $1`, [blocker.userId])).toEqual([])
+    const hiddenPhone = (await db.query<{ phone: string }>(`SELECT phone FROM users WHERE id = $1`, [hidden.userId]))[0].phone
+    expect((await as(creator)('events.inviteHost', { eventId, phone: hiddenPhone })).userId).toBeNull()
+    await expect(as(creator)('events.inviteHost', { eventId, phone: hiddenPhone })).rejects.toMatchObject({ details: { reason: 'already_host' } })
+    expect(await db.query(`SELECT 1 FROM notifications WHERE user_id = $1 AND kind = 'event.host_invited'`, [hidden.userId])).toHaveLength(1)
   })
 })

@@ -523,6 +523,7 @@ async function chargeLater(t: Db, booking: Booking, session: SessionView, purpos
   const outcome = await createOffSessionPayment(t, { providerId: booking.providerId, payerUserId: booking.bookedByUserId, purpose, amountCents, bookingId: booking.id, ...share })
   await t.query(`UPDATE bookings SET balance_due_cents = $2 WHERE id = $1`, [booking.id, amountCents])
   if ('blocked' in outcome) {
+    await t.query(`UPDATE bookings SET charge_failed_at = now() WHERE id = $1`, [booking.id])
     if (booking.cardTiming === 'day_before' && purpose === 'booking') {
       const { self, payer, date } = await dayBeforeNames(t, booking, session)
       await notifyBooker(t, booking, 'payment.card_needed', INVITE_COPY.noCardTitle.replace('{title}', session.title),
@@ -1293,7 +1294,7 @@ export async function onChargeResult(t: Db, payment: Payment, ok: boolean, messa
   if (!payment.bookingId) return
   const booking = await getBooking(t, payment.bookingId, { forUpdate: true })
   if (!booking) return
-  await t.query(`UPDATE bookings SET payment_status = $2, updated_at = now() WHERE id = $1`, [booking.id, ok ? 'paid' : 'failed'])
+  await t.query(`UPDATE bookings SET payment_status = $2, charge_failed_at = CASE WHEN $2 = 'failed' THEN now() ELSE charge_failed_at END, updated_at = now() WHERE id = $1`, [booking.id, ok ? 'paid' : 'failed'])
   await reconcileBookingClaim(t, booking.id, { byCard: true })
   if (ok && booking.cardTiming === 'day_before' && payment.purpose === 'booking') {
     const session = await requireSession(t, booking.sessionId)
