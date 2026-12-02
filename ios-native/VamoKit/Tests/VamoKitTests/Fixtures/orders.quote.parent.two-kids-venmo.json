@@ -16,14 +16,14 @@
     "totalCents": 8000,
     "players": [
       {
-        "playerId": "ply_e85ab547ddc94a85aeaaa383aca39a2d",
+        "playerId": "ply_de2c7d9a9da24229b3db51bcf1982d79",
         "name": "Leo Kim",
         "status": "ok",
         "reason": null,
         "lessons": 1
       },
       {
-        "playerId": "ply_c0706ee76a2642d3ae22231d1ccf4669",
+        "playerId": "ply_3f31dbf635ba4c9897409faae635eca8",
         "name": "Mia Kim",
         "status": "ok",
         "reason": null,
