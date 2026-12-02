@@ -243,6 +243,7 @@ export const KID_COPY = {
   cantRemoveTitle: 'Can’t remove {name} yet',
   hasUpcomingOne: '{name} has 1 booking coming up. Cancel it first.',
   hasUpcomingMany: '{name} has {n} bookings coming up. Cancel them first.',
+  settling: 'Payments for lessons that just ended go through within a few hours.',
 } as const
 
 export const USERNAME_COPY = {
