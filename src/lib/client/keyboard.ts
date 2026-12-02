@@ -21,10 +21,15 @@ export function useSubmitAboveKeyboard(): void {
       const visibleBottom = vv.offsetTop + vv.height - 12
       if (bottom > visibleBottom) window.scrollBy({ top: bottom - visibleBottom, behavior: 'smooth' })
     }
-    const later = () => setTimeout(update, 300)
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const later = () => {
+      if (timer) clearTimeout(timer)
+      timer = setTimeout(update, 300)
+    }
     vv.addEventListener('resize', update)
     document.addEventListener('focusin', later)
     return () => {
+      if (timer) clearTimeout(timer)
       vv.removeEventListener('resize', update)
       document.removeEventListener('focusin', later)
       body.style.paddingBottom = ''
