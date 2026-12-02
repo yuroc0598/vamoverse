@@ -2,7 +2,7 @@ import { addDays, daysFromToday, DEFAULT_TIME_ZONE, weekdayOf, zonedToUtc } from
 import { runAs } from '../src/server/commands/run'
 import type { ProviderActor } from '../src/server/commands/define'
 import { paymentsMode } from '../src/server/config'
-import { db } from '../src/server/db'
+import { db, tx } from '../src/server/db'
 import { newId } from '../src/server/ids'
 import { ensureActor, loadActor, type Actor } from '../src/server/modules/users/accounts'
 import { claimUsername } from '../src/server/modules/users/usernames'
@@ -65,7 +65,7 @@ export async function seed(): Promise<boolean> {
   })
   const lee = await account(newId('usr'), 'lee@demo.vamoverse.app', 'Lee Park', '+14155550106')
   await db.query(`UPDATE users SET onboarded_at = now(), adult_confirmed_at = now() WHERE id = $1`, [lee.userId])
-  await claimUsername(db, lee.userId, 'Lee Park')
+  await tx((t) => claimUsername(t, lee.userId, 'Lee Park'))
   await db.query(`UPDATE users u SET city = v.city FROM (VALUES ('alex', 'San Jose'), ('sam', 'Fremont'), ('maya', 'Palo Alto'), ('sarah', 'San Mateo'),
     ('dave', 'Mountain View'), ('ken', 'San Francisco'), ('lee', 'Oakland')) v(name, city) WHERE u.email = v.name || '@demo.vamoverse.app'`)
   await account(newId('usr'), 'newbie@demo.vamoverse.app', 'Nico Newbie', '+14155550108')
@@ -88,10 +88,12 @@ export async function seed(): Promise<boolean> {
   await coach('certifications.save', { name: 'PTR', level: 'Professional', yearEarned: 2012, expiresOn: inDays(-40) })
 
   const court = await coach('courts.save', { name: 'Fremont Tennis Center', address: '1801 Stevenson Blvd, Fremont, CA 94538', bookingNote: '7 days ahead at 8 AM', bookingUrl: 'https://example.com/courts' })
+  const lateSoon = localSlot(20)
+  const clinicTime = lateSoon.date === inDays(1) && lateSoon.time >= '17:30' && lateSoon.time < '20:00' ? '07:30' : '18:30'
   const clinic = await coach('offerings.create', { holidays: 'keep',
     kind: 'group', title: '3.5 Doubles Clinic', capacity: 8, priceCents: 4000, methods: ['card', 'venmo', 'zelle'], acceptsCredits: true,
     discipline: 'doubles', levelSystem: 'ntrp', levelMin: 3, levelMax: 4, courtId: court.id,
-    startDate: inDays(1), startTime: '18:30', durationMinutes: 90, repeatWeekdays: [weekdayOf(inDays(1))],
+    startDate: inDays(1), startTime: clinicTime, durationMinutes: 90, repeatWeekdays: [weekdayOf(inDays(1))],
   })
   const privateLesson = await coach('offerings.create', { holidays: 'keep',
     kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'after_session', acceptsCredits: true, courtId: court.id,

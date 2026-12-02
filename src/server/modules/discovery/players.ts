@@ -1,6 +1,6 @@
 import { maybeOne, type Db } from '../../db'
 import { enforceRateLimit } from '../../ratelimit'
-import { FIND_VISIBILITY_SQL, normalizePhone, type Actor } from '../users/accounts'
+import { normalizePhone, type Actor } from '../users/accounts'
 import { CITY_KEY_SQL, cityKey, distancesFrom } from './cities'
 import { ratingText, type Level } from '../clients/people'
 import { connectionStates, type ConnectionState } from '../connections/connections'
@@ -31,7 +31,7 @@ const VISIBLE_SQL = (viewer: string, target: string) => `(
   NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE (ub.blocker_user_id = ${viewer} AND ub.blocked_user_id = ${target}) OR (ub.blocker_user_id = ${target} AND ub.blocked_user_id = ${viewer}))
   AND NOT EXISTS (SELECT 1 FROM provider_blocks pb JOIN providers bp ON bp.id = pb.provider_id
     WHERE (bp.user_id = ${viewer} AND pb.user_id = ${target}) OR (bp.user_id = ${target} AND pb.user_id = ${viewer}))
-  AND (SELECT CASE ${FIND_VISIBILITY_SQL('fu')} WHEN 'everyone' THEN true WHEN 'connections' THEN ${CONNECTED_SQL(viewer, target)} ELSE false END
+  AND (SELECT CASE fu.find_visibility WHEN 'everyone' THEN true WHEN 'connections' THEN ${CONNECTED_SQL(viewer, target)} ELSE false END
     FROM users fu WHERE fu.id = ${target}))`
 
 export async function canSee(db: Db, viewer: Actor, userId: string): Promise<boolean> {

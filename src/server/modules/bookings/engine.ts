@@ -18,7 +18,7 @@ import { askBackText, sendsBackText, payLine, claimCoachText, claimFor, claimLef
 import { reconcileBookingClaim } from './owed'
 import { HOSTED_EVENT_DAY_SQL, requireSession, type SessionView } from '../schedule/sessions'
 import { assertJuniorBookable } from '../users/guardians'
-import { getPlayer, type Player } from '../users/players'
+import { getPlayer, lockLivePlayer, type Player } from '../users/players'
 import { addClient } from '../clients/clients'
 import { checkEligibility } from './eligibility'
 import { bookingPath } from './links'
@@ -252,6 +252,7 @@ export async function placeBooking(t: Db, input: {
   session: SessionView; player: Player; bookedByUserId: string; useCredit: boolean; byProvider?: boolean; method?: PayMethod | null; quiet?: boolean; order?: PlaceOrder
 }): Promise<PlaceResult> {
   const { session, player, bookedByUserId } = input
+  await lockLivePlayer(t, player.id)
   const existing = await maybeOne<Booking>(t,
     `SELECT ${BOOKING_COLUMNS} FROM bookings b WHERE b.session_id = $1 AND b.player_id = $2 AND b.status = ANY($3)`,
     [session.id, player.id, OPEN_STATUSES])

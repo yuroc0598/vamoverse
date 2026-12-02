@@ -99,10 +99,10 @@ export const clientCommands = {
   }),
 
   'clients.list': command({
-    summary: 'Your client list (the Me row for everyone who has booked you): contact and their @username, upcoming bookings, last session, and anything owed. includeArchived adds past ones (archived, or a kid their parent removed). Optional search by name or @username.',
+    summary: 'Your client list: contact and their @username, upcoming bookings, last session, and anything owed. includeArchived adds past ones (archived, or a kid their parent removed). booked keeps only people with at least one lesson booking or camp sign-up with you, current or past (the Me row: booked plus includeArchived). Optional search by name or @username.',
     access: 'provider',
     mutates: false,
-    input: z.object({ search: z.string().max(80).optional(), includeArchived: z.boolean().default(false) }),
+    input: z.object({ search: z.string().max(80).optional(), includeArchived: z.boolean().default(false), booked: z.boolean().default(false) }),
     run: ({ actor, db }, input) => listClients(db, actor.providerId, input),
   }),
 

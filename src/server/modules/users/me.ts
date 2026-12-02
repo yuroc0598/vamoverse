@@ -4,6 +4,7 @@ import { maybeOne, type Db } from '../../db'
 import { moneySummary } from '../payments/account'
 import { familyToPay } from '../payments/to-pay'
 import type { Actor } from './accounts'
+import { BOOKED_SQL } from '../clients/clients'
 
 interface Row { key: string; title: string; detail: string | null; path: string | null; action: 'share' | 'signOut' | null; share?: { url: string; text: string } }
 interface Group { key: 'you' | 'family' | 'money' | 'coaching' | 'settings'; title: string; rows: Row[] }
@@ -25,7 +26,7 @@ export async function mePage(db: Db, actor: Actor): Promise<{ groups: Group[] }>
   const provider = actor.providerId
     ? await maybeOne<{ slug: string; coaching: boolean; hitting: boolean; students: number }>(db,
       `SELECT pr.slug, pr.offers_coaching AS coaching, pr.offers_hitting AS hitting,
-         (SELECT count(*)::int FROM clients c WHERE c.provider_id = pr.id) AS students
+         (SELECT count(*)::int FROM clients c WHERE c.provider_id = pr.id AND ${BOOKED_SQL('c.provider_id', 'c.player_id')}) AS students
        FROM providers pr WHERE pr.id = $1`, [actor.providerId])
     : null
   const kids = await db.query<Level & { id: string; name: string }>(`SELECT id, display_name AS name, ${LEVEL_COLUMNS} FROM players WHERE guardian_user_id = $1 AND removed_at IS NULL ORDER BY created_at, id`, [actor.userId])

@@ -5,7 +5,8 @@ import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
 import { normalizeEmail, normalizePhone } from '../users/accounts'
 import type { EventRow } from './events'
-import { listHosts, type EventHostView } from './views'
+import { listHosts, maskContact, type EventHostView } from './views'
+import { eitherBlocked } from '../clients/blocks'
 
 async function notifyInvite(db: Db, event: Pick<EventRow, 'id' | 'title' | 'creatorName'>, userId: string): Promise<void> {
   await enqueue(db, {
@@ -18,20 +19,22 @@ export async function inviteHost(db: Db, event: EventRow, byUserId: string, cont
   const email = normalizeEmail(contact.email)
   const phone = normalizePhone(contact.phone)
   if (!email && !phone) throw fail.badRequest('Enter an email or a mobile number.', { reason: 'contact_required' })
-  const user = await maybeOne<{ id: string; coach: boolean }>(db,
-    `SELECT u.id, EXISTS (SELECT 1 FROM providers p WHERE p.user_id = u.id) AS coach FROM users u
+  const user = await maybeOne<{ id: string }>(db,
+    `SELECT u.id FROM users u
      WHERE ($1::text IS NOT NULL AND lower(u.email) = $1) OR ($2::text IS NOT NULL AND u.phone = $2 AND u.phone_verified_at IS NOT NULL) LIMIT 1`, [email, phone])
-  if (user && !user.coach) throw fail.badRequest(EVENT_COPY.cohostNotCoach, { reason: 'not_a_coach' })
-  if (user?.id === event.creatorUserId) throw fail.conflict('You’re already hosting this.', { reason: 'already_host' })
-  const existing = await maybeOne(db,
-    `SELECT 1 FROM event_hosts WHERE event_id = $1 AND status IN ('invited','accepted')
-       AND (($2::text IS NOT NULL AND user_id = $2) OR ($3::text IS NOT NULL AND lower(invite_email) = $3) OR ($4::text IS NOT NULL AND invite_phone = $4))`,
+  if (user?.id === event.creatorUserId || user?.id === byUserId) throw fail.conflict('You’re already hosting this.', { reason: 'already_host' })
+  const existing = await maybeOne<{ sameContact: boolean }>(db,
+    `SELECT (($3::text IS NOT NULL AND lower(invite_email) = $3) OR ($4::text IS NOT NULL AND invite_phone = $4)) AS "sameContact"
+     FROM event_hosts WHERE event_id = $1 AND status IN ('invited','accepted')
+       AND (($2::text IS NOT NULL AND user_id = $2) OR ($3::text IS NOT NULL AND lower(invite_email) = $3) OR ($4::text IS NOT NULL AND invite_phone = $4))
+     ORDER BY 1 DESC LIMIT 1`,
     [event.id, user?.id ?? null, email, phone])
-  if (existing) throw fail.conflict('They’re already invited.', { reason: 'already_host' })
+  if (existing?.sameContact) throw fail.conflict('They’re already invited.', { reason: 'already_host' })
   const id = newId('eho')
+  if (existing || (user && await eitherBlocked(db, byUserId, user.id))) return { hostId: id, userId: null, name: maskContact(email, phone), slug: null, role: 'cohost', status: 'invited' }
   await db.query(
     `INSERT INTO event_hosts (id, event_id, user_id, invite_email, invite_phone, role, status, invited_by_user_id) VALUES ($1, $2, $3, $4, $5, 'cohost', 'invited', $6)`,
-    [id, event.id, user?.id ?? null, user ? null : email, user ? null : phone, byUserId])
+    [id, event.id, user?.id ?? null, email, phone, byUserId])
   if (user) await notifyInvite(db, event, user.id)
   return (await listHosts(db, event.id)).find((h) => h.hostId === id)!
 }
