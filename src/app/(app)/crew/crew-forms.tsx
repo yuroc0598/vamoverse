@@ -7,7 +7,7 @@ import { TextAreaField } from '@/components/ui/field'
 import { useCommand } from '@/lib/client/api'
 import { parseContacts } from '@/lib/contacts'
 
-export function ImportContacts({ label = 'Students', hint }: { label?: string; hint?: string }) {
+export function ImportContacts() {
   const router = useRouter()
   const importInvites = useCommand('clients.import')
   const [text, setText] = useState('')
@@ -22,7 +22,7 @@ export function ImportContacts({ label = 'Students', hint }: { label?: string; h
       setText('')
       router.refresh()
     }}>
-      <TextAreaField label={label} hint={hint} placeholder={'Maya Chen, maya@example.com\nSam Lee, (415) 555-0100'} value={text} onChange={(e) => setText(e.target.value)} />
+      <TextAreaField label="Students" placeholder={'Maya Chen, maya@example.com\nSam Lee, (415) 555-0100'} value={text} onChange={(e) => setText(e.target.value)} />
       {text && <p className="text-xs text-muted-foreground">{rows.length} ready to add{skipped.length ? ` · ${skipped.length} line(s) need an email or phone` : ''}</p>}
       <Button disabled={!rows.length || importInvites.pending}>{importInvites.pending ? 'Saving…' : `Save ${rows.length || ''} invite${rows.length === 1 ? '' : 's'}`}</Button>
     </form>

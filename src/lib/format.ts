@@ -275,7 +275,11 @@ export const INVITE_PAGE_COPY = {
   share: 'Share',
   qr: 'QR code for your invite link',
   byPhone: 'Invite by phone',
-  byPhoneHint: 'One person per line: a name and a phone number or email.',
+  name: 'Name',
+  phone: 'Phone number',
+  addAnother: 'Add another',
+  send: 'Send',
+  sending: 'Sending…',
   notJoined: 'Not joined yet · {n}',
 } as const
 

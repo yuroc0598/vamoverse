@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { ShareButton } from '@/components/share-button'
 import { buttonVariants } from '@/components/ui/button'
-import { ME_COPY, ME_TABS_COPY } from '@/lib/format'
+import { ME_TABS_COPY } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -58,7 +58,7 @@ export default async function MePage() {
           {TITLED.has(g.key) && <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{g.title}</h2>}
           <ul className="divide-y overflow-hidden rounded-2xl border bg-white">
             {g.key === 'settings' && <li><FindMeRow value={account.findVisibility} /></li>}
-            {g.rows.map((r) => <li key={r.key}><MeRow row={r.key === 'money' ? { ...r, title: ME_COPY.money, detail: r.title } : r} /></li>)}
+            {g.rows.map((r) => <li key={r.key}><MeRow row={r} /></li>)}
           </ul>
         </section>
       ))}

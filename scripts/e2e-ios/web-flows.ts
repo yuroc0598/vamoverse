@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, PHONE_INVITE_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -490,6 +490,7 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const flipped = (Object.entries(PAY_METHOD_LABELS).find(([, v]) => v === flip!.label) ?? [''])[0]
         check(after.methods.includes(flipped) !== flip!.checked, `${flip!.label} is still ${flip!.checked ? 'on' : 'off'}: ${after.methods.join(', ')}`)
         await db.query(`UPDATE events SET pay_methods = $2 WHERE id = $1`, [camp.id, camp.methods])
+        await ui.waitFor('the camp page after Save', `return location.pathname === ${q(`/events/${camp.id}`)} && document.readyState === 'complete' && !!document.querySelector('main h1')`, { timeoutMs: 30_000 })
         await ui.goto(`/events/${camp.id}/edit`)
         await ui.waitFor('the Cancel link', `return $$('a').some((a) => norm(a.innerText) === 'Cancel')`)
         await ui.run(`$$('a').find((a) => norm(a.innerText) === 'Cancel').click(); return true`)
@@ -950,14 +951,25 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await ui.waitFor('Chat with Invite', js(`return $$('main h1').some((h) => norm(h.innerText) === ${q(ME_TABS_COPY.chat)}) && hasButton(${q(INVITE_PAGE_COPY.title)}) ? true : null`))
         await ui.run(`window.__e2eLeaving = location.href; $$('main a').find((a) => norm(a.innerText) === ${q(INVITE_PAGE_COPY.title)}).click(); return true`)
         await ui.waitForNewPage('the Invite page')
-        const page = await ui.waitFor<{ link: string; qr: boolean; byPhone: boolean }>('the invite pieces', `const m = document.querySelector('main'); if (!m) return null; return { link: norm(m.querySelector('p')?.innerText || ''), qr: !!m.querySelector('[role=img] svg'), byPhone: $$('label').some((l) => norm(l.innerText).startsWith(${q(INVITE_PAGE_COPY.byPhone)})) }`)
+        const page = await ui.waitFor<{ link: string; qr: boolean; byPhone: boolean }>('the invite pieces', `const m = document.querySelector('main'); if (!m) return null; return { link: norm(m.querySelector('p')?.innerText || ''), qr: !!m.querySelector('[role=img] svg'), byPhone: !!document.getElementById('invite-phone-0') }`)
         check(page.link.includes('/p/') && page.qr && page.byPhone, `invite page ${JSON.stringify(page)}`)
-        await fill(ui, INVITE_PAGE_COPY.byPhone, `Jess ${run}, (510) 555-0199`)
-        await ui.run(`e2e.calls.length = 0; $$('main button').find((b) => /^Save/.test(norm(b.innerText)) && !b.disabled).click(); return true`)
-        const saved = await waitCall(ui, 'clients.import')
-        check(saved.status === 200, `clients.import answered ${saved.status}`)
-        const notJoined = await ui.waitFor<string>('Not joined yet', `const s = $$('main section').find((x) => (x.getAttribute('aria-label') || '').startsWith(${q(INVITE_PAGE_COPY.notJoined.split(' · ')[0])})); return s && norm(s.innerText).includes(${q(`Jess ${run}`)}) ? s.getAttribute('aria-label') : null`)
-        return `link ${page.link}; QR shown; "${notJoined}" lists Jess`
+        const send = async () => {
+          await ui.run(`e2e.calls.length = 0; [...document.querySelectorAll('main button')].find((b) => norm(b.innerText) === ${q(INVITE_PAGE_COPY.send)} && !b.disabled).click(); return true`)
+          return waitCall(ui, 'invites.text')
+        }
+        const name = `Jess ${run}`
+        await ui.run(js(`setv(document.getElementById('invite-name-0'), ${q(name)}); return true`))
+        await ui.run(js(`setv(document.getElementById('invite-phone-0'), '12'); return true`))
+        const bad = await send()
+        check(bad.status === 400, `a bad number answered ${bad.status}`)
+        const badShown = await ui.waitFor<string>('the row error', `const e = document.querySelector('main form [role=alert]'); return e ? norm(e.innerText) : null`)
+        check(badShown === PHONE_INVITE_COPY.badPhone.replace('{name}', name), `bad number says "${badShown}"`)
+        await ui.run(js(`setv(document.getElementById('invite-phone-0'), '(510) 555-0199'); return true`))
+        const ok = await send()
+        check(ok.status === 200, `invites.text answered ${ok.status} ${ok.body}`)
+        await ui.waitFor('the sent toast', `return toasts().includes(${q(PHONE_INVITE_COPY.sent)})`)
+        const notJoined = await ui.waitFor<string>('Not joined yet', `const s = $$('main section').find((x) => (x.getAttribute('aria-label') || '').startsWith(${q(INVITE_PAGE_COPY.notJoined.split(' · ')[0])})); return s && norm(s.innerText).includes(${q(name)}) ? s.getAttribute('aria-label') : null`)
+        return `link ${page.link}; QR shown; bad number: "${badShown}"; then "${PHONE_INVITE_COPY.sent}" and "${notJoined}" lists Jess`
       },
     },
   ]

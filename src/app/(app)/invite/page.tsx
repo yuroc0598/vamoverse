@@ -5,7 +5,8 @@ import { INVITE_PAGE_COPY as C } from '@/lib/format'
 import { requireProviderPage } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { qrSvg } from '@/server/qr-svg'
-import { ImportContacts, InviteRow } from '../crew/crew-forms'
+import { InviteRow } from '../crew/crew-forms'
+import { InviteByPhone } from './invite-by-phone'
 
 export default async function InvitePage() {
   const actor = await requireProviderPage()
@@ -23,7 +24,7 @@ export default async function InvitePage() {
         {qr && <div role="img" aria-label={C.qr} className="mx-auto w-48 rounded-xl border bg-white p-2 [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: qr }} />}
       </div>
       <section aria-label={C.byPhone} className="rounded-2xl border bg-white p-4">
-        <ImportContacts label={C.byPhone} hint={C.byPhoneHint} />
+        <InviteByPhone />
       </section>
       {page.pending.length > 0 && (
         <ListSection title={C.notJoined.replace('{n}', String(page.pending.length))}>
