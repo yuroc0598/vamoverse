@@ -1,7 +1,7 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_50db5a396ce343fd94e2fde03ef8227f",
+      "id": "cnv_1264ea1506504bbbb4c4611fec9d995e",
       "kind": "direct",
       "mode": null,
       "muted": false,
@@ -15,14 +15,14 @@
       "replyPrivately": null,
       "people": [
         {
-          "playerId": "ply_706786ee9d364b5daa6f49088adad459",
+          "playerId": "ply_40e000ef77b247b2b6e59208463456e2",
           "name": "Olivia Martinez"
         }
       ],
       "bookThemIn": {
         "players": [
           {
-            "playerId": "ply_706786ee9d364b5daa6f49088adad459",
+            "playerId": "ply_40e000ef77b247b2b6e59208463456e2",
             "name": "Olivia Martinez"
           }
         ]
@@ -32,10 +32,10 @@
     },
     "messages": [
       {
-        "id": "msg_67b7a9222f1c4eaf962040c523e4fbd0",
+        "id": "msg_0ebf80431a90482bb955c363d1cf6172",
         "kind": "system",
-        "body": "Olivia booked a private lesson with Alex · Fri Dec 11, 3:30 AM",
-        "createdAt": "2026-12-02T11:13:30.499Z",
+        "body": "Olivia booked a private lesson with Alex · Fri Dec 11, 4 AM",
+        "createdAt": "2026-12-02T11:44:25.928Z",
         "mine": false,
         "fromCoach": false,
         "senderName": "",

@@ -206,7 +206,7 @@ export async function seed(): Promise<boolean> {
   if (failed.checkoutUrl) await simulate(db, 'checkout', new URL(failed.checkoutUrl).searchParams.get('id')!)
   await db.query(`UPDATE sessions SET starts_at = ${localDay(-2, '16:00')}, ends_at = ${localDay(-2, '17:00')} WHERE id = $1`, [pastPrivate.id])
   await forgetNotices(pastPrivate.id)
-  await db.query(`UPDATE bookings SET status = 'attended', payment_status = 'failed', updated_at = now() WHERE id = $1`, [failed.booking.id])
+  await db.query(`UPDATE bookings SET status = 'attended', payment_status = 'failed', charge_failed_at = (SELECT ends_at FROM sessions WHERE id = $2), updated_at = now() WHERE id = $1`, [failed.booking.id, pastPrivate.id])
   const campStart = inDays(21 + ((8 - weekdayOf(inDays(21))) % 7))
   const camp = await coach('events.create', {
     kind: 'camp', title: 'Junior Camp', description: 'Five mornings of technique, footwork and match play. Bring water and a hat.',

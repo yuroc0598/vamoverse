@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
+import { formatDateTime } from '@/lib/time'
 import { loadActor, type Actor } from '@/server/modules/users/accounts'
 import { seed } from '../../scripts/seed-data'
 import { resetDb } from '../helpers/db'
@@ -173,7 +174,10 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     const page = await as(maya)('bookings.get', { bookingId: line.bookingId! })
     expect(page.headline.title).toBe('Card didn’t go through · $90 to pay')
     expect(page.headline.body).toMatch(/^Pay \$90 by Venmo, or \$93(\.\d\d)? by card\. Was due /)
-    const [{ id: sessionId }] = await db.query<{ id: string }>(`SELECT session_id AS id FROM bookings WHERE id = $1`, [line.bookingId])
+    const [{ id: sessionId, startsAt }] = await db.query<{ id: string; startsAt: Date }>(`SELECT b.session_id AS id, s.starts_at AS "startsAt" FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.id = $1`, [line.bookingId])
+    const lessonDay = formatDateTime(startsAt, 'America/Los_Angeles', { hour: undefined, minute: undefined })
+    expect(line.dueText).toBe(`Was due ${lessonDay}`)
+    expect(page.headline.body).toContain(`Was due ${lessonDay}.`)
     const row = (await as(alex)('sessions.roster', { sessionId })).find((r) => r.bookingId === line.bookingId)!
     expect(row.paymentText).toBe('$90 not paid · Card didn’t go through')
   })
