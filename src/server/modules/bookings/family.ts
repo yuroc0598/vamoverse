@@ -15,6 +15,7 @@ import { bookingPath } from './links'
 import { orderSummary } from '../payments/orders'
 import { bookingOrderCheckoutUrl, placeBookingOrder } from './orders'
 import { SEAT_SQL } from './status'
+import { requireCanTakeBookings } from '../providers/setup'
 
 export type KidStatus = 'ok' | 'ineligible' | 'full' | 'needsOk' | 'booked'
 
@@ -218,6 +219,7 @@ export async function bookFamily(db: Db, actor: Actor, input: {
     await input.canSee(t, lead)
     const sessions = input.untilDate ? await repeatSessions(t, lead, input.untilDate) : [lead]
     if (!sessions.length) throw fail.conflict(ORDER_COPY.noDates, { reason: 'no_dates' })
+    await requireCanTakeBookings(t, lead.providerId, Math.max(...sessions.map((x) => x.priceCents)))
     const all: FamilyResult = { booked: [], waitlisted: [], requested: [], orderIds: [], paymentIds: [] }
     for (const s of sessions) {
       const session = s.id === lead.id ? lead : await lockSession(t, s.id)

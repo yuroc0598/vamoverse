@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
+import { daysFromToday, weekdayOf } from '@/lib/time'
 import { resetDb } from '../helpers/db'
 import { inDays, inviteCode, makeProvider, makeSeries, makeUser } from '../helpers/factories'
 import { as } from '../helpers/run'
@@ -150,5 +151,29 @@ describe('free lessons and clinics need no pay method', () => {
     await expect(as(maya)('bookings.acceptInvite', { bookingId: paidId, method: 'cash' })).rejects.toMatchObject({ details: { reason: 'coach_not_ready' } })
     await expect(as(maya)('bookings.acceptInvite', { bookingId: freeId })).resolves.toMatchObject({ confirmed: 1 })
     expect((await as(coach)('coach.setupSteps', {})).canTakeBookings).toBe(false)
+  })
+
+  it('a repeat booking checks every session it takes: all free goes through, any paid session refuses the whole repeat and leaves nothing behind', async () => {
+    const coach = await makeProvider('Alex Rivera', { paySetUp: false })
+    const day = weekdayOf(daysFromToday(2))
+    const weekly = (title: string, startTime: string) => makeSeries(coach, { title, capacity: 4, repeatWeekdays: [day], startDate: daysFromToday(2), startTime, endDate: daysFromToday(30) })
+    const maya = await makeUser('Maya Chen')
+    const counts = async () => (await db.query<{ b: number; p: number; o: number }>(`SELECT (SELECT count(*) FROM bookings)::int AS b, (SELECT count(*) FROM payments)::int AS p, (SELECT count(*) FROM orders)::int AS o`))[0]
+
+    const free = await weekly('Free weekly', '18:00')
+    expect(free.sessionIds.length).toBeGreaterThan(2)
+    const done = await as(maya)('bookings.create', { sessionId: free.sessionIds[0], repeat: { untilDate: daysFromToday(30) } })
+    expect(done.bookings).toHaveLength(free.sessionIds.length)
+    expect(done.bookings.every((b) => b.status === 'confirmed' && b.priceCents === 0)).toBe(true)
+    expect(done.checkoutUrl).toBeNull()
+    expect((await counts()).p).toBe(0)
+
+    const mixed = await weekly('Mixed weekly', '10:00')
+    await db.query(`UPDATE sessions SET price_cents = 3000 WHERE id = $1`, [mixed.sessionIds.at(-1)])
+    const before = await counts()
+    const refusal = await as(maya)('bookings.create', { sessionId: mixed.sessionIds[0], repeat: { untilDate: daysFromToday(30) } }).catch((e) => e)
+    expect(refusal).toMatchObject({ code: 'conflict', details: { reason: 'coach_not_ready' } })
+    expect(await counts()).toEqual(before)
+    await expect(as(maya)('bookings.create', { sessionId: mixed.sessionIds[0] })).resolves.toMatchObject({ booking: { status: 'confirmed', priceCents: 0 } })
   })
 })
