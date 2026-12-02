@@ -6,7 +6,7 @@
         "title": "Tomorrow · Wed, Dec 2",
         "items": [
           {
-            "id": "session:ses_f70f043d4a594770af0bb553416be83d",
+            "id": "session:ses_c89de227940b4c47a3bf11a441132855",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -22,7 +22,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_f70f043d4a594770af0bb553416be83d",
+              "sessionId": "ses_c89de227940b4c47a3bf11a441132855",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -36,7 +36,7 @@
         "title": "Fri, Dec 4",
         "items": [
           {
-            "id": "session:ses_e39b70bf11c747038c2c04ae21e2c5cc",
+            "id": "session:ses_897d90301efc4748b3eda57ecbbb95a1",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -52,7 +52,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_e39b70bf11c747038c2c04ae21e2c5cc",
+              "sessionId": "ses_897d90301efc4748b3eda57ecbbb95a1",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -66,7 +66,7 @@
         "title": "Sat, Dec 5",
         "items": [
           {
-            "id": "session:ses_b0603d7094554c9abc60810e5b0f4d3e",
+            "id": "session:ses_6975fbdcfd5a4c1fb9d388f17ce1eb9b",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Semi-private lesson",
@@ -82,7 +82,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_b0603d7094554c9abc60810e5b0f4d3e",
+              "sessionId": "ses_6975fbdcfd5a4c1fb9d388f17ce1eb9b",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -90,7 +90,7 @@
             }
           },
           {
-            "id": "session:ses_39bbc5d9b91a416ab53c4e9343ee9e3f",
+            "id": "session:ses_006a3de336ba442b983b113f88efec09",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Junior semi-private",
@@ -106,7 +106,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_39bbc5d9b91a416ab53c4e9343ee9e3f",
+              "sessionId": "ses_006a3de336ba442b983b113f88efec09",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -120,7 +120,7 @@
         "title": "Fri, Dec 11",
         "items": [
           {
-            "id": "session:ses_98017d2cee7940f5b9ae237172507938",
+            "id": "session:ses_95611474f88a43ea8df57665c75c5b8d",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -136,7 +136,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_98017d2cee7940f5b9ae237172507938",
+              "sessionId": "ses_95611474f88a43ea8df57665c75c5b8d",
               "eventId": null,
               "dayId": null,
               "bookingId": null,

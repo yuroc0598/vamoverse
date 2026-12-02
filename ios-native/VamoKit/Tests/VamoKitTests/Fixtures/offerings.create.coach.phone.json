@@ -1,8 +1,8 @@
 {
   "data": {
     "offering": {
-      "id": "off_7f94c8e89101445aa0f57c3679217f3e",
-      "providerId": "pro_4e0461ec178a49fbaeaf7d0a29816f72",
+      "id": "off_a6c3fd21e446432486b7dca34b2d99cb",
+      "providerId": "pro_637c670d9b344ff783f75fad3f923da7",
       "kind": "private",
       "title": "Private lesson",
       "description": null,
@@ -35,7 +35,7 @@
     },
     "sessionsCreated": 1,
     "eventOverlaps": [],
-    "sessionId": "ses_6bbd3f8210284207a1e3e23b366c2491",
+    "sessionId": "ses_56811f85d0a2468f8323f8c419ce3f22",
     "booking": null,
     "booked": 0,
     "onlyFor": {

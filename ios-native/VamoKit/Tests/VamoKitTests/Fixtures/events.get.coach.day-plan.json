@@ -1,7 +1,7 @@
 {
   "data": {
     "event": {
-      "id": "evt_6d1cc7d9a4d54ce88bb75c49f8dd7186",
+      "id": "evt_161d5d44cfbe4fc4885415b61fc7b678",
       "kind": "camp",
       "status": "published",
       "title": "Holiday clinic",
@@ -32,7 +32,7 @@
     },
     "days": [
       {
-        "id": "evd_f9aed02a133149acb0d670256260f913",
+        "id": "evd_112831f06c744b2dbbfdeb206c649ab4",
         "date": "2026-12-05",
         "startsAt": "2026-12-05T17:00:00.000Z",
         "endsAt": "2026-12-05T19:00:00.000Z",
@@ -46,7 +46,7 @@
         "seatsTaken": 0
       },
       {
-        "id": "evd_494ca3d43f254de6a5aceb1b74938ea6",
+        "id": "evd_a4c110d5907c4d4587873d64388fc56f",
         "date": "2026-12-06",
         "startsAt": "2026-12-06T17:00:00.000Z",
         "endsAt": "2026-12-06T19:00:00.000Z",
@@ -59,7 +59,7 @@
     ],
     "options": [
       {
-        "id": "eop_8e22462004384cb7a3610d524b962b1b",
+        "id": "eop_ddf3397b306744419954a9f813ce48b3",
         "label": "Both days",
         "priceCents": 10000,
         "earlyPriceCents": null,
@@ -69,8 +69,8 @@
         "capacity": 8,
         "groupCapacity": null,
         "dayIds": [
-          "evd_f9aed02a133149acb0d670256260f913",
-          "evd_494ca3d43f254de6a5aceb1b74938ea6"
+          "evd_112831f06c744b2dbbfdeb206c649ab4",
+          "evd_a4c110d5907c4d4587873d64388fc56f"
         ],
         "seatsLeft": 8,
         "waitlistCount": 0,
@@ -83,7 +83,7 @@
         "division": null
       },
       {
-        "id": "eop_7c479a557dfa4074980ffc247b9ee4bd",
+        "id": "eop_591c5ad2711142709cb7688d44335eba",
         "label": "Day one",
         "priceCents": 6000,
         "earlyPriceCents": null,
@@ -93,7 +93,7 @@
         "capacity": 8,
         "groupCapacity": null,
         "dayIds": [
-          "evd_f9aed02a133149acb0d670256260f913"
+          "evd_112831f06c744b2dbbfdeb206c649ab4"
         ],
         "seatsLeft": 8,
         "waitlistCount": 0,
@@ -108,8 +108,8 @@
     ],
     "hosts": [
       {
-        "hostId": "eho_9bcd740e96714e60b6a31701d5fbb21e",
-        "userId": "usr_360dcdb3248545cfa44c6c61a92af530",
+        "hostId": "eho_9992ac91e03141b98c4246ad401f7a8e",
+        "userId": "usr_c5b4a5ad347d4217917415836625f882",
         "name": "Alex Rivera",
         "slug": "alex-rivera",
         "role": "creator",
@@ -142,6 +142,6 @@
       "owedCents": 0,
       "text": "0 signed up"
     },
-    "shareUrl": "http://localhost:3141/e/evt_6d1cc7d9a4d54ce88bb75c49f8dd7186"
+    "shareUrl": "http://localhost:3141/e/evt_161d5d44cfbe4fc4885415b61fc7b678"
   }
 }
