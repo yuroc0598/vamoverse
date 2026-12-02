@@ -224,10 +224,10 @@ extension SessionRow where Aside == StatusBadge {
 
     static func mineBadge(_ state: String) -> (text: String, variant: String)? {
         switch state {
-        case "booked": ("You’re booked", "success")
-        case "invited": ("You’re invited", "warning")
-        case "waitlisted": ("You’re on the waitlist", "muted")
-        case "requested": ("You asked to join", "muted")
+        case "booked": (Labels.shared.sessionMineCopy(state, fallback: "You’re booked"), "success")
+        case "invited": (Labels.shared.sessionMineCopy(state, fallback: "You’re invited"), "warning")
+        case "waitlisted": (Labels.shared.sessionMineCopy(state, fallback: "You’re on the waitlist"), "muted")
+        case "requested": (Labels.shared.sessionMineCopy(state, fallback: "Waiting for the coach’s OK"), "muted")
         default: nil
         }
     }
