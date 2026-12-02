@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { BOOKABLE_LISTED_SQL, FIND_PROVIDER_SQL } from '../providers/setup'
+import { FIND_PROVIDER_SQL, LISTED_SESSION_SQL } from '../providers/setup'
 import { maybeOne, type Db } from '../../db'
 import type { Actor } from '../users/accounts'
 import { getPlayer, requireManagedPlayer, type Player } from '../users/players'
@@ -141,7 +141,7 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
   const text = input.q || null
   const sessions = await db.query<SessionView>(
     `${SESSION_SELECT}
-     WHERE ${BOOKABLE_LISTED_SQL('pr')} AND s.status = 'scheduled' AND s.starts_at > now() AND s.starts_at < now() + interval '14 days'
+     WHERE ${LISTED_SESSION_SQL('pr', 's')} AND s.status = 'scheduled' AND s.starts_at > now() AND s.starts_at < now() + interval '14 days'
        AND o.status = 'active' AND o.visibility = 'public' AND ${COACH_FREE_SQL}
        AND ($1::text IS NULL OR pr.user_id <> $1)
        AND ($2::text IS NULL OR o.title ILIKE '%' || $2 || '%' OR u.display_name ILIKE '%' || $2 || '%' OR pr.home_area ILIKE '%' || $2 || '%'

@@ -31,6 +31,8 @@ const OPEN_TIMES_SQL = (pr: string) => `(${OFFER_SQL(pr)} AND ${HOURS_SQL(pr)} A
 
 export const BOOKABLE_LISTED_SQL = (pr: string) => `(${pr}.listed AND ${CAN_TAKE_BOOKINGS_SQL(pr)})`
 
+export const LISTED_SESSION_SQL = (pr: string, s: string) => `(${pr}.listed AND (${CAN_TAKE_BOOKINGS_SQL(pr)} OR ${s}.price_cents = 0))`
+
 export const FIND_PROVIDER_SQL = (pr: string) => `(${BOOKABLE_LISTED_SQL(pr)} AND (${OPEN_TIMES_SQL(pr)}
   OR EXISTS (SELECT 1 FROM sessions fs JOIN offerings fo ON fo.id = fs.offering_id WHERE fo.provider_id = ${pr}.id AND fo.status = 'active' AND fo.visibility = 'public' AND fs.status = 'scheduled' AND fs.starts_at > now())
   OR EXISTS (SELECT 1 FROM events fe WHERE fe.creator_provider_id = ${pr}.id AND fe.status = 'published' AND EXISTS (SELECT 1 FROM event_days fd WHERE fd.event_id = fe.id AND fd.ends_at > now()))))`
@@ -64,8 +66,8 @@ async function canTakeBookings(db: Db, providerId: string): Promise<boolean> {
   return Boolean(await maybeOne(db, `SELECT 1 FROM providers pr WHERE pr.id = $1 AND ${CAN_TAKE_BOOKINGS_SQL('pr')}`, [providerId]))
 }
 
-export async function requireCanTakeBookings(db: Db, providerId: string): Promise<void> {
-  if (await canTakeBookings(db, providerId)) return
+export async function requireCanTakeBookings(db: Db, providerId: string, priceCents = 1): Promise<void> {
+  if (priceCents <= 0 || (await canTakeBookings(db, providerId))) return
   const name = (await maybeOne<{ name: string }>(db, `SELECT u.display_name AS name FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = $1`, [providerId]))?.name ?? ''
   throw fail.conflict(COACH_SETUP_COPY.notReady.replace('{coach}', name.trim().split(/\s+/)[0] || name), { reason: 'coach_not_ready' })
 }

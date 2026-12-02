@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
-import { inDays, makeProvider, makeSeries, makeUser } from '../helpers/factories'
+import { inDays, inviteCode, makeProvider, makeSeries, makeUser } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { ProviderActor } from '@/server/commands/define'
 
@@ -45,7 +45,7 @@ describe('the coach setup flow', () => {
 describe('coaches who can’t take bookings yet', () => {
   it('can’t be booked, show no sessions on their page and stay out of Find until pay is set up', async () => {
     const coach = await makeProvider('Alex Rivera', { paySetUp: false })
-    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Open clinic', capacity: 4, repeatWeekdays: null })
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Open clinic', capacity: 4, repeatWeekdays: null, priceCents: 3000, methods: ['cash'] })
     const maya = await makeUser('Maya Chen')
     await expect(as(maya)('bookings.create', { sessionId })).rejects.toMatchObject({ code: 'conflict', message: 'Alex isn’t taking bookings yet.', details: { reason: 'coach_not_ready' } })
     const slug = await slugOf(coach)
@@ -114,5 +114,41 @@ describe('blocked time', () => {
     expect((await as(coach)('timeOff.list', {})).map((b) => b.weekly)).toEqual([true])
     await expect(as(coach)('timeOff.add', { date: '2027-03-02', startTime: '13:00', endTime: '12:00' })).rejects.toMatchObject({ details: { reason: 'time_off_invalid' } })
     await expect(as(coach)('timeOff.add', { date: '2027-03-02', startTime: '12:00', endTime: '13:00', until: '2027-04-01' })).rejects.toMatchObject({ details: { reason: 'time_off_invalid' } })
+  })
+})
+
+describe('free lessons and clinics need no pay method', () => {
+  it('a $0 session can be booked, shows on the page and in Find before pay is set up; a paid one on the same page still cannot', async () => {
+    const coach = await makeProvider('Alex Rivera', { paySetUp: false })
+    const free = (await makeSeries(coach, { title: 'Free clinic', capacity: 4, repeatWeekdays: null })).sessionIds[0]
+    const paid = (await makeSeries(coach, { title: 'Paid clinic', capacity: 4, repeatWeekdays: null, priceCents: 3000, methods: ['cash'] })).sessionIds[0]
+    const maya = await makeUser('Maya Chen')
+    const slug = await slugOf(coach)
+    const page = await as(maya)('schedule.public', { slug })
+    expect(page).toMatchObject({ canTakeBookings: false, events: [] })
+    expect(page.sessions.map((s) => [s.title, s.priceCents])).toEqual([['Free clinic', 0]])
+    const found = await as(maya)('find.search', {})
+    expect(JSON.stringify(found)).toContain(free)
+    expect(JSON.stringify(found)).not.toContain(paid)
+    await expect(as(maya)('bookings.create', { sessionId: paid })).rejects.toMatchObject({ details: { reason: 'coach_not_ready' } })
+    await expect(as(maya)('bookings.create', { sessionId: free })).resolves.toMatchObject({ booking: { status: 'confirmed', priceCents: 0 }, checkoutUrl: null })
+    expect((await as(coach)('coach.setupSteps', {})).canTakeBookings).toBe(false)
+  })
+
+  it('a free invite is accepted without a pay method, a paid invite is not, and neither changes the setup state', async () => {
+    const coach = await makeProvider('Alex Rivera', { paySetUp: false })
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
+    const invite = async (title: string, priceCents: number, day: number) => {
+      const made = await as(coach)('offerings.create', {
+        kind: 'private', title, capacity: 1, priceCents, methods: priceCents ? ['cash'] : [], startDate: inDays(day), startTime: '10:00', durationMinutes: 60, holidays: 'keep', forPlayerId: maya.playerId, allowOverlap: true,
+      } as never)
+      return (made as { booking: { id: string } }).booking.id
+    }
+    const freeId = await invite('Free private', 0, 4)
+    const paidId = await invite('Paid private', 6000, 6)
+    await expect(as(maya)('bookings.acceptInvite', { bookingId: paidId, method: 'cash' })).rejects.toMatchObject({ details: { reason: 'coach_not_ready' } })
+    await expect(as(maya)('bookings.acceptInvite', { bookingId: freeId })).resolves.toMatchObject({ confirmed: 1 })
+    expect((await as(coach)('coach.setupSteps', {})).canTakeBookings).toBe(false)
   })
 })

@@ -1,5 +1,5 @@
 import { COACH_FREE_SQL } from '../schedule/sessions'
-import { BOOKABLE_LISTED_SQL, FIND_PROVIDER_SQL } from '../providers/setup'
+import { FIND_PROVIDER_SQL, LISTED_SESSION_SQL } from '../providers/setup'
 import { z } from 'zod'
 import type { Db } from '../../db'
 import { SEAT_SQL } from '../bookings/status'
@@ -60,7 +60,7 @@ export async function findProviders(db: Db, input: z.output<typeof findInput>): 
 export async function findSessions(db: Db, input: z.output<typeof findInput>): Promise<SessionView[]> {
   return db.query<SessionView>(
     `${SESSION_SELECT}
-     WHERE ${BOOKABLE_LISTED_SQL('pr')} AND ${OPEN_SESSION} AND s.capacity > 1
+     WHERE ${LISTED_SESSION_SQL('pr', 's')} AND ${OPEN_SESSION} AND s.capacity > 1
        AND ($1 = 'any' OR (o.kind = 'hitting') = ($1 = 'hitting'))
        AND ($2::text IS NULL OR pr.home_area ILIKE '%' || $2 || '%' OR c.name ILIKE '%' || $2 || '%' OR c.address ILIKE '%' || $2 || '%' OR o.location_name ILIKE '%' || $2 || '%')
        AND ($3::text IS NULL OR o.title ILIKE '%' || $3 || '%' OR u.display_name ILIKE '%' || $3 || '%')

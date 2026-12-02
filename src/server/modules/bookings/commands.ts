@@ -134,9 +134,10 @@ export const bookingCommands = {
       const waitlist = await Promise.all([...new Set(input.waitlistPlayerIds ?? [])].map((id) => requireManagedPlayer(db, actor, id)))
       const request = await Promise.all([...new Set(input.requestPlayerIds ?? [])].map((id) => requireManagedPlayer(db, actor, id)))
       ;[...players, ...waitlist, ...request].forEach(requireLevel)
-      const providerId = (await requireSession(db, input.sessionId)).providerId
+      const target = await requireSession(db, input.sessionId)
+      const providerId = target.providerId
       await requireNotBlocked(db, providerId, actor.userId)
-      await requireCanTakeBookings(db, providerId)
+      await requireCanTakeBookings(db, providerId, target.priceCents)
       if (players.length > 1 || waitlist.length || request.length || input.repeat) {
         return bookFamily(db, actor, {
           sessionId: input.sessionId, players, waitlist, request, method: input.method ?? null, useCredit: input.useCredit,
@@ -263,7 +264,11 @@ export const bookingCommands = {
       const booking = await requirePlayerSide(db, actor, bookingId, token, 'accept')
       if (booking.playerId) requireLevel((await getPlayer(db, booking.playerId))!)
       await requireNotBlocked(db, booking.providerId, booking.bookedByUserId)
-      await requireCanTakeBookings(db, booking.providerId)
+      const seriesPrice = allInSeries
+        ? (await db.query<{ top: number }>(`SELECT COALESCE(max(b.price_cents), 0)::int AS top FROM bookings b JOIN sessions s ON s.id = b.session_id
+            WHERE b.offering_id = $1 AND b.player_id IS NOT DISTINCT FROM $2 AND b.status = 'invited' AND s.status = 'scheduled' AND s.starts_at > now()`, [booking.offeringId, booking.playerId]))[0].top
+        : 0
+      await requireCanTakeBookings(db, booking.providerId, Math.max(booking.priceCents, seriesPrice))
       const series = allInSeries
       const { confirmed, firstCheckout, doneIds } = await tx(async (t) => {
         await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [booking.providerId])
