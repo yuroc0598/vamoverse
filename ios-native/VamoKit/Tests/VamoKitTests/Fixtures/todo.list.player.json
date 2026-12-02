@@ -3,10 +3,10 @@
     "badge": 1,
     "cards": [
       {
-        "id": "invite:bkg_c7dc8e61620747d1afc98bb2a6114d48",
+        "id": "invite:bkg_b81819a5c8bd4e35b0ef0de0874f02fd",
         "kind": "invite",
         "badge": true,
-        "path": "/b/bkg_c7dc8e61620747d1afc98bb2a6114d48",
+        "path": "/b/bkg_b81819a5c8bd4e35b0ef0de0874f02fd",
         "text": "Alex Rivera invited you to Private lesson on Fri, Dec 11, 1:00 PM.",
         "actions": [
           {
@@ -15,7 +15,7 @@
             "style": "primary",
             "command": null,
             "input": null,
-            "path": "/b/bkg_c7dc8e61620747d1afc98bb2a6114d48",
+            "path": "/b/bkg_b81819a5c8bd4e35b0ef0de0874f02fd",
             "confirm": null
           },
           {
@@ -24,7 +24,7 @@
             "style": "secondary",
             "command": "bookings.declineInvite",
             "input": {
-              "bookingId": "bkg_c7dc8e61620747d1afc98bb2a6114d48"
+              "bookingId": "bkg_b81819a5c8bd4e35b0ef0de0874f02fd"
             },
             "path": null,
             "confirm": {
@@ -35,10 +35,10 @@
         ]
       },
       {
-        "id": "pay:bkg_ac2cee86f5564b79a1db9d2afe0c81c1",
+        "id": "pay:bkg_a078899a7ff646e490ce9ca7fc12ceea",
         "kind": "pay",
         "badge": false,
-        "path": "/b/bkg_ac2cee86f5564b79a1db9d2afe0c81c1?t=uE0dRzhbG5wEUIyGSqPFOzUNI9hSk5U5",
+        "path": "/b/bkg_a078899a7ff646e490ce9ca7fc12ceea?t=G6OY36S9v2PPwuAas9QO447Eaz9TmM00",
         "text": "Pay $90 for Private lesson (Maya) · Was due Sat, Nov 28",
         "detail": "Card didn’t go through",
         "actions": [
@@ -48,16 +48,16 @@
             "style": "primary",
             "command": null,
             "input": null,
-            "path": "/b/bkg_ac2cee86f5564b79a1db9d2afe0c81c1?t=uE0dRzhbG5wEUIyGSqPFOzUNI9hSk5U5",
+            "path": "/b/bkg_a078899a7ff646e490ce9ca7fc12ceea?t=G6OY36S9v2PPwuAas9QO447Eaz9TmM00",
             "confirm": null
           }
         ]
       },
       {
-        "id": "pay:bkg_e98ee73fd84e457382bf110a86caa577",
+        "id": "pay:bkg_4f669742bb0c493cbc4603261a8c75a3",
         "kind": "pay",
         "badge": false,
-        "path": "/b/bkg_e98ee73fd84e457382bf110a86caa577?t=tpjf7ZTKAWGQ_zQo90z1ZiNLBXT4sEOk",
+        "path": "/b/bkg_4f669742bb0c493cbc4603261a8c75a3?t=-TbryWrl8w1x2C-oKgADlULxgjz_Afql",
         "text": "Pay $25 for Cardio Tennis (Maya) · by Wed, Dec 2",
         "detail": "Venmo",
         "actions": [
@@ -67,16 +67,16 @@
             "style": "primary",
             "command": null,
             "input": null,
-            "path": "/b/bkg_e98ee73fd84e457382bf110a86caa577?t=tpjf7ZTKAWGQ_zQo90z1ZiNLBXT4sEOk",
+            "path": "/b/bkg_4f669742bb0c493cbc4603261a8c75a3?t=-TbryWrl8w1x2C-oKgADlULxgjz_Afql",
             "confirm": null
           }
         ]
       },
       {
-        "id": "pay:bkg_21c6e31c263c45579e445c5c6beb6650",
+        "id": "pay:bkg_3d4e9f2777934a34aeca32dba82e6029",
         "kind": "pay",
         "badge": false,
-        "path": "/b/bkg_21c6e31c263c45579e445c5c6beb6650?t=rgSJ2c7Fro186HzxhTe_kPPzdD4gYPM5",
+        "path": "/b/bkg_3d4e9f2777934a34aeca32dba82e6029?t=NuLcWn2294Yu9l3Jm2QfVAf8b1DonD3y",
         "text": "Pay $60 for Semi-private lesson (Maya) · Bring $60 cash to the lesson (Sat 9 AM)",
         "detail": "Cash",
         "actions": [
@@ -86,16 +86,16 @@
             "style": "primary",
             "command": null,
             "input": null,
-            "path": "/b/bkg_21c6e31c263c45579e445c5c6beb6650?t=rgSJ2c7Fro186HzxhTe_kPPzdD4gYPM5",
+            "path": "/b/bkg_3d4e9f2777934a34aeca32dba82e6029?t=NuLcWn2294Yu9l3Jm2QfVAf8b1DonD3y",
             "confirm": null
           }
         ]
       },
       {
-        "id": "pay:bkg_02e58a18dc4541daa90e4598e2e8407a",
+        "id": "pay:bkg_90fe4938898c4c35b9879d76b0fd3e7d",
         "kind": "pay",
         "badge": false,
-        "path": "/b/bkg_02e58a18dc4541daa90e4598e2e8407a?t=-PGlLVnNKIGsJPrN3H-gF2D1eYQELLaV",
+        "path": "/b/bkg_90fe4938898c4c35b9879d76b0fd3e7d?t=gh3POUAb66wL_n5Ky10Nvx6ZK9PlLwXT",
         "text": "Pay $30 for Saturday Match Play (Maya) · Bring $30 cash to the lesson (Sat 10 AM)",
         "detail": "Cash",
         "actions": [
@@ -105,16 +105,16 @@
             "style": "primary",
             "command": null,
             "input": null,
-            "path": "/b/bkg_02e58a18dc4541daa90e4598e2e8407a?t=-PGlLVnNKIGsJPrN3H-gF2D1eYQELLaV",
+            "path": "/b/bkg_90fe4938898c4c35b9879d76b0fd3e7d?t=gh3POUAb66wL_n5Ky10Nvx6ZK9PlLwXT",
             "confirm": null
           }
         ]
       },
       {
-        "id": "pay:reg_3994a46887ce46d9a50b7d42209af355",
+        "id": "pay:reg_ca26b7476cb84a17b7143d17bc6cbdc1",
         "kind": "pay",
         "badge": false,
-        "path": "/r/reg_3994a46887ce46d9a50b7d42209af355?t=Y8P5yrQnRz0upbv6iwUPWNw5eU2DTCLY",
+        "path": "/r/reg_ca26b7476cb84a17b7143d17bc6cbdc1?t=tlTr3jw91fKLo0xWhfjU70SjtYvuqMLm",
         "text": "Pay $30 for Fremont Open · Open doubles (Maya) · Bring $30 cash on Sat, Jan 2",
         "detail": "Cash",
         "actions": [
@@ -124,7 +124,7 @@
             "style": "primary",
             "command": null,
             "input": null,
-            "path": "/r/reg_3994a46887ce46d9a50b7d42209af355?t=Y8P5yrQnRz0upbv6iwUPWNw5eU2DTCLY",
+            "path": "/r/reg_ca26b7476cb84a17b7143d17bc6cbdc1?t=tlTr3jw91fKLo0xWhfjU70SjtYvuqMLm",
             "confirm": null
           }
         ]

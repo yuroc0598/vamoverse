@@ -1,9 +1,9 @@
 {
   "data": {
-    "id": "ses_dd012c0422a8459bb7780d8b5cf0074f",
-    "offeringId": "off_a3a4a91ba56a429db0527fe764a08d5c",
-    "providerId": "pro_fc09c2c0b44f4fc9961c13df5fe007c0",
-    "providerUserId": "usr_302e4fb2d86f4000bfe53a6e19440585",
+    "id": "ses_0baf30a0fe0140bda42b5b2ceece4bbd",
+    "offeringId": "off_2d0246d1e9c242f6922842c0ec8cdd40",
+    "providerId": "pro_4e0461ec178a49fbaeaf7d0a29816f72",
+    "providerUserId": "usr_360dcdb3248545cfa44c6c61a92af530",
     "providerSlug": "alex-rivera",
     "providerName": "Alex Rivera",
     "kind": "group",
@@ -52,7 +52,7 @@
     "ended": false,
     "seatsText": "2 of 8 booked",
     "queueText": null,
-    "rainOutConfirm": "Cancel both lessons on Wed, Dec 2? Dave Kim gets $93 back on their card. Maya Chen gets $41.51 back on their card. Sarah Patel hasn’t paid, so there’s nothing to refund. 3 players will be told.",
+    "rainOutConfirm": "Cancel both lessons on Wed, Dec 2? Maya Chen gets $41.51 back on their card. Dave Kim gets $93 back on their card. Sarah Patel hasn’t paid, so there’s nothing to refund. 3 players will be told.",
     "whoText": null,
     "inviteText": null,
     "cancelConfirm": "Cancel 3.5 Doubles Clinic on Wed, Dec 2? Maya Chen gets $41.51 back on their card. Sarah Patel hasn’t paid, so there’s nothing to refund. 2 players will be told.",
