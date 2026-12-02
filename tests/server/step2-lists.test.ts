@@ -199,8 +199,7 @@ describe('tabs, the + menu, the Me page and account settings', () => {
       ['Lessons', '/lessons'], [`Students · ${students}`, '/students'], ['Packages', '/settings/payouts'], ['Prices', '/settings/business#rates'], ['Cancel rules', '/settings/business#cancel-rules'],
     ])
     expect(page.groups[4].rows.map((x) => x.title)).toEqual(['Notifications', 'Calendar sync', 'Account', 'Sign out', 'Delete account'])
-    expect(page.groups[2].rows).toEqual([expect.objectContaining({ key: 'money', path: '/money', detail: null })])
-    expect(page.groups[2].rows[0].title).not.toBe('Money')
+    expect(page.groups[2].rows).toEqual([expect.objectContaining({ key: 'money', title: 'Money', path: '/money', detail: expect.stringMatching(/in the last 30 days|Set up how you get paid/) })])
     expect(page.groups[1].rows[0].detail).toBe('Green ball')
     expect(JSON.stringify(page)).not.toMatch(/Plan/)
     const player = await as(await makeUser('Sam Park'))('me.get', {})

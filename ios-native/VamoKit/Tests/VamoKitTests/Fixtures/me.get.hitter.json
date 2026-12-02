@@ -38,8 +38,8 @@
         "rows": [
           {
             "key": "money",
-            "title": "$30 to pay · $0 in the last 30 days",
-            "detail": null,
+            "title": "Money",
+            "detail": "To pay $30 · $0 in the last 30 days",
             "path": "/money",
             "action": null
           }

@@ -1190,7 +1190,13 @@
       "onlyFor": "Only {name} ({phone}) can see this lesson.",
       "published": "Published. {name} gets it at {phone}. You can also share your invite link with them.",
       "noticeTitle": "{coach} set up a lesson for you",
-      "noticeBody": "Connect to see it and accept."
+      "noticeBody": "Connect to see it and accept.",
+      "joinText": "Hi {first}, it’s {coach}. Join me on Vamoverse with this number: {link}",
+      "joinNoticeTitle": "{coach} invited you to connect",
+      "joinNoticeBody": "Connect to book and message.",
+      "sent": "Invite sent by text.",
+      "sentMany": "Invites sent by text.",
+      "badPhone": "Check the number for {name}."
     }
   },
   "vectors": {

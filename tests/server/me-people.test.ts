@@ -323,3 +323,14 @@ describe('row lines for the tour', () => {
     expect((await as(coach)('clients.list', {})).map((c) => [c.playerName, c.ratingText])).toEqual([['Maya Chen', 'UTR 4.5']])
   })
 })
+
+describe('the Me money row', () => {
+  it('is titled Money, with the line as detail', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const moneyRow = async (who: Actor) => (await as(who)('me.get', {})).groups.find((g) => g.key === 'money')!.rows[0]
+    expect(await moneyRow(coach)).toMatchObject({ key: 'money', title: 'Money', path: '/money', detail: 'Set up how you get paid' })
+    await as(coach)('payHow.update', { venmoHandle: 'alex-rivera' })
+    expect(await moneyRow(coach)).toMatchObject({ title: 'Money', detail: '$0 in the last 30 days' })
+    expect(await moneyRow(await makeUser('Maya Chen'))).toMatchObject({ title: 'Money', detail: 'Nothing to pay' })
+  })
+})

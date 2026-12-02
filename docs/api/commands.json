@@ -5369,6 +5369,45 @@
       }
     },
     {
+      "name": "invites.text",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Invite page: text a plain join invite (your invite link) to up to 10 phone numbers, each with a name. Each number shows under Not joined yet; joining with that number connects you. The answer is always the same, whether the number has an account (they get an app notice instead of a text), has blocked you (nothing is sent) or a text is held back by the limits (10 invite texts a day per coach, 3 a day per number, one per coach and number every 30 days).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "people": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "phone": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                }
+              },
+              "required": [
+                "name",
+                "phone"
+              ]
+            }
+          }
+        },
+        "required": [
+          "people"
+        ]
+      }
+    },
+    {
       "name": "matches.clearResult",
       "access": "user",
       "mutates": true,
