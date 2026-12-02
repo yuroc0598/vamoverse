@@ -1,14 +1,14 @@
 {
   "data": {
     "event": {
-      "id": "evt_0d4d68adafb147bf8e42e537184b4081",
+      "id": "evt_766bce0beb524b7c8d48330449c18e13",
       "kind": "match",
       "status": "published",
       "title": "Fremont Open",
       "description": "Boys 14U singles and open doubles. Check in 20 minutes before your match.",
       "audience": "all",
       "timezone": "America/Los_Angeles",
-      "courtId": "crt_348bbaf3693747d68d20c2219906d744",
+      "courtId": "crt_66fb568848c543c686f09a3ad763da17",
       "locationName": "Fremont Tennis Center",
       "locationAddress": "1801 Stevenson Blvd, Fremont, CA 94538",
       "locationNote": null,
@@ -38,7 +38,7 @@
     ],
     "days": [
       {
-        "id": "evd_db31fc113d5a4cdf8d9f75d0b4984126",
+        "id": "evd_88ab167ae4c04fa1bd2fbd2b307fa5fa",
         "date": "2027-01-02",
         "startsAt": "2027-01-02T16:00:00.000Z",
         "endsAt": "2027-01-03T02:00:00.000Z",
@@ -48,7 +48,7 @@
         "seatsTaken": 7
       },
       {
-        "id": "evd_e1079ced94684e069b879ff8f4daf4fb",
+        "id": "evd_68891a51bb374c28bf934e43ad9f0982",
         "date": "2027-01-03",
         "startsAt": "2027-01-03T16:00:00.000Z",
         "endsAt": "2027-01-04T02:00:00.000Z",
@@ -60,7 +60,7 @@
     ],
     "options": [
       {
-        "id": "eop_1f6d7cdbe1c544649b5581e8ae2c755b",
+        "id": "eop_5b71f1999ece48b383ace0c76198cd53",
         "label": "Boys 14U singles",
         "priceCents": 4500,
         "earlyPriceCents": null,
@@ -70,8 +70,8 @@
         "capacity": 16,
         "groupCapacity": 16,
         "dayIds": [
-          "evd_db31fc113d5a4cdf8d9f75d0b4984126",
-          "evd_e1079ced94684e069b879ff8f4daf4fb"
+          "evd_88ab167ae4c04fa1bd2fbd2b307fa5fa",
+          "evd_68891a51bb374c28bf934e43ad9f0982"
         ],
         "seatsLeft": 12,
         "waitlistCount": 0,
@@ -103,7 +103,7 @@
         ]
       },
       {
-        "id": "eop_17de14700d824572b1c88a90a6078ac4",
+        "id": "eop_3357d7e1cb644415bd9c809245e84b94",
         "label": "Open doubles",
         "priceCents": 3000,
         "earlyPriceCents": null,
@@ -113,8 +113,8 @@
         "capacity": 16,
         "groupCapacity": 16,
         "dayIds": [
-          "evd_db31fc113d5a4cdf8d9f75d0b4984126",
-          "evd_e1079ced94684e069b879ff8f4daf4fb"
+          "evd_88ab167ae4c04fa1bd2fbd2b307fa5fa",
+          "evd_68891a51bb374c28bf934e43ad9f0982"
         ],
         "seatsLeft": 13,
         "waitlistCount": 0,
