@@ -7,7 +7,7 @@ import { requireBooking } from '../bookings/engine'
 import { bookingAccess } from '../bookings/queries'
 import { requireRole } from '../events/commands'
 import { getPlayer } from '../users/players'
-import { focusView, onClientList, progressFor, refuseMatchPlan, setBookingTags, setLevel, setOfferingFocus, setSessionFocus, skillList, writeDayPlan } from './progress'
+import { focusView, onClientList, progressFor, refuseMatchPlan, refuseRemoved, setBookingTags, setLevel, setOfferingFocus, setSessionFocus, skillList, writeDayPlan } from './progress'
 
 export const progressCommands = {
   'sessions.setFocus': command({
@@ -71,6 +71,7 @@ export const progressCommands = {
       if (!player) throw fail.notFound('Player')
       const coach = await onClientList(db, actor.providerId, playerId)
       if (!coach && player.userId !== actor.userId && player.guardianUserId !== actor.userId) throw fail.notFound('Player')
+      if (!coach) await refuseRemoved(db, playerId)
       return progressFor(db, playerId, coach)
     },
   }),
