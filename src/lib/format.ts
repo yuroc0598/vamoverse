@@ -231,9 +231,22 @@ export const PLAYERS_COPY = {
   roles: { coach: 'Coach', hitter: 'Paid hitting', both: 'Coach · Paid hitting', player: 'Player' },
   sessions: 'Sessions',
   players: 'Players',
-  search: 'Name or phone',
-  showInFind: 'Show me in Find',
+  search: 'Name, @username or phone',
+  findVisibility: 'Who can find me',
+  visibility: { everyone: 'Everyone', connections: 'Connections only', none: 'No one' },
   city: 'City',
+  username: 'Username',
+  nearYou: 'Near you',
+} as const
+
+export const KID_COPY = {
+  hasUpcoming: '{name} has lessons or camps coming up. Cancel them first, then remove {name}.',
+} as const
+
+export const USERNAME_COPY = {
+  invalid: 'Use 3 to 20 letters, numbers or underscores.',
+  taken: 'That username is taken. Try another.',
+  reserved: 'That username isn’t available. Try another.',
 } as const
 
 export const FIND_CARD_COPY = {
@@ -390,16 +403,13 @@ export const ME_COPY = {
   toPay: '{amount} to pay',
   earned: '{amount} in the last 30 days',
   nothingToPay: 'Nothing to pay',
-  offer: 'Lessons & camps',
+  lessons: 'Lessons',
   hitting: 'Paid hitting',
-  offerCount: '{n} {things}',
-  offerNone: 'Nothing yet',
+  students: 'Students · {n}',
+  players: 'Players · {n}',
   packages: 'Packages',
   prices: 'Prices',
   cancelRules: 'Cancel rules',
-  bio: 'Bio',
-  places: 'Locations',
-  certifications: 'Certifications',
   startCoaching: 'Start coaching',
   notifications: 'Notifications',
   calendarSync: 'Calendar sync',

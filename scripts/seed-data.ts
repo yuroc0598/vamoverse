@@ -5,6 +5,7 @@ import { paymentsMode } from '../src/server/config'
 import { db } from '../src/server/db'
 import { newId } from '../src/server/ids'
 import { ensureActor, loadActor, type Actor } from '../src/server/modules/users/accounts'
+import { claimUsername } from '../src/server/modules/users/usernames'
 import { simulate } from '../src/server/modules/payments/simulator'
 import { DEV_PASSWORD, devPrepare } from '../src/server/modules/users/auth'
 import type { LevelInput } from '../src/server/modules/users/players'
@@ -64,6 +65,9 @@ export async function seed(): Promise<boolean> {
   })
   const lee = await account(newId('usr'), 'lee@demo.vamoverse.app', 'Lee Park', '+14155550106')
   await db.query(`UPDATE users SET onboarded_at = now(), adult_confirmed_at = now() WHERE id = $1`, [lee.userId])
+  await claimUsername(db, lee.userId, 'Lee Park')
+  await db.query(`UPDATE users u SET city = v.city FROM (VALUES ('alex', 'San Jose'), ('sam', 'Fremont'), ('maya', 'Palo Alto'), ('sarah', 'San Mateo'),
+    ('dave', 'Mountain View'), ('ken', 'San Francisco'), ('lee', 'Oakland')) v(name, city) WHERE u.email = v.name || '@demo.vamoverse.app'`)
   await account(newId('usr'), 'newbie@demo.vamoverse.app', 'Nico Newbie', '+14155550108')
   const coach = runAs(alex)
   const hitter = runAs(sam)

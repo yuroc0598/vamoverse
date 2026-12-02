@@ -17,6 +17,8 @@ interface PersonPage {
   junior: boolean
   age: number | null
   contactName: string
+  contactUsername: string
+  removed: boolean
   family: { playerId: string; name: string; age: number | null; photoUrl: string | null }[]
   photoUrl: string | null
   paid: { notPaidCents: number; text: string }
@@ -25,7 +27,7 @@ interface PersonPage {
   comingUp: { title: string; rows: Row[] }
   history: { title: string; rows: { sessionId: string; title: string; whenText: string; came: boolean; text: string }[] }
   threadTarget: { playerId: string }
-  bookFor: { playerId: string }
+  bookFor: { playerId: string } | null
   removeConfirm: string
   progress: Progress | null
 }
@@ -41,9 +43,9 @@ export function ratingText(p: Level): string | null {
 const PLAYER_PHOTO_SQL = (p: string) => `CASE WHEN ${p}.guardian_user_id IS NOT NULL THEN ${p}.avatar_url ELSE (SELECT avatar_url FROM users WHERE id = ${p}.user_id) END`
 
 export async function personPage(db: Db, providerId: string, playerId: string): Promise<PersonPage> {
-  const person = await maybeOne<Level & { playerName: string; junior: boolean; age: number | null; contactName: string; notes: string | null; photoUrl: string | null }>(db,
+  const person = await maybeOne<Level & { playerName: string; junior: boolean; age: number | null; contactName: string; contactUsername: string; removed: boolean; notes: string | null; photoUrl: string | null }>(db,
     `SELECT p.display_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior, ${PLAYER_PHOTO_SQL('p')} AS "photoUrl",
-       CASE WHEN p.birth_date IS NOT NULL THEN date_part('year', age(p.birth_date))::int END AS age, u.display_name AS "contactName", c.notes,
+       CASE WHEN p.birth_date IS NOT NULL THEN date_part('year', age(p.birth_date))::int END AS age, u.display_name AS "contactName", u.username AS "contactUsername", p.removed_at IS NOT NULL AS removed, c.notes,
        p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier
      FROM clients c JOIN players p ON p.id = c.player_id JOIN users u ON u.id = COALESCE(p.guardian_user_id, p.user_id)
      WHERE c.provider_id = $1 AND c.player_id = $2`, [providerId, playerId])
@@ -69,12 +71,13 @@ export async function personPage(db: Db, providerId: string, playerId: string): 
        ${PLAYER_PHOTO_SQL('p')} AS "photoUrl"
      FROM clients c JOIN players p ON p.id = c.player_id
      WHERE c.provider_id = $1 AND COALESCE(p.guardian_user_id, p.user_id) = (SELECT COALESCE(guardian_user_id, user_id) FROM players WHERE id = $2)
+       AND (p.removed_at IS NULL OR p.id = $2)
      ORDER BY p.guardian_user_id IS NOT NULL, p.display_name`, [providerId, playerId])
   const active = await onClientList(db, providerId, playerId)
   const [owed] = await listClients(db, providerId, { playerId, includeArchived: true })
   const notPaidCents = owed?.owedCents ?? 0
   return {
-    playerId, playerName: person.playerName, junior: person.junior, age: person.age, contactName: person.contactName, notes: person.notes, family: family.map((f) => ({ ...f, photoUrl: active ? f.photoUrl : null })), photoUrl: active ? person.photoUrl : null,
+    playerId, playerName: person.playerName, junior: person.junior, age: person.age, contactName: person.contactName, contactUsername: person.contactUsername, removed: person.removed, notes: person.notes, family: family.map((f) => ({ ...f, photoUrl: active ? f.photoUrl : null })), photoUrl: active ? person.photoUrl : null,
     paid: { notPaidCents, text: notPaidCents > 0 ? notPaidAmount(notPaidCents) : STUDENT_COPY.allPaid },
     rating: ratingText(person),
     comingUp: {
@@ -85,7 +88,7 @@ export async function personPage(db: Db, providerId: string, playerId: string): 
       ],
     },
     history: { title: STUDENT_COPY.historyTitle, rows: past.map((r) => ({ sessionId: r.sessionId, title: r.title, whenText: formatSessionRange(r.startsAt, r.endsAt, r.timezone), came: r.came, text: r.came ? STUDENT_COPY.came : STUDENT_COPY.missed })) },
-    threadTarget: { playerId }, bookFor: { playerId },
+    threadTarget: { playerId }, bookFor: person.removed ? null : { playerId },
     removeConfirm: STUDENT_COPY.removeConfirm.replaceAll('{name}', person.playerName),
     progress: active ? await progressFor(db, playerId, true) : null,
   }
@@ -98,7 +101,7 @@ export async function invitePage(db: Db, providerId: string): Promise<{ inviteUr
 
 async function requireStudents(db: Db, providerId: string, playerIds: string[]): Promise<string[]> {
   const unique = [...new Set(playerIds)]
-  const rows = await db.query<{ id: string }>(`SELECT player_id AS id FROM clients WHERE provider_id = $1 AND status = 'active' AND player_id = ANY($2::text[])`, [providerId, unique])
+  const rows = await db.query<{ id: string }>(`SELECT c.player_id AS id FROM clients c JOIN players p ON p.id = c.player_id WHERE c.provider_id = $1 AND c.status = 'active' AND p.removed_at IS NULL AND c.player_id = ANY($2::text[])`, [providerId, unique])
   if (rows.length !== unique.length) throw fail.notFound('Student')
   return unique
 }

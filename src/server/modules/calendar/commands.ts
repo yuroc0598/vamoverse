@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { command } from '../../commands/define'
 import { calendarFeed, resetCalendarFeed } from './feed'
-import { calendarDays, calendarWeeks, coachNav, offeringsTab } from './coach'
+import { allOfferings, calendarDays, calendarWeeks, coachNav, offeringsTab } from './coach'
 import { calendarList } from './list'
 import { todoList } from './todo-list'
 import { everyoneCameToDay, everyoneCameToSession } from '../bookings/everyone-came'
@@ -104,5 +104,13 @@ export const calendarCommands = {
     mutates: false,
     input: z.object({ kind: z.enum(['lessons', 'hitting']), schedule: z.enum(['weekly', 'once']).default('weekly') }),
     run: ({ actor, db }, { kind, schedule }) => offeringsTab(db, actor.providerId, actor.userId, kind, schedule),
+  }),
+
+  'offerings.all': command({
+    summary: 'Me → Lessons or Paid hitting: every lesson type you’ve made of that kind, Private and invite-only included: current (still has times coming up), then past (ended or stopped, newest first). Same cards as the tab.',
+    access: 'provider',
+    mutates: false,
+    input: z.object({ kind: z.enum(['lessons', 'hitting']) }),
+    run: ({ actor, db }, { kind }) => allOfferings(db, actor.providerId, kind),
   }),
 }

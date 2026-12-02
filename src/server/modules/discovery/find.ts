@@ -127,7 +127,7 @@ async function yourCoaches(db: Db, actor: Actor | null): Promise<CoachChip[]> {
   return db.query<CoachChip>(
     `SELECT DISTINCT pr.id AS "providerId", pr.slug, u.display_name AS name, u.avatar_url AS "photoUrl"
      FROM clients c JOIN players p ON p.id = c.player_id JOIN providers pr ON pr.id = c.provider_id JOIN users u ON u.id = pr.user_id
-     WHERE c.status = 'active' AND (p.user_id = $1 OR p.guardian_user_id = $1) AND pr.user_id <> $1 ORDER BY name`, [actor.userId])
+     WHERE c.status = 'active' AND p.removed_at IS NULL AND (p.user_id = $1 OR p.guardian_user_id = $1) AND pr.user_id <> $1 ORDER BY name`, [actor.userId])
 }
 
 const KIND_OF: Record<string, What> = { private: 'private', semi_private: 'semi_private', group: 'group', hitting: 'hitting' }

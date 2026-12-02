@@ -50,10 +50,17 @@
         "title": "Coaching",
         "rows": [
           {
-            "key": "offer",
+            "key": "hitting",
             "title": "Paid hitting",
-            "detail": "1 thing",
+            "detail": null,
             "path": "/hitting",
+            "action": null
+          },
+          {
+            "key": "students",
+            "title": "Players · 0",
+            "detail": null,
+            "path": "/students",
             "action": null
           },
           {
@@ -75,27 +82,6 @@
             "title": "Cancel rules",
             "detail": null,
             "path": "/settings/business#cancel-rules",
-            "action": null
-          },
-          {
-            "key": "bio",
-            "title": "Bio",
-            "detail": null,
-            "path": "/settings/business#profile",
-            "action": null
-          },
-          {
-            "key": "places",
-            "title": "Locations",
-            "detail": null,
-            "path": "/settings/business#courts",
-            "action": null
-          },
-          {
-            "key": "certifications",
-            "title": "Certifications",
-            "detail": null,
-            "path": "/settings/business#certifications",
             "action": null
           }
         ]

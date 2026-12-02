@@ -176,10 +176,30 @@
       }
     },
     {
+      "name": "account.suggestUsername",
+      "access": "user",
+      "mutates": false,
+      "summary": "A free @username made from a name, to pre-fill sign-up or Me. Kids have no username.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
       "name": "account.update",
       "access": "user",
       "mutates": true,
-      "summary": "Update your name, your optional email (never a way to sign in), notification preferences, your optional city, or Show me in Find (off: only your coaches and people you already chat with can find you).",
+      "summary": "Update your name, your @username (unique, any letter case), your optional email (never a way to sign in), notification preferences, your optional city, or who can find you in Find → Players: everyone, connections (only people you’re connected to) or none (nobody; your connections, chats and bookings keep working). Unset, coaches and paid hitters are everyone and everyone else is connections.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -188,6 +208,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 80
+          },
+          "username": {
+            "type": "string"
           },
           "notifyEmail": {
             "type": "boolean"
@@ -222,8 +245,13 @@
               }
             ]
           },
-          "showInFind": {
-            "type": "boolean"
+          "findVisibility": {
+            "type": "string",
+            "enum": [
+              "everyone",
+              "connections",
+              "none"
+            ]
           },
           "city": {
             "anyOf": [
@@ -1652,7 +1680,7 @@
       "name": "clients.list",
       "access": "provider",
       "mutates": false,
-      "summary": "Your client list: contact, upcoming bookings, last session, and anything owed. Optional name search.",
+      "summary": "Your client list (the Me row for everyone who has booked you): contact and their @username, upcoming bookings, last session, and anything owed. includeArchived adds past ones (archived, or a kid their parent removed). Optional search by name or @username.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4984,7 +5012,7 @@
       "name": "family.removeJunior",
       "access": "user",
       "mutates": true,
-      "summary": "Remove a junior you manage and delete their data.",
+      "summary": "Remove a kid you manage. Refused while they have lessons or camps coming up (the error says so). They leave your family and can’t be booked again; their photo is deleted; their coaches keep their past lessons, notes and progress.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6020,6 +6048,28 @@
         "required": [
           "offeringId",
           "date"
+        ]
+      }
+    },
+    {
+      "name": "offerings.all",
+      "access": "provider",
+      "mutates": false,
+      "summary": "Me → Lessons or Paid hitting: every lesson type you’ve made of that kind, Private and invite-only included: current (still has times coming up), then past (ended or stopped, newest first). Same cards as the tab.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "lessons",
+              "hitting"
+            ]
+          }
+        },
+        "required": [
+          "kind"
         ]
       }
     },
@@ -7289,7 +7339,7 @@
       "name": "onboarding.complete",
       "access": "user",
       "mutates": true,
-      "summary": "Finish sign-up on one page: your name, that you are 18 or older, and any of: you play (then a rating or level is required), you book for your kids (add each one, with a guardian tick per child), you coach, you offer paid hitting. Returns the kids just added and whether to go back to the link you came from or to set up your business.",
+      "summary": "Finish sign-up on one page: your name, your @username (left out, one is made from your name), that you are 18 or older, and any of: you play (then a rating or level is required), you book for your kids (add each one, with a guardian tick per child), you coach, you offer paid hitting. Returns the kids just added and whether to go back to the link you came from or to set up your business.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -7298,6 +7348,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 80
+          },
+          "username": {
+            "type": "string"
           },
           "adult": {
             "type": "boolean"
@@ -8059,7 +8112,7 @@
       "name": "players.search",
       "access": "user",
       "mutates": false,
-      "summary": "Find’s Players switch, and the coach’s “For” picker: search adults by name, or by a full phone number (exact match on a verified number only). Lists coaches, paid hitting partners and players (role says which); never kids. A coach also gets each parent’s kids (name and age only) to pick from. Leaves out people blocked either way and people with Show me in Find off, unless you’re their coach or already chat with them. phone is your query as a phone number when it reads as one (for inviting by phone when nobody matches). At most 20 results; 30 searches a minute.",
+      "summary": "Find’s Players switch: search adults by name or @username (a query starting with @ matches usernames that start with it), or by a full phone number (exact match on a verified number only). An empty query is the default list. Results are near you first: your city, then other cities by distance between city centers, then the rest by name; with no city of yours, by name. Lists coaches, paid hitting partners and players (role says which); never kids. A coach also gets each parent’s kids (name and age only). Follows each person’s Who can find me: everyone, connections (only people they’re connected to) or none; blocks either way leave people out. The lesson For list is messages.contacts (your connections, whatever their setting). phone is your query as a phone number when it reads as one (for inviting by phone when nobody matches). At most 20 results; 30 searches a minute.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

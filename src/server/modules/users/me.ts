@@ -23,13 +23,12 @@ const LEVEL_COLUMNS = `utr_singles::float AS "utrSingles", utr_doubles::float AS
 export async function mePage(db: Db, actor: Actor): Promise<{ groups: Group[] }> {
   const me = await maybeOne<Level & { name: string }>(db, `SELECT display_name AS name, ${LEVEL_COLUMNS} FROM players WHERE id = $1`, [actor.playerId])
   const provider = actor.providerId
-    ? await maybeOne<{ slug: string; coaching: boolean; hitting: boolean; offers: number; certs: number }>(db,
+    ? await maybeOne<{ slug: string; coaching: boolean; hitting: boolean; students: number }>(db,
       `SELECT pr.slug, pr.offers_coaching AS coaching, pr.offers_hitting AS hitting,
-         (SELECT count(*)::int FROM offerings o WHERE o.provider_id = pr.id AND o.status = 'active') AS offers,
-         (SELECT count(*)::int FROM provider_certifications c WHERE c.provider_id = pr.id) AS certs
+         (SELECT count(*)::int FROM clients c WHERE c.provider_id = pr.id) AS students
        FROM providers pr WHERE pr.id = $1`, [actor.providerId])
     : null
-  const kids = await db.query<Level & { id: string; name: string }>(`SELECT id, display_name AS name, ${LEVEL_COLUMNS} FROM players WHERE guardian_user_id = $1 ORDER BY created_at, id`, [actor.userId])
+  const kids = await db.query<Level & { id: string; name: string }>(`SELECT id, display_name AS name, ${LEVEL_COLUMNS} FROM players WHERE guardian_user_id = $1 AND removed_at IS NULL ORDER BY created_at, id`, [actor.userId])
   const toPay = await familyToPay(db, actor.userId)
   const earned = actor.providerId ? await moneySummary(db, actor.providerId) : null
 
@@ -44,16 +43,14 @@ export async function mePage(db: Db, actor: Actor): Promise<{ groups: Group[] }>
   const moneyLine = [toPay && toPay.totalCents > 0 ? M.toPay.replace('{amount}', formatMoney(toPay.totalCents)) : null, earned ? M.earned.replace('{amount}', formatMoney(earned.collectedCents)) : null].filter(Boolean).join(' · ')
   const money: Row[] = [row('money', moneyLine || M.nothingToPay, '/money')]
 
-  const offered = provider?.offers ? M.offerCount.replace('{n}', String(provider.offers)).replace('{things}', provider.offers === 1 ? 'thing' : 'things') : M.offerNone
   const coaching: Row[] = provider
     ? [
-      provider.coaching ? row('offer', M.offer, '/lessons', offered) : row('offer', M.hitting, '/hitting', offered),
+      ...(provider.coaching ? [row('lessons', M.lessons, '/lessons')] : []),
+      ...(provider.hitting ? [row('hitting', M.hitting, '/hitting')] : []),
+      row('students', (provider.coaching ? M.students : M.players).replace('{n}', String(provider.students)), '/students'),
       row('packages', M.packages, '/settings/payouts'),
       row('prices', M.prices, '/settings/business#rates'),
       row('cancelRules', M.cancelRules, '/settings/business#cancel-rules'),
-      row('bio', M.bio, '/settings/business#profile'),
-      row('places', M.places, '/settings/business#courts'),
-      row('certifications', M.certifications, '/settings/business#certifications', provider.certs ? String(provider.certs) : null),
     ]
     : [row('start', M.startCoaching, '/settings/business?welcome=1')]
 

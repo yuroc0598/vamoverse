@@ -40,7 +40,7 @@ export async function connectClient(db: Db, providerId: string, playerId: string
 export async function requireConnectedPlayer(db: Db, providerId: string, playerId: string): Promise<void> {
   const r = await maybeOne<{ coach: string; adult: string; name: string }>(db,
     `SELECT pr.user_id AS coach, COALESCE(p.guardian_user_id, p.user_id) AS adult, u.display_name AS name
-     FROM providers pr, players p JOIN users u ON u.id = COALESCE(p.guardian_user_id, p.user_id) WHERE pr.id = $1 AND p.id = $2`, [providerId, playerId])
+     FROM providers pr, players p JOIN users u ON u.id = COALESCE(p.guardian_user_id, p.user_id) WHERE pr.id = $1 AND p.id = $2 AND p.removed_at IS NULL`, [providerId, playerId])
   if (!r) throw fail.notFound('Player')
   if (!(await isConnected(db, r.coach, r.adult))) throw notConnected(r.name)
 }
@@ -70,8 +70,9 @@ export async function requestConnection(db: Db, actor: Actor, userId: string, no
   if (!actor.phoneVerified) throw fail.forbidden(CONNECT_COPY.verifyPhone, { reason: 'phone_not_verified' })
   if (userId === actor.userId) throw fail.badRequest(CONNECT_COPY.self)
   const target = await maybeOne<{ name: string }>(db, `SELECT display_name AS name FROM users WHERE id = $1 AND onboarded_at IS NOT NULL`, [userId])
-  if (!target || !(await canSee(db, actor, userId))) throw fail.notFound('Person')
+  if (!target) throw fail.notFound('Person')
   if (await isConnected(db, actor.userId, userId)) throw fail.conflict(CONNECT_COPY.already.replace('{name}', target.name), { reason: 'connected' })
+  if (!(await canSee(db, actor, userId))) throw fail.notFound('Person')
   const open = await maybeOne<{ id: string; mine: boolean }>(db,
     `SELECT id, from_user_id = $1 AS mine FROM connection_requests
      WHERE ((from_user_id = $1 AND to_user_id = $2 AND status IN ('pending', 'declined')) OR (from_user_id = $2 AND to_user_id = $1 AND status = 'pending'))
@@ -137,11 +138,11 @@ export async function blockRequest(db: Db, actor: Actor, requestId: string, repo
   })
 }
 
-interface RequestPerson { userId: string; name: string; photoUrl: string | null; roleLabel: string; city: string | null }
+interface RequestPerson { userId: string; name: string; username: string; photoUrl: string | null; roleLabel: string; city: string | null }
 
-const PERSON_SQL = (u: string) => `json_build_object('userId', ${u}.id, 'name', ${u}.display_name, 'photoUrl', ${u}.avatar_url,
+const PERSON_SQL = (u: string) => `json_build_object('userId', ${u}.id, 'name', ${u}.display_name, 'username', ${u}.username, 'photoUrl', ${u}.avatar_url,
   'role', CASE WHEN pr.offers_coaching AND pr.offers_hitting THEN 'both' WHEN pr.offers_coaching THEN 'coach' WHEN pr.offers_hitting THEN 'hitter' ELSE 'player' END,
-  'city', CASE WHEN pr.id IS NOT NULL THEN pr.home_area ELSE ${u}.city END)`
+  'city', CASE WHEN pr.id IS NOT NULL THEN COALESCE(pr.home_area, ${u}.city) ELSE ${u}.city END)`
 
 type RawPerson = Omit<RequestPerson, 'roleLabel'> & { role: keyof typeof PLAYERS_COPY.roles }
 const person = ({ role, ...p }: RawPerson): RequestPerson => ({ ...p, roleLabel: PLAYERS_COPY.roles[role] })

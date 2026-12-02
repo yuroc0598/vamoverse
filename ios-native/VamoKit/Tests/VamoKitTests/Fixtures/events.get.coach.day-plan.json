@@ -1,7 +1,7 @@
 {
   "data": {
     "event": {
-      "id": "evt_72d9177ff9824fc596cf30e0e4b9965e",
+      "id": "evt_45a7d0f51f574135a4870a1f5bd8b13a",
       "kind": "camp",
       "status": "published",
       "title": "Holiday clinic",
@@ -27,15 +27,15 @@
       "refundSummary": "Full refund until 7 days before the first day, then 50% back; no refunds once it starts.",
       "listed": true,
       "cancelReason": null,
-      "startDate": "2026-12-04",
-      "endDate": "2026-12-05"
+      "startDate": "2026-12-05",
+      "endDate": "2026-12-06"
     },
     "days": [
       {
-        "id": "evd_a879de0baa0a42dd83df02ce142f75e8",
-        "date": "2026-12-04",
-        "startsAt": "2026-12-04T17:00:00.000Z",
-        "endsAt": "2026-12-04T19:00:00.000Z",
+        "id": "evd_c836e074e6194241978962d32c868b5e",
+        "date": "2026-12-05",
+        "startsAt": "2026-12-05T17:00:00.000Z",
+        "endsAt": "2026-12-05T19:00:00.000Z",
         "status": "scheduled",
         "cancelReason": null,
         "canCancel": true,
@@ -46,10 +46,10 @@
         "seatsTaken": 0
       },
       {
-        "id": "evd_52f489ce337446beb74014bab8ebbd0e",
-        "date": "2026-12-05",
-        "startsAt": "2026-12-05T17:00:00.000Z",
-        "endsAt": "2026-12-05T19:00:00.000Z",
+        "id": "evd_ad65799841bb41aca8461849677b308e",
+        "date": "2026-12-06",
+        "startsAt": "2026-12-06T17:00:00.000Z",
+        "endsAt": "2026-12-06T19:00:00.000Z",
         "status": "scheduled",
         "cancelReason": null,
         "canCancel": true,
@@ -59,7 +59,7 @@
     ],
     "options": [
       {
-        "id": "eop_e154971b1072412e8e51ff9d36df02cc",
+        "id": "eop_b6d05def1492468d86c780882c7e0fe0",
         "label": "Both days",
         "priceCents": 10000,
         "earlyPriceCents": null,
@@ -69,21 +69,21 @@
         "capacity": 8,
         "groupCapacity": null,
         "dayIds": [
-          "evd_a879de0baa0a42dd83df02ce142f75e8",
-          "evd_52f489ce337446beb74014bab8ebbd0e"
+          "evd_c836e074e6194241978962d32c868b5e",
+          "evd_ad65799841bb41aca8461849677b308e"
         ],
         "seatsLeft": 8,
         "waitlistCount": 0,
         "full": false,
-        "daysText": "Fri–Sat · Dec 4–5",
+        "daysText": "Sat–Sun · Dec 5–6",
         "seatsText": "8 spots left",
-        "summary": "Fri–Sat · Dec 4–5 · $100 · 8 spots left",
-        "line": "Both days · Fri–Sat · Dec 4–5 · $100 · 8 spots left",
-        "publicLine": "Both days · Fri–Sat · Dec 4–5 · $100 · 8 spots left",
+        "summary": "Sat–Sun · Dec 5–6 · $100 · 8 spots left",
+        "line": "Both days · Sat–Sun · Dec 5–6 · $100 · 8 spots left",
+        "publicLine": "Both days · Sat–Sun · Dec 5–6 · $100 · 8 spots left",
         "division": null
       },
       {
-        "id": "eop_f1ee3a6594174fb1a3d7887f55193e27",
+        "id": "eop_3c3e090a6f5149b4a9af651f30ca7905",
         "label": "Day one",
         "priceCents": 6000,
         "earlyPriceCents": null,
@@ -93,23 +93,23 @@
         "capacity": 8,
         "groupCapacity": null,
         "dayIds": [
-          "evd_a879de0baa0a42dd83df02ce142f75e8"
+          "evd_c836e074e6194241978962d32c868b5e"
         ],
         "seatsLeft": 8,
         "waitlistCount": 0,
         "full": false,
-        "daysText": "Fri · Dec 4",
+        "daysText": "Sat · Dec 5",
         "seatsText": "8 spots left",
-        "summary": "Fri · Dec 4 · $60 · 8 spots left",
-        "line": "Day one · Fri · Dec 4 · $60 · 8 spots left",
-        "publicLine": "Day one · Fri · Dec 4 · $60 · 8 spots left",
+        "summary": "Sat · Dec 5 · $60 · 8 spots left",
+        "line": "Day one · Sat · Dec 5 · $60 · 8 spots left",
+        "publicLine": "Day one · Sat · Dec 5 · $60 · 8 spots left",
         "division": null
       }
     ],
     "hosts": [
       {
-        "hostId": "eho_fed21facddb3440ebda7eeb3b959b53a",
-        "userId": "usr_0010713912114433b70ec6fa6e6cbff3",
+        "hostId": "eho_0016d230ce7d4c70820c2fd34e84bfed",
+        "userId": "usr_0f2ddb38ce5d4806b6ed52331b2b7e1e",
         "name": "Alex Rivera",
         "slug": "alex-rivera",
         "role": "creator",
@@ -142,6 +142,6 @@
       "owedCents": 0,
       "text": "0 signed up"
     },
-    "shareUrl": "http://localhost:3141/e/evt_72d9177ff9824fc596cf30e0e4b9965e"
+    "shareUrl": "http://localhost:3141/e/evt_45a7d0f51f574135a4870a1f5bd8b13a"
   }
 }

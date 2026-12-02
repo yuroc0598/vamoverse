@@ -5,6 +5,12 @@ import { inviteCode, makeProvider, makeSeries, makeUser } from '../helpers/facto
 import { as } from '../helpers/run'
 import type { Actor } from '@/server/modules/users/accounts'
 
+const findable = async (name: string) => {
+  const who = await makeUser(name)
+  await as(who)('account.update', { findVisibility: 'everyone' })
+  return who
+}
+
 beforeEach(resetDb)
 
 const stateOf = async (who: Actor, other: Actor) => (await as(who)('players.search', { query: other.displayName })).results.find((r) => r.userId === other.userId)?.connection
@@ -13,7 +19,7 @@ const connected = async (a: Actor, b: Actor) => (await db.query(`SELECT 1 FROM c
 
 describe('connection requests', () => {
   it('sends a request with a note, shows it under Requests, and accepting opens the one 1:1 with one first line', async () => {
-    const [maya, dana] = [await makeUser('Maya Lee'), await makeUser('Dana Cruz')]
+    const [maya, dana] = [await findable('Maya Lee'), await findable('Dana Cruz')]
     const { requestId, state } = await as(maya)('connections.request', { userId: dana.userId, note: 'Want to hit Saturday?' })
     expect(state).toBe('sent')
     expect(await notes(dana.userId)).toEqual([expect.objectContaining({ kind: 'connection.request', title: 'Maya Lee wants to connect', body: 'Want to hit Saturday?' })])
@@ -34,7 +40,7 @@ describe('connection requests', () => {
   })
 
   it('declines silently: the sender still sees it as sent, can’t ask again for 30 days, then can', async () => {
-    const [maya, dana] = [await makeUser('Maya'), await makeUser('Dana')]
+    const [maya, dana] = [await findable('Maya'), await findable('Dana')]
     const { requestId } = await as(maya)('connections.request', { userId: dana.userId })
     expect(await as(dana)('connections.decline', { requestId })).toEqual({ declined: true })
     expect(await notes(maya.userId)).toEqual([])
@@ -51,7 +57,7 @@ describe('connection requests', () => {
   })
 
   it('lets an unanswered request lapse after 30 days exactly like a declined one', async () => {
-    const [maya, dana] = [await makeUser('Maya'), await makeUser('Dana')]
+    const [maya, dana] = [await findable('Maya'), await findable('Dana')]
     const { requestId } = await as(maya)('connections.request', { userId: dana.userId })
     await db.query(`UPDATE connection_requests SET created_at = now() - interval '29 days' WHERE id = $1`, [requestId])
     expect([await stateOf(maya, dana), await stateOf(dana, maya)]).toEqual(['sent', 'received'])
@@ -67,7 +73,7 @@ describe('connection requests', () => {
   })
 
   it('allows one request per pair, points you to theirs if they asked first, and refuses yourself', async () => {
-    const [maya, dana] = [await makeUser('Maya'), await makeUser('Dana')]
+    const [maya, dana] = [await findable('Maya'), await findable('Dana')]
     const first = await as(maya)('connections.request', { userId: dana.userId })
     expect(await as(maya)('connections.request', { userId: dana.userId, note: 'again' })).toEqual(first)
     await expect(as(dana)('connections.request', { userId: maya.userId })).rejects.toMatchObject({ code: 'conflict', message: 'Maya already asked you. Accept it under Requests.', details: { reason: 'they_asked' } })
@@ -75,13 +81,15 @@ describe('connection requests', () => {
     await expect(as(maya)('connections.accept', { requestId: first.requestId })).rejects.toMatchObject({ code: 'not_found' })
   })
 
-  it('can’t reach someone blocked either way or hidden by Show me in Find', async () => {
-    const [maya, dana, sam] = [await makeUser('Maya'), await makeUser('Dana'), await makeUser('Sam')]
+  it('can’t reach someone blocked either way, or set to connections or none', async () => {
+    const [maya, dana, sam] = [await findable('Maya'), await findable('Dana'), await findable('Sam')]
     await db.query(`INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2)`, [dana.userId, maya.userId])
     await expect(as(maya)('connections.request', { userId: dana.userId })).rejects.toMatchObject({ code: 'not_found' })
     await expect(as(dana)('connections.request', { userId: maya.userId })).rejects.toMatchObject({ code: 'not_found' })
-    await as(sam)('account.update', { showInFind: false })
-    await expect(as(maya)('connections.request', { userId: sam.userId })).rejects.toMatchObject({ code: 'not_found' })
+    for (const findVisibility of ['connections', 'none'] as const) {
+      await as(sam)('account.update', { findVisibility })
+      await expect(as(maya)('connections.request', { userId: sam.userId })).rejects.toMatchObject({ code: 'not_found' })
+    }
     const coach = await makeProvider('Alex Rivera')
     await db.query(`INSERT INTO provider_blocks (provider_id, user_id) VALUES ($1, $2)`, [coach.providerId, maya.userId])
     await expect(as(maya)('connections.request', { userId: coach.userId })).rejects.toMatchObject({ code: 'not_found' })
@@ -89,7 +97,7 @@ describe('connection requests', () => {
   })
 
   it('lets the receiver block or report from a request, which declines it and blocks both ways', async () => {
-    const [maya, dana, sam] = [await makeUser('Maya'), await makeUser('Dana'), await makeUser('Sam')]
+    const [maya, dana, sam] = [await findable('Maya'), await findable('Dana'), await findable('Sam')]
     const { requestId } = await as(maya)('connections.request', { userId: dana.userId, note: 'buy now' })
     expect(await as(dana)('connections.report', { requestId, reason: 'Selling' })).toEqual({ reported: true, blocked: true })
     expect(await db.query(`SELECT reporter_user_id, reported_user_id, reason, conversation_id FROM message_reports`))
@@ -106,10 +114,10 @@ describe('connection requests', () => {
 
   it('needs a verified phone and allows 20 requests a day', async () => {
     const unverified = await makeUser('New', { verified: false, onboard: false })
-    const dana = await makeUser('Dana')
+    const dana = await findable('Dana')
     await expect(as(unverified)('connections.request', { userId: dana.userId })).rejects.toMatchObject({ code: 'forbidden', details: { reason: 'phone_not_verified' } })
-    const maya = await makeUser('Maya')
-    const people = await Promise.all(Array.from({ length: 21 }, (_, i) => makeUser(`Person ${i}`)))
+    const maya = await findable('Maya')
+    const people = await Promise.all(Array.from({ length: 21 }, (_, i) => findable(`Person ${i}`)))
     for (const p of people.slice(0, 20)) await as(maya)('connections.request', { userId: p.userId })
     await expect(as(maya)('connections.request', { userId: people[20].userId })).rejects.toMatchObject({ code: 'rate_limited' })
   })
@@ -119,7 +127,7 @@ describe('what connects', () => {
   it('connects on any booking, even a group one with no 1:1, and on joining through the invite link', async () => {
     const coach = await makeProvider('Alex Rivera')
     const { sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4, repeatWeekdays: null })
-    const [maya, dave] = [await makeUser('Maya'), await makeUser('Dave')]
+    const [maya, dave] = [await findable('Maya'), await findable('Dave')]
     await as(maya)('bookings.create', { sessionId })
     expect(await connected(maya, coach)).toBe(true)
     expect((await as(maya)('messages.threads', {})).filter((t) => t.kind === 'direct')).toEqual([])
@@ -134,19 +142,22 @@ describe('what connects', () => {
   it('accepts a pending request when the two connect another way, and lists other connections in contacts', async () => {
     const coach = await makeProvider('Alex Rivera')
     const { sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4, repeatWeekdays: null })
-    const [maya, dana] = [await makeUser('Maya'), await makeUser('Dana')]
+    const [maya, dana] = [await findable('Maya'), await findable('Dana')]
     const { requestId } = await as(maya)('connections.request', { userId: coach.userId })
     await as(maya)('bookings.create', { sessionId })
     expect(await db.query(`SELECT status FROM connection_requests WHERE id = $1`, [requestId])).toEqual([{ status: 'accepted' }])
     const { requestId: second } = await as(maya)('connections.request', { userId: dana.userId })
     await as(dana)('connections.accept', { requestId: second })
-    expect((await as(maya)('messages.contacts', {})).others).toEqual([{ label: 'Dana', target: { userId: dana.userId } }])
+    expect((await as(maya)('messages.contacts', {})).others).toEqual([{ label: 'Dana', username: dana.username, target: { userId: dana.userId } }])
+    await as(dana)('account.update', { findVisibility: 'none' })
+    await expect(as(maya)('connections.request', { userId: dana.userId })).rejects.toMatchObject({ code: 'conflict', details: { reason: 'connected' } })
+    expect((await as(maya)('messages.contacts', {})).others).toEqual([{ label: 'Dana', username: dana.username, target: { userId: dana.userId } }])
   })
 
   it('tells a group member whether they can reply privately to the coach', async () => {
     const coach = await makeProvider('Alex Rivera')
     const { offering, sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4, repeatWeekdays: null })
-    const maya = await makeUser('Maya')
+    const maya = await findable('Maya')
     await as(maya)('bookings.create', { sessionId })
     const { threadId } = await as(coach)('messages.start', { offeringId: offering.id })
     await as(coach)('messages.setMode', { threadId, mode: 'announcement' })

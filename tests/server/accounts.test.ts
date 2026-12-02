@@ -110,12 +110,13 @@ describe('players and family', () => {
     await expect(assertJuniorBookable(db, (await getPlayer(db, leo.id))!)).rejects.toMatchObject({ code: 'forbidden' })
   })
 
-  it('removes a junior and their data', async () => {
+  it('removes a kid from the family so they can’t be managed or booked again', async () => {
     const dave = await makeUser('Dave')
     const leo = await as(dave)('family.addJunior', { displayName: 'Leo', birthDate: yearsAgo(9), guardianConsent: true, level: { tier: 'green_ball' } })
     await expect(as(dave)('family.removeJunior', { playerId: dave.playerId })).rejects.toMatchObject({ code: 'bad_request' })
     await as(dave)('family.removeJunior', { playerId: leo.id })
-    expect(await getPlayer(db, leo.id)).toBeNull()
-    expect(await db.query('SELECT 1 FROM guardian_consents')).toHaveLength(0)
+    expect((await as(dave)('family.list', {})).map((p) => p.id)).toEqual([dave.playerId])
+    await expect(as(dave)('players.update', { playerId: leo.id, gender: 'male' })).rejects.toMatchObject({ code: 'not_found' })
+    await expect(as(dave)('family.removeJunior', { playerId: leo.id })).rejects.toMatchObject({ code: 'not_found' })
   })
 })

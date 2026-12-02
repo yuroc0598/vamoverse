@@ -89,6 +89,7 @@ describe('profile photos', () => {
     const { offering, sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 6, repeatWeekdays: null })
     const [maya, dana] = [await makeUser('Maya'), await makeUser('Dana')]
     const { photoUrl } = await as(maya)('photos.set', { image: await picture() })
+    await as(maya)('account.update', { findVisibility: 'everyone' })
     await as(maya)('bookings.create', { sessionId })
     await as(dana)('bookings.create', { sessionId })
     const { threadId } = await as(coach)('messages.start', { offeringId: offering.id })

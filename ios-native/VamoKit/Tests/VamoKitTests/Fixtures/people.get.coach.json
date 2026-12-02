@@ -1,14 +1,16 @@
 {
   "data": {
-    "playerId": "ply_e63dca5360a94792b5fd170e2d765547",
+    "playerId": "ply_6f0126354e46433e9ae41226686ee3cf",
     "playerName": "Maya Chen",
     "junior": false,
     "age": null,
     "contactName": "Maya Chen",
+    "contactUsername": "mayachen",
+    "removed": false,
     "notes": null,
     "family": [
       {
-        "playerId": "ply_e63dca5360a94792b5fd170e2d765547",
+        "playerId": "ply_6f0126354e46433e9ae41226686ee3cf",
         "name": "Maya Chen",
         "age": null,
         "photoUrl": null
@@ -27,35 +29,35 @@
           "title": "3.5 Doubles Clinic",
           "whenText": "Wed, Dec 2 · 6:30 PM – 8:00 PM",
           "statusText": "Booked",
-          "sessionId": "ses_84c27417150442e2a3b3f835b1c930e3",
+          "sessionId": "ses_f5b131b6a6a849eab807e1c97e89011c",
           "eventId": null
         },
         {
           "title": "Cardio Tennis",
           "whenText": "Thu, Dec 3 · 9:00 AM – 10:00 AM",
           "statusText": "Booked",
-          "sessionId": "ses_a5ce93a1192c407abc27fe3864b7392a",
+          "sessionId": "ses_1e8d48c55bec4ae8b209589428419639",
           "eventId": null
         },
         {
           "title": "Semi-private lesson",
           "whenText": "Sat, Dec 5 · 9:00 AM – 10:00 AM",
           "statusText": "Booked",
-          "sessionId": "ses_b2a4300dc1004921a7a519d17fe51ce7",
+          "sessionId": "ses_938e8f97ea4943189082b9f1c8dd86ba",
           "eventId": null
         },
         {
           "title": "Private lesson",
           "whenText": "Fri, Dec 11 · 11:00 AM – 12:00 PM",
           "statusText": "Invited: confirm",
-          "sessionId": "ses_ef1d068ac15941c9b78f65a9c7bb9918",
+          "sessionId": "ses_e593a0d6253c4fa89c55eebb1db0b2f8",
           "eventId": null
         },
         {
           "title": "Saturday Match Play",
           "whenText": "Sat, Dec 12 · 10:00 AM – 11:30 AM",
           "statusText": "Booked",
-          "sessionId": "ses_c35888f510c84341b61f6ced44e335d7",
+          "sessionId": "ses_f4df13b9570b488b94ce4740171313a0",
           "eventId": null
         },
         {
@@ -63,7 +65,7 @@
           "whenText": "Jan 2–3",
           "statusText": "Signed up",
           "sessionId": null,
-          "eventId": "evt_b87ba4c9a06e4271a6a7281456656d23"
+          "eventId": "evt_a8df3e735fe440db8181af5afccd34a2"
         }
       ]
     },
@@ -71,7 +73,7 @@
       "title": "History",
       "rows": [
         {
-          "sessionId": "ses_0fc994ff79a64c4f911c3e4ad176b016",
+          "sessionId": "ses_4812f824e5ed43539f9618b873a961aa",
           "title": "Private lesson",
           "whenText": "Sun, Nov 29 · 4:00 PM – 5:00 PM",
           "came": true,
@@ -80,10 +82,10 @@
       ]
     },
     "threadTarget": {
-      "playerId": "ply_e63dca5360a94792b5fd170e2d765547"
+      "playerId": "ply_6f0126354e46433e9ae41226686ee3cf"
     },
     "bookFor": {
-      "playerId": "ply_e63dca5360a94792b5fd170e2d765547"
+      "playerId": "ply_6f0126354e46433e9ae41226686ee3cf"
     },
     "removeConfirm": "Maya Chen won’t show in your chats and groups. You can still message about lessons already booked. Maya Chen comes back if they book again.",
     "progress": {
@@ -119,7 +121,7 @@
           "setBy": {
             "name": "Alex Rivera"
           },
-          "setAt": "2026-12-01T22:26:22.658Z",
+          "setAt": "2026-12-02T04:56:58.155Z",
           "setByText": "Alex Rivera · Dec 1",
           "lessons": 0,
           "lessonsText": "Not worked on yet"

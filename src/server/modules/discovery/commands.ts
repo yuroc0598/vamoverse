@@ -7,7 +7,7 @@ import { searchPlayers } from './players'
 
 export const discoveryCommands = {
   'players.search': command({
-    summary: 'Find’s Players switch, and the coach’s “For” picker: search adults by name, or by a full phone number (exact match on a verified number only). Lists coaches, paid hitting partners and players (role says which); never kids. A coach also gets each parent’s kids (name and age only) to pick from. Leaves out people blocked either way and people with Show me in Find off, unless you’re their coach or already chat with them. phone is your query as a phone number when it reads as one (for inviting by phone when nobody matches). At most 20 results; 30 searches a minute.',
+    summary: 'Find’s Players switch: search adults by name or @username (a query starting with @ matches usernames that start with it), or by a full phone number (exact match on a verified number only). An empty query is the default list. Results are near you first: your city, then other cities by distance between city centers, then the rest by name; with no city of yours, by name. Lists coaches, paid hitting partners and players (role says which); never kids. A coach also gets each parent’s kids (name and age only). Follows each person’s Who can find me: everyone, connections (only people they’re connected to) or none; blocks either way leave people out. The lesson For list is messages.contacts (your connections, whatever their setting). phone is your query as a phone number when it reads as one (for inviting by phone when nobody matches). At most 20 results; 30 searches a minute.',
     access: 'user',
     mutates: false,
     input: z.object({ query: z.string().max(80) }),

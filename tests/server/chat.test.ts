@@ -368,10 +368,10 @@ describe('search in Chat', () => {
     await as(dave)('bookings.create', { sessionId, playerIds: [(await addKid(dave, 'Mia')).id] })
     const zoe = await addKid(ana, 'Zoe')
     await as(ana)('bookings.create', { sessionId, playerIds: [zoe.id] })
-    expect((await as(coach)('messages.search', { q: 'zoe' })).people).toEqual([{ name: 'Ana Ruiz · Zoe', playerId: zoe.id, target: { playerId: zoe.id } }])
+    expect((await as(coach)('messages.search', { q: 'zoe' })).people).toEqual([{ name: 'Ana Ruiz · Zoe', username: ana.username, playerId: zoe.id, target: { playerId: zoe.id } }])
     expect((await as(coach)('messages.search', { q: 'junior' })).threads.map((t) => t.title)).toEqual(['Junior Group'])
     expect((await as(dave)('messages.search', { q: 'ana' })).people).toEqual([])
-    expect((await as(dave)('messages.search', { q: 'alex' })).people).toEqual([{ name: 'Alex Rivera', playerId: null, target: { providerId: coach.providerId } }])
+    expect((await as(dave)('messages.search', { q: 'alex' })).people).toEqual([{ name: 'Alex Rivera', username: coach.username, playerId: null, target: { providerId: coach.providerId } }])
   })
 })
 

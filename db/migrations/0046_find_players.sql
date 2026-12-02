@@ -1,4 +1,4 @@
-ALTER TABLE users ADD COLUMN show_in_find boolean NOT NULL DEFAULT true;
+ALTER TABLE users ADD COLUMN find_visibility text CHECK (find_visibility IN ('everyone', 'connections', 'none'));
 ALTER TABLE users ADD COLUMN city text CHECK (length(city) BETWEEN 1 AND 80);
 
 CREATE TABLE user_blocks (

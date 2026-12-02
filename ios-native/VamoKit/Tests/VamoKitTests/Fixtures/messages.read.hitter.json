@@ -1,7 +1,7 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_1bfc599975c74274b979f9baa2d1295b",
+      "id": "cnv_8935d1f02c4e45ba8facb1a0deae6624",
       "kind": "event",
       "mode": "chat",
       "muted": false,
@@ -9,6 +9,7 @@
       "coach": false,
       "past": false,
       "title": "Fremont Open",
+      "username": null,
       "subtitle": "Jan 2–3",
       "cantSend": null,
       "replyPrivately": null,

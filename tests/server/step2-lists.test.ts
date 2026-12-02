@@ -194,9 +194,9 @@ describe('tabs, the + menu, the Me page and account settings', () => {
     expect(page.groups.map((g) => g.key)).toEqual(['you', 'family', 'money', 'coaching', 'settings'])
     expect(page.groups[0].rows.map((x) => x.title)).toEqual(['Dave Kim', 'Public page', 'Share'])
     expect(page.groups[1].rows.map((x) => [x.title, x.path])).toEqual([['Mia Kim', `/settings/family#${r.mia}`], ['Add child', '/settings/family#add']])
+    const students = (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM clients c JOIN providers pr ON pr.id = c.provider_id WHERE pr.user_id = $1`, [r.dave.userId]))[0].n
     expect(page.groups[3].rows.map((x) => [x.title, x.path])).toEqual([
-      ['Lessons & camps', '/lessons'], ['Packages', '/settings/payouts'], ['Prices', '/settings/business#rates'], ['Cancel rules', '/settings/business#cancel-rules'],
-      ['Bio', '/settings/business#profile'], ['Locations', '/settings/business#courts'], ['Certifications', '/settings/business#certifications'],
+      ['Lessons', '/lessons'], [`Students · ${students}`, '/students'], ['Packages', '/settings/payouts'], ['Prices', '/settings/business#rates'], ['Cancel rules', '/settings/business#cancel-rules'],
     ])
     expect(page.groups[4].rows.map((x) => x.title)).toEqual(['Notifications', 'Calendar sync', 'Account', 'Sign out', 'Delete account'])
     expect(page.groups[2].rows).toEqual([expect.objectContaining({ key: 'money', path: '/money', detail: null })])
@@ -211,7 +211,7 @@ describe('tabs, the + menu, the Me page and account settings', () => {
     const hitter = await makeProvider('Hit Partner')
     await db.query(`UPDATE providers SET offers_coaching = false, offers_hitting = true WHERE id = $1`, [hitter.providerId])
     const rows = (await as(hitter)('me.get', {})).groups.find((g) => g.key === 'coaching')!.rows
-    expect([rows[0].title, rows[0].path]).toEqual(['Paid hitting', '/hitting'])
+    expect(rows.slice(0, 2).map((x) => [x.title, x.path])).toEqual([['Paid hitting', '/hitting'], ['Players · 0', '/students']])
     expect(rows.some((x) => x.path === '/crew')).toBe(false)
   })
 })

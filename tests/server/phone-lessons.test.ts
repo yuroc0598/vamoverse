@@ -101,8 +101,8 @@ describe('a lesson for someone who isn’t on Vamoverse yet', () => {
 })
 
 const connectWith = async (coach: ProviderActor, who: Actor) => {
-  const { requestId } = await as(coach)('connections.request', { userId: who.userId })
-  await as(who)('connections.accept', { requestId })
+  const { requestId } = await as(who)('connections.request', { userId: coach.userId })
+  await as(coach)('connections.accept', { requestId })
 }
 
 describe('a number that already has an account', () => {

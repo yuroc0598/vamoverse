@@ -848,9 +848,16 @@
       },
       "sessions": "Sessions",
       "players": "Players",
-      "search": "Name or phone",
-      "showInFind": "Show me in Find",
-      "city": "City"
+      "search": "Name, @username or phone",
+      "findVisibility": "Who can find me",
+      "visibility": {
+        "everyone": "Everyone",
+        "connections": "Connections only",
+        "none": "No one"
+      },
+      "city": "City",
+      "username": "Username",
+      "nearYou": "Near you"
     },
     "photoCopy": {
       "add": "Add photo",

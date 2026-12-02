@@ -50,10 +50,17 @@
         "title": "Coaching",
         "rows": [
           {
-            "key": "offer",
-            "title": "Lessons & camps",
-            "detail": "11 things",
+            "key": "lessons",
+            "title": "Lessons",
+            "detail": null,
             "path": "/lessons",
+            "action": null
+          },
+          {
+            "key": "students",
+            "title": "Students · 9",
+            "detail": null,
+            "path": "/students",
             "action": null
           },
           {
@@ -75,27 +82,6 @@
             "title": "Cancel rules",
             "detail": null,
             "path": "/settings/business#cancel-rules",
-            "action": null
-          },
-          {
-            "key": "bio",
-            "title": "Bio",
-            "detail": null,
-            "path": "/settings/business#profile",
-            "action": null
-          },
-          {
-            "key": "places",
-            "title": "Locations",
-            "detail": null,
-            "path": "/settings/business#courts",
-            "action": null
-          },
-          {
-            "key": "certifications",
-            "title": "Certifications",
-            "detail": "3",
-            "path": "/settings/business#certifications",
             "action": null
           }
         ]

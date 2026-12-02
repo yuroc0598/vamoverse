@@ -71,7 +71,7 @@ export async function getPlayer(db: Db, playerId: string): Promise<Player | null
 }
 
 export async function requireManagedPlayer(db: Db, actor: Actor, playerId: string): Promise<Player> {
-  const player = await getPlayer(db, playerId)
+  const player = await maybeOne<Player>(db, `SELECT ${PLAYER_COLUMNS} FROM players p WHERE p.id = $1 AND p.removed_at IS NULL`, [playerId])
   if (!player) throw fail.notFound('Player')
   if (player.userId !== actor.userId && player.guardianUserId !== actor.userId) throw fail.forbidden()
   return player
@@ -80,7 +80,7 @@ export async function requireManagedPlayer(db: Db, actor: Actor, playerId: strin
 export async function listFamily(db: Db, actor: Actor): Promise<(PlayerView & { photoUrl: string | null })[]> {
   const rows = await db.query<Player & { photoUrl: string | null }>(
     `SELECT ${PLAYER_COLUMNS}, CASE WHEN p.guardian_user_id IS NOT NULL THEN p.avatar_url ELSE (SELECT avatar_url FROM users WHERE id = p.user_id) END AS "photoUrl"
-     FROM players p WHERE p.user_id = $1 OR p.guardian_user_id = $1
+     FROM players p WHERE (p.user_id = $1 OR p.guardian_user_id = $1) AND p.removed_at IS NULL
      ORDER BY p.guardian_user_id IS NOT NULL, p.display_name`, [actor.userId])
   return rows.map((r) => ({ ...toPlayerView(r), photoUrl: r.photoUrl }))
 }

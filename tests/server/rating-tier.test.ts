@@ -55,7 +55,7 @@ describe('the level gate for existing accounts', () => {
     const exempt = Object.entries(commands)
       .filter(([, c]) => c.access !== 'public' && ((c as { verifiedPhone?: string }).verifiedPhone === 'exempt' || (c as { levelGate?: string }).levelGate === 'exempt'))
       .map(([n]) => n).sort()
-    expect(exempt).toEqual(['account.delete', 'account.get', 'account.setLevel', 'account.setPassword',
+    expect(exempt).toEqual(['account.delete', 'account.get', 'account.setLevel', 'account.setPassword', 'account.suggestUsername',
       'devices.register', 'devices.unregister', 'notifications.list', 'notifications.markRead', 'onboarding.complete'])
     const old = await oldAccount()
     for (const [name, c] of Object.entries(commands)) {

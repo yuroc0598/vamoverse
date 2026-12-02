@@ -99,7 +99,7 @@ export const clientCommands = {
   }),
 
   'clients.list': command({
-    summary: 'Your client list: contact, upcoming bookings, last session, and anything owed. Optional name search.',
+    summary: 'Your client list (the Me row for everyone who has booked you): contact and their @username, upcoming bookings, last session, and anything owed. includeArchived adds past ones (archived, or a kid their parent removed). Optional search by name or @username.',
     access: 'provider',
     mutates: false,
     input: z.object({ search: z.string().max(80).optional(), includeArchived: z.boolean().default(false) }),

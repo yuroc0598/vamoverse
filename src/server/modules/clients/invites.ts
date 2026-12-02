@@ -32,7 +32,7 @@ export async function inviteTo(db: Db, providerId: string, playerIds: string[], 
            WHERE (ub.blocker_user_id = bp.user_id AND ub.blocked_user_id = COALESCE(p.user_id, p.guardian_user_id))
               OR (ub.blocked_user_id = bp.user_id AND ub.blocker_user_id = COALESCE(p.user_id, p.guardian_user_id))) AS blocked
      FROM clients c JOIN players p ON p.id = c.player_id
-     WHERE c.provider_id = $1 AND c.status = 'active' AND c.player_id = ANY($2::text[]) ORDER BY p.display_name`,
+     WHERE c.provider_id = $1 AND c.status = 'active' AND p.removed_at IS NULL AND c.player_id = ANY($2::text[]) ORDER BY p.display_name`,
     [providerId, [...new Set(playerIds)], 'offeringId' in target ? target.offeringId : null, 'eventId' in target ? target.eventId : null])
   if (!rows.length) throw fail.notFound('Student')
   const result: InviteResult = { sent: 0, skipped: [] }

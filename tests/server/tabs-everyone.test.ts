@@ -21,10 +21,10 @@ describe('one set of tabs for everyone', () => {
     }
   })
 
-  it('the Me page has no row that opens the old student list, and nothing says crew', async () => {
+  it('the Me page has no row that opens the old crew list, and nothing says crew', async () => {
     const coach = await makeProvider('Alex Rivera')
     const page = JSON.stringify(await as(coach)('me.get', {}))
-    expect(page).not.toMatch(/\/crew|Students|crew/)
+    expect(page).not.toMatch(/\/crew|crew/i)
   })
 
   it('no command summary says students or crew', () => {
