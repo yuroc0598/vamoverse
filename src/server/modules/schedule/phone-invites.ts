@@ -5,7 +5,6 @@ import { BOOKING_COPY, formatMoney, PHONE_INVITE_COPY } from '@/lib/format'
 import { lockSession, placeBooking } from '../bookings/engine'
 import { isBlocked } from '../clients/blocks'
 import { inviteUrl } from '../clients/clients'
-import { sendSms } from '../notifications/channels'
 import { enqueue } from '../notifications/outbox'
 import { withinInviteTextBudget } from '../users/auth'
 import { getPlayer, type Player } from '../users/players'
@@ -69,14 +68,25 @@ export async function textInvite(db: Db, inviteId: string, accountUserId: string
       link: new URL(link).pathname + new URL(link).search, dedupeKey: `phone-invite:${invite.providerId}:${accountUserId}:${Date.now()}` })
     return true
   }
-  const body = (kind === 'join' ? PHONE_INVITE_COPY.joinText : PHONE_INVITE_COPY.text).replace('{first}', invite.name.trim().split(/\s+/)[0] || invite.name).replace('{coach}', invite.coach).replace('{link}', link)
-  let sent = false
-  try { sent = await sendSms(invite.phone, body) } catch { sent = false }
-  if (!sent) {
-    if (invite.lastTexted) await db.query(`UPDATE invite_texts SET texted_at = $3 WHERE provider_id = $1 AND phone = $2`, [invite.providerId, invite.phone, invite.lastTexted])
-    else await db.query(`DELETE FROM invite_texts WHERE provider_id = $1 AND phone = $2`, [invite.providerId, invite.phone])
+  const first = plainWords(invite.name, 1, 20)
+  const body = (kind === 'join' ? PHONE_INVITE_COPY.joinText : PHONE_INVITE_COPY.text)
+    .replace('{hi}', first ? PHONE_INVITE_COPY.hi.replace('{first}', first) : PHONE_INVITE_COPY.hiNoName)
+    .replace('{coach}', plainWords(invite.coach, 4, 40) || PHONE_INVITE_COPY.yourCoach).replace('{link}', link)
+  await db.query(
+    `INSERT INTO invite_text_queue (provider_id, phone, body, prev_texted_at) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (provider_id, phone) DO UPDATE SET body = EXCLUDED.body, prev_texted_at = EXCLUDED.prev_texted_at, attempts = 0, next_attempt_at = now(), last_error = NULL`,
+    [invite.providerId, invite.phone, body, invite.lastTexted])
+  return true
+}
+
+function plainWords(text: string, words: number, max: number): string {
+  const kept: string[] = []
+  for (const word of text.trim().split(/\s+/)) {
+    if (!/^[\p{L}'’-]+$/u.test(word)) break
+    kept.push(word)
+    if (kept.length === words) break
   }
-  return sent
+  return kept.join(' ').slice(0, max).trim()
 }
 
 export async function deliverWaitingLessons(t: Db, providerId: string, userId: string, inviteIds: string[]): Promise<number> {

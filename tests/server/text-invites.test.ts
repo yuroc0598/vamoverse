@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import * as channels from '@/server/modules/notifications/channels'
+import { deliverInviteTexts } from '@/server/modules/notifications/dispatcher'
 import { resetDb } from '../helpers/db'
 import { inviteCode, makeProvider, makeUser, verifyMobile } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { ProviderActor } from '@/server/commands/define'
 
 beforeEach(resetDb)
+const flushTexts = () => deliverInviteTexts(db, 500)
 afterEach(() => vi.restoreAllMocks())
 
 const JO = '+14155550142'
@@ -19,8 +21,11 @@ describe('inviting by text from the Invite page', () => {
     const sms = vi.spyOn(channels, 'sendSms').mockResolvedValue(true)
     const coach = await makeProvider('Alex Rivera')
     expect(await as(coach)('invites.text', { people: [{ name: 'Jo Park', phone: '(415) 555-0142' }] })).toEqual({ invited: 1, message: 'Invite sent by text.' })
+    await flushTexts()
     expect(sms).toHaveBeenCalledTimes(1)
+    await flushTexts()
     expect(sms.mock.calls[0][0]).toBe(JO)
+    await flushTexts()
     expect(sms.mock.calls[0][1]).toMatch(/^Hi Jo, it’s Alex Rivera\. Join me on Vamoverse with this number: http.*\/p\/.*\?invite=/)
     expect(await pending(coach)).toEqual([['Jo Park', JO]])
     const jo = await verifyMobile(await makeUser('Jo Park'), JO)
@@ -40,6 +45,7 @@ describe('inviting by text from the Invite page', () => {
       answers.push(await as(coach)('invites.text', { people: [{ name, phone }] }))
     }
     expect(new Set(answers.map((a) => JSON.stringify(a))).size).toBe(1)
+    await flushTexts()
     expect(sms.mock.calls.map((c) => c[0])).toEqual([number(3)])
     expect(await connectNotes(maya.userId)).toEqual([{ title: 'Alex Rivera invited you to connect' }])
     expect(await connectNotes(dana.userId)).toEqual([])
@@ -55,10 +61,56 @@ describe('inviting by text from the Invite page', () => {
     const people = (from: number) => Array.from({ length: 6 }, (_, i) => ({ name: `Person ${from + i}`, phone: number(from + i) }))
     await as(coach)('invites.text', { people: people(10) })
     expect(await as(coach)('invites.text', { people: people(20) })).toEqual({ invited: 6, message: 'Invites sent by text.' })
+    await flushTexts()
     expect(sms).toHaveBeenCalledTimes(10)
     expect(await pending(coach)).toHaveLength(12)
     await expect(as(coach)('invites.text', { people: Array.from({ length: 11 }, (_, i) => ({ name: `P${i}`, phone: number(40 + i) })) })).rejects.toMatchObject({ code: 'bad_request' })
     await expect(as(coach)('invites.text', { people: [{ name: 'Jo', phone: '555-01' }] })).rejects.toMatchObject({ code: 'bad_request', message: 'Check the number for Jo.', details: { reason: 'invalid_phone', field: 'people.0.phone' } })
     await expect(as(await makeUser('Maya'))('invites.text', { people: [{ name: 'Jo', phone: JO }] })).rejects.toMatchObject({ code: 'forbidden' })
+  })
+})
+
+describe('how invite texts go out', () => {
+  it('queues the text so the request never waits on the SMS sender', async () => {
+    const sms = vi.spyOn(channels, 'sendSms').mockImplementation(() => new Promise(() => {}))
+    const coach = await makeProvider('Alex Rivera')
+    const started = Date.now()
+    expect(await as(coach)('invites.text', { people: [{ name: 'Jo Park', phone: JO }] })).toEqual({ invited: 1, message: 'Invite sent by text.' })
+    expect(Date.now() - started).toBeLessThan(2000)
+    expect(sms).not.toHaveBeenCalled()
+    expect(await db.query(`SELECT phone FROM invite_text_queue`)).toEqual([{ phone: JO }])
+    sms.mockResolvedValue(true)
+    expect(await flushTexts()).toBe(1)
+    expect(sms).toHaveBeenCalledTimes(1)
+    expect(await db.query(`SELECT 1 FROM invite_text_queue`)).toEqual([])
+  })
+
+  it('retries a text that errors, and frees the number for a later invite after the last try', async () => {
+    const sms = vi.spyOn(channels, 'sendSms').mockRejectedValue(new Error('carrier down'))
+    const coach = await makeProvider('Alex Rivera')
+    await as(coach)('invites.text', { people: [{ name: 'Jo Park', phone: JO }] })
+    for (let i = 0; i < 5; i++) {
+      await db.query(`UPDATE invite_text_queue SET next_attempt_at = now()`)
+      await flushTexts()
+    }
+    expect(sms).toHaveBeenCalledTimes(5)
+    expect(await db.query(`SELECT 1 FROM invite_text_queue`)).toEqual([])
+    expect(await db.query(`SELECT 1 FROM invite_texts`)).toEqual([])
+  })
+
+  it('never puts a link or other odd text from a name into the SMS', async () => {
+    const sms = vi.spyOn(channels, 'sendSms').mockResolvedValue(true)
+    const coach = await makeProvider('Alex Rivera')
+    const names = ['bit.ly/x9 Smith', 'Jo123', 'O’Brien-Lee Smith', 'Maximiliananananananana Long', 'https://evil.example']
+    await as(coach)('invites.text', { people: names.map((name, i) => ({ name, phone: number(60 + i) })) })
+    await flushTexts()
+    const greetings = Object.fromEntries(sms.mock.calls.map(([phone, body]) => [phone, body.split(', it’s')[0]]))
+    expect(names.map((_, i) => greetings[number(60 + i)])).toEqual(['Hi', 'Hi', 'Hi O’Brien-Lee', 'Hi Maximilianananananan', 'Hi'])
+    for (const [, body] of sms.mock.calls) expect(body.match(/https?:\/\/|bit\.ly|evil/g)).toEqual(['http://'])
+    await db.query(`UPDATE users SET display_name = 'Alex www.evil.com' WHERE id = $1`, [coach.userId])
+    sms.mockClear()
+    await as(coach)('invites.text', { people: [{ name: 'Jo Park', phone: JO }] })
+    await flushTexts()
+    expect(sms.mock.calls[0][1]).toMatch(/^Hi Jo, it’s Alex\. Join me on Vamoverse with this number: http:\/\/localhost:3000\/p\//)
   })
 })

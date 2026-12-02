@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
 import * as channels from '@/server/modules/notifications/channels'
+import { deliverInviteTexts } from '@/server/modules/notifications/dispatcher'
 import { withinInviteTextBudget, withinTextBudget } from '@/server/modules/users/auth'
 import { resetDb } from '../helpers/db'
 import { inDays, inviteCode, makeProvider, makeSeries, makeUser, verifyMobile, verifySafety } from '../helpers/factories'
@@ -9,6 +10,7 @@ import type { ProviderActor } from '@/server/commands/define'
 import type { Actor } from '@/server/modules/users/accounts'
 
 beforeEach(resetDb)
+const flushTexts = () => deliverInviteTexts(db, 500)
 afterEach(() => {
   vi.restoreAllMocks()
   delete process.env.SMS_DAILY_BUDGET
@@ -38,10 +40,14 @@ describe('a lesson for someone who isn’t on Vamoverse yet', () => {
       offering: { visibility: 'invite', audience: 'adults' },
     })
     expect(made).not.toHaveProperty('invite')
+    await flushTexts()
     expect(sms).toHaveBeenCalledTimes(1)
+    await flushTexts()
     expect(sms.mock.calls[0][0]).toBe(JO)
+    await flushTexts()
     expect(sms.mock.calls[0][1]).toBe(`Hi Jo, it’s Alex Rivera. I set up a lesson for you on Vamoverse. Join with this number to accept it: http://localhost:3000/p/alex-rivera?invite=${await inviteCode(coach)}`)
     const weekly = await create(coach, { title: 'Weekly private', forPhone: JO, forName: 'Jo Park', startTime: '09:00', repeatWeekdays: [1], endDate: inDays(30) })
+    await flushTexts()
     expect(sms).toHaveBeenCalledTimes(1)
     expect(await pendingNames(coach)).toEqual(['Jo Park'])
     expect(await db.query(`SELECT count(*)::int AS n FROM bookings WHERE offering_id = ANY($1)`, [[made.offering.id, weekly.offering.id]])).toEqual([{ n: 0 }])
@@ -55,6 +61,7 @@ describe('a lesson for someone who isn’t on Vamoverse yet', () => {
     const cards = (await as(jo)('todo.list', {})).cards
     expect(cards.filter((c) => c.kind === 'invite' || c.kind === 'invite_series').length).toBe(2)
     expect(await as(jo)('clients.join', { code: await inviteCode(coach) })).toEqual({ providerName: 'Alex Rivera', invitedLessons: 0 })
+    await flushTexts()
     expect(sms).toHaveBeenCalledTimes(1)
   })
 
@@ -112,6 +119,7 @@ describe('a number that already has an account', () => {
     const maya = await verifyMobile(await makeUser('Maya Chen'), JO)
     await connectWith(coach, maya)
     await create(coach, { forPhone: '415-555-0142', forName: 'Jo Park' })
+    await flushTexts()
     expect(sms).not.toHaveBeenCalled()
     const [booking] = await db.query<{ id: string; status: string; name: string }>(`SELECT id, status, player_name AS name FROM bookings WHERE player_id = $1`, [maya.playerId])
     expect(booking).toMatchObject({ status: 'invited', name: 'Jo Park' })
@@ -131,6 +139,7 @@ describe('a number that already has an account', () => {
     const coach = await makeProvider('Alex Rivera')
     const maya = await verifyMobile(await makeUser('Maya Chen'), JO)
     await create(coach, { forPhone: JO, forName: 'Maya' })
+    await flushTexts()
     expect(sms).not.toHaveBeenCalled()
     expect(await db.query(`SELECT count(*)::int AS n FROM bookings WHERE player_id = $1`, [maya.playerId])).toEqual([{ n: 0 }])
     const [notice] = await db.query<{ title: string; link: string }>(`SELECT title, link FROM notifications WHERE user_id = $1 AND kind = 'invite.connect'`, [maya.userId])
@@ -156,6 +165,7 @@ describe('a number that already has an account', () => {
       expect(JSON.stringify(r)).not.toContain('Maya')
       expect(JSON.stringify(r)).not.toContain(maya.playerId)
     }
+    await flushTexts()
     expect(sms.mock.calls.map((call) => call[0])).toEqual(['+14155550143'])
     expect(await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'invite.connect'`, [maya.userId])).toEqual([{ n: 1 }])
     expect(await db.query<{ provider: string }>(`SELECT o.provider_id AS provider FROM bookings b JOIN offerings o ON o.id = b.offering_id WHERE b.player_id = $1`, [maya.playerId])).toEqual([{ provider: a.providerId }])
@@ -218,9 +228,11 @@ describe('limits on invite texts', () => {
     expect(await pendingNames(coach)).toEqual([])
     await create(coach, { forPhone: JO, forName: 'Jo Park', startTime: '10:00' })
     expect(await pendingNames(coach)).toEqual(['Jo Park'])
+    await flushTexts()
     expect(sms).toHaveBeenCalledTimes(1)
     await db.query(`UPDATE invite_texts SET texted_at = now() - interval '31 days'`)
     await create(coach, { forPhone: JO, forName: 'Jo Park', startTime: '12:00' })
+    await flushTexts()
     expect(sms).toHaveBeenCalledTimes(2)
   })
 
@@ -228,10 +240,12 @@ describe('limits on invite texts', () => {
     const sms = vi.spyOn(channels, 'sendSms').mockResolvedValue(true)
     const coach = await makeProvider('Alex Rivera')
     for (let i = 0; i < 11; i++) await create(coach, { forPhone: number(i), forName: `Player ${i}`, startTime: `${String(6 + i).padStart(2, '0')}:00` })
+    await flushTexts()
     expect(sms).toHaveBeenCalledTimes(10)
     expect((await pendingNames(coach)).length).toBe(11)
     sms.mockClear()
     for (const name of ['Sam Okafor', 'Lee Park', 'Ana Ruiz', 'Kim Diaz']) await create(await makeProvider(name), { forPhone: JO, forName: 'Jo Park' })
+    await flushTexts()
     expect(sms).toHaveBeenCalledTimes(3)
   })
 
@@ -240,9 +254,11 @@ describe('limits on invite texts', () => {
     const coach = await makeProvider('Alex Rivera')
     for (let i = 0; i < 10; i++) await create(coach, { forPhone: number(i), forName: `Player ${i}`, startTime: `${String(6 + i).padStart(2, '0')}:00` })
     for (let i = 0; i < 3; i++) await create(coach, { forPhone: JO, forName: 'Jo Park', startTime: `${String(17 + i)}:00` })
+    await flushTexts()
     expect(sms).toHaveBeenCalledTimes(10)
     sms.mockClear()
     for (const name of ['Sam Okafor', 'Lee Park', 'Ana Ruiz']) await create(await makeProvider(name), { forPhone: JO, forName: 'Jo Park' })
+    await flushTexts()
     expect(sms).toHaveBeenCalledTimes(3)
   })
 
@@ -250,6 +266,7 @@ describe('limits on invite texts', () => {
     process.env.SMS_DAILY_BUDGET = '4'
     const sms = vi.spyOn(channels, 'sendSms').mockResolvedValue(true)
     for (let i = 0; i < 3; i++) await create(await makeProvider(`Coach ${i}`), { forPhone: number(i), forName: `Player ${i}` })
+    await flushTexts()
     expect(sms).toHaveBeenCalledTimes(2)
     expect(await withinInviteTextBudget(db)).toBe(false)
     expect(await withinTextBudget(db)).toBe(true)
@@ -260,8 +277,11 @@ describe('limits on invite texts', () => {
     const sms = vi.spyOn(channels, 'sendSms').mockResolvedValueOnce(false).mockResolvedValue(true)
     const coach = await makeProvider('Alex Rivera')
     await create(coach, { forPhone: JO, forName: 'Jo Park' })
+    await flushTexts()
     expect(await db.query(`SELECT count(*)::int AS n FROM invite_texts`)).toEqual([{ n: 0 }])
+    expect(await db.query(`SELECT count(*)::int AS n FROM invite_text_queue`)).toEqual([{ n: 0 }])
     await create(coach, { forPhone: JO, forName: 'Jo Park', startTime: '10:00' })
+    await flushTexts()
     expect(sms).toHaveBeenCalledTimes(2)
     expect(await db.query(`SELECT count(*)::int AS n FROM invite_texts`)).toEqual([{ n: 1 }])
   })
