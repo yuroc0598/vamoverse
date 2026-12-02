@@ -1,9 +1,9 @@
 {
   "data": [
     {
-      "id": "cnv_5bd7cb7942e647428d884259ae89032d",
+      "id": "cnv_d0c1616dfb304e34b6bbff6cf481fc38",
       "kind": "event",
-      "providerId": "pro_3e4ee4d661db40ba9747688fa3e5f4e5",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
       "title": "Fremont Open",
       "mode": "chat",
       "lastMessageAt": null,
@@ -12,6 +12,7 @@
       "lastMessage": null,
       "unread": 0,
       "username": null,
+      "photoUrl": null,
       "subtitle": "Jan 2–3",
       "swipeLeft": "mute"
     }

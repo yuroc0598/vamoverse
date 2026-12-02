@@ -1210,6 +1210,12 @@
       "hasUpcomingOne": "{name} has 1 booking coming up. Cancel it first.",
       "hasUpcomingMany": "{name} has {n} bookings coming up. Cancel them first.",
       "settling": "Payments for lessons that just ended go through within a few hours."
+    },
+    "sessionMineCopy": {
+      "booked": "You’re booked",
+      "invited": "You’re invited",
+      "waitlisted": "You’re on the waitlist",
+      "requested": "Waiting for the coach’s OK"
     }
   },
   "vectors": {

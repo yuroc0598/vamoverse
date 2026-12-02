@@ -16,7 +16,7 @@ import { fail } from '../../errors'
 import { lockSession, notifySessionMoved, promoteWaitlist, refreshOfferDeadlines } from '../bookings/engine'
 import { getPlayer } from '../users/players'
 import { requirePublicProvider } from '../providers/profile'
-import { eventCards } from '../events/lists'
+import { eventCards, myEventStates } from '../events/lists'
 import { archiveOffering, stopPreview } from './stop'
 import { bookedIn, changeText, movePreview } from './move-preview'
 import { cancelDay, dayCancelDoneText } from './day-cancel'
@@ -355,7 +355,7 @@ export const scheduleCommands = {
   }),
 
   'schedule.public': command({
-    summary: 'Get a coach or hitter’s public page with upcoming bookable sessions. Signed in, each session also says mine: booked, invited, waitlisted or requested when you or one of your kids is on it (null otherwise), so the page can say You’re booked instead of Full. Guests get no mine.',
+    summary: 'Get a coach or hitter’s public page with upcoming bookable sessions. Signed in, each session also says mine: booked, invited, waitlisted or requested when you or one of your kids is on it (null otherwise), so the page can say You’re booked instead of Full. Each camp or tournament likewise says mine: signedUp, waitlisted (or a spot offered) or invited (the coach sent you an invite to it). Guests get no mine.',
     access: 'public',
     mutates: false,
     input: z.object({ slug: profileSlug }),
@@ -364,7 +364,10 @@ export const scheduleCommands = {
       const listed = await listPublicSessions(db, provider.id)
       const states = actor ? await mySessionStates(db, actor.userId, listed.map((s) => s.id)) : null
       const sessions = states ? listed.map((s) => ({ ...s, mine: states.get(s.id) ?? null })) : listed
-      return { provider, sessions, events: await eventCards(db, provider.id), signedOutNote: actor ? null : BOOKING_COPY.signedOutNote }
+      const cards = await eventCards(db, provider.id)
+      const eventStates = actor ? await myEventStates(db, actor.userId, cards.map((e) => e.id)) : null
+      const events = eventStates ? cards.map((e) => ({ ...e, mine: eventStates.get(e.id) ?? null })) : cards
+      return { provider, sessions, events, signedOutNote: actor ? null : BOOKING_COPY.signedOutNote }
     },
   }),
 }
