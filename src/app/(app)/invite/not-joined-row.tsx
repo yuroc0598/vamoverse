@@ -2,13 +2,14 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { call } from '@/lib/client/api'
+import { cn } from '@/lib/utils'
 import { INVITE_PAGE_COPY as C } from '@/lib/format'
 
-interface Props { id: string; name: string; phone: string | null; phoneText: string | null; email: string | null; whenText: string }
+interface Props { id: string; name: string; phone: string | null; phoneText: string | null; email: string | null; whenText: string; subject: string; message: string }
 
-export function NotJoinedRow({ id, name, phone, phoneText, email, whenText }: Props) {
+export function NotJoinedRow({ id, name, phone, phoneText, email, whenText, subject, message }: Props) {
   const router = useRouter()
   const [pending, setPending] = useState<'resend' | 'remove' | null>(null)
   const contact = name === phoneText ? null : phoneText ?? email
@@ -34,6 +35,10 @@ export function NotJoinedRow({ id, name, phone, phoneText, email, whenText }: Pr
         {phone && (
           <Button variant="outline" size="sm" className="h-11 min-w-11" disabled={pending !== null} data-log="invite.resend"
             onClick={() => run('resend', async () => (await call('invites.text', { people: [{ phone, ...(contact ? { name } : {}) }] })).message)}>{C.resend}</Button>
+        )}
+        {!phone && email && (
+          <a href={`mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`} data-log="invite.resendEmail"
+            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-11 min-w-11')}>{C.resend}</a>
         )}
         <button type="button" className="h-11 min-w-11 px-2 text-sm text-muted-foreground hover:text-foreground" disabled={pending !== null} data-log="invite.remove"
           onClick={() => run('remove', async () => { await call('clients.removeInvite', { inviteId: id }); return null })}>{C.remove}</button>

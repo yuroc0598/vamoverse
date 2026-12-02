@@ -49,7 +49,7 @@ export default async function MePage() {
       <MeProfile name={account.displayName || profile?.title || actor.displayName} username={account.username} detail={profile?.detail ?? null} detailPath={profile?.path ?? null} />
       {(publicPage?.path || share?.share) && (
         <div className="grid grid-cols-2 gap-3">
-          {publicPage?.path && <Link href={publicPage.path} className={buttonVariants({ variant: 'outline', className: 'h-11 w-full' })}>{publicPage.title}</Link>}
+          {publicPage?.path && <Link href={publicPage.path} className={cn(buttonVariants({ variant: 'outline' }), 'h-11 w-full')}>{publicPage.title}</Link>}
           {share?.share && <ShareButton title={share.share.text} url={share.share.url} label={share.title} className="h-11 w-full" />}
         </div>
       )}

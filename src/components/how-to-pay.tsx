@@ -137,7 +137,7 @@ export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null,
       )}
       {(!h.method || others) && otherWays}
       {h.payNow && h.method && !others && (shown.length < order.length || otherWays || sentShown.length < sendable.length) && (
-        <button type="button" className="text-sm text-court-500 underline" onClick={() => setOthers(true)}>{INVITE_COPY.payAnotherWay}</button>
+        <button type="button" className="inline-flex min-h-11 items-center text-sm text-court-500 underline" data-log="booking.payAnotherWay" onClick={() => setOthers(true)}>{INVITE_COPY.payAnotherWay}</button>
       )}
     </section>
   )

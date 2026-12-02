@@ -1,4 +1,5 @@
 "use client"
+import { useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Bell, CalendarDays, CircleUser, LogOut, MessageCircle, Search, Users } from 'lucide-react'
@@ -29,6 +30,9 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
   const router = useRouter()
   const within = (href: string) => pathname === href || pathname.startsWith(`${href}/`)
   const isActive = (key: TabKey, path: string) => within(path) || UNDER[key].some(within)
+  useEffect(() => {
+    if (!window.location.hash) window.scrollTo(0, 0)
+  }, [pathname])
 
   async function signOut() {
     await fetch(apiUrl('/api/auth/signout'), { method: 'POST' })

@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, PHONE_INVITE_COPY, PRICE_SHEET_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, AUTH_COPY, INVITE_COPY, PHONE_INVITE_COPY, PRICE_SHEET_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -1062,6 +1062,53 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         check(!r.over.length, `Runs off the right edge: ${r.over.join(', ')}`)
         check(!r.leave, 'The leave-coach button is still there')
         return `buttons ${r.buttons.join(', ')} fit; no leave button`
+      },
+    },
+    {
+      name: 'Pushed pages open at the top, email invites get Resend, bill page targets are 44pt',
+      run: async () => {
+        await ui.signInAs(ALEX)
+        const opened: string[] = []
+        for (const [from, label, path] of [['/me', ME_COPY.prices, '/me/prices'], ['/calendar', ME_TABS_COPY.me, '/me']] as const) {
+          await ui.goto(from)
+          await ui.waitFor(`${from} to load`, `return document.querySelector('main') && document.documentElement.scrollHeight > 0 ? true : null`)
+          await ui.run(`window.scrollTo(0, 400); return true`)
+          await ui.run(`window.__e2eLeaving = location.href; [...document.querySelectorAll('a')].find((a) => norm(a.innerText) === ${q(label)} && new URL(a.href).pathname === ${q(path)}).click(); return true`)
+          const first = await ui.waitFor<{ y: number }>(`${path} after the tap`, `return location.pathname === ${q(path)} && document.querySelector('main h1') ? { y: window.scrollY } : null`)
+          await new Promise((r) => setTimeout(r, 800))
+          const settled = await ui.run<number>(`return window.scrollY`)
+          check(settled === 0, `${path} opened at ${settled}pt (first ${first.y}pt), not the top`)
+          opened.push(`${path} at 0`)
+        }
+        await ui.goto('/invite')
+        const email = await ui.waitFor<{ href: string; size: number } | null>('an email invite row', `const li = [...document.querySelectorAll('main section li')].find((x) => /@/.test(norm(x.innerText)) && ![...x.querySelectorAll('button')].some((b) => norm(b.innerText) === ${q(INVITE_PAGE_COPY.resend)})); if (!li) return null; const a = [...li.querySelectorAll('a')].find((x) => norm(x.innerText) === ${q(INVITE_PAGE_COPY.resend)}); if (!a) return { href: '', size: 0 }; const r = a.getBoundingClientRect(); return { href: a.getAttribute('href'), size: Math.min(r.height, r.width) }`)
+        check(Boolean(email?.href.startsWith('mailto:')) && (email?.size ?? 0) >= 44, `email Resend ${JSON.stringify(email)}`)
+        const bill = await one<{ id: string }>(db, `
+          SELECT b.id FROM bookings b JOIN users u ON u.id = b.booked_by_user_id JOIN sessions s ON s.id = b.session_id
+          WHERE u.email = $1 AND b.status = 'confirmed' AND b.payment_status IN ('due','unpaid','pending') AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1`, [MAYA])
+        await ui.signInAs(MAYA)
+        await ui.goto(`/b/${bill.id}`)
+        const sizes = await ui.waitFor<{ coach: number; other: number | null }>('the bill page', `const c = [...document.querySelectorAll('main a')].find((a) => new URL(a.href).pathname.startsWith('/p/')); if (!c) return null; const o = [...document.querySelectorAll('main button')].find((b) => norm(b.innerText) === ${q(INVITE_COPY.payAnotherWay)}); return { coach: c.getBoundingClientRect().height, other: o ? o.getBoundingClientRect().height : null }`)
+        check(sizes.coach >= 44 && (sizes.other === null || sizes.other >= 44), `bill page targets ${JSON.stringify(sizes)}`)
+        return `${opened.join(', ')}; email Resend → mailto (${Math.round(email!.size)}pt); bill page coach link ${Math.round(sizes.coach)}pt${sizes.other === null ? '' : `, Pay another way ${Math.round(sizes.other)}pt`}`
+      },
+    },
+    {
+      name: 'Sign in stays above the keyboard',
+      run: async () => {
+        await ui.signOut()
+        await ui.goto('/login')
+        await ui.waitFor('the sign-in page', `return [...document.querySelectorAll('label')].some((l) => norm(l.innerText).startsWith(${q(AUTH_COPY.phoneLabel)}))`)
+        await fill(ui, AUTH_COPY.phoneLabel, '(415) 555-0103')
+        await ui.run(`[...document.querySelectorAll('main button')].find((b) => norm(b.innerText) === ${q(AUTH_COPY.continue)}).click(); return true`)
+        await ui.waitFor('the password step', `return [...document.querySelectorAll('label')].some((l) => norm(l.innerText).startsWith(${q(AUTH_COPY.passwordLabel)}))`)
+        await ui.run(js(`field(${q(AUTH_COPY.passwordLabel)}).focus(); return true`))
+        const r = await ui.waitFor<{ bottom: number; visible: number; keyboard: boolean }>('Sign in above the keyboard', `
+          const vv = window.visualViewport; const keyboard = vv.height < window.innerHeight - 100;
+          const b = [...document.querySelectorAll('main button')].find((x) => norm(x.innerText) === ${q(AUTH_COPY.signIn)});
+          if (!b) return null; const bottom = b.getBoundingClientRect().bottom, visible = vv.offsetTop + vv.height;
+          return !keyboard || bottom <= visible ? { bottom, visible, keyboard } : null`, { timeoutMs: 15_000 })
+        return r.keyboard ? `keyboard up: Sign in ends at ${Math.round(r.bottom)}, visible to ${Math.round(r.visible)}` : 'no software keyboard on this run; Sign in on screen'
       },
     },
   ]

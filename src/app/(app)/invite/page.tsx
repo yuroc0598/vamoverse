@@ -34,7 +34,7 @@ export default async function InvitePage() {
       {page.pending.length > 0 && (
         <ListSection title={C.notJoined.replace('{n}', String(page.pending.length))}>
           {page.pending.map((invite) => (
-            <NotJoinedRow key={invite.id} id={invite.id} name={invite.name} phone={invite.phone} phoneText={invite.phoneText} email={invite.email}
+            <NotJoinedRow key={invite.id} id={invite.id} name={invite.name} phone={invite.phone} phoneText={invite.phoneText} email={invite.email} subject={invite.subject} message={invite.message}
               whenText={dayOf(invite.createdAt) === today ? C.invitedToday : C.invitedOn.replace('{date}', formatDateTime(invite.createdAt, timeZone, { hour: undefined, minute: undefined, weekday: undefined, year: undefined }))} />
           ))}
         </ListSection>

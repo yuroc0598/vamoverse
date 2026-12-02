@@ -7,6 +7,7 @@ import { CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { TextField } from '@/components/ui/field'
 import { CommandError, call } from '@/lib/client/api'
 import { AUTH_COPY } from '@/lib/format'
+import { useSubmitAboveKeyboard } from '@/lib/client/keyboard'
 
 type Step = 'phone' | 'password' | 'code' | 'setPassword'
 type NextStep = 'setPassword' | 'setup' | 'done'
@@ -36,6 +37,7 @@ function FieldError({ text }: { text: string | null }) {
 
 export function LoginForm({ next, initialStep, dev }: { next: string; initialStep: 'phone' | 'setPassword'; dev: boolean }) {
   const router = useRouter()
+  useSubmitAboveKeyboard()
   const [step, setStepState] = useState<Step>(initialStep)
   const [phone, setPhone] = useState('')
   const [phoneText, setPhoneText] = useState('')
