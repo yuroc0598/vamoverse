@@ -302,6 +302,23 @@ export const PUBLIC_EDIT_COPY = {
   saving: 'Saving…',
 } as const
 
+export const PRICE_SHEET_COPY = {
+  price: 'Price',
+  length: 'Length',
+  minutes: '{n} min',
+  freeCancel: 'Free to cancel until',
+  lateCancel: 'Late cancel',
+  noShow: 'No-show',
+  save: 'Save',
+  saving: 'Saving…',
+  saved: 'Saved. New bookings use this.',
+  allDetails: 'All details',
+  private: 'Private lesson',
+  semiPrivate: 'Semi-private lesson',
+  group: 'Group lesson',
+  hitting: 'Paid hitting',
+} as const
+
 export const KID_COPY = {
   hasUpcoming: '{name} has lessons or camps coming up. Cancel them first, then remove {name}.',
 } as const

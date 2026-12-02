@@ -32,6 +32,9 @@ export function OnboardingForm({ defaultName, next }: { defaultName: string; nex
   const errorFor = (field: string) => (on(field) ? <p role="alert" className="text-sm text-red-600">{error!.message}</p> : null)
   const setKid = (i: number, patch: Partial<KidForm>) => { clear(`kids.${i}`); setKids(kids.map((k, j) => (j === i ? { ...k, ...patch } : k))) }
   useEffect(() => {
+    if (error) document.querySelector('form [role=alert]')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [error])
+  useEffect(() => {
     if (usernameEdited || !name.trim()) return
     let live = true
     const wait = setTimeout(() => {

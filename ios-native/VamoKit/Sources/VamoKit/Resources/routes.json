@@ -277,6 +277,21 @@
       "target": "native"
     },
     {
+      "pattern": "/me/public",
+      "screen": "publicPage",
+      "target": "native"
+    },
+    {
+      "pattern": "/me/prices",
+      "screen": "prices",
+      "target": "native"
+    },
+    {
+      "pattern": "/me/cancel-rules",
+      "screen": "cancelRules",
+      "target": "native"
+    },
+    {
       "pattern": "/settings/payments",
       "screen": "settingsPayments",
       "target": "native"

@@ -4,22 +4,14 @@ import { Button } from '@/components/ui/button'
 import { useCommand } from '@/lib/client/api'
 import { FEE_COPY, formatMoney, MY_COACHES_COPY } from '@/lib/format'
 import type { Package } from '@/server/modules/packages/packages'
-import { ask } from '@/lib/client/ask'
 
-export function JoinCrewButton({ coachName, slug, inviteCode, providerId, signedIn, joined, isSelf }: { coachName: string; slug: string; inviteCode: string | null; providerId: string; signedIn: boolean; joined: boolean; isSelf: boolean }) {
+export function JoinCrewButton({ coachName, slug, inviteCode, signedIn, joined, isSelf }: { coachName: string; slug: string; inviteCode: string | null; signedIn: boolean; joined: boolean; isSelf: boolean }) {
   const router = useRouter()
   const first = coachName.trim().split(/\s+/)[0] || coachName
   const join = useCommand('clients.join', { success: MY_COACHES_COPY.joined.replace('{coach}', first) })
-  const leave = useCommand('clients.leave', { success: MY_COACHES_COPY.removed.replace('{coach}', coachName) })
-  if (isSelf) return null
-  if (joined) {
-    return <Button variant="ghost" size="sm" className="text-red-700" disabled={leave.pending} onClick={async () => {
-      if (await ask(MY_COACHES_COPY.confirm.replace('{coach}', coachName)) && await leave.run({ providerId })) router.refresh()
-    }}>{MY_COACHES_COPY.remove.replace('{coach}', coachName)}</Button>
-  }
-  if (!inviteCode) return null
+  if (isSelf || joined || !inviteCode) return null
   return (
-    <Button variant="outline" size="sm" disabled={join.pending} onClick={async () => {
+    <Button variant="outline" size="sm" disabled={join.pending} data-log="coachPage.join" onClick={async () => {
       if (!signedIn) return router.push(`/login?next=${encodeURIComponent(`/p/${slug}?invite=${inviteCode}`)}`)
       if (await join.run({ code: inviteCode })) router.refresh()
     }}>{MY_COACHES_COPY.join.replace('{coach}', first)}</Button>

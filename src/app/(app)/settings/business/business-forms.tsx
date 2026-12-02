@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, MoneyField, SelectField, TextField } from '@/components/ui/field'
 import { useCommand } from '@/lib/client/api'
+import { CANCEL_WINDOW_OPTIONS, FEE_PCT_OPTIONS } from '@/lib/cancel-options'
 import { US_TIME_ZONES } from '@/lib/time'
 import type { Court } from '@/server/modules/providers/courts'
 import type { ProviderSettings } from '@/server/modules/providers/profile'
@@ -26,8 +27,8 @@ export function ProviderSetupForm() {
   )
 }
 
-const pctOptions = [0, 25, 50, 75, 100].map((v) => ({ value: String(v), label: v === 0 ? 'No fee' : `${v}% of the price` }))
-const windowOptions = [0, 12, 24, 48, 72].map((v) => ({ value: String(v), label: v === 0 ? 'Any time before start' : `${v} hours before` }))
+const pctOptions = FEE_PCT_OPTIONS
+const windowOptions = CANCEL_WINDOW_OPTIONS
 
 export function BusinessForm({ settings, back }: { settings: ProviderSettings; back?: string | null }) {
   const router = useRouter()

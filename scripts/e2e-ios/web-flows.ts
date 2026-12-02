@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, PHONE_INVITE_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, PHONE_INVITE_COPY, PRICE_SHEET_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -858,6 +858,14 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await ui.run(`window.__e2eLeaving = location.href; $$('main a').find((a) => norm(a.innerText) === ${q(ME_COPY.publicPage)}).click(); return true`)
         await ui.waitForNewPage('the public page')
         await ui.waitFor('Edit', js(`return hasButton(${q(PUBLIC_EDIT_COPY.edit)})`))
+        const view = await ui.run<{ path: string; lit: string; back: boolean; editTop: number; nameTop: number }>(`
+          const edit = [...document.querySelectorAll('main a')].find((a) => norm(a.innerText) === ${q(PUBLIC_EDIT_COPY.edit)});
+          return { path: location.pathname, lit: norm(document.querySelector('nav.fixed a[aria-current=page]')?.innerText || ''),
+            back: [...document.querySelectorAll('main a')].some((a) => new URL(a.href).pathname === '/me' && norm(a.innerText) === ${q(ME_TABS_COPY.me)}),
+            editTop: edit.getBoundingClientRect().top, nameTop: document.querySelector('main h1').getBoundingClientRect().top }`)
+        check(view.path === '/me/public', `Public page opened ${view.path}`)
+        check(view.lit.startsWith(ME_TABS_COPY.me), `The lit tab on the public page is "${view.lit}"`)
+        check(view.back && view.editTop < view.nameTop, `Back to Me ${view.back}, Edit at ${Math.round(view.editTop)} vs name at ${Math.round(view.nameTop)}`)
         await ui.run(`window.__e2eLeaving = location.href; $$('a').find((a) => norm(a.innerText) === ${q(PUBLIC_EDIT_COPY.edit)}).click(); return true`)
         await ui.waitForNewPage('the edit page')
         const heads = await ui.waitFor<string[]>('the sections', `const h = [...document.querySelectorAll('main section')].map((e) => e.getAttribute('aria-label') || norm(e.querySelector('h2')?.innerText || '')); return h.length >= 3 ? h : null`)
@@ -935,6 +943,19 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await fill(ui, ONBOARDING_COPY.nameLabel, 'Pat Rivera')
         const suggested = await ui.waitFor<string>('the suggestion', `const v = document.getElementById('onboarding-username')?.value; return v && v.toLowerCase().startsWith('patrivera') ? v : null`)
         await ui.run(js(`pick(${q(ONBOARDING_COPY.adult)}); pick(${q(ONBOARDING_COPY.hitting)}); return true`))
+        const taken = await one<{ username: string }>(db, `SELECT username FROM users WHERE email = $1`, [ALEX])
+        await ui.run(js(`setv(document.getElementById('onboarding-username'), ${q(taken.username)}); return true`))
+        await ui.run(`window.scrollTo(0, document.documentElement.scrollHeight); e2e.calls.length = 0; [...document.querySelectorAll('button')].find((b) => norm(b.innerText) === ${q(ONBOARDING_COPY.continue)}).click(); return true`)
+        const refused = await waitCall(ui, 'onboarding.complete')
+        check(refused.status === 409, `a taken username answered ${refused.status}`)
+        const shown = await ui.waitFor<{ text: string; top: number; bottom: number; vh: number; afterField: boolean }>('the username error in view', `
+          const e = document.querySelector('form [role=alert]'); if (!e) return null;
+          const r = e.getBoundingClientRect(); const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+          const field = document.getElementById('onboarding-username');
+          if (r.top < 0 || r.bottom > vh) return null;
+          return { text: norm(e.innerText), top: r.top, bottom: r.bottom, vh, afterField: !!(field.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) }`)
+        check(shown.text === USERNAME_COPY.taken && shown.afterField, `error "${shown.text}" (under the field: ${shown.afterField})`)
+        await ui.run(js(`setv(document.getElementById('onboarding-username'), ${q(suggested)}); return true`))
         await ui.run(`e2e.calls.length = 0; window.__e2eLeaving = location.href; $$('button').find((b) => norm(b.innerText) === ${q(ONBOARDING_COPY.continue)}).click(); return true`)
         const done = await waitCall(ui, 'onboarding.complete')
         check(done.status === 200, `onboarding.complete answered ${done.status} ${done.body}`)
@@ -970,6 +991,62 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await ui.waitFor('the sent toast', `return toasts().includes(${q(PHONE_INVITE_COPY.sent)})`)
         const notJoined = await ui.waitFor<string>('Not joined yet', `const s = $$('main section').find((x) => (x.getAttribute('aria-label') || '').startsWith(${q(INVITE_PAGE_COPY.notJoined.split(' · ')[0])})); return s && norm(s.innerText).includes(${q(name)}) ? s.getAttribute('aria-label') : null`)
         return `link ${page.link}; QR shown; bad number: "${badShown}"; then "${PHONE_INVITE_COPY.sent}" and "${notJoined}" lists Jess`
+      },
+    },
+    {
+      name: 'A private lesson row opens a price sheet; Prices and Cancel rules are short pages',
+      run: async () => {
+        const lesson = await one<{ id: string; title: string; price: number; minutes: number }>(db, `
+          SELECT o.id, o.title, o.price_cents AS price, o.duration_minutes AS minutes FROM offerings o JOIN providers pr ON pr.id = o.provider_id JOIN users u ON u.id = pr.user_id
+          WHERE u.email = $1 AND o.kind = 'private' AND o.status = 'active' AND EXISTS (SELECT 1 FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.ends_at > now())
+          ORDER BY o.created_at LIMIT 1`, [ALEX])
+        await ui.signInAs(ALEX)
+        await ui.goto('/lessons')
+        const rowButton = `[...document.querySelectorAll('main li button')].find((b) => norm(b.innerText).startsWith(${q(lesson.title)}))`
+        await ui.waitFor('the lesson row', `return !!${rowButton}`)
+        await ui.run(`${rowButton}.click(); return true`)
+        const sheet = await ui.waitFor<string>('the price sheet', `const d = document.querySelector('[role=dialog]'); return d && d.querySelector('form') ? norm(d.innerText) : null`)
+        const shownId = await ui.run<string>(`const a = [...document.querySelectorAll('[role=dialog] a')].find((x) => norm(x.innerText) === ${q(PRICE_SHEET_COPY.allDetails)}); return new URL(a.href).pathname.split('/').pop()`)
+        const shownOffer = await one<{ price: number; minutes: number }>(db, `SELECT price_cents AS price, duration_minutes AS minutes FROM offerings WHERE id = $1`, [shownId])
+        for (const want of [PRICE_SHEET_COPY.price, PRICE_SHEET_COPY.length, PRICE_SHEET_COPY.minutes.replace('{n}', String(shownOffer.minutes)), PRICE_SHEET_COPY.freeCancel, PRICE_SHEET_COPY.allDetails]) check(sheet.includes(want), `The sheet lacks "${want}": ${sheet}`)
+        const next = (shownOffer.price + 500) / 100
+        await fill(ui, PRICE_SHEET_COPY.price, String(next), '[role=dialog]')
+        await ui.run(`e2e.calls.length = 0; [...document.querySelectorAll('[role=dialog] button')].find((b) => norm(b.innerText) === ${q(PRICE_SHEET_COPY.save)}).click(); return true`)
+        await ui.waitFor('the saved toast', `return toasts().includes(${q(PRICE_SHEET_COPY.saved)})`)
+        const after = await one<{ price: number }>(db, `SELECT price_cents AS price FROM offerings WHERE id = $1`, [shownId])
+        check(after.price === shownOffer.price + 500, `price is ${after.price}, wanted ${shownOffer.price + 500}`)
+        await db.query(`UPDATE offerings SET price_cents = $2 WHERE id = $1`, [shownId, shownOffer.price])
+        const seen: string[] = []
+        for (const [label, path, title] of [[ME_COPY.prices, '/me/prices', ME_COPY.prices], [ME_COPY.cancelRules, '/me/cancel-rules', ME_COPY.cancelRules]] as const) {
+          await ui.goto('/me')
+          const link = `[...document.querySelectorAll('main a')].find((a) => norm(a.innerText) === ${q(label)})`
+          await ui.waitFor(`the ${label} row`, `return !!${link}`)
+          const href = await ui.run<string>(`return new URL(${link}.href).pathname`)
+          check(href === path, `${label} opens ${href}`)
+          await ui.goto(path)
+          const page = await ui.waitFor<{ title: string; saveBottom: number; vh: number }>(`${label} page`, `const h = document.querySelector('main h1'); const s = [...document.querySelectorAll('main button')].find((b) => norm(b.innerText) === ${q(PRICE_SHEET_COPY.save)}); return h && s ? { title: norm(h.innerText), saveBottom: s.getBoundingClientRect().bottom, vh: document.querySelector('nav.fixed').getBoundingClientRect().top } : null`)
+          check(page.title === title && page.saveBottom <= page.vh, `${label}: title "${page.title}", Save ends at ${Math.round(page.saveBottom)} under ${Math.round(page.vh)}`)
+          await ui.run(`e2e.calls.length = 0; [...document.querySelectorAll('main button')].find((b) => norm(b.innerText) === ${q(PRICE_SHEET_COPY.save)}).click(); return true`)
+          await ui.waitFor(`${label} saved`, `return toasts().includes(${q(PRICE_SHEET_COPY.saved)})`)
+          seen.push(`${label} → ${path}`)
+        }
+        return `${lesson.title}: sheet shows price, ${lesson.minutes} min, cancel window, All details; Save → "${PRICE_SHEET_COPY.saved}"; ${seen.join(', ')}, Save on screen`
+      },
+    },
+    {
+      name: 'The coach page fits a narrow phone and has no leave button',
+      run: async () => {
+        const coach = await one<{ slug: string }>(db, `SELECT pr.slug FROM providers pr JOIN users u ON u.id = pr.user_id WHERE u.email = $1`, [ALEX])
+        await ui.signInAs(MAYA)
+        await ui.goto(`/p/${coach.slug}`)
+        const r = await ui.waitFor<{ over: string[]; leave: boolean; buttons: string[] }>('the coach page', `
+          const m = document.querySelector('main h1'); if (!m) return null;
+          const w = document.documentElement.clientWidth;
+          const els = [...document.querySelectorAll('main section:first-of-type button, main section:first-of-type a')];
+          return { over: els.filter((e) => e.getBoundingClientRect().right > w + 1).map((e) => norm(e.innerText)), leave: /Remove .* from my coaches/.test(text()), buttons: els.map((e) => norm(e.innerText)).filter(Boolean) }`)
+        check(!r.over.length, `Runs off the right edge: ${r.over.join(', ')}`)
+        check(!r.leave, 'The leave-coach button is still there')
+        return `buttons ${r.buttons.join(', ')} fit; no leave button`
       },
     },
   ]
