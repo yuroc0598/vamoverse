@@ -8,6 +8,7 @@ struct MessagesScreen: View {
     @State private var filter: ChatFilter = .all
     @State private var query = ""
     @State private var search: SearchState = .idle
+    @State private var searchGate = ChatSearchGate()
     @State private var deleting: MessageThread?
 
     struct Data: Sendable {
@@ -48,6 +49,7 @@ struct MessagesScreen: View {
             .listStyle(.insetGrouped)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
             .task(id: trimmed) { await runSearch() }
+            .onChange(of: session.dataVersion) { _, _ in if !trimmed.isEmpty { Task { await runSearch(quiet: true) } } }
             .onChange(of: data.requests?.incoming.count ?? 0) { _, count in if count == 0 && filter == .requests { filter = .all } }
             .alert(deleting.map(ChatList.deleteTitle) ?? "", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { thread in
                 Button("Delete", role: .destructive) { Task { await hide(thread) } }
@@ -224,15 +226,18 @@ struct MessagesScreen: View {
         return Data(threads: threads, requests: requests, coaches: coaches, offerings: offerings)
     }
 
-    private func runSearch() async {
+    private func runSearch(quiet: Bool = false) async {
         guard !trimmed.isEmpty else { search = .idle; return }
-        search = .loading
-        try? await Task.sleep(for: .milliseconds(300))
-        guard !Task.isCancelled else { return }
+        if !quiet {
+            search = .loading
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+        }
         let q = String(trimmed.prefix(80))
+        let token = searchGate.begin(q)
         let result: Result<ChatSearchResult, APIError>
         do throws(APIError) { result = .success(try await session.api.run(.messagesSearch, ChatSearchInput(q: q))) } catch { result = .failure(error) }
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, searchGate.accepts(token, for: String(trimmed.prefix(80))) else { return }
         switch result {
         case .success(let found): search = .done(found)
         case .failure(let error):
@@ -245,12 +250,14 @@ struct MessagesScreen: View {
         switch swipe {
         case .read, .unread:
             if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesMarkUnread, ThreadUnreadInput(threadId: thread.id, unread: swipe == .unread)) }) != nil {
+                reconcile(.unread(thread.id, swipe == .unread))
                 await session.refreshUnread()
             }
         case .mute, .unmute:
             let muting = swipe == .mute
             if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesMute, ThreadMuteInput(threadId: thread.id, muted: muting)) }) != nil {
                 toasts.success(ChatList.muteToast(muted: muting))
+                reconcile(.muted(thread.id, muting))
                 await session.refreshUnread()
             }
         case .delete:
@@ -262,8 +269,13 @@ struct MessagesScreen: View {
         deleting = nil
         if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesHide, ThreadHideInput(threadId: thread.id)) }) != nil {
             toasts.success(ChatList.deletedToast(thread))
+            reconcile(.hidden(thread.id))
             await session.refreshUnread()
         }
+    }
+
+    private func reconcile(_ change: ThreadChange) {
+        if case .done(let result) = search { search = .done(ChatSearchGate.apply(result, after: change)) }
     }
 
     private func start(_ person: FoundPerson) async {

@@ -83,6 +83,21 @@ struct ChatListTests {
         #expect(try ChatList.leftSwipe(decode(#","swipeLeft":"delete""#)) == .delete)
     }
 
+    @Test func anUnknownKindGetsNoDestructiveActionNoPhotoAndNeverCountsAsAGroup() {
+        let odd = thread(kind: "channel", title: "New thing", swipeLeft: "delete", photoUrl: "/p/other-family.jpg")
+        #expect(ChatList.leftSwipe(odd) == nil)
+        #expect(ChatList.usesGeneratedAvatar(odd))
+        #expect(!ChatList.isGroup("channel") && !ChatList.isKnownKind("channel"))
+        #expect(ChatList.leftSwipe(thread(kind: "direct", swipeLeft: "delete")) == .delete)
+        #expect(ChatList.leftSwipe(thread(kind: "pair", swipeLeft: "delete")) == .delete)
+        #expect(ChatList.leftSwipe(thread(kind: "event", past: true, swipeLeft: "delete")) == .delete)   // past groups may be deleted
+        #expect(ChatList.leftSwipe(thread(kind: "offering", swipeLeft: "mute")) == .mute)
+        #expect(ChatList.leftSwipe(thread(kind: "direct", swipeLeft: "mute")) == nil)                      // mute only exists for groups
+        #expect(ChatList.leftSwipe(thread(kind: "pair", swipeLeft: "unmute")) == nil)
+        let all = ChatList.sections([odd, thread("g", kind: "offering")], filter: .groups)
+        #expect(all.live.map(\.id) == ["g"])
+    }
+
     @Test func deleteAndMuteWordingMatchesTheSpec() {
         let direct = thread(title: "Dave Kim"), group = thread(kind: "offering", title: "Tue Clinic")
         #expect(ChatList.deleteTitle(direct) == "Delete your chat with Dave?")
@@ -125,5 +140,27 @@ struct ChatListTests {
         #expect(Set(mute.keys) == ["threadId", "muted"] && mute["muted"] as? Bool == false)
         #expect(Set(try keys(ThreadHideInput(threadId: "t")).keys) == ["threadId"])
         #expect(Set(try keys(ChatSearchInput(q: "dave")).keys) == ["q"])
+    }
+
+    @Test func aStaleSearchAnswerIsNeverAccepted() {
+        var gate = ChatSearchGate()
+        let first = gate.begin("dave")
+        let refresh = gate.begin("dave")                 // a quiet re-run for the same query after a swipe
+        #expect(!gate.accepts(first, for: "dave") && gate.accepts(refresh, for: "dave"))
+        let typed = gate.begin("dav")                    // the user kept typing
+        #expect(!gate.accepts(refresh, for: "dav") && gate.accepts(typed, for: "dav"))
+        #expect(!gate.accepts(typed, for: "dave"))       // an answer for an older text never lands on newer text
+    }
+
+    @Test func aSuccessfulSwipeReconcilesTheDisplayedSearchRows() {
+        let rows = ChatSearchResult(threads: [thread("a", unread: 2), thread("g", kind: "offering", swipeLeft: "mute"), thread("b")], people: [])
+        #expect(ChatSearchGate.apply(rows, after: .hidden("a")).threads.map(\.id) == ["g", "b"])
+        #expect(ChatSearchGate.apply(rows, after: .unread("a", false)).threads.first { $0.id == "a" }?.unread == 0)
+        #expect(ChatSearchGate.apply(rows, after: .unread("b", true)).threads.first { $0.id == "b" }?.unread == 1)
+        let muted = ChatSearchGate.apply(rows, after: .muted("g", true)).threads.first { $0.id == "g" }
+        #expect(muted?.muted == true && ChatList.leftSwipe(muted!) == .unmute)
+        let unmuted = ChatSearchGate.apply(ChatSearchGate.apply(rows, after: .muted("g", true)), after: .muted("g", false)).threads.first { $0.id == "g" }
+        #expect(unmuted?.muted == false && ChatList.leftSwipe(unmuted!) == .mute)
+        #expect(ChatSearchGate.apply(rows, after: .hidden("missing")).threads.count == 3)
     }
 }

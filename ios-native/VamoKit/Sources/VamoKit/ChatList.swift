@@ -31,7 +31,11 @@ public enum ChatSwipe: Sendable, Equatable {
 }
 
 public enum ChatList {
-    public static func isGroup(_ kind: String) -> Bool { ["offering", "event", "group"].contains(kind) }
+    public static let groupKinds: Set<String> = ["offering", "event", "group"]
+    public static let oneToOneKinds: Set<String> = ["direct", "pair"]
+
+    public static func isGroup(_ kind: String) -> Bool { groupKinds.contains(kind) }
+    public static func isKnownKind(_ kind: String) -> Bool { groupKinds.contains(kind) || oneToOneKinds.contains(kind) }
 
     public static func filters(requestCount: Int) -> [(filter: ChatFilter, label: String)] {
         var chips: [(ChatFilter, String)] = [(.all, "All"), (.groups, "Groups")]
@@ -57,12 +61,16 @@ public enum ChatList {
     public static func rightSwipe(_ thread: MessageThread) -> ChatSwipe { thread.unread > 0 ? .read : .unread }
 
     public static func leftSwipe(_ thread: MessageThread) -> ChatSwipe? {
+        guard isKnownKind(thread.kind) else { return nil }
+        let action: ChatSwipe?
         switch thread.swipeLeft {
-        case "delete": .delete
-        case "mute": .mute
-        case "unmute": .unmute
-        default: nil
+        case "delete": action = .delete
+        case "mute": action = .mute
+        case "unmute": action = .unmute
+        default: action = nil
         }
+        if action == .delete || action == .none { return action }
+        return isGroup(thread.kind) ? action : nil
     }
 
     public static func firstName(_ title: String) -> String { title.split(separator: " ").first.map(String.init) ?? title }
@@ -91,7 +99,7 @@ public enum ChatList {
         return Double(hash % 360) / 360
     }
 
-    public static func usesGeneratedAvatar(_ thread: MessageThread) -> Bool { isGroup(thread.kind) || thread.photoUrl == nil }
+    public static func usesGeneratedAvatar(_ thread: MessageThread) -> Bool { !oneToOneKinds.contains(thread.kind) || thread.photoUrl == nil }
 }
 
 public struct ChatSearchInput: Encodable, Sendable {
@@ -176,3 +184,44 @@ extension Command where Input == ThreadUnreadInput, Output == ThreadUnreadResult
 extension Command where Input == ThreadMuteInput, Output == ThreadMuteResult { public static var messagesMute: Self { .init("messages.mute") } }
 extension Command where Input == ThreadHideInput, Output == ThreadHideResult { public static var messagesHide: Self { .init("messages.hide") } }
 extension Command where Input == NoInput, Output == ConnectionRequests { public static var connectionsRequests: Self { .init("connections.requests") } }
+
+public struct ChatSearchGate: Sendable, Equatable {
+    public private(set) var generation = 0
+    public private(set) var query = ""
+
+    public init() {}
+
+    @discardableResult
+    public mutating func begin(_ query: String) -> Int {
+        generation += 1
+        self.query = query
+        return generation
+    }
+
+    public func accepts(_ token: Int, for current: String) -> Bool { token == generation && current == query }
+
+    public static func apply(_ result: ChatSearchResult, after change: ThreadChange) -> ChatSearchResult {
+        switch change {
+        case .hidden(let id):
+            ChatSearchResult(threads: result.threads.filter { $0.id != id }, people: result.people)
+        case .unread(let id, let unread):
+            ChatSearchResult(threads: result.threads.map { $0.id == id ? $0.with(unread: unread ? max($0.unread, 1) : 0) : $0 }, people: result.people)
+        case .muted(let id, let muted):
+            ChatSearchResult(threads: result.threads.map { $0.id == id ? $0.with(muted: muted, swipeLeft: muted ? "unmute" : "mute") : $0 }, people: result.people)
+        }
+    }
+}
+
+public enum ThreadChange: Sendable, Equatable {
+    case hidden(String)
+    case unread(String, Bool)
+    case muted(String, Bool)
+}
+
+extension MessageThread {
+    func with(unread: Int? = nil, muted: Bool? = nil, swipeLeft: String? = nil) -> MessageThread {
+        MessageThread(id: id, kind: kind, title: title, username: username, photoUrl: photoUrl, subtitle: subtitle, providerId: providerId, mode: mode,
+                      muted: muted ?? self.muted, past: past, lastMessageAt: lastMessageAt, lastMessage: lastMessage, unread: unread ?? self.unread,
+                      swipeLeft: swipeLeft ?? self.swipeLeft)
+    }
+}
