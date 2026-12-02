@@ -1,0 +1,19 @@
+{
+  "data": {
+    "incoming": [],
+    "outgoing": [
+      {
+        "requestId": "crq_bb361ef401e74684b4fed2a8b537b5c2",
+        "person": {
+          "userId": "usr_bc005da46dff4d89bbd70b3f4a0f5a38",
+          "name": "Sam Okafor",
+          "username": "samokafor",
+          "photoUrl": null,
+          "city": "Fremont",
+          "roleLabel": "Paid hitting"
+        },
+        "sentAt": "2026-12-02T23:04:24.632Z"
+      }
+    ]
+  }
+}

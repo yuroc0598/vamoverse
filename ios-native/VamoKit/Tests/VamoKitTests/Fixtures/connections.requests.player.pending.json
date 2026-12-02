@@ -1,0 +1,46 @@
+{
+  "data": {
+    "incoming": [
+      {
+        "requestId": "crq_deed6ad75c1145a4bd78e7c4a262159e",
+        "person": {
+          "userId": "usr_5b6fb5861a124c85ae314556ba62bd18",
+          "name": "Ken Ito",
+          "username": "kenito",
+          "photoUrl": null,
+          "city": "San Francisco",
+          "roleLabel": "Player"
+        },
+        "note": "Hi from Ken",
+        "sentAt": "2026-12-02T23:04:07.975Z"
+      },
+      {
+        "requestId": "crq_eff98833d50a49a69e692660d9de1270",
+        "person": {
+          "userId": "usr_bc005da46dff4d89bbd70b3f4a0f5a38",
+          "name": "Sam Okafor",
+          "username": "samokafor",
+          "photoUrl": null,
+          "city": "Fremont",
+          "roleLabel": "Paid hitting"
+        },
+        "note": null,
+        "sentAt": "2026-12-02T23:04:07.941Z"
+      },
+      {
+        "requestId": "crq_fe063fcbafab42dfac4f571f19047da5",
+        "person": {
+          "userId": "usr_5fbb5b2558b444a6808aa8c9c022bd62",
+          "name": "Sarah Patel",
+          "username": "sarahpatel",
+          "photoUrl": null,
+          "city": "San Mateo",
+          "roleLabel": "Player"
+        },
+        "note": "Want to hit on Saturday?",
+        "sentAt": "2026-12-02T23:04:07.901Z"
+      }
+    ],
+    "outgoing": []
+  }
+}

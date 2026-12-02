@@ -1,0 +1,33 @@
+{
+  "data": {
+    "incoming": [
+      {
+        "requestId": "crq_bb361ef401e74684b4fed2a8b537b5c2",
+        "person": {
+          "userId": "usr_5fbb5b2558b444a6808aa8c9c022bd62",
+          "name": "Sarah Patel",
+          "username": "sarahpatel",
+          "photoUrl": null,
+          "city": "San Mateo",
+          "roleLabel": "Player"
+        },
+        "note": "Rally this weekend?",
+        "sentAt": "2026-12-02T23:04:24.632Z"
+      }
+    ],
+    "outgoing": [
+      {
+        "requestId": "crq_eff98833d50a49a69e692660d9de1270",
+        "person": {
+          "userId": "usr_6846e2245abf428cb32b61d1c09d4f43",
+          "name": "Maya Chen",
+          "username": "mayachen",
+          "photoUrl": null,
+          "city": "Palo Alto",
+          "roleLabel": "Player"
+        },
+        "sentAt": "2026-12-02T23:04:07.941Z"
+      }
+    ]
+  }
+}

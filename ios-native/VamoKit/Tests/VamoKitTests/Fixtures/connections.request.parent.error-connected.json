@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "conflict",
+    "message": "You’re already connected with Maya Chen.",
+    "details": {
+      "reason": "connected"
+    }
+  }
+}
