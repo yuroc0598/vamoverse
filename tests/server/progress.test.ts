@@ -268,6 +268,35 @@ describe('skill levels', () => {
     await expect(as(coach)('progress.setLevel', { playerId: maya.playerId, skill: 'serve', tier: 2 })).rejects.toMatchObject({ code: 'not_found' })
   })
 
+  it('once a parent removes a kid, the coach still sees their progress but nothing about it can change, and the parent no longer sees it', async () => {
+    const dave = await makeUser('Dave Kim')
+    const mia = await addKid(dave, 'Mia Kim')
+    const coach = await coachWith({ who: dave, playerId: mia.id })
+    await as(coach)('progress.setLevel', { playerId: mia.id, skill: 'serve', tier: 3 })
+    await as(dave)('family.removeJunior', { playerId: mia.id })
+    await expect(as(coach)('progress.setLevel', { playerId: mia.id, skill: 'serve', tier: 4 })).rejects.toMatchObject({ code: 'not_found' })
+    const seen = await as(coach)('progress.get', { playerId: mia.id })
+    expect(seen.axes.find((a) => a.skill === 'serve')).toMatchObject({ tier: 3, tierLabel: 'Solid' })
+    expect(seen.canSetLevel).toBe(false)
+    const page = await as(coach)('people.get', { playerId: mia.id })
+    expect(page.removed).toBe(true)
+    expect(page.progress).toEqual(seen)
+    await expect(as(dave)('progress.get', { playerId: mia.id })).rejects.toMatchObject({ code: 'not_found' })
+  })
+
+  it('a removed kid’s lessons can’t be tagged', async () => {
+    const dave = await makeUser('Dave Kim')
+    const mia = await addKid(dave, 'Mia Kim')
+    const coach = await makeProvider('Alex Rivera')
+    await verifySafety(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4 })
+    const { bookings: [booking] } = await as(dave)('bookings.create', { sessionId, playerIds: [mia.id] })
+    await as(dave)('bookings.tagSkills', { bookingId: booking.id, skills: ['serve'] })
+    await db.query(`UPDATE players SET removed_at = now() WHERE id = $1`, [mia.id])
+    await expect(as(dave)('bookings.tagSkills', { bookingId: booking.id, skills: ['volley'] })).rejects.toMatchObject({ code: 'not_found' })
+    expect((await db.query(`SELECT skill FROM booking_skill_tags WHERE booking_id = $1`, [booking.id])).map((r) => r.skill)).toEqual(['serve'])
+  })
+
   it('the player, their guardian and their coaches can see progress; nobody else', async () => {
     const dave = await makeUser('Dave Kim')
     const mia = await addKid(dave, 'Mia Kim')

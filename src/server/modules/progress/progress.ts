@@ -93,7 +93,8 @@ export function refuseMatchPlan(kind: string, plans: unknown[] | undefined): voi
   if (kind === 'match' && plans?.length) throw fail.badRequest('Only camps have a day plan.', { reason: 'match_no_plan' })
 }
 
-export async function setBookingTags(db: Db, userId: string, booking: { id: string; offeringId: string; status: string }, skills: Skill[]): Promise<EditableFocus> {
+export async function setBookingTags(db: Db, userId: string, booking: { id: string; offeringId: string; status: string; playerId: string | null }, skills: Skill[]): Promise<EditableFocus> {
+  if (booking.playerId) await refuseRemoved(db, booking.playerId)
   const offering = (await maybeOne<{ kind: string }>(db, `SELECT kind FROM offerings WHERE id = $1`, [booking.offeringId]))!
   refuseHitting(offering.kind)
   if (!LIVE_BOOKING_SQL.includes(`'${booking.status}'`)) throw fail.conflict('This booking is closed.', { reason: 'booking_closed' })
@@ -102,6 +103,12 @@ export async function setBookingTags(db: Db, userId: string, booking: { id: stri
     await db.query(`INSERT INTO booking_skill_tags (booking_id, skill, added_by_user_id) SELECT $1, unnest($2::text[]), $3 ON CONFLICT DO NOTHING`, [booking.id, skills, userId])
   }
   return { ...focusView(skills), canEdit: true }
+}
+
+const isRemoved = async (db: Db, playerId: string) => Boolean(await maybeOne(db, `SELECT 1 FROM players WHERE id = $1 AND removed_at IS NOT NULL`, [playerId]))
+
+export async function refuseRemoved(db: Db, playerId: string): Promise<void> {
+  if (await isRemoved(db, playerId)) throw fail.notFound('Player')
 }
 
 export async function onClientList(db: Db, providerId: string | null | undefined, playerId: string): Promise<boolean> {
@@ -168,12 +175,13 @@ export async function progressFor(db: Db, playerId: string, canSetLevel: boolean
       }
     }),
     tiers: PROGRESS_COPY.tiers.map((label, i) => ({ tier: i + 1, label })),
-    canSetLevel,
+    canSetLevel: canSetLevel && !(await isRemoved(db, playerId)),
   }
 }
 
 export async function setLevel(db: Db, providerId: string, playerId: string, skill: Skill, tier: number): Promise<Progress> {
   if (!(await onClientList(db, providerId, playerId))) throw fail.notFound('Player')
+  await refuseRemoved(db, playerId)
   const current = await maybeOne<{ tier: number }>(db, `SELECT tier FROM skill_levels WHERE player_id = $1 AND skill = $2 ORDER BY set_at DESC, id DESC LIMIT 1`, [playerId, skill])
   if (current?.tier !== tier) {
     const name = (await maybeOne<{ name: string }>(db, `SELECT u.display_name AS name FROM providers p JOIN users u ON u.id = p.user_id WHERE p.id = $1`, [providerId]))!.name

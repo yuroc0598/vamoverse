@@ -1,7 +1,7 @@
 {
   "data": [
     {
-      "id": "evt_25a725d5e4c840e9954482d59621e2c7",
+      "id": "evt_79d67dcd4a1d435e92a55d1e5b8ef0b4",
       "kind": "camp",
       "status": "published",
       "title": "Junior Camp",
@@ -50,7 +50,7 @@
       "open": true
     },
     {
-      "id": "evt_a8df3e735fe440db8181af5afccd34a2",
+      "id": "evt_d4d8ca8f253d403d908eec73b310c3ba",
       "kind": "match",
       "status": "published",
       "title": "Fremont Open",
@@ -89,7 +89,7 @@
       "open": true
     },
     {
-      "id": "evt_c7aa8c32ba014a8a84ff4f6bfb61f4b6",
+      "id": "evt_f6facdffcb13400abefd75b41847d55f",
       "kind": "camp",
       "status": "published",
       "title": "Winter Camp",

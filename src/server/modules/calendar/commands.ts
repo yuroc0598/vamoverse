@@ -107,10 +107,10 @@ export const calendarCommands = {
   }),
 
   'offerings.all': command({
-    summary: 'Me → Lessons or Paid hitting: every lesson type you’ve made of that kind, Private and invite-only included: current (still has times coming up), then past (ended or stopped, newest first). Same cards as the tab.',
+    summary: 'Me → Lessons or Paid hitting: every lesson type you’ve made of that kind, Private and invite-only included, and for lessons also the camps and tournaments you host. current is what hasn’t ended (drafts included), oldest start first; past is what ended, stopped or was cancelled, newest first. type says which: offering (same card as the tab) or event (id, kind camp or match to open the camp page, summary with dates and price, priceText, cancelText, statusLabel).',
     access: 'provider',
     mutates: false,
     input: z.object({ kind: z.enum(['lessons', 'hitting']) }),
-    run: ({ actor, db }, { kind }) => allOfferings(db, actor.providerId, kind),
+    run: ({ actor, db }, { kind }) => allOfferings(db, actor.providerId, actor.userId, kind),
   }),
 }

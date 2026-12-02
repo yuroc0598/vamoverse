@@ -71,10 +71,14 @@ export async function getPlayer(db: Db, playerId: string): Promise<Player | null
 }
 
 export async function requireManagedPlayer(db: Db, actor: Actor, playerId: string): Promise<Player> {
-  const player = await maybeOne<Player>(db, `SELECT ${PLAYER_COLUMNS} FROM players p WHERE p.id = $1 AND p.removed_at IS NULL`, [playerId])
+  const player = await maybeOne<Player>(db, `SELECT ${PLAYER_COLUMNS} FROM players p WHERE p.id = $1 AND p.removed_at IS NULL FOR SHARE OF p`, [playerId])
   if (!player) throw fail.notFound('Player')
   if (player.userId !== actor.userId && player.guardianUserId !== actor.userId) throw fail.forbidden()
   return player
+}
+
+export async function lockLivePlayer(t: Db, playerId: string): Promise<void> {
+  if (!(await maybeOne(t, `SELECT 1 FROM players WHERE id = $1 AND removed_at IS NULL FOR SHARE`, [playerId]))) throw fail.notFound('Player')
 }
 
 export async function listFamily(db: Db, actor: Actor): Promise<(PlayerView & { photoUrl: string | null })[]> {
@@ -117,6 +121,7 @@ export async function renamePlayer(db: Db, playerId: string, name: string): Prom
     `UPDATE players SET display_name = $2, updated_at = now() WHERE id = $1 RETURNING user_id AS "userId"`, [playerId, name])
   if (player?.userId) await updateRow(db, 'users', player.userId, { display_name: name })
   await db.query(`UPDATE bookings SET player_name = $2, updated_at = now() WHERE player_id = $1 AND status IN ${OPEN_SQL}`, [playerId, name])
+  await db.query(`UPDATE event_registrations SET player_name = $2, updated_at = now() WHERE player_id = $1 AND status IN ('held','confirmed','waitlisted','offered')`, [playerId, name])
 }
 
 export async function forgetPlayersInBookings(db: Db, playerIds: string[]): Promise<void> {
