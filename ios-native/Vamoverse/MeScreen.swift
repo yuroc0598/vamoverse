@@ -354,10 +354,14 @@ struct Avatar: View {
         name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
     }
 
+    @State private var loaded: (url: URL, image: UIImage)?
+
+    private var url: URL? { photoUrl.flatMap { URL(string: $0, relativeTo: session.api.baseURL)?.absoluteURL } }
+
     var body: some View {
         Group {
-            if let photoUrl, let url = URL(string: photoUrl, relativeTo: session.api.baseURL) {
-                AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { placeholder }
+            if let url, let image = loaded?.url == url ? loaded?.image : PhotoCache.shared.image(for: url) {
+                Image(uiImage: image).resizable().scaledToFill()
             } else {
                 placeholder
             }
@@ -365,6 +369,10 @@ struct Avatar: View {
         .frame(width: size, height: size)
         .clipShape(Circle())
         .accessibilityHidden(true)
+        .task(id: url) {
+            guard let url else { loaded = nil; return }
+            if let image = await PhotoCache.shared.load(url) { loaded = (url, image) }
+        }
     }
 
     private var placeholder: some View {
@@ -372,6 +380,28 @@ struct Avatar: View {
             Circle().fill(Color.accentColor.opacity(0.15))
             Text(initials).font(.system(size: size * 0.36, weight: .semibold)).foregroundStyle(Color.accentColor)
         }
+    }
+}
+
+@MainActor
+final class PhotoCache {
+    static let shared = PhotoCache()
+    private let images = NSCache<NSURL, UIImage>()
+
+    func image(for url: URL) -> UIImage? { images.object(forKey: url as NSURL) }
+
+    func load(_ url: URL) async -> UIImage? {
+        if let image = image(for: url) { return image }
+        for attempt in 0..<3 {
+            if attempt > 0 { try? await Task.sleep(for: .milliseconds(400 * attempt)) }
+            guard !Task.isCancelled else { return nil }
+            if let (data, response) = try? await URLSession.shared.data(from: url),
+               (response as? HTTPURLResponse)?.statusCode == 200, let image = UIImage(data: data) {
+                images.setObject(image, forKey: url as NSURL)
+                return image
+            }
+        }
+        return nil
     }
 }
 

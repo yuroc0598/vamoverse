@@ -792,9 +792,11 @@ struct FormField: View {
     var capitalization: UITextAutocapitalizationType
     var autocorrect: Bool
     var identifier: String?
+    var format: (@MainActor (String) -> String)?
 
     init(_ label: String, text: Binding<String>, prompt: String = "", multiline: Bool = false, keyboard: UIKeyboardType = .default, hint: String? = nil,
-         contentType: UITextContentType? = nil, capitalization: UITextAutocapitalizationType = .sentences, autocorrect: Bool = true, identifier: String? = nil) {
+         contentType: UITextContentType? = nil, capitalization: UITextAutocapitalizationType = .sentences, autocorrect: Bool = true, identifier: String? = nil,
+         format: (@MainActor (String) -> String)? = nil) {
         self.label = label
         self._text = text
         self.prompt = prompt
@@ -805,6 +807,7 @@ struct FormField: View {
         self.capitalization = capitalization
         self.autocorrect = autocorrect
         self.identifier = identifier
+        self.format = format
     }
 
     var body: some View {
@@ -815,7 +818,7 @@ struct FormField: View {
                     MultilineField(label: label, placeholder: prompt, text: $text, identifier: identifier)
                 } else {
                     KeypadField(label: label, placeholder: prompt, text: $text, alignment: .natural, keyboard: keyboard, contentType: contentType,
-                                capitalization: capitalization, autocorrect: autocorrect, identifier: identifier)
+                                capitalization: capitalization, autocorrect: autocorrect, identifier: identifier, format: format)
                 }
             }
             .keyboardType(keyboard)

@@ -401,6 +401,9 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(app.staticTexts["invite.link"].label.contains("?invite="), "the invite link carries the code: \(app.staticTexts["invite.link"].label)")
         XCTAssertTrue(app.images["invite.qr"].exists, "the QR code")
         XCTAssertFalse(app.staticTexts["Current"].exists, "no student list on the Invite page")
+        let sendOnLoad = app.buttons["invite.phone.send"]
+        XCTAssertTrue(sendOnLoad.exists && sendOnLoad.frame.maxY <= app.tabBars.firstMatch.frame.minY,
+                      "Send (\(sendOnLoad.frame)) shows above the tab bar (\(app.tabBars.firstMatch.frame)) without scrolling")
         let phoneName = scrolledTo(app.textFields["invite.phone.name"], in: app)
         focus(phoneName, in: app)
         phoneName.typeText("Tess \(run)")

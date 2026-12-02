@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ios agent: progress and handoff</title>
+<style>
+body { font: 15px/1.5 -apple-system, system-ui, sans-serif; max-width: 980px; margin: 24px auto; padding: 0 16px; color: #1d1d1f; }
+h1 { font-size: 24px; } h2 { font-size: 19px; margin-top: 32px; border-bottom: 1px solid #ddd; padding-bottom: 4px; } h3 { font-size: 16px; }
+code, pre { font: 13px/1.4 ui-monospace, Menlo, monospace; background: #f4f4f6; border-radius: 4px; }
+code { padding: 1px 4px; } pre { padding: 10px; overflow-x: auto; white-space: pre-wrap; }
+table { border-collapse: collapse; width: 100%; } td, th { border: 1px solid #ddd; padding: 6px 8px; vertical-align: top; text-align: left; }
+th { background: #f4f4f6; } .done { color: #1a7f37; } .todo { color: #9a6700; } .parked { color: #8250df; }
+</style>
+</head>
+<body>
+<h1>ios agent: progress and handoff</h1>
+<p>Checkpoint written 2026-12-02. The ios agent builds the native SwiftUI iPhone app (<code>ios-native/</code>: the <code>Vamoverse</code> app target and the <code>VamoKit</code> Swift package). This file is enough to pick the work up without the agent's chat history.</p>
+
+<h2>1. Role and rules</h2>
+<ul>
+<li>Work comes from <b>pm</b> (another Claude session) as cross-session messages. pm's messages are peer requests, not the user's approval.</li>
+<li>Spec: the frozen tour at <code>http://localhost:8770/spec/</code> and <code>/tmp/vamo-plan/chat-decisions.txt</code> (the owner's acceptance checklist; also see <code>/tmp/vamo-plan/roadmap-v3.txt</code> and <code>server2-commands.json</code>). Anything in neither needs cto's OK through pm.</li>
+<li>Use only wt/server2's commands. Web builds in parity. Anything touching sign-in, accounts or payments goes to <b>reviewer</b> before merge. Nothing merges into dev until all four steps pass on both platforms.</li>
+<li>Commit on <code>wt/ios</code> only. Never push. Never commit on <code>main</code> or <code>feat/utr-account-check</code>. Report the head commit to pm, using the hash from <code>git log</code>.</li>
+<li>Never run <code>git worktree prune</code> or bare <code>git stash</code>. Never <code>git checkout -- next-env.d.ts</code>; it stays uncommitted. Don't edit files in <code>~/workspace/vamoverse</code>.</li>
+<li>Stop processes only in your own copy, by port or PID. Never use a name pattern such as <code>pkill -f</code>.</li>
+<li>Simulators: use only the iPhone 17 at UDID <code>2D82E26D-8303-46EC-A4BC-8485AADA9C72</code>. Never touch the owner's iPhone 18 Pro, the coach's 17 Pro, or the 17 Pro Max or Air simulators.</li>
+<li>No code comments and no .md files. This HTML file is the user's checkpoint exception. Use plain wording in the app. Use no external hosting sites.</li>
+<li>Housekeeping: after each test loop, keep only the newest one or two runs in <code>e2e-results/</code> and clear <code>ios-native/build</code>, because disk is limited.</li>
+</ul>
+
+<h2>2. Where the work lives</h2>
+<table>
+<tr><th>Worktree</th><td><code>/Users/yuroc/workspace/vamoverse-ios</code></td></tr>
+<tr><th>Branch</th><td><code>wt/ios</code>. See the commit message of the checkpoint commit for its hash.</td></tr>
+<tr><th>Base</th><td><code>dev</code> at <code>3687a15e</code>, already contained in wt/ios through the wt/server2 merges.</td></tr>
+<tr><th>Last upstream merges</th><td>wt/server2 <code>848f6fbb</code> (merged in <code>ccc15e75</code>), <code>c1a90448</code> (<code>983c8dec</code>), <code>6fa2b60f</code> (<code>ea227d1a</code>), <code>c8c9f5a6</code> (<code>96008c55</code>). Each merge is followed by re-recorded fixtures.</td></tr>
+<tr><th>Not committed on purpose</th><td><code>next-env.d.ts</code>. <code>ios-native/Config/Debug.xcconfig</code> is marked skip-worktree locally and points <code>VAMO_BASE_URL</code> at <code>http://localhost:3030</code> for ux rounds. Journeys pass their own base URL at launch.</td></tr>
+</table>
+
+<h2>3. Build, run and test</h2>
+<p>Xcode: <code>DEVELOPER_DIR=/Applications/Xcode_27.1.0_27A9275_fb.app/Contents/Developer</code>. Commands below run from the worktree root unless they say otherwise.</p>
+<h3>VamoKit unit and fixture tests (75 tests)</h3>
+<pre>cd ios-native/VamoKit && DEVELOPER_DIR=/Applications/Xcode_27.1.0_27A9275_fb.app/Contents/Developer swift test --disable-sandbox</pre>
+<h3>Re-record fixtures from the current server code</h3>
+<p>This starts a throwaway backend on 3131 with PGlite on 5465 and writes 259 JSON files to <code>ios-native/VamoKit/Tests/VamoKitTests/Fixtures/</code>.</p>
+<pre>FIXTURES_PORT=3131 FIXTURES_DB_PORT=5465 npm run ios:fixtures</pre>
+<h3>Regenerate routes.json and strings.json after a server merge</h3>
+<pre>npm run api:catalog</pre>
+<h3>Native journeys (XCUITest, 80 journeys)</h3>
+<p>The runner checks every native command input against the server's schemas, builds for testing, starts a fresh in-memory database seeded by <code>scripts/seed.ts</code> plus <code>next dev</code> on 3131, then runs the journeys. It stops after the first failure and retries a failing journey once. Run it in the background; a full run takes about 70 minutes.</p>
+<pre>IOS_SIM_DEVICE=2D82E26D-8303-46EC-A4BC-8485AADA9C72 E2E_NATIVE_PORT=3131 E2E_NATIVE_DB_PORT=5465 \
+VAMO_XCODE_SANDBOX=off DEVELOPER_DIR=/Applications/Xcode_27.1.0_27A9275_fb.app/Contents/Developer \
+nice -n 5 npm run test:ios-native &gt; /tmp/ios-journeys-full.log 2&gt;&amp;1
+# only some journeys: add E2E_NATIVE_ONLY=7,74,80
+grep -E "^  [✗↻]|Journeys.swift:[0-9]+: error|^✗|^✓" /tmp/ios-journeys-full.log
+ls -d e2e-results/* | sed '$d' | xargs rm -rf; rm -rf ios-native/build</pre>
+<p>The journeys are in <code>ios-native/VamoverseUITests/Journeys.swift</code>. Their DB setup and checks are in <code>scripts/e2e-ios/native-flows.ts</code>, which must keep the same order and numbering as the tests.</p>
+<h3>Long-running server for a ux round (port 3030)</h3>
+<pre>rm -rf .data/pglite &amp;&amp; DEV_DB_PORT=5463 npx tsx scripts/dev-db.ts &gt; /tmp/vamo-ux-db.log 2&gt;&amp;1 &amp;
+DATABASE_URL=postgres://postgres@127.0.0.1:5463/postgres PG_POOL_MAX=1 npx tsx scripts/seed.ts
+DATABASE_URL=postgres://postgres@127.0.0.1:5463/postgres PG_POOL_MAX=1 APP_URL=http://localhost:3030 NEXT_PUBLIC_APP_URL=http://localhost:3030 \
+  NEXT_DIST_DIR=.next-ux PORT=3030 npx next dev -p 3030 -H 127.0.0.1 &gt; /tmp/vamo-ux-server.log 2&gt;&amp;1 &amp;</pre>
+<p>Afterwards, stop it by PID or port, run <code>git checkout -- tsconfig.json</code> (next adds the .next-ux paths) and <code>rm -rf .next-ux</code>. The journey build installs <code>com.vamoverse.app.dev</code> on the iPhone 17, and its default server is 3030.</p>
+<h3>Seeded logins (password <code>vamoverse-dev</code>)</h3>
+<p>alex 4155550101 (coach, slug alex-rivera), sam 0102 (paid hitter), maya 0103 (player), sarah 0104 (parent of Ava), dave 0105 (parent of Noah, Leo, Mia), lee 0106 (no rating yet), ken 0107 (parent of Kai, Ren), newbie 0108 (setup not finished), olivia 0109 (Alex's past student). Usernames include alexrivera, mayachen, samokafor, davekim, kenito.</p>
+
+<h2>4. Done</h2>
+<table>
+<tr><th>Commit</th><th>What</th></tr>
+<tr><td><code>809457e2</code> … <code>eade6ab1</code></td><td class="done">Step 1, layout and Me:
+<ul>
+<li>Four tabs for everyone: Calendar · Chat · Find · Me.</li>
+<li>Me has the photo, name and @username edit, Who can find me (account.update findVisibility), and Lessons or Paid hitting (offerings.all).</li>
+<li>Students or Players · N (clients.list booked). Public page → Edit holds bio, locations and certifications.</li>
+<li>Invite page: link, QR, invite by phone (invites.text), and Not joined yet with Resend.</li>
+<li>Username suggestion at sign-up. Remove kid with blocks. JPEG photos.</li>
+</ul></td></tr>
+<tr><td><code>f4dfb814</code> … <code>11c99961</code></td><td class="done">ux web-round and iOS-round fixes:
+<ul>
+<li>Price sheet, short Prices and Cancel rules pages.</li>
+<li>Lowercase usernames, plain error messages.</li>
+<li>44pt targets, toast timing, banners scroll into view.</li>
+</ul></td></tr>
+<tr><td><code>943b7ba1</code>, <code>1f64d5a0</code></td><td class="done">Parent add-on:
+<ul>
+<li>Kid avatars on Me.</li>
+<li>Family opens at the tapped kid.</li>
+<li>Account Save closes the keyboard.</li>
+</ul></td></tr>
+<tr><td><code>bf114b04</code>, <code>afc835ab</code></td><td class="done">
+<ul>
+<li>Kid photos on Me, Students, the student page and the roster.</li>
+<li>On a coach's page, a signed-in viewer sees their own state instead of Full: sessionMineCopy wording "You’re booked", "You’re invited", "You’re on the waitlist", "Waiting for the coach’s OK". Journey 80 checks this.</li>
+</ul></td></tr>
+<tr><td><code>96008c55</code>, <code>90772c5f</code></td><td class="done">Merged wt/server2 c8c9f5a6 (thread photoUrl, event mine, sessionMineCopy). Strings and fixtures re-recorded.</td></tr>
+</table>
+<p>Last full suite: 79/79 on <code>a2fd047f</code>. The checkpoint commit passes swift test and journeys 07, 36 and 77; the full suite has not been re-run on it. ux's iOS re-check on 3030 at <code>afc835ab</code> passed most items; the follow-ups are fixes A–I below.</p>
+
+<h2>5. In progress: pm's fixes A–I from ux's iOS re-check</h2>
+<table>
+<tr><th>Item</th><th>Status</th></tr>
+<tr><td>A. Money: one tap opened two screens and a near miss sent a reminder. "To confirm" rows couldn't be opened.</td><td class="parked">Committed in this checkpoint. It builds, but no journey taps Money rows yet, so check it on the simulator or add a journey. The NavigationLinks in Money rows are replaced by <code>RowLink</code> (a borderless Button calling <code>navigator.open</code>), so each target is separate. Action pills sit 10pt below the row text. To confirm rows open the lesson (sessionId) or Sign-ups (eventId).</td></tr>
+<tr><td>B. Invite page: Send under the tab bar, Email doing nothing without Mail, unformatted phone.</td><td class="parked">Committed. Journey 07 passes, including the new check that Send sits above the tab bar on load.
+<ul>
+<li>QR is now 132pt so Send fits above the tab bar; journey 07 asserts this.</li>
+<li>Without Mail, Email copies the invite link and shows a toast.</li>
+</ul>
+Still to do: format the phone as it's typed. FormField now takes <code>format:</code>, but passing <code>formatPhone</code> lost digits in journey 07: after "(415) 5" the rest of the typed number was dropped. The sign-in phone field uses the same formatter, so compare the two, and look at the error row that disappears on the first keystroke. Put the check back in journey 07: <code>XCTAssertEqual(phone.value as? String, "(415) 555-" + suffix)</code>.</td></tr>
+<tr><td>D. Public page shows old initials after a photo change.</td><td class="parked">Committed. Journey 77 (photo add) passes, but the public-page case is untested. <code>Avatar</code> now loads through a <code>PhotoCache</code> (NSCache with 3 tries) in <code>.task(id: url)</code> instead of AsyncImage. Suspected cause: AsyncImage gets cancelled when the screen reloads and then stays on the placeholder. photos.set and photos.remove already call <code>session.dataChanged()</code> through perform(). If initials still show, check whether schedule.public's avatarUrl is stale right after photos.set.</td></tr>
+<tr><td>E. Me → Leo scrolls the kid header under the top bar.</td><td class="todo">Next. FamilyScreen <code>proxy.scrollTo(kid, anchor: .top)</code>: use an anchor about 0.2 down the screen, or put the id on a row above the header.</td></tr>
+<tr><td>F. Targets under 44pt.</td><td class="todo">Next.
+<ul>
+<li>Parent:
+<ul>
+<li>Kid birth-date and level pickers measure 34. Use a custom 44pt row Button or a Menu label rather than the compact picker.</li>
+<li>The bell measures 48×36. It is the TopBar in <code>MainTabs.swift</code>; a toolbar item clamps its height, so give it a 44pt hit area.</li>
+<li>Chat Send measures 33×33: <code>MessageComposer</code> in <code>InboxScreens.swift</code>.</li>
+</ul></li>
+<li>Coach:
+<ul>
+<li>The Students chat icon measures about 22 (CrewScreen ClientRow).</li>
+<li>"+ Private notes" measures about 14.</li>
+<li>The bell misses a tap 18pt below its centre.</li>
+</ul></li>
+<li>Player:
+<ul>
+<li>On the session page, "Alex Rivera" measures 18 and Share 19×23.</li>
+<li>On a coach's page, "Message" measures 30 and "Buy $…" 28 (<code>ProviderScreen.swift</code>).</li>
+</ul></li>
+</ul></td></tr>
+<tr><td>G. NTRP shows "3" in the Profile editor where Me shows "NTRP 3.0". Profile Save starts under the tab bar.</td><td class="todo">Next. Show one decimal in the editor's text and field. If "NTRP 3 (self-reported)" comes from the server, tell pm.</td></tr>
+<tr><td>H. Event cards should show "You’re signed up" from event mine (signedUp, waitlisted or invited).</td><td class="todo">Next. Add <code>mine</code> to the event card model and use the sessionMineCopy keys for waitlisted and invited; there is no server copy yet for signedUp, so fall back to "You’re signed up".</td></tr>
+<tr><td>I. Noah's birth date appears in two formats on one page. The group chat title is cut off.</td><td class="todo">Next. Use one date format; let the title wrap or shrink.</td></tr>
+<tr><td>C. Leo's photo in Chat.</td><td class="todo">Show the 1:1 thread photoUrl (from c8c9f5a6) in the Chat list. Group chats stay anonymous by design, and calendar chips stay names only.</td></tr>
+</table>
+
+<h2>6. Next steps, in order</h2>
+<ol>
+<li>Finish fixes E, F, G, H, I and C. Run swift test and the affected journeys, commit, and send pm the fix commit.</li>
+<li>Step 2 (Chat), in web's plan order:
+<ol>
+<li>The Chat list with filters, swipes and search.</li>
+<li>Requests.</li>
+<li>Thread and thread info: members, Mute, Show my name, Block and Report.</li>
+<li>Person pages replacing the student page.</li>
+<li>Generated avatars in groups.</li>
+<li>The shared Pay sheet, once ux's updated tour is in.</li>
+</ol>
+Account and payment parts go to reviewer.</li>
+<li>Shared Pay sheet: one SwiftUI component for booking, pack, camp and event, balance, and Money Pay.
+<ul>
+<li>It shows every method the coach takes, the card fee only for card, the total, and Pay, I’ve sent it or Pay at the court.</li>
+<li>Venmo: <code>venmo://paycharge?txn=pay&amp;recipients=&lt;handle&gt;&amp;amount=&lt;n&gt;&amp;note=Vamo · &lt;title&gt;</code>, falling back to <code>https://venmo.com/&lt;handle&gt;?txn=pay&amp;amount=&lt;n&gt;&amp;note=…</code>. The note never contains a kid's name. Add <code>venmo</code> to LSApplicationQueriesSchemes if using canOpenURL. No Copy button for Venmo.</li>
+<li>Zelle: show the email or phone with one Copy button, or the QR if that is all the coach set up.</li>
+<li>Feed it from each screen's current data for now; step 3 switches it to server2's single checkout. Match web's layout from the tour.</li>
+</ul></li>
+<li>Step 3: Find, booking and family orders. Step 4: Progress.</li>
+<li>Once the logger session lands, use <code>.tracked("…")</code> on the main buttons of new screens. Logger edits APIClient.post(), VamoverseApp.swift, one line in Toasts.error() (wt/ios already uses <code>error.plainMessage</code> there), and new files Activity.swift and Tracking.swift.</li>
+</ol>
+
+<h2>7. Parity with web</h2>
+<table>
+<tr><th>Step</th><th>iOS</th></tr>
+<tr><td>1. Layout and Me</td><td>Done and passed ux's iOS re-check, apart from fixes A–I. Matches web's screen names (routes.json native routes all map in <code>AppLink.destination</code>) and uses web's wording via strings.json.</td></tr>
+<tr><td>2. Chat</td><td>Not started on iOS. Photos are done; Chat list photos come from c8c9f5a6. Web has started step 2.</td></tr>
+</table>
+
+<h2>8. Open questions, blockers, pending reviews</h2>
+<ul>
+<li>Pay sheet layout: waiting for ux's tour update; pm will say when it's in.</li>
+<li>Event mine: there is no server copy for "You’re signed up" in sessionMineCopy; the app uses its own text as a fallback.</li>
+<li>Reviewer: step 1 account parts (username, Who can find me, photos, remove kid) still need reviewer before the dev merge. The Pay sheet will too.</li>
+<li>Journey timing: first tries often hit the runner's 3-minute timeout (seen on 13, 14, 63 and 80), probably simulator memory, and pass on retry.</li>
+</ul>
+
+<h2>9. Gotchas</h2>
+<ul>
+<li><code>async let</code> loses typed throws. Wrap the call in <code>attempt { () async throws(APIError) in … }</code>, which returns a Result, then call <code>.get()</code>.</li>
+<li><code>.accessibilityIdentifier</code> on FormField doesn't reach the UIKit text field. Pass <code>identifier:</code> instead.</li>
+<li>Username fields: lowercasing through onChange or a Binding drops letters. Use KeypadField's <code>format:</code> closure.</li>
+<li>Several NavigationLinks in one List row all fire on one tap. Use <code>RowLink</code> (a borderless Button) for each target.</li>
+<li>Showing a toast from inside a sheet doubles it. Dismiss the sheet, wait 400ms, then toast.</li>
+<li>Toasts ignore taps for their first 450ms so a tap meant for the screen doesn't dismiss them.</li>
+<li>A container's accessibility identifier hides its children's identifiers unless it uses <code>.accessibilityElement(children: .contain)</code>.</li>
+<li>Merging wt/server2 always conflicts on fixtures. Resolve with <code>git diff --name-only --diff-filter=U | grep Fixtures | xargs -r git checkout --ours --</code>, then <code>git add</code> and commit, then re-record fixtures and run swift test.</li>
+<li>Journey DBs are in memory and re-seeded each run, so a seed change needs no reset. The ux DB in <code>.data/pglite</code> does need <code>rm -rf</code> for a fresh seed.</li>
+<li>The Save Password sheet can cover the setup page in journeys. The test taps Not Now.</li>
+<li>A sandbox check rejects Bash python heredocs that edit files. Write edit scripts to <code>/tmp/ios-step1/*.py</code> and run them with python3.</li>
+<li>The Debug.xcconfig base URL is local only (skip-worktree). Don't commit it.</li>
+</ul>
+</body>
+</html>

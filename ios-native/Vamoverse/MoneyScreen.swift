@@ -287,18 +287,22 @@ private struct ClaimRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let link = StudentNameLink(name: row.whoText, playerId: row.playerId, student: row.student) {
-                link
-                Text("\(row.title) · \(row.whenText)").font(.subheadline)
-            } else {
-                Text("\(row.whoText) · \(row.title) · \(row.whenText)").font(.subheadline)
-            }
+            let link = StudentNameLink(name: row.whoText, playerId: row.playerId, student: row.student)
+            if let link { link }
+            let what = Text((link == nil ? "\(row.whoText) · " : "") + "\(row.title) · \(row.whenText)").font(.subheadline)
+            if let target { RowLink(to: target) { what }.accessibilityIdentifier("money.claim.open") } else { what }
             Text(row.text).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("money.sentClaim")
             HStack {
                 Text(VamoFormat.money(row.amountCents)).fontWeight(.medium)
                 RowActionBar(actions: actions)
             }
         }
+    }
+
+    private var target: AppLink? {
+        if let id = row.sessionId { return .manageSession(id: id) }
+        if let id = row.eventId { return .manageEvent(id: id, tab: "signups") }
+        return nil
     }
 
     private var actions: [RowAction] {
@@ -355,13 +359,10 @@ private struct ComingUpRow: View {
         VStack(alignment: .leading, spacing: 6) {
             let link = StudentNameLink(name: row.whoText, playerId: row.playerId, student: row.student)
             if let link { link }
-            NavigationLink(value: AppLink.manageSession(id: row.sessionId)) {
+            RowLink(to: .manageSession(id: row.sessionId)) {
                 Text((link == nil ? "\(row.whoText) · " : "") + "\(row.sessionTitle) · \(VamoFormat.dateTime(row.startsAt, timeZone: timeZone))"
                      + (row.methodText.map { " · \($0)" } ?? row.payMethod.map { $0 == "card" ? "" : " · \(Labels.shared.payMethod($0))" } ?? ""))
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             HStack {
                 Text(VamoFormat.money(row.amountCents)).fontWeight(.medium)
                 if row.actions?.markPaid == true || (row.actions == nil && row.markPaidConfirm != nil) {
@@ -396,14 +397,12 @@ private struct OwedRow: View {
         VStack(alignment: .leading, spacing: 6) {
             let link = StudentNameLink(name: o.whoText ?? o.playerName, playerId: o.playerId, student: o.student)
             if let link { link }
-            NavigationLink(value: AppLink.manageSession(id: o.sessionId)) {
+            RowLink(to: .manageSession(id: o.sessionId)) {
                 Text((link == nil ? "\(o.whoText ?? o.playerName) · " : "") + "\(o.sessionTitle) · \(VamoFormat.dateTime(o.startsAt, timeZone: timeZone))"
                      + (o.paymentStatus == "failed" ? " · " + Labels.shared.markPaidCopy("cardFailed", fallback: "Card didn’t go through") : o.payMethod.map { $0 == "card" ? "" : " · \(Labels.shared.payMethod($0))" } ?? "")
                      + (o.remindedText == nil ? o.lastRemindedAt.map { " · reminded \(VamoFormat.dateTime($0, timeZone: timeZone))" } ?? "" : ""))
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .accessibilityIdentifier("money.owed.lesson")
             SentClaimLine(claim: o.sentClaim, timeZone: timeZone, id: "money.sentClaim")
             ActionRow {
                 if o.amountCents > 0 { Text(VamoFormat.money(o.amountCents)).fontWeight(.medium) }
@@ -474,14 +473,12 @@ private struct OwedEventRow: View {
         VStack(alignment: .leading, spacing: 6) {
             let link = StudentNameLink(name: o.whoText ?? o.playerName, playerId: o.playerId, student: o.student)
             if let link { link }
-            NavigationLink(value: AppLink.manageEvent(id: o.eventId, tab: "signups")) {
+            RowLink(to: .manageEvent(id: o.eventId, tab: "signups")) {
                 Text((link == nil ? "\(o.whoText ?? o.playerName) · " : "") + "\(o.eventTitle) · \(VamoFormat.eventDateRange(o.firstDay, o.firstDay))"
                      + (o.methodText.map { " · \($0)" } ?? "")
                      + (o.remindedText == nil ? o.lastRemindedAt.map { " · reminded \(VamoFormat.dateTime($0, timeZone: timeZone))" } ?? "" : ""))
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .accessibilityIdentifier("money.owed.event")
             SentClaimLine(claim: o.sentClaim, timeZone: timeZone, id: "money.sentClaim")
             ActionRow {
                 if o.amountCents > 0 { Text(VamoFormat.money(o.amountCents)).fontWeight(.medium) }
@@ -612,9 +609,10 @@ private struct ActionRow<Content: View>: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { Group { content() }.lineLimit(1).fixedSize() }
-            VStack(alignment: .leading, spacing: 6) { Group { content() }.lineLimit(1).fixedSize() }
+            HStack(spacing: 12) { Group { content() }.lineLimit(1).fixedSize() }
+            VStack(alignment: .leading, spacing: 12) { Group { content() }.lineLimit(1).fixedSize() }
         }
+        .padding(.top, 10)
     }
 }
 
@@ -664,10 +662,24 @@ struct StudentNameLink: View {
     }
 
     var body: some View {
-        NavigationLink(value: AppLink.student(id: playerId)) {
-            Text(name).font(.subheadline.weight(.medium)).foregroundStyle(.tint).tapTarget()
+        RowLink(to: .student(id: playerId)) {
+            Text(name).font(.subheadline.weight(.medium)).foregroundStyle(.tint)
         }
-        .buttonStyle(.plain)
         .accessibilityIdentifier("money.student")
+    }
+}
+
+struct RowLink<Label: View>: View {
+    let to: AppLink
+    @ViewBuilder let label: () -> Label
+    @Environment(Navigator.self) private var navigator
+
+    var body: some View {
+        Button { navigator.open(to, isProvider: true) } label: {
+            label().frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(.primary)
+        .accessibilityAddTraits(.isLink)
     }
 }

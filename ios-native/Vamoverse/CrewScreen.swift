@@ -110,12 +110,11 @@ private struct InviteContent: View {
                 if let qr = QRCode.image(url.absoluteString, pixels: 600) {
                     HStack {
                         Spacer()
-                        Image(uiImage: qr).interpolation(.none).resizable().scaledToFit().frame(width: 180, height: 180)
+                        Image(uiImage: qr).interpolation(.none).resizable().scaledToFit().frame(width: 132, height: 132)
                             .accessibilityLabel("QR code for your invite link")
                             .accessibilityIdentifier("invite.qr")
                         Spacer()
                     }
-                    .padding(.vertical, 8)
                 }
             } footer: {
                 Text("Anyone who joins with this link or QR is added to your client list.")
@@ -275,7 +274,14 @@ private struct InviteContent: View {
     }
 
     private func send(_ compose: Compose) {
-        if compose.canCompose { composing = compose } else if let url = compose.url { UIApplication.shared.open(url) }
+        if compose.canCompose { composing = compose; return }
+        guard let url = compose.url else { copyLinkInstead(); return }
+        UIApplication.shared.open(url) { opened in if !opened { copyLinkInstead() } }
+    }
+
+    private func copyLinkInstead() {
+        UIPasteboard.general.string = data.page.inviteUrl
+        toasts.success("No email app here, so the invite link is copied. Paste it into an email.")
     }
 
     private func remove(_ invite: Invite) async {
