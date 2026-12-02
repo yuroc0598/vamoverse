@@ -12,7 +12,7 @@ export default async function StudentsPage() {
     detail: (c.junior
       ? [c.age !== null ? String(c.age) : null, c.ratingText, ME_LISTS_COPY.parent.replace('{name}', c.contactName)]
       : [`@${c.contactUsername}`, c.ratingText]).filter(Boolean).join(' · '),
-    searchUsername: c.contactUsername, current: c.upcoming > 0,
+    searchUsername: c.contactUsername, current: c.upcoming > 0, photoUrl: c.photoUrl,
   }))
   return <StudentList title={settings.offersCoaching ? ME_LISTS_COPY.students : ME_LISTS_COPY.players} people={people} />
 }

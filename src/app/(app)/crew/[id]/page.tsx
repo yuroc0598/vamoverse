@@ -3,6 +3,7 @@ import { PageHeader, Section } from '@/components/page'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { formatMoney, ME_LISTS_COPY, STUDENT_COPY } from '@/lib/format'
 import { BackLink } from '@/components/back-to-me'
+import { Avatar } from '@/components/avatar'
 import { orNotFound, requireProviderPage } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { FixPaidButton, MarkPaidButton } from '../../money/remind-button'
@@ -14,6 +15,7 @@ export default async function StudentPage({ params }: { params: Promise<{ id: st
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <BackLink href="/students" label={settings.offersCoaching ? ME_LISTS_COPY.students : ME_LISTS_COPY.players} />
+      <Avatar name={s.playerName} photoUrl={s.photoUrl} size={56} />
       <PageHeader title={s.playerName} description={s.junior ? `${s.age !== null ? `${s.age} · ` : ''}parent ${s.contactName}` : undefined}
         actions={<StartThreadButton target={s.threadTarget} label={s.junior ? `Message ${s.contactName}` : `Message ${s.playerName}`} />} />
       {s.notPaid && (

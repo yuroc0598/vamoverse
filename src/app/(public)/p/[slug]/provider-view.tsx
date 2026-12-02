@@ -3,8 +3,9 @@ import { cn } from '@/lib/utils'
 import { eventDateRange, priceFromLabel } from '@/lib/events-format'
 import { ShieldCheck } from 'lucide-react'
 import { EmptyState } from '@/components/page'
+import { Badge } from '@/components/ui/badge'
 import { SessionRow, groupByDay } from '@/components/session-row'
-import { CERTIFICATION_COPY, certificationLabel, formatMoney, policyLabel, PUBLIC_EDIT_COPY } from '@/lib/format'
+import { SESSION_MINE_COPY, CERTIFICATION_COPY, certificationLabel, formatMoney, policyLabel, PUBLIC_EDIT_COPY } from '@/lib/format'
 import { buttonVariants } from '@/components/ui/button'
 import { orNotFound, currentVisitor } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -12,21 +13,25 @@ import { ShareButton } from '@/components/share-button'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { JoinCrewButton, PackageList } from './provider-actions'
 
-async function load(slug: string) {
-  return orNotFound(runAs(null)('schedule.public', { slug }))
-}
+type Visitor = Awaited<ReturnType<typeof currentVisitor>>
 
-async function viewer(providerId: string) {
-  const actor = await currentVisitor()
+async function viewer(actor: Visitor, providerId: string) {
   if (!actor) return { signedIn: false, joined: false, isSelf: false }
   const coaches = await runAs(actor)('coaches.mine', {})
   const isSelf = actor.providerId === providerId
   return { signedIn: true, joined: isSelf || coaches.some((c) => c.providerId === providerId), isSelf }
 }
 
+type Mine = keyof typeof SESSION_MINE_COPY
+function mineBadge(s: object) {
+  const mine = 'mine' in s ? (s.mine as Mine | null) : null
+  return mine ? <Badge variant={mine === 'booked' ? 'success' : 'muted'}>{SESSION_MINE_COPY[mine]}</Badge> : undefined
+}
+
 export async function ProviderView({ slug, invite, owner = false }: { slug: string; invite: string | null; owner?: boolean }) {
-  const { provider, sessions, events } = await load(slug)
-  const [me, packages] = await Promise.all([viewer(provider.id), runAs(null)('packages.public', { slug })])
+  const actor = await currentVisitor()
+  const { provider, sessions, events } = await orNotFound(runAs(actor)('schedule.public', { slug }))
+  const [me, packages] = await Promise.all([viewer(actor, provider.id), runAs(null)('packages.public', { slug })])
   const roles = [provider.offersCoaching && 'Tennis coach', provider.offersHitting && 'Paid hitting partner'].filter(Boolean).join(' · ')
   return (
     <div className="space-y-6">
@@ -96,7 +101,7 @@ export async function ProviderView({ slug, invite, owner = false }: { slug: stri
             {groupByDay(sessions).map(({ day, items }) => (
               <div key={day}>
                 <h3 className="mb-2 text-sm font-semibold text-muted-foreground">{day}</h3>
-                <div className="space-y-2">{items.map((s) => <SessionRow key={s.id} session={s} href={`/s/${s.id}`} />)}</div>
+                <div className="space-y-2">{items.map((s) => <SessionRow key={s.id} session={s} href={`/s/${s.id}`} aside={mineBadge(s)} />)}</div>
               </div>
             ))}
           </div>

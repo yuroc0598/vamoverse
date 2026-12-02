@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { ShareButton } from '@/components/share-button'
+import { Avatar } from '@/components/avatar'
 import { buttonVariants } from '@/components/ui/button'
 import { ME_TABS_COPY } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -29,7 +30,8 @@ function MeRow({ row }: { row: Row }) {
   if (!row.path) return <div className={rowClass}>{text}</div>
   return (
     <Link href={row.path} className={rowClass}>
-      {text}
+      {row.key.startsWith('kid:') && <Avatar name={row.title} photoUrl={row.photoUrl ?? null} />}
+      <span className="min-w-0 flex-1">{text}</span>
       <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
     </Link>
   )

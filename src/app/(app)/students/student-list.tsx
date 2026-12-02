@@ -4,7 +4,7 @@ import { BackToMe } from '@/components/back-to-me'
 import { ListRow, ListSection } from '@/components/me-list'
 import { ME_LISTS_COPY } from '@/lib/format'
 
-interface Person { playerId: string; name: string; contactName: string; username: string | null; detail: string; searchUsername: string; current: boolean }
+interface Person { playerId: string; name: string; contactName: string; username: string | null; detail: string; searchUsername: string; current: boolean; photoUrl: string | null }
 
 export function StudentList({ title, people }: { title: string; people: Person[] }) {
   const [q, setQ] = useState('')
@@ -16,7 +16,7 @@ export function StudentList({ title, people }: { title: string; people: Person[]
     : p.name.toLowerCase().includes(bare) || p.contactName.toLowerCase().includes(bare) || p.searchUsername.toLowerCase().startsWith(bare)))
   const current = hits.filter((p) => p.current)
   const past = hits.filter((p) => !p.current)
-  const row = (p: Person) => <ListRow key={p.playerId} href={`/crew/${p.playerId}`} title={p.name} lines={[p.detail]} />
+  const row = (p: Person) => <ListRow key={p.playerId} href={`/crew/${p.playerId}`} title={p.name} lines={[p.detail]} avatar={{ photoUrl: p.photoUrl }} />
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <BackToMe />

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
+import { Avatar } from '@/components/avatar'
 
 export function ListSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -10,11 +11,12 @@ export function ListSection({ title, children }: { title: string; children: Reac
   )
 }
 
-export function ListRow({ href, title, lines }: { href: string; title: string; lines: (string | null | undefined)[] }) {
+export function ListRow({ href, title, lines, avatar }: { href: string; title: string; lines: (string | null | undefined)[]; avatar?: { photoUrl: string | null } }) {
   return (
     <li>
       <Link href={href} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50">
-        <span className="min-w-0">
+        {avatar && <Avatar name={title} photoUrl={avatar.photoUrl} />}
+        <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium">{title}</span>
           {lines.filter(Boolean).map((l, i) => <span key={i} className="block truncate text-xs text-muted-foreground">{l}</span>)}
         </span>
