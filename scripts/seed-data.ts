@@ -19,11 +19,23 @@ const born = (years: number, daysMore: number) => {
   return d.toISOString().slice(0, 10)
 }
 
-function localSlot(hoursAhead: number): { date: string; time: string } {
+function localSlot(hoursAhead: number): { date: string; time: string; at: Date } {
   const at = new Date(Math.ceil((Date.now() + hoursAhead * 3_600_000) / 1_800_000) * 1_800_000)
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: DEFAULT_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
     .formatToParts(at).map((p) => [p.type, p.value]))
-  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` }
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}`, at }
+}
+
+async function freeSlot(providerId: string, hoursAhead: number, minutes: number, earliest: number, latest: number): Promise<{ date: string; time: string }> {
+  const tries = Array.from({ length: (latest - earliest) * 2 + 1 }, (_, i) => earliest + i / 2)
+    .sort((a, b) => Math.abs(a - hoursAhead) - Math.abs(b - hoursAhead) || a - b)
+  for (const hours of tries) {
+    const slot = localSlot(hours)
+    const ends = new Date(slot.at.getTime() + minutes * 60_000)
+    const [taken] = await db.query(`SELECT 1 FROM sessions WHERE provider_id = $1 AND status = 'scheduled' AND starts_at < $3 AND ends_at > $2 LIMIT 1`, [providerId, slot.at, ends])
+    if (!taken) return slot
+  }
+  throw new Error(`No free ${minutes}-minute slot ${earliest}–${latest} hours ahead`)
 }
 
 const checkoutId = (url: string | null | undefined) => (url ? new URL(url).searchParams.get('id') : null)
@@ -155,7 +167,7 @@ export async function seed(): Promise<boolean> {
     startDate: inDays(4), startTime: '10:30', durationMinutes: 60, allowOverlap: true,
   })
   await runAs(ken)('bookings.create', { sessionId: siblings.sessionId!, playerIds: [kai.id, ren.id], method: 'venmo' })
-  const soon = localSlot(20)
+  const soon = await freeSlot(alex.providerId, 20, 60, 16, 22)
   const noahLesson = await coach('offerings.create', { holidays: 'keep',
     kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'at_booking', audience: 'all', courtId: court.id,
     startDate: soon.date, startTime: soon.time, durationMinutes: 60, allowOverlap: true,
@@ -179,7 +191,7 @@ export async function seed(): Promise<boolean> {
   })
   await coach('offerings.create', { holidays: 'keep',
     kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'cash'], cardTiming: 'at_booking', courtId: court.id,
-    startDate: inDays(10), startTime: '11:00', durationMinutes: 60, playerId: maya.playerId, allowOverlap: true,
+    startDate: inDays(10), startTime: '13:00', durationMinutes: 60, playerId: maya.playerId, allowOverlap: true,
   })
   const [juniorSession, pastJuniorSession] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 2`, [juniors.offering.id])
   await runAs(dave)('bookings.create', { sessionId: juniorSession.id, playerIds: [leo.id], method: 'zelle' })
