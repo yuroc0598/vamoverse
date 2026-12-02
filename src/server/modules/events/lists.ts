@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { BOOKABLE_LISTED_SQL } from '../providers/setup'
 import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
 import { getEventRow, REG_OPEN_SQL, type EventKind, type HostRole } from './events'
@@ -77,7 +78,7 @@ export async function eventSchedule(db: Db, actor: Actor, from: Date, to: Date):
 export async function findEvents(db: Db, input: { kind?: EventKind; area?: string; query?: string }): Promise<EventCard[]> {
   const rows = await db.query<{ id: string }>(
     `SELECT e.id FROM events e JOIN providers pr ON pr.id = e.creator_provider_id JOIN users u ON u.id = pr.user_id LEFT JOIN courts c ON c.id = e.court_id
-     WHERE e.status = 'published' AND e.listed AND pr.listed
+     WHERE e.status = 'published' AND e.listed AND ${BOOKABLE_LISTED_SQL('pr')}
        AND (e.signup_deadline IS NULL OR e.signup_deadline > now())
        AND (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') > now()
        AND ($1::text IS NULL OR e.kind = $1)
@@ -86,6 +87,23 @@ export async function findEvents(db: Db, input: { kind?: EventKind; area?: strin
      ORDER BY (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) LIMIT 30`,
     [input.kind ?? null, input.area || null, input.query || null])
   return cards(db, rows.map((r) => r.id))
+}
+
+export type MyEventState = 'signedUp' | 'waitlisted' | 'invited'
+
+export async function myEventStates(db: Db, userId: string, eventIds: string[]): Promise<Map<string, MyEventState>> {
+  const states = new Map<string, MyEventState>()
+  if (!eventIds.length) return states
+  const regs = await db.query<{ eventId: string; signedUp: boolean }>(
+    `SELECT r.event_id AS "eventId", bool_or(r.status IN ('held','confirmed')) AS "signedUp" FROM event_registrations r LEFT JOIN players p ON p.id = r.player_id
+     WHERE r.event_id = ANY($1::text[]) AND r.status IN ('held','confirmed','waitlisted','offered')
+       AND (r.booked_by_user_id = $2 OR p.user_id = $2 OR p.guardian_user_id = $2) GROUP BY r.event_id`, [eventIds, userId])
+  for (const r of regs) states.set(r.eventId, r.signedUp ? 'signedUp' : 'waitlisted')
+  const invited = await db.query<{ eventId: string }>(
+    `SELECT e.id AS "eventId" FROM unnest($1::text[]) AS e(id)
+     WHERE EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = $2 AND n.kind = 'invite.event' AND (n.link = '/e/' || e.id OR n.link LIKE '/e/' || e.id || '?%'))`, [eventIds, userId])
+  for (const r of invited) if (!states.has(r.eventId)) states.set(r.eventId, 'invited')
+  return states
 }
 
 export async function eventCards(db: Db, providerId: string): Promise<EventCard[]> {

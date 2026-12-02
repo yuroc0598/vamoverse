@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent progress: parent (test parent, Dave Kim)</title>
+<style>
+  body { font: 15px/1.5 -apple-system, system-ui, sans-serif; max-width: 900px; margin: 24px auto; padding: 0 16px; color: #1f2937; }
+  h1 { font-size: 24px; margin-bottom: 4px; }
+  h2 { font-size: 18px; margin-top: 28px; border-bottom: 1px solid #e5e7eb; padding-bottom: 4px; }
+  code, pre { font: 13px ui-monospace, Menlo, monospace; background: #f3f4f6; padding: 1px 4px; border-radius: 4px; }
+  pre { padding: 10px; overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; }
+  th, td { border: 1px solid #e5e7eb; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #f9fafb; }
+  .open { color: #b91c1c; font-weight: 600; }
+  .fixed { color: #15803d; font-weight: 600; }
+  .note { color: #6b7280; }
+</style>
+</head>
+<body>
+<h1>Agent progress: <code>parent</code></h1>
+<p class="note">Checkpoint written Wed Dec 2, 2026, about 1:00 PM PST. Status: idle. Nothing is in progress, and every test pass is finished and reported.</p>
+
+<h2>1. Role</h2>
+<ul>
+  <li>Test user who plays <b>Dave Kim</b>, a real, busy parent of three (Mia 8, Noah 10, Leo 12). Not QA: reports what is SEEN on screen, with exact words, PASS/FAIL, and where a parent hesitates.</li>
+  <li>Takes briefs only from <b>ux</b> (session "ux") and reports only to ux. cto set this up.</li>
+  <li>Method: each report goes in <code>/tmp/feedback/parent/*.txt</code>, then ux gets a short summary message.</li>
+  <li>House rules from ux:
+    <ul>
+      <li>Shared data: don't reseed, don't book or pay, and change nothing beyond what's asked. Put back anything changed (name, "Who can find me").</li>
+      <li>Disk is tight: use small JPEGs (quality 50) unless asked otherwise, and delete screenshots, scripts and scratch after each round.</li>
+      <li>Keep <code>/tmp/coachtest/pw2</code> (ux uses it too), and don't touch the shared browsers in <code>~/Library/Caches/ms-playwright</code>.</li>
+      <li>If "Too many tries" ever appears, report the time and the count right away.</li>
+    </ul>
+  </li>
+</ul>
+
+<h2>2. Devices, tools and URLs</h2>
+<table>
+<tr><th>Target</th><th>How</th></tr>
+<tr><td>Website (phone size)</td><td>Headless Chromium via playwright-core in <code>/tmp/coachtest/pw2</code>, viewport 390×844 (isMobile, hasTouch).<br>Launch args: <code>--single-process --no-zygote --disable-gpu --disable-features=MachPortRendezvous</code>. Bash runs need the sandbox off.<br>Pattern used: a small <code>server.mjs</code> that launches Chromium with <code>--remote-debugging-port</code>, plus a <code>step.mjs</code> that runs <code>connectOverCDP</code> and does click/fill/text/shot steps, so one page stays alive across steps.</td></tr>
+<tr><td>Web URLs</td><td><code>http://127.0.0.1:3020</code> (main test site; reset and reseeded between rounds), <code>http://127.0.0.1:3022</code> (wt/web-chat, step 1 look plus step 2 WIP), older: <code>http://localhost:3000</code>.<br>Chat tour mock: <code>http://localhost:8770/phase-c/</code> (pick a person under "People").<br>A dev server may answer 500 or "Compiling" right after a reset. Wait, and never restart it yourself; tell ux.</td></tr>
+<tr><td>iOS</td><td><b>Only</b> the iPhone 17e simulator <code>19E7C6EC-8370-4A22-8ABF-5B286789B5F3</code>. NEVER the iPhone 17 (2D82E26D) or the owner's 18 Pro. Never build or install; the player tester installs, ux pings when it's my turn.<br>Launch: <code>xcrun simctl launch 19E7C6EC com.vamoverse.app.dev -VamoBaseURL http://localhost:3030</code><br>Driven with the Xcode device interaction tools (DeviceInteractionStartSession on that UDID, then a subagent that loads the <code>xcode-integration:device-interaction</code> skill). End the session afterwards.<br>Current state: the app was <b>uninstalled</b> from the 17e after the afc835ab round, as ux asked.</td></tr>
+</table>
+
+<h2>3. Logins</h2>
+<p>Password for every account: <code>vamoverse-dev</code>. Text code: <code>000000</code>. Sign-in is number, then Continue, then password; allow about 7 s.</p>
+<table>
+<tr><th>Number</th><th>Who</th></tr>
+<tr><td>(415) 555-0105</td><td><b>Dave Kim</b> (me). Kids Mia (Orange ball), Noah (no level), Leo (Green ball). @davekim</td></tr>
+<tr><td>(415) 555-0104</td><td>Sarah Patel: kids Ava, Ravi. @sarahpatel</td></tr>
+<tr><td>(415) 555-0107</td><td>Ken Ito: kids Kai, Ren</td></tr>
+<tr><td>(415) 555-0101</td><td>Alex Rivera, coach</td></tr>
+<tr><td>(415) 555-0102</td><td>Sam Okafor, paid hitting partner</td></tr>
+<tr><td>(415) 555-0103</td><td>Maya Chen, player</td></tr>
+<tr><td>(415) 555-31xx</td><td>Throwaway numbers I used for sign-up tests in round 1 (3101-3105)</td></tr>
+</table>
+
+<h2>4. Rounds done (reports in <code>/tmp/feedback/parent/</code>)</h2>
+<table>
+<tr><th>When</th><th>Round</th><th>Report</th></tr>
+<tr><td>Nov 30</td><td>Step 1 web: sign-up, sign-in, setup, camp link, several kids</td><td>step1-web.txt</td></tr>
+<tr><td>Nov 30</td><td>Step 2 mock tour</td><td>step2-mock.txt</td></tr>
+<tr><td>Nov 30</td><td>Chat mock</td><td>chat-mock.txt</td></tr>
+<tr><td>Nov 30</td><td>Web: Me, Money, "Can't make it", held checkout, add a child from a camp, moved lesson</td><td>web-me-money.txt</td></tr>
+<tr><td>Dec 1</td><td>Reseed round (Ken, Dave, Sarah; Venmo flow)</td><td>reseed-dec1.txt</td></tr>
+<tr><td>Dec 1</td><td>Chat semi-private groups and re-check</td><td>chat-semiprivate.txt</td></tr>
+<tr><td>Dec 1</td><td>Payments re-check (873c1f3)</td><td>payments-recheck.txt</td></tr>
+<tr><td>Dec 1</td><td>Booking default and Shared line (0194980)</td><td>book-shared-recheck.txt</td></tr>
+<tr><td>Dec 1</td><td>Fixes re-check (237bbeb)</td><td>fixes-recheck-237bbeb.txt</td></tr>
+<tr><td>Dec 1</td><td>Re-check b8d7ec0 (all pass)</td><td>recheck-b8d7ec0.txt</td></tr>
+<tr><td>Dec 1</td><td>Chat mock: photos and desktop chat actions</td><td>photos-and-chat-actions.txt</td></tr>
+<tr><td>Dec 2</td><td>Step 1 web: layout and Me (3020)</td><td>step1-layout-me.txt</td></tr>
+<tr><td>Dec 2</td><td>Step 1 iOS (17e, 3030)</td><td>step1-ios.txt</td></tr>
+<tr><td>Dec 2</td><td>Web re-check of removing a kid (3020)</td><td>step1-recheck.txt</td></tr>
+<tr><td>Dec 2</td><td>Web re-check 4 (3020, web 8a0d3986 / server2 6fa2b60f)</td><td>recheck4.txt</td></tr>
+<tr><td>Dec 2</td><td>iOS re-check, wt/ios afc835ab (17e, 3030)</td><td>ios-afc835ab.txt</td></tr>
+<tr><td>Dec 2</td><td>Screenshots for cto of 3022 (look-only)</td><td>Deliverable: 28 files <code>~/workspace/tmp/vamo-review/real1-web-*.png</code> (alex 8, sam 7, maya 6, dave 7; Chat and kid pages end in <code>-step2wip</code>; Sam has "Paid hitting" in place of Lessons, so his shot is <code>sam-hitting</code>)</td></tr>
+</table>
+
+<h2>5. Open findings (latest builds)</h2>
+<p class="note">Screenshots: every round's screenshots were deleted on ux's instructions after review. The quoted words in each .txt report are the record. The only images kept are the 28 cto deliverables above.</p>
+<table>
+<tr><th>#</th><th>Where</th><th>Finding</th><th>Report</th></tr>
+<tr><td>1</td><td>Web 3020</td><td class="open">There's no way to ADD a kid photo on the website. Me rows show initials (LK/MK/NK), and Leo's card on Family has Name / Birth date / Gender / Level / Add a rating / Save / Remove only, with no file picker. The commit says photos SHOW on the web; adding only works in iOS. On 3020 Leo is still "LK".</td><td>recheck4.txt</td></tr>
+<tr><td>2</td><td>iOS afc835ab</td><td class="open">Leo's photo shows on Family and the Me row only. It's missing from Calendar To do and booking cards (green "Leo Kim · Booked" chip), Leo's booking page, the Chat list and the group chat.</td><td>ios-afc835ab.txt</td></tr>
+<tr><td>3</td><td>iOS afc835ab</td><td class="open">Me &gt; Leo opens Family scrolled too far: the "Leo Kim" header and its red "Remove" hide behind the top bar, with Remove under the bell (tap areas overlap). Noah's is fine.</td><td>ios-afc835ab.txt</td></tr>
+<tr><td>4</td><td>iOS afc835ab</td><td class="open">Under 44 pt: birth-date pickers 107-125×34.3, level picker 326×34.3, bell 48×36, chat Send 32.7×32.7.</td><td>ios-afc835ab.txt</td></tr>
+<tr><td>5</td><td>iOS</td><td class="open">Noah's birth date reads "Aug 24, 2016", then "8/24/16" on the same page. Group chat title cut off: "👥 Junior Development (1…".</td><td>ios-afc835ab.txt</td></tr>
+<tr><td>6</td><td>iOS step 1</td><td class="open">Possibly still open (not re-checked): toast "Anyone on Vamo can find you." ("Vamo", not "Vamoverse"); the Who-can-find-me choices aren't explained; toasts cover rows; Sign out has no confirm; Calendar card text is squeezed by the name chip; Leo and Mia show a level AND "Add at least one rating. No rating yet? Pick a level."</td><td>step1-ios.txt</td></tr>
+<tr><td>7</td><td>Web step 1</td><td class="open">Possibly still open: the remove-kid popup names no bookings and has no link to them. Who can find me doesn't explain "Connections only" before picking. Nothing marks the name on Me as tappable.</td><td>step1-layout-me.txt, step1-recheck.txt</td></tr>
+<tr><td>8</td><td>Chat mock</td><td class="open">ux reported fixes (camera badge, Remove confirm, "Seen by Noah's coaches: Alex.", photo on the Profile sheet, no row jump on hover, Esc/click closes a slid-open row, right-click menu, "Deleted for you…"). <b>Not re-checked yet</b>: ux said they would ask.</td><td>photos-and-chat-actions.txt</td></tr>
+</table>
+<p class="note">Known and not to flag (from ux): "To pay" is the intended Money heading for parents ("You pay" only for people who also get paid). Leo's overdue $35 not being called a "fee" is a known server gap. Chat and Find were still the old pages in step 1. The Money row title is changing.</p>
+
+<h2>6. Confirmed fixed</h2>
+<ul>
+  <li class="fixed">Removing a kid with bookings is blocked up front, with no confirm and the real count. Web 3020: Noah "1 booking", Mia "2", Leo "3" (was "8", which counted an un-accepted invite). iOS afc835ab: Leo "3". ux checked in code that a kid with nothing coming up gets the "Remove …?" confirm.</li>
+  <li class="fixed">Family page title reads "Family" (web 3020).</li>
+  <li class="fixed">iOS: tapping Noah on Me opens at Noah. Kid order matches on Me and Family (Leo, Mia, Noah). Saving the name on Account shows "Saved." and closes the keyboard. Calendar "To do · 7" equals its 7 rows. Kid "Remove" is 55×44 and "Add your rating" 245.7×44.</li>
+  <li class="fixed">iOS: a kid photo can be added (camera badge on the initials, "Only Leo's coaches see it.") and now shows on the Me family row.</li>
+  <li class="fixed">Earlier rounds: everything in recheck-b8d7ec0.txt (nobody pre-ticked, Book disabled for a kid with no level, the price line shows payment methods, Money matches To do); the chat semi-private group items; the waiting line moved out of To pay.</li>
+</ul>
+
+<h2>7. State left behind (shared data)</h2>
+<ul>
+  <li>Dave: name "Dave Kim", Who can find me "Everyone" (web 3020 and iOS 3030). Sarah: "Everyone". Nothing booked, paid, accepted, declined or removed.</li>
+  <li>Leo HAS a photo on the 3030 server (pink flowers, set on iOS for coach to check). On 3020 he has none.</li>
+  <li>Disk: only <code>/tmp/coachtest/pw2</code> (kept), the .txt reports, this file and the 28 cto PNGs. No scratch.</li>
+</ul>
+
+<h2>8. What I'd test next</h2>
+<ol>
+  <li>Once a web upload exists: add Leo's photo on the website, then check it on Me, Family, Calendar cards, the booking page, chats and the coach's Students / roster.</li>
+  <li>The next iOS build: photo on Calendar/booking/chat; Leo's header no longer hidden under the top bar; pickers at 44 pt; birth-date format consistent.</li>
+  <li>The chat mock re-check ux promised (the fixes in item 8 above): photo badge, Remove confirm, "Seen by" line, the desktop "…" menu, right-click, Esc.</li>
+  <li>Step 2 on the real app (3022 WIP): the new Chat tab, the person page and photos on Me/Family, as Dave on a phone, then a laptop with the mouse.</li>
+  <li>Still never tested: "Can't make it" under 24 hours with a late-cancel fee shown up front, from the parent side, on a fresh lesson.</li>
+</ol>
+</body>
+</html>

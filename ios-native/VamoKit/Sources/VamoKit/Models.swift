@@ -6,6 +6,7 @@ public struct Account: Codable, Sendable, Equatable {
     public let phone: String?
     public let phoneText: String?
     public let displayName: String
+    public let username: String?
     public let isAdmin: Bool
     public let adultConfirmed: Bool
     public let onboarded: Bool
@@ -17,12 +18,19 @@ public struct Account: Codable, Sendable, Equatable {
     public let next: String?
     public let hasPassword: Bool?
     public let resettingPassword: Bool?
+    public let tabs: [TabItem]?
 
     public var mustVerifyPhone: Bool { phoneVerified == false }
     public var mustSetLevel: Bool { needsRatingOrTier == true }
 
     public var isProvider: Bool { providerId != nil }
     public var firstName: String { String(displayName.split(separator: " ").first ?? Substring(displayName)) }
+}
+
+public struct TabItem: Codable, Sendable, Equatable, Hashable {
+    public let key: String
+    public let label: String
+    public let badge: Int?
 }
 
 public struct NotificationsPage: Codable, Sendable, Equatable {

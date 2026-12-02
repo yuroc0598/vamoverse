@@ -1,0 +1,193 @@
+VAMOVERSE: SEEING WHAT EACH USER DOES
+Proposal from logger, 2026-12-01. Design only, nothing is built.
+Based on the shared copy (~/workspace/vamoverse, branch dev). I could not open
+~/workspace/vamoverse-server2 (permission denied), so Chat command names may be
+different there. The hooks below stay the same either way.
+
+
+1. WHAT YOU GET (one example)
+
+Maya's mom books a lesson on her iPhone. Run one command:
+
+  npm run log:timeline -- --user +15551230001 --since 2h
+
+  10:02:03.120  ios  screen   find
+  10:02:05.880  ios  search   find  filters=lesson,near  results=6
+  10:02:07.400  ios  tap      find.coachCard  prv_8k2
+  10:02:07.410  srv  command  providers.get       ok     84 ms  req r_31
+  10:02:09.010  ios  screen   offering  (1.6 s after tap)
+  10:02:15.002  ios  tap      booking.payCard
+  10:02:15.020  srv  command  bookings.create     ok    212 ms  req r_32
+  10:02:15.230  srv  event    booking.created  bkg_77  player ply_4  card  $60
+  10:02:16.900  srv  command  bookings.checkout   402 payment_required (card_declined)
+  10:02:17.000  ios  error    toast  card_declined
+  10:02:40.000  ios  screen   calendar   (left booking without paying)
+
+Every row has the same session id. Each command row has the same request id
+as the tap that started it, so you can see which tap caused which server call.
+
+
+2. ONE EVENT SHAPE, ONE TABLE
+
+New table activity_log (one migration):
+  ts, env, source (web | ios | server | job | stripe),
+  kind (screen | tap | submit | search | error | crash | command | event),
+  name, user_id, session_id, request_id, screen, duration_ms, ok, code,
+  app_version, props (small json)
+Indexes: (user_id, ts), (session_id, ts), (request_id).
+
+Ids:
+- session_id: made on the phone or in the browser. iPhone: new on each launch,
+  and new again after 30 min in the background. Web: one per tab (sessionStorage).
+  It's sent as the header x-vamo-session. Taps made before sign-up keep the same
+  session id, so a sign-up can be followed from the very first screen.
+- request_id: the client makes it for each call and sends x-request-id.
+  src/proxy.ts and requestMeta() in src/server/http.ts already read this header.
+  We'd only add a format check (uuid only) so nobody can put junk in the log.
+- The client's command row also stores the last tap from the previous 3 s.
+  That's how a tap gets linked to its calls.
+
+
+3. WHERE THE HOOKS GO
+
+Server (catches every command, 194 today, in one place):
+- src/server/commands/run.ts, runCommand(): time it, then record name, user,
+  client, ok or the error code plus details.reason (for example
+  "phone_not_verified" or "card_declined"), and latency. Because it's in
+  runCommand, runAs() calls from the assistant are caught too.
+- src/app/api/commands/[name]/route.ts: pass the session header into RunContext.
+- Domain events: one logEvent() line at each spot where the change happens:
+  booking created / approved / declined / cancelled / moved (bookings/engine.ts,
+  bookings/commands.ts); paid by card, marked paid, Venmo/Zelle sent, charge
+  failed, refunded (payments/settlement.ts, order-commands.ts, the Stripe webhook
+  route); connected (clients.join, bookings.acceptInvite); invite sent
+  (clients.invites, events.inviteHost); message sent (messages.send:
+  conversation id only); event registered or withdrawn (events/registrations.ts).
+- Jobs and cron (src/server/jobs.ts) and Stripe webhooks log as source job / stripe,
+  so a weekly lesson charged at night shows up in the parent's timeline.
+- src/lib/logger.ts: server warn and error also go to the table. The 22 log lines
+  we already have (payments.charge_error, stripe.webhook_failed, job.failed and
+  others) land there with no changes at those lines.
+- Writes are batched in memory and written as one INSERT each second, after the
+  response, using next/server after(), which the route already uses for
+  notifications. No request waits for the log.
+
+Web:
+- src/lib/client/api.ts, call(): add the two headers, time the round trip,
+  record the result. Every useCommand and callConfirmingOverlap goes through it.
+- Screen views: extend the existing LogInit in the root layout to watch
+  usePathname and turn the path into a screen name with matchAppRoute()
+  (src/lib/app-routes.ts). That's the same table routes.json is built from,
+  so web and iPhone use the same screen names ("booking", "offering", "find").
+- Taps: one click listener on the page. It records elements that have data-log.
+  Button (src/components/ui/button.tsx) gets a log prop that sets it.
+  Buttons with no name are recorded as "unnamed" plus the screen. We never
+  record button text, because text like "Maya's lesson" has names in it.
+- Form submits: the same idea, using the page's submit listener.
+- Crashes and errors: error.tsx, global-error.tsx and the window handlers already
+  call logger.error. That gets sent to the server too.
+- Sending: every 5 s, plus sendBeacon when the tab is hidden, to a new route
+  /api/log (same-origin check, rate limit, max 50 events per batch).
+  It's a route and not a command, so it doesn't log itself.
+
+iPhone:
+- VamoKit APIClient.post(): add the headers, time it, record the result.
+  Every command goes through it.
+- Screen views: Navigator already has selected, paths and sheet. Watching
+  currentLink in one place gives every screen change. AppLink already maps
+  to the routes.json screen names.
+- Taps: the app already has 261 accessibilityIdentifiers for the UI tests.
+  A small .tracked("booking.payCard") modifier sets the identifier and records
+  the tap, so taps get named for free. Swipe actions are Buttons, so they're
+  covered too. The XCUITest journeys must stay green after this.
+- Errors: Toasts.error() is the one place error toasts go. We record the
+  error code there.
+- Crashes: MetricKit (built into iOS, no vendor SDK) hands over crash reports
+  on the next launch. We send them as kind=crash.
+- Sending: in memory, every 10 s and when the app goes to the background.
+  Same /api/log route.
+
+Abandoned forms: worked out when you query, not sent from the app. For example,
+"opened booking, no bookings.create in that session" counts as an abandon.
+That needs no extra code on either app.
+
+
+4. PRIVACY (enforced in code, not left to habit)
+
+- props only take numbers, booleans and short strings that look like ids or
+  fixed values (64 chars max, no spaces). Free text gets rejected by that rule,
+  so message text, notes and search text can't get in even by mistake.
+- Command input is never logged. We keep only the ...Id / ...Ids fields
+  plus true/false flags.
+- Never logged: message text, card data (Stripe holds it, we never see it),
+  passwords, sign-in codes, phone, email, names, birth dates, search text,
+  full IP address. auth.* rows keep only ok or the error code.
+- Kids appear only as player ids (ply_...), never as a name or age. In the cloud
+  every id is replaced with a keyed hash (LOG_ID_SALT), so the vendor can't
+  connect a row to a real child. Only our own database can.
+- The existing redaction in src/lib/logger.ts gets reused and extended with
+  text, message, code and query.
+- Switches per environment: LOG_SINK=table|file|otlp|off and LOG_UI=on|off.
+  Unit and e2e tests default to off.
+- Retention: the hourly job deletes rows older than LOG_RETENTION_DAYS
+  (default 30). account.delete also deletes that user's rows.
+
+
+5. LOCAL NOW, CLOUD LATER (only config changes)
+
+Now: LOG_SINK=table writes to the local Postgres or PGlite database.
+You query it with plain SQL or the log:timeline script (one script, about
+80 lines). LOG_SINK=file writes JSON lines to a file instead, if we want that.
+
+Later: LOG_SINK=otlp plus LOG_ENDPOINT and LOG_HEADERS. OTLP is the standard
+log format, so one driver works with all of these:
+- Axiom or Grafana Cloud: searchable logs. Free tiers today come with about
+  30 days kept. After that it's roughly cents per GB.
+- PostHog: funnels like "how many got from find to paid". Free up to about
+  1M events a month, then you pay by usage.
+- Datadog: does everything but costs much more. Not needed at our size.
+- Or simply keep the table in the cloud Postgres. $0 extra until it reaches
+  a few GB.
+Recommendation: keep the table now. At launch add Axiom over OTLP for search.
+Add PostHog only if the owner wants funnel charts. (Prices change, so check them
+at sign-up. All of these are on the parked before-launch list.)
+On Vercel the 1 s batch could be lost when a function freezes, so cloud
+deploys use LOG_FLUSH=per-request. That writes the batch in after().
+
+
+6. WHAT GETS COVERED FIRST
+
+Only these five flows get named taps and events in the first pass.
+Everything else gets automatic screen views and commands from day one.
+- Sign-up: signIn screen, auth.start, sendCode, verifyCode,
+  account.setPassword, levelGate / setLevel, onboarding done.
+- Booking: find, provider, offering, booking, bookings.create / checkout,
+  booking.created / approved / declined.
+- Payment: bookings.checkout / payBalance / markPaid / markSent,
+  orders.payByCard, Stripe paid / failed, charge failed on the weekly
+  day-before charge, refund.
+- Connect: invite link opened, clients.preview, clients.join,
+  bookings.acceptInvite, connected.
+- Chat: messages.start / send / read, threads opened (ids only).
+
+
+7. COST TO APP SPEED
+
+- Server: one in-memory push per command, under 0.1 ms. The batched INSERT
+  runs about once a second, off the request path, using 1 to 3 ms of database
+  time. The pool max is 5, and the flush borrows one connection briefly.
+- Web: one page listener plus pushes into an array. About 2 KB more JavaScript.
+  A 1 to 3 KB beacon every 5 s while active. Rendering isn't affected.
+- iPhone: appends in memory, one small POST every 10 s. That's about
+  20 to 50 KB of data a day for a busy user, and no visible battery cost.
+- Storage: a heavy session is about 300 rows x 300 bytes = 90 KB.
+  1,000 daily users is about 90 MB a day, or about 2.7 GB over 30 days.
+  At zero users it's nothing.
+
+
+8. SIZE AND ORDER
+
+server (table, runCommand hook, events, /api/log, timeline script): about 1 day.
+web (call(), screens, data-log taps, beacon): about 1 day.
+ios (APIClient, Navigator, .tracked, MetricKit): about 1 to 1.5 days.
+reviewer has to check it, because it wraps auth.* and payment commands.

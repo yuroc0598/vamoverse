@@ -1,4 +1,5 @@
 import { COACH_FREE_SQL } from '../schedule/sessions'
+import { BOOKABLE_LISTED_SQL, FIND_PROVIDER_SQL } from '../providers/setup'
 import { z } from 'zod'
 import type { Db } from '../../db'
 import { SEAT_SQL } from '../bookings/status'
@@ -47,7 +48,7 @@ export async function findProviders(db: Db, input: z.output<typeof findInput>): 
        (SELECT count(*) FROM sessions s JOIN offerings o ON o.id = s.offering_id
          WHERE s.provider_id = pr.id AND ${OPEN_SESSION} AND ($1 = 'any' OR (o.kind = 'hitting') = ($1 = 'hitting')))::int AS "openSessions"
      FROM providers pr JOIN users u ON u.id = pr.user_id JOIN players pl ON pl.user_id = pr.user_id
-     WHERE pr.listed AND ($1 = 'any' OR ($1 = 'hitting' AND pr.offers_hitting) OR ($1 = 'coaching' AND pr.offers_coaching))
+     WHERE ${FIND_PROVIDER_SQL('pr')} AND ($1 = 'any' OR ($1 = 'hitting' AND pr.offers_hitting) OR ($1 = 'coaching' AND pr.offers_coaching))
        AND ($2::text IS NULL OR pr.home_area ILIKE '%' || $2 || '%'
             OR EXISTS (SELECT 1 FROM courts c WHERE c.provider_id = pr.id AND (c.name ILIKE '%' || $2 || '%' OR c.address ILIKE '%' || $2 || '%')))
        AND ($3::text IS NULL OR u.display_name ILIKE '%' || $3 || '%' OR pr.headline ILIKE '%' || $3 || '%' OR pr.bio ILIKE '%' || $3 || '%')
@@ -59,7 +60,7 @@ export async function findProviders(db: Db, input: z.output<typeof findInput>): 
 export async function findSessions(db: Db, input: z.output<typeof findInput>): Promise<SessionView[]> {
   return db.query<SessionView>(
     `${SESSION_SELECT}
-     WHERE pr.listed AND ${OPEN_SESSION} AND s.capacity > 1
+     WHERE ${BOOKABLE_LISTED_SQL('pr')} AND ${OPEN_SESSION} AND s.capacity > 1
        AND ($1 = 'any' OR (o.kind = 'hitting') = ($1 = 'hitting'))
        AND ($2::text IS NULL OR pr.home_area ILIKE '%' || $2 || '%' OR c.name ILIKE '%' || $2 || '%' OR c.address ILIKE '%' || $2 || '%' OR o.location_name ILIKE '%' || $2 || '%')
        AND ($3::text IS NULL OR o.title ILIKE '%' || $3 || '%' OR u.display_name ILIKE '%' || $3 || '%')

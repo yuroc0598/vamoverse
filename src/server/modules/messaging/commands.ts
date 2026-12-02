@@ -1,12 +1,20 @@
 import { z } from 'zod'
 import { command } from '../../commands/define'
 import { fail } from '../../errors'
-import { maybeOne } from '../../db'
-import { eventFamilyThread, eventThread, listThreads, offeringThread, readThread, sendMessage, startWithClient, startWithProvider } from './messages'
+import { block, blockUser, unblock, unblockUser } from '../clients/blocks'
+import { eventThread, groupThread, leaveThread, listMembers, listThreads, offeringThread, userBlockTarget, readThread, requireCoachThread, sendMessage, setMode, setMuted, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider, startWithUser } from './messages'
+import { maybeOne, tx } from '../../db'
+import { runEffects } from '../payments/settlement'
+import { reportThread } from './reports'
+import { bookDraft } from './book-draft'
+import { listContacts, searchChat } from './contacts'
+import { MESSAGE_COPY } from '@/lib/format'
+
+const threadInput = z.object({ threadId: z.string() })
 
 export const messagingCommands = {
   'messages.threads': command({
-    summary: 'Your conversations with unread counts.',
+    summary: 'Your conversations, newest first: one per family with each coach, plus every group you’re in (lesson groups, clinics, camps, tournaments, groups a coach made). Each says whether it is a question from someone who hasn’t booked yet, whether you muted it, and for groups a live subtitle (“Tue/Thu 4 PM · 8 kids”, “Dec 21–23”), whether it is past, and whether it is an announcement or a chat.',
     access: 'user',
     mutates: false,
     input: z.object({}),
@@ -14,10 +22,10 @@ export const messagingCommands = {
   }),
 
   'messages.read': command({
-    summary: 'Messages in one conversation (marks it read).',
+    summary: 'Messages in one conversation (marks it read). A 1:1 starts with one grey line saying how it began (first booking or joining through the coach’s link); nothing else is posted automatically. In groups other families show under a made-up two-word name with a plain avatar unless they chose to show their name and photo in that group; the coach sees real names. Also the group’s live subtitle and what you can do here: why you can’t send, where a private reply goes, the family’s players and Book.',
     access: 'user',
     mutates: false,
-    input: z.object({ threadId: z.string() }),
+    input: threadInput,
     run: ({ actor, db }, { threadId }) => readThread(db, actor, threadId),
   }),
 
@@ -30,22 +38,172 @@ export const messagingCommands = {
   }),
 
   'messages.start': command({
-    summary: 'Open a conversation: a coach with a student (playerId), everyone in a series (offeringId), a player with a coach (providerId), event hosts with everyone signed up (eventId) or with one family (registrationId).',
+    summary: 'Open a conversation. A coach: with a family on your client list (playerId), a lesson group (offeringId), a camp or tournament (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId) or a person (userId) you’re connected with. A 1:1 needs a connection (booking, joining through an invite, or an accepted request); otherwise it’s refused with reason not_connected.',
     access: 'user',
     mutates: true,
-    input: z.object({ playerId: z.string().optional(), offeringId: z.string().optional(), providerId: z.string().optional(), eventId: z.string().optional(), registrationId: z.string().optional() })
-      .refine((v) => [v.playerId, v.offeringId, v.providerId, v.eventId, v.registrationId].filter(Boolean).length === 1, 'Choose who to message'),
+    input: z.object({
+      playerId: z.string().optional(), offeringId: z.string().optional(), providerId: z.string().optional(), eventId: z.string().optional(),
+      registrationId: z.string().optional(), groupId: z.string().optional(), userId: z.string().optional(),
+    }).refine((v) => [v.playerId, v.offeringId, v.providerId, v.eventId, v.registrationId, v.groupId, v.userId].filter(Boolean).length === 1, 'Choose who to message'),
     run: async ({ actor, db }, input) => {
-      if (input.eventId || input.registrationId) {
-        const eventId = input.eventId ?? (await maybeOne<{ e: string }>(db, `SELECT event_id AS e FROM event_registrations WHERE id = $1`, [input.registrationId]))?.e
-        const host = eventId && await maybeOne(db, `SELECT 1 FROM event_hosts WHERE event_id = $1 AND user_id = $2 AND status = 'accepted'`, [eventId, actor.userId])
-        if (!host) throw fail.notFound(input.eventId ? 'Event' : 'Sign-up')
-        return { threadId: input.eventId ? await eventThread(db, input.eventId) : await eventFamilyThread(db, input.registrationId!) }
-      }
+      if (input.userId) return { threadId: await startWithUser(db, actor, input.userId) }
       if (input.providerId) return { threadId: await startWithProvider(db, actor, input.providerId) }
+      if (input.registrationId) return { threadId: await startForRegistration(db, actor, input.registrationId) }
+      if (input.eventId) {
+        const host = await maybeOne(db, `SELECT 1 FROM event_hosts WHERE event_id = $1 AND user_id = $2 AND status = 'accepted'`, [input.eventId, actor.userId])
+        if (!host) throw fail.notFound('Event')
+        return { threadId: await eventThread(db, input.eventId) }
+      }
       if (!actor.providerId) throw fail.forbidden()
       const provider = { ...actor, providerId: actor.providerId }
-      return { threadId: input.playerId ? await startWithClient(db, provider, input.playerId) : await offeringThread(db, actor.providerId, input.offeringId!) }
+      if (input.playerId) return { threadId: await startWithClient(db, provider, input.playerId) }
+      if (input.groupId) return { threadId: await groupThread(db, actor.providerId, input.groupId) }
+      return { threadId: await offeringThread(db, actor.providerId, input.offeringId!) }
     },
+  }),
+
+  'messages.search': command({
+    summary: 'Search Chat: your conversations by name, plus people you can message. A coach finds any family on their client list, even ones only in a group; anyone finds their coaches. Other families in your groups never show.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ q: z.string().trim().min(1).max(80) }),
+    run: ({ actor, db }, { q }) => searchChat(db, actor, q),
+  }),
+
+  'messages.members': command({
+    summary: 'Who is in a conversation (other families show under their made-up group name unless they chose to show their name and photo; the coach sees real names and each family’s players), whether you muted it, whether you show your name in this group, and whether you can leave it (not while you’re booked in that group).',
+    access: 'user',
+    mutates: false,
+    input: threadInput,
+    run: ({ actor, db }, { threadId }) => listMembers(db, actor, threadId),
+  }),
+
+  'messages.mute': command({
+    summary: 'Mute or unmute a conversation. Muted chats send no phone notifications and don’t count toward the Chat badge.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ threadId: z.string(), muted: z.boolean() }),
+    run: async ({ actor, db }, { threadId, muted }) => {
+      await setMuted(db, actor, threadId, muted)
+      return { muted }
+    },
+  }),
+
+  'messages.markUnread': command({
+    summary: 'Swipe right on a chat: mark it unread (unread: true) or read (unread: false), for you only. An unread chat counts as 1 in the list and the Chat badge until you open it or mark it read.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ threadId: z.string(), unread: z.boolean() }),
+    run: async ({ actor, db }, { threadId, unread }) => {
+      await setUnread(db, actor, threadId, unread)
+      return { unread }
+    },
+  }),
+
+  'messages.hide': command({
+    summary: 'Swipe left Delete: hide a 1:1, question or past group from your Chat list, for you only. It comes back when a new message arrives. Groups you’re booked in can’t be hidden (Mute them instead); each row’s swipeLeft says which action it gets.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ threadId: z.string() }),
+    run: async ({ actor, db }, { threadId }) => {
+      await hideThread(db, actor, threadId)
+      return { hidden: true }
+    },
+  }),
+
+  'messages.setShowName': command({
+    summary: 'In one group, show your real name and photo to the other families instead of your made-up group name. Off by default.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ threadId: z.string(), show: z.boolean() }),
+    run: async ({ actor, db }, { threadId, show }) => {
+      await setShowName(db, actor, threadId, show)
+      return { show }
+    },
+  }),
+
+  'messages.leave': command({
+    summary: 'Leave a group chat. You come back if you book or sign up again.',
+    access: 'user',
+    mutates: true,
+    input: threadInput,
+    run: async ({ actor, db }, { threadId }) => {
+      await leaveThread(db, actor, threadId)
+      return { left: true }
+    },
+  }),
+
+  'messages.setMode': command({
+    summary: 'Coach: make a group chat an announcement (only you post; replies go to you privately) or a group chat (everyone talks).',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ threadId: z.string(), mode: z.enum(['chat', 'announcement']) }),
+    run: async ({ actor, db }, { threadId, mode }) => {
+      await setMode(db, actor, threadId, mode)
+      return { mode }
+    },
+  }),
+
+  'messages.block': command({
+    summary: 'Block the other person in a 1:1 chat. A coach blocking a family: they can’t message you, book with you, or join your client list, and their waitlist spots, offers, holds, invites and requests with you are cancelled (money taken goes back). Between two players, or a player blocking a coach: neither can message or find the other.',
+    access: 'user',
+    mutates: true,
+    input: threadInput,
+    run: async ({ actor, db }, { threadId }) => {
+      const other = await userBlockTarget(db, actor, threadId)
+      if (other) {
+        await blockUser(db, actor.userId, other)
+        return { blocked: true }
+      }
+      const convo = await requireCoachThread(db, actor, threadId)
+      if (!convo.directUserId) throw fail.badRequest(MESSAGE_COPY.oneToOneOnly)
+      const directUserId = convo.directUserId
+      await runEffects(db, await tx((t) => block(t, convo.providerId, directUserId)))
+      return { blocked: true }
+    },
+  }),
+
+  'messages.unblock': command({
+    summary: 'Undo your block from that chat.',
+    access: 'user',
+    mutates: true,
+    input: threadInput,
+    run: async ({ actor, db }, { threadId }) => {
+      const other = await userBlockTarget(db, actor, threadId)
+      if (other) {
+        await unblockUser(db, actor.userId, other)
+        return { blocked: false }
+      }
+      const convo = await requireCoachThread(db, actor, threadId)
+      if (convo.directUserId) await unblock(db, convo.providerId, convo.directUserId)
+      return { blocked: false }
+    },
+  }),
+
+  'messages.report': command({
+    summary: 'Report the other person in a 1:1 chat (either side). We save the report, and they are blocked.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ threadId: z.string(), reason: z.string().trim().max(500).optional() }),
+    run: async ({ actor, db }, { threadId, reason }) => {
+      await reportThread(db, actor, threadId, reason ?? null)
+      return { reported: true, blocked: true }
+    },
+  }),
+
+  'messages.bookDraft': command({
+    summary: 'Coach: what to pre-fill when you tap Book in a 1:1 chat (the Lesson form with For). The family’s players, plus the day and time if the chat mentions one (like “Sat 9”), in your time zone.',
+    access: 'provider',
+    mutates: false,
+    input: threadInput,
+    run: ({ actor, db }, { threadId }) => bookDraft(db, actor, threadId),
+  }),
+
+  'messages.contacts': command({
+    summary: 'People you can start a chat with from the pencil: your coaches, for coaches each family on your client list (also used to pick someone for a lesson or a new group), and your other connections (others).',
+    access: 'user',
+    mutates: false,
+    input: z.object({}),
+    run: ({ actor, db }) => listContacts(db, actor),
   }),
 }

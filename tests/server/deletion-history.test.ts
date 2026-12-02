@@ -52,7 +52,7 @@ describe('deleting a coach', () => {
 })
 
 describe('booking history', () => {
-  it('keeps attendance and revenue rows when a junior is removed, without the child’s name', async () => {
+  it('keeps attendance, revenue and the child’s name for the coach when a parent removes a kid', async () => {
     const coach = await makeProvider()
     await verifySafety(coach)
     const { sessionIds: [sessionId] } = await makeSeries(coach, { audience: 'juniors', methods: ['cash'], priceCents: 3000 })
@@ -63,9 +63,8 @@ describe('booking history', () => {
     await as(coach)('bookings.attendance', { bookingId: booked.booking.id, outcome: 'attended' })
     await as(dave)('family.removeJunior', { playerId: leo.id })
     expect(await db.query(`SELECT player_id, player_name, status FROM bookings WHERE id = $1`, [booked.booking.id]))
-      .toEqual([{ player_id: null, player_name: 'Removed player', status: 'attended' }])
-    expect((await as(coach)('sessions.roster', { sessionId }))[0]).toMatchObject({ playerName: 'Removed player', status: 'attended' })
-    expect(await as(dave)('bookings.mine', { scope: 'past' })).toMatchObject([{ playerName: 'Removed player', status: 'attended' }])
+      .toEqual([{ player_id: leo.id, player_name: 'Leo', status: 'attended' }])
+    expect((await as(coach)('sessions.roster', { sessionId }))[0]).toMatchObject({ playerName: 'Leo', status: 'attended' })
   })
 
   it('shows a player’s new name on their upcoming bookings', async () => {

@@ -5,7 +5,7 @@ import { remindedText, remindedTodayError } from '@/server/modules/bookings/owed
 import { enqueueRegistrationReminders } from '@/server/modules/events/signups'
 import { enqueueReminders, startsDayWord } from '@/server/modules/notifications/reminders'
 import { resetDb } from '../helpers/db'
-import { makeProvider, makeSeries, makeUser, moveSessionSoon, startSession } from '../helpers/factories'
+import { makeProvider, makeSeries, makeUser, moveSessionSoon, startSession, inviteCode } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { ProviderActor } from '@/server/commands/define'
 import type { Actor } from '@/server/modules/users/accounts'
@@ -150,7 +150,7 @@ describe('coach-added lessons', () => {
   it('put the confirm-by time in the invitation and move it with the lesson', async () => {
     const coach = await makeProvider()
     const maya = await makeUser('Maya Chen')
-    await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(5), startTime: '18:00', durationMinutes: 60, playerId: maya.playerId,
     } as never)
@@ -173,7 +173,7 @@ describe('review fixes', () => {
     const { bookingCheckoutUrl } = await import('@/server/modules/bookings/checkout')
     const coach = await makeProvider()
     const maya = await makeUser('Maya Chen')
-    await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(5), startTime: '18:00', durationMinutes: 60, playerId: maya.playerId,
     } as never)

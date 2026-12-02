@@ -3,8 +3,9 @@ import { StickyActions } from '@/components/sticky-actions'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
-import { CheckboxField, MoneyField, SelectField, TextAreaField, TextField } from '@/components/ui/field'
+import { CheckboxField, MoneyField, SelectField, TextField } from '@/components/ui/field'
 import { useCommand } from '@/lib/client/api'
+import { CANCEL_WINDOW_OPTIONS, FEE_PCT_OPTIONS } from '@/lib/cancel-options'
 import { US_TIME_ZONES } from '@/lib/time'
 import type { Court } from '@/server/modules/providers/courts'
 import type { ProviderSettings } from '@/server/modules/providers/profile'
@@ -26,21 +27,21 @@ export function ProviderSetupForm() {
   )
 }
 
-const pctOptions = [0, 25, 50, 75, 100].map((v) => ({ value: String(v), label: v === 0 ? 'No fee' : `${v}% of the price` }))
-const windowOptions = [0, 12, 24, 48, 72].map((v) => ({ value: String(v), label: v === 0 ? 'Any time before start' : `${v} hours before` }))
+const pctOptions = FEE_PCT_OPTIONS
+const windowOptions = CANCEL_WINDOW_OPTIONS
 
 export function BusinessForm({ settings, back }: { settings: ProviderSettings; back?: string | null }) {
   const router = useRouter()
   const save = useCommand('provider.update', { success: 'Saved' })
   const [form, setForm] = useState({
-    slug: settings.slug, headline: settings.headline ?? '', bio: settings.bio ?? '', homeArea: settings.homeArea ?? '',
+    slug: settings.slug, headline: settings.headline ?? '', homeArea: settings.homeArea ?? '',
     timezone: settings.timezone, offersCoaching: settings.offersCoaching, offersHitting: settings.offersHitting,
     ratePrivateCents: settings.ratePrivateCents, rateSemiPrivateCents: settings.rateSemiPrivateCents,
     rateGroupCents: settings.rateGroupCents, rateHittingCents: settings.rateHittingCents,
     cancelWindowHours: settings.cancelWindowHours, lateCancelFeePct: settings.lateCancelFeePct,
-    noShowFeePct: settings.noShowFeePct, listed: settings.listed,
+    noShowFeePct: settings.noShowFeePct,
   })
-  const text = (key: 'slug' | 'headline' | 'bio' | 'homeArea') => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [key]: e.target.value })
+  const text = (key: 'slug' | 'headline' | 'homeArea') => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm({ ...form, [key]: e.target.value })
 
   return (
     <form className="space-y-6" onSubmit={async (e) => {
@@ -57,7 +58,6 @@ export function BusinessForm({ settings, back }: { settings: ProviderSettings; b
         <TextField label="Profile link" hint="vamoverse.app/p/your-link" value={form.slug} onChange={text('slug')} />
         <SelectField label="Time zone" value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })} options={US_TIME_ZONES} />
       </div>
-      <TextAreaField label="About you" value={form.bio} onChange={text('bio')} />
 
       <fieldset id="rates" className="grid scroll-mt-20 gap-4 sm:grid-cols-2">
         <legend className="mb-2 text-sm font-semibold">Rates (per player, per lesson)</legend>
@@ -80,8 +80,6 @@ export function BusinessForm({ settings, back }: { settings: ProviderSettings; b
       </fieldset>
       <p className="text-xs text-muted-foreground">Late cancels use one from their package, or charge the card on file. You can drop any fee with one tap.</p>
 
-      <CheckboxField label="Show me in Find (players searching for coaches and hitters)" checked={form.listed}
-        onChange={(e) => setForm({ ...form, listed: e.target.checked })} />
       <StickyActions><Button className="w-full sm:w-auto" disabled={save.pending}>{save.pending ? 'Saving…' : 'Save settings'}</Button></StickyActions>
     </form>
   )

@@ -1,9 +1,9 @@
 {
   "data": {
-    "id": "ses_04e8cb0854cc4e41a50ab3e7b908b8ae",
-    "offeringId": "off_ea16cd6d1ca645df9467f6d14f95f323",
-    "providerId": "pro_e15c0e0601b2497e8ba7b5295afc313c",
-    "providerUserId": "usr_dba682d45fff4f548cbae649b0a6cdeb",
+    "id": "ses_f2d568f4e4a143be9e38027dea80b7b9",
+    "offeringId": "off_0b2a3c93c90c451da892dbb45cbe9995",
+    "providerId": "pro_23a5c5c36d074947b172eefe99019641",
+    "providerUserId": "usr_8fc7c3bced154e35823abd9a40fc757e",
     "providerSlug": "sam-okafor",
     "providerName": "Sam Okafor",
     "kind": "hitting",
@@ -54,6 +54,7 @@
     "whoText": null,
     "inviteText": null,
     "cancelConfirm": "Cancel Paid hitting on Thu, Dec 3? No one is booked.",
+    "focus": null,
     "actions": {
       "change": true,
       "cancel": true,

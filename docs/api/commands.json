@@ -176,10 +176,30 @@
       }
     },
     {
+      "name": "account.suggestUsername",
+      "access": "user",
+      "mutates": false,
+      "summary": "A free @username made from a name, to pre-fill sign-up or Me. Kids have no username.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
       "name": "account.update",
       "access": "user",
       "mutates": true,
-      "summary": "Update your name, your optional email (never a way to sign in), or notification preferences.",
+      "summary": "Update your name, your @username (unique, any letter case), your optional email (never a way to sign in), notification preferences, your optional city, or who can find you in Find → Players: everyone, connections (only people you’re connected to) or none (nobody; your connections, chats and bookings keep working). Everyone starts at everyone.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -188,6 +208,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 80
+          },
+          "username": {
+            "type": "string"
           },
           "notifyEmail": {
             "type": "boolean"
@@ -216,6 +239,25 @@
               {
                 "type": "string",
                 "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "findVisibility": {
+            "type": "string",
+            "enum": [
+              "everyone",
+              "connections",
+              "none"
+            ]
+          },
+          "city": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
               },
               {
                 "type": "null"
@@ -542,7 +584,7 @@
       "name": "bookings.addPlayer",
       "access": "provider",
       "mutates": true,
-      "summary": "Add one of your students (or their junior) to a session — optionally every future session in the series (e.g. “book Maya Thursdays at 3”).",
+      "summary": "Add someone on your client list (or their junior) to a session — optionally every future session in the series (e.g. “book Maya Thursdays at 3”).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -765,7 +807,7 @@
       "name": "bookings.create",
       "access": "public",
       "mutates": true,
-      "summary": "Book a session for yourself and/or juniors you manage. Several players book together: one booking, one payment for the total (one card fee), one “I’ve sent it”; if any of them can’t book, nothing is booked. `method` is one of the session’s payOptions (needed when there are several, unless a package credit pays one player). `requestId` makes retries safe. Card returns a checkout link when payment is needed; Venmo, Zelle and cash book right away and are paid to the coach.",
+      "summary": "Book a session for yourself and/or juniors you manage. Several players book together: one payment for the total of those actually booked (one card fee), one “I’ve sent it”. Kids in requestPlayerIds are sent to the coach as a request (a kid who needs the coach’s OK but isn’t listed there is refused with needs_approval); kids in waitlistPlayerIds go on the waitlist; an ineligible kid is refused with the reason, so send only the kids the parent confirmed (see orders.quote). `repeat: { untilDate }` books every remaining session of a weekly series up to that date (card is charged the day before each; one card-saving page covers them all). `method` is one of the session’s payOptions (needed when there are several, unless a package credit pays one player). `requestId` makes retries safe. Card returns a checkout link when payment is needed; Venmo, Zelle and cash book right away and are paid to the coach.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -805,6 +847,40 @@
             "type": "string",
             "minLength": 8,
             "maxLength": 64
+          },
+          "waitlistPlayerIds": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "requestPlayerIds": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "repeat": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "untilDate": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                },
+                "required": [
+                  "untilDate"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1162,6 +1238,53 @@
       }
     },
     {
+      "name": "bookings.tagSkills",
+      "access": "user",
+      "mutates": true,
+      "summary": "Say what you worked on in a lesson you booked. It counts toward that player’s progress once the lesson is over. Not for paid hitting.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skills": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "forehand",
+                "backhand",
+                "serve",
+                "return",
+                "volley",
+                "footwork",
+                "strategy",
+                "mental"
+              ]
+            }
+          }
+        },
+        "required": [
+          "bookingId",
+          "skills"
+        ]
+      }
+    },
+    {
       "name": "bookings.unmarkPaid",
       "access": "provider",
       "mutates": true,
@@ -1201,7 +1324,7 @@
       "name": "calendar.days",
       "access": "provider",
       "mutates": false,
-      "summary": "Your calendar for a date range (YYYY-MM-DD, your time zone, up to 42 days): every day with its title and everything on it in time order (lessons, group lessons, hitting, camp and tournament days) with who is coming, who hasn’t paid, and alerts.",
+      "summary": "Your calendar for a date range (YYYY-MM-DD, your time zone, up to 42 days): every day with its title and everything on it in time order (lessons, group lessons, hitting, camp and tournament days) with who is coming, who hasn’t paid, and alerts. Each day also lists blocks: times you blocked off (once or weekly) with the note only you see.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1429,7 +1552,7 @@
       "name": "clients.get",
       "access": "provider",
       "mutates": false,
-      "summary": "One student’s page: their upcoming lessons and camps, anything not paid, and who to message.",
+      "summary": "One person’s page: their upcoming lessons and camps, anything not paid, and who to message.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1447,7 +1570,7 @@
       "name": "clients.import",
       "access": "provider",
       "mutates": true,
-      "summary": "Save students you want to invite (name plus email or phone), as rows or as pasted text with one person per line. You send the invite from your own phone or email; they join your crew from your link.",
+      "summary": "Save people you want to invite (name plus email or phone), as rows or as pasted text with one person per line. You send the invite from your own phone or email; they join your client list from your invite link.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1505,7 +1628,7 @@
       "name": "clients.invites",
       "access": "provider",
       "mutates": false,
-      "summary": "People you’ve invited who haven’t joined your crew yet, with the invite text to send them.",
+      "summary": "People you’ve invited who haven’t joined your client list yet, with the invite text to send them.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1516,12 +1639,12 @@
       "name": "clients.join",
       "access": "user",
       "mutates": true,
-      "summary": "Join a coach’s students from their link (yourself, or a junior you manage).",
+      "summary": "Join a coach’s client list from their invite link or QR (code), yourself or a junior you manage. Someone the coach removed comes back only by booking. Lessons the coach set up for your verified phone number arrive as invites in your To do (invitedLessons says how many).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "slug": {
+          "code": {
             "type": "string",
             "minLength": 1,
             "maxLength": 40
@@ -1531,7 +1654,7 @@
           }
         },
         "required": [
-          "slug"
+          "code"
         ]
       }
     },
@@ -1539,7 +1662,7 @@
       "name": "clients.leave",
       "access": "user",
       "mutates": true,
-      "summary": "Leave a coach’s crew (stops their messages and invites).",
+      "summary": "Leave a coach’s client list.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1557,7 +1680,7 @@
       "name": "clients.list",
       "access": "provider",
       "mutates": false,
-      "summary": "Your students: contact, upcoming bookings, last session, and anything owed. Optional name search.",
+      "summary": "Your client list: contact and their @username, upcoming bookings, last session, and anything owed. includeArchived adds past ones (archived, or a kid their parent removed). booked keeps only people with at least one lesson booking or camp sign-up with you, current or past (the Me row: booked plus includeArchived). Optional search by name or @username.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1567,6 +1690,10 @@
             "maxLength": 80
           },
           "includeArchived": {
+            "default": false,
+            "type": "boolean"
+          },
+          "booked": {
             "default": false,
             "type": "boolean"
           }
@@ -1593,6 +1720,24 @@
       }
     },
     {
+      "name": "clients.remove",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Remove someone from your client list: they no longer show in your chats and groups and can’t message you, except about lessons already booked. They come back if they book again.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "playerId"
+        ]
+      }
+    },
+    {
       "name": "clients.removeInvite",
       "access": "provider",
       "mutates": true,
@@ -1614,7 +1759,7 @@
       "name": "clients.update",
       "access": "provider",
       "mutates": true,
-      "summary": "Add private notes about a student, or archive/restore them.",
+      "summary": "Add private notes about someone on your client list, or archive/restore them.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1680,6 +1825,17 @@
       }
     },
     {
+      "name": "coach.setupSteps",
+      "access": "provider",
+      "mutates": false,
+      "summary": "The coach and hitter setup flow: five steps in order (offer: lesson length and price; hours: bookable weekly hours and courts; pay: at least one way to get paid; cancel: the cancel rule, 24 hours by default; page: photo, bio, certifications), each with done, required and the page to open. openTimes is true once offer, hours and pay are done (players can pick open times on your page); canTakeBookings is true once pay is done (invites, one-off lessons and camps can be booked). missing lists the required steps still open. share is your page link.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
       "name": "coach.todo",
       "access": "provider",
       "mutates": false,
@@ -1695,6 +1851,122 @@
       "access": "user",
       "mutates": false,
       "summary": "The coaches and hitters you (or your juniors) train with.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "connections.accept",
+      "access": "user",
+      "mutates": true,
+      "summary": "Accept a request: you’re connected, and your 1:1 opens with one first line. The other person is told.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId"
+        ]
+      }
+    },
+    {
+      "name": "connections.block",
+      "access": "user",
+      "mutates": true,
+      "summary": "Block the person who sent you a request: the request is declined and neither of you can find or message the other.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId"
+        ]
+      }
+    },
+    {
+      "name": "connections.decline",
+      "access": "user",
+      "mutates": true,
+      "summary": "Decline a request. The other person isn’t told: to them it looks the same as a request nobody answered, and they can ask again 30 days after they sent it.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "requestId"
+        ]
+      }
+    },
+    {
+      "name": "connections.report",
+      "access": "user",
+      "mutates": true,
+      "summary": "Report the person who sent you a request. We save the report, decline the request and block them.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "requestId"
+        ]
+      }
+    },
+    {
+      "name": "connections.request",
+      "access": "user",
+      "mutates": true,
+      "summary": "From Find → Players: ask someone to connect, with an optional note. Needs a verified phone; 20 a day. Refused if you’re already connected, if they asked you first (accept theirs), or if you can’t see them in Players. One request per pair at a time. A request lasts 30 days: until then it shows as sent to you whether or not they declined (declining is silent), and after that it’s gone and you can ask again.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "userId"
+        ]
+      }
+    },
+    {
+      "name": "connections.requests",
+      "access": "user",
+      "mutates": false,
+      "summary": "The Requests filter in Chat: requests people sent you (Accept, Decline, Block, Report), and the ones you sent that are still waiting.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1812,7 +2084,7 @@
       "name": "credits.sold",
       "access": "provider",
       "mutates": false,
-      "summary": "Packages your students bought and credits remaining.",
+      "summary": "Packages the people you coach bought, and credits remaining.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2718,6 +2990,41 @@
                 "type": "null"
               }
             ]
+          },
+          "dayPlan": {
+            "maxItems": 120,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "skills": {
+                  "maxItems": 8,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "forehand",
+                      "backhand",
+                      "serve",
+                      "return",
+                      "volley",
+                      "footwork",
+                      "strategy",
+                      "mental"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "date",
+                "skills"
+              ]
+            }
           }
         },
         "required": [
@@ -3494,6 +3801,46 @@
       }
     },
     {
+      "name": "events.setDayPlan",
+      "access": "user",
+      "mutates": true,
+      "summary": "Set what one camp day works on. Only the camp’s creator can.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "dayId": {
+            "type": "string"
+          },
+          "skills": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "forehand",
+                "backhand",
+                "serve",
+                "return",
+                "volley",
+                "footwork",
+                "strategy",
+                "mental"
+              ]
+            }
+          }
+        },
+        "required": [
+          "eventId",
+          "dayId",
+          "skills"
+        ]
+      }
+    },
+    {
       "name": "events.setWaiver",
       "access": "user",
       "mutates": true,
@@ -3963,6 +4310,41 @@
                 "priceCents"
               ]
             }
+          },
+          "dayPlan": {
+            "maxItems": 120,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "skills": {
+                  "maxItems": 8,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "forehand",
+                      "backhand",
+                      "serve",
+                      "return",
+                      "volley",
+                      "footwork",
+                      "strategy",
+                      "mental"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "date",
+                "skills"
+              ]
+            }
           }
         },
         "required": [
@@ -4380,6 +4762,41 @@
                 "priceCents"
               ]
             }
+          },
+          "dayPlan": {
+            "maxItems": 120,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "skills": {
+                  "maxItems": 8,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "forehand",
+                      "backhand",
+                      "serve",
+                      "return",
+                      "volley",
+                      "footwork",
+                      "strategy",
+                      "mental"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "date",
+                "skills"
+              ]
+            }
           }
         },
         "required": [
@@ -4610,7 +5027,7 @@
       "name": "family.removeJunior",
       "access": "user",
       "mutates": true,
-      "summary": "Remove a junior you manage and delete their data.",
+      "summary": "Remove a kid you manage. Refused while they have lessons or camps coming up that you booked or signed up for (reason kid_has_upcoming, with the count; a coach’s invite you haven’t answered doesn’t count and is declined quietly), or while a lesson that just ended is still settling its payment (reason kid_payments_settling). family.list gives each row upcomingCount and settling, so the app can say so before asking. They leave your family and can’t be booked again; their photo is deleted; their coaches keep their past lessons, notes and progress.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4652,6 +5069,26 @@
       }
     },
     {
+      "name": "find.page",
+      "access": "public",
+      "mutates": false,
+      "summary": "A coach or paid hitting partner’s page: profile, where they teach, prices, a 14-day strip of open times (each with Book), weekly groups, camps, lesson packs, and Ask a question.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "slug"
+        ]
+      }
+    },
+    {
       "name": "find.providers",
       "access": "public",
       "mutates": false,
@@ -4676,6 +5113,74 @@
           "query": {
             "type": "string",
             "maxLength": 80
+          }
+        }
+      }
+    },
+    {
+      "name": "find.search",
+      "access": "public",
+      "mutates": false,
+      "summary": "Find: your coaches, people (coaches and paid hitting partners) and sessions or camps, filtered by what (private, semi-private, group, paid hitting, camp, tournament), who it’s for (you or a kid), level (on by default: only what fits that player’s rating; off: everything, marked when the coach will need to OK it), day, time of day, a maximum price and a search box (name, club or area). Soonest open time first.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "what": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "private",
+                "semi_private",
+                "group",
+                "hitting",
+                "camp",
+                "tournament"
+              ]
+            }
+          },
+          "forPlayerId": {
+            "type": "string"
+          },
+          "matchLevel": {
+            "default": true,
+            "type": "boolean"
+          },
+          "days": {
+            "maxItems": 7,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 6
+            }
+          },
+          "times": {
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "morning",
+                "afternoon",
+                "evening"
+              ]
+            }
+          },
+          "q": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "area": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "maxPriceCents": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000000
           }
         }
       }
@@ -4707,6 +5212,284 @@
             "maxLength": 80
           }
         }
+      }
+    },
+    {
+      "name": "groups.add",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Add people to a group you made.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string"
+          },
+          "playerIds": {
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "groupId",
+          "playerIds"
+        ]
+      }
+    },
+    {
+      "name": "groups.create",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Make a group of people you coach, like “Saturday drills”. Returns the group and its chat.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          },
+          "playerIds": {
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "playerIds"
+        ]
+      }
+    },
+    {
+      "name": "groups.delete",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Delete a group you made, and its chat. Everyone in it stays on your client list.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "groupId"
+        ]
+      }
+    },
+    {
+      "name": "groups.remove",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Take people out of a group you made. They stay on your client list.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string"
+          },
+          "playerIds": {
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "groupId",
+          "playerIds"
+        ]
+      }
+    },
+    {
+      "name": "groups.rename",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Rename a group you made.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "groupId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "groupId",
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "hours.get",
+      "access": "provider",
+      "mutates": false,
+      "summary": "Your bookable weekly hours (in your time zone, with the court for each block) and the time you keep between lessons (0, 15 or 30 minutes).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "hours.set",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Save your bookable weekly hours, replacing the whole week: blocks of weekday (0 = Sunday), start and end time (HH:MM, your time zone) and an optional court; blocks on one day can’t overlap. Optionally the time between lessons (0, 15 or 30). Open times on your page come from these hours minus anything on your calendar.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "hours": {
+            "maxItems": 70,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "weekday": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 6
+                },
+                "startTime": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "endTime": {
+                  "type": "string",
+                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                },
+                "courtId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "weekday",
+                "startTime",
+                "endTime"
+              ]
+            }
+          },
+          "gapMinutes": {
+            "anyOf": [
+              {
+                "type": "number",
+                "const": 0
+              },
+              {
+                "type": "number",
+                "const": 15
+              },
+              {
+                "type": "number",
+                "const": 30
+              }
+            ]
+          }
+        },
+        "required": [
+          "hours"
+        ]
+      }
+    },
+    {
+      "name": "invites.page",
+      "access": "provider",
+      "mutates": false,
+      "summary": "Your invite page: the link and QR that add someone to your client list, and the people you invited who haven’t joined yet.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "invites.send",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Invite people you coach to a camp (eventId) or lesson group (offeringId). Each family gets one notification and text with a sign-up link, their kids already picked. Says who was skipped and why.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "playerIds": {
+            "minItems": 1,
+            "maxItems": 500,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "offeringId": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "playerIds"
+        ]
+      }
+    },
+    {
+      "name": "invites.text",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Invite page: text a plain join invite (your invite link) to up to 10 phone numbers, each with an optional name (without one, the text has no greeting name and Not joined yet shows the number). Each number shows under Not joined yet; joining with that number connects you. You can send 10 invite texts a day; texted counts the numbers that fit in that, and the message says when some have to wait for tomorrow. Nothing else changes the answer: a number with an account (they get an app notice instead of a text), one that has blocked you (nothing is sent), or one held back by the per-number limits (3 a day from all coaches, one per coach every 30 days) all count as texted.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "people": {
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "phone": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 32
+                }
+              },
+              "required": [
+                "phone"
+              ]
+            }
+          }
+        },
+        "required": [
+          "people"
+        ]
       }
     },
     {
@@ -4886,10 +5669,10 @@
       }
     },
     {
-      "name": "messages.read",
+      "name": "messages.block",
       "access": "user",
-      "mutates": false,
-      "summary": "Messages in one conversation (marks it read).",
+      "mutates": true,
+      "summary": "Block the other person in a 1:1 chat. A coach blocking a family: they can’t message you, book with you, or join your client list, and their waitlist spots, offers, holds, invites and requests with you are cancelled (money taken goes back). Between two players, or a player blocking a coach: neither can message or find the other.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4900,6 +5683,193 @@
         },
         "required": [
           "threadId"
+        ]
+      }
+    },
+    {
+      "name": "messages.bookDraft",
+      "access": "provider",
+      "mutates": false,
+      "summary": "Coach: what to pre-fill when you tap Book in a 1:1 chat (the Lesson form with For). The family’s players, plus the day and time if the chat mentions one (like “Sat 9”), in your time zone.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      }
+    },
+    {
+      "name": "messages.contacts",
+      "access": "user",
+      "mutates": false,
+      "summary": "People you can start a chat with from the pencil: your coaches, for coaches each family on your client list (also used to pick someone for a lesson or a new group), and your other connections (others).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "messages.hide",
+      "access": "user",
+      "mutates": true,
+      "summary": "Swipe left Delete: hide a 1:1, question or past group from your Chat list, for you only. It comes back when a new message arrives. Groups you’re booked in can’t be hidden (Mute them instead); each row’s swipeLeft says which action it gets.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      }
+    },
+    {
+      "name": "messages.leave",
+      "access": "user",
+      "mutates": true,
+      "summary": "Leave a group chat. You come back if you book or sign up again.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      }
+    },
+    {
+      "name": "messages.markUnread",
+      "access": "user",
+      "mutates": true,
+      "summary": "Swipe right on a chat: mark it unread (unread: true) or read (unread: false), for you only. An unread chat counts as 1 in the list and the Chat badge until you open it or mark it read.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "unread": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "threadId",
+          "unread"
+        ]
+      }
+    },
+    {
+      "name": "messages.members",
+      "access": "user",
+      "mutates": false,
+      "summary": "Who is in a conversation (other families show under their made-up group name unless they chose to show their name and photo; the coach sees real names and each family’s players), whether you muted it, whether you show your name in this group, and whether you can leave it (not while you’re booked in that group).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      }
+    },
+    {
+      "name": "messages.mute",
+      "access": "user",
+      "mutates": true,
+      "summary": "Mute or unmute a conversation. Muted chats send no phone notifications and don’t count toward the Chat badge.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "muted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "threadId",
+          "muted"
+        ]
+      }
+    },
+    {
+      "name": "messages.read",
+      "access": "user",
+      "mutates": false,
+      "summary": "Messages in one conversation (marks it read). A 1:1 starts with one grey line saying how it began (first booking or joining through the coach’s link); nothing else is posted automatically. In groups other families show under a made-up two-word name with a plain avatar unless they chose to show their name and photo in that group; the coach sees real names. Also the group’s live subtitle and what you can do here: why you can’t send, where a private reply goes, the family’s players and Book.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      }
+    },
+    {
+      "name": "messages.report",
+      "access": "user",
+      "mutates": true,
+      "summary": "Report the other person in a 1:1 chat (either side). We save the report, and they are blocked.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      }
+    },
+    {
+      "name": "messages.search",
+      "access": "user",
+      "mutates": false,
+      "summary": "Search Chat: your conversations by name, plus people you can message. A coach finds any family on their client list, even ones only in a group; anyone finds their coaches. Other families in your groups never show.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "q"
         ]
       }
     },
@@ -4928,10 +5898,58 @@
       }
     },
     {
+      "name": "messages.setMode",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Coach: make a group chat an announcement (only you post; replies go to you privately) or a group chat (everyone talks).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "chat",
+              "announcement"
+            ]
+          }
+        },
+        "required": [
+          "threadId",
+          "mode"
+        ]
+      }
+    },
+    {
+      "name": "messages.setShowName",
+      "access": "user",
+      "mutates": true,
+      "summary": "In one group, show your real name and photo to the other families instead of your made-up group name. Off by default.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "show": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "threadId",
+          "show"
+        ]
+      }
+    },
+    {
       "name": "messages.start",
       "access": "user",
       "mutates": true,
-      "summary": "Open a conversation: a coach with a student (playerId), everyone in a series (offeringId), a player with a coach (providerId), event hosts with everyone signed up (eventId) or with one family (registrationId).",
+      "summary": "Open a conversation. A coach: with a family on your client list (playerId), a lesson group (offeringId), a camp or tournament (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId) or a person (userId) you’re connected with. A 1:1 needs a connection (booking, joining through an invite, or an accepted request); otherwise it’s refused with reason not_connected.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -4950,6 +5968,12 @@
           },
           "registrationId": {
             "type": "string"
+          },
+          "groupId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
           }
         }
       }
@@ -4958,11 +5982,29 @@
       "name": "messages.threads",
       "access": "user",
       "mutates": false,
-      "summary": "Your conversations with unread counts.",
+      "summary": "Your conversations, newest first: one per family with each coach, plus every group you’re in (lesson groups, clinics, camps, tournaments, groups a coach made). Each says whether it is a question from someone who hasn’t booked yet, whether you muted it, and for groups a live subtitle (“Tue/Thu 4 PM · 8 kids”, “Dec 21–23”), whether it is past, and whether it is an announcement or a chat.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {}
+      }
+    },
+    {
+      "name": "messages.unblock",
+      "access": "user",
+      "mutates": true,
+      "summary": "Undo your block from that chat.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId"
+        ]
       }
     },
     {
@@ -5109,7 +6151,7 @@
       "name": "offerings.addDate",
       "access": "provider",
       "mutates": true,
-      "summary": "Put a skipped, removed or cancelled date of your series back on the schedule (students in an invite series are invited to it).",
+      "summary": "Put a skipped, removed or cancelled date of your series back on the schedule (the people in an invite series are invited to it).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5134,6 +6176,28 @@
         "required": [
           "offeringId",
           "date"
+        ]
+      }
+    },
+    {
+      "name": "offerings.all",
+      "access": "provider",
+      "mutates": false,
+      "summary": "Me → Lessons or Paid hitting: every lesson type you’ve made of that kind, Private and invite-only included, and for lessons also the camps and tournaments you host. current is what hasn’t ended (drafts included), oldest start first; past is what ended, stopped or was cancelled, newest first. type says which: offering (same card as the tab) or event (id, kind camp or match to open the camp page, summary with dates and price, priceText, cancelText, statusLabel).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "lessons",
+              "hitting"
+            ]
+          }
+        },
+        "required": [
+          "kind"
         ]
       }
     },
@@ -5163,7 +6227,7 @@
       "name": "offerings.create",
       "access": "provider",
       "mutates": true,
-      "summary": "Create a group lesson, private lesson, semi-private lesson, or paid hitting — one-time or weekly (choose weekdays), or open slots players book themselves. For a private, semi-private or hitting lesson, give forPlayerId (one of your students, or a family’s player) and they get an invite to accept and pay for every session; only they can see it. Leave it out for an open time anyone can book. Returns sessionId for a one-time lesson.",
+      "summary": "Create a group lesson, private lesson, semi-private lesson, or paid hitting — one-time or weekly (choose weekdays), or open slots players book themselves. For a private, semi-private or hitting lesson, say who it’s for. forPlayerId must be someone you’re connected with (a kid counts through their parent): they get an invite to accept and pay for every session, and only they can see it. For anyone else, give forPhone and forName: the reply is the same whatever is behind the number. If it belongs to someone you’re connected with, the invite goes to them straight away; otherwise the lesson waits for that number, they get one message with your join link (a text, or an app notice if they already have an account), and joining with that number connects you and puts the invite in their To do. They show under Not joined yet until they accept or join, and join your client list only when they accept. Leave both out for an open time anyone can book. Returns sessionId for a one-time lesson.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5413,6 +6477,29 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "forPhone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "forName": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "allowOverlap": {
@@ -6014,7 +7101,7 @@
       "name": "offerings.removeEmptyDates",
       "access": "provider",
       "mutates": true,
-      "summary": "For a series only for invited students: take the future dates no one is booked for off your schedule (for example after the student cancelled them).",
+      "summary": "For a series only for invited people: take the future dates no one is booked for off your schedule (for example after they cancelled them).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6025,6 +7112,42 @@
         },
         "required": [
           "offeringId"
+        ]
+      }
+    },
+    {
+      "name": "offerings.setFocus",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Set a series’ usual focus. Upcoming and new lessons use it unless you changed that lesson’s focus; past lessons keep what they had. Not for paid hitting.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "offeringId": {
+            "type": "string"
+          },
+          "skills": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "forehand",
+                "backhand",
+                "serve",
+                "return",
+                "volley",
+                "footwork",
+                "strategy",
+                "mental"
+              ]
+            }
+          }
+        },
+        "required": [
+          "offeringId",
+          "skills"
         ]
       }
     },
@@ -6344,7 +7467,7 @@
       "name": "onboarding.complete",
       "access": "user",
       "mutates": true,
-      "summary": "Finish sign-up on one page: your name, that you are 18 or older, and any of: you play (then a rating or level is required), you book for your kids (add each one, with a guardian tick per child), you coach, you offer paid hitting. Returns the kids just added and whether to go back to the link you came from or to set up your business.",
+      "summary": "Finish sign-up on one page: your name, your @username (left out, one is made from your name), that you are 18 or older, and any of: you play (then a rating or level is required), you book for your kids (add each one, with a guardian tick per child), you coach, you offer paid hitting. Returns the kids just added and whether to go back to the link you came from or to set up your business.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6353,6 +7476,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 80
+          },
+          "username": {
+            "type": "string"
           },
           "adult": {
             "type": "boolean"
@@ -6744,6 +7870,26 @@
                 "type": "null"
               }
             ]
+          },
+          "repeat": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "untilDate": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  }
+                },
+                "required": [
+                  "untilDate"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       }
@@ -7003,6 +8149,61 @@
       }
     },
     {
+      "name": "people.get",
+      "access": "provider",
+      "mutates": false,
+      "summary": "A person’s page, opened from a chat or a group’s member list: their family’s kids, rating, coming up, history (came / didn’t come), paid or not, your private notes, and the targets for Message, Book and Invite to.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "playerId"
+        ]
+      }
+    },
+    {
+      "name": "photos.remove",
+      "access": "user",
+      "mutates": true,
+      "summary": "Remove a profile photo: yours (no playerId), or a junior you manage (playerId).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "photos.set",
+      "access": "user",
+      "mutates": true,
+      "summary": "Set or change a profile photo: yours (no playerId), or a junior you manage (playerId). image is the file as base64 (a data URL is fine): JPEG, PNG or WebP (AVIF works too), up to 10 MB. It’s cropped square to 512px and saved without its metadata. Returns the new photoUrl; the old photo is deleted.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string"
+          },
+          "image": {
+            "type": "string",
+            "maxLength": 16000000
+          }
+        },
+        "required": [
+          "image"
+        ]
+      }
+    },
+    {
       "name": "plan.get",
       "access": "provider",
       "mutates": false,
@@ -7033,6 +8234,25 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {}
+      }
+    },
+    {
+      "name": "players.search",
+      "access": "user",
+      "mutates": false,
+      "summary": "Find’s Players switch: search adults by name or @username (a query starting with @ matches usernames that start with it), or by a full phone number (exact match on a verified number only). An empty query is the default list. Results are near you first: your city, then other cities by distance between city centers, then the rest by name; with no city of yours, by name. Lists coaches, paid hitting partners and players (role says which); never kids. A coach also gets each parent’s kids (name and age only). Follows each person’s Who can find me: everyone (the default), connections (only people they’re connected to) or none; blocks either way leave people out. The lesson For list is messages.contacts (your connections, whatever their setting). phone is your query as a phone number when it reads as one (for inviting by phone when nobody matches). At most 20 results; 30 searches a minute.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "query"
+        ]
       }
     },
     {
@@ -7184,22 +8404,58 @@
       }
     },
     {
-      "name": "provider.public",
-      "access": "public",
+      "name": "progress.get",
+      "access": "user",
       "mutates": false,
-      "summary": "Get a coach or hitter’s public profile by profile link.",
+      "summary": "A player’s progress: the latest level on each skill (and which coach set it, when), and how many lessons and camp days worked on it.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "slug": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 40
+          "playerId": {
+            "type": "string"
           }
         },
         "required": [
-          "slug"
+          "playerId"
+        ]
+      }
+    },
+    {
+      "name": "progress.setLevel",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Set a player’s level on one skill, from 1 (New) to 5 (Excellent). They must be on your client list. Levels can be changed, not cleared. Skills: forehand, backhand, serve, return, volley, footwork, strategy, mental.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "string"
+          },
+          "skill": {
+            "type": "string",
+            "enum": [
+              "forehand",
+              "backhand",
+              "serve",
+              "return",
+              "volley",
+              "footwork",
+              "strategy",
+              "mental"
+            ]
+          },
+          "tier": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          }
+        },
+        "required": [
+          "playerId",
+          "skill",
+          "tier"
         ]
       }
     },
@@ -7339,6 +8595,30 @@
               }
             ]
           },
+          "privateMinutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 15,
+                "maximum": 240
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hittingMinutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 15,
+                "maximum": 240
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "cancelWindowHours": {
             "type": "integer",
             "minimum": 0,
@@ -7392,7 +8672,7 @@
       "name": "schedule.public",
       "access": "public",
       "mutates": false,
-      "summary": "Get a coach or hitter’s public page with upcoming bookable sessions.",
+      "summary": "Get a coach or hitter’s public page with upcoming bookable sessions. Signed in, each session also says mine: booked, invited, waitlisted or requested when you or one of your kids is on it (null otherwise), so the page can say You’re booked instead of Full. canTakeBookings is false (with no sessions or camps) until the coach has set up how they get paid; openTimes says whether open times can be offered. Each camp or tournament likewise says mine: signedUp, waitlisted (or a spot offered) or invited (the coach sent you an invite to it). Guests get no mine.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -7701,6 +8981,42 @@
       }
     },
     {
+      "name": "sessions.setFocus",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Set what one of your lessons works on (forehand, serve, footwork…). Overrides the series’ usual focus for that lesson. Not for paid hitting.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          },
+          "skills": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "forehand",
+                "backhand",
+                "serve",
+                "return",
+                "volley",
+                "footwork",
+                "strategy",
+                "mental"
+              ]
+            }
+          }
+        },
+        "required": [
+          "sessionId",
+          "skills"
+        ]
+      }
+    },
+    {
       "name": "sessions.update",
       "access": "provider",
       "mutates": true,
@@ -7877,6 +9193,92 @@
         },
         "required": [
           "sessionId"
+        ]
+      }
+    },
+    {
+      "name": "timeOff.add",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Block this time: a date with start and end (your time zone), once or weekly (optionally until a date), with an optional note only you see. Blocked time shows on your own calendar and is never offered as an open time.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "startTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "endTime": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "weekly": {
+            "default": false,
+            "type": "boolean"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "startTime",
+          "endTime"
+        ]
+      }
+    },
+    {
+      "name": "timeOff.list",
+      "access": "provider",
+      "mutates": false,
+      "summary": "Times you blocked off (once or weekly), with the note only you see.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "timeOff.remove",
+      "access": "provider",
+      "mutates": true,
+      "summary": "Remove a block (all of its weeks when it repeats).",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
         ]
       }
     },

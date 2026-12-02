@@ -1,18 +1,49 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_350898eb16034088a5894d29b336803d",
-      "title": "Junior Camp · Organizers",
-      "kind": "event_direct"
+      "id": "cnv_74f2f02fd1da47b5af38f9e388b3cc8e",
+      "kind": "direct",
+      "mode": null,
+      "muted": false,
+      "blocked": false,
+      "coach": false,
+      "past": false,
+      "title": "Alex Rivera",
+      "username": "alexrivera",
+      "subtitle": null,
+      "cantSend": null,
+      "replyPrivately": null,
+      "people": [],
+      "bookThemIn": null,
+      "canBlock": true,
+      "iBlocked": false
     },
     "messages": [
       {
-        "id": "msg_1a02078fd53f4781abb7c771079e3eab",
-        "senderUserId": "usr_5d2a136327d34ec7b206196581782448",
-        "senderName": "Alex Rivera",
+        "id": "msg_df3c31bcf2464547989fdd2a35340323",
+        "kind": "system",
+        "body": "Noah booked a private lesson with Alex · Thu Dec 3, 10 AM",
+        "createdAt": "2026-12-02T21:30:04.721Z",
+        "mine": false,
+        "fromCoach": false,
+        "senderName": "",
+        "senderUsername": null,
+        "senderPhotoUrl": null,
+        "system": {
+          "kind": "booked"
+        }
+      },
+      {
+        "id": "msg_9518e5c4568a4364b2d4a263237f0f82",
+        "kind": "text",
         "body": "Leo can bring his own racquet on Friday for the tournament.",
-        "createdAt": "2026-12-02T11:16:07.674Z",
-        "mine": false
+        "createdAt": "2026-12-02T21:30:04.964Z",
+        "mine": false,
+        "fromCoach": true,
+        "senderName": "Alex Rivera",
+        "senderUsername": "alexrivera",
+        "senderPhotoUrl": null,
+        "system": null
       }
     ]
   }

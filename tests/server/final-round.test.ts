@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { daysFromToday, weekdayOf } from '@/lib/time'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makePaidSeries, makeProvider, makeSeries, makeUser, payCheckout, verifySafety } from '../helpers/factories'
+import { connectPayouts, makePaidSeries, makeProvider, makeSeries, makeUser, payCheckout, verifySafety, inviteCode } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -88,7 +88,7 @@ describe('series and card wording', () => {
     await verifySafety(coach)
     const dave = await makeUser('Dave Kim')
     const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
-    await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
+    await as(dave)('clients.join', { code: await inviteCode(coach), playerId: leo.id })
     const start = daysFromToday(4)
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card'], cardTiming: 'at_booking', startDate: start, startTime: '19:00', durationMinutes: 60,

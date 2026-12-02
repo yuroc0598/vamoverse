@@ -132,7 +132,11 @@ final class Journeys: XCTestCase {
     @MainActor
     private func setUp(_ app: XCUIApplication, name: String, ntrp: String? = nil, kids: [(name: String, tier: String)] = [], coach: Bool = false) {
         let field = app.textFields["setup.name"]
-        XCTAssertTrue(field.waitForExistence(timeout: 20), "the setup page")
+        if !field.waitForExistence(timeout: 20) {
+            for _ in 0..<6 where !field.isHittable { app.swipeDown() }
+        }
+        XCTAssertTrue(field.exists, "the setup page")
+        for _ in 0..<6 where !field.isHittable { app.swipeDown() }
         focus(field, in: app)
         let typed = (field.value as? String) ?? ""
         if typed != field.placeholderValue, !typed.isEmpty { field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: typed.count)) }
@@ -223,13 +227,12 @@ final class Journeys: XCTestCase {
     func test01_PlayerSignsIn() {
         let app = launch(fresh: true)
         signIn(app, phone: env("VAMO_PHONE"), password: env("VAMO_PASSWORD"))
-        XCTAssertTrue(app.navigationBars["Hi, Maya"].waitForExistence(timeout: 15), "the player home")
-        for tab in ["Home", "Find", "Messages", "Profile"] { XCTAssertTrue(app.tabBars.buttons[tab].exists, "the \(tab) tab") }
-        XCTAssertFalse(app.tabBars.buttons["Money"].exists, "players don't get provider tabs")
+        XCTAssertTrue(app.navigationBars["Calendar"].waitForExistence(timeout: 15), "the player calendar")
+        XCTAssertEqual(app.tabBars.buttons.allElementsBoundByIndex.map(\.label), ["Calendar", "Chat", "Find", "Me"], "the four tabs")
 
         app.terminate()
         let again = launch()
-        XCTAssertTrue(again.navigationBars["Hi, Maya"].waitForExistence(timeout: 15), "still signed in after relaunch")
+        XCTAssertTrue(again.navigationBars["Calendar"].waitForExistence(timeout: 15), "still signed in after relaunch")
     }
 
     @MainActor
@@ -389,8 +392,38 @@ final class Journeys: XCTestCase {
     @MainActor
     func test07_CoachImportsContacts() {
         let run = env("VAMO_RUN")
-        let app = launch(as: "alex@demo.vamoverse.app", open: "/crew")
-        XCTAssertTrue(app.staticTexts["Students"].waitForExistence(timeout: 20), "the students screen")
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/messages")
+        let invite = app.buttons["chat.invite"]
+        XCTAssertTrue(invite.waitForExistence(timeout: 20), "Invite on the Chat tab")
+        invite.tap()
+        XCTAssertTrue(app.navigationBars["Invite"].waitForExistence(timeout: 15), "the invite page")
+        XCTAssertTrue(app.buttons["invite.share"].waitForExistence(timeout: 15), "the link to share")
+        XCTAssertTrue(app.staticTexts["invite.link"].label.contains("?invite="), "the invite link carries the code: \(app.staticTexts["invite.link"].label)")
+        XCTAssertTrue(app.images["invite.qr"].exists, "the QR code")
+        XCTAssertFalse(app.staticTexts["Current"].exists, "no student list on the Invite page")
+        let sendOnLoad = app.buttons["invite.phone.send"]
+        XCTAssertTrue(sendOnLoad.exists && sendOnLoad.frame.maxY <= app.tabBars.firstMatch.frame.minY,
+                      "Send (\(sendOnLoad.frame)) shows above the tab bar (\(app.tabBars.firstMatch.frame)) without scrolling")
+        let phoneName = scrolledTo(app.textFields["invite.phone.name"], in: app)
+        focus(phoneName, in: app)
+        phoneName.typeText("Tess \(run)")
+        let phone = app.textFields["invite.phone.number"]
+        focus(phone, in: app)
+        phone.typeText("41555501234567")
+        dismissKeyboard(app)
+        scrolledTo(app.buttons["invite.phone.send"], in: app).tap()
+        let bad = app.staticTexts["invite.phone.error"]
+        XCTAssertTrue(bad.waitForExistence(timeout: 15), "the bad number is called out on the row")
+        XCTAssertEqual(bad.label, "Check the number for Tess \(run).")
+        XCTAssertGreaterThan(bad.frame.minY, phone.frame.minY, "under the phone field")
+        focus(phone, in: app)
+        phone.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20))
+        phone.typeText("415555\(env("VAMO_PHONE_SUFFIX2"))")
+        XCTAssertTrue(bad.waitForNonExistence(timeout: 5), "the message clears while fixing the number")
+        dismissKeyboard(app)
+        scrolledTo(app.buttons["invite.phone.send"], in: app).tap()
+        waitFor(app.buttons["toast"], named: "the server's answer", "label == %@", "Invite sent by text.")
+        XCTAssertTrue(scrolledTo(text(containing: "Tess \(run)", in: app), in: app).exists, "Tess under Not joined yet")
         var field = app.textFields["crew.import.text"]
         var tries = 0
         while !field.exists && !app.textViews["crew.import.text"].exists && tries < 10 { app.swipeUp(); tries += 1 }
@@ -399,7 +432,7 @@ final class Journeys: XCTestCase {
         scrolledTo(field, in: app).tap()
         let lines = ["Ella \(run), ella.\(run)@example.com", "Maya Lookup \(run), maya@demo.vamoverse.app", "Ray \(run), +1 415 555 \(env("VAMO_PHONE_SUFFIX"))"]
         field.typeText(lines.joined(separator: "\n"))
-        let save = app.buttons["crew.import.save"]
+        let save = scrolledTo(app.buttons["crew.import.save"], in: app)
         waitFor(save, named: "save button", "label == %@ AND isEnabled == true", "Save 3 invites")
         scrolledTo(save, in: app).tap()
         let alert = app.alerts.firstMatch
@@ -407,6 +440,7 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(alert.label.hasPrefix("Saved 3 invites"), "alert: \(alert.label)")
         alert.buttons["OK"].tap()
         XCTAssertTrue(text(containing: "Maya Lookup \(run)", in: app).waitForExistence(timeout: 10), "the invite list")
+
     }
 
     @MainActor
@@ -430,21 +464,25 @@ final class Journeys: XCTestCase {
         let remove = app.buttons["family.remove"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 20), "Leo on the Family screen")
         remove.tap()
-        let confirm = app.alerts.buttons["Remove"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "the confirmation")
-        confirm.tap()
-        let toast = app.buttons["toast"]
-        XCTAssertTrue(toast.waitForExistence(timeout: 15), "the error toast")
-        XCTAssertTrue(toast.label.contains("Cancel this junior’s upcoming bookings first"), "toast: \(toast.label)")
-        XCTAssertTrue(app.staticTexts["Leo Kim"].exists || app.otherElements["Leo Kim"].exists || remove.exists, "Leo is still listed")
+        let refused = app.alerts.firstMatch
+        XCTAssertTrue(refused.waitForExistence(timeout: 5), "an answer straight away")
+        XCTAssertTrue(refused.label.hasPrefix("Can’t remove "), "blocked without a confirm first: \(refused.label)")
+        XCTAssertTrue(refused.staticTexts.allElementsBoundByIndex.contains { $0.label.contains("coming up. Cancel them first") }, "says what’s coming up")
+        XCTAssertFalse(refused.buttons["Remove"].exists, "no Remove in the blocked answer")
+        refused.buttons["OK"].tap()
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "the kid is still listed")
     }
 
     @MainActor
     func test10_CoachAddsCertification() {
         let run = env("VAMO_RUN")
-        var app = launch(as: "alex@demo.vamoverse.app", open: "/settings/business")
+        var app = launch(as: "alex@demo.vamoverse.app", open: "/p/\(env("VAMO_SLUG"))")
         let save = app.buttons["certification.save"]
-        XCTAssertTrue(app.navigationBars["Coaching & paid hitting"].waitForExistence(timeout: 20), "the business screen")
+        let edit = app.buttons["public.edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 20), "Edit on your own public page")
+        edit.tap()
+        XCTAssertTrue(app.navigationBars["Edit page"].waitForExistence(timeout: 15), "the page editor")
+        XCTAssertTrue(app.descendants(matching: .any)["public.bio"].waitForExistence(timeout: 15), "the bio")
         let level = scrolledTo(app.textFields["Level (optional)"], in: app)
         XCTAssertTrue(level.exists, "the level field")
         focus(level, in: app)
@@ -515,17 +553,26 @@ final class Journeys: XCTestCase {
         XCTAssertLessThanOrEqual(devCount(phone: phone, seconds: 6), 3, "the app sits quietly on Setup")
         XCTAssertFalse(app.buttons["No thanks"].exists, "no texts question")
         XCTAssertFalse(app.buttons["Sign out"].exists, "no red Sign out on setup")
-        XCTAssertTrue(app.buttons["signin.differentNumber"].exists, "Not you? Use a different number on setup")
+        if app.buttons["Not Now"].exists { app.buttons["Not Now"].tap() }
+        XCTAssertTrue(scrolledTo(app.buttons["signin.differentNumber"], in: app).exists, "Not you? Use a different number on setup")
         let name = app.textFields["setup.name"]
+        for _ in 0..<6 where !name.isHittable { app.swipeDown() }
         focus(name, in: app)
         name.typeText("Nina Park")
+        let handle = app.textFields["setup.username"]
+        waitFor(handle, named: "the suggested username", "value BEGINSWITH %@", "ninapark")
+        let suggested = (handle.value as? String) ?? ""
         scrolledTo(app.buttons["onboarding.continue"], in: app).tap()
         let problem = app.staticTexts.matching(NSPredicate(format: "identifier IN %@", ["setup.fieldError", "setup.error"])).firstMatch
         XCTAssertTrue(problem.waitForExistence(timeout: 15), "the server says what's missing")
         turnOn(app.switches["setup.adult"], in: app, named: "I’m 18 or older")
         XCTAssertTrue(problem.waitForNonExistence(timeout: 5), "the error goes once the form changes")
         setUp(app, name: "Nina Park", ntrp: "3.5")
-        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 20), "the player tabs")
+        XCTAssertTrue(app.tabBars.buttons["Calendar"].waitForExistence(timeout: 20), "the player tabs")
+        app.tabBars.buttons["Me"].tap()
+        let me = app.buttons["me.name"]
+        XCTAssertTrue(me.waitForExistence(timeout: 20), "the name in Me")
+        XCTAssertTrue(me.label.contains("@\(suggested)"), "the suggested username was kept: \(me.label)")
     }
 
     @MainActor
@@ -551,7 +598,7 @@ final class Journeys: XCTestCase {
         let app = launch(fresh: true)
         signUp(app, phone: env("VAMO_PHONE"), password: env("VAMO_PASSWORD"))
         setUp(app, name: "Dana \(env("VAMO_RUN"))", kids: [("Mia \(env("VAMO_RUN"))", "Orange ball"), ("Leo \(env("VAMO_RUN"))", "Red ball")])
-        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 20), "in, with both kids added")
+        XCTAssertTrue(app.tabBars.buttons["Calendar"].waitForExistence(timeout: 20), "in, with both kids added")
     }
 
     @MainActor
@@ -1015,8 +1062,8 @@ final class Journeys: XCTestCase {
     func test36_CoachSeesWeekAndCalendar() {
         var app = launch(as: "alex@demo.vamoverse.app")
         XCTAssertTrue(app.navigationBars["Calendar"].waitForExistence(timeout: 20), "the coach's calendar")
-        for tab in ["Calendar", "Lessons", "Camps & tournaments", "Money"] { XCTAssertTrue(app.tabBars.buttons[tab].exists, "the \(tab) tab") }
-        XCTAssertFalse(app.tabBars.buttons["Today"].exists || app.tabBars.buttons["Schedule"].exists, "Today and Schedule are gone")
+        XCTAssertEqual(app.tabBars.buttons.allElementsBoundByIndex.map(\.label), ["Calendar", "Chat", "Find", "Me"], "the same four tabs as everyone")
+        XCTAssertGreaterThanOrEqual(app.navigationBars["Calendar"].staticTexts["Calendar"].frame.width, 60, "the Calendar title isn’t cut off")
         app.buttons["Today & tomorrow"].tap()
         XCTAssertTrue(text(containing: "Today · ", in: app).waitForExistence(timeout: 20), "the Today section")
         let tomorrow = text(containing: "Tomorrow · ", in: app)
@@ -1032,21 +1079,30 @@ final class Journeys: XCTestCase {
         let title = app.staticTexts["week.title"].label
         app.buttons["week.next"].tap()
         waitFor(app.staticTexts["week.title"], named: "the following week", "label != %@", title, timeout: 15)
-        app.tabBars.buttons["Lessons"].tap()
-        XCTAssertTrue(scrolledTo(text(containing: "3.5 Doubles Clinic", in: app), in: app).exists, "the weekly lessons")
-        app.tabBars.buttons["Money"].tap()
+        app.tabBars.buttons["Me"].tap()
+        XCTAssertTrue(app.navigationBars["Me"].waitForExistence(timeout: 15), "the Me tab")
+        let lessons = app.buttons["me.lessons"]
+        XCTAssertTrue(lessons.waitForExistence(timeout: 15) || scrolledTo(lessons, in: app).exists, "Lessons in Me")
+        scrolledTo(lessons, in: app).tap()
+        XCTAssertTrue(app.navigationBars["Lessons"].waitForExistence(timeout: 15), "the Lessons page")
+        XCTAssertTrue(app.staticTexts["Current"].waitForExistence(timeout: 15), "current lessons")
+        XCTAssertTrue(scrolledTo(text(containing: "3.5 Doubles Clinic", in: app), in: app).exists, "the weekly clinic")
+        XCTAssertTrue(scrolledTo(app.buttons.matching(identifier: "lessons.event").firstMatch, in: app).exists, "camps and tournaments in the same list")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let money = app.buttons["me.money"]
+        XCTAssertTrue(money.waitForExistence(timeout: 15) || scrolledTo(money, in: app).exists, "Money in Me")
+        scrolledTo(money, in: app).tap()
         let part = app.segmentedControls["money.part"]
         XCTAssertTrue(part.waitForExistence(timeout: 20), "You get paid and How you get paid on one Money screen")
         part.buttons["How you get paid"].tap()
         XCTAssertTrue(scrolledTo(app.buttons["Card payments"], in: app).waitForExistence(timeout: 20), "How you get paid in Money")
         part.buttons["You get paid"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["money.period"].waitForExistence(timeout: 20), "back to You get paid")
-        app.buttons["topbar.profile"].tap()
-        XCTAssertTrue(app.navigationBars["Me"].waitForExistence(timeout: 15), "Me under the person button")
-        XCTAssertTrue(app.descendants(matching: .any)["me.header"].waitForExistence(timeout: 15), "the name and phone at the top")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["me.header"].waitForExistence(timeout: 15), "the name and @username at the top")
         XCTAssertTrue(app.buttons["me.calendarSync"].exists || scrolledTo(app.buttons["me.calendarSync"], in: app).exists, "Calendar sync in Me")
         XCTAssertTrue(scrolledTo(app.buttons["settings.signOut"], in: app).exists, "Sign out in Me")
-        XCTAssertFalse(app.buttons["Students"].exists || app.staticTexts["Students"].exists, "no Students entry anywhere")
+        XCTAssertFalse(app.buttons["topbar.profile"].exists || app.buttons["topbar.messages"].exists, "no person or messages buttons in the top bar")
         app.terminate()
         app = launch(as: "alex@demo.vamoverse.app", open: "/settings/calendar")
         XCTAssertTrue(app.buttons["calendar.apple"].waitForExistence(timeout: 20), "the calendar sync screen")
@@ -1169,6 +1225,10 @@ final class Journeys: XCTestCase {
         let note = app.descendants(matching: .any)["booking.headline"]
         waitFor(note, named: "the claim in the headline", "label CONTAINS %@", "Waiting for ", timeout: 20)
         XCTAssertTrue(note.label.contains("you paid $35 by Venmo"), note.label)
+        let bar = app.navigationBars.firstMatch
+        let deadline = Date().addingTimeInterval(5)
+        while note.frame.minY < bar.frame.maxY - 1 && Date() < deadline { usleep(250_000) }
+        XCTAssertGreaterThanOrEqual(note.frame.minY, bar.frame.maxY - 1, "the headline scrolls into view below the top bar")
         XCTAssertFalse(app.staticTexts["howToPay.sentNote"].exists, "the claim shows once, in the headline")
         XCTAssertFalse(app.buttons["howToPay.sent"].exists, "no second I’ve sent it")
         app.terminate()
@@ -1402,7 +1462,8 @@ final class Journeys: XCTestCase {
         XCTAssertFalse(message.isEmpty, "a result message after stopping")
         XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["offering.menu"].exists, "left the stopped series")
-        XCTAssertTrue(app.tabBars.buttons["Lessons"].isSelected, "on the Lessons tab")
+        XCTAssertTrue(app.navigationBars["Lessons"].waitForExistence(timeout: 10), "on the Lessons page")
+        XCTAssertTrue(app.staticTexts["Past"].waitForExistence(timeout: 10) || scrolledTo(app.staticTexts["Past"], in: app).exists, "the stopped series is under Past")
     }
 
     @MainActor
@@ -1812,8 +1873,8 @@ final class Journeys: XCTestCase {
         sleep(3)
         XCTAssertFalse(app.textFields["signin.phone"].exists, "not signed out")
         sleep(60)
-        app.tabBars.buttons["Messages"].tap()
-        waitFor(app.tabBars.buttons["Messages"], named: "Messages", "selected == true")
+        app.tabBars.buttons["Chat"].tap()
+        waitFor(app.tabBars.buttons["Chat"], named: "Chat", "selected == true")
         sleep(3)
         XCTAssertTrue(app.tabBars.firstMatch.exists, "still signed in after the first token expired")
         XCTAssertFalse(app.textFields["signin.phone"].exists, "not signed out")
@@ -1826,7 +1887,7 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(app.textFields["signin.phone"].waitForExistence(timeout: 30), "sign-in, not a dead end")
         XCTAssertTrue(app.staticTexts["signin.notice"].exists, "told they were signed out")
         signIn(app, phone: env("VAMO_PHONE"), password: env("VAMO_PASSWORD"))
-        waitFor(app.tabBars.buttons["Messages"], named: "the link opened after sign-in", "selected == true", timeout: 30)
+        waitFor(app.tabBars.buttons["Chat"], named: "the link opened after sign-in", "selected == true", timeout: 30)
     }
 
     @MainActor
@@ -1918,7 +1979,7 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(error.waitForNonExistence(timeout: 10), "the message clears while retyping")
         field.typeText(env("VAMO_PASSWORD"))
         app.buttons["signin.submit"].tap()
-        let me = app.tabBars.buttons["Profile"]
+        let me = app.tabBars.buttons["Me"]
         XCTAssertTrue(me.waitForExistence(timeout: 30), "signed in")
         me.tap()
         XCTAssertTrue(app.navigationBars["Me"].waitForExistence(timeout: 20), "the Me page")
@@ -1968,7 +2029,7 @@ final class Journeys: XCTestCase {
     @MainActor
     func test73_ParentSeesEachBillOnceInToDo() {
         let app = launch(as: "dave@demo.vamoverse.app")
-        XCTAssertTrue(app.tabBars.buttons["Home"].waitForExistence(timeout: 30), "the parent's tabs")
+        XCTAssertTrue(app.tabBars.buttons["Calendar"].waitForExistence(timeout: 30), "the parent's tabs")
         let card = app.buttons["todo.pay"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 30), "a To do pay card on Home")
         XCTAssertTrue(card.label.hasPrefix("Pay "), "pay card: \(card.label)")
@@ -1978,5 +2039,202 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(scrolledTo(pay, in: app).exists, "Pay on the card")
         pay.tap()
         XCTAssertTrue(app.navigationBars.buttons["BackButton"].firstMatch.waitForExistence(timeout: 20) || app.buttons["sheet.done"].waitForExistence(timeout: 5), "Pay opens the bill")
+    }
+
+    @MainActor
+    private func openMe(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let tab = app.tabBars.buttons["Me"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 30), "the Me tab", file: file, line: line)
+        tab.tap()
+        XCTAssertTrue(app.buttons["me.name"].waitForExistence(timeout: 20), "the name at the top of Me", file: file, line: line)
+    }
+
+    @MainActor
+    private func pickNewestPhoto(_ app: XCUIApplication) {
+        let picker = app.navigationBars["Photos"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 15), "the Photos picker")
+        let newest = app.images.matching(identifier: "PXGGridLayout-Info").firstMatch
+        XCTAssertTrue(newest.waitForExistence(timeout: 10), "a photo in the picker")
+        for _ in 0..<5 where picker.exists {
+            if newest.isHittable { newest.tap() }
+            _ = picker.waitForNonExistence(timeout: 3)
+        }
+        XCTAssertFalse(picker.exists, "the picker closes after choosing")
+    }
+
+    @MainActor
+    func test74_PlayerEditsNameUsernameAndWhoCanFindMe() {
+        let run = env("VAMO_RUN")
+        let app = launch(as: "maya@demo.vamoverse.app")
+        openMe(app)
+        let name = app.buttons["me.name"]
+        XCTAssertTrue(name.label.contains("Maya Chen") && name.label.contains("@mayachen"), "name and @username: \(name.label)")
+        let settings = app.staticTexts["Settings"]
+        let find = scrolledTo(app.buttons["me.findVisibility"], in: app)
+        XCTAssertTrue(find.exists, "Who can find me in Settings")
+        XCTAssertEqual(find.value as? String, "Everyone", "the server's value")
+        let nextRow = app.buttons["me.notifications"]
+        XCTAssertTrue(nextRow.exists || scrolledTo(nextRow, in: app).exists, "Notifications in Settings")
+        XCTAssertLessThan(find.frame.minY, nextRow.frame.minY, "Who can find me comes before the other Settings rows")
+        if settings.exists { XCTAssertGreaterThan(find.frame.minY, settings.frame.minY, "under the Settings heading") }
+        find.tap()
+        let none = app.buttons["No one"].exists ? app.buttons["No one"] : app.cells.containing(.staticText, identifier: "No one").firstMatch
+        XCTAssertTrue(none.waitForExistence(timeout: 10), "the three choices")
+        XCTAssertTrue(app.buttons["Connections"].exists || app.staticTexts["Connections"].exists, "Connections")
+        none.tap()
+        waitFor(app.buttons["toast"], named: "the saved message", "label BEGINSWITH %@", "No one can find you")
+        waitFor(scrolledTo(app.buttons["me.findVisibility"], in: app), named: "Who can find me", "value == %@", "No one")
+
+        let top = app.buttons["me.name"]
+        if !top.isHittable { app.swipeDown(); app.swipeDown() }
+        top.tap()
+        let handle = app.textFields["name.username"]
+        XCTAssertTrue(handle.waitForExistence(timeout: 10), "the username field")
+        XCTAssertTrue(app.textFields["Name"].exists || app.textFields["name.name"].exists, "the name field")
+        replace(handle, with: "alexrivera")
+        app.buttons["name.save"].tap()
+        let taken = app.staticTexts["fieldError.username"]
+        XCTAssertTrue(taken.waitForExistence(timeout: 15), "the error under the username")
+        XCTAssertEqual(taken.label, "@alexrivera is taken. Try another.")
+        replace(handle, with: "maya_\(run)")
+        XCTAssertTrue(taken.waitForNonExistence(timeout: 5), "the error clears while typing")
+        app.buttons["name.save"].tap()
+        XCTAssertTrue(handle.waitForNonExistence(timeout: 15), "the sheet closes after saving")
+        waitFor(app.buttons["me.name"], named: "the new username", "label CONTAINS %@", "@maya_\(run)")
+    }
+
+    @MainActor
+    func test75_CoachMeHasStudentsAndPublicPageEdit() {
+        let app = launch(as: "alex@demo.vamoverse.app")
+        openMe(app)
+        XCTAssertTrue(app.buttons["me.name"].label.contains("@alexrivera"), "the coach's @username")
+        for key in ["lessons", "packages", "prices", "cancelRules"] {
+            XCTAssertTrue(scrolledTo(app.buttons["me.\(key)"], in: app).exists, "\(key) in Me")
+        }
+        for gone in ["me.bio", "me.places", "me.certifications", "me.offer"] { XCTAssertFalse(app.buttons[gone].exists, "\(gone) moved out of Me") }
+        let students = scrolledTo(app.buttons["me.students"], in: app)
+        XCTAssertTrue(students.label.hasPrefix("Students · "), "Students · N: \(students.label)")
+        students.tap()
+        XCTAssertTrue(app.navigationBars["Students"].waitForExistence(timeout: 15), "the Students page")
+        XCTAssertTrue(app.staticTexts["Current"].waitForExistence(timeout: 15), "current students")
+        XCTAssertFalse(app.buttons["crew.import.save"].exists || app.staticTexts["Not joined yet"].exists, "invites live on the Invite page")
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5) || { app.swipeDown(); return search.waitForExistence(timeout: 5) }(), "search")
+        search.tap()
+        search.typeText("@mayachen\n")
+        XCTAssertTrue(app.buttons["student.Maya Chen"].waitForExistence(timeout: 15), "found by @username")
+        XCTAssertFalse(app.buttons["student.Leo Kim"].exists, "only the match")
+        app.buttons["student.Maya Chen"].tap()
+        XCTAssertTrue(app.navigationBars.buttons["BackButton"].firstMatch.waitForExistence(timeout: 15), "her page")
+
+        app.tabBars.buttons["Me"].tap()
+        app.tabBars.buttons["Me"].tap()
+        let page = scrolledTo(app.buttons["me.publicPage"], in: app)
+        XCTAssertTrue(page.exists, "Public page in Me")
+        page.tap()
+        let edit = app.buttons["public.edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 20), "Edit on the public page")
+        edit.tap()
+        XCTAssertTrue(app.navigationBars["Edit page"].waitForExistence(timeout: 15), "the page editor")
+        XCTAssertTrue(app.descendants(matching: .any)["public.bio"].waitForExistence(timeout: 10), "Bio")
+        XCTAssertTrue(scrolledTo(app.staticTexts["Your courts"], in: app).exists, "where you teach")
+        XCTAssertTrue(scrolledTo(app.buttons["certification.save"], in: app).exists, "certifications")
+    }
+
+    @MainActor
+    func test76_HitterMeHasPaidHittingAndPlayers() {
+        let app = launch(as: "sam@demo.vamoverse.app")
+        openMe(app)
+        let hitting = scrolledTo(app.buttons["me.hitting"], in: app)
+        XCTAssertTrue(hitting.exists && hitting.label.hasPrefix("Paid hitting"), "Paid hitting in Me")
+        XCTAssertFalse(app.buttons["me.lessons"].exists, "no Lessons row for a hitter who doesn’t coach")
+        let players = scrolledTo(app.buttons["me.students"], in: app)
+        XCTAssertTrue(players.label.hasPrefix("Players · "), "Players · N: \(players.label)")
+        hitting.tap()
+        XCTAssertTrue(app.navigationBars["Paid hitting"].waitForExistence(timeout: 15), "the Paid hitting page")
+        XCTAssertTrue(app.staticTexts["Current"].waitForExistence(timeout: 15), "current paid hitting")
+        XCTAssertTrue(scrolledTo(app.buttons["offerings.add"], in: app).label.contains("Add paid hitting"), "Add paid hitting")
+        XCTAssertFalse(app.buttons.matching(identifier: "lessons.event").firstMatch.exists, "no camps in Paid hitting")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        scrolledTo(app.buttons["me.students"], in: app).tap()
+        XCTAssertTrue(app.navigationBars["Players"].waitForExistence(timeout: 15), "the Players page")
+    }
+
+    @MainActor
+    func test77_PlayerSetsAPhoto() {
+        let app = launch(as: "maya@demo.vamoverse.app")
+        openMe(app)
+        let photo = app.buttons["photo.mine"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 10), "your photo in Me")
+        photo.tap()
+        let add = app.buttons["Add photo"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "Add photo")
+        XCTAssertFalse(app.buttons["Remove photo"].exists, "nothing to remove yet")
+        add.tap()
+        pickNewestPhoto(app)
+        waitFor(app.buttons["toast"], named: "the saved message", "label == %@", "Photo saved.", timeout: 30)
+    }
+
+    @MainActor
+    func test78_PlayerRemovesTheirPhoto() {
+        let app = launch(as: "maya@demo.vamoverse.app")
+        openMe(app)
+        let photo = app.buttons["photo.mine"]
+        XCTAssertTrue(photo.waitForExistence(timeout: 10), "your photo in Me")
+        photo.tap()
+        let remove = app.buttons["Remove photo"]
+        XCTAssertTrue(remove.waitForExistence(timeout: 5), "Remove photo")
+        XCTAssertTrue(app.buttons["Change photo"].exists, "Change photo")
+        remove.tap()
+        let confirm = app.alerts.firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "asks first")
+        XCTAssertEqual(confirm.label, "Remove your photo?")
+        confirm.buttons["Remove"].tap()
+        waitFor(app.buttons["toast"], named: "the removed message", "label == %@", "Photo removed.")
+    }
+
+    @MainActor
+    func test79_CoachChangesAPriceAndOpensShortPricePages() {
+        let price = env("VAMO_PRICE")
+        let app = launch(as: "alex@demo.vamoverse.app")
+        openMe(app)
+        scrolledTo(app.buttons["me.lessons"], in: app).tap()
+        XCTAssertTrue(app.navigationBars["Lessons"].waitForExistence(timeout: 15), "the Lessons page")
+        let row = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "offerings.row", "Private lesson")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15) || scrolledTo(row, in: app).exists, "a private lesson")
+        row.tap()
+        let amount = app.textFields["price.amount"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 15), "the small price sheet")
+        XCTAssertTrue(app.descendants(matching: .any)["price.length"].exists, "Length")
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Free to cancel until")).firstMatch.exists, "Free to cancel until")
+        XCTAssertTrue(app.buttons["price.details"].exists, "All details")
+        replace(amount, with: price)
+        dismissKeyboard(app)
+        app.buttons["price.save"].tap()
+        waitFor(app.buttons["toast"], named: "the saved message", "label == %@", "Saved. New bookings use this.")
+        XCTAssertTrue(amount.waitForNonExistence(timeout: 10), "the sheet closes")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        scrolledTo(app.buttons["me.prices"], in: app).tap()
+        XCTAssertTrue(app.navigationBars["Prices"].waitForExistence(timeout: 15), "a short Prices page")
+        XCTAssertTrue(app.buttons["business.save"].waitForExistence(timeout: 15), "Save on the page")
+        XCTAssertTrue(app.buttons["business.save"].isHittable, "Save is on screen without scrolling")
+        XCTAssertFalse(app.staticTexts["Cancellation policy"].exists || app.staticTexts["Business settings"].exists, "only prices")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        scrolledTo(app.buttons["me.cancelRules"], in: app).tap()
+        XCTAssertTrue(app.navigationBars["Cancel rules"].waitForExistence(timeout: 15), "a short Cancel rules page")
+        XCTAssertTrue(app.buttons["business.save"].waitForExistence(timeout: 15) && app.buttons["business.save"].isHittable, "Save on screen")
+        XCTAssertFalse(app.staticTexts["Business settings"].exists, "only the cancel rules")
+        app.buttons["business.save"].tap()
+        waitFor(app.buttons["toast"], named: "the saved message", "label == %@", "Saved. New bookings use this.")
+    }
+
+    @MainActor
+    func test80_PlayerSeesYoureBookedOnTheCoachsPage() {
+        let app = launch(as: "maya@demo.vamoverse.app", open: "/p/alex-rivera")
+        let row = slowlyScrolledTo(app.buttons["session.row.\(env("VAMO_BOOKED_SESSION"))"], in: app)
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "Maya's booked session on Alex's page")
+        XCTAssertTrue(row.label.contains("You’re booked"), "row: \(row.label)")
+        XCTAssertFalse(row.label.contains("Full"), "row: \(row.label)")
     }
 }

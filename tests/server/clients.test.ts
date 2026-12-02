@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
-import { makeProvider, makeSeries, makeUser } from '../helpers/factories'
+import { makeProvider, makeSeries, makeUser, inviteCode } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -33,7 +33,7 @@ describe('crew', () => {
     const coach = await makeProvider('Alex Rivera')
     const [maya, sam] = await Promise.all([makeUser('Maya'), makeUser('Sam')])
     await as(coach)('clients.import', { contacts: [{ name: 'Maya C', email: maya.email }, { name: 'Sam L', email: sam.email }] })
-    await as(maya)('clients.join', { slug: 'alex-rivera' })
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
     const { sessionIds: [sessionId] } = await makeSeries(coach)
     await as(sam)('bookings.create', { sessionId })
     expect(await as(coach)('clients.invites', {})).toEqual([])
@@ -65,10 +65,10 @@ describe('crew', () => {
     const coach = await makeProvider('Alex Rivera')
     const dave = await makeUser('Dave')
     const leo = await as(dave)('family.addJunior', { displayName: 'Leo', birthDate: '2015-01-01', guardianConsent: true, level: { tier: 'green_ball' } })
-    expect(await as(dave)('clients.join', { slug: 'alex-rivera', playerId: leo.id })).toEqual({ providerName: 'Alex Rivera' })
+    expect(await as(dave)('clients.join', { code: await inviteCode(coach), playerId: leo.id })).toEqual({ providerName: 'Alex Rivera', invitedLessons: 0 })
     expect((await as(coach)('clients.list', {}))[0]).toMatchObject({ playerName: 'Leo', junior: true, contactName: 'Dave' })
     const stranger = await makeUser('Stranger')
-    await expect(as(stranger)('clients.join', { slug: 'alex-rivera', playerId: leo.id })).rejects.toMatchObject({ code: 'forbidden' })
+    await expect(as(stranger)('clients.join', { code: await inviteCode(coach), playerId: leo.id })).rejects.toMatchObject({ code: 'forbidden' })
   })
 })
 
@@ -111,6 +111,6 @@ describe('crew import from pasted text (native app and assistant)', () => {
     await as(coach)('clients.import', { contacts: [{ name: 'Maya Chen', email: 'maya@example.com' }] })
     const [invite] = await as(coach)('clients.invites', {})
     expect(invite.subject).toBe('Book with Alex Rivera')
-    expect(invite.message).toBe('Hi Maya, it’s Alex Rivera. I’m using Vamoverse for lessons now. Book and pay here: http://localhost:3000/p/alex-rivera')
+    expect(invite.message).toBe(`Hi Maya, it’s Alex Rivera. I’m using Vamoverse for lessons now. Book and pay here: http://localhost:3000/p/alex-rivera?invite=${await inviteCode(coach)}`)
   })
 })

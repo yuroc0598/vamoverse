@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vamoverse · cto checkpoint · 2026-12-02</title>
+<style>
+body{font:15px/1.5 -apple-system,system-ui,sans-serif;max-width:900px;margin:32px auto;padding:0 20px;color:#111827}
+h1{font-size:24px}h2{font-size:18px;margin-top:32px;border-bottom:1px solid #e5e7eb;padding-bottom:4px}
+code{background:#f3f4f6;padding:1px 5px;border-radius:4px;font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid #e5e7eb;padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#f9fafb}.warn{color:#b91c1c;font-weight:600}.ok{color:#047857;font-weight:600}
+</style>
+</head>
+<body>
+<h1>cto checkpoint · Vamoverse · 2026-12-02</h1>
+<p>A full hand-off for whoever runs the product side next. The cto session has no worktree and never commits. Its working records are the files listed under "Records".</p>
+
+<h2>1. Role and team</h2>
+<ul>
+<li><b>Chain:</b> owner → cto → pm (engineers: server, server2, web, ios, logger, reviewer) and ux (test users: coach, parent, player). cto never messages engineers directly. Work goes through pm, and design goes through ux.</li>
+<li><b>cto's job:</b> keep the team on roadmap v3, make product calls from one consistent model, review every screen as the real user before the owner sees it, and bring the owner only decisions, approvals, blockers and finished things.</li>
+<li><b>Execution log:</b> every merge, decision and reversal goes into <code>~/workspace/tmp/vamo-log/milestones.tsv</code> (columns start_pst, end_pst, minutes, track, milestone, who, notes).</li>
+</ul>
+
+<h2>2. Owner rules (hard)</h2>
+<ul>
+<li>Every reply to the owner is <b>200 words or fewer</b>. No over-explaining.</li>
+<li>Review asks are a <b>numbered list</b>: which person to pick, which tab, which flow, and what to judge.</li>
+<li>For agreed issues, <b>state the fix and do it</b>; never ask "which should I do". Ask only about real forks, with a recommendation.</li>
+<li><b>Think as the user</b> before approving any screen: what would they pick, what do they lose or pay, and is it the same pattern as everywhere else? Copying the live app is not a reason.</li>
+<li>Answer questions without acting when the owner is only asking.</li>
+<li>Verify claims before relaying them; never pass on unchecked numbers.</li>
+<li>Commit and push only when asked. main changes only through owner-merged GitHub PRs. The owner runs <code>git push origin dev</code> and <code>gh pr create --base main --head dev</code>.</li>
+<li>No code comments and no .md files in the repo. This HTML is an owner-requested exception.</li>
+<li>Never use public hosting sites. Owner-facing files go in <code>~/workspace/tmp</code>.</li>
+<li>Never ask the owner to sign in or test. Never touch the iPhone 18 Pro simulator (the owner's). Never run <code>git worktree prune</code>. Never propose deleting <code>ios-wrapper</code>.</li>
+<li>Kids are never searchable, and kids' photos are visible only to their coaches and parent.</li>
+</ul>
+
+<h2>3. Repo, branches, worktrees</h2>
+<table>
+<tr><th>Copy</th><th>Branch</th><th>Ports (web/db)</th><th>Use</th></tr>
+<tr><td>~/workspace/vamoverse</td><td>dev (3687a15e at checkpoint, 166 commits ahead of main)</td><td>3000 / 5433</td><td>shared copy: pm merges, testers test</td></tr>
+<tr><td>~/workspace/vamoverse-server2</td><td>wt/server2</td><td>3040 / 5473</td><td>whole Chat-scope server (not on dev yet)</td></tr>
+<tr><td>~/workspace/vamoverse-server</td><td>wt/server</td><td>3010 / 5443</td><td>bug fixes</td></tr>
+<tr><td>~/workspace/vamoverse-web</td><td>wt/web</td><td>3020</td><td>step 1 web (done)</td></tr>
+<tr><td>~/workspace/vamoverse-web-chat</td><td>wt/web-chat</td><td>3022</td><td>step 2 web (Chat)</td></tr>
+<tr><td>~/workspace/vamoverse-ios</td><td>wt/ios</td><td>3030</td><td>iPhone (SwiftUI, ios-native/VamoKit)</td></tr>
+<tr><td>~/workspace/vamoverse-logger</td><td>wt/logger</td><td>3050 / 5483</td><td>logging build</td></tr>
+</table>
+<p><b>The gate:</b> the Chat scope (wt/server2 and the new screens) stays off dev until steps 1–4 pass on web and iPhone. Then everything merges into dev at once, with one reset of the shared database (migrations 0041 and 0044+ are on wt/server2; dev holds 0050) and the old endpoints deleted (clients.get/invites/leave, find.providers/sessions/events, schedule.public, provider.public, /crew pages, coach.nav tabs; clients.list stays because it backs Students). pm is building <code>checkpoint/2026-12-02</code> from dev plus every wt/* branch for this checkpoint. dev and main are untouched.</p>
+
+<h2>4. Product direction (approved)</h2>
+<p><b>Spec = the frozen clickable tour</b> at <code>http://localhost:8770/spec/</code>, served from <code>~/workspace/tmp/vamo-mocks/spec</code>. step2-tour and phase-c are identical builds, via <code>phase-c/build.sh</code>. It changes only for owner decisions. The acceptance checklist is <code>/tmp/vamo-plan/chat-decisions.txt</code> (maintained by pm). The roadmap is <code>/tmp/vamo-plan/roadmap-v3.txt</code>, with features in <code>/tmp/vamo-plan/features-v2-approved.txt</code>.</p>
+<ul>
+<li><b>Tabs for everyone:</b> Calendar · Chat · Find · Me. No Students tab. A "To do" strip carries invites, requests, claims and payments.</li>
+<li><b>Chat model:</b> one 1:1 per connected pair (a family counts as one). Every multi-family thing (weekly group, clinic, camp, semi-private session) has one group chat, and booking puts you in it. Groups are anonymous by default ("Golden Monkey"), with a per-group "show my name". Swipe actions: Read/Unread; Delete for 1:1s; Mute for groups.</li>
+<li><b>Connections:</b> created by a booking, a coach's link/QR/phone invite, or an accepted request (Find → Players → Add, with an optional note). Requests come with Accept, a silent Decline, Block and Report. Messaging needs a connection.</li>
+<li><b>Find:</b> Sessions | Players. Players lists "Near &lt;city&gt;" first (same city, then city-centre distance; no GPS).</li>
+<li><b>Who can find me:</b> Everyone / Connections / No one. Every adult defaults to Everyone; kids never appear.</li>
+<li><b>Me:</b> photo, name and unique <b>@username</b> (editable), Money (one page), Lessons + Students · N for coaches, Paid hitting + Players · N for hitters, Family with Remove kid (blocked while the kid has upcoming bookings), and Settings.</li>
+<li><b>Progress:</b> one radar per player, 8 fixed skills, a 5-tier level set by the coach, and a lesson count per axis. Current shape only.</li>
+<li><b>One universal Pay sheet</b> for every payment (booking, pack, camp, balance, Money "Pay"). It lists every method the coach takes; the card fee shows only for card. Venmo uses a prefilled deep link (no Copy button); Zelle has "Copy email". Buttons: "Pay $X" (charged now), "Book · $X" (card charged later, with the date), "I've sent it", "Pay at the court", "Book" (prepaid).</li>
+<li><b>Packs:</b> "10 private lessons · $800 · 60 min each", for 1:1 privates of that length only. No expiry by default (an optional coach setting). The word "credit" is gone ("Prepaid with Alex · 6 private lessons left"). They're shared by the family. A coach's "Not yet" puts the unused lessons on hold (with Message as the main button and "Pay again" second); Got it releases them.</li>
+<li><b>Coach/hitter setup</b> (5 steps): what you offer, bookable hours (weekly grid) + courts + time between lessons, how you get paid, cancel rule, your page. Steps 1–3 are required for open times; an invite needs only a pay method.</li>
+<li><b>Open times</b> = bookable hours minus everything on the calendar (lessons, groups, blocks), with the gap applied. "Block this time" is reached by tapping an empty calendar slot; weekly blocks have no end date by default. "+" stays Lesson / Camp.</li>
+<li><b>Money model:</b> one booking, one payment method. An open "I've sent it" claim blocks card payment until the coach answers Got it / Not yet. Late-cancel fees on non-card bookings are recorded as owed, like no-show fees, and the coach can waive them.</li>
+<li><b>Logging (approved):</b> logger's design, <code>~/workspace/tmp/logging-proposal.txt</code>. One activity_log table, session + request ids, local first and OTLP later, privacy enforced in code, 30-day retention.</li>
+</ul>
+
+<h2>5. Key cto decisions and why</h2>
+<table>
+<tr><th>Decision</th><th>Why</th></tr>
+<tr><td>Groups follow the event, not the number of families</td><td>Owner correction. One model, no patches.</td></tr>
+<tr><td>Partial payment rule reversed to "one booking, one method"</td><td>The partial-card rule caused 3 HIGH refund bugs (caught by reviewer).</td></tr>
+<tr><td>Sign-in, account and payment code goes to reviewer BEFORE merge</td><td>A self-reviewed reset change leaked access (fixed ad090e1/aa6a9f3).</td></tr>
+<tr><td>Near-you uses the city, not GPS</td><td>No new permission; good enough at zero users.</td></tr>
+<tr><td>web doesn't wait for iOS between steps</td><td>Parity is needed at the final merge, not in lockstep.</td></tr>
+<tr><td>Pack "Not yet" freezes rather than deletes</td><td>"Not yet" means "not seen", not "refused"; avoids punishing a payer who did send.</td></tr>
+<tr><td>Packs kept in scope</td><td>They're in the owner-approved features (coach page: "10 lessons $800").</td></tr>
+<tr><td>logger owns all logging in its own worktree</td><td>A single owner; shared hooks land early so web/ios only tag buttons.</td></tr>
+</table>
+
+<h2>6. Build plan and priorities</h2>
+<ol>
+<li><b>Step 1, layout + Me:</b> <span class="ok">passed</span> on web and iOS. iOS has a polish list (Money reminder near-miss, Invite Send under the tab bar, 44pt targets, public-page photo refresh, NTRP in the editor) being fixed alongside step 2. The coach setup screens and bookable hours land here; server2 is building the server side.</li>
+<li><b>Step 2, Chat:</b> in progress. web on wt/web-chat (reviewer passed its account features and chat screens), iOS on wt/ios.</li>
+<li><b>Step 3, Find + booking:</b> one server checkout (checkout.quote / checkout.pay) feeding the shared Pay sheet for booking, order, camp, pack and balance; old per-path pay commands removed afterwards. Packs (prepaid privates), open-time computation, family orders.</li>
+<li><b>Step 4, Progress:</b> radar + lesson skill chips + camp day plans.</li>
+<li><b>After Chat:</b> optional age range on group lessons (owner-approved, like camps).</li>
+<li><b>Finish:</b> one merge into dev with a DB reset and old-endpoint deletion; cto reviews real-app screenshots per role; then the owner. Goal per roadmap v3: coach, parent and player complete F1–F12 on web and iPhone unaided.</li>
+</ol>
+
+<h2>7. Open with the owner</h2>
+<ul>
+<li>Rename "Open times" on coach pages to <b>"Book a time"</b>? (cto recommends yes.)</li>
+<li>Review the latest tour additions: the Pay sheet, prepaid packs, coach setup, blocks (review list already sent).</li>
+<li>Optional: push dev and open a PR to main (dev was 166 commits ahead at checkpoint).</li>
+</ul>
+
+<h2>8. Waiting on</h2>
+<ul>
+<li>ux: the weekly-block "no end date" fix in the tour; real-app step 1 screenshots (real1-*.png in ~/workspace/tmp/vamo-review/) for cto's per-role review.</li>
+<li>server2: the coach setup / bookable hours / blocks / time-between-lessons server part.</li>
+<li>logger: the logging build (server done first, then client hooks), with reviewer before merge.</li>
+<li>web + ios: step 2 (Chat).</li>
+</ul>
+
+<h2>9. Records</h2>
+<ul>
+<li>Execution log: <code>~/workspace/tmp/vamo-log/milestones.tsv</code></li>
+<li>Checklist: <code>/tmp/vamo-plan/chat-decisions.txt</code>; roadmap: <code>/tmp/vamo-plan/roadmap-v3.txt</code>; features: <code>/tmp/vamo-plan/features-v2-approved.txt</code> (note /tmp is wiped on reboot; pm should copy these into the checkpoint)</li>
+<li>Tour source: <code>~/workspace/tmp/vamo-mocks</code> (spec/, step2-tour/, phase-c/, progress/); review screenshots: <code>~/workspace/tmp/vamo-review</code></li>
+<li>cto memory: <code>~/.claude/projects/-Users-yuroc-workspace-vamoverse/memory/</code> (MEMORY.md index)</li>
+<li>Simulators: 18 Pro = the owner's (hands off); 17 Pro = coach; 17 = ios journeys; 17e = player; 17 Pro Max = web.</li>
+</ul>
+</body>
+</html>

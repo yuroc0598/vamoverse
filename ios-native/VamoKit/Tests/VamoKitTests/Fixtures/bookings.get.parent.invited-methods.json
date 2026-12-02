@@ -1,6 +1,15 @@
 {
   "data": {
     "order": null,
+    "focus": {
+      "skills": [],
+      "text": null
+    },
+    "tags": {
+      "skills": [],
+      "text": null,
+      "canEdit": true
+    },
     "balanceDueCents": 0,
     "canPayBalance": false,
     "payByCard": null,
@@ -11,13 +20,13 @@
     "hold": null,
     "moveAsk": null,
     "booking": {
-      "id": "bkg_92b8ae64eddc491f81072553d80327f3",
-      "sessionId": "ses_0f76aeabc5964472ae65e894dea6e992",
-      "offeringId": "off_69f9e6be5c7e4dd6b5a7d98fc8c00e5b",
-      "providerId": "pro_45440871e4e94884b7d3188372cbba38",
-      "playerId": "ply_87d1da6c508046939fcdb2d6ad0c5639",
+      "id": "bkg_ddbbc10da46846ad8f6cfd28bac5797d",
+      "sessionId": "ses_88c445fb51794442a99757acd037ba07",
+      "offeringId": "off_7cd82944ed20446b85ed20e7e953edd2",
+      "providerId": "pro_25d13acff3094a4692ed7ec575f59c92",
+      "playerId": "ply_7a34335603494baf88ec0dd82504a5a4",
       "playerName": "Leo Kim",
-      "bookedByUserId": "usr_8c221f0ddfd64fd9b40eb41acf65d295",
+      "bookedByUserId": "usr_12097310595b4fdab8d71a144aac5481",
       "status": "invited",
       "payMethod": null,
       "cardTiming": null,
@@ -28,16 +37,16 @@
       "holdExpiresAt": null,
       "offerExpiresAt": "2026-12-07T16:00:00.000Z",
       "waitlistedAt": null,
-      "createdAt": "2026-12-02T11:16:34.813Z",
+      "createdAt": "2026-12-02T21:30:35.718Z",
       "movedByCoach": false,
       "orderId": null,
       "feeShareCents": null
     },
     "session": {
-      "id": "ses_0f76aeabc5964472ae65e894dea6e992",
-      "offeringId": "off_69f9e6be5c7e4dd6b5a7d98fc8c00e5b",
-      "providerId": "pro_45440871e4e94884b7d3188372cbba38",
-      "providerUserId": "usr_5d2a136327d34ec7b206196581782448",
+      "id": "ses_88c445fb51794442a99757acd037ba07",
+      "offeringId": "off_7cd82944ed20446b85ed20e7e953edd2",
+      "providerId": "pro_25d13acff3094a4692ed7ec575f59c92",
+      "providerUserId": "usr_ca4f02c263ed467cb909978f8d24e695",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -148,7 +157,7 @@
     "suggestedMethod": "venmo",
     "claimState": null,
     "changeMethod": null,
-    "calendarUrl": "/api/bookings/bkg_92b8ae64eddc491f81072553d80327f3/calendar",
+    "calendarUrl": "/api/bookings/bkg_ddbbc10da46846ad8f6cfd28bac5797d/calendar",
     "cancelConfirm": "Cancel Leo’s lesson on Tue, Dec 8? No charge."
   }
 }

@@ -1,0 +1,258 @@
+VAMO — FULL FEATURE + FLOW PLAN (pm1 + pm2 agreed, 2026-11-29, v2)
+
+HOW PEOPLE ALREADY BEHAVE (every screen below follows these)
+1. People open the app to answer one question: "when and where is my next thing?" So the app opens on the calendar, today.
+2. Every screen copies an app they already use: Calendar = Apple/Google Calendar. Chat = iMessage/WhatsApp. Booking = Calendly/ClassPass (pick a time, confirm, done). Me = the usual settings page.
+3. Anything people do by text today must be one tap: "can we move to Thursday?", "it's raining, no class", "did you get my Venmo?", "do you have room for my son?".
+4. People hate retyping and losing their place. A link they tapped must still be there after sign-up. Ask only what's needed, and pre-fill the rest.
+5. Red badges only for things that need YOU. Never for news.
+6. When you change something that affects someone else, the app tells them. You never have to text "FYI".
+7. Show the consequence before an action that costs money or removes people (e.g. "You'll be charged $60, because it's less than 24 hours away").
+8. One account. A coach who also takes lessons and has kids never switches "modes". Roles only add tabs or sections.
+9. People look before they sign up. A shared link always shows the coach or camp page first. Sign-up comes only when they tap [Book].
+10. The app never changes behaviour on its own (e.g. a group chat doesn't silently turn into an announcement when the 11th kid joins).
+11. One door per thing. No screen is reachable from two tabs.
+
+TABS (one line per person)
+- Player or parent: Calendar · Find · Chat · Me
+- Coach (incl. one who also plays, takes lessons, or has kids): Calendar · Students · Chat · Find · Me
+- Paid hitting partner who doesn't coach: Calendar · Find · Chat · Me. The list of people who booked them stays in Me, as today.
+- Kids have no login. Everything about a kid goes to the parent's account.
+
+==================================================
+1. CALENDAR (everyone, the tab the app opens on)
+==================================================
+A) "Needs you" strip at the top. It shows only when something waits on you; each card opens that exact item with the buttons right there, and the card disappears when you're done.
+   Player/parent examples:
+   - "Alex moved Thu's lesson to 6:00. OK?" [OK] [Can't make it]
+   - "Pay $240 for Winter Junior Camp (Mia)" [Pay]
+   - "Alex invited you to Tue 5:00 private lesson" [Accept] [No thanks]
+   Coach examples:
+   - "Dave says he paid $120 by Venmo for Mia's camp. Did you get it?" [Yes, got it] [Not yet]
+   - "Emma (UTR 5.2) asked to join Advanced Group (UTR 6–8)" [Let her in] [No]
+   - "Who came to Tue Advanced Group?" (after it ends) [Everyone came] [Mark who didn't]
+   Red badge only when someone is waiting on you: OK a move, let someone in, answer a question, confirm a Venmo. "Not paid yet" stays in Money, with no badge and no daily nagging.
+   Needs you shows in every view (List, Day, Week, Month). Today it's hidden unless the coach is on "Today and tomorrow".
+B) Views: List · Day · Week · Month, like Apple Calendar. Players and parents start on List: upcoming things grouped by day. Coaches and hitters start on Day with a week strip on top on the iPhone (7 columns are unreadable on a phone), and on Week on a computer. The app remembers your last choice. Arrows or swipe to move, plus a "Today" button.
+   Range: 12 months back, 12 months ahead. No endless "Earlier weeks", and no separate "See this week"/"By week".
+C) Each entry shows: time · what ("Private lesson", "Advanced Group 6/8", "Winter Junior Camp day 2") · where · who · a small pay tag (Paid / Not paid / Pay at court).
+   Colors: things I teach = one color, my own lessons = another, each kid = their own color.
+D) Person chips. They show only if you have more than one kind of thing: "All · I teach · I play · Mia · Leo". A parent who doesn't play sees "All · Mia · Leo".
+E) Clash warning: a red line if two of your things overlap, e.g. "Clashes with Mia's lesson at 5:00".
+F) Tap an entry to open its page.
+   Player/parent sees:
+   - when, where (tap → Maps), coach, price and pay status, [Pay]
+   - [Add to my phone calendar] [Message coach]
+   - group lessons/camps: [Group chat]
+   - [Can't make it] → two choices:
+     • "Pick another time" (only before the free-cancel deadline): shows this coach's other open times for the same kind of lesson. Pick one → confirm. In one step the new spot is taken and the old one freed. Card money moves over; Venmo/Zelle money counts toward the new time. The coach is told.
+     • After the deadline: no "Pick another time" (a coach can't refill a slot freed 3 hours before). Only [Ask Alex for a time] and the late-cancel line.
+     • If no time suits: [Ask Alex for a time] opens chat with the date pre-filled.
+     • "Cancel": first shows the plain rule, as one clean sentence (not "Cancel: Late cancellation: …", and not a whole sentence as an iPhone alert title). "Free to cancel until Mon 5:00 pm" or "It's less than 24 hours away. Alex charges $60 for that." → [Cancel lesson]
+   Coach sees:
+   - roster: each person with Paid/Not paid and [Mark paid]
+   - [Message everyone] [Add someone] [Edit this lesson time]
+   - [Move this lesson] (new time or place): the coach first sees a preview of who is affected, then saves. Everyone is told. Silence counts as OK, with one reminder. [Can't make it] stays free until the start (most families never answer; dropping them would empty groups). This covers weekly groups too, e.g. Tue/Thu → Wed/Fri.
+   - [Cancel this day] (rain): ONE step for everything that day, lessons and camp days together, all or nothing. Before confirming it shows "8 players will be told. 5 paid by card get a full refund. 3 Venmo payers: you'll refund them yourself." → [Cancel and tell everyone]
+   - The group chat stays alive after a cancel, so the coach can still message them (today a cancelled one-time group loses its chat members).
+   - after it ends: [Who came?] with [Everyone came] plus tap the ones who didn't
+G) "+" button, bottom right (coaches/hitters only):
+   - New lesson time (private / semi-private / group / hitting: day, time, repeat weekly, price, level, adults/kids)
+   - New camp or tournament
+   - Book a student in (pick a student → pick a time → they get an invite to accept and pay)
+H) "What I offer" lives in Me only (one door): everything you sell, e.g. "Private 60 min $90", "Tue/Thu Advanced Group", "Winter Junior Camp". Tap to edit, pause, or end. From Calendar: tap any lesson → [Edit this lesson time]; "+" makes new ones. This replaces today's separate Lessons, Hitting, and Camps & tournaments tabs.
+I) Empty calendar:
+   - player: "Nothing booked yet. Find a coach →"
+   - new coach: "Add your first lesson time →"
+J) Keeps the existing "sync to my phone calendar". On iPhone, "Add to my phone calendar" adds it in the app. Today it opens Safari, which isn't signed in, and shows an error.
+K) It shows everything you're part of, not only confirmed things: invites waiting for you, requests waiting for the coach's OK, waitlist spots, and unpaid ones (with a small "Not paid" tag). Today a coach's own bookings and his kid's show only once confirmed.
+
+==================================================
+2. FIND (everyone)
+==================================================
+Purpose: book again with someone you know, or find someone new.
+A) Top row: "Your coaches", photos of everyone you've booked or joined. One tap to their page. Most bookings are repeat bookings.
+B) Search box: coach name, club, or area.
+C) Filter chips:
+   - What: Private · Semi-private · Group · Hitting · Camps & tournaments
+   - For: Adults · Kids
+   - Level: starts at your rating, can be turned off. A parent who picks For: Mia gets Mia's rating, not the parent's.
+   - Day: Mon–Sun
+   - Time: Morning · Afternoon · Evening
+   Default order: soonest open time that fits your level.
+D) Results are two kinds of cards:
+   - Person: photo, name, "Coach" or "Hitting partner", their rating, area, "from $90", "Next open: Thu 4:00"
+   - Session or camp: title, date/time, level range, "Kids only" label, spots left, price
+E) Coach/hitter page:
+   - photo, bio, certifications, where they teach, prices
+   - [Ask a question] always visible (opens chat, no booking needed)
+   - "Open times": a 14-day strip; tap a time to book
+   - groups and camps, lesson packs ("10 lessons $800")
+   - a hitting partner's page says "Book hitting", never "Book a lesson"
+F) Booking (Calendly-style, 3 steps):
+   1. Pick a time. A weekly group offers: "Just this one" / "Every Tue until Mar 10".
+   2. Who's playing: Me / Mia / Leo (parents can pick several). Level is checked here, not at payment, e.g. "This group is UTR 6–8. You're 5.2, so Alex will need to OK it."
+   3. How to pay: only what the coach takes (card now / Venmo / Zelle / cash at court), with the cancel rule in one line → [Book].
+   → "You're booked" screen: [Add to calendar] [Message Alex].
+   Not signed in: they see the page first (on iPhone too, where today a signed-out person sees only sign-in). [Book] → full sign-up, including the setup page → back to step 2 with the same time still picked. Today, on the web, a new user skips setup, then hits "Add your rating" at booking, and the fix loses the lesson.
+   Parents: tick several kids → one booking, one payment, one "I've sent it" for the total (parents send one Venmo for both kids).
+   You can't book your own lesson time (blocked on the server too, not only on screen).
+G) Coaches and hitters use Find exactly like players to book another coach for themselves or their kids. Today coaches have no Find at all.
+   Full: [Join waitlist]. You're told if a spot opens.
+
+==================================================
+3. CHAT (everyone)
+==================================================
+A) List like iMessage: newest on top, unread in bold, a badge with the unread count.
+   Filters: All · Unread · Groups. Coaches/hitters also get "Questions", for people who aren't their students yet.
+B) What shows in the list:
+   - 1:1: "Alex Rivera". About a kid: "Alex Rivera · about Mia".
+   - Lesson group: "Tue/Thu Advanced Group"
+   - Camp: "Winter Junior Camp"
+   - Group a coach made: "Saturday drill crew"
+   - Announcements: only the coach posts; a reply goes privately to the coach
+C) Inside a chat: normal bubbles, sender name above each one in groups, photos, times.
+   - Tap the header → members, mute, leave (a lesson group can't be left while you're booked in it).
+   - Booking cards appear inside the 1:1 chat when the coach invites, moves, or cancels something: [Accept & pay] [Can't make it] [View]. It's the same invite the player already gets, shown where the conversation happened.
+   - Coach's 1:1 chat header has [Book them in]. It pre-fills the student, plus the day and time if the chat mentions one → a one-off private lesson time just for them → the card appears in the chat.
+D) New message (pencil icon): pick a person (your coaches, students, family). Coaches can also start "New group" from people in Students.
+E) Questions from strangers:
+   - Anyone signed in (phone-verified, for safety) can tap [Ask a question] on a coach's page.
+   - The coach sees it under Questions with [Reply] [Block] [Report].
+   - A stranger can send 3 messages until the coach replies (people send "Hi" / "my son is 10" / "do you have Saturday?" as separate bubbles). No photos or links until the coach replies.
+   - Block stops everything from that person: messages, joining the coach's students, booking. Today "Join" is one open tap and archiving doesn't stop messages.
+   - Once they book, the chat moves to the normal list.
+F) Kids: a coach messaging "Mia" reaches Mia's parent(s). In a junior group or camp, the parents are the members.
+G) Phone notifications: every 1:1 and group message, unless muted. Tapping one opens that chat in the Chat tab.
+
+==================================================
+4. STUDENTS (coaches only)
+==================================================
+Today's Students page, promoted to a tab.
+A) Top: search, [Invite].
+B) Group chips:
+   - All · Not paid
+   - each lesson group ("Tue/Thu Advanced")
+   - each camp, past ones included ("Summer Camp 2026")
+   - groups I made
+   - Juniors · Adults · Not back in 30+ days
+C) Rows:
+   - name, next lesson, last lesson, "Not paid $120" in red when it applies
+   - kids show age + parent
+   - families sit together: "Chen family · Mia 12, Leo 9 · parent Dave"
+D) Picking a chip shows a bar:
+   - [Message this group]: chat vs announcement depends on the kind of group, never the headcount. Junior groups and camps default to announcement (parents reply privately, like a WhatsApp announcement group). Adult groups default to group chat (adults chat about subs and rides). The coach can switch either anytime. Kids → their parents, one message per family.
+   - [Invite to…]: pick a camp or group; each family gets one push/text with a sign-up button (new; today "Invite" on camps only adds co-hosts)
+   - coach-made groups also get [Rename] [Delete group]
+E) [Select], like Photos: tick people → [Message] [Invite to…] [Add to group]
+F) Student page:
+   - photo, rating
+   - Coming up, History (came / didn't come), Payments (not paid / paid), Camps, Groups
+   - private notes only the coach sees
+   - [Message] [Book a lesson for them] [Add to group]
+   - [Remove]: hides them; they come back automatically if they book again
+G) Invite: paste phone numbers, or share your link/QR. "Not joined yet" list with [Send again].
+
+==================================================
+5. ME (everyone)
+==================================================
+In this order:
+- photo, name, rating (tap to update). Coaches/hitters: [See my public page] [Share my link]
+- My family (parents): each kid with rating, [Add a child]
+- Money. One row, opening a page with up to two halves:
+  • "You pay": what's due, receipts, lesson packs left
+  • "You get paid" (coaches/hitters): this month, not paid yet with [Remind], [Got it]
+- Coaches/hitters only:
+  • What I offer (its only home)
+  • Business: prices, cancel rule, late-cancel and no-show fees, bio, where I teach, certifications
+  • Getting paid: ONE page with card (Stripe), Venmo name, Zelle email or phone, cash
+  • Plan
+  • Hitters: the list of people who booked them
+- "I also coach" / "I also offer paid hitting" switches. Turning one on starts a short setup and adds the coach tabs. Nobody has to make a new account.
+- Notifications (push/text per type), Calendar sync, Account (phone, password, optional email), Help, Sign out, Delete account
+
+==================================================
+6. SIGN-UP / SIGN-IN (owner-approved)
+==================================================
+Sign-up:
+- phone → texted 6-digit code (expires after 10 min, "Send again" after 30 s; it fills itself in from the text on iPhone) → set password (8+ characters; iPhone offers to save it, so later sign-ins are Face ID)
+- one page: name, "I'm 18 or older", "I play" (rating or level, required), "I book for my kids", "I coach" / "I offer paid hitting"
+- if kids: add each child (name, birth year, rating or level)
+- → back to the link they came from (camp, coach page, invite), with the same choice still picked, and the kids just added already ticked. Today iPhone sends parents to Family and loses the camp link.
+- New coach/hitter: after the business page, a short checklist: how you get paid (card, Venmo, Zelle, cash; all named, all tappable) → add your first lesson time → share your link (a real Share button, not just text).
+Sign-in:
+- phone + password, or [Text me a code instead]
+- [Forgot password] → code → new password
+- no Apple/Google; email optional
+
+==================================================
+FLOWS TO WALK THROUGH (step by step, each one checked against these habits)
+==================================================
+F1. Emma (adult) gets Alex's link from a friend → books her first private lesson → pays by card.
+F2. Dave (parent) taps the Winter Junior Camp link in a group text → signs up → adds Mia and Leo → registers both → pays by Venmo → Alex confirms.
+F3. A new coach signs up → turns on "I coach" → sets price, cancel rule, how they get paid → adds the first lesson time → shares the link → gets the first booking.
+F4. Alex's Tuesday:
+   - opens the app, sees Needs you → confirms a Venmo
+   - it starts raining → cancels today's group
+   - messages the group
+   - marks who came at another court
+F5. Emma can't make Thursday → picks another time. Or she cancels late and sees the fee first.
+F6. Emma texts Alex in Chat "can we do Sat 9?" → Alex taps [Book her in] from the chat → Emma gets a card in the chat → [Accept] → paid.
+F7. A stranger asks Alex about adult groups → Alex replies with a link → the stranger books → the chat moves out of Questions.
+F8. Alex takes a lesson from another coach AND books Mia's lesson → one calendar shows all three kinds. Money shows "You pay" and "You get paid".
+F9. Sam (hitter) gets a hitting booking, and takes his own lesson from Alex.
+F10. Alex invites last summer's camp kids to Winter Camp: Students → "Summer Camp 2026" chip → [Invite to…] → parents get one text each.
+F11. Alex moves Tue/Thu group to Wed/Fri for the rest of the season → everyone is told and asked to OK it; anyone who can't gets a refund for the remaining lessons.
+F12. Every notification opens the exact item, in the right tab.
+
+==================================================
+WHAT BREAKS TODAY (pm1 walked every flow in web + iPhone code; pm2 re-checked the top ones)
+==================================================
+1. Web shared links skip setup for new users; fixing the missing rating loses the lesson/camp (F1, F2).
+2. Parents lose the camp link at sign-up, and must sign up and pay for each kid separately (F2).
+3. Players can't pick another time; they can only cancel (F5).
+4. Coaches have no Find, and their own and their kids' pending bookings and bills are hidden (F8, F9).
+5. Moving a public group's days moves families without asking and without a preview (F11).
+6. Nothing protects coaches from strangers: Join is open, there's no Block, and archive doesn't stop messages (F7).
+Also: Needs you hidden outside "Today and tomorrow" (F4); rain cancel is per lesson and skips camp days (F4); a cancelled one-time group loses its chat (F4); notifications land on general pages or the wrong iPhone tab (F12); the iPhone "Add to calendar" opens a signed-out Safari (F1).
+
+==================================================
+OWNER DECISIONS, 2026-11-30 (step 2 mock review, via cto). These override the sections above.
+==================================================
+1. "Needs you" is renamed "To do" everywhere: the strip, the badge, the cards and the server strings.
+2. The coach's "+" offers two things: Lesson and Camp. "Book a student in" merges into Lesson. The lesson form has an optional "For" field. Left empty, it's an open time anyone can book. With a student picked, that student gets an invite to accept and pay. It's one kind of thing on the server.
+3. Me has five groups, in this order:
+   - You: name and rating, Public page, Share.
+   - Family.
+   - Money: one page with what you pay, what you get paid, and how you get paid (Venmo, Zelle, card, cash). "Getting paid" folds into it.
+   - Coaching: what you offer, prices and cancel rules, bio, where you teach, certifications. "Business" and "What I offer" merge into it.
+   - Settings: notifications, calendar sync, account, sign out, delete account.
+   "Plan" is removed from Me.
+4. Button labels are 1–2 words: Public page, Share, Edit, Add to calendar, Reschedule, Message Alex, Attendance, Cancel day, Message group. Server strings and copy follow the same standard.
+5. A tab's main page never has a back button.
+6. Owner accounts (Apple Team ID, Twilio, production database, Stripe live) all come later. Stay on the local database.
+
+==================================================
+OWNER DECISIONS, 2026-11-30 later (Phase C direction, via cto). These override section 3 (CHAT), section 4 (STUDENTS) and the TABS list.
+==================================================
+- There's no Students tab. Tabs:
+  - Coach: Calendar · Chat · Find · Me
+  - Player or parent: Calendar · Find · Chat · Me
+  - Hitter who doesn't coach: Calendar · Find · Chat · Me
+- One 1:1 thread per pair: one per family with the coach. It's created automatically on the first booking, or when an invited person joins through the coach's link, QR or phone invite.
+- System messages go into that thread: booked, reminders, moved, cancelled, registered, and invites with buttons. They show as small grey lines.
+- Groups exist for weekly group lessons, clinics, camps, tournaments and coach-made groups. Booking or registering joins the group automatically, and group bookings don't create a 1:1. A group moves to Past after its event and stays. Junior groups default to announcement mode.
+- Groups are anonymous by default. Members see "Member N" (stable per group) with a plain avatar, and the coach sees real names. Kids' names never show to other families. A user setting, "Show my name in groups", is off by default.
+- The coach opens a person's page from a group's member list. "Not paid" appears only on Money. "Not joined yet" appears on the coach's invite page.
+- Correction (owner, via cto):
+  - Anonymous group names are a random two-word name per person per group (friendly adjective plus neutral noun, e.g. "Golden Monkey"), from curated lists, unique within a group, with a plain generated avatar. This replaces "Member N".
+  - "Show my name and photo" is a per-group setting on the membership, off by default. There is no user-level setting.
+  - Chat stays chat. A 1:1 gets ONE system message when it's created (first booking or invite join) and nothing automatic after that. Reminders, moves, cancels and invites stay in notifications and To do. The coach's "Book" from a 1:1 creates an invite shown in To do.
+
+- Owner, from the step 2 tour review: "Hitting" must say "Paid hitting" everywhere (filters, cards, pages, the + type, server strings). Find gets a max-price filter ("Up to $60") for lessons and paid hitting.
+
+- Owner overruled pm: any lesson with more than one family gets a group chat, semi-private included. Siblings from one family count as one family (no group). The group follows the same rules as other groups.
+
+- cto: a semi-private booking creates the family's 1:1 with one booked line (like a private lesson); with 2+ families a group appears on top. "No 1:1 from group bookings" covers group lessons, clinics, camps and tournaments only.
+
+- OWNER overrule: every semi-private lesson gets a group chat at its first booking, even with one family; no 1:1 at booking. This replaces the earlier semi-private rules.

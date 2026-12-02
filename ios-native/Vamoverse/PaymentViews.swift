@@ -311,12 +311,14 @@ struct HowToPayCard: View {
             if how.payNow && collapse, let chosen = order.first {
                 if how.canMarkSent && chosen != "cash" { sentButton(chosen, id: "howToPay.sent") }
                 Divider()
-                DisclosureGroup(Labels.shared.inviteCopy("payAnotherWay", fallback: "Pay another way")) {
+                DisclosureGroup {
                     ForEach(order.dropFirst(), id: \.self) { method in
                         methodBlock(method).padding(.top, 8)
                         if how.canMarkSent && method != "cash" { sentButton(method, id: "howToPay.sent.\(method)") }
                     }
                     if let anotherWay { anotherWay.padding(.top, 8) }
+                } label: {
+                    Text(Labels.shared.inviteCopy("payAnotherWay", fallback: "Pay another way")).frame(minHeight: 44)
                 }
             } else if let anotherWay {
                 anotherWay
@@ -352,7 +354,7 @@ struct HowToPayCard: View {
                 .accessibilityIdentifier("howToPay.venmo")
             Text("@\(venmo.handle)").font(.subheadline).foregroundStyle(.secondary)
             if venmo.qr != nil {
-                Button(Labels.shared.pay("showQr")) { showingVenmoQr = true }.accessibilityIdentifier("howToPay.showQr")
+                Button { showingVenmoQr = true } label: { Text(Labels.shared.pay("showQr")).tapTarget() }.accessibilityIdentifier("howToPay.showQr")
             }
         }
     }

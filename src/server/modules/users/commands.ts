@@ -11,6 +11,7 @@ import { requireManagedPlayer, getPlayer, levelInput, listFamily, playerUpdateIn
 import { sendCode, setPassword, signInWithPassword, signOutSession, refreshSession, startSignIn, verifyCode } from './auth'
 import { formatPhone } from '@/lib/phone'
 import { appLayout } from './tabs'
+import { claimUsername, setUsername, suggestUsername, usernameInput } from './usernames'
 import { mePage } from './me'
 import { validTimeZone } from '../calendar/list'
 
@@ -54,16 +55,19 @@ export const userCommands = {
   }),
 
   'account.update': command({
-    summary: 'Update your name, your optional email (never a way to sign in), or notification preferences.',
+    summary: 'Update your name, your @username (unique, any letter case), your optional email (never a way to sign in), notification preferences, your optional city, or who can find you in Find → Players: everyone, connections (only people you’re connected to) or none (nobody; your connections, chats and bookings keep working). Everyone starts at everyone.',
     access: 'user',
     mutates: true,
     input: z.object({
       displayName: personName.optional(),
+      username: usernameInput.optional(),
       notifyEmail: z.boolean().optional(),
       notifySms: z.boolean().optional(),
       notifyPush: z.boolean().optional(),
       email: z.email('Enter a valid email.').max(200).nullable().optional(),
       timezone: z.string().max(64).refine((tz) => validTimeZone(tz) !== null, ME_TABS_COPY.badTimeZone).nullable().optional(),
+      findVisibility: z.enum(['everyone', 'connections', 'none']).optional(),
+      city: z.string().trim().max(80).transform((v) => v || null).nullable().optional(),
     }),
     run: async ({ actor, db }, input) => {
       await tx(async (t) => {
@@ -71,21 +75,33 @@ export const userCommands = {
         if (input.notifyEmail && !(await maybeOne<{ email: string | null }>(t, `SELECT email FROM users WHERE id = $1`, [actor.userId]))?.email) {
           throw fail.badRequest(ME_TABS_COPY.emailRequired, { reason: 'email_required', field: 'email' })
         }
-        await updateRow(t, 'users', actor.userId, { notify_email: input.notifyEmail, notify_sms: input.notifySms, notify_push: input.notifyPush, timezone: input.timezone })
+        await updateRow(t, 'users', actor.userId, { notify_email: input.notifyEmail, notify_sms: input.notifySms, notify_push: input.notifyPush, timezone: input.timezone, find_visibility: input.findVisibility, city: input.city })
+        if (input.username) await setUsername(t, actor.userId, input.username)
         if (input.displayName) await renamePlayer(t, actor.playerId, input.displayName)
       })
       return loadActor(db, actor.userId)
     },
   }),
 
+  'account.suggestUsername': command({
+    summary: 'A free @username made from a name, to pre-fill sign-up or Me. Kids have no username.',
+    access: 'user',
+    levelGate: 'exempt',
+    mutates: false,
+    assistant: false,
+    input: z.object({ name: personName }),
+    run: async ({ actor, db }, { name }) => ({ username: await suggestUsername(db, name, actor.userId) }),
+  }),
+
   'onboarding.complete': command({
-    summary: 'Finish sign-up on one page: your name, that you are 18 or older, and any of: you play (then a rating or level is required), you book for your kids (add each one, with a guardian tick per child), you coach, you offer paid hitting. Returns the kids just added and whether to go back to the link you came from or to set up your business.',
+    summary: 'Finish sign-up on one page: your name, your @username (left out, one is made from your name), that you are 18 or older, and any of: you play (then a rating or level is required), you book for your kids (add each one, with a guardian tick per child), you coach, you offer paid hitting. Returns the kids just added and whether to go back to the link you came from or to set up your business.',
     access: 'user',
     levelGate: 'exempt',
     mutates: true,
     assistant: false,
     input: z.object({
       displayName: personName,
+      username: usernameInput.optional(),
       adult: z.boolean(),
       playsTennis: z.boolean(),
       level: levelInput.optional(),
@@ -117,6 +133,8 @@ export const userCommands = {
         }
         await t.query(`UPDATE users SET adult_confirmed_at = now(), display_name = $2, updated_at = now() WHERE id = $1`, [actor.userId, input.displayName])
         await renamePlayer(t, actor.playerId, input.displayName)
+        if (input.username) await setUsername(t, actor.userId, input.username)
+        else await claimUsername(t, actor.userId, input.displayName)
         const ids: { id: string; displayName: string }[] = []
         for (const [i, kid] of kids.entries()) {
           ids.push({ id: await insertJunior(t, { userId: actor.userId, displayName: input.displayName }, { ...kid, guardianConsent: true }, ip, `kids.${i}`), displayName: kid.displayName })
@@ -175,7 +193,7 @@ export const userCommands = {
   }),
 
   'family.removeJunior': command({
-    summary: 'Remove a junior you manage and delete their data.',
+    summary: 'Remove a kid you manage. Refused while they have lessons or camps coming up that you booked or signed up for (reason kid_has_upcoming, with the count; a coach’s invite you haven’t answered doesn’t count and is declined quietly), or while a lesson that just ended is still settling its payment (reason kid_payments_settling). family.list gives each row upcomingCount and settling, so the app can say so before asking. They leave your family and can’t be booked again; their photo is deleted; their coaches keep their past lessons, notes and progress.',
     access: 'user',
     mutates: true,
     assistant: false,

@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "Paid hitting doesn’t have a focus.",
+    "details": {
+      "reason": "hitting_no_focus"
+    }
+  }
+}

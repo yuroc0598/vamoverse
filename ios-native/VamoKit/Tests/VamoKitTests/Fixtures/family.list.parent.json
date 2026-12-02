@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "id": "ply_47aeade5a0ef4ca6a18e21dc6606f922",
-      "userId": "usr_8c221f0ddfd64fd9b40eb41acf65d295",
+      "id": "ply_5b2ef88152eb406db0baa4df926670f6",
+      "userId": "usr_12097310595b4fdab8d71a144aac5481",
       "guardianUserId": null,
       "displayName": "Dave Kim",
       "birthDate": null,
@@ -13,13 +13,16 @@
       "wtn": null,
       "utrProfileId": null,
       "tier": null,
+      "photoUrl": null,
       "ratings": [],
-      "needsRatingOrTier": true
+      "needsRatingOrTier": true,
+      "upcomingCount": 0,
+      "settling": false
     },
     {
-      "id": "ply_87d1da6c508046939fcdb2d6ad0c5639",
+      "id": "ply_7a34335603494baf88ec0dd82504a5a4",
       "userId": null,
-      "guardianUserId": "usr_8c221f0ddfd64fd9b40eb41acf65d295",
+      "guardianUserId": "usr_12097310595b4fdab8d71a144aac5481",
       "displayName": "Leo Kim",
       "birthDate": "2014-07-05",
       "gender": "male",
@@ -29,13 +32,16 @@
       "wtn": null,
       "utrProfileId": null,
       "tier": "green_ball",
+      "photoUrl": null,
       "ratings": [],
-      "needsRatingOrTier": false
+      "needsRatingOrTier": false,
+      "upcomingCount": 3,
+      "settling": true
     },
     {
-      "id": "ply_8c6e6179cd994483b81f8aaf7191aab5",
+      "id": "ply_ce602067663c4f27842dd8065154dd2d",
       "userId": null,
-      "guardianUserId": "usr_8c221f0ddfd64fd9b40eb41acf65d295",
+      "guardianUserId": "usr_12097310595b4fdab8d71a144aac5481",
       "displayName": "Mia Kim",
       "birthDate": "2018-09-13",
       "gender": "female",
@@ -45,13 +51,16 @@
       "wtn": null,
       "utrProfileId": null,
       "tier": "orange_ball",
+      "photoUrl": null,
       "ratings": [],
-      "needsRatingOrTier": false
+      "needsRatingOrTier": false,
+      "upcomingCount": 2,
+      "settling": false
     },
     {
-      "id": "ply_5fb0e7553c5a47a494fea071ea703727",
+      "id": "ply_f811c8cf3c854805a3c968a24d511520",
       "userId": null,
-      "guardianUserId": "usr_8c221f0ddfd64fd9b40eb41acf65d295",
+      "guardianUserId": "usr_12097310595b4fdab8d71a144aac5481",
       "displayName": "Noah Kim",
       "birthDate": "2016-08-24",
       "gender": "male",
@@ -61,8 +70,11 @@
       "wtn": null,
       "utrProfileId": null,
       "tier": null,
+      "photoUrl": null,
       "ratings": [],
-      "needsRatingOrTier": true
+      "needsRatingOrTier": true,
+      "upcomingCount": 1,
+      "settling": false
     }
   ]
 }

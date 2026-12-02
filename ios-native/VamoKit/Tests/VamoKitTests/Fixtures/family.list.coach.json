@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "id": "ply_afbfe46d296a4bc0837cd2cad9e2bede",
-      "userId": "usr_5d2a136327d34ec7b206196581782448",
+      "id": "ply_c31fe51975d94713b7d41dc987825513",
+      "userId": "usr_ca4f02c263ed467cb909978f8d24e695",
       "guardianUserId": null,
       "displayName": "Alex Rivera",
       "birthDate": null,
@@ -13,6 +13,7 @@
       "wtn": null,
       "utrProfileId": null,
       "tier": null,
+      "photoUrl": null,
       "ratings": [
         {
           "system": "utr_singles",
@@ -25,7 +26,9 @@
           "source": "self_reported"
         }
       ],
-      "needsRatingOrTier": false
+      "needsRatingOrTier": false,
+      "upcomingCount": 0,
+      "settling": false
     }
   ]
 }

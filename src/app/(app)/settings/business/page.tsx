@@ -5,8 +5,7 @@ import { requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { appUrl } from '@/server/config'
 import { safeNext } from '@/lib/navigation'
-import { BusinessForm, CourtsManager, ProviderSetupForm } from './business-forms'
-import { CertificationsManager } from './certifications-form'
+import { BusinessForm, ProviderSetupForm } from './business-forms'
 import { SafetyForm } from './safety-form'
 
 export default async function BusinessSettingsPage({ searchParams }: { searchParams: Promise<{ welcome?: string; next?: string }> }) {
@@ -22,7 +21,7 @@ export default async function BusinessSettingsPage({ searchParams }: { searchPar
     )
   }
   const run = runAs(actor)
-  const [settings, courts, certifications, setup] = await Promise.all([run('provider.settings', {}), run('courts.list', {}), run('certifications.list', {}), run('coach.setup', {})])
+  const [settings, setup] = await Promise.all([run('provider.settings', {}), run('coach.setup', {})])
   const publicUrl = `${appUrl()}/p/${settings.slug}`
   return (
     <>
@@ -39,12 +38,6 @@ export default async function BusinessSettingsPage({ searchParams }: { searchPar
       </Section>
       <Section id="profile" className="scroll-mt-20" title="Business settings" description="Rates fill in automatically when you add lessons. Policies are shown to players before they book.">
         <BusinessForm settings={settings} back={back} />
-      </Section>
-      <Section id="courts" className="scroll-mt-20" title="Your courts" description="Save the courts you use so lessons, reminders, and directions are one tap.">
-        <CourtsManager courts={courts} />
-      </Section>
-      <Section id="certifications" className="scroll-mt-20" title="Certifications" description="USPTA, PTR, USTA High Performance… Shown on your public page as self-reported. We’ll remind you 30 days before one expires.">
-        <CertificationsManager certifications={certifications} />
       </Section>
       <Section id="safety" className="scroll-mt-20" title="Safety check for junior lessons" description="Required before you can offer lessons for players under 18. Parents see a verified badge on your page.">
         <SafetyForm status={settings.safetyStatus} />

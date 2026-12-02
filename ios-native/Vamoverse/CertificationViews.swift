@@ -131,9 +131,10 @@ struct PublicCertificationsList: View {
             .font(.subheadline)
             ForEach(certifications, id: \.self) { c in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(c.label)
+                    Text(c.label).fixedSize(horizontal: false, vertical: true)
                     if let url = c.proofUrl.flatMap(URL.init(string:)) {
-                        Button("Proof") { openURL(url) }.font(.caption).buttonStyle(.borderless)
+                        Button { openURL(url) } label: { Text("Proof").font(.caption).tapTarget(alignment: .center) }
+                            .buttonStyle(.borderless)
                     }
                 }
                 .font(.subheadline)

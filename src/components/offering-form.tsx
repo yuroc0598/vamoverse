@@ -25,8 +25,8 @@ function defaultPrice(kind: OfferingKind, s: ProviderSettings): number | null {
   return { private: s.ratePrivateCents, semi_private: s.rateSemiPrivateCents, group: s.rateGroupCents, hitting: s.rateHittingCents }[kind]
 }
 
-export function OfferingForm({ settings, courts, offering, today, start, initialKind: wanted, students = [] }: {
-  settings: ProviderSettings & { payHow: PayHow; weeklyCardText?: string }; courts: Court[]; offering?: Offering; today: string; start?: { date: string; time: string }; initialKind?: OfferingKind; students?: { id: string; name: string }[]
+export function OfferingForm({ settings, courts, offering, today, start, initialKind: wanted, students = [], initialPlayerId = '' }: {
+  settings: ProviderSettings & { payHow: PayHow; weeklyCardText?: string }; courts: Court[]; offering?: Offering; today: string; start?: { date: string; time: string }; initialKind?: OfferingKind; students?: { id: string; name: string }[]; initialPlayerId?: string
 }) {
   const router = useRouter()
   const kinds = (Object.keys(KIND_LABELS) as OfferingKind[]).filter((k) => (k === 'hitting' ? settings.offersHitting : settings.offersCoaching))
@@ -59,7 +59,7 @@ export function OfferingForm({ settings, courts, offering, today, start, initial
     courtId: offering?.courtId ?? courts[0]?.id ?? '',
     locationName: offering?.locationName ?? '',
     locationNote: offering?.locationNote ?? '',
-    playerId: '',
+    playerId: students.some((x) => x.id === initialPlayerId) ? initialPlayerId : '',
   })
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm((f) => ({ ...f, [key]: value }))
   const oneOnOne = form.kind === 'private' || form.kind === 'hitting'

@@ -2,7 +2,9 @@ import Link from 'next/link'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { CheckCircle2, Clock, XCircle } from 'lucide-react'
 import { SessionDetails } from '@/components/session-details'
-import { BOOKING_COPY, HOLD_COPY, INVITE_COPY, PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
+import { BOOKING_COPY, HOLD_COPY, INVITE_COPY, ME_COPY, PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
+import { BackLink } from '@/components/back-to-me'
+import { backTo } from '@/lib/back'
 import { collectionOf } from '@/lib/pay-methods'
 import { orNotFound, requireSignedIn } from '@/server/auth/guards'
 import { AppError } from '@/server/errors'
@@ -16,8 +18,9 @@ import { HoldNotice } from '@/components/hold-notice'
 const ICON = { good: CheckCircle2, wait: Clock, bad: XCircle }
 const TONE = { good: 'bg-green-50 text-green-900', wait: 'bg-amber-50 text-amber-900', bad: 'bg-gray-100 text-gray-800' }
 
-export default async function BookingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string; paid?: string; saved?: string; checkout?: string }> }) {
-  const [{ id }, { t: token, paid, saved, checkout }] = await Promise.all([params, searchParams])
+export default async function BookingPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ t?: string; paid?: string; saved?: string; checkout?: string; from?: string }> }) {
+  const [{ id }, { t: token, paid, saved, checkout, from }] = await Promise.all([params, searchParams])
+  const back = backTo(from, { href: '/money', label: ME_COPY.money })
   const actor = await requireSignedIn()
   let detail
   try {
@@ -46,6 +49,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
     : null
   return (
     <div className="space-y-6">
+      <BackLink href={back.href} label={back.label} />
       {saved && <p className="rounded-xl bg-green-50 p-4 text-sm font-medium text-green-900">{INVITE_COPY.cardSaved}</p>}
       {paid && booking.status !== 'confirmed' && h.tone === 'wait' && (
         <p className="rounded-xl bg-blue-50 p-4 text-sm">Payment received. Confirming your spot… refresh in a moment.</p>
@@ -64,7 +68,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       </section>
       )}
       <section className="rounded-2xl border bg-white p-6">
-        <Link href={`/p/${session.providerSlug}`} className="text-sm text-court-500 hover:underline">{session.providerName}</Link>
+        <Link href={`/p/${session.providerSlug}`} className="flex min-h-11 w-fit items-center pr-3 text-sm text-court-500 hover:underline">{session.providerName}</Link>
         <h2 className="mb-4 text-lg font-semibold">{session.title}</h2>
         <SessionDetails session={session} showSeats={false} priceText={detail.priceText} />
         {detail.shareText && <p className="mt-2 text-sm text-muted-foreground">{detail.shareText}</p>}

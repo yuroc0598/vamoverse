@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { addDays, formatDateTime, weekdayOf, zonedToUtc } from '@/lib/time'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, inDays, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { connectPayouts, inDays, inviteCode, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -14,7 +14,7 @@ async function family() {
   await verifySafety(coach)
   const dave = await makeUser('Dave Kim')
   const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
-  await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
+  await as(dave)('clients.join', { code: await inviteCode(coach), playerId: leo.id })
   return { coach, dave, leo }
 }
 

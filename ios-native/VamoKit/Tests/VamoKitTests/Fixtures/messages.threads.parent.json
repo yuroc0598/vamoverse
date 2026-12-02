@@ -1,22 +1,68 @@
 {
   "data": [
     {
-      "id": "cnv_350898eb16034088a5894d29b336803d",
-      "kind": "event_direct",
-      "providerId": "pro_45440871e4e94884b7d3188372cbba38",
-      "lastMessageAt": "2026-12-02T11:16:07.674Z",
-      "title": "Junior Camp · Organizers",
+      "id": "cnv_74f2f02fd1da47b5af38f9e388b3cc8e",
+      "kind": "direct",
+      "providerId": "pro_25d13acff3094a4692ed7ec575f59c92",
+      "title": "Alex Rivera",
+      "mode": null,
+      "lastMessageAt": "2026-12-02T21:30:04.964Z",
+      "muted": false,
+      "past": false,
       "lastMessage": "Leo can bring his own racquet on Friday for the tournament.",
-      "unread": 1
+      "unread": 1,
+      "username": "alexrivera",
+      "photoUrl": null,
+      "subtitle": null,
+      "swipeLeft": "delete"
     },
     {
-      "id": "cnv_47c933f206384354abf7659a13418ed5",
+      "id": "cnv_2f1b12ee1c724fbdb14cb8caf28b0514",
       "kind": "event",
-      "providerId": "pro_45440871e4e94884b7d3188372cbba38",
-      "lastMessageAt": "2026-12-02T11:16:07.658Z",
+      "providerId": "pro_25d13acff3094a4692ed7ec575f59c92",
       "title": "Junior Camp",
+      "mode": "announcement",
+      "lastMessageAt": "2026-12-02T21:30:04.946Z",
+      "muted": false,
+      "past": false,
       "lastMessage": "Welcome to camp! Courts 1–4, bring water and a hat.",
-      "unread": 1
+      "unread": 1,
+      "username": null,
+      "photoUrl": null,
+      "subtitle": "Dec 28, 2026 – Jan 1, 2027",
+      "swipeLeft": "mute"
+    },
+    {
+      "id": "cnv_a24e699bbdf343c9b4670a8ae7ca1af2",
+      "kind": "event",
+      "providerId": "pro_25d13acff3094a4692ed7ec575f59c92",
+      "title": "Fremont Open",
+      "mode": "chat",
+      "lastMessageAt": null,
+      "muted": false,
+      "past": false,
+      "lastMessage": null,
+      "unread": 0,
+      "username": null,
+      "photoUrl": null,
+      "subtitle": "Jan 2–3",
+      "swipeLeft": "mute"
+    },
+    {
+      "id": "cnv_a946fbf6c9294c788b0ad3ed241bfec4",
+      "kind": "offering",
+      "providerId": "pro_25d13acff3094a4692ed7ec575f59c92",
+      "title": "Junior Development (10–14)",
+      "mode": "announcement",
+      "lastMessageAt": null,
+      "muted": false,
+      "past": false,
+      "lastMessage": null,
+      "unread": 0,
+      "username": null,
+      "photoUrl": null,
+      "subtitle": "Sat 3:30 PM · 1 kid",
+      "swipeLeft": "mute"
     }
   ]
 }

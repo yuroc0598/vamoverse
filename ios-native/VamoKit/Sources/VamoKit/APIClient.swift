@@ -39,6 +39,7 @@ public final class APIClient: Sendable {
         let body: Data
         do { body = try VamoJSON.encoder().encode(input) } catch { throw .decoding(command.name, error, status: 0) }
         let bearer = await token()
+        if bearer != nil { await ActivityLog.shared.use(token: token) }
         do {
             return try await post(path: "api/commands/\(command.name)", body: body, label: command.name, bearer: bearer)
         } catch where error.isUnauthorized && bearer != nil {
@@ -80,10 +81,14 @@ public final class APIClient: Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let bearer { request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
+        for (name, value) in await ActivityLog.shared.headers(requestId: UUID().uuidString.lowercased()) { request.setValue(value, forHTTPHeaderField: name) }
 
         let data: Data
         let response: URLResponse
-        do { (data, response) = try await session.data(for: request) } catch { throw .network(error) }
+        do { (data, response) = try await session.data(for: request) } catch {
+            await ActivityLog.shared.record(kind: "error", name: "command.network", code: "network", props: ["command": label])
+            throw .network(error)
+        }
         return try Self.decode(data, status: (response as? HTTPURLResponse)?.statusCode ?? 0, label: label)
     }
 

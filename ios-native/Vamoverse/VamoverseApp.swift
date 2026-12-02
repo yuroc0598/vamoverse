@@ -18,6 +18,7 @@ struct VamoverseApp: App {
                 .environment(push)
                 .toastOverlay(toasts)
                 .onAppear {
+                    ActivitySetup.start()
                     appDelegate.session = session
                     appDelegate.navigator = navigator
                     if let link = AppConfig.openLinkOnLaunch { navigator.pending = AppLink.parse(link) }
@@ -78,7 +79,9 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, session.account != nil { Task { await session.reload() } }
+            if phase == .active { Activity.foreground() } else if phase == .background { Activity.background() }
         }
+        .onChange(of: activityScreen.key, initial: true) { _, _ in Activity.screen(activityScreen.link, tab: activityScreen.tab) }
         .onOpenURL(perform: open)
         .onChange(of: session.account?.userId) { _, id in
             if id != nil, let link = navigator.resume?.link { navigator.pending = link }
@@ -92,6 +95,21 @@ struct RootView: View {
                 navigator.pending = navigator.resume?.link
             }
         }
+    }
+
+    private var activityScreen: (key: String, link: AppLink?, tab: String) {
+        let place: (link: AppLink?, tab: String)
+        switch session.phase {
+        case .loading: place = (nil, "loading")
+        case .unavailable: place = (nil, "unavailable")
+        case .signedOut:
+            if let link = navigator.pending, link.isVisitorPage, !session.wantsPhoneStep { place = (link, "visitor") } else { place = (nil, "signIn") }
+        case .signedIn(let account) where account.next == "setPassword" || session.choosingPassword: place = (nil, "setPassword")
+        case .signedIn(let account) where !account.onboarded || account.next == "setup": place = (nil, "onboarding")
+        case .signedIn(let account) where account.mustSetLevel: place = (nil, "levelGate")
+        case .signedIn: place = (navigator.currentLink, "\(navigator.selected)")
+        }
+        return ("\(place.tab)|\(place.link?.path ?? "")", place.link, place.tab)
     }
 
     private func open(_ url: URL) {

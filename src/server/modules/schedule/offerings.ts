@@ -194,7 +194,7 @@ export async function seriesGaps(db: Db, offering: Offering, through: Date | nul
   ].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime())
 }
 
-async function getOffering(db: Db, offeringId: string): Promise<Offering | null> {
+export async function getOffering(db: Db, offeringId: string): Promise<Offering | null> {
   return maybeOne<Offering>(db, `SELECT ${OFFERING_COLUMNS} FROM offerings o WHERE o.id = $1`, [offeringId])
 }
 
@@ -325,6 +325,7 @@ export async function createOffering<T = null>(db: Db, providerId: string, raw: 
   })
 }
 
+
 const SCHEDULE_KEYS = ['startDate', 'startTime', 'durationMinutes', 'slotsPerDay', 'repeatWeekdays', 'repeatEveryWeeks', 'endDate'] as const
 
 export type OfferingUpdate = { offering: Offering; keptWithBookings: number; notice: string | null; eventOverlaps: EventOverlap[]; effects: Effects; told: string[]; timeChanged: boolean }
@@ -407,7 +408,10 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
       const after = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at >= $2 AND starts_at > now() ORDER BY starts_at`, [offeringId, cutoff])).map((r) => r.id)
       const families = await familiesOf(t, after)
       tell(families.map((f) => f.userId))
-      for (const id of after) collect((await cancelSession(t, providerId, id, null, { quiet: true, bySeries: true })).effects)
+      for (const id of after) {
+        const res = await cancelSession(t, providerId, id, null, { quiet: true, bySeries: true })
+        collect(res.effects)
+      }
       const [last] = await t.query<{ startsAt: Date | null }>(`SELECT max(starts_at) AS "startsAt" FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > now()`, [offeringId])
       const endText = last?.startsAt ? formatDateTime(last.startsAt, current.timezone, { hour: undefined, minute: undefined }) : formatDateTime(zonedToUtc(next.endDate!, '12:00', current.timezone), current.timezone, { hour: undefined, minute: undefined })
       const days = next.repeatWeekdays?.length ? `${daysText(next.repeatWeekdays, false)} ` : ''
@@ -437,7 +441,10 @@ export async function applyOfferingUpdate(t: Db, providerId: string, input: z.ou
        WHERE b.offering_id = $1 AND b.player_id IS NOT NULL AND b.status IN ${OPEN_SQL} AND s.starts_at > now() AND s.status = 'scheduled'`, [offeringId])
     const old = await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' ORDER BY starts_at`, [offeringId])
     const oldFamilies = new Map((await familiesOf(t, old.map((o) => o.id))).map((f) => [f.userId, f]))
-    for (const o of old) collect((await cancelSession(t, providerId, o.id, null, { quiet: true, bySeries: true })).effects)
+    for (const o of old) {
+      const res = await cancelSession(t, providerId, o.id, null, { quiet: true, bySeries: true })
+      collect(res.effects)
+    }
     const today = todayIn(current.timezone)
     await generateSessions(t, (await getOffering(t, offeringId))!, today, addDays(today, GENERATION_HORIZON_DAYS), skipDays)
     const fresh = await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND starts_at > now() AND status = 'scheduled' ORDER BY starts_at`, [offeringId])

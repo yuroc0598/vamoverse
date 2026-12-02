@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>logger: activity logging, checkpoint 2026-12-02</title>
+<style>
+body { font: 15px/1.5 -apple-system, system-ui, sans-serif; max-width: 960px; margin: 32px auto; padding: 0 20px; color: #1d1d1f; }
+h1 { font-size: 24px; } h2 { font-size: 18px; margin-top: 32px; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+code, pre { font: 13px/1.45 ui-monospace, Menlo, monospace; background: #f4f4f6; border-radius: 4px; }
+code { padding: 1px 4px; } pre { padding: 10px 12px; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; } td, th { border: 1px solid #ddd; padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: #f4f4f6; } .done { color: #1a7f37; } .todo { color: #9a6700; } .block { color: #cf222e; }
+</style>
+</head>
+<body>
+<h1>logger: activity logging, checkpoint 2026-12-02</h1>
+<p>Owner-approved feature: log what each user does on web and iPhone, tied to their server calls, kept locally now and sendable to a cloud log service later with config only. Design: <code>/tmp/vamo-plan/logging-proposal.txt</code>; build plan: <code>/tmp/vamo-plan/logging-build-plan.txt</code>. Those files are outside the repo and may be gone after a reboot, so everything needed to resume is on this page.</p>
+
+<h2>Role and rules</h2>
+<ul>
+<li>Team: owner → cto → pm + ux. logger reports to <b>pm</b> only and takes work only from pm. Results go to pm, not to other sessions, unless pm says so.</li>
+<li>No code comments and no .md files. This HTML page is the owner's one exception.</li>
+<li>Never push. Never commit to main or dev. Commit only on <code>wt/logger</code>. pm merges.</li>
+<li>Anything touching sign-in, accounts, sessions or payments goes to <b>reviewer</b> before merge. This feature wraps all of them.</li>
+<li>Stop processes only by port or PID, never by name (other worktrees run the same scripts).</li>
+<li>Never touch the owner's iPhone 18 Pro, the testers' 17 Pro or 17e, ios's iPhone 17, or web's 17 Pro Max. logger's own simulator is <b>iPhone 17 Logger</b> (UDID <code>93A76A71-9B40-41F9-88F2-5910EF3D53E3</code>).</li>
+<li>Before editing a file that web or ios also edit, tell pm first so pm can line it up. Don't add scope.</li>
+<li>Logging must be off in tests (vitest, e2e servers, db:seed). vitest, tsc, lint and knip must pass, and the browser and XCUITest journeys must stay green.</li>
+</ul>
+
+<h2>Where the work is</h2>
+<table>
+<tr><th>Worktree</th><td><code>~/workspace/vamoverse-logger</code></td></tr>
+<tr><th>Branch</th><td><code>wt/logger</code>, made from <code>wt/server2</code> edaacad</td></tr>
+<tr><th>Last upstream merged</th><td><code>wt/server2</code> <b>c8c9f5a6</b> (schedule.public events carry mine; threads photoUrl), merge commit 48715c17. Before that 6fa2b60f.</td></tr>
+<tr><th>Ports</th><td>app <b>3050</b>, dev DB <b>5483</b>, native e2e <b>3151 / 5485</b>. Use only these.</td></tr>
+<tr><th>Migration</th><td><code>0051_activity_log.sql</code> is logger's. server2 owns 0052 and 0053.</td></tr>
+</table>
+
+<h2>Commits on wt/logger</h2>
+<table>
+<tr><th>Commit</th><th>What</th><th>Status</th></tr>
+<tr><td>bf5e9d9c</td><td>Server: activity_log table (0051, row-level security on); runCommand writes one row per call (who, ios/web/server, ms, ok or code + reason + field, session and tap ids); the command→event map (about 110 commands; events only after success, same request id as the command); settlement.ts records Stripe/dev card results and off-session charges; <code>/api/log</code> for app screens, taps and errors (404 when off); hourly prune at 30 days; account.delete / family.removeJunior clean-up; <code>npm run log:timeline</code>.</td><td class="done">reviewer passed it on secrets, /api/log, speed and off-in-tests, with 3 LOWs</td></tr>
+<tr><td>c06053af</td><td>reviewer's 3 LOWs: (1) every row gets a <code>props.subjects</code> list of all usr_/ply_ ids, and forget deletes on it (waitlist, request and connection rows too); (2) forget waits for a batch already being written before the DELETE; (3) whoToForget and forget are wrapped in try/catch, so a clean-up failure never changes account.delete's answer.</td><td class="todo">needs reviewer re-check</td></tr>
+<tr><td>ee64f879</td><td>iOS: VamoKit <code>Activity.swift</code> (actor ActivityLog plus the public <code>Activity</code> enum), <code>APIClient.post()</code> headers and network-failure rows, <code>Vamoverse/Tracking.swift</code> (<code>.tracked()</code> modifier, MetricKit crashes and hangs, setup), and <code>VamoverseApp.swift</code> hooks (configure, background/foreground, screen changes). Tests: <code>VamoKitTests/ActivityTests.swift</code>, 6/6.</td><td class="todo">needs reviewer; journeys open (see below)</td></tr>
+<tr><td>48715c17</td><td>Merge of wt/server2 c8c9f5a6.</td><td class="done">clean</td></tr>
+<tr><td>d3e8f987</td><td>Web: <code>src/lib/client/activity.ts</code> (new), <code>call()</code> in <code>src/lib/client/api.ts</code> sends x-request-id, x-vamo-session, x-vamo-app, x-vamo-action and logs network failures; <code>src/components/LogInit.tsx</code> logs screens, <code>[data-log]</code> taps and <code>form[data-log]</code> submits. tsc, lint and knip pass.</td><td class="todo">needs an on-screen check, test:web and reviewer</td></tr>
+<tr><td>(this commit)</td><td>This page.</td><td></td></tr>
+</table>
+
+<h2>Checks so far</h2>
+<ul>
+<li>vitest full run on bf5e9d9c: 954/955; the one failure (row-level security missing on the new table) is fixed. Activity tests 31/31 at bf5e9d9c, plus 2 new forget tests in c06053af (activity.test.ts 12/12).</li>
+<li>The sentinel privacy test (<code>tests/server/activity-secrets.test.ts</code>) runs sign-up, password, code, message, note, report reasons, search text, phone, email and kid name and birth date, and none of them reaches the log.</li>
+<li>Speed: logging on vs off makes no measurable difference per command (median within ±0.3 ms noise on account.me). Writing a 200-row batch takes 3 ms.</li>
+<li>Live on 3050/5483: a curl iPhone-style flow (sign-in screen, wrong password, code, find, tap → find.search, failed cancel, error toast) printed as one linked timeline.</li>
+<li>XCUITest on iPhone 17 Logger (with the clients.join input check skipped locally, see blockers): journeys 1–8 pass; 9 fails on toast wording that changed on server2; 10–72 had 12 pass before journey 23 stopped the run. Journeys 13 and 15 needed a second try after the 3-minute timeout. Journey 23 timed out on the first try after already publishing the draw, so the retry couldn't find "Make draw". Results are in <code>e2e-results/native-2026-12-02T20-09-38</code> and <code>…T20-28-50</code>.</li>
+<li>test:web: not run yet.</li>
+</ul>
+
+<h2>Next steps, in order</h2>
+<ol>
+<li><b>Rule out logger as the cause of the journey timeouts.</b> Move the screen tracking out of <code>RootView</code>'s body: today <code>RootView</code> reads <code>navigator.currentLink</code> through the <code>activityScreen</code> property, so it redraws on every navigation change. Put the <code>.onChange(of: key, initial: true)</code> into a small separate view (for example <code>ActivityScreenWatcher</code> in <code>Tracking.swift</code>, attached with <code>.background</code>) that reads <code>session</code> and <code>navigator</code> itself. Then rerun journeys 1, 13, 15 and 23 a few times (<code>E2E_NATIVE_ONLY=1,13,15,23</code>) and compare with ios's own runs (ios needed 1 retry in its 17:44 run).</li>
+<li>Run the remaining journeys (24–72, skipping 9 and 23 if they still fail for non-logger reasons) and report which failures predate logger.</li>
+<li>Web on-screen check: open <code>http://127.0.0.1:3050</code>, sign in, click around, then <code>npm run log:timeline -- --user &lt;phone&gt; --since 30m</code> should show web screen and tap rows tied to the server rows. Then run <code>npm run test:web</code> on logger's own ports and simulator.</li>
+<li>Send pm the one line ios adds inside <code>Toasts.error()</code> on wt/ios (logger must not edit Toasts.swift): <code>Activity.error(code: error.code)</code>.</li>
+<li>Send pm the commit, plus the list of VamoKit and app files changed (for ios's later merge): <code>VamoKit/Sources/VamoKit/Activity.swift</code> (new), <code>VamoKit/Sources/VamoKit/APIClient.swift</code>, <code>VamoKit/Tests/VamoKitTests/ActivityTests.swift</code> (new), <code>Vamoverse/Tracking.swift</code> (new), <code>Vamoverse/VamoverseApp.swift</code>.</li>
+<li>reviewer re-checks c06053af, the iOS commit and the web commit. Then pm has server2 merge wt/logger into wt/server2, so web and ios pick it up from there.</li>
+<li>Tagging: web adds <code>data-log="screen.action"</code> to its buttons and ios swaps <code>.accessibilityIdentifier("x")</code> for <code>.tracked("x")</code> on the screens they build (same names, for example <code>me.editName</code>, <code>family.removeKid</code>, <code>booking.payCard</code>). logger doesn't tag their screens.</li>
+</ol>
+
+<h2>Shared files logger touches</h2>
+<table>
+<tr><th>Area</th><th>Files</th><th>Line-up</th></tr>
+<tr><td>Server</td><td><code>src/server/commands/run.ts</code>, <code>src/app/api/commands/[name]/route.ts</code>, <code>src/proxy.ts</code>, <code>src/server/jobs.ts</code>, <code>src/lib/logger.ts</code>, <code>src/server/modules/payments/settlement.ts</code>, <code>package.json</code> (log:timeline), <code>.env.example</code>, <code>scripts/e2e-ios/stack.ts</code> (LOG_SINK=off), <code>scripts/seed.ts</code> (LOG_SINK=off)</td><td>server2 promised to warn pm before touching run.ts, proxy.ts, jobs.ts, logger.ts, settlement.ts or the command route.</td></tr>
+<tr><td>Web</td><td><code>src/lib/client/api.ts</code>, <code>src/components/LogInit.tsx</code>, <code>src/lib/client/activity.ts</code> (new)</td><td>web confirmed it doesn't touch them. Stay out of web's <code>src/components/layout/AppShell.tsx</code> and <code>src/lib/client/keyboard.ts</code>. <code>button.tsx</code> and <code>app/layout.tsx</code> are untouched (Button already passes <code>data-log</code> through).</td></tr>
+<tr><td>iOS</td><td><code>VamoKit/.../APIClient.swift</code>, <code>Vamoverse/VamoverseApp.swift</code>, new <code>Activity.swift</code>, <code>Tracking.swift</code>, <code>ActivityTests.swift</code></td><td>ios cleared APIClient and VamoverseApp. <b>Never edit Toasts.swift</b> (ios changed its error() line).</td></tr>
+</table>
+<p>New server files (logger-only): <code>src/lib/activity.ts</code>, <code>src/server/activity/{config,events,http,payments,record,sink,timeline}.ts</code>, <code>src/app/api/log/route.ts</code>, <code>scripts/log-timeline.ts</code>, tests <code>tests/unit/activity-{props,map,sink}.test.ts</code>, <code>tests/server/activity{,-secrets,-route,-timeline}.test.ts</code>.</p>
+
+<h2>How it works (short)</h2>
+<ul>
+<li>Config: <code>LOG_SINK=table|file|otlp|off</code> (dev default table; vitest, NODE_ENV=test and production default off), <code>LOG_RETENTION_DAYS</code> (30), <code>LOG_FLUSH=batch|per-request</code> (use per-request on Vercel), <code>LOG_FILE</code>, <code>LOG_ENDPOINT</code>, <code>LOG_HEADERS</code> (<code>Name=value,Name=value</code>), <code>LOG_ID_SALT</code> (required for otlp; every id is HMAC'd before it leaves).</li>
+<li>Rows are buffered in memory and written as one INSERT about every second (or at 200 rows), never on the request path.</li>
+<li>Privacy rule in <code>cleanProps</code>: only numbers, booleans and id-like or short single-word strings (64 chars max, no spaces, not a digit run of 4+). Blocked keys include token, code, slug, phone, email, name, note, body, text, reason, q, query, image. App-sent numbers are capped at 99999. Command input is never stored.</li>
+<li>Linking: the apps send <code>x-vamo-session</code> (web: per tab; iOS: per launch, new after 30 min in the background), <code>x-request-id</code> (uuid only, enforced in proxy.ts) and <code>x-vamo-action</code> (the tap's id within 3 s). The timeline joins rows from before sign-in by session.</li>
+<li>Event map: <code>src/server/activity/events.ts</code>, typed by command name. <code>tests/unit/activity-map.test.ts</code> fails if a mapped command or input field gets renamed.</li>
+</ul>
+
+<h2>Resume commands</h2>
+<pre>cd ~/workspace/vamoverse-logger
+git status -sb && git log --oneline -6
+DEV_DB_PORT=5483 npx tsx scripts/dev-db.ts            # dev DB on 5483 (db:dev doesn't read .env.local)
+npm run db:seed                                       # logging is off while seeding
+./node_modules/.bin/next dev --port 3050 --hostname 127.0.0.1
+npm run log:timeline -- --user +14155550107 --since 1h
+npx vitest run tests/unit/activity-*.test.ts tests/server/activity*.test.ts tests/server/row-security.test.ts
+npm run typecheck && npm run lint && npx knip
+cd ios-native/VamoKit && swift test --disable-sandbox --filter ActivityTests    # needs the Claude sandbox off
+DEVELOPER_DIR=/Applications/Xcode_27.1.0_27A9275_fb.app/Contents/Developer VAMO_XCODE_SANDBOX=off \
+  E2E_NATIVE_PORT=3151 E2E_NATIVE_DB_PORT=5485 IOS_SIM_DEVICE=93A76A71-9B40-41F9-88F2-5910EF3D53E3 \
+  npm run test:ios-native                             # add E2E_NATIVE_ONLY=1,13,15 to run a subset
+</pre>
+<p>Stop servers by port only: <code>lsof -nP -iTCP:3050 -sTCP:LISTEN</code>, then <code>kill &lt;pid&gt;</code> (same for 5483).</p>
+
+<h2>Open questions, blockers, pending reviews</h2>
+<ul>
+<li class="block">test:ios-native on this branch stops at the native-inputs check: VamoKit here still sends <code>clients.join</code> with <code>SlugInput(slug:)</code>, but the server wants <code>{ code, playerId? }</code>. pm says it's already fixed on wt/ios and arrives when wt/ios merges. Don't fix it on wt/logger. For a local run, change the check in <code>scripts/e2e-ios/run-native.ts</code> to ignore <code>clients.join.</code> failures and <b>never commit that</b>.</li>
+<li class="block">Journey 9's expected toast text is older than server2's "Leo has 3 bookings coming up. Cancel them first." It's not logger's to fix (wt/ios has newer journeys).</li>
+<li class="todo">Journey timeouts (01 on a cold simulator, 13, 15, 23): not yet shown to be unrelated to logger. See next step 1.</li>
+<li class="todo">reviewer: re-check c06053af (the 3 LOWs), then the iOS and web commits.</li>
+<li>Production default is LOG_SINK=off until launch picks a sink (table or Axiom over OTLP). That's on the parked before-launch list.</li>
+</ul>
+
+<h2>Gotchas learned</h2>
+<ul>
+<li>Session sandbox: earlier sessions couldn't read other worktrees. This session runs from <code>~/workspace</code>. xcodebuild, simctl and <code>swift test</code> need the Claude sandbox off; xcodebuild also needs <code>-IDEPackageSupportDisableManifestSandbox=YES 'OTHER_SWIFT_FLAGS=$(inherited) -disable-sandbox'</code> or the SwiftUI macros fail.</li>
+<li>scripts/e2e-ios/simulator.ts only picks simulators whose name starts with "iPhone", which is why logger's is named "iPhone 17 Logger".</li>
+<li>The e2e next dev hot-reloads edits: don't edit the tree while journeys run. A brand-new simulator's first journey often times out; run it again once the simulator is warm.</li>
+<li>Journeys skip every step after the first failure; use <code>E2E_NATIVE_ONLY</code> to run the rest.</li>
+<li>The dev server rewrites <code>next-env.d.ts</code>; never commit it.</li>
+<li>In tests, clear the in-memory buffer with <code>flushActivity()</code> before <code>resetDb()</code>, or the setup rows land later. Mid-test, delete only activity_log rows; resetDb wipes users too.</li>
+<li>Seed rows used to fill timelines, so <code>scripts/seed.ts</code> now sets LOG_SINK=off.</li>
+<li>Results nest ids (bookings.create returns <code>{ booking: { id } }</code>, addJunior returns a Player with <code>id</code>); events.ts picks up one level of nesting and a per-command <code>resultId</code>.</li>
+<li>In bash, never build curl headers from unquoted <code>${VAR:+-H "x: $VAR"}</code>; the words split and curl hits the wrong host. Use arrays.</li>
+<li>A Swift 6 static <code>Regex</code> isn't Sendable; use inline regex literals.</li>
+</ul>
+</body>
+</html>

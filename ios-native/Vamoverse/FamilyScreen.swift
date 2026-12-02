@@ -3,19 +3,29 @@ import VamoKit
 
 struct FamilyScreen: View {
     let welcome: Bool
+    var kid: String? = nil
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
+    @State private var scrolled = false
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.familyList).filter(\.isJunior) }) { juniors, reload in
-            Form {
-                if welcome {
-                    Text("You’re in. Add your juniors so you can book for them.").foregroundStyle(.green)
+            ScrollViewReader { proxy in
+                Form {
+                    if welcome {
+                        Text("You’re in. Add your juniors so you can book for them.").foregroundStyle(.green)
+                    }
+                    ForEach(juniors) { junior in JuniorSection(junior: junior, reload: reload).id(junior.id) }
+                    AddJuniorSection(reload: reload)
                 }
-                ForEach(juniors) { junior in JuniorSection(junior: junior, reload: reload) }
-                AddJuniorSection(reload: reload)
+                .refreshable { await reload() }
+                .task {
+                    guard !scrolled, let kid, juniors.contains(where: { $0.id == kid }) else { return }
+                    scrolled = true
+                    try? await Task.sleep(for: .milliseconds(150))
+                    proxy.scrollTo(kid, anchor: .top)
+                }
             }
-            .refreshable { await reload() }
         }
         .navigationTitle("Family")
         .onDisappear { if navigator.resume?.backAfterAddingChild == true { navigator.resume = nil } }
@@ -29,31 +39,64 @@ private struct JuniorSection: View {
     @Environment(Toasts.self) private var toasts
     @State private var confirmRemove = false
     @State private var removing = false
+    @State private var refused: String?
+    @State private var refusedTitle: String?
+
+    private var first: String { String(junior.displayName.split(separator: " ").first ?? Substring(junior.displayName)) }
 
     var body: some View {
         Section {
+            HStack(spacing: 12) {
+                PhotoButton(playerId: junior.id, name: junior.displayName, photoUrl: junior.photoUrl, size: 56, saved: reload)
+                Text("Only \(first)’s coaches see this photo.").font(.caption).foregroundStyle(.secondary)
+            }
             PlayerProfileForm(player: junior, showName: true, saved: reload)
         } header: {
             HStack {
                 Text(junior.displayName)
                 Spacer()
-                Button("Remove") { confirmRemove = true }
+                Button {
+                    let n = junior.upcomingCount ?? 0
+                    if n > 0 {
+                        refusedTitle = nil
+                        refused = n == 1
+                            ? Labels.shared.kidCopy("hasUpcomingOne", ["name": first], fallback: "\(first) has 1 booking coming up. Cancel it first.")
+                            : Labels.shared.kidCopy("hasUpcomingMany", ["name": first, "n": "\(n)"], fallback: "\(first) has \(n) bookings coming up. Cancel them first.")
+                    } else if junior.settling == true {
+                        refusedTitle = nil
+                        refused = Labels.shared.kidCopy("settling", ["name": first], fallback: "Payments for lessons that just ended go through within a few hours.")
+                    } else {
+                        confirmRemove = true
+                    }
+                } label: { Text("Remove").foregroundStyle(.red).tapTarget(alignment: .trailing) }
                     .font(.subheadline).textCase(nil).disabled(removing)
                     .accessibilityIdentifier("family.remove")
             }
         }
-        .alert("Remove \(junior.displayName) and delete their data?", isPresented: $confirmRemove) {
-            Button("Cancel", role: .cancel) {}
+        .alert("Remove \(first)?", isPresented: $confirmRemove) {
+            Button("Back", role: .cancel) {}
             Button("Remove", role: .destructive) { Task { await remove() } }
+        } message: {
+            Text("Past lessons stay with \(first)’s coaches.")
+        }
+        .alert(refusedTitle ?? Labels.shared.kidCopy("cantRemoveTitle", ["name": first], fallback: "Can’t remove \(first) yet"), isPresented: Binding { refused != nil } set: { if !$0 { refused = nil } }) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(refused ?? "")
         }
     }
 
     private func remove() async {
         removing = true
         defer { removing = false }
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.familyRemoveJunior, PlayerIdInput(playerId: junior.id)) }) != nil {
-            toasts.success("\(junior.displayName) removed")
+        do throws(APIError) {
+            _ = try await session.api.run(.familyRemoveJunior, PlayerIdInput(playerId: junior.id))
+            session.dataChanged()
+            toasts.success("\(first) removed.")
             await reload()
+        } catch {
+            session.handle(error)
+            if error.reason == "kid_has_upcoming" { refusedTitle = error.detail("title"); refused = error.message } else { toasts.error(error) }
         }
     }
 }
@@ -136,7 +179,7 @@ struct PlayerProfileForm: View {
             if let level = VamoFormat.levelSummary(ratings: player.ratings, tier: player.tier) {
                 Text(level).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("profile.level")
             }
-            if player.isJunior { DatePicker("Birth date", selection: $birthDate, in: ...Date.now, displayedComponents: .date) }
+            if player.isJunior { DatePicker("Birth date", selection: $birthDate, in: ...Date.now, displayedComponents: .date).frame(minHeight: 44) }
             GenderPicker(selection: $gender)
             Text(Labels.shared.onboardingCopy("ratingIntro", fallback: "Add at least one rating. No rating yet? Pick a level.")).font(.subheadline)
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -151,6 +194,7 @@ struct PlayerProfileForm: View {
                     Text("Choose a level").tag(String?.none)
                     ForEach(tiers) { Text($0.label).tag(Optional($0.value)) }
                 }
+                .frame(minHeight: 44)
                 .accessibilityIdentifier("profile.tier")
             }
             Text("Ratings are self-reported. Players need a rating, or a level if they have none. Coaches can always approve players outside a lesson’s level range.").font(.caption).foregroundStyle(.secondary)

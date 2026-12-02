@@ -16,7 +16,7 @@
             "key": "publicPage",
             "title": "Public page",
             "detail": null,
-            "path": "/p/sam-okafor",
+            "path": "/me/public",
             "action": null
           },
           {
@@ -26,8 +26,8 @@
             "path": null,
             "action": "share",
             "share": {
-              "url": "http://localhost:3111/p/sam-okafor",
-              "text": "Book a lesson with me on Vamoverse: http://localhost:3111/p/sam-okafor"
+              "url": "http://localhost:3131/p/sam-okafor",
+              "text": "Book a lesson with me on Vamoverse: http://localhost:3131/p/sam-okafor"
             }
           }
         ]
@@ -38,8 +38,8 @@
         "rows": [
           {
             "key": "money",
-            "title": "$30 to pay · $0 in the last 30 days",
-            "detail": null,
+            "title": "Money",
+            "detail": "To pay $30 · $0 in the last 30 days",
             "path": "/money",
             "action": null
           }
@@ -50,10 +50,17 @@
         "title": "Coaching",
         "rows": [
           {
-            "key": "offer",
+            "key": "hitting",
             "title": "Paid hitting",
-            "detail": "1 thing",
+            "detail": null,
             "path": "/hitting",
+            "action": null
+          },
+          {
+            "key": "students",
+            "title": "Players · 0",
+            "detail": null,
+            "path": "/students",
             "action": null
           },
           {
@@ -67,35 +74,14 @@
             "key": "prices",
             "title": "Prices",
             "detail": null,
-            "path": "/settings/business#rates",
+            "path": "/me/prices",
             "action": null
           },
           {
             "key": "cancelRules",
             "title": "Cancel rules",
             "detail": null,
-            "path": "/settings/business#cancel-rules",
-            "action": null
-          },
-          {
-            "key": "bio",
-            "title": "Bio",
-            "detail": null,
-            "path": "/settings/business#profile",
-            "action": null
-          },
-          {
-            "key": "places",
-            "title": "Locations",
-            "detail": null,
-            "path": "/settings/business#courts",
-            "action": null
-          },
-          {
-            "key": "certifications",
-            "title": "Certifications",
-            "detail": null,
-            "path": "/settings/business#certifications",
+            "path": "/me/cancel-rules",
             "action": null
           }
         ]

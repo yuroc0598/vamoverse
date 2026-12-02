@@ -1,0 +1,8 @@
+STEP 3 NOTES (Find + booking), carried from ux's step 1 web re-check 3, 2026-12-02
+- Maya opens Winter Camp from Find: a blank sign-up card above "Adding a child?", with no button and no reason. It's a kids' camp, so it must say so.
+- No back link on the camp page, or on Alex's page opened from it.
+- Find filters "All" (17x18) and "Coaches" (59x18) are under 44pt.
+- Lesson packs (see chat-decisions.txt LESSON PACKS).
+- City on the profile (for Find -> Players "near you").
+- server2: add an event_invites table (event_id, family user_id, player_ids, invited_at, unique event+user), written with the invite notice in invitesTo; myEventStates reads it; ignored once a block exists. Today "invited" is read from the invite.event notification, which works only while notices are never pruned.
+- Payments (owner/cto 2026-12-02): one checkout.quote / checkout.pay for booking, order, registration, pack, purchase and balance; packs by every method with the claim; Not yet freezes unused credits; late-cancel fee recorded like no-show; family credits cover privates incl. family orders. Reviewer.

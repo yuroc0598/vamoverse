@@ -17,11 +17,12 @@ export async function makeUser(name = 'Player', opts: { onboard?: boolean; verif
   return (await as(actor)('onboarding.complete', { displayName: name, adult: true, playsTennis: true, level: { tier: 'intermediate' } }))!.actor
 }
 
-export async function makeProvider(name = 'Coach Alex', opts: { coaching?: boolean; hitting?: boolean } = {}): Promise<ProviderActor> {
+export async function makeProvider(name = 'Coach Alex', opts: { coaching?: boolean; hitting?: boolean; paySetUp?: boolean } = {}): Promise<ProviderActor> {
   const user = await makeUser(name, { onboard: false })
   const done = await as(user)('onboarding.complete', {
     displayName: name, adult: true, offersCoaching: opts.coaching ?? true, offersHitting: opts.hitting ?? false, playsTennis: false,
   })
+  if (opts.paySetUp !== false) await db.query(`UPDATE providers SET pay_setup_at = now() WHERE user_id = $1`, [user.userId])
   return done!.actor as ProviderActor
 }
 
@@ -110,4 +111,9 @@ export async function openPayWindow(sessionId: string): Promise<void> {
 
 export async function openPayWindowKeepFee(sessionId: string): Promise<void> {
   await db.query(`UPDATE providers SET cancel_window_hours = 168 WHERE id = (SELECT provider_id FROM sessions WHERE id = $1)`, [sessionId])
+}
+
+export async function inviteCode(provider: ProviderActor): Promise<string> {
+  const [row] = await db.query<{ code: string }>(`SELECT invite_code AS code FROM providers WHERE id = $1`, [provider.providerId])
+  return row.code
 }

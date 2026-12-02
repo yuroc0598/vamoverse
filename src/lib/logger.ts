@@ -4,7 +4,7 @@ const WEIGHT: Record<LogLevel, number> = { debug: 10, info: 20, warn: 30, error:
 const IS_SERVER = typeof window === 'undefined'
 
 const SECRET_KEY = /(password|secret|token|authorization|api[-_]?key|signature|cookie|card|cvc|ssn)/i
-const PERSONAL_KEY = /^(email|phone|birth_?date|birthDate|dob|display_?name|displayName|signature_?name|name|body)$/i
+const PERSONAL_KEY = /^(email|phone|birth_?date|birthDate|dob|display_?name|displayName|signature_?name|name|body|text|note|q|query)$/i
 
 function minLevel(): LogLevel {
   const raw = (process.env.LOG_LEVEL || process.env.NEXT_PUBLIC_LOG_LEVEL || '').toLowerCase()
@@ -23,7 +23,25 @@ function redact(value: unknown, depth = 0): unknown {
     [k, SECRET_KEY.test(k) || PERSONAL_KEY.test(k) ? '[REDACTED]' : redact(v, depth + 1)]))
 }
 
+type LogListener = (level: 'warn' | 'error', event: string) => void
+const listeners = new Map<string, LogListener>()
+
+export function onLogged(key: string, listener: LogListener): void {
+  listeners.set(key, listener)
+}
+
+function tell(level: 'warn' | 'error', event: string): void {
+  for (const listener of listeners.values()) {
+    try {
+      listener(level, event)
+    } catch {
+      continue
+    }
+  }
+}
+
 function emit(level: LogLevel, event: string, context?: Record<string, unknown>) {
+  if (level === 'warn' || level === 'error') tell(level, event)
   if (WEIGHT[level] < WEIGHT[minLevel()]) return
   const record = { level, event, ts: new Date().toISOString(), ...(context ? { context: redact(context) } : {}) }
   const sink = level === 'error' ? console.error : level === 'warn' ? console.warn : console.log

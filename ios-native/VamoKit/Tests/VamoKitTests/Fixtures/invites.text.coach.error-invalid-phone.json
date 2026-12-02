@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "Check the number for Bad Number.",
+    "details": {
+      "reason": "invalid_phone",
+      "field": "people.1.phone"
+    }
+  }
+}

@@ -358,7 +358,7 @@ describe('messaging (R6: in the app, no phone numbers)', () => {
     expect((await as(maya)('messages.read', { threadId })).messages.map((m) => m.body)).toEqual(['We’ll run it again in spring.'])
   })
 
-  it('runs an event thread for everyone signed up and a family thread shared by the hosts', async () => {
+  it('runs an adult camp’s group chat for everyone signed up, and a family’s private chat is their 1:1 with the coach', async () => {
     const c = await camp({ rule: 'free' })
     const sam = await makeProvider('Sam')
     await as(c.coach)('events.inviteHost', { eventId: c.eventId, email: sam.email })
@@ -368,11 +368,14 @@ describe('messaging (R6: in the app, no phone numbers)', () => {
     const { threadId } = await as(c.coach)('messages.start', { eventId: c.eventId })
     await as(c.coach)('messages.send', { threadId, body: 'See you Monday!' })
     expect((await as(maya)('messages.threads', {})).find((t) => t.id === threadId)).toMatchObject({ kind: 'event', title: 'Camp' })
-    expect(await notes(maya.userId, 'message.broadcast')).toHaveLength(1)
-    const family = await as(sam)('messages.start', { registrationId: signed.registration.id })
-    await as(sam)('messages.send', { threadId: family.threadId, body: 'Hi Maya' })
-    expect((await as(maya)('messages.threads', {})).find((t) => t.id === family.threadId)).toMatchObject({ kind: 'event_direct', title: 'Camp · Organizers' })
-    expect((await as(c.coach)('messages.threads', {})).find((t) => t.id === family.threadId)).toMatchObject({ title: 'Camp · Maya' })
+    expect(await notes(maya.userId, 'message.new')).toHaveLength(1)
+    expect((await as(maya)('messages.read', { threadId })).thread).toMatchObject({ mode: 'chat', replyPrivately: null })
+    await as(maya)('messages.send', { threadId, body: 'Thanks!' })
+    const family = await as(c.coach)('messages.start', { registrationId: signed.registration.id })
+    await as(c.coach)('messages.send', { threadId: family.threadId, body: 'Hi Maya' })
+    expect(family.threadId).toBe((await as(maya)('messages.start', { providerId: c.coach.providerId })).threadId)
+    expect((await as(maya)('messages.threads', {})).find((t) => t.id === family.threadId)).toMatchObject({ kind: 'direct', title: c.coach.displayName })
+    expect((await as(c.coach)('messages.threads', {})).find((t) => t.id === family.threadId)).toMatchObject({ title: 'Maya' })
     await expect(as(maya)('messages.start', { eventId: c.eventId })).rejects.toMatchObject({ code: 'not_found' })
   })
 })

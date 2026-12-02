@@ -10,14 +10,17 @@ import { COACH_OWED_SQL, OWED_AMOUNT_SQL, PLAYER_OWES_SQL, UPCOMING_UNPAID_SQL }
 import { unclaimedSql } from '../payments/direct'
 import { REG_OPEN_SQL, REG_OWED_SQL } from '../events/events'
 import { newId } from '../../ids'
-import { requirePublicProvider } from '../providers/profile'
+import { requireNotBlocked } from './blocks'
+import { postJoined } from '../messaging/system'
+import { connectClient } from '../connections/connections'
 import { normalizeEmail, normalizePhone, type Actor } from '../users/accounts'
-import { requireManagedPlayer } from '../users/players'
+import { COACH_PHOTO_SQL, requireManagedPlayer } from '../users/players'
 import { formatPhone } from '@/lib/phone'
 import { formatDateTime, formatSessionRange } from '@/lib/time'
 import { eventDateRange, REGISTRATION_STATUS_LABELS } from '@/lib/events-format'
-import { formatMoney, INVITE_COPY, lessonWhat, studentComingUpTitle, markPaidConfirm, notPaidAmount, paymentLabel, ROSTER_STATUS_LABELS, STUDENT_COPY, upcomingText } from '@/lib/format'
+import { formatMoney, INVITE_COPY, MESSAGE_COPY, lessonWhat, studentComingUpTitle, markPaidConfirm, notPaidAmount, paymentLabel, ROSTER_STATUS_LABELS, STUDENT_COPY, upcomingText } from '@/lib/format'
 import { whoText } from '../bookings/owed'
+import { ratingText, type Level } from './people'
 
 export interface Client {
   playerId: string
@@ -26,6 +29,9 @@ export interface Client {
   age: number | null
   contactUserId: string
   contactName: string
+  contactUsername: string
+  ratingText: string | null
+  photoUrl: string | null
   status: 'active' | 'archived'
   source: string
   notes: string | null
@@ -36,12 +42,18 @@ export interface Client {
   owedCents: number
 }
 
-export async function listClients(db: Db, providerId: string, opts: { search?: string; includeArchived?: boolean; playerId?: string } = {}): Promise<Client[]> {
-  const rows = await db.query<Omit<Client, 'upcoming' | 'upcomingText' | 'whoText'> & { upcomingLessons: number; upcomingCamps: number; upcomingTournaments: number }>(
+export const BOOKED_SQL = (provider: string, player: string) => `(
+  EXISTS (SELECT 1 FROM bookings bk WHERE bk.provider_id = ${provider} AND bk.player_id = ${player} AND bk.status NOT IN ('held','invited','expired','declined'))
+  OR EXISTS (SELECT 1 FROM event_registrations er WHERE er.provider_id = ${provider} AND er.player_id = ${player} AND er.status NOT IN ('held','expired','declined')))`
+
+export async function listClients(db: Db, providerId: string, opts: { search?: string; includeArchived?: boolean; playerId?: string; booked?: boolean } = {}): Promise<Client[]> {
+  const rows = await db.query<Omit<Client, 'upcoming' | 'upcomingText' | 'whoText' | 'ratingText'> & Level & { upcomingLessons: number; upcomingCamps: number; upcomingTournaments: number }>(
     `SELECT p.id AS "playerId", p.display_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior,
+       p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier,
+       ${COACH_PHOTO_SQL('c.provider_id', 'p')} AS "photoUrl",
        CASE WHEN p.birth_date IS NOT NULL THEN date_part('year', age(p.birth_date))::int END AS age,
-       u.id AS "contactUserId", u.display_name AS "contactName",
-       c.status, c.source, c.notes,
+       u.id AS "contactUserId", u.display_name AS "contactName", u.username AS "contactUsername",
+       CASE WHEN p.removed_at IS NULL THEN c.status ELSE 'archived' END AS status, c.source, c.notes,
        (SELECT count(*) FROM bookings b JOIN sessions s ON s.id = b.session_id
          WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND s.starts_at > now() AND s.status = 'scheduled' AND b.status = 'confirmed')::int AS "upcomingLessons",
        (SELECT count(*) FILTER (WHERE e.kind = 'camp') FROM event_registrations r JOIN events e ON e.id = r.event_id
@@ -57,11 +69,12 @@ export async function listClients(db: Db, providerId: string, opts: { search?: s
        + (SELECT COALESCE(sum(${unclaimedSql('r', 'COALESCE(r.balance_due_cents, r.price_cents)')}), 0) FROM event_registrations r
          WHERE r.player_id = p.id AND r.provider_id = c.provider_id AND ${REG_OWED_SQL})::int AS "owedCents"
      FROM clients c JOIN players p ON p.id = c.player_id JOIN users u ON u.id = COALESCE(p.user_id, p.guardian_user_id)
-     WHERE c.provider_id = $1 AND ($2 OR c.status = 'active') AND ($4::text IS NULL OR p.id = $4)
-       AND ($3::text IS NULL OR p.display_name ILIKE '%' || $3 || '%' OR u.display_name ILIKE '%' || $3 || '%')
-     ORDER BY p.display_name`, [providerId, Boolean(opts.includeArchived), opts.search?.trim() || null, opts.playerId ?? null])
-  return rows.map(({ upcomingLessons, upcomingCamps, upcomingTournaments, ...c }) => ({
-    ...c, whoText: whoText(c.playerName, c.junior ? c.contactName : null),
+     WHERE c.provider_id = $1 AND ($2 OR (c.status = 'active' AND p.removed_at IS NULL)) AND ($4::text IS NULL OR p.id = $4)
+       AND (NOT $5::boolean OR ${BOOKED_SQL('c.provider_id', 'p.id')})
+       AND ($3::text IS NULL OR p.display_name ILIKE '%' || $3 || '%' OR u.display_name ILIKE '%' || $3 || '%' OR u.username ILIKE ltrim($3, '@') || '%')
+     ORDER BY p.display_name`, [providerId, Boolean(opts.includeArchived), opts.search?.trim() || null, opts.playerId ?? null, Boolean(opts.booked)])
+  return rows.map(({ upcomingLessons, upcomingCamps, upcomingTournaments, utrSingles, utrDoubles, ntrp, wtn, utrProfileId, tier, ...c }) => ({
+    ...c, ratingText: ratingText({ utrSingles, utrDoubles, ntrp, wtn, utrProfileId, tier }), whoText: whoText(c.playerName, c.junior ? c.contactName : null),
     upcoming: upcomingLessons + upcomingCamps + upcomingTournaments,
     upcomingText: upcomingText({ lessons: upcomingLessons, camps: upcomingCamps, tournaments: upcomingTournaments }),
   }))
@@ -299,27 +312,36 @@ function inviteText(inviteeName: string, coachName: string, joinUrl: string): { 
 }
 
 export async function listInvites(db: Db, providerId: string): Promise<Invite[]> {
-  const rows = await db.query<Omit<Invite, 'subject' | 'message' | 'phoneText'> & { coachName: string; slug: string }>(
-    `SELECT i.id, i.name, i.email, i.phone, i.created_at AS "createdAt", u.display_name AS "coachName", pr.slug
+  const rows = await db.query<Omit<Invite, 'subject' | 'message' | 'phoneText'> & { coachName: string; slug: string; code: string }>(
+    `SELECT i.id, i.name, i.email, i.phone, i.created_at AS "createdAt", u.display_name AS "coachName", pr.slug, pr.invite_code AS code
      FROM client_invites i JOIN providers pr ON pr.id = i.provider_id JOIN users u ON u.id = pr.user_id
      WHERE i.provider_id = $1 AND i.status = 'pending' ORDER BY i.name`, [providerId])
-  return rows.map(({ coachName, slug, ...invite }) => ({ ...invite, phoneText: formatPhone(invite.phone), ...inviteText(invite.name, coachName, `${appUrl()}/p/${slug}`) }))
+  return rows.map(({ coachName, slug, code, ...invite }) => ({ ...invite, phoneText: formatPhone(invite.phone), ...inviteText(invite.name, coachName, inviteUrl(slug, code)) }))
+}
+
+export function inviteUrl(slug: string, code: string): string {
+  return `${appUrl()}/p/${slug}?invite=${code}`
 }
 
 export async function removeInvite(db: Db, providerId: string, inviteId: string): Promise<void> {
   await db.query(`DELETE FROM client_invites WHERE id = $1 AND provider_id = $2 AND status = 'pending'`, [inviteId, providerId])
 }
 
-export async function addClient(db: Db, providerId: string, playerId: string, source: 'booking' | 'join'): Promise<void> {
+export async function addClient(db: Db, providerId: string, playerId: string, source: 'booking' | 'join'): Promise<string[]> {
   await db.query(
     `INSERT INTO clients (provider_id, player_id, source) VALUES ($1, $2, $3)
-     ON CONFLICT (provider_id, player_id) DO UPDATE SET status = 'active'`, [providerId, playerId, source])
-  await db.query(
+     ON CONFLICT (provider_id, player_id) DO UPDATE SET status = CASE WHEN $3 = 'booking' THEN 'active' ELSE clients.status END`, [providerId, playerId, source])
+  const joined = await db.query<{ id: string }>(
     `UPDATE client_invites i SET status = 'joined', joined_player_id = $2, joined_at = now()
      FROM players p JOIN users u ON u.id = COALESCE(p.user_id, p.guardian_user_id)
      WHERE p.id = $2 AND i.provider_id = $1 AND i.status = 'pending'
-       AND ((i.email IS NOT NULL AND lower(i.email) = lower(u.email)) OR (i.phone IS NOT NULL AND i.phone = u.phone))`,
-    [providerId, playerId])
+       AND ((i.email IS NOT NULL AND lower(i.email) = lower(u.email)) OR (i.phone IS NOT NULL AND u.phone_verified_at IS NOT NULL AND i.phone = u.phone))
+       AND ($3 = 'join' OR NOT EXISTS (SELECT 1 FROM offering_phone_invites w WHERE w.invite_id = i.id AND w.delivered_at IS NULL))
+     RETURNING i.id`,
+    [providerId, playerId, source])
+  const byPhone = joined.length ? Boolean(await maybeOne(db, `SELECT 1 FROM offering_phone_invites WHERE invite_id = ANY($1::text[]) AND delivered_at IS NULL`, [joined.map((r) => r.id)])) : false
+  await connectClient(db, providerId, playerId, byPhone ? 'phone_invite' : source === 'join' ? 'invite' : 'booking')
+  return joined.map((r) => r.id)
 }
 
 export const clientUpdateInput = z.object({ playerId: z.string(), notes: optionalText(2000).optional(), status: z.enum(['active', 'archived']).optional() })
@@ -332,20 +354,23 @@ export async function updateClient(db: Db, providerId: string, input: z.output<t
   if (!rows.length) throw fail.notFound('Student')
 }
 
-export async function joinCrew(db: Db, actor: Actor, slug: string, playerId?: string): Promise<{ providerName: string }> {
-  const provider = await requirePublicProvider(db, slug)
+export async function joinCrew(db: Db, actor: Actor, code: string, playerId?: string): Promise<{ providerName: string; providerId: string; joinedInviteIds: string[] }> {
+  const provider = await maybeOne<{ id: string; displayName: string }>(db,
+    `SELECT pr.id, u.display_name AS "displayName" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.invite_code = $1`, [code])
+  if (!provider) throw fail.forbidden(MESSAGE_COPY.needsInvite)
   const player = await requireManagedPlayer(db, actor, playerId ?? actor.playerId)
-  await addClient(db, provider.id, player.id, 'join')
-  return { providerName: provider.displayName }
+  await requireNotBlocked(db, provider.id, actor.userId)
+  const existing = await maybeOne<{ status: string }>(db, `SELECT status FROM clients WHERE provider_id = $1 AND player_id = $2`, [provider.id, player.id])
+  if (existing?.status === 'archived') throw fail.forbidden(MESSAGE_COPY.rejoin.replace('{coach}', provider.displayName))
+  const joinedInviteIds = await addClient(db, provider.id, player.id, 'join')
+  await postJoined(db, provider.id, actor.userId, actor.displayName)
+  return { providerName: provider.displayName, providerId: provider.id, joinedInviteIds }
 }
 
 export async function leaveCrew(db: Db, actor: Actor, providerId: string): Promise<void> {
   await db.query(
     `DELETE FROM clients c USING players p WHERE c.provider_id = $1 AND p.id = c.player_id AND (p.user_id = $2 OR p.guardian_user_id = $2)`,
     [providerId, actor.userId])
-  await db.query(
-    `DELETE FROM conversation_members m USING conversations c
-     WHERE m.conversation_id = c.id AND c.provider_id = $1 AND m.user_id = $2`, [providerId, actor.userId])
 }
 
 export interface MyCoach { providerId: string; slug: string; name: string; headline: string | null; offersCoaching: boolean; offersHitting: boolean }
@@ -355,15 +380,15 @@ export async function listMyCoaches(db: Db, actor: Actor): Promise<MyCoach[]> {
     `SELECT DISTINCT pr.id AS "providerId", pr.slug, u.display_name AS name, pr.headline,
        pr.offers_coaching AS "offersCoaching", pr.offers_hitting AS "offersHitting"
      FROM clients c JOIN players p ON p.id = c.player_id JOIN providers pr ON pr.id = c.provider_id JOIN users u ON u.id = pr.user_id
-     WHERE c.status = 'active' AND (p.user_id = $1 OR p.guardian_user_id = $1) ORDER BY name`, [actor.userId])
+     WHERE c.status = 'active' AND p.removed_at IS NULL AND (p.user_id = $1 OR p.guardian_user_id = $1) ORDER BY name`, [actor.userId])
 }
 
 export async function isClientOf(db: Db, providerId: string, playerId: string): Promise<boolean> {
-  return Boolean(await maybeOne(db, `SELECT 1 FROM clients WHERE provider_id = $1 AND player_id = $2`, [providerId, playerId]))
+  return Boolean(await maybeOne(db, `SELECT 1 FROM clients c JOIN players p ON p.id = c.player_id WHERE c.provider_id = $1 AND c.player_id = $2 AND p.removed_at IS NULL`, [providerId, playerId]))
 }
 
 export async function isClientUser(db: Db, providerId: string, userId: string): Promise<boolean> {
   return Boolean(await maybeOne(db,
     `SELECT 1 FROM clients c JOIN players p ON p.id = c.player_id
-     WHERE c.provider_id = $1 AND c.status = 'active' AND (p.user_id = $2 OR p.guardian_user_id = $2)`, [providerId, userId]))
+     WHERE c.provider_id = $1 AND c.status = 'active' AND p.removed_at IS NULL AND (p.user_id = $2 OR p.guardian_user_id = $2)`, [providerId, userId]))
 }

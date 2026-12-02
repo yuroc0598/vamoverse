@@ -236,6 +236,7 @@ public struct ClientDetail: Decodable, Sendable, Equatable {
 
     public let playerId: String
     public let playerName: String
+    public let photoUrl: String?
     public let junior: Bool
     public let contactName: String
     public let notes: String?
@@ -318,7 +319,9 @@ extension Command where Input == OfferingIdInput, Output == StopPreview { public
 
 public struct ClientsListInput: Encodable, Sendable {
     public let search: String?
-    public init(search: String? = nil) { self.search = search }
+    public let includeArchived: Bool?
+    public let booked: Bool?
+    public init(search: String? = nil, includeArchived: Bool? = nil, booked: Bool? = nil) { self.search = search; self.includeArchived = includeArchived; self.booked = booked }
 }
 
 public struct ImportInvitesInput: Encodable, Sendable {
@@ -404,6 +407,71 @@ public struct AccountUpdateInput: Encodable, Sendable {
         case .clear: try c.encodeNil(forKey: .email)
         }
     }
+}
+
+public struct AccountPatchInput: Encodable, Sendable {
+    public let displayName: String?
+    public let username: String?
+    public let findVisibility: FindVisibility?
+    public init(displayName: String? = nil, username: String? = nil, findVisibility: FindVisibility? = nil) {
+        self.displayName = displayName; self.username = username; self.findVisibility = findVisibility
+    }
+}
+
+public struct SuggestUsernameInput: Encodable, Sendable {
+    public let name: String
+    public init(name: String) { self.name = name }
+}
+
+public struct SuggestedUsername: Decodable, Sendable, Equatable {
+    public let username: String
+}
+
+public struct PhotoSetInput: Encodable, Sendable {
+    public let playerId: String?
+    public let image: String
+    public init(playerId: String? = nil, image: String) { self.playerId = playerId; self.image = image }
+}
+
+public struct PhotoRemoveInput: Encodable, Sendable {
+    public let playerId: String?
+    public init(playerId: String? = nil) { self.playerId = playerId }
+}
+
+public struct PhotoSaved: Decodable, Sendable, Equatable {
+    public let photoUrl: String?
+}
+
+public struct OfferingsAllInput: Encodable, Sendable {
+    public let kind: String
+    public init(kind: String) { self.kind = kind }
+}
+
+public struct OfferingPriceInput: Encodable, Sendable {
+    public let offeringId: String
+    public let priceCents: Int
+    public init(offeringId: String, priceCents: Int) { self.offeringId = offeringId; self.priceCents = priceCents }
+}
+
+extension Command where Input == OfferingPriceInput, Output == OfferingSaved { public static var offeringsSetPrice: Self { .init("offerings.update") } }
+
+public struct LessonItem: Decodable, Sendable, Equatable, Identifiable {
+    public let type: String
+    public let id: String
+    public let title: String
+    public let kind: String
+    public let kindLabel: String
+    public let summary: String
+    public let priceText: String
+    public let cancelText: String
+    public let seriesText: String?
+    public let statusLabel: String?
+    public var isEvent: Bool { type == "event" }
+}
+
+public struct AllOfferings: Decodable, Sendable, Equatable {
+    public let current: [LessonItem]
+    public let past: [LessonItem]
 }
 
 public struct DeleteAccountInput: Encodable, Sendable {
@@ -559,6 +627,11 @@ extension Command where Input == PackageInput, Output == Ignored { public static
 extension Command where Input == NoInput, Output == MyPayments { public static var paymentsMine: Self { .init("payments.mine") } }
 extension Command where Input == NoInput, Output == AccountDetails { public static var accountGet: Self { .init("account.get") } }
 extension Command where Input == AccountUpdateInput, Output == Ignored { public static var accountUpdate: Self { .init("account.update") } }
+extension Command where Input == AccountPatchInput, Output == Ignored { public static var accountPatch: Self { .init("account.update") } }
+extension Command where Input == SuggestUsernameInput, Output == SuggestedUsername { public static var accountSuggestUsername: Self { .init("account.suggestUsername") } }
+extension Command where Input == PhotoSetInput, Output == PhotoSaved { public static var photosSet: Self { .init("photos.set") } }
+extension Command where Input == PhotoRemoveInput, Output == PhotoSaved { public static var photosRemove: Self { .init("photos.remove") } }
+extension Command where Input == OfferingsAllInput, Output == AllOfferings { public static var offeringsAll: Self { .init("offerings.all") } }
 extension Command where Input == DeleteAccountInput, Output == Ignored { public static var accountDelete: Self { .init("account.delete") } }
 extension Command where Input == ProviderSetupInput, Output == Ignored { public static var providerSetup: Self { .init("provider.setup") } }
 extension Command where Input == ProviderUpdateInput, Output == Ignored { public static var providerUpdate: Self { .init("provider.update") } }

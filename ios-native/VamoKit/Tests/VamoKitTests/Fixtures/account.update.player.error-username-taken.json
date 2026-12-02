@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "conflict",
+    "message": "@alexrivera is taken. Try another.",
+    "details": {
+      "reason": "username_taken",
+      "field": "username"
+    }
+  }
+}

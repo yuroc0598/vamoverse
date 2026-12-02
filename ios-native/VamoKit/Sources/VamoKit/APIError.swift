@@ -19,6 +19,11 @@ public struct APIError: Error, Sendable, Equatable, LocalizedError {
 
     public var reason: String? { detail("reason") }
 
+    public var plainMessage: String {
+        guard let field = detail("field"), !field.isEmpty, message.hasPrefix("\(field): ") else { return message }
+        return String(message.dropFirst(field.count + 2))
+    }
+
     public func detail(_ key: String) -> String? {
         if case .string(let value)? = details?[key] { return value }
         return nil

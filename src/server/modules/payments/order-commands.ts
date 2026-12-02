@@ -1,3 +1,5 @@
+import { quoteAsk, repeatSessions } from '../bookings/family'
+import { isoDate } from '../../schemas'
 import { z } from 'zod'
 import { closeCheckouts } from './core'
 import { processingFeeCents } from '@/lib/fees'
@@ -7,7 +9,7 @@ import { command } from '../../commands/define'
 import { maybeOne, tx, type Db } from '../../db'
 import { fail } from '../../errors'
 import type { Actor } from '../users/accounts'
-import { listFamily } from '../users/players'
+import { listFamily, requireManagedPlayer } from '../users/players'
 import { markPaidExternally, requireBooking } from '../bookings/engine'
 import { bookingPath } from '../bookings/links'
 import { bookingOrderBalanceUrl, lockBookingOrder, markBookingOrderSent } from '../bookings/orders'
@@ -72,15 +74,22 @@ export const orderCommands = {
       playerIds: z.array(z.string()).max(MAX_ORDER_PLAYERS).optional(),
       entries: z.array(z.object({ playerId: z.string(), optionId: z.string() })).max(MAX_ORDER_PLAYERS).optional(),
       method: z.enum(PAY_METHODS).nullish(),
+      repeat: z.object({ untilDate: isoDate }).nullish(),
     }),
     run: async ({ actor, db }, input) => {
       const family = actor ? await listFamily(db, actor) : []
+      let perKid: Awaited<ReturnType<typeof quoteAsk>> | null = null
       const nameOf = (id: string) => family.find((p) => p.id === id)?.displayName.trim().split(/\s+/)[0] ?? ''
       let lines: { name: string; cents: number }[]
       if (input.sessionId) {
         const session = await requireSession(db, input.sessionId)
         const ids = input.playerIds?.length ? input.playerIds : [null]
         lines = ids.map((id) => ({ name: id ? nameOf(id) : '', cents: session.priceCents }))
+        if (actor && input.playerIds?.length) {
+          const players = await Promise.all(input.playerIds.map((id) => requireManagedPlayer(db, actor, id)))
+          perKid = await quoteAsk(db, session, players, input.repeat ? await repeatSessions(db, session, input.repeat.untilDate) : null)
+          lines = perKid.players.filter((p) => p.lessons > 0).map((p) => ({ name: nameOf(p.playerId), cents: session.priceCents * p.lessons }))
+        }
       } else if (input.eventId) {
         const event = await getEventRow(db, input.eventId)
         if (!event) throw fail.notFound('Event')
@@ -99,6 +108,7 @@ export const orderCommands = {
         lines: named ? lines.map((l) => ({ label: l.name, amountText: formatMoney(l.cents) })) : [],
         feeText: fee ? `${FEE_COPY.processingFee} ${formatMoney(fee)}` : null,
         totalText: formatMoney(price + fee), totalCents: price + fee,
+        players: perKid?.players ?? [], ask: perKid?.ask ?? null, notes: perKid?.notes ?? [], repeatText: perKid?.repeatText ?? null,
       }
     },
   }),

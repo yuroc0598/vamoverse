@@ -80,6 +80,11 @@ final class SessionStore {
         }
     }
 
+    func refreshAccount() async {
+        guard case .signedIn(let current) = phase, let fresh = try? await api.run(.accountMe), fresh.userId == current.userId, fresh != current else { return }
+        phase = .signedIn(fresh)
+    }
+
     private(set) var wantsPhoneStep = false
 
     func useDifferentNumber() {

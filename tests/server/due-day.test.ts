@@ -4,7 +4,7 @@ import { formatDateTime } from '@/lib/time'
 import { completeSessions } from '@/server/modules/bookings/engine'
 import { runEffects } from '@/server/modules/payments/settlement'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, startSession } from '../helpers/factories'
+import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, startSession, inviteCode } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -108,7 +108,7 @@ describe('a card charged after the lesson is not owed before the charge is tried
     await connectPayouts(coach)
     const { sessionIds: [sessionId] } = await makeSeries(coach, { methods: ['card'], cardTiming: 'after_session', priceCents: 9000, kind: 'private', capacity: 1 })
     const maya = await makeUser('Maya Chen')
-    await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
     const { booking, checkoutUrl } = await as(maya)('bookings.create', { sessionId, method: 'card' })
     await payCheckout(checkoutUrl)
     await db.query(`UPDATE payment_methods SET id = id || '0002' WHERE user_id = $1`, [maya.userId])

@@ -25,6 +25,7 @@ export interface Actor {
   email: string | null
   phone: string | null
   displayName: string
+  username: string
   isAdmin: boolean
   adultConfirmed: boolean
   onboarded: boolean
@@ -58,7 +59,7 @@ function fallbackName(identity: Identity): string {
 
 const ACTOR_SQL = `
   SELECT u.id AS "userId", u.email, u.phone,
-         CASE WHEN u.onboarded_at IS NULL AND u.display_name = '${NO_NAME}' THEN '' ELSE u.display_name END AS "displayName", u.is_admin AS "isAdmin",
+         CASE WHEN u.onboarded_at IS NULL AND u.display_name = '${NO_NAME}' THEN '' ELSE u.display_name END AS "displayName", u.username, u.is_admin AS "isAdmin",
          u.adult_confirmed_at IS NOT NULL AS "adultConfirmed", u.onboarded_at IS NOT NULL AS "onboarded",
          p.id AS "playerId", pr.id AS "providerId",
          (u.phone IS NOT NULL AND u.phone_verified_at IS NOT NULL) AS "phoneVerified",
@@ -135,6 +136,8 @@ export async function setEmail(db: Db, userId: string, email: string | null): Pr
   }
 }
 
+type FindVisibility = 'everyone' | 'connections' | 'none'
+
 export interface AccountDetails {
   timezone: string | null
   emailNotifications?: { available: boolean; on: boolean; hint: string | null }
@@ -147,13 +150,17 @@ export interface AccountDetails {
   notifyEmail: boolean
   notifySms: boolean
   notifyPush: boolean
+  username: string
+  findVisibility: FindVisibility
+  city: string | null
+  photoUrl: string | null
 }
 
 export async function getAccount(db: Db, userId: string): Promise<AccountDetails> {
   const row = await maybeOne<AccountDetails>(db,
     `SELECT CASE WHEN onboarded_at IS NULL AND display_name = '${NO_NAME}' THEN '' ELSE display_name END AS "displayName", email, phone, (phone IS NOT NULL AND phone_verified_at IS NOT NULL) AS "phoneVerified",
        phone_verified_at AS "phoneVerifiedAt", notify_email AS "notifyEmail", notify_sms AS "notifySms",
-       notify_push AS "notifyPush", timezone
+       notify_push AS "notifyPush", timezone, username, find_visibility AS "findVisibility", city, avatar_url AS "photoUrl"
      FROM users WHERE id = $1`, [userId])
   if (!row) throw fail.notFound('Account')
   const hasEmail = Boolean(row.email)
@@ -196,6 +203,8 @@ export async function deleteAccount(db: Db, actor: Actor): Promise<void> {
     const players = await t.query<{ id: string }>(`SELECT id FROM players WHERE guardian_user_id = $1 OR user_id = $1`, [actor.userId])
     await forgetPlayersInBookings(t, players.map((p) => p.id))
     await t.query(`DELETE FROM players WHERE guardian_user_id = $1`, [actor.userId])
+    await t.query(`DELETE FROM photos WHERE user_id = $1`, [actor.userId])
+    await t.query(`UPDATE players SET avatar_url = NULL WHERE user_id = $1`, [actor.userId])
     await t.query(`DELETE FROM conversation_members WHERE user_id = $1`, [actor.userId])
     await t.query(`UPDATE event_hosts SET status = 'removed' WHERE user_id = $1 AND role = 'cohost' AND status IN ('invited','accepted')`, [actor.userId])
     await t.query(`DELETE FROM event_hosts h USING users u WHERE u.id = $1 AND h.user_id IS NULL AND h.status = 'invited'
@@ -215,7 +224,7 @@ export async function deleteAccount(db: Db, actor: Actor): Promise<void> {
                      slug = 'deleted-' || substr(md5(id), 1, 12) WHERE user_id = $1`, [actor.userId])
     await t.query(`UPDATE players SET display_name = 'Deleted player', birth_date = NULL, gender = NULL, utr_singles = NULL, utr_doubles = NULL,
                      ntrp = NULL, wtn = NULL, utr_profile_id = NULL WHERE user_id = $1`, [actor.userId])
-    await t.query(`UPDATE users SET display_name = 'Deleted user', email = 'deleted+' || id || '@invalid', phone = NULL, phone_verified_at = NULL, avatar_url = NULL, password_hash = NULL,
+    await t.query(`UPDATE users SET display_name = 'Deleted user', username = 'deleted_' || substr(md5(id), 1, 12), email = 'deleted+' || id || '@invalid', phone = NULL, phone_verified_at = NULL, avatar_url = NULL, password_hash = NULL,
                      notify_email = false, notify_sms = false, notify_push = false, stripe_customer_id = NULL WHERE id = $1`, [actor.userId])
     await revokeUserSessions(t, actor.userId)
   })

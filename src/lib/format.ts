@@ -180,6 +180,302 @@ export const STUDENT_COPY = {
   lessons: '{n} lesson|{n} lessons',
   camps: '{n} camp|{n} camps',
   tournaments: '{n} tournament|{n} tournaments',
+  deleteGroup: '{name} and its chat will be deleted. Everyone in it stays on your client list.',
+  comingUpTitle: 'Coming up',
+  allPaid: 'All paid',
+  came: 'Came',
+  missed: 'Didn’t come',
+  historyTitle: 'History',
+  removeConfirm: '{name} won’t show in your chats and groups. You can still message about lessons already booked. {name} comes back if they book again.',
+} as const
+
+export const STUDENT_LABELS = {
+  invite: 'Invite to',
+  message: 'Message',
+  addToGroup: 'Add to group',
+  rename: 'Rename',
+  delete: 'Delete',
+  remove: 'Remove',
+  bookFor: 'Book',
+  newGroup: 'New group',
+} as const
+
+export const CONNECT_COPY = {
+  connect: 'Connect',
+  pending: 'Pending',
+  message: 'Message',
+  accept: 'Accept',
+  decline: 'Decline',
+  requests: 'Requests',
+  notConnected: 'Connect with {name} first.',
+  verifyPhone: 'Verify your phone number to send a request.',
+  self: 'That’s you.',
+  already: 'You’re already connected with {name}.',
+  theyAsked: '{name} already asked you. Accept it under Requests.',
+  requestTitle: '{name} wants to connect',
+  requestBody: 'Accept or decline under Requests in Chat.',
+  acceptedTitle: '{name} accepted your request',
+  acceptedBody: 'You can message each other now.',
+  sysConnected: '{a} and {b} are connected',
+} as const
+
+export const PHOTO_COPY = {
+  add: 'Add photo',
+  change: 'Change photo',
+  remove: 'Remove photo',
+  notImage: 'That file isn’t a photo. Use a JPEG, PNG or WebP.',
+  tooBig: 'That photo is too big. Pick one under 10 MB.',
+} as const
+
+export const PHOTO_SHEET_COPY = {
+  mine: 'Your photo',
+  kid: '{name}’s photo',
+  kidSeenBy: 'Only {name}’s coaches see it.',
+  take: 'Take photo',
+  choose: 'Choose photo',
+  remove: 'Remove',
+  removeMine: 'Remove your photo?',
+  removeKid: 'Remove {name}’s photo?',
+  saved: 'Photo saved.',
+  removed: 'Photo removed.',
+  change: 'Change photo',
+  saving: 'Saving…',
+} as const
+
+export const CHAT_LIST_COPY = {
+  new: 'New',
+  search: 'Search',
+  all: 'All',
+  groups: 'Groups',
+  requests: 'Requests',
+  requestsCount: 'Requests ({n})',
+  past: 'Past',
+  people: 'People',
+  sent: 'Sent',
+  noMessages: 'No messages yet',
+  empty: 'No chats yet. Chats start when you book or message a coach.',
+  nothingHere: 'Nothing here.',
+  more: 'More',
+  declined: 'Declined.',
+  blocked: 'Blocked.',
+  reported: 'Reported. They can’t reach you now.',
+  muted: 'Muted.',
+  unmuted: 'Unmuted.',
+  hidden: 'Deleted. It comes back if someone writes.',
+} as const
+
+export const THREAD_COPY = {
+  message: 'Message',
+  send: 'Send',
+  noMessages: 'No messages yet.',
+  replyPrivately: 'Reply to {coach}',
+  info: 'Info',
+} as const
+
+export const INVITE_TO_SHEET_COPY = {
+  title: 'Invite to',
+  send: 'Send',
+  sending: 'Sending…',
+  sentOne: 'Invite sent.',
+  sentMany: '{n} invites sent.',
+  skipped: '{name} wasn’t invited: {reason}',
+  nothing: 'No groups, camps or tournaments coming up.',
+} as const
+
+export const THREAD_INFO_COPY = {
+  members: 'Members · {n}',
+  you: 'You',
+  coach: 'Coach',
+  family: 'Family',
+  mode: 'Who can post',
+  blockConfirm: 'Block {name}? They can’t message you, book with you or join your client list.',
+  reportConfirm: 'Report {name}? We’ll look at it, and they won’t be able to reach you.',
+  leaveConfirm: 'Leave this group?',
+  left: 'You left the group.',
+  saved: 'Saved.',
+  unblocked: 'Unblocked.',
+} as const
+
+export const BACK_COPY = {
+  back: 'Back',
+  lesson: 'Lesson',
+  booking: 'Booking',
+  camp: 'Camp',
+  coach: 'Coach',
+  person: 'Person',
+} as const
+
+export const PERSON_COPY = {
+  notes: 'Private notes',
+  notesHint: 'Only you see these.',
+  notesSaved: 'Notes saved.',
+  save: 'Save',
+  paid: 'Paid',
+  nothingComingUp: 'Nothing coming up.',
+  noHistory: 'No lessons yet.',
+  parent: 'parent {name}',
+} as const
+
+export const NEW_CHAT_COPY = {
+  title: 'New chat',
+  search: 'Name or @username',
+  coaches: 'Coaches',
+  students: 'Your families',
+  others: 'Connections',
+  nobody: 'No one to message yet. Chats start when you book, join through a link, or accept a request.',
+  noMatch: 'No one by that name.',
+} as const
+
+export const REQUEST_COPY = {
+  wantsToConnect: '{name} wants to connect',
+  blockConfirm: 'Block {name}? Neither of you can find or message the other.',
+  reportConfirm: 'Report {name}? We’ll look at it, and they won’t be able to reach you.',
+  gone: 'This request isn’t waiting any more.',
+} as const
+
+export const PLAYERS_COPY = {
+  roles: { coach: 'Coach', hitter: 'Paid hitting', both: 'Coach · Paid hitting', player: 'Player' },
+  sessions: 'Sessions',
+  players: 'Players',
+  search: 'Name, @username or phone',
+  findVisibility: 'Who can find me',
+  visibility: { everyone: 'Everyone', connections: 'Connections only', none: 'No one' },
+  city: 'City',
+  username: 'Username',
+  nearYou: 'Near you',
+} as const
+
+export const ME_EDIT_COPY = {
+  edit: 'Edit',
+  name: 'Name',
+  username: 'Username',
+  save: 'Save',
+  saving: 'Saving…',
+  close: 'Close',
+  saved: 'Saved.',
+  nameNeeded: 'Type your name.',
+  editLabel: 'Edit name and username',
+  findMeDone: {
+    everyone: 'Anyone on Vamoverse can find you.',
+    connections: 'Only people you’re connected with can find you.',
+    none: 'No one can find you. Your chats and bookings keep working.',
+  },
+} as const
+
+export const ME_LISTS_COPY = {
+  current: 'Current',
+  past: 'Past',
+  addLesson: 'Add a lesson',
+  addHitting: 'Add paid hitting',
+  nothingYet: 'Nothing yet.',
+  search: 'Name or @username',
+  noMatch: 'No one by that name.',
+  nobodyYet: 'No one has booked yet.',
+  parent: 'parent {name}',
+  students: 'Students',
+  players: 'Players',
+} as const
+
+export const INVITE_PAGE_COPY = {
+  title: 'Invite',
+  share: 'Share',
+  qr: 'QR code for your invite link',
+  byPhone: 'Invite by phone',
+  phone: 'Phone number',
+  addAnother: 'Add another',
+  send: 'Send',
+  sending: 'Sending…',
+  notJoined: 'Not joined yet · {n}',
+  invitedToday: 'Invited today',
+  invitedOn: 'Invited {date}',
+  resend: 'Resend',
+  remove: 'Remove',
+} as const
+
+export const REMOVE_KID_COPY = {
+  confirm: 'Remove {name}? Past lessons stay with {name}’s coaches.',
+  remove: 'Remove',
+  removed: '{name} removed.',
+  ok: 'OK',
+} as const
+
+export const PUBLIC_EDIT_COPY = {
+  title: 'Edit page',
+  edit: 'Edit',
+  bio: 'Bio',
+  where: 'Where you teach',
+  courts: 'Courts',
+  certifications: 'Certifications',
+  saved: 'Saved. Your page is updated.',
+  save: 'Save',
+  saving: 'Saving…',
+} as const
+
+export const PRICE_SHEET_COPY = {
+  price: 'Price',
+  length: 'Length',
+  minutes: '{n} min',
+  freeCancel: 'Free to cancel until',
+  lateCancel: 'Late cancel',
+  noShow: 'No-show',
+  save: 'Save',
+  saving: 'Saving…',
+  saved: 'Saved. New bookings use this.',
+  allDetails: 'All details',
+  private: 'Private lesson',
+  semiPrivate: 'Semi-private lesson',
+  group: 'Group lesson',
+  hitting: 'Paid hitting',
+} as const
+
+export const SESSION_MINE_COPY = {
+  booked: 'You’re booked',
+  invited: 'You’re invited',
+  waitlisted: 'You’re on the waitlist',
+  requested: 'Waiting for the coach’s OK',
+} as const
+
+export const EVENT_MINE_COPY = {
+  signedUp: 'You’re signed up',
+  waitlisted: 'You’re on the waitlist',
+  invited: 'You’re invited',
+} as const
+
+export const KID_COPY = {
+  cantRemoveTitle: 'Can’t remove {name} yet',
+  hasUpcomingOne: '{name} has 1 booking coming up. Cancel it first.',
+  hasUpcomingMany: '{name} has {n} bookings coming up. Cancel them first.',
+  settling: 'Payments for lessons that just ended go through within a few hours.',
+} as const
+
+export const USERNAME_COPY = {
+  invalid: 'Use 3 to 20 letters, numbers, dots or underscores.',
+  taken: '@{username} is taken. Try another.',
+  reserved: 'That username isn’t available. Try another.',
+} as const
+
+export const FIND_CARD_COPY = {
+  from: 'from {price}',
+  nextOpen: 'Next open: {when}',
+  spotsLeft: '{n} spot left|{n} spots left',
+  fullWaitlist: 'Full · waitlist',
+  kidsOnly: 'Kids only',
+  needsOk: '{coach} will need to OK it',
+  coach: 'Coach',
+  hitter: 'Paid hitting',
+  both: 'Coach · Paid hitting',
+  book: 'Book',
+  paidHitting: 'Paid hitting',
+  what: { private: 'Private', semi_private: 'Semi-private', group: 'Group', hitting: 'Paid hitting', camp: 'Camp', tournament: 'Tournament' },
+  free: 'Free',
+} as const
+
+export const INVITE_TO_COPY = {
+  title: '{coach} invited {who} to {what}',
+  body: 'Tap to see it and sign up.',
+  already: 'Already signed up',
+  today: 'Already invited today',
+  and: ' and ',
 } as const
 
 function countText(forms: string, n: number): string {
@@ -196,8 +492,76 @@ export function upcomingText(c: { lessons: number; camps: number; tournaments: n
   return parts.length ? parts.join(' · ') : STUDENT_COPY.nothingBooked
 }
 
+export const MESSAGE_COPY = {
+  removedStudent: 'You can message {coach} again once you book with them.',
+  removedByCoach: '{name} isn’t on your client list anymore.',
+  blocked: '{coach} isn’t taking bookings or messages from you.',
+  youBlocked: 'You blocked {name}.',
+  cantMessage: 'You can’t message {name}.',
+  cantInvite: 'You can’t book or invite {name}.',
+  announcement: 'Only {coach} can post here. Your reply goes to them privately.',
+  leaveBooked: 'You can leave once you’re not booked in it.',
+  memberNoName: 'Member',
+  kids: '{n} kid|{n} kids',
+  players: '{n} player|{n} players',
+  listAnd: ' and ',
+  needsInvite: 'Ask the coach for their invite link.',
+  rejoin: 'Book with {coach} to start again.',
+  ownPage: 'That’s you.',
+  fromIn: '{name} in {title}',
+  from: 'Message from {name}',
+  cantLeave: 'You can’t leave this chat.',
+  cantHide: 'You can mute this group instead.',
+  onlyGroups: 'Only group chats can be switched.',
+  oneToOneOnly: 'You can do this from a 1:1 chat.',
+  sysBooked: '{who} booked {what} with {coach} · {when}',
+  sysJoined: '{who} joined through {coach}’s link',
+  sysWhat: { private: 'a private lesson', hitting: 'a paid hitting session' },
+} as const
+
+export const CHAT_LABELS = {
+  members: 'Members',
+  mute: 'Mute',
+  unmute: 'Unmute',
+  leave: 'Leave',
+  bookThemIn: 'Book',
+  block: 'Block',
+  unblock: 'Unblock',
+  report: 'Report',
+  reply: 'Reply',
+  accept: 'Accept',
+  decline: 'Can’t go',
+  view: 'View',
+  announcement: 'Announcement',
+  chat: 'Group chat',
+  showName: 'Show my name and photo',
+  read: 'Read',
+  unread: 'Unread',
+  delete: 'Delete',
+} as const
+
 export const OFFERING_COPY = {
   onlyForStudent: 'Only {name} can see this lesson',
+} as const
+
+export const PHONE_INVITE_COPY = {
+  text: '{hi}, it’s {coach}. I set up a lesson for you on Vamoverse. Join with this number to accept it: {link}',
+  hi: 'Hi {first}',
+  hiNoName: 'Hi',
+  yourCoach: 'your coach',
+  onlyFor: 'Only {name} ({phone}) can see this lesson.',
+  published: 'Published. {name} gets it at {phone}. You can also share your invite link with them.',
+  noticeTitle: '{coach} set up a lesson for you',
+  noticeBody: 'Connect to see it and accept.',
+  joinText: '{hi}, it’s {coach}. Join me on Vamoverse with this number: {link}',
+  joinNoticeTitle: '{coach} invited you to connect',
+  joinNoticeBody: 'Connect to book and message.',
+  sent: 'Invite sent by text.',
+  sentMany: 'Invites sent by text.',
+  sentSome: '{n} sent by text. The rest are under Not joined yet; you can text them tomorrow.',
+  sentNone: 'You’ve sent today’s invite texts. They’re under Not joined yet; you can text them tomorrow.',
+  badPhone: 'Check the number for {name}.',
+  badPhoneNoName: 'Check that number.',
 } as const
 
 export const SERIES_GAP_COPY = {
@@ -253,19 +617,17 @@ export const ME_COPY = {
   shareText: 'Book a lesson with me on Vamoverse: {url}',
   addChild: 'Add child',
   money: 'Money',
-  toPay: '{amount} to pay',
+  toPay: 'To pay {amount}',
   earned: '{amount} in the last 30 days',
+  setUpPay: 'Set up how you get paid',
   nothingToPay: 'Nothing to pay',
-  offer: 'Lessons & camps',
+  lessons: 'Lessons',
   hitting: 'Paid hitting',
-  offerCount: '{n} {things}',
-  offerNone: 'Nothing yet',
+  students: 'Students · {n}',
+  players: 'Players · {n}',
   packages: 'Packages',
   prices: 'Prices',
   cancelRules: 'Cancel rules',
-  bio: 'Bio',
-  places: 'Locations',
-  certifications: 'Certifications',
   startCoaching: 'Start coaching',
   notifications: 'Notifications',
   calendarSync: 'Calendar sync',
@@ -276,7 +638,6 @@ export const ME_COPY = {
 
 export const ME_TABS_COPY = {
   calendar: 'Calendar',
-  students: 'Students',
   chat: 'Chat',
   find: 'Find',
   me: 'Me',
@@ -820,6 +1181,38 @@ export const ORDER_COPY = {
   noneLeft: 'It’s full, so there isn’t room for everyone you picked.',
   quoteLine: '{name}',
   sentTotal: 'You sent {amount} for {players}.',
+  and: ' and ',
+  notWeekly: 'This one isn’t weekly, so it can’t repeat.',
+  noDates: 'There are no lessons left before that date.',
+  needsOkFirst: '{name} needs {coach}’s OK first. Ask for {name}, or book the others without {name}.',
+  alreadyOn: '{name} is already booked on {dates}.',
+  isBooked: '{names} is booked.',
+  areBooked: '{names} are booked.',
+  isBookedFor: '{names} is booked for {n} lessons.',
+  areBookedFor: '{names} are booked for {n} lessons.',
+  payNow: 'Complete payment to confirm your spots.',
+  saveCard: 'Save a card to confirm. You’ll be charged the day before each lesson.',
+  isWaiting: '{names} is on the waitlist{dates}.',
+  areWaiting: '{names} are on the waitlist{dates}.',
+  onDates: ' for {n} of the dates',
+  askedOne: '{names} needs {coach}’s OK, so we’ve asked {coach}.',
+  askedMany: '{names} need {coach}’s OK, so we’ve asked {coach}.',
+  askIneligible: '{names} can’t join: {reason}. Book {others} only?',
+  askFull: 'No spot for {names}. Book {others} and put {names} on the waitlist?',
+  askFullSomeDates: 'Some dates are full for {names}. Book the rest and put {names} on the waitlist for those?',
+  askAllFull: 'It’s full. Put {names} on the waitlist?',
+  askNeedsOk: '{names} needs {coach}’s OK. Book {others} and ask {coach} about {names}?',
+  book: 'Book',
+  bookName: 'Book {name}',
+  joinWaitlist: 'Join waitlist',
+  repeatLine: 'Every {weekday} until {until} · {n} lessons',
+  spotOpenedFor: 'A spot opened in {title} for {names}',
+  spotsOpenedFor: 'Spots opened in {title} for {names}',
+  takeBy: '{when}. Take it by {keepBy}.',
+  takeThemBy: '{when}. Take them by {keepBy}.',
+  youreIn: '{when}. You’re in.',
+  stillWaitingOne: '{names} is still on the waitlist.',
+  stillWaitingMany: '{names} are still on the waitlist.',
 } as const
 
 export const CLAIMS_COPY = {
@@ -925,6 +1318,7 @@ export const PAYMENT_REMINDER_COPY = {
 } as const
 
 export const ERROR_REASONS: Record<string, string> = {
+  invalid_input: 'Check this field.',
   price_required: 'Add a price, or make it free.',
   undo_expired: 'It’s been more than 10 minutes, so this can’t be undone here.',
   undo_blocked: 'Something else happened to this money since, so it can’t be undone.',
@@ -1204,7 +1598,7 @@ export const ONBOARDING_COPY = {
   kids: 'I book for my kids',
   kidsHint: 'Add each child below.',
   coach: 'I coach',
-  coachHint: 'Run lessons, get paid, manage your students.',
+  coachHint: 'Run lessons, get paid, keep in touch with the people you coach.',
   hitting: 'I offer paid hitting',
   hittingHint: 'Offer paid hitting by the hour.',
   childNumber: 'Child {number}',
@@ -1231,10 +1625,33 @@ export const COACH_SETUP_COPY = {
   firstLessonDone: 'Done.',
   firstLessonAction: 'Add a lesson time',
   shareTitle: 'Share your link',
-  shareText: 'Send it to your students, or post it anywhere.',
+  shareText: 'Send it to the people you coach, or post it anywhere.',
   shareAction: 'Share',
   shareMessage: 'Book tennis with me on Vamoverse: {url}',
   shareLabel: 'Share my link',
+  flowTitle: 'Get ready for bookings',
+  offerTitle: 'What you offer',
+  offerText: 'Your private lesson length and price. Semi-private is optional.',
+  offerHittingText: 'Your hitting session length and price.',
+  hoursTitle: 'Bookable hours',
+  hoursText: 'The weekly times players can book, and where you play.',
+  payTitle: 'How you get paid',
+  payText: 'Card, Venmo, Zelle or cash. Pick at least one.',
+  cancelTitle: 'Cancel rule',
+  cancelText: 'Free to cancel until {hours} hours before.',
+  pageTitle: 'Your page',
+  pageText: 'A photo, a short bio and your certifications.',
+  notReady: '{coach} isn’t taking bookings yet.',
+} as const
+
+export const HOURS_COPY = {
+  endAfterStart: 'The end time has to be after the start.',
+  overlap: 'These hours overlap. Change one of them.',
+  untilAfterStart: 'Repeat until has to be after the first day.',
+  gap: 'Time between lessons',
+  blockTitle: 'Blocked',
+  weekly: 'Every week',
+  blockThis: 'Block this time',
 } as const
 
 export const BOOKING_COPY = {
@@ -1292,13 +1709,38 @@ export const TIER_LABELS: Record<Tier, string> = {
   advanced_beginner: 'Advanced beginner', intermediate: 'Intermediate', advanced: 'Advanced',
 }
 
+export const SKILLS = ['forehand', 'backhand', 'serve', 'return', 'volley', 'footwork', 'strategy', 'mental'] as const
+export type Skill = (typeof SKILLS)[number]
+
+export const PROGRESS_COPY = {
+  title: 'Progress',
+  skills: { forehand: 'Forehand', backhand: 'Backhand', serve: 'Serve', return: 'Return', volley: 'Volley', footwork: 'Footwork', strategy: 'Strategy', mental: 'Mental' } as Record<Skill, string>,
+  tiers: ['New', 'Learning', 'Solid', 'Strong', 'Excellent'],
+  noLevel: 'No level yet',
+  setBy: '{name} · {date}',
+  countNone: 'Not worked on yet',
+  countOne: 'Worked on once',
+  countMany: 'Worked on {n} times',
+  focusTitle: 'Focus',
+  usualFocusTitle: 'Usual focus',
+  tagsTitle: 'What I worked on',
+  noFocus: 'No focus set',
+  usualFocusSaved: 'Saved. {n} upcoming lessons use it.',
+  usualFocusSavedOne: 'Saved. 1 upcoming lesson uses it.',
+  usualFocusSavedNone: 'Saved. New lessons will use it.',
+}
+
 export type RatingSystem = 'utr_singles' | 'utr_doubles' | 'ntrp' | 'wtn'
 export type RatingSource = 'utr_profile_linked' | 'self_reported'
 export const RATING_SYSTEM_LABELS: Record<RatingSystem, string> = { utr_singles: 'UTR', utr_doubles: 'UTR doubles', ntrp: 'NTRP', wtn: 'WTN' }
 export const RATING_SOURCE_LABELS: Record<RatingSource, string> = { utr_profile_linked: 'UTR profile linked', self_reported: 'self-reported' }
 
+export function ratingValueText(system: RatingSystem, value: number): string {
+  return system === 'ntrp' ? Number(value).toFixed(1) : String(Number(value))
+}
+
 export function ratingLabel(r: { system: RatingSystem; value: number; source: RatingSource }): string {
-  return `${RATING_SYSTEM_LABELS[r.system]} ${r.value} (${RATING_SOURCE_LABELS[r.source]})`
+  return `${RATING_SYSTEM_LABELS[r.system]} ${ratingValueText(r.system, r.value)} (${RATING_SOURCE_LABELS[r.source]})`
 }
 
 export function levelLimitLabel(system: LevelSystem | null, min: number | null, max: number | null, tiers: readonly Tier[] | null): string | null {

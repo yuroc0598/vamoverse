@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { CalendarPlus } from 'lucide-react'
-import { EVENT_COPY, HOLD_COPY, PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
+import { EVENT_COPY, HOLD_COPY, ME_COPY, PAY_COPY, formatMoney, paymentLabel } from '@/lib/format'
+import { BackLink } from '@/components/back-to-me'
 import { formatSessionRange } from '@/lib/time'
 import { orNotFound, requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -35,6 +36,7 @@ export default async function RegistrationPage({ params, searchParams }: { param
     : null
   return (
     <div className="mx-auto max-w-xl space-y-6">
+      <BackLink href="/money" label={ME_COPY.money} />
       {paid && r.status !== 'confirmed' && <p className="rounded-xl bg-blue-50 p-4 text-sm">Payment received. Confirming… refresh in a moment.</p>}
       {d.hold && <HoldNotice hold={d.hold} target={{ registrationId: r.id }} token={token ?? null} />}
       {checkout === 'cancelled' && !d.hold && r.status !== 'confirmed' && <p className="rounded-xl bg-gray-100 p-4 text-sm">{HOLD_COPY.notHeld}</p>}

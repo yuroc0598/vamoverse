@@ -1,4 +1,6 @@
 import { optionDaysText, REGISTRATION_STATUS_LABELS } from '@/lib/events-format'
+import { requireCanTakeBookings } from '../providers/setup'
+import { requireNotBlocked } from '../clients/blocks'
 import { closeCheckouts } from '../payments/core'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
@@ -39,7 +41,7 @@ import { eventDetail, eventPublic, hostAccess, listDays, permissionsFor, signupC
 
 type Need = 'creator' | 'host' | 'invitee'
 
-async function requireRole(db: Db, actor: Actor, eventId: string, need: Need, can?: keyof EventPermissions): Promise<{ event: EventRow; access: HostAccess }> {
+export async function requireRole(db: Db, actor: Actor, eventId: string, need: Need, can?: keyof EventPermissions): Promise<{ event: EventRow; access: HostAccess }> {
   const event = await requireEventRow(db, eventId)
   const access = await hostAccess(db, eventId, actor.userId)
   if (!access || (need !== 'invitee' && access.status !== 'accepted')) throw fail.notFound('Event')
@@ -335,6 +337,9 @@ export const eventCommands = {
     run: async ({ actor, db, ip }, input) => {
       const entries = input.entries ?? (input.optionId && input.playerId ? [{ playerId: input.playerId, optionId: input.optionId, partnerCode: null, lookingForPartner: null }] : [])
       if (!entries.length) throw fail.badRequest('Pick who’s playing.', { reason: 'players_required', field: 'entries' })
+      const creatorProviderId = (await requireEventRow(db, input.eventId)).creatorProviderId
+      await requireNotBlocked(db, creatorProviderId, actor.userId)
+      await requireCanTakeBookings(db, creatorProviderId)
       if (new Set(entries.map((e) => e.playerId)).size !== entries.length) throw fail.badRequest('Each player can only be picked once.', { reason: 'players_repeated', field: 'entries' })
       if (entries.length > 1) {
         if (entries.some((e) => e.partnerCode || e.lookingForPartner) || input.partner) throw fail.badRequest('Sign up doubles players one at a time.', { reason: 'partner_invalid' })

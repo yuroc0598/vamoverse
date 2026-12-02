@@ -155,8 +155,36 @@ extension Command where Input == FindInput, Output == [ProviderCard] { public st
 extension Command where Input == FindInput, Output == [SessionView] { public static var findSessions: Self { .init("find.sessions") } }
 extension Command where Input == SlugInput, Output == PublicSchedule { public static var schedulePublic: Self { .init("schedule.public") } }
 extension Command where Input == SlugInput, Output == [CreditPackage] { public static var packagesPublic: Self { .init("packages.public") } }
-extension Command where Input == SlugInput, Output == Ignored { public static var clientsJoin: Self { .init("clients.join") } }
-extension Command where Input == ProviderIdInput, Output == Ignored { public static var clientsLeave: Self { .init("clients.leave") } }
+public struct JoinInput: Encodable, Sendable {
+    public let code: String
+    public let playerId: String?
+    public init(code: String, playerId: String? = nil) { self.code = code; self.playerId = playerId }
+}
+
+public struct InvitePage: Decodable, Sendable, Equatable {
+    public let inviteUrl: String
+    public let pending: [Invite]
+}
+
+extension Command where Input == JoinInput, Output == Ignored { public static var clientsJoin: Self { .init("clients.join") } }
+public struct TextInvitesInput: Encodable, Sendable {
+    public struct Person: Encodable, Sendable {
+        public let name: String?
+        public let phone: String
+        public init(name: String? = nil, phone: String) { self.name = name; self.phone = phone }
+    }
+    public let people: [Person]
+    public init(people: [Person]) { self.people = people }
+}
+
+public struct TextInvitesResult: Decodable, Sendable, Equatable {
+    public let invited: Int
+    public let texted: Int?
+    public let message: String
+}
+
+extension Command where Input == NoInput, Output == InvitePage { public static var invitesPage: Self { .init("invites.page") } }
+extension Command where Input == TextInvitesInput, Output == TextInvitesResult { public static var invitesText: Self { .init("invites.text") } }
 extension Command where Input == PackageIdInput, Output == CheckoutLink { public static var packagesBuy: Self { .init("packages.buy") } }
 extension Command where Input == NoInput, Output == [PackagePurchase] { public static var creditsMine: Self { .init("credits.mine") } }
 extension Command where Input == NoInput, Output == [MyCoach] { public static var coachesMine: Self { .init("coaches.mine") } }

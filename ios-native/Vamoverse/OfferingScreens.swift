@@ -165,7 +165,7 @@ struct OfferingScreen: View {
             toasts.success("Series stopped")
         }
         let goTo = result.goTo ?? (kind == "hitting" ? "hitting" : "lessons")
-        navigator.open(goTo == "hitting" ? .hitting() : .lessons(), isProvider: true)
+        navigator.replaceTop(with: goTo == "hitting" ? .hitting() : .lessons(), isProvider: true)
     }
 }
 

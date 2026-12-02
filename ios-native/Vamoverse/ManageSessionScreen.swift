@@ -43,7 +43,7 @@ private struct ManageSessionContent: View {
                     if let who = s.whoText { Text(who).font(.subheadline) }
                     if let invite = s.inviteText { Text(invite).font(.subheadline).foregroundStyle(.secondary) }
                     if s.actions?.editSeries != false && !s.isCancelled {
-                        NavigationLink(value: AppLink.offering(id: s.offeringId)) { Text(s.oneTime == true ? "Edit details" : "All lessons in this series").font(.subheadline).frame(minHeight: 44) }
+                        NavigationLink(value: AppLink.offering(id: s.offeringId)) { Text(s.oneTime == true ? "Edit details" : "All lessons in this series").font(.subheadline).tapTarget() }
                     }
                 }
                 HStack {
@@ -51,7 +51,7 @@ private struct ManageSessionContent: View {
                         Button { Task { await messagePlayers() } } label: { Label("Message players", systemImage: "message").frame(minHeight: 44) }
                     }
                     Spacer()
-                    ShareLink(item: store.api.baseURL.appending(path: "s/\(s.id)")) { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("Share")
+                    ShareLink(item: store.api.baseURL.appending(path: "s/\(s.id)")) { Image(systemName: "square.and.arrow.up").tapTarget(alignment: .center) }.accessibilityLabel("Share")
                 }
                 .buttonStyle(.borderless)
             }
@@ -97,14 +97,18 @@ private struct RosterList: View {
         }
         ForEach(entries) { e in
             VStack(alignment: .leading, spacing: 8) {
-                Group {
-                    if let who = e.whoText {
-                        Text(who).fontWeight(.medium)
-                    } else {
-                        Text(e.playerName).fontWeight(.medium) + Text(e.junior ? " · parent \(e.contactName ?? "")" : "").foregroundStyle(.secondary)
+                HStack(spacing: 10) {
+                    Avatar(name: e.playerName, photoUrl: e.photoUrl, size: 32)
+                    Group {
+                        if let who = e.whoText {
+                            Text(who).fontWeight(.medium)
+                        } else {
+                            Text(e.playerName).fontWeight(.medium) + Text(e.junior ? " · parent \(e.contactName ?? "")" : "").foregroundStyle(.secondary)
+                        }
                     }
+                    .foregroundStyle(e.playerId == nil ? Color.primary : Color.accentColor)
                 }
-                .foregroundStyle(e.playerId == nil ? Color.primary : Color.accentColor)
+                .contentShape(Rectangle())
                 .onTapGesture { if let id = e.playerId { navigator.open(.student(id: id), isProvider: true) } }
                 .accessibilityAddTraits(e.playerId == nil ? [] : .isLink)
                 if let level = VamoFormat.levelSummary(ratings: e.ratings, tier: e.tier) {

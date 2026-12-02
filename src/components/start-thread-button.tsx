@@ -12,7 +12,7 @@ export function StartThreadButton({ target, label = 'Message', variant = 'outlin
   const router = useRouter()
   const start = useCommand('messages.start')
   return (
-    <Button size="sm" variant={variant} disabled={start.pending} onClick={async () => {
+    <Button size="sm" className="h-11" variant={variant} disabled={start.pending} onClick={async () => {
       const result = await start.run(target)
       if (result) router.push(`/messages/${result.threadId}`)
     }}>

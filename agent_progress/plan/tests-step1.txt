@@ -1,0 +1,38 @@
+STEP 1 REAL-USER CHECKS: sign-up, sign-in, links that survive sign-up (as built)
+Website: http://localhost:3000
+iPhone: npm run ios:sim:native on YOUR simulator (coach: iPhone 17 Pro; never the 18 Pro)
+Existing accounts: (415) 555-0101 to 0108, password vamoverse-dev, or the code 000000
+Brand-new person: any other 555 number; the code is always 000000. At most 5 codes per number per hour, so use a new number for each run.
+Pass = a normal person gets through without help, never loses what they picked, and never sees code words or a dead end.
+
+A. Front door
+  A1 Type an existing number → it asks for the password → you're in.
+  A2 On the same screen, choose to get a code instead → 000000 → you're in.
+  A3 Wrong password → a plain message. Wrong code → a plain message.
+  A4 "Forgot password" → code → new password; the old password no longer works.
+  A5 New number → a code → set a password (try a short one: is it refused, with a clear reason?).
+  A6 "Send again" waits about 30 s, then works.
+  A7 No Apple, Google or email sign-in anywhere.
+
+B. Setup page (new number)
+  B1 Every box starts unticked. Try to continue with nothing ticked → you're told to pick at least one of: I play / I book for my kids / I coach / I hit.
+  B2 "I'm 18 or older" unticked → a plain explanation, no dead end.
+  B3 "I play" ticked → a rating is required; if unrated, pick a level. Never labelled "optional".
+  B4 "I book for my kids" → add 2 kids on the same page (birth date, parent-consent tick).
+
+C. Links survive sign-up
+  C1 Signed out, open a coach's lesson link → you can look at it first → Book → sign up → land back on the SAME lesson, same time.
+  C2 Signed out, open a camp link → Register → sign up with "I book for my kids" + 2 kids → back on the camp with both kids ticked.
+  C3 Sign up as a coach from a link → the Business page → then back to the link.
+
+D. Several kids, one payment
+  D1 On the camp, with 2 kids ticked → one total, one card fee → pay once.
+  D2 Cancel one kid → only that kid is refunded; the other stays booked.
+  D3 A parent with several kids opens a lesson → nobody pre-ticked; it says "Pick who's playing".
+  D4 Pay by Venmo for 2 kids → one total, one "I've sent it" → the coach confirms once.
+
+E. New coach
+  E1 After setup there's a closable card at the top of Calendar: getting paid (Card, Venmo, Zelle, Cash), first lesson, share your page. Each step is tappable and takes you to the right place.
+  E2 Open your own lesson time → you can't book yourself (plain message, no crash).
+
+Report back to pm2 only. For each check: pass, or fail with what you saw in plain words (a screenshot path is OK). Also report anything that confused you as a real person, even if it "works". Scratch files go in /tmp/coachtest only. Leave nothing in the repo.

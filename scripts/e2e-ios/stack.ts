@@ -32,7 +32,7 @@ export async function startStack({ port, dbPort, logDir, warm = [] }: Options): 
   }
 
   try {
-    const env = { ...process.env, DATABASE_URL: databaseUrl, PG_POOL_MAX: '1' }
+    const env = { ...process.env, DATABASE_URL: databaseUrl, PG_POOL_MAX: '1', LOG_SINK: 'off' }
     const runScript = (script: string) => new Promise<void>((done, fail) => {
       const child = spawn('npx', ['tsx', script], { cwd: ROOT, env, stdio: ['ignore', setupLog, setupLog] })
       child.on('exit', (code) => (code === 0 ? done() : fail(new Error(`${script} failed (see ${relative(ROOT, logDir)}/setup.log)`))))

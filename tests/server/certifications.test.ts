@@ -64,7 +64,7 @@ describe('certifications', () => {
     const mine = await as(coach)('certifications.list', {})
     expect(mine.find((c) => c.name === 'PTR')?.expired).toBe(true)
     const slug = await slugOf(coach.providerId)
-    const profile = await as(null)('provider.public', { slug })
+    const profile = (await as(null)('find.page', { slug })).provider
     expect(profile.certifications).toEqual([{ name: 'USPTA', level: 'Elite', yearEarned: 2019, expiresOn: daysFromToday(100), proofUrl: null }])
     const page = await as(null)('schedule.public', { slug })
     expect(page.provider.certifications).toHaveLength(1)

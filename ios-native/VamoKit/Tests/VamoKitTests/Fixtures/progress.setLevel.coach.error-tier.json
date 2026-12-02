@@ -1,0 +1,15 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "Check this field.",
+    "details": {
+      "formErrors": [],
+      "fieldErrors": {
+        "tier": [
+          "Check this field."
+        ]
+      },
+      "field": "tier"
+    }
+  }
+}

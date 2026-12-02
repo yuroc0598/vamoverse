@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "bad_request",
+    "message": "That username isn’t available. Try another.",
+    "details": {
+      "reason": "username_reserved",
+      "field": "username"
+    }
+  }
+}

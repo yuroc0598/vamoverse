@@ -4,7 +4,7 @@ import { addDays, daysFromToday, weekdayOf, zonedToUtc } from '@/lib/time'
 import { runEffects, runPaymentJobs } from '@/server/modules/payments/settlement'
 import { chargeDayBefore } from '@/server/modules/bookings/engine'
 import { resetDb } from '../helpers/db'
-import { makeProvider, makeSeries, makeUser, payCheckout, startSession, verifySafety } from '../helpers/factories'
+import { makeProvider, makeSeries, makeUser, payCheckout, startSession, verifySafety, inviteCode } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { ProviderActor } from '@/server/commands/define'
 
@@ -15,7 +15,7 @@ const slugOf = async (coach: ProviderActor) => (await as(coach)('provider.settin
 async function juniorStudent(coach: ProviderActor) {
   const dave = await makeUser('Dave Kim')
   const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
-  await as(dave)('clients.join', { slug: await slugOf(coach), playerId: leo.id })
+  await as(dave)('clients.join', { code: await inviteCode(coach), playerId: leo.id })
   return { dave, leo }
 }
 
@@ -42,7 +42,7 @@ describe('adding your own student is never blocked by the audience, and skips sa
       repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: leo.id,
     } as never)
     expect(created.booked).toBe(created.sessionsCreated)
-    expect(created.onlyFor).toEqual({ playerId: leo.id, name: 'Leo Kim', text: 'Only Leo Kim can see this lesson' })
+    expect(created.onlyFor).toEqual({ playerId: leo.id, name: 'Leo Kim', text: 'Only Leo Kim can see this lesson', phoneText: null })
     expect(created.offering).toMatchObject({ visibility: 'invite', audience: 'juniors', levelSystem: null })
     const invited = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM bookings WHERE offering_id = $1 AND player_id = $2 AND status = 'invited'`, [created.offering.id, leo.id])
     expect(invited[0].n).toBe(created.sessionsCreated)
@@ -98,7 +98,7 @@ describe('invited players owe nothing yet', () => {
   it('shows no payment line on an invited roster row', async () => {
     const coach = await makeProvider()
     const maya = await makeUser('Maya Chen')
-    await as(maya)('clients.join', { slug: await slugOf(coach) })
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(3), startTime: '18:00', durationMinutes: 60, playerId: maya.playerId,
     } as never)
@@ -194,7 +194,7 @@ describe('overlap review fixes', () => {
   it('moves a student’s series to the new time with notice instead of leaving it behind', async () => {
     const coach = await makeProvider()
     const maya = await makeUser('Maya Chen')
-    await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60,
       repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: maya.playerId,
@@ -217,7 +217,7 @@ describe('overlap review fixes', () => {
   it('moves a student’s lessons to the new days when a student series changes days, with one notice', async () => {
     const coach = await makeProvider('Alex Rivera')
     const maya = await makeUser('Maya Chen')
-    await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60,
       repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: maya.playerId,
@@ -254,7 +254,7 @@ describe('overlap recheck fixes', () => {
   it('keeps today’s lesson at its old time when the new time has already passed, and says so', () => fixedClock(async () => {
     const coach = await makeProvider()
     const maya = await makeUser('Maya Chen')
-    await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: TUESDAY, startTime: '18:00', durationMinutes: 60,
       repeatWeekdays: [2], holidays: 'keep', playerId: maya.playerId,
@@ -329,7 +329,7 @@ describe('student series day changes and taken slots', () => {
     const coach = await makeProvider()
     await connectPayouts(coach)
     const maya = await makeUser('Maya Chen')
-    await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
     const tue = weekdayOf(daysFromToday(2))
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card'], cardTiming: 'at_booking', startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60,
@@ -349,7 +349,7 @@ describe('student series day changes and taken slots', () => {
   it('keeps a session at its time when its new slot is taken that day, and moves into a cancelled slot', async () => {
     const coach = await makeProvider()
     const maya = await makeUser('Maya Chen')
-    await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 30,
       repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: maya.playerId,
@@ -376,7 +376,7 @@ describe('confirm all', () => {
     if (methods.includes('venmo')) await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' } as never)
     const dave = await makeUser('Dave Kim')
     const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
-    await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
+    await as(dave)('clients.join', { code: await inviteCode(coach), playerId: leo.id })
     await verifySafety(coach)
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods, cardTiming, startDate: daysFromToday(2), startTime: '19:00', durationMinutes: 60,
@@ -540,7 +540,7 @@ describe('website coach follow-ups, round 2', () => {
     await verifySafety(coach)
     const dave = await makeUser('Dave Kim')
     const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-01-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
-    await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
+    await as(dave)('clients.join', { code: await inviteCode(coach), playerId: leo.id })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(2), startTime: '19:00', durationMinutes: 60,
       repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: leo.id,
@@ -573,7 +573,7 @@ describe('series review fixes, round 3', () => {
     const coach = await makeProvider('Alex Rivera')
     if (methods.includes('card')) await connectPayouts(coach)
     const maya = await makeUser('Maya Chen')
-    await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods, cardTiming, startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60,
       repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', endDate: weeks ?? null, playerId: maya.playerId,
@@ -653,7 +653,7 @@ describe('series review fixes, round 4', () => {
   async function confirmedSeries(endDate: string | null = null) {
     const coach = await makeProvider('Alex Rivera')
     const maya = await makeUser('Maya Chen')
-    await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60,
       repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', endDate, playerId: maya.playerId,
@@ -689,7 +689,7 @@ describe('series review fixes, round 4', () => {
     const coach = await makeProvider('Alex Rivera')
     await connectPayouts(coach)
     const maya = await makeUser('Maya Chen')
-    await as(maya)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug })
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card'], cardTiming: 'after_session', startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60,
       repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: maya.playerId,
@@ -716,7 +716,7 @@ describe('weekly card review fixes', () => {
     if (methods.includes('venmo')) await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' } as never)
     const dave = await makeUser('Dave Kim')
     const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
-    await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: leo.id })
+    await as(dave)('clients.join', { code: await inviteCode(coach), playerId: leo.id })
     await verifySafety(coach)
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods, cardTiming, startDate: daysFromToday(2), startTime: '19:00', durationMinutes: 60,

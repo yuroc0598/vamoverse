@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { withFrom } from '@/lib/back'
+import { ChevronLeft } from 'lucide-react'
 import { SessionDetails } from '@/components/session-details'
 import { ShareButton } from '@/components/share-button'
 import { Badge } from '@/components/ui/badge'
@@ -34,7 +36,7 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
       <section className="rounded-2xl border bg-white p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <Link href={`/p/${session.providerSlug}`} className="text-sm text-court-500 hover:underline">{session.providerName}</Link>
+            <Link href={withFrom(`/p/${session.providerSlug}`, `/s/${session.id}`)} className="-ml-1 flex min-h-11 w-fit items-center gap-0.5 pr-3 text-sm font-medium text-court-500 hover:underline"><ChevronLeft className="h-4 w-4" aria-hidden />{session.providerName}</Link>
             <h1 className="text-2xl font-bold">{session.title}</h1>
           </div>
           <ShareButton title={session.title} />
@@ -48,10 +50,10 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
       {view.isOwner ? (
         <div className="space-y-2">
           <p className="text-center text-sm text-muted-foreground">{ERROR_REASONS.own_session}</p>
-          <Link href={`/sessions/${session.id}`} className="block rounded-xl border bg-white p-4 text-center font-medium hover:border-clay-500">{`Manage this ${OFFERING_NOUNS[session.kind]}`}</Link>
+          <Link href={withFrom(`/sessions/${session.id}`, `/s/${session.id}`)} className="block rounded-xl border bg-white p-4 text-center font-medium hover:border-clay-500">{`Manage this ${OFFERING_NOUNS[session.kind]}`}</Link>
         </div>
       ) : active ? (
-        <Link href={bookingPath(active.id)} className="block rounded-xl border bg-white p-4 text-center font-medium hover:border-clay-500">
+        <Link href={withFrom(bookingPath(active.id), `/s/${session.id}`)} className="block rounded-xl border bg-white p-4 text-center font-medium hover:border-clay-500">
           You have a booking here ({active.status}). View or change it →
         </Link>
       ) : view.bookable ? (

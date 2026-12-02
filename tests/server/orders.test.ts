@@ -6,7 +6,7 @@ import { processingFeeCents } from '@/lib/fees'
 import { feeShares } from '@/server/modules/payments/orders'
 import { expireHolds } from '@/server/modules/bookings/engine'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, verifySafety } from '../helpers/factories'
+import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, verifySafety, inviteCode } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { ProviderActor } from '@/server/commands/define'
 import type { Actor } from '@/server/modules/users/accounts'
@@ -20,7 +20,7 @@ async function parentWithKids(coach: ProviderActor): Promise<{ dave: Actor; mia:
   const dave = await makeUser('Dave Kim')
   const mia = (await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${y - 11}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
   const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${y - 12}-05-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
-  await as(dave)('clients.join', { slug: (await as(coach)('provider.settings', {})).slug, playerId: mia })
+  await as(dave)('clients.join', { code: await inviteCode(coach), playerId: mia })
   return { dave, mia, leo }
 }
 
@@ -49,7 +49,7 @@ describe('two kids in one lesson, paid by card', () => {
     const { dave, mia, leo } = await parentWithKids(coach)
     const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['card'], cardTiming: 'at_booking', priceCents: 4000, startDate: daysFromToday(5) })
     const quote = await as(dave)('orders.quote', { sessionId, playerIds: [mia, leo], method: 'card' })
-    expect(quote).toEqual({ playersText: 'Mia and Leo', lines: [{ label: 'Mia', amountText: '$40' }, { label: 'Leo', amountText: '$40' }], feeText: 'Card fee $2.70', totalText: '$82.70', totalCents: 8270 })
+    expect(quote).toMatchObject({ playersText: 'Mia and Leo', lines: [{ label: 'Mia', amountText: '$40' }, { label: 'Leo', amountText: '$40' }], feeText: 'Card fee $2.70', totalText: '$82.70', totalCents: 8270, ask: null })
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'card', requestId: 'req-card-1' })
     expect(booked.order).toMatchObject({ totalCents: 8270, playersText: 'Mia and Leo', text: 'Mia and Leo · $82.70' })
     expect(booked.bookings.map((b) => b.status)).toEqual(['held', 'held'])

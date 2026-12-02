@@ -1,6 +1,15 @@
 {
   "data": {
     "order": null,
+    "focus": {
+      "skills": [],
+      "text": null
+    },
+    "tags": {
+      "skills": [],
+      "text": null,
+      "canEdit": true
+    },
     "balanceDueCents": 0,
     "canPayBalance": false,
     "payByCard": null,
@@ -11,13 +20,13 @@
     "hold": null,
     "moveAsk": null,
     "booking": {
-      "id": "bkg_0bc31f40747b48b88b9523fbaf93ea0d",
-      "sessionId": "ses_69cc82bd7c674b2a87a8b3c2c90d9080",
-      "offeringId": "off_461f1f5a59894db2a9dd99d9851a927f",
-      "providerId": "pro_45440871e4e94884b7d3188372cbba38",
-      "playerId": "ply_06ef40e2fc9340f2900f405db1359912",
+      "id": "bkg_70da54467e444c45bafb5d0f7bf57e81",
+      "sessionId": "ses_19b486767441440382c0f2166c782689",
+      "offeringId": "off_19435d5380fa4f36a9efd42d6c86652f",
+      "providerId": "pro_25d13acff3094a4692ed7ec575f59c92",
+      "playerId": "ply_3d11c166e7754fa1a8172c2938402ed8",
       "playerName": "Sam Okafor",
-      "bookedByUserId": "usr_dba682d45fff4f548cbae649b0a6cdeb",
+      "bookedByUserId": "usr_8fc7c3bced154e35823abd9a40fc757e",
       "status": "requested",
       "payMethod": "venmo",
       "cardTiming": null,
@@ -28,16 +37,16 @@
       "holdExpiresAt": null,
       "offerExpiresAt": null,
       "waitlistedAt": null,
-      "createdAt": "2026-12-02T11:16:07.320Z",
+      "createdAt": "2026-12-02T21:30:04.565Z",
       "movedByCoach": false,
       "orderId": null,
       "feeShareCents": null
     },
     "session": {
-      "id": "ses_69cc82bd7c674b2a87a8b3c2c90d9080",
-      "offeringId": "off_461f1f5a59894db2a9dd99d9851a927f",
-      "providerId": "pro_45440871e4e94884b7d3188372cbba38",
-      "providerUserId": "usr_5d2a136327d34ec7b206196581782448",
+      "id": "ses_19b486767441440382c0f2166c782689",
+      "offeringId": "off_19435d5380fa4f36a9efd42d6c86652f",
+      "providerId": "pro_25d13acff3094a4692ed7ec575f59c92",
+      "providerUserId": "usr_ca4f02c263ed467cb909978f8d24e695",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",

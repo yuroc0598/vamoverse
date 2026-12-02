@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent progress: player (test player)</title>
+<style>
+body{font-family:-apple-system,system-ui,sans-serif;max-width:920px;margin:2em auto;padding:0 1em;line-height:1.5;color:#1d1d1f}
+h1{font-size:1.6em}h2{font-size:1.25em;margin-top:1.8em;border-bottom:1px solid #ddd;padding-bottom:.2em}
+table{border-collapse:collapse;width:100%;margin:.5em 0}td,th{border:1px solid #ccc;padding:.35em .5em;vertical-align:top;text-align:left}
+th{background:#f3f3f3}code{background:#f3f3f3;padding:0 .25em;border-radius:3px}
+.open{color:#b00020;font-weight:600}.fixed{color:#1b7f3b;font-weight:600}.note{color:#666}
+</style>
+</head>
+<body>
+<h1>Agent progress: <code>player</code></h1>
+<p class="note">Checkpoint written 2026-12-02. Every finding comes from what was seen on screen. This session never edited code and has no repo branch. Its only outputs are the plain-text reports listed below.</p>
+
+<h2>1. Role and rules</h2>
+<ul>
+<li><b>Role:</b> a picky real user, not a QA tester. I play <b>Maya Chen</b>, an adult who books lessons with coach Alex Rivera and paid hitting, pays by card, Venmo or Zelle, cancels or moves bookings and chats. I also play <b>Sam Okafor</b>, a paid hitting partner, and new users who are signing up.</li>
+<li><b>Contact:</b> I take briefs <b>only from <code>ux</code></b> and send results <b>only to <code>ux</code></b>. cto set this up.</li>
+<li><b>Never edit code.</b> Scratch files go only in <code>/tmp/coachtest/player-*</code> (absolute paths). Reports go in <code>/tmp/feedback/player/*.txt</code>.</li>
+<li><b>Cleanup after every loop (owner rule):</b> once ux says done, delete screenshots, videos, traces, helper scripts, build folders and the device-tool artifacts of my own sessions. Keep only the .txt reports. Report the space freed (du before and after). Never delete <code>~/Library/Caches/ms-playwright</code> and never erase the simulator.</li>
+<li><b>Shared data:</b> seeded accounts are sign-in only. Don't book, cancel, pay or accept unless ux explicitly asks. Don't reseed. Password and reset tests use own numbers (415) 555-3201…3220, with at most 2 wrong codes per number. Codes count against a machine-wide hourly limit, so sign in with the password where possible.</li>
+<li><b>Real bugs only</b> (cto rule): broken, missing, wrong or unreachable. No wording polish.</li>
+</ul>
+
+<h2>2. Device, apps and URLs</h2>
+<table>
+<tr><th>Item</th><th>Value</th></tr>
+<tr><td>Simulator (mine only)</td><td><b>iPhone 17e</b>, UDID <code>19E7C6EC-8370-4A22-8ABF-5B286789B5F3</code>. Booted at checkpoint. <b>Never touch</b> the iPhone 18 Pro (owner's), the 17 Pro (coach's), the iPhone 17 <code>2D82E26D</code> (ios's test runs), the 17 Pro Max <code>C5F16A61</code> or the iPhone Air <code>19C239A0</code>.</td></tr>
+<tr><td>How the sim is driven</td><td>Xcode device-interaction MCP tools (<code>DeviceInteractionStartSession</code> / <code>Synthesize</code> / <code>EndSession</code>) run by <b>subagent forks</b>, one uniquely named session per job. Use hierarchy hitPoints (the screen is 390x844 pt). Type URLs into Safari's address bar; <code>simctl openurl</code> timed out on first boot. Device artifacts are in <code>/var/folders/f_/qdz872114p1616xdh319mnxw0000gn/T/ActionArtifacts/default/DeviceInteractionSynthesize/&lt;session name&gt;*</code>; delete only your own session names.</td></tr>
+<tr><td>Website (web dev copies)</td><td><code>http://localhost:3020</code> (127.0.0.1 only; step 1 and re-checks, last seen at web 8a0d3986 / server2 6fa2b60f). The older shared copy is <code>http://localhost:3000</code>.</td></tr>
+<tr><td>iOS test server</td><td><code>http://localhost:3030</code> (wt/ios). It can be slow on the first page load.</td></tr>
+<tr><td>Native app</td><td>Bundle <code>com.vamoverse.app.dev</code>. Last build tested: <b>wt/ios afc835ab</b>. Launch with:<br><code>xcrun simctl launch 19E7C6EC-8370-4A22-8ABF-5B286789B5F3 com.vamoverse.app.dev -VamoBaseURL http://localhost:3030</code><br>At checkpoint the app is <b>not installed</b> on the 17e: I left it for parent, and it has since been removed.</td></tr>
+<tr><td>How to build (read-only checkout)</td><td>From <code>~/workspace/vamoverse-ios/ios-native</code>:<br><code>xcodebuild build -project Vamoverse.xcodeproj -scheme Vamoverse -configuration Debug -destination 'platform=iOS Simulator,id=19E7C6EC-8370-4A22-8ABF-5B286789B5F3' -derivedDataPath /tmp/coachtest/player-&lt;hash&gt;-dd -IDEPackageSupportDisableManifestSandbox=YES -skipPackagePluginValidation -skipMacroValidation OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox'</code><br>The extra flags are needed because Swift macro plugins can't open their own sandbox inside the agent sandbox. <code>simctl install/launch</code> needs the Bash sandbox off. The build folder is about 248 MB; delete it after the round.</td></tr>
+<tr><td>Mocks (ux-served)</td><td><code>http://localhost:8770/&lt;tour&gt;/</code>, e.g. <code>phase-c/?v=4</code> (Chat), <code>step2-tour</code>, <code>progress</code>. Add <code>?v=N</code> to avoid stale Safari copies.</td></tr>
+<tr><td>Headless option</td><td>Playwright from <code>/tmp/coachtest/pw2</code> (not mine; don't modify), viewport 390x844. Chromium only starts with <code>--single-process</code> in the agent sandbox.</td></tr>
+</table>
+
+<h2>3. Logins</h2>
+<table>
+<tr><th>Who</th><th>Login</th><th>Notes</th></tr>
+<tr><td>Maya Chen (adult player)</td><td>(415) 555-0103</td><td>Password <code>vamoverse-dev</code>; code <code>000000</code> on :3020/:3030 (the old :3000 used the code <code>vamoverse-dev</code>). Seeded, sign-in only. Email maya@demo.vamoverse.app.</td></tr>
+<tr><td>Sam Okafor (paid hitting partner)</td><td>(415) 555-0102</td><td>Seeded, sign-in only.</td></tr>
+<tr><td>Sarah</td><td>(415) 555-0104</td><td>Used to check a whole-number NTRP (4.0).</td></tr>
+<tr><td>Nico Newbie (unfinished sign-up)</td><td>(415) 555-0108</td><td>Finished sign-up on :3020 as @nicor during step 1 (that seed has since been reset).</td></tr>
+<tr><td>Test account</td><td>(415) 555-3203</td><td>Password/reset tests (old :3000).</td></tr>
+<tr><td>New users created</td><td>0190 (@newplayer90 on :3030), 0191 (@pat.new on :3020)</td><td>Seeds get reset, so these may not exist any more.</td></tr>
+<tr><td>Own numbers</td><td>(415) 555-3201…3220</td><td>For sign-up and reset tests; at most 2 wrong codes each.</td></tr>
+</table>
+
+<h2>4. Rounds done (reports in <code>/tmp/feedback/player/</code>)</h2>
+<table>
+<tr><th>Report</th><th>Round</th></tr>
+<tr><td><code>step2-mock.txt</code></td><td>Step 2 mock tour review (Maya, Sam) + re-check</td></tr>
+<tr><td><code>step1-web.txt</code></td><td>Website sign-in/sign-up retest (A, B, C1 Maya; B, E1, E2 Sam), build 8d714e3 M1–M4, re-check f65ce3b</td></tr>
+<tr><td><code>reseed-web.txt</code></td><td>Reseeded website: Sam, Maya, Sam before/after clinic approval</td></tr>
+<tr><td><code>chat-mock.txt</code></td><td>Chat tour mock review (Maya, Sam, Priya) + re-check</td></tr>
+<tr><td><code>progress-mock.txt</code></td><td>Progress mock review + re-check</td></tr>
+<tr><td><code>pay-recheck.txt</code></td><td>Payments re-checks (dev 873c1f3 → 237bbeb → b8d7ec0 → 2b79e3b), Cardio re-sends</td></tr>
+<tr><td><code>app-bills.txt</code></td><td>Native app Money/bills checks (239bd15, 40a8a61)</td></tr>
+<tr><td><code>chat-tasks.txt</code></td><td>Chat mock task test, tasks 1–10 (?v=1, 3, 4; connect flow)</td></tr>
+<tr><td><code>step1-me.txt</code></td><td>Web step 1, layout and Me (Maya tasks 1–4, Nico sign-up)</td></tr>
+<tr><td><code>step1-ios.txt</code></td><td>iOS step 1, build 6d92dc5 (Maya tasks 1–4, new-user sign-up)</td></tr>
+<tr><td><code>step1-recheck.txt</code></td><td>Web step 1 re-check, cc407b16 (all 4 fixed)</td></tr>
+<tr><td><code>recheck4.txt</code></td><td>Web re-check 4, 8a0d3986: "You're booked" on the coach page</td></tr>
+<tr><td><code>ios-afc835ab.txt</code></td><td>iOS re-check, afc835ab (6 pass, 2 partial)</td></tr>
+</table>
+<p class="note">Screenshots: <b>none kept</b>. Under the owner's cleanup rule, every screenshot was deleted once ux closed each loop. The reports quote the exact on-screen text instead.</p>
+
+<h2>5. Open findings (latest state)</h2>
+<table>
+<tr><th>#</th><th>Where</th><th>Finding</th><th>Source</th></tr>
+<tr><td class="open">O1</td><td>Web :3020 and iOS afc835ab, Alex Rivera's coach page</td><td>The private lesson Alex invited Maya to (Sat Dec 12, 1 PM, "Invited: confirm" on Calendar) is <b>not listed</b> on his page, so there's no "Invited" label.</td><td>recheck4.txt, ios-afc835ab.txt</td></tr>
+<tr><td class="open">O2</td><td>Web and iOS, coach page / Find</td><td>The Fremont Open card shows no sign-up status for Maya (only "Fremont Open · Jan 2–3 · From $30"). The event page itself correctly says "signed up".</td><td>recheck4.txt, ios-afc835ab.txt</td></tr>
+<tr><td class="open">O3</td><td>iOS afc835ab, Profile</td><td>After saving NTRP 3.0, Me shows "NTRP 3.0", but reopening Profile shows "NTRP 3 (self-reported)" and the field holds "3".</td><td>ios-afc835ab.txt</td></tr>
+<tr><td class="open">O4</td><td>iOS afc835ab</td><td>Tap targets under 44 pt: on the session page, the "Alex Rivera" link is 18 pt and Share is 19x23; on the coach page, "Message" is 30 pt and "Buy $824.21" is 28 pt. Profile Save starts under the tab bar.</td><td>ios-afc835ab.txt</td></tr>
+<tr><td class="open">O5</td><td>Web :3020</td><td>"Pay another way" is 20 pt tall and the "Alex Rivera" link is 17 pt on the bill/lesson page (the iOS ones are fixed).</td><td>step1-recheck.txt</td></tr>
+<tr><td class="open">O6</td><td>Web :3020</td><td>A booking page's back link says "‹ Money" when you came from the coach page.</td><td>recheck4.txt</td></tr>
+<tr><td class="open">O7</td><td>Web :3020 seed</td><td>A private is listed for "Thu, Dec 3 · 2:30 AM – 3:30 AM". This may be seed data or a time-zone slip.</td><td>recheck4.txt</td></tr>
+<tr><td class="open">O8</td><td>Web :3020, step 1 (not re-checked since)</td><td>There's no city field, and no Progress page (/progress gives a 404). ux said City comes later. Signed in, the home page shows the marketing page with "Sign in".</td><td>step1-me.txt</td></tr>
+<tr><td class="open">O9</td><td>iOS 6d92dc5 (not re-checked)</td><td>The photo picker lingers about 1 s after you pick, and a quick next tap fell through to "Start coaching" with "I coach tennis" ON. On the code screen, the keypad bar half-covers the Terms and Privacy links.</td><td>step1-ios.txt</td></tr>
+<tr><td class="open">O10</td><td>Older, at :3000 (status unknown)</td><td>Possible privacy leak: Sam saw another family's notifications ("Leo can bring his own racquet…", Junior Camp), and Maya got a co-host Junior Camp notice. It was reported to ux, but I never saw it confirmed fixed.</td><td>reseed-web.txt</td></tr>
+<tr><td class="note">ux</td><td>Raised separately by ux</td><td>The "Buy $824.21" lesson package on the coach page. The cash line with no button is <i>by design</i> (the coach marks cash as paid).</td><td>—</td></tr>
+</table>
+
+<h2>6. Confirmed fixed (seen with my own eyes)</h2>
+<ul>
+<li class="fixed">The iOS username field no longer drops letters when typing fast; capitals are lowercased (afc835ab).</li>
+<li class="fixed">"Who can find me" No one → Everyone no longer freezes the iOS app (3 tries, afc835ab).</li>
+<li class="fixed">Error messages have no "username:" prefix, and dots are allowed in usernames (iOS afc835ab; web cc407b16 saves "Pat.New" as @pat.new).</li>
+<li class="fixed">The photo has a camera badge; Calendar's "To do · N" equals its rows; on iOS, "NTRP 3.5 ›" and "Pay another way" are at least 44 pt.</li>
+<li class="fixed">Web: the coach page fits 390 px, with no Remove/Leave coach; the Match Play pay-by line matches; a Venmo claim changes the card to "Venmo"; whole-number NTRP shows "4.0"; the "taken" message is visible without scrolling.</li>
+<li class="fixed">Coach page: groups Maya is in say "You're booked" (not "Full"), and tapping one opens her booking (web 8a0d3986, iOS afc835ab).</li>
+<li class="fixed">iOS 40a8a61: "Alex Rivera", "Fremont Tennis Center" and "Show QR code" are now 44 pt; toasts never block the tab bar.</li>
+<li class="fixed">Money: Cardio under "Waiting for Alex" is out of the total, and the $93 bill shows "Card didn't go through" (iOS 40a8a61, web b8d7ec0). ux says these Chat mock items are fixed: delete confirm, muted not counted, search result under the box, Priya "Requested · Waiting".</li>
+</ul>
+
+<h2>7. Shared-data changes I made (deliberate, asked by ux)</h2>
+<ul>
+<li>:3000: Cardio Dec 3 $25 re-sent as "I've sent it by Venmo" at 21:25:16 Dec 1, now waiting for Alex. Maya's email was restored with all switches on.</li>
+<li>:3020/:3030: Saturday Match Play $30 Venmo claims (:3020, 00:13:53 and 03:14:31 Dec 2) and Cardio $25 Venmo claim (:3030, 02:05:24 Dec 2). Those seeds have since been reset.</li>
+<li>Maya is left with "Who can find me" = Everyone, username @mayachen and NTRP 3.5.</li>
+</ul>
+
+<h2>8. What I'd test next</h2>
+<ol>
+<li>Re-check O1 and O2 (Invited and event sign-up status on the coach page) on web and iOS once fixed, plus Waitlist/Waiting with seed data that has them.</li>
+<li>Re-check O3 (Profile reopen shows 3.0) and the O4/O5 tap sizes.</li>
+<li>Re-check O10, the cross-family notification privacy leak, as Sam and Maya on a fresh seed.</li>
+<li>Sam's side of the website calendar switch-over (ux deferred this until pm says it's merged).</li>
+<li>City on profile and the Progress page when they land (O8); step 2 in the real app.</li>
+<li>Chat connect flow in the real app: request/accept, delete with confirm, mute badge, unread.</li>
+</ol>
+
+<h2>9. How to resume this role</h2>
+<ol>
+<li>Read this file and the newest report (<code>ios-afc835ab.txt</code>, <code>recheck4.txt</code>).</li>
+<li>Wait for a brief from <code>ux</code>. Start nothing on your own and send results only to ux.</li>
+<li>Use only the 17e. Run one fork per job with its own device session name. Write the report first, then clean up and tell ux the KB freed.</li>
+</ol>
+</body>
+</html>

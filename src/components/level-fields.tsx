@@ -42,7 +42,7 @@ export function LevelFields({ value, onChange, junior }: { value: LevelForm; onC
     <div className="grid gap-4 sm:grid-cols-2">
       {picker}
       {ratingsOpen ? ratings : (
-        <button type="button" className="self-end text-left text-sm font-medium text-court-500 underline sm:col-span-2" onClick={() => setRatingsOpen(true)}>{LEVEL_FIELDS_COPY.addRating}</button>
+        <button type="button" className="flex min-h-11 items-center self-end text-left text-sm font-medium text-court-500 underline sm:col-span-2" onClick={() => setRatingsOpen(true)}>{LEVEL_FIELDS_COPY.addRating}</button>
       )}
     </div>
   )

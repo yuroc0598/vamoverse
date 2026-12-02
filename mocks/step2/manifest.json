@@ -1,0 +1,9 @@
+{
+  "name": "Vamoverse step 2 tabs and calendar",
+  "id": "vamoverse-step2-tabs-calendar",
+  "api": "1.0.0",
+  "main": "code.js",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": { "allowedDomains": ["none"] }
+}

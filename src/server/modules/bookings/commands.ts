@@ -1,4 +1,6 @@
 import { processingFeeCents } from '@/lib/fees'
+import { requireCanReach, requireNotBlocked } from '../clients/blocks'
+import { requireCanTakeBookings } from '../providers/setup'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
 import { formatDateTime } from '@/lib/time'
@@ -8,7 +10,7 @@ import { payOptionsFor } from '../payments/payhow'
 import { command } from '../../commands/define'
 import { maybeOne, tx, type Db } from '../../db'
 import { fail } from '../../errors'
-import { optionalText } from '../../schemas'
+import { isoDate, optionalText } from '../../schemas'
 import { runEffects } from '../payments/settlement'
 import { coachBusyAt, requireOwnSession, requireSession, type SessionView } from '../schedule/sessions'
 import { lessonsNoun } from '../schedule/series-notice'
@@ -24,16 +26,18 @@ import {
   markPaidExternally, placeBooking, unmarkPaidExternally, requireBooking, waiveFee, cancelFamilySeries, type Effects,
 } from './engine'
 import { bookingPath } from './links'
-import { bookingOrderBalanceUrl, bookingOrderCheckoutUrl, placeBookingOrder } from './orders'
-import { getOrder, MAX_ORDER_PLAYERS, orderSummary } from '../payments/orders'
+import { bookingOrderBalanceUrl, bookingOrderCheckoutUrl } from './orders'
+import { getOrder, MAX_ORDER_PLAYERS } from '../payments/orders'
 import { newId } from '../../ids'
 import { confirmedManyText, payingText, spanText } from './series-span'
 import { seriesBookingIds, suggestedMethod } from './invite-texts'
 import { closeCheckouts } from '../payments/core'
 import { checkEligibility } from './eligibility'
 import { bookingAccess, getBookingDetail, listMyBookings, listRoster } from './queries'
+import { bookFamily } from './family'
 import { bookingNotReceived, bookingRefundSent, markBookingSent } from './sent'
 import { moveTargets, moveToTime } from './move-time'
+import { focusView, sessionFocus } from '../progress/progress'
 
 async function withEffects<T>(db: Db, fn: (t: Db) => Promise<{ result: T; effects: Effects }>): Promise<T> {
   const { result, effects } = await tx(fn)
@@ -44,7 +48,7 @@ async function withEffects<T>(db: Db, fn: (t: Db) => Promise<{ result: T; effect
 async function assertCanSee(db: Db, session: SessionView, actor: Actor | null): Promise<void> {
   if (session.visibility === 'public') return
   if (session.visibility === 'clients' && actor && (actor.providerId === session.providerId || (await isClientUser(db, session.providerId, actor.userId)))) return
-  throw fail.forbidden(session.visibility === 'invite' ? 'This session is by invitation from the coach.' : 'This session is for the coach’s current students.')
+  throw fail.forbidden(session.visibility === 'invite' ? 'This session is by invitation from the coach.' : 'This session is for people the coach already coaches.')
 }
 
 const tokenField = z.string().max(64).nullish()
@@ -103,12 +107,13 @@ export const bookingCommands = {
         bookable: session.status === 'scheduled' && session.offeringStatus === 'active' && new Date(session.startsAt).getTime() > Date.now() && !(await coachBusyAt(db, session.id)),
         busyText: await coachBusyAt(db, session.id) ? BOOKING_COPY.coachBusy.replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName) : null,
         signedOutNote: actor ? null : BOOKING_COPY.signedOutNote,
+        focus: session.kind === 'hitting' ? null : focusView((await sessionFocus(db, [session.id])).get(session.id) ?? []),
       }
     },
   }),
 
   'bookings.create': command({
-    summary: 'Book a session for yourself and/or juniors you manage. Several players book together: one booking, one payment for the total (one card fee), one “I’ve sent it”; if any of them can’t book, nothing is booked. `method` is one of the session’s payOptions (needed when there are several, unless a package credit pays one player). `requestId` makes retries safe. Card returns a checkout link when payment is needed; Venmo, Zelle and cash book right away and are paid to the coach.',
+    summary: 'Book a session for yourself and/or juniors you manage. Several players book together: one payment for the total of those actually booked (one card fee), one “I’ve sent it”. Kids in requestPlayerIds are sent to the coach as a request (a kid who needs the coach’s OK but isn’t listed there is refused with needs_approval); kids in waitlistPlayerIds go on the waitlist; an ineligible kid is refused with the reason, so send only the kids the parent confirmed (see orders.quote). `repeat: { untilDate }` books every remaining session of a weekly series up to that date (card is charged the day before each; one card-saving page covers them all). `method` is one of the session’s payOptions (needed when there are several, unless a package credit pays one player). `requestId` makes retries safe. Card returns a checkout link when payment is needed; Venmo, Zelle and cash book right away and are paid to the coach.',
     access: 'public',
     verifiedPhone: 'required',
     mutates: true,
@@ -118,24 +123,25 @@ export const bookingCommands = {
       useCredit: z.boolean().default(true),
       method: z.enum(PAY_METHODS).nullish(),
       requestId: z.string().min(8).max(64).optional(),
+      waitlistPlayerIds: z.array(z.string()).max(MAX_ORDER_PLAYERS).optional(),
+      requestPlayerIds: z.array(z.string()).max(MAX_ORDER_PLAYERS).optional(),
+      repeat: z.object({ untilDate: isoDate }).nullish(),
     }),
     run: async ({ actor, db }, input) => {
       if (!actor) throw fail.unauthorized('Sign in to book. It takes a minute with your mobile number.', { reason: 'sign_in_required' })
-      const ids = [...new Set(input.playerIds ?? [actor.playerId])]
+      const ids = [...new Set(input.playerIds ?? (input.waitlistPlayerIds?.length || input.requestPlayerIds?.length ? [] : [actor.playerId]))]
       const players = await Promise.all(ids.map((id) => requireManagedPlayer(db, actor, id)))
-      players.forEach(requireLevel)
-      if (players.length > 1) {
-        const requestId = input.requestId ?? newId('ord')
-        const placed = await tx(async (t) => {
-          const session = await lockSession(t, input.sessionId)
-          await assertCanSee(t, session, actor)
-          return placeBookingOrder(t, { session, players, bookedByUserId: actor.userId, method: input.method ?? null, requestId })
+      const waitlist = await Promise.all([...new Set(input.waitlistPlayerIds ?? [])].map((id) => requireManagedPlayer(db, actor, id)))
+      const request = await Promise.all([...new Set(input.requestPlayerIds ?? [])].map((id) => requireManagedPlayer(db, actor, id)))
+      ;[...players, ...waitlist, ...request].forEach(requireLevel)
+      const providerId = (await requireSession(db, input.sessionId)).providerId
+      await requireNotBlocked(db, providerId, actor.userId)
+      await requireCanTakeBookings(db, providerId)
+      if (players.length > 1 || waitlist.length || request.length || input.repeat) {
+        return bookFamily(db, actor, {
+          sessionId: input.sessionId, players, waitlist, request, method: input.method ?? null, useCredit: input.useCredit,
+          requestId: input.requestId ?? newId('ord'), untilDate: input.repeat?.untilDate ?? null, canSee: (t, session) => assertCanSee(t, session, actor),
         })
-        const checkoutUrl = placed.paymentIds.length ? await bookingOrderCheckoutUrl(db, placed.orderId) : null
-        return {
-          order: await orderSummary(db, placed.orderId), booking: placed.bookings[0], bookings: placed.bookings,
-          message: placed.message, checkoutUrl, manageUrl: bookingPath(placed.bookings[0].id),
-        }
       }
       const placed = await tx(async (t) => {
         const session = await lockSession(t, input.sessionId)
@@ -143,7 +149,12 @@ export const bookingCommands = {
         return placeBooking(t, { session, player: players[0], bookedByUserId: actor.userId, useCredit: input.useCredit, method: input.method })
       })
       const checkoutUrl = placed.paymentId ? await bookingCheckoutUrl(db, placed.booking.id) : null
-      return { order: null, booking: placed.booking, bookings: [placed.booking], message: placed.message, checkoutUrl, manageUrl: bookingPath(placed.booking.id) }
+      const { status } = placed.booking
+      return {
+        order: null, booking: placed.booking, bookings: [placed.booking],
+        waitlisted: status === 'waitlisted' ? [placed.booking] : [], requested: status === 'requested' ? [placed.booking] : [],
+        message: placed.message, checkoutUrl, manageUrl: bookingPath(placed.booking.id),
+      }
     },
   }),
 
@@ -225,7 +236,8 @@ export const bookingCommands = {
     mutates: true,
     input: z.object({ bookingId: z.string(), sessionId: z.string(), token: tokenField }),
     run: async ({ actor, db }, { bookingId, sessionId, token }) => {
-      await requirePlayerSide(db, actor, bookingId, token, 'pick another time')
+      const booking = await requirePlayerSide(db, actor, bookingId, token, 'pick another time')
+      await requireNotBlocked(db, booking.providerId, booking.bookedByUserId)
       return tx((t) => moveToTime(t, bookingId, sessionId))
     },
   }),
@@ -250,6 +262,8 @@ export const bookingCommands = {
     run: async ({ actor, db }, { bookingId, token, allInSeries, method }) => {
       const booking = await requirePlayerSide(db, actor, bookingId, token, 'accept')
       if (booking.playerId) requireLevel((await getPlayer(db, booking.playerId))!)
+      await requireNotBlocked(db, booking.providerId, booking.bookedByUserId)
+      await requireCanTakeBookings(db, booking.providerId)
       const series = allInSeries
       const { confirmed, firstCheckout, doneIds } = await tx(async (t) => {
         await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [booking.providerId])
@@ -322,7 +336,7 @@ export const bookingCommands = {
   }),
 
   'bookings.addPlayer': command({
-    summary: 'Add one of your students (or their junior) to a session — optionally every future session in the series (e.g. “book Maya Thursdays at 3”).',
+    summary: 'Add someone on your client list (or their junior) to a session — optionally every future session in the series (e.g. “book Maya Thursdays at 3”).',
     access: 'provider',
     mutates: true,
     input: z.object({ sessionId: z.string(), playerId: z.string(), allFuture: z.boolean().default(false) }),
@@ -332,6 +346,7 @@ export const bookingCommands = {
       if (!player || !(await isClientOf(db, actor.providerId, playerId))) {
         throw fail.notFound('Student')
       }
+      await requireCanReach(db, actor.providerId, player.userId ?? player.guardianUserId!)
       const sessionIds = allFuture
         ? (await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at >= $2 ORDER BY starts_at`, [first.offeringId, first.startsAt])).map((r) => r.id)
         : [sessionId]

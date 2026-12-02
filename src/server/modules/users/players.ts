@@ -3,7 +3,7 @@ import { maybeOne, updateRow, type Db } from '../../db'
 import { fail } from '../../errors'
 import { JUNIOR_TIERS, TIERS, type RatingSource, type RatingSystem, type Tier } from '@/lib/format'
 import { gender, isoDate, personName, ratings } from '../../schemas'
-import { OPEN_SQL } from '../bookings/status'
+import { OPEN_SQL, UNSETTLED_SQL } from '../bookings/status'
 import type { Actor } from './accounts'
 
 export interface Player {
@@ -71,17 +71,34 @@ export async function getPlayer(db: Db, playerId: string): Promise<Player | null
 }
 
 export async function requireManagedPlayer(db: Db, actor: Actor, playerId: string): Promise<Player> {
-  const player = await getPlayer(db, playerId)
+  const player = await maybeOne<Player>(db, `SELECT ${PLAYER_COLUMNS} FROM players p WHERE p.id = $1 AND p.removed_at IS NULL FOR SHARE OF p`, [playerId])
   if (!player) throw fail.notFound('Player')
   if (player.userId !== actor.userId && player.guardianUserId !== actor.userId) throw fail.forbidden()
   return player
 }
 
-export async function listFamily(db: Db, actor: Actor): Promise<PlayerView[]> {
-  const rows = await db.query<Player>(
-    `SELECT ${PLAYER_COLUMNS} FROM players p WHERE p.user_id = $1 OR p.guardian_user_id = $1
-     ORDER BY p.guardian_user_id IS NOT NULL, p.display_name`, [actor.userId])
-  return rows.map(toPlayerView)
+export async function lockLivePlayer(t: Db, playerId: string): Promise<void> {
+  if (!(await maybeOne(t, `SELECT 1 FROM players WHERE id = $1 AND removed_at IS NULL FOR SHARE`, [playerId]))) throw fail.notFound('Player')
+}
+
+const PLAYER_PHOTO_SQL = (p: string) => `CASE WHEN ${p}.guardian_user_id IS NOT NULL THEN ${p}.avatar_url ELSE (SELECT avatar_url FROM users WHERE id = ${p}.user_id) END`
+
+export const COACH_PHOTO_SQL = (provider: string, p: string) =>
+  `CASE WHEN ${p}.removed_at IS NULL AND EXISTS (SELECT 1 FROM clients pc WHERE pc.provider_id = ${provider} AND pc.player_id = ${p}.id AND pc.status = 'active') THEN ${PLAYER_PHOTO_SQL(p)} END`
+
+export const SETTLING_SQL = (p: string) => `EXISTS (SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.player_id = ${p} AND ${UNSETTLED_SQL} AND b.status <> 'invited' AND s.ends_at <= now())`
+
+export const UPCOMING_COUNT_SQL = (p: string) => `((SELECT count(*) FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.player_id = ${p} AND ${UNSETTLED_SQL} AND b.status <> 'invited' AND s.ends_at > now())
+  + (SELECT count(*) FROM event_registrations r JOIN events e ON e.id = r.event_id
+     WHERE r.player_id = ${p} AND r.status IN ('held','confirmed','waitlisted','offered') AND e.status IN ('draft','published')
+       AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) > now()))::int`
+
+export async function listFamily(db: Db, actor: Actor): Promise<(PlayerView & { photoUrl: string | null; upcomingCount: number; settling: boolean })[]> {
+  const rows = await db.query<Player & { photoUrl: string | null; upcomingCount: number; settling: boolean }>(
+    `SELECT ${PLAYER_COLUMNS}, ${UPCOMING_COUNT_SQL('p.id')} AS "upcomingCount", ${SETTLING_SQL('p.id')} AS settling, CASE WHEN p.guardian_user_id IS NOT NULL THEN p.avatar_url ELSE (SELECT avatar_url FROM users WHERE id = p.user_id) END AS "photoUrl"
+     FROM players p WHERE (p.user_id = $1 OR p.guardian_user_id = $1) AND p.removed_at IS NULL
+     ORDER BY p.guardian_user_id IS NOT NULL, p.display_name, p.id`, [actor.userId])
+  return rows.map(({ upcomingCount, settling, ...r }) => ({ ...toPlayerView(r), photoUrl: r.photoUrl, upcomingCount, settling }))
 }
 
 export function ageOn(birthDate: string, onDate: string): number {
@@ -116,6 +133,7 @@ export async function renamePlayer(db: Db, playerId: string, name: string): Prom
     `UPDATE players SET display_name = $2, updated_at = now() WHERE id = $1 RETURNING user_id AS "userId"`, [playerId, name])
   if (player?.userId) await updateRow(db, 'users', player.userId, { display_name: name })
   await db.query(`UPDATE bookings SET player_name = $2, updated_at = now() WHERE player_id = $1 AND status IN ${OPEN_SQL}`, [playerId, name])
+  await db.query(`UPDATE event_registrations SET player_name = $2, updated_at = now() WHERE player_id = $1 AND status IN ('held','confirmed','waitlisted','offered')`, [playerId, name])
 }
 
 export async function forgetPlayersInBookings(db: Db, playerIds: string[]): Promise<void> {

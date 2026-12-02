@@ -59,18 +59,22 @@
     {
       "pattern": "/lessons",
       "screen": "lessons",
-      "target": "native",
-      "query": [
-        "schedule"
-      ]
+      "target": "native"
     },
     {
       "pattern": "/hitting",
       "screen": "hitting",
-      "target": "native",
-      "query": [
-        "schedule"
-      ]
+      "target": "native"
+    },
+    {
+      "pattern": "/students",
+      "screen": "students",
+      "target": "native"
+    },
+    {
+      "pattern": "/invite",
+      "screen": "invite",
+      "target": "native"
     },
     {
       "pattern": "/find",
@@ -87,7 +91,11 @@
       "pattern": "/p/:slug",
       "screen": "provider",
       "target": "native",
-      "public": true
+      "public": true,
+      "query": [
+        "invite",
+        "from"
+      ]
     },
     {
       "pattern": "/s/:id",
@@ -106,7 +114,8 @@
       "public": true,
       "query": [
         "t",
-        "paid"
+        "paid",
+        "from"
       ]
     },
     {
@@ -120,7 +129,10 @@
     {
       "pattern": "/sessions/:id",
       "screen": "sessionManage",
-      "target": "native"
+      "target": "native",
+      "query": [
+        "from"
+      ]
     },
     {
       "pattern": "/offerings/new",
@@ -129,7 +141,8 @@
       "query": [
         "kind",
         "date",
-        "time"
+        "time",
+        "for"
       ]
     },
     {
@@ -227,9 +240,32 @@
       "target": "native"
     },
     {
+      "pattern": "/messages/new",
+      "screen": "newChat",
+      "target": "native"
+    },
+    {
+      "pattern": "/messages/requests/:requestId",
+      "screen": "connectionRequest",
+      "target": "native"
+    },
+    {
+      "pattern": "/messages/:id/info",
+      "screen": "conversationInfo",
+      "target": "native"
+    },
+    {
       "pattern": "/messages/:id",
       "screen": "conversation",
       "target": "native"
+    },
+    {
+      "pattern": "/people/:playerId",
+      "screen": "person",
+      "target": "native",
+      "query": [
+        "from"
+      ]
     },
     {
       "pattern": "/notifications",
@@ -266,6 +302,26 @@
       "query": [
         "welcome"
       ]
+    },
+    {
+      "pattern": "/me/public-page",
+      "screen": "publicPageEdit",
+      "target": "native"
+    },
+    {
+      "pattern": "/me/public",
+      "screen": "publicPage",
+      "target": "native"
+    },
+    {
+      "pattern": "/me/prices",
+      "screen": "prices",
+      "target": "native"
+    },
+    {
+      "pattern": "/me/cancel-rules",
+      "screen": "cancelRules",
+      "target": "native"
     },
     {
       "pattern": "/settings/payments",
