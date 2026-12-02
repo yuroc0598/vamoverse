@@ -361,13 +361,13 @@ struct Avatar: View {
         name.split(separator: " ").prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
     }
 
-    @State private var loaded: (url: URL, image: UIImage)?
+    @State private var loaded: EpochTagged<(url: URL, image: UIImage)>?
 
     private var url: URL? { photoUrl.flatMap { URL(string: $0, relativeTo: session.api.baseURL)?.absoluteURL } }
 
     var body: some View {
         Group {
-            if let url, let image = loaded?.url == url ? loaded?.image : PhotoCache.shared.image(for: url) {
+            if let url, let image = shown(for: url) {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {
                 placeholder
@@ -379,8 +379,13 @@ struct Avatar: View {
         .task(id: AvatarKey(url: url, epoch: PhotoCache.shared.epoch)) {
             loaded = nil
             guard let url else { return }
-            if let image = await PhotoCache.shared.load(url) { loaded = (url, image) }
+            if let image = await PhotoCache.shared.load(url) { loaded = EpochTagged((url, image), epoch: PhotoCache.shared.epoch) }
         }
+    }
+
+    private func shown(for url: URL) -> UIImage? {
+        if let current = loaded?.visible(at: PhotoCache.shared.epoch), current.url == url { return current.image }
+        return PhotoCache.shared.image(for: url)
     }
 
     private var placeholder: some View {

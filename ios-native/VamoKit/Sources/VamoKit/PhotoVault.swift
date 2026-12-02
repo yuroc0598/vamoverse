@@ -50,3 +50,15 @@ public final class PhotoTokenSource: @unchecked Sendable {
         return await provider?()
     }
 }
+
+public struct EpochTagged<Value: Sendable>: Sendable {
+    public let value: Value
+    public let epoch: Int
+
+    public init(_ value: Value, epoch: Int) {
+        self.value = value
+        self.epoch = epoch
+    }
+
+    public func visible(at current: Int) -> Value? { epoch == current ? value : nil }
+}

@@ -224,4 +224,11 @@ struct PhotoStoreTests {
         #expect(await vault.data(for: photo) == nil)
         #expect(PhotoStub.authorizations == ["Bearer viewer-one", "Bearer viewer-two"])
     }
+
+    @Test func aRenderedImageIsHiddenTheMomentTheEpochChanges() {
+        let tagged = EpochTagged("synthetic-image", epoch: 3)
+        #expect(tagged.visible(at: 3) == "synthetic-image")
+        #expect(tagged.visible(at: 4) == nil)
+        #expect(tagged.visible(at: 2) == nil)
+    }
 }
