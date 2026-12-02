@@ -1199,6 +1199,7 @@ export const PAYMENT_REMINDER_COPY = {
 } as const
 
 export const ERROR_REASONS: Record<string, string> = {
+  invalid_input: 'Check this field.',
   price_required: 'Add a price, or make it free.',
   undo_expired: 'It’s been more than 10 minutes, so this can’t be undone here.',
   undo_blocked: 'Something else happened to this money since, so it can’t be undone.',
