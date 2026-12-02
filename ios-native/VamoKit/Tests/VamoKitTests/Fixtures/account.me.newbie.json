@@ -1,13 +1,13 @@
 {
   "data": {
-    "userId": "usr_6d86630021e845588ae0ee42a0d8412d",
+    "userId": "usr_c80959188af546c7a1ca8f170d938257",
     "email": "newbie@demo.vamoverse.app",
     "phone": "+14155550108",
     "displayName": "Nico Newbie",
     "isAdmin": false,
     "adultConfirmed": false,
     "onboarded": false,
-    "playerId": "ply_fecddd458eb64d248cf75dafa9442009",
+    "playerId": "ply_35b1465c46e14cb78f11d2b68f2ea2d7",
     "providerId": null,
     "phoneVerified": true,
     "next": "setup",
