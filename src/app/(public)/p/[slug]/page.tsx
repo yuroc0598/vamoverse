@@ -47,7 +47,7 @@ export default async function ProviderPublicPage({ params, searchParams }: { par
             {provider.headline && <p className="mt-2">{provider.headline}</p>}
           </div>
           <div className="flex shrink-0 flex-col gap-2">
-            {me.isSelf && <Link href="/settings/public-page" className={buttonVariants({ variant: 'outline', size: 'sm' })}>{PUBLIC_EDIT_COPY.edit}</Link>}
+            {me.isSelf && <Link href="/me/public-page" className={buttonVariants({ variant: 'outline', size: 'sm' })}>{PUBLIC_EDIT_COPY.edit}</Link>}
             <ShareButton title={provider.displayName} />
             <JoinCrewButton coachName={provider.displayName} slug={provider.slug} inviteCode={invite ?? null} providerId={provider.id} signedIn={me.signedIn} joined={me.joined} isSelf={me.isSelf} />
             {me.joined && !me.isSelf && <StartThreadButton target={{ providerId: provider.id }} />}

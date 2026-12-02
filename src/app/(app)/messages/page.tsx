@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { EmptyState, PageHeader, Section } from '@/components/page'
+import { EmptyState, Section } from '@/components/page'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { buttonVariants } from '@/components/ui/button'
 import { INVITE_PAGE_COPY, ME_TABS_COPY } from '@/lib/format'
@@ -16,7 +16,10 @@ export default async function MessagesPage() {
   ])
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader title={ME_TABS_COPY.chat} actions={actor.providerId ? <Link href="/invite" className={buttonVariants({ variant: 'outline', size: 'sm' })}>{INVITE_PAGE_COPY.title}</Link> : undefined} />
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">{ME_TABS_COPY.chat}</h1>
+        {actor.providerId && <Link href="/invite" className={buttonVariants({ variant: 'outline', size: 'sm' })}>{INVITE_PAGE_COPY.title}</Link>}
+      </div>
       {threads.length === 0 ? <EmptyState title="No conversations yet" /> : (
         <ul className="divide-y rounded-2xl border bg-white">
           {threads.map((t) => (

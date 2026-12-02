@@ -48,7 +48,7 @@ export const APP_ROUTES: AppRoute[] = [
   native('/settings/account', 'settingsAccount'),
   native('/settings/family', 'settingsFamily', { query: ['welcome'] }),
   native('/settings/business', 'settingsBusiness', { query: ['welcome'] }),
-  native('/settings/public-page', 'publicPageEdit'),
+  native('/me/public-page', 'publicPageEdit'),
   native('/settings/payments', 'settingsPayments'),
   native('/settings/calendar', 'settingsCalendar'),
   native('/settings/payouts', 'settingsPayouts', { query: ['refresh', 'returned', 'subscribed', 'canceled'] }),

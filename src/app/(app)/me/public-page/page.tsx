@@ -2,8 +2,8 @@ import { Section } from '@/components/page'
 import { PUBLIC_EDIT_COPY as C } from '@/lib/format'
 import { requireProviderPage } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
-import { CourtsManager } from '../business/business-forms'
-import { CertificationsManager } from '../business/certifications-form'
+import { CourtsManager } from '../../settings/business/business-forms'
+import { CertificationsManager } from '../../settings/business/certifications-form'
 import { BioForm } from './bio-form'
 
 export default async function PublicPageEdit() {
@@ -14,9 +14,9 @@ export default async function PublicPageEdit() {
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <h1 className="px-1 text-2xl font-bold">{C.title}</h1>
-      <Section id="bio" className="scroll-mt-20" title={C.bio}>
+      <section id="bio" aria-label={C.bio} className="scroll-mt-20 rounded-2xl border bg-white p-5 shadow-sm">
         <BioForm bio={settings.bio ?? ''} />
-      </Section>
+      </section>
       <Section id="courts" className="scroll-mt-20" title={hittingOnly ? C.courts : C.where}>
         <CourtsManager courts={courts} />
       </Section>

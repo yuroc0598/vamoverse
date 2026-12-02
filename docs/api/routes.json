@@ -272,7 +272,7 @@
       ]
     },
     {
-      "pattern": "/settings/public-page",
+      "pattern": "/me/public-page",
       "screen": "publicPageEdit",
       "target": "native"
     },

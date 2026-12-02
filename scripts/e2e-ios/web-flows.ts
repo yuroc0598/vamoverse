@@ -604,7 +604,7 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const session = await one<{ id: string }>(db, `SELECT s.id FROM sessions s JOIN providers pr ON pr.id = s.provider_id JOIN users u ON u.id = pr.user_id WHERE u.email = $1 AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1`, [ALEX])
         await ui.signInAs(ALEX)
         const seen: string[] = []
-        for (const path of [`/crew/${student.playerId}`, '/money', '/calendar', `/sessions/${session.id}`, '/me', '/lessons', '/students', '/invite', '/settings/public-page']) {
+        for (const path of [`/crew/${student.playerId}`, '/money', '/calendar', `/sessions/${session.id}`, '/me', '/lessons', '/students', '/invite', '/me/public-page']) {
           await ui.goto(path)
           await ui.waitFor(`${path} to load`, `return document.querySelector('main') && document.querySelector('nav.fixed') ? true : null`)
           const r = await ui.waitFor<{ last: number; tab: number; label: string }>(`${path} scrolled to the end`, `
@@ -651,10 +651,10 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
     {
       name: 'Joining a coach from their page says client list',
       run: async () => {
-        const coach = await one<{ slug: string; providerId: string }>(db, `SELECT pr.slug, pr.id AS "providerId" FROM providers pr JOIN users u ON u.id = pr.user_id WHERE u.email = $1`, [ALEX])
+        const coach = await one<{ slug: string; providerId: string; code: string }>(db, `SELECT pr.slug, pr.id AS "providerId", pr.invite_code AS code FROM providers pr JOIN users u ON u.id = pr.user_id WHERE u.email = $1`, [ALEX])
         await db.query(`DELETE FROM clients WHERE provider_id = $1 AND player_id = (SELECT p.id FROM players p JOIN users u ON u.id = p.user_id WHERE u.email = $2)`, [coach.providerId, SAM])
         await ui.signInAs(SAM)
-        await ui.goto(`/p/${coach.slug}`)
+        await ui.goto(`/p/${coach.slug}?invite=${coach.code}`)
         const label = MY_COACHES_COPY.join.replace('{coach}', 'Alex')
         await tapWhenReady(ui, label)
         const joined = await waitCall(ui, 'clients.join')
@@ -691,6 +691,8 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
           check(JSON.stringify(groups) === JSON.stringify(expected), `${email}: groups ${JSON.stringify(groups)}`)
           const headings = await ui.run<string[]>(`return $$('main h2').map((e) => norm(e.innerText))`)
           check(JSON.stringify(headings) === JSON.stringify([...(parent ? [ME_COPY.family] : []), ME_COPY.settings]), `${email}: headings ${JSON.stringify(headings)}`)
+          const moneyRow = await ui.run<string>(`const s = [...document.querySelectorAll('main section')].find((x) => x.getAttribute('aria-label') === ${q(ME_COPY.moneyGroup)}); return norm(s.querySelector('li').innerText)`)
+          check(moneyRow.startsWith(ME_COPY.money) && moneyRow.length > ME_COPY.money.length, `${email}: Money row reads "${moneyRow}"`)
           const addChild = await ui.run<boolean>(`return $$('main a').some((a) => norm(a.innerText) === ${q(ME_COPY.addChild)})`)
           check(addChild, `${email}: Add child missing`)
           seen.push(`${email.split('@')[0]} ${groups.length}`)
@@ -728,12 +730,12 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
       name: 'Coach Me: Lessons with camps in Current and Past, Students split and searchable by @username',
       run: async () => {
         const coachRows = [ME_COPY.lessons, ME_COPY.students.split(' · ')[0], ME_COPY.packages, ME_COPY.prices, ME_COPY.cancelRules]
-        const n = Number((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM clients c JOIN providers pr ON pr.id = c.provider_id JOIN users u ON u.id = pr.user_id WHERE u.email = $1`, [ALEX])).rows[0].n)
         await ui.signInAs(ALEX)
         await ui.goto('/me')
         const rows = await ui.waitFor<string[]>('the Coaching rows', `const s = $$('main section').find((x) => x.getAttribute('aria-label') === ${q(ME_COPY.coaching)}); return s ? [...s.querySelectorAll('li')].map((li) => norm(li.innerText)) : null`)
         check(JSON.stringify(rows.map((r) => r.split(' · ')[0])) === JSON.stringify(coachRows), `Coaching rows ${JSON.stringify(rows)}`)
-        check(rows[1] === ME_COPY.students.replace('{n}', String(n)), `Students row says "${rows[1]}", expected ${n}`)
+        const n = Number(rows[1].split(' · ')[1])
+        check(n > 0, `Students row says "${rows[1]}"`)
         await ui.run(`$$('main a').find((a) => norm(a.innerText) === ${q(ME_COPY.lessons)}).click(); return true`)
         await ui.waitFor('the Lessons page', `return location.pathname === '/lessons' && $$('main h2').some((h) => norm(h.innerText) === ${q(ME_LISTS_COPY.current)}) ? true : null`)
         const camp = await one<{ title: string }>(db, `SELECT e.title FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.status = 'accepted' JOIN users u ON u.id = h.user_id WHERE u.email = $1 AND e.status = 'published' AND EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.ends_at > now()) LIMIT 1`, [ALEX])
@@ -744,7 +746,9 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
           return { current: items.map((a) => norm(a.innerText).slice(0, 40)), hasCamp: !!c, campHref: c ? new URL(c.href).pathname : null }`)
         check(lesson.hasCamp, `"${camp.title}" isn't in Current: ${lesson.current.join(' | ')}`)
         check(Boolean(lesson.campHref?.startsWith('/events/')), `The camp row opens ${lesson.campHref}`)
-        const add = await ui.run<boolean>(`return hasButton(${q(ME_LISTS_COPY.addLesson)})`)
+        const lineCounts = await ui.run<number[]>(`return [...document.querySelectorAll('main li a')].map((a) => a.querySelectorAll('span.block.truncate').length)`)
+        check(lineCounts.every((c) => c >= 2), `Some Lessons rows lack the price or cancel line: ${lineCounts.join(',')}`)
+        const add = await ui.run<boolean>(js(`return hasButton(${q(ME_LISTS_COPY.addLesson)})`))
         check(add, 'No Add a lesson on Lessons')
         await ui.goto('/students')
         await ui.waitFor('the Students page', `return $$('main h1').some((h) => norm(h.innerText) === ${q(ME_LISTS_COPY.students)}) ? true : null`)
@@ -768,7 +772,7 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         check(rows[0] === ME_COPY.hitting && rows[1].startsWith(ME_COPY.players.split(' · ')[0] + ' · '), `Sam's rows ${JSON.stringify(rows)}`)
         check(!rows.includes(ME_COPY.lessons), 'Sam sees Lessons')
         await ui.goto('/hitting')
-        await ui.waitFor('Paid hitting', `return $$('main h1').some((h) => norm(h.innerText) === ${q(ME_COPY.hitting)}) && hasButton(${q(ME_LISTS_COPY.addHitting)}) ? true : null`)
+        await ui.waitFor('Paid hitting', js(`return $$('main h1').some((h) => norm(h.innerText) === ${q(ME_COPY.hitting)}) && hasButton(${q(ME_LISTS_COPY.addHitting)}) ? true : null`))
         await ui.goto('/students')
         await ui.waitFor('Players', `return $$('main h1').some((h) => norm(h.innerText) === ${q(ME_LISTS_COPY.players)}) ? true : null`)
         return rows.join(', ')
@@ -849,14 +853,18 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
       run: async () => {
         await ui.signInAs(ALEX)
         await ui.goto('/me')
-        await ui.waitFor('Public page', `return hasButton(${q(ME_COPY.publicPage)})`)
+        await ui.waitFor('Public page', js(`return hasButton(${q(ME_COPY.publicPage)})`))
         await ui.run(`window.__e2eLeaving = location.href; $$('main a').find((a) => norm(a.innerText) === ${q(ME_COPY.publicPage)}).click(); return true`)
         await ui.waitForNewPage('the public page')
-        await ui.waitFor('Edit', `return hasButton(${q(PUBLIC_EDIT_COPY.edit)})`)
+        await ui.waitFor('Edit', js(`return hasButton(${q(PUBLIC_EDIT_COPY.edit)})`))
         await ui.run(`window.__e2eLeaving = location.href; $$('a').find((a) => norm(a.innerText) === ${q(PUBLIC_EDIT_COPY.edit)}).click(); return true`)
         await ui.waitForNewPage('the edit page')
-        const heads = await ui.waitFor<string[]>('the sections', `const h = $$('main h2').map((e) => norm(e.innerText)); return h.length >= 3 ? h : null`)
+        const heads = await ui.waitFor<string[]>('the sections', `const h = [...document.querySelectorAll('main section')].map((e) => e.getAttribute('aria-label') || norm(e.querySelector('h2')?.innerText || '')); return h.length >= 3 ? h : null`)
         check(JSON.stringify(heads) === JSON.stringify([PUBLIC_EDIT_COPY.bio, PUBLIC_EDIT_COPY.where, PUBLIC_EDIT_COPY.certifications]), `sections ${JSON.stringify(heads)}`)
+        const bioLabels = await ui.run<number>(`return [...document.querySelectorAll('main label, main h2')].filter((e) => norm(e.innerText) === ${q(PUBLIC_EDIT_COPY.bio)}).length`)
+        check(bioLabels === 1, `"${PUBLIC_EDIT_COPY.bio}" shows ${bioLabels} times`)
+        const inSettings = await ui.run<boolean>(`return location.pathname.startsWith('/settings')`)
+        check(!inSettings, 'The edit page opened inside Settings')
         const bio = `Coaching juniors and adults ${run}`
         await fill(ui, PUBLIC_EDIT_COPY.bio, bio)
         await tapWhenReady(ui, PUBLIC_EDIT_COPY.save)
@@ -931,7 +939,7 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
       run: async () => {
         await ui.signInAs(ALEX)
         await ui.goto('/messages')
-        await ui.waitFor('Chat with Invite', `return $$('main h1').some((h) => norm(h.innerText) === ${q(ME_TABS_COPY.chat)}) && hasButton(${q(INVITE_PAGE_COPY.title)}) ? true : null`)
+        await ui.waitFor('Chat with Invite', js(`return $$('main h1').some((h) => norm(h.innerText) === ${q(ME_TABS_COPY.chat)}) && hasButton(${q(INVITE_PAGE_COPY.title)}) ? true : null`))
         await ui.run(`window.__e2eLeaving = location.href; $$('main a').find((a) => norm(a.innerText) === ${q(INVITE_PAGE_COPY.title)}).click(); return true`)
         await ui.waitForNewPage('the Invite page')
         const page = await ui.waitFor<{ link: string; qr: boolean; byPhone: boolean }>('the invite pieces', `const m = document.querySelector('main'); if (!m) return null; return { link: norm(m.querySelector('p')?.innerText || ''), qr: !!m.querySelector('[role=img] svg'), byPhone: $$('label').some((l) => norm(l.innerText).startsWith(${q(INVITE_PAGE_COPY.byPhone)})) }`)

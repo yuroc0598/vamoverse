@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { ShareButton } from '@/components/share-button'
 import { buttonVariants } from '@/components/ui/button'
-import { ME_TABS_COPY } from '@/lib/format'
+import { ME_COPY, ME_TABS_COPY } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -49,8 +49,8 @@ export default async function MePage() {
       <MeProfile name={account.displayName || profile?.title || actor.displayName} username={account.username} detail={profile?.detail ?? null} detailPath={profile?.path ?? null} />
       {(publicPage?.path || share?.share) && (
         <div className="grid grid-cols-2 gap-3">
-          {publicPage?.path && <Link href={publicPage.path} className={buttonVariants({ variant: 'outline', className: 'w-full' })}>{publicPage.title}</Link>}
-          {share?.share && <ShareButton title={share.share.text} url={share.share.url} label={share.title} className="h-10 w-full" />}
+          {publicPage?.path && <Link href={publicPage.path} className={buttonVariants({ variant: 'outline', className: 'h-11 w-full' })}>{publicPage.title}</Link>}
+          {share?.share && <ShareButton title={share.share.text} url={share.share.url} label={share.title} className="h-11 w-full" />}
         </div>
       )}
       {groups.filter((g) => g.key !== 'you' && (g.rows.length || g.key === 'settings')).map((g) => (
@@ -58,7 +58,7 @@ export default async function MePage() {
           {TITLED.has(g.key) && <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{g.title}</h2>}
           <ul className="divide-y overflow-hidden rounded-2xl border bg-white">
             {g.key === 'settings' && <li><FindMeRow value={account.findVisibility} /></li>}
-            {g.rows.map((r) => <li key={r.key}><MeRow row={r} /></li>)}
+            {g.rows.map((r) => <li key={r.key}><MeRow row={r.key === 'money' ? { ...r, title: ME_COPY.money, detail: r.title } : r} /></li>)}
           </ul>
         </section>
       ))}
