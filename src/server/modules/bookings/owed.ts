@@ -94,7 +94,7 @@ export async function listUpcomingUnpaid(db: Db, providerId: string, limit = 100
   return db.query<OwedBooking>(`${OWED_SELECT} WHERE b.provider_id = $1 AND ${UPCOMING_UNPAID_SQL} ORDER BY s.starts_at LIMIT $2`, [providerId, limit])
 }
 
-const hasStarted = (o: Pick<OwedBooking, 'startsAt' | 'paymentStatus' | 'status' | 'cancelWindowHours' | 'payMethod'>, now = Date.now()) =>
+export const payWindowOpen = (o: { startsAt: Date | string; paymentStatus: string; status: string; cancelWindowHours: number; payMethod: string | null }, now = Date.now()) =>
   payDeadline(o.startsAt, o.cancelWindowHours, o.payMethod).getTime() <= now || o.paymentStatus === 'failed' || o.status === 'late_cancelled' || o.status === 'no_show'
 
 export async function getOwed(db: Db, bookingId: string): Promise<OwedBooking | null> {
@@ -138,7 +138,7 @@ export async function remindNow(db: Db, providerId: string, bookingId: string, b
     if (!exists) throw fail.notFound('Booking')
     throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
   }
-  if (!hasStarted(owed)) throw fail.conflict(PAYMENT_REMINDER_COPY.notYet, { reason: 'not_started' })
+  if (!payWindowOpen(owed)) throw fail.conflict(PAYMENT_REMINDER_COPY.notYet, { reason: 'not_started' })
   if (!canRemind(owed)) throw remindedTodayError(owed.lastRemindedAt!, await providerTimeZone(db, providerId))
   const id = newId('prm')
   const [{ sentAt }] = await db.query<{ sentAt: Date }>(

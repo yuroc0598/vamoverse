@@ -59,7 +59,7 @@ describe('the coach sees a cash booking as owed only once the lesson starts', ()
   const inHours = (sessionId: string, hours: number) =>
     db.query(`UPDATE sessions SET starts_at = now() + make_interval(hours => $2), ends_at = now() + make_interval(hours => $2) + interval '1 hour' WHERE id = $1`, [sessionId, hours])
 
-  it('3 hours before the lesson cash is coming up and can’t be reminded, while Venmo is owed; once it starts cash is owed too', async () => {
+  it('3 hours before the lesson cash is coming up and can’t be reminded from Money or the roster, while Venmo is owed; once it starts cash is owed too', async () => {
     const coach = await makeProvider('Alex Rivera')
     const { sessionId } = await matchPlay(coach)
     const [maya, sam] = await Promise.all([makeUser('Maya Chen'), makeUser('Sam Lee')])
@@ -69,9 +69,12 @@ describe('the coach sees a cash booking as owed only once the lesson starts', ()
     const money = await as(coach)('money.summary', {})
     expect(money.owed.map((o) => o.bookingId)).toEqual([venmo])
     expect(money.comingUp!.rows.map((r) => r.bookingId)).toEqual([cash])
+    const remindOnRoster = async () => Object.fromEntries((await as(coach)('sessions.roster', { sessionId })).map((r) => [r.bookingId, [r.canRemind, r.actions.remind]]))
+    expect(await remindOnRoster()).toEqual({ [cash]: [false, false], [venmo]: [true, true] })
     await expect(as(coach)('money.remind', { bookingId: cash })).rejects.toMatchObject({ details: { reason: 'not_started' } })
     await as(coach)('money.remind', { bookingId: venmo })
     await startSession(sessionId)
+    expect((await remindOnRoster())[cash]).toEqual([true, true])
     expect((await as(coach)('money.summary', {})).owed.map((o) => o.bookingId).sort()).toEqual([cash, venmo].sort())
     await as(coach)('money.remind', { bookingId: cash })
   })
