@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { PageHeader, Section } from '@/components/page'
 import { StartThreadButton } from '@/components/start-thread-button'
-import { formatMoney, STUDENT_COPY } from '@/lib/format'
+import { formatMoney, ME_LISTS_COPY, STUDENT_COPY } from '@/lib/format'
+import { BackLink } from '@/components/back-to-me'
 import { orNotFound, requireProviderPage } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { FixPaidButton, MarkPaidButton } from '../../money/remind-button'
@@ -9,9 +10,10 @@ import { FixPaidButton, MarkPaidButton } from '../../money/remind-button'
 export default async function StudentPage({ params }: { params: Promise<{ id: string }> }) {
   const actor = await requireProviderPage()
   const { id } = await params
-  const s = await orNotFound(runAs(actor)('clients.get', { playerId: id }))
+  const [s, settings] = await Promise.all([orNotFound(runAs(actor)('clients.get', { playerId: id })), runAs(actor)('provider.settings', {})])
   return (
     <div className="mx-auto max-w-2xl space-y-6">
+      <BackLink href="/students" label={settings.offersCoaching ? ME_LISTS_COPY.students : ME_LISTS_COPY.players} />
       <PageHeader title={s.playerName} description={s.junior ? `${s.age !== null ? `${s.age} · ` : ''}parent ${s.contactName}` : undefined}
         actions={<StartThreadButton target={s.threadTarget} label={s.junior ? `Message ${s.contactName}` : `Message ${s.playerName}`} />} />
       {s.notPaid && (

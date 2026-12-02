@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { ChevronLeft } from 'lucide-react'
 import { SessionDetails } from '@/components/session-details'
 import { ShareButton } from '@/components/share-button'
 import { Badge } from '@/components/ui/badge'
@@ -34,7 +35,7 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
       <section className="rounded-2xl border bg-white p-6">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <Link href={`/p/${session.providerSlug}`} className="text-sm text-court-500 hover:underline">{session.providerName}</Link>
+            <Link href={`/p/${session.providerSlug}`} className="-ml-1 flex min-h-11 w-fit items-center gap-0.5 pr-3 text-sm font-medium text-court-500 hover:underline"><ChevronLeft className="h-4 w-4" aria-hidden />{session.providerName}</Link>
             <h1 className="text-2xl font-bold">{session.title}</h1>
           </div>
           <ShareButton title={session.title} />

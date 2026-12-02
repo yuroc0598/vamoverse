@@ -66,7 +66,7 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       </section>
       )}
       <section className="rounded-2xl border bg-white p-6">
-        <Link href={`/p/${session.providerSlug}`} className="-my-2 flex min-h-11 w-fit items-center pr-3 text-sm text-court-500 hover:underline">{session.providerName}</Link>
+        <Link href={`/p/${session.providerSlug}`} className="flex min-h-11 w-fit items-center pr-3 text-sm text-court-500 hover:underline">{session.providerName}</Link>
         <h2 className="mb-4 text-lg font-semibold">{session.title}</h2>
         <SessionDetails session={session} showSeats={false} priceText={detail.priceText} />
         {detail.shareText && <p className="mt-2 text-sm text-muted-foreground">{detail.shareText}</p>}

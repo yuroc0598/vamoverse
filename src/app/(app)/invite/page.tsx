@@ -25,7 +25,7 @@ export default async function InvitePage() {
       <div className="space-y-3 rounded-2xl border bg-white p-4">
         <p className="break-all text-sm font-medium">{page.inviteUrl.replace(/^https?:\/\//, '')}</p>
         <div className="grid grid-cols-2 gap-3">
-          <ShareButton title={actor.displayName} url={page.inviteUrl} label={C.share} className="h-10 w-full" />
+          <ShareButton title={actor.displayName} url={page.inviteUrl} label={C.share} className="w-full" />
           <CopyButton text={page.inviteUrl} />
         </div>
         {qr && <div role="img" aria-label={C.qr} className="mx-auto w-48 rounded-xl border bg-white p-2 [&>svg]:h-auto [&>svg]:w-full" dangerouslySetInnerHTML={{ __html: qr }} />}

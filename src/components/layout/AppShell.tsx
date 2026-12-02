@@ -82,7 +82,7 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 flex items-center justify-between border-b bg-white/95 px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur md:justify-end">
           <div className="md:hidden"><Logo href="/calendar" /></div>
-          <Link href="/notifications" className="relative rounded-lg p-2 hover:bg-gray-100" aria-label={`Notifications${user.unreadNotifications ? `, ${user.unreadNotifications} unread` : ''}`}>
+          <Link href="/notifications" className="relative flex h-11 w-11 items-center justify-center rounded-lg hover:bg-gray-100" aria-label={`Notifications${user.unreadNotifications ? `, ${user.unreadNotifications} unread` : ''}`}>
             <Bell className="h-5 w-5" aria-hidden />
             {user.unreadNotifications > 0 && <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-clay-500" />}
           </Link>

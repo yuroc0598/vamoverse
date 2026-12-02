@@ -1126,12 +1126,16 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
     {
       name: 'Back links and small actions are 44pt tappable elements',
       run: async () => {
-        const measure = (finder: string) => `const el = (${finder}); if (!el) return null; const r = el.getBoundingClientRect(); const d = getComputedStyle(el).display; return { h: Math.round(r.height), w: Math.round(r.width), d }`
-        const ok = (m: { h: number; w: number; d: string }) => m.h >= 44 && m.w >= 44 && !/^inline$/.test(m.d)
+        type Hit = { h: number; w: number; d: string; misses: string[] }
+        const measure = (finder: string) => `const el = (${finder}); if (!el) return null; el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); const d = getComputedStyle(el).display;
+          const pts = [['top-left', r.left + 4, r.top + 4], ['bottom-right', r.right - 4, r.bottom - 4], ['top-middle', r.left + r.width / 2, r.top + 4], ['bottom-left', r.left + 4, r.bottom - 4]];
+          const misses = pts.filter(([, x, y]) => { const h = document.elementFromPoint(x, y); return !(h === el || el.contains(h)) }).map(([n, x, y]) => n + '→' + (document.elementFromPoint(x, y)?.tagName || 'none'));
+          return { h: Math.round(r.height), w: Math.round(r.width), d, misses }`
+        const ok = (m: Hit) => m.h >= 44 && m.w >= 44 && m.misses.length === 0
         const seen: string[] = []
         const checkOn = async (what: string, finder: string) => {
-          const m = await ui.waitFor<{ h: number; w: number; d: string }>(what, measure(finder))
-          check(ok(m), `${what}: ${m.w}×${m.h} (${m.d})`)
+          const m = await ui.waitFor<Hit>(what, measure(finder))
+          check(ok(m), `${what}: ${m.w}×${m.h} (${m.d}), corner taps missing: ${m.misses.join(', ') || 'none'}`)
           seen.push(`${what} ${m.w}×${m.h}`)
         }
         const back = (label: string, href: string) => `[...document.querySelectorAll('main a')].find((a) => norm(a.innerText) === ${q(label)} && new URL(a.href).pathname === ${q(href)})`
@@ -1146,8 +1150,18 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
           await ui.goto(path)
           await checkOn(`${path} ‹ ${label}`, back(label, href))
         }
+        await ui.goto('/invite')
+        await checkOn('Invite Share', `[...document.querySelectorAll('main button')].find((b) => norm(b.innerText) === ${q(INVITE_PAGE_COPY.share)})`)
+        await checkOn('Invite Copy link', `[...document.querySelectorAll('main button')].find((b) => /^Copy/.test(norm(b.innerText)))`)
+        const student = await one<{ playerId: string }>(db, `SELECT c.player_id AS "playerId" FROM clients c JOIN providers pr ON pr.id = c.provider_id JOIN users u ON u.id = pr.user_id JOIN players p ON p.id = c.player_id JOIN users m ON m.id = p.user_id WHERE u.email = $1 AND m.email = $2`, [ALEX, MAYA])
+        await ui.goto(`/crew/${student.playerId}`)
+        await checkOn('student page ‹ Students', back(ME_LISTS_COPY.students, '/students'))
         await ui.goto('/messages')
         await checkOn('Chat Invite', `[...document.querySelectorAll('main a')].find((a) => norm(a.innerText) === ${q(INVITE_PAGE_COPY.title)})`)
+        await checkOn('the bell', `document.querySelector('header a[href="/notifications"]')`)
+        for (const t of [ME_TABS_COPY.calendar, ME_TABS_COPY.chat, ME_TABS_COPY.find, ME_TABS_COPY.me]) {
+          await checkOn(`tab ${t}`, `[...document.querySelectorAll('nav.fixed a')].find((a) => norm(a.innerText).startsWith(${q(t)}))`)
+        }
         await ui.goto('/me')
         await ui.waitFor('the name button', `return !![...document.querySelectorAll('main button')].find((b) => b.getAttribute('aria-label') === ${q(ME_EDIT_COPY.editLabel)})`)
         await ui.run(`[...document.querySelectorAll('main button')].find((b) => b.getAttribute('aria-label') === ${q(ME_EDIT_COPY.editLabel)}).click(); return true`)
@@ -1159,6 +1173,14 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await ui.goto(`/b/${bill.id}`)
         await checkOn('bill ‹ Money', back(ME_COPY.money, '/money'))
         await checkOn('bill coach link', `[...document.querySelectorAll('main a')].find((a) => new URL(a.href).pathname.startsWith('/p/'))`)
+        const smallButton = `[...document.querySelectorAll('main button')].find((b) => b.className.includes('rounded-lg') && b.getClientRects().length)`
+        if (await ui.run<boolean>(`return !!(${smallButton})`)) await checkOn('a small button on the bill page', smallButton)
+        const lesson = await one<{ id: string }>(db, `SELECT s.id FROM sessions s JOIN providers pr ON pr.id = s.provider_id JOIN users u ON u.id = pr.user_id JOIN offerings o ON o.id = s.offering_id WHERE u.email = $1 AND s.status = 'scheduled' AND s.starts_at > now() AND o.visibility = 'public' ORDER BY s.starts_at LIMIT 1`, [ALEX])
+        await ui.goto(`/s/${lesson.id}`)
+        await checkOn('lesson page back to the coach', `[...document.querySelectorAll('main a')].find((a) => new URL(a.href).pathname.startsWith('/p/'))`)
+        await ui.goto('/settings/family')
+        const familyTitle = await ui.run<string>(`return norm(document.querySelector('main h1')?.innerText || '')`)
+        check(familyTitle === '' || familyTitle === ME_COPY.family, `family page title "${familyTitle}"`)
         await ui.signOut()
         await ui.goto('/login')
         await ui.waitFor('the sign-in page', `return [...document.querySelectorAll('label')].some((l) => norm(l.innerText).startsWith(${q(AUTH_COPY.phoneLabel)}))`)
