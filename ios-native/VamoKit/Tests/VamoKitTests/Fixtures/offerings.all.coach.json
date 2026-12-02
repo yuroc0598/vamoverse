@@ -2,11 +2,11 @@
   "data": {
     "current": [
       {
-        "id": "off_b006093975484088895f0f9879509930",
+        "id": "off_8ec1dff2c8f445a1abfd33575e5afb3f",
         "title": "Private lesson",
         "kind": "private",
         "kindLabel": "Lesson",
-        "summary": "Thu, Dec 3 · 2:30 – 3:30 AM · $90",
+        "summary": "Thu, Dec 3 · 9:00 – 10:00 AM · $90",
         "priceText": "$90",
         "cancelText": "Free to cancel until 24 hours before.",
         "seriesText": null,
@@ -14,7 +14,7 @@
         "type": "offering"
       },
       {
-        "id": "off_59a5a84c17c34c14adbf1985bb0f075c",
+        "id": "off_6f85c11fef104b09a8f2ca52cf5d6515",
         "title": "3.5 Doubles Clinic",
         "kind": "group",
         "kindLabel": "Group lesson",
@@ -26,7 +26,7 @@
         "type": "offering"
       },
       {
-        "id": "off_86cb455014b84f61a612bca55ea5410a",
+        "id": "off_fa88471603ad4ffeab5be418190ed2ee",
         "title": "Cardio Tennis",
         "kind": "group",
         "kindLabel": "Group lesson",
@@ -38,7 +38,7 @@
         "type": "offering"
       },
       {
-        "id": "off_04f11d07aad64f919899184523ae9b42",
+        "id": "off_53fce076457942938cf54f83cebbdc74",
         "title": "Private lesson",
         "kind": "private",
         "kindLabel": "Lesson",
@@ -50,7 +50,7 @@
         "type": "offering"
       },
       {
-        "id": "off_2d1b749a926147868353778186b215a3",
+        "id": "off_7f2514c89e9c4f579368450728438a47",
         "title": "Junior Development (10–14)",
         "kind": "group",
         "kindLabel": "Group lesson",
@@ -62,7 +62,7 @@
         "type": "offering"
       },
       {
-        "id": "off_0c5e5a82fe43472cbe6769bd2dfc552c",
+        "id": "off_3b9325ae3498490993fb4c4c746aedd4",
         "title": "Private lesson",
         "kind": "private",
         "kindLabel": "Lesson",
@@ -74,7 +74,7 @@
         "type": "offering"
       },
       {
-        "id": "off_1bc3fb987da946b49a1377e83a6f62e8",
+        "id": "off_ffa220159cfa4475958c9ca769670745",
         "title": "Semi-private lesson",
         "kind": "semi_private",
         "kindLabel": "Lesson",
@@ -86,7 +86,7 @@
         "type": "offering"
       },
       {
-        "id": "off_a7231843ba434bec9d912d28eb650035",
+        "id": "off_03ed281e96ca4db39e38705015f5ca23",
         "title": "Junior semi-private",
         "kind": "semi_private",
         "kindLabel": "Lesson",
@@ -98,7 +98,7 @@
         "type": "offering"
       },
       {
-        "id": "off_6b3b3eda189f405ebde32c6c0024e0b8",
+        "id": "off_203bab89b7684dc2b28b40d3071e6f56",
         "title": "Leo’s private lesson",
         "kind": "private",
         "kindLabel": "Lesson",
@@ -110,7 +110,7 @@
         "type": "offering"
       },
       {
-        "id": "off_12c0ac8850374985b93122c50023c0cd",
+        "id": "off_6d8ad6c16c974188b24a74798cca7ae4",
         "title": "Saturday Match Play",
         "kind": "group",
         "kindLabel": "Group lesson",
@@ -122,7 +122,7 @@
         "type": "offering"
       },
       {
-        "id": "off_4186a593b9cf4402b27522ebd640fab1",
+        "id": "off_9e5bad247d4d46249874d2cdcbff9249",
         "title": "Private lesson",
         "kind": "private",
         "kindLabel": "Lesson",
@@ -134,7 +134,7 @@
         "type": "offering"
       },
       {
-        "id": "evt_4aa5200a83f4424fb8ea59cd81503b5b",
+        "id": "evt_6e5f20262d844175a14f5f72edd7fb9c",
         "kind": "camp",
         "kindLabel": "Camp",
         "title": "Junior Camp",
@@ -145,7 +145,7 @@
         "type": "event"
       },
       {
-        "id": "evt_b71cc51c15be421884919154bc6cceac",
+        "id": "evt_3830fc96d3b84ff3aa9c59b4db7be020",
         "kind": "match",
         "kindLabel": "Tournament",
         "title": "Fremont Open",
@@ -156,7 +156,7 @@
         "type": "event"
       },
       {
-        "id": "evt_d458d602d60d47559ff96b1d0af3582f",
+        "id": "evt_3aaedff7d682405983ea22023df86bfa",
         "kind": "camp",
         "kindLabel": "Camp",
         "title": "Winter Camp",
@@ -169,7 +169,7 @@
     ],
     "past": [
       {
-        "id": "off_c1e806a593014cdd831f6e765f87fc81",
+        "id": "off_43023c68f12a4677a5366b56d05db55b",
         "title": "Olivia’s private lesson",
         "kind": "private",
         "kindLabel": "Lesson",
@@ -181,7 +181,7 @@
         "type": "offering"
       },
       {
-        "id": "off_4ad182c367194006ac2a003cb227266d",
+        "id": "off_416caac5ad5f4e6c916141b07fea4766",
         "title": "Fall Junior Clinic",
         "kind": "group",
         "kindLabel": "Group lesson",
@@ -193,7 +193,7 @@
         "type": "offering"
       },
       {
-        "id": "evt_074767a2d5c242dd86c52d5d2874f441",
+        "id": "evt_5f1ce6d182d2450487b6b621b30e8fe4",
         "kind": "camp",
         "kindLabel": "Camp",
         "title": "Summer Camp 2026",

@@ -17,9 +17,9 @@
     "firstMonth": "2026-11",
     "rows": [
       {
-        "at": "2026-12-02T14:01:49.380Z",
+        "at": "2026-12-02T20:31:07.679Z",
         "type": "payment",
-        "paymentId": "pay_db42a3dd2e1f4187ada5881e729e7b59",
+        "paymentId": "pay_f4f2bda185524601b26186a204540dac",
         "purpose": "booking",
         "description": "3.5 Doubles Clinic · Dec 3",
         "payerName": "Maya Chen",
@@ -32,9 +32,9 @@
         "detail": null
       },
       {
-        "at": "2026-12-02T14:01:49.570Z",
+        "at": "2026-12-02T20:31:07.918Z",
         "type": "payment",
-        "paymentId": "pay_7ec5b4a8509c4f76819698c4f0f1fc3b",
+        "paymentId": "pay_56abab2848524327a7dd7674800451d7",
         "purpose": "booking",
         "description": "Private lesson · Dec 3",
         "payerName": "Dave Kim",
@@ -47,9 +47,9 @@
         "detail": null
       },
       {
-        "at": "2026-12-02T14:01:49.709Z",
+        "at": "2026-12-02T20:31:08.321Z",
         "type": "payment",
-        "paymentId": "pay_7bbda1e905d546b2980976f7de7d8b9c",
+        "paymentId": "pay_e75e6f3988254f44bdaf97b59a3a7045",
         "purpose": "event",
         "description": "Junior Camp",
         "payerName": "Dave Kim",
@@ -62,7 +62,7 @@
         "detail": null
       },
       {
-        "at": "2026-12-02T14:01:59.051Z",
+        "at": "2026-12-02T20:33:08.430Z",
         "type": "paid_outside",
         "paymentId": null,
         "purpose": "event",
@@ -77,7 +77,7 @@
         "detail": "Marked paid · Venmo"
       },
       {
-        "at": "2026-12-02T14:01:59.258Z",
+        "at": "2026-12-02T20:33:08.795Z",
         "type": "sent_back",
         "paymentId": null,
         "purpose": "event",
@@ -92,7 +92,7 @@
         "detail": "Sent back by Venmo"
       },
       {
-        "at": "2026-12-02T14:01:59.375Z",
+        "at": "2026-12-02T20:33:09.671Z",
         "type": "paid_outside",
         "paymentId": null,
         "purpose": "event",
@@ -107,7 +107,7 @@
         "detail": "Marked paid · Cash"
       },
       {
-        "at": "2026-12-02T14:01:59.921Z",
+        "at": "2026-12-02T20:33:10.738Z",
         "type": "paid_outside",
         "paymentId": null,
         "purpose": "booking",
@@ -119,7 +119,7 @@
         "netCents": 3500,
         "fix": {
           "target": {
-            "bookingId": "bkg_d603667aead142e2bbcf69776f65195e"
+            "bookingId": "bkg_ed557aff2c964fc2b460d1c531d445c7"
           },
           "methods": [
             "venmo",
