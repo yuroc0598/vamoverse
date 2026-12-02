@@ -19,7 +19,6 @@ type Found = CommandOutput<'messages.search'>
 type Filter = 'all' | 'groups' | 'requests'
 
 const isGroup = (t: Thread) => t.kind !== 'direct' && t.kind !== 'pair'
-const photoOf = (t: Thread): string | null => ('photoUrl' in t ? ((t as { photoUrl?: string | null }).photoUrl ?? null) : null)
 
 export function ChatList({ threads, requests, timeZone }: { threads: Thread[]; requests: Requests; timeZone: string }) {
   const router = useRouter()
@@ -67,7 +66,7 @@ export function ChatList({ threads, requests, timeZone }: { threads: Thread[]; r
     return (
       <SwipeRow key={t.id} left={left} right={right}>
         <Link href={`/messages/${t.id}`} data-log="chat.open" className={cn('flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-gray-50', busy === t.id && 'opacity-60')}>
-          <Avatar name={t.title} photoUrl={group ? null : photoOf(t)} size={44} />
+          <Avatar name={t.title} photoUrl={group ? null : t.photoUrl} size={44} />
           <span className="min-w-0 flex-1">
             <span className={cn('block truncate text-sm', t.unread ? 'font-bold' : 'font-medium')}>{t.title}</span>
             <span className="block truncate text-xs text-muted-foreground">{line ?? C.noMessages}</span>

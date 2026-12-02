@@ -5,7 +5,7 @@ import { ShieldCheck } from 'lucide-react'
 import { EmptyState } from '@/components/page'
 import { Badge } from '@/components/ui/badge'
 import { SessionRow, groupByDay } from '@/components/session-row'
-import { SESSION_MINE_COPY, CERTIFICATION_COPY, certificationLabel, formatMoney, policyLabel, PUBLIC_EDIT_COPY } from '@/lib/format'
+import { EVENT_MINE_COPY, SESSION_MINE_COPY, CERTIFICATION_COPY, certificationLabel, formatMoney, policyLabel, PUBLIC_EDIT_COPY } from '@/lib/format'
 import { buttonVariants } from '@/components/ui/button'
 import { orNotFound, currentVisitor } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -27,6 +27,9 @@ function mineBadge(s: object) {
   const mine = 'mine' in s ? (s.mine as Mine | null) : null
   return mine ? <Badge variant={mine === 'booked' ? 'success' : 'muted'}>{SESSION_MINE_COPY[mine]}</Badge> : undefined
 }
+
+type EventMine = keyof typeof EVENT_MINE_COPY
+const eventMine = (e: object): EventMine | null => ('mine' in e ? (e.mine as EventMine | null) : null)
 
 export async function ProviderView({ slug, invite, owner = false }: { slug: string; invite: string | null; owner?: boolean }) {
   const actor = await currentVisitor()
@@ -85,7 +88,7 @@ export async function ProviderView({ slug, invite, owner = false }: { slug: stri
             {events.map((e) => (
               <Link key={e.id} href={`/e/${e.id}`} className="flex justify-between gap-3 rounded-xl border bg-white p-4 text-sm hover:border-clay-500">
                 <span><span className="font-medium">{e.title}</span> · {e.startDate && e.endDate ? eventDateRange(e.startDate, e.endDate) : ''}</span>
-                <span>{priceFromLabel(e.priceFromCents, e.methods)}{e.full ? ' · waitlist' : ''}</span>
+                {eventMine(e) ? <Badge variant={eventMine(e) === 'signedUp' ? 'success' : 'muted'}>{EVENT_MINE_COPY[eventMine(e)!]}</Badge> : <span>{priceFromLabel(e.priceFromCents, e.methods)}{e.full ? ' · waitlist' : ''}</span>}
               </Link>
             ))}
           </div>

@@ -435,6 +435,12 @@ export const SESSION_MINE_COPY = {
   requested: 'Waiting for the coach’s OK',
 } as const
 
+export const EVENT_MINE_COPY = {
+  signedUp: 'You’re signed up',
+  waitlisted: 'You’re on the waitlist',
+  invited: 'You’re invited',
+} as const
+
 export const KID_COPY = {
   cantRemoveTitle: 'Can’t remove {name} yet',
   hasUpcomingOne: '{name} has 1 booking coming up. Cancel it first.',

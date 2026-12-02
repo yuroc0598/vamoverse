@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, CHAT_LABELS, CHAT_LIST_COPY, CONNECT_COPY, INVITE_TO_SHEET_COPY, MESSAGE_COPY, PERSON_COPY, REQUEST_COPY, STUDENT_LABELS, THREAD_COPY, PHOTO_SHEET_COPY, SESSION_MINE_COPY, AUTH_COPY, INVITE_COPY, PHONE_INVITE_COPY, PRICE_SHEET_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, EVENT_MINE_COPY, CHAT_LABELS, CHAT_LIST_COPY, CONNECT_COPY, INVITE_TO_SHEET_COPY, MESSAGE_COPY, PERSON_COPY, REQUEST_COPY, STUDENT_LABELS, THREAD_COPY, PHOTO_SHEET_COPY, SESSION_MINE_COPY, AUTH_COPY, INVITE_COPY, PHONE_INVITE_COPY, PRICE_SHEET_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -1064,7 +1064,9 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const booked = await ui.waitFor<number>('the booked badges', `const n = [...document.querySelectorAll('main a[href^="/s/"]')].filter((a) => norm(a.innerText).includes(${q(SESSION_MINE_COPY.booked)})).length; return n || null`)
         const fullOnMine = await ui.run<number>(`return [...document.querySelectorAll('main a[href^="/s/"]')].filter((a) => norm(a.innerText).includes(${q(SESSION_MINE_COPY.booked)}) && /waitlist/i.test(norm(a.innerText))).length`)
         check(fullOnMine === 0, `${fullOnMine} of Maya's own sessions still say waitlist`)
-        return `buttons ${r.buttons.join(', ')} fit; no leave button; ${booked} session(s) say "${SESSION_MINE_COPY.booked}"`
+        const signedUp = await ui.run<string[]>(`return [...document.querySelectorAll('main a[href^="/e/"]')].filter((a) => norm(a.innerText).includes(${q(EVENT_MINE_COPY.signedUp)})).map((a) => norm(a.innerText).split(' · ')[0])`)
+        check(signedUp.length > 0, 'No event card says You’re signed up')
+        return `buttons ${r.buttons.join(', ')} fit; no leave button; ${booked} session(s) say "${SESSION_MINE_COPY.booked}"; "${EVENT_MINE_COPY.signedUp}" on ${signedUp.join(', ')}`
       },
     },
     {
