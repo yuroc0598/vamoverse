@@ -4,7 +4,7 @@ import { newId } from '../../ids'
 import { formatSessionRange } from '@/lib/time'
 import { eventDateRange, REGISTRATION_STATUS_LABELS } from '@/lib/events-format'
 import { BOOKING_STATUS_LABELS, notPaidAmount, RATING_SYSTEM_LABELS, ratingValueText, STUDENT_COPY, TIER_LABELS, type Tier } from '@/lib/format'
-import { PLAYER_PHOTO_SQL, playerRatings } from '../users/players'
+import { COACH_PHOTO_SQL, playerRatings } from '../users/players'
 import { groupThread } from '../messaging/messages'
 import { inviteUrl, listClients, listInvites, type Invite } from './clients'
 import { onClientList, progressFor, type Progress } from '../progress/progress'
@@ -43,7 +43,7 @@ export function ratingText(p: Level): string | null {
 
 export async function personPage(db: Db, providerId: string, playerId: string): Promise<PersonPage> {
   const person = await maybeOne<Level & { playerName: string; junior: boolean; age: number | null; contactName: string; contactUsername: string; removed: boolean; notes: string | null; photoUrl: string | null }>(db,
-    `SELECT p.display_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior, ${PLAYER_PHOTO_SQL('p')} AS "photoUrl",
+    `SELECT p.display_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior, ${COACH_PHOTO_SQL('$1', 'p')} AS "photoUrl",
        CASE WHEN p.birth_date IS NOT NULL THEN date_part('year', age(p.birth_date))::int END AS age, u.display_name AS "contactName", u.username AS "contactUsername", p.removed_at IS NOT NULL AS removed, c.notes,
        p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier
      FROM clients c JOIN players p ON p.id = c.player_id JOIN users u ON u.id = COALESCE(p.guardian_user_id, p.user_id)
@@ -67,7 +67,7 @@ export async function personPage(db: Db, providerId: string, playerId: string): 
      WHERE b.player_id = $1 AND b.provider_id = $2 AND b.status IN ('attended', 'no_show') ORDER BY s.starts_at DESC LIMIT 30`, [playerId, providerId])
   const family = await db.query<{ playerId: string; name: string; age: number | null; photoUrl: string | null }>(
     `SELECT p.id AS "playerId", p.display_name AS name, CASE WHEN p.birth_date IS NOT NULL THEN date_part('year', age(p.birth_date))::int END AS age,
-       ${PLAYER_PHOTO_SQL('p')} AS "photoUrl"
+       ${COACH_PHOTO_SQL('$1', 'p')} AS "photoUrl"
      FROM clients c JOIN players p ON p.id = c.player_id
      WHERE c.provider_id = $1 AND COALESCE(p.guardian_user_id, p.user_id) = (SELECT COALESCE(guardian_user_id, user_id) FROM players WHERE id = $2)
        AND (p.removed_at IS NULL OR p.id = $2)
