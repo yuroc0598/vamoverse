@@ -31,7 +31,7 @@ import { getOrder, MAX_ORDER_PLAYERS } from '../payments/orders'
 import { newId } from '../../ids'
 import { confirmedManyText, payingText, spanText } from './series-span'
 import { seriesBookingIds, suggestedMethod } from './invite-texts'
-import { closeCheckouts } from '../payments/core'
+import { closeCheckouts, expireCheckouts } from '../payments/core'
 import { checkEligibility } from './eligibility'
 import { bookingAccess, getBookingDetail, listMyBookings, listRoster } from './queries'
 import { bookFamily } from './family'
@@ -214,8 +214,8 @@ export const bookingCommands = {
     input: z.object({ bookingId: z.string(), token: tokenField, method: z.enum(['venmo', 'zelle', 'cash']) }),
     run: async ({ actor, db }, { bookingId, token, method }) => {
       await requirePlayerSide(db, actor, bookingId, token, 'pay')
-      await closeCheckouts(db, { bookingId })
-      const booking = await tx((t) => changeBookingMethod(t, bookingId, method))
+      const { booking, pages } = await tx((t) => changeBookingMethod(t, bookingId, method))
+      await expireCheckouts(pages)
       return { booking, message: BOOKING_COPY.methodChanged.replace('{method}', PAY_METHOD_LABELS[method]) }
     },
   }),
