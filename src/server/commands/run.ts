@@ -6,6 +6,7 @@ import type { Actor } from '../modules/users/accounts'
 import type { CommandDef } from './define'
 import { commands, type CommandInput, type CommandName, type CommandOutput } from './registry'
 import { releaseExpiredHolds } from '../modules/bookings/sweep'
+import { recordCommandFailed, recordCommandOk, safelyForget, safelyWhoToForget } from '../activity/record'
 
 export interface RunContext {
   actor: Actor | null
@@ -14,6 +15,9 @@ export interface RunContext {
   userAgent?: string | null
   ip: string | null
   requestId: string
+  sessionId?: string | null
+  actionId?: string | null
+  appVersion?: string | null
 }
 
 export function getCommand(name: string): CommandDef | null {
@@ -56,6 +60,20 @@ function authorize(def: CommandDef, actor: Actor | null): void {
 z.config({ customError: () => ERROR_REASONS.invalid_input })
 
 export async function runCommand(name: string, input: unknown, context: RunContext): Promise<unknown> {
+  const started = performance.now()
+  try {
+    const forget = await safelyWhoToForget(db, name, context.actor, input)
+    const { parsed, result } = await execute(name, input, context)
+    recordCommandOk(name, context, performance.now() - started, parsed, result)
+    if (forget) await safelyForget(db, forget)
+    return result
+  } catch (error) {
+    recordCommandFailed(name, context, performance.now() - started, error)
+    throw error
+  }
+}
+
+async function execute(name: string, input: unknown, context: RunContext): Promise<{ parsed: unknown; result: unknown }> {
   const def = getCommand(name)
   if (!def) throw fail.notFound('Action')
   const actor = duringReset(name, def, context.actor)
@@ -69,7 +87,7 @@ export async function runCommand(name: string, input: unknown, context: RunConte
     throw fail.badRequest(issue.message, { ...z.flattenError(parsed.error), field: issue.path.join('.') })
   }
   if (SHOWS_HOLDS.has(name)) await releaseExpiredHolds(db)
-  return def.run({ ...context, db } as never, parsed.data)
+  return { parsed: parsed.data, result: await def.run({ ...context, db } as never, parsed.data) }
 }
 
 export function runAs(actor: Actor | null, meta: { ip?: string | null; requestId?: string; token?: string | null } = {}) {

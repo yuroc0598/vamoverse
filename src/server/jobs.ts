@@ -12,6 +12,7 @@ import { enqueuePaymentReminders } from './modules/bookings/owed'
 import { isolatedStep } from './isolate'
 import { pruneRateLimits } from './ratelimit'
 import { pruneSessions } from './auth/sessions'
+import { pruneActivity, recordEvent } from './activity/record'
 
 type Job = () => Promise<Record<string, unknown>>
 
@@ -37,6 +38,7 @@ export const JOBS: Record<'frequent' | 'hourly', Job> = {
     sessionsGenerated: await isolatedStep('hourly', 'extendSessions', () => extendAllSessions(db)),
     pruned: await isolatedStep('hourly', 'pruneRateLimits', () => pruneRateLimits(db)),
     prunedSessions: await isolatedStep('hourly', 'pruneSessions', () => pruneSessions(db)),
+    prunedActivity: await isolatedStep('hourly', 'pruneActivity', () => pruneActivity(db)),
     certificationReminders: await isolatedStep('hourly', 'certificationReminders', () => enqueueCertificationReminders(db)),
     paymentReminders: await isolatedStep('hourly', 'paymentReminders', () => enqueuePaymentReminders(db)),
     inviteReminders: await isolatedStep('hourly', 'inviteReminders', () => remindUnconfirmedInvites(db)),
@@ -50,5 +52,6 @@ export async function runJob(name: keyof typeof JOBS): Promise<Record<string, un
   const started = Date.now()
   const result = await JOBS[name]()
   logger.info('job.completed', { job: name, ms: Date.now() - started, ...result })
+  recordEvent({ source: 'job', name: `job.${name}`, durationMs: Date.now() - started, ok: true, props: result })
   return result
 }

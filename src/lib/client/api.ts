@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react'
 import { toast } from 'sonner'
 import { choose } from './choose'
 import type { CommandInput, CommandName, CommandOutput } from '@/server/commands/registry'
+import { activityHeaders, newId, track } from './activity'
 
 export class CommandError extends Error {
   constructor(message: string, readonly code: string, readonly status: number, readonly details?: { reason?: string } & Record<string, unknown>) {
@@ -21,9 +22,12 @@ export function apiUrl(path: string): string {
 export async function call<N extends CommandName>(name: N, input: CommandInput<N>): Promise<CommandOutput<N>> {
   const response = await fetch(apiUrl(`/api/commands/${name}`), {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...activityHeaders(newId()) },
     credentials: 'include',
     body: JSON.stringify(input),
+  }).catch((error: unknown) => {
+    track('error', 'command.network', { code: 'network', props: { command: name } })
+    throw error
   })
   const payload = await response.json().catch(() => ({}))
   if (!response.ok) {
