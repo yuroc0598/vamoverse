@@ -40,6 +40,8 @@ struct FixtureTests {
         "coaches.mine": { _ = try decode($0, as: [MyCoach].self) },
         "messages.threads": { _ = try decode($0, as: [MessageThread].self) },
         "messages.read": { _ = try decode($0, as: Conversation.self) },
+        "messages.search": { _ = try decode($0, as: ChatSearchResult.self) },
+        "connections.requests": { _ = try decode($0, as: ConnectionRequests.self) },
         "family.list": { _ = try decode($0, as: [Player].self) },
         "provider.settings": { _ = try decode($0, as: ProviderSettings.self) },
         "sessions.list": { _ = try decode($0, as: [SessionView].self) },

@@ -1,0 +1,32 @@
+{
+  "data": {
+    "threads": [
+      {
+        "id": "cnv_d01ec279a95d413099078136e1c28ae6",
+        "kind": "direct",
+        "providerId": "pro_2531bb2a7a3f470ab258c3d7027bb066",
+        "title": "Alex Rivera",
+        "mode": null,
+        "lastMessageAt": "2026-12-02T22:57:05.891Z",
+        "muted": false,
+        "past": false,
+        "lastMessage": "Leo can bring his own racquet on Friday for the tournament.",
+        "unread": 0,
+        "username": "alexrivera",
+        "photoUrl": null,
+        "subtitle": null,
+        "swipeLeft": "delete"
+      }
+    ],
+    "people": [
+      {
+        "name": "Alex Rivera",
+        "username": "alexrivera",
+        "playerId": null,
+        "target": {
+          "providerId": "pro_2531bb2a7a3f470ab258c3d7027bb066"
+        }
+      }
+    ]
+  }
+}

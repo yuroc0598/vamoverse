@@ -1,0 +1,32 @@
+{
+  "data": {
+    "threads": [
+      {
+        "id": "cnv_d01ec279a95d413099078136e1c28ae6",
+        "kind": "direct",
+        "providerId": "pro_2531bb2a7a3f470ab258c3d7027bb066",
+        "title": "Dave Kim",
+        "mode": null,
+        "lastMessageAt": "2026-12-02T22:57:05.891Z",
+        "muted": false,
+        "past": false,
+        "lastMessage": "Leo can bring his own racquet on Friday for the tournament.",
+        "unread": 0,
+        "username": "davekim",
+        "photoUrl": null,
+        "subtitle": null,
+        "swipeLeft": "delete"
+      }
+    ],
+    "people": [
+      {
+        "name": "Dave Kim · Leo Kim, Mia Kim, Noah Kim",
+        "username": "davekim",
+        "playerId": "ply_478b8d25a0b244fca59595cd35d5b208",
+        "target": {
+          "playerId": "ply_478b8d25a0b244fca59595cd35d5b208"
+        }
+      }
+    ]
+  }
+}

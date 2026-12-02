@@ -103,6 +103,8 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
     const threads = await record(who, token, 'messages.threads')
     const threadId = firstId(threads.body.data, 'id') ?? firstId(threads.body.data, 'threadId')
     if (threadId) await record(who, token, 'messages.read', { threadId })
+    await record(who, token, 'messages.search', { q: who === 'coach' ? 'dave' : 'alex' })
+    await record(who, token, 'connections.requests')
   }
 
   for (const who of ['coach', 'hitter'] as const) {

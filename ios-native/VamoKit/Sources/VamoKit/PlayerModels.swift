@@ -321,11 +321,40 @@ public struct MessageThread: Decodable, Sendable, Equatable, Identifiable {
     public let id: String
     public let kind: String
     public let title: String
+    public let username: String?
+    public let photoUrl: String?
+    public let subtitle: String?
+    public let providerId: String?
+    public let mode: String?
+    public let muted: Bool
+    public let past: Bool
     public let lastMessageAt: Date?
     public let lastMessage: String?
     public let unread: Int
+    public let swipeLeft: String?
 
-    public var displayTitle: String { kind == "offering" ? "👥 \(title)" : title }
+    public init(id: String, kind: String, title: String, username: String? = nil, photoUrl: String? = nil, subtitle: String? = nil,
+                providerId: String? = nil, mode: String? = nil, muted: Bool = false, past: Bool = false, lastMessageAt: Date? = nil,
+                lastMessage: String? = nil, unread: Int = 0, swipeLeft: String? = nil) {
+        self.id = id; self.kind = kind; self.title = title; self.username = username; self.photoUrl = photoUrl; self.subtitle = subtitle
+        self.providerId = providerId; self.mode = mode; self.muted = muted; self.past = past; self.lastMessageAt = lastMessageAt
+        self.lastMessage = lastMessage; self.unread = unread; self.swipeLeft = swipeLeft
+    }
+
+    private enum Keys: String, CodingKey {
+        case id, kind, title, username, photoUrl, subtitle, providerId, mode, muted, past, lastMessageAt, lastMessage, unread, swipeLeft
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        self.init(id: try c.decode(String.self, forKey: .id), kind: try c.decode(String.self, forKey: .kind), title: try c.decode(String.self, forKey: .title),
+                  username: try c.decodeIfPresent(String.self, forKey: .username), photoUrl: try c.decodeIfPresent(String.self, forKey: .photoUrl),
+                  subtitle: try c.decodeIfPresent(String.self, forKey: .subtitle), providerId: try c.decodeIfPresent(String.self, forKey: .providerId),
+                  mode: try c.decodeIfPresent(String.self, forKey: .mode), muted: try c.decodeIfPresent(Bool.self, forKey: .muted) ?? false,
+                  past: try c.decodeIfPresent(Bool.self, forKey: .past) ?? false, lastMessageAt: try c.decodeIfPresent(Date.self, forKey: .lastMessageAt),
+                  lastMessage: try c.decodeIfPresent(String.self, forKey: .lastMessage), unread: try c.decodeIfPresent(Int.self, forKey: .unread) ?? 0,
+                  swipeLeft: try? c.decodeIfPresent(String.self, forKey: .swipeLeft))
+    }
 }
 
 public struct Conversation: Decodable, Sendable, Equatable {
