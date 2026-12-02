@@ -5,7 +5,8 @@ import { todayIn } from '@/lib/time'
 import { orNotFound, requireProviderPage } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { AddDateBackButton, ArchiveOfferingButton, RemoveEmptyDatesButton } from './archive-button'
-import { OFFERING_NOUNS } from '@/lib/format'
+import { ME_COPY, OFFERING_NOUNS } from '@/lib/format'
+import { BackLink } from '@/components/back-to-me'
 
 export default async function OfferingPage({ params }: { params: Promise<{ id: string }> }) {
   const actor = await requireProviderPage()
@@ -18,6 +19,7 @@ export default async function OfferingPage({ params }: { params: Promise<{ id: s
   const oneTime = !offering.repeatWeekdays && offering.slotsPerDay === 1
   return (
     <div className="mx-auto max-w-2xl space-y-6">
+      {offering.kind === 'hitting' ? <BackLink href="/hitting" label={ME_COPY.hitting} /> : <BackLink href="/lessons" label={ME_COPY.lessons} />}
       <PageHeader title={offering.title}
         description={oneTime ? undefined : offering.status === 'archived' ? 'This series is stopped.' : `Changes apply to future ${noun}s.`}
         actions={offering.status === 'active' && !oneTime ? <ArchiveOfferingButton offeringId={offering.id} /> : undefined} />

@@ -3,7 +3,8 @@ import { PageHeader, Section } from '@/components/page'
 import { SessionDetails } from '@/components/session-details'
 import { ShareButton } from '@/components/share-button'
 import { StartThreadButton } from '@/components/start-thread-button'
-import { COACH_LESSON_COPY, OFFERING_NOUNS, SERIES_GAP_COPY, SESSION_PLAYERS_TITLE } from '@/lib/format'
+import { COACH_LESSON_COPY, ME_TABS_COPY, OFFERING_NOUNS, SERIES_GAP_COPY, SESSION_PLAYERS_TITLE } from '@/lib/format'
+import { BackLink } from '@/components/back-to-me'
 import { zonedParts } from '@/lib/time'
 import { orNotFound, requireProviderPage } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -23,6 +24,7 @@ export default async function ManageSessionPage({ params }: { params: Promise<{ 
   const bookedIds = new Set(roster.filter((r) => !['cancelled', 'late_cancelled', 'declined'].includes(r.status)).map((r) => r.playerId))
   return (
     <div className="mx-auto max-w-3xl space-y-6">
+      <BackLink href="/calendar" label={ME_TABS_COPY.calendar} />
       <PageHeader title={session.title}
         description={session.actions.editSeries ? <Link className="text-court-500 hover:underline" href={`/offerings/${session.offeringId}`}>{session.oneTime ? 'Edit details' : 'Edit the whole series'}</Link> : SERIES_GAP_COPY.stopped}
         actions={<>

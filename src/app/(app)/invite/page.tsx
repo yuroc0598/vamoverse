@@ -1,7 +1,8 @@
 import { CopyButton } from '@/components/copy-button'
 import { ListSection } from '@/components/me-list'
 import { ShareButton } from '@/components/share-button'
-import { INVITE_PAGE_COPY as C } from '@/lib/format'
+import { INVITE_PAGE_COPY as C, ME_TABS_COPY } from '@/lib/format'
+import { BackLink } from '@/components/back-to-me'
 import { requireProviderPage } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { qrSvg } from '@/server/qr-svg'
@@ -19,6 +20,7 @@ export default async function InvitePage() {
   const dayOf = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(at))
   return (
     <div className="mx-auto max-w-2xl space-y-5">
+      <BackLink href="/messages" label={ME_TABS_COPY.chat} />
       <h1 className="px-1 text-2xl font-bold">{C.title}</h1>
       <div className="space-y-3 rounded-2xl border bg-white p-4">
         <p className="break-all text-sm font-medium">{page.inviteUrl.replace(/^https?:\/\//, '')}</p>

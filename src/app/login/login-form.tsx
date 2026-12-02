@@ -123,15 +123,15 @@ export function LoginForm({ next, initialStep, dev }: { next: string; initialSte
     return (
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void attempt(async () => go((await call('auth.signIn', { phone, password })).next), () => setPassword('')) }}>
         <StepHead title={AUTH_COPY.stepPassword}>
-          {phoneText} · <button type="button" className="text-court-500 underline" onClick={changeNumber}>{AUTH_COPY.changeNumber}</button>
+          {phoneText} · <button type="button" className="-my-3 inline-flex min-h-11 items-center text-court-500 underline" onClick={changeNumber}>{AUTH_COPY.changeNumber}</button>
         </StepHead>
         <input type="hidden" name="username" autoComplete="username" value={phone} readOnly />
         <TextField label={AUTH_COPY.passwordLabel} type="password" autoComplete="current-password" required value={password} onChange={(e) => typed(setPassword)(e.target.value)} />
         <FieldError text={error} />
         <Button className="w-full" onMouseDown={keepFocus} disabled={pending || !password}>{pending ? AUTH_COPY.working : AUTH_COPY.signIn}</Button>
         <div className="flex justify-between text-sm">
-          <button type="button" className="text-court-500 underline" disabled={pending} onClick={() => void sendCode('signIn')}>{AUTH_COPY.textCode}</button>
-          <button type="button" className="text-court-500 underline" disabled={pending} onClick={() => void sendCode('resetPassword')}>{AUTH_COPY.forgot}</button>
+          <button type="button" className="flex min-h-11 items-center text-court-500 underline" disabled={pending} onClick={() => void sendCode('signIn')}>{AUTH_COPY.textCode}</button>
+          <button type="button" className="flex min-h-11 items-center text-court-500 underline" disabled={pending} onClick={() => void sendCode('resetPassword')}>{AUTH_COPY.forgot}</button>
         </div>
       </form>
     )
@@ -146,8 +146,8 @@ export function LoginForm({ next, initialStep, dev }: { next: string; initialSte
         <FieldError text={error} />
         <Button className="w-full" onMouseDown={keepFocus} disabled={pending || code.length !== 6}>{pending ? AUTH_COPY.checking : AUTH_COPY.verify}</Button>
         <div className="flex justify-between text-sm">
-          <button type="button" className="text-court-500 underline" onClick={changeNumber}>{AUTH_COPY.changeNumber}</button>
-          <button type="button" className="text-court-500 underline disabled:text-muted-foreground disabled:no-underline" disabled={wait > 0 || pending}
+          <button type="button" className="flex min-h-11 items-center text-court-500 underline" onClick={changeNumber}>{AUTH_COPY.changeNumber}</button>
+          <button type="button" className="flex min-h-11 items-center text-court-500 underline disabled:text-muted-foreground disabled:no-underline" disabled={wait > 0 || pending}
             onClick={() => void attempt(async () => codeSent(codeFor === 'start' ? (await call('auth.start', { phone })).code! : await call('auth.sendCode', { phone, purpose: codeFor })))}>
             {wait > 0 ? AUTH_COPY.resendIn.replace('{seconds}', String(wait)) : AUTH_COPY.resend}
           </button>

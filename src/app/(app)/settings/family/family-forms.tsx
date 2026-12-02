@@ -54,7 +54,7 @@ export function RemoveJuniorButton({ playerId, name, upcomingCount, settling }: 
   const first = name.trim().split(/\s+/)[0]
   const refuse = (title: string, message: string) => choose(message, { ok: REMOVE_KID_COPY.ok }, ['ok'], title)
   return (
-    <Button variant="ghost" size="sm" className="text-red-700" disabled={pending} data-log="family.removeKid" onClick={async () => {
+    <Button variant="ghost" size="sm" className="h-11 text-red-700" disabled={pending} data-log="family.removeKid" onClick={async () => {
       if (upcomingCount > 0) {
         const message = upcomingCount === 1 ? KID_COPY.hasUpcomingOne.replace('{name}', first) : KID_COPY.hasUpcomingMany.replace('{name}', first).replace('{n}', String(upcomingCount))
         await refuse(KID_COPY.cantRemoveTitle.replace('{name}', first), message)

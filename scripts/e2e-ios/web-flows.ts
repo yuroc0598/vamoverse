@@ -1093,8 +1093,8 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         check(after > 100, `Back to Me landed at ${after}pt, not where it was (${before}pt)`)
         opened.push(`Back to Me at ${Math.round(after)}pt (was ${Math.round(before)}pt)`)
         await ui.goto('/invite')
-        const email = await ui.waitFor<{ href: string; size: number } | null>('an email invite row', `const li = [...document.querySelectorAll('main section li')].find((x) => /@/.test(norm(x.innerText)) && ![...x.querySelectorAll('button')].some((b) => norm(b.innerText) === ${q(INVITE_PAGE_COPY.resend)})); if (!li) return null; const a = [...li.querySelectorAll('a')].find((x) => norm(x.innerText) === ${q(INVITE_PAGE_COPY.resend)}); if (!a) return { href: '', size: 0 }; const r = a.getBoundingClientRect(); return { href: a.getAttribute('href'), size: Math.min(r.height, r.width) }`)
-        check(Boolean(email?.href.startsWith('mailto:')) && (email?.size ?? 0) >= 44, `email Resend ${JSON.stringify(email)}`)
+        const email = await ui.waitFor<{ tag: string; size: number }>('an email invite row', `const li = [...document.querySelectorAll('main section li')].find((x) => /@/.test(norm(x.innerText))); if (!li) return null; const b = [...li.querySelectorAll('button, a')].find((x) => norm(x.innerText) === ${q(INVITE_PAGE_COPY.resend)}); if (!b) return { tag: '', size: 0 }; const r = b.getBoundingClientRect(); return { tag: b.tagName, size: Math.min(r.height, r.width) }`)
+        check(email.tag === 'BUTTON' && email.size >= 44, `email Resend ${JSON.stringify(email)}`)
         const bill = await one<{ id: string }>(db, `
           SELECT b.id FROM bookings b JOIN users u ON u.id = b.booked_by_user_id JOIN sessions s ON s.id = b.session_id
           WHERE u.email = $1 AND b.status = 'confirmed' AND b.payment_status IN ('due','unpaid','pending') AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1`, [MAYA])
@@ -1102,7 +1102,7 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await ui.goto(`/b/${bill.id}`)
         const sizes = await ui.waitFor<{ coach: number; other: number | null }>('the bill page', `const c = [...document.querySelectorAll('main a')].find((a) => new URL(a.href).pathname.startsWith('/p/')); if (!c) return null; const o = [...document.querySelectorAll('main button')].find((b) => norm(b.innerText) === ${q(INVITE_COPY.payAnotherWay)}); return { coach: c.getBoundingClientRect().height, other: o ? o.getBoundingClientRect().height : null }`)
         check(sizes.coach >= 44 && (sizes.other === null || sizes.other >= 44), `bill page targets ${JSON.stringify(sizes)}`)
-        return `${opened.join(', ')}; email Resend → mailto (${Math.round(email!.size)}pt); bill page coach link ${Math.round(sizes.coach)}pt${sizes.other === null ? '' : `, Pay another way ${Math.round(sizes.other)}pt`}`
+        return `${opened.join(', ')}; email Resend button (${Math.round(email.size)}pt); bill page coach link ${Math.round(sizes.coach)}pt${sizes.other === null ? '' : `, Pay another way ${Math.round(sizes.other)}pt`}`
       },
     },
     {
@@ -1121,6 +1121,53 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
           if (!b) return null; const bottom = b.getBoundingClientRect().bottom, visible = vv.offsetTop + vv.height;
           return !keyboard || bottom <= visible ? { bottom, visible, keyboard } : null`, { timeoutMs: 15_000 })
         return r.keyboard ? `keyboard up: Sign in ends at ${Math.round(r.bottom)}, visible to ${Math.round(r.visible)}` : 'no software keyboard on this run; Sign in on screen'
+      },
+    },
+    {
+      name: 'Back links and small actions are 44pt tappable elements',
+      run: async () => {
+        const measure = (finder: string) => `const el = (${finder}); if (!el) return null; const r = el.getBoundingClientRect(); const d = getComputedStyle(el).display; return { h: Math.round(r.height), w: Math.round(r.width), d }`
+        const ok = (m: { h: number; w: number; d: string }) => m.h >= 44 && m.w >= 44 && !/^inline$/.test(m.d)
+        const seen: string[] = []
+        const checkOn = async (what: string, finder: string) => {
+          const m = await ui.waitFor<{ h: number; w: number; d: string }>(what, measure(finder))
+          check(ok(m), `${what}: ${m.w}×${m.h} (${m.d})`)
+          seen.push(`${what} ${m.w}×${m.h}`)
+        }
+        const back = (label: string, href: string) => `[...document.querySelectorAll('main a')].find((a) => norm(a.innerText) === ${q(label)} && new URL(a.href).pathname === ${q(href)})`
+        const session = await one<{ id: string; offeringId: string }>(db, `SELECT s.id, s.offering_id AS "offeringId" FROM sessions s JOIN providers pr ON pr.id = s.provider_id JOIN users u ON u.id = pr.user_id WHERE u.email = $1 AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1`, [ALEX])
+        const event = await one<{ id: string }>(db, `SELECT e.id FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.status = 'accepted' JOIN users u ON u.id = h.user_id WHERE u.email = $1 LIMIT 1`, [ALEX])
+        await ui.signInAs(ALEX)
+        for (const [path, label, href] of [
+          ['/lessons', ME_TABS_COPY.me, '/me'], ['/students', ME_TABS_COPY.me, '/me'], ['/me/prices', ME_TABS_COPY.me, '/me'], ['/money', ME_TABS_COPY.me, '/me'],
+          ['/me/public', ME_TABS_COPY.me, '/me'], ['/settings/account', ME_TABS_COPY.me, '/me'], ['/invite', ME_TABS_COPY.chat, '/messages'],
+          [`/sessions/${session.id}`, ME_TABS_COPY.calendar, '/calendar'], [`/offerings/${session.offeringId}`, ME_COPY.lessons, '/lessons'], [`/events/${event.id}`, ME_COPY.lessons, '/lessons'],
+        ] as const) {
+          await ui.goto(path)
+          await checkOn(`${path} ‹ ${label}`, back(label, href))
+        }
+        await ui.goto('/messages')
+        await checkOn('Chat Invite', `[...document.querySelectorAll('main a')].find((a) => norm(a.innerText) === ${q(INVITE_PAGE_COPY.title)})`)
+        await ui.goto('/me')
+        await ui.waitFor('the name button', `return !![...document.querySelectorAll('main button')].find((b) => b.getAttribute('aria-label') === ${q(ME_EDIT_COPY.editLabel)})`)
+        await ui.run(`[...document.querySelectorAll('main button')].find((b) => b.getAttribute('aria-label') === ${q(ME_EDIT_COPY.editLabel)}).click(); return true`)
+        await checkOn('name sheet Close', `[...document.querySelectorAll('[role=dialog] button')].find((b) => norm(b.innerText) === ${q(ME_EDIT_COPY.close)})`)
+        const bill = await one<{ id: string }>(db, `
+          SELECT b.id FROM bookings b JOIN users u ON u.id = b.booked_by_user_id JOIN sessions s ON s.id = b.session_id
+          WHERE u.email = $1 AND b.status = 'confirmed' AND b.payment_status IN ('due','unpaid','pending') AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1`, [MAYA])
+        await ui.signInAs(MAYA)
+        await ui.goto(`/b/${bill.id}`)
+        await checkOn('bill ‹ Money', back(ME_COPY.money, '/money'))
+        await checkOn('bill coach link', `[...document.querySelectorAll('main a')].find((a) => new URL(a.href).pathname.startsWith('/p/'))`)
+        await ui.signOut()
+        await ui.goto('/login')
+        await ui.waitFor('the sign-in page', `return [...document.querySelectorAll('label')].some((l) => norm(l.innerText).startsWith(${q(AUTH_COPY.phoneLabel)}))`)
+        await fill(ui, AUTH_COPY.phoneLabel, '(415) 555-0103')
+        await ui.run(`[...document.querySelectorAll('main button')].find((b) => norm(b.innerText) === ${q(AUTH_COPY.continue)}).click(); return true`)
+        for (const label of [AUTH_COPY.changeNumber, AUTH_COPY.textCode, AUTH_COPY.forgot]) {
+          await checkOn(`sign-in ${label}`, `[...document.querySelectorAll('main button')].find((b) => norm(b.innerText) === ${q(label)})`)
+        }
+        return seen.join('; ')
       },
     },
   ]

@@ -54,8 +54,8 @@ export function InviteByPhone() {
         </div>
       ))}
       <div className="flex flex-wrap gap-2">
-        {rows.length < MAX && <Button type="button" variant="outline" size="sm" onClick={() => setRows([...rows, ''])}>{C.addAnother}</Button>}
-        <Button size="sm" disabled={pending || !filled.length} data-log="invite.sendText">{pending ? C.sending : C.send}</Button>
+        {rows.length < MAX && <Button type="button" variant="outline" size="sm" className="h-11" onClick={() => setRows([...rows, ''])}>{C.addAnother}</Button>}
+        <Button size="sm" className="h-11" disabled={pending || !filled.length} data-log="invite.sendText">{pending ? C.sending : C.send}</Button>
       </div>
     </form>
   )

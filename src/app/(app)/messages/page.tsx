@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { EmptyState, Section } from '@/components/page'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { INVITE_PAGE_COPY, ME_TABS_COPY } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
@@ -18,7 +19,7 @@ export default async function MessagesPage() {
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">{ME_TABS_COPY.chat}</h1>
-        {actor.providerId && <Link href="/invite" className={buttonVariants({ variant: 'outline', size: 'sm' })}>{INVITE_PAGE_COPY.title}</Link>}
+        {actor.providerId && <Link href="/invite" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'flex h-11 px-4')} data-log="chat.invite">{INVITE_PAGE_COPY.title}</Link>}
       </div>
       {threads.length === 0 ? <EmptyState title="No conversations yet" /> : (
         <ul className="divide-y rounded-2xl border bg-white">

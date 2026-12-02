@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { cn } from '@/lib/utils'
 import { eventDateRange, priceFromLabel } from '@/lib/events-format'
 import { ShieldCheck } from 'lucide-react'
 import { EmptyState } from '@/components/page'
@@ -36,7 +37,7 @@ export async function ProviderView({ slug, invite, owner = false }: { slug: stri
           {provider.headline && <p className="mt-2">{provider.headline}</p>}
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
-          {me.isSelf && !owner && <Link href="/me/public-page" className={buttonVariants({ variant: 'outline', size: 'sm' })}>{PUBLIC_EDIT_COPY.edit}</Link>}
+          {me.isSelf && !owner && <Link href="/me/public-page" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'h-11')}>{PUBLIC_EDIT_COPY.edit}</Link>}
           <ShareButton title={provider.displayName} />
           <JoinCrewButton coachName={provider.displayName} slug={provider.slug} inviteCode={invite} signedIn={me.signedIn} joined={me.joined} isSelf={me.isSelf} />
           {me.joined && !me.isSelf && <StartThreadButton target={{ providerId: provider.id }} />}

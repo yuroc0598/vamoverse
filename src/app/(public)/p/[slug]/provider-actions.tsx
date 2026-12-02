@@ -11,7 +11,7 @@ export function JoinCrewButton({ coachName, slug, inviteCode, signedIn, joined, 
   const join = useCommand('clients.join', { success: MY_COACHES_COPY.joined.replace('{coach}', first) })
   if (isSelf || joined || !inviteCode) return null
   return (
-    <Button variant="outline" size="sm" disabled={join.pending} data-log="coachPage.join" onClick={async () => {
+    <Button variant="outline" size="sm" className="h-11" disabled={join.pending} data-log="coachPage.join" onClick={async () => {
       if (!signedIn) return router.push(`/login?next=${encodeURIComponent(`/p/${slug}?invite=${inviteCode}`)}`)
       if (await join.run({ code: inviteCode })) router.refresh()
     }}>{MY_COACHES_COPY.join.replace('{coach}', first)}</Button>
@@ -30,7 +30,7 @@ export function PackageList({ packages, signedIn, slug }: { packages: Package[];
             <div className="text-xs text-muted-foreground">{p.credits} credits · {formatMoney(Math.round(p.priceCents / p.credits))} each{p.validDays ? ` · use within ${p.validDays} days` : ''}</div>
             <div className="text-xs text-muted-foreground">{formatMoney(p.priceCents)} {FEE_COPY.feeLine.replace('{fee}', formatMoney(p.processingFeeCents))}</div>
           </div>
-          <Button size="sm" disabled={buy.pending} onClick={async () => {
+          <Button size="sm" className="h-11" disabled={buy.pending} onClick={async () => {
             if (!signedIn) return router.push(`/login?next=/p/${slug}`)
             const result = await buy.run({ packageId: p.id })
             if (result) window.location.assign(result.checkoutUrl)
