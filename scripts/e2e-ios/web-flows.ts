@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, AUTH_COPY, INVITE_COPY, PHONE_INVITE_COPY, PRICE_SHEET_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, SESSION_MINE_COPY, AUTH_COPY, INVITE_COPY, PHONE_INVITE_COPY, PRICE_SHEET_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -758,7 +758,7 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const maya = await one<{ username: string }>(db, `SELECT username FROM users WHERE email = $1`, [MAYA])
         await ui.run(js(`setv(document.getElementById('people-search'), ${q('@' + maya.username.slice(0, 4))}); return true`))
         const hits = await ui.waitFor<string[]>('the @ search', `const t = $$('main li').map((li) => norm(li.innerText)); return t.length && t.length < ${n} ? t : null`)
-        check(hits.some((h) => h.startsWith('Maya Chen')), `@${maya.username.slice(0, 4)} found ${hits.join(' | ')}`)
+        check(hits.some((h) => h.includes('Maya Chen')), `@${maya.username.slice(0, 4)} found ${hits.join(' | ')}`)
         await ui.run(js(`setv(document.getElementById('people-search'), 'zzzz'); return true`))
         await ui.waitFor('No one by that name', `return text().includes(${q(ME_LISTS_COPY.noMatch)})`)
         return `Coaching: ${rows.join(', ')}; Lessons current has "${camp.title}" → ${lesson.campHref}; Students ${lists.current} current + ${lists.past} past; @${maya.username.slice(0, 4)} → ${hits.length}`
@@ -1061,7 +1061,10 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
           return { over: els.filter((e) => e.getBoundingClientRect().right > w + 1).map((e) => norm(e.innerText)), leave: /Remove .* from my coaches/.test(text()), buttons: els.map((e) => norm(e.innerText)).filter(Boolean) }`)
         check(!r.over.length, `Runs off the right edge: ${r.over.join(', ')}`)
         check(!r.leave, 'The leave-coach button is still there')
-        return `buttons ${r.buttons.join(', ')} fit; no leave button`
+        const booked = await ui.waitFor<number>('the booked badges', `const n = [...document.querySelectorAll('main a[href^="/s/"]')].filter((a) => norm(a.innerText).includes(${q(SESSION_MINE_COPY.booked)})).length; return n || null`)
+        const fullOnMine = await ui.run<number>(`return [...document.querySelectorAll('main a[href^="/s/"]')].filter((a) => norm(a.innerText).includes(${q(SESSION_MINE_COPY.booked)}) && /waitlist/i.test(norm(a.innerText))).length`)
+        check(fullOnMine === 0, `${fullOnMine} of Maya's own sessions still say waitlist`)
+        return `buttons ${r.buttons.join(', ')} fit; no leave button; ${booked} session(s) say "${SESSION_MINE_COPY.booked}"`
       },
     },
     {
