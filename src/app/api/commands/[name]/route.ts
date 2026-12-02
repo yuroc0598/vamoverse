@@ -9,6 +9,8 @@ import { errorResponse, isSameOrigin, requestMeta, requireSameSite } from '@/ser
 import { enforceRateLimit } from '@/server/ratelimit'
 import { noteDevRequest } from '@/server/dev-requests'
 import { dropWebSession, isBrowser, keepWebSession, sessionOf, webCookieName } from '@/server/auth/web-session'
+import { activityTrace, afterActivity } from '@/server/activity/http'
+import { recordCommandFailed } from '@/server/activity/record'
 
 export const maxDuration = 300
 
@@ -16,9 +18,14 @@ const SIGN_IN_COMMANDS = new Set(['auth.start', 'auth.sendCode', 'auth.verifyCod
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ name: string }> }) {
   const meta = requestMeta(req)
+  const trace = activityTrace(req)
+  const started = performance.now()
+  let ran = false
+  let name = 'unknown'
+  afterActivity()
   try {
     if (!isSameOrigin(req)) throw fail.forbidden('Cross-site request blocked.')
-    const { name } = await params
+    name = (await params).name
     const bearer = bearerToken(req.headers.get('authorization'))
     const cookie = bearer === undefined ? req.cookies.get(webCookieName())?.value : undefined
     if (cookie) requireSameSite(req, { json: true })
@@ -30,7 +37,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ nam
       throw fail.badRequest('Request body must be JSON.')
     })
     const browser = isBrowser(req)
-    const result = await runCommand(name, body, { actor, token: bearer || cookie || null, client: browser ? 'web' : 'app', ...meta })
+    ran = true
+    const result = await runCommand(name, body, { actor, token: bearer || cookie || null, client: browser ? 'web' : 'app', ...meta, ...trace })
     if (getCommand(name)?.mutates) after(() => deliverPending(db).catch(() => undefined))
     const session = sessionOf(name, result)
     if (session && browser) {
@@ -42,6 +50,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ nam
     if (name === 'auth.signOut' && browser) dropWebSession(response)
     return response
   } catch (error) {
+    if (!ran) recordCommandFailed(name, { actor: null, client: isBrowser(req) ? 'web' : 'app', requestId: meta.requestId, ...trace }, performance.now() - started, error)
     return errorResponse(error, meta.requestId, 'commands.failed')
   }
 }

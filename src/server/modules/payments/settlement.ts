@@ -9,6 +9,7 @@ import { markGuardianVerified } from '../users/guardians'
 import { CLEAR_CLAIM } from './direct'
 import { chargePendingOffSession, executeRefunds, expireCheckouts, getPayment, lockTargetFirst, PAYMENT_COLUMNS, recordRefund, refundLateCharge, saveCard, splitRefundedTotal, type Payment } from './core'
 import type { CardDetails, ProcessorEvent } from './processor'
+import { recordCharge, recordProcessorEvent } from '../../activity/payments'
 
 export async function runEffects(db: Db, effects: Effects): Promise<void> {
   try {
@@ -20,8 +21,14 @@ export async function runEffects(db: Db, effects: Effects): Promise<void> {
   if (effects.checkouts?.length) await expireCheckouts(effects.checkouts)
 }
 
-function processCharges(db: Db, paymentIds?: string[]): Promise<number> {
-  return chargePendingOffSession(db, (t, payment, result) => applyChargeOutcome(t, payment, result.ok, result.ok ? null : result.message), paymentIds)
+async function processCharges(db: Db, paymentIds?: string[]): Promise<number> {
+  const outcomes: { payment: Payment; ok: boolean }[] = []
+  const settled = await chargePendingOffSession(db, async (t, payment, result) => {
+    await applyChargeOutcome(t, payment, result.ok, result.ok ? null : result.message)
+    outcomes.push({ payment, ok: result.ok })
+  }, paymentIds)
+  for (const { payment, ok } of outcomes) recordCharge(payment, ok)
+  return settled
 }
 
 async function applyChargeOutcome(t: Db, payment: Payment, ok: boolean, message: string | null): Promise<void> {
@@ -157,6 +164,7 @@ export async function applyProcessorEvent(db: Db, eventId: string, event: Proces
     }
     return { result: 'processed' as const, effects }
   })
+  if (outcome.result === 'processed') await recordProcessorEvent(db, eventId, event, source)
   if (outcome.effects) await runEffects(db, outcome.effects)
   return outcome.result
 }
