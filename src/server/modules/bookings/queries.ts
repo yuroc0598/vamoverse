@@ -162,7 +162,7 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
   const cardCents = claimOpen || !owedNow ? 0 : owedNow.amountCents
   const cardFee = together ? processingFeeCents(cardCents) : cardFeeNow(cardCents, ['confirmed', 'attended'].includes(booking.status) ? { priceCents: booking.priceCents, feeShareCents: booking.feeShareCents ?? null } : null)
   const cardDueCents = booking.paymentStatus === 'failed' && cardCents > 0 ? cardCents + cardFee : null
-  const failedAt = booking.paymentStatus === 'failed' ? await failedChargeAt(db, booking.id) : null
+  const failedAt = await failedChargeAt(db, booking.id)
   const otherWays = (['venmo', 'zelle', 'cash'] as const).filter((m) => session!.methods.includes(m))
   const orCard = cardDueCents !== null && otherWays.length
     ? { plainCents: cardCents, how: `Pay ${TO_PAY_COPY.orCard.replace('{amount}', formatMoney(cardCents)).replace('{ways}', otherWays.map((m) => (m === 'cash' ? 'cash' : PAY_METHOD_LABELS[m])).join(' or ')).replace('{card}', formatMoney(cardDueCents))}` } : null
