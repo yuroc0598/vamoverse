@@ -179,6 +179,7 @@ public struct TextInvitesInput: Encodable, Sendable {
 
 public struct TextInvitesResult: Decodable, Sendable, Equatable {
     public let invited: Int
+    public let texted: Int?
     public let message: String
 }
 

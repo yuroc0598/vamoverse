@@ -46,8 +46,15 @@ private struct JuniorSection: View {
                 Text(junior.displayName)
                 Spacer()
                 Button("Remove") {
-                    if let n = junior.upcomingCount, n > 0 {
-                        refused = "\(first) has \(n) \(n == 1 ? "booking" : "bookings") coming up. Cancel them first."
+                    let n = junior.upcomingCount ?? 0
+                    if n > 0 {
+                        refusedTitle = nil
+                        refused = n == 1
+                            ? Labels.shared.kidCopy("hasUpcomingOne", ["name": first], fallback: "\(first) has 1 booking coming up. Cancel it first.")
+                            : Labels.shared.kidCopy("hasUpcomingMany", ["name": first, "n": "\(n)"], fallback: "\(first) has \(n) bookings coming up. Cancel them first.")
+                    } else if junior.settling == true {
+                        refusedTitle = nil
+                        refused = Labels.shared.kidCopy("settling", ["name": first], fallback: "Payments for lessons that just ended go through within a few hours.")
                     } else {
                         confirmRemove = true
                     }
@@ -62,7 +69,7 @@ private struct JuniorSection: View {
         } message: {
             Text("Past lessons stay with \(first)’s coaches.")
         }
-        .alert(refusedTitle ?? "Can’t remove \(first) yet", isPresented: Binding { refused != nil } set: { if !$0 { refused = nil } }) {
+        .alert(refusedTitle ?? Labels.shared.kidCopy("cantRemoveTitle", ["name": first], fallback: "Can’t remove \(first) yet"), isPresented: Binding { refused != nil } set: { if !$0 { refused = nil } }) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(refused ?? "")

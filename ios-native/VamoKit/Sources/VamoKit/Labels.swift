@@ -53,6 +53,7 @@ public struct Labels: Sendable {
         let moneyPageCopy: [String: String]?
         let coachLessonCopy: [String: String]?
         let photoCopy: [String: String]?
+        let kidCopy: [String: String]?
         let eventCopy: [String: String]
         let offeringNoun: [String: String]
         let eventNoun: [String: String]
@@ -157,6 +158,9 @@ public struct Labels: Sendable {
     public func moneyPage(_ key: String, fallback: String) -> String { raw.moneyPageCopy?[key] ?? fallback }
     public func coachLesson(_ key: String, fallback: String) -> String { raw.coachLessonCopy?[key] ?? fallback }
     public func photoCopy(_ key: String, fallback: String) -> String { raw.photoCopy?[key] ?? fallback }
+    public func kidCopy(_ key: String, _ values: [String: String] = [:], fallback: String) -> String {
+        values.reduce(raw.kidCopy?[key] ?? fallback) { $0.replacingOccurrences(of: "{\($1.key)}", with: $1.value) }
+    }
     public var photoNo: String { raw.photoConsentCopy?["noPhotos"] ?? "No photos" }
     public func find(_ key: String) -> String { raw.findCopy[key] ?? key }
     public func ratingSystem(_ key: String) -> String { raw.ratingSystems[key] ?? key }
