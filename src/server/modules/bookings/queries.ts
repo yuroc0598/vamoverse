@@ -343,7 +343,7 @@ export async function listRoster(db: Db, providerId: string, sessionId: string):
       .replace('{name}', waiter.playerName).replace('{payer}', waiter.contactName).replace('{amount}', formatMoney(waiter.priceCents))
     : null
   return rows.map(({ owed, playerOwes, owedAmount, cardTiming, utrSingles, utrDoubles, ntrp, wtn, utrProfileId, sentMethod, sentAt, sentCents, sentBackCents, notReceivedAt, refundOpenCents, refundOpenMethod, refundSentCents, refundSentMethod, refundSentAt, cardBackCents, cardFeeBackCents, cardLeftCents, ...r }) => {
-    const remindable = owed && Boolean(session) && payWindowOpen({ ...r, startsAt: session!.startsAt, cancelWindowHours: session!.cancelWindowHours }) && canRemind({ ...r, playerOwes })
+    const remindable = owed && Boolean(session) && payWindowOpen({ ...r, cardTiming, startsAt: session!.startsAt, cancelWindowHours: session!.cancelWindowHours }) && canRemind({ ...r, playerOwes })
     const claim = { sentMethod, sentAt, sentCents, sentBackCents, notReceivedAt }
     const sentClaim = owed && playerOwes ? sentClaimOf(claim) : null
     const early = !owed && scheduled && r.status === 'confirmed' && (r.paymentStatus === 'due' || r.paymentStatus === 'failed')
