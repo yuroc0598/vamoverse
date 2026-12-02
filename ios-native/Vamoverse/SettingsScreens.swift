@@ -182,7 +182,7 @@ private struct AccountSection: View {
                 if on && pushCenter.status == .notDetermined { Task { await pushCenter.requestPermission() } }
             }
             .accessibilityIdentifier("account.notifyPush")
-            Button(saving ? "Saving…" : "Save", action: save).disabled(saving).transaction { $0.animation = nil }
+            Button(saving ? "Saving…" : "Save") { endEditingThen { save() } }.disabled(saving).transaction { $0.animation = nil }
         } header: {
             Text("Account")
         } footer: {
@@ -201,7 +201,7 @@ private struct AccountSection: View {
         Task {
             defer { saving = false }
             if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.accountUpdate, AccountUpdateInput(displayName: name, notifyEmail: email, notifySms: sms, notifyPush: push)) }) != nil {
-                toasts.success("Saved")
+                toasts.success("Saved.")
                 await session.reload()
                 await reload()
             }
@@ -241,6 +241,68 @@ private struct DeleteAccountSection: View {
     }
 }
 
+struct PublicPageEditScreen: View {
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        Loaded(load: { () async throws(APIError) in
+            (try await session.api.run(.providerSettings), try await session.api.run(.courtsList), try await session.api.run(.certificationsList))
+        }, reloadsOnDataChange: false) { data, reload in
+            Form {
+                BioSection(settings: data.0, reload: reload)
+                CourtsSection(courts: data.1, reload: reload)
+                if data.0.offersCoaching { CertificationsSection(certifications: data.2, reload: reload) }
+            }
+            .refreshable { await reload() }
+        }
+        .navigationTitle("Edit page")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct BioSection: View {
+    let settings: ProviderSettings
+    let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var bio = ""
+    @State private var filled = false
+    @State private var saving = false
+
+    var body: some View {
+        Section {
+            FormField("Bio", text: $bio, multiline: true, identifier: "public.bio")
+            if bio.trimmingCharacters(in: .whitespacesAndNewlines) != (settings.bio ?? "") {
+                Button(saving ? "Saving…" : "Save") { endEditingThen { save() } }
+                    .frame(minHeight: 44)
+                    .disabled(saving)
+                    .transaction { $0.animation = nil }
+                    .accessibilityIdentifier("public.saveBio")
+            }
+        } header: {
+            Text("Bio")
+        }
+        .onAppear {
+            guard !filled else { return }
+            filled = true
+            bio = settings.bio ?? ""
+        }
+    }
+
+    private func save() {
+        var input = ProviderUpdateInput(settings)
+        input.bio = bio.trimmingCharacters(in: .whitespacesAndNewlines)
+        saving = true
+        Task {
+            defer { saving = false }
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.providerUpdate, input) }) != nil {
+                toasts.success("Saved. Your page is updated.")
+                await reload()
+            }
+        }
+    }
+}
+
 struct BusinessScreen: View {
     let account: Account
     let welcome: Bool
@@ -251,7 +313,7 @@ struct BusinessScreen: View {
         Group {
             if account.isProvider {
                 Loaded(load: { () async throws(APIError) in
-                    (try await session.api.run(.providerSettings), try await session.api.run(.courtsList), try await session.api.run(.certificationsList))
+                    (try await session.api.run(.providerSettings), ())
                 }, reloadsOnDataChange: false) { data, reload in
                     Form {
                         if welcome {
@@ -268,8 +330,6 @@ struct BusinessScreen: View {
                             Text("Share this link anywhere: players can book and pay without downloading anything.")
                         }
                         BusinessForm(settings: data.0, reload: reload, onSaved: welcome ? { @MainActor in saved() } : nil)
-                        CourtsSection(courts: data.1, reload: reload)
-                        CertificationsSection(certifications: data.2, reload: reload)
                         SafetySection(status: data.0.safetyStatus, reload: reload)
                     }
                     .refreshable { await reload() }
@@ -318,10 +378,36 @@ private struct ProviderSetupForm: View {
     }
 }
 
+enum BusinessPart: Hashable {
+    case all, prices, cancelRules
+
+    var title: String {
+        switch self {
+        case .all: "Coaching & paid hitting"
+        case .prices: "Prices"
+        case .cancelRules: "Cancel rules"
+        }
+    }
+}
+
+struct BusinessPartScreen: View {
+    let part: BusinessPart
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.providerSettings) }, reloadsOnDataChange: false) { settings, reload in
+            Form { BusinessForm(settings: settings, reload: reload, part: part) }
+        }
+        .navigationTitle(part.title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 private struct BusinessForm: View {
     let settings: ProviderSettings
     let reload: @MainActor () async -> Void
     var onSaved: (@MainActor () -> Void)? = nil
+    var part: BusinessPart = .all
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var form: ProviderUpdateInput?
@@ -334,6 +420,7 @@ private struct BusinessForm: View {
 
     var body: some View {
         if let binding = Binding($form) {
+            if part == .all {
             Section {
                 Toggle("I coach", isOn: binding.offersCoaching)
                 Toggle("I offer paid hitting", isOn: binding.offersHitting)
@@ -343,20 +430,28 @@ private struct BusinessForm: View {
                 Picker("Time zone", selection: binding.timezone) {
                     ForEach(Labels.shared.timeZones, id: \.value) { Text($0.label).tag($0.value) }
                 }
-                FormField("About you", text: binding.bio, multiline: true)
             } header: {
                 Text("Business settings")
             } footer: {
                 Text("Rates fill in automatically when you add lessons. Policies are shown to players before they book.")
             }
-            Section("Rates (per player, per lesson)") {
+            }
+            if part != .cancelRules {
+            Section {
                 if binding.wrappedValue.offersCoaching {
                     rate(Labels.shared.offeringKind("private"), "private")
                     rate(Labels.shared.offeringKind("semi_private"), "semi_private")
                     rate(Labels.shared.offeringKind("group"), "group")
                 }
                 if binding.wrappedValue.offersHitting { rate(Labels.shared.offeringKind("hitting"), "hitting") }
+                if part == .prices { saveButton }
+            } header: {
+                Text("Rates (per player, per lesson)")
+            } footer: {
+                if part == .prices { Text("New bookings use these prices.") }
             }
+            }
+            if part != .prices {
             Section {
                 Picker("Free cancellation until", selection: binding.cancelWindowHours) {
                     ForEach(Self.windows, id: \.self) { Text($0 == 0 ? "Any time before start" : "\($0) hours before").tag($0) }
@@ -367,16 +462,25 @@ private struct BusinessForm: View {
                 Picker("No-show", selection: binding.noShowFeePct) {
                     ForEach(Self.percents, id: \.self) { Text($0 == 0 ? "No fee" : "\($0)% of the price").tag($0) }
                 }
-                Toggle("Show me in Find (players searching for coaches and hitters)", isOn: binding.listed)
-                Button(saving ? "Saving…" : "Save settings") { endEditingThen { save() } }.disabled(saving).transaction { $0.animation = nil }
+                if part == .all { Toggle("Show me in Find (players searching for coaches and hitters)", isOn: binding.listed) }
+                saveButton
             } header: {
                 Text("Cancellation policy")
             } footer: {
                 Text("Late cancels use one from their package, or charge the card on file. You can drop any fee with one tap.")
             }
+            }
         } else {
             Section { ProgressView() }.onAppear(perform: fill)
         }
+    }
+
+    private var saveButton: some View {
+        Button(saving ? "Saving…" : part == .all ? "Save settings" : "Save") { endEditingThen { save() } }
+            .frame(minHeight: 44)
+            .disabled(saving)
+            .transaction { $0.animation = nil }
+            .accessibilityIdentifier("business.save")
     }
 
     private func rate(_ label: String, _ kind: String) -> some View {
@@ -411,7 +515,7 @@ private struct BusinessForm: View {
         Task {
             defer { saving = false }
             if await perform(session, toasts, onError: { fieldError = FieldError($0) }, { () async throws(APIError) in try await session.api.run(.providerUpdate, input) }) != nil {
-                toasts.success("Saved")
+                toasts.success(part == .all ? "Saved" : "Saved. New bookings use this.")
                 await reload()
                 onSaved?()
             }
@@ -516,12 +620,6 @@ private struct SafetySection: View {
                 await reload()
             }
         }
-    }
-}
-
-struct PaymentsScreen: View {
-    var body: some View {
-        YouPayList().navigationTitle("Payments")
     }
 }
 

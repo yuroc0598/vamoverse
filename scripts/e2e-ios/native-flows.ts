@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,6 +9,7 @@ import type { Simulator } from './simulator'
 import { NATIVE_APP_ID } from './xcode'
 
 interface Shared {
+  bookedSession?: string
   waitlistKid?: string
   childRun?: string
   awayRun?: string
@@ -24,6 +26,9 @@ interface Shared {
   requestId?: string
   kenEmail?: string | null
   kenNotifyEmail?: boolean
+  mayaMe?: { run: string; username: string; find: string | null }
+  privatePrices?: { id: string; price: number }[]
+  newPrice?: number
   visitor?: { phone: string; run: string; sessionId?: string; eventId?: string }
   juniorRun?: string
   campRun?: string
@@ -221,22 +226,23 @@ export const nativeJourneys: NativeStep[] = [
     },
   },
   {
-    name: 'Coach imports contacts as invites only',
+    name: 'From Chat → Invite, a coach sees the invite link and QR, imports contacts as invites only, and invites one person by phone',
     test: 'Journeys/test07_CoachImportsContacts',
     prepare: async (db, shared) => {
       const run = Date.now().toString(36)
       const users = await one<{ n: number }>(db, `SELECT count(*)::int AS n FROM users`)
       shared.importRun = run
       shared.usersBefore = users.n
-      return { VAMO_RUN: run, VAMO_PHONE_SUFFIX: String(Date.now()).slice(-4) }
+      const suffix = String(Date.now()).slice(-4)
+      return { VAMO_RUN: run, VAMO_PHONE_SUFFIX: suffix, VAMO_PHONE_SUFFIX2: String((Number(suffix) + 1) % 10000).padStart(4, '0') }
     },
     check: async (db, shared) => {
       const { importRun, usersBefore = -1 } = shared
       const usersAfter = await one<{ n: number }>(db, `SELECT count(*)::int AS n FROM users`)
       check(usersAfter.n === usersBefore, `Import created ${usersAfter.n - usersBefore} account(s)`)
       const invites = await one<{ n: number }>(db, `SELECT count(*)::int AS n FROM client_invites WHERE status = 'pending' AND name LIKE $1`, [`%${importRun}`])
-      check(invites.n === 3, `Expected 3 pending invites, found ${invites.n}`)
-      return '3 pending invites, no accounts created'
+      check(invites.n === 4, `Expected 4 pending invites (3 pasted, 1 by phone), found ${invites.n}`)
+      return '3 pasted invites and 1 phone invite pending, no accounts created'
     },
   },
   {
@@ -325,7 +331,9 @@ export const nativeJourneys: NativeStep[] = [
       check(row.notifySms, 'Texts should be on by default')
       const level = await one<{ ntrp: number | null }>(db, `SELECT p.ntrp::float AS ntrp FROM players p WHERE p.user_id = $1 AND p.guardian_user_id IS NULL`, [row.id])
       check(level.ntrp === 3.5, `Own level not saved: NTRP ${level.ntrp}`)
-      return `${shared.newPhone}: password set, texts on, NTRP 3.5, set up`
+      const handle = await one<{ username: string }>(db, `SELECT username FROM users WHERE id = $1`, [row.id])
+      check(handle.username.startsWith('ninapark'), `Expected the suggested @ninapark…, found @${handle.username}`)
+      return `${shared.newPhone}: password set, texts on, NTRP 3.5, @${handle.username}, set up`
     },
   },
   {
@@ -1396,5 +1404,106 @@ export const nativeJourneys: NativeStep[] = [
     name: 'A parent sees each bill once on Home, as a To do pay card, and Pay opens it',
     test: 'Journeys/test73_ParentSeesEachBillOnceInToDo',
     check: async () => 'pay cards on Home, no second to-pay list',
+  },
+  {
+    name: 'A player sees their @username in Me, sets Who can find me to No one, gets the taken-username error, then picks a new username',
+    test: 'Journeys/test74_PlayerEditsNameUsernameAndWhoCanFindMe',
+    prepare: async (db, shared) => {
+      const maya = await one<{ username: string; find: string | null }>(db, `SELECT username, find_visibility AS find FROM users WHERE email = 'maya@demo.vamoverse.app'`)
+      shared.mayaMe = { run: Date.now().toString(36).slice(-6), username: maya.username === 'mayachen' ? maya.username : 'mayachen', find: maya.find }
+      await db.query(`UPDATE users SET username = 'mayachen', find_visibility = 'everyone' WHERE email = 'maya@demo.vamoverse.app'`)
+      return { VAMO_RUN: shared.mayaMe.run }
+    },
+    check: async (db, shared) => {
+      const row = await one<{ username: string; find: string | null }>(db, `SELECT username, find_visibility AS find FROM users WHERE email = 'maya@demo.vamoverse.app'`)
+      await db.query(`UPDATE users SET username = $1, find_visibility = $2 WHERE email = 'maya@demo.vamoverse.app'`, [shared.mayaMe!.username, shared.mayaMe!.find])
+      check(row.find === 'none', `Expected Who can find me = none, found ${row.find}`)
+      check(row.username === `maya_${shared.mayaMe!.run}`, `Expected @maya_${shared.mayaMe!.run}, found @${row.username}`)
+      return `find_visibility none; @alexrivera refused as taken; @${row.username} saved (then restored)`
+    },
+  },
+  {
+    name: 'A coach finds Lessons, Students · N, Packages, Prices and Cancel rules in Me, searches Students by @username, and edits the public page',
+    test: 'Journeys/test75_CoachMeHasStudentsAndPublicPageEdit',
+    check: async () => 'Me rows; Students found @mayachen; Public page → Edit holds bio, courts and certifications',
+  },
+  {
+    name: 'A paid hitter finds Paid hitting and Players · N in Me',
+    test: 'Journeys/test76_HitterMeHasPaidHittingAndPlayers',
+    check: async () => 'Paid hitting page with current times and no camps; Players page',
+  },
+  {
+    name: 'A player adds a profile photo from Photos; it is saved as a JPEG',
+    test: 'Journeys/test77_PlayerSetsAPhoto',
+    prepare: async (db, _shared, sim) => {
+      await db.query(`UPDATE users SET avatar_url = NULL WHERE email = 'maya@demo.vamoverse.app'`)
+      const png = join(mkdtempSync(join(tmpdir(), 'vamo-photo-')), 'profile.png')
+      await QRCode.toFile(png, `vamo-profile-${Date.now()}`, { width: 600, margin: 4 })
+      await sim.addMedia(png)
+      return {}
+    },
+    check: async (db) => {
+      const row = await one<{ url: string | null; type: string | null }>(db, `
+        SELECT u.avatar_url AS url, p.content_type AS type FROM users u LEFT JOIN photos p ON '/api/photos/' || p.id = u.avatar_url
+        WHERE u.email = 'maya@demo.vamoverse.app'`)
+      check(Boolean(row.url?.startsWith('/api/photos/')), `Expected a photo, found ${row.url}`)
+      check(row.type === 'image/jpeg', `Expected a JPEG, found ${row.type}`)
+      return `photo ${row.url} saved as ${row.type}`
+    },
+  },
+  {
+    name: 'A player removes their profile photo after confirming',
+    test: 'Journeys/test78_PlayerRemovesTheirPhoto',
+    prepare: async (db) => {
+      const maya = await one<{ id: string; url: string | null }>(db, `SELECT id, avatar_url AS url FROM users WHERE email = 'maya@demo.vamoverse.app'`)
+      if (!maya.url) {
+        const id = `pho_${randomUUID().replaceAll('-', '')}`
+        await db.query(`INSERT INTO photos (id, user_id, player_id, content_type, bytes) VALUES ($1, $2, NULL, 'image/jpeg', $3)`, [id, maya.id, Buffer.from('placeholder')])
+        await db.query(`UPDATE users SET avatar_url = $2 WHERE id = $1`, [maya.id, `/api/photos/${id}`])
+      }
+      return {}
+    },
+    check: async (db) => {
+      const row = await one<{ url: string | null }>(db, `SELECT avatar_url AS url FROM users WHERE email = 'maya@demo.vamoverse.app'`)
+      check(row.url === null, `Expected no photo, found ${row.url}`)
+      return 'photo removed'
+    },
+  },
+  {
+    name: 'A coach changes a private lesson price in a small sheet from Me → Lessons, and Prices and Cancel rules open short pages',
+    test: 'Journeys/test79_CoachChangesAPriceAndOpensShortPricePages',
+    prepare: async (db, shared) => {
+      const { rows } = await db.query<{ id: string; price: number }>(`
+        SELECT o.id, o.price_cents AS price FROM offerings o JOIN providers pr ON pr.id = o.provider_id JOIN users u ON u.id = pr.user_id
+        WHERE u.email = 'alex@demo.vamoverse.app' AND o.kind = 'private'`)
+      shared.privatePrices = rows
+      shared.newPrice = 91 + Math.floor(Math.random() * 8)
+      return { VAMO_PRICE: String(shared.newPrice) }
+    },
+    check: async (db, shared) => {
+      const { rows } = await db.query<{ id: string; price: number }>(`
+        SELECT o.id, o.price_cents AS price FROM offerings o JOIN providers pr ON pr.id = o.provider_id JOIN users u ON u.id = pr.user_id
+        WHERE u.email = 'alex@demo.vamoverse.app' AND o.kind = 'private'`)
+      for (const before of shared.privatePrices ?? []) await db.query(`UPDATE offerings SET price_cents = $2 WHERE id = $1`, [before.id, before.price])
+      const changed = rows.filter((r) => r.price === (shared.newPrice ?? 0) * 100)
+      check(changed.length === 1, `Expected one private lesson at $${shared.newPrice}, found ${changed.length}`)
+      return `private lesson ${changed[0].id} priced $${shared.newPrice} from the sheet (then restored); Prices and Cancel rules pages saved`
+    },
+  },
+  {
+    name: 'A player sees You’re booked on a coach’s page for a full lesson they are in',
+    test: 'Journeys/test80_PlayerSeesYoureBookedOnTheCoachsPage',
+    prepare: async (db, shared) => {
+      const session = await one<{ id: string }>(db, `
+        SELECT s.id FROM sessions s JOIN bookings b ON b.session_id = s.id JOIN players p ON p.id = b.player_id JOIN users m ON m.id = p.user_id
+        JOIN offerings o ON o.id = s.offering_id JOIN providers pr ON pr.id = o.provider_id JOIN users u ON u.id = pr.user_id
+        WHERE m.email = 'maya@demo.vamoverse.app' AND u.email = 'alex@demo.vamoverse.app' AND b.status = 'confirmed'
+          AND s.status = 'scheduled' AND s.starts_at > now() + interval '1 hour' AND s.starts_at < now() + interval '20 days'
+          AND (SELECT count(*) FROM bookings x WHERE x.session_id = s.id AND x.status IN ('held', 'confirmed')) >= s.capacity
+        ORDER BY s.starts_at LIMIT 1`)
+      shared.bookedSession = session.id
+      return { VAMO_BOOKED_SESSION: session.id }
+    },
+    check: async (_db, shared) => `session ${shared.bookedSession} shows You’re booked instead of Full`,
   },
 ]

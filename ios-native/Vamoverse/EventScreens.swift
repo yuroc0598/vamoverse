@@ -177,7 +177,7 @@ struct EventScreen: View {
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    ShareLink(item: session.api.baseURL.appending(path: "e/\(e.id)")) { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("Share")
+                    ShareLink(item: session.api.baseURL.appending(path: "e/\(e.id)")) { Image(systemName: "square.and.arrow.up").tapTarget(alignment: .center) }.accessibilityLabel("Share")
                 }
             }
         }
@@ -329,7 +329,7 @@ private struct EventManageContent: View {
                 HStack {
                     NavigationLink(value: AppLink.event(id: e.id)) { Text("Public page") }
                     Spacer()
-                    ShareLink(item: detail.shareUrl) { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("Share")
+                    ShareLink(item: detail.shareUrl) { Image(systemName: "square.and.arrow.up").tapTarget(alignment: .center) }.accessibilityLabel("Share")
                 }
                 .buttonStyle(.borderless)
                 if can.canPublish {

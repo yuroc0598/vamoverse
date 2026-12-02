@@ -3,13 +3,13 @@ import VamoKit
 
 struct ProviderScreen: View {
     let slug: String
+    var invite: String? = nil
     let account: Account?
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
     @Environment(\.visitorSignUp) private var visitorSignUp
     @State private var checkout: HostedPage?
-    @State private var confirmLeave = false
     @State private var busy = false
 
     struct Data: Sendable {
@@ -44,13 +44,16 @@ struct ProviderScreen: View {
                 }
             }
             .refreshable { await reload() }
-            .confirmationDialog(Labels.shared.myCoaches("confirm", ["coach": provider.displayName], fallback: "Remove \(provider.displayName) from your coaches? You won’t get their messages or invites."),
-                                isPresented: $confirmLeave, titleVisibility: .visible) {
-                Button(Labels.shared.myCoaches("confirmButton", fallback: "Remove"), role: .destructive) { Task { await leave(provider.id, name: provider.displayName, reload: reload) } }
-                Button(Labels.shared.myCoaches("keepButton", fallback: "Keep"), role: .cancel) {}
-            }
             .checkoutSession($checkout) { _ in Task { await reload() } }
             .navigationTitle(provider.displayName)
+            .toolbar {
+                if isSelf {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        NavigationLink(value: AppLink.publicEdit) { Text("Edit").frame(minWidth: 44, minHeight: 44) }
+                            .accessibilityIdentifier("public.edit")
+                    }
+                }
+            }
         }
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -58,7 +61,11 @@ struct ProviderScreen: View {
     @ViewBuilder
     private func header(_ provider: PublicSchedule.Provider, joined: Bool, isSelf: Bool, reload: @escaping @MainActor () async -> Void) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(provider.displayName).font(.title2.bold())
+            HStack(spacing: 14) {
+                Avatar(name: provider.displayName, photoUrl: provider.avatarUrl, size: 64)
+                    .accessibilityIdentifier("provider.photo")
+                Text(provider.displayName).font(.title2.bold())
+            }
             Text(([provider.offersCoaching ? "Tennis coach" : nil, provider.offersHitting ? "Hitting partner" : nil].compactMap { $0 }.joined(separator: " · "))
                  + (provider.homeArea.map { " · \($0)" } ?? ""))
                 .font(.subheadline).foregroundStyle(.secondary)
@@ -80,19 +87,19 @@ struct ProviderScreen: View {
             Text(VamoFormat.policyLabel(windowHours: provider.cancelWindowHours, lateFeePct: provider.lateCancelFeePct, noShowPct: provider.noShowFeePct))
                 .font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 10) {
-                ShareLink(item: session.api.baseURL.appending(path: "p/\(provider.slug)")) { Image(systemName: "square.and.arrow.up") }
+                ShareLink(item: session.api.baseURL.appending(path: "p/\(provider.slug)")) { Image(systemName: "square.and.arrow.up").tapTarget(alignment: .center) }
                     .accessibilityLabel("Share")
-                if !isSelf && account != nil {
+                if !isSelf && account == nil, invite != nil, let visitorSignUp {
+                    Button(joinLabel(provider)) { visitorSignUp.start(Resume(link: .provider(slug: slug, invite: invite))) }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("provider.join")
+                } else if !isSelf && account != nil {
                     if joined {
                         Button { Task { await message(provider.id) } } label: { Label("Message", systemImage: "message") }.disabled(busy)
-                        Menu {
-                            Button(Labels.shared.myCoaches("remove", ["coach": provider.displayName], fallback: "Remove \(provider.displayName) from my coaches"), role: .destructive) { confirmLeave = true }
-                        } label: { Image(systemName: "ellipsis") }
-                            .accessibilityLabel("More")
-                            .accessibilityIdentifier("provider.more")
-                            .disabled(busy)
-                    } else {
-                        Button("Join \(provider.displayName)’s students") { Task { await join(reload: reload) } }.buttonStyle(.borderedProminent).disabled(busy)
+                    } else if invite != nil {
+                        Button(joinLabel(provider)) { Task { await join(provider.displayName, reload: reload) } }
+                            .buttonStyle(.borderedProminent).disabled(busy)
+                            .accessibilityIdentifier("provider.join")
                     }
                 }
             }
@@ -100,6 +107,11 @@ struct ProviderScreen: View {
             .controlSize(.small)
         }
         .padding(.vertical, 4)
+    }
+
+    private func joinLabel(_ provider: PublicSchedule.Provider) -> String {
+        let first = String(provider.displayName.split(separator: " ").first ?? Substring(provider.displayName))
+        return Labels.shared.myCoaches("join", ["coach": first], fallback: "Join \(first)")
     }
 
     private func chip(_ text: String) -> some View {
@@ -118,7 +130,7 @@ struct ProviderScreen: View {
             }
             Spacer()
             Button("Buy \(VamoFormat.money(package.totalCents))") {
-                if account == nil, let visitorSignUp { visitorSignUp.start(Resume(link: .provider(slug: slug))); return }
+                if account == nil, let visitorSignUp { visitorSignUp.start(Resume(link: .provider(slug: slug, invite: invite))); return }
                 Task {
                     busy = true
                     defer { busy = false }
@@ -131,20 +143,12 @@ struct ProviderScreen: View {
         }
     }
 
-    private func join(reload: @escaping @MainActor () async -> Void) async {
+    private func join(_ name: String, reload: @escaping @MainActor () async -> Void) async {
+        let first = String(name.split(separator: " ").first ?? Substring(name))
         busy = true
         defer { busy = false }
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsJoin, SlugInput(slug: slug)) }) != nil {
-            toasts.success("Joined")
-            await reload()
-        }
-    }
-
-    private func leave(_ providerId: String, name: String, reload: @escaping @MainActor () async -> Void) async {
-        busy = true
-        defer { busy = false }
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsLeave, ProviderIdInput(providerId: providerId)) }) != nil {
-            toasts.success(Labels.shared.myCoaches("removed", ["coach": name], fallback: "\(name) was removed from your coaches."))
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsJoin, JoinInput(code: invite ?? "")) }) != nil {
+            toasts.success(Labels.shared.myCoaches("joined", ["coach": first], fallback: "Joined"))
             await reload()
         }
     }

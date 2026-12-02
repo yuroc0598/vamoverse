@@ -140,7 +140,7 @@ struct FieldError: Equatable {
     init?(_ error: APIError) {
         guard let field = error.detail("field") else { return nil }
         self.field = field
-        self.message = error.message
+        self.message = error.plainMessage
     }
 }
 
@@ -216,8 +216,19 @@ extension SessionRow where Aside == StatusBadge {
         self.init(session: session, showPrice: showPrice) {
             let invitedOnly = (session.invitedCount ?? 0) > 0 && (session.invitedCount ?? 0) >= session.seatsTaken
             let tag = Labels.shared.rosterStatus("invited")
-            StatusBadge(text: session.statusLabel ?? (invitedOnly ? tag.label : VamoFormat.seatsLabel(taken: session.seatsTaken, capacity: session.capacity, waitlist: session.waitlistCount)),
-                        variant: invitedOnly ? tag.variant : session.isFull ? "muted" : "success")
+            let mine = session.mine.flatMap(SessionRow.mineBadge)
+            return StatusBadge(text: mine?.text ?? session.statusLabel ?? (invitedOnly ? tag.label : VamoFormat.seatsLabel(taken: session.seatsTaken, capacity: session.capacity, waitlist: session.waitlistCount)),
+                               variant: mine?.variant ?? (invitedOnly ? tag.variant : session.isFull ? "muted" : "success"))
+        }
+    }
+
+    static func mineBadge(_ state: String) -> (text: String, variant: String)? {
+        switch state {
+        case "booked": (Labels.shared.sessionMineCopy(state, fallback: "You’re booked"), "success")
+        case "invited": (Labels.shared.sessionMineCopy(state, fallback: "You’re invited"), "warning")
+        case "waitlisted": (Labels.shared.sessionMineCopy(state, fallback: "You’re on the waitlist"), "muted")
+        case "requested": (Labels.shared.sessionMineCopy(state, fallback: "Waiting for the coach’s OK"), "muted")
+        default: nil
         }
     }
 }
@@ -233,7 +244,7 @@ struct SessionDetails: View {
             if let place = session.locationName {
                 row("mappin.and.ellipse") {
                     VStack(alignment: .leading, spacing: 2) {
-                        Link(place, destination: mapsURL(place)).underline()
+                        Link(destination: mapsURL(place)) { Text(place).underline().tapTarget() }
                         if let address = session.locationAddress, !address.isEmpty { Text(address).foregroundStyle(.secondary) }
                         if let note = session.locationNote, !note.isEmpty { Text(note).foregroundStyle(.secondary) }
                         if session.courtStatus == "booked" {
@@ -506,25 +517,9 @@ struct RowActionBar: View {
     }
 
     private var bar: some View {
-        HStack(spacing: 8) {
-            ForEach(Array(shown.prefix(2))) { action in
-                Button(action.label, role: action.role) { start(action) }
-                    .lineLimit(1).fixedSize()
-                    .disabled(action.disabled || busy)
-                    .accessibilityIdentifier(action.id)
-            }
-            if shown.count > 2 {
-                Menu {
-                    ForEach(Array(shown.dropFirst(2))) { action in
-                        Button(action.label, role: action.role) { start(action) }
-                            .disabled(action.disabled || busy)
-                            .accessibilityIdentifier(action.id)
-                    }
-                } label: {
-                    Text("More").lineLimit(1).fixedSize()
-                }
-                .accessibilityIdentifier("row.more")
-            }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { buttons }
+            VStack(alignment: .leading, spacing: 8) { buttons }
         }
         .buttonStyle(.bordered)
         .controlSize(.large)
@@ -546,6 +541,28 @@ struct RowActionBar: View {
                 .keyboardShortcut(choice.preferred ? .defaultAction : nil)
             }
             Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
+        ForEach(Array(shown.prefix(2))) { action in
+            Button(action.label, role: action.role) { start(action) }
+                .lineLimit(1).fixedSize()
+                .disabled(action.disabled || busy)
+                .accessibilityIdentifier(action.id)
+        }
+        if shown.count > 2 {
+            Menu {
+                ForEach(Array(shown.dropFirst(2))) { action in
+                    Button(action.label, role: action.role) { start(action) }
+                        .disabled(action.disabled || busy)
+                        .accessibilityIdentifier(action.id)
+                }
+            } label: {
+                Text("More").lineLimit(1).fixedSize()
+            }
+            .accessibilityIdentifier("row.more")
         }
     }
 
@@ -775,9 +792,11 @@ struct FormField: View {
     var capitalization: UITextAutocapitalizationType
     var autocorrect: Bool
     var identifier: String?
+    var format: (@MainActor (String) -> String)?
 
     init(_ label: String, text: Binding<String>, prompt: String = "", multiline: Bool = false, keyboard: UIKeyboardType = .default, hint: String? = nil,
-         contentType: UITextContentType? = nil, capitalization: UITextAutocapitalizationType = .sentences, autocorrect: Bool = true, identifier: String? = nil) {
+         contentType: UITextContentType? = nil, capitalization: UITextAutocapitalizationType = .sentences, autocorrect: Bool = true, identifier: String? = nil,
+         format: (@MainActor (String) -> String)? = nil) {
         self.label = label
         self._text = text
         self.prompt = prompt
@@ -788,6 +807,7 @@ struct FormField: View {
         self.capitalization = capitalization
         self.autocorrect = autocorrect
         self.identifier = identifier
+        self.format = format
     }
 
     var body: some View {
@@ -798,7 +818,7 @@ struct FormField: View {
                     MultilineField(label: label, placeholder: prompt, text: $text, identifier: identifier)
                 } else {
                     KeypadField(label: label, placeholder: prompt, text: $text, alignment: .natural, keyboard: keyboard, contentType: contentType,
-                                capitalization: capitalization, autocorrect: autocorrect, identifier: identifier)
+                                capitalization: capitalization, autocorrect: autocorrect, identifier: identifier, format: format)
                 }
             }
             .keyboardType(keyboard)
@@ -837,4 +857,14 @@ struct ActivitySheet: UIViewControllerRepresentable {
     let items: [Any]
     func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: items, applicationActivities: nil) }
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+extension View {
+    func tapTarget(alignment: Alignment = .leading) -> some View {
+        frame(minWidth: 44, minHeight: 44, alignment: alignment).contentShape(Rectangle())
+    }
+}
+
+func attempt<T: Sendable>(_ work: @MainActor () async throws(APIError) -> T) async -> Result<T, APIError> {
+    do throws(APIError) { return .success(try await work()) } catch { return .failure(error) }
 }

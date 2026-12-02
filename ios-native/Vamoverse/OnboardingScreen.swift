@@ -34,6 +34,8 @@ struct OnboardingScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
     @State private var name = ""
+    @State private var username = ""
+    @State private var usernameEdited = false
     @State private var adult = false
     @State private var plays = false
     @State private var level = LevelDraft()
@@ -48,6 +50,7 @@ struct OnboardingScreen: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             Form {
                 Section {
                     KeypadField(label: copy("nameLabel", "Your name"), placeholder: copy("nameLabel", "Your name"), text: $name, alignment: .natural,
@@ -56,6 +59,22 @@ struct OnboardingScreen: View {
                 } header: {
                     Text(copy("nameLabel", "Your name"))
                 }
+                .id("displayName")
+                Section {
+                    HStack(spacing: 4) {
+                        Text("@").foregroundStyle(.secondary)
+                        KeypadField(label: "Username", placeholder: "Username", text: Binding { username } set: { if $0 != username { username = $0; usernameEdited = true } },
+                                    alignment: .natural, keyboard: .asciiCapable, capitalization: .none, autocorrect: false, identifier: "setup.username",
+                                    format: { $0.lowercased() })
+                            .frame(minHeight: 44)
+                    }
+                    fieldError("username")
+                } header: {
+                    Text("Username")
+                } footer: {
+                    Text("People can find you by it. You can change it later in Me.")
+                }
+                .id("username")
                 Section {
                     box(copy("adult", "I’m 18 or older"), copy("adultHint", "Players under 18 are added by a parent or guardian."), $adult, id: "setup.adult")
                     fieldError("adult")
@@ -93,11 +112,25 @@ struct OnboardingScreen: View {
                 }
                 Section { DifferentNumberButton() }.listRowBackground(Color.clear)
             }
+            .onChange(of: error) { _, now in
+                guard let field = now?.detail("field"), ["displayName", "username"].contains(field) else { return }
+                withAnimation { proxy.scrollTo(field, anchor: .top) }
+            }
+            }
             .navigationTitle(copy("title", "Set up your account"))
         }
         .onAppear { if name.isEmpty { name = account.displayName } }
         .onChange(of: parent) { _, on in if on && kids.isEmpty { kids = [KidDraft()] } }
         .onChange(of: name) { _, _ in error = nil }
+        .onChange(of: username) { _, _ in if error?.detail("field") == "username" { error = nil } }
+        .task(id: name) {
+            let trimmed = name.trimmingCharacters(in: .whitespaces)
+            guard !usernameEdited, trimmed.count >= 2 else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled, !usernameEdited,
+                  let suggested = try? await session.api.run(.accountSuggestUsername, SuggestUsernameInput(name: trimmed)) else { return }
+            if !usernameEdited { username = suggested.username }
+        }
         .onChange(of: adult) { _, _ in error = nil }
         .onChange(of: plays) { _, _ in error = nil }
         .onChange(of: level) { _, _ in error = nil }
@@ -164,7 +197,8 @@ struct OnboardingScreen: View {
     private func submit() {
         saving = true
         error = nil
-        let input = OnboardingInput(displayName: name.trimmingCharacters(in: .whitespaces), adult: adult, playsTennis: plays, level: plays ? level.input : nil,
+        let handle = username.trimmingCharacters(in: .whitespaces)
+        let input = OnboardingInput(displayName: name.trimmingCharacters(in: .whitespaces), username: handle.isEmpty ? nil : handle, adult: adult, playsTennis: plays, level: plays ? level.input : nil,
                                     booksForKids: parent, kids: parent ? kids.map(\.input) : [], offersCoaching: coaching, offersHitting: hitting)
         endEditingThen {
             Task {

@@ -1,0 +1,19 @@
+{
+  "data": {
+    "current": [
+      {
+        "id": "off_72513c0e55ce4368b12b1b63e04d7fa5",
+        "title": "Paid hitting",
+        "kind": "hitting",
+        "kindLabel": "Paid hitting",
+        "summary": "Sun, Thu, Sat · 7:00 – 8:00 AM · $60",
+        "priceText": "$60",
+        "cancelText": "Free to cancel until 24 hours before.",
+        "seriesText": "Every Sunday, Thursday and Saturday 7 AM · no end date",
+        "statusLabel": null,
+        "type": "offering"
+      }
+    ],
+    "past": []
+  }
+}

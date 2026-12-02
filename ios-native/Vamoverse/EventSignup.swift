@@ -277,20 +277,21 @@ struct RegistrationScreen: View {
     var body: some View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.eventsRegistration, RegistrationInput(registrationId: registrationId, token: token)) },
                otherAccountTitle: "This sign-up is on another account") { d, reload in
+            ScrollViewReader { proxy in
             List {
                 if let notice = d.notice {
-                    Text(notice).font(.subheadline).listRowBackground(Color.green.opacity(0.12)).accessibilityIdentifier("registration.notice")
+                    Text(notice).font(.subheadline).listRowBackground(Color.green.opacity(0.12)).accessibilityIdentifier("registration.notice").id("registration.notice")
                 }
                 if let claim = d.claimState {
                     Section {
-                        Text(claim.text).font(.subheadline).accessibilityIdentifier("registration.claimState")
+                        Text(claim.text).font(.subheadline).accessibilityIdentifier("registration.claimState").id("registration.claimState")
                         if let label = claim.messageLabel {
                             Button(label) { Task { await messageCoach(claim.providerId) } }
                         }
                     }
                 }
                 Section {
-                    Text(d.headline.title).font(.title3.bold()).accessibilityIdentifier("registration.headline")
+                    Text(d.headline.title).font(.title3.bold()).accessibilityIdentifier("registration.headline").id("registration.headline")
                     if let moved = d.movedTo {
                         NavigationLink(value: AppLink.registration(id: moved.registrationId, token: nil)) {
                             Text(Labels.shared.event("movedTo", ["option": moved.optionLabel])).font(.subheadline.weight(.medium))
@@ -393,6 +394,11 @@ struct RegistrationScreen: View {
             .checkoutSession($anotherCheckout) { _ in
                 if let link = anotherLink { navigator.replaceTop(with: link, isProvider: session.account?.isProvider ?? false) }
                 anotherLink = nil
+            }
+            .onChange(of: [d.notice ?? "", d.claimState?.text ?? "", d.headline.title, d.registration.status, d.registration.paymentStatus]) { _, _ in
+                let top = d.notice != nil ? "registration.notice" : d.claimState != nil ? "registration.claimState" : "registration.headline"
+                withAnimation { proxy.scrollTo(top, anchor: .top) }
+            }
             }
         }
         .navigationBarTitleDisplayMode(.inline)

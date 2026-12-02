@@ -3,7 +3,7 @@ import Foundation
 public enum AppLink: Hashable, Sendable {
     case home
     case find
-    case provider(slug: String)
+    case provider(slug: String, invite: String? = nil)
     case session(id: String)
     case booking(id: String, token: String?)
     case messages
@@ -11,7 +11,7 @@ public enum AppLink: Hashable, Sendable {
     case notifications
     case settings
     case account
-    case family(welcome: Bool)
+    case family(welcome: Bool, kid: String? = nil)
     case business(welcome: Bool)
     case payments
     case payouts(returned: Bool)
@@ -26,6 +26,12 @@ public enum AppLink: Hashable, Sendable {
     case newOffering(kind: String? = nil, date: String? = nil, time: String? = nil)
     case offering(id: String)
     case crew
+    case students
+    case invite
+    case publicEdit
+    case prices
+    case cancelRules
+    case myPublicPage
     case student(id: String)
     case money(month: String? = nil)
     case calendar
@@ -60,6 +66,7 @@ public enum AppLink: Hashable, Sendable {
         if components.scheme == "vamoverse", let host = components.host { segments.insert(host, at: 0) }
         let query = Dictionary(components.queryItems?.map { ($0.name, $0.value ?? "") } ?? [], uniquingKeysWith: { first, _ in first })
         let path = "/" + segments.joined(separator: "/")
+        if path == "/students" { return .students }
 
         for route in routes {
             let pattern = route.pattern.split(separator: "/").map(String.init)
@@ -69,6 +76,13 @@ public enum AppLink: Hashable, Sendable {
                 if p.hasPrefix(":") { params[String(p.dropFirst())] = s.removingPercentEncoding ?? s; return true }
                 return p == s
             }) else { continue }
+            if route.screen == "settingsFamily", let fragment = components.fragment, fragment.hasPrefix("ply_") {
+                return .family(welcome: query["welcome"] != nil, kid: fragment)
+            }
+            if route.screen == "settingsBusiness", let fragment = components.fragment {
+                if fragment == "rates" { return .prices }
+                if fragment == "cancel-rules" { return .cancelRules }
+            }
             if route.screen == "money", let fragment = components.fragment {
                 if fragment == "card" { return .payouts(returned: false) }
                 if ["how", "venmo", "zelle", "cash"].contains(fragment) { return .gettingPaid }
@@ -82,7 +96,7 @@ public enum AppLink: Hashable, Sendable {
         switch screen {
         case "home", "today": return .home
         case "find": return .find
-        case "provider": return params["slug"].map { .provider(slug: $0) }
+        case "provider": return params["slug"].map { .provider(slug: $0, invite: query["invite"].flatMap { $0.isEmpty ? nil : $0 }) }
         case "session": return params["id"].map { .session(id: $0) }
         case "booking": return params["id"].map { .booking(id: $0, token: query["t"].flatMap { $0.isEmpty ? nil : $0 }) }
         case "messages": return .messages
@@ -106,6 +120,12 @@ public enum AppLink: Hashable, Sendable {
                                                 time: query["time"].flatMap { $0.isEmpty ? nil : $0 })
         case "offering": return params["id"].map { .offering(id: $0) }
         case "crew": return .crew
+        case "publicPage": return .myPublicPage
+        case "publicPageEdit": return .publicEdit
+        case "students": return .students
+        case "invite": return .invite
+        case "prices": return .prices
+        case "cancelRules": return .cancelRules
         case "student": return params["id"].map { .student(id: $0) }
         case "money": return .money(month: query["month"].flatMap { $0.isEmpty ? nil : $0 })
         case "verifyPhone", "levelGate": return .account
@@ -126,7 +146,7 @@ public enum AppLink: Hashable, Sendable {
         switch self {
         case .home: "/today"
         case .find: "/find"
-        case .provider(let slug): "/p/\(slug)"
+        case .provider(let slug, let invite): "/p/\(slug)" + (invite.map { "?invite=\($0)" } ?? "")
         case .session(let id): "/s/\(id)"
         case .booking(let id, let token): "/b/\(id)" + (token.map { "?t=\($0)" } ?? "")
         case .messages: "/messages"
@@ -134,7 +154,7 @@ public enum AppLink: Hashable, Sendable {
         case .notifications: "/notifications"
         case .settings: "/settings"
         case .account: "/settings/account"
-        case .family: "/settings/family"
+        case .family(_, let kid): "/settings/family" + (kid.map { "#\($0)" } ?? "")
         case .business: "/settings/business"
         case .payments: "/settings/payments"
         case .payouts: "/settings/payouts"
@@ -149,6 +169,12 @@ public enum AppLink: Hashable, Sendable {
         case .newOffering(let kind, let date, let time): "/offerings/new" + Self.query(["kind": kind, "date": date, "time": time])
         case .offering(let id): "/offerings/\(id)"
         case .crew: "/crew"
+        case .students: "/students"
+        case .invite: "/crew"
+        case .publicEdit: "/me/public-page"
+        case .prices: "/me/prices"
+        case .cancelRules: "/me/cancel-rules"
+        case .myPublicPage: "/me/public"
         case .student(let id): "/crew/\(id)"
         case .money(let month): "/money" + (month.map { "?month=\($0)" } ?? "")
         case .calendar: "/settings/calendar"

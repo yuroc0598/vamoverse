@@ -43,42 +43,26 @@ struct MainTabs: View {
         }
     }
 
-    private static func icon(_ key: String) -> String {
-        switch key {
-        case "calendar": "calendar"
-        case "lessons": "figure.tennis"
-        case "hitting": "tennisball"
-        case "events": "flag.2.crossed"
-        default: "dollarsign"
-        }
+    private func badge(_ tab: AppTab) -> Int {
+        (session.account ?? account).tabs?.first { $0.key == tab.rawValue }?.badge ?? 0
     }
 
     @ViewBuilder
-    private func coachScreen(_ tab: AppTab) -> some View {
+    private func root(_ tab: AppTab) -> some View {
         switch tab {
-        case .calendar: CoachCalendarScreen()
-        case .lessons: OfferingsTabScreen(kind: "lessons")
-        case .hitting: OfferingsTabScreen(kind: "hitting")
-        case .events: HostingScreen()
-        default: MoneyScreen()
+        case .calendar: if account.isProvider { CoachCalendarScreen() } else { HomeScreen(account: account) }
+        case .chat: ChatScreen(account: account)
+        case .find: FindScreen()
+        case .me: MeScreen(account: account)
         }
     }
 
     private var tabs: some View {
         @Bindable var navigator = navigator
         return TabView(selection: $navigator.selected) {
-            if account.isProvider, let nav = navigator.coachNav {
-                ForEach(nav.tabs, id: \.key) { item in
-                    if let tab = AppTab(coachKey: item.key) {
-                        self.tab(tab, item.label, icon: Self.icon(item.key)) { coachScreen(tab) }
-                            .badge(item.badge ?? 0)
-                    }
-                }
-            } else {
-                tab(.home, "Home", icon: "house") { HomeScreen(account: account) }
-                tab(.find, "Find", icon: "magnifyingglass") { FindScreen() }
-                tab(.messages, "Messages", icon: "message") { MessagesScreen() }
-                tab(.profile, "Profile", icon: "gearshape") { SettingsScreen(account: account) }
+            ForEach(AppTab.allCases, id: \.self) { tab in
+                self.tab(tab) { root(tab) }
+                    .badge(badge(tab))
             }
         }
         .onAppear {
@@ -95,9 +79,10 @@ struct MainTabs: View {
             Task {
                 await loadNav()
                 await session.refreshUnread()
+                await session.refreshAccount()
             }
         }
-        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await loadNav() } } }
+        .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await loadNav(); await session.refreshAccount() } } }
         .onChange(of: navigator.pending) { _, _ in openPendingLinks() }
         .sheet(isPresented: $navigator.assistantOpen) { AssistantSheet(isProvider: account.isProvider) }
         .sheet(isPresented: Binding { navigator.sheet != nil } set: { if !$0 { navigator.sheet = nil } }) {
@@ -122,7 +107,7 @@ struct MainTabs: View {
         }
     }
 
-    private func tab(_ tab: AppTab, _ label: String, icon: String, @ViewBuilder content: () -> some View) -> some View {
+    private func tab(_ tab: AppTab, @ViewBuilder content: () -> some View) -> some View {
         NavigationStack(path: navigator.path(for: tab)) {
             content()
                 .contentMargins(.bottom, 96, for: .scrollContent)
@@ -133,7 +118,7 @@ struct MainTabs: View {
                         .toolbar { TopBar(account: account) }
                 }
         }
-        .tabItem { Label(label, systemImage: icon) }
+        .tabItem { Label((session.account ?? account).tabs?.first { $0.key == tab.rawValue }?.label ?? tab.label, systemImage: tab.icon) }
         .tag(tab)
     }
 }
@@ -145,24 +130,10 @@ struct TopBar: ToolbarContent {
     @Environment(Navigator.self) private var navigator
 
     var body: some ToolbarContent {
-        if account.isProvider {
-            ToolbarItem(placement: .topBarLeading) {
-                Button { navigator.present(.settings) } label: {
-                    Image(systemName: "person.crop.circle").frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .accessibilityLabel("Me")
-                .accessibilityIdentifier("topbar.profile")
-            }
-        }
         if session.assistantEnabled {
             ToolbarItem(placement: .topBarLeading) { AssistantButton() }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
-            if account.isProvider {
-                Button { navigator.present(.messages) } label: { Image(systemName: "message").frame(width: 44, height: 44).contentShape(Rectangle()) }
-                    .accessibilityLabel("Messages")
-                    .accessibilityIdentifier("topbar.messages")
-            }
             Button { if account.isProvider { navigator.present(.notifications) } else { navigator.open(.notifications, isProvider: false) } } label: {
                 Image(systemName: "bell")
                     .overlay(alignment: .topTrailing) {
@@ -175,58 +146,6 @@ struct TopBar: ToolbarContent {
             }
             .accessibilityLabel(session.unread > 0 ? "Notifications, \(session.unread) unread" : "Notifications")
             .accessibilityIdentifier("topbar.notifications")
-        }
-    }
-}
-
-struct SettingsScreen: View {
-    let account: Account
-    @Environment(SessionStore.self) private var session
-
-    var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.meGet) }) { me, _ in
-            List {
-                Section {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(account.displayName).font(.headline)
-                        if let phone = account.phoneText ?? account.phone { Text(phone).font(.subheadline).foregroundStyle(.secondary) }
-                    }
-                    .accessibilityIdentifier("me.header")
-                }
-                ForEach(me.groups) { group in
-                    Section(group.title) {
-                        ForEach(group.rows) { row in meRow(row) }
-                    }
-                }
-                Section {
-                    Link("Terms", destination: session.api.baseURL.appending(path: "terms"))
-                    Link("Privacy", destination: session.api.baseURL.appending(path: "privacy"))
-                }
-            }
-        }
-        .navigationTitle("Me")
-    }
-
-    @ViewBuilder
-    private func meRow(_ row: MePage.Row) -> some View {
-        if row.action == "signOut" {
-            Button(row.title, role: .destructive) { session.signOut() }
-                .accessibilityIdentifier("settings.signOut")
-        } else if row.action == "share", let share = row.share, let url = URL(string: share.url) {
-            ShareLink(item: url, message: Text(share.text)) { rowLabel(row) }
-                .accessibilityIdentifier("me.\(row.key)")
-        } else if let path = row.path {
-            NavigationLink(value: AppLink.parse(path)) { rowLabel(row) }
-                .accessibilityIdentifier("me.\(row.key)")
-        } else {
-            rowLabel(row)
-        }
-    }
-
-    private func rowLabel(_ row: MePage.Row) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(row.title)
-            if let detail = row.detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
         }
     }
 }

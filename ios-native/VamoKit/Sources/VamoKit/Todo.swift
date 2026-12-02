@@ -45,6 +45,7 @@ public struct MePage: Decodable, Sendable, Equatable {
         public let path: String?
         public let action: String?
         public let share: Share?
+        public let photoUrl: String?
         public var id: String { key }
     }
     public let groups: [Group]

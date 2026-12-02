@@ -16,7 +16,7 @@ final class Toasts {
     var alert: String?
     private var dismissal: Task<Void, Never>?
 
-    func error(_ error: APIError) { show(.init(kind: .error, message: error.message)) }
+    func error(_ error: APIError) { show(.init(kind: .error, message: error.plainMessage)) }
     func success(_ message: String) { show(.init(kind: .success, message: message)) }
 
     func success(_ message: String, actionLabel: String, action: @escaping @MainActor () async -> Void) {
@@ -85,7 +85,7 @@ private struct ToastLayer: View {
                 ToastView(toast: toast, dismiss: { toasts.dismiss() }, act: { toasts.runAction() })
                     .padding(.horizontal)
                     .padding(.bottom, bottom)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(.offset(y: 16).combined(with: .opacity))
                     .id(toast.id)
             }
         }
@@ -97,6 +97,7 @@ private struct ToastView: View {
     let toast: Toasts.Toast
     let dismiss: () -> Void
     let act: () -> Void
+    @State private var settled = false
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
@@ -124,5 +125,10 @@ private struct ToastView: View {
         .padding(14)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
         .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+        .allowsHitTesting(settled)
+        .task {
+            try? await Task.sleep(for: .milliseconds(450))
+            settled = true
+        }
     }
 }

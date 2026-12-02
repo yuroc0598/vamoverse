@@ -61,7 +61,7 @@ private struct VisitorDestination: View {
 
     var body: some View {
         switch link {
-        case .provider(let slug): ProviderScreen(slug: slug, account: nil)
+        case .provider(let slug, let invite): ProviderScreen(slug: slug, invite: invite, account: nil)
         case .session(let id): SessionScreen(sessionId: id)
         case .event(let id, _, let partner): EventScreen(eventId: id, partnerCode: partner)
         case .draw(let eventId, let optionId): DrawScreen(eventId: eventId, optionId: optionId)

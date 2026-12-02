@@ -84,6 +84,11 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
     await record(who, tokens[who], 'todo.list')
     await record(who, tokens[who], 'me.get')
   }
+  await record('newbie', newbie, 'account.suggestUsername', { name: 'Nico Newbie' })
+  await record('player', tokens.player, 'account.update', { username: 'alexrivera' }, '.error-username-taken')
+  await record('player', tokens.player, 'account.update', { username: 'admin' }, '.error-username-reserved')
+  const mayaFind = ((await record('player', tokens.player, 'account.get')).body.data as { findVisibility: string }).findVisibility
+  await record('player', tokens.player, 'account.update', { findVisibility: mayaFind }, '.find-visibility')
   await record('guest', null, 'profile.tierOptions', {}, '.adult')
   await record('guest', null, 'profile.tierOptions', { junior: true }, '.junior')
 
@@ -137,8 +142,11 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
       await record(who, token, 'offerings.tab', { kind: 'lessons', schedule: 'weekly' })
       await record(who, token, 'offerings.tab', { kind: 'lessons', schedule: 'once' }, '.once')
     } else await record(who, token, 'offerings.tab', { kind: 'hitting', schedule: 'weekly' })
+    await record(who, token, 'offerings.all', { kind: who === 'coach' ? 'lessons' : 'hitting' })
+    await record(who, token, 'clients.list', { booked: true, includeArchived: true }, '.booked')
     if (settings?.slug) {
       for (const name of ['schedule.public', 'packages.public']) await record('guest', null, name, { slug: settings.slug }, `.${who}`)
+      if (who === 'coach') for (const viewer of ['player', 'parent'] as const) await record(viewer, tokens[viewer], 'schedule.public', { slug: settings.slug }, '.coach')
     }
   }
 
@@ -334,6 +342,8 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   await record('coach', tokens.coach, 'offerings.create', { holidays: 'keep', kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: lessonDay, startTime: '07:00', durationMinutes: 60, playerId: student.playerId }, '.student')
   await record('coach', tokens.coach, 'offerings.create', { holidays: 'keep', kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: lessonDay, startTime: '09:00', durationMinutes: 60, forPhone: '(415) 555-0177', forName: 'Pat Doe', allowOverlap: true }, '.phone')
   await record('coach', tokens.coach, 'invites.page', {}, '.phone')
+  await record('coach', tokens.coach, 'invites.text', { people: [{ name: 'Pat Text', phone: '(415) 555-0188' }] })
+  await record('coach', tokens.coach, 'invites.text', { people: [{ name: 'Pat Text', phone: '(415) 555-0188' }, { name: 'Bad Number', phone: '555' }] }, '.error-invalid-phone')
 
   const nextChristmas = [new Date().getUTCFullYear(), new Date().getUTCFullYear() + 1].map((y) => `${y}-12-25`).find((d) => Date.parse(`${d}T12:00:00Z`) > Date.now() + 2 * 86_400_000)!
   if (Date.parse(`${nextChristmas}T12:00:00Z`) - Date.now() < 80 * 86_400_000) {

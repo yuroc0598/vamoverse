@@ -3,47 +3,86 @@ import MessageUI
 import SwiftUI
 import VamoKit
 
-struct CrewScreen: View {
+struct StudentsScreen: View {
+    let account: Account
     @Environment(SessionStore.self) private var session
     @State private var search = ""
     @State private var query = ""
 
     struct Data: Sendable {
         let clients: [Client]
-        let invites: [Invite]
+        let timeZone: String
+    }
+
+    @State private var isHitterOnly = false
+
+    var body: some View {
+        Loaded(load: { () async throws(APIError) in
+            let api = session.api
+            let search = query.isEmpty ? nil : query
+            async let clients = attempt { () async throws(APIError) in try await api.run(.clientsList, ClientsListInput(search: search, includeArchived: true, booked: true)) }
+            async let settings = attempt { () async throws(APIError) in try await api.run(.providerSettings) }
+            return Data(clients: try await clients.get(), timeZone: try await settings.get().timezone)
+        }) { data, reload in
+            let current = data.clients.filter { $0.upcoming > 0 && $0.status != "archived" }
+            let past = data.clients.filter { !($0.upcoming > 0 && $0.status != "archived") }
+            List {
+                if data.clients.isEmpty {
+                    Text(query.isEmpty ? "No one has booked yet." : "No one by that name.").foregroundStyle(.secondary).accessibilityIdentifier("students.empty")
+                }
+                if !current.isEmpty {
+                    Section("Current") { ForEach(current) { ClientRow(client: $0, timeZone: data.timeZone, reload: reload) } }
+                }
+                if !past.isEmpty {
+                    Section("Past") { ForEach(past) { ClientRow(client: $0, timeZone: data.timeZone, reload: reload) } }
+                }
+            }
+            .refreshable { await reload() }
+        }
+        .id(query)
+        .searchable(text: $search, prompt: "Name or @username")
+        .onSubmit(of: .search) { query = search }
+        .onChange(of: search) { _, text in if text.isEmpty { query = "" } }
+        .task { isHitterOnly = (try? await session.api.run(.providerSettings)).map { !$0.offersCoaching } ?? false }
+        .navigationTitle(isHitterOnly ? "Players" : "Students")
+    }
+}
+
+struct InviteScreen: View {
+    @Environment(SessionStore.self) private var session
+
+    struct Data: Sendable {
+        let page: InvitePage
         let settings: ProviderSettings
     }
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            Data(clients: try await session.api.run(.clientsList, ClientsListInput(search: query.isEmpty ? nil : query)),
-                 invites: try await session.api.run(.clientsInvites),
-                 settings: try await session.api.run(.providerSettings))
+            Data(page: try await session.api.run(.invitesPage), settings: try await session.api.run(.providerSettings))
         }) { data, reload in
-            CrewContent(data: data, search: query, reload: reload)
+            InviteContent(data: data, reload: reload)
         }
-        .id(query)
-        .contentMargins(.bottom, 96, for: .scrollContent)
-        .searchable(text: $search, prompt: "Search by name")
-        .onSubmit(of: .search) { query = search }
-        .onChange(of: search) { _, text in if text.isEmpty { query = "" } }
-        .navigationTitle("Students")
+        .navigationTitle("Invite")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
-private struct CrewContent: View {
-    let data: CrewScreen.Data
-    let search: String
+private struct InviteContent: View {
+    let data: InviteScreen.Data
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
-    @Environment(Navigator.self) private var navigator
     @State private var pasted = ""
     @State private var importing = false
     @State private var pickingContacts = false
     @State private var result: String?
     @State private var composing: Compose?
     @State private var preview: ImportPreview?
+    @State private var phoneName = ""
+    @State private var phone = ""
+    @State private var sendingPhone = false
+    @State private var phoneError: String?
+    @State private var resending: String?
 
     private var saveLabel: String {
         let n = preview?.rows.count ?? 0
@@ -51,38 +90,61 @@ private struct CrewContent: View {
     }
 
     var body: some View {
+        let url = URL(string: data.page.inviteUrl) ?? session.api.baseURL.appending(path: "p/\(data.settings.slug)")
         List {
             Section {
-                if data.clients.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(search.isEmpty ? "No students yet" : "No matches").font(.headline)
-                        if search.isEmpty { Text("Invite your students below or share your page link. Anyone who books or joins is added automatically.").foregroundStyle(.secondary) }
-                    }
-                }
-                ForEach(data.clients) { client in ClientRow(client: client, timeZone: data.settings.timezone, reload: reload) }
-            } header: {
+                Text(url.absoluteString).font(.subheadline).textSelection(.enabled).accessibilityIdentifier("invite.link")
                 HStack {
-                    Text("Everyone you teach, in one place.").textCase(nil)
-                    Spacer()
-                    ShareLink(item: session.api.baseURL.appending(path: "p/\(data.settings.slug)"), subject: Text("Book with \(data.settings.displayName)")) {
-                        Image(systemName: "square.and.arrow.up")
+                    ShareLink(item: url, subject: Text("Book with \(data.settings.displayName)")) {
+                        Label("Share", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .accessibilityLabel("Share your page")
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("invite.share")
+                    Button {
+                        UIPasteboard.general.url = url
+                        toasts.success("Link copied.")
+                    } label: { Label("Copy", systemImage: "doc.on.doc").frame(maxWidth: .infinity, minHeight: 44) }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("invite.copy")
                 }
+                if let qr = QRCode.image(url.absoluteString, pixels: 600) {
+                    HStack {
+                        Spacer()
+                        Image(uiImage: qr).interpolation(.none).resizable().scaledToFit().frame(width: 132, height: 132)
+                            .accessibilityLabel("QR code for your invite link")
+                            .accessibilityIdentifier("invite.qr")
+                        Spacer()
+                    }
+                }
+            } footer: {
+                Text("Anyone who joins with this link or QR is added to your client list.")
             }
 
-            if !data.invites.isEmpty {
+            Section {
+                FormField("Phone number", text: $phone, keyboard: .phonePad, contentType: .telephoneNumber, identifier: "invite.phone.number")
+                if let phoneError { Text(phoneError).font(.caption).foregroundStyle(.red).accessibilityIdentifier("invite.phone.error") }
+                FormField("Name (optional)", text: $phoneName, contentType: .name, capitalization: .words, identifier: "invite.phone.name")
+                Button(sendingPhone ? "Saving…" : "Send") { endEditingThen { Task { await invitePhone() } } }
+                    .frame(minHeight: 44)
+                    .disabled(sendingPhone || phone.filter(\.isNumber).count < 10)
+                    .transaction { $0.animation = nil }
+                    .accessibilityIdentifier("invite.phone.send")
+            } header: {
+                Text("Invite by phone")
+            } footer: {
+                Text("They get a text with your invite link and show under Not joined yet.")
+            }
+
+            if !data.page.pending.isEmpty {
                 Section {
-                    ForEach(data.invites) { invite in inviteRow(invite) }
+                    ForEach(data.page.pending) { invite in inviteRow(invite) }
                 } header: {
-                    Text("Not joined yet (\(data.invites.count))")
-                } footer: {
-                    Text("Tap Text or Email to send the invite from your own phone. They show up here once they join or book.")
+                    Text("Not joined yet")
                 }
             }
 
             Section {
-                MultilineField(label: "Students", placeholder: "Maya Chen, maya@example.com\nSam Lee, (415) 555-0100", text: $pasted, lines: 3...10,
+                MultilineField(label: "People", placeholder: "Maya Chen, maya@example.com\nSam Lee, (415) 555-0100", text: $pasted, lines: 3...10,
                                identifier: "crew.import.text", capitalization: .none, autocorrect: false)
                 if let preview, !pasted.isEmpty {
                     Text("\(preview.rows.count) ready to add\(preview.skipped.isEmpty ? "" : " · \(preview.skipped.count) line(s) need an email or phone")")
@@ -94,12 +156,13 @@ private struct CrewContent: View {
                     .accessibilityIdentifier("crew.import.save")
                 Button { pickingContacts = true } label: { Label("Choose from Contacts", systemImage: "person.crop.circle.badge.plus") }
             } header: {
-                Text("Invite students")
+                Text("Invite several people")
             } footer: {
                 Text("Paste from a spreadsheet or your contacts: one person per line with a name and an email or mobile number.")
             }
         }
         .refreshable { await reload() }
+        .onChange(of: phone) { _, _ in phoneError = nil }
         .task(id: pasted) {
             guard !pasted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { preview = nil; return }
             try? await Task.sleep(for: .milliseconds(350))
@@ -115,24 +178,110 @@ private struct CrewContent: View {
         .alert(result ?? "", isPresented: Binding { result != nil } set: { if !$0 { result = nil } }) { Button("OK") {} }
     }
 
+    private func invitedText(_ invite: Invite) -> String? {
+        guard let at = invite.createdAt else { return nil }
+        if Calendar.current.isDateInToday(at) { return "Invited today" }
+        return "invited " + at.formatted(.dateTime.month(.abbreviated).day())
+    }
+
     private func inviteRow(_ invite: Invite) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(invite.name).fontWeight(.medium)
-                Text([invite.email, invite.phoneText ?? invite.phone].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+        let number = invite.phoneText ?? invite.phone
+        let title = invite.name.isEmpty ? (number ?? invite.email ?? "") : invite.name
+        let facts = [invite.name.isEmpty ? nil : number, invite.phone == nil ? invite.email : nil, invitedText(invite)].compactMap { $0 }
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(title).fontWeight(.medium)
+            if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
+            HStack {
+                if let phone = invite.phone {
+                    Button { Task { await resend(invite, phone: phone) } } label: { Text("Resend").frame(minWidth: 44, minHeight: 44) }
+                        .buttonStyle(.bordered)
+                        .disabled(resending == invite.id)
+                        .accessibilityIdentifier("invite.resend")
+                } else if let email = invite.email {
+                    Button { send(.email(to: email, subject: invite.subject, body: invite.message)) } label: { Text("Email").frame(minWidth: 44, minHeight: 44) }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("invite.email")
+                }
+                Spacer(minLength: 24)
+                Button(role: .destructive) { Task { await remove(invite) } } label: { Text("Remove").frame(minWidth: 44, minHeight: 44) }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("invite.remove")
             }
-            Spacer()
-            HStack(spacing: 14) {
-                if let phone = invite.phone { Button("Text") { send(.text(to: phone, body: invite.message)) } }
-                if let email = invite.email { Button("Email") { send(.email(to: email, subject: invite.subject, body: invite.message)) } }
-                Button("Remove", role: .destructive) { Task { await remove(invite) } }
-            }
-            .font(.subheadline).buttonStyle(.borderless)
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func resend(_ invite: Invite, phone: String) async {
+        resending = invite.id
+        defer { resending = nil }
+        let person = TextInvitesInput.Person(name: invite.name.isEmpty ? nil : invite.name, phone: phone)
+        if let sent = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.invitesText, TextInvitesInput(people: [person])) }) {
+            toasts.success(sent.message)
+            await reload()
         }
     }
 
+    private func invitePhone() async {
+        sendingPhone = true
+        phoneError = nil
+        defer { sendingPhone = false }
+        let name = phoneName.trimmingCharacters(in: .whitespaces)
+        let input = TextInvitesInput(people: [.init(name: name.isEmpty ? nil : name, phone: phone.trimmingCharacters(in: .whitespaces))])
+        do throws(APIError) {
+            let sent = try await session.api.run(.invitesText, input)
+            session.dataChanged()
+            phoneName = ""
+            phone = ""
+            toasts.success(sent.message)
+            await reload()
+        } catch {
+            session.handle(error)
+            if let field = error.detail("field"), field.hasPrefix("people.") { phoneError = error.plainMessage } else { toasts.error(error) }
+        }
+    }
+
+    private struct Texted {
+        var message: String?
+        var leftover: [ImportInvitesInput.Contact] = []
+        var refused: [String] = []
+    }
+
+    private func textContacts(_ contacts: [ImportInvitesInput.Contact]) async -> Texted {
+        var out = Texted(leftover: contacts.filter { $0.phone == nil })
+        let withPhone = contacts.filter { $0.phone != nil }
+        for start in stride(from: 0, to: withPhone.count, by: 10) {
+            var batch = Array(withPhone[start..<min(start + 10, withPhone.count)])
+            while !batch.isEmpty {
+                do throws(APIError) {
+                    out.message = try await session.api.run(.invitesText, TextInvitesInput(people: batch.map { .init(name: $0.name, phone: $0.phone ?? "") })).message
+                    break
+                } catch {
+                    session.handle(error)
+                    let parts = (error.detail("field") ?? "").split(separator: ".")
+                    if parts.count >= 2, parts[0] == "people", let index = Int(parts[1]), batch.indices.contains(index) {
+                        out.refused.append(error.plainMessage)
+                        out.leftover.append(batch.remove(at: index))
+                    } else {
+                        out.refused.append(error.plainMessage)
+                        out.leftover.append(contentsOf: batch)
+                        break
+                    }
+                }
+            }
+        }
+        session.dataChanged()
+        return out
+    }
+
     private func send(_ compose: Compose) {
-        if compose.canCompose { composing = compose } else if let url = compose.url { UIApplication.shared.open(url) }
+        if compose.canCompose { composing = compose; return }
+        guard let url = compose.url else { copyLinkInstead(); return }
+        UIApplication.shared.open(url) { opened in if !opened { copyLinkInstead() } }
+    }
+
+    private func copyLinkInstead() {
+        UIPasteboard.general.string = data.page.inviteUrl
+        toasts.success("No email app here, so the invite link is copied. Paste it into an email.")
     }
 
     private func remove(_ invite: Invite) async {
@@ -151,10 +300,16 @@ private struct CrewContent: View {
         await reload()
     }
 
-    private func importContacts(_ contacts: [ImportInvitesInput.Contact]) async {
-        guard !contacts.isEmpty else { return }
-        guard let imported = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsImport, .contacts(contacts)) }) else { return }
-        result = summary(imported)
+    private func importContacts(_ picked: [ImportInvitesInput.Contact]) async {
+        guard !picked.isEmpty else { return }
+        let texted = await textContacts(picked)
+        var lines = [texted.message].compactMap { $0 }
+        lines += texted.refused
+        if !texted.leftover.isEmpty,
+           let imported = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsImport, .contacts(texted.leftover)) }) {
+            lines.append(summary(imported))
+        }
+        if !lines.isEmpty { result = lines.joined(separator: "\n") }
         await reload()
     }
 
@@ -179,16 +334,21 @@ private struct ClientRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top) {
                 NavigationLink(value: AppLink.student(id: client.playerId)) {
+                    HStack(alignment: .top, spacing: 12) {
+                    Avatar(name: client.playerName, photoUrl: client.photoUrl, size: 36)
                     VStack(alignment: .leading, spacing: 2) {
                         if let who = client.whoText {
                             Text(who).fontWeight(.medium)
                         } else {
                             Text(client.playerName).fontWeight(.medium) + Text(client.junior ? " · parent \(client.contactName)" : "").foregroundStyle(.secondary)
                         }
+                        let facts = [client.junior ? nil : client.contactUsername.map { "@\($0)" }, client.ratingText].compactMap { $0 }
+                        if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
                         (Text(client.upcomingText ?? (client.upcoming > 0 ? "\(client.upcoming) upcoming" : "Nothing booked"))
                          + Text(client.lastSessionAt.map { " · last played \(VamoFormat.date($0, timeZone: timeZone))" } ?? "")
                          + Text(client.owedCents > 0 ? " · \(VamoFormat.notPaid(client.owedCents))" : "").foregroundStyle(.red))
                             .font(.caption).foregroundStyle(.secondary)
+                    }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }

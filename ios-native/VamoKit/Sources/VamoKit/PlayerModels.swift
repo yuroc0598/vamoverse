@@ -52,6 +52,7 @@ public struct SessionView: Codable, Sendable, Equatable, Identifiable, Hashable 
     public let inviteText: String?
     public let lateCancelFeePct: Int
     public let noShowFeePct: Int
+    public let mine: String?
 
     public var isFull: Bool { seatsTaken >= capacity }
     public var isCancelled: Bool { status == "cancelled" }
@@ -82,6 +83,9 @@ public struct Player: Codable, Sendable, Equatable, Identifiable, Hashable {
     public let tier: String?
     public let needsRatingOrTier: Bool?
     public let eligibility: Eligibility?
+    public let photoUrl: String?
+    public let upcomingCount: Int?
+    public let settling: Bool?
 
     public var isJunior: Bool { guardianUserId != nil }
 }
@@ -257,6 +261,7 @@ public struct PublicSchedule: Decodable, Sendable, Equatable {
         public let id: String
         public let slug: String
         public let displayName: String
+        public let avatarUrl: String?
         public let offersCoaching: Bool
         public let offersHitting: Bool
         public let headline: String?
