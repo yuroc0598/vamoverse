@@ -197,14 +197,17 @@ export async function seed(): Promise<boolean> {
     kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo', 'cash'], cardTiming: 'at_booking', courtId: court.id,
     startDate: inDays(10), startTime: '13:00', durationMinutes: 60, playerId: maya.playerId, allowOverlap: true,
   })
-  const [juniorSession, pastJuniorSession] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 2`, [juniors.offering.id])
+  const [juniorSession, pastJuniorSession] = await db.query<{ id: string; startsAt: Date; endsAt: Date; timezone: string }>(
+    `SELECT s.id, s.starts_at AS "startsAt", s.ends_at AS "endsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.offering_id = $1 ORDER BY s.starts_at LIMIT 2`, [juniors.offering.id])
   await runAs(dave)('bookings.create', { sessionId: juniorSession.id, playerIds: [leo.id], method: 'zelle' })
   await coach('sessions.move', { sessionId: juniorSession.id, startTime: '16:30' })
   const owed = await runAs(dave)('bookings.create', { sessionId: pastJuniorSession.id, playerIds: [leo.id], method: 'venmo' })
   const localDay = (days: number, time: string) => `((date_trunc('day', now() AT TIME ZONE 'America/Los_Angeles') + interval '${days} days' + time '${time}') AT TIME ZONE 'America/Los_Angeles')`
   const forgetNotices = (sessionId: string) => db.query(
     `DELETE FROM notifications WHERE kind IN ('booking.new','booking.confirmed','booking.invited') AND (link LIKE '%' || $1 || '%' OR EXISTS (SELECT 1 FROM bookings b WHERE b.session_id = $1 AND notifications.link LIKE '%' || b.id || '%'))`, [sessionId])
-  await db.query(`UPDATE sessions SET starts_at = ${localDay(-3, '15:30')}, ends_at = ${localDay(-3, '16:45')} WHERE id = $1`, [pastJuniorSession.id])
+  await db.query(
+    `UPDATE sessions SET starts_at = ($2::timestamptz AT TIME ZONE $4 - interval '7 days') AT TIME ZONE $4, ends_at = ($3::timestamptz AT TIME ZONE $4 - interval '7 days') AT TIME ZONE $4 WHERE id = $1`,
+    [pastJuniorSession.id, juniorSession.startsAt, juniorSession.endsAt, juniorSession.timezone])
   await forgetNotices(pastJuniorSession.id)
   await coach('money.remind', { bookingId: owed.booking.id })
   const [pastPrivate] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at DESC LIMIT 1`, [privateLesson.offering.id])
