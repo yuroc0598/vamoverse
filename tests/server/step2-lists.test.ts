@@ -123,9 +123,9 @@ describe('todo.list', () => {
     await as(r.alex)('sessions.move', { sessionId: r.own.sessionIds[0], startTime: '15:00' })
     const todo = await as(r.dave)('todo.list', {})
     const card = todo.cards.find((c) => c.kind === 'move_ok')!
-    expect(card).toMatchObject({ badge: true, text: expect.stringMatching(/^Alex moved your Adult Clinic to .+\. OK\?$/), path: `/b/${r.ownBooking.id}` })
+    expect(card).toMatchObject({ badge: true, text: expect.stringMatching(/^Alex moved your Adult Clinic from [A-Z][a-z]{2} 5 to 3 PM\. Can you make it\?$/), path: `/b/${r.ownBooking.id}` })
     expect(card.actions.map((a) => [a.label, a.command ?? a.path])).toEqual([['OK', 'bookings.moveAnswer'], ['Can’t go', `/b/${r.ownBooking.id}`]])
-    expect((await as(r.dave)('bookings.get', { bookingId: r.ownBooking.id })).moveAsk).toMatchObject({ okLabel: 'OK', cantLabel: 'Can’t go', text: expect.stringMatching(/^Alex moved this to .+\. Can you make it\?$/) })
+    expect((await as(r.dave)('bookings.get', { bookingId: r.ownBooking.id })).moveAsk).toMatchObject({ okLabel: 'OK', cantLabel: 'Can’t go', text: card.text })
     expect(todo.badge).toBe(todo.cards.filter((c) => c.badge).length)
     await as(r.dave)(card.actions[0].command as never, card.actions[0].input as never)
     expect((await as(r.dave)('todo.list', {})).cards.find((c) => c.kind === 'move_ok')).toBeUndefined()
@@ -137,7 +137,7 @@ describe('todo.list', () => {
     await db.query(`UPDATE sessions SET starts_at = now() + interval '3 hours', ends_at = now() + interval '4 hours' WHERE id = $1`, [r.kids.sessionIds[0]])
     const pay = (await as(r.dave)('todo.list', {})).cards.filter((c) => c.kind === 'pay')
     expect(pay.length).toBeGreaterThan(0)
-    expect(pay.every((c) => !c.badge && c.actions[0].label === 'Pay')).toBe(true)
+    expect(pay.every((c) => !c.badge && c.actions[0].label === (c.detail === 'Cash' ? 'Open' : 'Pay'))).toBe(true)
     await as(r.dave)('bookings.markSent', { bookingId: r.miaBooking.id, method: 'venmo' })
     const coach = await as(r.alex)('todo.list', {})
     const claim = coach.cards.find((c) => c.kind === 'claim')!
@@ -199,14 +199,20 @@ describe('tabs, the + menu, the Me page and account settings', () => {
       ['Lessons & camps', '/lessons'], ['Packages', '/settings/payouts'], ['Prices', '/settings/business#rates'], ['Cancel rules', '/settings/business#cancel-rules'],
       ['Bio', '/settings/business#profile'], ['Locations', '/settings/business#courts'], ['Certifications', '/settings/business#certifications'],
     ])
-    expect(page.groups[4].rows.map((x) => x.title)).toEqual(['Notifications', 'Calendar sync', 'Account', 'Password', 'Sign out', 'Delete account'])
+    expect(page.groups[4].rows.map((x) => x.title)).toEqual(['Notifications', 'Calendar sync', 'Account', 'Sign out', 'Delete account'])
+    expect(page.groups[2].rows).toEqual([expect.objectContaining({ key: 'money', path: '/money', detail: null })])
+    expect(page.groups[2].rows[0].title).not.toBe('Money')
+    expect(page.groups[1].rows[0].detail).toBe('Green ball')
     expect(JSON.stringify(page)).not.toMatch(/Plan/)
     const player = await as(await makeUser('Sam Park'))('me.get', {})
-    expect(player.groups[3].rows).toEqual([expect.objectContaining({ key: 'start', title: 'Start coaching' })])
-    expect(player.groups[1].rows.map((x) => x.title)).toEqual(['Add child'])
+    expect(player.groups.map((g) => g.key)).toEqual(['you', 'money', 'coaching', 'settings'])
+    expect(player.groups[2].rows).toEqual([expect.objectContaining({ key: 'start', title: 'Start coaching' })])
+    expect(player.groups[3].rows.map((x) => [x.title, x.path])[0]).toEqual(['Add child', '/settings/family#add'])
+    expect(player.groups[3].rows.map((x) => x.title)).toEqual(['Add child', 'Notifications', 'Calendar sync', 'Account', 'Sign out', 'Delete account'])
     const hitter = await makeProvider('Hit Partner')
     await db.query(`UPDATE providers SET offers_coaching = false, offers_hitting = true WHERE id = $1`, [hitter.providerId])
-    const rows = (await as(hitter)('me.get', {})).groups[3].rows
-    expect([rows[0].title, rows.at(-1)!.title, rows.at(-1)!.path]).toEqual(['Hitting', 'Your players', '/crew'])
+    const rows = (await as(hitter)('me.get', {})).groups.find((g) => g.key === 'coaching')!.rows
+    expect([rows[0].title, rows[0].path]).toEqual(['Paid hitting', '/hitting'])
+    expect(rows.some((x) => x.path === '/crew')).toBe(false)
   })
 })

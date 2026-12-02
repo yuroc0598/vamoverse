@@ -39,14 +39,17 @@ private struct ManageSessionContent: View {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(s.title).font(.title2.bold())
+                    if s.isCancelled { StatusBadge(text: "Cancelled", variant: "error").accessibilityIdentifier("manage.cancelled") }
                     if let who = s.whoText { Text(who).font(.subheadline) }
                     if let invite = s.inviteText { Text(invite).font(.subheadline).foregroundStyle(.secondary) }
-                    if s.actions?.editSeries != false {
-                        NavigationLink(value: AppLink.offering(id: s.offeringId)) { Text(s.oneTime == true ? "Edit details" : "All lessons in this series").font(.subheadline) }
+                    if s.actions?.editSeries != false && !s.isCancelled {
+                        NavigationLink(value: AppLink.offering(id: s.offeringId)) { Text(s.oneTime == true ? "Edit details" : "All lessons in this series").font(.subheadline).frame(minHeight: 44) }
                     }
                 }
                 HStack {
-                    Button { Task { await messagePlayers() } } label: { Label("Message players", systemImage: "message") }
+                    if !s.isCancelled {
+                        Button { Task { await messagePlayers() } } label: { Label("Message players", systemImage: "message").frame(minHeight: 44) }
+                    }
                     Spacer()
                     ShareLink(item: store.api.baseURL.appending(path: "s/\(s.id)")) { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("Share")
                 }
@@ -94,25 +97,24 @@ private struct RosterList: View {
         }
         ForEach(entries) { e in
             VStack(alignment: .leading, spacing: 8) {
-                if let who = e.whoText {
-                    Text(who).fontWeight(.medium)
-                } else {
-                    Text(e.playerName).fontWeight(.medium) + Text(e.junior ? " · parent \(e.contactName ?? "")" : "").foregroundStyle(.secondary)
+                Group {
+                    if let who = e.whoText {
+                        Text(who).fontWeight(.medium)
+                    } else {
+                        Text(e.playerName).fontWeight(.medium) + Text(e.junior ? " · parent \(e.contactName ?? "")" : "").foregroundStyle(.secondary)
+                    }
                 }
+                .foregroundStyle(e.playerId == nil ? Color.primary : Color.accentColor)
+                .onTapGesture { if let id = e.playerId { navigator.open(.student(id: id), isProvider: true) } }
+                .accessibilityAddTraits(e.playerId == nil ? [] : .isLink)
                 if let level = VamoFormat.levelSummary(ratings: e.ratings, tier: e.tier) {
                     Text(level).font(.caption).foregroundStyle(.secondary)
                 }
                 HStack(spacing: 8) {
                     let status = Labels.shared.rosterStatus(e.status)
                     StatusBadge(text: status.label, variant: status.variant)
-                    let payment = Labels.shared.paymentLabel(e.paymentStatus, method: e.payMethod)
-                    let owed = e.owedCents ?? 0
                     if let text = e.paymentText {
-                        Text(text).font(.caption).foregroundStyle(.secondary)
-                    } else if e.paymentStatus == "due" && owed > 0 {
-                        Text(VamoFormat.notPaid(owed)).font(.caption).foregroundStyle(.secondary)
-                    } else if !payment.isEmpty {
-                        Text(payment + (owed > 0 ? " \(VamoFormat.money(owed))" : "")).font(.caption).foregroundStyle(.secondary)
+                        Text(text).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("roster.paymentText")
                     }
                 }
                 SentClaimLine(claim: e.sentClaim, timeZone: timeZone, id: "roster.sentClaim")
@@ -121,7 +123,7 @@ private struct RosterList: View {
                 }
                 RefundSentLine(sent: e.refundSent, id: "roster")
                 HStack(spacing: 14) {
-                    if let playerId = e.playerId { Button("Message") { Task { await message(playerId) } } }
+                    if let playerId = e.playerId { Button { Task { await message(playerId) } } label: { Text("Message").frame(minHeight: 44) } }
                 }
                 .font(.caption).buttonStyle(.borderless)
                 actions(e)
@@ -148,7 +150,9 @@ private struct RosterList: View {
         if can?.attendance == true {
             if e.status != "attended" { list.append(RowAction(id: "Attended", label: "Attended") { await act(.attendance(e.bookingId, "attended")) }) }
             if e.status != "no_show" {
-                list.append(RowAction(id: "No-show", label: "No-show", confirm: e.noShowConfirm.map { .init(title: $0, yes: "No-show", role: .destructive) }) { await act(.attendance(e.bookingId, "no_show")) })
+                list.append(RowAction(id: "No-show", label: "No-show",
+                                      confirm: .init(title: e.noShowConfirm ?? "Mark \(e.playerName.split(separator: " ").first.map(String.init) ?? e.playerName) as a no-show?",
+                                                     yes: "No-show", role: .destructive, inline: true)) { await act(.attendance(e.bookingId, "no_show")) })
             }
         }
         if can?.refundSent == true, let refund = e.refundDirect {
@@ -157,14 +161,14 @@ private struct RosterList: View {
                 await act(.refundSent(e.bookingId), success: Labels.shared.pay("refundSentButton"))
             })
         }
-        if can?.notReceived == true {
-            list.append(RowAction(id: "notReceived", label: Labels.shared.pay("notReceivedButton"),
-                                  confirm: .init(title: Labels.shared.pay("notReceivedConfirm", ["player": e.playerName]), yes: Labels.shared.pay("notReceivedButton"))) {
-                await act(.notReceived(e.bookingId), success: Labels.shared.pay("notReceivedDone", ["player": e.playerName]))
-            })
-        }
         if can?.markPaid == true {
-            list.append(.markPaid(e.markPaidConfirm ?? "Mark \(e.playerName) paid?", methods: e.markPaidMethods, preferred: e.markPaidMethod) { method in await markPaid(e.bookingId, method) })
+            list.append(.markPaid(e.markPaidConfirm ?? "Mark \(e.playerName) paid?", label: e.markPaidLabel, methods: e.markPaidMethods, preferred: e.markPaidMethod) { method in await markPaid(e.bookingId, method) })
+        }
+        if can?.notReceived == true {
+            list.append(RowAction(id: "notReceived", label: e.notReceivedLabel ?? Labels.shared.pay("notReceivedButton"),
+                                  confirm: .init(title: Labels.shared.pay("notReceivedConfirm", ["player": e.playerName]), yes: e.notReceivedLabel ?? Labels.shared.pay("notReceivedButton"))) {
+                await act(.notReceived(e.bookingId))
+            })
         }
         if (e.owedCents ?? 0) > 0 && e.sentClaim == nil && (can?.remind == true || e.remindedText != nil) {
             let remind = can?.remind == true
@@ -204,11 +208,11 @@ private struct RosterList: View {
         let api = store.api
         let done = await perform(store, toasts) { () async throws(APIError) -> String? in
             switch action {
-            case .approve(let id): _ = try await api.run(.bookingsApprove, BookingInput(bookingId: id))
-            case .decline(let id): _ = try await api.run(.bookingsDecline, BookingInput(bookingId: id))
+            case .approve(let id): return try await api.run(.bookingsApprove, BookingInput(bookingId: id)).message
+            case .decline(let id): return try await api.run(.bookingsDecline, BookingInput(bookingId: id)).message
             case .attendance(let id, let outcome): _ = try await api.run(.bookingsAttendance, AttendanceInput(bookingId: id, outcome: outcome))
             case .markPaid(let id, let method): _ = try await api.run(.bookingsMarkPaid, MarkPaidInput(bookingId: id, method: method))
-            case .notReceived(let id): _ = try await api.run(.bookingsNotReceived, BookingInput(bookingId: id))
+            case .notReceived(let id): return try await api.run(.bookingsNotReceived, BookingInput(bookingId: id)).message
             case .refundSent(let id): _ = try await api.run(.bookingsRefundSent, BookingInput(bookingId: id))
             case .waive(let id): _ = try await api.run(.bookingsWaiveFee, BookingInput(bookingId: id))
             case .remind(let id): _ = try await api.run(.moneyRemind, RemindInput(bookingId: id))
@@ -292,6 +296,8 @@ private struct EditSessionSection: View {
     @State private var moveIn: String?
     @State private var overlap: String?
     @State private var overlapChoices: OverlapChoices?
+    @State private var movePrompt: String?
+    @State private var pendingMove: UpdateSessionInput?
 
     var body: some View {
         Section {
@@ -310,17 +316,26 @@ private struct EditSessionSection: View {
                 Link(destination: url) { Label("Book the court", systemImage: "arrow.up.right.square") }
             }
             FormField("Note for players", text: $note, prompt: "Bring water; we’re on court 4 today")
-            Button(saving ? "Saving…" : "Save", action: save).disabled(saving).accessibilityIdentifier("manage.save")
+            Button(saving ? "Saving…" : "Save", action: save).disabled(saving).transaction { $0.animation = nil }.accessibilityIdentifier("manage.save")
         } header: {
             Text("Change this \(Labels.shared.offeringNoun(session.kind))")
         } footer: {
             Text("Booked players are notified automatically if the time changes." + (session.courtBookingNote.map { " Booking opens: \($0)" } ?? ""))
         }
         .environment(\.timeZone, TimeZone(identifier: session.timezone) ?? .current)
+        .environment(\.calendar, Zoned.calendar(session.timezone))
         .onAppear(perform: fill)
         .alert(moveIn ?? "", isPresented: Binding { moveIn != nil } set: { if !$0 { moveIn = nil } }) {
             Button("Cancel", role: .cancel) {}
             Button("Save") { Task { await commit(input) } }
+        }
+        .alert(movePrompt ?? "", isPresented: Binding { movePrompt != nil } set: { if !$0 { movePrompt = nil } }) {
+            Button("Cancel", role: .cancel) {
+                start = session.startsAt
+                duration = Int(session.endsAt.timeIntervalSince(session.startsAt) / 60)
+            }
+            Button("Move") { if let pendingMove { Task { await commit(pendingMove, move: true) } } }
+                .accessibilityIdentifier("manage.move.confirm")
         }
         .alert(overlap ?? "", isPresented: Binding { overlap != nil } set: { if !$0 { overlap = nil } }) {
             if let remove = overlapChoices?.remove {
@@ -373,15 +388,29 @@ private struct EditSessionSection: View {
         }
     }
 
-    private func commit(_ input: UpdateSessionInput) async {
+    private func commit(_ input: UpdateSessionInput, move: Bool = false) async {
         saving = true
         defer { saving = false }
         let result: Notified
         do throws(APIError) {
-            result = try await store.api.run(.sessionsUpdate, input)
+            result = try await store.api.run(move ? .sessionsMove : .sessionsUpdate, input)
             store.dataChanged()
         } catch {
-            if error.reason == "overlap_empty" {
+            if error.reason == "move_needed" {
+                do throws(APIError) {
+                    let text = try await store.api.run(.sessionsMovePreview, input).text
+                    pendingMove = input
+                    movePrompt = text
+                } catch {
+                    if error.reason == "overlap_empty" {
+                        overlapChoices = error.overlapChoices
+                        overlap = error.message
+                    } else {
+                        store.handle(error)
+                        toasts.error(error)
+                    }
+                }
+            } else if error.reason == "overlap_empty" {
                 overlapChoices = error.overlapChoices
                 overlap = error.message
             } else {
@@ -418,8 +447,15 @@ private struct CancelSessionSection: View {
 
     var body: some View {
         Section {
-            if canCancel { Button("Cancel this \(Labels.shared.offeringNoun(session.kind))", role: .destructive) { confirm = .one }.disabled(busy) }
-            if canRainOut { Button(rainOutLabel) { confirm = .day }.disabled(busy) }
+            if canCancel { Button(role: .destructive) { confirm = .one } label: { Text("Cancel this \(Labels.shared.offeringNoun(session.kind))").frame(minHeight: 44) }.disabled(busy) }
+            if canRainOut {
+                if restOfDay {
+                    Button { confirm = .day } label: { Text(rainOutLabel).frame(minHeight: 44) }.disabled(busy).accessibilityIdentifier("manage.cancelDay")
+                } else {
+                    NavigationLink { CancelDayScreen(date: Zoned.strings(session.startsAt, timeZone: session.timezone).date) } label: { Text(rainOutLabel).frame(minHeight: 44) }
+                        .disabled(busy).accessibilityIdentifier("manage.cancelDay")
+                }
+            }
         } header: {
             Text("Cancel")
                 .sheet(isPresented: Binding { confirm != nil } set: { if !$0 { confirm = nil } }) {
@@ -451,6 +487,13 @@ private struct CancelSessionSection: View {
 }
 
 enum Zoned {
+    static func calendar(_ timeZone: String) -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: timeZone) ?? .current
+        calendar.locale = Locale.current
+        return calendar
+    }
+
     static func strings(_ date: Date, timeZone: String) -> (date: String, time: String) {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: timeZone) ?? .current

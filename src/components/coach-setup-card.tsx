@@ -14,7 +14,7 @@ export function CoachSetupCard({ setup }: { setup: CoachSetup }) {
     <section className="space-y-3 rounded-2xl border bg-white p-5">
       <div className="flex items-start justify-between gap-3">
         <h2 className="font-semibold">{setup.title}</h2>
-        <button type="button" aria-label="Close" className="text-muted-foreground" disabled={dismiss.pending}
+        <button type="button" aria-label="Close" className="-m-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-gray-100" disabled={dismiss.pending}
           onClick={async () => { if (await dismiss.run({})) router.refresh() }}><X className="h-4 w-4" /></button>
       </div>
       <ol className="space-y-3">

@@ -3,18 +3,22 @@ import SwiftUI
 import VamoKit
 
 struct GettingPaidScreen: View {
+    var body: some View {
+        GettingPaidList().navigationTitle(Labels.shared.payHow("title"))
+    }
+}
+
+struct GettingPaidList: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.providerSettings) }) { settings, reload in
             GettingPaidForm(payHow: settings.payHow, chargesEnabled: settings.chargesEnabled) {
                 Section {
-                    NavigationLink(value: AppLink.payouts(returned: false)) { Label("Card payments & plan", systemImage: "banknote") }
-                    NavigationLink(value: AppLink.payments) { Label("Your own payments", systemImage: "creditcard") }
+                    NavigationLink(value: AppLink.payouts(returned: false)) { Label(Features.proPlan ? "Card payments & plan" : "Card payments", systemImage: "banknote") }
                 }
             }
         }
-        .navigationTitle(Labels.shared.payHow("title"))
     }
 }
 
@@ -136,13 +140,13 @@ private struct QRRow: View {
             }
             HStack {
                 PhotosPicker(selection: $picked, matching: .images) {
-                    Text(uploading ? "…" : Labels.shared.payHow(qr == nil ? "uploadQr" : "replaceQr"))
+                    Text(uploading ? "…" : Labels.shared.payHow(qr == nil ? "uploadQr" : "replaceQr")).frame(minHeight: 44)
                 }
                 .disabled(uploading)
                 .accessibilityIdentifier("payHow.\(kind).pick")
                 if qr != nil {
                     Spacer()
-                    Button(Labels.shared.payHow("removeQr"), role: .destructive) { Task { await remove() } }
+                    Button(role: .destructive) { Task { await remove() } } label: { Text(Labels.shared.payHow("removeQr")).frame(minHeight: 44) }
                         .accessibilityIdentifier("payHow.\(kind).remove")
                 }
             }

@@ -1,7 +1,7 @@
 "use client"
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Bell, CalendarDays, CircleUser, DollarSign, GraduationCap, Home, LogOut, MessageCircle, Search, Settings, Trophy, Users, Zap } from 'lucide-react'
+import { Bell, CalendarDays, CircleUser, DollarSign, GraduationCap, Home, LogOut, MessageCircle, Search, Trophy, Users, Zap } from 'lucide-react'
 import { Logo } from '@/components/brand'
 import { apiUrl } from '@/lib/client/api'
 import { cn } from '@/lib/utils'
@@ -24,13 +24,13 @@ const COACH_TAB_LINKS = {
   events: { href: '/events', icon: Trophy }, money: { href: '/money', icon: DollarSign },
 } as const
 
-const COACH_MENU_LINKS = { students: '/crew', settings: '/settings', gettingPaid: '/money#how', calendarSync: '/settings/calendar' } as const
+const COACH_MENU_LINKS = { students: '/crew', settings: '/me', gettingPaid: '/money#how', calendarSync: '/settings/calendar' } as const
 
 const PLAYER_TABS = [
   { href: '/calendar', label: 'Calendar', icon: CalendarDays },
   { href: '/find', label: 'Find', icon: Search },
   { href: '/messages', label: 'Messages', icon: MessageCircle },
-  { href: '/settings', label: 'Profile', icon: Settings },
+  { href: '/me', label: 'Me', icon: CircleUser },
 ]
 
 export function AppShell({ user, assistant, children }: { user: ShellUser; assistant?: React.ReactNode; children: React.ReactNode }) {
@@ -61,7 +61,6 @@ export function AppShell({ user, assistant, children }: { user: ShellUser; assis
             </Link>
           ))}
           {user.isProvider && <SideLink href="/messages" label="Messages" icon={MessageCircle} active={isActive('/messages')} />}
-          {!user.coachNav && <SideLink href="/settings" label="Settings" icon={Settings} active={isActive('/settings')} />}
           {user.isAdmin && <SideLink href="/admin" label="Admin" icon={Users} active={isActive('/admin')} />}
         </nav>
         <div className="border-t p-4">
@@ -73,9 +72,9 @@ export function AppShell({ user, assistant, children }: { user: ShellUser; assis
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className={cn('sticky top-0 z-20 flex items-center justify-between border-b bg-white/95 px-4 py-3 backdrop-blur', !user.coachNav && 'md:justify-end')}>
+        <header className={cn('sticky top-0 z-20 flex items-center justify-between border-b bg-white/95 px-4 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur', !user.coachNav && 'md:justify-end')}>
           {user.coachNav ? (
-            <details className="relative">
+            <details key={pathname} className="relative">
               <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg p-1.5 text-sm font-medium hover:bg-gray-100" aria-label="Profile menu">
                 <CircleUser className="h-6 w-6" aria-hidden /> <span className="hidden sm:inline">{user.displayName}</span>
               </summary>
@@ -97,7 +96,7 @@ export function AppShell({ user, assistant, children }: { user: ShellUser; assis
             </Link>
           </div>
         </header>
-        <main className="flex-1 overflow-x-hidden p-4 pb-24 md:p-6 md:pb-6">{children}</main>
+        <main className="flex-1 overflow-x-hidden p-4 pb-[calc(7rem+env(safe-area-inset-bottom))] md:p-6 md:pb-6">{children}</main>
       </div>
 
       {assistant}

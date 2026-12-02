@@ -1,5 +1,6 @@
 const nextConfig = {
   poweredByHeader: false,
+  devIndicators: false,
   experimental: {
     turbopackFileSystemCacheForDev: false,
   },

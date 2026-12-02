@@ -38,24 +38,20 @@
     ],
     "menu": [
       {
-        "key": "students",
-        "label": "Students"
-      },
-      {
         "key": "settings",
         "label": "Settings"
       },
       {
         "key": "gettingPaid",
-        "label": "Getting paid"
+        "label": "How you get paid"
       },
       {
         "key": "calendarSync",
         "label": "Calendar sync"
       }
     ],
-    "unreadNotifications": 20,
-    "today": "2026-11-30",
+    "unreadNotifications": 27,
+    "today": "2026-12-02",
     "moneyNotice": null
   }
 }

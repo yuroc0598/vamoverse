@@ -1,4 +1,5 @@
-import { formatMoney, TODO_COPY, TODO_LIST_COPY as T } from '@/lib/format'
+import { formatMoney, type OfferingKind, PAY_METHOD_LABELS, TODO_COPY, TODO_LIST_COPY as T } from '@/lib/format'
+import { moveAskText } from '../bookings/engine'
 import { formatDateTime, formatTime } from '@/lib/time'
 import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
@@ -6,6 +7,9 @@ import { openClaimChecks } from '../payments/claim-checks'
 import { openClaims } from '../payments/claims-list'
 import { listToRefund } from '../payments/refunds-due'
 import { familyToPay } from '../payments/to-pay'
+import { daysText, lessonsNoun } from '../schedule/series-notice'
+import { getSession } from '../schedule/sessions'
+import { admitTexts } from '../bookings/queries'
 
 interface Action {
   key: string
@@ -17,7 +21,7 @@ interface Action {
   confirm: { text: string; confirmLabel: string } | null
 }
 
-export interface TodoCard { id: string; kind: string; text: string; badge: boolean; actions: Action[]; path: string }
+export interface TodoCard { id: string; kind: string; text: string; detail?: string | null; badge: boolean; actions: Action[]; path: string }
 
 const run = (key: string, label: string, command: string, input: Record<string, unknown>, style: Action['style'] = 'primary', confirm: Action['confirm'] = null): Action =>
   ({ key, label, style, command, input, path: null, confirm })
@@ -26,20 +30,40 @@ const first = (name: string) => name.trim().split(/\s+/)[0] || name
 const when = (at: Date, tz: string) => formatDateTime(at, tz)
 const SENT_BY: Record<string, string> = { venmo: 'by Venmo', zelle: 'by Zelle', cash: 'in cash' }
 
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+function seriesInviteText(series: { startsAt: Date; timezone: string; kind: OfferingKind; everyWeeks: number | null }[], coach: string, who: string): string {
+  const { timezone, kind, everyWeeks } = series[0]
+  const weekdays = [...new Set(series.map((b) => WEEKDAY.indexOf(new Intl.DateTimeFormat('en-US', { timeZone: timezone, weekday: 'short' }).format(new Date(b.startsAt)))))].sort((a, z) => a - z)
+  const lessons = (everyWeeks ?? 1) > 1 ? T.everyWeeks.replace('{n}', String(everyWeeks)) : T.weekly
+  return T.invitedSeries.replace('{coach}', coach).replace('{who}', who).replace('{lessons}', lessons.replace('{lessons}', lessonsNoun(kind)))
+    .replace('{days}', daysText(weekdays, true)).replace('{date}', formatDateTime(series[0].startsAt, timezone, { weekday: undefined, hour: undefined, minute: undefined }))
+}
+
 async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
   const cards: TodoCard[] = []
-  const mine = await db.query<{ id: string; status: string; playerName: string; self: boolean; title: string; coach: string; startsAt: Date; timezone: string; moved: boolean; offerUntil: Date | null }>(
-    `SELECT b.id, b.status, b.player_name AS "playerName", (p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1)) AS self, o.title, u.display_name AS coach,
+  const mine = await db.query<{ id: string; status: string; playerName: string; self: boolean; title: string; coach: string; startsAt: Date; timezone: string; moved: boolean; offerUntil: Date | null; movedFrom: Date | null
+    offeringId: string; playerId: string | null; kind: OfferingKind; everyWeeks: number | null }>(
+    `SELECT b.id, b.status, b.player_name AS "playerName", b.offering_id AS "offeringId", b.player_id AS "playerId", o.kind, o.repeat_every_weeks AS "everyWeeks", (p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1)) AS self, o.title, u.display_name AS coach, b.moved_from AS "movedFrom",
        s.starts_at AS "startsAt", o.timezone, (b.moved_at IS NOT NULL AND b.move_answered_at IS NULL) AS moved, b.offer_expires_at AS "offerUntil"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id
      LEFT JOIN players p ON p.id = b.player_id
      WHERE (b.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND s.status = 'scheduled' AND s.starts_at > now()
        AND (b.status IN ('invited','offered') OR (b.status = 'confirmed' AND b.moved_at IS NOT NULL AND b.move_answered_at IS NULL))
      ORDER BY s.starts_at`, [actor.userId])
+  const seriesKey = (b: (typeof mine)[number]) => `${b.offeringId}:${b.playerId}`
+  const invitesBySeries = new Map<string, (typeof mine)[number][]>()
+  for (const b of mine) if (b.status === 'invited' && b.playerId) invitesBySeries.set(seriesKey(b), [...(invitesBySeries.get(seriesKey(b)) ?? []), b])
   for (const b of mine) {
     const whose = b.self ? T.your : T.kids.replace('{kid}', first(b.playerName))
     const path = `/b/${b.id}`
-    if (b.status === 'invited') {
+    const series = b.status === 'invited' && b.playerId ? invitesBySeries.get(seriesKey(b))! : []
+    if (series.length > 1) {
+      if (series[0].id !== b.id) continue
+      cards.push({ id: `invite_series:${b.offeringId}:${b.playerId}`, kind: 'invite_series', badge: true, path,
+        text: seriesInviteText(series, first(b.coach), b.self ? T.you : first(b.playerName)),
+        actions: [open('accept', T.accept, path), run('decline', T.decline, 'bookings.declineInvite', { bookingId: b.id, allInSeries: true }, 'secondary', { text: T.declineSeries.replace('{n}', String(series.length)), confirmLabel: T.decline })] })
+    } else if (b.status === 'invited') {
       cards.push({ id: `invite:${b.id}`, kind: 'invite', badge: true, path,
         text: T.invited.replace('{coach}', b.coach).replace('{who}', b.self ? T.you : first(b.playerName)).replace('{title}', b.title).replace('{when}', when(b.startsAt, b.timezone)),
         actions: [open('accept', T.accept, path), run('decline', T.decline, 'bookings.declineInvite', { bookingId: b.id }, 'secondary', { text: T.declineInvite, confirmLabel: T.decline })] })
@@ -49,7 +73,7 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
         actions: [open('confirm', T.confirm, path)] })
     } else if (b.moved) {
       cards.push({ id: `move:${b.id}`, kind: 'move_ok', badge: true, path,
-        text: T.moved.replace('{coach}', first(b.coach)).replace('{whose}', whose).replace('{title}', b.title).replace('{when}', when(b.startsAt, b.timezone)),
+        text: moveAskText(b.coach, whose, b.title, b.movedFrom, b.startsAt, b.timezone),
         actions: [run('ok', T.ok, 'bookings.moveAnswer', { bookingId: b.id, answer: 'ok' }), open('cant', T.cantGo, path, 'secondary')] })
     }
   }
@@ -63,9 +87,14 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
       actions: [open('confirm', T.confirm, `/r/${r.id}`)] })
   }
   for (const item of (await familyToPay(db, actor.userId))?.items ?? []) {
+    if (item.waiting) continue
+    const cash = item.method === 'cash'
+    const due = item.dueText ? item.dueText.replace(/^Pay by /, 'by ') : null
+    const head = (item.feeKind ? T.payFee.replace('{fee}', item.feeKind === 'no_show' ? T.noShowFee : T.lateFee) : T.pay).replace('{amount}', item.amountText).replace('{title}', item.title).replace('{name}', item.names)
     cards.push({ id: `pay:${item.bookingId ?? item.registrationId}`, kind: 'pay', badge: false, path: item.link,
-      text: T.pay.replace('{amount}', item.amountText).replace('{title}', item.title).replace('{name}', first(item.playerName)),
-      actions: [open('pay', T.pay_, item.link)] })
+      text: `${head}${due ? ` · ${due}` : ''}`,
+      detail: [item.cardFailed ? T.cardFailed : item.method ? PAY_METHOD_LABELS[item.method as keyof typeof PAY_METHOD_LABELS] : null, item.note].filter(Boolean).join(' · ') || null,
+      actions: [cash ? open('open', T.open, item.link) : open('pay', T.pay_, item.link)] })
   }
   return cards
 }
@@ -94,6 +123,17 @@ async function coachCards(db: Db, providerId: string): Promise<TodoCard[]> {
     cards.push({ id: `request:${r.id}`, kind: 'join_request', badge: true, path: `/sessions/${r.sessionId}`,
       text: T.request.replace('{name}', r.playerName).replace('{title}', r.title).replace('{when}', when(r.startsAt, r.timezone)),
       actions: [run('approve', T.letIn, 'bookings.approve', { bookingId: r.id }), run('decline', T.decline, 'bookings.decline', { bookingId: r.id }, 'secondary', { text: T.declineRequest.replace('{name}', first(r.playerName)), confirmLabel: T.decline })] })
+  }
+  const waiting = await db.query<{ id: string; playerName: string; contactName: string; payMethod: string | null; sessionId: string }>(
+    `SELECT b.id, b.player_name AS "playerName", u.display_name AS "contactName", b.pay_method AS "payMethod", s.id AS "sessionId"
+     FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN users u ON u.id = b.booked_by_user_id
+     WHERE b.provider_id = $1 AND b.status = 'waitlisted' AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at, b.waitlisted_at, b.created_at`, [providerId])
+  for (const w of waiting) {
+    const session = (await getSession(db, w.sessionId))!
+    const { admitConfirm } = admitTexts(w, session)
+    cards.push({ id: `waiting:${w.id}`, kind: 'waiting', badge: true, path: `/sessions/${w.sessionId}`,
+      text: T.waiting.replace('{name}', w.playerName).replace('{title}', session.title).replace('{when}', when(session.startsAt, session.timezone)),
+      actions: [run('admit', T.admit, 'bookings.admit', { bookingId: w.id }, 'primary', admitConfirm ? { text: admitConfirm, confirmLabel: T.admit } : null), open('open', T.open, `/sessions/${w.sessionId}`, 'secondary')] })
   }
   const ended = await db.query<{ id: string; title: string; startsAt: Date; timezone: string }>(
     `SELECT s.id, o.title, s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id

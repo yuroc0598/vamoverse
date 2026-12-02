@@ -4,22 +4,24 @@ import { Button } from '@/components/ui/button'
 import { useCommand } from '@/lib/client/api'
 import { FEE_COPY, formatMoney, MY_COACHES_COPY } from '@/lib/format'
 import type { Package } from '@/server/modules/packages/packages'
+import { ask } from '@/lib/client/ask'
 
 export function JoinCrewButton({ coachName, slug, providerId, signedIn, joined, isSelf }: { coachName: string; slug: string; providerId: string; signedIn: boolean; joined: boolean; isSelf: boolean }) {
   const router = useRouter()
-  const join = useCommand('clients.join', { success: 'You’re one of their students' })
+  const first = coachName.trim().split(/\s+/)[0] || coachName
+  const join = useCommand('clients.join', { success: MY_COACHES_COPY.joined.replace('{coach}', first) })
   const leave = useCommand('clients.leave', { success: MY_COACHES_COPY.removed.replace('{coach}', coachName) })
   if (isSelf) return null
   if (joined) {
     return <Button variant="ghost" size="sm" className="text-red-700" disabled={leave.pending} onClick={async () => {
-      if (window.confirm(MY_COACHES_COPY.confirm.replace('{coach}', coachName)) && await leave.run({ providerId })) router.refresh()
+      if (await ask(MY_COACHES_COPY.confirm.replace('{coach}', coachName)) && await leave.run({ providerId })) router.refresh()
     }}>{MY_COACHES_COPY.remove.replace('{coach}', coachName)}</Button>
   }
   return (
     <Button variant="outline" size="sm" disabled={join.pending} onClick={async () => {
       if (!signedIn) return router.push(`/login?next=/p/${slug}`)
       if (await join.run({ slug })) router.refresh()
-    }}>Join {coachName}’s students</Button>
+    }}>{MY_COACHES_COPY.join.replace('{coach}', first)}</Button>
   )
 }
 

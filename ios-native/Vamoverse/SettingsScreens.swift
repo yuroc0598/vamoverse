@@ -16,13 +16,14 @@ struct AccountScreen: View {
         }, reloadsOnDataChange: false) { data, reload in
             Form {
                 AccountSection(account: account, details: data.details, reload: reload)
+                SignInDetailsSection(details: data.details, reload: reload)
                 if let me = data.me {
                     Section {
                         PlayerProfileForm(player: me, saved: reload)
                     } header: {
                         Text("Your player profile")
                     } footer: {
-                        Text("Helps coaches place you in the right group. Everything here is optional.")
+                        Text("Helps coaches place you in the right group.")
                     }
                 }
                 DeleteAccountSection()
@@ -30,6 +31,113 @@ struct AccountScreen: View {
             .refreshable { await reload() }
         }
         .navigationTitle("Profile")
+    }
+}
+
+private struct SignInDetailsSection: View {
+    let details: AccountDetails
+    let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var email = ""
+    @State private var filled = false
+    @State private var saving = false
+
+    var body: some View {
+        Section {
+            LabeledContent("Mobile", value: details.phoneText ?? details.phone ?? "")
+                .accessibilityIdentifier("account.phone")
+            FormField("Email (optional)", text: $email, keyboard: .emailAddress, contentType: .emailAddress, capitalization: .none, autocorrect: false)
+            if email.trimmingCharacters(in: .whitespaces) != (details.email ?? "") {
+                Button(saving ? "Saving…" : "Save email", action: save).disabled(saving).transaction { $0.animation = nil }
+                    .accessibilityIdentifier("account.saveEmail")
+            }
+            NavigationLink { ChangePasswordScreen() } label: { Text("Change password") }
+                .accessibilityIdentifier("account.changePassword")
+        } header: {
+            Text("Sign-in")
+        }
+        .onAppear {
+            guard !filled else { return }
+            filled = true
+            email = details.email ?? ""
+        }
+    }
+
+    private func save() {
+        saving = true
+        Task {
+            defer { saving = false }
+            let trimmed = email.trimmingCharacters(in: .whitespaces)
+            let input = AccountUpdateInput(displayName: details.displayName, notifyEmail: details.notifyEmail && !trimmed.isEmpty, notifySms: details.notifySms,
+                                           notifyPush: details.notifyPush, email: trimmed.isEmpty ? .clear : .set(trimmed))
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.accountUpdate, input) }) != nil {
+                toasts.success("Saved")
+                await reload()
+            }
+        }
+    }
+}
+
+private struct ChangePasswordScreen: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @Environment(\.dismiss) private var dismiss
+    @State private var current = ""
+    @State private var new = ""
+    @State private var error: FieldError?
+    @State private var busy = false
+
+    private var hasPassword: Bool { session.account?.hasPassword ?? true }
+
+    var body: some View {
+        Form {
+            Section {
+                if hasPassword {
+                    KeypadField(label: "Current password", placeholder: "Current password", text: $current, alignment: .natural, keyboard: .default,
+                                contentType: .password, focusOnAppear: true, capitalization: .none, autocorrect: false, identifier: "password.current", secure: true)
+                    errorLine(for: "currentPassword")
+                }
+                KeypadField(label: Labels.shared.authCopy("newPasswordLabel", fallback: "New password"), placeholder: "New password", text: $new, alignment: .natural,
+                            keyboard: .default, contentType: .newPassword, focusOnAppear: !hasPassword, capitalization: .none, autocorrect: false, identifier: "password.new", secure: true)
+                errorLine(for: "password")
+            } footer: {
+                Text(Labels.shared.authCopy("passwordRule", fallback: "At least 8 characters."))
+            }
+            Section {
+                Button(busy ? "Saving…" : "Change password") { Task { await save() } }
+                    .disabled(busy || (hasPassword && current.isEmpty) || new.isEmpty)
+                    .transaction { $0.animation = nil }
+                    .accessibilityIdentifier("password.save")
+            }
+        }
+        .navigationTitle("Change password")
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: current) { _, _ in if error?.field == "currentPassword" { error = nil } }
+        .onChange(of: new) { _, _ in if error?.field == "password" { error = nil } }
+    }
+
+    @ViewBuilder
+    private func errorLine(for field: String) -> some View {
+        if let error, error.field == field {
+            Text(error.message).font(.subheadline).foregroundStyle(.red).accessibilityIdentifier("password.error")
+        }
+    }
+
+    private func save() async {
+        guard new.count >= 8 else { error = FieldError(field: "password", message: Labels.shared.errorReason("weak_password") ?? "Use at least 8 characters."); return }
+        busy = true
+        error = nil
+        defer { busy = false }
+        do throws(APIError) {
+            _ = try await session.api.run(.accountSetPassword, SetPasswordInput(password: new, currentPassword: hasPassword ? current : nil))
+            toasts.success(Labels.shared.authCopy("passwordChanged", fallback: "Password changed"))
+            dismiss()
+            await session.reload()
+        } catch {
+            let field = FieldError(error)
+            self.error = FieldError(field: field?.field == "currentPassword" && hasPassword ? "currentPassword" : "password", message: error.message)
+        }
     }
 }
 
@@ -74,7 +182,7 @@ private struct AccountSection: View {
                 if on && pushCenter.status == .notDetermined { Task { await pushCenter.requestPermission() } }
             }
             .accessibilityIdentifier("account.notifyPush")
-            Button(saving ? "Saving…" : "Save", action: save).disabled(saving)
+            Button(saving ? "Saving…" : "Save", action: save).disabled(saving).transaction { $0.animation = nil }
         } header: {
             Text("Account")
         } footer: {
@@ -85,6 +193,7 @@ private struct AccountSection: View {
             filled = true
             name = details.displayName; email = details.notifyEmail; sms = details.notifySms; push = details.notifyPush
         }
+        .onChange(of: details.notifyEmail) { _, now in email = now }
     }
 
     private func save() {
@@ -169,7 +278,7 @@ struct BusinessScreen: View {
                 ProviderSetupForm()
             }
         }
-        .navigationTitle("Coaching & hitting")
+        .navigationTitle("Coaching & paid hitting")
     }
 
     private func saved() {
@@ -201,9 +310,9 @@ private struct ProviderSetupForm: View {
                 }
                 .disabled(saving || (!coaching && !hitting))
             } header: {
-                Text("Coach or hit with Vamoverse")
+                Text("Coach or offer paid hitting")
             } footer: {
-                Text("Run lessons and hitting sessions; get paid automatically.")
+                Text("Run lessons and paid hitting sessions; get paid automatically.")
             }
         }
     }
@@ -259,7 +368,7 @@ private struct BusinessForm: View {
                     ForEach(Self.percents, id: \.self) { Text($0 == 0 ? "No fee" : "\($0)% of the price").tag($0) }
                 }
                 Toggle("Show me in Find (players searching for coaches and hitters)", isOn: binding.listed)
-                Button(saving ? "Saving…" : "Save settings") { endEditingThen { save() } }.disabled(saving)
+                Button(saving ? "Saving…" : "Save settings") { endEditingThen { save() } }.disabled(saving).transaction { $0.animation = nil }
             } header: {
                 Text("Cancellation policy")
             } footer: {
@@ -411,28 +520,62 @@ private struct SafetySection: View {
 }
 
 struct PaymentsScreen: View {
+    var body: some View {
+        YouPayList().navigationTitle("Payments")
+    }
+}
+
+struct YouPayList: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in (try await session.api.run(.paymentsMine), try? await session.api.run(.paymentsToPay)) }) { loaded, reload in
             let (data, toPay) = loaded
             List {
-                if let toPay, toPay.count > 0 {
-                    Section(toPay.title) { ToPayRows(toPay: toPay) }
+                if let toPay, !toPay.items.isEmpty {
+                    ToPaySections(toPay: toPay)
                 }
                 Section {
                     Text(data.card.map { "\($0.brand ?? "Card") •••• \($0.last4)" } ?? "No card saved yet. You’ll add one the first time you book a lesson that’s paid after it happens.")
                         .font(.subheadline)
                 } header: {
-                    Text("Card on file")
+                    Text(Labels.shared.payCopy("cardOnFileTitle", fallback: "Card on file"))
                 } footer: {
-                    Text("Used for lessons charged after they happen and for any fees, per each coach’s policy.")
+                    Text(Labels.shared.payCopy("cardOnFileHelp", fallback: "Used for lessons charged after they happen and for any fees, per each coach’s policy."))
                 }
-                Section("Receipts") { PaymentRows(payments: data.payments, timeZone: defaultTimeZone, side: .player) { $0.providerName ?? "" } }
+                Section("Receipts") {
+                    if let receipts = data.receipts {
+                        if receipts.isEmpty {
+                            Text("No payments yet.").font(.subheadline).foregroundStyle(.secondary)
+                        }
+                        ForEach(receipts) { ReceiptRow(receipt: $0) }
+                    } else {
+                        PaymentRows(payments: data.payments, timeZone: defaultTimeZone, side: .player) { $0.providerName ?? "" }
+                    }
+                }
             }
             .refreshable { await reload() }
         }
-        .navigationTitle("Payments")
+    }
+}
+
+private struct ReceiptRow: View {
+    let receipt: MyPayments.Receipt
+
+    var body: some View {
+        NavigationLink(value: AppLink.parse(receipt.link)) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(receipt.title).font(.subheadline)
+                    Text([VamoFormat.date(receipt.paidAt, timeZone: defaultTimeZone), receipt.providerName, receipt.how].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.caption).foregroundStyle(.secondary)
+                    if let refunded = receipt.refundedText { Text(refunded).font(.caption).foregroundStyle(.secondary) }
+                }
+                Spacer()
+                Text(receipt.amountText).font(.subheadline.weight(.medium))
+            }
+        }
+        .accessibilityIdentifier("receipt.\(receipt.id)")
     }
 }
 
@@ -464,6 +607,7 @@ struct PayoutsScreen: View {
                 } footer: {
                     Text("Card payments go straight to your bank through Stripe. Players pay the card fee on top of your price.")
                 }
+                if Features.proPlan {
                 Section {
                     ForEach([("free", data.plan.plans.free), ("pro", data.plan.plans.pro)], id: \.0) { id, plan in
                         VStack(alignment: .leading, spacing: 4) {
@@ -477,12 +621,13 @@ struct PayoutsScreen: View {
                 } header: {
                     Text("Plan")
                 }
+                }
                 PackagesSection(packages: data.packages, canSell: data.settings.chargesEnabled, reload: reload)
             }
             .refreshable { await reload() }
             .checkoutSession($onboarding) { _ in Task { _ = try? await session.api.run(.payoutsRefresh); await reload() } }
         }
-        .navigationTitle("Card payments & plan")
+        .navigationTitle(Features.proPlan ? "Card payments & plan" : "Card payments")
     }
 
     private func load() async throws(APIError) -> Data {

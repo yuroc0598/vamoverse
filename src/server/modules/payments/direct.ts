@@ -1,4 +1,4 @@
-import { formatMoney, PAY_METHOD_LABELS, CLAIMS_COPY } from '@/lib/format'
+import { PAY_COPY, formatMoney, PAY_METHOD_LABELS, CLAIMS_COPY  } from '@/lib/format'
 import type { DirectMethod, PayMethod, SentMethod } from '@/lib/pay-methods'
 import { processingFeeCents } from '@/lib/fees'
 import { formatDateTime } from '@/lib/time'
@@ -14,11 +14,12 @@ export interface HowToPay {
   note: string
   payeeName: string
   venmo: { handle: string; appUrl: string; webUrl: string; qr: string | null } | null
-  zelle: { qr: string; contact: string | null } | null
+  zelle: { qr: string | null; contact: string | null } | null
   cash: boolean
   sent: SentClaim | null
   notReceivedAt: Date | null
   canMarkSent: boolean
+  sentLabel: string
   payNow: boolean
 }
 
@@ -29,6 +30,9 @@ export interface ClaimColumns { sentMethod: SentMethod | null; sentAt: Date | nu
 
 export const claimColumns = (alias: string) =>
   `${alias}.sent_method AS "sentMethod", ${alias}.sent_at AS "sentAt", ${alias}.sent_cents AS "sentCents", ${alias}.sent_back_cents AS "sentBackCents", ${alias}.not_received_at AS "notReceivedAt"`
+
+export const shownMethodSql = (alias: string) =>
+  `CASE WHEN ${alias}.sent_at IS NOT NULL AND ${alias}.payment_status IN ('due','failed') THEN ${alias}.sent_method ELSE ${alias}.pay_method END`
 
 export function sentClaimOf(r: ClaimColumns): SentClaim | null {
   return r.sentMethod && r.sentAt ? { method: r.sentMethod, at: r.sentAt, amountCents: r.sentCents ?? 0, backCents: r.sentBackCents ?? 0 } : null
@@ -94,7 +98,7 @@ export async function getPayee(db: Db, providerId: string): Promise<Payee> {
 function directMethods(payee: Payee, accepted: readonly PayMethod[]): DirectMethod[] {
   const out: DirectMethod[] = []
   if (accepted.includes('venmo') && payee.venmoHandle) out.push('venmo')
-  if (accepted.includes('zelle') && payee.zelleQr) out.push('zelle')
+  if (accepted.includes('zelle') && (payee.zelleContact || payee.zelleQr)) out.push('zelle')
   if (accepted.includes('cash')) out.push('cash')
   return out
 }
@@ -122,11 +126,12 @@ export function howToPay(input: {
     venmo: methods.includes('venmo')
       ? { handle, appUrl: `venmo://paycharge?txn=pay&recipients=${encodeURIComponent(handle)}&${q}`, webUrl: `https://venmo.com/${encodeURIComponent(handle)}?txn=pay&${q}`, qr: payee.venmoQr }
       : null,
-    zelle: methods.includes('zelle') ? { qr: payee.zelleQr!, contact: payee.zelleContact } : null,
+    zelle: methods.includes('zelle') ? { qr: payee.zelleQr, contact: payee.zelleContact } : null,
     cash: methods.includes('cash'),
     sent,
     notReceivedAt: sent ? null : claim.notReceivedAt,
     canMarkSent: !sent && (methods.includes('venmo') || methods.includes('zelle')),
+    sentLabel: (() => { const known = input.chosen && input.chosen !== 'card' && input.chosen !== 'cash' && methods.includes(input.chosen) ? input.chosen : methods.filter((m) => m === 'venmo' || m === 'zelle').length === 1 ? methods.find((m) => m === 'venmo' || m === 'zelle')! : null; return known ? PAY_COPY.sentWith.replace('{method}', PAY_METHOD_LABELS[known]) : PAY_COPY.sentButton })(),
     payNow: amountCents > 0,
   }
 }

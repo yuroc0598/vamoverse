@@ -14,13 +14,13 @@
         "value": "juniors",
         "allowed": false,
         "reason": "safety_required",
-        "message": "Events for juniors need your safety check first (Settings → Coaching & hitting)."
+        "message": "Events for juniors need your safety check first (Settings → Coaching & paid hitting)."
       },
       {
         "value": "all",
         "allowed": false,
         "reason": "safety_required",
-        "message": "Events for juniors need your safety check first (Settings → Coaching & hitting)."
+        "message": "Events for juniors need your safety check first (Settings → Coaching & paid hitting)."
       }
     ],
     "methodChoices": [
@@ -40,7 +40,7 @@
         "value": "zelle",
         "allowed": false,
         "reason": "zelle_not_set_up",
-        "message": "Add your Zelle QR code in Getting paid."
+        "message": "Add your Zelle email or phone in How you get paid."
       },
       {
         "value": "cash",
@@ -53,8 +53,8 @@
     "timezone": "America/Los_Angeles",
     "timezoneText": "Pacific time",
     "camp": {
-      "startDate": "2026-12-14",
-      "endDate": "2026-12-18",
+      "startDate": "2027-01-04",
+      "endDate": "2027-01-08",
       "weekdays": [
         1,
         2,

@@ -11,13 +11,13 @@
     "hold": null,
     "moveAsk": null,
     "booking": {
-      "id": "bkg_1ec296d7fea34993b6bbfd16c95e0611",
-      "sessionId": "ses_6d8838eb5ce44fe9a32901eb54f2c81e",
-      "offeringId": "off_6ef604e9846248b2827e1c6431b2d6e5",
-      "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
-      "playerId": "ply_c96539393d154c808ecada089e97373c",
+      "id": "bkg_6bb3d3b32d444bb8a821aea760c91ddd",
+      "sessionId": "ses_8e04234c589245f99b8848ef405fc6c5",
+      "offeringId": "off_4b1ecc7b8a7a405190d3a73441945beb",
+      "providerId": "pro_45440871e4e94884b7d3188372cbba38",
+      "playerId": "ply_87d1da6c508046939fcdb2d6ad0c5639",
       "playerName": "Leo Kim",
-      "bookedByUserId": "usr_e6b622cf6a3548e29972cc4f6985ebd7",
+      "bookedByUserId": "usr_8c221f0ddfd64fd9b40eb41acf65d295",
       "status": "invited",
       "payMethod": null,
       "cardTiming": null,
@@ -26,18 +26,18 @@
       "paymentStatus": "due",
       "packagePurchaseId": null,
       "holdExpiresAt": null,
-      "offerExpiresAt": "2026-12-07T16:00:00.000Z",
+      "offerExpiresAt": "2026-12-09T16:00:00.000Z",
       "waitlistedAt": null,
-      "createdAt": "2026-12-01T01:13:07.929Z",
+      "createdAt": "2026-12-02T11:16:35.223Z",
       "movedByCoach": false,
       "orderId": null,
       "feeShareCents": null
     },
     "session": {
-      "id": "ses_6d8838eb5ce44fe9a32901eb54f2c81e",
-      "offeringId": "off_6ef604e9846248b2827e1c6431b2d6e5",
-      "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
-      "providerUserId": "usr_d683dcf2908f459086e34ac9d595a6ea",
+      "id": "ses_8e04234c589245f99b8848ef405fc6c5",
+      "offeringId": "off_4b1ecc7b8a7a405190d3a73441945beb",
+      "providerId": "pro_45440871e4e94884b7d3188372cbba38",
+      "providerUserId": "usr_5d2a136327d34ec7b206196581782448",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -46,8 +46,8 @@
       "discipline": null,
       "audience": "juniors",
       "visibility": "invite",
-      "startsAt": "2026-12-08T16:00:00.000Z",
-      "endsAt": "2026-12-08T17:00:00.000Z",
+      "startsAt": "2026-12-10T16:00:00.000Z",
+      "endsAt": "2026-12-10T17:00:00.000Z",
       "timezone": "America/Los_Angeles",
       "capacity": 1,
       "priceCents": 9000,
@@ -100,7 +100,7 @@
     "headline": {
       "tone": "wait",
       "title": "Alex Rivera added Leo",
-      "body": "Confirm by Mon, Dec 7, 8:00 AM."
+      "body": "Confirm by Wed, Dec 9, 8:00 AM."
     },
     "confirmAll": null,
     "invite": {
@@ -123,9 +123,11 @@
     "cancelLabel": null,
     "cancelAll": null,
     "priceText": null,
+    "shareText": null,
+    "suggestedMethod": "cash",
     "claimState": null,
     "changeMethod": null,
-    "calendarUrl": "/api/bookings/bkg_1ec296d7fea34993b6bbfd16c95e0611/calendar",
-    "cancelConfirm": "Cancel Leo’s lesson on Tue, Dec 8? No charge."
+    "calendarUrl": "/api/bookings/bkg_6bb3d3b32d444bb8a821aea760c91ddd/calendar",
+    "cancelConfirm": "Cancel Leo’s lesson on Thu, Dec 10? No charge."
   }
 }

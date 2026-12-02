@@ -1,5 +1,6 @@
 import { formatDateTime } from './time'
 import { PAY_METHODS, type CardTiming, type PayMethod } from './pay-methods'
+import { processingFeeCents } from './fees'
 
 export const OFFERING_KINDS = ['private', 'semi_private', 'group', 'hitting'] as const
 export type OfferingKind = (typeof OFFERING_KINDS)[number]
@@ -10,10 +11,12 @@ export function formatMoney(cents: number): string {
 }
 
 export const KIND_LABELS: Record<OfferingKind, string> = {
-  private: 'Private lesson', semi_private: 'Semi-private lesson', group: 'Group lesson', hitting: 'Hitting session',
+  private: 'Private lesson', semi_private: 'Semi-private lesson', group: 'Group lesson', hitting: 'Paid hitting',
 }
 
-export const OFFERING_NOUNS: Record<OfferingKind, string> = { private: 'lesson', semi_private: 'lesson', group: 'lesson', hitting: 'hitting session' }
+export const kindNoun = (kind: OfferingKind): string => (kind === 'hitting' ? 'paid hitting session' : KIND_LABELS[kind].toLowerCase())
+
+export const OFFERING_NOUNS: Record<OfferingKind, string> = { private: 'lesson', semi_private: 'lesson', group: 'lesson', hitting: 'paid hitting session' }
 
 export const PAY_METHOD_LABELS: Record<PayMethod, string> = { card: 'Card', venmo: 'Venmo', zelle: 'Zelle', cash: 'Cash' }
 
@@ -33,10 +36,8 @@ export function levelLabel(system: LevelSystem | null, min: number | null, max: 
 
 export const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-export const overLimitText = (taken: number, limit: number, noun = 'booked') => `${taken} ${noun} · limit ${limit}`
-
 export function coachSeatsLabel(seatsTaken: number, capacity: number, waitlist = 0, invited = 0): string {
-  if (seatsTaken > capacity) return `${overLimitText(seatsTaken, capacity)}${waitlist ? ` · ${waitlist} waiting` : ''}`
+  capacity = Math.max(capacity, seatsTaken)
   const confirmed = seatsTaken - invited
   const base = invited && !confirmed ? `${seatsTaken} of ${capacity} · not confirmed` : `${confirmed} of ${capacity} booked${invited ? ` · ${invited} not confirmed` : ''}`
   return `${base}${waitlist ? ` · ${waitlist} waiting` : ''}`
@@ -75,7 +76,7 @@ export const ROSTER_STATUS_LABELS: Record<string, { label: string; variant: Stat
 }
 
 export const ROSTER_PAYMENT_LABELS: Record<string, string> = {
-  due: 'Not paid', charging: 'Charging card', failed: 'Card declined', disputed: 'Disputed with their bank', paid: 'Paid', paid_external: 'Paid', credit: 'Paid with a package', refunded: 'Refunded', waived: 'No charge', none: '',
+  due: 'Not paid', charging: 'Charging card', failed: 'Card didn’t go through', disputed: 'Disputed with their bank', paid: 'Paid', paid_external: 'Paid', credit: 'Paid with a package', refunded: 'Refunded', waived: 'No charge', none: '',
 }
 
 export function paymentLabel(paymentStatus: string, payMethod: string | null): string {
@@ -246,6 +247,7 @@ export const ME_COPY = {
   coaching: 'Coaching',
   settings: 'Settings',
   addRating: 'Add your rating',
+  addKidRating: 'Add {name}’s rating',
   publicPage: 'Public page',
   share: 'Share',
   shareText: 'Book a lesson with me on Vamoverse: {url}',
@@ -255,7 +257,7 @@ export const ME_COPY = {
   earned: '{amount} in the last 30 days',
   nothingToPay: 'Nothing to pay',
   offer: 'Lessons & camps',
-  hitting: 'Hitting',
+  hitting: 'Paid hitting',
   offerCount: '{n} {things}',
   offerNone: 'Nothing yet',
   packages: 'Packages',
@@ -264,12 +266,10 @@ export const ME_COPY = {
   bio: 'Bio',
   places: 'Locations',
   certifications: 'Certifications',
-  players: 'Your players',
   startCoaching: 'Start coaching',
   notifications: 'Notifications',
   calendarSync: 'Calendar sync',
   account: 'Account',
-  password: 'Password',
   signOut: 'Sign out',
   deleteAccount: 'Delete account',
 } as const
@@ -291,14 +291,24 @@ export const ATTENDANCE_COPY = {
   notStarted: 'It hasn’t started yet.',
   done: 'Marked {n} as there.',
   nobody: 'No one was booked.',
+  already: 'Everyone was already marked.',
 } as const
 
 export const TODO_LIST_COPY = {
-  moved: '{coach} moved {whose} {title} to {when}. OK?',
   invited: '{coach} invited {who} to {title} on {when}.',
+  invitedSeries: '{coach} invited {who} to {lessons} · {days} from {date}',
+  weekly: 'weekly {lessons}',
+  everyWeeks: '{lessons} every {n} weeks',
+  declineSeries: 'Decline all {n} lessons?',
   offered: 'A spot opened in {title} on {when}. Confirm by {time}.',
   pay: 'Pay {amount} for {title} ({name})',
+  payFee: 'Pay {amount} {fee} for {title} ({name})',
+  noShowFee: 'no-show fee',
+  lateFee: 'late cancel fee',
+  cardFailed: 'Card didn’t go through',
   request: '{name} asked to join {title} on {when}.',
+  waiting: '{name} is waiting for a spot in {title} on {when}.',
+  admit: 'Admit',
   attendance: 'Who came to {title}, {when}?',
   your: 'your',
   kids: '{kid}’s',
@@ -342,11 +352,20 @@ export const CANCEL_RULE_COPY = {
   charges: 'It’s less than {hours} away. {coach} charges {amount} for that.',
   package: 'It’s less than {hours} away, so it uses one lesson from your package.',
   noCharge: 'It’s less than {hours} away, but {coach} doesn’t charge for that.',
+  nothingDue: 'No charge.',
+  cardBack: 'You get {back} back of {paid}.',
+  allBack: 'You get {back} back.',
+  withdrawFree: 'Withdrawing is free.',
+  coachFull: 'They get everything back.',
+  cardBackFeeKept: 'You get {back} back of {paid}; the {fee} card fee is kept.',
+  sendsBack: '{coach} sends you {back} back of {paid}.',
+  nothingBack: 'Nothing comes back of the {paid} you paid.',
+  nothingCharged: 'Cancelled. Nothing was charged.',
 } as const
 
 export const PICK_TIME_COPY = {
   askCoach: 'Message {coach}',
-  draft: 'Hi {coach}, I can’t make {when}. Could we find another time?',
+  draft: 'Hi {coach}, {who} can’t make {when}. Could we find another time?',
   until: 'You can switch until {when}.',
   tooLate: 'It’s too close to the lesson to switch now. Message {coach} to find another time.',
   notBooked: 'Only a booked lesson can move to another time.',
@@ -363,6 +382,9 @@ export const MOVE_COPY = {
   reminderBody: 'Can you make it? Tap OK, or cancel free any time before it starts.',
   okDone: 'Thanks. See you then.',
   ask: '{coach} moved this to {when}. Can you make it?',
+  askFrom: '{coach} moved {whose} {title} from {from} to {to}. Can you make it?',
+  tapToAnswer: 'Tap to answer.',
+  movedTitle: '{title} moved',
   okLabel: 'OK',
   cantLabel: 'Can’t go',
   nothingToAnswer: 'There’s no change to answer here.',
@@ -443,6 +465,7 @@ export const OFFERING_REPEAT_LABELS ={ once: 'One time', weekly: 'Every week', b
 export const OFFERING_SLOTS_LABEL = 'Players pick a time'
 
 export const INVITE_COPY = {
+  declinedAll: '{name} declined all {n} lessons',
   howPay: 'How will you pay?',
   waitingOne: '1 more lesson is waiting for you to confirm',
   waitingMany: '{n} more lessons are waiting for you to confirm',
@@ -478,7 +501,7 @@ export const INVITE_COPY = {
   formDayBefore: 'Card · charged {window} each lesson (when free cancelling ends)',
   declinedFamily: 'Your card was declined for {whose} lesson on {when}. Update your card or pay {coach} another way.',
   declinedCoach: '{payer}’s card was declined for {kid}’s lesson on {date}.',
-  declinedTitle: 'Card declined: {title}',
+  declinedTitle: 'Card didn’t go through: {title}',
   noCardTitle: 'Add a card: {title}',
   seriesStopped: 'This series has stopped, so this invite is closed.',
   noCardFamily: 'Add a card for {whose} lesson on {when}, or pay {coach} another way.',
@@ -509,11 +532,12 @@ export const INVITE_COPY = {
 
 export const ADMIT_COPY = {
   button: 'Admit {name}',
-  confirm: '{group} is full ({capacity}). Admit {name} anyway? That makes {count} {people}{pay}.',
+  confirm: '{group} is full ({taken} of {limit}). Admit {name} anyway? That makes {count} {people}{pay}.',
   confirmDaily: '{group} is full: the daily limit is {capacity}. Admit {name} anyway? That makes {count} on the busiest day{pay}.',
   confirmOver: '{group} is full: {taken} signed up, limit {limit}. Admit {name} anyway? That makes {count} {people}{pay}.',
   confirmDailyOver: '{group} is full: {taken} on the busiest day, daily limit {limit}. Admit {name} anyway? That makes {count} that day{pay}.',
-  pay: ', and {payer} will be asked to pay {amount} {how}',
+  pay: ', and {payer} will be asked to pay {what}',
+  payOrCard: '{amount} ({how}) or {card} by card',
   moveFull: '{group} is full ({capacity}).{waiting} Move {name} anyway? That makes {count} {people}.',
   moveFullDaily: '{group} is full: the daily limit is {capacity}.{waiting} Move {name} anyway? That makes {count} on the busiest day.',
   moveFullOver: '{group} is full: {taken} signed up, limit {limit}.{waiting} Move {name} anyway? That makes {count} {people}.',
@@ -543,6 +567,10 @@ export const ADMIT_COPY = {
   noticeIn: '{coach} made room for you: you’re in {title}',
   noticeInKid: '{coach} made room for {kid}: {kid} is in {title}',
   inTold: '{name} is in. {payer} was told.',
+  letIn: '{coach} let you in.',
+  firstInLine: '{name} is first on the waitlist. {payer} was told.',
+  payBy: 'Pay {amount} by {when}.',
+  declinedTold: '{name} was told it’s a no.',
   waitingNotice: '{name} is waiting for {what}.',
   clash: 'You already have {other} at {time} on {date}. Admit {name} anyway? You’d have two lessons at the same time.',
   noticeOffered: '{coach} made room for you in {title}',
@@ -552,9 +580,18 @@ export const ADMIT_COPY = {
   untilToPay: '{name} has until {when} to pay.',
 } as const
 
-export function admitConfirmText(o: { group: string; capacity: number; taken: number; name: string; count: number; kids: boolean; daily: boolean; payer: string | null; amountCents: number; method: string | null }): string {
-  const how = o.method === 'card' ? 'by card' : o.method === 'cash' ? 'in cash' : o.method ? `by ${PAY_METHOD_LABELS[o.method as PayMethod] ?? o.method}` : ''
-  const pay = o.payer && o.amountCents > 0 && how ? ADMIT_COPY.pay.replace('{payer}', o.payer).replace('{amount}', formatMoney(o.amountCents)).replace('{how}', how) : ''
+const methodWord = (m: string) => (m === 'card' || m === 'cash' ? m : PAY_METHOD_LABELS[m as PayMethod] ?? m)
+
+const orList = (words: string[]) => (words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} or ${words.at(-1)}`)
+
+export function admitConfirmText(o: { group: string; capacity: number; taken: number; name: string; count: number; kids: boolean; daily: boolean; payer: string | null; amountCents: number; method: string | null; methods?: readonly string[] }): string {
+  const single = o.method === 'card' ? 'by card' : o.method === 'cash' ? 'in cash' : o.method ? `by ${PAY_METHOD_LABELS[o.method as PayMethod] ?? o.method}` : ''
+  const direct = (o.methods ?? []).filter((m) => m !== 'card')
+  const card = formatMoney(o.amountCents + processingFeeCents(o.amountCents))
+  const what = o.methods && o.methods.length > 1
+    ? (o.methods.includes('card') ? ADMIT_COPY.payOrCard.replace('{amount}', formatMoney(o.amountCents)).replace('{how}', orList(direct.map(methodWord))).replace('{card}', card) : `${formatMoney(o.amountCents)} (${orList(direct.map(methodWord))})`)
+    : o.method === 'card' ? `${card} ${single}` : single ? `${formatMoney(o.amountCents)} ${single}` : ''
+  const pay = o.payer && o.amountCents > 0 && what ? ADMIT_COPY.pay.replace('{payer}', o.payer).replace('{what}', what) : ''
   const over = o.taken > o.capacity
   const text = over ? (o.daily ? ADMIT_COPY.confirmDailyOver : ADMIT_COPY.confirmOver) : o.daily ? ADMIT_COPY.confirmDaily : ADMIT_COPY.confirm
   return text.replace('{group}', o.group).replace('{capacity}', spots(o.capacity)).replace('{taken}', String(o.taken)).replace('{limit}', String(o.capacity))
@@ -648,6 +685,7 @@ export const NO_SHOW_COPY = {
 export const CANCEL_COPY = {
   confirm: 'Cancel {title} on {date}?',
   notPaid: '{name} hasn’t paid, so there’s nothing to refund.',
+  inviteWithdrawn: '{name}’s invite is withdrawn.',
   noOnePaid: 'No one has paid yet, so there’s nothing to refund.',
   notPaidPlain: 'not paid, so there’s nothing to refund.',
   packageBackMany: '{name} gets the lessons back on their package.',
@@ -684,10 +722,11 @@ export function cancelDoneText(cancelled: number, notified: number): string {
 export const DAY_CANCEL_COPY = {
   told: '{count} will be told.',
   noOneTold: 'No one is booked, so no one needs to be told.',
-  cardFull: '{count} paid by card get a full refund.',
-  cardDay: '{count} paid by card get their money for the day back.',
-  cardMixed: '{count} paid by card get their money back.',
-  direct: '{count} paid by {methods}: you’ll refund them yourself.',
+  cardFull: '{count} who paid by card {get} a full refund.',
+  cardDay: '{count} who paid by card {get} their money for the day back.',
+  cardMixed: '{count} who paid by card {get} their money back.',
+  direct: 'You’ll refund {count} who paid by {methods} yourself.',
+  noOne: 'No one booked',
   nothing: 'There’s nothing left to cancel that day.',
   defaultReason: 'Rained out',
   done: 'Cancelled {what}. {told}',
@@ -695,6 +734,11 @@ export const DAY_CANCEL_COPY = {
 } as const
 
 export const MARK_PAID_COPY = {
+  button: 'Mark paid',
+  gotIt: 'Got it',
+  notYet: 'Not yet',
+  notArrived: 'Not arrived yet',
+  cardFailed: 'Card didn’t go through',
   done: 'Marked paid',
   undo: 'Undo',
   undone: 'Back to not paid',
@@ -710,6 +754,8 @@ export const REMOVE_COPY = {
 } as const
 
 export const MY_COACHES_COPY = {
+  join: 'Join {coach}’s client list',
+  joined: 'You’ve joined {coach}’s client list.',
   remove: 'Remove {coach} from my coaches',
   confirm: 'Remove {coach} from your coaches? You won’t get their messages or invites.',
   confirmButton: 'Remove',
@@ -729,9 +775,19 @@ export const REFUND_REASON_COPY = {
   toSend: '{amount} to send back {how}',
 } as const
 
+export const RECEIPT_COPY = {
+  refunded: '{amount} refunded',
+} as const
+
 export const HOLD_COPY = {
   held: 'You didn’t finish paying. Your spot is held until {time}.',
   payNow: 'Pay',
+  payToKeep: 'Pay {amount} by card to keep {whose} (until {time}).',
+  saveToKeep: 'Save a card to keep {whose} (until {time}). Nothing is charged now.',
+  saveCard: 'Save card',
+  your: 'your spot',
+  kids: '{kid}’s spot',
+  several: '{names}’s spots',
   letGo: 'Let go',
   letGoDone: 'Done. The spot is free for someone else.',
   notHeld: 'This spot isn’t held any more.',
@@ -739,6 +795,7 @@ export const HOLD_COPY = {
 
 export const ORDER_COPY = {
   players: '{players} · {amount}',
+  playersEach: '{players} · {amount} ({each} each)',
   bookedTitle: 'You’re booked: {title}',
   bookedBody: '{players} · {when}.',
   coachBookedTitle: '{players} booked',
@@ -766,9 +823,10 @@ export const ORDER_COPY = {
 } as const
 
 export const CLAIMS_COPY = {
-  title: 'Say they’ve paid · {n}',
+  waitingConfirm: 'You told {coach} you paid. Waiting for {coach} to confirm.',
+  title: 'To confirm · {n}',
   says: 'Says they sent {amount} by {method}',
-  notReceived: 'Didn’t get it',
+  notReceived: 'Not yet',
   onlyIfArrived: 'Only if it arrived',
   claimBack: '{name} says {amount} was sent by {method}. You’ll be asked if it arrived.',
   gotIt: '{coach} got your {amount} by {method} for {what}.',
@@ -807,6 +865,16 @@ export const TO_PAY_COPY = {
   plain: 'Pay {coach}',
   campSigned: 'Signed up',
   campNotPaid: '{amount} not paid',
+  payBy: 'Pay by {when}',
+  wasDue: 'Was due {when}',
+  bringCash: 'Bring {amount} cash to the lesson ({when})',
+  bringCashCamp: 'Bring {amount} cash on {when}',
+  heldUntil: 'Held until {time}',
+  orCard: '{amount} by {ways}, or {card} by card',
+  notArrived: '{coach} says it hasn’t arrived',
+  nothingNow: 'Nothing to pay now',
+  waitingConfirm: 'Waiting for {coach} to confirm your {amount}',
+  bringCashOn: 'Bring {amount} cash on {when}',
 } as const
 
 export const PAID_FIX_COPY = {
@@ -865,6 +933,7 @@ export const ERROR_REASONS: Record<string, string> = {
   no_account: 'There’s no account with this number. Go back and enter it to make one.',
   wrong_password: 'That number and password don’t match.',
   weak_password: 'Use at least 8 characters.',
+  common_password: 'That password is too easy to guess. Pick another one.',
   not_adult: 'You must be 18 or older. A parent or guardian can add players under 18.',
   nothing_picked: 'Pick at least one.',
   kids_required: 'Add each child you book for.',
@@ -946,7 +1015,7 @@ export const ERROR_REASONS: Record<string, string> = {
   method_required: 'Choose how you’ll pay.',
   method_not_accepted: 'That way of paying isn’t offered here.',
   no_payment_method: 'Choose at least one way to get paid.',
-  method_not_set_up: 'Set this up in Getting paid first.',
+  method_not_set_up: 'Set this up in How you get paid first.',
   not_marked_sent: 'They haven’t said they paid yet.',
   entries_paying: 'Some entries are still paying or deciding on an offered spot.',
   phone_not_supported: 'Only US and Canada mobile numbers are supported for now.',
@@ -957,6 +1026,8 @@ export const ERROR_REASONS: Record<string, string> = {
 }
 
 export const EVENT_COPY = {
+  cohostNotCoach: 'Co-hosts need to be coaches on Vamoverse.',
+  ageOnDec31: '{age} on Dec 31',
   movedTo: 'Moved to {option}',
   waiverSigned: 'Waiver signed',
   noPhotosJunior: 'No photos, please (parent’s choice)',
@@ -977,11 +1048,11 @@ export const EVENT_COPY = {
 } as const
 
 export const PAY_HOW_COPY = {
-  title: 'Getting paid',
+  title: 'How you get paid',
   intro: 'Your Venmo, Zelle and cash details. Only people paying you see these, on their booking.',
   venmoTitle: 'Venmo',
   venmoHandleLabel: 'Venmo username',
-  venmoHandlePlaceholder: '@alex-rivera',
+  venmoHandlePlaceholder: '@your-venmo-name',
   venmoQrLabel: 'Venmo QR code (optional)',
   venmoQrHelp: 'In Venmo, tap your QR code, take a screenshot, and upload it here.',
   zelleTitle: 'Zelle',
@@ -997,7 +1068,9 @@ export const PAY_HOW_COPY = {
   cardTitle: 'Card',
   cardConnected: 'Card payments are on. Players pay the card fee.',
   cardNotConnected: 'Set up card payments to take cards.',
-  cashNote: 'Players can always pay cash; tap Mark paid when you get it.',
+  cashNote: 'Tap Mark paid when you get cash.',
+  takesCash: 'I take cash',
+  lastMethod: 'Keep at least one way to get paid.',
 } as const
 
 export const PAY_COPY = {
@@ -1027,7 +1100,7 @@ export const PAY_COPY = {
   copy: 'Copy',
   copied: 'Copied',
   sentClaim: 'Says they sent {amount} by {method} · {when}',
-  notReceivedButton: 'Didn’t get it',
+  notReceivedButton: 'Not yet',
   notReceivedConfirm: 'Tell {player} the money hasn’t arrived?',
   notReceivedDone: 'We told {player} it hasn’t arrived.',
   markPaidButton: 'Mark paid',
@@ -1052,7 +1125,7 @@ export const PAY_COPY = {
 
 export const SESSION_COPY = {
   cancelledHeading: 'Cancelled',
-  rainOut: 'Rain out the whole day',
+  rainOut: 'Cancel day',
   cancelRestOfToday: 'Cancel the rest of today',
 }
 
@@ -1080,6 +1153,7 @@ export function monthLabel(month: string): string {
 }
 
 export const AUTH_COPY = {
+  currentPasswordWrong: 'That password isn’t right.',
   title: 'Sign in or sign up',
   subtitle: 'Enter your mobile number. New here? We’ll text you a code to make your account.',
   phoneLabel: 'Mobile number',
@@ -1087,6 +1161,8 @@ export const AUTH_COPY = {
   continue: 'Continue',
   working: 'Please wait…',
   passwordTitle: 'Welcome back',
+  stepPassword: 'Enter your password',
+  stepCode: 'Enter the code we texted to {phone}',
   passwordLabel: 'Password',
   signIn: 'Sign in',
   textCode: 'Text me a code instead',
@@ -1104,7 +1180,6 @@ export const AUTH_COPY = {
   setPasswordWhy: 'You’ll use your number and this password to sign in.',
   newPasswordLabel: 'Password',
   passwordRule: 'At least 8 characters.',
-  commonPassword: 'That password is too easy to guess. Pick another one.',
   tryAgainIn: 'Too many tries. Try again in {wait}.',
   triesLeft: '{n} {tries} left before a 1-hour pause.',
   currentPasswordNeeded: 'Enter your current password.',
@@ -1131,7 +1206,7 @@ export const ONBOARDING_COPY = {
   coach: 'I coach',
   coachHint: 'Run lessons, get paid, manage your students.',
   hitting: 'I offer paid hitting',
-  hittingHint: 'Offer hitting sessions by the hour.',
+  hittingHint: 'Offer paid hitting by the hour.',
   childNumber: 'Child {number}',
   kidName: 'Name',
   kidBirth: 'Birth date',
@@ -1152,7 +1227,7 @@ export const COACH_SETUP_COPY = {
   getPaidDone: 'You take {methods}.',
   getPaidAction: 'Set up',
   firstLessonTitle: 'Add your first lesson time',
-  firstLessonText: 'A private lesson, a group, or hitting. Families book from your page.',
+  firstLessonText: 'A private lesson, a group, or paid hitting. Families book from your page.',
   firstLessonDone: 'Done.',
   firstLessonAction: 'Add a lesson time',
   shareTitle: 'Share your link',
@@ -1168,9 +1243,23 @@ export const BOOKING_COPY = {
   howWillYouPay: 'How will you pay?',
   methodChanged: 'You’ll pay by {method}.',
   payByTitle: 'You’re booked · pay {coach} by {when}',
+  claimPendingTitle: 'Waiting for {coach} to confirm',
+  amountChangedRefund: 'The amount changed before your payment went through, so we refunded it in full. {amount} is still to pay.',
+  sharedOne: 'Shared with 1 other family',
+  sharedMany: 'Shared with {n} other families',
+  claimPending: 'You told {coach} you paid {amount} by {method}.',
+  waitCard: '#{n} on the waitlist. If a spot opens, we’ll text you and you’ll have {window} to pay {amount}.',
+  waitDirect: '#{n} on the waitlist. If a spot opens, we’ll book you and text you; then pay {coach} {amount} {how}.',
+  waitFree: '#{n} on the waitlist. If a spot opens, we’ll book you and text you.',
+  waitEnds: 'The waitlist closes when it starts ({when}).',
+  requestSoon: '{coach} will answer soon.',
+  requestPay: 'If {coach} says yes, pay {amount} by {when}.',
+  requestCard: 'If {coach} says yes, you’ll pay {amount} by card.',
   payByBody: 'Please pay by {when}.',
-  declinedTitle: 'Card declined · {amount} to pay',
-  declinedBody: 'Your card was declined. Pay {amount} with another card, or pay {coach} another way.',
+  declinedTitle: 'Card didn’t go through · {amount} to pay',
+  declinedBody: 'Pay {amount} with another card, or pay {coach} another way.',
+  payByDay: 'Pay by {when}.',
+  wasDueDay: 'Was due {when}.',
   movedFree: '{coach} moved this lesson, so cancelling is free.',
   movedFreeCoach: 'Free because you moved it.',
   movedFreeCard: 'Free because you moved it; {amount} refunded to {payer}’s card.',
@@ -1252,6 +1341,8 @@ export const cardWithFee = (cents: number, fee: number) => (fee ? `${formatMoney
 
 export const MONEY_PAGE_COPY = {
   title: 'Money',
+  waitingFor: 'Waiting for {coach}',
+  waitingSeveral: 'Waiting to confirm',
   youPay: 'You pay',
   youGetPaid: 'You get paid',
   howYouGetPaid: 'How you get paid',
@@ -1262,6 +1353,7 @@ export const MONEY_PAGE_COPY = {
   cardUnfinished: 'Setup not finished',
   cardOff: 'Not connected',
   cashTitle: 'Cash',
+  takesCash: 'I take cash',
 } as const
 
 export const ACCOUNT_COPY = {
@@ -1277,6 +1369,7 @@ export const ACCOUNT_COPY = {
   savePassword: 'Change password',
   savingPassword: 'Changing…',
   passwordChanged: 'Password changed. You’ve been signed out on your other devices.',
+  deleteConfirm: 'This permanently deletes your account and your juniors’ data.',
 } as const
 
 export const CANT_MAKE_IT_COPY = {
@@ -1303,7 +1396,7 @@ export const COACH_LESSON_COPY = {
   saved: 'Saved',
   cancelTitle: 'Cancel',
   cancelDay: 'Cancel day',
-  reason: 'Reason (shared with players)',
+  reason: 'Reason (shared with everyone)',
   reasonPlaceholder: 'e.g. Rain',
 } as const
 
@@ -1313,7 +1406,40 @@ export const FAMILY_LINK_COPY = {
 } as const
 
 export const LESSON_FOR_COPY = {
-  label: 'For (optional)',
+  label: 'For',
   hint: 'Pick a student to send them an invite. Leave it empty for an open time anyone can book.',
   open: 'Open time',
+  repeatWeekly: 'Repeat weekly',
+  repeats: 'Repeats',
+  everyWeek: 'Every week',
+  everyTwoWeeks: 'Every 2 weeks',
+  whoFor: 'Ages',
 } as const
+
+export const LEVEL_FIELDS_COPY = {
+  kidLevel: 'Level',
+  adultLevel: 'No rating yet? Pick a level',
+  choose: 'Choose a level',
+  addRating: 'Add a rating',
+} as const
+
+export const NEW_OFFERING_COPY = {
+  lesson: 'Add a lesson',
+  lessonHint: 'Weekly group lessons, open times for private lessons, or a one-off.',
+  hitting: 'Add paid hitting',
+} as const
+
+export const TODO_TITLE = 'To do'
+
+export const CONFIRM_COPY = {
+  confirm: 'Confirm',
+  back: 'Back',
+  delete: 'Delete',
+  done: 'Done',
+} as const
+
+export const COPY_LINK_COPY = { copy: 'Copy link', copied: 'Link copied', failed: 'Couldn’t copy. Here’s the link:', label: 'Link' } as const
+
+export const SESSION_PLAYERS_TITLE = 'Players'
+
+export const NO_SHOW_FALLBACK = 'Mark {name} as a no-show?'

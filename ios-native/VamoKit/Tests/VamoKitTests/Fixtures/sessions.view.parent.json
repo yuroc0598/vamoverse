@@ -1,10 +1,10 @@
 {
   "data": {
     "session": {
-      "id": "ses_2f0194b313c5411190fee7cfdd0b392e",
-      "offeringId": "off_85244c4982d647f69a530ec254386bcd",
-      "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
-      "providerUserId": "usr_d683dcf2908f459086e34ac9d595a6ea",
+      "id": "ses_f1a3d0ca3cab4ba093000648279dd4f8",
+      "offeringId": "off_461f1f5a59894db2a9dd99d9851a927f",
+      "providerId": "pro_45440871e4e94884b7d3188372cbba38",
+      "providerUserId": "usr_5d2a136327d34ec7b206196581782448",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -13,8 +13,8 @@
       "discipline": "doubles",
       "audience": "adults",
       "visibility": "public",
-      "startsAt": "2026-12-02T02:30:00.000Z",
-      "endsAt": "2026-12-02T04:00:00.000Z",
+      "startsAt": "2026-12-04T02:30:00.000Z",
+      "endsAt": "2026-12-04T04:00:00.000Z",
       "timezone": "America/Los_Angeles",
       "capacity": 8,
       "priceCents": 4000,
@@ -74,10 +74,11 @@
         }
       ]
     },
+    "suggestedMethod": "venmo",
     "family": [
       {
-        "id": "ply_9443d84fc07d4ef9a62d47beb049cf53",
-        "userId": "usr_e6b622cf6a3548e29972cc4f6985ebd7",
+        "id": "ply_47aeade5a0ef4ca6a18e21dc6606f922",
+        "userId": "usr_8c221f0ddfd64fd9b40eb41acf65d295",
         "guardianUserId": null,
         "displayName": "Dave Kim",
         "birthDate": null,
@@ -98,11 +99,11 @@
         }
       },
       {
-        "id": "ply_c96539393d154c808ecada089e97373c",
+        "id": "ply_87d1da6c508046939fcdb2d6ad0c5639",
         "userId": null,
-        "guardianUserId": "usr_e6b622cf6a3548e29972cc4f6985ebd7",
+        "guardianUserId": "usr_8c221f0ddfd64fd9b40eb41acf65d295",
         "displayName": "Leo Kim",
-        "birthDate": "2014-04-02",
+        "birthDate": "2014-07-05",
         "gender": "male",
         "utrSingles": null,
         "utrDoubles": null,
@@ -120,11 +121,11 @@
         }
       },
       {
-        "id": "ply_1818c2df1dbe4995be8e970036aee0a6",
+        "id": "ply_8c6e6179cd994483b81f8aaf7191aab5",
         "userId": null,
-        "guardianUserId": "usr_e6b622cf6a3548e29972cc4f6985ebd7",
+        "guardianUserId": "usr_8c221f0ddfd64fd9b40eb41acf65d295",
         "displayName": "Mia Kim",
-        "birthDate": "2018-09-14",
+        "birthDate": "2018-09-13",
         "gender": "female",
         "utrSingles": null,
         "utrDoubles": null,
@@ -142,11 +143,11 @@
         }
       },
       {
-        "id": "ply_d0ecfb67bcd54d1c84f878b6bccaf043",
+        "id": "ply_5fb0e7553c5a47a494fea071ea703727",
         "userId": null,
-        "guardianUserId": "usr_e6b622cf6a3548e29972cc4f6985ebd7",
+        "guardianUserId": "usr_8c221f0ddfd64fd9b40eb41acf65d295",
         "displayName": "Noah Kim",
-        "birthDate": "2016-01-20",
+        "birthDate": "2016-08-24",
         "gender": "male",
         "utrSingles": null,
         "utrDoubles": null,
@@ -159,8 +160,8 @@
         "eligibility": {
           "eligible": false,
           "needsApproval": false,
-          "reason": "rating_or_tier_missing",
-          "message": "Add a rating or level to Noah Kim’s profile first."
+          "reason": "not_eligible",
+          "message": "This session is for adults."
         }
       }
     ],

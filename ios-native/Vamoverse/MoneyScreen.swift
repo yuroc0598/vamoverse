@@ -1,7 +1,64 @@
 import SwiftUI
 import VamoKit
 
+enum MoneyPart: String, CaseIterable, Hashable {
+    case getPaid, how, pay
+
+    var title: String {
+        switch self {
+        case .getPaid: Labels.shared.moneyPage("youGetPaid", fallback: "You get paid")
+        case .how: Labels.shared.moneyPage("howYouGetPaid", fallback: "How you get paid")
+        case .pay: Labels.shared.moneyPage("youPay", fallback: "You pay")
+        }
+    }
+}
+
 struct MoneyScreen: View {
+    var isProvider = true
+    var month: String?
+    @State private var part: MoneyPart
+    @State private var pays = false
+    @Environment(SessionStore.self) private var session
+
+    init(isProvider: Bool = true, month: String? = nil, part: MoneyPart = .getPaid) {
+        self.isProvider = isProvider
+        self.month = month
+        _part = State(initialValue: isProvider ? part : .pay)
+        _pays = State(initialValue: part == .pay)
+    }
+
+    var body: some View {
+        Group {
+            switch part {
+            case .getPaid: YouGetPaidList(month: month)
+            case .how: GettingPaidList()
+            case .pay: YouPayList()
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if isProvider {
+                Picker("Money", selection: $part) {
+                    ForEach(MoneyPart.allCases.filter { $0 != .pay || pays }, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(.bar)
+                .accessibilityIdentifier("money.part")
+            }
+        }
+        .task {
+            guard isProvider, !pays else { return }
+            async let mine = try? session.api.run(.paymentsMine)
+            async let toPay = try? session.api.run(.paymentsToPay)
+            let (m, t) = await (mine, toPay)
+            if !(t?.items.isEmpty ?? true) || !(m?.payments.isEmpty ?? true) || m?.card != nil { pays = true }
+        }
+        .navigationTitle(Labels.shared.moneyPage("title", fallback: "Money"))
+    }
+}
+
+struct YouGetPaidList: View {
     @Environment(Navigator.self) private var navigator
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -66,15 +123,6 @@ struct MoneyScreen: View {
                     Text("\(month.map(VamoFormat.monthLabel) ?? Self.line("last30Days")). \(Labels.shared.moneyCopy("cardProcessing"))")
                 }
                 if let month { monthSection(month, r, reload) }
-                Section {
-                    if m.owed.isEmpty && (m.owedEvents ?? []).isEmpty { Text(Labels.shared.moneyCopy("allPaid")).font(.subheadline).foregroundStyle(.secondary) }
-                    ForEach(m.owed) { o in OwedRow(owed: o, timeZone: tz, reload: reload) }
-                    ForEach(m.owedEvents ?? []) { o in OwedEventRow(owed: o, timeZone: tz, reload: reload) }
-                } header: {
-                    Text(m.notPaidTitle)
-                } footer: {
-                    Text(Labels.shared.moneyCopy("notPaidHelp"))
-                }
                 if let checks = m.claimChecks, !checks.rows.isEmpty {
                     Section(checks.title) {
                         ForEach(checks.rows) { row in ClaimCheckRow(row: row, reload: reload) }
@@ -85,11 +133,6 @@ struct MoneyScreen: View {
                         ForEach(claims.rows) { row in ClaimRow(row: row, reload: reload) }
                     }
                 }
-                if let coming = m.comingUp, !coming.rows.isEmpty {
-                    Section(coming.title) {
-                        ForEach(coming.rows) { row in ComingUpRow(row: row, timeZone: tz, reload: reload) }
-                    }
-                }
                 if !m.toRefund.isEmpty {
                     Section {
                         ForEach(m.toRefund) { r in ToRefundRow(item: r, reload: reload) }
@@ -97,6 +140,20 @@ struct MoneyScreen: View {
                         Text(Labels.shared.pay("toRefundTitle"))
                     } footer: {
                         Text(Labels.shared.pay("toRefundHelp"))
+                    }
+                }
+                Section {
+                    if m.owed.isEmpty && (m.owedEvents ?? []).isEmpty { Text(Labels.shared.moneyCopy("allPaid")).font(.subheadline).foregroundStyle(.secondary) }
+                    ForEach(m.owed) { o in OwedRow(owed: o, timeZone: tz, reload: reload) }
+                    ForEach(m.owedEvents ?? []) { o in OwedEventRow(owed: o, timeZone: tz, reload: reload) }
+                } header: {
+                    Text(m.notPaidTitle)
+                } footer: {
+                    Text(Labels.shared.moneyCopy("notPaidHelp"))
+                }
+                if let coming = m.comingUp, !coming.rows.isEmpty {
+                    Section(coming.title) {
+                        ForEach(coming.rows) { row in ComingUpRow(row: row, timeZone: tz, reload: reload) }
                     }
                 }
                 if month == nil {
@@ -119,7 +176,6 @@ struct MoneyScreen: View {
         }
         .id(month)
         .sheet(item: $csv) { ActivitySheet(items: [$0.url]).ignoresSafeArea() }
-        .navigationTitle("Money")
     }
 
     private func monthSection(_ month: String, _ r: MoneyMonth, _ reload: @escaping @MainActor () async -> Void) -> some View {
@@ -206,7 +262,7 @@ private struct ClaimCheckRow: View {
                 Button(row.yesLabel) { answer(true) }.accessibilityIdentifier("claimCheck.yes")
                 Button(row.noLabel) { answer(false) }.accessibilityIdentifier("claimCheck.no")
             }
-            .buttonStyle(.bordered).controlSize(.small).disabled(busy)
+            .buttonStyle(.bordered).controlSize(.large).disabled(busy)
         }
     }
 
@@ -231,7 +287,12 @@ private struct ClaimRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("\(row.whoText) · \(row.title) · \(row.whenText)").font(.subheadline)
+            if let link = StudentNameLink(name: row.whoText, playerId: row.playerId, student: row.student) {
+                link
+                Text("\(row.title) · \(row.whenText)").font(.subheadline)
+            } else {
+                Text("\(row.whoText) · \(row.title) · \(row.whenText)").font(.subheadline)
+            }
             Text(row.text).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("money.sentClaim")
             HStack {
                 Text(VamoFormat.money(row.amountCents)).fontWeight(.medium)
@@ -244,7 +305,7 @@ private struct ClaimRow: View {
         let api = session.api
         var list: [RowAction] = []
         if let confirm = row.markPaidConfirm {
-            list.append(.markPaid(confirm, methods: row.markPaidMethods, preferred: row.markPaidMethod) { method in
+            list.append(.markPaid(confirm, label: row.markPaidLabel ?? Labels.shared.markPaidCopy("gotIt", fallback: "Got it"), methods: row.markPaidMethods, preferred: row.markPaidMethod) { method in
                 if let id = row.orderId {
                     if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.ordersMarkPaid, OrderMarkPaidInput(orderId: id, method: method)) }) {
                         toasts.success(result.message ?? Labels.shared.markPaidCopy("done", fallback: "Marked paid"))
@@ -261,19 +322,20 @@ private struct ClaimRow: View {
                 await reload()
             })
         }
-        list.append(RowAction(id: "notReceived", label: Labels.shared.pay("notReceivedButton"),
-                              confirm: .init(title: Labels.shared.pay("notReceivedConfirm", ["player": row.playerName]), yes: Labels.shared.pay("notReceivedButton"))) {
+        let notYet = row.notReceivedLabel ?? Labels.shared.markPaidCopy("notYet", fallback: Labels.shared.pay("notReceivedButton"))
+        list.append(RowAction(id: "notReceived", label: notYet,
+                              confirm: .init(title: Labels.shared.pay("notReceivedConfirm", ["player": row.playerName]), yes: notYet)) {
             if let id = row.orderId {
                 if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.ordersNotReceived, OrderIdInput(orderId: id)) }) {
-                    toasts.success(result.message ?? Labels.shared.pay("notReceivedDone", ["player": row.playerName]))
+                    if let message = result.message { toasts.success(message) }
                 }
             } else if let id = row.bookingId {
-                if await perform(session, toasts, { () async throws(APIError) in try await api.run(.bookingsNotReceived, BookingInput(bookingId: id)) }) != nil {
-                    toasts.success(Labels.shared.pay("notReceivedDone", ["player": row.playerName]))
+                if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.bookingsNotReceived, BookingInput(bookingId: id)) }) {
+                    if let message = result.message { toasts.success(message) }
                 }
             } else if let id = row.registrationId {
-                if await perform(session, toasts, { () async throws(APIError) in try await api.run(.eventsNotReceived, RegistrationIdInput(registrationId: id)) }) != nil {
-                    toasts.success(Labels.shared.pay("notReceivedDone", ["player": row.playerName]))
+                if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.eventsNotReceived, RegistrationIdInput(registrationId: id)) }) {
+                    if let message = result.message { toasts.success(message) }
                 }
             }
             await reload()
@@ -291,8 +353,10 @@ private struct ComingUpRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            let link = StudentNameLink(name: row.whoText, playerId: row.playerId, student: row.student)
+            if let link { link }
             NavigationLink(value: AppLink.manageSession(id: row.sessionId)) {
-                Text("\(row.whoText) · \(row.sessionTitle) · \(VamoFormat.dateTime(row.startsAt, timeZone: timeZone))"
+                Text((link == nil ? "\(row.whoText) · " : "") + "\(row.sessionTitle) · \(VamoFormat.dateTime(row.startsAt, timeZone: timeZone))"
                      + (row.methodText.map { " · \($0)" } ?? row.payMethod.map { $0 == "card" ? "" : " · \(Labels.shared.payMethod($0))" } ?? ""))
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -300,7 +364,7 @@ private struct ComingUpRow: View {
             HStack {
                 Text(VamoFormat.money(row.amountCents)).fontWeight(.medium)
                 if row.actions?.markPaid == true || (row.actions == nil && row.markPaidConfirm != nil) {
-                    RowActionBar(actions: [.markPaid(row.markPaidConfirm ?? "Mark \(row.whoText) paid?", methods: row.markPaidMethods, preferred: row.markPaidMethod) { method in await markPaid(method) }])
+                    RowActionBar(actions: [.markPaid(row.markPaidConfirm ?? "Mark \(row.whoText) paid?", label: row.markPaidLabel, methods: row.markPaidMethods, preferred: row.markPaidMethod) { method in await markPaid(method) }])
                 }
             }
         }
@@ -329,9 +393,11 @@ private struct OwedRow: View {
     var body: some View {
         let o = owed
         VStack(alignment: .leading, spacing: 6) {
+            let link = StudentNameLink(name: o.whoText ?? o.playerName, playerId: o.playerId, student: o.student)
+            if let link { link }
             NavigationLink(value: AppLink.manageSession(id: o.sessionId)) {
-                Text("\(o.whoText ?? o.playerName) · \(o.sessionTitle) · \(VamoFormat.dateTime(o.startsAt, timeZone: timeZone))"
-                     + (o.paymentStatus == "failed" ? " · card declined" : o.payMethod.map { $0 == "card" ? "" : " · \(Labels.shared.payMethod($0))" } ?? "")
+                Text((link == nil ? "\(o.whoText ?? o.playerName) · " : "") + "\(o.sessionTitle) · \(VamoFormat.dateTime(o.startsAt, timeZone: timeZone))"
+                     + (o.paymentStatus == "failed" ? " · " + Labels.shared.markPaidCopy("cardFailed", fallback: "Card didn’t go through") : o.payMethod.map { $0 == "card" ? "" : " · \(Labels.shared.payMethod($0))" } ?? "")
                      + (o.remindedText == nil ? o.lastRemindedAt.map { " · reminded \(VamoFormat.dateTime($0, timeZone: timeZone))" } ?? "" : ""))
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -340,24 +406,25 @@ private struct OwedRow: View {
             ActionRow {
                 if o.amountCents > 0 { Text(VamoFormat.money(o.amountCents)).fontWeight(.medium) }
                 let canRemind = o.canRemind == true
-                if o.actions.markPaid {
-                    Button("Mark paid") { choosing = true }.buttonStyle(.bordered).controlSize(.small).disabled(sending).accessibilityIdentifier("money.markPaid")
+                if o.actions.markPaid, !(o.markPaidMethods ?? []).isEmpty {
+                    Button(o.markPaidLabel ?? "Mark paid") { choosing = true }.buttonStyle(.bordered).controlSize(.large).disabled(sending).accessibilityIdentifier("money.markPaid")
                         .alert(o.markPaidConfirm ?? "Mark \(o.playerName) paid?", isPresented: $choosing) {
-                            ForEach(RowAction.payMethods(o.markPaidMethods, first: o.markPaidMethod), id: \.self) { method in Button(Labels.shared.payMethod(method)) { markPaid(method) } }
+                            ForEach(o.markPaidMethods ?? [], id: \.self) { method in Button(Labels.shared.payMethod(method)) { markPaid(method) }.keyboardShortcut(method == o.markPaidMethod ? .defaultAction : nil) }
                             Button("Cancel", role: .cancel) {}
                         }
                 }
                 if o.actions.notReceived {
-                    NotReceivedButton(player: o.playerName) {
-                        let done = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.bookingsNotReceived, BookingInput(bookingId: o.bookingId)) }) != nil
-                        if done { await reload() }
-                        return done
+                    NotReceivedButton(player: o.playerName, label: o.notReceivedLabel) {
+                        if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.bookingsNotReceived, BookingInput(bookingId: o.bookingId)) }) {
+                            if let message = result.message { toasts.success(message) }
+                            await reload()
+                        }
                     }
-                    .buttonStyle(.bordered).controlSize(.small)
+                    .buttonStyle(.bordered).controlSize(.large)
                 }
                 if o.sentClaim == nil && (canRemind || o.remindedText != nil) {
                     Button(canRemind ? Labels.shared.paymentReminderCopy("sendReminder") : o.remindedText ?? "", action: send)
-                        .buttonStyle(.bordered).controlSize(.small)
+                        .buttonStyle(.bordered).controlSize(.large)
                         .disabled(!canRemind || sending)
                         .accessibilityIdentifier("money.remind")
                 }
@@ -403,8 +470,10 @@ private struct OwedEventRow: View {
     var body: some View {
         let o = owed
         VStack(alignment: .leading, spacing: 6) {
+            let link = StudentNameLink(name: o.whoText ?? o.playerName, playerId: o.playerId, student: o.student)
+            if let link { link }
             NavigationLink(value: AppLink.manageEvent(id: o.eventId, tab: "signups")) {
-                Text("\(o.whoText ?? o.playerName) · \(o.eventTitle) · \(VamoFormat.eventDateRange(o.firstDay, o.firstDay))"
+                Text((link == nil ? "\(o.whoText ?? o.playerName) · " : "") + "\(o.eventTitle) · \(VamoFormat.eventDateRange(o.firstDay, o.firstDay))"
                      + (o.methodText.map { " · \($0)" } ?? "")
                      + (o.remindedText == nil ? o.lastRemindedAt.map { " · reminded \(VamoFormat.dateTime($0, timeZone: timeZone))" } ?? "" : ""))
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -413,11 +482,11 @@ private struct OwedEventRow: View {
             SentClaimLine(claim: o.sentClaim, timeZone: timeZone, id: "money.sentClaim")
             ActionRow {
                 if o.amountCents > 0 { Text(VamoFormat.money(o.amountCents)).fontWeight(.medium) }
-                if o.actions.markPaid {
-                    Button("Mark paid") { choosing = true }
-                        .buttonStyle(.bordered).controlSize(.small).disabled(sending).accessibilityIdentifier("money.markPaid")
+                if o.actions.markPaid, !(o.markPaidMethods ?? []).isEmpty {
+                    Button(o.markPaidLabel ?? "Mark paid") { choosing = true }
+                        .buttonStyle(.bordered).controlSize(.large).disabled(sending).accessibilityIdentifier("money.markPaid")
                         .alert(o.markPaidConfirm ?? "Mark \(o.playerName) paid?", isPresented: $choosing) {
-                            ForEach(RowAction.payMethods(o.markPaidMethods, first: o.markPaidMethod), id: \.self) { method in
+                            ForEach(o.markPaidMethods ?? [], id: \.self) { method in
                                 Button(Labels.shared.payMethod(method)) {
                                     sending = true
                                     Task {
@@ -430,17 +499,19 @@ private struct OwedEventRow: View {
                                         }
                                     }
                                 }
+                                .keyboardShortcut(method == o.markPaidMethod ? .defaultAction : nil)
                             }
                             Button("Cancel", role: .cancel) {}
                         }
                 }
                 if o.actions.notReceived {
-                    NotReceivedButton(player: o.playerName) {
-                        let done = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsNotReceived, RegistrationIdInput(registrationId: o.registrationId)) }) != nil
-                        if done { await reload() }
-                        return done
+                    NotReceivedButton(player: o.playerName, label: o.notReceivedLabel) {
+                        if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.eventsNotReceived, RegistrationIdInput(registrationId: o.registrationId)) }) {
+                            if let message = result.message { toasts.success(message) }
+                            await reload()
+                        }
                     }
-                    .buttonStyle(.bordered).controlSize(.small)
+                    .buttonStyle(.bordered).controlSize(.large)
                 }
                 let canRemind = o.canRemind == true
                 if o.sentClaim == nil && (canRemind || o.remindedText != nil) {
@@ -454,7 +525,7 @@ private struct OwedEventRow: View {
                             }
                         }
                     }
-                    .buttonStyle(.bordered).controlSize(.small).disabled(!canRemind || sending)
+                    .buttonStyle(.bordered).controlSize(.large).disabled(!canRemind || sending)
                 }
             }
         }
@@ -477,7 +548,7 @@ struct PaymentRows: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(who(p)) · \(Labels.shared.paymentPurpose(p.purpose)) · \(VamoFormat.dateTime(p.createdAt, timeZone: timeZone))"
-                         + (p.status == "failed" ? " · card declined" : refunded > 0 ? " · \(VamoFormat.money(refunded)) given back" : "")
+                         + (p.status == "failed" ? " · " + Labels.shared.markPaidCopy("cardFailed", fallback: "Card didn’t go through") : refunded > 0 ? " · \(VamoFormat.money(refunded)) given back" : "")
                          + (p.status == "disputed" ? " · disputed with their bank" : ""))
                     if p.processingFeeCents > 0 {
                         Text(side == .player
@@ -502,7 +573,12 @@ private struct ToRefundRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("\(item.title) · \(item.playerName)").font(.subheadline.weight(.medium))
+            if let link = StudentNameLink(name: item.playerName, playerId: item.playerId, student: item.student) {
+                link
+                Text(item.title).font(.subheadline)
+            } else {
+                Text("\(item.title) · \(item.playerName)").font(.subheadline.weight(.medium))
+            }
             if let reason = item.reasonText {
                 Text(reason).font(.caption).foregroundStyle(.secondary)
             } else if !item.reasons.isEmpty {
@@ -511,7 +587,7 @@ private struct ToRefundRow: View {
             HStack {
                 Text("\(VamoFormat.money(item.amountCents)) · \(Labels.shared.payMethod(item.method))").font(.subheadline)
                 Spacer()
-                RefundSentButton(confirm: item.confirm) { await send() }.buttonStyle(.bordered).controlSize(.small)
+                RefundSentButton(confirm: item.confirm) { await send() }.buttonStyle(.bordered).controlSize(.large)
             }
         }
         .accessibilityElement(children: .contain)
@@ -554,13 +630,40 @@ private struct MoneyRowLine: View {
     }
 
     private var line: some View {
+        let link = StudentNameLink(name: row.whoText ?? row.payerName, playerId: row.playerId, student: row.student)
+        return VStack(alignment: .leading, spacing: 2) {
+            if let link { link }
+            lineText(named: link == nil)
+        }
+    }
+
+    private func lineText(named: Bool) -> some View {
         HStack(alignment: .top) {
-            Text("\(VamoFormat.dateTimeNoWeekday(row.at, timeZone: timeZone)) · \(row.whoText ?? row.payerName) · \(row.description)"
-                 + (row.detail.map { " · \($0)" } ?? MoneyScreen.typeSuffix(row.type)))
+            Text("\(VamoFormat.dateTimeNoWeekday(row.at, timeZone: timeZone)) · " + (named ? "\(row.whoText ?? row.payerName) · " : "") + "\(row.description)"
+                 + (row.detail.map { " · \($0)" } ?? YouGetPaidList.typeSuffix(row.type)))
             Spacer()
             Text(VamoFormat.money(row.amountCents)).fontWeight(.medium)
                 .foregroundStyle(row.type == "dispute" || row.type == "paid_outside" ? .secondary : .primary)
         }
         .font(.subheadline)
+    }
+}
+
+struct StudentNameLink: View {
+    let name: String
+    let playerId: String
+
+    init?(name: String, playerId: String?, student: Bool?) {
+        guard student == true, let playerId else { return nil }
+        self.name = name
+        self.playerId = playerId
+    }
+
+    var body: some View {
+        NavigationLink(value: AppLink.student(id: playerId)) {
+            Text(name).font(.subheadline.weight(.medium)).foregroundStyle(.tint).frame(minHeight: 44)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("money.student")
     }
 }

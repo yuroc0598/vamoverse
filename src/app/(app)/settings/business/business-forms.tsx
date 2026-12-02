@@ -1,4 +1,5 @@
 "use client"
+import { StickyActions } from '@/components/sticky-actions'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
@@ -65,7 +66,7 @@ export function BusinessForm({ settings, back }: { settings: ProviderSettings; b
           <MoneyField label="Semi-private lesson" cents={form.rateSemiPrivateCents} onCents={(v) => setForm({ ...form, rateSemiPrivateCents: v })} />
           <MoneyField label="Group lesson" cents={form.rateGroupCents} onCents={(v) => setForm({ ...form, rateGroupCents: v })} />
         </>}
-        {form.offersHitting && <MoneyField label="Hitting session" cents={form.rateHittingCents} onCents={(v) => setForm({ ...form, rateHittingCents: v })} />}
+        {form.offersHitting && <MoneyField label="Paid hitting" cents={form.rateHittingCents} onCents={(v) => setForm({ ...form, rateHittingCents: v })} />}
       </fieldset>
 
       <fieldset id="cancel-rules" className="grid scroll-mt-20 gap-4 sm:grid-cols-3">
@@ -81,7 +82,7 @@ export function BusinessForm({ settings, back }: { settings: ProviderSettings; b
 
       <CheckboxField label="Show me in Find (players searching for coaches and hitters)" checked={form.listed}
         onChange={(e) => setForm({ ...form, listed: e.target.checked })} />
-      <Button disabled={save.pending}>{save.pending ? 'Saving…' : 'Save settings'}</Button>
+      <StickyActions><Button className="w-full sm:w-auto" disabled={save.pending}>{save.pending ? 'Saving…' : 'Save settings'}</Button></StickyActions>
     </form>
   )
 }

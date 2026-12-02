@@ -1,5 +1,5 @@
 import { sendsBackText } from '../payments/direct'
-import { formatMoney, KIND_LABELS, type OfferingKind } from '@/lib/format'
+import { formatMoney, type OfferingKind, kindNoun } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
 import type { Db } from '../../db'
 import { bookingPath } from '../bookings/links'
@@ -18,7 +18,7 @@ export function clockText(time: string): string {
   return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'AM' : 'PM'}`
 }
 
-export const lessonsNoun = (kind: OfferingKind) => `${KIND_LABELS[kind].toLowerCase()}s`
+export const lessonsNoun = (kind: OfferingKind) => `${kindNoun(kind)}s`
 
 export const whose = (who: { you: boolean; name: string }) => (who.you ? 'Your' : `${who.name}’s`)
 

@@ -3,7 +3,7 @@ import { command } from '../../commands/define'
 import { isoDate, optionalText, profileSlug } from '../../schemas'
 import { BOOKING_COPY, formatMoney, OFFERING_COPY, OFFERING_NOUNS, SERIES_GAP_COPY, SERIES_STATUS_COPY, TOLD_COPY, toldWho } from '@/lib/format'
 import { formatDateTime, zonedToUtc } from '@/lib/time'
-import { dryRun, tx, type Db } from '../../db'
+import { dryRun, maybeOne, tx, type Db } from '../../db'
 import { movingIn } from '../bookings/waitlist-preview'
 import { checkHolidays, checkOverlaps } from './overlap'
 import { runEffects } from '../payments/settlement'
@@ -17,7 +17,7 @@ import { getPlayer } from '../users/players'
 import { requirePublicProvider } from '../providers/profile'
 import { eventCards } from '../events/lists'
 import { archiveOffering, stopPreview } from './stop'
-import { bookedIn, movePreview } from './move-preview'
+import { bookedIn, changeText, movePreview } from './move-preview'
 import { cancelDay, dayCancelDoneText } from './day-cancel'
 import { addDateBack, applyOfferingUpdate, createOffering, listOfferings, offeringInput, offeringUpdateInput, requireOwnOffering, seriesGaps, updateOffering } from './offerings'
 import { inviteText, seriesStatuses, emptyInviteDates, sessionWho } from './series-status'
@@ -37,11 +37,11 @@ const range = z.object({
 }).refine((r) => r.to > r.from && r.to.getTime() - r.from.getTime() <= 62 * DAY_MS, 'Range must be 1–62 days')
 
 async function applySessionUpdate(t: Db, providerId: string, input: z.output<typeof sessionUpdateInput>, opts: { allowMove?: boolean } = {}) {
-  await lockSession(t, input.sessionId)
+  const before = await lockSession(t, input.sessionId)
   const result = await updateSession(t, providerId, input, opts)
   if (result.moved) await checkOverlaps(t, providerId, [result.session.id], input)
   if (result.moved) await refreshOfferDeadlines(t, result.session)
-  const notified = result.moved ? await notifySessionMoved(t, result.session) : 0
+  const notified = result.moved ? await notifySessionMoved(t, result.session, before.startsAt) : 0
   if (input.capacity !== undefined) await promoteWaitlist(t, await lockSession(t, input.sessionId))
   return { ...result, notified }
 }
@@ -65,6 +65,12 @@ const fillCount = (text: string, n: number) => text.replace('{n}', String(n)).re
 const sessionMoveInput = sessionUpdateInput
 
 const offeringMoveInput = offeringUpdateInput.extend({ allowOverlap: z.boolean().default(false), removeEmpty: z.boolean().default(false), skipEventDays: z.boolean().default(false), holidays: z.enum(['skip', 'keep']).nullish() })
+
+const startOf = (t: Db, sessionId: string) => maybeOne<{ startsAt: Date; timezone: string }>(t,
+  `SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1`, [sessionId])
+
+const firstStartOf = (t: Db, offeringId: string) => maybeOne<{ id: string; startsAt: Date; timezone: string }>(t,
+  `SELECT s.id, s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.offering_id = $1 AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1`, [offeringId])
 
 export const scheduleCommands = {
   'day.cancelPreview': command({
@@ -91,7 +97,7 @@ export const scheduleCommands = {
   }),
 
   'offerings.create': command({
-    summary: 'Create a group lesson, private lesson, semi-private lesson, or hitting session — one-time or weekly (choose weekdays), or open slots players book themselves. For a private, semi-private or hitting lesson, give forPlayerId (one of your students, or a family’s player) and they get an invite to accept and pay for every session; only they can see it. Leave it out for an open time anyone can book. Returns sessionId for a one-time lesson.',
+    summary: 'Create a group lesson, private lesson, semi-private lesson, or paid hitting — one-time or weekly (choose weekdays), or open slots players book themselves. For a private, semi-private or hitting lesson, give forPlayerId (one of your students, or a family’s player) and they get an invite to accept and pay for every session; only they can see it. Leave it out for an open time anyone can book. Returns sessionId for a one-time lesson.',
     access: 'provider',
     mutates: true,
     input: offeringInput.and(z.object({ forPlayerId: z.string().nullish(), playerId: z.string().nullish(), allowOverlap: z.boolean().default(false), removeEmpty: z.boolean().default(false), skipEventDays: z.boolean().default(false), holidays: z.enum(['skip', 'keep']).nullish() })),
@@ -101,7 +107,7 @@ export const scheduleCommands = {
       const player = playerId ? await getPlayer(db, playerId) : null
       if (playerId) {
         if (!player || !(await isClientOf(db, actor.providerId, playerId))) throw fail.notFound('Student')
-        if (raw.slotsPerDay > 1 || raw.kind === 'group') throw fail.badRequest('Pick a student only for a private, semi-private or hitting lesson.', { reason: 'student_kind' })
+        if (raw.slotsPerDay > 1 || raw.kind === 'group') throw fail.badRequest('Pick a student only for a private, semi-private or paid hitting lesson.', { reason: 'student_kind' })
       }
       const input = player ? { ...raw, visibility: 'invite' as const, audience: player.guardianUserId ? 'juniors' as const : 'adults' as const, levelSystem: null, levelMin: null, levelMax: null, levelTiers: null } : raw
       const { extra, ...created } = await createOffering(db, actor.providerId, input, async (t, offering) => {
@@ -287,8 +293,10 @@ export const scheduleCommands = {
       await requireOwnSession(db, actor.providerId, input.sessionId)
       return dryRun(async (t) => {
         const booked = await bookedIn(t, [input.sessionId])
+        const before = await startOf(t, input.sessionId)
         await applySessionUpdate(t, actor.providerId, input, { allowMove: true })
-        return movePreview(booked)
+        const after = await startOf(t, input.sessionId)
+        return movePreview(booked, [], before && after && before.startsAt.getTime() !== after.startsAt.getTime() ? changeText(before.startsAt, after.startsAt, after.timezone) : null)
       })
     },
   }),
@@ -311,9 +319,12 @@ export const scheduleCommands = {
       return dryRun(async (t) => {
         const sessionIds = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 AND status = 'scheduled' AND starts_at > now()`, [input.offeringId])).map((r) => r.id)
         const booked = await bookedIn(t, sessionIds)
+        const before = await firstStartOf(t, input.offeringId)
         await applyOfferingUpdate(t, actor.providerId, input, { allowOverlap, removeEmpty, skipEventDays, holidays }, { allowMove: true })
+        const same = before ? await maybeOne<{ startsAt: Date; timezone: string }>(t, `SELECT s.starts_at AS "startsAt", o.timezone FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE s.id = $1 AND s.status = 'scheduled'`, [before.id]) : null
+        const after = same ?? await firstStartOf(t, input.offeringId)
         const cancelled = (await t.query<{ id: string }>(`SELECT id FROM sessions WHERE id = ANY($1) AND status = 'cancelled'`, [sessionIds])).map((r) => r.id)
-        return movePreview(booked, cancelled)
+        return movePreview(booked, cancelled, before && after && before.startsAt.getTime() !== after.startsAt.getTime() ? changeText(before.startsAt, after.startsAt, after.timezone) : null)
       })
     },
   }),

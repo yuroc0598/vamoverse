@@ -78,6 +78,12 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   const lee = await signIn('lee@demo.vamoverse.app', false)
   await record('lee', lee, 'account.me')
   await record('lee', lee, 'family.list', {}, '.error-level-required')
+  await record('newbie', newbie, 'todo.list', {}, '.error-setup-required')
+  await record('newbie', newbie, 'me.get', {}, '.error-setup-required')
+  for (const who of ['coach', 'hitter', 'player', 'parent'] as const) {
+    await record(who, tokens[who], 'todo.list')
+    await record(who, tokens[who], 'me.get')
+  }
   await record('guest', null, 'profile.tierOptions', {}, '.adult')
   await record('guest', null, 'profile.tierOptions', { junior: true }, '.junior')
 
@@ -112,7 +118,7 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
     await record(who, token, 'money.month', { month: previous }, '.previous')
     await record(who, token, 'money.monthCsv', { month: previous }, '.previous')
     const sessions = await record(who, token, 'sessions.list', { days: 14 })
-    const sessionId = firstId(sessions.body.data, 'id')
+    const sessionId = (sessions.body.data as { id: string; title: string }[] | undefined)?.find((s) => s.title === '3.5 Doubles Clinic')?.id ?? firstId(sessions.body.data, 'id')
     if (sessionId) {
       await record(who, token, 'sessions.get', { sessionId })
       await record(who, token, 'sessions.roster', { sessionId })
@@ -136,6 +142,13 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
     }
   }
 
+  const quiet = (token: string, name: string, input: Record<string, unknown>) => fetch(`${BASE_URL}/api/commands/${name}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(input) })
+    .then((r) => r.json() as Promise<{ data?: { events: { id: string; kind: string }[] } }>)
+  const hostedCamp = (await quiet(tokens.coach, 'events.hosting', {})).data?.events.find((e) => e.kind === 'camp')?.id
+  if (hostedCamp) {
+    await quiet(tokens.coach, 'events.inviteHost', { eventId: hostedCamp, email: 'sam@demo.vamoverse.app' })
+    await quiet(tokens.hitter, 'events.respondHost', { eventId: hostedCamp, accept: true })
+  }
   for (const who of ['coach', 'hitter', 'player'] as const) await record(who, tokens[who], 'events.hosting')
   await record('coach', tokens.coach, 'events.hosting', { kind: 'match' }, '.tournaments')
   for (const who of ['coach', 'hitter'] as const) await record(who, tokens[who], 'events.newDefaults')
@@ -144,7 +157,7 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   const campId = hosting.data?.events.find((e) => e.kind === 'camp')?.id
   const matchId = hosting.data?.events.find((e) => e.kind === 'match')?.id
   if (campId) {
-    for (const who of ['coach', 'hitter', 'player'] as const) await record(who, tokens[who], 'events.get', { eventId: campId })
+    for (const who of ['coach', 'hitter'] as const) await record(who, tokens[who], 'events.get', { eventId: campId })
     await record('guest', null, 'events.view', { eventId: campId })
     for (const who of ['parent', 'hitter'] as const) await record(who, tokens[who], 'events.view', { eventId: campId })
     await record('coach', tokens.coach, 'events.schedule', { days: 40 })
@@ -337,7 +350,7 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
     const campRows = await call<{ registrationId: string; actions: { markPaid: boolean } }[]>(tokens.coach, 'events.registrations', { eventId: campId })
     const owedCamp = campRows.find((r) => r.actions.markPaid)
     if (owedCamp) {
-      await call(tokens.coach, 'events.markPaid', { registrationId: owedCamp.registrationId, method: 'cash' })
+      await call(tokens.coach, 'events.markPaid', { registrationId: owedCamp.registrationId, method: 'venmo' })
       await record('coach', tokens.coach, 'events.registrations', { eventId: campId }, '.paid-outside')
     }
   }
@@ -374,17 +387,24 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   return written
 }
 
+const SHARED_PORTS = ['3000', '5433']
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2)
   const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
   const out = resolve(ROOT, flag('--out') ?? 'ios-native/VamoKit/Tests/VamoKitTests/Fixtures')
-  if (!args.includes('--fresh')) {
-    await recordFixtures(flag('--base-url') ?? process.env.FIXTURES_BASE_URL ?? 'http://localhost:3000', out)
+  const existing = flag('--base-url') ?? process.env.FIXTURES_BASE_URL
+  if (existing) {
+    if (SHARED_PORTS.includes(new URL(existing).port || '80')) throw new Error(`Refusing to record against ${existing}: that's the shared copy. Leave FIXTURES_BASE_URL unset to use a throwaway backend.`)
+    await recordFixtures(existing, out)
     return
   }
+  const port = Number(process.env.FIXTURES_PORT || 3102)
+  const dbPort = Number(process.env.FIXTURES_DB_PORT || 5436)
+  if (SHARED_PORTS.includes(String(port)) || SHARED_PORTS.includes(String(dbPort))) throw new Error(`Refusing to use port ${port}/${dbPort}: that's the shared copy. Pick your own FIXTURES_PORT and FIXTURES_DB_PORT.`)
   const logDir = mkdtempSync(join(tmpdir(), 'vamo-fixtures-'))
   console.log(`Starting a throwaway backend (logs in ${logDir})…`)
-  const stack = await startStack({ port: Number(process.env.FIXTURES_PORT || 3102), dbPort: Number(process.env.FIXTURES_DB_PORT || 5436), logDir })
+  const stack = await startStack({ port, dbPort, logDir })
   try { await recordFixtures(stack.baseUrl, out) } finally { await stack.stop() }
 }
 

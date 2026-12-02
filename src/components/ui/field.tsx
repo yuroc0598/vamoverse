@@ -3,7 +3,7 @@ import * as React from 'react'
 import { cn } from '@/lib/utils'
 import { Input } from './input'
 
-const controlClass = 'flex w-full rounded-xl border border-input bg-background px-4 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500 disabled:opacity-50'
+const controlClass = 'flex w-full rounded-xl border border-input bg-background px-4 py-2 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500 disabled:opacity-50'
 
 interface FieldProps {
   label: string
@@ -16,7 +16,7 @@ function Field({ label, hint, className, children }: FieldProps) {
   const id = React.useId()
   const hintId = hint ? `${id}-hint` : undefined
   return (
-    <div className={cn('space-y-1.5', className)}>
+    <div className={cn('min-w-0 space-y-1.5', className)}>
       <label htmlFor={id} className="text-sm font-medium">{label}</label>
       {children(id, hintId)}
       {hint && <p id={hintId} className="text-xs text-muted-foreground">{hint}</p>}

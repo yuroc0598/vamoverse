@@ -5,13 +5,13 @@
       "private": "Private lesson",
       "semi_private": "Semi-private lesson",
       "group": "Group lesson",
-      "hitting": "Hitting session"
+      "hitting": "Paid hitting"
     },
     "offeringNoun": {
       "private": "lesson",
       "semi_private": "lesson",
       "group": "lesson",
-      "hitting": "hitting session"
+      "hitting": "paid hitting session"
     },
     "payMethod": {
       "card": "Card",
@@ -97,7 +97,7 @@
     "rosterPayment": {
       "due": "Not paid",
       "charging": "Charging card",
-      "failed": "Card declined",
+      "failed": "Card didn’t go through",
       "disputed": "Disputed with their bank",
       "paid": "Paid",
       "paid_external": "Paid",
@@ -199,6 +199,7 @@
       "no_account": "There’s no account with this number. Go back and enter it to make one.",
       "wrong_password": "That number and password don’t match.",
       "weak_password": "Use at least 8 characters.",
+      "common_password": "That password is too easy to guess. Pick another one.",
       "not_adult": "You must be 18 or older. A parent or guardian can add players under 18.",
       "nothing_picked": "Pick at least one.",
       "kids_required": "Add each child you book for.",
@@ -280,7 +281,7 @@
       "method_required": "Choose how you’ll pay.",
       "method_not_accepted": "That way of paying isn’t offered here.",
       "no_payment_method": "Choose at least one way to get paid.",
-      "method_not_set_up": "Set this up in Getting paid first.",
+      "method_not_set_up": "Set this up in How you get paid first.",
       "not_marked_sent": "They haven’t said they paid yet.",
       "entries_paying": "Some entries are still paying or deciding on an offered spot.",
       "phone_not_supported": "Only US and Canada mobile numbers are supported for now.",
@@ -290,6 +291,7 @@
       "organizer_only": "Only the organizer can change this."
     },
     "phoneVerifyCopy": {
+      "currentPasswordWrong": "That password isn’t right.",
       "title": "Sign in or sign up",
       "subtitle": "Enter your mobile number. New here? We’ll text you a code to make your account.",
       "phoneLabel": "Mobile number",
@@ -297,6 +299,8 @@
       "continue": "Continue",
       "working": "Please wait…",
       "passwordTitle": "Welcome back",
+      "stepPassword": "Enter your password",
+      "stepCode": "Enter the code we texted to {phone}",
       "passwordLabel": "Password",
       "signIn": "Sign in",
       "textCode": "Text me a code instead",
@@ -314,7 +318,6 @@
       "setPasswordWhy": "You’ll use your number and this password to sign in.",
       "newPasswordLabel": "Password",
       "passwordRule": "At least 8 characters.",
-      "commonPassword": "That password is too easy to guess. Pick another one.",
       "tryAgainIn": "Too many tries. Try again in {wait}.",
       "triesLeft": "{n} {tries} left before a 1-hour pause.",
       "currentPasswordNeeded": "Enter your current password.",
@@ -340,7 +343,7 @@
       "coach": "I coach",
       "coachHint": "Run lessons, get paid, manage your students.",
       "hitting": "I offer paid hitting",
-      "hittingHint": "Offer hitting sessions by the hour.",
+      "hittingHint": "Offer paid hitting by the hour.",
       "childNumber": "Child {number}",
       "kidName": "Name",
       "kidBirth": "Birth date",
@@ -360,7 +363,7 @@
       "getPaidDone": "You take {methods}.",
       "getPaidAction": "Set up",
       "firstLessonTitle": "Add your first lesson time",
-      "firstLessonText": "A private lesson, a group, or hitting. Families book from your page.",
+      "firstLessonText": "A private lesson, a group, or paid hitting. Families book from your page.",
       "firstLessonDone": "Done.",
       "firstLessonAction": "Add a lesson time",
       "shareTitle": "Share your link",
@@ -375,9 +378,23 @@
       "howWillYouPay": "How will you pay?",
       "methodChanged": "You’ll pay by {method}.",
       "payByTitle": "You’re booked · pay {coach} by {when}",
+      "claimPendingTitle": "Waiting for {coach} to confirm",
+      "amountChangedRefund": "The amount changed before your payment went through, so we refunded it in full. {amount} is still to pay.",
+      "sharedOne": "Shared with 1 other family",
+      "sharedMany": "Shared with {n} other families",
+      "claimPending": "You told {coach} you paid {amount} by {method}.",
+      "waitCard": "#{n} on the waitlist. If a spot opens, we’ll text you and you’ll have {window} to pay {amount}.",
+      "waitDirect": "#{n} on the waitlist. If a spot opens, we’ll book you and text you; then pay {coach} {amount} {how}.",
+      "waitFree": "#{n} on the waitlist. If a spot opens, we’ll book you and text you.",
+      "waitEnds": "The waitlist closes when it starts ({when}).",
+      "requestSoon": "{coach} will answer soon.",
+      "requestPay": "If {coach} says yes, pay {amount} by {when}.",
+      "requestCard": "If {coach} says yes, you’ll pay {amount} by card.",
       "payByBody": "Please pay by {when}.",
-      "declinedTitle": "Card declined · {amount} to pay",
-      "declinedBody": "Your card was declined. Pay {amount} with another card, or pay {coach} another way.",
+      "declinedTitle": "Card didn’t go through · {amount} to pay",
+      "declinedBody": "Pay {amount} with another card, or pay {coach} another way.",
+      "payByDay": "Pay by {when}.",
+      "wasDueDay": "Was due {when}.",
       "movedFree": "{coach} moved this lesson, so cancelling is free.",
       "movedFreeCoach": "Free because you moved it.",
       "movedFreeCard": "Free because you moved it; {amount} refunded to {payer}’s card.",
@@ -543,8 +560,36 @@
     },
     "sessionCopy": {
       "cancelledHeading": "Cancelled",
-      "rainOut": "Rain out the whole day",
+      "rainOut": "Cancel day",
       "cancelRestOfToday": "Cancel the rest of today"
+    },
+    "moneyPageCopy": {
+      "title": "Money",
+      "waitingFor": "Waiting for {coach}",
+      "waitingSeveral": "Waiting to confirm",
+      "youPay": "You pay",
+      "youGetPaid": "You get paid",
+      "howYouGetPaid": "How you get paid",
+      "cardTitle": "Card",
+      "cardHelp": "Card payments go straight to your bank through Stripe. Players pay the card fee on top of your price.",
+      "cardOn": "Card payments on: money goes to your bank",
+      "cardBankMissing": "Taking payments · finish bank details",
+      "cardUnfinished": "Setup not finished",
+      "cardOff": "Not connected",
+      "cashTitle": "Cash",
+      "takesCash": "I take cash"
+    },
+    "coachLessonCopy": {
+      "moveTitle": "Move",
+      "move": "Move",
+      "editTitle": "Edit",
+      "save": "Save",
+      "back": "Back",
+      "saved": "Saved",
+      "cancelTitle": "Cancel",
+      "cancelDay": "Cancel day",
+      "reason": "Reason (shared with everyone)",
+      "reasonPlaceholder": "e.g. Rain"
     },
     "feeCopy": {
       "processingFee": "Card fee",
@@ -557,11 +602,11 @@
       "payWithFee": "Pay {total} ({amount} + {fee} card fee)"
     },
     "payHowCopy": {
-      "title": "Getting paid",
+      "title": "How you get paid",
       "intro": "Your Venmo, Zelle and cash details. Only people paying you see these, on their booking.",
       "venmoTitle": "Venmo",
       "venmoHandleLabel": "Venmo username",
-      "venmoHandlePlaceholder": "@alex-rivera",
+      "venmoHandlePlaceholder": "@your-venmo-name",
       "venmoQrLabel": "Venmo QR code (optional)",
       "venmoQrHelp": "In Venmo, tap your QR code, take a screenshot, and upload it here.",
       "zelleTitle": "Zelle",
@@ -577,7 +622,9 @@
       "cardTitle": "Card",
       "cardConnected": "Card payments are on. Players pay the card fee.",
       "cardNotConnected": "Set up card payments to take cards.",
-      "cashNote": "Players can always pay cash; tap Mark paid when you get it."
+      "cashNote": "Tap Mark paid when you get cash.",
+      "takesCash": "I take cash",
+      "lastMethod": "Keep at least one way to get paid."
     },
     "payCopy": {
       "total": "Total",
@@ -606,7 +653,7 @@
       "copy": "Copy",
       "copied": "Copied",
       "sentClaim": "Says they sent {amount} by {method} · {when}",
-      "notReceivedButton": "Didn’t get it",
+      "notReceivedButton": "Not yet",
       "notReceivedConfirm": "Tell {player} the money hasn’t arrived?",
       "notReceivedDone": "We told {player} it hasn’t arrived.",
       "markPaidButton": "Mark paid",
@@ -629,6 +676,8 @@
       "toRefundHelp": "Send this back by Venmo, Zelle or cash, then tap Sent back. We’ll tell the family."
     },
     "eventCopy": {
+      "cohostNotCoach": "Co-hosts need to be coaches on Vamoverse.",
+      "ageOnDec31": "{age} on Dec 31",
       "movedTo": "Moved to {option}",
       "waiverSigned": "Waiver signed",
       "noPhotosJunior": "No photos, please (parent’s choice)",
@@ -650,13 +699,15 @@
     "calendarKind": {
       "lesson": "Lesson",
       "group_lesson": "Group lesson",
-      "hitting": "Hitting",
+      "hitting": "Paid hitting",
       "camp": "Camp",
       "tournament": "Tournament",
       "booking": "Your booking"
     },
     "coachCalendarCopy": {
       "cancelledBy": "{name} cancelled",
+      "cancelledLateBy": "{name} cancelled late",
+      "cancelledLate": "Cancelled late",
       "noEndDate": "no end date",
       "today": "Today · {date}",
       "tomorrow": "Tomorrow · {date}",
@@ -683,20 +734,19 @@
     "coachTabs": {
       "calendar": "Calendar",
       "lessons": "Lessons",
-      "hitting": "Hitting",
+      "hitting": "Paid hitting",
       "events": "Camps & tournaments",
       "money": "Money"
     },
     "coachAdd": {
       "lesson": "Add a lesson",
-      "hitting": "Add hitting times",
+      "hitting": "Add paid hitting times",
       "camp": "New camp",
       "tournament": "New tournament"
     },
     "coachMenu": {
-      "students": "Students",
       "settings": "Settings",
-      "gettingPaid": "Getting paid",
+      "gettingPaid": "How you get paid",
       "calendarSync": "Calendar sync"
     },
     "offeringRepeat": {
@@ -710,11 +760,12 @@
     },
     "admitCopy": {
       "button": "Admit {name}",
-      "confirm": "{group} is full ({capacity}). Admit {name} anyway? That makes {count} {people}{pay}.",
+      "confirm": "{group} is full ({taken} of {limit}). Admit {name} anyway? That makes {count} {people}{pay}.",
       "confirmDaily": "{group} is full: the daily limit is {capacity}. Admit {name} anyway? That makes {count} on the busiest day{pay}.",
       "confirmOver": "{group} is full: {taken} signed up, limit {limit}. Admit {name} anyway? That makes {count} {people}{pay}.",
       "confirmDailyOver": "{group} is full: {taken} on the busiest day, daily limit {limit}. Admit {name} anyway? That makes {count} that day{pay}.",
-      "pay": ", and {payer} will be asked to pay {amount} {how}",
+      "pay": ", and {payer} will be asked to pay {what}",
+      "payOrCard": "{amount} ({how}) or {card} by card",
       "moveFull": "{group} is full ({capacity}).{waiting} Move {name} anyway? That makes {count} {people}.",
       "moveFullDaily": "{group} is full: the daily limit is {capacity}.{waiting} Move {name} anyway? That makes {count} on the busiest day.",
       "moveFullOver": "{group} is full: {taken} signed up, limit {limit}.{waiting} Move {name} anyway? That makes {count} {people}.",
@@ -744,6 +795,10 @@
       "noticeIn": "{coach} made room for you: you’re in {title}",
       "noticeInKid": "{coach} made room for {kid}: {kid} is in {title}",
       "inTold": "{name} is in. {payer} was told.",
+      "letIn": "{coach} let you in.",
+      "firstInLine": "{name} is first on the waitlist. {payer} was told.",
+      "payBy": "Pay {amount} by {when}.",
+      "declinedTold": "{name} was told it’s a no.",
       "waitingNotice": "{name} is waiting for {what}.",
       "clash": "You already have {other} at {time} on {date}. Admit {name} anyway? You’d have two lessons at the same time.",
       "noticeOffered": "{coach} made room for you in {title}",
@@ -753,6 +808,7 @@
       "untilToPay": "{name} has until {when} to pay."
     },
     "inviteCopy": {
+      "declinedAll": "{name} declined all {n} lessons",
       "howPay": "How will you pay?",
       "waitingOne": "1 more lesson is waiting for you to confirm",
       "waitingMany": "{n} more lessons are waiting for you to confirm",
@@ -788,7 +844,7 @@
       "formDayBefore": "Card · charged {window} each lesson (when free cancelling ends)",
       "declinedFamily": "Your card was declined for {whose} lesson on {when}. Update your card or pay {coach} another way.",
       "declinedCoach": "{payer}’s card was declined for {kid}’s lesson on {date}.",
-      "declinedTitle": "Card declined: {title}",
+      "declinedTitle": "Card didn’t go through: {title}",
       "noCardTitle": "Add a card: {title}",
       "seriesStopped": "This series has stopped, so this invite is closed.",
       "noCardFamily": "Add a card for {whose} lesson on {when}, or pay {coach} another way.",
@@ -817,6 +873,8 @@
       "noCharge": "No charge."
     },
     "myCoachesCopy": {
+      "join": "Join {coach}’s client list",
+      "joined": "You’ve joined {coach}’s client list.",
       "remove": "Remove {coach} from my coaches",
       "confirm": "Remove {coach} from your coaches? You won’t get their messages or invites.",
       "confirmButton": "Remove",
@@ -824,6 +882,11 @@
       "removed": "{coach} was removed from your coaches."
     },
     "markPaidCopy": {
+      "button": "Mark paid",
+      "gotIt": "Got it",
+      "notYet": "Not yet",
+      "notArrived": "Not arrived yet",
+      "cardFailed": "Card didn’t go through",
       "done": "Marked paid",
       "undo": "Undo",
       "undone": "Back to not paid",
@@ -931,6 +994,7 @@
     "cancelCopy": {
       "confirm": "Cancel {title} on {date}?",
       "notPaid": "{name} hasn’t paid, so there’s nothing to refund.",
+      "inviteWithdrawn": "{name}’s invite is withdrawn.",
       "noOnePaid": "No one has paid yet, so there’s nothing to refund.",
       "notPaidPlain": "not paid, so there’s nothing to refund.",
       "packageBackMany": "{name} gets the lessons back on their package.",
@@ -1484,7 +1548,7 @@
           0,
           0
         ],
-        "out": "4 booked · limit 3"
+        "out": "4 of 4 booked"
       },
       {
         "args": [
@@ -1493,7 +1557,7 @@
           1,
           0
         ],
-        "out": "4 booked · limit 3 · 1 waiting"
+        "out": "4 of 4 booked · 1 waiting"
       }
     ],
     "certificationLabel": [

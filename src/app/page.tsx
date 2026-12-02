@@ -29,10 +29,10 @@ export default function LandingPage() {
         </p>
         <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
           <Link href="/login?next=/onboarding" className={buttonVariants({ size: 'lg' })}>
-            Start free as a coach or hitter
+            Start free as a coach or paid hitting partner
           </Link>
           <Link href="/find" className={buttonVariants({ size: 'lg', variant: 'outline' })}>
-            Find a coach or hitter
+            Find a coach or paid hitting partner
           </Link>
         </div>
       </section>

@@ -64,6 +64,12 @@ public struct ToPay: Decodable, Sendable, Equatable {
         public let amountCents: Int
         public let amountText: String
         public let howText: String?
+        public let dueText: String?
+        public let note: String?
+        public let waiting: Bool?
+        public let coachName: String?
+        public let cardFailed: Bool?
+        public let feeKind: String?
         public let link: String
         public var id: String { bookingId ?? registrationId ?? link }
     }
@@ -138,6 +144,7 @@ public struct PayByCard: Decodable, Sendable, Equatable {
 }
 
 public struct HowToPay: Decodable, Sendable, Equatable {
+    public let sentLabel: String?
     public struct Venmo: Decodable, Sendable, Equatable {
         public let handle: String
         public let appUrl: URL
@@ -145,7 +152,7 @@ public struct HowToPay: Decodable, Sendable, Equatable {
         public let qr: String?
     }
     public struct Zelle: Decodable, Sendable, Equatable {
-        public let qr: String
+        public let qr: String?
         public let contact: String?
     }
     public struct Sent: Decodable, Sendable, Equatable {
@@ -268,9 +275,9 @@ extension Command where Input == BookingInput, Output == RefundSentResult {
 extension Command where Input == RegistrationIdInput, Output == RefundSentResult {
     public static var eventsRefundSent: Self { .init("events.refundSent") }
 }
-extension Command where Input == BookingInput, Output == Booking {
+extension Command where Input == BookingInput, Output == Answered {
     public static var bookingsNotReceived: Self { .init("bookings.notReceived") }
 }
-extension Command where Input == RegistrationIdInput, Output == RegistrationView {
+extension Command where Input == RegistrationIdInput, Output == Answered {
     public static var eventsNotReceived: Self { .init("events.notReceived") }
 }

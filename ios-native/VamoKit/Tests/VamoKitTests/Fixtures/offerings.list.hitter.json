@@ -1,10 +1,10 @@
 {
   "data": [
     {
-      "id": "off_77ba3e9522fe4974ba50479131798a99",
-      "providerId": "pro_118c114c42eb4854801d325a32e5dd0c",
+      "id": "off_ea16cd6d1ca645df9467f6d14f95f323",
+      "providerId": "pro_e15c0e0601b2497e8ba7b5295afc313c",
       "kind": "hitting",
-      "title": "Hitting session",
+      "title": "Paid hitting",
       "description": null,
       "discipline": null,
       "audience": "adults",
@@ -24,19 +24,19 @@
       "locationName": null,
       "locationNote": null,
       "timezone": "America/Los_Angeles",
-      "startDate": "2026-12-01",
+      "startDate": "2026-12-03",
       "startTime": "07:00",
       "durationMinutes": 60,
       "slotsPerDay": 2,
       "repeatWeekdays": [
         0,
-        2,
+        4,
         6
       ],
       "repeatEveryWeeks": 1,
       "endDate": null,
       "status": "active",
-      "label": "Hitting session · Sun, Tue, Sat 7 AM"
+      "label": "Paid hitting · Sun, Thu, Sat 7 AM"
     }
   ]
 }

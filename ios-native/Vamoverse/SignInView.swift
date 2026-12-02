@@ -93,7 +93,7 @@ private struct PhoneSignInForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if let error {
+            if let error, !isPasswordStep {
                 Text(error).font(.subheadline).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("signin.error")
             } else if let info {
                 Text(info).font(.subheadline).foregroundStyle(.green).accessibilityIdentifier("signin.codeSent")
@@ -105,6 +105,7 @@ private struct PhoneSignInForm: View {
             }
         }
         .disabled(busy)
+        .onChange(of: password) { _, _ in if isPasswordStep { error = nil } }
     }
 
     private var phoneStep: some View {
@@ -122,25 +123,30 @@ private struct PhoneSignInForm: View {
         }
     }
 
+    private var isPasswordStep: Bool { if case .password = step { true } else { false } }
+
     private func passwordStep(phone: String, phoneText: String) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(auth("passwordTitle", "Welcome back")).font(.title2.bold())
             HStack {
                 Text(phoneText).font(.subheadline)
                 Spacer()
-                Button(auth("changeNumber", "Change number")) { reset() }.font(.subheadline).accessibilityIdentifier("signin.changeNumber")
+                Button { reset() } label: { Text(auth("changeNumber", "Change number")).frame(minHeight: 44) }.font(.subheadline).accessibilityIdentifier("signin.changeNumber")
             }
             field(auth("passwordLabel", "Password")) {
                 KeypadField(label: auth("passwordLabel", "Password"), placeholder: "", text: $password, alignment: .natural, keyboard: .default,
                             contentType: .password, focusOnAppear: true, capitalization: .none, autocorrect: false, identifier: "signin.password",
                             secure: true, onSubmit: { Task { await signIn(phone: phone) } })
             }
+            if let error {
+                Text(error).font(.subheadline).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("signin.error")
+            }
             primary(busy ? auth("working", "Please wait…") : auth("signIn", "Sign in"), id: "signin.submit", disabled: password.isEmpty) { await signIn(phone: phone) }
             HStack {
-                Button(auth("textCode", "Text me a code instead")) { Task { await sendCode(phone: phone, purpose: "signIn") } }
+                Button { Task { await sendCode(phone: phone, purpose: "signIn") } } label: { Text(auth("textCode", "Text me a code instead")).frame(minHeight: 44) }
                     .accessibilityIdentifier("signin.textCode")
                 Spacer()
-                Button(auth("forgot", "Forgot password?")) { Task { await sendCode(phone: phone, purpose: "resetPassword") } }
+                Button { Task { await sendCode(phone: phone, purpose: "resetPassword") } } label: { Text(auth("forgot", "Forgot password?")).frame(minHeight: 44) }
                     .accessibilityIdentifier("signin.forgot")
             }
             .font(.subheadline)
@@ -156,19 +162,19 @@ private struct PhoneSignInForm: View {
                             keyboard: .numberPad, contentType: .oneTimeCode, focusOnAppear: true, identifier: "signin.code")
             }
             .onChange(of: code) { _, value in
-                if value.count == 6, value.allSatisfy(\.isNumber), !busy { Task { await verify(sent.phone) } }
+                if value.count == 6, value.allSatisfy(\.isNumber), !busy { Task { await verify(sent.phone, purpose: purpose) } }
             }
-            primary(busy ? auth("checking", "Checking…") : auth("verify", "Continue"), id: "signin.verify", disabled: code.isEmpty) { await verify(sent.phone) }
+            primary(busy ? auth("checking", "Checking…") : auth("verify", "Continue"), id: "signin.verify", disabled: code.isEmpty) { await verify(sent.phone, purpose: purpose) }
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let wait = Int(sent.resendAt.timeIntervalSince(context.date).rounded(.up))
                 HStack {
-                    Button(wait > 0 ? auth("resendIn", ["seconds": "\(wait)"], "Send again in \(wait)s") : auth("resend", "Send again")) {
-                        Task { await resend(sent.phone, purpose: purpose) }
+                    Button { Task { await resend(sent.phone, purpose: purpose) } } label: {
+                        Text(wait > 0 ? auth("resendIn", ["seconds": "\(wait)"], "Send again in \(wait)s") : auth("resend", "Send again")).frame(minHeight: 44)
                     }
                     .disabled(wait > 0)
                     .accessibilityIdentifier("signin.resend")
                     Spacer()
-                    Button(auth("changeNumber", "Change number")) { reset() }.accessibilityIdentifier("signin.changeNumber")
+                    Button { reset() } label: { Text(auth("changeNumber", "Change number")).frame(minHeight: 44) }.accessibilityIdentifier("signin.changeNumber")
                 }
                 .font(.subheadline)
             }
@@ -243,11 +249,11 @@ private struct PhoneSignInForm: View {
         if error == nil { info = auth("codeSent", "Code sent") }
     }
 
-    private func verify(_ phone: String) async {
+    private func verify(_ phone: String, purpose: String) async {
         guard !busy, !code.isEmpty else { return }
         await attempt { () async throws(APIError) in
             let result = try await session.api.run(.authVerifyCode, AuthVerifyCodeInput(phone: phone, code: code))
-            await session.signedIn(result)
+            await session.signedIn(result, resetting: purpose == "resetPassword")
         }
     }
 }
@@ -290,10 +296,14 @@ struct SetPasswordScreen: View {
         }
     }
 
-    private var resetting: Bool { session.choosingPassword && account.next != "setPassword" }
+    private var resetting: Bool { session.resettingPassword || account.resettingPassword == true }
 
     private func save() async {
         guard !busy, !password.isEmpty else { return }
+        guard password.count >= 8 else {
+            error = Labels.shared.errorReason("weak_password") ?? "Use at least 8 characters."
+            return
+        }
         busy = true
         error = nil
         defer { busy = false }
@@ -312,7 +322,7 @@ struct DifferentNumberButton: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        Button(auth("differentNumber", "Not you? Use a different number")) { session.useDifferentNumber() }
+        Button { session.useDifferentNumber() } label: { Text(auth("differentNumber", "Not you? Use a different number")).frame(minHeight: 44) }
             .font(.footnote)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity)

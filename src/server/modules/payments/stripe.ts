@@ -30,7 +30,7 @@ export class StripeProcessor implements Processor {
     const account = await this.stripe.accounts.create({
       type: 'express', country: 'US', email: provider.email ?? undefined, business_type: 'individual',
       capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
-      business_profile: { mcc: '7997', product_description: 'Tennis lessons and hitting sessions' },
+      business_profile: { mcc: '7997', product_description: 'Tennis lessons and paid hitting' },
       metadata: { provider_id: provider.id },
     }, { idempotencyKey: `account:${provider.id}` })
     return account.id

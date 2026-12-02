@@ -114,7 +114,7 @@ export async function updateProvider(db: Db, providerId: string, input: z.output
   const current = await requireProvider(db, providerId)
   const coaching = input.offersCoaching ?? current.offersCoaching
   const hitting = input.offersHitting ?? current.offersHitting
-  if (!coaching && !hitting) throw fail.badRequest('Offer coaching, hitting, or both.')
+  if (!coaching && !hitting) throw fail.badRequest('Offer coaching, paid hitting, or both.')
   try {
     await updateRow(db, 'providers', providerId, {
       slug: input.slug, offers_coaching: input.offersCoaching, offers_hitting: input.offersHitting,

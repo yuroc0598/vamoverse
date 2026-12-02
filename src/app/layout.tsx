@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
@@ -8,9 +8,11 @@ import { TimeZoneCookie } from "@/components/time-zone-cookie";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Vamoverse · Tennis lessons, camps, tournaments and hitting partners",
-  description: "Coaches and hitting partners run their schedule, payments, and reminders in one place. Players book from one link, no app needed.",
+  title: "Vamoverse · Tennis lessons, camps, tournaments and paid hitting partners",
+  description: "Coaches and paid hitting partners run their schedule, payments, and reminders in one place. Players book from one link, no app needed.",
 };
+
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export default function RootLayout({
   children,

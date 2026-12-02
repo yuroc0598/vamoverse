@@ -182,7 +182,7 @@ describe('backing out of card checkout', () => {
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'card', requestId: 'req-letgo-1' })
     const page = await as(dave)('bookings.get', { bookingId: booked.bookings[0].id })
     expect(page.hold).toMatchObject({ payLabel: 'Pay', letGoLabel: 'Let go' })
-    expect(page.hold!.text).toMatch(/^You didn’t finish paying\. Your spot is held until \d{1,2}:\d{2} [AP]M\.$/)
+    expect(page.hold!.text).toMatch(/^Pay \$\d+\.\d\d by card to keep Mia and Leo’s spots \(until \d{1,2}:\d{2} [AP]M\)\.$/)
     expect((await as(coach)('bookings.get', { bookingId: booked.bookings[0].id })).hold).toBeNull()
     const stranger = await makeUser('Sam')
     await expect(as(stranger)('checkout.letGo', { bookingId: booked.bookings[0].id })).rejects.toMatchObject({ code: 'not_found' })
@@ -200,7 +200,7 @@ describe('backing out of card checkout', () => {
     const { eventId, optionId } = await campFor(coach, ['card'])
     const signed = await as(dave)('events.register', { eventId, photoConsent: true, method: 'card', requestId: 'req-letgo-camp', entries: [{ playerId: mia, optionId }, { playerId: leo, optionId }] })
     const page = await as(dave)('events.registration', { registrationId: signed.registrations[1].id })
-    expect(page.hold!.text).toMatch(/^You didn’t finish paying\. Your spot is held until /)
+    expect(page.hold!.text).toMatch(/^Pay \$[\d,]+\.\d\d by card to keep Mia and Leo’s spots \(until /)
     await as(dave)('checkout.letGo', { registrationId: signed.registrations[1].id })
     expect(await db.query(`SELECT status FROM event_registrations WHERE order_id = $1`, [signed.order!.id])).toEqual([{ status: 'expired' }, { status: 'expired' }])
     expect(await db.query(`SELECT 1 FROM payments WHERE order_id = $1 AND status = 'pending'`, [signed.order!.id])).toEqual([])
@@ -229,7 +229,7 @@ describe('two kids paid by Venmo: one “I’ve sent it”, one “Yes, got it�
     expect(booked.bookings.map((b) => [b.status, b.paymentStatus])).toEqual([['confirmed', 'due'], ['confirmed', 'due']])
     expect(booked.checkoutUrl).toBeNull()
     const page = await as(dave)('bookings.get', { bookingId: booked.bookings[0].id })
-    expect(page.order).toMatchObject({ text: 'Mia and Leo · $80' })
+    expect(page.order).toMatchObject({ text: 'Mia and Leo · $80 ($40 each)' })
     expect(page.howToPay).toMatchObject({ amountCents: 8000 })
     await as(dave)('orders.markSent', { orderId: booked.order!.id, method: 'venmo' })
     expect((await notes(coach.userId, 'payment.sent'))[0].title).toBe('Dave Kim says they sent $80 by Venmo for Mia and Leo')
@@ -284,7 +284,7 @@ describe('two kids at one camp', () => {
     const tiny = (await as(dave)('family.addJunior', { displayName: 'Tia Kim', birthDate: `${y - 5}-01-01`, guardianConsent: true, level: { tier: 'red_ball' } }))!.id
     const { eventId, optionId } = await camp(coach, ['card'])
     await expect(as(dave)('events.register', { eventId, photoConsent: true, method: 'card', requestId: 'req-camp-2', entries: [{ playerId: mia, optionId }, { playerId: tiny, optionId }] }))
-      .rejects.toMatchObject({ message: expect.stringMatching(/^Tia: /) })
+      .rejects.toMatchObject({ message: expect.stringMatching(/^Tia is \d+\. This camp is for ages 8–14\.$/) })
     expect(await db.query(`SELECT 1 FROM event_registrations WHERE event_id = $1`, [eventId])).toEqual([])
   })
 
@@ -313,5 +313,117 @@ describe('you can’t book your own lesson time', () => {
     await db.query(`UPDATE players SET tier = 'intermediate' WHERE id = $1`, [coach.playerId])
     await db.query(`UPDATE users SET plays_tennis = true WHERE id = $1`, [coach.userId])
     await expect(as(coach)('bookings.create', { sessionId, method: 'cash' })).rejects.toMatchObject({ details: { reason: 'own_session' } })
+  })
+})
+
+describe('a card that didn’t go through on one kid of an order', () => {
+  it('To pay, the page and the card charge all ask for the same amount after a late cancel', async () => {
+    const coach = await cardCoach()
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['card'], cardTiming: 'at_booking', priceCents: 4000, startDate: daysFromToday(5) })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'card', requestId: 'req-late-failed' })
+    await payCheckout(booked.checkoutUrl)
+    const miaBooking = booked.bookings[0].id
+    await db.query(`UPDATE bookings SET status = 'late_cancelled', payment_status = 'failed', balance_due_cents = 2000 WHERE id = $1`, [miaBooking])
+    const line = (await as(dave)('payments.toPay', {}))!.items.find((i) => i.bookingId === miaBooking)!
+    const expected = 2000 + processingFeeCents(2000)
+    expect(line.amountCents).toBe(expected)
+    expect((await as(dave)('bookings.get', { bookingId: miaBooking })).payByCard?.totalCents).toBe(expected)
+    await as(dave)('bookings.payBalance', { bookingId: miaBooking })
+    const [charge] = await db.query<{ total: number }>(`SELECT amount_cents + processing_fee_cents AS total FROM payments WHERE booking_id = $1 AND status = 'pending' ORDER BY created_at DESC LIMIT 1`, [miaBooking])
+    expect(charge.total).toBe(expected)
+  })
+})
+
+describe('an order where only one kid’s card didn’t go through', () => {
+  it('To pay adds the card fee on that kid’s part only', async () => {
+    const coach = await cardCoach()
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['card'], cardTiming: 'at_booking', priceCents: 4000, startDate: daysFromToday(5) })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'card', requestId: 'req-one-failed' })
+    await payCheckout(booked.checkoutUrl)
+    await db.query(`UPDATE bookings SET payment_status = 'due', pay_method = 'cash', card_timing = NULL WHERE id = $1`, [booked.bookings[0].id])
+    await db.query(`UPDATE bookings SET payment_status = 'failed' WHERE id = $1`, [booked.bookings[1].id])
+    const item = (await as(dave)('payments.toPay', {}))!.items.find((i) => i.orderId === booked.order!.id)!
+    expect(item.amountCents).toBe(8000 + processingFeeCents(4000))
+    expect(item.howText).toBe('Pay by card')
+  })
+})
+
+describe('paying an order by card while every kid has an open I’ve sent it', () => {
+  it('refuses with claim_pending, naming the coach', async () => {
+    const coach = await cardCoach()
+    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['venmo', 'card'], cardTiming: 'at_booking', priceCents: 4000, startDate: daysFromToday(5) })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'venmo', requestId: 'req-claim-order' })
+    await as(dave)('orders.markSent', { orderId: booked.order!.id, method: 'venmo' })
+    await expect(as(dave)('orders.payByCard', { orderId: booked.order!.id })).rejects.toMatchObject({ details: { reason: 'claim_pending' }, message: expect.stringMatching(/^You told \S+ you paid\. Waiting for \S+ to confirm\.$/) })
+  })
+})
+
+describe('Not yet on a family order', () => {
+  it('returns a message naming the kids', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await verifySafety(coach)
+    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['venmo'], priceCents: 4000, startDate: daysFromToday(5) })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'venmo', requestId: 'req-notyet-order' })
+    await as(dave)('orders.markSent', { orderId: booked.order!.id, method: 'venmo' })
+    expect((await as(coach)('orders.notReceived', { orderId: booked.order!.id })).message).toBe('We told Mia and Leo it hasn’t arrived.')
+  })
+})
+
+describe('Not yet on an order after one kid was cancelled', () => {
+  it('names only the kids whose claim it cleared', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await verifySafety(coach)
+    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['venmo'], priceCents: 4000, startDate: daysFromToday(5) })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'venmo', requestId: 'req-notyet-cancelled' })
+    const leoBooking = booked.bookings.find((b) => b.playerName.startsWith('Leo'))!
+    await as(dave)('bookings.cancel', { bookingId: leoBooking.id })
+    await as(dave)('orders.markSent', { orderId: booked.order!.id, method: 'venmo' })
+    expect((await as(coach)('orders.notReceived', { orderId: booked.order!.id })).message).toBe('We told Mia it hasn’t arrived.')
+  })
+})
+
+describe('two kids in one order, both cards declined, on a lesson that also takes Venmo', () => {
+  it('To pay and To do show the plain total with both ways, and the card figure matches the order checkout', async () => {
+    const coach = await cardCoach()
+    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['venmo', 'card'], cardTiming: 'at_booking', priceCents: 9000, startDate: daysFromToday(5) })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'card', requestId: 'req-both-failed' })
+    await payCheckout(booked.checkoutUrl)
+    await db.query(`UPDATE bookings SET payment_status = 'failed' WHERE order_id = $1`, [booked.order!.id])
+    const item = (await as(dave)('payments.toPay', {}))!.items.find((i) => i.orderId === booked.order!.id)!
+    const cardTotal = 18000 + processingFeeCents(18000)
+    const dollars = (cents: number) => '$' + (cents / 100).toFixed(2)
+    expect(item).toMatchObject({ amountCents: 18000, method: 'venmo', howText: '$180 by Venmo, or ' + dollars(cardTotal) + ' by card' })
+    const card = (await as(dave)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.text.includes('Junior Clinic'))!
+    expect(card.text).toMatch(/^Pay \$180 for Junior Clinic \(Mia and Leo\)/)
+    expect(feeShares([9000, 9000]).reduce((n, s) => n + s, 0)).toBe(processingFeeCents(18000))
+  })
+})
+
+describe('an order where one kid’s card was declined and the other switched to Venmo', () => {
+  it('quotes the card on the whole order total, as the order checkout charges it', async () => {
+    const coach = await cardCoach()
+    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+    const { dave, mia, leo } = await parentWithKids(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['venmo', 'card'], cardTiming: 'at_booking', priceCents: 9000, startDate: daysFromToday(5) })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'card', requestId: 'req-mixed-order' })
+    await payCheckout(booked.checkoutUrl)
+    await db.query(`UPDATE bookings SET payment_status = 'failed' WHERE order_id = $1`, [booked.order!.id])
+    const [a, b] = booked.bookings
+    await as(dave)('bookings.changeMethod', { bookingId: b.id, method: 'venmo' })
+    expect(await db.query(`SELECT pay_method AS m, payment_status AS s FROM bookings WHERE id = ANY($1) ORDER BY order_position`, [[a.id, b.id]])).toEqual([{ m: 'card', s: 'failed' }, { m: 'venmo', s: 'due' }])
+    const item = (await as(dave)('payments.toPay', {}))!.items.find((i) => i.orderId === booked.order!.id)!
+    const dollars = (cents: number) => '$' + (cents / 100).toFixed(2)
+    expect(item.amountCents).toBe(18000)
+    expect(item.howText).toBe('$180 by Venmo, or ' + dollars(18000 + processingFeeCents(18000)) + ' by card')
   })
 })

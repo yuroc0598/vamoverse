@@ -3,6 +3,8 @@ import { cookies, headers } from 'next/headers'
 import { userAgent } from 'next/server'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { CoachSetupCard } from '@/components/coach-setup-card'
+import { TodoStrip } from '@/components/todo-strip'
+import { TODO_TITLE } from '@/lib/format'
 import { CancelDay } from '@/components/cancel-day'
 import { AddMenu, CalendarCard, Segments } from '@/components/calendar-card'
 import { PageHeader } from '@/components/page'
@@ -32,6 +34,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     <div className="mx-auto max-w-3xl space-y-6">
       <RememberView view={state.view} />
       <PageHeader title="Calendar" />
+      <TodoStrip title={TODO_TITLE} cards={(await runAs(actor)('todo.list', {})).cards} />
       <PlayerBookings actor={actor} />
     </div>
   )
@@ -40,36 +43,24 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 async function CoachCalendar({ params, saved }: { params: Params; saved: string | undefined }) {
   const actor = await requireProviderPage()
   const run = runAs(actor)
-  const [nav, setup, todo, requestHeaders] = await Promise.all([run('coach.nav', {}), run('coach.setup', {}), run('coach.todo', {}), headers()])
+  const [nav, setup, todo, requestHeaders] = await Promise.all([run('coach.nav', {}), run('coach.setup', {}), run('todo.list', {}), headers()])
   const fallback = userAgent({ headers: requestHeaders }).device.type === 'mobile' ? 'day' : 'week'
   const state = calendarState(params, { today: nav.today, saved, fallback, available: COACH_VIEWS })
   const week = state.view === 'week'
   const from = week ? weekStartOf(state.date, WEEK_START) : state.date
   const { days, title } = await run('calendar.days', { from, to: week ? addDays(from, 6) : from })
   const step = week ? 7 : 1
+  const dayInView = week ? (nav.today >= from && nav.today <= addDays(from, 6) ? nav.today : from) : state.date
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <RememberView view={state.view} />
       <PageHeader title="Calendar" actions={<>
-        <Segments options={COACH_VIEWS.map((v) => ({ href: calendarHref({ ...state, view: v }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
+        <Segments options={COACH_VIEWS.map((v) => ({ href: calendarHref({ ...state, view: v, date: v === 'day' ? dayInView : state.date }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
         <AddMenu items={nav.add} />
       </>} />
       {setup && <CoachSetupCard setup={setup} />}
-      {todo && (
-        <section>
-          <h2 className="mb-2 text-sm font-semibold text-muted-foreground">{todo.title}</h2>
-          <ul className="space-y-2">
-            {todo.rows.map((r, i) => (
-              <li key={`${r.kind}-${r.bookingId ?? r.registrationId ?? i}`}>
-                <Link href={r.href} className="flex items-center justify-between gap-3 rounded-xl border bg-white p-3 text-sm hover:border-clay-500">
-                  <span>{r.text}</span>
-                  {r.actionLabel && <span className="shrink-0 font-medium text-court-500">{r.actionLabel}</span>}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <TodoStrip title={TODO_TITLE} cards={todo.cards} />
+      <PlayerBookings actor={actor} compact />
       <DateNav state={state} today={nav.today} step={step} title={week ? title : days[0]?.title ?? title} />
       {!week && state.date >= nav.today && days[0]?.items.some((i) => !i.cancelled && !i.open) && <div className="flex justify-end"><CancelDay date={state.date} size="sm" /></div>}
       {days.map((d) => (

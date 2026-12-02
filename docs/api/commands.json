@@ -834,7 +834,7 @@
       "name": "bookings.declineInvite",
       "access": "user",
       "mutates": true,
-      "summary": "Decline a coach’s invitation to a session.",
+      "summary": "Decline a coach’s invitation to a session (or, with `allInSeries`, every open invite in that series for the same player; the coach gets one notice).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -852,6 +852,10 @@
                 "type": "null"
               }
             ]
+          },
+          "allInSeries": {
+            "default": false,
+            "type": "boolean"
           }
         },
         "required": [
@@ -1657,7 +1661,7 @@
       "name": "coach.nav",
       "access": "provider",
       "mutates": false,
-      "summary": "The coach app layout: which tabs to show (Calendar, Lessons, Hitting, Camps & tournaments, Money) with badges, the add menu, the profile menu, unread notifications, and a note for Money when card payments are not set up.",
+      "summary": "The coach app layout: which tabs to show (Calendar, Lessons, Paid hitting, Camps & tournaments, Money) with badges, the add menu, the profile menu, unread notifications, and a note for Money when card payments are not set up.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -5159,7 +5163,7 @@
       "name": "offerings.create",
       "access": "provider",
       "mutates": true,
-      "summary": "Create a group lesson, private lesson, semi-private lesson, or hitting session — one-time or weekly (choose weekdays), or open slots players book themselves. For a private, semi-private or hitting lesson, give forPlayerId (one of your students, or a family’s player) and they get an invite to accept and pay for every session; only they can see it. Leave it out for an open time anyone can book. Returns sessionId for a one-time lesson.",
+      "summary": "Create a group lesson, private lesson, semi-private lesson, or paid hitting — one-time or weekly (choose weekdays), or open slots players book themselves. For a private, semi-private or hitting lesson, give forPlayerId (one of your students, or a family’s player) and they get an invite to accept and pay for every session; only they can see it. Leave it out for an open time anyone can book. Returns sessionId for a one-time lesson.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6046,7 +6050,7 @@
       "name": "offerings.tab",
       "access": "provider",
       "mutates": false,
-      "summary": "The Lessons or Hitting tab: what is coming up in the next 14 days, and your weekly or one-time lesson types, each with a one-line summary.",
+      "summary": "The Lessons or Paid hitting tab: what is coming up in the next 14 days, and your weekly or one-time lesson types, each with a one-line summary.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6910,6 +6914,9 @@
                 "type": "null"
               }
             ]
+          },
+          "takesCash": {
+            "type": "boolean"
           }
         }
       }
@@ -6955,7 +6962,7 @@
       "name": "payments.mine",
       "access": "user",
       "mutates": false,
-      "summary": "Your payments and receipts, and the card on file.",
+      "summary": "Your receipts (one per payment or family order, card and also Venmo, Zelle or cash your coach confirmed), the raw payment list, and the card on file.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -7200,7 +7207,7 @@
       "name": "provider.settings",
       "access": "provider",
       "mutates": false,
-      "summary": "Get your coaching/hitting business settings: rates, policies, payouts, plan, and how players pay you (payHow: Venmo, Zelle, and which methods you can offer).",
+      "summary": "Get your coaching and paid hitting business settings: rates, policies, payouts, plan, and how players pay you (payHow: Venmo, Zelle, and which methods you can offer).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

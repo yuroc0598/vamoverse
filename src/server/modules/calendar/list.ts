@@ -3,6 +3,7 @@ import { addDays, formatTime, todayIn, zonedParts, zonedToUtc } from '@/lib/time
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import type { Actor } from '../users/accounts'
+import { shownMethodSql } from '../payments/direct'
 import { loadEntries, timeRangeText } from './coach'
 
 export type ItemKind = keyof typeof CALENDAR_NOUNS
@@ -110,14 +111,14 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
       items.push({
         id: it.id, kind: KIND_OF[it.kind as Exclude<CalendarKind, 'booking'>], startsAt: it.startsAt, endsAt: it.endsAt, ...place(tz, it.startsAt, it.endsAt),
         title: it.dayText ? C.campDay.replace('{title}', it.title).replace('{n}', it.dayText.replace(/^Day (\d+) of \d+$/, '$1')) : it.title,
-        place: it.place, who: it.who, whose: who.teach, pay: null, notPaid: it.notPaid, status: it.cancelled ? { key: 'cancelled', label: C.cancelled } : null,
+        place: it.place, who: it.who, whose: who.teach, pay: null, notPaid: it.notPaid, status: it.cancelled ? { key: 'cancelled', label: C.cancelled } : it.statusLabel ? { key: 'late_cancelled', label: it.statusLabel } : null,
         alerts: it.alerts, clash: null, path: it.link.sessionId ? `/sessions/${it.link.sessionId}` : `/events/${it.link.eventId}`, link: it.link,
       })
     }
   }
 
   const bookings = await db.query<{ id: string; status: string; paymentStatus: string; payMethod: string | null; cardTiming: string | null; price: number; playerId: string | null; playerName: string; self: boolean; holdUntil: Date | null; offerUntil: Date | null; kind: string; title: string; timezone: string; startsAt: Date; endsAt: Date; cancelled: boolean; place: string | null; coach: string; sessionId: string }>(
-    `SELECT b.id, b.status, b.payment_status AS "paymentStatus", b.pay_method AS "payMethod", b.card_timing AS "cardTiming", b.price_cents AS price, b.player_id AS "playerId", b.player_name AS "playerName",
+    `SELECT b.id, b.status, b.payment_status AS "paymentStatus", ${shownMethodSql('b')} AS "payMethod", b.card_timing AS "cardTiming", b.price_cents AS price, b.player_id AS "playerId", b.player_name AS "playerName",
        (p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1)) AS self, b.hold_expires_at AS "holdUntil", b.offer_expires_at AS "offerUntil",
        o.kind, o.title, o.timezone, s.starts_at AS "startsAt", s.ends_at AS "endsAt", s.status = 'cancelled' AS cancelled, COALESCE(c.name, o.location_name) AS place, u.display_name AS coach, s.id AS "sessionId"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id
@@ -137,7 +138,7 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
 
   const signups = await db.query<{ id: string; dayId: string; eventId: string; kind: string; title: string; timezone: string; startsAt: Date; endsAt: Date; place: string | null; status: string; paymentStatus: string; payMethod: string | null; price: number; playerId: string | null; playerName: string; self: boolean; holdUntil: Date | null; offerUntil: Date | null; dayNumber: number; dayCount: number; coach: string | null }>(
     `SELECT r.id, d.id AS "dayId", e.id AS "eventId", e.kind, e.title, e.timezone, d.starts_at AS "startsAt", d.ends_at AS "endsAt", COALESCE(c.name, e.location_name) AS place,
-       r.status, r.payment_status AS "paymentStatus", r.pay_method AS "payMethod", r.price_cents AS price, r.player_id AS "playerId", r.player_name AS "playerName",
+       r.status, r.payment_status AS "paymentStatus", ${shownMethodSql('r')} AS "payMethod", r.price_cents AS price, r.player_id AS "playerId", r.player_name AS "playerName",
        (p.user_id = $1 OR (r.player_id IS NULL AND r.booked_by_user_id = $1)) AS self, r.hold_expires_at AS "holdUntil", r.offer_expires_at AS "offerUntil",
        (SELECT count(*) FROM event_days d2 WHERE d2.event_id = e.id AND d2.status = 'scheduled' AND d2.starts_at <= d.starts_at)::int AS "dayNumber",
        (SELECT count(*) FROM event_days d2 WHERE d2.event_id = e.id AND d2.status = 'scheduled')::int AS "dayCount",

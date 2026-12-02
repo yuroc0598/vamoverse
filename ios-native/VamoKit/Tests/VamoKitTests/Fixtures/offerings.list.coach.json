@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "id": "off_8c970ec3c60f44e38e3adcdd9678c68c",
-      "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
+      "id": "off_54c3b91f313e42eba14fb7411a4829d2",
+      "providerId": "pro_45440871e4e94884b7d3188372cbba38",
       "kind": "private",
       "title": "Leo’s private lesson",
       "description": null,
@@ -23,25 +23,99 @@
       "levelMax": null,
       "levelTiers": null,
       "visibility": "invite",
-      "courtId": "crt_47bf9f04469c42b19bfb31a4506a4c02",
+      "courtId": "crt_6db6942fdf5d46469302628dc94abf66",
       "locationName": null,
       "locationNote": null,
       "timezone": "America/Los_Angeles",
-      "startDate": "2026-12-06",
+      "startDate": "2026-12-08",
       "startTime": "17:00",
       "durationMinutes": 60,
       "slotsPerDay": 1,
       "repeatWeekdays": [
-        0
+        2
       ],
       "repeatEveryWeeks": 1,
-      "endDate": "2027-01-03",
+      "endDate": "2027-01-05",
       "status": "active",
-      "label": "Leo’s private lesson · Sun 5 PM · Leo Kim"
+      "label": "Leo’s private lesson · Tue 5 PM · Leo Kim"
     },
     {
-      "id": "off_15d72b0b8f6e4cee9b8e6de50e3a265c",
-      "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
+      "id": "off_7b8e05013c724d3983002536a7d4c0f5",
+      "providerId": "pro_45440871e4e94884b7d3188372cbba38",
+      "kind": "group",
+      "title": "Cardio Tennis",
+      "description": null,
+      "discipline": null,
+      "audience": "adults",
+      "capacity": 3,
+      "priceCents": 2500,
+      "methods": [
+        "venmo",
+        "cash"
+      ],
+      "cardTiming": null,
+      "acceptsCredits": false,
+      "levelSystem": null,
+      "levelMin": null,
+      "levelMax": null,
+      "levelTiers": null,
+      "visibility": "public",
+      "courtId": "crt_6db6942fdf5d46469302628dc94abf66",
+      "locationName": null,
+      "locationNote": null,
+      "timezone": "America/Los_Angeles",
+      "startDate": "2026-12-04",
+      "startTime": "09:00",
+      "durationMinutes": 60,
+      "slotsPerDay": 1,
+      "repeatWeekdays": [
+        5
+      ],
+      "repeatEveryWeeks": 1,
+      "endDate": null,
+      "status": "active",
+      "label": "Cardio Tennis · Fri 9 AM · Maya Chen, Sarah Patel"
+    },
+    {
+      "id": "off_c0279e865e1249aa8677ec8529d1ec45",
+      "providerId": "pro_45440871e4e94884b7d3188372cbba38",
+      "kind": "group",
+      "title": "Saturday Match Play",
+      "description": null,
+      "discipline": null,
+      "audience": "adults",
+      "capacity": 2,
+      "priceCents": 3000,
+      "methods": [
+        "venmo",
+        "cash"
+      ],
+      "cardTiming": null,
+      "acceptsCredits": false,
+      "levelSystem": null,
+      "levelMin": null,
+      "levelMax": null,
+      "levelTiers": null,
+      "visibility": "public",
+      "courtId": "crt_6db6942fdf5d46469302628dc94abf66",
+      "locationName": null,
+      "locationNote": null,
+      "timezone": "America/Los_Angeles",
+      "startDate": "2026-12-12",
+      "startTime": "10:00",
+      "durationMinutes": 90,
+      "slotsPerDay": 1,
+      "repeatWeekdays": [
+        6
+      ],
+      "repeatEveryWeeks": 1,
+      "endDate": null,
+      "status": "active",
+      "label": "Saturday Match Play · Sat 10 AM · Maya Chen, Sarah Patel"
+    },
+    {
+      "id": "off_a0cf4a76714047f1963d47833ecfc657",
+      "providerId": "pro_45440871e4e94884b7d3188372cbba38",
       "kind": "group",
       "title": "Junior Development (10–14)",
       "description": null,
@@ -61,25 +135,25 @@
       "levelMax": null,
       "levelTiers": null,
       "visibility": "public",
-      "courtId": "crt_47bf9f04469c42b19bfb31a4506a4c02",
+      "courtId": "crt_6db6942fdf5d46469302628dc94abf66",
       "locationName": null,
       "locationNote": null,
       "timezone": "America/Los_Angeles",
-      "startDate": "2026-12-03",
+      "startDate": "2026-12-05",
       "startTime": "15:30",
       "durationMinutes": 75,
       "slotsPerDay": 1,
       "repeatWeekdays": [
-        4
+        6
       ],
       "repeatEveryWeeks": 1,
       "endDate": null,
       "status": "active",
-      "label": "Junior Development (10–14) · Thu 3:30 PM · Leo Kim"
+      "label": "Junior Development (10–14) · Sat 3:30 PM · Leo Kim"
     },
     {
-      "id": "off_7b96dd9aa19143ecaf43b89d0fc188c9",
-      "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
+      "id": "off_d062680653a247cba38f8f59c9fbef24",
+      "providerId": "pro_45440871e4e94884b7d3188372cbba38",
       "kind": "private",
       "title": "Private lesson",
       "description": null,
@@ -98,26 +172,26 @@
       "levelMax": null,
       "levelTiers": null,
       "visibility": "public",
-      "courtId": "crt_47bf9f04469c42b19bfb31a4506a4c02",
+      "courtId": "crt_6db6942fdf5d46469302628dc94abf66",
       "locationName": null,
       "locationNote": null,
       "timezone": "America/Los_Angeles",
-      "startDate": "2026-12-02",
+      "startDate": "2026-12-04",
       "startTime": "16:00",
       "durationMinutes": 60,
       "slotsPerDay": 3,
       "repeatWeekdays": [
-        3,
+        0,
         5
       ],
       "repeatEveryWeeks": 1,
       "endDate": null,
       "status": "active",
-      "label": "Private lesson · Wed, Fri 4 PM"
+      "label": "Private lesson · Sun, Fri 4 PM"
     },
     {
-      "id": "off_85244c4982d647f69a530ec254386bcd",
-      "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
+      "id": "off_461f1f5a59894db2a9dd99d9851a927f",
+      "providerId": "pro_45440871e4e94884b7d3188372cbba38",
       "kind": "group",
       "title": "3.5 Doubles Clinic",
       "description": null,
@@ -137,21 +211,21 @@
       "levelMax": 4,
       "levelTiers": null,
       "visibility": "public",
-      "courtId": "crt_47bf9f04469c42b19bfb31a4506a4c02",
+      "courtId": "crt_6db6942fdf5d46469302628dc94abf66",
       "locationName": null,
       "locationNote": null,
       "timezone": "America/Los_Angeles",
-      "startDate": "2026-12-01",
+      "startDate": "2026-12-03",
       "startTime": "18:30",
       "durationMinutes": 90,
       "slotsPerDay": 1,
       "repeatWeekdays": [
-        2
+        4
       ],
       "repeatEveryWeeks": 1,
       "endDate": null,
       "status": "active",
-      "label": "3.5 Doubles Clinic · Tue 6:30 PM · Maya Chen, Sarah Patel"
+      "label": "3.5 Doubles Clinic · Thu 6:30 PM · Maya Chen, Sarah Patel"
     }
   ]
 }

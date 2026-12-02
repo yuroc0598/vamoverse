@@ -5,6 +5,7 @@ struct MainTabs: View {
     let account: Account
     @Environment(Navigator.self) private var navigator
     @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
     @Environment(\.scenePhase) private var scenePhase
     @State private var navError: APIError?
 
@@ -106,6 +107,7 @@ struct MainTabs: View {
                         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Done") { navigator.sheet = nil }.accessibilityIdentifier("sheet.done") } }
                         .navigationDestination(for: AppLink.self) { LinkDestination(link: $0, account: account) }
                 }
+                .toastLayer(toasts)
             }
         }
         .onChange(of: session.assistantEnabled) { _, enabled in
@@ -123,11 +125,11 @@ struct MainTabs: View {
     private func tab(_ tab: AppTab, _ label: String, icon: String, @ViewBuilder content: () -> some View) -> some View {
         NavigationStack(path: navigator.path(for: tab)) {
             content()
-                .contentMargins(.bottom, 24, for: .scrollContent)
+                .contentMargins(.bottom, 96, for: .scrollContent)
                 .toolbar { TopBar(account: account) }
                 .navigationDestination(for: AppLink.self) { link in
                     LinkDestination(link: link, account: account)
-                        .contentMargins(.bottom, 24, for: .scrollContent)
+                        .contentMargins(.bottom, 96, for: .scrollContent)
                         .toolbar { TopBar(account: account) }
                 }
         }
@@ -142,29 +144,13 @@ struct TopBar: ToolbarContent {
 
     @Environment(Navigator.self) private var navigator
 
-    private func link(_ key: String) -> AppLink? {
-        switch key {
-        case "students": .crew
-        case "settings": .settings
-        case "gettingPaid": .gettingPaid
-        case "calendarSync": .calendar
-        default: nil
-        }
-    }
-
     var body: some ToolbarContent {
-        if account.isProvider, let menu = navigator.coachNav?.menu {
+        if account.isProvider {
             ToolbarItem(placement: .topBarLeading) {
-                Menu {
-                    ForEach(menu, id: \.key) { item in
-                        if let link = link(item.key) {
-                            Button(item.label) { navigator.present(link) }
-                        }
-                    }
-                } label: {
-                    Image(systemName: "person.crop.circle")
+                Button { navigator.present(.settings) } label: {
+                    Image(systemName: "person.crop.circle").frame(width: 44, height: 44).contentShape(Rectangle())
                 }
-                .accessibilityLabel("Profile menu")
+                .accessibilityLabel("Me")
                 .accessibilityIdentifier("topbar.profile")
             }
         }
@@ -173,7 +159,7 @@ struct TopBar: ToolbarContent {
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
             if account.isProvider {
-                Button { navigator.present(.messages) } label: { Image(systemName: "message") }
+                Button { navigator.present(.messages) } label: { Image(systemName: "message").frame(width: 44, height: 44).contentShape(Rectangle()) }
                     .accessibilityLabel("Messages")
                     .accessibilityIdentifier("topbar.messages")
             }
@@ -184,6 +170,8 @@ struct TopBar: ToolbarContent {
                             Circle().fill(Color.accentColor).frame(width: 8, height: 8).offset(x: 2, y: -2)
                         }
                     }
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel(session.unread > 0 ? "Notifications, \(session.unread) unread" : "Notifications")
             .accessibilityIdentifier("topbar.notifications")
@@ -194,42 +182,51 @@ struct TopBar: ToolbarContent {
 struct SettingsScreen: View {
     let account: Account
     @Environment(SessionStore.self) private var session
-    @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(account.displayName).font(.headline)
-                    if let contact = account.email ?? account.phoneText ?? account.phone { Text(contact).font(.subheadline).foregroundStyle(.secondary) }
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.meGet) }) { me, _ in
+            List {
+                Section {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(account.displayName).font(.headline)
+                        if let phone = account.phoneText ?? account.phone { Text(phone).font(.subheadline).foregroundStyle(.secondary) }
+                    }
+                    .accessibilityIdentifier("me.header")
                 }
-            }
-            Section {
-                row("Profile", icon: "person.crop.circle", link: .account)
-                row("Family", icon: "figure.and.child.holdinghands", link: .family(welcome: false))
-                row("Coaching & hitting", icon: "tennis.racket", link: .business(welcome: false))
-                if account.isProvider {
-                    row("Getting paid", icon: "banknote", link: .gettingPaid)
-                } else {
-                    row("Payments", icon: "creditcard", link: .payments)
+                ForEach(me.groups) { group in
+                    Section(group.title) {
+                        ForEach(group.rows) { row in meRow(row) }
+                    }
                 }
-                if !(navigator.coachNav?.tabs.contains { $0.key == "events" } ?? false) { row("Camps & tournaments", icon: "flag.2.crossed", link: .hosting()) }
-                if account.isProvider { row("Students", icon: "person.2", link: .crew) }
-                row("Calendar sync", icon: "calendar", link: .calendar)
-            }
-            Section {
-                Link("Terms", destination: session.api.baseURL.appending(path: "terms"))
-                Link("Privacy", destination: session.api.baseURL.appending(path: "privacy"))
-            }
-            Section {
-                Button("Sign out", role: .destructive) { session.signOut() }
-                    .accessibilityIdentifier("settings.signOut")
+                Section {
+                    Link("Terms", destination: session.api.baseURL.appending(path: "terms"))
+                    Link("Privacy", destination: session.api.baseURL.appending(path: "privacy"))
+                }
             }
         }
-        .navigationTitle("Settings")
+        .navigationTitle("Me")
     }
 
-    private func row(_ title: String, icon: String, link: AppLink) -> some View {
-        NavigationLink(value: link) { Label(title, systemImage: icon) }
+    @ViewBuilder
+    private func meRow(_ row: MePage.Row) -> some View {
+        if row.action == "signOut" {
+            Button(row.title, role: .destructive) { session.signOut() }
+                .accessibilityIdentifier("settings.signOut")
+        } else if row.action == "share", let share = row.share, let url = URL(string: share.url) {
+            ShareLink(item: url, message: Text(share.text)) { rowLabel(row) }
+                .accessibilityIdentifier("me.\(row.key)")
+        } else if let path = row.path {
+            NavigationLink(value: AppLink.parse(path)) { rowLabel(row) }
+                .accessibilityIdentifier("me.\(row.key)")
+        } else {
+            rowLabel(row)
+        }
+    }
+
+    private func rowLabel(_ row: MePage.Row) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(row.title)
+            if let detail = row.detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
+        }
     }
 }

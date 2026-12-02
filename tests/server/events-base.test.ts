@@ -96,9 +96,9 @@ describe('publishing and the public page', () => {
     await as(dave)('family.addJunior', { displayName: 'Ora', birthDate: `${y - 11}-01-01`, guardianConsent: true, level: { tier: 'orange_ball' } })
     const page = await as(dave)('events.view', { eventId })
     const by = (name: string) => page.family.find((p) => p.displayName === name)!.options[0]
-    expect(by('Dave')).toMatchObject({ eligible: false, reason: 'audience_juniors' })
+    expect(page.family.find((p) => p.displayName === 'Dave')).toBeUndefined()
     expect(by('Kai')).toMatchObject({ eligible: true })
-    expect(by('Tiny')).toMatchObject({ eligible: false, reason: 'too_young' })
+    expect(by('Tiny')).toMatchObject({ eligible: false, reason: 'too_young', message: expect.stringMatching(/^Tiny is \d\. This camp is for ages /) })
     expect(by('Ora')).toMatchObject({ eligible: false, reason: 'tier_not_allowed' })
     expect(page.viewer.eligible).toBe(true)
   })
@@ -128,7 +128,7 @@ describe('publishing and the public page', () => {
 describe('co-hosts (D2, D3)', () => {
   it('invites by email, the invitee accepts, and gets helper permissions only', async () => {
     const { creator, eventId } = await camp()
-    const sam = await makeUser('Sam')
+    const sam = await makeProvider('Sam')
     const invited = await as(creator)('events.inviteHost', { eventId, email: sam.email })
     expect(invited).toMatchObject({ role: 'cohost', status: 'invited', name: 'Sam' })
     const asInvitee = await as(sam)('events.get', { eventId })
@@ -164,12 +164,12 @@ describe('co-hosts (D2, D3)', () => {
 
   it('lets the creator remove a co-host and a co-host leave', async () => {
     const { creator, eventId } = await camp()
-    const sam = await makeUser('Sam')
+    const sam = await makeProvider('Sam')
     const inv = await as(creator)('events.inviteHost', { eventId, email: sam.email })
     await as(sam)('events.respondHost', { eventId, accept: true })
     await as(creator)('events.removeHost', { eventId, hostId: inv.hostId })
     await expect(as(sam)('events.get', { eventId })).rejects.toMatchObject({ code: 'not_found' })
-    const lee = await makeUser('Lee')
+    const lee = await makeProvider('Lee')
     await as(creator)('events.inviteHost', { eventId, email: lee.email })
     await as(lee)('events.respondHost', { eventId, accept: true })
     await as(lee)('events.leave', { eventId })
@@ -229,5 +229,18 @@ describe('event days and the coach’s own open slots (D20)', () => {
     await as(coach)('events.publish', { eventId })
     expect((await listPublicSessions(db, coach.providerId, 30)).map((s) => s.id)).not.toContain(sessionIds[0])
     expect(slug).toBeTruthy()
+  })
+})
+
+describe('co-hosts are coaches', () => {
+  it('refuses to invite someone who isn’t a coach', async () => {
+    const creator = await makeProvider('Coach Alex')
+    const made = await as(creator)('events.create', {
+      title: 'Camp', audience: 'adults', methods: ['cash'], capacity: 10,
+      schedule: { startDate: daysFromToday(20), endDate: daysFromToday(21), startTime: '09:00', endTime: '12:00' },
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Whole camp', priceCents: 20000 }],
+    } as never)
+    const player = await makeUser('Maya Chen')
+    await expect(as(creator)('events.inviteHost', { eventId: made.event.id, email: player.email })).rejects.toMatchObject({ details: { reason: 'not_a_coach' } })
   })
 })

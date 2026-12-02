@@ -7,9 +7,9 @@
         "text": "Sarah Patel says they sent $30 by Venmo for Saturday Match Play",
         "actionLabel": "Check",
         "href": "/money",
-        "bookingId": "bkg_7acf0d3ed53b4386beecd9e63e389b86",
+        "bookingId": "bkg_8dec0cc041b24b43a6448c786e6da79b",
         "registrationId": null,
-        "sessionId": "ses_73f83c5ef1174a15b05f3bd362d03a6a",
+        "sessionId": "ses_aef85bde897248908750625be1915028",
         "eventId": null
       },
       {
@@ -19,27 +19,27 @@
         "href": "/money",
         "bookingId": null,
         "registrationId": null,
-        "sessionId": "ses_d0df2de153fb47bb9409c8882a721424",
+        "sessionId": "ses_6786db096f864b4e9aab27d804118b9e",
         "eventId": null
       },
       {
         "kind": "waiting",
         "text": "Sam Okafor is waiting for Saturday Match Play",
         "actionLabel": "Admit",
-        "href": "/sessions/ses_73f83c5ef1174a15b05f3bd362d03a6a",
-        "bookingId": "bkg_91619771563e46488758e3d778f30b9f",
+        "href": "/sessions/ses_aef85bde897248908750625be1915028",
+        "bookingId": "bkg_b67ca83ee5b2428187cbb109b280d32e",
         "registrationId": null,
-        "sessionId": "ses_73f83c5ef1174a15b05f3bd362d03a6a",
+        "sessionId": "ses_aef85bde897248908750625be1915028",
         "eventId": null
       },
       {
         "kind": "not_paid",
-        "text": "Maya Chen hasn’t paid for Sat, Nov 28 · $90",
+        "text": "Maya Chen hasn’t paid for Mon, Nov 30 · $90",
         "actionLabel": null,
         "href": "/money",
-        "bookingId": "bkg_fff39664db3c4ff5aee2367fa6c48b44",
+        "bookingId": "bkg_c3cebe6149634799bab7bf9e61bd2088",
         "registrationId": null,
-        "sessionId": "ses_621954e6dde74a8299862a4d7fe97571",
+        "sessionId": "ses_44b368aa49fd4a8b8e0d864a5ae24c6c",
         "eventId": null
       },
       {
@@ -48,7 +48,7 @@
         "actionLabel": null,
         "href": "/money",
         "bookingId": null,
-        "registrationId": "reg_7577ee79f62d45bfa1470a453550b546",
+        "registrationId": "reg_d4c4392ed23649e0b0c4ce334f42bdb6",
         "sessionId": null,
         "eventId": null
       }

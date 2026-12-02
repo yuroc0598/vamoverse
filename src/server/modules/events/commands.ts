@@ -1,5 +1,5 @@
 import { optionDaysText, REGISTRATION_STATUS_LABELS } from '@/lib/events-format'
-import { payHowText } from '../payments/to-pay'
+import { closeCheckouts } from '../payments/core'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
 import { getPayHow } from '../payments/payhow'
@@ -13,7 +13,7 @@ import { optionalText, personName } from '../../schemas'
 import type { Effects } from '../bookings/engine'
 import { runEffects } from '../payments/settlement'
 import { defaultCampWeek, timeZoneText, todayIn } from '@/lib/time'
-import { BOOKING_COPY, ERROR_REASONS, formatMoney, MARK_PAID_COPY, MINE_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS, paymentLabel } from '@/lib/format'
+import { PAY_COPY, BOOKING_COPY, ERROR_REASONS, MARK_PAID_COPY, MINE_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS   } from '@/lib/format'
 import { UNDO_MINUTES } from '../payments/receipts'
 import { listCourts } from '../providers/courts'
 import { requireProvider } from '../providers/profile'
@@ -28,7 +28,7 @@ import { MAX_ORDER_PLAYERS, orderSummary } from '../payments/orders'
 import { registrationPath } from './links'
 import {
   admitRegistration, cancelEventDay, cancelRegistration, cancelWholeEvent, getRegistration, moveRegistration, promoteEventWaitlist, moveTargets, register, registerOrder, registrationView, removeRegistration,
-  requireRegistration, registrationOwed, settleOutside, unsettleOutside, changeRegistrationPaidMethod, markRegistrationNotPaid, withdrawRegistration, type DirectRefund,
+  requireRegistration, settleOutside, unsettleOutside, changeRegistrationPaidMethod, markRegistrationNotPaid, withdrawRegistration, type DirectRefund,
 } from './registrations'
 import { attendanceFor, listRegistrations, markAttendance, myRegistrations, registrationAccess, registrationDetail, registrationsCsv } from './signups'
 import { markRegistrationSent, registrationNotReceived, registrationRefundSent } from './sent'
@@ -370,11 +370,7 @@ export const eventCommands = {
         const nextMatch = event.kind === 'match' && r.status === 'confirmed' ? await nextMatchFor(db, r.id, await requireDivision(db, r.optionId).catch(() => null)) : null
         const days = (await listDays(db, r.eventId)).filter((d) => reg.dayIds.includes(d.id))
         const live = days.filter((d) => d.status === 'scheduled').map((d) => d.date)
-        const owed = r.status === 'confirmed' && (reg.paymentStatus === 'due' || reg.paymentStatus === 'failed') ? registrationOwed(reg) : 0
-        const statusText = r.status === 'confirmed'
-          ? [MINE_COPY.signedUp, owed > 0 ? MINE_COPY.notPaid.replace('{amount}', formatMoney(owed)) : reg.paymentStatus === 'paid' || reg.paymentStatus === 'paid_external' ? paymentLabel(reg.paymentStatus, reg.payMethod) : null,
-            owed > 0 ? payHowText(event.creatorName, reg.payMethod, reg.paymentStatus === 'failed') : null].filter(Boolean).join(' · ')
-          : REGISTRATION_STATUS_LABELS[r.status] ?? r.status
+        const statusText = r.status === 'confirmed' ? MINE_COPY.signedUp : REGISTRATION_STATUS_LABELS[r.status] ?? r.status
         out.push({ ...r, event: await toEventCard(db, event), days, nextMatch, groupLine: [r.optionLabel, live.length ? optionDaysText(live, r.optionLabel) : null].filter(Boolean).join(' · '), statusText })
       }
       return out
@@ -556,6 +552,7 @@ export const eventCommands = {
       const reg = await requireRegistration(db, registrationId)
       await requirePerms(db, actor, reg.eventId, 'canManageMoney')
       await tx((t) => settleOutside(t, registrationId, 'paid', method ?? null))
+      await closeCheckouts(db, { registrationId })
       return { ...(await registrationView(db, registrationId)), message: MARK_PAID_COPY.done, undoLabel: MARK_PAID_COPY.undo, undoUntil: new Date(Date.now() + UNDO_MINUTES * 60_000) }
     },
   }),
@@ -607,6 +604,7 @@ export const eventCommands = {
     run: async ({ actor, db }, { registrationId, token, method }) => {
       if (await registrationAccess(db, actor, registrationId, token) !== 'owner') throw fail.forbidden('Only the family can say it was paid.', { reason: 'not_allowed' })
       await tx((t) => markRegistrationSent(t, registrationId, method))
+      await closeCheckouts(db, { registrationId })
       const reg = await requireRegistration(db, registrationId)
       return registrationDetail(db, actor, registrationId, token, (await getEventRow(db, reg.eventId))!)
     },
@@ -621,7 +619,9 @@ export const eventCommands = {
       const reg = await requireRegistration(db, registrationId)
       await requirePerms(db, actor, reg.eventId, 'canManageMoney')
       await tx((t) => registrationNotReceived(t, registrationId))
-      return registrationView(db, registrationId)
+      await closeCheckouts(db, { registrationId })
+      const player = reg.playerName
+      return { ...(await registrationView(db, registrationId)), message: PAY_COPY.notReceivedDone.replace('{player}', player.trim().split(/\s+/)[0] || player) }
     },
   }),
 

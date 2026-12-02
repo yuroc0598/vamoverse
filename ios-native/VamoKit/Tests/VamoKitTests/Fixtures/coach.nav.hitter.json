@@ -8,12 +8,7 @@
       },
       {
         "key": "hitting",
-        "label": "Hitting",
-        "badge": null
-      },
-      {
-        "key": "events",
-        "label": "Camps & tournaments",
+        "label": "Paid hitting",
         "badge": null
       },
       {
@@ -25,29 +20,25 @@
     "add": [
       {
         "key": "hitting",
-        "label": "Add hitting times"
+        "label": "Add paid hitting times"
       }
     ],
     "menu": [
-      {
-        "key": "students",
-        "label": "Students"
-      },
       {
         "key": "settings",
         "label": "Settings"
       },
       {
         "key": "gettingPaid",
-        "label": "Getting paid"
+        "label": "How you get paid"
       },
       {
         "key": "calendarSync",
         "label": "Calendar sync"
       }
     ],
-    "unreadNotifications": 6,
-    "today": "2026-11-30",
+    "unreadNotifications": 1,
+    "today": "2026-12-02",
     "moneyNotice": null
   }
 }

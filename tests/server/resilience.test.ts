@@ -50,6 +50,27 @@ describe('payment setup problems stay with that coach', () => {
   })
 })
 
+describe('switching to Venmo after a held card charge', () => {
+  it('cancels the waiting card charge, so turning payouts back on doesn’t charge a family that paid by Venmo', async () => {
+    const coach = await makeProvider()
+    await connectPayouts(coach)
+    await as(coach)('payHow.update', { venmoHandle: 'coach-venmo' })
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { kind: 'private', capacity: 1, methods: ['card', 'venmo'], cardTiming: 'after_session', priceCents: 8000 })
+    const maya = await makeUser('Maya')
+    const booked = await as(maya)('bookings.create', { sessionId, method: 'card' })
+    await payCheckout(booked.checkoutUrl)
+    await startSession(sessionId)
+    await setPayouts(coach, false)
+    await as(coach)('bookings.attendance', { bookingId: booked.booking.id, outcome: 'attended' })
+    expect(await db.query(`SELECT status FROM payments WHERE booking_id = $1 AND mode = 'off_session'`, [booked.booking.id])).toEqual([{ status: 'pending' }])
+    await as(maya)('bookings.changeMethod', { bookingId: booked.booking.id, method: 'venmo' })
+    expect(await db.query(`SELECT status FROM payments WHERE booking_id = $1 AND mode = 'off_session'`, [booked.booking.id])).toEqual([{ status: 'canceled' }])
+    await setPayouts(coach, true)
+    expect(await runPaymentJobs(db)).toMatchObject({ charges: 0 })
+    expect(await status(booked.booking.id)).toEqual({ status: 'attended', payment_status: 'due' })
+  })
+})
+
 describe('background jobs isolate failures', () => {
   it('completes other sessions when one fails, in a stable order', async () => {
     const coach = await makeProvider()

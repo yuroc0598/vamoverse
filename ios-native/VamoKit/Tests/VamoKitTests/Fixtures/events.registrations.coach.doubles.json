@@ -1,11 +1,12 @@
 {
   "data": [
     {
-      "registrationId": "reg_c229be2c418f4acf9d39c61d7267d279",
-      "playerId": "ply_5b6db5ab8b2d4b27a130bd45bb4bacbc",
+      "registrationId": "reg_72de1b1735364f10a42046c177657990",
+      "playerId": "ply_602e9578286945818a040b1a9923a161",
       "playerName": "Maya Chen",
       "junior": false,
       "age": null,
+      "ageText": null,
       "ratings": [
         {
           "system": "ntrp",
@@ -16,9 +17,11 @@
       "tier": null,
       "noPhotos": false,
       "bookerName": "Maya Chen",
-      "optionId": "eop_2e49766e885548139ccae3136752fb32",
+      "optionId": "eop_fb9918d1f4ca40ba9984b718043e12f0",
       "optionLabel": "Open doubles",
       "status": "confirmed",
+      "markPaidLabel": "Mark paid",
+      "notReceivedLabel": "Not yet",
       "statusLabel": "Signed up",
       "whoText": "Maya Chen",
       "paymentText": "$30 not paid",
@@ -47,7 +50,7 @@
       "waiver": null,
       "attendance": {},
       "waitlistedAt": null,
-      "createdAt": "2026-12-01T01:11:14.584Z",
+      "createdAt": "2026-12-02T11:16:07.764Z",
       "actions": {
         "markPaid": true,
         "waive": true,
@@ -63,17 +66,18 @@
         "refundSent": false,
         "admit": false
       },
-      "partnerRegistrationId": "reg_d19ff576c5db4a62957760d6f434fa25",
+      "partnerRegistrationId": "reg_24f73192735641fea274ed8d5706ecf0",
       "partnerName": "Sarah Patel",
       "lookingForPartner": false,
       "seed": null
     },
     {
-      "registrationId": "reg_d19ff576c5db4a62957760d6f434fa25",
-      "playerId": "ply_402c094c650744b4b969806e80f2b95f",
+      "registrationId": "reg_24f73192735641fea274ed8d5706ecf0",
+      "playerId": "ply_881c45dec55c4180853a801c2aa55897",
       "playerName": "Sarah Patel",
       "junior": false,
       "age": null,
+      "ageText": null,
       "ratings": [
         {
           "system": "ntrp",
@@ -84,9 +88,11 @@
       "tier": null,
       "noPhotos": false,
       "bookerName": "Sarah Patel",
-      "optionId": "eop_2e49766e885548139ccae3136752fb32",
+      "optionId": "eop_fb9918d1f4ca40ba9984b718043e12f0",
       "optionLabel": "Open doubles",
       "status": "confirmed",
+      "markPaidLabel": "Mark paid",
+      "notReceivedLabel": "Not yet",
       "statusLabel": "Signed up",
       "whoText": "Sarah Patel",
       "paymentText": "$30 not paid",
@@ -115,7 +121,7 @@
       "waiver": null,
       "attendance": {},
       "waitlistedAt": null,
-      "createdAt": "2026-12-01T01:11:14.604Z",
+      "createdAt": "2026-12-02T11:16:07.777Z",
       "actions": {
         "markPaid": true,
         "waive": true,
@@ -131,17 +137,18 @@
         "refundSent": false,
         "admit": false
       },
-      "partnerRegistrationId": "reg_c229be2c418f4acf9d39c61d7267d279",
+      "partnerRegistrationId": "reg_72de1b1735364f10a42046c177657990",
       "partnerName": "Maya Chen",
       "lookingForPartner": false,
       "seed": null
     },
     {
-      "registrationId": "reg_7f5f7fdfca5f436fb72561c85444c401",
-      "playerId": "ply_e82e0c487eb94f068a371e077cb87c54",
+      "registrationId": "reg_59ea44fa92f2446e9002243b941c406d",
+      "playerId": "ply_06ef40e2fc9340f2900f405db1359912",
       "playerName": "Sam Okafor",
       "junior": false,
       "age": null,
+      "ageText": null,
       "ratings": [
         {
           "system": "ntrp",
@@ -152,9 +159,11 @@
       "tier": null,
       "noPhotos": false,
       "bookerName": "Sam Okafor",
-      "optionId": "eop_2e49766e885548139ccae3136752fb32",
+      "optionId": "eop_fb9918d1f4ca40ba9984b718043e12f0",
       "optionLabel": "Open doubles",
       "status": "confirmed",
+      "markPaidLabel": "Mark paid",
+      "notReceivedLabel": "Not yet",
       "statusLabel": "Signed up",
       "whoText": "Sam Okafor",
       "paymentText": "$30 not paid",
@@ -183,7 +192,7 @@
       "waiver": null,
       "attendance": {},
       "waitlistedAt": null,
-      "createdAt": "2026-12-01T01:11:14.616Z",
+      "createdAt": "2026-12-02T11:16:07.784Z",
       "actions": {
         "markPaid": true,
         "waive": true,

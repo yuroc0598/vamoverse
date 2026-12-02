@@ -759,7 +759,7 @@ describe('website coach recheck fixes', () => {
     expect((await as(dave)('bookings.get', { bookingId: second.id })).invite!.preferredMethod).toBe('venmo')
   })
 
-  it('a parent sees what to pay: lessons once started, camps from sign-up, with how to pay and a total', async () => {
+  it('a parent sees everything unpaid, with a pay-by date on lessons still ahead, how to pay and a total', async () => {
     const coach = await makeProvider()
     await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
     await verifySafety(coach)
@@ -769,7 +769,10 @@ describe('website coach recheck fixes', () => {
     await as(dave)('bookings.create', { sessionId: future, playerIds: [leo.id], method: 'venmo' })
     await db.query(`UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1`, [past])
     const toPay = await as(dave)('payments.toPay', {})
-    expect(toPay).toMatchObject({ title: 'To pay · 1 item · $35', totalCents: 3500, count: 1, items: [{ playerName: 'Leo Kim', title: 'Junior Development', amountText: '$35', howText: 'Pay Coach by Venmo' }] })
+    expect(toPay).toMatchObject({ title: 'To pay · 2 items · $70', totalCents: 7000, count: 2, items: [
+      { playerName: 'Leo Kim', title: 'Junior Development', amountText: '$35', howText: 'Pay Coach by Venmo', dueText: expect.stringMatching(/^Was due [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/) },
+      { playerName: 'Leo Kim', title: 'Junior Development', amountText: '$35', dueText: expect.stringMatching(/^Pay by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/) },
+    ] })
     expect(await as(await makeUser('Nobody Owes'))('payments.toPay', {})).toBeNull()
   })
 })
@@ -791,12 +794,12 @@ describe('round 6 C', () => {
     const signed = await as(dave)('events.registration', { registrationId: (await db.query<{ id: string }>(`SELECT id FROM event_registrations WHERE player_id = $1`, [mia.id]))[0].id })
     expect(signed.headline.title).toBe('Signed up · pay Coach Alex')
     const view = await as(dave)('events.view', { eventId: c.eventId })
-    expect(view.family.find((m) => m.displayName === 'Dave Kim')).toMatchObject({ attend: 'hidden', attendText: null })
+    expect(view.family.find((m) => m.displayName === 'Dave Kim')).toBeUndefined()
     expect(view.family.find((m) => m.displayName === 'Noah Kim')).toMatchObject({ attend: 'pick' })
     const mine = await as(dave)('events.mine', {})
     const miaRow = mine.find((r) => r.playerName === 'Mia Kim')!
     expect(miaRow.groupLine).toMatch(/^Two days · [A-Z][a-z]{2}–[A-Z][a-z]{2} · .+$|^Two days · .+$/)
-    expect(miaRow.statusText).toBe('Signed up · $200 not paid · Pay Coach in cash')
+    expect(miaRow.statusText).toBe('Signed up')
     const target = (await as(c.coach)('events.moveTargets', { registrationId: (await db.query<{ id: string }>(`SELECT id FROM event_registrations WHERE player_id = $1`, [mia.id]))[0].id })).targets
     expect(target.map((t) => t.seatsText)).toEqual(expect.arrayContaining(['Full · 1 waiting']))
   })

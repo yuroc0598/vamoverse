@@ -150,6 +150,18 @@ export async function cancelOpenCheckouts(t: Db, target: { bookingId: string } |
   return rows.map((r) => r.id)
 }
 
+export async function closeCheckouts(db: Db, target: { bookingId: string } | { registrationId: string } | { orderId: string }): Promise<void> {
+  let member: { bookingId: string } | { registrationId: string } | null = 'orderId' in target ? null : target
+  if ('orderId' in target) {
+    const b = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE order_id = $1 LIMIT 1`, [target.orderId])
+    const r = b.length ? [] : await db.query<{ id: string }>(`SELECT id FROM event_registrations WHERE order_id = $1 LIMIT 1`, [target.orderId])
+    member = b.length ? { bookingId: b[0].id } : r.length ? { registrationId: r[0].id } : null
+  }
+  if (!member) return
+  const found = member
+  await expireCheckouts(await tx((t) => cancelOpenCheckouts(t, found)))
+}
+
 export async function expireCheckouts(sessionIds: string[]): Promise<void> {
   const processor = await getProcessor()
   for (const id of new Set(sessionIds)) {
@@ -174,12 +186,6 @@ export async function requestRefund(db: Db, paymentId: string, amountCents: numb
      RETURNING (p.refund_requested_cents - old.r + p.fee_refund_requested_cents - old.f)::int AS added`,
     [paymentId, amountCents, opts.withFee])
   return row?.added ?? 0
-}
-
-export async function bookingPayment(db: Db, bookingId: string): Promise<Payment | null> {
-  return maybeOne<Payment>(db,
-    `SELECT ${PAYMENT_COLUMNS} FROM payments p WHERE p.booking_id = $1 AND p.purpose = 'booking'
-       AND p.status IN ('succeeded','partially_refunded') ORDER BY p.created_at DESC LIMIT 1`, [bookingId])
 }
 
 const COACH_SHARE_SQL = `refund_requested_cents - CASE WHEN amount_cents > 0 THEN round(platform_fee_cents::numeric * refund_requested_cents / amount_cents)::int ELSE 0 END`

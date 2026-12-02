@@ -3,14 +3,14 @@ import { PageHeader, Section } from '@/components/page'
 import { SessionDetails } from '@/components/session-details'
 import { ShareButton } from '@/components/share-button'
 import { StartThreadButton } from '@/components/start-thread-button'
-import { OFFERING_NOUNS, overLimitText, SERIES_GAP_COPY } from '@/lib/format'
+import { COACH_LESSON_COPY, OFFERING_NOUNS, SERIES_GAP_COPY, SESSION_PLAYERS_TITLE } from '@/lib/format'
 import { zonedParts } from '@/lib/time'
 import { orNotFound, requireProviderPage } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { appUrl } from '@/server/config'
 import { AddStudent, CancelSession, EditSession, MoveSession, Roster } from './session-manage'
-import { COACH_LESSON_COPY } from '@/lib/format'
 import { AllCameButton } from '@/components/all-came-button'
+import { studentOptions } from '@/lib/student-label'
 
 export default async function ManageSessionPage({ params }: { params: Promise<{ id: string }> }) {
   const actor = await requireProviderPage()
@@ -30,11 +30,11 @@ export default async function ManageSessionPage({ params }: { params: Promise<{ 
           <ShareButton title={session.title} url={`${appUrl()}/s/${session.id}`} />
         </>} />
       <Section title="Details"><SessionDetails session={session} coach /></Section>
-      <Section title={session.seatsTaken > session.capacity ? `Players (${overLimitText(session.seatsTaken, session.capacity)})` : `Players (${session.seatsTaken}/${session.capacity})`}
+      <Section title={`${SESSION_PLAYERS_TITLE} · ${session.seatsText}`}
         description={[session.inviteText, session.queueText].filter(Boolean).join(' · ') || undefined}
-        actions={session.started && session.status !== 'cancelled' && bookedIds.size > 0 ? <AllCameButton target={{ sessionId: session.id }} /> : undefined}>
-        <Roster entries={roster} started={session.started} timeZone={session.timezone} noun={OFFERING_NOUNS[session.kind]} />
-        {session.actions.addStudent && <AddStudent sessionId={session.id} everyWeek={session.actions.addEveryWeek} clients={clients.filter((c) => !bookedIds.has(c.playerId) && (session.audience === 'juniors' ? c.junior : session.audience === 'adults' ? !c.junior : true)).map((c) => ({ id: c.playerId, name: c.junior && c.age !== null ? `${c.playerName} · ${c.age}` : c.playerName }))} />}
+        actions={session.started && session.status !== 'cancelled' && roster.some((r) => r.status === 'confirmed') ? <AllCameButton target={{ sessionId: session.id }} /> : undefined}>
+        <Roster entries={roster} started={session.started} timeZone={session.timezone} noun={OFFERING_NOUNS[session.kind]} hitting={session.kind === 'hitting'} studentIds={clients.map((c) => c.playerId)} />
+        {session.actions.addStudent && <AddStudent sessionId={session.id} hitting={session.kind === 'hitting'} everyWeek={session.actions.addEveryWeek} clients={studentOptions(clients.filter((c) => !bookedIds.has(c.playerId) && (session.audience === 'juniors' ? c.junior : session.audience === 'adults' ? !c.junior : true)))} />}
       </Section>
       {session.actions.change && (
         <Section title={COACH_LESSON_COPY.moveTitle}>

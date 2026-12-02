@@ -1,4 +1,5 @@
 "use client"
+import { toast } from 'sonner'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
@@ -17,7 +18,7 @@ export function ImportContacts() {
       const result = await importInvites.run({ contacts: rows })
       if (!result) return
       const failed = result.failed.length ? ` Couldn’t add: ${result.failed.map((f) => `${f.name} (${f.reason})`).join(', ')}.` : ''
-      window.alert(`Saved ${result.added} invite${result.added === 1 ? '' : 's'}.${result.duplicates ? ` ${result.duplicates} already invited.` : ''}${failed} Send them from the list below.`)
+      toast.success(`Saved ${result.added} invite${result.added === 1 ? '' : 's'}.${result.duplicates ? ` ${result.duplicates} already invited.` : ''}${failed} Send them from the list below.`)
       setText('')
       router.refresh()
     }}>

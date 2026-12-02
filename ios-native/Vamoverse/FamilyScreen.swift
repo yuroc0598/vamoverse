@@ -4,6 +4,7 @@ import VamoKit
 struct FamilyScreen: View {
     let welcome: Bool
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.familyList).filter(\.isJunior) }) { juniors, reload in
@@ -17,6 +18,7 @@ struct FamilyScreen: View {
             .refreshable { await reload() }
         }
         .navigationTitle("Family")
+        .onDisappear { if navigator.resume?.backAfterAddingChild == true { navigator.resume = nil } }
     }
 }
 
@@ -60,6 +62,7 @@ private struct AddJuniorSection: View {
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
+    @Environment(Navigator.self) private var navigator
     @State private var name = ""
     @State private var birthDate = Calendar.current.date(byAdding: .year, value: -10, to: .now) ?? .now
     @State private var gender = ""
@@ -93,9 +96,15 @@ private struct AddJuniorSection: View {
             defer { adding = false }
             let input = AddJuniorInput(displayName: name, birthDate: calendarDate(birthDate), gender: gender.isEmpty ? nil : gender,
                                        level: level.input.isEmpty ? nil : level.input, guardianConsent: consent)
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.familyAddJunior, input) }) != nil {
+            if let added = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.familyAddJunior, input) }) {
                 toasts.success("Junior added")
                 name = ""; gender = ""; consent = false; level = LevelDraft()
+                if navigator.resume?.backAfterAddingChild == true {
+                    navigator.resume?.playerIds.append(added.id)
+                    navigator.resume?.backAfterAddingChild = false
+                    navigator.pop()
+                    return
+                }
                 await reload()
             }
         }
@@ -145,7 +154,7 @@ struct PlayerProfileForm: View {
                 .accessibilityIdentifier("profile.tier")
             }
             Text("Ratings are self-reported. Players need a rating, or a level if they have none. Coaches can always approve players outside a lesson’s level range.").font(.caption).foregroundStyle(.secondary)
-            Button(saving ? "Saving…" : "Save", action: save).disabled(saving)
+            Button(saving ? "Saving…" : "Save", action: save).disabled(saving).transaction { $0.animation = nil }
         }
         .onAppear(perform: fill)
         .task { tiers = (try? await session.api.run(.profileTierOptions, TierOptionsInput(playerId: player.id)).tiers) ?? [] }

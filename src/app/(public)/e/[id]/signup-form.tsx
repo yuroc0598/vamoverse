@@ -1,5 +1,6 @@
 "use client"
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useResetOnReturn } from '@/lib/client/use-reset-on-return'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
@@ -12,7 +13,7 @@ import type { PayOption } from '@/server/modules/payments/payhow'
 import { PayOptionPicker, feeText } from '@/components/pay-option-picker'
 
 interface Option { id: string; label: string; currentPriceCents: number; full: boolean; division: { format: 'singles' | 'doubles' } | null; payOptions: PayOption[] }
-interface Member { id: string; displayName: string; guardianUserId: string | null; lastPhotoConsent: boolean | null; attend: 'pick' | 'signed_up' | 'hidden'; attendText: string | null; options: { optionId: string; eligible: boolean; waitlist: boolean; message: string | null }[] }
+interface Member { id: string; displayName: string; guardianUserId: string | null; lastPhotoConsent: boolean | null; attend: 'pick' | 'signed_up' | 'hidden'; state: 'pick' | 'signed_up' | 'held' | 'not_eligible'; attendText: string | null; path: string | null; options: { optionId: string; eligible: boolean; waitlist: boolean; message: string | null }[] }
 type Quote = { lines: { label: string; amountText: string }[]; feeText: string | null; totalText: string }
 
 export function SignupForm({ eventId, free, options, family, waiver, partner, optionNoun, picked = [] }: {
@@ -24,7 +25,13 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
   const here = useHere()
   const router = useRouter()
   const register = useCommand('events.register')
-  const members = family.filter((m) => m.attend === 'pick' && m.options.some((o) => o.eligible))
+  const [leaving, setLeavingState] = useState(false)
+  const leavingRef = useRef(false)
+  const setLeaving = useCallback((on: boolean) => { leavingRef.current = on; setLeavingState(on) }, [])
+  const stopLeaving = useCallback(() => { if (!leavingRef.current) return; setLeaving(false); router.refresh() }, [router, setLeaving])
+  const busy = register.pending || leaving
+  useResetOnReturn(stopLeaving)
+  const members = family.filter((m) => m.state === 'pick' && m.options.some((o) => o.eligible))
   const firstOption = (m: Member) => {
     const eligible = options.filter((o) => m.options.find((x) => x.optionId === o.id)?.eligible)
     return (partner && eligible.some((o) => o.id === partner.optionId) ? partner.optionId : eligible[0]?.id) ?? ''
@@ -58,7 +65,20 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
     return () => { live = false }
   }, [free, eventId, key, payWith])
 
-  if (!members.length) return null
+  if (!members.length) {
+    const shown = family
+    return (
+      <ul className="space-y-2 text-sm">
+        {shown.map((m) => (
+          <li key={m.id} className="text-muted-foreground">
+            <span className="font-medium">{m.displayName}</span>
+            {m.attendText && (m.path ? <Link href={m.path} className="block text-xs underline">{m.attendText}</Link> : <span className="block text-xs">{m.attendText}</span>)}
+          </li>
+        ))}
+        <li className="pt-1 text-xs text-muted-foreground">{FAMILY_LINK_COPY.addingChild} <Link className="underline" href={familyHref(here, 'add')}>{FAMILY_LINK_COPY.addInFamily}</Link></li>
+      </ul>
+    )
+  }
   const toggle = (m: Member, on: boolean) => {
     const next = { ...choice }
     if (on) next[m.id] = firstOption(m)
@@ -68,23 +88,28 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
   return (
     <form className="space-y-4" onSubmit={async (e) => {
       e.preventDefault()
+      if (busy) return
+      setLeaving(true)
       const result = await register.run({
         eventId, entries: entries.map((en) => ({ ...en, partnerCode: !several && withLink ? partner!.code : null, lookingForPartner: !several && doubles && pairing === 'find' ? true : null })),
         photoConsent: consent === 'yes', waiver: waiver ? { waiverId: waiver.id, signatureName: signature, agree: agree as true } : null,
         method: payWith, requestId,
       })
-      if (!result) return
+      if (!result) return setLeaving(false)
       if (result.checkoutUrl) window.location.assign(result.checkoutUrl)
       else router.push(result.manageUrl)
     }}>
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium">Who’s attending?</legend>
-        {family.filter((m) => m.attend !== 'hidden').map((m) => {
+        {family.map((m) => {
           const eligible = options.filter((o) => m.options.find((x) => x.optionId === o.id)?.eligible)
           return (
             <div key={m.id} className="space-y-2">
-              <CheckboxField label={`${m.guardianUserId ? m.displayName : `${m.displayName} (me)`}${m.attendText ? ` · ${m.attendText}` : ''}`}
-                disabled={m.attend !== 'pick' || !eligible.length} checked={m.id in choice} onChange={(e) => toggle(m, e.target.checked)} />
+              <div className={m.state === 'pick' ? undefined : 'text-muted-foreground'}>
+                <CheckboxField label={m.guardianUserId ? m.displayName : `${m.displayName} (me)`}
+                  disabled={m.state !== 'pick' || !eligible.length} checked={m.id in choice} onChange={(e) => toggle(m, e.target.checked)} />
+                {m.attendText && (m.path ? <Link href={m.path} className="ml-7 block text-xs underline">{m.attendText}</Link> : <p className="ml-7 text-xs">{m.attendText}</p>)}
+              </div>
               {m.id in choice && (
                 <SelectField label={optionNoun === 'division' ? 'Division' : 'Group'} required value={choice[m.id]} onChange={(e) => setChoice({ ...choice, [m.id]: e.target.value })}
                   options={[{ value: '', label: 'Choose' }, ...eligible.map((o) => ({ value: o.id, label: `${o.label}${free ? '' : ` · ${formatMoney(o.currentPriceCents)}`}${o.full ? ' · waitlist' : ''}` }))]} />
@@ -101,7 +126,7 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
             { value: 'find', label: 'Find me a partner' },
           ]} />
       )}
-      {!free && <PayOptionPicker name="signup-pay-method" options={payOptions} value={payWith} onChange={setMethod} />}
+      {!free && <PayOptionPicker name="signup-pay-method" options={payOptions} value={payWith} onChange={setMethod} hideFee={several} />}
       {!free && !several && payOptions.length === 1 && <p className="text-xs text-muted-foreground">{feeText(payOptions[0])}</p>}
       {several && quote && (
         <div className="space-y-1 rounded-xl bg-gray-50 p-3 text-sm">
@@ -121,8 +146,8 @@ export function SignupForm({ eventId, free, options, family, waiver, partner, op
         </div>
       )}
       {waitlist && <p className="text-sm text-muted-foreground">{`This ${optionNoun} is full: you’ll join the waitlist and we’ll tell you when a spot opens.`}</p>}
-      <Button className="w-full" disabled={register.pending || !entries.length || entries.some((e) => !e.optionId) || !consent || (!free && payOptions.length > 1 && !payWith)}>
-        {register.pending ? EVENT_COPY.registering : !entries.length ? PAY_COPY.pickWho : waitlist ? 'Join the waitlist' : free || payWith !== 'card' ? EVENT_COPY.register : EVENT_COPY.registerAndPay}
+      <Button className="w-full" disabled={busy || !entries.length || entries.some((e) => !e.optionId) || !consent || (!free && payOptions.length > 1 && !payWith)}>
+        {busy ? EVENT_COPY.registering : !entries.length ? PAY_COPY.pickWho : waitlist ? 'Join the waitlist' : free || payWith !== 'card' ? EVENT_COPY.register : EVENT_COPY.registerAndPay}
       </Button>
       <p className="text-center text-xs text-muted-foreground">{FAMILY_LINK_COPY.addingChild} <Link className="underline" href={familyHref(here, 'add')}>{FAMILY_LINK_COPY.addInFamily}</Link></p>
     </form>

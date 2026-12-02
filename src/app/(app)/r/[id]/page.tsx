@@ -10,6 +10,8 @@ import { HowToPayCard } from '@/components/how-to-pay'
 import { qrSvg } from '@/server/qr-svg'
 import { RegistrationActions, RegistrationPayByCard } from './registration-actions'
 import { HoldNotice } from '@/components/hold-notice'
+import { CopyButton } from '@/components/copy-button'
+import { ShareButton } from '@/components/share-button'
 
 const TONE = { success: 'bg-green-50 text-green-900', warning: 'bg-amber-50 text-amber-900', muted: 'bg-gray-100 text-gray-800', danger: 'bg-red-50 text-red-900' }
 
@@ -39,6 +41,7 @@ export default async function RegistrationPage({ params, searchParams }: { param
       <section className={`rounded-2xl p-5 ${TONE[d.headline.tone]}`}>
         <h1 className="text-xl font-bold">{d.headline.title}</h1>
         <p className="text-sm">{r.playerName} · {d.groupLine}</p>
+        {d.headline.body && <p className="mt-1 text-sm font-medium">{d.headline.body}</p>}
       </section>
       <section className="space-y-2 rounded-2xl border bg-white p-6 text-sm">
         <Link href={`/e/${e.id}`} className="text-lg font-semibold hover:underline">{e.title}</Link>
@@ -55,8 +58,11 @@ export default async function RegistrationPage({ params, searchParams }: { param
         {d.partnerName && <p>Partner: {d.partnerName}</p>}
         {d.partnerLink && (
           <div className="rounded-xl bg-blue-50 p-3 text-blue-900">
-            <p className="font-medium">{d.lookingForPartner ? 'The organizers will pair you, or send your partner this link:' : 'Send your partner this link so they can sign up with you:'}</p>
-            <input readOnly aria-label="Partner link" className="mt-1 w-full rounded border bg-white px-2 py-1 text-xs" value={d.partnerLink} />
+            <p className="font-medium">{d.lookingForPartner ? 'The organizers will pair you, or send your partner this link.' : 'Send your partner this link so they can sign up with you.'}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <CopyButton text={d.partnerLink} />
+              <ShareButton title={e.title} url={d.partnerLink} />
+            </div>
           </div>
         )}
         {d.calendarUrl && <a href={d.calendarUrl} className="inline-flex items-center gap-1 text-court-500 underline"><CalendarPlus className="h-4 w-4" aria-hidden />Add to calendar</a>}

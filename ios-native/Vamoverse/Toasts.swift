@@ -69,15 +69,22 @@ extension View {
     }
 }
 
+extension View {
+    func toastLayer(_ toasts: Toasts) -> some View {
+        overlay(alignment: .bottom) { ToastLayer(toasts: toasts, bottom: 24) }
+    }
+}
+
 private struct ToastLayer: View {
     let toasts: Toasts
+    var bottom: CGFloat = 96
 
     var body: some View {
         ZStack(alignment: .bottom) {
             if let toast = toasts.current {
                 ToastView(toast: toast, dismiss: { toasts.dismiss() }, act: { toasts.runAction() })
                     .padding(.horizontal)
-                    .padding(.bottom, 96)
+                    .padding(.bottom, bottom)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .id(toast.id)
             }

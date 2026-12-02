@@ -394,10 +394,12 @@ struct RowAction: Identifiable {
         let title: String
         let yes: String
         var role: ButtonRole? = nil
+        var inline = false
     }
 
     struct Choice: Identifiable {
         let label: String
+        var preferred = false
         let run: @MainActor () async -> Void
         var id: String { label }
     }
@@ -412,15 +414,9 @@ struct RowAction: Identifiable {
 }
 
 extension RowAction {
-    static func payMethods(_ methods: [PayMethod]?, first: PayMethod?) -> [PayMethod] {
-        let list = methods ?? ["cash", "venmo", "zelle"]
-        guard let first, list.contains(first) else { return list }
-        return [first] + list.filter { $0 != first }
-    }
-
-    static func markPaid(_ title: String, methods: [PayMethod]? = nil, preferred: PayMethod? = nil, run: @escaping @MainActor (PayMethod) async -> Void) -> RowAction {
-        RowAction(id: "Mark paid", label: "Mark paid", confirm: .init(title: title, yes: ""),
-                  choices: payMethods(methods, first: preferred).map { method in Choice(label: Labels.shared.payMethod(method)) { await run(method) } }) {}
+    static func markPaid(_ title: String, label: String? = nil, methods: [PayMethod]?, preferred: PayMethod? = nil, run: @escaping @MainActor (PayMethod) async -> Void) -> RowAction {
+        RowAction(id: "Mark paid", label: label ?? "Mark paid", confirm: .init(title: title, yes: ""),
+                  choices: (methods ?? []).map { method in Choice(label: Labels.shared.payMethod(method), preferred: method == preferred) { await run(method) } }) {}
     }
 }
 
@@ -484,21 +480,42 @@ func paidFixActions(_ fix: PaidFix, session: SessionStore, toasts: Toasts, reloa
 
 struct RowActionBar: View {
     let actions: [RowAction]
+    private var shown: [RowAction] { actions.filter { $0.choices?.isEmpty != true } }
     @State private var pending: RowAction?
     @State private var choosing: RowAction?
+    @State private var inline: RowAction?
     @State private var busy = false
 
     var body: some View {
+        if let action = inline, let confirm = action.confirm {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(confirm.title).font(.subheadline).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("row.confirm")
+                HStack(spacing: 8) {
+                    Button(confirm.yes, role: confirm.role) { inline = nil; run(action) }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("row.confirm.yes")
+                    Button("Back") { inline = nil }
+                        .buttonStyle(.bordered)
+                        .accessibilityIdentifier("row.confirm.back")
+                }
+                .controlSize(.large)
+            }
+        } else {
+            bar
+        }
+    }
+
+    private var bar: some View {
         HStack(spacing: 8) {
-            ForEach(Array(actions.prefix(2))) { action in
+            ForEach(Array(shown.prefix(2))) { action in
                 Button(action.label, role: action.role) { start(action) }
                     .lineLimit(1).fixedSize()
                     .disabled(action.disabled || busy)
                     .accessibilityIdentifier(action.id)
             }
-            if actions.count > 2 {
+            if shown.count > 2 {
                 Menu {
-                    ForEach(Array(actions.dropFirst(2))) { action in
+                    ForEach(Array(shown.dropFirst(2))) { action in
                         Button(action.label, role: action.role) { start(action) }
                             .disabled(action.disabled || busy)
                             .accessibilityIdentifier(action.id)
@@ -510,7 +527,7 @@ struct RowActionBar: View {
             }
         }
         .buttonStyle(.bordered)
-        .controlSize(.small)
+        .controlSize(.large)
         .alert(pending?.confirm?.title ?? "", isPresented: Binding { pending != nil } set: { if !$0 { pending = nil } }) {
             Button("Cancel", role: .cancel) {}
             if let action = pending, let confirm = action.confirm {
@@ -526,13 +543,14 @@ struct RowActionBar: View {
                         busy = false
                     }
                 }
+                .keyboardShortcut(choice.preferred ? .defaultAction : nil)
             }
             Button("Cancel", role: .cancel) {}
         }
     }
 
     private func start(_ action: RowAction) {
-        if action.choices != nil { choosing = action } else if action.confirm != nil { pending = action } else { run(action) }
+        if action.choices != nil { choosing = action } else if action.confirm?.inline == true { inline = action } else if action.confirm != nil { pending = action } else { run(action) }
     }
 
     private func run(_ action: RowAction) {
@@ -598,11 +616,25 @@ struct KeypadField: UIViewRepresentable {
         context.coordinator.onSubmit = onSubmit
         context.coordinator.format = format
         field.accessibilityLabel = label
-        field.isEnabled = context.environment.isEnabled
+        let enabled = context.environment.isEnabled
+        let coordinator = context.coordinator
+        coordinator.wantsEnabled = enabled
+        if field.isEnabled != enabled {
+            if !enabled && field.isFirstResponder {
+                DispatchQueue.main.async { [weak field, weak coordinator] in
+                    guard let field, coordinator?.wantsEnabled == false else { return }
+                    field.resignFirstResponder()
+                    field.isEnabled = false
+                }
+            } else {
+                field.isEnabled = enabled
+            }
+        }
         if !field.isFirstResponder && field.text != text { field.text = text }
     }
 
     @MainActor final class Coordinator: NSObject {
+        var wantsEnabled = true
         var text: Binding<String>
         var onSubmit: (@MainActor () -> Void)?
         var format: (@MainActor (String) -> String)?
@@ -679,7 +711,20 @@ struct MultilineField: UIViewRepresentable {
     func updateUIView(_ view: UITextView, context: Context) {
         context.coordinator.text = $text
         view.accessibilityLabel = label
-        view.isEditable = context.environment.isEnabled
+        let editable = context.environment.isEnabled
+        let coordinator = context.coordinator
+        coordinator.wantsEnabled = editable
+        if view.isEditable != editable {
+            if !editable && view.isFirstResponder {
+                DispatchQueue.main.async { [weak view, weak coordinator] in
+                    guard let view, coordinator?.wantsEnabled == false else { return }
+                    view.resignFirstResponder()
+                    view.isEditable = false
+                }
+            } else {
+                view.isEditable = editable
+            }
+        }
         if !view.isFirstResponder && view.text != text {
             view.text = text
             context.coordinator.hint?.isHidden = !text.isEmpty
@@ -701,6 +746,7 @@ struct MultilineField: UIViewRepresentable {
     }
 
     @MainActor final class Coordinator: NSObject, UITextViewDelegate {
+        var wantsEnabled = true
         var text: Binding<String>
         var hint: UILabel?
         var focusRequest = 0

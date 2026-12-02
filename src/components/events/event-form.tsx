@@ -1,16 +1,19 @@
 "use client"
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Button } from '@/components/ui/button'
+import Link from 'next/link'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { CheckboxField, MoneyField, SelectField, TextAreaField, TextField } from '@/components/ui/field'
 import { useCommand } from '@/lib/client/api'
 import { DIVISION_FORMAT_LABELS, DIVISION_GENDER_LABELS } from '@/lib/events-format'
 import type { PayMethod } from '@/lib/pay-methods'
 import type { PayHow } from '@/server/modules/payments/payhow'
 import { PayMethodsField } from '@/components/pay-methods-field'
+import { StickyActions } from '@/components/sticky-actions'
 import { TIERS, TIER_LABELS, WEEKDAY_LABELS, type Tier } from '@/lib/format'
 import { addDays, weekdayOf } from '@/lib/time'
 import { optionDates } from '@/lib/event-option-dates'
+import { ask } from '@/lib/client/ask'
 
 interface Choice { value: string; allowed: boolean; message: string | null }
 export interface EventFormDefaults {
@@ -101,7 +104,7 @@ export function EventForm({ defaults, initial, today, kind: newKind = 'camp', st
       const input = { eventId: initial.eventId, ...payload }
       const moving = await preview.run(input)
       if (!moving) return
-      if (moving.text && !window.confirm(moving.text)) return
+      if (moving.text && !await ask(moving.text)) return
       if (await update.run(input)) router.push(`/events/${initial.eventId}`)
     } else {
       const created = await create.run({ kind, ...payload, schedule: { startDate: f.startDate, endDate: f.endDate, weekdays: f.weekdays, startTime: f.startTime, endTime: f.endTime }, waiverBody: f.waiverBody || null })
@@ -224,7 +227,12 @@ export function EventForm({ defaults, initial, today, kind: newKind = 'camp', st
           <TextAreaField label="Waiver (each parent or adult agrees when signing up)" rows={6} value={f.waiverBody} onChange={(e) => set('waiverBody', e.target.value)} />
         </section>
       )}
-      <Button className="w-full" disabled={pending}>{pending ? 'Saving…' : initial ? 'Save changes' : 'Save draft'}</Button>
+      <StickyActions>
+        <div className="grid grid-cols-2 gap-2">
+          <Link href={initial ? `/events/${initial.eventId}` : '/events'} className={buttonVariants({ variant: 'outline', className: 'w-full' })}>Cancel</Link>
+          <Button className="w-full" disabled={pending}>{pending ? 'Saving…' : initial ? 'Save changes' : 'Save draft'}</Button>
+        </div>
+      </StickyActions>
     </form>
   )
 }

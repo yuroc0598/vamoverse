@@ -1,5 +1,6 @@
 "use client"
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useResetOnReturn } from '@/lib/client/use-reset-on-return'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
@@ -14,24 +15,27 @@ import { PayOptionPicker, feeText } from '@/components/pay-option-picker'
 interface Props {
   sessionId: string
   signedIn: boolean
-  family: { id: string; name: string; junior: boolean; needsRatingOrTier: boolean }[]
+  family: { id: string; name: string; junior: boolean; needsRatingOrTier: boolean; blocked: string | null; note: string | null }[]
   picked: string[]
   credits: number
   full: boolean
   payOptions: PayOption[]
+  suggestedMethod: PayMethod | null
   noun: string
 }
 
 type Quote = { playersText: string; lines: { label: string; amountText: string }[]; feeText: string | null; totalText: string }
 
-export function BookPanel({ sessionId, signedIn, family, picked, credits, full, payOptions, noun }: Props) {
+export function BookPanel({ sessionId, signedIn, family, picked, credits, full, payOptions, suggestedMethod, noun }: Props) {
   const here = useHere()
   const router = useRouter()
   const book = useCommand('bookings.create')
-  const start = picked.filter((id) => family.some((p) => p.id === id))
-  const [playerIds, setPlayerIds] = useState<string[]>(start.length ? start : family.length === 1 ? [family[0].id] : [])
+  const open = family.filter((p) => !p.blocked)
+  const start = picked.filter((id) => open.some((p) => p.id === id))
+  const [playerIds, setPlayerIds] = useState<string[]>(start.length ? start : family.length === 1 && open.length === 1 ? [open[0].id] : [])
   const [useCredit, setUseCredit] = useState(true)
-  const [method, setMethod] = useState<PayMethod | null>(payOptions.length === 1 ? payOptions[0].method : null)
+  const suggested = payOptions.find((o) => o.method === suggestedMethod)?.method ?? null
+  const [method, setMethod] = useState<PayMethod | null>(payOptions.length === 1 ? payOptions[0].method : suggested)
   const [requestId] = useState(() => crypto.randomUUID())
   const [quote, setQuote] = useState<Quote | null>(null)
   const several = playerIds.length > 1
@@ -47,10 +51,19 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
     return () => { live = false }
   }, [signedIn, several, full, sessionId, playerIds, method])
 
+  const [leaving, setLeavingState] = useState(false)
+  const leavingRef = useRef(false)
+  const setLeaving = useCallback((on: boolean) => { leavingRef.current = on; setLeavingState(on) }, [])
+  const stopLeaving = useCallback(() => { if (!leavingRef.current) return; setLeaving(false); router.refresh() }, [router, setLeaving])
+  const busy = book.pending || leaving
+  useResetOnReturn(stopLeaving)
+
   async function submit(e: React.FormEvent) {
     e.preventDefault()
+    if (busy) return
+    setLeaving(true)
     const result = await book.run({ sessionId, playerIds, useCredit: !several && useCredit, method: creditPays ? null : method, requestId })
-    if (!result) return
+    if (!result) return setLeaving(false)
     if (result.checkoutUrl) window.location.assign(result.checkoutUrl)
     else router.push(result.manageUrl)
   }
@@ -67,8 +80,11 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
             <fieldset className="space-y-2">
               <legend className="text-sm font-medium">Who’s playing?</legend>
               {family.map((p) => (
-                <CheckboxField key={p.id} label={p.junior ? p.name : `${p.name} (me)`} checked={playerIds.includes(p.id)}
-                  disabled={full && !playerIds.includes(p.id) && playerIds.length > 0} onChange={(e) => toggle(p.id, e.target.checked)} />
+                <div key={p.id} className={p.blocked ? 'text-muted-foreground' : undefined}>
+                  <CheckboxField label={p.junior ? p.name : `${p.name} (me)`} checked={playerIds.includes(p.id)}
+                    disabled={Boolean(p.blocked) || (full && !playerIds.includes(p.id) && playerIds.length > 0)} onChange={(e) => toggle(p.id, e.target.checked)} />
+                  {(p.blocked ?? p.note) && <p className="ml-7 text-xs text-muted-foreground">{p.blocked ?? p.note}</p>}
+                </div>
               ))}
             </fieldset>
           )}
@@ -79,7 +95,7 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
             </p>
           ))}
           {!several && credits > 0 && <CheckboxField label={`Use your package (${credits} left)`} checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} />}
-          {!creditPays && <PayOptionPicker name="pay-method" options={payOptions} value={method} onChange={setMethod} />}
+          {!creditPays && <PayOptionPicker name="pay-method" options={payOptions} value={method} onChange={setMethod} hideFee={several} first={suggested} />}
           {!creditPays && !several && payOptions.length === 1 && <p className="text-xs text-muted-foreground">{feeText(payOptions[0])}</p>}
           {several && quote && (
             <div className="space-y-1 rounded-xl bg-gray-50 p-3 text-sm">
@@ -94,7 +110,7 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
       )}
       {signedIn ? (
         <>
-          <Button className="w-full" disabled={book.pending || !playerIds.length || (!creditPays && payOptions.length > 1 && !method)}>{book.pending ? 'Booking…' : label}</Button>
+          <Button className="w-full" disabled={busy || !playerIds.length || missingLevel.length > 0 || (!creditPays && payOptions.length > 1 && !method)}>{busy ? 'Booking…' : label}</Button>
           <p className="text-center text-xs text-muted-foreground">{FAMILY_LINK_COPY.addingChild} <Link className="underline" href={familyHref(here, 'add')}>{FAMILY_LINK_COPY.addInFamily}</Link></p>
         </>
       ) : (

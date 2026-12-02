@@ -1,4 +1,4 @@
-import { ERROR_REASONS } from '@/lib/format'
+import { ERROR_REASONS, nameList, PAY_HOW_COPY } from '@/lib/format'
 import jsQR from 'jsqr'
 import sharp, { type Metadata } from 'sharp'
 import { maybeOne, type Db } from '../../db'
@@ -13,7 +13,7 @@ export type QrKind = 'venmo' | 'zelle'
 interface MethodChoice {
   value: PayMethod
   allowed: boolean
-  reason: 'payouts_not_connected' | 'venmo_not_set_up' | 'zelle_not_set_up' | null
+  reason: 'payouts_not_connected' | 'venmo_not_set_up' | 'zelle_not_set_up' | 'cash_off' | null
   message: string | null
 }
 
@@ -22,31 +22,33 @@ export interface PayHow {
   venmoQr: string | null
   zelleQr: string | null
   zelleContact: string | null
+  takesCash: boolean
   methodChoices: MethodChoice[]
 }
 
-interface PayHowRow { venmoHandle: string | null; venmoQr: string | null; zelleQr: string | null; zelleContact: string | null; chargesEnabled: boolean; hasAccount: boolean }
+interface PayHowRow { venmoHandle: string | null; venmoQr: string | null; zelleQr: string | null; zelleContact: string | null; chargesEnabled: boolean; hasAccount: boolean; takesCash: boolean }
 
 async function row(db: Db, providerId: string): Promise<PayHowRow> {
   const r = await maybeOne<PayHowRow>(db,
     `SELECT venmo_handle AS "venmoHandle", venmo_qr AS "venmoQr", zelle_qr AS "zelleQr", zelle_contact AS "zelleContact",
-       charges_enabled AS "chargesEnabled", stripe_account_id IS NOT NULL AS "hasAccount" FROM providers WHERE id = $1`, [providerId])
+       charges_enabled AS "chargesEnabled", stripe_account_id IS NOT NULL AS "hasAccount", takes_cash AS "takesCash" FROM providers WHERE id = $1`, [providerId])
   if (!r) throw fail.notFound('Coach')
   return r
 }
 
 const METHOD_SETUP_MESSAGES = {
   payouts_not_connected: 'Connect payouts to take cards in the app.',
-  venmo_not_set_up: 'Add your Venmo username in Getting paid.',
-  zelle_not_set_up: 'Add your Zelle QR code in Getting paid.',
+  venmo_not_set_up: 'Add your Venmo username in How you get paid.',
+  zelle_not_set_up: 'Add your Zelle email or phone in How you get paid.',
+  cash_off: 'Turn cash on in How you get paid first.',
 } as const
 
-function methodChoicesFor(r: Pick<PayHowRow, 'venmoHandle' | 'zelleQr' | 'chargesEnabled' | 'hasAccount'>): MethodChoice[] {
+function methodChoicesFor(r: Pick<PayHowRow, 'venmoHandle' | 'zelleQr' | 'zelleContact' | 'chargesEnabled' | 'hasAccount' | 'takesCash'>): MethodChoice[] {
   const blocked: Record<PayMethod, MethodChoice['reason']> = {
     card: r.chargesEnabled && r.hasAccount ? null : 'payouts_not_connected',
     venmo: r.venmoHandle ? null : 'venmo_not_set_up',
-    zelle: r.zelleQr ? null : 'zelle_not_set_up',
-    cash: null,
+    zelle: r.zelleContact || r.zelleQr ? null : 'zelle_not_set_up',
+    cash: r.takesCash ? null : 'cash_off',
   }
   return PAY_METHODS.map((value) => {
     const reason = blocked[value]
@@ -56,7 +58,7 @@ function methodChoicesFor(r: Pick<PayHowRow, 'venmoHandle' | 'zelleQr' | 'charge
 
 export async function getPayHow(db: Db, providerId: string): Promise<PayHow> {
   const r = await row(db, providerId)
-  return { venmoHandle: r.venmoHandle, venmoQr: r.venmoQr, zelleQr: r.zelleQr, zelleContact: r.zelleContact, methodChoices: methodChoicesFor(r) }
+  return { venmoHandle: r.venmoHandle, venmoQr: r.venmoQr, zelleQr: r.zelleQr, zelleContact: r.zelleContact, takesCash: r.takesCash, methodChoices: methodChoicesFor(r) }
 }
 
 function normalizeVenmoHandle(raw: string): string {
@@ -110,21 +112,29 @@ export async function checkMethods(db: Db, providerId: string, priceCents: numbe
 async function refuseIfInUse(db: Db, providerId: string, method: PayMethod) {
   const { titles, owedCount } = await titlesUsing(db, providerId, method)
   if (titles.length || owedCount) {
-    const label = method === 'venmo' ? 'Venmo' : 'Zelle'
-    const offered = titles.length ? `${titles.slice(0, 3).join(', ')}${titles.length > 3 ? ` and ${titles.length - 3} more` : ''} still take${titles.length === 1 ? 's' : ''} ${label}. Remove ${label} there first.` : ''
+    const label = method === 'venmo' ? 'Venmo' : method === 'zelle' ? 'Zelle' : 'cash'
+    const shown = titles.length > 3 ? [...titles.slice(0, 3), `${titles.length - 3} more`] : titles
+    const offered = titles.length ? `${nameList(shown)} still take${titles.length === 1 ? 's' : ''} ${label}. Change ${titles.length === 1 ? 'it' : 'them'} first.` : ''
     const owed = owedCount ? `${owedCount} ${owedCount === 1 ? 'player hasn’t' : 'players haven’t'} paid you by ${label} yet. Mark them paid or drop the charge first.` : ''
     throw fail.conflict([offered, owed].filter(Boolean).join(' '), { reason: 'method_in_use', method, titles, owedCount })
   }
 }
 
-export async function updatePayHow(db: Db, providerId: string, input: { venmoHandle?: string | null; zelleContact?: string | null }): Promise<PayHow> {
+export async function updatePayHow(db: Db, providerId: string, input: { venmoHandle?: string | null; zelleContact?: string | null; takesCash?: boolean }): Promise<PayHow> {
   const handle = input.venmoHandle === undefined ? undefined : input.venmoHandle?.trim() ? normalizeVenmoHandle(input.venmoHandle) : null
   const contact = input.zelleContact === undefined ? undefined : input.zelleContact?.trim() ? normalizeZelleContact(input.zelleContact) : null
   if (handle === null) await refuseIfInUse(db, providerId, 'venmo')
+  if (input.takesCash === false) await refuseIfInUse(db, providerId, 'cash')
+  const now = await row(db, providerId)
+  if (contact === null && !now.zelleQr) await refuseIfInUse(db, providerId, 'zelle')
+  const after = { ...now, venmoHandle: handle === undefined ? now.venmoHandle : handle, zelleContact: contact === undefined ? now.zelleContact : contact, takesCash: input.takesCash ?? now.takesCash }
+  if ((handle === null || contact === null || input.takesCash === false) && !methodChoicesFor(after).some((c) => c.allowed)) {
+    throw fail.badRequest(PAY_HOW_COPY.lastMethod, { reason: 'last_method' })
+  }
   await db.query(
     `UPDATE providers SET venmo_handle = CASE WHEN $2::boolean THEN $3 ELSE venmo_handle END,
-       zelle_contact = CASE WHEN $4::boolean THEN $5 ELSE zelle_contact END, updated_at = now() WHERE id = $1`,
-    [providerId, handle !== undefined, handle ?? null, contact !== undefined, contact ?? null])
+       zelle_contact = CASE WHEN $4::boolean THEN $5 ELSE zelle_contact END, takes_cash = COALESCE($6, takes_cash), updated_at = now() WHERE id = $1`,
+    [providerId, handle !== undefined, handle ?? null, contact !== undefined, contact ?? null, input.takesCash ?? null])
   return getPayHow(db, providerId)
 }
 
@@ -165,7 +175,7 @@ export async function uploadQr(db: Db, providerId: string, input: { kind: QrKind
 }
 
 export async function removeQr(db: Db, providerId: string, kind: QrKind): Promise<PayHow> {
-  if (kind === 'zelle') await refuseIfInUse(db, providerId, 'zelle')
+  if (kind === 'zelle' && !(await row(db, providerId)).zelleContact) await refuseIfInUse(db, providerId, 'zelle')
   await db.query(`UPDATE providers SET ${kind === 'venmo' ? 'venmo_qr' : 'zelle_qr'} = NULL, updated_at = now() WHERE id = $1`, [providerId])
   return getPayHow(db, providerId)
 }

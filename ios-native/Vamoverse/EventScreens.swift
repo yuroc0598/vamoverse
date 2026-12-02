@@ -110,7 +110,7 @@ struct EventScreen: View {
                                 Text(option.priceText).font(.subheadline)
                                 Text(option.seatsText ?? EventText.seats(option)).font(.caption).foregroundStyle(.secondary)
                             }
-                            if let label = option.division?.drawLinkLabel {
+                            if Features.draws, let label = option.division?.drawLinkLabel {
                                 NavigationLink(value: AppLink.draw(eventId: e.id, optionId: option.id)) { Text(label).font(.subheadline) }
                                     .accessibilityIdentifier("event.draw.\(option.label)")
                             }
@@ -152,12 +152,8 @@ struct EventScreen: View {
                 if let description = e.description { Section("About") { Text(description).font(.subheadline) } }
             }
             .refreshable { await reload() }
-            .onAppear {
-                guard session.account != nil, signingUp == nil,
-                      let resume = navigator.takeResume(where: { if case .event(let id, _, _) = $0 { id == eventId } else { false } }),
-                      resume.openSignUp, page.viewer.eligible else { return }
-                signingUp = SignUpRequest(page: page, playerIds: resume.playerIds)
-            }
+            .onAppear { resumeSignUp(page) }
+            .onChange(of: page.family.map(\.playerId)) { _, _ in resumeSignUp(page) }
             .sheet(item: $signingUp, onDismiss: {
                 guard let result = registered else { return }
                 registered = nil
@@ -187,6 +183,15 @@ struct EventScreen: View {
         }
         .navigationBarTitleDisplayMode(.inline)
     }
+
+    private func resumeSignUp(_ page: EventPublic) {
+        guard session.account != nil, signingUp == nil, page.viewer.eligible, let resume = navigator.resume, resume.openSignUp,
+              !resume.backAfterAddingChild, case .event(let id, _, _) = resume.link, id == eventId else { return }
+        let known = Set(page.family.map(\.playerId))
+        guard resume.playerIds.allSatisfy(known.contains) else { return }
+        navigator.resume = nil
+        signingUp = SignUpRequest(page: page, playerIds: resume.playerIds)
+    }
 }
 
 struct HostingScreen: View {
@@ -213,7 +218,7 @@ struct HostingScreen: View {
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("hosting.kind")
                 }
-                if !data.list.invites.isEmpty {
+                if Features.coHosts, !data.list.invites.isEmpty {
                     Section("Invitations to co-host") {
                         ForEach(data.list.invites) { invite in
                             VStack(alignment: .leading, spacing: 8) {
@@ -310,7 +315,7 @@ private struct EventManageContent: View {
                     Text([EventText.kind(e.kind), EventText.dateRange(e.startDate, e.endDate)].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
                     StatusBadge(text: EventText.status(e.status), variant: e.status == "published" ? "success" : e.status == "cancelled" ? "error" : "muted")
                 }
-                if detail.myRole == "invited" {
+                if Features.coHosts, detail.myRole == "invited" {
                     Text("You’re invited to co-host this \(Labels.shared.eventNoun(e.kind)).").font(.subheadline)
                     HStack {
                         Button("Accept") { Task { await respond(true) } }.buttonStyle(.borderedProminent)
@@ -350,7 +355,7 @@ private struct EventManageContent: View {
                             Text(EventText.division(division) + " · \(division.entries) entries" + (division.unpaired > 0 ? ", \(division.unpaired) unpaired" : "")).font(.caption)
                         }
                         if option.line == nil { Text(option.summary ?? "\(option.priceText) · \(EventText.seats(option))").font(.caption).foregroundStyle(.secondary) }
-                        if let label = option.division?.drawLinkLabel {
+                        if Features.draws, let label = option.division?.drawLinkLabel {
                             NavigationLink(value: AppLink.draw(eventId: e.id, optionId: option.id)) { Text(label).font(.subheadline) }
                                 .accessibilityIdentifier("manage.draw.\(option.label)")
                         }
@@ -379,7 +384,7 @@ private struct EventManageContent: View {
                     }
                 }
             }
-            hostsSection
+            if Features.coHosts { hostsSection }
             waiverSection
             if can.canCancel && e.status == "published" {
                 Section {

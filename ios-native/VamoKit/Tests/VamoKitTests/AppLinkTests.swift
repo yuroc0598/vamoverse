@@ -9,6 +9,9 @@ struct AppLinkTests {
         #expect(AppLink.parse("/s/ses_1?cancelled=1") == .session(id: "ses_1"))
         #expect(AppLink.parse("https://vamoverse.app/p/alex-rivera") == .provider(slug: "alex-rivera"))
         #expect(AppLink.parse("vamoverse://p/alex-rivera") == .provider(slug: "alex-rivera"))
+        #expect(AppLink.parse("/money#card") == .payouts(returned: false))
+        for method in ["how", "venmo", "zelle", "cash"] { #expect(AppLink.parse("/money#\(method)") == .gettingPaid) }
+        #expect(AppLink.parse("/money") == .money(month: nil))
         #expect(AppLink.parse("/messages/cnv_1") == .conversation(id: "cnv_1"))
         #expect(AppLink.parse("/messages") == .messages)
         #expect(AppLink.parse("/today?package=1") == .home)

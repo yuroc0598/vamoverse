@@ -9,7 +9,7 @@ import { OPEN_STATUSES, type BookingStatus } from '@/server/modules/bookings/sta
 import { orNotFound, currentVisitor } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { BookPanel } from './book-panel'
-import { OFFERING_NOUNS } from '@/lib/format'
+import { OFFERING_NOUNS, ERROR_REASONS } from '@/lib/format'
 
 async function load(id: string) {
   const actor = await currentVisitor()
@@ -40,20 +40,23 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
           <ShareButton title={session.title} />
         </div>
         {session.status === 'cancelled' && <Badge variant="error" className="mt-2">Cancelled{session.cancelReason ? `: ${session.cancelReason}` : ''}</Badge>}
-        <div className="mt-4"><SessionDetails session={session} /></div>
+        <div className="mt-4"><SessionDetails session={session} firstMethod={view.bookable && !view.isOwner ? view.suggestedMethod : null} /></div>
       </section>
 
       {query.cancelled && <p className="rounded-xl bg-amber-50 p-4 text-sm">Payment was cancelled. Your spot is held for a few minutes; book again to finish.</p>}
 
       {view.isOwner ? (
-        <Link href={`/sessions/${session.id}`} className="block rounded-xl border bg-white p-4 text-center font-medium hover:border-clay-500">{`Manage this ${OFFERING_NOUNS[session.kind]}`}</Link>
+        <div className="space-y-2">
+          <p className="text-center text-sm text-muted-foreground">{ERROR_REASONS.own_session}</p>
+          <Link href={`/sessions/${session.id}`} className="block rounded-xl border bg-white p-4 text-center font-medium hover:border-clay-500">{`Manage this ${OFFERING_NOUNS[session.kind]}`}</Link>
+        </div>
       ) : active ? (
         <Link href={bookingPath(active.id)} className="block rounded-xl border bg-white p-4 text-center font-medium hover:border-clay-500">
           You have a booking here ({active.status}). View or change it →
         </Link>
       ) : view.bookable ? (
-        <BookPanel sessionId={session.id} signedIn={Boolean(actor)} family={(view.family.some((p) => p.eligibility.eligible) ? [...view.family.filter((p) => p.eligibility.eligible), ...view.family.filter((p) => !p.eligibility.eligible && p.eligibility.reason === 'rating_or_tier_missing')] : view.family).map((p) => ({ id: p.id, name: p.displayName, junior: Boolean(p.guardianUserId), needsRatingOrTier: p.needsRatingOrTier }))}
-          picked={query.players?.split(',').filter(Boolean) ?? []} noun={OFFERING_NOUNS[session.kind]} credits={view.credits} full={session.seatsTaken >= session.capacity} payOptions={session.payOptions} />
+        <BookPanel sessionId={session.id} signedIn={Boolean(actor)} family={view.family.map((p) => ({ id: p.id, name: p.displayName, junior: Boolean(p.guardianUserId), needsRatingOrTier: p.needsRatingOrTier, blocked: p.eligibility.eligible || p.eligibility.reason === 'rating_or_tier_missing' ? null : p.eligibility.message, note: p.eligibility.eligible ? p.eligibility.message : null }))}
+          picked={query.players?.split(',').filter(Boolean) ?? []} noun={OFFERING_NOUNS[session.kind]} credits={view.credits} full={session.seatsTaken >= session.capacity} payOptions={session.payOptions} suggestedMethod={view.suggestedMethod} />
       ) : (
         <p className="text-center text-sm text-muted-foreground">{view.busyText ?? `This ${OFFERING_NOUNS[session.kind]} is no longer open for booking.`}</p>
       )}

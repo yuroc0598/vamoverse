@@ -1,16 +1,17 @@
 {
   "data": {
-    "userId": "usr_d683dcf2908f459086e34ac9d595a6ea",
+    "userId": "usr_5d2a136327d34ec7b206196581782448",
     "email": "alex@demo.vamoverse.app",
     "phone": "+14155550101",
     "displayName": "Alex Rivera",
     "isAdmin": false,
     "adultConfirmed": true,
     "onboarded": true,
-    "playerId": "ply_8d7c3d8a2c6e4882a99a9671a05b6d06",
-    "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
+    "playerId": "ply_afbfe46d296a4bc0837cd2cad9e2bede",
+    "providerId": "pro_45440871e4e94884b7d3188372cbba38",
     "phoneVerified": true,
     "next": "done",
+    "hasPassword": true,
     "needsRatingOrTier": false,
     "canSkipLevel": true,
     "phoneText": "(415) 555-0101",
@@ -19,7 +20,7 @@
         "key": "calendar",
         "label": "Calendar",
         "path": "/calendar",
-        "badge": 3
+        "badge": 4
       },
       {
         "key": "students",
@@ -31,7 +32,7 @@
         "key": "chat",
         "label": "Chat",
         "path": "/messages",
-        "badge": 1
+        "badge": null
       },
       {
         "key": "find",

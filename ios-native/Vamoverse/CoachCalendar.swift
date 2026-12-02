@@ -147,7 +147,7 @@ struct CoachAddMenu: View {
                     }
                 }
             } label: {
-                Image(systemName: "plus")
+                Image(systemName: "plus").frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .accessibilityLabel(date == nil ? "Add" : "Add on \(date ?? "")")
             .accessibilityIdentifier(date.map { "calendar.add.\($0)" } ?? "calendar.add")
@@ -196,24 +196,12 @@ struct TodayAndTomorrow: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            (try await session.api.run(.calendarDays, DateRangeInput(from: today, to: CalendarDates.add(1, to: today))), try? await session.api.run(.coachTodo))
+            (try await session.api.run(.calendarDays, DateRangeInput(from: today, to: CalendarDates.add(1, to: today))), try? await session.api.run(.todoList))
         }) { loaded, reload in
             let (data, todo) = loaded
             List {
                 CoachSetupSection(setup: $setup)
-                if let todo, !todo.rows.isEmpty {
-                    Section(todo.title) {
-                        ForEach(todo.rows) { row in
-                            NavigationLink(value: AppLink.parse(row.href)) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(row.text).font(.subheadline)
-                                    if let action = row.actionLabel { Text(action).font(.caption.weight(.medium)).foregroundStyle(Color.accentColor) }
-                                }
-                            }
-                            .accessibilityIdentifier("todo.\(row.kind)")
-                        }
-                    }
-                }
+                if let todo { TodoSection(list: todo, reload: reload) }
                 ForEach(data.days) { day in
                     Section {
                         if day.items.isEmpty {
@@ -221,7 +209,11 @@ struct TodayAndTomorrow: View {
                         }
                         ForEach(day.items) { item in CalendarItemRow(item: item) }
                     } header: {
-                        Text(day.title).foregroundStyle(day.isToday ? Color.accentColor : .secondary)
+                        HStack {
+                            Text(day.title).foregroundStyle(day.isToday ? Color.accentColor : .secondary)
+                            Spacer()
+                            if !day.items.isEmpty { CancelDayLink(date: day.date) }
+                        }
                     }
                 }
                 Section {
@@ -243,6 +235,7 @@ struct CalendarWeeksList: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var weeks: [CalendarWeek] = []
+    @State private var todo: TodoList?
     @State private var hidden = false
     @State private var error: APIError?
     @State private var busy = false
@@ -250,6 +243,7 @@ struct CalendarWeeksList: View {
     var body: some View {
         List {
             CoachSetupSection(setup: $setup)
+            if let todo { TodoSection(list: todo, reload: loadTodo) }
             if !weeks.isEmpty {
                 Section {
                     Button { Task { await earlier() } } label: { Label(Labels.shared.coachCalendar("earlierWeeks"), systemImage: "chevron.up") }
@@ -277,18 +271,35 @@ struct CalendarWeeksList: View {
                 }
             }
         }
-        .task { if weeks.isEmpty { await later() } }
+        .task {
+            if weeks.isEmpty { await later() }
+            await loadTodo()
+        }
         .onDisappear { hidden = true }
         .onAppear {
             guard hidden, !weeks.isEmpty else { return }
             hidden = false
-            Task { await refresh() }
+            Task {
+                await refresh()
+                await loadTodo()
+            }
         }
-        .onChange(of: session.dataVersion) { _, _ in if !weeks.isEmpty { Task { await refresh() } } }
+        .onChange(of: session.dataVersion) { _, _ in
+            Task {
+                if !weeks.isEmpty { await refresh() }
+                await loadTodo()
+            }
+        }
         .refreshable {
             weeks = []
             await later()
+            await loadTodo()
         }
+    }
+
+    @MainActor
+    private func loadTodo() async {
+        if let fresh = try? await session.api.run(.todoList), fresh != todo { todo = fresh }
     }
 
     private func fetch(from: String) async -> [CalendarWeek]? {
@@ -344,7 +355,7 @@ struct WeekCard: View {
             if let emptyText = week.emptyText {
                 Text(emptyText).font(.subheadline).foregroundStyle(.secondary)
             }
-            if let hours = week.hours { Text(hours).font(.subheadline.weight(.medium)) }
+            if Features.courtHours, let hours = week.hours { Text(hours).font(.subheadline.weight(.medium)) }
             if let notBooked = week.notBooked { Text(notBooked).font(.subheadline).foregroundStyle(.orange) }
             if let counts = week.counts { Text(counts).font(.subheadline).foregroundStyle(.secondary) }
             if let events = week.events { Text(events).font(.subheadline).foregroundStyle(.secondary) }
@@ -377,6 +388,7 @@ struct CalendarWeekScreen: View {
                         HStack {
                             Text(day.title).foregroundStyle(day.isToday ? Color.accentColor : .secondary).fontWeight(day.isToday ? .bold : .regular)
                             Spacer()
+                            if !day.items.isEmpty { CancelDayLink(date: day.date) }
                             if day.canAdd == true, let start = day.addStart { CoachAddMenu(date: start.date, time: start.time).textCase(nil) }
                         }
                     }
@@ -386,13 +398,13 @@ struct CalendarWeekScreen: View {
             .refreshable { await reload() }
             .safeAreaInset(edge: .top) {
                 HStack {
-                    Button { shown = CalendarDates.add(-7, to: week) } label: { Image(systemName: "chevron.left") }
+                    Button { shown = CalendarDates.add(-7, to: week) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44).contentShape(Rectangle()) }
                         .accessibilityLabel("Previous week")
                         .accessibilityIdentifier("week.previous")
                     Spacer()
                     Text(data.title).font(.headline).accessibilityIdentifier("week.title")
                     Spacer()
-                    Button { shown = CalendarDates.add(7, to: week) } label: { Image(systemName: "chevron.right") }
+                    Button { shown = CalendarDates.add(7, to: week) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44).contentShape(Rectangle()) }
                         .accessibilityLabel("Next week")
                         .accessibilityIdentifier("week.next")
                 }
@@ -476,5 +488,17 @@ struct OfferingsTabScreen: View {
         }
         .navigationTitle(navigator.coachNav?.tabs.first { $0.key == kind }?.label ?? (kind == "hitting" ? "Hitting" : "Lessons"))
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct CancelDayLink: View {
+    let date: String
+
+    var body: some View {
+        NavigationLink { CancelDayScreen(date: date) } label: {
+            Text(Labels.shared.coachLesson("cancelDay", fallback: "Cancel day")).font(.caption.weight(.medium)).frame(minHeight: 44)
+        }
+        .textCase(nil)
+        .accessibilityIdentifier("calendar.cancelDay.\(date)")
     }
 }

@@ -17,10 +17,10 @@ export default async function AccountSettingsPage() {
         <AccountForm displayName={actor.displayName} email={account.email ?? ''} />
       </Section>
       <Section id="password" className="scroll-mt-20" title={ACCOUNT_COPY.passwordTitle}>
-        <ChangePasswordForm />
+        <ChangePasswordForm username={actor.phone ?? ''} />
       </Section>
       <Section id="notifications" className="scroll-mt-20" title={ACCOUNT_COPY.notificationsTitle}>
-        <NotificationsForm hasEmail={Boolean(account.email)} notifyEmail={account.notifyEmail} notifySms={account.notifySms} notifyPush={account.notifyPush} hasPhone={Boolean(actor.phone)} />
+        <NotificationsForm key={[Boolean(account.email), account.notifyEmail, account.notifySms, account.notifyPush].join(':')} hasEmail={Boolean(account.email)} notifyEmail={account.notifyEmail} notifySms={account.notifySms} notifyPush={account.notifyPush} hasPhone={Boolean(actor.phone)} />
       </Section>
       <Section id="profile" className="scroll-mt-20" title="Your player profile" description="Helps coaches place you in the right group. Everything here is optional.">
         <PlayerProfileForm player={me} />

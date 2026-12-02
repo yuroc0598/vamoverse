@@ -189,6 +189,7 @@ public struct BookingDetail: Decodable, Sendable, Equatable {
         public let feeCents: Int
         public let claimBackCents: Int
         public let summary: String
+        public let rule: String?
     }
 
     public struct Headline: Decodable, Sendable, Equatable {

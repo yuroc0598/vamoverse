@@ -1,22 +1,3 @@
 {
-  "data": [
-    {
-      "id": "cnv_d0f255aa6d0e4910acb4aa22ff11843b",
-      "kind": "event_direct",
-      "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
-      "lastMessageAt": "2026-12-01T01:11:14.421Z",
-      "title": "Junior Camp · Dave Kim",
-      "lastMessage": "Leo can bring his own racquet on Friday for the tournament.",
-      "unread": 0
-    },
-    {
-      "id": "cnv_2f39a437c25147dd8c8c635836199700",
-      "kind": "event",
-      "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
-      "lastMessageAt": "2026-12-01T01:11:14.397Z",
-      "title": "Junior Camp",
-      "lastMessage": "Welcome to camp! Courts 1–4, bring water and a hat.",
-      "unread": 1
-    }
-  ]
+  "data": []
 }

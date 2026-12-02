@@ -1,12 +1,25 @@
 {
   "data": {
+    "receipts": [
+      {
+        "id": "pay_daf00354ef5f45fabc53ec953bd41abd",
+        "paidAt": "2026-12-02T11:16:07.260Z",
+        "title": "3.5 Doubles Clinic · Maya",
+        "amountCents": 4151,
+        "amountText": "$41.51",
+        "how": "Card",
+        "providerName": "Alex Rivera",
+        "refundedText": null,
+        "link": "/b/bkg_30866578687c4ee9bf0ad2be512c7ede"
+      }
+    ],
     "payments": [
       {
-        "id": "pay_6f43112303654d1cb8e30682a836b298",
-        "providerId": "pro_f73de8e54e6b4c3da8a56946e3420c8d",
-        "payerUserId": "usr_0b5dad70983542ab848a09133bb61316",
+        "id": "pay_daf00354ef5f45fabc53ec953bd41abd",
+        "providerId": "pro_45440871e4e94884b7d3188372cbba38",
+        "payerUserId": "usr_97f3944864aa47548110d2ef6d4fecaa",
         "purpose": "booking",
-        "bookingId": "bkg_55c96b78d3174fa2aba1283cf769a38c",
+        "bookingId": "bkg_30866578687c4ee9bf0ad2be512c7ede",
         "packagePurchaseId": null,
         "registrationId": null,
         "amountCents": 4000,
@@ -21,15 +34,15 @@
         "paymentMethodId": null,
         "attempts": 0,
         "status": "succeeded",
-        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_6f43112303654d1cb8e30682a836b298",
-        "paymentIntentId": "pi_dev_pay_6f43112303654d1cb8e30682a836b298",
+        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_daf00354ef5f45fabc53ec953bd41abd",
+        "paymentIntentId": "pi_dev_pay_daf00354ef5f45fabc53ec953bd41abd",
         "failureMessage": null,
-        "createdAt": "2026-12-01T01:11:13.558Z",
+        "createdAt": "2026-12-02T11:16:07.243Z",
         "providerName": "Alex Rivera"
       }
     ],
     "card": {
-      "id": "pm_dev_3bb613164242",
+      "id": "pm_dev_6d4fecaa4242",
       "brand": "visa",
       "last4": "4242"
     }
