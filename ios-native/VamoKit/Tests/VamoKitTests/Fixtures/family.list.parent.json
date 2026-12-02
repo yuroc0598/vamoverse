@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "id": "ply_fcb86bc99a224904ba98bd5190f3cb18",
-      "userId": "usr_c11faa46d79a4e928bbb6e637db42db3",
+      "id": "ply_1b2a63fae04e4094bd7191d70825658b",
+      "userId": "usr_6d192a1cde424d04919913acdc146a83",
       "guardianUserId": null,
       "displayName": "Dave Kim",
       "birthDate": null,
@@ -16,12 +16,13 @@
       "photoUrl": null,
       "ratings": [],
       "needsRatingOrTier": true,
-      "upcomingCount": 0
+      "upcomingCount": 0,
+      "settling": false
     },
     {
-      "id": "ply_ea313d3aacb34d1dbe45aab4a22a4045",
+      "id": "ply_e0ecfb86f5754b349300c36e1c5e754f",
       "userId": null,
-      "guardianUserId": "usr_c11faa46d79a4e928bbb6e637db42db3",
+      "guardianUserId": "usr_6d192a1cde424d04919913acdc146a83",
       "displayName": "Leo Kim",
       "birthDate": "2014-07-05",
       "gender": "male",
@@ -34,12 +35,13 @@
       "photoUrl": null,
       "ratings": [],
       "needsRatingOrTier": false,
-      "upcomingCount": 9
+      "upcomingCount": 8,
+      "settling": true
     },
     {
-      "id": "ply_669960deb93c4d149fe73dc91dd64103",
+      "id": "ply_05d239e17ed6449d8d9b962daccc9309",
       "userId": null,
-      "guardianUserId": "usr_c11faa46d79a4e928bbb6e637db42db3",
+      "guardianUserId": "usr_6d192a1cde424d04919913acdc146a83",
       "displayName": "Mia Kim",
       "birthDate": "2018-09-13",
       "gender": "female",
@@ -52,12 +54,13 @@
       "photoUrl": null,
       "ratings": [],
       "needsRatingOrTier": false,
-      "upcomingCount": 2
+      "upcomingCount": 2,
+      "settling": false
     },
     {
-      "id": "ply_64a5972b8d5549e090e908902521bb03",
+      "id": "ply_d363da886d5b4732a687a64517730739",
       "userId": null,
-      "guardianUserId": "usr_c11faa46d79a4e928bbb6e637db42db3",
+      "guardianUserId": "usr_6d192a1cde424d04919913acdc146a83",
       "displayName": "Noah Kim",
       "birthDate": "2016-08-24",
       "gender": "male",
@@ -70,7 +73,8 @@
       "photoUrl": null,
       "ratings": [],
       "needsRatingOrTier": true,
-      "upcomingCount": 1
+      "upcomingCount": 1,
+      "settling": false
     }
   ]
 }

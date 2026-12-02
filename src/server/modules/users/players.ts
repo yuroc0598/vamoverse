@@ -81,17 +81,19 @@ export async function lockLivePlayer(t: Db, playerId: string): Promise<void> {
   if (!(await maybeOne(t, `SELECT 1 FROM players WHERE id = $1 AND removed_at IS NULL FOR SHARE`, [playerId]))) throw fail.notFound('Player')
 }
 
-export const UPCOMING_COUNT_SQL = (p: string) => `((SELECT count(*) FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.player_id = ${p} AND ${UNSETTLED_SQL})
+export const SETTLING_SQL = (p: string) => `EXISTS (SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.player_id = ${p} AND ${UNSETTLED_SQL} AND s.ends_at <= now())`
+
+export const UPCOMING_COUNT_SQL = (p: string) => `((SELECT count(*) FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.player_id = ${p} AND ${UNSETTLED_SQL} AND s.ends_at > now())
   + (SELECT count(*) FROM event_registrations r JOIN events e ON e.id = r.event_id
      WHERE r.player_id = ${p} AND r.status IN ('held','confirmed','waitlisted','offered') AND e.status IN ('draft','published')
        AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) > now()))::int`
 
-export async function listFamily(db: Db, actor: Actor): Promise<(PlayerView & { photoUrl: string | null; upcomingCount: number })[]> {
-  const rows = await db.query<Player & { photoUrl: string | null; upcomingCount: number }>(
-    `SELECT ${PLAYER_COLUMNS}, ${UPCOMING_COUNT_SQL('p.id')} AS "upcomingCount", CASE WHEN p.guardian_user_id IS NOT NULL THEN p.avatar_url ELSE (SELECT avatar_url FROM users WHERE id = p.user_id) END AS "photoUrl"
+export async function listFamily(db: Db, actor: Actor): Promise<(PlayerView & { photoUrl: string | null; upcomingCount: number; settling: boolean })[]> {
+  const rows = await db.query<Player & { photoUrl: string | null; upcomingCount: number; settling: boolean }>(
+    `SELECT ${PLAYER_COLUMNS}, ${UPCOMING_COUNT_SQL('p.id')} AS "upcomingCount", ${SETTLING_SQL('p.id')} AS settling, CASE WHEN p.guardian_user_id IS NOT NULL THEN p.avatar_url ELSE (SELECT avatar_url FROM users WHERE id = p.user_id) END AS "photoUrl"
      FROM players p WHERE (p.user_id = $1 OR p.guardian_user_id = $1) AND p.removed_at IS NULL
      ORDER BY p.guardian_user_id IS NOT NULL, p.display_name`, [actor.userId])
-  return rows.map(({ upcomingCount, ...r }) => ({ ...toPlayerView(r), photoUrl: r.photoUrl, upcomingCount }))
+  return rows.map(({ upcomingCount, settling, ...r }) => ({ ...toPlayerView(r), photoUrl: r.photoUrl, upcomingCount, settling }))
 }
 
 export function ageOn(birthDate: string, onDate: string): number {
