@@ -1,4 +1,5 @@
 import { PageHeader } from '@/components/page'
+import { BackToMe } from '@/components/back-to-me'
 import { MONEY_PAGE_COPY } from '@/lib/format'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { requireOnboarded } from '@/server/auth/guards'
@@ -16,6 +17,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   const titled = getsPaid
   return (
     <div className="mx-auto max-w-3xl space-y-8">
+      <BackToMe />
       <PageHeader title={MONEY_PAGE_COPY.title} />
       {pays && <YouPay data={pay} timeZone={timeZone} title={titled ? MONEY_PAGE_COPY.youPay : null} />}
       {getsPaid && <YouGetPaid actor={actor as ProviderActor} month={month} title={titled ? MONEY_PAGE_COPY.youGetPaid : null} />}

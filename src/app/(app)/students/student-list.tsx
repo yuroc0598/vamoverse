@@ -1,5 +1,6 @@
 "use client"
 import { useState } from 'react'
+import { BackToMe } from '@/components/back-to-me'
 import { ListRow, ListSection } from '@/components/me-list'
 import { ME_LISTS_COPY } from '@/lib/format'
 
@@ -18,6 +19,7 @@ export function StudentList({ title, people }: { title: string; people: Person[]
   const row = (p: Person) => <ListRow key={p.playerId} href={`/crew/${p.playerId}`} title={p.name} lines={[p.detail]} />
   return (
     <div className="mx-auto max-w-2xl space-y-5">
+      <BackToMe />
       <h1 className="px-1 text-2xl font-bold">{title}</h1>
       <div role="search">
         <label htmlFor="people-search" className="sr-only">{ME_LISTS_COPY.search}</label>

@@ -16,7 +16,7 @@ export function BioForm({ bio }: { bio: string }) {
       if (await save.run({ bio: value })) router.refresh()
     }}>
       <TextAreaField label={C.bio} rows={5} value={value} onChange={(e) => setValue(e.target.value)} />
-      <Button disabled={save.pending || value === bio}>{save.pending ? C.saving : C.save}</Button>
+      <Button disabled={save.pending || value === bio} data-log="publicPage.saveBio">{save.pending ? C.saving : C.save}</Button>
     </form>
   )
 }

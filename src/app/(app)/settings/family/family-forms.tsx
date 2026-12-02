@@ -53,7 +53,7 @@ export function RemoveJuniorButton({ playerId, name }: { playerId: string; name:
   const [pending, setPending] = useState(false)
   const first = name.trim().split(/\s+/)[0]
   return (
-    <Button variant="ghost" size="sm" className="text-red-700" disabled={pending} onClick={async () => {
+    <Button variant="ghost" size="sm" className="text-red-700" disabled={pending} data-log="family.removeKid" onClick={async () => {
       if (!await ask(REMOVE_KID_COPY.confirm.replaceAll('{name}', first), REMOVE_KID_COPY.remove)) return
       setPending(true)
       try {

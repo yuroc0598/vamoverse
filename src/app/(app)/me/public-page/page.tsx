@@ -1,4 +1,5 @@
 import { Section } from '@/components/page'
+import { BackToMe } from '@/components/back-to-me'
 import { PUBLIC_EDIT_COPY as C } from '@/lib/format'
 import { requireProviderPage } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -13,6 +14,7 @@ export default async function PublicPageEdit() {
   const hittingOnly = settings.offersHitting && !settings.offersCoaching
   return (
     <div className="mx-auto max-w-2xl space-y-5">
+      <BackToMe />
       <h1 className="px-1 text-2xl font-bold">{C.title}</h1>
       <section id="bio" aria-label={C.bio} className="scroll-mt-20 rounded-2xl border bg-white p-5 shadow-sm">
         <BioForm bio={settings.bio ?? ''} />

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { BackToMe } from '@/components/back-to-me'
 import { ListRow, ListSection } from '@/components/me-list'
 import { buttonVariants } from '@/components/ui/button'
 import { ME_COPY, ME_LISTS_COPY } from '@/lib/format'
@@ -17,6 +18,7 @@ export async function OfferingsListPage({ actor, kind }: { actor: ProviderActor;
   const hitting = kind === 'hitting'
   return (
     <div className="mx-auto max-w-2xl space-y-5">
+      <BackToMe />
       <h1 className="px-1 text-2xl font-bold">{hitting ? ME_COPY.hitting : ME_COPY.lessons}</h1>
       {current.length
         ? <ListSection title={ME_LISTS_COPY.current}>{current.map((i) => <Row key={`${i.type}:${i.id}`} item={i} />)}</ListSection>

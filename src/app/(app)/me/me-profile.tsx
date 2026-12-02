@@ -52,7 +52,7 @@ export function MeProfile({ name, username, detail, detailPath }: { name: string
 
   return (
     <div className="px-1">
-      <button type="button" onClick={start} aria-label={C.editLabel} className="block text-left">
+      <button type="button" onClick={start} aria-label={C.editLabel} className="block text-left" data-log="me.editName">
         <span className="block text-2xl font-bold">{name}</span>
         {username && <span className="block text-sm text-muted-foreground">@{username}</span>}
       </button>
@@ -75,7 +75,7 @@ export function MeProfile({ name, username, detail, detailPath }: { name: string
             </div>
             {errors.username && <p role="alert" className="mt-1 text-sm text-red-700">{errors.username}</p>}
           </div>
-          <Button className="w-full" disabled={pending}>{pending ? C.saving : C.save}</Button>
+          <Button className="w-full" disabled={pending} data-log="me.saveName">{pending ? C.saving : C.save}</Button>
         </form>
       </Sheet>
     </div>

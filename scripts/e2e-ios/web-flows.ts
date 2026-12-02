@@ -59,7 +59,7 @@ async function fill(ui: Surface, label: string, value: string, root: string | nu
 
 async function meGroups(ui: Surface): Promise<string[]> {
   await ui.goto('/me')
-  return ui.waitFor<string[]>('the Me groups', `const h = $$('main section').map((e) => e.getAttribute('aria-label')); return h.length >= 3 ? h : null`)
+  return ui.waitFor<string[]>('the Me groups', `if (location.pathname !== '/me' || !$$('main h1').some((e) => norm(e.innerText) === ${q(ME_TABS_COPY.me)})) return null; const h = $$('main section').map((e) => e.getAttribute('aria-label')); return h.length >= 3 && h.every(Boolean) ? h : null`)
 }
 
 export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
@@ -877,7 +877,15 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await ui.waitFor('business settings', `return !!document.querySelector('main form')`)
         const left = await ui.run<string[]>(`return ['About you', 'Your courts', 'Certifications', 'Show me in Find'].filter((t) => text().includes(t))`)
         check(!left.length, `Business settings still has ${left.join(', ')}`)
-        return `edit page: ${heads.join(', ')}; bio saved and shown; business settings no longer has bio, courts, certifications or Show me in Find`
+        const backs: string[] = []
+        for (const path of ['/settings/business', '/settings/account', '/settings/calendar', '/money', '/lessons', '/students', '/me/public-page']) {
+          await ui.goto(path)
+          const page = await ui.waitFor<{ strip: boolean; back: boolean }>(`${path} to load`, `const m = document.querySelector('main'); if (!m || !m.innerText.trim()) return null; return { strip: !!document.querySelector('nav[aria-label="Section"]'), back: [...m.querySelectorAll('a')].some((a) => new URL(a.href).pathname === '/me' && norm(a.innerText) === ${q(ME_TABS_COPY.me)}) }`)
+          check(!page.strip, `${path} still has the old Settings tab strip`)
+          check(page.back, `${path} has no back link to Me`)
+          backs.push(path)
+        }
+        return `edit page: ${heads.join(', ')}; bio saved and shown; business settings no longer has bio, courts, certifications or Show me in Find; no tab strip and a back link to Me on ${backs.length} pages`
       },
     },
     {
