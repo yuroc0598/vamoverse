@@ -1,0 +1,55 @@
+VAMO ROADMAP v3 (owner approved 2026-11-30, from cto's code assessment)
+Scope source stays /tmp/vamo-plan/features-v2-approved.txt plus the owner's 2026-11-30 mock decisions
+(To do; "+" = Lesson / Camp with optional "For"; Me = You · Family · Money · Coaching · Settings, no Plan;
+1-2 word labels; no back button on a tab's main page).
+
+GOAL
+"Ready" = coach, parent and player each complete all 12 flows (F1-F12) on BOTH website and iPhone, unaided.
+Going live (Apple, Twilio, production DB, Stripe live) is NOT planned until then. Local database only.
+
+WHERE WE ARE (code, 2026-11-30)
+Sign-up ~85%. Tabs/navigation ~10% (still old layout). Calendar ~30% (players have none). Me/Money scattered
+(money over 5 pages). Students ~25%. Chat ~15%. Find/booking ~35%. Money logic over-built.
+Off-plan: assistant, draws/brackets, Pro plan, co-hosts, hours-on-court stats.
+
+NOW (no mock needed; web + ios)
+1. Coach checklist Venmo/Zelle/Cash buttons open the player's Payments page (src/server/modules/providers/setup.ts:20,
+   iOS AppLink .payments). Point them at the coach's how-you-get-paid page.
+2. Adding a child from a camp/class page loses that page (web family-forms.tsx has no next; e/[id]/signup-form.tsx:125;
+   iOS EventSignup.swift:66 sets no Resume). Return to the same page with the new kid ticked.
+3. Cancel button reads "Cancel: Late cancellation: ..." (booking-actions.tsx:81, BookingScreen.swift:219, alert title
+   BookingScreen.swift:84). Button "Cancel"; the rule as one plain sentence before confirming.
+4. Archived students can still message the coach (messaging never checks clients.status). Block it on the server.
+5. iPhone "Add to calendar" opens signed-out Safari; use the existing EventKit CalendarSheet (Components.swift).
+6. iPhone password screen doesn't check 8+ characters.
+7. Hide (don't delete) assistant, draws/brackets, Pro plan, co-hosts, hours-on-court stats from both apps.
+
+PHASE A - THE NEW LAYOUT (after owner approves the step 2 tour)
+Tabs per role on both platforms. Me in 5 groups: ONE Money page (replaces 5), Coaching holds What I offer
+(replaces Lessons/Hitting/Camps tabs), prices/cancel rules, bio. Notifications open the right tab (iOS Navigator).
+No "not paid" badge on the coach.
+
+PHASE B - CALENDAR FOR EVERYONE
+List/Day/Week/Month for families and coaches, To do strip in every view, person chips, clash line, pay tags.
+Entry pages: Reschedule (new server command), Cancel day across lessons AND camp days, all-or-nothing, with preview,
+Move with preview + OK/silence + one reminder, Attendance with "Everyone came", Message coach, group chat.
+Shows invites, requests, waitlist and unpaid items; coach's own and kids' bookings too.
+
+PHASE C - STUDENTS + CHAT TOGETHER
+Groups (lesson groups, camps incl. past, coach-made), families, select, message a group (announcement vs chat by kind),
+invite to camp/group, student page (rating, history, notes, book for them, remove). Chat: one thread per kid
+("Alex · about Mia"), filters incl. Questions, Ask a question + 3-message cap + Block/Report (phone-verified), booking
+cards in chat, Book them in from chat, new message, header with members/mute/leave. Biggest new server work.
+
+PHASE D - FIND + BOOKING
+Filters (what, for, level, day, time), Your coaches row with photos, "Book hitting" on hitter pages, book
+"every Tue until ...", 3 steps with level check and cancel line, family orders that don't fail for one kid,
+family waitlist, Find for coaches.
+
+PHASE E - CAMP REDESIGN + REMAINING MONEY FIXES (only what the flows still hit)
+
+PHASE F - POLISH BOTH PLATFORMS, THEN PLAN GOING LIVE
+
+PIPELINE (everyone on a different stage)
+ux designs 1-2 phases ahead (tours: clickable HTML, test users + cto vet before owner).
+server builds data 1 phase ahead. web + ios build the current phase. test users test the phase just merged, as flows.

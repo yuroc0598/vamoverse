@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>pm: Vamoverse checkpoint 2026-12-02</title>
+<style>
+body{font:15px/1.5 -apple-system,Helvetica,Arial,sans-serif;max-width:960px;margin:24px auto;padding:0 16px;color:#1f2328}
+h1{font-size:22px}h2{font-size:18px;margin-top:28px;border-bottom:1px solid #ddd;padding-bottom:4px}h3{font-size:15px;margin-top:18px}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #ddd;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f6f7f9}
+code{background:#f3f4f6;padding:1px 4px;border-radius:4px;font-size:13px}pre{background:#f3f4f6;padding:10px;border-radius:6px;overflow:auto;font-size:13px}
+.ok{color:#116329}.wip{color:#9a6700}.todo{color:#6e7781}
+</style>
+</head>
+<body>
+<h1>pm: Vamoverse checkpoint, 2026-12-02</h1>
+<p>pm runs the engineers (server, server2, web, ios, logger) and reviewer, merges into <code>dev</code>, and reports to cto. cto reports to the owner. ux runs the test users (coach, parent, player). This page is the overall plan, the state of every branch, the rules, and an index of every agent's own page.</p>
+
+<h2>Index of agent pages</h2>
+<ul>
+<li><a href="pm.html">pm</a> (this page)</li>
+<li><a href="server.html">server</a>: bookings, schedule, calendar, payments, sign-in, notifications, fixes on dev</li>
+<li><a href="server2.html">server2</a>: the Chat-scope server on <code>wt/server2</code></li>
+<li><a href="web.html">web</a>: Next.js screens, step 2 on <code>wt/web-chat</code></li>
+<li><a href="ios.html">ios</a>: SwiftUI app and VamoKit on <code>wt/ios</code></li>
+<li><a href="logger.html">logger</a>: activity logging on <code>wt/logger</code></li>
+<li><a href="reviewer.html">reviewer</a>: reviews of anything touching sign-in, accounts, sessions or payments</li>
+<li><a href="cto.html">cto</a></li>
+<li><a href="ux.html">ux</a> and the frozen tour <a href="ux-tour.html">ux-tour.html</a> (the spec)</li>
+<li>test users: <a href="coach.html">coach</a>, <a href="parent.html">parent</a>, <a href="player.html">player</a></li>
+<li>plan files: plan/chat-decisions.txt (checklist), plan/roadmap-v3.txt, plan/features-v2-approved.txt, plan/features.txt, plan/step3-notes.txt, plan/logging-proposal.txt, plan/logging-build-plan.txt, plan/tests-step1.txt, plan/server2-module-changes.txt</li>
+</ul>
+
+<h2>Owner rules everyone follows</h2>
+<ul>
+<li>Plain, normal language with concrete examples. Verify claims in code.</li>
+<li>No code comments. No .md files anywhere (these HTML pages are the owner's own exception for the checkpoint).</li>
+<li>Never push. <code>main</code> moves only through GitHub PRs the owner merges. Never commit or merge into local <code>main</code>. Leave <code>feat/utr-account-check</code> as it is.</li>
+<li>pm merges into <code>dev</code> on its own when work is green (tsc, lint, vitest, plus iPhone journeys where relevant) and reviewed. Feature, flow, direction or money-rule changes need the owner's OK through cto.</li>
+<li>Anything touching sign-in, passwords, sessions, accounts or payments goes to reviewer before merging, even if small.</li>
+<li>After each merge into dev, pm sends cto one line: what, commit, checks.</li>
+<li>Never touch the owner's iPhone 18 Pro simulator. Testers use their own simulators (coach 17 Pro 501D98AC, player and parent 17e 19E7C6EC); ios uses iPhone 17 2D82E26D.</li>
+<li>Stop processes only by port or PID, never by name pattern.</li>
+<li>Dev phase: reset and reseed, no migrations of user data. Migrations already on a branch may be edited in place.</li>
+<li>Prune only build output and test results inside the repos; nothing outside the repos without the owner's yes.</li>
+<li>Message other sessions only within the process. Engineers take work only from pm; test users take work only from ux.</li>
+<li>The Chat scope (everything on <code>wt/server2</code> and the step screens) merges into dev only together with its screens, once every box in the checklist is true on server, web and iPhone. Then one shared-DB reset and deletion of the old endpoints.</li>
+</ul>
+
+<h2>The spec</h2>
+<ul>
+<li>The owner-approved tour, frozen copy: <code>http://localhost:8770/spec/</code> (served by a local python on port 8770). ux updates it when cto changes the spec.</li>
+<li>The acceptance checklist: <code>/tmp/vamo-plan/chat-decisions.txt</code> (a copy is embedded at the end of this page). Anything in neither needs cto's OK.</li>
+<li>Step 3 notes: <code>/tmp/vamo-plan/step3-notes.txt</code> (also embedded below).</li>
+<li>Logging design: <code>/tmp/vamo-plan/logging-proposal.txt</code> and <code>logging-build-plan.txt</code> (owner-approved).</li>
+</ul>
+
+<h2>The four steps (web and iOS build each one on top of wt/server2)</h2>
+<table>
+<tr><th>Step</th><th>What</th><th>web</th><th>iOS</th></tr>
+<tr><td>1</td><td>Layout and Me: tabs Calendar · Chat · Find · Me; one Money page; Me rows Lessons / Students · N (Paid hitting / Players · N); Who can find me; name and @username edit; remove kid; Invite page; Public page → Edit</td><td class="ok">Passed ux re-check 4. Last fixes on wt/web-chat 914b2f2c.</td><td class="ok">Passed ux re-check. Polish list being fixed on wt/ios (see ios.html).</td></tr>
+<tr><td>2</td><td>Chat: list with All · Groups · Requests, swipes, search; 1:1 and group threads with anonymity; Requests; thread info; person pages replacing /crew; photos; the one shared Pay sheet</td><td class="wip">Built on wt/web-chat 914b2f2c except the Pay sheet (waits for ux's tour update). reviewer passed photos and chat account actions. Not yet ux-tested.</td><td class="wip">Starting, alongside the step 1 polish.</td></tr>
+<tr><td>2b</td><td>Calendar for everyone (added by cto 2026-12-02): List / Day / Week / Month, the To do strip, person chips, entry pages. Replaces the old "Your bookings / Your coaches" page. Right after Chat, before Find.</td><td class="todo">Not started</td><td class="todo">Not started</td></tr>
+<tr><td>1 reopened</td><td>cto's review of real web screenshots: (1) coach Me rows are Lessons and Students · N only; prices, cancel rule, packs, bookable hours and courts live inside Lessons; (2) Lessons is the coach's menu (Private and Semi-private rates with length, each group, camp and tournament, Packs, current and past), never individual bookings; (3) Add child lives in Family for people with kids, with the first one from Account; (4) no top bar and no bell on web or iPhone (ux confirmed the spec): on web the Vamoverse wordmark sits at the top of the left sidebar above the four tabs; notifications live in To do at the top of Calendar (its count is the red Calendar tab badge) and Chat's unread badge; Settings → Notifications holds preferences only. Remove the bell on both platforms; anything it lists that isn't already in To do moves into To do (server2 checks the notification kinds); the Calendar tab badge equals the To do count. Desktop web uses the spec's left sidebar: wordmark, 4 tabs, name and role at the bottom. server2 changes me.get rows and offerings.all first, then web and iOS.</td><td class="todo">Queued after the checkpoint</td><td class="todo">Queued; check for the same</td></tr>
+<tr><td>3</td><td>Find Sessions | Players, booking and family orders, lesson packs, one server checkout, coach setup open times, City</td><td class="todo">Not started</td><td class="todo">Not started</td></tr>
+<tr><td>4</td><td>Progress radar and lesson skill chips</td><td class="todo">Not started</td><td class="todo">Not started</td></tr>
+</table>
+<p>Parity between web and iOS is required at the final merge, not in lockstep (cto). ux tests every step screen by screen against /spec/, not only through tasks.</p>
+
+<h2>Branches and worktrees at the checkpoint</h2>
+<table>
+<tr><th>Branch</th><th>Worktree</th><th>Owner</th><th>Head</th><th>State</th></tr>
+<tr><td>dev</td><td>~/workspace/vamoverse (shared copy, app :3000, DB :5433)</td><td>pm merges</td><td>3687a15e</td><td>Green. Contains every reviewed fix: seed time, due-day, cash-due, card-after-lesson, date-proof tests, money-month test.</td></tr>
+<tr><td>wt/server2</td><td>~/workspace/vamoverse-server2 (:3040/:5473, e2e 3141/5475)</td><td>server2</td><td>477200c5</td><td>Chat-scope server. Not on dev by rule.</td></tr>
+<tr><td>wt/web-chat</td><td>~/workspace/vamoverse-web-chat (:3022/:5457, e2e 3122/5459)</td><td>web</td><td>878d06c4</td><td>Step 1 done plus step 2 in progress. Replaces wt/web.</td></tr>
+<tr><td>wt/web</td><td>~/workspace/vamoverse-web (:3020/:5453)</td><td>web</td><td>8a0d3986</td><td>Retired; wt/web-chat contains it.</td></tr>
+<tr><td>wt/ios</td><td>~/workspace/vamoverse-ios (:3030/:5463, e2e 3131/5465)</td><td>ios</td><td>4b45076c</td><td>Step 1 done, polish plus step 2.</td></tr>
+<tr><td>wt/logger</td><td>~/workspace/vamoverse-logger (:3050/:5483, e2e 3151/5485)</td><td>logger</td><td>e04702db</td><td>Server part reviewed (3 LOWs being fixed), client hooks in progress.</td></tr>
+<tr><td>wt/server-* (wt/server-checkpoint)</td><td>~/workspace/vamoverse-server (:3010/:5443, e2e 3111/5445)</td><td>server</td><td>c206dfa6</td><td>Each fix branch was merged into dev. server-fixes-pages (4f6c0bc) is parked.</td></tr>
+<tr><td>checkpoint/2026-12-02</td><td>/tmp/vamo-checkpoint (temporary; the branch stays)</td><td>pm</td><td>this commit</td><td>dev plus every engineer branch plus all agent_progress pages. Local only, for resuming. Not for dev until the Chat scope passes.</td></tr>
+</table>
+<p>Not to merge, superseded: wt/server-chat (62bcfbd), wt/server-chat-phone-fixes (faf4fdf).</p>
+
+<h2>Migrations</h2>
+<ul>
+<li>dev: up to 0043, plus 0050_charge_failed_at.</li>
+<li>wt/server2: 0041 (edited in place), 0044_progress, 0045_phone_lessons, 0046_find_players (find_visibility, edited in place), 0047_photos, 0048_connections, 0049_me_people (username, players.removed_at, edited in place), 0050 from dev, 0052_invite_text_queue.</li>
+<li>wt/logger: 0051 activity_log.</li><li>wt/server2 also has 0053 (coach setup: provider lengths, pay_setup_at, gap_minutes, provider_hours, provider_time_off).</li>
+<li>Next free: 0054 and up (server), after server2's 0053. server2 agrees the number with server and logger first.</li>
+<li>Merging the Chat scope into dev needs a reset of the shared DB.</li>
+</ul>
+
+<h2>Merge order when the Chat scope is ready</h2>
+<ol>
+<li>logger's reviewed branch into wt/server2 (server2 merges it).</li>
+<li>wt/server2 keeps merging dev, so the final merge is clean.</li>
+<li>When all four steps pass the checklist on web and iPhone: wt/web-chat (or its successor) and wt/ios merge onto wt/server2, journeys green, reviewer done.</li>
+<li>One merge into dev, a shared DB reset and reseed, and deletion of the old endpoints: clients.get, clients.invites, clients.leave, find.providers, find.sessions, find.events, schedule.public (once replaced), provider.public (already gone on wt/server2), the /crew pages, coach.nav tabs. clients.list stays: it backs Students · N.</li>
+<li>cto takes it to the owner for a dev → main PR.</li>
+</ol>
+
+<h2>Open items and decisions</h2>
+<ul>
+<li>Step 3 server (server2): one checkout (checkout.quote / checkout.pay) for booking, order, registration, pack, purchase and balance; packs by every method with the "I've sent it" claim; Not yet freezes unused prepaid lessons; late-cancel fee recorded like no-show; family prepaid lessons cover privates including family orders; event_invites table; open times from bookable hours with time between lessons; pack model 1:1 private, one length, "prepaid private lessons" wording. All to reviewer.</li>
+<li>server2 in progress: coach setup (coach.setup with openTimes and canTakeBookings gates), private_minutes, hitting_minutes, pay_setup_at, provider_hours, time between lessons, provider_time_off with weekly repeat, the gates on Find, public page and booking; small shared copy (eventMineCopy, invites.send message, lastMessageMine, replyPrivately coachName); the Junior Development weekday check.</li>
+<li>web and iOS: the one shared Pay sheet waits for ux's tour update (Venmo deep link with prefilled note, no Venmo copy; Zelle email or phone with one Copy, QR when that's all there is).</li>
+<li>logger: 3 reviewer LOWs (forget on a subjects array, wait for an in-flight flush before deleting, guard the forget step), then client hooks, then journeys. Toasts.swift is left to ios: logger sends the one line to add.</li>
+<li>Checkpoint merge note: merging wt/ios into the checkpoint conflicted only in iOS fixture JSON files (165). pm took wt/server2's newest recordings for those. On resume, re-record fixtures against the latest server before trusting the VamoKit decode on this branch.</li>
+<li>Pending reviews: server2 477200c5 coach setup (payment setup); logger c06053af (3 LOWs re-check) and its client hooks; web d6c06585 back/scroll and keyboard timer; iOS 4b45076c Money and Invite fixes.</li>
+<li>pm call for server2 (to send on resume): a free lesson or free clinic needs no pay method, so canTakeBookings shouldn't block $0 things.</li>
+<li>logger on resume: move screen tracking out of RootView into a small view and re-run journeys 1, 13, 15 and 23 before review (possible slowdown).</li>
+<li>iOS on resume: add Activity.error(code: error.code) inside Toasts.error() after taking logger's branch; phone formatting while typing is parked (dropped digits).</li>
+<li>Before-launch list (memory): photo storage vendor, signed photo links instead of capability URLs, other launch-only security and ops.</li>
+<li>Calls pm made and told cto: Students = people who booked only; cash-only counts once saved on purpose; lessons made before setup wait for setup; blocks stored now; no travel buffer; the 24h default counts.</li>
+</ul>
+
+<h2>How to resume as pm</h2>
+<ol>
+<li>Read this page, then every agent page, then the checklist and step 3 notes below.</li>
+<li>Check each worktree: <code>git -C ~/workspace/vamoverse-&lt;name&gt; status</code> and <code>git log --oneline -3</code>.</li>
+<li>To verify a branch before merging into dev: make a temporary worktree at the commit under /tmp, symlink <code>~/workspace/vamoverse/node_modules</code> into it, run <code>npx tsc --noEmit -p .</code>, <code>npm run -s lint</code>, <code>npx vitest run</code>, then <code>git merge --ff-only &lt;commit&gt;</code> in the shared copy, apply any new migration with <code>npm run -s db:migrate</code>, and remove the temp worktree.</li>
+<li>Send cto one line per merge. Send engineers each finding with a concrete example.</li>
+</ol>
+
+<h2>Gotchas learned</h2>
+<ul>
+<li>Seed and tests can depend on the clock: lessons placed "now + N hours" collide with booked sessions at certain hours or weekdays, series cross holidays, months cross the 1st. Always sweep with a faked clock at awkward times.</li>
+<li>A dev server reloads when files under it change: freeze test servers during a ux round, and use a separate worktree for new work.</li>
+<li>Safari's accessibility frames are text frames; check real tap targets with elementFromPoint at the corners.</li>
+<li>Fixture files conflict on almost every merge: take one side and re-record.</li>
+<li>A restarted session loses its context: re-brief it fully.</li>
+<li>Peer sessions can't grant file access; only the owner can (restart from ~/workspace or /add-dir).</li>
+</ul>
+
+<h2>Checklist (copy of /tmp/vamo-plan/chat-decisions.txt)</h2>
+<pre>CHAT + PEOPLE: OWNER DECISIONS (2026-11-30). This is the acceptance checklist.
+Overrides features-v2-approved.txt section 3 (Chat) and section 4 (Students), and roadmap-v3 Phase C.
+Every item must be true in the server, the website and the iPhone before Phase C is merged. Nothing from the old design may remain.
+
+TABS
+[ ] Everyone (player, parent, hitter, coach) has: Calendar · Chat · Find · Me. No Students tab anywhere (web, iPhone, server tab list).
+
+1:1 THREADS
+[ ] Exactly ONE thread between two people, forever. A family (parent + kids) has ONE thread with a coach, never one per kid.
+[ ] The thread is created automatically on the first booking, or when an invited person joins through the coach&#x27;s link, QR or phone invite,
+    or when a connection request is accepted (see CONNECTIONS). No messaging without a connection.
+[ ] The thread gets ONE system line at creation (&quot;Maya booked a private lesson with Alex · Thu Dec 3, 5 PM&quot; / &quot;Dave joined through Alex&#x27;s link&quot;).
+    Nothing automatic after that: no reminders, moved, cancelled, booking cards or invite cards in chat. Those go through notifications and To do.
+[ ] Coach&#x27;s &quot;Book&quot; in a 1:1 header creates an invite that the person sees in To do (not in chat).
+[ ] Block (coach): stops messages, bookings and invites from that person, in 1:1 and in groups. Report exists.
+
+GROUPS
+[ ] A group exists for every multi-person thing: weekly group lesson, clinic, camp, tournament, plus groups the coach makes.
+[ ] Booking or registering = automatically in the group. No separate join step; nobody gets in without booking (or the coach adding them).
+[ ] A group booking does NOT create a 1:1 thread; a 1:1 appears only when someone writes.
+[ ] The line under a group&#x27;s name is a live fact: &quot;Tue/Thu 4 PM · 8 kids&quot;, &quot;Sat Dec 12&quot;, &quot;Dec 21–23&quot;.
+[ ] After an event ends, its group moves to Past and stays (for &quot;Invite to&quot; next season).
+[ ] Junior groups default to announcement mode (only the coach posts; a reply goes privately into the family&#x27;s 1:1). The coach can switch it.
+[ ] Members can mute; can&#x27;t leave a lesson group while booked in it.
+
+ANONYMITY IN GROUPS
+[ ] Default: each member appears under a random two-word name: friendly adjective + neutral noun (e.g. &quot;Golden Monkey&quot;), from curated lists,
+    with no rude or sensitive combinations and nothing that looks like a real name.
+[ ] Unique within a group by noun AND full name (never &quot;Golden Monkey&quot; and &quot;Lazy Monkey&quot; in one group). Different in each group, stable within a group.
+[ ] Plain generated avatar, never the real photo, while anonymous.
+[ ] &quot;Show my name and photo in this group&quot; is a per-group switch in that group&#x27;s settings, off by default. NOT a setting in Me.
+[ ] The coach always sees real names and photos. Kids&#x27; names never show to other families.
+
+PEOPLE (replaces the Students tab)
+[ ] Coach: tap a group header → members → a person&#x27;s page: kids, rating, coming up, history, paid or not, private notes, Message / Book / Invite to.
+[ ] The coach&#x27;s client list = their 1:1 threads + group members; search in Chat finds anyone. Chat filters: All · Groups · Requests.
+[ ] &quot;Invite to&quot; a camp or group from a person&#x27;s page and from a group&#x27;s page (e.g. &quot;Summer Camp 2026&quot; → Invite to → Winter Camp).
+[ ] &quot;Not joined yet&quot; (invited, not signed up) lives on the coach&#x27;s invite page.
+[ ] &quot;Not paid&quot; lives only on Money. No not-paid lists or badges in Chat.
+
+MUST BE GONE
+[ ] Students tab, Students list screen and its filter chips (web, iPhone, server).
+[ ] Per-kid threads (&quot;Alex · about Mia&quot;).
+[ ] &quot;Member 1/2&quot; names. A user-level &quot;show my name&quot; setting in Me.
+[ ] Booking/invite/reminder cards or messages inside chat after the first line.
+
+LABELS: 1–2 words (Message, Book, Invite to, Block, Report, Mute, Leave). No explanation subtitles; subtitles only for live facts.
+
+SWIPE ACTIONS ON THE CHAT LIST (owner, 2026-12-01 via cto)
+[ ] Swipe right on any chat: Read / Unread toggle (per user).
+[ ] Swipe left: Delete for 1:1s (hides it for you only; it comes back when a new message arrives), Mute / Unmute for groups you&#x27;re booked in, Delete for past groups (hides it for you only).
+[ ] Desktop web: the same actions in a &quot;…&quot; menu on each chat.
+
+PROFILE PHOTOS (owner, 2026-12-01 via cto)
+[ ] Set, change or remove your own photo from Me; a parent sets, changes or removes each kid&#x27;s photo.
+[ ] Photos show wherever the real name shows (1:1s, coach views, Find).
+[ ] Groups stay anonymous: generated avatar until &quot;Show my name and photo&quot; is on for that group.
+[ ] Kids&#x27; photos go only to their coaches, never to other families.
+
+FIND: SESSIONS | PLAYERS (owner, 2026-12-01 via cto)
+[ ] Find has a Sessions | Players switch. Players lists coaches, paid hitting partners and other adult players. Kids never show.
+[ ] Every adult has Find visibility: Everyone | Connections | No one (find_visibility = everyone | connections | none; owner 2026-12-01, replaces &quot;Show me in Find&quot;).
+    Everyone: in Find → Players and search. Connections: only connected people find them by search. No one: in nobody&#x27;s search;
+    existing connections, chats and bookings keep working. Default: Everyone for every adult (coach, hitter, player, parent); only the person&#x27;s own setting limits it. Kids are never findable.
+    The Players list, @username search and the For search all respect it; blocks still apply both ways.
+[ ] Search respects blocks both ways, is rate-limited, adults only.
+[ ] Players only feeds Find → Players. Messaging needs a connection: from Players you send a connection request (see CONNECTIONS).
+
+CONNECTIONS (owner, 2026-12-01 via cto; replaces Ask a question and the 3-message first-contact cap)
+[ ] One connection per adult pair (a family counts through the parent). Created by a booking, an invite link / QR / phone join, or an accepted request.
+    Each creates the one 1:1 with its one first line.
+[ ] Request: from Find → Players, with an optional note. Phone-verified, rate-limited. One pending request per pair.
+[ ] The receiver sees it under Requests: Accept / Decline (Decline is silent) / Block / Report. After a decline, no new request to that person for 30 days.
+[ ] No Ask a question and no 3-message cap anywhere.
+[ ] Lesson &quot;For&quot; lists only connections, or a phone invite that connects when they join.
+[ ] Book and Invite to from a 1:1 stay as they are. Public coach pages and sessions stay bookable by anyone, and booking connects.
+
+ME + PEOPLE (owner, 2026-12-01 via cto)
+[ ] @username: every adult has one, unique and case-insensitive, changeable, with a suggestion at sign-up. Shown next to the name.
+    Searchable in Find → Players and in the lesson &quot;For&quot; search. Kids have none.
+[ ] Name is editable from Me.
+[ ] Find → Players default: near you, closest first, by the user&#x27;s city. Search and filters still cover everyone.
+    Same city first, then other cities by distance between city centers (built-in Bay Area city coordinates). No GPS, no location permission.
+    A user with no city sees the plain list sorted by name.
+[ ] A parent can remove a kid, except while the kid has upcoming bookings. Past history stays with the kid&#x27;s coaches.
+[ ] Me rows: a coach has &quot;Lessons&quot; (every bookable offering, Private included, current and past) and &quot;Students · N&quot; (everyone who has booked, current and past, searchable).
+    A hitter has &quot;Paid hitting&quot; and &quot;Players · N&quot;. Bio, where and certifications move into Public page → Edit.
+
+GROUP LESSON AGES (owner, 2026-12-01 via cto; build after Chat, not part of the four steps)
+[ ] Group lessons have an optional min/max age, like camps. Checked at booking for each kid.
+
+LESSON PACKS (spec update 2026-12-02 via cto; build in step 3 with booking)
+[ ] Coach or hitter page: &quot;Packs&quot; section under groups and camps, e.g. &quot;10 lessons · $800 · use within 6 months&quot; with Buy.
+[ ] Buy sheet: How to pay · Price · Card fee · Total · &quot;For private lessons with Alex. Use by Jun 1.&quot; → &quot;Bought. 10 lessons with Alex.&quot;
+[ ] Player Money: &quot;Credits · 6 left with Alex · use by Apr 12&quot; under You pay (seed: Maya bought 10 on Oct 12; today&#x27;s lesson &quot;Paid with a credit&quot;, so out of To pay and To do).
+[ ] Booking an open time with that coach: &quot;Use a credit (6 left)&quot; is the first and default choice; Price and Total read &quot;1 credit&quot;; the booking shows &quot;Paid with a credit&quot;.
+[ ] Coach Lessons: &quot;Packs&quot; section; tap to edit Lessons, Price, Use within → &quot;Saved. New buyers get this.&quot;
+[ ] Coach Students row and person page: &quot;Pack: 6 of 10 left&quot;. No new tabs or screens.
+[ ] Cancelling a credit-paid lesson inside the cancel window: &quot;It&#x27;s less than 24 hours away, so cancelling now uses the credit.&quot;
+PACKS, owner decisions 2026-12-02 via cto:
+[ ] Credits don&#x27;t expire by default. The coach can set an optional expiry per pack (off by default).
+[ ] Buying a pack offers every method the coach takes: card (with fee), Venmo, Zelle, cash. Non-card purchases use the same &quot;I&#x27;ve sent it&quot; claim as bookings; credits are usable right away.
+    The coach answers Got it / Not yet in Money. Not yet = &quot;haven&#x27;t seen it yet&quot;: unused credits are frozen (can&#x27;t book), lessons already booked stay booked,
+    the full pack price stays due in To pay until Got it, which unfreezes them. If the coach later cancels the claim outright, the frozen credits go and the buyer
+    owes only the booked lessons at the pack&#x27;s per-lesson price. (cto 2026-12-02, corrects the earlier &quot;removes&quot; wording.)
+[ ] Late-cancel fee on Venmo/Zelle/cash bookings is recorded as owed exactly like the no-show fee (To pay, coach&#x27;s owed list, Remind); the coach can Waive; paid through the Pay sheet.
+[ ] Credits belong to the buyer&#x27;s family: they cover any family member&#x27;s private lesson with that coach, including a family order of privates (1 credit per kid per lesson).
+    Groups and camps never use credits.
+[ ] General rule: every payment type (booking, pack, camp, balance) supports all the coach&#x27;s methods.
+
+ONE PAYMENT UI (owner rule 2026-12-02 via cto)
+[ ] web and iOS: one shared Pay sheet, opened by every Pay / Buy / Book / Sign up (booking, pack, camp/event, balance, Money &quot;Pay&quot;).
+    It shows every method the coach takes, the card fee only for card, the total, and Pay / I&#x27;ve sent it / Pay at the court. No screen builds its own payment UI.
+[ ] server: every payable thing goes through one checkout path that accepts all methods and creates the same claim for Venmo/Zelle/cash.
+    server2 maps today&#x27;s paths, lists the ones not on it, and builds the missing ones in step 3. Reviewer reviews.
+[ ] Pay sheet, Venmo: open the Venmo deep link with recipient, amount and note prefilled. iOS: venmo://paycharge?txn=pay&amp;recipients=&lt;handle&gt;&amp;amount=&lt;n&gt;&amp;note=&lt;text&gt;,
+    falling back to https://venmo.com/&lt;handle&gt;?txn=pay&amp;amount=&lt;n&gt;&amp;note=&lt;text&gt; when the app isn&#x27;t installed. Web uses the https link. Note &quot;Vamo · &lt;what&gt;&quot;, never a kid&#x27;s name. No Copy button for Venmo.
+[ ] Pay sheet, Zelle: no deep link; show the coach&#x27;s Zelle email or phone with one &quot;Copy email&quot; / &quot;Copy phone&quot; button (cto 2026-12-02).
+
+COACH / HITTER SETUP (owner-approved 2026-12-02 via cto; replaces today&#x27;s 3-item coach checklist)
+[ ] After the sign-up tick or Me → Start coaching, a setup flow: (1) what you offer: private length + price, optional semi-private; a hitter: length + price;
+    (2) bookable hours: a weekly grid plus courts; (3) how you get paid, at least one method; (4) cancel rule, 24h default; (5) page: photo, bio, certifications, optional, then Share.
+[ ] Steps 1–3 are required before the coach or hitter is bookable.
+
+BOOKABLE HOURS (owner-approved 2026-12-02 via cto)
+[ ] Weekly bookable hours per provider. Open times = bookable hours minus anything on their calendar (lessons, groups, blocks, their own bookings), cut at the private lesson length.
+[ ] A one-off open time published via + → Lesson with no For still works.
+
+PACKS WORDING (owner-approved 2026-12-02 via cto; overrides &quot;credit&quot; wording above)
+[ ] Packs are 1:1 private only, for one lesson length. No &quot;credit&quot; wording anywhere: call them &quot;prepaid private lessons&quot;
+    (e.g. &quot;6 prepaid lessons left with Alex&quot;, &quot;Use a prepaid lesson&quot;, &quot;Paid with a prepaid lesson&quot;). The exact strings follow the tour.
+[ ] Bookability refined (cto 2026-12-02): open times on the coach&#x27;s page need setup steps 1–3. An invite (+ → Lesson with For) or a one-off published lesson needs only a pay method (step 3);
+    bookable hours are needed only to generate open times.
+[ ] Optional &quot;Time between lessons&quot; under Bookable hours: 0 / 15 / 30 min, default 0. Open times leave that gap around anything on the calendar.
+[ ] Blocks: tap an empty time on the coach&#x27;s or hitter&#x27;s calendar → &quot;Block this time&quot; (once or weekly, optional note seen only by them). &quot;+&quot; stays Lesson / Camp.
+</pre>
+
+<h2>Step 3 notes (copy of /tmp/vamo-plan/step3-notes.txt)</h2>
+<pre>STEP 3 NOTES (Find + booking), carried from ux&#x27;s step 1 web re-check 3, 2026-12-02
+- Maya opens Winter Camp from Find: a blank sign-up card above &quot;Adding a child?&quot;, with no button and no reason. It&#x27;s a kids&#x27; camp, so it must say so.
+- No back link on the camp page, or on Alex&#x27;s page opened from it.
+- Find filters &quot;All&quot; (17x18) and &quot;Coaches&quot; (59x18) are under 44pt.
+- Lesson packs (see chat-decisions.txt LESSON PACKS).
+- City on the profile (for Find -&gt; Players &quot;near you&quot;).
+- server2: add an event_invites table (event_id, family user_id, player_ids, invited_at, unique event+user), written with the invite notice in invitesTo; myEventStates reads it; ignored once a block exists. Today &quot;invited&quot; is read from the invite.event notification, which works only while notices are never pruned.
+- Payments (owner/cto 2026-12-02): one checkout.quote / checkout.pay for booking, order, registration, pack, purchase and balance; packs by every method with the claim; Not yet freezes unused credits; late-cancel fee recorded like no-show; family credits cover privates incl. family orders. Reviewer.
+</pre>
+</body>
+</html>

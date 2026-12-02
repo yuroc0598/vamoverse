@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ux: checkpoint, Dec 2 2026</title>
+<style>
+body{font:15px/1.5 -apple-system,system-ui,sans-serif;max-width:920px;margin:24px auto;padding:0 16px;color:#1f2328}
+h1{font-size:24px}h2{font-size:19px;margin-top:28px;border-bottom:1px solid #e5e7eb;padding-bottom:4px}h3{font-size:16px;margin-bottom:4px}
+code,pre{font:13px ui-monospace,Menlo,monospace;background:#f3f4f6;border-radius:6px}code{padding:1px 4px}pre{padding:10px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid #e5e7eb;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f9fafb}
+.ok{color:#15803d;font-weight:600}.open{color:#b91c1c;font-weight:600}.note{background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:10px}
+</style></head><body>
+<h1>ux: checkpoint (Wed, Dec 2 2026)</h1>
+<p class="note">ux has no repo copy, so there's no branch or commit. All of ux's work lives in <code>~/workspace/tmp/vamo-mocks/</code> (the tour), <code>/tmp/vamo-mocks-check/</code> (test scripts), <code>~/workspace/tmp/vamo-review/</code> (screenshots for cto) and <code>/tmp/feedback/</code> (tester reports). This file is everything another team needs to carry on.</p>
+
+<h2>1. Role</h2>
+<ul>
+<li>The chain is owner → cto → pm and ux. pm alone assigns work to engineers (server, server2, web, ios, reviewer). <b>ux never assigns engineering work.</b></li>
+<li>ux makes the clickable tour (mocks and wording) and runs three test users on the real app.
+<ul>
+<li>ux checks their findings against the code, then sends pm clean bug lists: who, what they tried, what they SAW, and what should happen.</li>
+<li>Differences from the tour that need a design call go to cto.</li>
+</ul></li>
+<li>cto's mandate: "As each step lands on the engineer copies, run coach, parent and player through real tasks on web and iPhone. Compare what they see with the tour, and send pm clean bug lists. Send me only differences from the tour that need a design call."</li>
+<li>The three testers are separate Claude sessions. They report only to ux.
+<ul>
+<li><b>coach</b>: Alex, iPhone 17 Pro sim <code>501D98AC</code>, Safari or the app.</li>
+<li><b>parent</b>: Dave, Sarah and Ken, in headless Chromium via <code>/tmp/coachtest/pw2</code>. On iOS, parent reuses whatever is installed on the 17e.</li>
+<li><b>player</b>: Maya, Priya and new users, iPhone 17e sim <code>19E7C6EC</code>.</li>
+</ul></li>
+</ul>
+
+<h2>2. Rules</h2>
+<h3>Owner</h3>
+<ul>
+<li>Screen text sounds like a person talking. Never use "owed / owes / claim / balance / settle", and no longer "credit" (packs say "prepaid lessons").</li>
+<li>Labels are 1–2 words, with no explanation subtitles. Confirm dialogs may have one plain sentence.</li>
+<li>No .md files. (This HTML file is the user's checkpoint exception.)</li>
+<li>A tab's main page has no back button.</li>
+<li>Mocks live under <code>~/workspace/tmp/</code>. Test users only get http URLs.</li>
+<li>Verbatim, still in force: <i>"also make sure the testers clean up their testing artifacts (which is usually big) everytime it's done (after the entire loop is done), i do not want to get low disk space issue"</i>
+<ul>
+<li>After every loop, testers delete builds (<code>/tmp/coachtest/&lt;who&gt;-&lt;sha&gt;-dd</code>), screenshots and device files, and uninstall the app.</li>
+<li>Keep <code>/tmp/coachtest/pw2</code> and the .txt reports.</li>
+</ul></li>
+<li>Disk:
+<ul>
+<li>Never touch the owner's iPhone 18 Pro sim or ios's iPhone 17 (<code>2D82E26D</code>). Testers use only the 17 Pro and the 17e.</li>
+<li>Don't delete anything outside ux's own files.</li>
+<li><code>/tmp/coachtest/auth-work</code> (882 MB), the <code>pglite-*</code> snapshots and the engineers' scratch files in <code>/tmp/coachtest</code> belong to others. They wait for the owner via cto.</li>
+</ul></li>
+</ul>
+<h3>cto</h3>
+<ul>
+<li>Report real bugs only. Test users get real TASKS and report where they got stuck.</li>
+<li><b>New, Dec 2:</b> every step's check includes a side-by-side of each changed screen against /spec/ (same person, same tab), listing every visible difference, not only task failures.</li>
+<li>The spec has no top bar or bell, on web or iPhone. Notifications are To do (the Calendar badge) and Chat's unread badge; outside the app, push and texts.</li>
+<li>The spec (the tour) is frozen. It changes only for owner decisions, or gaps cto relays with owner approval. Re-sync the spec after every change.</li>
+</ul>
+
+<h2>3. The tour (the spec)</h2>
+<ul>
+<li>URL: <b>http://localhost:8770/spec/</b>. <code>/step2-tour/</code> and <code>/phase-c/</code> are the same file.</li>
+<li>Serve it:
+<pre>cd ~/workspace/tmp/vamo-mocks &amp;&amp; python3 -m http.server 8770</pre>
+</li>
+<li>Build (it concatenates the parts into one HTML file with one script):
+<pre>bash ~/workspace/tmp/vamo-mocks/phase-c/build.sh
+cd ~/workspace/tmp/vamo-mocks &amp;&amp; cmp phase-c/index.html step2-tour/index.html &amp;&amp; cp step2-tour/index.html spec/index.html</pre>
+</li>
+<li>Part order:
+<ol>
+<li><code>step2-tour/html/</code>: a0-head, b1-dates, b2-data, m1-core, m1b-photos, m2-cal, m3-entry, m4-students-chat, m5-find-me, m5b-players, m6-plus.</li>
+<li><code>phase-c/</code>: c2a-chat-data, c2b-chat-screens, c3-swipe, c4-connect.</li>
+<li><code>progress/s1-progress.js</code>.</li>
+<li><code>phase-c/</code>: c5-me2, c6-packs, c7-pay, c8-setup, u1-tour.</li>
+<li><code>step2-tour/html/</code>: z0-init, z9-tail.</li>
+</ol></li>
+<li>Pattern: later files wrap earlier functions, e.g. <code>const _x = fn; fn = function(){…}</code>, or wrap <code>SCR.name</code>.
+<ul>
+<li>A sheet is changed by wrapping <code>S.ov.build</code>.</li>
+<li><code>c7-pay.js</code> re-declares <code>function bookSheet</code>. Hoisting replaces m5's base, so s1-progress's Plan wrapper still applies.</li>
+<li>Don't redeclare a <code>const</code> (for example <code>cardFee</code> and <code>slotTimes</code> already exist).</li>
+</ul></li>
+<li>Checks, in <code>/tmp/vamo-mocks-check/</code>. They use Playwright from <code>/tmp/coachtest/pw2</code>.
+<ul>
+<li><code>node dom.js</code>, <code>node domc.js</code>, <code>node domp.js</code>: crawls. Expect "errors 0 []" and "buttons without handler 0".</li>
+<li><code>node walkchat.js http://localhost:8770/phase-c/</code>: expect "page errors []".</li>
+<li><code>node swipetest.js http://localhost:8770/phase-c/ | grep -c fail</code>: expect 0.</li>
+<li><code>node act.js '[…]'</code>: scripted taps or <code>{"js":"…"}</code>. The js must return a value.</li>
+<li>Screenshot scripts: <code>pay-shots.js</code>, <code>packs-shots.js</code> and <code>setup-shots.js</code>. They write to <code>~/workspace/tmp/vamo-review/</code> and each deletes only its own prefix first.</li>
+</ul></li>
+<li>Last state: spec = step2-tour = phase-c. Crawls show 0 errors, the chat walk is clean, and swipes have 0 fails.</li>
+</ul>
+<h3>Tour changes made on Dec 2 (all done and synced; cto has seen screenshots)</h3>
+<ul>
+<li><b>One Pay sheet</b> (<code>c7-pay.js</code>, <code>paySheet(o)</code>). Every Pay, Buy, Book and Sign up opens it.
+<ul>
+<li>It shows what you're paying for, the amount, then Card · Venmo · Zelle · Cash at court, with the last method used picked.</li>
+<li>Card: shows the fee line. The button is "Pay $X" if the card is charged now, or "Book · $X" plus "Your card is charged &lt;day&gt; at &lt;time&gt;, when free cancelling ends." if it's charged later.</li>
+<li>Venmo: only "Open Venmo", with "Opens Venmo with $800 to Alex filled in. Come back and tap I've sent it."</li>
+<li>Zelle: only "Copy email", with "Send $800 by Zelle in your bank app to … Then tap I've sent it."</li>
+<li>Cash: the button is "Pay at the court".</li>
+<li>Booking is "Who's playing" → Next → Pay sheet (with ‹ Back).</li>
+</ul></li>
+<li><b>Packs = prepaid private lessons</b> (<code>c6-packs.js</code>).
+<ul>
+<li>"10 private lessons · $800 · 60 min each". There's no expiry unless the coach turns on Expires; then a Use within field appears.</li>
+<li>Money: "Prepaid with Alex · 6 private lessons left".</li>
+<li>The Pay sheet shows "Prepaid lesson (6 left)" → "1 prepaid lesson" → button "Book". It shows only for a private of the pack's length with that coach.</li>
+<li>Coach side: "Prepaid: 6 of 10 private lessons left".</li>
+<li>Bought by Venmo, Zelle or cash: the coach's Money shows Got it / Not yet.</li>
+<li>Not yet puts those lessons ON HOLD: "6 ready to use" plus "10 on hold until Alex confirms your $800". The buyer's row reads "Alex hasn't seen your $800 Venmo yet", with Message as the main button and "Pay again" second. Got it releases them.</li>
+<li>Pack lessons are shared by the whole family.</li>
+</ul></li>
+<li><b>Coach and hitter setup</b> (<code>c8-setup.js</code>, <code>SCR.setup</code>). The tour person "New coach" is now Nina Alvarez (pid <code>nc</code>).
+<ul>
+<li>Step 1: what you offer. Step 2: bookable hours (a tap/drag grid) + courts + time between lessons. Step 3: how you get paid. Step 4: cancel rule. Step 5: your page → Share your page.</li>
+<li>Steps 1–3 are required; Skip shows only on steps 4–5. A progress bar reads "Step N of 5".</li>
+<li>Me → Lessons gets "Bookable hours" and "Courts" rows.</li>
+<li>+ → Lesson needs a pay method first.</li>
+</ul></li>
+<li><b>Open times</b> come from bookable hours minus anything on the coach's calendar, with the gap applied (<code>openSlots(key, d)</code>). A one-off open time from + → Lesson with no For still shows.</li>
+<li><b>Blocks</b>: tapping an empty time on a coach's Day or Week calendar opens "Block this time": Start/End, Once/Weekly, optional Until, private note.
+<ul>
+<li>It shows as a grey "Busy" block with "Remove this one" / "Remove every week".</li>
+<li>Weekly has no end date unless Until is set.</li>
+</ul></li>
+</ul>
+<p>Not built: the sign-up screen's "I coach" tick (the tour starts at setup step 1). The group-lesson age range waits until after Chat.</p>
+
+<h2>4. Testing the real app</h2>
+<ul>
+<li>Logins: password <code>vamoverse-dev</code>, code <code>000000</code>.
+<table>
+<tr><th>Number</th><th>Person</th></tr>
+<tr><td>(415) 555-0101</td><td>Alex (coach)</td></tr>
+<tr><td>0102</td><td>Sam (hitting partner)</td></tr>
+<tr><td>0103</td><td>Maya</td></tr>
+<tr><td>0104</td><td>Sarah</td></tr>
+<tr><td>0105</td><td>Dave (parent of Noah, Leo, Mia)</td></tr>
+<tr><td>0106</td><td>Lee</td></tr>
+<tr><td>0107</td><td>Ken</td></tr>
+<tr><td>0108</td><td>newbie / Nico</td></tr>
+<tr><td>0109</td><td>Olivia</td></tr>
+</table></li>
+<li>Servers:
+<ul>
+<li>Web: <b>:3022</b> (wt/web-chat; step 1 plus step 2 work in progress). <code>:3020</code> is retired.</li>
+<li>iOS: <code>:3030</code> (PGlite :5463, run by ios) for iOS rounds. For the real1 screenshots, pm said to use :3022.</li>
+<li><code>npm run test:ios-native</code> tears its own stack down, so don't use it for hand testing.</li>
+</ul></li>
+<li>iOS tester build, without touching ios's worktree:
+<pre>git -C ~/workspace/vamoverse-ios archive &lt;sha&gt; | tar -x -C /tmp/coachtest/&lt;who&gt;-src
+xcodebuild … -derivedDataPath /tmp/coachtest/&lt;who&gt;-&lt;sha&gt;-dd   (player needed the sandbox-off build flags)
+xcrun simctl launch &lt;sim&gt; com.vamoverse.app.dev -VamoBaseURL http://localhost:&lt;port&gt;</pre>
+</li>
+<li>Tester reports are in <code>/tmp/feedback/{coach,parent,player}/*.txt</code>. Each tester's own checkpoint is in <code>/tmp/feedback/&lt;who&gt;/&lt;who&gt;.html</code>.</li>
+</ul>
+
+<h2>5. Rounds done and open findings</h2>
+<h3>Web re-check 4 (web 8a0d3986 / server2 6fa2b60f on :3020), reported to pm and routed</h3>
+<p class="ok">Fixed:</p>
+<ul>
+<li>Real taps near edges land.</li>
+<li>F: the coach link is fully visible and tappable. J: Share and Copy link are big enough. G: the back links. N: the "Family" title.</li>
+<li>Leo's remove count is 3, blocked up front.</li>
+<li>Olivia's chat line matches her lesson.</li>
+<li>M: "You're booked" on Alex's page.</li>
+</ul>
+<table><tr><th>#</th><th>Open finding</th><th>Owner</th></tr>
+<tr><td>1</td><td>The "Edit the whole series" link takes taps only about 18 pt tall, and a near miss opens "Message players"</td><td>web</td></tr>
+<tr><td>2</td><td>Back links go to the wrong place: Manage from the public lesson page says "‹ Calendar"; the coach page via "‹ Alex Rivera" has no back link; Maya's booking from Alex's page says "‹ Money"</td><td>web</td></tr>
+<tr><td>3</td><td>Olivia's student page has no history</td><td>step 2 (new person page)</td></tr>
+<tr><td>4</td><td>Event cards (Fremont Open) don't show "You're signed up"</td><td>server2 → web; Find cards in step 3</td></tr>
+<tr><td>—</td><td>Adding a kid photo on web</td><td>step 2</td></tr>
+</table>
+<h3>iOS re-check (wt/ios afc835ab on :3030), reported to pm and routed</h3>
+<p class="ok">Fixed:</p>
+<ul>
+<li>Username typing; no freeze; plain errors and dots in usernames.</li>
+<li>Invite with no name; no invite footer.</li>
+<li>Photo on the public page; Proof is 44 pt; camera badge.</li>
+<li>To do counts.</li>
+<li>Kid order; tapping Noah opens at Noah; Account says "Saved."; Remove kid is blocked up front.</li>
+<li>Kid photos on Me, Family, Students, the student page and rosters.</li>
+<li>Olivia under Past; "You're booked".</li>
+</ul>
+<table><tr><th>#</th><th>Open finding</th><th>Owner</th></tr>
+<tr><td>A</td><td>A near miss fires "Send reminder" on Money; one tap opens two screens; a "To confirm" row can't be tapped</td><td>ios</td></tr>
+<tr><td>B</td><td>Invite: Send is under the tab bar; phone rows have no Text; Email does nothing with no Mail app; the phone isn't formatted</td><td>ios</td></tr>
+<tr><td>C</td><td>Family 1:1 photos in the Chat list (group chats stay anonymous by design)</td><td>ios (server merge)</td></tr>
+<tr><td>D</td><td>The public page shows the old photo until you pull to refresh</td><td>ios</td></tr>
+<tr><td>E</td><td>Me → Leo scrolls too far, so Remove sits under the bell</td><td>ios</td></tr>
+<tr><td>F</td><td>Under 44 pt: kid pickers, bell, chat Send, Students chat icons, "+ Private notes", the session page's coach link and Share, and "Message" / "Buy" on Alex's page</td><td>ios</td></tr>
+<tr><td>G</td><td>NTRP 3.0 shows as "3" when Profile is reopened</td><td>ios</td></tr>
+<tr><td>H</td><td>Event cards show no sign-up status</td><td>ios / server2</td></tr>
+<tr><td>I</td><td>Two date formats for Noah's birthday; the group chat title is cut off</td><td>ios</td></tr>
+<tr><td>J</td><td>Junior Development says "Saturdays" in Lessons, but the calendar has a Sunday date</td><td>server2</td></tr>
+</table>
+<p>Older, possibly still open: Maya's card bill "Was due Sun, Nov 29" for a Mon Nov 30 lesson (with server/reviewer). Check it next round.</p>
+<p>Not a bug (pm): the 2:30 AM private on Alex's page is the seed's deliberate lesson about 20 hours out, for testing late cancels.</p>
+
+<h2>6. In flight at checkpoint</h2>
+<ul>
+<li><b>real1 screenshots for cto</b> (the real app, step 1), in <code>~/workspace/tmp/vamo-review/real1-*.png</code>.
+<ul>
+<li>Web: done, 28 files from :3022 by parent. Chat and Leo's page are labelled <code>-step2wip</code>.</li>
+<li>iPhone: coach is taking afc835ab against :3022 on the 17 Pro, then uninstalling and deleting the build.</li>
+<li>When it's done: send cto the count, and tell pm that web can carry on with :3022 normally (pm froze restarts for this).</li>
+</ul></li>
+<li>The live app doesn't have the Pay sheet or packs yet; they're with pm. Re-check them against the tour once built: the wording, Prepaid with Alex, the Pay sheet, Got it / Not yet with on-hold.</li>
+</ul>
+
+<h2>7. Next steps, in order</h2>
+<ol>
+<li>Finish real1 (above). Make sure coach has deleted its build and uninstalled the app.</li>
+<li><b>Step 2 (Chat) round</b>, when pm says it's ready: web on :3022, and iOS on the server pm names.
+<ul>
+<li>Run real tasks for coach, parent and player and compare with /spec/.</li>
+<li>Include: adding a kid photo on web and where it shows; Olivia's history on the new person page; the web back links; the Edit series target; ios A–J.</li>
+<li>Send the bug list to pm, design differences to cto, then clean up.</li>
+</ul></li>
+<li><b>Step 3 (Find and booking)</b>: also cover pm's notes in <code>/tmp/vamo-plan/step3-notes.txt</code> (Winter Camp blank card, missing back links, Find filter sizes) and event card status.</li>
+<li><b>Step 4 (Progress)</b>.</li>
+<li>When engineering builds the Pay sheet, packs, setup flow, open times and blocks: test against the tour.</li>
+<li>Every loop: testers clean up builds, screenshots and app installs, and report the space freed.</li>
+</ol>
+
+<h2>8. Memory</h2>
+<p>ux's running notes are in <code>/Users/yuroc/.claude/projects/-Users-yuroc-workspace-vamoverse/memory/ux-step2-mock.md</code> (tour structure, test setup and Dec 2 decisions).</p>
+</body></html>

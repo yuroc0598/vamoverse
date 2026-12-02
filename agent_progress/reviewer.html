@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reviewer checkpoint · Vamoverse</title>
+<style>
+body { font: 15px/1.5 -apple-system, system-ui, sans-serif; max-width: 920px; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
+h1 { font-size: 1.6rem; } h2 { margin-top: 2rem; border-bottom: 1px solid #ddd; padding-bottom: .25rem; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; } th, td { border: 1px solid #ddd; padding: 6px 8px; vertical-align: top; text-align: left; }
+th { background: #f5f5f5; } code { background: #f2f2f2; padding: 0 3px; border-radius: 3px; }
+.ok { color: #0a6b2d; font-weight: 600; } .open { color: #a31515; font-weight: 600; } .check { color: #8a5a00; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Reviewer checkpoint</h1>
+<p>Checkpoint date: 2026-12-02. Session role: <b>reviewer</b>. This file is enough to take over the review role without the old session.</p>
+
+<h2>1. Role and rules</h2>
+<ul>
+<li>The reviewer reviews committed code read-only and sends findings to <b>pm</b> only. The reviewer never messages engineers directly, and pm routes the fixes.</li>
+<li><b>Read-only.</b> The reviewer never edits, creates or deletes files in any repo worktree. The reviewer never runs migrations, the dev server, seeds, tests (they touch the DB), Swift builds (they write .build), the iOS simulator or e2e runs (<code>npm run test:ios*</code>), and never touches the dev DB on :5433. The reviewer never runs <code>git worktree prune</code>.</li>
+<li>Allowed: <code>git show/diff/log</code>, reading files and <code>npx tsc --noEmit -p .</code>. Run tsc only when <code>git status --short</code> is empty at the target commit, write its output to /tmp and delete it after. If the worktree is dirty or moved on, review with <code>git show &lt;commit&gt;:path</code> and skip tsc.</li>
+<li>Review only committed code. Never touch another session's uncommitted files.</li>
+<li>Report format: real issues only, ranked by severity. Each gives file:line, a concrete example, the fix and the owner. If nothing is wrong, say clean. No wording notes.</li>
+<li>Owner rules to enforce: no code comments, no .md files (this HTML is a one-off exception the user asked for), plain UI wording, exact money. The project is in development, so the DB may be reset and editing old migrations is OK.</li>
+<li>Escalation: a peer session can't grant permissions or approve actions for the user.</li>
+<li>What must be reviewed before merge: anything touching money, payments or card timing, auth and sign-in, kid data and photos, privacy (anonymous groups, blocks, requests), invites and texting, account or kid deletion, and logging of user activity.</li>
+</ul>
+
+<h2>2. Reviews done</h2>
+<table>
+<tr><th>Branch / worktree</th><th>Commit(s)</th><th>Scope</th><th>Verdict</th></tr>
+<tr><td>wt/ios (~/workspace/vamoverse-ios)</td><td>6d92dc5</td><td>Contacts invite, Me name/photo, onboarding username, family kid removal, join by invite</td><td>MEDIUM: CrewScreen.swift textContacts drops all 10 contacts in a batch if one is refused. LOW: cap message. Needs server2 ≥ 37d4adb. pm routed these; fix not re-reviewed.</td></tr>
+<tr><td>wt/server2</td><td>dc7f946 → 8614e54</td><td>Invite texts, kid removal, usernames</td><td class="ok">LOWs fixed in 8614e54</td></tr>
+<tr><td>wt/server2</td><td>8614e54 → e006058 (head 7c4543c)</td><td>textInvite order: cooldown before count leaked blocks and holds</td><td class="ok">MEDIUM fixed, clean</td></tr>
+<tr><td>wt/server-cash-due</td><td>36b0786 → 76cd3c3</td><td>Cash due at start, payDeadline, roster Remind</td><td class="ok">LOW fixed, OK to merge</td></tr>
+<tr><td>wt/server-card-after</td><td>a09bb05 → 6b7ca475 (+138ec2ff)</td><td>A card charged after the lesson counts as owed from ends_at + 2h</td><td class="ok">LOW fixed, OK to merge, tsc clean</td></tr>
+<tr><td>wt/web (~/workspace/vamoverse-web)</td><td>574a7bb2</td><td>Sign-in stays above the keyboard (src/lib/client/keyboard.ts, login-form.tsx), AppShell scroll to top</td><td class="ok">Layout only, OK.</td></tr>
+<tr><td>wt/web</td><td>5f452bcd</td><td>44pt sign-in links in login-form.tsx</td><td class="ok">Clean, layout only</td></tr>
+<tr><td>wt/server2</td><td>6b9861bf..c1a90448</td><td>Kid photos gated by COACH_PHOTO_SQL, removeJunior declines invites, schedule.public mine</td><td>2 LOWs (see section 4), mine clean, tsc clean</td></tr>
+<tr><td>wt/web-chat (~/workspace/vamoverse-web-chat)</td><td>c837d046</td><td>src/components/photo-sheet.tsx, me-profile.tsx, settings/family/page.tsx (photos.set/remove)</td><td class="ok">Clean, OK to merge, tsc clean</td></tr>
+<tr><td>wt/logger (~/workspace/vamoverse-logger)</td><td>bf5e9d9c (on server2 6fa2b60f)</td><td>activity_log migration 0051, runCommand hook, event map, /api/log, settlement events, prune, forget on delete, log:timeline</td><td class="open">3 LOWs open (section 4). No secrets reach rows. tsc not a verdict (untracked files in the worktree).</td></tr>
+<tr><td>wt/web-chat</td><td>914b2f2c</td><td>messages/[id]/info/thread-settings.tsx, messages/requests/[requestId]/request-actions.tsx, people/[playerId] notes (clients.update)</td><td class="ok">Clean, OK to merge, tsc clean</td></tr>
+</table>
+
+<h2>3. Reviews pending</h2>
+<ul>
+<li>The web items listed in the checkpoint request are <b>all done</b>:
+  <ul>
+  <li>photo-sheet.tsx: c837d046, clean.</li>
+  <li>thread-settings.tsx, request-actions.tsx and the person page notes: 914b2f2c, clean.</li>
+  <li>Sign-in layout: 574a7bb2 and 5f452bcd.</li>
+  </ul></li>
+<li class="check">Re-verify claimed fixes (not yet reviewed):
+  <ul>
+  <li>wt/web d6c06585: keyboard timer cleared on unmount, and Back/Forward keeps the scroll position.</li>
+  <li>wt/server2 6fa2b60f: the person page's family list and photo use COACH_PHOTO_SQL.</li>
+  </ul></li>
+<li class="check">Re-review wt/logger once its 3 LOWs are fixed.</li>
+<li class="check">Re-review wt/ios after the 6d92dc5 MEDIUM fix (textContacts batch handling).</li>
+<li>Not yet reviewed: the client side of activity logging (untracked src/lib/client/activity.ts and VamoKit Activity.swift at checkpoint time). Check that clients never send free text or names in event props. The server filter lets single words through, and 4–5 digit numbers too.</li>
+</ul>
+
+<h2>4. Open findings</h2>
+<table>
+<tr><th>Sev</th><th>Where</th><th>Problem and example</th><th>Fix</th><th>Owner</th></tr>
+<tr><td class="open">LOW</td><td>wt/logger src/server/activity/record.ts forgetActivity / mentions</td><td>Removal and deletion clear only props.playerId and playerIds. bookings.create logs requestPlayerIds and waitlistPlayerIds, and other users' rows keep props.userId. Those rows survive family.removeJunior and account.delete.</td><td>Match any props value equal to the ids (jsonb_path_exists <code>$.** ? (@ == $id)</code>), or have each event carry a subjects array.</td><td>logger</td></tr>
+<tr><td class="open">LOW</td><td>wt/logger record.ts forgetActivity + sink.ts</td><td>A batch already taken by flushActivity (an INSERT in progress) can commit after the DELETE, bringing rows with user_id back.</td><td>Await the in-progress flush (state().flushing) before the DELETE.</td><td>logger</td></tr>
+<tr><td class="open">LOW</td><td>wt/logger src/server/commands/run.ts runCommand</td><td>whoToForget and forgetActivity aren't guarded. A DB error makes account.delete report failure after it succeeded, or blocks it.</td><td>Use try/catch with logger.warn. If whoToForget fails, still run the command and skip the forget.</td><td>logger</td></tr>
+<tr><td class="check">LOW (pm decision)</td><td>src/app/api/photos/[id]/route.ts (older than these changes)</td><td>The photo bytes are served to anyone with the URL, with an immutable 1-year cache. A coach who archived a kid can still open a saved photo URL until the guardian replaces it.</td><td>Check the viewer against photos.player_id (the apps must send auth with image requests), or accept the random-URL model on purpose.</td><td>server2 / pm</td></tr>
+<tr><td class="check">LOW (claimed fixed)</td><td>wt/server2 src/server/modules/clients/people.ts:46,70</td><td>Sibling photos on the person page weren't gated per sibling.</td><td>COACH_PHOTO_SQL('$1','p'). The claimed fix in 6fa2b60f still needs verifying.</td><td>server2</td></tr>
+<tr><td class="check">LOW (claimed fixed)</td><td>wt/web keyboard.ts and AppShell.tsx</td><td>Timer left running after unmount, and scroll to top on Back.</td><td>Claimed fixed in d6c06585; not yet verified.</td><td>web</td></tr>
+<tr><td class="check">MEDIUM (routed)</td><td>wt/ios CrewScreen.swift textContacts (about lines 218–235)</td><td>One refused contact makes the whole batch of 10 come back as failed.</td><td>Handle the per-person results. Re-review the fix.</td><td>ios</td></tr>
+</table>
+
+<h2>5. How to resume</h2>
+<ol>
+<li>Find the worktrees with <code>git -C ~/workspace/vamoverse worktree list</code>. Never prune.</li>
+<li>For each item in sections 3 and 4:
+  <ul>
+  <li><code>git -C &lt;worktree&gt; log --oneline &lt;old&gt;..&lt;new&gt;</code></li>
+  <li><code>git diff &lt;old&gt; &lt;new&gt; -- src db ':!*Fixtures*'</code></li>
+  <li>Read the callers of every changed function (server enforcement matters more than client checks).</li>
+  </ul></li>
+<li>If <code>git status --short</code> is empty, run <code>npx tsc --noEmit -p . &gt; /tmp/reviewer-tsc.txt 2&gt;&amp;1</code>, read the result, then delete the file.</li>
+<li>Send pm a short report: clean, or a ranked list with file:line, example, fix and owner. pm routes fixes to the engineers.</li>
+<li>Key context:
+  <ul>
+  <li>Command API: route.ts → runCommand.</li>
+  <li>Money helpers live in bookings/owed.ts (payDeadline, OWED_SQL, CHARGE_AFTER_END_HOURS = 2).</li>
+  <li>Kid photos are gated by COACH_PHOTO_SQL in users/players.ts.</li>
+  <li>Chat privacy is enforced in messaging/messages.ts (requireMember, memberLabel/memberPhoto) and connections/connections.ts (incoming()).</li>
+  </ul></li>
+</ol>
+</body>
+</html>

@@ -1,0 +1,376 @@
+LOGGING: BUILD PLAN
+logger, 2026-12-02. Goes with logging-proposal.txt (owner approved).
+Inputs:
+- server2-commands.json (235 commands at edaacad);
+- server2-module-changes.txt;
+- the hook files on dev (they're the same as on wt/server2).
+I still can't open any wt/server2 module file, so section 2 goes by command
+names and input fields only. One test (section 6) fails the build if any
+name in the map isn't a real command.
+
+
+1. THE MAIN DESIGN CHOICE: EVENTS COME FROM COMMANDS, NOT FROM INSIDE MODULES
+
+Almost every domain event is a command that succeeded. So instead of adding
+logEvent() lines inside bookings/engine.ts, messaging/messages.ts,
+connections/*.ts and the rest (server2 is changing all of them right now),
+one new file holds a map:
+
+  command name  ->  event name  +  which ids to keep
+
+runCommand() writes the event after the command returns without an error.
+That has three good results:
+- I don't edit any server2 module file, so I can't conflict with them.
+- A command that fails or rolls back never writes an event.
+- Adding an event later is one line in one file.
+
+Only two kinds of events don't come from a command:
+- card results from Stripe (or the dev payment page);
+- the off-session charges the jobs make (the day-before weekly charge,
+  pay-after charges).
+Both go through src/server/modules/payments/settlement.ts, which server2
+hasn't changed. That's the one module file I touch.
+
+Ids kept: only input fields named ...Id or ...Ids, plus id-like fields at the
+top level of the result (for example bookingIds, threadId). Fields named
+token, code, slug, phone, email, name, note, body, text, reason, q, query,
+image or data are never kept.
+
+
+2. DOMAIN EVENTS, MAPPED TO WT/SERVER2 COMMAND NAMES
+
+Sign-up and account
+  onboarding.complete            signup.completed    adult, booksForKids, kids=count,
+                                                     offersCoaching, offersHitting
+  account.setPassword            password.set        (true/false only)
+  account.setLevel               level.set           playsTennis
+  family.addJunior               junior.added        playerId (from result)
+  family.removeJunior            junior.removed      playerId
+  photos.set / photos.remove     photo.set / removed forJunior true/false (never the image)
+  account.delete                 account.deleted     (then that user's rows are deleted, see 4)
+  auth.start, sendCode, verifyCode, signIn, refresh, signOut:
+      command rows only: ok or code + reason. No input, ever.
+
+Find and search (counts only, never the text)
+  find.search       search.find      what[], days[], times[], matchLevel,
+                                     hasQuery, queryLength, results=count
+  players.search    search.players   startsWithAt, queryLength, results
+  messages.search   search.chat      queryLength, results
+  find.page         provider.viewed  providerId (from result; never the slug)
+
+Booking
+  bookings.create         booking.created / booking.requested / booking.waitlisted
+                          (which one depends on playerIds / requestPlayerIds /
+                          waitlistPlayerIds), with sessionId, playerIds, method,
+                          repeat, useCredit
+  bookings.approve        booking.approved      bookingId
+  bookings.decline        booking.declined      bookingId
+  bookings.cancel         booking.cancelled     bookingId, allInSeries, waiveFee
+  bookings.move           booking.moved         bookingId, sessionId
+  bookings.moveAnswer     booking.move_answered bookingId, answer
+  bookings.acceptInvite   invite.accepted       bookingId, allInSeries, method
+  bookings.declineInvite  invite.declined       bookingId, allInSeries
+  bookings.admit          booking.admitted      bookingId
+  bookings.addPlayer      booking.added_by_coach sessionId, playerId, allFuture
+  bookings.attendance     attendance.marked     bookingId, outcome
+  attendance.everyoneCame attendance.everyone   sessionId | eventId+dayId
+  checkout.letGo          checkout.let_go       bookingId | registrationId
+  events.register         registration.created  eventId, optionId, playerIds, method
+  events.cancelRegistration / withdraw / removeRegistration / moveRegistration / admit
+                          registration.cancelled / withdrawn / removed / moved / admitted
+
+Payment (the family orders = orders.*, several players at once)
+  bookings.checkout, bookings.payBalance, events.checkout, events.payBalance,
+  orders.payByCard, packages.buy
+                          checkout.opened       which, bookingId | registrationId | orderId
+  Stripe / dev webhook, in applyProcessorEvent after the transaction commits:
+    checkout.completed    payment.card_paid     paymentId, purpose, amountCents, payer
+    payment.succeeded     payment.card_paid     (the same)
+    checkout.expired      payment.checkout_expired
+    payment.refunded      payment.refunded      refundedCents
+    payment.disputed      payment.disputed
+  Off-session charges, in processCharges after each charge is done:
+                          payment.charged / payment.charge_failed
+                          paymentId, purpose, amountCents
+                          (never Stripe's decline message, just ok:false)
+  bookings.markSent, events.markSent, orders.markSent
+                          payment.sent          method (venmo | zelle), ids
+  bookings.markPaid, events.markPaid, orders.markPaid
+                          payment.marked_paid   method, ids
+  bookings.unmarkPaid / markNotPaid, events.unmarkPaid / markNotPaid
+                          payment.unmarked
+  bookings.notReceived, events.notReceived, orders.notReceived
+                          payment.not_received
+  money.claimAnswer       payment.claim_answered got
+  bookings.changeMethod   payment.method_changed method
+  bookings.changePaid, events.changePaid
+                          payment.method_fixed   method
+  bookings.waiveFee, events.waive
+                          payment.waived
+  bookings.refundSent, events.refundSent
+                          refund.sent
+  money.remind            payment.reminded       count (from result)
+
+Connect
+  invites.page            invite.page_viewed
+  invites.send            invite.sent           count, offeringId | eventId
+  clients.import          invite.contacts_saved count (never names, phones, emails)
+  clients.join            client.joined         providerId (from result), playerId
+  clients.leave           client.left           providerId
+  clients.remove          client.removed        playerId
+  events.inviteHost       host.invited          eventId (never the email or phone)
+  events.respondHost      host.answered         eventId, accept
+  connections.request     connection.requested  userId (never the note)
+  connections.accept      connection.accepted   requestId
+  connections.decline     connection.declined   requestId
+  connections.block       connection.blocked    requestId
+  connections.report      connection.reported   requestId (never the reason text)
+
+Chat (ids only, never the text)
+  messages.start          chat.opened           kind = player | offering | provider |
+                                                event | registration | group | user,
+                                                threadId (from result)
+  messages.send           message.sent          threadId
+  messages.read           chat.read             threadId
+  messages.block / unblock / report / mute / hide / leave / markUnread
+                          chat.blocked / unblocked / reported / muted / hidden / left / marked
+  messages.setMode        chat.mode_set         threadId, mode
+  messages.setShowName    chat.show_name        threadId, show
+  groups.create / add / remove / rename / delete
+                          group.created / added / removed / renamed / deleted
+                          groupId, count (never the group name)
+
+Progress (approved scope on wt/server2)
+  progress.setLevel       progress.level_set    playerId, skill, tier
+  bookings.tagSkills      lesson.skills_tagged  bookingId, skills[]
+  sessions.setFocus, offerings.setFocus, events.setDayPlan
+                          focus.set             which, id, skills[]
+
+Everything else still gets a command row (name, ok, code, reason, ms) with
+no event row. That includes coach setup, offerings.*, events.create/update,
+payHow, payouts, courts and the reads.
+
+
+3. FILES, IN ORDER
+
+Step 1, server (only new files plus small, additive edits)
+  NEW  db/migrations/0051_activity_log.sql
+         The table and 3 indexes from the proposal. Before the first commit
+         I tell server2 "0051 is logger's".
+  NEW  src/server/activity/config.ts
+         LOG_SINK (table | file | otlp | off), LOG_RETENTION_DAYS,
+         LOG_FLUSH (batch | per-request), LOG_ID_SALT. Defaults to off when
+         VITEST or NODE_ENV=test.
+  NEW  src/server/activity/props.ts
+         The allow-list filter: numbers, booleans and id-like strings
+         (64 chars max, no spaces). It drops the blocked field names and caps
+         props at 1 KB. It also turns a path into a screen name and keeps
+         only opaque ids (bkg_..., ply_...).
+  NEW  src/server/activity/sink.ts
+         In-memory buffer, then one multi-row INSERT about every 1 s (the
+         timer is unref'd), or at 200 rows. Drivers: table, file (JSON lines),
+         otlp (POST to LOG_ENDPOINT with ids hashed). If the sink fails it
+         drops the batch and writes one logger.warn. It never throws into
+         a request.
+  NEW  src/server/activity/events.ts
+         The command -> event map from section 2.
+  NEW  src/server/activity/record.ts
+         recordCommand(), recordEvent(), forgetUser(), pruneActivity().
+  EDIT src/server/commands/run.ts (about 10 lines)
+         Add optional sessionId to RunContext. Time def.run, then call
+         recordCommand and the mapped event on success, or recordCommand
+         with code and reason on an error, and rethrow. Validation failures
+         and access refusals get recorded too.
+  EDIT src/app/api/commands/[name]/route.ts (about 3 lines)
+         Pass x-vamo-session and x-vamo-app into runCommand. In per-request
+         mode, flush in after().
+  EDIT src/proxy.ts (1 line)
+         Only accept an incoming x-request-id if it's a uuid. Otherwise
+         make a new one.
+  EDIT src/server/modules/payments/settlement.ts (about 12 lines)
+         After the transaction in applyProcessorEvent, look up the payer and
+         record the payment event (source stripe or dev). In processCharges,
+         collect the outcomes and record them after they're done.
+  EDIT src/server/jobs.ts (2 lines)
+         An hourly pruneActivity step. Job rows get source job and the run
+         id as request_id.
+  EDIT src/lib/logger.ts (about 4 lines)
+         Server warn and error also call recordEvent(kind error). The redaction
+         lists gain text, message, code, query, note and reason.
+  NEW  src/app/api/log/route.ts
+         POST only. Same-origin check. Rate limit log:<user|ip> 120/min.
+         Max 50 events per batch, only the client kinds. Runs every event
+         through props.ts. Answers 404 when LOG_SINK=off, so the apps switch
+         themselves off and need no flag of their own.
+  NEW  scripts/log-timeline.ts
+         --user <id | phone | @username> | --session <id>, --since 2h.
+         Prints the merged timeline from the proposal.
+  EDIT package.json (1 line): "log:timeline".
+  EDIT .env.example (4 lines): the LOG_ variables.
+  EDIT scripts/e2e-ios/stack.ts (1 line): LOG_SINK=off in the e2e server's env.
+  account.delete cleanup:
+         In runCommand, just before account.delete runs, record.ts reads the
+         user's junior ids. After it succeeds, it deletes rows where
+         user_id = them, or where props has one of those player ids, and drops
+         any of their rows still in the buffer. family.removeJunior does the
+         same for that one junior. No edit to users/accounts.ts.
+
+Step 2a, web client
+  NEW  src/lib/client/activity.ts
+         Session id in sessionStorage. Buffer. Flush every 5 s, and with
+         sendBeacon when the tab is hidden. Stops for the session if /api/log
+         answers 404.
+  EDIT src/lib/client/api.ts, call() (about 6 lines)
+         Add x-request-id, x-vamo-session and x-vamo-app: web headers. Time
+         it. Record kind=command with the last tap from the previous 3 s.
+  EDIT src/components/LogInit.tsx
+         usePathname -> matchAppRoute -> a screen row with how long the last
+         screen was open. One click listener for [data-log] and one submit
+         listener for form[data-log]. LogInit is only used in the root layout,
+         so app/layout.tsx doesn't change.
+  EDIT src/lib/logger.ts (client side, 2 lines)
+         logger.error in the browser (window.error, unhandled rejection,
+         react.render_error from error.tsx and global-error.tsx) also records
+         kind=error.
+  NO CHANGE to src/components/ui/button.tsx. Button already passes its props
+         through, so <Button data-log="booking.pay"> works as it is.
+  data-log tags on the 5 critical flows: I add them only in files web isn't
+         editing. In the rest, web adds data-log="screen.action" as they
+         build. pm lines up the list.
+
+Step 2b, iPhone client
+  NEW  ios-native/VamoKit/Sources/VamoKit/Activity.swift
+         An actor with the session id (new on launch, and again after 30 min
+         in the background) and a buffer. Flush every 10 s or on background,
+         to /api/log; stops on 404. Also AppLink.screenName, which drops
+         tokens and slugs (booking(id, token) -> "booking", id kept).
+  EDIT ios-native/VamoKit/Sources/VamoKit/APIClient.swift, post() (about 8 lines)
+         Add the headers and timing, and record kind=command.
+  NEW  ios-native/Vamoverse/Tracking.swift
+         The .tracked("booking.payCard") modifier: it sets
+         accessibilityIdentifier and adds a simultaneousGesture tap recorder.
+         Also a MetricKit subscriber that sends MXDiagnosticPayload crash and
+         hang reports as kind=crash. The project uses synchronized folder
+         groups, so the pbxproj doesn't need an edit.
+  EDIT ios-native/Vamoverse/VamoverseApp.swift (about 6 lines)
+         .onChange(of: navigator.currentLink) -> screen row. The existing
+         scenePhase onChange also flushes. Register MetricKit once.
+         Navigator.swift doesn't change.
+  EDIT ios-native/Vamoverse/Toasts.swift, error() (1 line): record the error code.
+  .tracked() on the 5 critical flows: same rule as web. I swap
+         .accessibilityIdentifier for .tracked only in files ios isn't editing.
+         The identifier stays the same, so XCUITest doesn't notice.
+
+
+4. FILES WEB AND IOS MAY ALSO BE EDITING (please line these up)
+
+Very likely shared:
+  src/lib/client/api.ts                    (web)    call() only, additive
+  src/components/LogInit.tsx               (web)    probably not theirs, please check
+  ios-native/Vamoverse/VamoverseApp.swift  (ios)    a few lines near the scenePhase onChange
+  ios-native/VamoKit/Sources/VamoKit/APIClient.swift (ios) post() only
+  ios-native/Vamoverse/Toasts.swift        (ios)    1 line
+  package.json, .env.example               (all)    1 to 4 lines, easy to merge
+  scripts/e2e-ios/stack.ts                 (web, ios) 1 env line
+  every screen file that gets data-log or .tracked tags (that's why web and ios
+  tag their own screens)
+Server2's side:
+  src/server/commands/run.ts, src/proxy.ts, src/server/jobs.ts,
+  src/lib/logger.ts, payments/settlement.ts, the command route.
+  These are the same as dev today. Please ask server2 to tell me before
+  touching them.
+Not touched at all:
+  button.tsx, app/layout.tsx, Navigator.swift, MainTabs.swift, every
+  server module except settlement.ts, every existing migration.
+
+
+5. PRIVACY CHECKS BUILT IN
+
+- A screen row keeps the screen name and opaque ids only. These are never kept:
+  query strings; tokens in /bookings/:id?token=; join and invite codes;
+  calendar feed tokens; provider slugs (they're often a person's name).
+- Command input is never stored. A test proves it (section 6).
+- In the cloud (otlp), user, player, booking and thread ids are HMAC'd
+  with LOG_ID_SALT. The local table keeps the raw ids, because the local
+  database already has the real data.
+- No IP is stored. x-vamo-app keeps only the app version and the OS version.
+
+
+6. TEST PLAN
+
+vitest, unit (tests/unit):
+- activity-props.test.ts: drops strings with spaces, over-long strings,
+  blocked keys and nested free text; caps at 1 KB; screen names drop
+  tokens, codes and slugs.
+- activity-map.test.ts: every command in the event map is a real command in
+  the registry, and every event name follows the area.action format.
+  This catches server2 renames.
+
+vitest, server (tests/server, PGlite, LOG_SINK=table set in the test):
+- activity-commands.test.ts:
+  - one row per command, with ok, ms, client, session and request id;
+  - a failed command keeps code and reason (phone_not_verified, card_declined);
+  - a bad input keeps code=bad_request and only the field name;
+  - auth.* rows have no props;
+  - runAs() rows come from server.
+- activity-events.test.ts: these flows write the right event rows with the
+  same request id as their command:
+  - book -> checkout -> dev webhook paid;
+  - a day-before charge declined;
+  - Venmo markSent -> markPaid -> unmarkPaid;
+  - invite -> clients.join;
+  - connections.request -> accept;
+  - messages.start -> send;
+  - progress.setLevel.
+- activity-secrets.test.ts: runs sign-up, booking, chat, report and search with
+  sentinel values (password "Sentinel-Pass-91", code 424242, message
+  "SENTINEL-MSG-7", note, report reason, search text, phone, child name and
+  birth date). Then it fails if any activity_log row contains any of them,
+  with name, props and code all searched as text.
+- activity-route.test.ts (/api/log):
+  - cross-site is blocked;
+  - more than 50 events or an unknown kind is refused;
+  - free text is stripped;
+  - rate limited;
+  - 404 when off.
+- activity-retention.test.ts:
+  - rows older than LOG_RETENTION_DAYS are pruned;
+  - account.delete removes the user's rows and their juniors' rows (even
+    ones a coach wrote);
+  - family.removeJunior removes that junior's rows.
+- activity-off.test.ts: with LOG_SINK=off nothing is written and the buffer
+  stays empty.
+- log-timeline.test.ts: the output from seeded rows, by user and by session.
+- Speed: 1,000 account.me calls with the sink on vs off. I report the
+  median difference; the goal is under 0.1 ms.
+
+Web:
+- unit tests for screen naming and the off-on-404 rule.
+- npm run test:web stays green (the e2e server runs with LOG_SINK=off).
+- One run on my app at 3050 with LOG on: book a lesson on screen, then
+  log:timeline shows the web screen, tap and command rows tied to the
+  server rows by request id.
+
+iPhone:
+- VamoKit swift test:
+  - ActivityTests: batching, session rollover after 30 min, screen names
+    without tokens or slugs, stops on 404;
+  - APIClientTests (the existing StubProtocol): x-request-id and
+    x-vamo-session are sent.
+- npm run test:ios-native: all XCUITest journeys green on my own simulator
+  clone, never the owner's iPhone 18 Pro. Identifiers don't change, so
+  journeys shouldn't notice.
+- One booking on my simulator with LOG on, then log:timeline shows the ios
+  rows tied to the server rows.
+
+Gates on every commit:
+- tsc, lint, knip and vitest pass.
+- api:catalog doesn't change (/api/log is a route, not a command).
+- iOS fixtures don't change: no response shape changes, so nothing to
+  re-record. FixtureTests prove it.
+
+Order to report:
+- server done (steps 1 to 6 above) -> commit plus checks to pm;
+- then web;
+- then iPhone;
+- then reviewer (sign-in and payment are wrapped).
