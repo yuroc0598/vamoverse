@@ -31,6 +31,14 @@ export async function failedChargeAt(db: Db, bookingId: string): Promise<Date | 
   return (await maybeOne<{ at: Date | null }>(db, `SELECT charge_failed_at AS at FROM bookings WHERE id = $1`, [bookingId]))?.at ?? null
 }
 
+export function cashWhen(at: Date | string, timeZone: string): string {
+  const minutes = new Intl.DateTimeFormat('en-US', { timeZone, minute: 'numeric' }).format(new Date(at))
+  return formatDateTime(at, timeZone, { month: undefined, day: undefined, minute: Number(minutes) ? '2-digit' : undefined }).replace(',', '').replace(/\u202f/g, ' ')
+}
+
+export const payDeadline = (startsAt: Date | string, windowHours: number, method: string | null | undefined): Date =>
+  new Date(new Date(startsAt).getTime() - (method === 'cash' ? 0 : windowHours * 3_600_000))
+
 export const dueAfterFailure = (deadline: Date, failedAt: Date | string | null | undefined): Date =>
   failedAt && new Date(failedAt).getTime() > deadline.getTime() ? new Date(failedAt) : deadline
 

@@ -14,7 +14,7 @@ import { cancelOpenCheckouts, createCheckoutPayment, createOffSessionPayment, de
 import { reshareOrder } from '../payments/orders'
 import { cancelOpenPayments, claimKey, recordReceipt, SNAPSHOT_COLUMNS, undoCheck, type MarkPaidUndo, changeReceiptMethod, fixCheck, reverseAllReceipts } from '../payments/receipts'
 import { askBackText, sendsBackText, payLine, claimCoachText, claimFor, claimLeft, claimPreviewText, CLEAR_CLAIM, PAID_WITH_CLAIMED_METHOD, sentClaimOf, type SentClaim } from '../payments/direct'
-import { reconcileBookingClaim } from './owed'
+import { payDeadline, reconcileBookingClaim } from './owed'
 import { HOSTED_EVENT_DAY_SQL, requireSession, type SessionView } from '../schedule/sessions'
 import { assertJuniorBookable } from '../users/guardians'
 import { getPlayer, type Player } from '../users/players'
@@ -740,7 +740,7 @@ export async function approveRequest(t: Db, providerId: string, bookingId: strin
     await applyAllocation(t, booking.id, session, booking.bookedByUserId, allocation)
     const coach = firstName(session.providerName)
     const owes = allocation.status === 'confirmed' && allocation.paymentStatus === 'due' && collectionOf(choiceOf(booking)) === 'direct'
-    const payBy = formatDateTime(new Date(new Date(session.startsAt).getTime() - session.cancelWindowHours * 3_600_000), session.timezone, { hour: undefined, minute: undefined })
+    const payBy = formatDateTime(payDeadline(session.startsAt, session.cancelWindowHours, booking.payMethod), session.timezone, { hour: undefined, minute: undefined })
     await notifyBooker(t, booking, 'booking.approved', `Approved for ${session.title}`,
       allocation.status === 'confirmed'
         ? `${when(session)}. ${ADMIT_COPY.letIn.replace('{coach}', coach)}${owes ? ` ${ADMIT_COPY.payBy.replace('{amount}', formatMoney(booking.priceCents)).replace('{when}', payBy)}` : ''}`
