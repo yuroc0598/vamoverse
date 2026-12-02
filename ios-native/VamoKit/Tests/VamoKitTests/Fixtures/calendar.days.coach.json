@@ -16,13 +16,13 @@
         "emptyText": "Nothing on today.",
         "items": [
           {
-            "id": "session:ses_54f0ab44dfe9404486dda99835de8a5b",
+            "id": "session:ses_fb1901b034d04cfe9228ee827ab360bf",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
-            "startsAt": "2026-12-03T06:30:00.000Z",
-            "endsAt": "2026-12-03T07:30:00.000Z",
-            "timeText": "10:30 – 11:30 PM",
+            "startsAt": "2026-12-03T07:30:00.000Z",
+            "endsAt": "2026-12-03T08:30:00.000Z",
+            "timeText": "11:30 PM – 12:30 AM",
             "place": "Fremont Tennis Center",
             "who": "Noah Kim",
             "dayText": null,
@@ -32,7 +32,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_54f0ab44dfe9404486dda99835de8a5b",
+              "sessionId": "ses_fb1901b034d04cfe9228ee827ab360bf",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -53,7 +53,7 @@
         "emptyText": "Nothing on tomorrow.",
         "items": [
           {
-            "id": "session:ses_859304f7458644f7861ce258d4e7c976",
+            "id": "session:ses_9948d65e376f4e559fec811ca0772a3b",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "3.5 Doubles Clinic",
@@ -69,7 +69,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_859304f7458644f7861ce258d4e7c976",
+              "sessionId": "ses_9948d65e376f4e559fec811ca0772a3b",
               "eventId": null,
               "dayId": null,
               "bookingId": null,

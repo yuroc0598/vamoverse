@@ -6,7 +6,8 @@ import { ensureActor, findUserIdByContact, normalizePhone } from '@/server/modul
 import { addDays, formatSessionRange, weekdayOf, zonedParts, zonedToUtc } from '@/lib/time'
 import { resetDb } from '../helpers/db'
 import { as } from '../helpers/run'
-import { makeUser } from '../helpers/factories'
+import { makeProvider, makeUser } from '../helpers/factories'
+import { commands } from '@/server/commands/registry'
 
 beforeEach(resetDb)
 
@@ -84,8 +85,23 @@ describe('ratings typed into forms', () => {
     const update = (fields: Record<string, unknown>) => as(maya)('players.update', { playerId: maya.playerId, ...fields } as never)
     expect(await update({ ntrp: '3.5', utrSingles: ' 7,25 ', utrDoubles: 6 })).toMatchObject({ ntrp: 3.5, utrSingles: 7.25, utrDoubles: 6 })
     expect(await update({ ntrp: '', utrSingles: null })).toMatchObject({ ntrp: null, utrSingles: null, utrDoubles: 6 })
-    await expect(update({ ntrp: 'abc' })).rejects.toMatchObject({ code: 'bad_request', message: 'ntrp: Ratings must be numbers, like 3.5.' })
-    await expect(update({ utrSingles: '20' })).rejects.toMatchObject({ message: 'utrSingles: UTR is between 1 and 16.5.' })
-    await expect(update({ ntrp: '3.7' })).rejects.toMatchObject({ message: 'ntrp: NTRP goes in steps of 0.5.' })
+    await expect(update({ ntrp: 'abc' })).rejects.toMatchObject({ code: 'bad_request', message: 'Ratings must be numbers, like 3.5.', details: { field: 'ntrp' } })
+    await expect(update({ utrSingles: '20' })).rejects.toMatchObject({ message: 'UTR is between 1 and 16.5.', details: { field: 'utrSingles' } })
+    await expect(update({ ntrp: '3.7' })).rejects.toMatchObject({ message: 'NTRP goes in steps of 0.5.', details: { field: 'ntrp' } })
+  })
+})
+
+describe('validation messages', () => {
+  it('never show a field path or the schema’s own text, for any command', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const bad: string[] = []
+    for (const name of Object.keys(commands)) {
+      for (const input of [42, { playerId: 7, sessionId: [], offeringId: {}, threadId: false }]) {
+        const error = await as(coach)(name as never, input as never).then(() => null, (e: { code?: string; message?: string }) => e)
+        if (error?.code === 'bad_request' && (/^[\w.]+: /.test(error.message ?? '') || /expected .* received|Invalid input/i.test(error.message ?? ''))) bad.push(`${name}: ${error.message}`)
+      }
+    }
+    expect(bad).toEqual([])
+    await expect(as(coach)('players.update', {} as never)).rejects.toMatchObject({ code: 'bad_request', message: 'Check this field.', details: { field: 'playerId' } })
   })
 })
