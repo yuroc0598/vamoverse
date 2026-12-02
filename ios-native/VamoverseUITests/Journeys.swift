@@ -429,7 +429,7 @@ final class Journeys: XCTestCase {
         scrolledTo(field, in: app).tap()
         let lines = ["Ella \(run), ella.\(run)@example.com", "Maya Lookup \(run), maya@demo.vamoverse.app", "Ray \(run), +1 415 555 \(env("VAMO_PHONE_SUFFIX"))"]
         field.typeText(lines.joined(separator: "\n"))
-        let save = app.buttons["crew.import.save"]
+        let save = scrolledTo(app.buttons["crew.import.save"], in: app)
         waitFor(save, named: "save button", "label == %@ AND isEnabled == true", "Save 3 invites")
         scrolledTo(save, in: app).tap()
         let alert = app.alerts.firstMatch
@@ -2092,7 +2092,7 @@ final class Journeys: XCTestCase {
         app.buttons["name.save"].tap()
         let taken = app.staticTexts["fieldError.username"]
         XCTAssertTrue(taken.waitForExistence(timeout: 15), "the error under the username")
-        XCTAssertEqual(taken.label, "That username is taken. Try another.")
+        XCTAssertEqual(taken.label, "@alexrivera is taken. Try another.")
         replace(handle, with: "maya_\(run)")
         XCTAssertTrue(taken.waitForNonExistence(timeout: 5), "the error clears while typing")
         app.buttons["name.save"].tap()
