@@ -379,7 +379,8 @@ struct Avatar: View {
         .task(id: AvatarKey(url: url, epoch: PhotoCache.shared.epoch)) {
             loaded = nil
             guard let url else { return }
-            if let image = await PhotoCache.shared.load(url) { loaded = EpochTagged((url, image), epoch: PhotoCache.shared.epoch) }
+            let epoch = PhotoCache.shared.epoch
+            if let image = await PhotoCache.shared.load(url) { loaded = EpochTagged((url, image), epoch: epoch) }
         }
     }
 
