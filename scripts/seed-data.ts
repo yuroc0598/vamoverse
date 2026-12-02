@@ -6,6 +6,7 @@ import { db, tx } from '../src/server/db'
 import { newId } from '../src/server/ids'
 import { ensureActor, loadActor, type Actor } from '../src/server/modules/users/accounts'
 import { claimUsername } from '../src/server/modules/users/usernames'
+import { postSystemMessage } from '../src/server/modules/messaging/system'
 import { simulate } from '../src/server/modules/payments/simulator'
 import { DEV_PASSWORD, devPrepare } from '../src/server/modules/users/auth'
 import type { LevelInput } from '../src/server/modules/users/players'
@@ -291,7 +292,8 @@ export async function seed(): Promise<boolean> {
   const pastDay = (days: number) => `((now() AT TIME ZONE 'America/Los_Angeles')::date - ${days})`
   const olivia = await person('olivia@demo.vamoverse.app', 'Olivia Martinez', '+14155550109', { level: { ntrp: 3.5 } })
   await db.query(`UPDATE users SET city = 'Fremont' WHERE id = $1`, [olivia.userId])
-  const oliviaSlot = await freeSlot(alex.providerId, 24 * 9, 60, 24 * 8, 24 * 12)
+  const hoursUntil = (days: number, time: string) => (zonedToUtc(inDays(days), time, DEFAULT_TIME_ZONE).getTime() - Date.now()) / 3_600_000
+  const oliviaSlot = await freeSlot(alex.providerId, hoursUntil(9, '10:00'), 60, hoursUntil(9, '08:00'), hoursUntil(9, '17:00'))
   const oliviaLesson = await coach('offerings.create', { holidays: 'keep',
     kind: 'private', title: 'Olivia’s private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], courtId: court.id,
     startDate: oliviaSlot.date, startTime: oliviaSlot.time, durationMinutes: 60, allowOverlap: true,
@@ -299,10 +301,14 @@ export async function seed(): Promise<boolean> {
   const oliviaBooked = await runAs(olivia)('bookings.create', { sessionId: oliviaLesson.sessionId!, method: 'cash' })
   await db.query(`UPDATE sessions SET starts_at = ${localDay(-12, '10:00')}, ends_at = ${localDay(-12, '11:00')}, status = 'completed' WHERE id = $1`, [oliviaLesson.sessionId])
   await db.query(`UPDATE offerings SET start_date = ${pastDay(12)}, start_time = '10:00' WHERE id = $1`, [oliviaLesson.offering.id])
-  await db.query(`UPDATE bookings SET status = 'attended', payment_status = 'paid_external', updated_at = now() WHERE id = $1`, [oliviaBooked.booking.id])
+  await db.query(`UPDATE bookings SET status = 'attended', payment_status = 'paid_external', created_at = ${localDay(-14, '18:00')}, updated_at = now() WHERE id = $1`, [oliviaBooked.booking.id])
   await forgetNotices(oliviaLesson.sessionId!)
+  await db.query(`DELETE FROM conversations WHERE provider_id = $1 AND direct_user_id = $2 AND kind = 'direct'`, [alex.providerId, olivia.userId])
+  await postSystemMessage(db, { kind: 'booked', bookingIds: [oliviaBooked.booking.id] })
+  await db.query(`UPDATE messages m SET created_at = ${localDay(-14, '18:00')} FROM conversations c WHERE m.conversation_id = c.id AND c.provider_id = $1 AND c.direct_user_id = $2`, [alex.providerId, olivia.userId])
+  await db.query(`UPDATE conversations SET last_message_at = ${localDay(-14, '18:00')} WHERE provider_id = $1 AND direct_user_id = $2`, [alex.providerId, olivia.userId])
 
-  const clinicSlot = await freeSlot(alex.providerId, 24 * 9, 60, 24 * 8, 24 * 12)
+  const clinicSlot = await freeSlot(alex.providerId, hoursUntil(9, '10:00'), 60, hoursUntil(9, '08:00'), hoursUntil(9, '17:00'))
   const fallClinic = await coach('offerings.create', { holidays: 'keep',
     kind: 'group', title: 'Fall Junior Clinic', capacity: 8, priceCents: 3500, methods: ['venmo', 'cash'], audience: 'juniors', courtId: court.id,
     startDate: clinicSlot.date, startTime: clinicSlot.time, durationMinutes: 60, allowOverlap: true,

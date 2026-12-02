@@ -55,7 +55,7 @@ const KIND_OF: Record<Exclude<CalendarKind, 'booking'>, ItemKind> = { lesson: 'l
 const offeringKind = (k: string): ItemKind => (k === 'group' ? 'group' : k === 'hitting' ? 'hitting' : 'lesson')
 
 async function whoseLookup(db: Db, actor: Actor): Promise<{ teach: Whose | null; me: Whose; kids: Map<string, Whose>; chips: (Whose | { key: 'all'; label: string; color: null })[] }> {
-  const kids = await db.query<{ id: string; name: string }>(`SELECT id, display_name AS name FROM players WHERE guardian_user_id = $1 AND removed_at IS NULL ORDER BY created_at, id`, [actor.userId])
+  const kids = await db.query<{ id: string; name: string }>(`SELECT id, display_name AS name FROM players WHERE guardian_user_id = $1 AND removed_at IS NULL ORDER BY display_name, id`, [actor.userId])
   const plays = await maybeOne(db,
     `SELECT 1 FROM bookings b LEFT JOIN players p ON p.id = b.player_id JOIN providers pr ON pr.id = b.provider_id
      WHERE (p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1)) AND pr.user_id <> $1

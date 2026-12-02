@@ -35,6 +35,10 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     expect(past.map((o) => o.title)).toEqual(expect.arrayContaining(['Summer Camp 2026', 'Fall Junior Clinic', 'Olivia’s private lesson']))
     expect(current.map((o) => o.title)).not.toContain('Fall Junior Clinic')
     expect(past.find((o) => o.title === 'Summer Camp 2026')).toMatchObject({ type: 'event', statusLabel: 'Finished', summary: expect.stringContaining('Jul 13') })
+    const [line] = await db.query<{ body: string }>(
+      `SELECT m.body FROM messages m JOIN conversations c ON c.id = m.conversation_id JOIN users u ON u.id = c.direct_user_id WHERE u.display_name = 'Olivia Martinez' AND m.kind = 'system'`)
+    const day = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(Date.now() - 12 * 86_400_000)).replace(',', '')
+    expect(line.body).toBe(`Olivia booked a private lesson with Alex · ${day}, 10 AM`)
   })
 
   it('runs once', async () => {

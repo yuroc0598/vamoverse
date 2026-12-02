@@ -15,7 +15,7 @@ import { bookingHeadline, type BookingHeadline } from './headline'
 import { verifyBookingToken } from './links'
 import { OPEN_STATUSES } from './status'
 import { TO_PAY_COPY, MARK_PAID_COPY, ADMIT_COPY, admitConfirmText, BOOKING_COPY, INVITE_COPY, formatMoney, MOVE_COPY, OFFERING_NOUNS, PAY_METHOD_LABELS, lessonWhat, markPaidConfirm, moneyFateText, notPaidAmount, paymentLabel, ROSTER_PAYMENT_LABELS, type Tier   } from '@/lib/format'
-import { playerRatings, type Rating } from '../users/players'
+import { COACH_PHOTO_SQL, playerRatings, type Rating } from '../users/players'
 import { admitMax, clashText, offerExpiry } from './engine'
 import { CARD_LEFT_SQL, noShowConfirmText, removeConfirmText } from './confirm-texts'
 import { canRemind, failedChargeAt, getOwed, OWED_AMOUNT_SQL, payDeadline, payWindowOpen, OWED_SQL, PLAYER_OWES_SQL, remindedText, whoText } from './owed'
@@ -234,6 +234,7 @@ export interface RosterEntry {
   playerName: string
   junior: boolean
   contactName: string
+  photoUrl: string | null
   status: Booking['status']
   payMethod: Booking['payMethod']
   paymentStatus: Booking['paymentStatus']
@@ -318,7 +319,7 @@ export async function listRoster(db: Db, providerId: string, sessionId: string):
   const rows = await db.query<RosterRow & RosterLevel & ClaimColumns & RefundSums & { cardBackCents: number; cardFeeBackCents: number; cardLeftCents: number }>(
     `SELECT b.id AS "bookingId", b.player_id AS "playerId", b.player_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior,
        p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier,
-       u.display_name AS "contactName",
+       u.display_name AS "contactName", ${COACH_PHOTO_SQL('$2', 'p')} AS "photoUrl",
        b.status, b.pay_method AS "payMethod", b.card_timing AS "cardTiming", b.payment_status AS "paymentStatus", b.price_cents AS "priceCents", b.waitlisted_at AS "waitlistedAt",
        (${OWED_SQL}) AS owed, ${PLAYER_OWES_SQL} AS "playerOwes", ${OWED_AMOUNT_SQL} AS "owedAmount", ${claimColumns('b')},
        (SELECT max(r.sent_at) FROM payment_reminders r WHERE r.booking_id = b.id AND NOT r.skipped) AS "lastRemindedAt",
