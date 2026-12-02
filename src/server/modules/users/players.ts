@@ -81,7 +81,7 @@ export async function lockLivePlayer(t: Db, playerId: string): Promise<void> {
   if (!(await maybeOne(t, `SELECT 1 FROM players WHERE id = $1 AND removed_at IS NULL FOR SHARE`, [playerId]))) throw fail.notFound('Player')
 }
 
-export const PLAYER_PHOTO_SQL = (p: string) => `CASE WHEN ${p}.guardian_user_id IS NOT NULL THEN ${p}.avatar_url ELSE (SELECT avatar_url FROM users WHERE id = ${p}.user_id) END`
+const PLAYER_PHOTO_SQL = (p: string) => `CASE WHEN ${p}.guardian_user_id IS NOT NULL THEN ${p}.avatar_url ELSE (SELECT avatar_url FROM users WHERE id = ${p}.user_id) END`
 
 export const COACH_PHOTO_SQL = (provider: string, p: string) =>
   `CASE WHEN ${p}.removed_at IS NULL AND EXISTS (SELECT 1 FROM clients pc WHERE pc.provider_id = ${provider} AND pc.player_id = ${p}.id AND pc.status = 'active') THEN ${PLAYER_PHOTO_SQL(p)} END`

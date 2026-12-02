@@ -1,10 +1,10 @@
 {
   "data": {
-    "id": "reg_7881b1d94e0d449fb38e9229e852be3c",
-    "eventId": "evt_3cc15d6749fe43c0973fbd49edaf318c",
-    "optionId": "eop_008a466c9df24b89b0eb6a924c5798c6",
+    "id": "reg_69b19d95f261441b85ff4d13951037c4",
+    "eventId": "evt_c8e7379db32f4a08a567f79cdb180476",
+    "optionId": "eop_1b27fc69d3d24071940b4ba9545f263d",
     "optionLabel": "Mon–Wed",
-    "playerId": "ply_139eca68068a479a8c9a3724f7829cc9",
+    "playerId": "ply_9319d2c5b35a4586aaab34df5e6b8c8e",
     "playerName": "Mia Kim",
     "status": "confirmed",
     "payMethod": "venmo",
@@ -16,7 +16,7 @@
     "waitlistedAt": null,
     "waiverVersion": 1,
     "photoConsent": true,
-    "createdAt": "2026-12-02T13:37:10.065Z",
+    "createdAt": "2026-12-02T13:57:35.126Z",
     "message": "We told Mia it hasn’t arrived."
   }
 }
