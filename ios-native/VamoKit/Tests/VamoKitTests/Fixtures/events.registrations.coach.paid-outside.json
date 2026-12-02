@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "registrationId": "reg_186ed39676034e0196f249188c2ba896",
-      "playerId": "ply_6be5a02c6f6a4a53aeaa3447c3b2da4b",
+      "registrationId": "reg_8fe98ebdeb934666b9b13c8e397c2bd6",
+      "playerId": "ply_964628508d504d6d82afc832fb125a62",
       "playerName": "Leo Kim",
       "junior": true,
       "age": 12,
@@ -11,7 +11,7 @@
       "tier": "green_ball",
       "noPhotos": true,
       "bookerName": "Dave Kim",
-      "optionId": "eop_d9ef99df3ea142dc8f6610323c59efc9",
+      "optionId": "eop_6cd8e8ad48ce4ff885ebe55f9ce979f2",
       "optionLabel": "Whole week",
       "status": "confirmed",
       "markPaidLabel": "Mark paid",
@@ -47,12 +47,12 @@
       "photoConsent": false,
       "waiver": {
         "version": 1,
-        "agreedAt": "2026-12-02T13:57:35.112Z",
+        "agreedAt": "2026-12-02T18:33:31.421Z",
         "agreedByName": "Dave Kim"
       },
       "attendance": {},
       "waitlistedAt": null,
-      "createdAt": "2026-12-02T13:57:35.105Z",
+      "createdAt": "2026-12-02T18:33:31.416Z",
       "actions": {
         "markPaid": false,
         "waive": false,
@@ -74,8 +74,8 @@
       "seed": null
     },
     {
-      "registrationId": "reg_dd2e65c41da94c638ac28970027f644e",
-      "playerId": "ply_9319d2c5b35a4586aaab34df5e6b8c8e",
+      "registrationId": "reg_0acbde64fc894b74993b07452a8e4051",
+      "playerId": "ply_3f84e1dc44b544259b22d85aca5417dc",
       "playerName": "Mia Kim",
       "junior": true,
       "age": 8,
@@ -84,7 +84,7 @@
       "tier": "orange_ball",
       "noPhotos": false,
       "bookerName": "Dave Kim",
-      "optionId": "eop_d9ef99df3ea142dc8f6610323c59efc9",
+      "optionId": "eop_6cd8e8ad48ce4ff885ebe55f9ce979f2",
       "optionLabel": "Whole week",
       "status": "confirmed",
       "markPaidLabel": "Mark paid",
@@ -95,7 +95,7 @@
       "freedText": null,
       "paidFix": {
         "target": {
-          "registrationId": "reg_dd2e65c41da94c638ac28970027f644e"
+          "registrationId": "reg_0acbde64fc894b74993b07452a8e4051"
         },
         "methods": [
           "venmo"
@@ -131,12 +131,12 @@
       "photoConsent": true,
       "waiver": {
         "version": 1,
-        "agreedAt": "2026-12-02T13:57:35.129Z",
+        "agreedAt": "2026-12-02T18:33:31.441Z",
         "agreedByName": "Dave Kim"
       },
       "attendance": {},
       "waitlistedAt": null,
-      "createdAt": "2026-12-02T13:57:57.102Z",
+      "createdAt": "2026-12-02T18:34:59.874Z",
       "actions": {
         "markPaid": false,
         "waive": false,
@@ -158,8 +158,8 @@
       "seed": null
     },
     {
-      "registrationId": "reg_1b93fa17711341b898bcba699f2991e7",
-      "playerId": "ply_ffc9a3f11b614908adc7bf84ed8958eb",
+      "registrationId": "reg_3fb0de109a224e67b1d0d9a2af9678ad",
+      "playerId": "ply_d2a32a9518c545fab2c5597d3d839f17",
       "playerName": "Ava Patel",
       "junior": true,
       "age": 10,
@@ -168,7 +168,7 @@
       "tier": "green_ball",
       "noPhotos": false,
       "bookerName": "Sarah Patel",
-      "optionId": "eop_1b27fc69d3d24071940b4ba9545f263d",
+      "optionId": "eop_7effe88f649c4f6ab7ba9a108b1b10da",
       "optionLabel": "Mon–Wed",
       "status": "confirmed",
       "markPaidLabel": "Mark paid",
@@ -200,12 +200,12 @@
       "photoConsent": true,
       "waiver": {
         "version": 1,
-        "agreedAt": "2026-12-02T13:57:35.135Z",
+        "agreedAt": "2026-12-02T18:33:31.449Z",
         "agreedByName": "Sarah Patel"
       },
       "attendance": {},
-      "waitlistedAt": "2026-12-02T13:57:35.135Z",
-      "createdAt": "2026-12-02T13:57:35.133Z",
+      "waitlistedAt": "2026-12-02T18:33:31.449Z",
+      "createdAt": "2026-12-02T18:33:31.446Z",
       "actions": {
         "markPaid": true,
         "waive": true,
@@ -227,8 +227,8 @@
       "seed": null
     },
     {
-      "registrationId": "reg_c02ca6c5761c4df582404028c2b9df12",
-      "playerId": "ply_a0c8a15558f04d31afd0b6a1c9309f3c",
+      "registrationId": "reg_95a2c21d4330477a8b7e920d532e0f4d",
+      "playerId": "ply_c03d2de891d946dca6a296800122c550",
       "playerName": "Ren Ito",
       "junior": true,
       "age": 12,
@@ -237,12 +237,12 @@
       "tier": "green_ball",
       "noPhotos": false,
       "bookerName": "Ken Ito",
-      "optionId": "eop_d9ef99df3ea142dc8f6610323c59efc9",
+      "optionId": "eop_6cd8e8ad48ce4ff885ebe55f9ce979f2",
       "optionLabel": "Whole week",
       "status": "held",
       "markPaidLabel": "Mark paid",
       "notReceivedLabel": "Not yet",
-      "statusLabel": "Held until 9:57 AM",
+      "statusLabel": "Held until 2:33 PM",
       "whoText": "Ren Ito · parent Ken Ito",
       "paymentText": null,
       "freedText": null,
@@ -269,12 +269,12 @@
       "photoConsent": true,
       "waiver": {
         "version": 1,
-        "agreedAt": "2026-12-02T13:57:35.140Z",
+        "agreedAt": "2026-12-02T18:33:31.455Z",
         "agreedByName": "Ken Ito"
       },
       "attendance": {},
       "waitlistedAt": null,
-      "createdAt": "2026-12-02T13:57:35.137Z",
+      "createdAt": "2026-12-02T18:33:31.451Z",
       "actions": {
         "markPaid": false,
         "waive": false,
@@ -296,8 +296,8 @@
       "seed": null
     },
     {
-      "registrationId": "reg_69b19d95f261441b85ff4d13951037c4",
-      "playerId": "ply_9319d2c5b35a4586aaab34df5e6b8c8e",
+      "registrationId": "reg_bb4d0fd69b2947439b4915b13575bcd7",
+      "playerId": "ply_3f84e1dc44b544259b22d85aca5417dc",
       "playerName": "Mia Kim",
       "junior": true,
       "age": 8,
@@ -306,7 +306,7 @@
       "tier": "orange_ball",
       "noPhotos": false,
       "bookerName": "Dave Kim",
-      "optionId": "eop_1b27fc69d3d24071940b4ba9545f263d",
+      "optionId": "eop_7effe88f649c4f6ab7ba9a108b1b10da",
       "optionLabel": "Mon–Wed",
       "status": "cancelled",
       "markPaidLabel": "Mark paid",
@@ -332,7 +332,7 @@
         "amountCents": 27000,
         "method": "venmo",
         "payeeName": "Alex Rivera",
-        "at": "2026-12-02T13:57:57.252Z",
+        "at": "2026-12-02T18:35:02.081Z",
         "text": "You sent $270 back by Venmo · Dec 2"
       },
       "lastRemindedAt": null,
@@ -344,12 +344,12 @@
       "photoConsent": true,
       "waiver": {
         "version": 1,
-        "agreedAt": "2026-12-02T13:57:35.129Z",
+        "agreedAt": "2026-12-02T18:33:31.441Z",
         "agreedByName": "Dave Kim"
       },
       "attendance": {},
       "waitlistedAt": null,
-      "createdAt": "2026-12-02T13:57:35.126Z",
+      "createdAt": "2026-12-02T18:33:31.438Z",
       "actions": {
         "markPaid": false,
         "waive": false,
