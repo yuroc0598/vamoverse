@@ -133,7 +133,8 @@
       "query": [
         "kind",
         "date",
-        "time"
+        "time",
+        "for"
       ]
     },
     {
@@ -231,9 +232,32 @@
       "target": "native"
     },
     {
+      "pattern": "/messages/new",
+      "screen": "newChat",
+      "target": "native"
+    },
+    {
+      "pattern": "/messages/requests/:requestId",
+      "screen": "connectionRequest",
+      "target": "native"
+    },
+    {
+      "pattern": "/messages/:id/info",
+      "screen": "conversationInfo",
+      "target": "native"
+    },
+    {
       "pattern": "/messages/:id",
       "screen": "conversation",
       "target": "native"
+    },
+    {
+      "pattern": "/people/:playerId",
+      "screen": "person",
+      "target": "native",
+      "query": [
+        "from"
+      ]
     },
     {
       "pattern": "/notifications",

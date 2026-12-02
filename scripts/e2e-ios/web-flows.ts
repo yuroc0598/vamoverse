@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, PHOTO_SHEET_COPY, SESSION_MINE_COPY, AUTH_COPY, INVITE_COPY, PHONE_INVITE_COPY, PRICE_SHEET_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, CHAT_LABELS, CHAT_LIST_COPY, CONNECT_COPY, INVITE_TO_SHEET_COPY, MESSAGE_COPY, PERSON_COPY, REQUEST_COPY, STUDENT_LABELS, THREAD_COPY, PHOTO_SHEET_COPY, SESSION_MINE_COPY, AUTH_COPY, INVITE_COPY, PHONE_INVITE_COPY, PRICE_SHEET_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -1246,6 +1246,174 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await ui.goto('/settings/family')
         await removeFromSheet(kidLabel, PHOTO_SHEET_COPY.removeKid.replace('{name}', first))
         return `Maya: photo set (${src.split('/').pop()}) and removed; ${first}: photo set, shown on Family and Me, removed`
+      },
+    },
+    {
+      name: 'Chat list: filters, search across people, and Unread from the row action',
+      run: async () => {
+        await ui.signInAs(ALEX)
+        await ui.goto('/messages')
+        const rows = `[...document.querySelectorAll('main a[href^="/messages/cnv_"]')]`
+        await ui.waitFor('chat rows', `return ${rows}.length > 0 ? true : null`)
+        const all = await ui.run<number>(`return ${rows}.length`)
+        await ui.run(`[...document.querySelectorAll('main [role=tab]')].find((b) => norm(b.innerText) === ${q(CHAT_LIST_COPY.groups)}).click(); return true`)
+        const groups = await ui.waitFor<number>('the Groups filter', `const t = [...document.querySelectorAll('main [role=tab]')].find((b) => norm(b.innerText) === ${q(CHAT_LIST_COPY.groups)}); return t.getAttribute('aria-selected') === 'true' ? ${rows}.length + 1 : null`)
+        check(groups - 1 < all && groups - 1 > 0, `Groups shows ${groups - 1} of ${all}`)
+        const noDirect = await ui.run<boolean>(`return !${rows}.some((a) => norm(a.innerText).includes('Maya Chen'))`)
+        check(noDirect, 'Groups still lists the 1:1 with Maya')
+        await ui.run(`[...document.querySelectorAll('main [role=tab]')].find((b) => norm(b.innerText) === ${q(CHAT_LIST_COPY.all)}).click(); return true`)
+        const mayaRow = `${rows}.find((a) => norm(a.innerText).includes('Maya Chen'))`
+        await ui.waitFor('Maya’s chat', `return ${mayaRow} ? true : null`)
+        await ui.run(`e2e.calls.length = 0; [...${mayaRow}.closest('li').querySelectorAll('button')].find((b) => norm(b.innerText) === ${q(CHAT_LABELS.unread)}).click(); return true`)
+        const unread = await waitCall(ui, 'messages.markUnread')
+        check(unread.status === 200, `messages.markUnread answered ${unread.status}`)
+        await ui.waitFor('the unread badge', `const a = ${mayaRow}; return a && a.querySelector('.bg-red-600') ? true : null`)
+        await ui.run(js(`setv(document.getElementById('chat-search'), 'Ken'); return true`))
+        const found = await ui.waitFor<string>('search results', `const s = [...document.querySelectorAll('main section')].find((x) => x.getAttribute('aria-label') === ${q(CHAT_LIST_COPY.people)}); const t = norm(document.querySelector('main').innerText); return t.includes('Ken Ito') ? t.slice(0, 120) : null`)
+        return `All ${all}, Groups ${groups - 1} (no 1:1s); Maya marked unread; search "Ken" → ${found.includes('Ken Ito') ? 'Ken Ito' : found}`
+      },
+    },
+    {
+      name: '1:1 chat: send, Book opens the lesson form with For, Invite to sends',
+      run: async () => {
+        const maya = await one<{ playerId: string }>(db, `SELECT p.id AS "playerId" FROM players p JOIN users u ON u.id = p.user_id WHERE u.email = $1`, [MAYA])
+        await ui.signInAs(ALEX)
+        await ui.goto('/messages')
+        const mayaRow = `[...document.querySelectorAll('main a[href^="/messages/cnv_"]')].find((a) => norm(a.innerText).includes('Maya Chen'))`
+        await ui.waitFor('Maya’s chat', `return ${mayaRow} ? true : null`)
+        await ui.run(`window.__e2eLeaving = location.href; ${mayaRow}.click(); return true`)
+        await ui.waitFor('the thread', `return document.getElementById('composer') ? true : null`)
+        const text = `See you Thursday ${run}`
+        await ui.run(js(`setv(document.getElementById('composer'), ${q(text)}); return true`))
+        await ui.run(`e2e.calls.length = 0; [...document.querySelectorAll('main button')].find((b) => norm(b.innerText) === ${q(THREAD_COPY.send)}).click(); return true`)
+        const sent = await waitCall(ui, 'messages.send')
+        check(sent.status === 200, `messages.send answered ${sent.status}`)
+        await ui.waitFor('the sent bubble', `return text().includes(${q(text)}) ? true : null`)
+        const book = await ui.run<string>(`const a = [...document.querySelectorAll('main a')].find((x) => norm(x.innerText) === ${q(CHAT_LABELS.bookThemIn)}); return a ? new URL(a.href).pathname + new URL(a.href).search : ''`)
+        check(book.startsWith('/offerings/new?') && book.includes(`for=${maya.playerId}`), `Book goes to ${book}`)
+        await ui.run(`[...document.querySelectorAll('main button')].find((b) => norm(b.innerText) === ${q(INVITE_TO_SHEET_COPY.title)}).click(); return true`)
+        const options = await ui.waitFor<string[]>('the Invite to sheet', `const d = document.querySelector('[role=dialog]'); return d ? [...d.querySelectorAll('[role=radio]')].map((b) => norm(b.innerText)) : null`)
+        check(options.length > 0, 'Invite to lists nothing')
+        await ui.run(`document.querySelector('[role=dialog] [role=radio]').click(); return true`)
+        await ui.run(`e2e.calls.length = 0; [...document.querySelectorAll('[role=dialog] button')].find((b) => norm(b.innerText) === ${q(INVITE_TO_SHEET_COPY.send)}).click(); return true`)
+        const invited = await waitCall(ui, 'invites.send')
+        check(invited.status === 200, `invites.send answered ${invited.status} ${invited.body}`)
+        await ui.goto(book)
+        const forName = await ui.waitFor<string>('the lesson form For', `const l = [...document.querySelectorAll('label')].find((x) => norm(x.innerText).startsWith(${q(LESSON_FOR_COPY.label.split(' (')[0])})); const s = l && (l.control || document.getElementById(l.htmlFor)); return s && s.value ? s.options[s.selectedIndex].text : null`)
+        check(forName.includes('Maya'), `the form opened For ${forName}`)
+        return `sent "${text}"; Book → form For ${forName}; Invite to listed ${options.length}, sent to "${options[0].slice(0, 30)}"`
+      },
+    },
+    {
+      name: 'Group info: members to a person page, Mute, Show my name and the coach’s mode',
+      run: async () => {
+        await ui.signInAs(MAYA)
+        await ui.goto('/messages')
+        await ui.waitFor('Maya’s chats', `return document.querySelector('main a[href^="/messages/cnv_"]') ? true : null`)
+        const clinic = await one<{ id: string }>(db, `SELECT c.id FROM conversations c WHERE c.kind = 'offering' AND c.title ILIKE '%Doubles Clinic%' LIMIT 1`)
+        await ui.goto(`/messages/${clinic.id}/info`)
+        const sw = (label: string) => `[...document.querySelectorAll('main [role=switch]')].find((b) => norm(b.innerText) === ${q(label)})`
+        await ui.waitFor('the switches', `return ${sw(CHAT_LABELS.showName)} ? true : null`)
+        for (const label of [CHAT_LABELS.showName, CHAT_LABELS.mute]) {
+          const before = await ui.run<string>(`return ${sw(label)}.getAttribute('aria-checked')`)
+          await ui.run(`e2e.calls.length = 0; ${sw(label)}.click(); return true`)
+          const name = label === CHAT_LABELS.mute ? 'messages.mute' : 'messages.setShowName'
+          const r = await waitCall(ui, name)
+          check(r.status === 200, `${name} answered ${r.status}`)
+          await ui.waitFor(`${label} flipped`, `return ${sw(label)}.getAttribute('aria-checked') !== ${q(before)} ? true : null`)
+          await ui.run(`e2e.calls.length = 0; ${sw(label)}.click(); return true`)
+          await waitCall(ui, name)
+        }
+        await ui.signInAs(ALEX)
+        await ui.goto(`/messages/${clinic.id}/info`)
+        const mode = (m: string) => `[...document.querySelectorAll('main button')].find((b) => norm(b.innerText) === ${q(m)})`
+        await ui.waitFor('the mode buttons', `return ${mode(CHAT_LABELS.announcement)} ? true : null`)
+        await ui.run(`e2e.calls.length = 0; ${mode(CHAT_LABELS.announcement)}.click(); return true`)
+        const set = await waitCall(ui, 'messages.setMode')
+        check(set.status === 200, `messages.setMode answered ${set.status}`)
+        await ui.waitFor('Announcement on', `return ${mode(CHAT_LABELS.announcement)}.getAttribute('aria-pressed') === 'true' ? true : null`)
+        await ui.signInAs(MAYA)
+        await ui.goto(`/messages/${clinic.id}`)
+        await ui.waitFor('the announcement footer', `return text().includes(${q(MESSAGE_COPY.announcement.split('{coach}')[0])}) && !document.getElementById('composer') ? true : null`)
+        await ui.signInAs(ALEX)
+        await ui.goto(`/messages/${clinic.id}/info`)
+        await ui.waitFor('the mode buttons', `return ${mode(CHAT_LABELS.chat)} ? true : null`)
+        await ui.run(`e2e.calls.length = 0; ${mode(CHAT_LABELS.chat)}.click(); return true`)
+        await waitCall(ui, 'messages.setMode')
+        const person = await ui.run<string>(`const a = [...document.querySelectorAll('main a[href^="/people/"]')][0]; return a ? a.getAttribute('href') : null`)
+        check(Boolean(person), 'No member links to a person page')
+        await ui.goto(person!)
+        const back = await ui.waitFor<string>('the person page', `const a = [...document.querySelectorAll('main a')].find((x) => new URL(x.href).pathname.endsWith('/info')); return a && document.querySelector('main h1') ? norm(a.innerText) : null`)
+        check(back === ME_TABS_COPY.chat, `the person page back link says "${back}"`)
+        return `Maya: Show my name and Mute flip and back; Alex: Announcement → Maya sees no composer and the reply line → back to Group chat; member → ${person!.split('?')[0]} with ‹ ${back}`
+      },
+    },
+    {
+      name: 'Person page from Students: Message, Book, Invite to, notes',
+      run: async () => {
+        await ui.signInAs(ALEX)
+        await ui.goto('/students')
+        await ui.waitFor('a student row', `return document.querySelector('main a[href^="/people/"]') ? true : null`)
+        await ui.run(`window.__e2eLeaving = location.href; document.querySelector('main a[href^="/people/"]').click(); return true`)
+        await ui.waitForNewPage('the person page')
+        const page = await ui.waitFor<{ back: string; buttons: string[]; sections: string[] }>('the person page', `const m = document.querySelector('main'); if (!m || !m.querySelector('h1')) return null; return { back: norm([...m.querySelectorAll('a')].find((a) => new URL(a.href).pathname === '/students')?.innerText || ''), buttons: [...m.querySelectorAll('button, a')].map((b) => norm(b.innerText)).filter((t) => [${q(STUDENT_LABELS.message)}, ${q(STUDENT_LABELS.bookFor)}, ${q(STUDENT_LABELS.invite)}].includes(t)), sections: [...m.querySelectorAll('section')].map((s) => s.getAttribute('aria-label')) }`)
+        check(page.back === ME_LISTS_COPY.students, `back says "${page.back}"`)
+        check([STUDENT_LABELS.message, STUDENT_LABELS.bookFor, STUDENT_LABELS.invite].every((b) => page.buttons.includes(b)), `buttons ${page.buttons.join(', ')}`)
+        const note = `Works on second serve ${run}`
+        await fill(ui, PERSON_COPY.notes, note)
+        await ui.run(`e2e.calls.length = 0; [...document.querySelectorAll('main button')].find((b) => norm(b.innerText) === ${q(PERSON_COPY.save)}).click(); return true`)
+        const saved = await waitCall(ui, 'clients.update')
+        check(saved.status === 200, `clients.update answered ${saved.status}`)
+        await ui.run(`window.__e2eLeaving = location.href; [...document.querySelectorAll('main button')].find((b) => norm(b.innerText) === ${q(STUDENT_LABELS.message)}).click(); return true`)
+        await ui.waitFor('the 1:1', `return location.pathname.startsWith('/messages/cnv_') && document.getElementById('composer') ? true : null`)
+        return `‹ ${page.back}; ${page.buttons.join(', ')}; sections ${page.sections.join(', ')}; notes saved; Message opened the 1:1`
+      },
+    },
+    {
+      name: 'Requests: accept opens the 1:1, block and unblock there, report another request',
+      run: async () => {
+        const sam = await one<{ userId: string }>(db, `SELECT id AS "userId" FROM users WHERE email = $1`, [SAM])
+        const ken = await one<{ userId: string }>(db, `SELECT id AS "userId" FROM users WHERE email = 'ken@demo.vamoverse.app'`)
+        await db.query(`UPDATE users SET find_visibility = 'everyone' WHERE id = ANY($1)`, [[sam.userId, ken.userId]])
+        const ask = async (email: string, userId: string, note: string) => {
+          const cookie = await devCookie(baseUrl, email)
+          const r = await fetch(`${baseUrl}/api/commands/connections.request`, { method: 'POST', headers: { 'content-type': 'application/json', cookie, origin: baseUrl }, body: JSON.stringify({ userId, note }) })
+          check(r.ok, `connections.request from ${email} answered ${r.status} ${(await r.text()).slice(0, 200)}`)
+        }
+        await ask(DAVE, sam.userId, `Hi Sam, want to hit on Saturday? ${run}`)
+        await ui.signInAs(SAM)
+        await ui.goto('/messages')
+        const reqRow = `[...document.querySelectorAll('main section')].find((s) => s.getAttribute('aria-label') === ${q(CHAT_LIST_COPY.requests)})`
+        await ui.waitFor('the request', `const s = ${reqRow}; return s && norm(s.innerText).includes('Dave Kim') ? true : null`)
+        const chip = await ui.run<string>(`return norm([...document.querySelectorAll('main [role=tab]')].find((b) => norm(b.innerText).startsWith(${q(CHAT_LIST_COPY.requests)}))?.innerText || '')`)
+        check(chip === CHAT_LIST_COPY.requestsCount.replace('{n}', '1'), `chip says "${chip}"`)
+        await ui.run(`e2e.calls.length = 0; [...${reqRow}.querySelectorAll('button')].find((b) => norm(b.innerText) === ${q(CONNECT_COPY.accept)}).click(); return true`)
+        const accepted = await waitCall(ui, 'connections.accept')
+        check(accepted.status === 200, `connections.accept answered ${accepted.status}`)
+        const thread = await ui.waitFor<string>('the new 1:1', `return location.pathname.startsWith('/messages/cnv_') && text().includes('Dave Kim') ? location.pathname : null`)
+        await ui.goto(`${thread}/info`)
+        const btn = (label: string) => `[...document.querySelectorAll('main button')].find((b) => norm(b.innerText) === ${q(label)})`
+        await ui.waitFor('Block', `return ${btn(CHAT_LABELS.block)} ? true : null`)
+        await ui.run(`${btn(CHAT_LABELS.block)}.click(); return true`)
+        await ui.waitFor('the block confirm', `return document.querySelector('[role=dialog]') ? true : null`)
+        await ui.run(`e2e.calls.length = 0; [...document.querySelectorAll('[role=dialog] button')].find((b) => norm(b.innerText) === ${q(CHAT_LABELS.block)}).click(); return true`)
+        const blocked = await waitCall(ui, 'messages.block')
+        check(blocked.status === 200, `messages.block answered ${blocked.status}`)
+        await ui.waitFor('Unblock', `return ${btn(CHAT_LABELS.unblock)} ? true : null`)
+        await ui.run(`e2e.calls.length = 0; ${btn(CHAT_LABELS.unblock)}.click(); return true`)
+        const unblocked = await waitCall(ui, 'messages.unblock')
+        check(unblocked.status === 200, `messages.unblock answered ${unblocked.status}`)
+        await ask('ken@demo.vamoverse.app', sam.userId, `Selling rackets ${run}`)
+        const req = await one<{ id: string }>(db, `SELECT id FROM connection_requests WHERE from_user_id = $1 AND to_user_id = $2 ORDER BY created_at DESC LIMIT 1`, [ken.userId, sam.userId])
+        await ui.goto(`/messages/requests/${req.id}`)
+        await ui.waitFor('the request page', `return text().includes(${q(REQUEST_COPY.wantsToConnect.replace('{name}', 'Ken Ito'))}) ? true : null`)
+        await ui.run(`${btn(CHAT_LABELS.report)}.click(); return true`)
+        await ui.waitFor('the report confirm', `return document.querySelector('[role=dialog]') ? true : null`)
+        await ui.run(`e2e.calls.length = 0; [...document.querySelectorAll('[role=dialog] button')].find((b) => norm(b.innerText) === ${q(CHAT_LABELS.report)}).click(); return true`)
+        const reported = await waitCall(ui, 'connections.report')
+        check(reported.status === 200, `connections.report answered ${reported.status}`)
+        await ui.waitFor('back on Chat', `return location.pathname === '/messages' && toasts().includes(${q(CHAT_LIST_COPY.reported)}) ? true : null`)
+        return `Dave → Sam: "${chip}", Accept opened ${thread}; Block then Unblock; Ken's request reported`
       },
     },
   ]

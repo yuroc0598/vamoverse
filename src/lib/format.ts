@@ -242,6 +242,97 @@ export const PHOTO_SHEET_COPY = {
   saving: 'Saving…',
 } as const
 
+export const CHAT_LIST_COPY = {
+  new: 'New',
+  search: 'Search',
+  all: 'All',
+  groups: 'Groups',
+  requests: 'Requests',
+  requestsCount: 'Requests ({n})',
+  past: 'Past',
+  people: 'People',
+  sent: 'Sent',
+  noMessages: 'No messages yet',
+  empty: 'No chats yet. Chats start when you book or message a coach.',
+  nothingHere: 'Nothing here.',
+  more: 'More',
+  declined: 'Declined.',
+  blocked: 'Blocked.',
+  reported: 'Reported. They can’t reach you now.',
+  muted: 'Muted.',
+  unmuted: 'Unmuted.',
+  hidden: 'Deleted. It comes back if someone writes.',
+} as const
+
+export const THREAD_COPY = {
+  message: 'Message',
+  send: 'Send',
+  noMessages: 'No messages yet.',
+  replyPrivately: 'Reply to {coach}',
+  info: 'Info',
+} as const
+
+export const INVITE_TO_SHEET_COPY = {
+  title: 'Invite to',
+  send: 'Send',
+  sending: 'Sending…',
+  sentOne: 'Invite sent.',
+  sentMany: '{n} invites sent.',
+  skipped: '{name} wasn’t invited: {reason}',
+  nothing: 'No groups, camps or tournaments coming up.',
+} as const
+
+export const THREAD_INFO_COPY = {
+  members: 'Members · {n}',
+  you: 'You',
+  coach: 'Coach',
+  family: 'Family',
+  mode: 'Who can post',
+  blockConfirm: 'Block {name}? They can’t message you, book with you or join your client list.',
+  reportConfirm: 'Report {name}? We’ll look at it, and they won’t be able to reach you.',
+  leaveConfirm: 'Leave this group?',
+  left: 'You left the group.',
+  saved: 'Saved.',
+  unblocked: 'Unblocked.',
+} as const
+
+export const BACK_COPY = {
+  back: 'Back',
+  lesson: 'Lesson',
+  booking: 'Booking',
+  camp: 'Camp',
+  coach: 'Coach',
+  person: 'Person',
+} as const
+
+export const PERSON_COPY = {
+  notes: 'Private notes',
+  notesHint: 'Only you see these.',
+  notesSaved: 'Notes saved.',
+  save: 'Save',
+  paid: 'Paid',
+  nothingComingUp: 'Nothing coming up.',
+  noHistory: 'No lessons yet.',
+  parent: 'parent {name}',
+} as const
+
+export const NEW_CHAT_COPY = {
+  title: 'New chat',
+  search: 'Name or @username',
+  coaches: 'Coaches',
+  students: 'Your families',
+  others: 'Connections',
+  nobody: 'No one to message yet. Chats start when you book, join through a link, or accept a request.',
+  noMatch: 'No one by that name.',
+} as const
+
+export const REQUEST_COPY = {
+  wantsToConnect: '{name} wants to connect',
+  blockConfirm: 'Block {name}? Neither of you can find or message the other.',
+  reportConfirm: 'Report {name}? We’ll look at it, and they won’t be able to reach you.',
+  gone: 'This request isn’t waiting any more.',
+} as const
+
 export const PLAYERS_COPY = {
   roles: { coach: 'Coach', hitter: 'Paid hitting', both: 'Coach · Paid hitting', player: 'Player' },
   sessions: 'Sessions',

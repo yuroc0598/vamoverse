@@ -18,7 +18,7 @@ import { SentClaimLine } from '@/components/sent-claim'
 import { FixPaidButton, MarkPaidButton } from '../../money/remind-button'
 import { ask } from '@/lib/client/ask'
 
-export function Roster({ entries, timeZone, noun = 'lesson', hitting = false, studentIds = [] }: { entries: RosterEntry[]; started?: boolean; timeZone: string; noun?: string; hitting?: boolean; studentIds?: string[] }) {
+export function Roster({ entries, timeZone, noun = 'lesson', hitting = false, studentIds = [], from = '' }: { entries: RosterEntry[]; started?: boolean; timeZone: string; noun?: string; hitting?: boolean; studentIds?: string[]; from?: string }) {
   const router = useRouter()
   const approve = useCommand('bookings.approve')
   const decline = useCommand('bookings.decline')
@@ -47,7 +47,7 @@ export function Roster({ entries, timeZone, noun = 'lesson', hitting = false, st
             <div className="flex min-w-0 items-start gap-3">
             <Avatar name={e.playerName} photoUrl={e.photoUrl} size={36} />
             <div className="min-w-0">
-              <div className="font-medium">{e.playerId && studentIds.includes(e.playerId) ? <Link href={`/crew/${e.playerId}`} className="hover:underline">{e.playerName}</Link> : e.playerName}{e.junior && <span className="text-muted-foreground"> · parent {e.contactName}</span>}</div>
+              <div className="font-medium">{e.playerId && studentIds.includes(e.playerId) ? <Link href={`/people/${e.playerId}${from ? `?from=${encodeURIComponent(from)}` : ''}`} className="hover:underline">{e.playerName}</Link> : e.playerName}{e.junior && <span className="text-muted-foreground"> · parent {e.contactName}</span>}</div>
               <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
                 <Badge variant={status.variant}>{status.label}</Badge>
                 {e.paymentText && <span>{e.paymentText}</span>}

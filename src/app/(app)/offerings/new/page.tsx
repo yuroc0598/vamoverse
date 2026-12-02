@@ -12,7 +12,7 @@ const startFor = (addStart: { date: string; time: string } | null, time: string 
   return { date: addStart.date, time: wanted && zonedToUtc(addStart.date, wanted, timeZone).getTime() > Date.now() ? wanted : addStart.time }
 }
 
-export default async function NewOfferingPage({ searchParams }: { searchParams: Promise<{ kind?: string; date?: string; time?: string }> }) {
+export default async function NewOfferingPage({ searchParams }: { searchParams: Promise<{ kind?: string; date?: string; time?: string; for?: string }> }) {
   const actor = await requireProviderPage()
   const query = await searchParams
   const kind = query.kind
@@ -23,7 +23,7 @@ export default async function NewOfferingPage({ searchParams }: { searchParams: 
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title={kind === 'hitting' ? NEW_OFFERING_COPY.hitting : NEW_OFFERING_COPY.lesson} description={kind === 'hitting' ? undefined : NEW_OFFERING_COPY.lessonHint} />
-      <OfferingForm settings={settings} courts={courts} today={todayIn(settings.timezone)} start={startFor(dayStart, query.time, settings.timezone, settings.defaultStart)} students={studentOptions(clients)} initialKind={kind && (OFFERING_KINDS as readonly string[]).includes(kind) ? kind as OfferingKind : undefined} />
+      <OfferingForm settings={settings} courts={courts} today={todayIn(settings.timezone)} start={startFor(dayStart, query.time, settings.timezone, settings.defaultStart)} students={studentOptions(clients)} initialPlayerId={query.for} initialKind={kind && (OFFERING_KINDS as readonly string[]).includes(kind) ? kind as OfferingKind : undefined} />
     </div>
   )
 }

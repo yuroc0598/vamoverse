@@ -16,7 +16,7 @@ export function StudentList({ title, people }: { title: string; people: Person[]
     : p.name.toLowerCase().includes(bare) || p.contactName.toLowerCase().includes(bare) || p.searchUsername.toLowerCase().startsWith(bare)))
   const current = hits.filter((p) => p.current)
   const past = hits.filter((p) => !p.current)
-  const row = (p: Person) => <ListRow key={p.playerId} href={`/crew/${p.playerId}`} title={p.name} lines={[p.detail]} avatar={{ photoUrl: p.photoUrl }} />
+  const row = (p: Person) => <ListRow key={p.playerId} href={`/people/${p.playerId}?from=%2Fstudents`} title={p.name} lines={[p.detail]} avatar={{ photoUrl: p.photoUrl }} />
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <BackToMe />
