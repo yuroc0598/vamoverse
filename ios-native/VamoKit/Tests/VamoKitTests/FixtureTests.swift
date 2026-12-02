@@ -91,10 +91,75 @@ struct FixtureTests {
         "calendar.feed": { _ = try decode($0, as: CalendarFeed.self) },
         "draws.view": { _ = try decode($0, as: DrawView.self) },
         "money.monthCsv": { _ = try decode($0, as: CSVExport.self) },
+        "offerings.all": { _ = try decode($0, as: AllOfferings.self) },
+        "invites.page": { _ = try decode($0, as: InvitePage.self) },
+        "account.suggestUsername": { let s = try decode($0, as: SuggestedUsername.self); #expect(s.username.count >= 3) },
     ]
+
+    @Test func accountCarriesUsernameAndTheFourTabs() throws {
+        for who in ["coach", "hitter", "player", "parent"] {
+            let account = try #require(try detail("account.me.\(who).json", Account?.self))
+            #expect(account.username?.isEmpty == false)
+            #expect(account.tabs?.map(\.key) == ["calendar", "chat", "find", "me"])
+            let details = try detail("account.get.\(who).json", AccountDetails.self)
+            #expect(details.username == account.username)
+        }
+    }
+
+    @Test func meRowsForCoachAndHitter() throws {
+        let coach = try detail("me.get.coach.json", MePage.self).groups.first { $0.key == "coaching" }?.rows.map(\.key) ?? []
+        #expect(coach.prefix(2) == ["lessons", "students"])
+        #expect(!coach.contains("bio") && !coach.contains("places") && !coach.contains("certifications"))
+        let hitter = try detail("me.get.hitter.json", MePage.self).groups.first { $0.key == "coaching" }?.rows ?? []
+        #expect(hitter.first?.key == "hitting")
+        #expect(hitter.contains { $0.key == "students" && $0.title.hasPrefix("Players · ") })
+    }
+
+    @Test func usernameErrorsCarryTheirReason() throws {
+        for (file, reason) in [("account.update.player.error-username-taken.json", "username_taken"), ("account.update.player.error-username-reserved.json", "username_reserved")] {
+            let error = try #require(Self.apiError(file))
+            #expect(error.reason == reason)
+            #expect(error.detail("field") == "username")
+        }
+    }
+
+    @Test func theInviteLinkCarriesTheCodeIntoTheProviderPage() throws {
+        let page = try detail("invites.page.coach.phone.json", InvitePage.self)
+        guard case .provider(let slug, let invite?) = AppLink.parse(page.inviteUrl) else { Issue.record("not a provider link: \(page.inviteUrl)"); return }
+        #expect(!slug.isEmpty && !invite.isEmpty)
+        #expect(AppLink.provider(slug: slug, invite: invite).path == "/p/\(slug)?invite=\(invite)")
+    }
+
+    @Test func archivedClientsAreIncluded() throws {
+        let all = try detail("clients.list.coach.archived.json", [Client].self)
+        let active = try detail("clients.list.coach.json", [Client].self)
+        #expect(all.count >= active.count)
+    }
+
+    @Test func offeringsAllSplitsCurrentAndPast() throws {
+        let lessons = try detail("offerings.all.coach.json", AllOfferings.self)
+        #expect(!lessons.current.isEmpty)
+        #expect(lessons.current.allSatisfy { $0.kind != "hitting" })
+        let hitting = try detail("offerings.all.hitter.json", AllOfferings.self)
+        #expect((hitting.current + hitting.past).allSatisfy { $0.kind == "hitting" })
+    }
 
     static func decode<T: Decodable>(_ data: Data, as type: T.Type) throws -> T {
         try APIClient.decode(data, status: 200, label: "fixture")
+    }
+
+    func detail<T: Decodable>(_ file: String, _ type: T.Type) throws -> T {
+        try Self.decode(try #require(Self.fixtures.first { $0.file == file }, "missing \(file)").data, as: type)
+    }
+
+    static func apiError(_ file: String) -> APIError? {
+        guard let fixture = fixtures.first(where: { $0.file == file }) else { return nil }
+        do {
+            let _: JSONValue = try APIClient.decode(fixture.data, status: 400, label: fixture.command)
+            return nil
+        } catch {
+            return error
+        }
     }
 
     @Test func zelleWithOnlyAContactDecodes() throws {

@@ -155,7 +155,19 @@ extension Command where Input == FindInput, Output == [ProviderCard] { public st
 extension Command where Input == FindInput, Output == [SessionView] { public static var findSessions: Self { .init("find.sessions") } }
 extension Command where Input == SlugInput, Output == PublicSchedule { public static var schedulePublic: Self { .init("schedule.public") } }
 extension Command where Input == SlugInput, Output == [CreditPackage] { public static var packagesPublic: Self { .init("packages.public") } }
-extension Command where Input == SlugInput, Output == Ignored { public static var clientsJoin: Self { .init("clients.join") } }
+public struct JoinInput: Encodable, Sendable {
+    public let code: String
+    public let playerId: String?
+    public init(code: String, playerId: String? = nil) { self.code = code; self.playerId = playerId }
+}
+
+public struct InvitePage: Decodable, Sendable, Equatable {
+    public let inviteUrl: String
+    public let pending: [Invite]
+}
+
+extension Command where Input == JoinInput, Output == Ignored { public static var clientsJoin: Self { .init("clients.join") } }
+extension Command where Input == NoInput, Output == InvitePage { public static var invitesPage: Self { .init("invites.page") } }
 extension Command where Input == ProviderIdInput, Output == Ignored { public static var clientsLeave: Self { .init("clients.leave") } }
 extension Command where Input == PackageIdInput, Output == CheckoutLink { public static var packagesBuy: Self { .init("packages.buy") } }
 extension Command where Input == NoInput, Output == [PackagePurchase] { public static var creditsMine: Self { .init("credits.mine") } }

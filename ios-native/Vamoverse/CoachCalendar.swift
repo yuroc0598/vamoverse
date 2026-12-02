@@ -212,7 +212,7 @@ struct TodayAndTomorrow: View {
                         HStack {
                             Text(day.title).foregroundStyle(day.isToday ? Color.accentColor : .secondary)
                             Spacer()
-                            if !day.items.isEmpty { CancelDayLink(date: day.date) }
+                            if !day.items.isEmpty, day.date >= data.today { CancelDayLink(date: day.date) }
                         }
                     }
                 }
@@ -388,7 +388,7 @@ struct CalendarWeekScreen: View {
                         HStack {
                             Text(day.title).foregroundStyle(day.isToday ? Color.accentColor : .secondary).fontWeight(day.isToday ? .bold : .regular)
                             Spacer()
-                            if !day.items.isEmpty { CancelDayLink(date: day.date) }
+                            if !day.items.isEmpty, day.date >= data.today { CancelDayLink(date: day.date) }
                             if day.canAdd == true, let start = day.addStart { CoachAddMenu(date: start.date, time: start.time).textCase(nil) }
                         }
                     }
@@ -415,78 +415,6 @@ struct CalendarWeekScreen: View {
         }
         .id(week)
         .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-struct OfferingsTabScreen: View {
-    let kind: String
-    @AppStorage(CoachPrefs.lessonsSchedule) private var lessonsSchedule = "weekly"
-    @AppStorage(CoachPrefs.hittingSchedule) private var hittingSchedule = "weekly"
-    @Environment(SessionStore.self) private var session
-    @Environment(Navigator.self) private var navigator
-
-    private var schedule: Binding<String> { kind == "hitting" ? $hittingSchedule : $lessonsSchedule }
-    private var addLink: AppLink { kind == "hitting" ? .newOffering(kind: "hitting") : .newOffering() }
-
-    var body: some View {
-        Loaded(load: { () async throws(APIError) in
-            try await session.api.run(.offeringsTab, OfferingsTabInput(kind: kind, schedule: schedule.wrappedValue))
-        }) { data, reload in
-            List {
-                if let empty = data.emptyText {
-                    Section { Text(empty).foregroundStyle(.secondary).accessibilityIdentifier("offerings.empty") }
-                } else if data.upcoming.isEmpty {
-                    Section { Text(data.upcomingEmpty).foregroundStyle(.secondary) }
-                }
-                ForEach(data.upcoming) { day in
-                    Section(day.title) {
-                        ForEach(day.items) { item in CalendarItemRow(item: item) }
-                    }
-                }
-                Section {
-                    if data.offerings.isEmpty && data.emptyText == nil, let empty = data.offeringsEmpty { Text(empty).foregroundStyle(.secondary) }
-                    ForEach(data.offerings) { o in
-                        NavigationLink(value: AppLink.offering(id: o.id)) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack {
-                                    Text(o.title).fontWeight(.medium)
-                                    Spacer()
-                                    if let status = o.statusLabel { StatusBadge(text: status, variant: "muted") }
-                                }
-                                Text(o.summary).font(.subheadline).foregroundStyle(.secondary)
-                                if let series = o.seriesText { Text(series).font(.caption).foregroundStyle(.secondary) }
-                            }
-                        }
-                        .accessibilityIdentifier("offerings.row")
-                    }
-                    Button { navigator.open(addLink, isProvider: true) } label: {
-                        Label(data.addLabel, systemImage: "plus.circle").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("offerings.add")
-                }
-            }
-            .refreshable { await reload() }
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { navigator.open(addLink, isProvider: true) } label: { Image(systemName: "plus") }.accessibilityLabel(data.addLabel)
-                }
-            }
-        }
-        .id(schedule.wrappedValue)
-        .safeAreaInset(edge: .top) {
-            Picker("Schedule", selection: schedule) {
-                Text("Weekly").tag("weekly")
-                Text("One-time").tag("once")
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.vertical, 6)
-            .background(.bar)
-            .accessibilityIdentifier("offerings.schedule")
-        }
-        .navigationTitle(navigator.coachNav?.tabs.first { $0.key == kind }?.label ?? (kind == "hitting" ? "Hitting" : "Lessons"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }

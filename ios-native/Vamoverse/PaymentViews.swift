@@ -352,7 +352,7 @@ struct HowToPayCard: View {
                 .accessibilityIdentifier("howToPay.venmo")
             Text("@\(venmo.handle)").font(.subheadline).foregroundStyle(.secondary)
             if venmo.qr != nil {
-                Button(Labels.shared.pay("showQr")) { showingVenmoQr = true }.accessibilityIdentifier("howToPay.showQr")
+                Button { showingVenmoQr = true } label: { Text(Labels.shared.pay("showQr")).tapTarget() }.accessibilityIdentifier("howToPay.showQr")
             }
         }
     }

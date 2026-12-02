@@ -632,9 +632,10 @@ private struct MoneyRowLine: View {
     private var line: some View {
         let link = StudentNameLink(name: row.whoText ?? row.payerName, playerId: row.playerId, student: row.student)
         return VStack(alignment: .leading, spacing: 2) {
-            if let link { link }
-            lineText(named: link == nil)
+            if let link { link } else { Text(row.whoText ?? row.payerName).font(.subheadline.weight(.medium)).frame(minHeight: 44, alignment: .leading) }
+            lineText(named: false)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func lineText(named: Bool) -> some View {
@@ -661,7 +662,7 @@ struct StudentNameLink: View {
 
     var body: some View {
         NavigationLink(value: AppLink.student(id: playerId)) {
-            Text(name).font(.subheadline.weight(.medium)).foregroundStyle(.tint).frame(minHeight: 44)
+            Text(name).font(.subheadline.weight(.medium)).foregroundStyle(.tint).tapTarget()
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("money.student")

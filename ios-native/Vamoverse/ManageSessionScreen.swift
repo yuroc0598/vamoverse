@@ -43,7 +43,7 @@ private struct ManageSessionContent: View {
                     if let who = s.whoText { Text(who).font(.subheadline) }
                     if let invite = s.inviteText { Text(invite).font(.subheadline).foregroundStyle(.secondary) }
                     if s.actions?.editSeries != false && !s.isCancelled {
-                        NavigationLink(value: AppLink.offering(id: s.offeringId)) { Text(s.oneTime == true ? "Edit details" : "All lessons in this series").font(.subheadline).frame(minHeight: 44) }
+                        NavigationLink(value: AppLink.offering(id: s.offeringId)) { Text(s.oneTime == true ? "Edit details" : "All lessons in this series").font(.subheadline).tapTarget() }
                     }
                 }
                 HStack {
@@ -51,7 +51,7 @@ private struct ManageSessionContent: View {
                         Button { Task { await messagePlayers() } } label: { Label("Message players", systemImage: "message").frame(minHeight: 44) }
                     }
                     Spacer()
-                    ShareLink(item: store.api.baseURL.appending(path: "s/\(s.id)")) { Image(systemName: "square.and.arrow.up") }.accessibilityLabel("Share")
+                    ShareLink(item: store.api.baseURL.appending(path: "s/\(s.id)")) { Image(systemName: "square.and.arrow.up").tapTarget(alignment: .center) }.accessibilityLabel("Share")
                 }
                 .buttonStyle(.borderless)
             }

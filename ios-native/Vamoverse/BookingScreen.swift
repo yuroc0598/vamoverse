@@ -55,7 +55,7 @@ private struct BookingContent: View {
                     Card { PushPrompt(message: "Get a reminder before it starts and a heads-up if anything changes.") }
                 }
                 Card {
-                    NavigationLink(value: AppLink.provider(slug: detail.session.providerSlug)) { Text(detail.session.providerName).font(.subheadline) }
+                    NavigationLink(value: AppLink.provider(slug: detail.session.providerSlug)) { Text(detail.session.providerName).font(.subheadline).tapTarget() }
                     Text(detail.session.title).font(.title3.bold())
                     SessionDetails(session: detail.session, showSeats: false)
                     if let price = detail.priceText { Text(price).font(.subheadline.weight(.medium)).accessibilityIdentifier("booking.price") }

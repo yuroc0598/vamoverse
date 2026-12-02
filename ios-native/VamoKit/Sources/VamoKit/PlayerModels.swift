@@ -82,6 +82,7 @@ public struct Player: Codable, Sendable, Equatable, Identifiable, Hashable {
     public let tier: String?
     public let needsRatingOrTier: Bool?
     public let eligibility: Eligibility?
+    public let photoUrl: String?
 
     public var isJunior: Bool { guardianUserId != nil }
 }

@@ -233,7 +233,7 @@ struct SessionDetails: View {
             if let place = session.locationName {
                 row("mappin.and.ellipse") {
                     VStack(alignment: .leading, spacing: 2) {
-                        Link(place, destination: mapsURL(place)).underline()
+                        Link(destination: mapsURL(place)) { Text(place).underline().tapTarget() }
                         if let address = session.locationAddress, !address.isEmpty { Text(address).foregroundStyle(.secondary) }
                         if let note = session.locationNote, !note.isEmpty { Text(note).foregroundStyle(.secondary) }
                         if session.courtStatus == "booked" {
@@ -506,25 +506,9 @@ struct RowActionBar: View {
     }
 
     private var bar: some View {
-        HStack(spacing: 8) {
-            ForEach(Array(shown.prefix(2))) { action in
-                Button(action.label, role: action.role) { start(action) }
-                    .lineLimit(1).fixedSize()
-                    .disabled(action.disabled || busy)
-                    .accessibilityIdentifier(action.id)
-            }
-            if shown.count > 2 {
-                Menu {
-                    ForEach(Array(shown.dropFirst(2))) { action in
-                        Button(action.label, role: action.role) { start(action) }
-                            .disabled(action.disabled || busy)
-                            .accessibilityIdentifier(action.id)
-                    }
-                } label: {
-                    Text("More").lineLimit(1).fixedSize()
-                }
-                .accessibilityIdentifier("row.more")
-            }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { buttons }
+            VStack(alignment: .leading, spacing: 8) { buttons }
         }
         .buttonStyle(.bordered)
         .controlSize(.large)
@@ -546,6 +530,28 @@ struct RowActionBar: View {
                 .keyboardShortcut(choice.preferred ? .defaultAction : nil)
             }
             Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
+        ForEach(Array(shown.prefix(2))) { action in
+            Button(action.label, role: action.role) { start(action) }
+                .lineLimit(1).fixedSize()
+                .disabled(action.disabled || busy)
+                .accessibilityIdentifier(action.id)
+        }
+        if shown.count > 2 {
+            Menu {
+                ForEach(Array(shown.dropFirst(2))) { action in
+                    Button(action.label, role: action.role) { start(action) }
+                        .disabled(action.disabled || busy)
+                        .accessibilityIdentifier(action.id)
+                }
+            } label: {
+                Text("More").lineLimit(1).fixedSize()
+            }
+            .accessibilityIdentifier("row.more")
         }
     }
 
@@ -837,4 +843,14 @@ struct ActivitySheet: UIViewControllerRepresentable {
     let items: [Any]
     func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: items, applicationActivities: nil) }
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+extension View {
+    func tapTarget(alignment: Alignment = .leading) -> some View {
+        frame(minWidth: 44, minHeight: 44, alignment: alignment).contentShape(Rectangle())
+    }
+}
+
+func attempt<T: Sendable>(_ work: @MainActor () async throws(APIError) -> T) async -> Result<T, APIError> {
+    do throws(APIError) { return .success(try await work()) } catch { return .failure(error) }
 }

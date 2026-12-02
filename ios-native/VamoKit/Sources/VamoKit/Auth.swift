@@ -85,6 +85,7 @@ public struct SetupKidInput: Encodable, Sendable, Equatable {
 
 public struct OnboardingInput: Encodable, Sendable {
     public let displayName: String
+    public let username: String?
     public let adult: Bool
     public let playsTennis: Bool
     public let level: LevelInput?
@@ -92,9 +93,9 @@ public struct OnboardingInput: Encodable, Sendable {
     public let kids: [SetupKidInput]
     public let offersCoaching: Bool
     public let offersHitting: Bool
-    public init(displayName: String, adult: Bool, playsTennis: Bool, level: LevelInput?, booksForKids: Bool, kids: [SetupKidInput],
+    public init(displayName: String, username: String? = nil, adult: Bool, playsTennis: Bool, level: LevelInput?, booksForKids: Bool, kids: [SetupKidInput],
                 offersCoaching: Bool, offersHitting: Bool) {
-        self.displayName = displayName; self.adult = adult; self.playsTennis = playsTennis; self.level = level
+        self.displayName = displayName; self.username = username; self.adult = adult; self.playsTennis = playsTennis; self.level = level
         self.booksForKids = booksForKids; self.kids = kids; self.offersCoaching = offersCoaching; self.offersHitting = offersHitting
     }
 }

@@ -3,7 +3,7 @@ import Foundation
 public enum AppLink: Hashable, Sendable {
     case home
     case find
-    case provider(slug: String)
+    case provider(slug: String, invite: String? = nil)
     case session(id: String)
     case booking(id: String, token: String?)
     case messages
@@ -26,6 +26,9 @@ public enum AppLink: Hashable, Sendable {
     case newOffering(kind: String? = nil, date: String? = nil, time: String? = nil)
     case offering(id: String)
     case crew
+    case students
+    case invite
+    case publicEdit
     case student(id: String)
     case money(month: String? = nil)
     case calendar
@@ -60,6 +63,7 @@ public enum AppLink: Hashable, Sendable {
         if components.scheme == "vamoverse", let host = components.host { segments.insert(host, at: 0) }
         let query = Dictionary(components.queryItems?.map { ($0.name, $0.value ?? "") } ?? [], uniquingKeysWith: { first, _ in first })
         let path = "/" + segments.joined(separator: "/")
+        if path == "/students" { return .students }
 
         for route in routes {
             let pattern = route.pattern.split(separator: "/").map(String.init)
@@ -82,7 +86,7 @@ public enum AppLink: Hashable, Sendable {
         switch screen {
         case "home", "today": return .home
         case "find": return .find
-        case "provider": return params["slug"].map { .provider(slug: $0) }
+        case "provider": return params["slug"].map { .provider(slug: $0, invite: query["invite"].flatMap { $0.isEmpty ? nil : $0 }) }
         case "session": return params["id"].map { .session(id: $0) }
         case "booking": return params["id"].map { .booking(id: $0, token: query["t"].flatMap { $0.isEmpty ? nil : $0 }) }
         case "messages": return .messages
@@ -126,7 +130,7 @@ public enum AppLink: Hashable, Sendable {
         switch self {
         case .home: "/today"
         case .find: "/find"
-        case .provider(let slug): "/p/\(slug)"
+        case .provider(let slug, let invite): "/p/\(slug)" + (invite.map { "?invite=\($0)" } ?? "")
         case .session(let id): "/s/\(id)"
         case .booking(let id, let token): "/b/\(id)" + (token.map { "?t=\($0)" } ?? "")
         case .messages: "/messages"
@@ -149,6 +153,9 @@ public enum AppLink: Hashable, Sendable {
         case .newOffering(let kind, let date, let time): "/offerings/new" + Self.query(["kind": kind, "date": date, "time": time])
         case .offering(let id): "/offerings/\(id)"
         case .crew: "/crew"
+        case .students: "/students"
+        case .invite: "/crew"
+        case .publicEdit: "/settings/business"
         case .student(let id): "/crew/\(id)"
         case .money(let month): "/money" + (month.map { "?month=\($0)" } ?? "")
         case .calendar: "/settings/calendar"

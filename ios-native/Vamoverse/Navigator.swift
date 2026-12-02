@@ -1,18 +1,24 @@
 import SwiftUI
 import VamoKit
 
-enum AppTab: Hashable {
-    case home, find, messages, profile
-    case calendar, lessons, hitting, events, money
+enum AppTab: String, Hashable, CaseIterable {
+    case calendar, chat, find, me
 
-    init?(coachKey: String) {
-        switch coachKey {
-        case "calendar": self = .calendar
-        case "lessons": self = .lessons
-        case "hitting": self = .hitting
-        case "events": self = .events
-        case "money": self = .money
-        default: return nil
+    var label: String {
+        switch self {
+        case .calendar: "Calendar"
+        case .chat: "Chat"
+        case .find: "Find"
+        case .me: "Me"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .calendar: "calendar"
+        case .chat: "message"
+        case .find: "magnifyingglass"
+        case .me: "person.crop.circle"
         }
     }
 }
@@ -34,7 +40,7 @@ struct Resume: Equatable {
 
 @MainActor @Observable
 final class Navigator {
-    var selected: AppTab = .home
+    var selected: AppTab = .calendar
     var paths: [AppTab: [AppLink]] = [:]
     var pending: AppLink?
     var resume: Resume?
@@ -102,7 +108,7 @@ final class Navigator {
         sheet = nil
         sheetPath = []
         assistantOpen = false
-        selected = isProvider ? .calendar : .home
+        selected = .calendar
     }
 
     func open(_ link: AppLink, isProvider: Bool) {
@@ -131,34 +137,13 @@ final class Navigator {
         }
     }
 
-    private func coachTab(_ tab: AppTab) -> AppTab? {
-        guard let nav = coachNav else { return tab }
-        return nav.tabs.contains { $0.key == key(tab) } ? tab : nil
-    }
-
-    private func key(_ tab: AppTab) -> String {
-        switch tab {
-        case .calendar: "calendar"
-        case .lessons: "lessons"
-        case .hitting: "hitting"
-        case .events: "events"
-        case .money: "money"
-        default: ""
-        }
-    }
-
     private func rootTab(for link: AppLink, isProvider: Bool) -> AppTab? {
         switch link {
-        case .home: isProvider ? .calendar : .home
+        case .home, .schedule: .calendar
         case .coachCalendar: isProvider ? .calendar : nil
-        case .lessons: isProvider ? coachTab(.lessons) : nil
-        case .hitting: isProvider ? coachTab(.hitting) : nil
-        case .hosting: isProvider ? coachTab(.events) : nil
-        case .find: isProvider ? nil : .find
-        case .messages: isProvider ? nil : .messages
-        case .settings: isProvider ? nil : .profile
-        case .schedule: isProvider ? .calendar : nil
-        case .money(let month): isProvider && month == nil ? .money : nil
+        case .find: .find
+        case .messages: .chat
+        case .settings: .me
         default: nil
         }
     }
@@ -172,27 +157,30 @@ struct LinkDestination: View {
         switch link {
         case .home: if account.isProvider { CoachCalendarScreen() } else { HomeScreen(account: account) }
         case .find: FindScreen()
-        case .provider(let slug): ProviderScreen(slug: slug, account: account)
+        case .provider(let slug, let invite): ProviderScreen(slug: slug, invite: invite, account: account)
         case .session(let id): SessionScreen(sessionId: id)
         case .booking(let id, let token): BookingScreen(bookingId: id, token: token)
-        case .messages: MessagesScreen()
+        case .messages: ChatScreen(account: account)
         case .conversation(let id): ConversationScreen(threadId: id)
         case .notifications: NotificationsScreen()
-        case .settings: SettingsScreen(account: account)
+        case .settings: MeScreen(account: account)
         case .account: AccountScreen(account: account)
         case .family(let welcome): FamilyScreen(welcome: welcome)
         case .business(let welcome): BusinessScreen(account: account, welcome: welcome)
-        case .payments: if account.isProvider { MoneyScreen(part: .pay) } else { PaymentsScreen() }
+        case .payments: if account.isProvider { MoneyScreen(part: .pay) } else { MoneyScreen(isProvider: false) }
         case .payouts(let returned): PayoutsScreen(returned: returned)
         case .gettingPaid: MoneyScreen(part: .how)
         case .schedule, .coachCalendar: CoachCalendarScreen()
         case .calendarWeek(let start): CalendarWeekScreen(start: start)
-        case .lessons: OfferingsTabScreen(kind: "lessons")
-        case .hitting: OfferingsTabScreen(kind: "hitting")
+        case .lessons: LessonsScreen(kind: "lessons")
+        case .hitting: LessonsScreen(kind: "hitting")
+        case .students: StudentsScreen(account: account)
+        case .invite: InviteScreen()
+        case .publicEdit: PublicPageEditScreen()
         case .manageSession(let id): ManageSessionScreen(sessionId: id)
         case .newOffering(let kind, let date, let time): NewOfferingScreen(kind: kind, date: date, time: time)
         case .offering(let id): OfferingScreen(offeringId: id)
-        case .crew: CrewScreen()
+        case .crew: StudentsScreen(account: account)
         case .student(let id): StudentScreen(playerId: id)
         case .money(let month): MoneyScreen(isProvider: account.isProvider, month: month)
         case .hosting: HostingScreen()

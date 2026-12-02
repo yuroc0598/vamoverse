@@ -1,0 +1,16 @@
+{
+  "data": {
+    "current": [
+      {
+        "id": "off_0b5da6c9d8f24c19bbda324f12acf300",
+        "title": "Paid hitting",
+        "kind": "hitting",
+        "kindLabel": "Paid hitting",
+        "summary": "Sun, Wed, Sat · 7:00 – 8:00 AM · $60",
+        "seriesText": "Every Sunday, Wednesday and Saturday 7 AM · no end date",
+        "statusLabel": null
+      }
+    ],
+    "past": []
+  }
+}

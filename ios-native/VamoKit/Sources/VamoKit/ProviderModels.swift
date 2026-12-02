@@ -148,6 +148,7 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
     public let age: Int?
     public let upcomingText: String?
     public let contactName: String
+    public let contactUsername: String?
     public let whoText: String?
     public let status: String
     public let notes: String?
@@ -421,6 +422,14 @@ public struct AccountDetails: Decodable, Sendable, Equatable {
     public let notifyEmail: Bool
     public let notifySms: Bool
     public let notifyPush: Bool
+    public let username: String
+    public let findVisibility: FindVisibility
+    public let city: String?
+    public let photoUrl: String?
+}
+
+public enum FindVisibility: String, Codable, Sendable, CaseIterable {
+    case everyone, connections, none
 }
 
 public struct HostedLink: Decodable, Sendable, Equatable {
@@ -496,9 +505,10 @@ public struct OfferingSaved: Decodable, Sendable, Equatable {
     public let keptWithBookings: Int?
     public let eventOverlaps: [EventOverlap]?
     public struct OnlyFor: Decodable, Sendable, Equatable {
-        public let playerId: String
+        public let playerId: String?
         public let name: String
         public let text: String
+        public let phoneText: String?
     }
     public let sessionId: String?
     public let booking: CreatedBooking?

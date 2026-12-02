@@ -29,9 +29,16 @@ private struct JuniorSection: View {
     @Environment(Toasts.self) private var toasts
     @State private var confirmRemove = false
     @State private var removing = false
+    @State private var refused: String?
+
+    private var first: String { String(junior.displayName.split(separator: " ").first ?? Substring(junior.displayName)) }
 
     var body: some View {
         Section {
+            HStack(spacing: 12) {
+                PhotoButton(playerId: junior.id, name: junior.displayName, photoUrl: junior.photoUrl, size: 56, saved: reload)
+                Text("Only \(first)’s coaches see this photo.").font(.caption).foregroundStyle(.secondary)
+            }
             PlayerProfileForm(player: junior, showName: true, saved: reload)
         } header: {
             HStack {
@@ -42,18 +49,30 @@ private struct JuniorSection: View {
                     .accessibilityIdentifier("family.remove")
             }
         }
-        .alert("Remove \(junior.displayName) and delete their data?", isPresented: $confirmRemove) {
-            Button("Cancel", role: .cancel) {}
+        .alert("Remove \(first)?", isPresented: $confirmRemove) {
+            Button("Back", role: .cancel) {}
             Button("Remove", role: .destructive) { Task { await remove() } }
+        } message: {
+            Text("Past lessons stay with \(first)’s coaches.")
+        }
+        .alert("Can’t remove \(first) yet", isPresented: Binding { refused != nil } set: { if !$0 { refused = nil } }) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(refused ?? "")
         }
     }
 
     private func remove() async {
         removing = true
         defer { removing = false }
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.familyRemoveJunior, PlayerIdInput(playerId: junior.id)) }) != nil {
-            toasts.success("\(junior.displayName) removed")
+        do throws(APIError) {
+            _ = try await session.api.run(.familyRemoveJunior, PlayerIdInput(playerId: junior.id))
+            session.dataChanged()
+            toasts.success("\(first) removed.")
             await reload()
+        } catch {
+            session.handle(error)
+            if error.reason == "kid_has_upcoming" { refused = error.message } else { toasts.error(error) }
         }
     }
 }

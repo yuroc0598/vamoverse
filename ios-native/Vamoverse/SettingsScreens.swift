@@ -241,6 +241,69 @@ private struct DeleteAccountSection: View {
     }
 }
 
+struct PublicPageEditScreen: View {
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        Loaded(load: { () async throws(APIError) in
+            (try await session.api.run(.providerSettings), try await session.api.run(.courtsList), try await session.api.run(.certificationsList))
+        }, reloadsOnDataChange: false) { data, reload in
+            Form {
+                BioSection(settings: data.0, reload: reload)
+                CourtsSection(courts: data.1, reload: reload)
+                if data.0.offersCoaching { CertificationsSection(certifications: data.2, reload: reload) }
+            }
+            .refreshable { await reload() }
+        }
+        .navigationTitle("Edit page")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct BioSection: View {
+    let settings: ProviderSettings
+    let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var bio = ""
+    @State private var filled = false
+    @State private var saving = false
+
+    var body: some View {
+        Section {
+            FormField("Bio", text: $bio, multiline: true)
+                .accessibilityIdentifier("public.bio")
+            if bio.trimmingCharacters(in: .whitespacesAndNewlines) != (settings.bio ?? "") {
+                Button(saving ? "Saving…" : "Save") { endEditingThen { save() } }
+                    .frame(minHeight: 44)
+                    .disabled(saving)
+                    .transaction { $0.animation = nil }
+                    .accessibilityIdentifier("public.saveBio")
+            }
+        } header: {
+            Text("Bio")
+        }
+        .onAppear {
+            guard !filled else { return }
+            filled = true
+            bio = settings.bio ?? ""
+        }
+    }
+
+    private func save() {
+        var input = ProviderUpdateInput(settings)
+        input.bio = bio.trimmingCharacters(in: .whitespacesAndNewlines)
+        saving = true
+        Task {
+            defer { saving = false }
+            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.providerUpdate, input) }) != nil {
+                toasts.success("Saved. Your page is updated.")
+                await reload()
+            }
+        }
+    }
+}
+
 struct BusinessScreen: View {
     let account: Account
     let welcome: Bool
@@ -251,7 +314,7 @@ struct BusinessScreen: View {
         Group {
             if account.isProvider {
                 Loaded(load: { () async throws(APIError) in
-                    (try await session.api.run(.providerSettings), try await session.api.run(.courtsList), try await session.api.run(.certificationsList))
+                    (try await session.api.run(.providerSettings), ())
                 }, reloadsOnDataChange: false) { data, reload in
                     Form {
                         if welcome {
@@ -268,8 +331,6 @@ struct BusinessScreen: View {
                             Text("Share this link anywhere: players can book and pay without downloading anything.")
                         }
                         BusinessForm(settings: data.0, reload: reload, onSaved: welcome ? { @MainActor in saved() } : nil)
-                        CourtsSection(courts: data.1, reload: reload)
-                        CertificationsSection(certifications: data.2, reload: reload)
                         SafetySection(status: data.0.safetyStatus, reload: reload)
                     }
                     .refreshable { await reload() }
@@ -343,7 +404,6 @@ private struct BusinessForm: View {
                 Picker("Time zone", selection: binding.timezone) {
                     ForEach(Labels.shared.timeZones, id: \.value) { Text($0.label).tag($0.value) }
                 }
-                FormField("About you", text: binding.bio, multiline: true)
             } header: {
                 Text("Business settings")
             } footer: {
@@ -516,12 +576,6 @@ private struct SafetySection: View {
                 await reload()
             }
         }
-    }
-}
-
-struct PaymentsScreen: View {
-    var body: some View {
-        YouPayList().navigationTitle("Payments")
     }
 }
 

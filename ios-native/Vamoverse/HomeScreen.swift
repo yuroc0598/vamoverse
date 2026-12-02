@@ -101,7 +101,7 @@ struct HomeScreen: View {
             }
             .refreshable { await reload() }
         }
-        .navigationTitle("Hi, \(account.firstName)")
+        .navigationTitle("Calendar")
     }
 
     private func badge(_ booking: Booking) -> String {

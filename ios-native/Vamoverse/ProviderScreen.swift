@@ -3,6 +3,7 @@ import VamoKit
 
 struct ProviderScreen: View {
     let slug: String
+    var invite: String? = nil
     let account: Account?
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -51,6 +52,14 @@ struct ProviderScreen: View {
             }
             .checkoutSession($checkout) { _ in Task { await reload() } }
             .navigationTitle(provider.displayName)
+            .toolbar {
+                if isSelf {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        NavigationLink(value: AppLink.publicEdit) { Text("Edit").frame(minWidth: 44, minHeight: 44) }
+                            .accessibilityIdentifier("public.edit")
+                    }
+                }
+            }
         }
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -80,9 +89,13 @@ struct ProviderScreen: View {
             Text(VamoFormat.policyLabel(windowHours: provider.cancelWindowHours, lateFeePct: provider.lateCancelFeePct, noShowPct: provider.noShowFeePct))
                 .font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 10) {
-                ShareLink(item: session.api.baseURL.appending(path: "p/\(provider.slug)")) { Image(systemName: "square.and.arrow.up") }
+                ShareLink(item: session.api.baseURL.appending(path: "p/\(provider.slug)")) { Image(systemName: "square.and.arrow.up").tapTarget(alignment: .center) }
                     .accessibilityLabel("Share")
-                if !isSelf && account != nil {
+                if !isSelf && account == nil, invite != nil, let visitorSignUp {
+                    Button(joinLabel(provider)) { visitorSignUp.start(Resume(link: .provider(slug: slug, invite: invite))) }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("provider.join")
+                } else if !isSelf && account != nil {
                     if joined {
                         Button { Task { await message(provider.id) } } label: { Label("Message", systemImage: "message") }.disabled(busy)
                         Menu {
@@ -91,8 +104,10 @@ struct ProviderScreen: View {
                             .accessibilityLabel("More")
                             .accessibilityIdentifier("provider.more")
                             .disabled(busy)
-                    } else {
-                        Button("Join \(provider.displayName)’s students") { Task { await join(reload: reload) } }.buttonStyle(.borderedProminent).disabled(busy)
+                    } else if invite != nil {
+                        Button(joinLabel(provider)) { Task { await join(provider.displayName, reload: reload) } }
+                            .buttonStyle(.borderedProminent).disabled(busy)
+                            .accessibilityIdentifier("provider.join")
                     }
                 }
             }
@@ -100,6 +115,11 @@ struct ProviderScreen: View {
             .controlSize(.small)
         }
         .padding(.vertical, 4)
+    }
+
+    private func joinLabel(_ provider: PublicSchedule.Provider) -> String {
+        let first = String(provider.displayName.split(separator: " ").first ?? Substring(provider.displayName))
+        return Labels.shared.myCoaches("join", ["coach": first], fallback: "Join \(first)")
     }
 
     private func chip(_ text: String) -> some View {
@@ -118,7 +138,7 @@ struct ProviderScreen: View {
             }
             Spacer()
             Button("Buy \(VamoFormat.money(package.totalCents))") {
-                if account == nil, let visitorSignUp { visitorSignUp.start(Resume(link: .provider(slug: slug))); return }
+                if account == nil, let visitorSignUp { visitorSignUp.start(Resume(link: .provider(slug: slug, invite: invite))); return }
                 Task {
                     busy = true
                     defer { busy = false }
@@ -131,11 +151,12 @@ struct ProviderScreen: View {
         }
     }
 
-    private func join(reload: @escaping @MainActor () async -> Void) async {
+    private func join(_ name: String, reload: @escaping @MainActor () async -> Void) async {
+        let first = String(name.split(separator: " ").first ?? Substring(name))
         busy = true
         defer { busy = false }
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsJoin, SlugInput(slug: slug)) }) != nil {
-            toasts.success("Joined")
+        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsJoin, JoinInput(code: invite ?? "")) }) != nil {
+            toasts.success(Labels.shared.myCoaches("joined", ["coach": first], fallback: "Joined"))
             await reload()
         }
     }

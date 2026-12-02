@@ -26,8 +26,8 @@ struct SignInView: View {
             }
             .padding(24)
             HStack(spacing: 16) {
-                Link("Terms", destination: session.api.baseURL.appending(path: "terms"))
-                Link("Privacy", destination: session.api.baseURL.appending(path: "privacy"))
+                Link(destination: session.api.baseURL.appending(path: "terms")) { Text("Terms").tapTarget(alignment: .center) }
+                Link(destination: session.api.baseURL.appending(path: "privacy")) { Text("Privacy").tapTarget(alignment: .center) }
             }
             .font(.footnote)
             if AppConfig.usesDevSignIn {

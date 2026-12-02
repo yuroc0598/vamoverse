@@ -34,6 +34,8 @@ struct OnboardingScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
     @State private var name = ""
+    @State private var username = ""
+    @State private var usernameEdited = false
     @State private var adult = false
     @State private var plays = false
     @State private var level = LevelDraft()
@@ -55,6 +57,22 @@ struct OnboardingScreen: View {
                     fieldError("displayName")
                 } header: {
                     Text(copy("nameLabel", "Your name"))
+                }
+                Section {
+                    HStack(spacing: 4) {
+                        Text("@").foregroundStyle(.secondary)
+                        TextField("Username", text: Binding { username } set: { username = $0; usernameEdited = true })
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .textContentType(.username)
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("setup.username")
+                    }
+                    fieldError("username")
+                } header: {
+                    Text("Username")
+                } footer: {
+                    Text("People can find you by it. You can change it later in Me.")
                 }
                 Section {
                     box(copy("adult", "I’m 18 or older"), copy("adultHint", "Players under 18 are added by a parent or guardian."), $adult, id: "setup.adult")
@@ -98,6 +116,15 @@ struct OnboardingScreen: View {
         .onAppear { if name.isEmpty { name = account.displayName } }
         .onChange(of: parent) { _, on in if on && kids.isEmpty { kids = [KidDraft()] } }
         .onChange(of: name) { _, _ in error = nil }
+        .onChange(of: username) { _, _ in if error?.detail("field") == "username" { error = nil } }
+        .task(id: name) {
+            let trimmed = name.trimmingCharacters(in: .whitespaces)
+            guard !usernameEdited, trimmed.count >= 2 else { return }
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled, !usernameEdited,
+                  let suggested = try? await session.api.run(.accountSuggestUsername, SuggestUsernameInput(name: trimmed)) else { return }
+            if !usernameEdited { username = suggested.username }
+        }
         .onChange(of: adult) { _, _ in error = nil }
         .onChange(of: plays) { _, _ in error = nil }
         .onChange(of: level) { _, _ in error = nil }
@@ -164,7 +191,8 @@ struct OnboardingScreen: View {
     private func submit() {
         saving = true
         error = nil
-        let input = OnboardingInput(displayName: name.trimmingCharacters(in: .whitespaces), adult: adult, playsTennis: plays, level: plays ? level.input : nil,
+        let handle = username.trimmingCharacters(in: .whitespaces)
+        let input = OnboardingInput(displayName: name.trimmingCharacters(in: .whitespaces), username: handle.isEmpty ? nil : handle, adult: adult, playsTennis: plays, level: plays ? level.input : nil,
                                     booksForKids: parent, kids: parent ? kids.map(\.input) : [], offersCoaching: coaching, offersHitting: hitting)
         endEditingThen {
             Task {
