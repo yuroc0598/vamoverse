@@ -4,7 +4,7 @@ import { recordRefund } from '@/server/modules/payments/core'
 import { applyProcessorEvent } from '@/server/modules/payments/settlement'
 import { tx } from '@/server/db'
 import { resetDb } from '../helpers/db'
-import { makePaidSeries, makeProvider, makeSeries, makeUser, payCheckout, startSession } from '../helpers/factories'
+import { makePaidSeries, makeProvider, makeSeries, makeUser, payCheckout } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -94,11 +94,12 @@ describe('money by month', () => {
     const { sessionIds } = await makeSeries(coach, { repeatWeekdays: [0, 1, 2, 3, 4, 5, 6], capacity: 4 })
     const maya = await makeUser('Maya')
     for (const id of sessionIds.slice(0, 3)) await as(maya)('bookings.create', { sessionId: id })
-    for (const [i, id] of sessionIds.slice(0, 3).entries()) await startSession(id, 30 + i * 2)
+    const month = (await db.query<{ m: string }>(`SELECT to_char((now() AT TIME ZONE '${TZ}') - interval '1 month', 'YYYY-MM') AS m`))[0].m
+    for (const [i, id] of sessionIds.slice(0, 3).entries())
+      await db.query(`UPDATE sessions SET starts_at = ($2 || '-10 10:00')::timestamp AT TIME ZONE '${TZ}' + make_interval(hours => $3), ends_at = ($2 || '-10 11:00')::timestamp AT TIME ZONE '${TZ}' + make_interval(hours => $3) WHERE id = $1`, [id, month, i * 2])
     const [a, b] = await db.query<{ id: string }>(`SELECT id FROM bookings ORDER BY created_at`)
     await as(coach)('bookings.attendance', { bookingId: a.id, outcome: 'attended' })
     await as(coach)('bookings.attendance', { bookingId: b.id, outcome: 'no_show' })
-    const month = (await db.query<{ m: string }>(`SELECT to_char((now() - interval '30 hours') AT TIME ZONE '${TZ}', 'YYYY-MM') AS m`))[0].m
     expect((await as(coach)('money.month', { month })).sessionsCount).toBe(3)
   })
 
