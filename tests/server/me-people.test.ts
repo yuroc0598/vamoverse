@@ -423,6 +423,12 @@ describe('kid photos for the parent and the kid’s coaches', () => {
     await as(coach)('clients.update', { playerId: mia.id, status: 'archived' })
     expect((await as(coach)('clients.list', { includeArchived: true })).find((c) => c.playerId === mia.id)).toMatchObject({ photoUrl: null })
     expect((await as(coach)('sessions.roster', { sessionId })).find((r) => r.playerId === mia.id)).toMatchObject({ photoUrl: null })
+    const { photoUrl: noahPhoto } = await as(dave)('photos.set', { playerId: noah.id, image })
+    await as(dave)('bookings.create', { sessionId, playerIds: [noah.id] })
+    const noahPage = await as(coach)('people.get', { playerId: noah.id })
+    expect(noahPage.photoUrl).toBe(noahPhoto)
+    expect(noahPage.family.map((f) => [f.name, f.photoUrl])).toEqual([['Mia Kim', null], ['Noah Kim', noahPhoto]])
+    expect(JSON.stringify(noahPage)).not.toContain(photoUrl)
   })
 })
 
