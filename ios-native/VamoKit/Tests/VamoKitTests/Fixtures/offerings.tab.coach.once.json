@@ -6,13 +6,13 @@
         "title": "Tomorrow · Wed, Dec 2",
         "items": [
           {
-            "id": "session:ses_fb31a28cf0c945f98251300ad13f6d52",
+            "id": "session:ses_669e7a597c264c93bac996a0595874d6",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
-            "startsAt": "2026-12-03T02:30:00.000Z",
-            "endsAt": "2026-12-03T03:30:00.000Z",
-            "timeText": "6:30 – 7:30 PM",
+            "startsAt": "2026-12-03T01:30:00.000Z",
+            "endsAt": "2026-12-03T02:30:00.000Z",
+            "timeText": "5:30 – 6:30 PM",
             "place": "Fremont Tennis Center",
             "who": "Noah Kim",
             "dayText": null,
@@ -22,7 +22,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_fb31a28cf0c945f98251300ad13f6d52",
+              "sessionId": "ses_669e7a597c264c93bac996a0595874d6",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -36,7 +36,7 @@
         "title": "Fri, Dec 4",
         "items": [
           {
-            "id": "session:ses_309494a6a8744754b6a81b7a99767173",
+            "id": "session:ses_0eb7e7c704ea41b29c738bcbb4b83597",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -52,7 +52,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_309494a6a8744754b6a81b7a99767173",
+              "sessionId": "ses_0eb7e7c704ea41b29c738bcbb4b83597",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -66,7 +66,7 @@
         "title": "Sat, Dec 5",
         "items": [
           {
-            "id": "session:ses_afc7399fa8164013980c84cc1acf2605",
+            "id": "session:ses_405408b2b24a40a0a5a1bbeabe57c132",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Semi-private lesson",
@@ -82,7 +82,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_afc7399fa8164013980c84cc1acf2605",
+              "sessionId": "ses_405408b2b24a40a0a5a1bbeabe57c132",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -90,7 +90,7 @@
             }
           },
           {
-            "id": "session:ses_e9116e330d8644589c181f62b1f55933",
+            "id": "session:ses_b0392ddf10344de29c30e9b7e21dd2aa",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Junior semi-private",
@@ -106,7 +106,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_e9116e330d8644589c181f62b1f55933",
+              "sessionId": "ses_b0392ddf10344de29c30e9b7e21dd2aa",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -120,13 +120,13 @@
         "title": "Fri, Dec 11",
         "items": [
           {
-            "id": "session:ses_594a2e1a309d4b11811884a2d1b9ee05",
+            "id": "session:ses_e4c5f919ea5841dfa534e7bbd89d61e1",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
-            "startsAt": "2026-12-11T19:00:00.000Z",
-            "endsAt": "2026-12-11T20:00:00.000Z",
-            "timeText": "11:00 AM – 12:00 PM",
+            "startsAt": "2026-12-11T21:00:00.000Z",
+            "endsAt": "2026-12-11T22:00:00.000Z",
+            "timeText": "1:00 – 2:00 PM",
             "place": "Fremont Tennis Center",
             "who": "Maya Chen · invited · not confirmed yet",
             "dayText": null,
@@ -136,7 +136,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_594a2e1a309d4b11811884a2d1b9ee05",
+              "sessionId": "ses_e4c5f919ea5841dfa534e7bbd89d61e1",
               "eventId": null,
               "dayId": null,
               "bookingId": null,

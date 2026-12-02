@@ -25,13 +25,13 @@
         "emptyText": "Nothing on tomorrow.",
         "items": [
           {
-            "id": "session:ses_fb31a28cf0c945f98251300ad13f6d52",
+            "id": "session:ses_669e7a597c264c93bac996a0595874d6",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
-            "startsAt": "2026-12-03T02:30:00.000Z",
-            "endsAt": "2026-12-03T03:30:00.000Z",
-            "timeText": "6:30 – 7:30 PM",
+            "startsAt": "2026-12-03T01:30:00.000Z",
+            "endsAt": "2026-12-03T02:30:00.000Z",
+            "timeText": "5:30 – 6:30 PM",
             "place": "Fremont Tennis Center",
             "who": "Noah Kim",
             "dayText": null,
@@ -41,7 +41,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_fb31a28cf0c945f98251300ad13f6d52",
+              "sessionId": "ses_669e7a597c264c93bac996a0595874d6",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -49,13 +49,13 @@
             }
           },
           {
-            "id": "session:ses_20348d74e6ae41109a85dcd2e73f8eb5",
+            "id": "session:ses_dd012c0422a8459bb7780d8b5cf0074f",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "3.5 Doubles Clinic",
-            "startsAt": "2026-12-03T05:00:00.000Z",
-            "endsAt": "2026-12-03T06:30:00.000Z",
-            "timeText": "9:00 – 10:30 PM",
+            "startsAt": "2026-12-03T02:30:00.000Z",
+            "endsAt": "2026-12-03T04:00:00.000Z",
+            "timeText": "6:30 – 8:00 PM",
             "place": "Fremont Tennis Center",
             "who": "2 of 8",
             "dayText": null,
@@ -65,7 +65,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_20348d74e6ae41109a85dcd2e73f8eb5",
+              "sessionId": "ses_dd012c0422a8459bb7780d8b5cf0074f",
               "eventId": null,
               "dayId": null,
               "bookingId": null,

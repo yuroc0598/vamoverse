@@ -2,37 +2,37 @@
   "data": {
     "receipts": [
       {
-        "id": "pay_11da072abab64cb3963903b3254a8aa7",
-        "paidAt": "2026-12-02T06:07:05.355Z",
+        "id": "pay_9123301167a4447d89edca302c23cbcd",
+        "paidAt": "2026-12-02T06:17:14.023Z",
         "title": "Junior Camp · Leo",
         "amountCents": 38651,
         "amountText": "$386.51",
         "how": "Card",
         "providerName": "Alex Rivera",
         "refundedText": null,
-        "link": "/r/reg_0567f661ce19463784f911582c29f185"
+        "link": "/r/reg_60f132a64fcb4edcbe379fd29b2bdfad"
       },
       {
-        "id": "pay_133db76f1510467985908f2ff9ac90b8",
-        "paidAt": "2026-12-02T06:07:05.076Z",
+        "id": "pay_4acb1598b00d4da4917d4ccf307721b8",
+        "paidAt": "2026-12-02T06:17:13.886Z",
         "title": "Private lesson · Noah",
         "amountCents": 9300,
         "amountText": "$93",
         "how": "Card",
         "providerName": "Alex Rivera",
         "refundedText": null,
-        "link": "/b/bkg_ae897f736cd94131abd3f73576ae558c"
+        "link": "/b/bkg_03201e623ff3495681ae3c32d534e7ed"
       }
     ],
     "payments": [
       {
-        "id": "pay_11da072abab64cb3963903b3254a8aa7",
-        "providerId": "pro_ab00366c47ba48d3905d6e16cb23126f",
-        "payerUserId": "usr_82cd6175efae4b04be34379260f2f481",
+        "id": "pay_9123301167a4447d89edca302c23cbcd",
+        "providerId": "pro_fc09c2c0b44f4fc9961c13df5fe007c0",
+        "payerUserId": "usr_dca8466b97584274b928cd7dea940ef4",
         "purpose": "event",
         "bookingId": null,
         "packagePurchaseId": null,
-        "registrationId": "reg_0567f661ce19463784f911582c29f185",
+        "registrationId": "reg_60f132a64fcb4edcbe379fd29b2bdfad",
         "amountCents": 37500,
         "processingFeeCents": 1151,
         "totalCents": 38651,
@@ -45,18 +45,18 @@
         "paymentMethodId": null,
         "attempts": 0,
         "status": "succeeded",
-        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_11da072abab64cb3963903b3254a8aa7",
-        "paymentIntentId": "pi_dev_pay_11da072abab64cb3963903b3254a8aa7",
+        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_9123301167a4447d89edca302c23cbcd",
+        "paymentIntentId": "pi_dev_pay_9123301167a4447d89edca302c23cbcd",
         "failureMessage": null,
-        "createdAt": "2026-12-02T06:07:05.338Z",
+        "createdAt": "2026-12-02T06:17:14.015Z",
         "providerName": "Alex Rivera"
       },
       {
-        "id": "pay_133db76f1510467985908f2ff9ac90b8",
-        "providerId": "pro_ab00366c47ba48d3905d6e16cb23126f",
-        "payerUserId": "usr_82cd6175efae4b04be34379260f2f481",
+        "id": "pay_4acb1598b00d4da4917d4ccf307721b8",
+        "providerId": "pro_fc09c2c0b44f4fc9961c13df5fe007c0",
+        "payerUserId": "usr_dca8466b97584274b928cd7dea940ef4",
         "purpose": "booking",
-        "bookingId": "bkg_ae897f736cd94131abd3f73576ae558c",
+        "bookingId": "bkg_03201e623ff3495681ae3c32d534e7ed",
         "packagePurchaseId": null,
         "registrationId": null,
         "amountCents": 9000,
@@ -71,15 +71,15 @@
         "paymentMethodId": null,
         "attempts": 0,
         "status": "succeeded",
-        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_133db76f1510467985908f2ff9ac90b8",
-        "paymentIntentId": "pi_dev_pay_133db76f1510467985908f2ff9ac90b8",
+        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_4acb1598b00d4da4917d4ccf307721b8",
+        "paymentIntentId": "pi_dev_pay_4acb1598b00d4da4917d4ccf307721b8",
         "failureMessage": null,
-        "createdAt": "2026-12-02T06:07:05.066Z",
+        "createdAt": "2026-12-02T06:17:13.878Z",
         "providerName": "Alex Rivera"
       }
     ],
     "card": {
-      "id": "pm_dev_60f2f4814242",
+      "id": "pm_dev_ea940ef44242",
       "brand": "visa",
       "last4": "4242"
     }

@@ -100,12 +100,10 @@ export async function seed(): Promise<boolean> {
   await coach('certifications.save', { name: 'PTR', level: 'Professional', yearEarned: 2012, expiresOn: inDays(-40) })
 
   const court = await coach('courts.save', { name: 'Fremont Tennis Center', address: '1801 Stevenson Blvd, Fremont, CA 94538', bookingNote: '7 days ahead at 8 AM', bookingUrl: 'https://example.com/courts' })
-  const lateSoon = localSlot(20)
-  const clinicTime = lateSoon.date === inDays(1) && lateSoon.time >= '17:30' && lateSoon.time < '20:00' ? '21:00' : '18:30'
   const clinic = await coach('offerings.create', { holidays: 'keep',
     kind: 'group', title: '3.5 Doubles Clinic', capacity: 8, priceCents: 4000, methods: ['card', 'venmo', 'zelle'], acceptsCredits: true,
     discipline: 'doubles', levelSystem: 'ntrp', levelMin: 3, levelMax: 4, courtId: court.id,
-    startDate: inDays(1), startTime: clinicTime, durationMinutes: 90, repeatWeekdays: [weekdayOf(inDays(1))],
+    startDate: inDays(1), startTime: '18:30', durationMinutes: 90, repeatWeekdays: [weekdayOf(inDays(1))],
   })
   const privateLesson = await coach('offerings.create', { holidays: 'keep',
     kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'after_session', acceptsCredits: true, courtId: court.id,
