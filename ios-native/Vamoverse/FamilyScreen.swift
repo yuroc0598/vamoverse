@@ -30,6 +30,7 @@ private struct JuniorSection: View {
     @State private var confirmRemove = false
     @State private var removing = false
     @State private var refused: String?
+    @State private var refusedTitle: String?
 
     private var first: String { String(junior.displayName.split(separator: " ").first ?? Substring(junior.displayName)) }
 
@@ -61,7 +62,7 @@ private struct JuniorSection: View {
         } message: {
             Text("Past lessons stay with \(first)’s coaches.")
         }
-        .alert("Can’t remove \(first) yet", isPresented: Binding { refused != nil } set: { if !$0 { refused = nil } }) {
+        .alert(refusedTitle ?? "Can’t remove \(first) yet", isPresented: Binding { refused != nil } set: { if !$0 { refused = nil } }) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(refused ?? "")
@@ -78,7 +79,7 @@ private struct JuniorSection: View {
             await reload()
         } catch {
             session.handle(error)
-            if error.reason == "kid_has_upcoming" { refused = error.message } else { toasts.error(error) }
+            if error.reason == "kid_has_upcoming" { refusedTitle = error.detail("title"); refused = error.message } else { toasts.error(error) }
         }
     }
 }

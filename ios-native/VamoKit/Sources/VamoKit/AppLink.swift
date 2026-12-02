@@ -118,6 +118,8 @@ public enum AppLink: Hashable, Sendable {
         case "offering": return params["id"].map { .offering(id: $0) }
         case "crew": return .crew
         case "publicPage": return .myPublicPage
+        case "students": return .students
+        case "invite": return .invite
         case "prices": return .prices
         case "cancelRules": return .cancelRules
         case "student": return params["id"].map { .student(id: $0) }

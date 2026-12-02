@@ -13,6 +13,8 @@ struct AppLinkTests {
         #expect(AppLink.destination(screen: "publicPage", params: [:], query: [:]) == .myPublicPage)
         #expect(AppLink.destination(screen: "prices", params: [:], query: [:]) == .prices)
         #expect(AppLink.destination(screen: "cancelRules", params: [:], query: [:]) == .cancelRules)
+        #expect(AppLink.destination(screen: "students", params: [:], query: [:]) == .students)
+        #expect(AppLink.destination(screen: "invite", params: [:], query: [:]) == .invite)
         #expect(AppLink.parse("/settings/business#cancel-rules") == .cancelRules)
         #expect(AppLink.parse("/settings/business") == .business(welcome: false))
         #expect(AppLink.parse("/students") == .students)

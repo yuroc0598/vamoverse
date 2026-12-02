@@ -215,24 +215,37 @@ private struct InviteContent: View {
         }
     }
 
-    private func textContacts(_ contacts: [ImportInvitesInput.Contact]) async -> [ImportInvitesInput.Contact] {
-        let withPhone = contacts.compactMap { c in c.phone.map { TextInvitesInput.Person(name: c.name, phone: $0) } }
-        guard !withPhone.isEmpty else { return contacts }
+    private struct Texted {
         var message: String?
+        var leftover: [ImportInvitesInput.Contact] = []
         var refused: [String] = []
+    }
+
+    private func textContacts(_ contacts: [ImportInvitesInput.Contact]) async -> Texted {
+        var out = Texted(leftover: contacts.filter { $0.phone == nil })
+        let withPhone = contacts.filter { $0.phone != nil }
         for start in stride(from: 0, to: withPhone.count, by: 10) {
-            let batch = Array(withPhone[start..<min(start + 10, withPhone.count)])
-            do throws(APIError) {
-                message = try await session.api.run(.invitesText, TextInvitesInput(people: batch)).message
-            } catch {
-                session.handle(error)
-                refused.append(error.message)
+            var batch = Array(withPhone[start..<min(start + 10, withPhone.count)])
+            while !batch.isEmpty {
+                do throws(APIError) {
+                    out.message = try await session.api.run(.invitesText, TextInvitesInput(people: batch.map { .init(name: $0.name, phone: $0.phone ?? "") })).message
+                    break
+                } catch {
+                    session.handle(error)
+                    let parts = (error.detail("field") ?? "").split(separator: ".")
+                    if parts.count >= 2, parts[0] == "people", let index = Int(parts[1]), batch.indices.contains(index) {
+                        out.refused.append(error.message)
+                        out.leftover.append(batch.remove(at: index))
+                    } else {
+                        out.refused.append(error.message)
+                        out.leftover.append(contentsOf: batch)
+                        break
+                    }
+                }
             }
         }
         session.dataChanged()
-        if let message { toasts.success(message) }
-        if let first = refused.first { toasts.error(APIError(code: "bad_request", message: first, status: 400)) }
-        return contacts.filter { $0.phone == nil }
+        return out
     }
 
     private func send(_ compose: Compose) {
@@ -256,10 +269,15 @@ private struct InviteContent: View {
     }
 
     private func importContacts(_ picked: [ImportInvitesInput.Contact]) async {
-        let contacts = await textContacts(picked)
-        guard !contacts.isEmpty else { await reload(); return }
-        guard let imported = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsImport, .contacts(contacts)) }) else { return }
-        result = summary(imported)
+        guard !picked.isEmpty else { return }
+        let texted = await textContacts(picked)
+        var lines = [texted.message].compactMap { $0 }
+        lines += texted.refused
+        if !texted.leftover.isEmpty,
+           let imported = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsImport, .contacts(texted.leftover)) }) {
+            lines.append(summary(imported))
+        }
+        if !lines.isEmpty { result = lines.joined(separator: "\n") }
         await reload()
     }
 
