@@ -48,7 +48,7 @@ export default async function MePage() {
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <h1 className="px-1 text-3xl font-bold">{ME_TABS_COPY.me}</h1>
-      <MeProfile name={account.displayName || profile?.title || actor.displayName} username={account.username} detail={profile?.detail ?? null} detailPath={profile?.path ?? null} />
+      <MeProfile name={account.displayName || profile?.title || actor.displayName} username={account.username} detail={profile?.detail ?? null} detailPath={profile?.path ?? null} photoUrl={account.photoUrl} />
       {(publicPage?.path || share?.share) && (
         <div className="grid grid-cols-2 gap-3">
           {publicPage?.path && <Link href={publicPage.path} className={cn(buttonVariants({ variant: 'outline' }), 'h-11 w-full')}>{publicPage.title}</Link>}

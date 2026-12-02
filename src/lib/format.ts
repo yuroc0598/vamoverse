@@ -227,6 +227,21 @@ export const PHOTO_COPY = {
   tooBig: 'That photo is too big. Pick one under 10 MB.',
 } as const
 
+export const PHOTO_SHEET_COPY = {
+  mine: 'Your photo',
+  kid: '{name}’s photo',
+  kidSeenBy: 'Only {name}’s coaches see it.',
+  take: 'Take photo',
+  choose: 'Choose photo',
+  remove: 'Remove',
+  removeMine: 'Remove your photo?',
+  removeKid: 'Remove {name}’s photo?',
+  saved: 'Photo saved.',
+  removed: 'Photo removed.',
+  change: 'Change photo',
+  saving: 'Saving…',
+} as const
+
 export const PLAYERS_COPY = {
   roles: { coach: 'Coach', hitter: 'Paid hitting', both: 'Coach · Paid hitting', player: 'Player' },
   sessions: 'Sessions',

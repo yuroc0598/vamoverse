@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, SESSION_MINE_COPY, AUTH_COPY, INVITE_COPY, PHONE_INVITE_COPY, PRICE_SHEET_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, PHOTO_SHEET_COPY, SESSION_MINE_COPY, AUTH_COPY, INVITE_COPY, PHONE_INVITE_COPY, PRICE_SHEET_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -1193,6 +1193,59 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
           await checkOn(`sign-in ${label}`, `[...document.querySelectorAll('main button')].find((b) => norm(b.innerText) === ${q(label)})`)
         }
         return seen.join('; ')
+      },
+    },
+    {
+      name: 'Photos: your own on Me and a kid’s on Family, set and removed',
+      run: async () => {
+        const pickFile = (button: string) => `
+          const c = document.createElement('canvas'); c.width = 64; c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#1e78c8'; g.fillRect(0, 0, 64, 64);
+          return new Promise((done) => c.toBlob((blob) => {
+            const input = [...document.querySelectorAll('[role=dialog] label')].find((l) => norm(l.innerText) === ${q(PHOTO_SHEET_COPY.choose)}).querySelector('input');
+            const dt = new DataTransfer(); dt.items.add(new File([blob], 'me.png', { type: 'image/png' })); input.files = dt.files;
+            e2e.calls.length = 0; input.dispatchEvent(new Event('change', { bubbles: true })); done(${q(button)});
+          }, 'image/png'))`
+        const openSheet = async (label: string) => {
+          await ui.waitFor(`the ${label} button`, `return !![...document.querySelectorAll('main button')].find((b) => b.getAttribute('aria-label') === ${q(label)})`)
+          await ui.run(`[...document.querySelectorAll('main button')].find((b) => b.getAttribute('aria-label') === ${q(label)}).click(); return true`)
+          await ui.waitFor('the photo sheet', `return !!document.querySelector('[role=dialog]')`)
+        }
+        const removeFromSheet = async (label: string, confirm: string) => {
+          await openSheet(label)
+          await ui.run(`e2e.calls.length = 0; [...document.querySelectorAll('[role=dialog] button')].find((b) => norm(b.innerText) === ${q(PHOTO_SHEET_COPY.remove)}).click(); return true`)
+          await ui.waitFor('the remove confirm', `return [...document.querySelectorAll('[role=dialog]')].some((d) => norm(d.innerText).includes(${q(confirm)}))`)
+          await ui.run(`[...document.querySelectorAll('[role=dialog] button')].find((b) => norm(b.innerText) === ${q(PHOTO_SHEET_COPY.remove)} && b.closest('[role=dialog]').innerText.includes(${q(confirm)})).click(); return true`)
+          const gone = await waitCall(ui, 'photos.remove')
+          check(gone.status === 200, `photos.remove answered ${gone.status}`)
+        }
+        const img = (label: string) => `const b = [...document.querySelectorAll('main button')].find((x) => x.getAttribute('aria-label') === ${q(label)}); return b && b.querySelector('img') ? b.querySelector('img').getAttribute('src') : null`
+        await ui.signInAs(MAYA)
+        await ui.goto('/me')
+        await openSheet(PHOTO_SHEET_COPY.mine)
+        await ui.run(pickFile('mine'))
+        const mine = await waitCall(ui, 'photos.set')
+        check(mine.status === 200, `photos.set answered ${mine.status} ${mine.body}`)
+        const src = await ui.waitFor<string>('the photo on Me', img(PHOTO_SHEET_COPY.mine))
+        check(src.startsWith('/api/photos/'), `Me shows ${src}`)
+        await removeFromSheet(PHOTO_SHEET_COPY.mine, PHOTO_SHEET_COPY.removeMine)
+        await ui.waitFor('initials again', `const b = [...document.querySelectorAll('main button')].find((x) => x.getAttribute('aria-label') === ${q(PHOTO_SHEET_COPY.mine)}); return b && !b.querySelector('img') ? true : null`)
+        const kid = await one<{ id: string; name: string }>(db, `SELECT p.id, p.display_name AS name FROM players p JOIN users u ON u.id = p.guardian_user_id WHERE u.email = $1 AND p.removed_at IS NULL ORDER BY p.display_name LIMIT 1`, [DAVE])
+        const first = kid.name.split(' ')[0]
+        const kidLabel = PHOTO_SHEET_COPY.kid.replace('{name}', first)
+        await ui.signInAs(DAVE)
+        await ui.goto('/settings/family')
+        await openSheet(kidLabel)
+        const seenBy = await ui.run<string>(`return norm(document.querySelector('[role=dialog]').innerText)`)
+        check(seenBy.includes(PHOTO_SHEET_COPY.kidSeenBy.replace('{name}', first)), `the kid sheet reads "${seenBy}"`)
+        await ui.run(pickFile('kid'))
+        const set = await waitCall(ui, 'photos.set')
+        check(set.status === 200, `photos.set for ${first} answered ${set.status} ${set.body}`)
+        await ui.waitFor(`${first}'s photo`, img(kidLabel))
+        await ui.goto('/me')
+        await ui.waitFor(`${first}'s photo on Me`, `const a = [...document.querySelectorAll('main a')].find((x) => norm(x.innerText).includes(${q(kid.name)})); return a && a.querySelector('img') ? true : null`)
+        await ui.goto('/settings/family')
+        await removeFromSheet(kidLabel, PHOTO_SHEET_COPY.removeKid.replace('{name}', first))
+        return `Maya: photo set (${src.split('/').pop()}) and removed; ${first}: photo set, shown on Family and Me, removed`
       },
     },
   ]

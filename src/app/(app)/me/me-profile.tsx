@@ -4,12 +4,13 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Sheet } from '@/components/sheet'
+import { PhotoButton } from '@/components/photo-sheet'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { call, CommandError } from '@/lib/client/api'
 import { ME_EDIT_COPY as C } from '@/lib/format'
 
-export function MeProfile({ name, username, detail, detailPath }: { name: string; username: string | null; detail: string | null; detailPath: string | null }) {
+export function MeProfile({ name, username, detail, detailPath, photoUrl }: { name: string; username: string | null; detail: string | null; detailPath: string | null; photoUrl: string | null }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState({ name, username: username ?? '' })
@@ -51,7 +52,9 @@ export function MeProfile({ name, username, detail, detailPath }: { name: string
   }
 
   return (
-    <div className="px-1">
+    <div className="flex items-center gap-4 px-1">
+      <PhotoButton name={name} photoUrl={photoUrl} />
+      <div className="min-w-0">
       <button type="button" onClick={start} aria-label={C.editLabel} className="block text-left" data-log="me.editName">
         <span className="block text-2xl font-bold">{name}</span>
         {username && <span className="block text-sm text-muted-foreground">@{username}</span>}
@@ -59,6 +62,7 @@ export function MeProfile({ name, username, detail, detailPath }: { name: string
       {detail && (detailPath
         ? <Link href={detailPath} className="mt-0.5 inline-block text-sm text-muted-foreground hover:underline">{detail} ›</Link>
         : <span className="mt-0.5 block text-sm text-muted-foreground">{detail}</span>)}
+      </div>
       <Sheet title={C.edit} open={open} onClose={close}>
         <form onSubmit={save} className="space-y-4" noValidate>
           <div>
