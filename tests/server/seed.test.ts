@@ -174,7 +174,8 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     expect(line.howText).toMatch(/^\$90 by Venmo, or \$93(\.\d\d)? by card$/)
     expect(line.dueText).toMatch(/^Was due [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
     const card = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.path.includes(line.bookingId!))!
-    expect(card.text).toMatch(/^Pay \$90 for Private lesson \(Maya\)/)
+    expect(card.text).toMatch(/^Pay \$90 for Private lesson · /)
+    expect(card.text).not.toContain('Maya')
     const page = await as(maya)('bookings.get', { bookingId: line.bookingId! })
     expect(page.headline.title).toBe('Card didn’t go through · $90 to pay')
     expect(page.headline.body).toMatch(/^Pay \$90 by Venmo, or \$93(\.\d\d)? by card\. Was due /)
@@ -199,12 +200,12 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     expect(preview.text).toMatch(/^[A-Z][a-z]{2} 10:30 AM → 11:30 AM\. Ken Ito \(Kai and Ren\) will be told\./)
   })
 
-  it('To do pay cards say how and by when; cash has no Pay button', async () => {
+  it('To do pay cards say how and by when; a cash lesson still to come is in To pay but not in To do', async () => {
     const sam = await byPhone('+14155550102')
-    const cash = (await as(sam)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.text.includes('Fremont Open'))!
-    expect(cash.detail).toBe('Cash')
-    expect(cash.text).toMatch(/ · Bring \$30 cash on Sat, [A-Z][a-z]{2} \d{1,2}$/)
-    expect(cash.actions.map((a) => a.label)).toEqual(['Open'])
+    expect((await as(sam)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.text.includes('Fremont Open'))).toBeUndefined()
+    const cash = (await as(sam)('payments.toPay', {}))!.items.find((i) => i.title.includes('Fremont Open'))!
+    expect(cash).toMatchObject({ method: 'cash', atCourt: true })
+    expect(cash.dueText).toMatch(/^Bring \$30 cash/)
     const zelle = (await as(dave)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.detail === 'Zelle')!
     expect(zelle.detail).toBe('Zelle')
     expect(zelle.text).toMatch(/ · by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)

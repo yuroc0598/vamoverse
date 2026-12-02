@@ -1,0 +1,98 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { daysFromToday } from '@/lib/time'
+import { resetDb } from '../helpers/db'
+import { connectPayouts, inviteCode, makeProvider, makeSeries, makeUser, startSession, verifySafety } from '../helpers/factories'
+import { as } from '../helpers/run'
+
+beforeEach(resetDb)
+
+const calendarBadge = async (who: Parameters<typeof as>[0]) => (await as(who)('account.me', {}))!.tabs.find((t) => t.key === 'calendar')!.badge
+const payCards = async (who: Parameters<typeof as>[0]) => (await as(who)('todo.list', {})).cards.filter((c) => c.kind === 'pay')
+
+async function venmoCoach() {
+  const coach = await makeProvider('Alex Rivera')
+  await connectPayouts(coach)
+  await verifySafety(coach)
+  await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
+  return coach
+}
+
+describe('To do holds only what the person must act on now', () => {
+  it('a cash lesson that has not started is not a To do, stays in To pay, and appears once the lesson has started and is still unpaid', async () => {
+    const coach = await venmoCoach()
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['cash', 'venmo'], repeatWeekdays: null, startDate: daysFromToday(5) })
+    const maya = await makeUser('Maya Chen')
+    const { booking } = await as(maya)('bookings.create', { sessionId, method: 'cash' })
+    const bill = (await as(maya)('payments.toPay', {}))!.items.find((i) => i.bookingId === booking.id)!
+    expect(bill).toMatchObject({ atCourt: true, whose: '' })
+    expect(bill.dueText).toMatch(/^Bring \$60 cash/)
+    expect(await payCards(maya)).toEqual([])
+    expect(await as(maya)('todo.list', {})).toMatchObject({ badge: 0, cards: [] })
+    expect(await calendarBadge(maya)).toBeNull()
+    await startSession(sessionId, 1)
+    const owed = (await as(maya)('payments.toPay', {}))!.items.find((i) => i.bookingId === booking.id)!
+    expect(owed.atCourt).toBe(false)
+    expect(await payCards(maya)).toHaveLength(1)
+  })
+
+  it('a Venmo or card payment is a To do; a cash lesson on the same account is not', async () => {
+    const coach = await venmoCoach()
+    const a = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['cash', 'venmo'], repeatWeekdays: null, startDate: daysFromToday(5) })
+    const b = await makeSeries(coach, { title: 'Cardio', capacity: 4, priceCents: 2500, methods: ['cash', 'venmo'], repeatWeekdays: null, startDate: daysFromToday(6) })
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('bookings.create', { sessionId: a.sessionIds[0], method: 'cash' })
+    await as(maya)('bookings.create', { sessionId: b.sessionIds[0], method: 'venmo' })
+    const cards = await payCards(maya)
+    expect(cards.map((c) => c.text.split(' · ')[0])).toEqual(['Pay $25 for Cardio'])
+  })
+
+  it('never puts the viewer’s own name in their own item, but keeps a kid’s name for the parent', async () => {
+    const coach = await venmoCoach()
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Juniors', audience: 'juniors', capacity: 4, priceCents: 3000, methods: ['venmo'], repeatWeekdays: null, startDate: daysFromToday(5), levelTiers: ['green_ball'] })
+    const dave = await makeUser('Dave Kim')
+    const mia = (await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-03`, guardianConsent: true, level: { tier: 'green_ball' } }))!
+    await as(dave)('bookings.create', { sessionId, playerIds: [mia.id], method: 'venmo' })
+    const [card] = await payCards(dave)
+    expect(card.text).toMatch(/^Pay \$30 for Juniors \(Mia\)/)
+    expect(card.text).not.toContain('Dave')
+
+    const own = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo'], repeatWeekdays: null, startDate: daysFromToday(6) })
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('bookings.create', { sessionId: own.sessionIds[0], method: 'venmo' })
+    const mine = (await payCards(maya)).map((c) => c.text)
+    expect(mine).toHaveLength(1)
+    expect(mine[0]).toMatch(/^Pay \$60 for Clinic · /)
+    expect(mine[0]).not.toMatch(/Maya|\(/)
+  })
+
+  it('the Calendar tab badge is exactly the number of To do cards: the spec’s payment plus an invite is 2', async () => {
+    const coach = await venmoCoach()
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Cardio Tennis', capacity: 4, priceCents: 2500, methods: ['venmo'], repeatWeekdays: null, startDate: daysFromToday(4) })
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
+    expect(await calendarBadge(maya)).toBeNull()
+    await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    expect(await calendarBadge(maya)).toBe(1)
+    await as(coach)('offerings.create', {
+      kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['venmo'], startDate: daysFromToday(8), startTime: '10:00', durationMinutes: 60, holidays: 'keep', forPlayerId: maya.playerId, allowOverlap: true,
+    } as never)
+    const todo = await as(maya)('todo.list', {})
+    expect(todo.cards.map((c) => c.kind).sort()).toEqual(['invite', 'pay'])
+    expect(todo.badge).toBe(2)
+    expect(todo.cards.every((c) => c.badge)).toBe(true)
+    expect(await calendarBadge(maya)).toBe(2)
+    expect(await calendarBadge(maya)).toBe(todo.cards.length)
+  })
+
+  it('a coach’s badge counts every card too, including a card to send back that used to be uncounted', async () => {
+    const coach = await venmoCoach()
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo'], repeatWeekdays: null, startDate: daysFromToday(5) })
+    const maya = await makeUser('Maya Chen')
+    const { booking } = await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    await as(maya)('bookings.markSent', { bookingId: booking.id, method: 'venmo' })
+    const todo = await as(coach)('todo.list', {})
+    expect(todo.cards.length).toBeGreaterThan(0)
+    expect(await calendarBadge(coach)).toBe(todo.cards.length)
+    expect(todo.badge).toBe(todo.cards.length)
+  })
+})

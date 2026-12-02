@@ -131,12 +131,14 @@ describe('todo.list', () => {
     expect((await as(r.dave)('bookings.get', { bookingId: r.ownBooking.id })).moveAsk).toBeNull()
   })
 
-  it('“Pay” cards never count; a Venmo claim gives the coach Got it / Not yet that work as they are', async () => {
+  it('“Pay” cards count like every other card, a cash lesson still to come is not one; a Venmo claim gives the coach Got it / Not yet that work as they are', async () => {
     const r = await busyParentCoach()
     await db.query(`UPDATE sessions SET starts_at = now() + interval '3 hours', ends_at = now() + interval '4 hours' WHERE id = $1`, [r.kids.sessionIds[0]])
-    const pay = (await as(r.dave)('todo.list', {})).cards.filter((c) => c.kind === 'pay')
+    const todo = await as(r.dave)('todo.list', {})
+    const pay = todo.cards.filter((c) => c.kind === 'pay')
     expect(pay.length).toBeGreaterThan(0)
-    expect(pay.every((c) => !c.badge && c.actions[0].label === (c.detail === 'Cash' ? 'Open' : 'Pay'))).toBe(true)
+    expect(pay.every((c) => c.badge && c.actions[0].label === (c.detail === 'Cash' ? 'Open' : 'Pay'))).toBe(true)
+    expect(todo.badge).toBe(todo.cards.length)
     await as(r.dave)('bookings.markSent', { bookingId: r.miaBooking.id, method: 'venmo' })
     const coach = await as(r.alex)('todo.list', {})
     const claim = coach.cards.find((c) => c.kind === 'claim')!

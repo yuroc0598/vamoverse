@@ -219,7 +219,8 @@ describe('To do pay cards say what the money is for', () => {
     await as(coach)('bookings.attendance', { bookingId: booking.id, outcome: 'no_show' })
     expect(await db.query(`SELECT 1 FROM notifications WHERE user_id = $1 AND kind = 'booking.no_show'`, [maya.userId])).toHaveLength(1)
     const card = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay')!
-    expect(card.text).toMatch(/^Pay \$30 no-show fee for Clinic \(Maya\)/)
+    expect(card.text).toMatch(/^Pay \$30 no-show fee for Clinic · /)
+    expect(card.text).not.toContain('Maya')
     expect(card.detail).toBe('Venmo')
   })
 })
@@ -286,7 +287,8 @@ describe('Not yet puts the bill back everywhere', () => {
     expect(result.message).toBe('We told Maya it hasn’t arrived.')
     expect(await line(maya, bookingId)).toMatchObject({ amountCents: 6000, waiting: false, howText: 'Pay Alex by Venmo' })
     const card = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.path.includes(bookingId))!
-    expect(card.text).toMatch(/^Pay \$60 for Clinic \(Maya\)/)
+    expect(card.text).toMatch(/^Pay \$60 for Clinic · /)
+    expect(card.text).not.toContain('Maya')
     expect((await as(maya)('payments.toPay', {}))!.totalCents).toBe(6000)
   })
 
