@@ -13,7 +13,7 @@ import { MONEY_NOTICE } from '@/lib/calendar-format'
 import { MONTH_PATTERN, monthOf, previousMonthOf } from '@/server/modules/payments/month'
 
 function Who({ text, row }: { text: string; row: { playerId?: string | null; student?: boolean } }) {
-  return row.student && row.playerId ? <Link href={`/crew/${row.playerId}`} className="hover:underline">{text}</Link> : <>{text}</>
+  return row.student && row.playerId ? <Link href={`/people/${row.playerId}?from=%2Fmoney`} className="hover:underline">{text}</Link> : <>{text}</>
 }
 
 function MoneyRowList({ rows, timeZone, empty }: { rows: { at: Date; type: string; paymentId: string | null; whoText: string; playerId?: string | null; student?: boolean; description: string; detail: string | null; amountCents: number; fix: PaidFix | null }[]; timeZone: string; empty: string }) {

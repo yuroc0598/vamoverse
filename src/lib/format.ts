@@ -227,6 +227,112 @@ export const PHOTO_COPY = {
   tooBig: 'That photo is too big. Pick one under 10 MB.',
 } as const
 
+export const PHOTO_SHEET_COPY = {
+  mine: 'Your photo',
+  kid: '{name}’s photo',
+  kidSeenBy: 'Only {name}’s coaches see it.',
+  take: 'Take photo',
+  choose: 'Choose photo',
+  remove: 'Remove',
+  removeMine: 'Remove your photo?',
+  removeKid: 'Remove {name}’s photo?',
+  saved: 'Photo saved.',
+  removed: 'Photo removed.',
+  change: 'Change photo',
+  saving: 'Saving…',
+} as const
+
+export const CHAT_LIST_COPY = {
+  new: 'New',
+  search: 'Search',
+  all: 'All',
+  groups: 'Groups',
+  requests: 'Requests',
+  requestsCount: 'Requests ({n})',
+  past: 'Past',
+  people: 'People',
+  sent: 'Sent',
+  noMessages: 'No messages yet',
+  empty: 'No chats yet. Chats start when you book or message a coach.',
+  nothingHere: 'Nothing here.',
+  more: 'More',
+  declined: 'Declined.',
+  blocked: 'Blocked.',
+  reported: 'Reported. They can’t reach you now.',
+  muted: 'Muted.',
+  unmuted: 'Unmuted.',
+  hidden: 'Deleted. It comes back if someone writes.',
+} as const
+
+export const THREAD_COPY = {
+  message: 'Message',
+  send: 'Send',
+  noMessages: 'No messages yet.',
+  replyPrivately: 'Reply to {coach}',
+  info: 'Info',
+} as const
+
+export const INVITE_TO_SHEET_COPY = {
+  title: 'Invite to',
+  send: 'Send',
+  sending: 'Sending…',
+  sentOne: 'Invite sent.',
+  sentMany: '{n} invites sent.',
+  skipped: '{name} wasn’t invited: {reason}',
+  nothing: 'No groups, camps or tournaments coming up.',
+} as const
+
+export const THREAD_INFO_COPY = {
+  members: 'Members · {n}',
+  you: 'You',
+  coach: 'Coach',
+  family: 'Family',
+  mode: 'Who can post',
+  blockConfirm: 'Block {name}? They can’t message you, book with you or join your client list.',
+  reportConfirm: 'Report {name}? We’ll look at it, and they won’t be able to reach you.',
+  leaveConfirm: 'Leave this group?',
+  left: 'You left the group.',
+  saved: 'Saved.',
+  unblocked: 'Unblocked.',
+} as const
+
+export const BACK_COPY = {
+  back: 'Back',
+  lesson: 'Lesson',
+  booking: 'Booking',
+  camp: 'Camp',
+  coach: 'Coach',
+  person: 'Person',
+} as const
+
+export const PERSON_COPY = {
+  notes: 'Private notes',
+  notesHint: 'Only you see these.',
+  notesSaved: 'Notes saved.',
+  save: 'Save',
+  paid: 'Paid',
+  nothingComingUp: 'Nothing coming up.',
+  noHistory: 'No lessons yet.',
+  parent: 'parent {name}',
+} as const
+
+export const NEW_CHAT_COPY = {
+  title: 'New chat',
+  search: 'Name or @username',
+  coaches: 'Coaches',
+  students: 'Your families',
+  others: 'Connections',
+  nobody: 'No one to message yet. Chats start when you book, join through a link, or accept a request.',
+  noMatch: 'No one by that name.',
+} as const
+
+export const REQUEST_COPY = {
+  wantsToConnect: '{name} wants to connect',
+  blockConfirm: 'Block {name}? Neither of you can find or message the other.',
+  reportConfirm: 'Report {name}? We’ll look at it, and they won’t be able to reach you.',
+  gone: 'This request isn’t waiting any more.',
+} as const
+
 export const PLAYERS_COPY = {
   roles: { coach: 'Coach', hitter: 'Paid hitting', both: 'Coach · Paid hitting', player: 'Player' },
   sessions: 'Sessions',
@@ -239,11 +345,100 @@ export const PLAYERS_COPY = {
   nearYou: 'Near you',
 } as const
 
+export const ME_EDIT_COPY = {
+  edit: 'Edit',
+  name: 'Name',
+  username: 'Username',
+  save: 'Save',
+  saving: 'Saving…',
+  close: 'Close',
+  saved: 'Saved.',
+  nameNeeded: 'Type your name.',
+  editLabel: 'Edit name and username',
+  findMeDone: {
+    everyone: 'Anyone on Vamoverse can find you.',
+    connections: 'Only people you’re connected with can find you.',
+    none: 'No one can find you. Your chats and bookings keep working.',
+  },
+} as const
+
+export const ME_LISTS_COPY = {
+  current: 'Current',
+  past: 'Past',
+  addLesson: 'Add a lesson',
+  addHitting: 'Add paid hitting',
+  nothingYet: 'Nothing yet.',
+  search: 'Name or @username',
+  noMatch: 'No one by that name.',
+  nobodyYet: 'No one has booked yet.',
+  parent: 'parent {name}',
+  students: 'Students',
+  players: 'Players',
+} as const
+
+export const INVITE_PAGE_COPY = {
+  title: 'Invite',
+  share: 'Share',
+  qr: 'QR code for your invite link',
+  byPhone: 'Invite by phone',
+  phone: 'Phone number',
+  addAnother: 'Add another',
+  send: 'Send',
+  sending: 'Sending…',
+  notJoined: 'Not joined yet · {n}',
+  invitedToday: 'Invited today',
+  invitedOn: 'Invited {date}',
+  resend: 'Resend',
+  remove: 'Remove',
+} as const
+
+export const REMOVE_KID_COPY = {
+  confirm: 'Remove {name}? Past lessons stay with {name}’s coaches.',
+  remove: 'Remove',
+  removed: '{name} removed.',
+  ok: 'OK',
+} as const
+
+export const PUBLIC_EDIT_COPY = {
+  title: 'Edit page',
+  edit: 'Edit',
+  bio: 'Bio',
+  where: 'Where you teach',
+  courts: 'Courts',
+  certifications: 'Certifications',
+  saved: 'Saved. Your page is updated.',
+  save: 'Save',
+  saving: 'Saving…',
+} as const
+
+export const PRICE_SHEET_COPY = {
+  price: 'Price',
+  length: 'Length',
+  minutes: '{n} min',
+  freeCancel: 'Free to cancel until',
+  lateCancel: 'Late cancel',
+  noShow: 'No-show',
+  save: 'Save',
+  saving: 'Saving…',
+  saved: 'Saved. New bookings use this.',
+  allDetails: 'All details',
+  private: 'Private lesson',
+  semiPrivate: 'Semi-private lesson',
+  group: 'Group lesson',
+  hitting: 'Paid hitting',
+} as const
+
 export const SESSION_MINE_COPY = {
   booked: 'You’re booked',
   invited: 'You’re invited',
   waitlisted: 'You’re on the waitlist',
   requested: 'Waiting for the coach’s OK',
+} as const
+
+export const EVENT_MINE_COPY = {
+  signedUp: 'You’re signed up',
+  waitlisted: 'You’re on the waitlist',
+  invited: 'You’re invited',
 } as const
 
 export const KID_COPY = {

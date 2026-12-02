@@ -141,3 +141,12 @@ export function datesList(dates: (Date | string)[], timeZone: string): string {
   }
   return parts.join(', ')
 }
+
+export function chatTime(instant: Date | string, timeZone: string, now = new Date()): string {
+  const at = new Date(instant)
+  const day = zonedParts(at, timeZone).date
+  const today = zonedParts(now, timeZone).date
+  if (day === today) return formatDateTime(at, timeZone, { weekday: undefined, month: undefined, day: undefined })
+  if (day > addDays(today, -7)) return formatDateTime(at, timeZone, { month: undefined, day: undefined })
+  return formatDateTime(at, timeZone, { weekday: undefined, hour: undefined, minute: undefined })
+}

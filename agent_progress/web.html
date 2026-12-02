@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkpoint · web (website engineer) · 2026-12-02</title>
+<style>
+body{font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#1f2328;max-width:920px;margin:24px auto;padding:0 16px}
+h1{font-size:24px;margin-bottom:4px}h2{font-size:18px;margin-top:28px;border-bottom:1px solid #e5e7eb;padding-bottom:4px}h3{font-size:15px;margin-top:18px}
+code,pre{font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:#f6f8fa;border-radius:6px}code{padding:1px 4px}pre{padding:10px 12px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid #e5e7eb;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f6f8fa}
+.muted{color:#6b7280}.ok{color:#15803d;font-weight:600}.todo{color:#b45309;font-weight:600}.warn{background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:10px 12px}
+</style>
+</head>
+<body>
+<h1>web · website engineer</h1>
+<p class="muted">Checkpoint written 2026-12-02 by the <b>web</b> session (Claude Code). Product: Vamoverse (Next.js 16 App Router website + PGlite dev DB). Coordinator: <b>pm</b>. Product decisions: <b>cto</b> and the owner.</p>
+
+<div class="warn"><b>Where to resume:</b> worktree <code>~/workspace/vamoverse-web-chat</code>, branch <code>wt/web-chat</code>, head <code>914b2f2c</code> plus the commit that adds this file. All work is committed. Nothing is pushed. Nothing of step 1 or step 2 is on <code>dev</code> yet. Per cto, nothing merges into dev until all four steps pass on web and iPhone. pm is building a local <code>checkpoint/2026-12-02</code> branch that merges every engineer branch.</div>
+
+<h2>1. Role and owner rules</h2>
+<ul>
+<li>I own the website: <code>src/app</code>, <code>src/components</code> and web-side <code>src/lib</code> (<code>src/lib/client/*</code>, <code>src/lib/back.ts</code>, <code>src/lib/cancel-options.ts</code>). Server code (<code>src/server</code>, <code>db/migrations</code>, seed) belongs to <b>server</b> and <b>server2</b>. <code>src/lib/format.ts</code> is shared wording; both sides edit it. After wording changes, run <code>npm run api:catalog</code>. It regenerates <code>docs/api/*.json</code> and <code>ios-native/VamoKit/Sources/VamoKit/Resources/{strings,routes}.json</code>.</li>
+<li>Work only in your own copy. Never commit on main or <code>feat/utr-account-check</code>. Never push. Never run <code>git worktree prune</code>. Merge updates from <code>wt/server2</code> (step work) or <code>dev</code>, never from main.</li>
+<li>Owner: no code comments and no .md files anywhere. This HTML file was explicitly requested by the user. Screen text must sound like a person talking, not app-speak. Don't add scope nobody approved: anything not in the tour or <code>/tmp/vamo-plan/chat-decisions.txt</code> needs cto's OK through pm.</li>
+<li>Dev servers listen on 127.0.0.1 only. Stop processes by port or PID, never with name patterns like <code>pkill -f "next dev"</code>.</li>
+<li>Simulator: use only iPhone 17 Pro Max <code>C5F16A61-478B-4B02-8DCA-E74D31E9B56E</code>. Never touch the iPhone 18 Pro. The iPhone Air (19C239A0) belongs to someone else.</li>
+<li>Anything touching sign-in, accounts, password, session or payment goes to <b>reviewer</b> before pm merges.</li>
+<li>pm needs an on-screen check (simulator screenshots) or a <code>test:web</code> journey for every user-visible fix, not just tsc, lint and vitest.</li>
+<li>Don't touch <code>/crew</code>. It is replaced by the person page and deleted at the final merge. Add data-log="screen.action" to main buttons. Logger owns <code>src/lib/client/api.ts</code>, <code>src/components/LogInit.tsx</code>, <code>src/lib/logger.ts</code> and <code>src/lib/client/activity.ts</code>, so don't edit those.</li>
+<li>No external or public hosting sites.</li>
+</ul>
+
+<h2>2. Branches and copies</h2>
+<table>
+<tr><th>Copy</th><th>Branch</th><th>Head</th><th>State</th></tr>
+<tr><td><code>~/workspace/vamoverse-web-chat</code></td><td><code>wt/web-chat</code></td><td><code>914b2f2c</code> (+ this checkpoint commit)</td><td><span class="ok">Active.</span> Step 1 (all ux rounds) plus step 2 Chat so far. Created by pm from <code>wt/web 8a0d3986</code>.</td></tr>
+<tr><td><code>~/workspace/vamoverse-web</code></td><td><code>wt/web</code></td><td><code>8a0d3986</code></td><td>Retired. Fully contained in <code>wt/web-chat</code>. Its :3020 server and :5453 DB are stopped.</td></tr>
+</table>
+<p>Last upstream merged into <code>wt/web-chat</code>: <code>wt/server2 c8c9f5a6</code> (schedule.public events carry <code>mine</code>; threads carry <code>photoUrl</code>). <code>dev</code> is at <code>3687a15e</code>. The last web work merged there was <code>793c184</code> (pre-step-1 bug rounds), via pm.</p>
+
+<h2>3. Ports and how to resume</h2>
+<table>
+<tr><th>What</th><th>Port</th></tr>
+<tr><td>Website (dev server, the copy ux tests)</td><td>:3022</td></tr>
+<tr><td>Dev DB (PGlite socket)</td><td>:5457</td></tr>
+<tr><td>e2e website journeys (own server + fresh DB)</td><td>:3122 / :5459</td></tr>
+</table>
+<pre>cd ~/workspace/vamoverse-web-chat
+# 1. dev database (migrates on start; keep it running)
+DEV_DB_PORT=5457 npm run db:dev
+# 2. reset + seed (only when told; testers may be using :3022)
+#    stop the db first (by its task/PID), rm -rf .data/pglite, start it again, then:
+DATABASE_URL=postgres://postgres@127.0.0.1:5457/postgres npm run db:seed
+# 3. website on :3022 (npx next fails with "unknown option -p" in background shells)
+DATABASE_URL=postgres://postgres@127.0.0.1:5457/postgres ./node_modules/.bin/next dev -p 3022 -H 127.0.0.1
+# 4. checks
+npx tsc --noEmit -p .
+npm run lint
+npx vitest run
+npm run api:catalog            # after any wording or route change
+# 5. website journeys on the 17 Pro Max simulator (needs the sandbox disabled)
+E2E_WEB_PORT=3122 E2E_WEB_DB_PORT=5459 npm run test:web
+E2E_WEB_PORT=3122 E2E_WEB_DB_PORT=5459 npm run test:web -- --only "chat"</pre>
+<p>Logins (seed): (415) 555-0101 Alex coach · 0102 Sam paid hitter · 0103 Maya player · 0104 Sarah parent · 0105 Dave parent of Mia, Noah and Leo · 0106 Lee (level step) · 0107 Ken parent · 0108 Nico (unfinished setup). Password <code>vamoverse-dev</code> or code 000000. Journeys sign in through <code>/api/auth/dev</code> by email (<code>alex@demo.vamoverse.app</code> and so on).</p>
+<p>Journeys are in <code>scripts/e2e-ios/web-flows.ts</code> (runner <code>run-web.ts</code>). The last full run was <span class="ok">46/46</span> at <code>914b2f2c</code>. One screenshot per step lands in <code>e2e-results/web-*/web-NN.png</code>, with the server log in <code>server.log</code>. vitest was last 924/925. The one failure is server's month-boundary flake in <code>tests/server/money-month.test.ts</code>, reported to pm.</p>
+
+<h2>4. Spec</h2>
+<ul>
+<li>Frozen tour: <code>http://localhost:8770/spec/</code> (served by ux). The latest definitions are at the bottom of the file; earlier <code>SCR.*</code> functions are wrapped and overridden. To view it, open it in the simulator and run <code>setPerson('a'); goTab('me'); render()</code> through the e2e inspector. <code>/tmp/web-tour/shots.ts</code> and <code>/tmp/web-tour/chat-shots.ts</code> do this.</li>
+<li><code>/tmp/vamo-plan/chat-decisions.txt</code>: the owner's acceptance checklist (TABS, 1:1 THREADS, GROUPS, ANONYMITY, PEOPLE, MUST BE GONE, SWIPE ACTIONS, PROFILE PHOTOS, FIND, CONNECTIONS, ME + PEOPLE, ONE PAYMENT UI).</li>
+<li>Roadmap: step 1 layout + Me (done and ux-confirmed) → step 2 Chat (in progress) → step 3 Find + booking/family orders, the connect request flow, and switching the Pay sheet to server2's checkout → step 4 Progress.</li>
+</ul>
+
+<h2>5. Done</h2>
+<h3>Step 1: layout and Me <span class="ok">(ux re-checks passed)</span></h3>
+<ul>
+<li>Tabs Calendar · Chat · Find · Me for everyone, from <code>account.me</code> tabs (<code>src/components/layout/AppShell.tsx</code>, <code>app-frame.tsx</code>). Forward navigation opens at the top. Back and Forward keep the scroll position.</li>
+<li>Me (<code>src/app/(app)/me</code>): name and @username edit sheet (server's taken, reserved and invalid messages), Who can find me (three levels from <code>account.get</code>), Public page / Share, Money row, Lessons or Paid hitting, Students or Players · N, Packages, Prices, Cancel rules, Settings, kid photos on Family rows.</li>
+<li>Lessons / Paid hitting (<code>offerings.all</code>, Current/Past, with priceText and cancelText). Private, semi-private and hitting rows open a price sheet. Short <code>/me/prices</code> and <code>/me/cancel-rules</code> pages.</li>
+<li>Students / Players (<code>clients.list {booked, includeArchived}</code>, Current/Past, search by name or @username, ratingText, photos).</li>
+<li><code>/me/public</code> (your page as players see it) and <code>/me/public-page</code> (bio, where you teach, certifications). The old Settings tab strip is gone; every page pushed from a tab has a 44pt back link.</li>
+<li>Remove kid: blocked up front on upcomingCount or settling (shared kidCopy). Sign-up suggests the @username. The sign-in submit button stays above the keyboard.</li>
+<li>Invite page: link, QR, phone-only Invite by phone (<code>invites.text</code>), Not joined yet with Invited today/date, Resend (text, or mail for email invites) and Remove.</li>
+<li>44pt targets: one place in <code>src/components/ui/button.tsx</code> (sm = h-11 on phones). Verified with a real-Safari corner hit test (<code>elementFromPoint</code> 4pt in from each corner) in the journey.</li>
+<li>Coach page: buttons wrap, the leave-coach button is gone, "You're booked" and "You're signed up" from <code>mine</code>.</li>
+</ul>
+<h3>Step 2: Chat <span class="ok">(built, ux round not started)</span></h3>
+<table>
+<tr><th>Commit</th><th>What</th></tr>
+<tr><td><code>c837d046</code></td><td>Photos: your own photo on Me (camera badge) and each kid's on Family. Take photo / Choose photo / Remove through <code>photos.set</code>/<code>photos.remove</code> (<code>src/components/photo-sheet.tsx</code>).</td></tr>
+<tr><td><code>2e9a0ea1</code></td><td>Chat list <code>/messages</code> (<code>src/components/chat/chat-list.tsx</code>, <code>swipe-row.tsx</code>): All/Groups/Requests(n), search through <code>messages.search</code>, swipe Read/Unread and Delete or Mute/Unmute (a "…" menu on desktop), Past. Requests inline plus <code>/messages/requests/[requestId]</code> (Accept, Decline, Block, Report). <code>/messages/new</code> (<code>messages.contacts</code>). Thread <code>/messages/[id]</code>: system line, group names and avatars, announcement reply, cantSend, and coach Book (<code>messages.bookDraft</code> → <code>/offerings/new?for=</code>) plus Invite to (<code>invites.send</code>, targets from <code>offerings.all</code> in <code>src/server/chat-targets.ts</code>). Info <code>/messages/[id]/info</code>: members, Mute, Show my name and photo, mode, Leave, Block/Unblock, Report. Person page <code>/people/[playerId]</code> (<code>people.get</code>, notes through <code>clients.update</code>) replaces every <code>/crew/:id</code> link.</td></tr>
+<tr><td><code>79816867</code></td><td>Merges <code>wt/server2 c8c9f5a6</code>: thread rows show photoUrl; event cards say You're signed up / on the waitlist / invited (EVENT_MINE_COPY).</td></tr>
+<tr><td><code>914b2f2c</code></td><td>ux fixes: back links follow <code>?from=</code> (<code>src/lib/back.ts</code>: <code>backTo</code>, <code>withFrom</code>). From a lesson page, manage, coach and booking say "‹ Lesson"; opened directly they fall back to the tab. "Edit the whole series" is 44pt with 20pt above Message players.</td></tr>
+</table>
+
+<h2>6. In progress</h2>
+<p>Nothing half-done. The working tree is clean apart from this file.</p>
+
+<h2>7. Next steps, in order</h2>
+<ol>
+<li><b>Take server2's pending fields</b> when pm says they're in <code>wt/server2</code>, and switch to them. Then delete my local copies so web and iOS read the same strings:
+<ul><li>EVENT_MINE_COPY in the shared strings (remove my local block in format.ts if it lands under the same name);</li>
+<li>a message from <code>invites.send</code> (replaces INVITE_TO_SHEET_COPY.sentOne/sentMany/skipped in <code>src/components/chat/invite-to.tsx</code>);</li>
+<li><code>lastMessageMine</code> on <code>messages.threads</code> (prefix "You: " in chat-list rows);</li>
+<li><code>coachName</code> on <code>replyPrivately</code> (replace the coach-name guess in <code>messages/[id]/page.tsx</code>).</li></ul></li>
+<li><b>ux's step 2 Chat round on :3022</b>: fix findings on <code>wt/web-chat</code>. Don't restart :3022, reseed, or delete or rename files while testers are on it (Tailwind's watcher 500s on deleted files; restart right after any delete). Avoid saving half-built screens they're looking at.</li>
+<li><b>The one Pay sheet</b> (owner rule ONE PAYMENT UI; cto's details): wait until pm says ux's tour update is in. Then build one shared component used by the bill page <code>/b</code>, camp sign-up <code>/r</code>, Money's To pay rows and booking. It shows every method the coach takes, the card fee only for card, the total, and Pay / I've sent it / Pay at the court. Venmo opens <code>https://venmo.com/&lt;handle&gt;?txn=pay&amount=&lt;n&gt;&note=Vamo · &lt;what&gt;</code> (never a kid's name, no Copy button). Zelle shows the email or phone with one Copy button, or the QR if that's all the coach set up. "I've sent it" afterwards. Feed it from what each page gets now; step 3 switches to server2's checkout. Payment UI goes to reviewer.</li>
+<li>Steps 3 (Find: Sessions | Players, the connect request from Players, booking and family orders) and 4 (Progress), per pm.</li>
+<li>Final merge (pm/cto): delete <code>/crew</code> pages and stop using <code>clients.get</code>, <code>clients.invites</code> and <code>clients.leave</code>.</li>
+</ol>
+
+<h2>8. Pending reviews (reviewer)</h2>
+<ul>
+<li>Step 1 accounts: <code>src/app/onboarding/onboarding-form.tsx</code> (username at sign-up), <code>src/app/(app)/me/me-profile.tsx</code> (name and username), <code>src/app/(app)/me/find-me-row.tsx</code>, <code>src/app/(app)/settings/family/family-forms.tsx</code> (Remove kid). Sign-in layout (<code>src/lib/client/keyboard.ts</code>, <code>src/app/login/login-form.tsx</code>) was reviewed: "layout only and safe", and its two LOWs are fixed in <code>d6c06585</code>.</li>
+<li>Step 2: <code>src/components/photo-sheet.tsx</code>, <code>src/app/(app)/messages/[id]/info/thread-settings.tsx</code> (Show my name, Block/Unblock, Report), <code>src/app/(app)/messages/requests/[requestId]/request-actions.tsx</code> (Block/Report), person page notes (<code>src/app/(app)/people/[playerId]/notes-form.tsx</code>).</li>
+<li>Future: the Pay sheet (payment UI).</li>
+</ul>
+
+<h2>9. Open questions and gaps</h2>
+<ul>
+<li>Wording that's mine with no server copy (pm says server2 is adding it): EVENT_MINE_COPY, Invite to results, SESSION_MINE_COPY (now in shared strings).</li>
+<li>Bill page "‹ Money" is the fallback when opened without <code>?from=</code> (for example from a To do on Calendar). More entry points can pass <code>from</code> as they come up.</li>
+<li><code>/crew</code> and <code>/crew/[id]</code> still exist (untouched by rule) until the final merge.</li>
+</ul>
+
+<h2>10. Gotchas learned</h2>
+<ul>
+<li>Editor diagnostics are often stale (they come from another copy). <code>npx tsc --noEmit -p .</code> is the source of truth.</li>
+<li>The Claude safety check blocks shell heredocs or python that contain <code>$$(</code> or certain backtick patterns. Edit <code>web-flows.ts</code> with the Edit tool.</li>
+<li>Deleting or renaming a file under a running <code>next dev</code> breaks Tailwind's watcher (every page 500s). Restart that server right away.</li>
+<li><code>npm run db:dev</code> ignores <code>.env.local</code> DEV_DB_PORT, so pass it explicitly. In background shells start next with <code>./node_modules/.bin/next</code>.</li>
+<li>The e2e harness truncates response bodies, so match toasts by text and don't JSON-parse bodies. <code>ui.waitFor</code> treats a returned 0 or "" as not ready, so return objects.</li>
+<li>Race pattern in journeys: after a save that navigates (router.push or refresh), wait for the new pathname before <code>ui.goto</code>, or the old navigation lands later.</li>
+<li>Group chats are created lazily by <code>messages.threads</code>. A journey that looks up a group conversation in the DB must open <code>/messages</code> first.</li>
+<li>Safari's VoiceOver frames for links look text-sized, but real taps hit the whole box. Test with <code>elementFromPoint</code> at the corners. Negative margins (<code>-my-2</code>) can let the next element cover a link's bottom half.</li>
+<li><code>buttonVariants({ className })</code> doesn't merge sizes (cva appends). Use <code>cn(buttonVariants(...), 'h-11')</code>.</li>
+<li>The seed is time-of-day sensitive. Server fixed the evening clash; <code>money-month.test.ts</code> still flakes just after the 1st of a month.</li>
+<li><code>formatDateTime</code> uses formatToParts so Safari and Node render the same (avoids hydration errors from " at ").</li>
+</ul>
+
+<h2>11. Session memory</h2>
+<p>Persistent notes for this session are in <code>~/.claude/projects/-Users-yuroc-workspace-vamoverse/memory/</code> (MEMORY.md index: worktree-dev-ports, web-check-on-screen, web-chat-base-branch, and others). Scratch scripts are in <code>/tmp/web-check/</code> and <code>/tmp/web-tour/</code>; nothing there is needed to resume.</p>
+</body>
+</html>
