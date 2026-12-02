@@ -3,11 +3,13 @@ import Foundation
 public actor PhotoStore {
     private let origin: String
     private let session: URLSession
+    private let token: (@Sendable () async -> String?)?
     private var entries: [URL: Data] = [:]
     private var generation = 0
 
-    public init(origin: URL, configuration: URLSessionConfiguration = PhotoStore.makeConfiguration()) {
+    public init(origin: URL, configuration: URLSessionConfiguration = PhotoStore.makeConfiguration(), token: (@Sendable () async -> String?)? = nil) {
         self.origin = PhotoStore.originKey(origin) ?? ""
+        self.token = token
         session = URLSession(configuration: configuration, delegate: NoRedirects(), delegateQueue: nil)
     }
 
@@ -51,10 +53,15 @@ public actor PhotoStore {
             var request = URLRequest(url: url)
             request.cachePolicy = .reloadIgnoringLocalCacheData
             request.httpShouldHandleCookies = false
-            if let (data, response) = try? await session.data(for: request), (response as? HTTPURLResponse)?.statusCode == 200, !data.isEmpty {
-                guard started == generation else { return nil }
-                entries[url] = data
-                return data
+            if let token, let bearer = await token(), !bearer.isEmpty { request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
+            guard started == generation else { return nil }
+            if let (data, response) = try? await session.data(for: request), let status = (response as? HTTPURLResponse)?.statusCode {
+                if status == 200, !data.isEmpty {
+                    guard started == generation else { return nil }
+                    entries[url] = data
+                    return data
+                }
+                if (400..<500).contains(status) || (300..<400).contains(status) { return nil }
             }
         }
         return nil

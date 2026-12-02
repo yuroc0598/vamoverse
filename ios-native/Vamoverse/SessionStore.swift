@@ -34,6 +34,7 @@ final class SessionStore {
         }
         self.tokens = tokens
         let refresher = TokenRefresher(tokens: tokens, baseURL: baseURL)
+        PhotoCache.shared.configure(token: { await refresher.current() })
         let relay = RefusalRelay()
         api = APIClient(baseURL: baseURL, token: { await refresher.current() }, refresh: { () async throws(APIError) in try await refresher.refresh() },
                         refused: { await relay.refused($0) })

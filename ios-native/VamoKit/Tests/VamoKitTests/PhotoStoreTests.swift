@@ -4,12 +4,14 @@ import Testing
 
 final class PhotoStub: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var requests: [URL] = []
+    nonisolated(unsafe) static var authorizations: [String?] = []
+    nonisolated(unsafe) static var status = 200
     nonisolated(unsafe) static var redirects = false
     nonisolated(unsafe) static var delay: TimeInterval = 0
     nonisolated(unsafe) static var body = Data("photo-bytes".utf8)
     private static let lock = NSLock()
 
-    static func reset() { lock.withLock { requests = []; redirects = false; delay = 0; body = Data("photo-bytes".utf8) } }
+    static func reset() { lock.withLock { requests = []; authorizations = []; status = 200; redirects = false; delay = 0; body = Data("photo-bytes".utf8) } }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -17,9 +19,10 @@ final class PhotoStub: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         let url = request.url!
-        let (redirect, wait, body) = Self.lock.withLock { () -> (Bool, TimeInterval, Data) in
+        let (redirect, wait, body, status) = Self.lock.withLock { () -> (Bool, TimeInterval, Data, Int) in
             Self.requests.append(url)
-            return (Self.redirects, Self.delay, Self.body)
+            Self.authorizations.append(request.value(forHTTPHeaderField: "Authorization"))
+            return (Self.redirects, Self.delay, Self.body, Self.status)
         }
         let client = self.client
         let finish = { [self] in
@@ -30,7 +33,7 @@ final class PhotoStub: URLProtocol, @unchecked Sendable {
                 client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
                 client?.urlProtocolDidFinishLoading(self)
             } else {
-                client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didReceive: HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
                 client?.urlProtocol(self, didLoad: body)
                 client?.urlProtocolDidFinishLoading(self)
             }
@@ -154,5 +157,71 @@ struct PhotoStoreTests {
         #expect(await vault.lease().store.cached(photo) == nil)
         try? await Task.sleep(for: .milliseconds(100))
         #expect(await first.cached(photo) == nil)
+    }
+
+    private func authed(_ token: @escaping @Sendable () async -> String?) -> PhotoStore {
+        PhotoStub.reset()
+        let configuration = PhotoStore.makeConfiguration()
+        configuration.protocolClasses = [PhotoStub.self]
+        return PhotoStore(origin: origin, configuration: configuration, token: token)
+    }
+
+    @Test func sendsTheSessionBearerOnlyToThePinnedOrigin() async {
+        let store = authed { "synthetic-token" }
+        #expect(await store.data(for: URL(string: "http://evil.example/api/photos/ph_1.jpg")!) == nil)
+        #expect(await store.data(for: URL(string: "http://localhost:3001/api/photos/ph_1.jpg")!) == nil)
+        #expect(PhotoStub.requests.isEmpty)
+        #expect(await store.data(for: photo) != nil)
+        #expect(PhotoStub.authorizations == ["Bearer synthetic-token"])
+    }
+
+    @Test func noTokenMeansNoAuthorizationHeader() async {
+        let store = authed { nil }
+        #expect(await store.data(for: photo) != nil)
+        #expect(PhotoStub.authorizations == [nil])
+    }
+
+    @Test func aRedirectNeverCarriesTheBearerElsewhere() async {
+        let store = authed { "synthetic-token" }
+        PhotoStub.redirects = true
+        #expect(await store.data(for: photo) == nil)
+        #expect(PhotoStub.requests.allSatisfy { $0.host() == "localhost" })
+        #expect(PhotoStub.authorizations.count == PhotoStub.requests.count)
+    }
+
+    @Test func deniedOrMissingPhotosFallBackWithoutRetries() async {
+        let store = authed { "synthetic-token" }
+        PhotoStub.status = 404
+        #expect(await store.data(for: photo) == nil)
+        #expect(PhotoStub.requests.count == 1)
+        #expect(await store.cached(photo) == nil)
+        PhotoStub.status = 401
+        #expect(await store.data(for: photo) == nil)
+        #expect(PhotoStub.requests.count == 2)
+    }
+
+    @Test func aServerErrorIsRetriedThenGivesUp() async {
+        let store = authed { "synthetic-token" }
+        PhotoStub.status = 503
+        #expect(await store.data(for: photo) == nil)
+        #expect(PhotoStub.requests.count == 3)
+    }
+
+    @Test func aViewerChangeUsesTheNewTokenAndNeverTheOldBytes() async {
+        PhotoStub.reset()
+        let source = PhotoTokenSource()
+        source.set { "viewer-one" }
+        let vault = PhotoVault {
+            let configuration = PhotoStore.makeConfiguration()
+            configuration.protocolClasses = [PhotoStub.self]
+            return PhotoStore(origin: URL(string: "http://localhost:3000")!, configuration: configuration, token: { await source.current() })
+        }
+        #expect(await vault.data(for: photo) != nil)
+        source.set { "viewer-two" }
+        vault.rotate()
+        #expect(await vault.lease().store.cached(photo) == nil)
+        PhotoStub.status = 404
+        #expect(await vault.data(for: photo) == nil)
+        #expect(PhotoStub.authorizations == ["Bearer viewer-one", "Bearer viewer-two"])
     }
 }

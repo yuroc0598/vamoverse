@@ -396,7 +396,18 @@ final class PhotoCache {
     static let shared = PhotoCache()
     private(set) var epoch = 0
     @ObservationIgnored private let images = NSCache<NSURL, UIImage>()
-    @ObservationIgnored private let vault = PhotoVault { PhotoStore(origin: AppConfig.baseURL) }
+    @ObservationIgnored private let source = PhotoTokenSource()
+    @ObservationIgnored private let vault: PhotoVault
+
+    private init() {
+        let source = source
+        vault = PhotoVault { PhotoStore(origin: AppConfig.baseURL, token: { await source.current() }) }
+    }
+
+    func configure(token: @escaping @Sendable () async -> String?) {
+        source.set(token)
+        clear()
+    }
 
     func image(for url: URL) -> UIImage? { images.object(forKey: url as NSURL) }
 

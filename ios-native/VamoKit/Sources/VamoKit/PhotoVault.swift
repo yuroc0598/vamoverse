@@ -36,3 +36,17 @@ public final class PhotoVault: @unchecked Sendable {
         return data
     }
 }
+
+public final class PhotoTokenSource: @unchecked Sendable {
+    private let lock = NSLock()
+    private var provider: (@Sendable () async -> String?)?
+
+    public init() {}
+
+    public func set(_ provider: @escaping @Sendable () async -> String?) { lock.withLock { self.provider = provider } }
+
+    public func current() async -> String? {
+        let provider = lock.withLock { self.provider }
+        return await provider?()
+    }
+}
