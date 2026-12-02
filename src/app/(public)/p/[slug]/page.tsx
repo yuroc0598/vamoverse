@@ -2,6 +2,8 @@ import type { Metadata } from 'next'
 import { orNotFound } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { ProviderView } from './provider-view'
+import { BackLink } from '@/components/back-to-me'
+import { backTo, safeFrom } from '@/lib/back'
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { provider } = await orNotFound(runAs(null)('schedule.public', { slug: (await params).slug }))
@@ -10,7 +12,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title, description, openGraph: { title, description, type: 'profile' } }
 }
 
-export default async function ProviderPublicPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ invite?: string }> }) {
-  const { invite } = await searchParams
-  return <ProviderView slug={(await params).slug} invite={invite ?? null} />
+export default async function ProviderPublicPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ invite?: string; from?: string }> }) {
+  const { invite, from } = await searchParams
+  const back = safeFrom(from) ? backTo(from, { href: '/find', label: '' }) : null
+  return (
+    <>
+      {back && <div className="mb-4"><BackLink href={back.href} label={back.label} /></div>}
+      <ProviderView slug={(await params).slug} invite={invite ?? null} />
+    </>
+  )
 }

@@ -5,6 +5,7 @@ import { ShareButton } from '@/components/share-button'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { COACH_LESSON_COPY, ME_TABS_COPY, OFFERING_NOUNS, SERIES_GAP_COPY, SESSION_PLAYERS_TITLE } from '@/lib/format'
 import { BackLink } from '@/components/back-to-me'
+import { backTo } from '@/lib/back'
 import { zonedParts } from '@/lib/time'
 import { orNotFound, requireProviderPage } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -13,7 +14,9 @@ import { AddStudent, CancelSession, EditSession, MoveSession, Roster } from './s
 import { AllCameButton } from '@/components/all-came-button'
 import { studentOptions } from '@/lib/student-label'
 
-export default async function ManageSessionPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function ManageSessionPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string }> }) {
+  const { from } = await searchParams
+  const back = backTo(from, { href: '/calendar', label: ME_TABS_COPY.calendar })
   const actor = await requireProviderPage()
   const { id } = await params
   const run = runAs(actor)
@@ -24,9 +27,9 @@ export default async function ManageSessionPage({ params }: { params: Promise<{ 
   const bookedIds = new Set(roster.filter((r) => !['cancelled', 'late_cancelled', 'declined'].includes(r.status)).map((r) => r.playerId))
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <BackLink href="/calendar" label={ME_TABS_COPY.calendar} />
+      <BackLink href={back.href} label={back.label} />
       <PageHeader title={session.title}
-        description={session.actions.editSeries ? <Link className="text-court-500 hover:underline" href={`/offerings/${session.offeringId}`}>{session.oneTime ? 'Edit details' : 'Edit the whole series'}</Link> : SERIES_GAP_COPY.stopped}
+        description={session.actions.editSeries ? <Link className="mb-2 flex min-h-11 w-fit items-center pr-3 text-court-500 hover:underline" href={`/offerings/${session.offeringId}`}>{session.oneTime ? 'Edit details' : 'Edit the whole series'}</Link> : SERIES_GAP_COPY.stopped}
         actions={<>
           <StartThreadButton target={{ offeringId: session.offeringId }} label="Message players" />
           <ShareButton title={session.title} url={`${appUrl()}/s/${session.id}`} />

@@ -91,7 +91,11 @@
       "pattern": "/p/:slug",
       "screen": "provider",
       "target": "native",
-      "public": true
+      "public": true,
+      "query": [
+        "invite",
+        "from"
+      ]
     },
     {
       "pattern": "/s/:id",
@@ -110,7 +114,8 @@
       "public": true,
       "query": [
         "t",
-        "paid"
+        "paid",
+        "from"
       ]
     },
     {
@@ -124,7 +129,10 @@
     {
       "pattern": "/sessions/:id",
       "screen": "sessionManage",
-      "target": "native"
+      "target": "native",
+      "query": [
+        "from"
+      ]
     },
     {
       "pattern": "/offerings/new",

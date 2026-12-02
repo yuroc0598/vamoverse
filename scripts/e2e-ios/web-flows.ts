@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, EVENT_MINE_COPY, CHAT_LABELS, CHAT_LIST_COPY, CONNECT_COPY, INVITE_TO_SHEET_COPY, MESSAGE_COPY, PERSON_COPY, REQUEST_COPY, STUDENT_LABELS, THREAD_COPY, PHOTO_SHEET_COPY, SESSION_MINE_COPY, AUTH_COPY, INVITE_COPY, PHONE_INVITE_COPY, PRICE_SHEET_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, BACK_COPY, EVENT_MINE_COPY, CHAT_LABELS, CHAT_LIST_COPY, CONNECT_COPY, INVITE_TO_SHEET_COPY, MESSAGE_COPY, PERSON_COPY, REQUEST_COPY, STUDENT_LABELS, THREAD_COPY, PHOTO_SHEET_COPY, SESSION_MINE_COPY, AUTH_COPY, INVITE_COPY, PHONE_INVITE_COPY, PRICE_SHEET_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -1416,6 +1416,47 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         check(reported.status === 200, `connections.report answered ${reported.status}`)
         await ui.waitFor('back on Chat', `return location.pathname === '/messages' && toasts().includes(${q(CHAT_LIST_COPY.reported)}) ? true : null`)
         return `Dave → Sam: "${chip}", Accept opened ${thread}; Block then Unblock; Ken's request reported`
+      },
+    },
+    {
+      name: 'Back links return to the page you came from; Edit the whole series is 44pt',
+      run: async () => {
+        const series = await one<{ id: string }>(db, `
+          SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id JOIN providers pr ON pr.id = s.provider_id JOIN users u ON u.id = pr.user_id
+          WHERE u.email = $1 AND o.kind = 'group' AND o.repeat_weekdays IS NOT NULL AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1`, [ALEX])
+        const backOf = `const a = document.querySelector('main a[href]'); const all = [...document.querySelectorAll('main a')].filter((x) => x.querySelector('svg.lucide-chevron-left')); const b = all[0]; return b ? { label: norm(b.innerText), href: new URL(b.href).pathname } : null`
+        await ui.signInAs(ALEX)
+        await ui.goto(`/s/${series.id}`)
+        const manage = `[...document.querySelectorAll('main a')].find((a) => new URL(a.href).pathname === ${q(`/sessions/${series.id}`)})`
+        await ui.waitFor('Manage this lesson', `return ${manage} ? true : null`)
+        await ui.run(`window.__e2eLeaving = location.href; ${manage}.click(); return true`)
+        await ui.waitForNewPage('the manage page')
+        const fromLesson = await ui.waitFor<{ label: string; href: string }>('the manage back link', `if (!location.pathname.startsWith('/sessions/')) return null; ${backOf}`)
+        check(fromLesson.label === BACK_COPY.lesson && fromLesson.href === `/s/${series.id}`, `manage page back link ${JSON.stringify(fromLesson)}`)
+        const edit = await ui.waitFor<{ h: number; hit: boolean; gap: number }>('Edit the whole series', `const a = [...document.querySelectorAll('main a')].find((x) => new URL(x.href).pathname.startsWith('/offerings/')); if (!a) return null; const r = a.getBoundingClientRect(); const h = document.elementFromPoint(r.left + 4, r.bottom - 4); const m = [...document.querySelectorAll('main button')].find((b) => /Message/.test(norm(b.innerText))); return { h: Math.round(r.height), hit: h === a || a.contains(h), gap: m ? Math.round(m.getBoundingClientRect().top - r.bottom) : 99 }`)
+        check(edit.h >= 44 && edit.hit && edit.gap >= 8, `Edit the whole series ${JSON.stringify(edit)}`)
+        await ui.goto(`/s/${series.id}`)
+        const coach = `[...document.querySelectorAll('main a')].find((a) => new URL(a.href).pathname.startsWith('/p/'))`
+        await ui.waitFor('the coach link', `return ${coach} ? true : null`)
+        await ui.run(`window.__e2eLeaving = location.href; ${coach}.click(); return true`)
+        await ui.waitForNewPage('the coach page')
+        const fromCoach = await ui.waitFor<{ label: string; href: string }>('the coach page back link', `if (!location.pathname.startsWith('/p/')) return null; ${backOf}`)
+        check(fromCoach.label === BACK_COPY.lesson && fromCoach.href === `/s/${series.id}`, `coach page back link ${JSON.stringify(fromCoach)}`)
+        const booked = await one<{ sessionId: string }>(db, `
+          SELECT b.session_id AS "sessionId" FROM bookings b JOIN users u ON u.id = b.booked_by_user_id JOIN sessions s ON s.id = b.session_id
+          WHERE u.email = $1 AND b.status = 'confirmed' AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1`, [MAYA])
+        await ui.signInAs(MAYA)
+        await ui.goto(`/s/${booked.sessionId}`)
+        const view = `[...document.querySelectorAll('main a')].find((a) => new URL(a.href).pathname.startsWith('/b/'))`
+        await ui.waitFor('View or change it', `return ${view} ? true : null`)
+        await ui.run(`window.__e2eLeaving = location.href; ${view}.click(); return true`)
+        await ui.waitForNewPage('the booking page')
+        const fromBooking = await ui.waitFor<{ label: string; href: string }>('the booking back link', `if (!location.pathname.startsWith('/b/')) return null; ${backOf}`)
+        check(fromBooking.label === BACK_COPY.lesson && fromBooking.href === `/s/${booked.sessionId}`, `booking back link ${JSON.stringify(fromBooking)}`)
+        await ui.goto(new URL(await ui.run<string>('return location.href')).pathname)
+        const direct = await ui.waitFor<{ label: string; href: string }>('the booking back link opened directly', backOf)
+        check(direct.label === ME_COPY.money, `opened directly, the booking says ‹ ${direct.label}`)
+        return `manage ‹ ${fromLesson.label}; Edit the whole series ${edit.h}pt, ${edit.gap}pt above Message; coach page ‹ ${fromCoach.label}; booking ‹ ${fromBooking.label} (‹ ${direct.label} when opened directly)`
       },
     },
   ]
