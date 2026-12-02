@@ -29,14 +29,17 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     expect(await seed()).toBe(false)
   })
 
-  it('Dave: Noah’s private lesson is about 20 hours away and paid, so a late cancel is testable', async () => {
+  it('Dave: Noah’s private lesson is well inside the 24-hour cancel window, clear of Alex’s other lessons, and paid, so a late cancel is testable', async () => {
     const lesson = await db.query<{ startsAt: Date; status: string; paymentStatus: string }>(
       `SELECT s.starts_at AS "startsAt", b.status, b.payment_status AS "paymentStatus" FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.player_name = 'Noah Kim' AND b.status = 'confirmed'`)
     expect(lesson).toHaveLength(1)
     const hours = (new Date(lesson[0].startsAt).getTime() - Date.now()) / 3_600_000
-    expect(hours).toBeGreaterThan(19)
-    expect(hours).toBeLessThan(21)
+    expect(hours).toBeGreaterThan(15.9)
+    expect(hours).toBeLessThan(22.6)
     expect(lesson[0].paymentStatus).toBe('paid')
+    expect(await db.query(
+      `SELECT o.id FROM bookings b JOIN sessions n ON n.id = b.session_id JOIN sessions o ON o.provider_id = n.provider_id AND o.id <> n.id AND o.status = 'scheduled' AND o.starts_at < n.ends_at AND o.ends_at > n.starts_at
+       WHERE b.player_name = 'Noah Kim' AND b.status = 'confirmed'`)).toEqual([])
   })
 
   it('Dave: Leo’s group lesson was moved and waits for an answer; Mia owes a Venmo lesson due in 2 days', async () => {
