@@ -73,7 +73,7 @@ export async function getPhoto(db: Db, id: string, viewer: Actor | null): Promis
      FROM photos ph LEFT JOIN players p ON p.id = ph.player_id WHERE ph.id = $1`, [id, `${PHOTO_PATH}${id}`, viewer?.providerId ?? null])
   if (!row) return null
   if (!row.playerId) return { bytes: row.bytes, contentType: row.contentType, protectedKid: false }
-  if (!viewer || row.removed || !row.current) return null
+  if (!viewer || viewer.resettingPassword || row.removed || !row.current) return null
   const allowed = row.owner === viewer.userId || row.guardian === viewer.userId || row.coached
   return allowed ? { bytes: row.bytes, contentType: row.contentType, protectedKid: true } : null
 }

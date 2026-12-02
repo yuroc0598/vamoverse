@@ -15,6 +15,7 @@ beforeEach(resetDb)
 const picture = async (color: string) => (await sharp({ create: { width: 600, height: 600, channels: 3, background: color } }).png().toBuffer()).toString('base64')
 const idOf = (url: string) => url.split('/').pop()!
 const token = async (actor: Actor) => (await createSession(db, actor.userId, 'app')).token
+const resetOnlyToken = async (actor: Actor) => (await createSession(db, actor.userId, 'app', { passwordResetUntil: new Date(Date.now() + 15 * 60_000) })).token
 
 async function read(url: string, auth: { bearer?: string; cookie?: string } = {}) {
   const headers: Record<string, string> = {}
@@ -98,6 +99,16 @@ describe('a kid’s photo bytes are read-time authorized', () => {
     await db.query(`UPDATE players SET avatar_url = NULL WHERE id = $1`, [w.mia.id])
     expect(denied(await read(w.kidUrl, { bearer: daveToken }))).toEqual(DENIED)
     expect(denied(await read(w.kidUrl, { bearer: coachToken }))).toEqual(DENIED)
+  })
+
+  it('a password-reset-only session reads no kid photo, for the parent or the coach, but a normal session still does', async () => {
+    const w = await world()
+    for (const who of [w.dave, w.coach]) {
+      expect(denied(await read(w.kidUrl, { bearer: await resetOnlyToken(who) }))).toEqual(DENIED)
+      expect(denied(await read(w.kidUrl, { cookie: await resetOnlyToken(who) }))).toEqual(DENIED)
+      expect((await read(w.kidUrl, { bearer: await token(who) })).status).toBe(200)
+    }
+    expect((await read(w.adultUrl, { bearer: await resetOnlyToken(w.maya) })).status).toBe(200)
   })
 
   it('a replaced photo’s old link is gone for everyone, including the parent', async () => {
