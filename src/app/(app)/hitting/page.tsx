@@ -1,6 +1,6 @@
 import { requireProviderPage } from '@/server/auth/guards'
-import { OfferingsTabPage } from '../lessons/tab-page'
+import { OfferingsListPage } from '../lessons/offerings-list'
 
-export default async function HittingPage({ searchParams }: { searchParams: Promise<{ schedule?: string }> }) {
-  return <OfferingsTabPage actor={await requireProviderPage()} kind="hitting" schedule={(await searchParams).schedule} />
+export default async function HittingPage() {
+  return <OfferingsListPage actor={await requireProviderPage()} kind="hitting" />
 }

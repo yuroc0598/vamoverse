@@ -1,11 +1,11 @@
 "use client"
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, TextField } from '@/components/ui/field'
 import { CommandError, call } from '@/lib/client/api'
-import { ONBOARDING_COPY } from '@/lib/format'
+import { ME_EDIT_COPY, ONBOARDING_COPY } from '@/lib/format'
 import { withPlayers } from '@/lib/navigation'
 import { LevelFields, emptyLevel, levelPayload, type LevelForm } from '@/components/level-fields'
 
@@ -18,6 +18,8 @@ export function OnboardingForm({ defaultName, next }: { defaultName: string; nex
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<{ field: string; message: string } | null>(null)
   const [name, setName] = useState(defaultName)
+  const [username, setUsername] = useState('')
+  const [usernameEdited, setUsernameEdited] = useState(false)
   const [adult, setAdult] = useState(false)
   const [plays, setPlays] = useState(false)
   const [level, setLevel] = useState(emptyLevel())
@@ -29,6 +31,14 @@ export function OnboardingForm({ defaultName, next }: { defaultName: string; nex
   const clear = (...fields: string[]) => { if (fields.some(on)) setError(null) }
   const errorFor = (field: string) => (on(field) ? <p role="alert" className="text-sm text-red-600">{error!.message}</p> : null)
   const setKid = (i: number, patch: Partial<KidForm>) => { clear(`kids.${i}`); setKids(kids.map((k, j) => (j === i ? { ...k, ...patch } : k))) }
+  useEffect(() => {
+    if (usernameEdited || !name.trim()) return
+    let live = true
+    const wait = setTimeout(() => {
+      call('account.suggestUsername', { name: name.trim() }).then((r) => { if (live) setUsername(r.username) }).catch(() => undefined)
+    }, 400)
+    return () => { live = false; clearTimeout(wait) }
+  }, [name, usernameEdited])
   const pick = (set: (v: boolean) => void) => (e: React.ChangeEvent<HTMLInputElement>) => { clear('picks'); set(e.target.checked) }
 
   return (
@@ -37,12 +47,12 @@ export function OnboardingForm({ defaultName, next }: { defaultName: string; nex
       setPending(true)
       setError(null)
       const done = await call('onboarding.complete', {
-        displayName: name, adult, playsTennis: plays, level: plays ? levelPayload(level) : undefined,
+        displayName: name, username: username.trim().replace(/^@/, '') || undefined, adult, playsTennis: plays, level: plays ? levelPayload(level) : undefined,
         booksForKids, kids: booksForKids ? kids.map((k) => ({ displayName: k.displayName, birthDate: k.birthDate, level: levelPayload(k.level), guardianConsent: k.guardianConsent })) : [],
         offersCoaching: coaching, offersHitting: hitting,
       }).catch((failure: unknown) => {
         const field = failure instanceof CommandError && typeof failure.details?.field === 'string' ? failure.details.field : null
-        if (field) setError({ field, message: failure instanceof Error ? failure.message : '' })
+        if (field) setError({ field, message: failure instanceof Error ? failure.message.replace(/^[\w.]+: /, '') : '' })
         else toast.error(failure instanceof Error ? failure.message : 'Something went wrong.')
         return undefined
       })
@@ -54,6 +64,16 @@ export function OnboardingForm({ defaultName, next }: { defaultName: string; nex
     }}>
       <TextField label={ONBOARDING_COPY.nameLabel} autoComplete="name" required value={name} onChange={(e) => { clear('displayName'); setName(e.target.value) }} />
       {errorFor('displayName')}
+      <div className="space-y-1.5">
+        <label htmlFor="onboarding-username" className="text-sm font-medium">{ME_EDIT_COPY.username}</label>
+        <div className="flex items-center gap-2">
+          <span className="text-lg text-muted-foreground" aria-hidden>@</span>
+          <input id="onboarding-username" value={username} autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            onChange={(e) => { clear('username'); setUsernameEdited(true); setUsername(e.target.value) }}
+            className="flex h-11 w-full rounded-xl border border-input bg-background px-4 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500 sm:text-sm" />
+        </div>
+      </div>
+      {errorFor('username')}
       <CheckboxField label={ONBOARDING_COPY.adult} hint={ONBOARDING_COPY.adultHint} checked={adult} onChange={(e) => { clear('adult'); setAdult(e.target.checked) }} />
       {errorFor('adult')}
       <fieldset className="space-y-3">

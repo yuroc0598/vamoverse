@@ -1,0 +1,22 @@
+"use client"
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { Button } from '@/components/ui/button'
+import { TextAreaField } from '@/components/ui/field'
+import { useCommand } from '@/lib/client/api'
+import { PUBLIC_EDIT_COPY as C } from '@/lib/format'
+
+export function BioForm({ bio }: { bio: string }) {
+  const router = useRouter()
+  const save = useCommand('provider.update', { success: C.saved })
+  const [value, setValue] = useState(bio)
+  return (
+    <form className="space-y-3" onSubmit={async (e) => {
+      e.preventDefault()
+      if (await save.run({ bio: value })) router.refresh()
+    }}>
+      <TextAreaField label={C.bio} rows={5} value={value} onChange={(e) => setValue(e.target.value)} />
+      <Button disabled={save.pending || value === bio}>{save.pending ? C.saving : C.save}</Button>
+    </form>
+  )
+}

@@ -59,18 +59,22 @@
     {
       "pattern": "/lessons",
       "screen": "lessons",
-      "target": "native",
-      "query": [
-        "schedule"
-      ]
+      "target": "native"
     },
     {
       "pattern": "/hitting",
       "screen": "hitting",
-      "target": "native",
-      "query": [
-        "schedule"
-      ]
+      "target": "native"
+    },
+    {
+      "pattern": "/students",
+      "screen": "students",
+      "target": "native"
+    },
+    {
+      "pattern": "/invite",
+      "screen": "invite",
+      "target": "native"
     },
     {
       "pattern": "/find",
@@ -266,6 +270,11 @@
       "query": [
         "welcome"
       ]
+    },
+    {
+      "pattern": "/settings/public-page",
+      "screen": "publicPageEdit",
+      "target": "native"
     },
     {
       "pattern": "/settings/payments",

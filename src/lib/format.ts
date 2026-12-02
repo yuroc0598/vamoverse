@@ -239,6 +239,65 @@ export const PLAYERS_COPY = {
   nearYou: 'Near you',
 } as const
 
+export const ME_EDIT_COPY = {
+  edit: 'Edit',
+  name: 'Name',
+  username: 'Username',
+  save: 'Save',
+  saving: 'Saving…',
+  close: 'Close',
+  saved: 'Saved.',
+  nameNeeded: 'Type your name.',
+  editLabel: 'Edit name and username',
+  findMeDone: {
+    everyone: 'Anyone on Vamoverse can find you.',
+    connections: 'Only people you’re connected with can find you.',
+    none: 'No one can find you. Your chats and bookings keep working.',
+  },
+} as const
+
+export const ME_LISTS_COPY = {
+  current: 'Current',
+  past: 'Past',
+  addLesson: 'Add a lesson',
+  addHitting: 'Add paid hitting',
+  nothingYet: 'Nothing yet.',
+  search: 'Name or @username',
+  noMatch: 'No one by that name.',
+  nobodyYet: 'No one has booked yet.',
+  parent: 'parent {name}',
+  students: 'Students',
+  players: 'Players',
+} as const
+
+export const INVITE_PAGE_COPY = {
+  title: 'Invite',
+  share: 'Share',
+  qr: 'QR code for your invite link',
+  byPhone: 'Invite by phone',
+  byPhoneHint: 'One person per line: a name and a phone number or email.',
+  notJoined: 'Not joined yet · {n}',
+} as const
+
+export const REMOVE_KID_COPY = {
+  confirm: 'Remove {name}? Past lessons stay with {name}’s coaches.',
+  remove: 'Remove',
+  removed: '{name} removed.',
+  ok: 'OK',
+} as const
+
+export const PUBLIC_EDIT_COPY = {
+  title: 'Edit page',
+  edit: 'Edit',
+  bio: 'Bio',
+  where: 'Where you teach',
+  courts: 'Courts',
+  certifications: 'Certifications',
+  saved: 'Saved. Your page is updated.',
+  save: 'Save',
+  saving: 'Saving…',
+} as const
+
 export const KID_COPY = {
   hasUpcoming: '{name} has lessons or camps coming up. Cancel them first, then remove {name}.',
 } as const

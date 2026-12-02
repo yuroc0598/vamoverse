@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, MY_COACHES_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -59,7 +59,7 @@ async function fill(ui: Surface, label: string, value: string, root: string | nu
 
 async function meGroups(ui: Surface): Promise<string[]> {
   await ui.goto('/me')
-  return ui.waitFor<string[]>('the Me groups', `const h = $$('main h2').map((e) => norm(e.innerText)); return h.length >= 4 ? h : null`)
+  return ui.waitFor<string[]>('the Me groups', `const h = $$('main section').map((e) => e.getAttribute('aria-label')); return h.length >= 3 ? h : null`)
 }
 
 export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
@@ -604,7 +604,7 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const session = await one<{ id: string }>(db, `SELECT s.id FROM sessions s JOIN providers pr ON pr.id = s.provider_id JOIN users u ON u.id = pr.user_id WHERE u.email = $1 AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at LIMIT 1`, [ALEX])
         await ui.signInAs(ALEX)
         const seen: string[] = []
-        for (const path of [`/crew/${student.playerId}`, '/money', '/calendar', `/sessions/${session.id}`, '/me', '/events']) {
+        for (const path of [`/crew/${student.playerId}`, '/money', '/calendar', `/sessions/${session.id}`, '/me', '/lessons', '/students', '/invite', '/settings/public-page']) {
           await ui.goto(path)
           await ui.waitFor(`${path} to load`, `return document.querySelector('main') && document.querySelector('nav.fixed') ? true : null`)
           const r = await ui.waitFor<{ last: number; tab: number; label: string }>(`${path} scrolled to the end`, `
@@ -684,16 +684,18 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
       run: async () => {
         const seen: string[] = []
         for (const email of [ALEX, DAVE, SAM]) {
-          const parent = Number((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM players p JOIN users u ON u.id = p.guardian_user_id WHERE u.email = $1`, [email])).rows[0].n) > 0
-          const expected = [ME_COPY.you, ...(parent ? [ME_COPY.family] : []), ME_COPY.moneyGroup, ME_COPY.coaching, ME_COPY.settings]
+          const parent = Number((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM players p JOIN users u ON u.id = p.guardian_user_id WHERE u.email = $1 AND p.removed_at IS NULL`, [email])).rows[0].n) > 0
+          const expected = [...(parent ? [ME_COPY.family] : []), ME_COPY.moneyGroup, ME_COPY.coaching, ME_COPY.settings]
           await ui.signInAs(email)
           const groups = await meGroups(ui)
           check(JSON.stringify(groups) === JSON.stringify(expected), `${email}: groups ${JSON.stringify(groups)}`)
+          const headings = await ui.run<string[]>(`return $$('main h2').map((e) => norm(e.innerText))`)
+          check(JSON.stringify(headings) === JSON.stringify([...(parent ? [ME_COPY.family] : []), ME_COPY.settings]), `${email}: headings ${JSON.stringify(headings)}`)
           const addChild = await ui.run<boolean>(`return $$('main a').some((a) => norm(a.innerText) === ${q(ME_COPY.addChild)})`)
           check(addChild, `${email}: Add child missing`)
           seen.push(`${email.split('@')[0]} ${groups.length}`)
         }
-        const kids = (await db.query<{ name: string }>(`SELECT p.display_name AS name FROM players p JOIN users u ON u.id = p.guardian_user_id WHERE u.email = $1`, [DAVE])).rows
+        const kids = (await db.query<{ name: string }>(`SELECT p.display_name AS name FROM players p JOIN users u ON u.id = p.guardian_user_id WHERE u.email = $1 AND p.removed_at IS NULL`, [DAVE])).rows
         await ui.signInAs(DAVE)
         await meGroups(ui)
         const missing = await ui.run<string[]>(`return ${q(kids.map((k) => k.name))}.filter((n) => !text().includes(n))`)
@@ -703,6 +705,243 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const startRow = await ui.run<boolean>(`return text().includes(${q(ME_COPY.startCoaching)})`)
         check(!startRow, 'Sam is a hitter but Me offers to start coaching')
         return `${seen.join(', ')} groups; Dave's ${kids.length} kids listed`
+      },
+    },
+    {
+      name: 'Everyone gets Calendar · Chat · Find · Me, with no Students tab',
+      run: async () => {
+        const want = [ME_TABS_COPY.calendar, ME_TABS_COPY.chat, ME_TABS_COPY.find, ME_TABS_COPY.me]
+        const seen: string[] = []
+        for (const email of [ALEX, MAYA, DAVE, SAM]) {
+          await ui.signInAs(email)
+          await ui.goto('/me')
+          const tabs = await ui.waitFor<string[]>('the tab bar', `const n = document.querySelector('nav.fixed'); return n ? [...n.querySelectorAll('a')].map((a) => norm(a.innerText).replace(/\\s*\\d+$/, '')) : null`)
+          check(JSON.stringify(tabs) === JSON.stringify(want), `${email}: tabs ${JSON.stringify(tabs)}`)
+          const current = await ui.run<string>(`return norm(document.querySelector('nav.fixed a[aria-current=page]')?.innerText || '')`)
+          check(current.startsWith(ME_TABS_COPY.me), `${email}: Me isn't the lit tab on /me ("${current}")`)
+          seen.push(email.split('@')[0])
+        }
+        return `${seen.join(', ')}: ${want.join(' · ')}`
+      },
+    },
+    {
+      name: 'Coach Me: Lessons with camps in Current and Past, Students split and searchable by @username',
+      run: async () => {
+        const coachRows = [ME_COPY.lessons, ME_COPY.students.split(' · ')[0], ME_COPY.packages, ME_COPY.prices, ME_COPY.cancelRules]
+        const n = Number((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM clients c JOIN providers pr ON pr.id = c.provider_id JOIN users u ON u.id = pr.user_id WHERE u.email = $1`, [ALEX])).rows[0].n)
+        await ui.signInAs(ALEX)
+        await ui.goto('/me')
+        const rows = await ui.waitFor<string[]>('the Coaching rows', `const s = $$('main section').find((x) => x.getAttribute('aria-label') === ${q(ME_COPY.coaching)}); return s ? [...s.querySelectorAll('li')].map((li) => norm(li.innerText)) : null`)
+        check(JSON.stringify(rows.map((r) => r.split(' · ')[0])) === JSON.stringify(coachRows), `Coaching rows ${JSON.stringify(rows)}`)
+        check(rows[1] === ME_COPY.students.replace('{n}', String(n)), `Students row says "${rows[1]}", expected ${n}`)
+        await ui.run(`$$('main a').find((a) => norm(a.innerText) === ${q(ME_COPY.lessons)}).click(); return true`)
+        await ui.waitFor('the Lessons page', `return location.pathname === '/lessons' && $$('main h2').some((h) => norm(h.innerText) === ${q(ME_LISTS_COPY.current)}) ? true : null`)
+        const camp = await one<{ title: string }>(db, `SELECT e.title FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.status = 'accepted' JOIN users u ON u.id = h.user_id WHERE u.email = $1 AND e.status = 'published' AND EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.ends_at > now()) LIMIT 1`, [ALEX])
+        const lesson = await ui.run<{ current: string[]; hasCamp: boolean; campHref: string | null }>(`
+          const sec = $$('main section').find((x) => x.getAttribute('aria-label') === ${q(ME_LISTS_COPY.current)});
+          const items = sec ? [...sec.querySelectorAll('li a')] : [];
+          const c = items.find((a) => norm(a.innerText).startsWith(${q(camp.title)}));
+          return { current: items.map((a) => norm(a.innerText).slice(0, 40)), hasCamp: !!c, campHref: c ? new URL(c.href).pathname : null }`)
+        check(lesson.hasCamp, `"${camp.title}" isn't in Current: ${lesson.current.join(' | ')}`)
+        check(Boolean(lesson.campHref?.startsWith('/events/')), `The camp row opens ${lesson.campHref}`)
+        const add = await ui.run<boolean>(`return hasButton(${q(ME_LISTS_COPY.addLesson)})`)
+        check(add, 'No Add a lesson on Lessons')
+        await ui.goto('/students')
+        await ui.waitFor('the Students page', `return $$('main h1').some((h) => norm(h.innerText) === ${q(ME_LISTS_COPY.students)}) ? true : null`)
+        const lists = await ui.run<{ current: number; past: number }>(`const c = (t) => { const s = $$('main section').find((x) => x.getAttribute('aria-label') === t); return s ? s.querySelectorAll('li').length : 0 }; return { current: c(${q(ME_LISTS_COPY.current)}), past: c(${q(ME_LISTS_COPY.past)}) }`)
+        check(lists.current + lists.past === n, `Students lists ${lists.current} + ${lists.past}, Me says ${n}`)
+        const maya = await one<{ username: string }>(db, `SELECT username FROM users WHERE email = $1`, [MAYA])
+        await ui.run(js(`setv(document.getElementById('people-search'), ${q('@' + maya.username.slice(0, 4))}); return true`))
+        const hits = await ui.waitFor<string[]>('the @ search', `const t = $$('main li').map((li) => norm(li.innerText)); return t.length && t.length < ${n} ? t : null`)
+        check(hits.some((h) => h.startsWith('Maya Chen')), `@${maya.username.slice(0, 4)} found ${hits.join(' | ')}`)
+        await ui.run(js(`setv(document.getElementById('people-search'), 'zzzz'); return true`))
+        await ui.waitFor('No one by that name', `return text().includes(${q(ME_LISTS_COPY.noMatch)})`)
+        return `Coaching: ${rows.join(', ')}; Lessons current has "${camp.title}" → ${lesson.campHref}; Students ${lists.current} current + ${lists.past} past; @${maya.username.slice(0, 4)} → ${hits.length}`
+      },
+    },
+    {
+      name: 'Hitter Me: Paid hitting and Players · N',
+      run: async () => {
+        await ui.signInAs(SAM)
+        await ui.goto('/me')
+        const rows = await ui.waitFor<string[]>('the Coaching rows', `const s = $$('main section').find((x) => x.getAttribute('aria-label') === ${q(ME_COPY.coaching)}); return s ? [...s.querySelectorAll('li')].map((li) => norm(li.innerText)) : null`)
+        check(rows[0] === ME_COPY.hitting && rows[1].startsWith(ME_COPY.players.split(' · ')[0] + ' · '), `Sam's rows ${JSON.stringify(rows)}`)
+        check(!rows.includes(ME_COPY.lessons), 'Sam sees Lessons')
+        await ui.goto('/hitting')
+        await ui.waitFor('Paid hitting', `return $$('main h1').some((h) => norm(h.innerText) === ${q(ME_COPY.hitting)}) && hasButton(${q(ME_LISTS_COPY.addHitting)}) ? true : null`)
+        await ui.goto('/students')
+        await ui.waitFor('Players', `return $$('main h1').some((h) => norm(h.innerText) === ${q(ME_LISTS_COPY.players)}) ? true : null`)
+        return rows.join(', ')
+      },
+    },
+    {
+      name: 'Name and @username change from Me, with the server’s taken and reserved messages',
+      run: async () => {
+        const before = await one<{ name: string; username: string }>(db, `SELECT display_name AS name, username FROM users WHERE email = $1`, [SARAH])
+        const taken = await one<{ username: string }>(db, `SELECT username FROM users WHERE email = $1`, [ALEX])
+        await ui.signInAs(SARAH)
+        await ui.goto('/me')
+        const open = async () => {
+          const nameButton = `[...document.querySelectorAll('main button')].find((b) => b.getAttribute('aria-label') === ${q(ME_EDIT_COPY.editLabel)})`
+          await ui.waitFor('the name button', `return !!${nameButton}`)
+          await ui.run(`${nameButton}.click(); return true`)
+          await ui.waitFor('the Edit sheet', `return !!document.querySelector('[role=dialog]')`)
+        }
+        const save = async () => {
+          await ui.run(`e2e.calls.length = 0; [...document.querySelectorAll('[role=dialog] button')].find((b) => norm(b.innerText) === ${q(ME_EDIT_COPY.save)}).click(); return true`)
+          return waitCall(ui, 'account.update')
+        }
+        const errorText = () => ui.waitFor<string>('the inline error', `const e = document.querySelector('[role=dialog] [role=alert]'); return e ? norm(e.innerText) : null`)
+        await open()
+        await fill(ui, ME_EDIT_COPY.username, taken.username, '[role=dialog]')
+        await save()
+        const takenMsg = await errorText()
+        check(takenMsg === USERNAME_COPY.taken, `taken says "${takenMsg}"`)
+        await fill(ui, ME_EDIT_COPY.username, 'admin', '[role=dialog]')
+        await save()
+        const reservedMsg = await ui.waitFor<string>('the reserved error', `const e = document.querySelector('[role=dialog] [role=alert]'); const t = e ? norm(e.innerText) : ''; return t && t !== ${q(USERNAME_COPY.taken)} ? t : null`)
+        check(reservedMsg === USERNAME_COPY.reserved, `reserved says "${reservedMsg}"`)
+        await fill(ui, ME_EDIT_COPY.username, 'a b', '[role=dialog]')
+        await save()
+        const badMsg = await ui.waitFor<string>('the format error', `const e = document.querySelector('[role=dialog] [role=alert]'); const t = e ? norm(e.innerText) : ''; return t && t !== ${q(USERNAME_COPY.reserved)} ? t : null`)
+        check(badMsg === USERNAME_COPY.invalid, `bad format says "${badMsg}"`)
+        const fresh = `sarah_${run}`.slice(0, 20)
+        await fill(ui, ME_EDIT_COPY.name, 'Sarah P Patel', '[role=dialog]')
+        await fill(ui, ME_EDIT_COPY.username, fresh, '[role=dialog]')
+        const ok = await save()
+        check(ok.status === 200, `account.update answered ${ok.status} ${ok.body}`)
+        await ui.waitFor('Saved on Me', `return !document.querySelector('[role=dialog]') && text().includes('Sarah P Patel') && text().includes(${q('@' + fresh)}) ? true : null`)
+        const after = await one<{ name: string; username: string }>(db, `SELECT display_name AS name, username FROM users WHERE email = $1`, [SARAH])
+        check(after.name === 'Sarah P Patel' && after.username === fresh, `saved as ${after.name} @${after.username}`)
+        await open()
+        await fill(ui, ME_EDIT_COPY.name, before.name, '[role=dialog]')
+        await fill(ui, ME_EDIT_COPY.username, before.username, '[role=dialog]')
+        await save()
+        await ui.waitFor('restored', `return !document.querySelector('[role=dialog]') && text().includes(${q('@' + before.username)}) ? true : null`)
+        return `taken: "${takenMsg}"; reserved: "${reservedMsg}"; bad: "${badMsg}"; saved Sarah P Patel @${fresh}, then back to ${before.name} @${before.username}`
+      },
+    },
+    {
+      name: 'Who can find me shows the server’s value and changes it',
+      run: async () => {
+        await ui.signInAs(MAYA)
+        await ui.goto('/me')
+        const rowText = `const b = $$('main button').find((x) => norm(x.innerText).startsWith(${q(PLAYERS_COPY.findVisibility)})); return b ? norm(b.innerText).slice(${PLAYERS_COPY.findVisibility.length}).trim() : null`
+        const first = await ui.waitFor<string>('the Who can find me row', rowText)
+        const settings = await ui.run<string>(`const s = $$('main section').find((x) => x.getAttribute('aria-label') === ${q(ME_COPY.settings)}); return norm(s.querySelector('li').innerText)`)
+        check(settings.startsWith(PLAYERS_COPY.findVisibility), `First Settings row is "${settings}"`)
+        const before = await one<{ v: string | null }>(db, `SELECT find_visibility AS v FROM users WHERE email = $1`, [MAYA])
+        await ui.run(`$$('main button').find((x) => norm(x.innerText).startsWith(${q(PLAYERS_COPY.findVisibility)})).click(); return true`)
+        const options = await ui.waitFor<string[]>('the three levels', `const d = document.querySelector('[role=dialog]'); return d ? [...d.querySelectorAll('[role=radio]')].map((b) => norm(b.innerText)) : null`)
+        check(JSON.stringify(options) === JSON.stringify([PLAYERS_COPY.visibility.everyone, PLAYERS_COPY.visibility.connections, PLAYERS_COPY.visibility.none]), `levels ${JSON.stringify(options)}`)
+        const target = first === PLAYERS_COPY.visibility.none ? 'everyone' : 'none'
+        await ui.run(`e2e.calls.length = 0; [...document.querySelectorAll('[role=dialog] [role=radio]')].find((b) => norm(b.innerText) === ${q(PLAYERS_COPY.visibility[target])}).click(); return true`)
+        await ui.waitFor('the toast', `return toasts().includes(${q(ME_EDIT_COPY.findMeDone[target])})`)
+        const now = await ui.waitFor<string>('the new value', `const t = (() => { ${rowText} })(); return t === ${q(PLAYERS_COPY.visibility[target])} ? t : null`)
+        const saved = await one<{ v: string }>(db, `SELECT find_visibility AS v FROM users WHERE email = $1`, [MAYA])
+        check(saved.v === target, `find_visibility is ${saved.v}`)
+        await db.query(`UPDATE users SET find_visibility = $2 WHERE email = $1`, [MAYA, before.v])
+        return `was "${first}", picked "${now}" → "${ME_EDIT_COPY.findMeDone[target]}"`
+      },
+    },
+    {
+      name: 'Public page → Edit holds bio, where you teach and certifications',
+      run: async () => {
+        await ui.signInAs(ALEX)
+        await ui.goto('/me')
+        await ui.waitFor('Public page', `return hasButton(${q(ME_COPY.publicPage)})`)
+        await ui.run(`window.__e2eLeaving = location.href; $$('main a').find((a) => norm(a.innerText) === ${q(ME_COPY.publicPage)}).click(); return true`)
+        await ui.waitForNewPage('the public page')
+        await ui.waitFor('Edit', `return hasButton(${q(PUBLIC_EDIT_COPY.edit)})`)
+        await ui.run(`window.__e2eLeaving = location.href; $$('a').find((a) => norm(a.innerText) === ${q(PUBLIC_EDIT_COPY.edit)}).click(); return true`)
+        await ui.waitForNewPage('the edit page')
+        const heads = await ui.waitFor<string[]>('the sections', `const h = $$('main h2').map((e) => norm(e.innerText)); return h.length >= 3 ? h : null`)
+        check(JSON.stringify(heads) === JSON.stringify([PUBLIC_EDIT_COPY.bio, PUBLIC_EDIT_COPY.where, PUBLIC_EDIT_COPY.certifications]), `sections ${JSON.stringify(heads)}`)
+        const bio = `Coaching juniors and adults ${run}`
+        await fill(ui, PUBLIC_EDIT_COPY.bio, bio)
+        await tapWhenReady(ui, PUBLIC_EDIT_COPY.save)
+        await ui.waitFor('the saved toast', `return toasts().includes(${q(PUBLIC_EDIT_COPY.saved)})`)
+        const coach = await one<{ slug: string; bio: string }>(db, `SELECT pr.slug, pr.bio FROM providers pr JOIN users u ON u.id = pr.user_id WHERE u.email = $1`, [ALEX])
+        check(coach.bio === bio, `bio saved as "${coach.bio}"`)
+        await ui.goto(`/p/${coach.slug}`)
+        await ui.waitFor('the new bio on the page', `return text().includes(${q(bio)})`)
+        await ui.goto('/settings/business')
+        await ui.waitFor('business settings', `return !!document.querySelector('main form')`)
+        const left = await ui.run<string[]>(`return ['About you', 'Your courts', 'Certifications', 'Show me in Find'].filter((t) => text().includes(t))`)
+        check(!left.length, `Business settings still has ${left.join(', ')}`)
+        return `edit page: ${heads.join(', ')}; bio saved and shown; business settings no longer has bio, courts, certifications or Show me in Find`
+      },
+    },
+    {
+      name: 'Removing a kid: refused while booked, then removed when nothing is coming up',
+      run: async () => {
+        const booked = await one<{ id: string; name: string }>(db, `
+          SELECT p.id, p.display_name AS name FROM players p JOIN users u ON u.id = p.guardian_user_id
+          WHERE u.email = $1 AND p.removed_at IS NULL AND EXISTS (SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.player_id = p.id AND s.starts_at > now() AND b.status = 'confirmed')
+          LIMIT 1`, [DAVE])
+        const kid = `Tess ${run}`
+        const cookie = await devCookie(baseUrl, DAVE)
+        const added = await fetch(`${baseUrl}/api/commands/family.addJunior`, { method: 'POST', headers: { 'content-type': 'application/json', cookie, origin: baseUrl }, body: JSON.stringify({ displayName: kid, birthDate: '2016-04-04', guardianConsent: true, level: { tier: 'green_ball' } }) })
+        check(added.ok, `family.addJunior answered ${added.status}`)
+        const tess = await one<{ id: string }>(db, `SELECT p.id FROM players p WHERE p.display_name = $1`, [kid])
+        await ui.signInAs(DAVE)
+        await ui.goto(`/settings/family#${booked.id}`)
+        const removeIn = (id: string) => `const s = document.getElementById(${q('')} + ${JSON.stringify(id)}); const b = s && [...s.querySelectorAll('button')].find((x) => norm(x.innerText) === ${q(REMOVE_KID_COPY.remove)}); if (!b) return null; e2e.calls.length = 0; b.click(); return true`
+        await ui.waitFor(`Remove for ${booked.name}`, removeIn(booked.id))
+        const first = booked.name.split(' ')[0]
+        const confirm = await ui.waitFor<string>('the confirm', `const d = document.querySelector('[role=dialog]'); return d ? norm(d.innerText) : null`)
+        check(confirm.includes(REMOVE_KID_COPY.confirm.replaceAll('{name}', first)), `confirm says "${confirm}"`)
+        await ui.run(`[...document.querySelectorAll('[role=dialog] button')].find((b) => norm(b.innerText) === ${q(REMOVE_KID_COPY.remove)}).click(); return true`)
+        const refused = await waitCall(ui, 'family.removeJunior')
+        check(refused.status === 409, `family.removeJunior answered ${refused.status}`)
+        const why = KID_COPY.hasUpcoming.replaceAll('{name}', first)
+        const shown = await ui.waitFor<string>('the refusal', `const d = document.querySelector('[role=dialog]'); return d && norm(d.innerText).includes(${q(why)}) ? norm(d.innerText) : null`)
+        await ui.run(`[...document.querySelectorAll('[role=dialog] button')].find((b) => norm(b.innerText) === ${q(REMOVE_KID_COPY.ok)}).click(); return true`)
+        await ui.waitFor(`Remove for ${kid}`, removeIn(tess.id))
+        await ui.waitFor('the confirm', `return !!document.querySelector('[role=dialog]')`)
+        await ui.run(`[...document.querySelectorAll('[role=dialog] button')].find((b) => norm(b.innerText) === ${q(REMOVE_KID_COPY.remove)}).click(); return true`)
+        const gone = await waitCall(ui, 'family.removeJunior')
+        check(gone.status === 200, `removing ${kid} answered ${gone.status} ${gone.body}`)
+        await ui.waitFor('the removed toast', `return toasts().includes(${q(REMOVE_KID_COPY.removed.replace('{name}', 'Tess'))})`)
+        await ui.goto('/me')
+        await ui.waitFor('Me without Tess', `return text().includes(${q(ME_COPY.family)}) && !text().includes(${q(kid)}) ? true : null`)
+        return `${booked.name}: "${shown}"; ${kid} removed and gone from Me`
+      },
+    },
+    {
+      name: 'Sign-up suggests an @username and keeps it',
+      run: async () => {
+        const email = `pat-${run}@demo.vamoverse.app`
+        await ui.signInAs(email)
+        await ui.goto('/onboarding')
+        await ui.waitFor('the setup page', `return $$('label').some((l) => norm(l.innerText).startsWith(${q(ONBOARDING_COPY.nameLabel)}))`)
+        await fill(ui, ONBOARDING_COPY.nameLabel, 'Pat Rivera')
+        const suggested = await ui.waitFor<string>('the suggestion', `const v = document.getElementById('onboarding-username')?.value; return v && v.toLowerCase().startsWith('patrivera') ? v : null`)
+        await ui.run(js(`pick(${q(ONBOARDING_COPY.adult)}); pick(${q(ONBOARDING_COPY.hitting)}); return true`))
+        await ui.run(`e2e.calls.length = 0; window.__e2eLeaving = location.href; $$('button').find((b) => norm(b.innerText) === ${q(ONBOARDING_COPY.continue)}).click(); return true`)
+        const done = await waitCall(ui, 'onboarding.complete')
+        check(done.status === 200, `onboarding.complete answered ${done.status} ${done.body}`)
+        const saved = await one<{ username: string }>(db, `SELECT username FROM users WHERE email = $1`, [email])
+        check(saved.username === suggested, `saved @${saved.username}, suggested @${suggested}`)
+        return `"Pat Rivera" → suggested @${suggested}, saved @${saved.username}`
+      },
+    },
+    {
+      name: 'Coach Chat has Invite: link, QR and Not joined yet',
+      run: async () => {
+        await ui.signInAs(ALEX)
+        await ui.goto('/messages')
+        await ui.waitFor('Chat with Invite', `return $$('main h1').some((h) => norm(h.innerText) === ${q(ME_TABS_COPY.chat)}) && hasButton(${q(INVITE_PAGE_COPY.title)}) ? true : null`)
+        await ui.run(`window.__e2eLeaving = location.href; $$('main a').find((a) => norm(a.innerText) === ${q(INVITE_PAGE_COPY.title)}).click(); return true`)
+        await ui.waitForNewPage('the Invite page')
+        const page = await ui.waitFor<{ link: string; qr: boolean; byPhone: boolean }>('the invite pieces', `const m = document.querySelector('main'); if (!m) return null; return { link: norm(m.querySelector('p')?.innerText || ''), qr: !!m.querySelector('[role=img] svg'), byPhone: $$('label').some((l) => norm(l.innerText).startsWith(${q(INVITE_PAGE_COPY.byPhone)})) }`)
+        check(page.link.includes('/p/') && page.qr && page.byPhone, `invite page ${JSON.stringify(page)}`)
+        await fill(ui, INVITE_PAGE_COPY.byPhone, `Jess ${run}, (510) 555-0199`)
+        await ui.run(`e2e.calls.length = 0; $$('main button').find((b) => /^Save/.test(norm(b.innerText)) && !b.disabled).click(); return true`)
+        const saved = await waitCall(ui, 'clients.import')
+        check(saved.status === 200, `clients.import answered ${saved.status}`)
+        const notJoined = await ui.waitFor<string>('Not joined yet', `const s = $$('main section').find((x) => (x.getAttribute('aria-label') || '').startsWith(${q(INVITE_PAGE_COPY.notJoined.split(' · ')[0])})); return s && norm(s.innerText).includes(${q(`Jess ${run}`)}) ? s.getAttribute('aria-label') : null`)
+        return `link ${page.link}; QR shown; "${notJoined}" lists Jess`
       },
     },
   ]

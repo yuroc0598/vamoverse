@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { EmptyState, PageHeader, Section } from '@/components/page'
 import { StartThreadButton } from '@/components/start-thread-button'
+import { buttonVariants } from '@/components/ui/button'
+import { INVITE_PAGE_COPY, ME_TABS_COPY } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { requireOnboarded } from '@/server/auth/guards'
@@ -14,7 +16,7 @@ export default async function MessagesPage() {
   ])
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <PageHeader title="Messages" description={actor.providerId ? 'Message a student from Students, or everyone in a series below.' : 'Talk to your coaches. Parents receive every message about their juniors.'} />
+      <PageHeader title={ME_TABS_COPY.chat} actions={actor.providerId ? <Link href="/invite" className={buttonVariants({ variant: 'outline', size: 'sm' })}>{INVITE_PAGE_COPY.title}</Link> : undefined} />
       {threads.length === 0 ? <EmptyState title="No conversations yet" /> : (
         <ul className="divide-y rounded-2xl border bg-white">
           {threads.map((t) => (

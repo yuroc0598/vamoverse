@@ -3,9 +3,11 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { CheckboxField, SelectField, TextField } from '@/components/ui/field'
-import { useCommand } from '@/lib/client/api'
+import { call, CommandError, useCommand } from '@/lib/client/api'
+import { choose } from '@/lib/client/choose'
+import { toast } from 'sonner'
 import { LevelFields, emptyLevel, levelPayload } from '@/components/level-fields'
-import { ONBOARDING_COPY } from '@/lib/format'
+import { ONBOARDING_COPY, REMOVE_KID_COPY } from '@/lib/format'
 import { withPlayers } from '@/lib/navigation'
 import { ask } from '@/lib/client/ask'
 
@@ -48,11 +50,23 @@ export function AddJuniorForm({ next = null }: { next?: string | null }) {
 
 export function RemoveJuniorButton({ playerId, name }: { playerId: string; name: string }) {
   const router = useRouter()
-  const remove = useCommand('family.removeJunior', { success: `${name} removed` })
+  const [pending, setPending] = useState(false)
+  const first = name.trim().split(/\s+/)[0]
   return (
-    <Button variant="ghost" size="sm" disabled={remove.pending} onClick={async () => {
-      if (!await ask(`Remove ${name} and delete their data?`)) return
-      if (await remove.run({ playerId })) router.refresh()
-    }}>Remove</Button>
+    <Button variant="ghost" size="sm" className="text-red-700" disabled={pending} onClick={async () => {
+      if (!await ask(REMOVE_KID_COPY.confirm.replaceAll('{name}', first), REMOVE_KID_COPY.remove)) return
+      setPending(true)
+      try {
+        await call('family.removeJunior', { playerId })
+        toast.success(REMOVE_KID_COPY.removed.replace('{name}', first))
+        router.refresh()
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Something went wrong.'
+        if (error instanceof CommandError && error.reason === 'kid_has_upcoming') await choose(message, { ok: REMOVE_KID_COPY.ok }, ['ok'])
+        else toast.error(message)
+      } finally {
+        setPending(false)
+      }
+    }}>{REMOVE_KID_COPY.remove}</Button>
   )
 }
