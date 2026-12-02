@@ -35,7 +35,7 @@ function state(): State {
 
 const PERSON = /^(usr|ply)_/
 
-export function subjectsOf(props: Props | undefined): string[] {
+function subjectsOf(props: Props | undefined): string[] {
   const found = new Set<string>()
   for (const value of Object.values(props ?? {})) {
     for (const v of Array.isArray(value) ? value : [value]) if (typeof v === 'string' && PERSON.test(v) && isId(v)) found.add(v)
