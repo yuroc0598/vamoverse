@@ -914,13 +914,11 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         const removeIn = (id: string) => `const s = document.getElementById(${q('')} + ${JSON.stringify(id)}); const b = s && [...s.querySelectorAll('button')].find((x) => norm(x.innerText) === ${q(REMOVE_KID_COPY.remove)}); if (!b) return null; e2e.calls.length = 0; b.click(); return true`
         await ui.waitFor(`Remove for ${booked.name}`, removeIn(booked.id))
         const first = booked.name.split(' ')[0]
-        const confirm = await ui.waitFor<string>('the confirm', `const d = document.querySelector('[role=dialog]'); return d ? norm(d.innerText) : null`)
-        check(confirm.includes(REMOVE_KID_COPY.confirm.replaceAll('{name}', first)), `confirm says "${confirm}"`)
-        await ui.run(`[...document.querySelectorAll('[role=dialog] button')].find((b) => norm(b.innerText) === ${q(REMOVE_KID_COPY.remove)}).click(); return true`)
-        const refused = await waitCall(ui, 'family.removeJunior')
-        check(refused.status === 409, `family.removeJunior answered ${refused.status}`)
-        const why = KID_COPY.hasUpcoming.replaceAll('{name}', first)
-        const shown = await ui.waitFor<string>('the refusal', `const d = document.querySelector('[role=dialog]'); return d && norm(d.innerText).includes(${q(why)}) ? norm(d.innerText) : null`)
+        const title = KID_COPY.cantRemoveTitle.replace('{name}', first)
+        const why = new RegExp(`^${first} has (1 booking|\\d+ bookings) coming up\\. Cancel (it|them) first\\.$`)
+        const shown = await ui.waitFor<{ title: string; body: string }>('the refusal', `const d = document.querySelector('[role=dialog]'); if (!d) return null; return { title: norm(d.querySelector('h2')?.innerText || ''), body: norm(d.querySelector('p')?.innerText || '') }`)
+        check(shown.title === title && why.test(shown.body), `refusal reads "${shown.title}" / "${shown.body}"`)
+        check(!(await ui.run<boolean>(js(`return !!exactCall('family.removeJunior')`))), 'The refusal called the server')
         await ui.run(`[...document.querySelectorAll('[role=dialog] button')].find((b) => norm(b.innerText) === ${q(REMOVE_KID_COPY.ok)}).click(); return true`)
         await ui.waitFor(`Remove for ${kid}`, removeIn(tess.id))
         await ui.waitFor('the confirm', `return !!document.querySelector('[role=dialog]')`)
@@ -930,7 +928,7 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await ui.waitFor('the removed toast', `return toasts().includes(${q(REMOVE_KID_COPY.removed.replace('{name}', 'Tess'))})`)
         await ui.goto('/me')
         await ui.waitFor('Me without Tess', `return text().includes(${q(ME_COPY.family)}) && !text().includes(${q(kid)}) ? true : null`)
-        return `${booked.name}: "${shown}"; ${kid} removed and gone from Me`
+        return `${booked.name}: "${shown.title}" / "${shown.body}" with no server call; ${kid}: confirm, removed and gone from Me`
       },
     },
     {
@@ -978,19 +976,20 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
           await ui.run(`e2e.calls.length = 0; [...document.querySelectorAll('main button')].find((b) => norm(b.innerText) === ${q(INVITE_PAGE_COPY.send)} && !b.disabled).click(); return true`)
           return waitCall(ui, 'invites.text')
         }
-        const name = `Jess ${run}`
-        await ui.run(js(`setv(document.getElementById('invite-name-0'), ${q(name)}); return true`))
+        const inputs = await ui.run<string[]>(`return [...document.querySelectorAll('main form input')].map((i) => i.placeholder)`)
+        check(JSON.stringify(inputs) === JSON.stringify([INVITE_PAGE_COPY.phone]), `Invite by phone inputs: ${JSON.stringify(inputs)}`)
         await ui.run(js(`setv(document.getElementById('invite-phone-0'), '12'); return true`))
         const bad = await send()
         check(bad.status === 400, `a bad number answered ${bad.status}`)
         const badShown = await ui.waitFor<string>('the row error', `const e = document.querySelector('main form [role=alert]'); return e ? norm(e.innerText) : null`)
-        check(badShown === PHONE_INVITE_COPY.badPhone.replace('{name}', name), `bad number says "${badShown}"`)
-        await ui.run(js(`setv(document.getElementById('invite-phone-0'), '(510) 555-0199'); return true`))
+        check(badShown === PHONE_INVITE_COPY.badPhoneNoName, `bad number says "${badShown}"`)
+        const shown = '(510) 555-0199'
+        await ui.run(js(`setv(document.getElementById('invite-phone-0'), ${q(shown)}); return true`))
         const ok = await send()
         check(ok.status === 200, `invites.text answered ${ok.status} ${ok.body}`)
-        await ui.waitFor('the sent toast', `return toasts().includes(${q(PHONE_INVITE_COPY.sent)})`)
-        const notJoined = await ui.waitFor<string>('Not joined yet', `const s = $$('main section').find((x) => (x.getAttribute('aria-label') || '').startsWith(${q(INVITE_PAGE_COPY.notJoined.split(' · ')[0])})); return s && norm(s.innerText).includes(${q(name)}) ? s.getAttribute('aria-label') : null`)
-        return `link ${page.link}; QR shown; bad number: "${badShown}"; then "${PHONE_INVITE_COPY.sent}" and "${notJoined}" lists Jess`
+        const toast = await ui.waitFor<string>('the sent toast', `const t = toasts(); return t.find((x) => x.startsWith('Invite')) || null`)
+        const notJoined = await ui.waitFor<string>('Not joined yet', `const s = $$('main section').find((x) => (x.getAttribute('aria-label') || '').startsWith(${q(INVITE_PAGE_COPY.notJoined.split(' · ')[0])})); return s && norm(s.innerText).includes(${q(shown)}) ? s.getAttribute('aria-label') : null`)
+        return `link ${page.link}; QR shown; phone only; bad number: "${badShown}"; then "${toast}" and "${notJoined}" lists ${shown}`
       },
     },
     {

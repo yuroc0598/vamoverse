@@ -11,24 +11,24 @@ const inputClass = 'flex h-11 w-full rounded-xl border border-input bg-backgroun
 
 export function InviteByPhone() {
   const router = useRouter()
-  const [rows, setRows] = useState([{ name: '', phone: '' }])
+  const [rows, setRows] = useState([''])
   const [errors, setErrors] = useState<Record<number, string>>({})
   const [pending, setPending] = useState(false)
-  const filled = rows.filter((r) => r.name.trim() && r.phone.trim())
-  const set = (i: number, patch: Partial<{ name: string; phone: string }>) => {
+  const filled = rows.filter((r) => r.trim())
+  const set = (i: number, phone: string) => {
     setErrors((e) => { const next = { ...e }; delete next[i]; return next })
-    setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+    setRows(rows.map((r, j) => (j === i ? phone : r)))
   }
 
   async function send(e: React.FormEvent) {
     e.preventDefault()
     if (!filled.length) return
-    const sent = rows.map((r, i) => ({ ...r, i })).filter((r) => r.name.trim() && r.phone.trim())
+    const sent = rows.map((phone, i) => ({ phone: phone.trim(), i })).filter((r) => r.phone)
     setPending(true)
     try {
-      const result = await call('invites.text', { people: sent.map((r) => ({ name: r.name.trim(), phone: r.phone.trim() })) })
+      const result = await call('invites.text', { people: sent.map((r) => ({ phone: r.phone })) })
       toast.success(result.message)
-      setRows([{ name: '', phone: '' }])
+      setRows([''])
       setErrors({})
       router.refresh()
     } catch (error) {
@@ -47,18 +47,14 @@ export function InviteByPhone() {
       <h2 className="text-sm font-semibold">{C.byPhone}</h2>
       {rows.map((r, i) => (
         <div key={i} className="space-y-1">
-          <div className="grid grid-cols-2 gap-2">
-            <label className="sr-only" htmlFor={`invite-name-${i}`}>{C.name}</label>
-            <input id={`invite-name-${i}`} value={r.name} placeholder={C.name} autoComplete="off" onChange={(e) => set(i, { name: e.target.value })} className={inputClass} />
-            <label className="sr-only" htmlFor={`invite-phone-${i}`}>{C.phone}</label>
-            <input id={`invite-phone-${i}`} value={r.phone} placeholder={C.phone} type="tel" inputMode="tel" autoComplete="off" aria-invalid={Boolean(errors[i])}
-              onChange={(e) => set(i, { phone: e.target.value })} className={inputClass} />
-          </div>
+          <label className="sr-only" htmlFor={`invite-phone-${i}`}>{C.phone}</label>
+          <input id={`invite-phone-${i}`} value={r} placeholder={C.phone} type="tel" inputMode="tel" autoComplete="tel" aria-invalid={Boolean(errors[i])}
+            onChange={(e) => set(i, e.target.value)} className={inputClass} />
           {errors[i] && <p role="alert" className="text-sm text-red-700">{errors[i]}</p>}
         </div>
       ))}
       <div className="flex flex-wrap gap-2">
-        {rows.length < MAX && <Button type="button" variant="outline" size="sm" onClick={() => setRows([...rows, { name: '', phone: '' }])}>{C.addAnother}</Button>}
+        {rows.length < MAX && <Button type="button" variant="outline" size="sm" onClick={() => setRows([...rows, ''])}>{C.addAnother}</Button>}
         <Button size="sm" disabled={pending || !filled.length} data-log="invite.sendText">{pending ? C.sending : C.send}</Button>
       </div>
     </form>

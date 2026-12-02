@@ -275,7 +275,6 @@ export const INVITE_PAGE_COPY = {
   share: 'Share',
   qr: 'QR code for your invite link',
   byPhone: 'Invite by phone',
-  name: 'Name',
   phone: 'Phone number',
   addAnother: 'Add another',
   send: 'Send',
