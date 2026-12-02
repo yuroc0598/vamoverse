@@ -59,6 +59,7 @@ private struct MeContent: View {
                         }
                     }
                 }
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("me.header")
             }
             ForEach(data.page.groups) { group in

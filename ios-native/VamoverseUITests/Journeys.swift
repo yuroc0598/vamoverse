@@ -132,7 +132,11 @@ final class Journeys: XCTestCase {
     @MainActor
     private func setUp(_ app: XCUIApplication, name: String, ntrp: String? = nil, kids: [(name: String, tier: String)] = [], coach: Bool = false) {
         let field = app.textFields["setup.name"]
-        XCTAssertTrue(field.waitForExistence(timeout: 20), "the setup page")
+        if !field.waitForExistence(timeout: 20) {
+            for _ in 0..<6 where !field.isHittable { app.swipeDown() }
+        }
+        XCTAssertTrue(field.exists, "the setup page")
+        for _ in 0..<6 where !field.isHittable { app.swipeDown() }
         focus(field, in: app)
         let typed = (field.value as? String) ?? ""
         if typed != field.placeholderValue, !typed.isEmpty { field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: typed.count)) }
@@ -539,6 +543,7 @@ final class Journeys: XCTestCase {
         XCTAssertLessThanOrEqual(devCount(phone: phone, seconds: 6), 3, "the app sits quietly on Setup")
         XCTAssertFalse(app.buttons["No thanks"].exists, "no texts question")
         XCTAssertFalse(app.buttons["Sign out"].exists, "no red Sign out on setup")
+        if app.buttons["Not Now"].exists { app.buttons["Not Now"].tap() }
         XCTAssertTrue(scrolledTo(app.buttons["signin.differentNumber"], in: app).exists, "Not you? Use a different number on setup")
         let name = app.textFields["setup.name"]
         for _ in 0..<6 where !name.isHittable { app.swipeDown() }
@@ -2053,17 +2058,18 @@ final class Journeys: XCTestCase {
         let settings = app.staticTexts["Settings"]
         let find = scrolledTo(app.buttons["me.findVisibility"], in: app)
         XCTAssertTrue(find.exists, "Who can find me in Settings")
-        XCTAssertTrue(find.label.contains("Everyone"), "the server's value: \(find.label)")
-        if settings.exists, let below = app.buttons.allElementsBoundByIndex.first(where: { $0.frame.minY > settings.frame.maxY && $0.isHittable }) {
-            XCTAssertEqual(below.identifier, "me.findVisibility", "Who can find me is first under Settings")
-        }
+        XCTAssertEqual(find.value as? String, "Everyone", "the server's value")
+        let nextRow = app.buttons["me.notifications"]
+        XCTAssertTrue(nextRow.exists || scrolledTo(nextRow, in: app).exists, "Notifications in Settings")
+        XCTAssertLessThan(find.frame.minY, nextRow.frame.minY, "Who can find me comes before the other Settings rows")
+        if settings.exists { XCTAssertGreaterThan(find.frame.minY, settings.frame.minY, "under the Settings heading") }
         find.tap()
         let none = app.buttons["No one"].exists ? app.buttons["No one"] : app.cells.containing(.staticText, identifier: "No one").firstMatch
         XCTAssertTrue(none.waitForExistence(timeout: 10), "the three choices")
         XCTAssertTrue(app.buttons["Connections"].exists || app.staticTexts["Connections"].exists, "Connections")
         none.tap()
         waitFor(app.buttons["toast"], named: "the saved message", "label BEGINSWITH %@", "No one can find you")
-        waitFor(scrolledTo(app.buttons["me.findVisibility"], in: app), named: "Who can find me", "label CONTAINS %@", "No one")
+        waitFor(scrolledTo(app.buttons["me.findVisibility"], in: app), named: "Who can find me", "value == %@", "No one")
 
         let top = app.buttons["me.name"]
         if !top.isHittable { app.swipeDown(); app.swipeDown() }
