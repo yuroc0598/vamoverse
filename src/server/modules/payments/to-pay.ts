@@ -3,7 +3,7 @@ import { cardFeeNow, processingFeeCents } from '@/lib/fees'
 import { eventDateRange, optionDaysText } from '@/lib/events-format'
 import { formatDateTime, formatTime } from '@/lib/time'
 import type { Db } from '../../db'
-import { OWED_AMOUNT_SQL, OWED_SQL, PLAYER_OWES_SQL } from '../bookings/owed'
+import { dueAfterFailure, FAILED_CHARGE_AT_SQL, OWED_AMOUNT_SQL, OWED_SQL, PLAYER_OWES_SQL } from '../bookings/owed'
 import { playersText } from './orders'
 import { bookingPath } from '../bookings/links'
 import { registrationPath } from '../events/links'
@@ -58,19 +58,19 @@ const nameOr = (ways: string[]) => {
   return words.length <= 1 ? words.join('') : `${words.slice(0, -1).join(', ')} or ${words.at(-1)}`
 }
 
-interface Due { method: string | null; failed: boolean; dueAt: Date; startsAt: Date; timeZone: string; event: boolean }
+interface Due { method: string | null; failed: boolean; failedAt: Date | null; dueAt: Date; startsAt: Date; timeZone: string; event: boolean }
 
 function dueText(d: Due, amountCents: number): string {
   const cash = d.method === 'cash' && !d.failed
-  const due = cash ? d.startsAt : d.dueAt
+  const due = cash ? d.startsAt : d.failed ? dueAfterFailure(new Date(d.dueAt), d.failedAt) : d.dueAt
   if (new Date(due).getTime() <= Date.now()) return TO_PAY_COPY.wasDue.replace('{when}', day(due, d.timeZone))
   if (cash) return d.event ? TO_PAY_COPY.bringCashCamp.replace('{amount}', formatMoney(amountCents)).replace('{when}', day(d.startsAt, d.timeZone)) : TO_PAY_COPY.bringCash.replace('{amount}', formatMoney(amountCents)).replace('{when}', shortWhen(d.startsAt, d.timeZone))
-  return TO_PAY_COPY.payBy.replace('{when}', day(d.dueAt, d.timeZone))
+  return TO_PAY_COPY.payBy.replace('{when}', day(due, d.timeZone))
 }
 
 export async function familyToPay(db: Db, userId: string): Promise<ToPay | null> {
-  const lessons = await db.query<{ id: string; orderId: string | null; dueAt: Date; playerName: string; title: string; startsAt: Date; timezone: string; amountCents: number; priceCents: number; feeShareCents: number | null; bookingPurpose: boolean; claimCents: number | null; sentMethod: string | null; notArrived: boolean; acceptedMethods: string[]; method: string | null; status: string; state: string; coach: string }>(
-    `SELECT b.id, b.order_id AS "orderId", s.starts_at - make_interval(hours => pr.cancel_window_hours) AS "dueAt", b.player_name AS "playerName", o.title, s.starts_at AS "startsAt", o.timezone, ${unclaimedSql('b', OWED_AMOUNT_SQL, PLAYER_OWES_SQL)} AS "amountCents", b.price_cents AS "priceCents", b.fee_share_cents AS "feeShareCents", b.status IN ('confirmed','attended') AS "bookingPurpose", CASE WHEN b.sent_at IS NOT NULL THEN b.sent_cents END AS "claimCents", b.sent_method AS "sentMethod", (b.sent_at IS NULL AND b.not_received_at IS NOT NULL) AS "notArrived", o.pay_methods AS "acceptedMethods",
+  const lessons = await db.query<{ id: string; orderId: string | null; dueAt: Date; playerName: string; title: string; startsAt: Date; timezone: string; amountCents: number; priceCents: number; feeShareCents: number | null; bookingPurpose: boolean; claimCents: number | null; sentMethod: string | null; notArrived: boolean; acceptedMethods: string[]; method: string | null; status: string; state: string; coach: string; failedAt: Date | null }>(
+    `SELECT b.id, b.order_id AS "orderId", s.starts_at - make_interval(hours => pr.cancel_window_hours) AS "dueAt", ${FAILED_CHARGE_AT_SQL('b')} AS "failedAt", b.player_name AS "playerName", o.title, s.starts_at AS "startsAt", o.timezone, ${unclaimedSql('b', OWED_AMOUNT_SQL, PLAYER_OWES_SQL)} AS "amountCents", b.price_cents AS "priceCents", b.fee_share_cents AS "feeShareCents", b.status IN ('confirmed','attended') AS "bookingPurpose", CASE WHEN b.sent_at IS NOT NULL THEN b.sent_cents END AS "claimCents", b.sent_method AS "sentMethod", (b.sent_at IS NULL AND b.not_received_at IS NOT NULL) AS "notArrived", o.pay_methods AS "acceptedMethods",
        b.pay_method AS method, b.payment_status AS status, b.status AS state, u.display_name AS coach
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
      JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id LEFT JOIN players p ON p.id = b.player_id
@@ -105,7 +105,7 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
     })),
     ...lessons.filter((l) => l.amountCents > 0 || l.claimCents !== null).map((l) => ({
       names: first(l.playerName), coachName: first(l.coach), note: l.notArrived ? TO_PAY_COPY.notArrived.replace('{coach}', first(l.coach)) : null, waiting: l.amountCents <= 0, cardFailed: l.status === 'failed' && l.claimCents === null, feeKind: l.state === 'no_show' ? 'no_show' as const : l.state === 'late_cancelled' ? 'late_cancel' as const : null,
-      orderId: l.orderId, dueText: null, due: { method: l.method, failed: l.status === 'failed', dueAt: l.dueAt, startsAt: l.startsAt, timeZone: l.timezone, event: false } as Due | null,
+      orderId: l.orderId, dueText: null, due: { method: l.method, failed: l.status === 'failed', failedAt: l.failedAt, dueAt: l.dueAt, startsAt: l.startsAt, timeZone: l.timezone, event: false } as Due | null,
       card: l.status === 'failed' && l.claimCents === null && !directWays(l.acceptedMethods).length ? { priceCents: l.priceCents, feeShareCents: l.bookingPurpose ? l.feeShareCents : null } : null as Card,
       orCard: l.status === 'failed' && l.claimCents === null && directWays(l.acceptedMethods).length ? { ways: directWays(l.acceptedMethods), card: { priceCents: l.priceCents, feeShareCents: l.bookingPurpose ? l.feeShareCents : null } } : null as OrCard,
       claim: l.claimCents !== null ? first(l.coach) : null, claimCents: l.claimCents ?? 0,
@@ -117,7 +117,7 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
       card: c.status === 'failed' && c.claimCents === null && !directWays(c.acceptedMethods).length ? { priceCents: -1, feeShareCents: null } : null as Card,
       orCard: c.status === 'failed' && c.claimCents === null && directWays(c.acceptedMethods).length ? { ways: directWays(c.acceptedMethods), card: null } : null as OrCard,
       claim: c.claimCents !== null ? first(c.coach) : null, claimCents: c.claimCents ?? 0,
-      orderId: c.orderId, dueText: null, due: c.firstAt ? { method: c.method, failed: c.status === 'failed', dueAt: c.dueAt!, startsAt: c.firstAt, timeZone: c.timezone, event: true } : null, bookingId: null, registrationId: c.id, playerName: c.playerName, title: `${c.title} · ${c.label}`,
+      orderId: c.orderId, dueText: null, due: c.firstAt ? { method: c.method, failed: c.status === 'failed', failedAt: null, dueAt: c.dueAt!, startsAt: c.firstAt, timeZone: c.timezone, event: true } : null, bookingId: null, registrationId: c.id, playerName: c.playerName, title: `${c.title} · ${c.label}`,
       whenText: c.dates.length ? eventDateRange(c.dates[0], c.dates.at(-1)!) : optionDaysText(c.dates, c.label),
       amountCents: c.amountCents, amountText: formatMoney(c.amountCents), howText: c.claimCents !== null ? payHowText(c.coach, c.sentMethod ?? c.method) : payHowText(c.coach, c.method, c.status === 'failed'), method: c.claimCents !== null ? c.sentMethod ?? c.method : c.status === 'failed' ? 'card' : c.method, link: registrationPath(c.id),
     })),

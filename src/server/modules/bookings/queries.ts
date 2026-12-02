@@ -18,7 +18,7 @@ import { TO_PAY_COPY, MARK_PAID_COPY, ADMIT_COPY, admitConfirmText, BOOKING_COPY
 import { playerRatings, type Rating } from '../users/players'
 import { admitMax, clashText, offerExpiry } from './engine'
 import { CARD_LEFT_SQL, noShowConfirmText, removeConfirmText } from './confirm-texts'
-import { canRemind, getOwed, OWED_AMOUNT_SQL, OWED_SQL, PLAYER_OWES_SQL, remindedText, whoText } from './owed'
+import { canRemind, failedChargeAt, getOwed, OWED_AMOUNT_SQL, OWED_SQL, PLAYER_OWES_SQL, remindedText, whoText } from './owed'
 import { providerTimeZone } from '../providers/profile'
 import { claimFor, claimColumns, sentClaimOf, unclaimed, type ClaimColumns, type HowToPay, type SentClaim } from '../payments/direct'
 import { refundsFor, refundSumsSql, refundViews, type RefundDue, type RefundSent, type RefundSums } from '../payments/refunds-due'
@@ -162,6 +162,7 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
   const cardCents = claimOpen || !owedNow ? 0 : owedNow.amountCents
   const cardFee = together ? processingFeeCents(cardCents) : cardFeeNow(cardCents, ['confirmed', 'attended'].includes(booking.status) ? { priceCents: booking.priceCents, feeShareCents: booking.feeShareCents ?? null } : null)
   const cardDueCents = booking.paymentStatus === 'failed' && cardCents > 0 ? cardCents + cardFee : null
+  const failedAt = booking.paymentStatus === 'failed' ? await failedChargeAt(db, booking.id) : null
   const otherWays = (['venmo', 'zelle', 'cash'] as const).filter((m) => session!.methods.includes(m))
   const orCard = cardDueCents !== null && otherWays.length
     ? { plainCents: cardCents, how: `Pay ${TO_PAY_COPY.orCard.replace('{amount}', formatMoney(cardCents)).replace('{ways}', otherWays.map((m) => (m === 'cash' ? 'cash' : PAY_METHOD_LABELS[m])).join(' or ')).replace('{card}', formatMoney(cardDueCents))}` } : null
@@ -177,7 +178,7 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
     moveAsk: await moveAskFor(db, booking, session!, access),
     booking, session: session!, playerName: order ? order.playersText : booking.playerName, pendingPayment: Boolean(pending), refundedCents: payment?.n ?? 0, access,
     cancelTerms: open ? cancellationTerms(booking, session!, { byProvider: access === 'provider', claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!), ...(await bookingCard(db, booking.id)) }) : null,
-    headline: closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents, orCard }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents, orCard }),
+    headline: closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents, orCard, failedAt }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents, orCard, failedAt }),
     confirmAll, invite, ...booked, ...cancels, priceText, shareText: access === 'provider' ? null : await shareTextFor(db, booking, session!),
     suggestedMethod: invite ? invite.preferredMethod : null,
     claimState: access === 'provider' ? null : await claimStateFor(db, { bookingId: booking.id }),

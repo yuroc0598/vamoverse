@@ -2,6 +2,7 @@ import { formatDateTime } from '@/lib/time'
 import { collectionOf } from '@/lib/pay-methods'
 import { BOOKING_COPY, formatMoney } from '@/lib/format'
 import type { Booking } from './engine'
+import { dueAfterFailure } from './owed'
 import type { SessionView } from '../schedule/sessions'
 
 export interface BookingHeadline {
@@ -10,7 +11,7 @@ export interface BookingHeadline {
   body: string | null
 }
 
-export function bookingHeadline(booking: Booking, session: SessionView, opts: { playerIsBooker?: boolean; claimText?: string | null; waitText?: string | null; requestText?: string | null; cardDueCents?: number | null; orCard?: { plainCents: number; how: string } | null } = {}): BookingHeadline {
+export function bookingHeadline(booking: Booking, session: SessionView, opts: { playerIsBooker?: boolean; claimText?: string | null; waitText?: string | null; requestText?: string | null; cardDueCents?: number | null; orCard?: { plainCents: number; how: string } | null; failedAt?: Date | null } = {}): BookingHeadline {
   const until = (d: Date | string | null) => (d ? formatDateTime(d, session.timezone) : 'soon')
   const good = (title: string, body: string | null = null): BookingHeadline => ({ tone: 'good', title, body })
   const wait = (title: string, body: string | null = null): BookingHeadline => ({ tone: 'wait', title, body })
@@ -22,7 +23,7 @@ export function bookingHeadline(booking: Booking, session: SessionView, opts: { 
     : bad(BOOKING_COPY.declinedTitle.replace('{amount}', toPay), [BOOKING_COPY.declinedBody.replace('{amount}', toPay).replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName), dueLine()].filter(Boolean).join(' '))
   const dueLine = () => {
     if (!session.startsAt) return null
-    const deadline = new Date(new Date(session.startsAt).getTime() - (session.cancelWindowHours ?? 0) * 3_600_000)
+    const deadline = dueAfterFailure(new Date(new Date(session.startsAt).getTime() - (session.cancelWindowHours ?? 0) * 3_600_000), opts.failedAt)
     const day = formatDateTime(deadline, session.timezone, { hour: undefined, minute: undefined })
     return (deadline.getTime() > Date.now() ? BOOKING_COPY.payByDay : BOOKING_COPY.wasDueDay).replace('{when}', day)
   }
