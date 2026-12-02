@@ -990,7 +990,17 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         check(ok.status === 200, `invites.text answered ${ok.status} ${ok.body}`)
         const toast = await ui.waitFor<string>('the sent toast', `const t = toasts(); return t.find((x) => x.startsWith('Invite')) || null`)
         const notJoined = await ui.waitFor<string>('Not joined yet', `const s = $$('main section').find((x) => (x.getAttribute('aria-label') || '').startsWith(${q(INVITE_PAGE_COPY.notJoined.split(' · ')[0])})); return s && norm(s.innerText).includes(${q(shown)}) ? s.getAttribute('aria-label') : null`)
-        return `link ${page.link}; QR shown; phone only; bad number: "${badShown}"; then "${toast}" and "${notJoined}" lists ${shown}`
+        const rowOf = `[...document.querySelectorAll('main section li')].find((li) => norm(li.innerText).startsWith(${q(shown)}))`
+        const row = await ui.waitFor<{ text: string; sizes: number[]; labels: string[]; footer: boolean }>('the invited row', `const li = ${rowOf}; if (!li) return null; const b = [...li.querySelectorAll('button')]; return { text: norm(li.innerText), sizes: b.map((x) => Math.min(x.getBoundingClientRect().height, x.getBoundingClientRect().width)), labels: b.map((x) => norm(x.innerText)), footer: /Tap Text or Email/.test(text()) }`)
+        check(row.text.includes(INVITE_PAGE_COPY.invitedToday), `the row reads "${row.text}"`)
+        check(JSON.stringify(row.labels) === JSON.stringify([INVITE_PAGE_COPY.resend, INVITE_PAGE_COPY.remove]), `row buttons ${JSON.stringify(row.labels)}`)
+        check(row.sizes.every((n) => n >= 44), `row targets ${row.sizes.map(Math.round).join(', ')}pt`)
+        check(!row.footer, 'The old Tap Text or Email footer is on the Invite page')
+        await ui.run(`e2e.calls.length = 0; [...${rowOf}.querySelectorAll('button')].find((b) => norm(b.innerText) === ${q(INVITE_PAGE_COPY.resend)}).click(); return true`)
+        const resent = await waitCall(ui, 'invites.text')
+        check(resent.status === 200, `Resend answered ${resent.status}`)
+        await ui.waitFor('the resend toast', `return toasts().filter((x) => x.startsWith('Invite')).length > 0`)
+        return `link ${page.link}; QR shown; phone only; bad number: "${badShown}"; then "${toast}" and "${notJoined}" lists ${shown} · ${INVITE_PAGE_COPY.invitedToday} with Resend and Remove (${row.sizes.map(Math.round).join('/')}pt); Resend sent`
       },
     },
     {

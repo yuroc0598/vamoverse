@@ -280,6 +280,10 @@ export const INVITE_PAGE_COPY = {
   send: 'Send',
   sending: 'Sending…',
   notJoined: 'Not joined yet · {n}',
+  invitedToday: 'Invited today',
+  invitedOn: 'Invited {date}',
+  resend: 'Resend',
+  remove: 'Remove',
 } as const
 
 export const REMOVE_KID_COPY = {

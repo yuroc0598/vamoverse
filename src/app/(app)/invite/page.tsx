@@ -5,13 +5,18 @@ import { INVITE_PAGE_COPY as C } from '@/lib/format'
 import { requireProviderPage } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { qrSvg } from '@/server/qr-svg'
-import { InviteRow } from '../crew/crew-forms'
 import { InviteByPhone } from './invite-by-phone'
+import { NotJoinedRow } from './not-joined-row'
+import { formatDateTime, todayIn } from '@/lib/time'
+import { viewerTimeZone } from '@/lib/viewer-time-zone'
 
 export default async function InvitePage() {
   const actor = await requireProviderPage()
   const page = await runAs(actor)('invites.page', {})
   const qr = await qrSvg(page.inviteUrl)
+  const timeZone = await viewerTimeZone()
+  const today = todayIn(timeZone)
+  const dayOf = (at: Date) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(at))
   return (
     <div className="mx-auto max-w-2xl space-y-5">
       <h1 className="px-1 text-2xl font-bold">{C.title}</h1>
@@ -28,7 +33,10 @@ export default async function InvitePage() {
       </section>
       {page.pending.length > 0 && (
         <ListSection title={C.notJoined.replace('{n}', String(page.pending.length))}>
-          {page.pending.map((invite) => <InviteRow key={invite.id} invite={invite} />)}
+          {page.pending.map((invite) => (
+            <NotJoinedRow key={invite.id} id={invite.id} name={invite.name} phone={invite.phone} phoneText={invite.phoneText} email={invite.email}
+              whenText={dayOf(invite.createdAt) === today ? C.invitedToday : C.invitedOn.replace('{date}', formatDateTime(invite.createdAt, timeZone, { hour: undefined, minute: undefined, weekday: undefined, year: undefined }))} />
+          ))}
         </ListSection>
       )}
     </div>
