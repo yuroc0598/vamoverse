@@ -320,12 +320,14 @@ export const PRICE_SHEET_COPY = {
 } as const
 
 export const KID_COPY = {
-  hasUpcoming: '{name} has lessons or camps coming up. Cancel them first, then remove {name}.',
+  cantRemoveTitle: 'Can’t remove {name} yet',
+  hasUpcomingOne: '{name} has 1 booking coming up. Cancel it first.',
+  hasUpcomingMany: '{name} has {n} bookings coming up. Cancel them first.',
 } as const
 
 export const USERNAME_COPY = {
-  invalid: 'Use 3 to 20 letters, numbers or underscores.',
-  taken: 'That username is taken. Try another.',
+  invalid: 'Use 3 to 20 letters, numbers, dots or underscores.',
+  taken: '@{username} is taken. Try another.',
   reserved: 'That username isn’t available. Try another.',
 } as const
 
@@ -420,17 +422,21 @@ export const OFFERING_COPY = {
 } as const
 
 export const PHONE_INVITE_COPY = {
-  text: 'Hi {first}, it’s {coach}. I set up a lesson for you on Vamoverse. Join with this number to accept it: {link}',
+  text: '{hi}, it’s {coach}. I set up a lesson for you on Vamoverse. Join with this number to accept it: {link}',
+  hi: 'Hi {first}',
+  hiNoName: 'Hi',
+  yourCoach: 'your coach',
   onlyFor: 'Only {name} ({phone}) can see this lesson.',
   published: 'Published. {name} gets it at {phone}. You can also share your invite link with them.',
   noticeTitle: '{coach} set up a lesson for you',
   noticeBody: 'Connect to see it and accept.',
-  joinText: 'Hi {first}, it’s {coach}. Join me on Vamoverse with this number: {link}',
+  joinText: '{hi}, it’s {coach}. Join me on Vamoverse with this number: {link}',
   joinNoticeTitle: '{coach} invited you to connect',
   joinNoticeBody: 'Connect to book and message.',
   sent: 'Invite sent by text.',
   sentMany: 'Invites sent by text.',
   badPhone: 'Check the number for {name}.',
+  badPhoneNoName: 'Check that number.',
 } as const
 
 export const SERIES_GAP_COPY = {
@@ -1580,8 +1586,12 @@ export type RatingSource = 'utr_profile_linked' | 'self_reported'
 export const RATING_SYSTEM_LABELS: Record<RatingSystem, string> = { utr_singles: 'UTR', utr_doubles: 'UTR doubles', ntrp: 'NTRP', wtn: 'WTN' }
 export const RATING_SOURCE_LABELS: Record<RatingSource, string> = { utr_profile_linked: 'UTR profile linked', self_reported: 'self-reported' }
 
+export function ratingValueText(system: RatingSystem, value: number): string {
+  return system === 'ntrp' ? Number(value).toFixed(1) : String(Number(value))
+}
+
 export function ratingLabel(r: { system: RatingSystem; value: number; source: RatingSource }): string {
-  return `${RATING_SYSTEM_LABELS[r.system]} ${r.value} (${RATING_SOURCE_LABELS[r.source]})`
+  return `${RATING_SYSTEM_LABELS[r.system]} ${ratingValueText(r.system, r.value)} (${RATING_SOURCE_LABELS[r.source]})`
 }
 
 export function levelLimitLabel(system: LevelSystem | null, min: number | null, max: number | null, tiers: readonly Tier[] | null): string | null {

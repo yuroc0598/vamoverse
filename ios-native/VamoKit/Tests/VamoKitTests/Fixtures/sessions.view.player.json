@@ -1,10 +1,10 @@
 {
   "data": {
     "session": {
-      "id": "ses_e318f14b42934bf5b47781a54e4aef61",
-      "offeringId": "off_e64b46777d554c6bb2a07eb6fd174ef3",
-      "providerId": "pro_88ecb81a65d4488595346381b7ec5c82",
-      "providerUserId": "usr_ef036ab908b44e86b7f9a4ddb3f589a8",
+      "id": "ses_d8d0dfc420ab41149b5b0a18c1822fc6",
+      "offeringId": "off_adbe29b8c4fd4076b5639e51e450177d",
+      "providerId": "pro_86a8bb43c3f84f7fac2842be7ff0ff8f",
+      "providerUserId": "usr_e09d2a466b734809ba131c9ea7e5abf3",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -13,8 +13,8 @@
       "discipline": "doubles",
       "audience": "adults",
       "visibility": "public",
-      "startsAt": "2026-12-03T02:30:00.000Z",
-      "endsAt": "2026-12-03T04:00:00.000Z",
+      "startsAt": "2026-12-04T02:30:00.000Z",
+      "endsAt": "2026-12-04T04:00:00.000Z",
       "timezone": "America/Los_Angeles",
       "capacity": 8,
       "priceCents": 4000,
@@ -77,8 +77,8 @@
     "suggestedMethod": "card",
     "family": [
       {
-        "id": "ply_6d14b10db557414588f7e5f1f9452222",
-        "userId": "usr_c47f36887e9044388329372c35053869",
+        "id": "ply_91c5899737e749b4a02c1084037d0bf0",
+        "userId": "usr_f50215fda65f404293ce0ecd3705dab9",
         "guardianUserId": null,
         "displayName": "Maya Chen",
         "birthDate": null,
@@ -98,6 +98,7 @@
           }
         ],
         "needsRatingOrTier": false,
+        "upcomingCount": 6,
         "eligibility": {
           "eligible": true,
           "needsApproval": false,
@@ -108,8 +109,8 @@
     ],
     "bookings": [
       {
-        "id": "bkg_9a494024827244278706225031d553f4",
-        "playerId": "ply_6d14b10db557414588f7e5f1f9452222",
+        "id": "bkg_1bbf215d36b144e281e030e5225dfa6c",
+        "playerId": "ply_91c5899737e749b4a02c1084037d0bf0",
         "status": "confirmed"
       }
     ],

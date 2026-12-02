@@ -9,7 +9,7 @@ const reserved = (name: string) => {
   return n.includes('vamo') || /^(admin|support|staff|official|moderator|system|deleted)/.test(n) || n === 'help' || n === 'security'
 }
 
-export const usernameInput = z.string().trim().transform((v) => v.replace(/^@/, '')).pipe(z.string().regex(/^[A-Za-z0-9_]{3,20}$/, USERNAME_COPY.invalid))
+export const usernameInput = z.string().trim().transform((v) => v.replace(/^@/, '').toLowerCase()).pipe(z.string().regex(/^[a-z0-9._]{3,20}$/, USERNAME_COPY.invalid))
 
 function stem(name: string): string {
   const clean = name.normalize('NFKD').replace(/[^A-Za-z0-9]/g, '').toLowerCase().slice(0, 14)
@@ -43,12 +43,12 @@ async function take(t: Db, userId: string, username: string): Promise<boolean> {
 
 export async function setUsername(db: Db, userId: string, username: string): Promise<void> {
   if (reserved(username)) throw fail.badRequest(USERNAME_COPY.reserved, { reason: 'username_reserved', field: 'username' })
-  if (!(await take(db, userId, username))) throw fail.conflict(USERNAME_COPY.taken, { reason: 'username_taken', field: 'username' })
+  if (!(await take(db, userId, username))) throw fail.conflict(USERNAME_COPY.taken.replace('{username}', username), { reason: 'username_taken', field: 'username' })
 }
 
 export async function claimUsername(db: Db, userId: string, name: string): Promise<void> {
   for (let i = 0; i < 5; i++) {
     if (await take(db, userId, await suggestUsername(db, name, userId))) return
   }
-  throw fail.conflict(USERNAME_COPY.taken, { reason: 'username_taken', field: 'username' })
+  throw fail.conflict(USERNAME_COPY.taken.replace('{username}', name), { reason: 'username_taken', field: 'username' })
 }

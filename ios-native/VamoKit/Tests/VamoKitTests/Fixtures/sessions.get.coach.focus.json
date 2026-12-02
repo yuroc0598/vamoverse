@@ -1,9 +1,9 @@
 {
   "data": {
-    "id": "ses_4bad72bed1d44d6e8d9e56f58bfd37b0",
-    "offeringId": "off_03b19732c9d94404bf569bc63df12da9",
-    "providerId": "pro_88ecb81a65d4488595346381b7ec5c82",
-    "providerUserId": "usr_ef036ab908b44e86b7f9a4ddb3f589a8",
+    "id": "ses_3b922ba25bbb44f8b73759c02599d011",
+    "offeringId": "off_e48f63a005da4ac38d9310fc3933ef2f",
+    "providerId": "pro_86a8bb43c3f84f7fac2842be7ff0ff8f",
+    "providerUserId": "usr_e09d2a466b734809ba131c9ea7e5abf3",
     "providerSlug": "alex-rivera",
     "providerName": "Alex Rivera",
     "kind": "private",
@@ -12,8 +12,8 @@
     "discipline": null,
     "audience": "juniors",
     "visibility": "invite",
-    "startsAt": "2026-12-08T01:00:00.000Z",
-    "endsAt": "2026-12-08T02:00:00.000Z",
+    "startsAt": "2026-12-09T01:00:00.000Z",
+    "endsAt": "2026-12-09T02:00:00.000Z",
     "timezone": "America/Los_Angeles",
     "capacity": 1,
     "priceCents": 9000,
@@ -53,10 +53,10 @@
     "ended": false,
     "seatsText": "1 of 1 · not confirmed",
     "queueText": null,
-    "rainOutConfirm": "Cancel your lesson on Mon, Dec 7? Leo’s invite is withdrawn. Dave Kim will be told.",
+    "rainOutConfirm": "Cancel your lesson on Tue, Dec 8? Leo’s invite is withdrawn. Dave Kim will be told.",
     "whoText": "Leo Kim · invited · not confirmed yet",
     "inviteText": "Invitation sent to Dave Kim · not confirmed yet",
-    "cancelConfirm": "Cancel Leo’s private lesson on Mon, Dec 7? Leo’s invite is withdrawn. Dave Kim will be told.",
+    "cancelConfirm": "Cancel Leo’s private lesson on Tue, Dec 8? Leo’s invite is withdrawn. Dave Kim will be told.",
     "focus": {
       "skills": [
         "serve",

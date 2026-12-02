@@ -4,6 +4,7 @@ import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
 import { inDays, inviteCode, makeProvider, makeSeries, makeUser, startSession, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
+import { weekdayOf as weekdayOfDate } from '@/lib/time'
 import type { Actor } from '@/server/modules/users/accounts'
 
 beforeEach(resetDb)
@@ -15,7 +16,7 @@ const addKid = (parent: Actor, name: string) =>
   as(parent)('family.addJunior', { displayName: name, birthDate: '2014-03-03', guardianConsent: true, level: { tier: 'green_ball' } })
 
 describe('@username', () => {
-  it('makes one from the name at sign-up, or takes the one picked, unique in any letter case', async () => {
+  it('makes one from the name at sign-up, or takes the one picked, saved in lower case', async () => {
     const maya = await makeUser('Maya Chen')
     expect(await usernameOf(maya)).toBe('mayachen')
     expect((await as(maya)('account.me', {}))!.username).toBe('mayachen')
@@ -25,21 +26,21 @@ describe('@username', () => {
     const { username } = await as(fresh)('account.suggestUsername', { name: 'Maya Chen' })
     expect(username).toMatch(/^mayachen\d{1,4}$/)
     await expect(as(fresh)('onboarding.complete', { displayName: 'Pat Lee', username: 'MAYACHEN', adult: true, playsTennis: true, level: { tier: 'beginner' } }))
-      .rejects.toMatchObject({ code: 'conflict', message: 'That username is taken. Try another.', details: { reason: 'username_taken', field: 'username' } })
+      .rejects.toMatchObject({ code: 'conflict', message: '@mayachen is taken. Try another.', details: { reason: 'username_taken', field: 'username' } })
     await as(fresh)('onboarding.complete', { displayName: 'Pat Lee', username: '@PatL', adult: true, playsTennis: true, level: { tier: 'beginner' } })
-    expect(await usernameOf(fresh)).toBe('PatL')
+    expect(await usernameOf(fresh)).toBe('patl')
     expect((await as(fresh)('account.suggestUsername', { name: 'É' })).username).toMatch(/^eplayer/)
   })
 
-  it('can be changed, keeps letter case, and refuses bad, reserved or taken names', async () => {
+  it('can be changed, is saved in lower case with dots allowed, and refuses bad, reserved or taken names', async () => {
     const [maya, dana] = [await makeUser('Maya Chen'), await makeUser('Dana Cruz')]
+    await as(maya)('account.update', { username: ' @AlexRivera.Tennis ' })
+    expect(await usernameOf(maya)).toBe('alexrivera.tennis')
     await as(maya)('account.update', { username: 'Maya_C' })
-    expect(await usernameOf(maya)).toBe('Maya_C')
-    await as(maya)('account.update', { username: 'maya_c' })
     expect(await usernameOf(maya)).toBe('maya_c')
-    await expect(as(dana)('account.update', { username: 'MAYA_C' })).rejects.toMatchObject({ code: 'conflict', details: { reason: 'username_taken' } })
-    for (const bad of ['ab', 'has space', 'a'.repeat(21), 'dot.name']) {
-      await expect(as(dana)('account.update', { username: bad })).rejects.toMatchObject({ code: 'bad_request', message: expect.stringContaining('Use 3 to 20 letters, numbers or underscores.') })
+    await expect(as(dana)('account.update', { username: 'MAYA_C' })).rejects.toMatchObject({ code: 'conflict', message: '@maya_c is taken. Try another.', details: { reason: 'username_taken' } })
+    for (const bad of ['ab', 'has space', 'a'.repeat(21), 'dash-name', 'é_name']) {
+      await expect(as(dana)('account.update', { username: bad })).rejects.toMatchObject({ code: 'bad_request', message: expect.stringContaining('Use 3 to 20 letters, numbers, dots or underscores.') })
     }
     await expect(as(dana)('account.update', { username: 'Admin' })).rejects.toMatchObject({ code: 'bad_request', details: { reason: 'username_reserved' } })
     expect(await usernameOf(dana)).toBe('danacruz')
@@ -141,9 +142,13 @@ describe('removing a kid', () => {
     const image = (await sharp({ create: { width: 64, height: 64, channels: 3, background: 'red' } }).png().toBuffer()).toString('base64')
     await as(dave)('photos.set', { playerId: mia.id, image })
     await as(dave)('bookings.create', { sessionId, playerIds: [mia.id, leo.id] })
+    expect((await as(dave)('family.list', {})).map((p) => [p.displayName, p.upcomingCount])).toEqual([['Dave Kim', 0], ['Leo Kim', 1], ['Mia Kim', 1]])
     await expect(as(dave)('family.removeJunior', { playerId: mia.id })).rejects.toMatchObject({
-      code: 'conflict', message: expect.stringContaining('Mia has lessons or camps coming up. Cancel them first, then remove Mia.'), details: { reason: 'kid_has_upcoming' },
+      code: 'conflict', message: 'Mia has 1 booking coming up. Cancel it first.', details: { reason: 'kid_has_upcoming', title: 'Can’t remove Mia yet', upcomingCount: 1 },
     })
+    const { sessionIds: [second] } = await makeSeries(coach, { audience: 'juniors', capacity: 4, repeatWeekdays: null, levelTiers: ['green_ball'], startDate: inDays(9) })
+    await as(dave)('bookings.create', { sessionId: second, playerIds: [leo.id] })
+    await expect(as(dave)('family.removeJunior', { playerId: leo.id })).rejects.toMatchObject({ message: 'Leo has 2 bookings coming up. Cancel them first.', details: { upcomingCount: 2 } })
     await startSession(sessionId)
     const miaBooking = (await db.query<{ id: string }>(`SELECT id FROM bookings WHERE player_id = $1`, [mia.id]))[0].id
     await as(coach)('bookings.attendance', { bookingId: miaBooking, outcome: 'attended' })
@@ -332,5 +337,45 @@ describe('the Me money row', () => {
     await as(coach)('payHow.update', { venmoHandle: 'alex-rivera' })
     expect(await moneyRow(coach)).toMatchObject({ title: 'Money', detail: '$0 in the last 30 days' })
     expect(await moneyRow(await makeUser('Maya Chen'))).toMatchObject({ title: 'Money', detail: 'Nothing to pay' })
+  })
+})
+
+describe('lesson times across a daylight saving change', () => {
+  const local = (at: Date | string) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(at))
+
+  it('generates weekly sessions at the same wall-clock time on both sides of the November change', async () => {
+    const { expand } = await import('@/server/modules/schedule/recurrence')
+    const spec = { timezone: 'America/Los_Angeles', startDate: '2026-10-23', startTime: '15:30', durationMinutes: 75, slotsPerDay: 1, repeatWeekdays: [5], repeatEveryWeeks: 1, endDate: '2026-11-13' }
+    expect(expand(spec, '2026-10-23', '2026-11-13').map((o) => local(o.startsAt))).toEqual(['Oct 23, 3:30 PM', 'Oct 30, 3:30 PM', 'Nov 6, 3:30 PM', 'Nov 13, 3:30 PM'])
+  })
+
+  it('shows the same time on Lessons and the public page for a series that started before the change; only a moved date differs', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const { offering, sessionIds } = await makeSeries(coach, { title: 'Junior Development', startTime: '15:30', durationMinutes: 75, repeatWeekdays: [weekdayOfDate(inDays(3))], endDate: inDays(40), capacity: 6 })
+    await db.query(`UPDATE offerings SET start_date = '2026-10-23' WHERE id = $1`, [offering.id])
+    const card = (await as(coach)('offerings.all', { kind: 'lessons' })).current.find((o) => o.id === offering.id)!
+    expect(card.summary).toContain('3:30 – 4:45 PM')
+    const [{ slug }] = await db.query<{ slug: string }>(`SELECT slug FROM providers WHERE id = $1`, [coach.providerId])
+    const times = async () => (await as(null)('schedule.public', { slug })).sessions.filter((x) => x.offeringId === offering.id).map((x) => local(x.startsAt).split(', ')[1])
+    expect(new Set(await times())).toEqual(new Set(['3:30 PM']))
+    await as(coach)('sessions.move', { sessionId: sessionIds[0], startTime: '16:30' })
+    expect((await times())[0]).toBe('4:30 PM')
+    expect((await as(coach)('offerings.all', { kind: 'lessons' })).current.find((o) => o.id === offering.id)!.summary).toContain('3:30 – 4:45 PM')
+  })
+})
+
+describe('rating lines', () => {
+  it('always shows NTRP with one decimal, and UTR and WTN as they are', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4, repeatWeekdays: null })
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('account.setLevel', { playsTennis: true, level: { ntrp: 3 } })
+    expect((await as(maya)('me.get', {})).groups[0].rows[0].detail).toBe('NTRP 3.0')
+    await as(maya)('bookings.create', { sessionId })
+    expect((await as(coach)('clients.list', {}))[0].ratingText).toBe('NTRP 3.0')
+    expect((await as(coach)('people.get', { playerId: maya.playerId })).rating).toBe('NTRP 3.0')
+    await as(maya)('account.setLevel', { playsTennis: true, level: { ntrp: null, utrSingles: 4.5, wtn: 22 } })
+    expect((await as(maya)('me.get', {})).groups[0].rows[0].detail).toBe('UTR 4.5 · WTN 22')
+    expect((await as(coach)('people.get', { playerId: maya.playerId })).rating).toBe('UTR 4.5')
   })
 })

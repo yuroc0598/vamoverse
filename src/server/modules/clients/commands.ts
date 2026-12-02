@@ -116,7 +116,7 @@ export const clientCommands = {
   }),
 
   'invites.text': command({
-    summary: 'Invite page: text a plain join invite (your invite link) to up to 10 phone numbers, each with a name. Each number shows under Not joined yet; joining with that number connects you. The answer is always the same, whether the number has an account (they get an app notice instead of a text), has blocked you (nothing is sent) or a text is held back by the limits (10 invite texts a day per coach, 3 a day per number, one per coach and number every 30 days).',
+    summary: 'Invite page: text a plain join invite (your invite link) to up to 10 phone numbers, each with an optional name (without one, the text has no greeting name and Not joined yet shows the number). Each number shows under Not joined yet; joining with that number connects you. The answer is always the same, whether the number has an account (they get an app notice instead of a text), has blocked you (nothing is sent) or a text is held back by the limits (10 invite texts a day per coach, 3 a day per number, one per coach and number every 30 days).',
     access: 'provider',
     mutates: true,
     assistant: false,

@@ -193,10 +193,11 @@ describe('tabs, the + menu, the Me page and account settings', () => {
     const page = await as(r.dave)('me.get', {})
     expect(page.groups.map((g) => g.key)).toEqual(['you', 'family', 'money', 'coaching', 'settings'])
     expect(page.groups[0].rows.map((x) => x.title)).toEqual(['Dave Kim', 'Public page', 'Share'])
+    expect(page.groups[0].rows[1].path).toBe('/me/public')
     expect(page.groups[1].rows.map((x) => [x.title, x.path])).toEqual([['Mia Kim', `/settings/family#${r.mia}`], ['Add child', '/settings/family#add']])
     const students = (await as(r.dave)('clients.list', { booked: true, includeArchived: true })).length
     expect(page.groups[3].rows.map((x) => [x.title, x.path])).toEqual([
-      ['Lessons', '/lessons'], [`Students · ${students}`, '/students'], ['Packages', '/settings/payouts'], ['Prices', '/settings/business#rates'], ['Cancel rules', '/settings/business#cancel-rules'],
+      ['Lessons', '/lessons'], [`Students · ${students}`, '/students'], ['Packages', '/settings/payouts'], ['Prices', '/me/prices'], ['Cancel rules', '/me/cancel-rules'],
     ])
     expect(page.groups[4].rows.map((x) => x.title)).toEqual(['Notifications', 'Calendar sync', 'Account', 'Sign out', 'Delete account'])
     expect(page.groups[2].rows).toEqual([expect.objectContaining({ key: 'money', title: 'Money', path: '/money', detail: expect.stringMatching(/in the last 30 days|Set up how you get paid/) })])

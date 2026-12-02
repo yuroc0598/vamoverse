@@ -1,36 +1,39 @@
 {
   "data": {
     "timezone": "America/Los_Angeles",
-    "today": "2026-12-01",
-    "title": "Dec 1 – 7",
+    "today": "2026-12-02",
+    "title": "Dec 2 – 8",
     "days": [
       {
-        "date": "2026-12-01",
+        "date": "2026-12-02",
         "isToday": true,
-        "canAdd": false,
-        "addStart": null,
-        "title": "Today · Tue, Dec 1",
+        "canAdd": true,
+        "addStart": {
+          "date": "2026-12-02",
+          "time": "07:00"
+        },
+        "title": "Today · Wed, Dec 2",
         "emptyText": "Nothing on today.",
         "items": []
       },
       {
-        "date": "2026-12-02",
+        "date": "2026-12-03",
         "isToday": false,
         "canAdd": true,
         "addStart": {
-          "date": "2026-12-02",
+          "date": "2026-12-03",
           "time": "09:00"
         },
-        "title": "Tomorrow · Wed, Dec 2",
+        "title": "Tomorrow · Thu, Dec 3",
         "emptyText": "Nothing on tomorrow.",
         "items": [
           {
-            "id": "session:ses_6d8ebc03b1fd4cbda9a3445118989e37",
+            "id": "session:ses_b3a53a5f7b1849649bd52143d63a0e48",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
-            "startsAt": "2026-12-02T15:00:00.000Z",
-            "endsAt": "2026-12-02T16:00:00.000Z",
+            "startsAt": "2026-12-03T15:00:00.000Z",
+            "endsAt": "2026-12-03T16:00:00.000Z",
             "timeText": "7:00 – 8:00 AM",
             "place": null,
             "who": "No one booked yet",
@@ -41,7 +44,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_6d8ebc03b1fd4cbda9a3445118989e37",
+              "sessionId": "ses_b3a53a5f7b1849649bd52143d63a0e48",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -49,12 +52,12 @@
             }
           },
           {
-            "id": "session:ses_ea5958f8f5234f639b5ff6220278c93f",
+            "id": "session:ses_ca5e0c6c95de46f19eabdbbbfb0122ad",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
-            "startsAt": "2026-12-02T16:00:00.000Z",
-            "endsAt": "2026-12-02T17:00:00.000Z",
+            "startsAt": "2026-12-03T16:00:00.000Z",
+            "endsAt": "2026-12-03T17:00:00.000Z",
             "timeText": "8:00 – 9:00 AM",
             "place": null,
             "who": "No one booked yet",
@@ -65,7 +68,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_ea5958f8f5234f639b5ff6220278c93f",
+              "sessionId": "ses_ca5e0c6c95de46f19eabdbbbfb0122ad",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -73,18 +76,6 @@
             }
           }
         ]
-      },
-      {
-        "date": "2026-12-03",
-        "isToday": false,
-        "canAdd": true,
-        "addStart": {
-          "date": "2026-12-03",
-          "time": "07:00"
-        },
-        "title": "Thu, Dec 3",
-        "emptyText": "Free",
-        "items": []
       },
       {
         "date": "2026-12-04",
@@ -110,7 +101,7 @@
         "emptyText": "Free",
         "items": [
           {
-            "id": "session:ses_be141ac0a9164253978187d547279a76",
+            "id": "session:ses_b3d6b4d3bee74d2593aed105eb20b69a",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -126,7 +117,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_be141ac0a9164253978187d547279a76",
+              "sessionId": "ses_b3d6b4d3bee74d2593aed105eb20b69a",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -134,7 +125,7 @@
             }
           },
           {
-            "id": "session:ses_be1a6fde74a74f2fa0f55662af6b5ae4",
+            "id": "session:ses_6028be221fb64b1a8dc81b3eafa01a9f",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -150,7 +141,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_be1a6fde74a74f2fa0f55662af6b5ae4",
+              "sessionId": "ses_6028be221fb64b1a8dc81b3eafa01a9f",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -171,7 +162,7 @@
         "emptyText": "Free",
         "items": [
           {
-            "id": "session:ses_5256ca9d6f9a493e99321e5cb4c48610",
+            "id": "session:ses_b59e3682a2014bf1a31bac8142b4e276",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -187,7 +178,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_5256ca9d6f9a493e99321e5cb4c48610",
+              "sessionId": "ses_b59e3682a2014bf1a31bac8142b4e276",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -195,7 +186,7 @@
             }
           },
           {
-            "id": "session:ses_761e8c7905a34e66a52f697e7fa7a19a",
+            "id": "session:ses_d386d3cafed74b34a4c2ffa564aee11a",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -211,7 +202,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_761e8c7905a34e66a52f697e7fa7a19a",
+              "sessionId": "ses_d386d3cafed74b34a4c2ffa564aee11a",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -229,6 +220,18 @@
           "time": "07:00"
         },
         "title": "Mon, Dec 7",
+        "emptyText": "Free",
+        "items": []
+      },
+      {
+        "date": "2026-12-08",
+        "isToday": false,
+        "canAdd": true,
+        "addStart": {
+          "date": "2026-12-08",
+          "time": "07:00"
+        },
+        "title": "Tue, Dec 8",
         "emptyText": "Free",
         "items": []
       }

@@ -14,10 +14,12 @@ const localOf = (sessionId: string) =>
   db.query<{ date: string; time: string; status: string }>(
     `SELECT to_char(starts_at AT TIME ZONE 'America/Los_Angeles', 'YYYY-MM-DD') AS date, to_char(starts_at AT TIME ZONE 'America/Los_Angeles', 'HH24:MI') AS time, status FROM sessions WHERE id = $1`, [sessionId])
 
+const firstOn = (weekdays: number[]) => Array.from({ length: 7 }, (_, i) => daysFromToday(8 + i)).find((d) => weekdays.includes(weekdayOf(d)))!
+
 describe('changing a public weekly series tells everyone signed up', () => {
   it('new days: each booked lesson moves to the new day that week, and the family gets one notice', async () => {
     const coach = await makeProvider()
-    const start = daysFromToday(8)
+    const start = firstOn([1, 2, 3, 4, 5])
     const day = weekdayOf(start)
     const { offering, sessionIds } = await makeSeries(coach, { title: 'Junior Development', capacity: 6, methods: ['cash'], priceCents: 3000, startDate: start, startTime: '17:00', repeatWeekdays: [day], endDate: daysFromToday(40) })
     const maya = await makeUser('Maya Chen')
@@ -34,14 +36,14 @@ describe('changing a public weekly series tells everyone signed up', () => {
     const told = await notices(maya.userId)
     expect(told).toHaveLength(1)
     expect(told[0].title).toMatch(/^Your group lessons with Coach Alex are now on [A-Z][a-z]+days at 6 PM\.$/)
-    expect(told[0].body).toMatch(/^New dates: [A-Z][a-z]{2} [0-9]{1,2}, [0-9]{1,2}\. Can’t make it\? Cancel free from your booking\.$/)
+    expect(told[0].body).toMatch(/^New dates: [A-Z][a-z]{2} [0-9]{1,2}, (?:[A-Z][a-z]{2} )?[0-9]{1,2}\. Can’t make it\? Cancel free from your booking\.$/)
     const booked = await db.query(`SELECT 1 FROM bookings WHERE session_id = ANY($1) AND status = 'confirmed'`, [sessionIds.slice(0, 2)])
     expect(booked).toHaveLength(2)
   })
 
   it('two days down to one: the lesson with no new day that week is cancelled and the family is told', async () => {
     const coach = await makeProvider()
-    const start = daysFromToday(8)
+    const start = firstOn([1, 2, 3, 4, 5, 6])
     const a = weekdayOf(start)
     const b = (a + 1) % 7
     const { offering } = await makeSeries(coach, { title: 'Clinic', capacity: 6, methods: ['cash'], priceCents: 3000, startDate: start, startTime: '17:00', repeatWeekdays: [a, b], endDate: daysFromToday(30) })
@@ -199,9 +201,9 @@ describe('US holidays in a new weekly series', () => {
     const coach = await makeProvider('Alex Rivera')
     const christmas = `${new Date().getUTCFullYear()}-12-25`
     const daysOut = Math.round((Date.parse(`${christmas}T12:00:00Z`) - Date.now()) / 86_400_000)
-    if (daysOut < 2 || daysOut > 80) return
+    if (daysOut < 8 || daysOut > 80) return
     const input = {
-      kind: 'group', title: 'Clinic', capacity: 6, priceCents: 3000, methods: ['cash'], startDate: daysFromToday(1), startTime: '17:00', durationMinutes: 60,
+      kind: 'group', title: 'Clinic', capacity: 6, priceCents: 3000, methods: ['cash'], startDate: `${new Date().getUTCFullYear()}-12-18`, startTime: '17:00', durationMinutes: 60,
       repeatWeekdays: [new Date(`${christmas}T12:00:00Z`).getUTCDay()], endDate: christmas,
     }
     const error = await as(coach)('offerings.create', input as never).catch((e) => e)
