@@ -10,11 +10,12 @@
         "canAdd": true,
         "addStart": {
           "date": "2026-12-02",
-          "time": "13:00"
+          "time": "15:00"
         },
         "title": "Today · Wed, Dec 2",
         "emptyText": "Nothing on today.",
-        "items": []
+        "items": [],
+        "blocks": []
       },
       {
         "date": "2026-12-03",
@@ -28,7 +29,7 @@
         "emptyText": "Nothing on tomorrow.",
         "items": [
           {
-            "id": "session:ses_cfe72f07cb8649cca1826ed2e265f3f4",
+            "id": "session:ses_f2d568f4e4a143be9e38027dea80b7b9",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -44,7 +45,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_cfe72f07cb8649cca1826ed2e265f3f4",
+              "sessionId": "ses_f2d568f4e4a143be9e38027dea80b7b9",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -52,7 +53,7 @@
             }
           },
           {
-            "id": "session:ses_b68c29e8260441b5882dd55e407d40cc",
+            "id": "session:ses_eee7d6a378404604a047fd04aa3f1104",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -68,14 +69,15 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_b68c29e8260441b5882dd55e407d40cc",
+              "sessionId": "ses_eee7d6a378404604a047fd04aa3f1104",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
               "registrationId": null
             }
           }
-        ]
+        ],
+        "blocks": []
       },
       {
         "date": "2026-12-04",
@@ -87,7 +89,8 @@
         },
         "title": "Fri, Dec 4",
         "emptyText": "Free",
-        "items": []
+        "items": [],
+        "blocks": []
       },
       {
         "date": "2026-12-05",
@@ -101,7 +104,7 @@
         "emptyText": "Free",
         "items": [
           {
-            "id": "session:ses_8b40f167af5345b28ed25e0064639e48",
+            "id": "session:ses_8db96613f7f64221a05d571e5b2b3900",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -117,7 +120,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_8b40f167af5345b28ed25e0064639e48",
+              "sessionId": "ses_8db96613f7f64221a05d571e5b2b3900",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -125,7 +128,7 @@
             }
           },
           {
-            "id": "session:ses_0885c263731c462fb6c9d03e4ebbec84",
+            "id": "session:ses_dee4e39dd8734b10a696f74ab21601ca",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -141,14 +144,15 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_0885c263731c462fb6c9d03e4ebbec84",
+              "sessionId": "ses_dee4e39dd8734b10a696f74ab21601ca",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
               "registrationId": null
             }
           }
-        ]
+        ],
+        "blocks": []
       },
       {
         "date": "2026-12-06",
@@ -162,7 +166,7 @@
         "emptyText": "Free",
         "items": [
           {
-            "id": "session:ses_020b067d9d3a475790dda946ab286bdc",
+            "id": "session:ses_e3041aa880524b158551e59736c797e7",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -178,7 +182,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_020b067d9d3a475790dda946ab286bdc",
+              "sessionId": "ses_e3041aa880524b158551e59736c797e7",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -186,7 +190,7 @@
             }
           },
           {
-            "id": "session:ses_9e0db39cbeb84a18b1cd66c2b49893bf",
+            "id": "session:ses_44e30eb441e3485d9efa0a1abbceb665",
             "kind": "hitting",
             "kindLabel": "Paid hitting",
             "title": "Paid hitting",
@@ -202,14 +206,15 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_9e0db39cbeb84a18b1cd66c2b49893bf",
+              "sessionId": "ses_44e30eb441e3485d9efa0a1abbceb665",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
               "registrationId": null
             }
           }
-        ]
+        ],
+        "blocks": []
       },
       {
         "date": "2026-12-07",
@@ -221,7 +226,8 @@
         },
         "title": "Mon, Dec 7",
         "emptyText": "Free",
-        "items": []
+        "items": [],
+        "blocks": []
       },
       {
         "date": "2026-12-08",
@@ -233,7 +239,8 @@
         },
         "title": "Tue, Dec 8",
         "emptyText": "Free",
-        "items": []
+        "items": [],
+        "blocks": []
       }
     ]
   }

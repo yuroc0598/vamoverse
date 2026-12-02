@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { setupFlow } from '../providers/setup'
 import { eitherBlocked, isBlocked, requireCanReach } from '../clients/blocks'
 import { isConnected, requireConnectedPlayer } from '../connections/connections'
 import { command } from '../../commands/define'
@@ -355,19 +356,20 @@ export const scheduleCommands = {
   }),
 
   'schedule.public': command({
-    summary: 'Get a coach or hitter’s public page with upcoming bookable sessions. Signed in, each session also says mine: booked, invited, waitlisted or requested when you or one of your kids is on it (null otherwise), so the page can say You’re booked instead of Full. Each camp or tournament likewise says mine: signedUp, waitlisted (or a spot offered) or invited (the coach sent you an invite to it). Guests get no mine.',
+    summary: 'Get a coach or hitter’s public page with upcoming bookable sessions. Signed in, each session also says mine: booked, invited, waitlisted or requested when you or one of your kids is on it (null otherwise), so the page can say You’re booked instead of Full. canTakeBookings is false (with no sessions or camps) until the coach has set up how they get paid; openTimes says whether open times can be offered. Each camp or tournament likewise says mine: signedUp, waitlisted (or a spot offered) or invited (the coach sent you an invite to it). Guests get no mine.',
     access: 'public',
     mutates: false,
     input: z.object({ slug: profileSlug }),
     run: async ({ actor, db }, { slug }) => {
       const provider = await requirePublicProvider(db, slug)
-      const listed = await listPublicSessions(db, provider.id)
+      const { openTimes, canTakeBookings } = await setupFlow(db, provider.id)
+      const listed = canTakeBookings ? await listPublicSessions(db, provider.id) : []
       const states = actor ? await mySessionStates(db, actor.userId, listed.map((s) => s.id)) : null
       const sessions = states ? listed.map((s) => ({ ...s, mine: states.get(s.id) ?? null })) : listed
-      const cards = await eventCards(db, provider.id)
+      const cards = canTakeBookings ? await eventCards(db, provider.id) : []
       const eventStates = actor ? await myEventStates(db, actor.userId, cards.map((e) => e.id)) : null
       const events = eventStates ? cards.map((e) => ({ ...e, mine: eventStates.get(e.id) ?? null })) : cards
-      return { provider, sessions, events, signedOutNote: actor ? null : BOOKING_COPY.signedOutNote }
+      return { provider, openTimes, canTakeBookings, sessions, events, signedOutNote: actor ? null : BOOKING_COPY.signedOutNote }
     },
   }),
 }

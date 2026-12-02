@@ -17,11 +17,12 @@ export async function makeUser(name = 'Player', opts: { onboard?: boolean; verif
   return (await as(actor)('onboarding.complete', { displayName: name, adult: true, playsTennis: true, level: { tier: 'intermediate' } }))!.actor
 }
 
-export async function makeProvider(name = 'Coach Alex', opts: { coaching?: boolean; hitting?: boolean } = {}): Promise<ProviderActor> {
+export async function makeProvider(name = 'Coach Alex', opts: { coaching?: boolean; hitting?: boolean; paySetUp?: boolean } = {}): Promise<ProviderActor> {
   const user = await makeUser(name, { onboard: false })
   const done = await as(user)('onboarding.complete', {
     displayName: name, adult: true, offersCoaching: opts.coaching ?? true, offersHitting: opts.hitting ?? false, playsTennis: false,
   })
+  if (opts.paySetUp !== false) await db.query(`UPDATE providers SET pay_setup_at = now() WHERE user_id = $1`, [user.userId])
   return done!.actor as ProviderActor
 }
 

@@ -83,7 +83,7 @@ export const calendarCommands = {
   }),
 
   'calendar.days': command({
-    summary: 'Your calendar for a date range (YYYY-MM-DD, your time zone, up to 42 days): every day with its title and everything on it in time order (lessons, group lessons, hitting, camp and tournament days) with who is coming, who hasn’t paid, and alerts.',
+    summary: 'Your calendar for a date range (YYYY-MM-DD, your time zone, up to 42 days): every day with its title and everything on it in time order (lessons, group lessons, hitting, camp and tournament days) with who is coming, who hasn’t paid, and alerts. Each day also lists blocks: times you blocked off (once or weekly) with the note only you see.',
     access: 'provider',
     mutates: false,
     input: z.object({ from: isoDate, to: isoDate }),

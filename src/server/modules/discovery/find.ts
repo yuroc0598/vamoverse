@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { BOOKABLE_LISTED_SQL, FIND_PROVIDER_SQL } from '../providers/setup'
 import { maybeOne, type Db } from '../../db'
 import type { Actor } from '../users/accounts'
 import { getPlayer, requireManagedPlayer, type Player } from '../users/players'
@@ -140,7 +141,7 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
   const text = input.q || null
   const sessions = await db.query<SessionView>(
     `${SESSION_SELECT}
-     WHERE pr.listed AND s.status = 'scheduled' AND s.starts_at > now() AND s.starts_at < now() + interval '14 days'
+     WHERE ${BOOKABLE_LISTED_SQL('pr')} AND s.status = 'scheduled' AND s.starts_at > now() AND s.starts_at < now() + interval '14 days'
        AND o.status = 'active' AND o.visibility = 'public' AND ${COACH_FREE_SQL}
        AND ($1::text IS NULL OR pr.user_id <> $1)
        AND ($2::text IS NULL OR o.title ILIKE '%' || $2 || '%' OR u.display_name ILIKE '%' || $2 || '%' OR pr.home_area ILIKE '%' || $2 || '%'
@@ -173,7 +174,7 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
        pr.home_area AS area, ARRAY[pr.rate_private_cents, pr.rate_semi_private_cents, pr.rate_group_cents, pr.rate_hitting_cents] AS rates,
        pl.utr_singles AS "utrSingles", pl.utr_doubles AS "utrDoubles", pl.ntrp, pl.wtn, pl.utr_profile_id AS "utrProfileId", pl.tier
      FROM providers pr JOIN users u ON u.id = pr.user_id LEFT JOIN players pl ON pl.user_id = pr.user_id
-     WHERE pr.listed AND ($1::text IS NULL OR pr.user_id <> $1)
+     WHERE ${FIND_PROVIDER_SQL('pr')} AND ($1::text IS NULL OR pr.user_id <> $1)
        AND ($2::text IS NULL OR u.display_name ILIKE '%' || $2 || '%' OR pr.headline ILIKE '%' || $2 || '%' OR pr.home_area ILIKE '%' || $2 || '%'
             OR EXISTS (SELECT 1 FROM courts c WHERE c.provider_id = pr.id AND (c.name ILIKE '%' || $2 || '%' OR c.address ILIKE '%' || $2 || '%')))
        AND ($3::text IS NULL OR pr.home_area ILIKE '%' || $3 || '%'

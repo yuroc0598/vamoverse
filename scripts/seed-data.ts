@@ -92,9 +92,14 @@ export async function seed(): Promise<boolean> {
   await db.query(`UPDATE providers SET safety_status = 'verified' WHERE id = $1`, [alex.providerId])
   await coach('provider.update', {
     headline: 'USPTA pro · adult doubles and junior development', homeArea: 'Fremont & San Jose',
-    ratePrivateCents: 9000, rateSemiPrivateCents: 6000, rateGroupCents: 4000, cancelWindowHours: 24,
+    ratePrivateCents: 9000, rateSemiPrivateCents: 6000, rateGroupCents: 4000, cancelWindowHours: 24, privateMinutes: 60,
   })
-  await hitter('provider.update', { headline: 'Former D1 player · consistent, heavy ball', homeArea: 'Fremont', rateHittingCents: 6000 })
+  await hitter('provider.update', { headline: 'Former D1 player · consistent, heavy ball', homeArea: 'Fremont', rateHittingCents: 6000, hittingMinutes: 60 })
+  const weekdays = (days: number[], startTime: string, endTime: string) => days.map((weekday) => ({ weekday, startTime, endTime }))
+  await coach('hours.set', { hours: [...weekdays([1, 2, 3, 4, 5], '15:00', '20:00'), ...weekdays([0, 6], '08:00', '13:00')], gapMinutes: 15 })
+  await hitter('hours.set', { hours: [...weekdays([1, 3, 5], '07:00', '10:00'), ...weekdays([0, 6], '07:00', '12:00')] })
+  await coach('payHow.update', { takesCash: true })
+  await hitter('payHow.update', { takesCash: true })
   const thisYear = new Date().getUTCFullYear()
   await coach('certifications.save', { name: 'USPTA', level: 'Elite Professional', yearEarned: 2016, expiresOn: `${thisYear + 1}-12-31`, proofUrl: 'https://example.com/uspta' })
   await coach('certifications.save', { name: 'USTA High Performance', yearEarned: 2020 })

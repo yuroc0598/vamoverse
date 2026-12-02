@@ -133,7 +133,7 @@ export async function updatePayHow(db: Db, providerId: string, input: { venmoHan
   }
   await db.query(
     `UPDATE providers SET venmo_handle = CASE WHEN $2::boolean THEN $3 ELSE venmo_handle END,
-       zelle_contact = CASE WHEN $4::boolean THEN $5 ELSE zelle_contact END, takes_cash = COALESCE($6, takes_cash), updated_at = now() WHERE id = $1`,
+       zelle_contact = CASE WHEN $4::boolean THEN $5 ELSE zelle_contact END, takes_cash = COALESCE($6, takes_cash), pay_setup_at = COALESCE(pay_setup_at, now()), updated_at = now() WHERE id = $1`,
     [providerId, handle !== undefined, handle ?? null, contact !== undefined, contact ?? null, input.takesCash ?? null])
   return getPayHow(db, providerId)
 }
@@ -170,7 +170,7 @@ export async function uploadQr(db: Db, providerId: string, input: { kind: QrKind
     const [is, want] = kind === 'venmo' ? ['Venmo', 'Zelle'] : ['Zelle', 'Venmo']
     throw fail.badRequest(`This is a ${is} QR code. Upload your ${want} QR code here.`, { reason: 'qr_wrong_kind' })
   }
-  await db.query(`UPDATE providers SET ${input.kind === 'venmo' ? 'venmo_qr' : 'zelle_qr'} = $2, updated_at = now() WHERE id = $1`, [providerId, text])
+  await db.query(`UPDATE providers SET ${input.kind === 'venmo' ? 'venmo_qr' : 'zelle_qr'} = $2, pay_setup_at = COALESCE(pay_setup_at, now()), updated_at = now() WHERE id = $1`, [providerId, text])
   return getPayHow(db, providerId)
 }
 

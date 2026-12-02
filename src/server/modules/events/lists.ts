@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { BOOKABLE_LISTED_SQL } from '../providers/setup'
 import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
 import { getEventRow, REG_OPEN_SQL, type EventKind, type HostRole } from './events'
@@ -77,7 +78,7 @@ export async function eventSchedule(db: Db, actor: Actor, from: Date, to: Date):
 export async function findEvents(db: Db, input: { kind?: EventKind; area?: string; query?: string }): Promise<EventCard[]> {
   const rows = await db.query<{ id: string }>(
     `SELECT e.id FROM events e JOIN providers pr ON pr.id = e.creator_provider_id JOIN users u ON u.id = pr.user_id LEFT JOIN courts c ON c.id = e.court_id
-     WHERE e.status = 'published' AND e.listed AND pr.listed
+     WHERE e.status = 'published' AND e.listed AND ${BOOKABLE_LISTED_SQL('pr')}
        AND (e.signup_deadline IS NULL OR e.signup_deadline > now())
        AND (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') > now()
        AND ($1::text IS NULL OR e.kind = $1)

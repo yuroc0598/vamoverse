@@ -1,5 +1,6 @@
 import { coachTodo } from './todo'
-import { coachSetup, dismissCoachSetup } from './setup'
+import { coachSetup, dismissCoachSetup, setupFlow } from './setup'
+import { addTimeOff, getHours, hoursInput, listTimeOff, removeTimeOff, setHours, timeOffInput } from './hours'
 import { INVITE_COPY, windowText } from '@/lib/format'
 import { z } from 'zod'
 import { command } from '../../commands/define'
@@ -35,6 +36,57 @@ export const providerCommands = {
     mutates: false,
     input: z.object({}),
     run: ({ actor, db }) => coachSetup(db, actor.providerId),
+  }),
+
+  'coach.setupSteps': command({
+    summary: 'The coach and hitter setup flow: five steps in order (offer: lesson length and price; hours: bookable weekly hours and courts; pay: at least one way to get paid; cancel: the cancel rule, 24 hours by default; page: photo, bio, certifications), each with done, required and the page to open. openTimes is true once offer, hours and pay are done (players can pick open times on your page); canTakeBookings is true once pay is done (invites, one-off lessons and camps can be booked). missing lists the required steps still open. share is your page link.',
+    access: 'provider',
+    mutates: false,
+    input: z.object({}),
+    run: ({ actor, db }) => setupFlow(db, actor.providerId),
+  }),
+
+  'hours.get': command({
+    summary: 'Your bookable weekly hours (in your time zone, with the court for each block) and the time you keep between lessons (0, 15 or 30 minutes).',
+    access: 'provider',
+    mutates: false,
+    input: z.object({}),
+    run: ({ actor, db }) => getHours(db, actor.providerId),
+  }),
+
+  'hours.set': command({
+    summary: 'Save your bookable weekly hours, replacing the whole week: blocks of weekday (0 = Sunday), start and end time (HH:MM, your time zone) and an optional court; blocks on one day can’t overlap. Optionally the time between lessons (0, 15 or 30). Open times on your page come from these hours minus anything on your calendar.',
+    access: 'provider',
+    mutates: true,
+    input: hoursInput,
+    run: ({ actor, db }, input) => setHours(db, actor.providerId, input),
+  }),
+
+  'timeOff.list': command({
+    summary: 'Times you blocked off (once or weekly), with the note only you see.',
+    access: 'provider',
+    mutates: false,
+    input: z.object({}),
+    run: ({ actor, db }) => listTimeOff(db, actor.providerId),
+  }),
+
+  'timeOff.add': command({
+    summary: 'Block this time: a date with start and end (your time zone), once or weekly (optionally until a date), with an optional note only you see. Blocked time shows on your own calendar and is never offered as an open time.',
+    access: 'provider',
+    mutates: true,
+    input: timeOffInput,
+    run: ({ actor, db }, input) => addTimeOff(db, actor.providerId, input),
+  }),
+
+  'timeOff.remove': command({
+    summary: 'Remove a block (all of its weeks when it repeats).',
+    access: 'provider',
+    mutates: true,
+    input: z.object({ id: z.string() }),
+    run: async ({ actor, db }, { id }) => {
+      await removeTimeOff(db, actor.providerId, id)
+      return { removed: true }
+    },
   }),
 
   'coach.dismissSetup': command({

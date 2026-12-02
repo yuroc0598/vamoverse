@@ -1,7 +1,7 @@
 {
   "data": {
-    "id": "pro_1def72fa0b5b4297985ed3b950df24b5",
-    "userId": "usr_b674c18629d04c568715add4f2cb914b",
+    "id": "pro_25d13acff3094a4692ed7ec575f59c92",
+    "userId": "usr_ca4f02c263ed467cb909978f8d24e695",
     "slug": "alex-rivera",
     "displayName": "Alex Rivera",
     "offersCoaching": true,
@@ -14,6 +14,8 @@
     "rateSemiPrivateCents": 6000,
     "rateGroupCents": 4000,
     "rateHittingCents": null,
+    "privateMinutes": 60,
+    "hittingMinutes": null,
     "cancelWindowHours": 24,
     "lateCancelFeePct": 50,
     "noShowFeePct": 100,
@@ -22,7 +24,7 @@
     "planStatus": null,
     "chargesEnabled": true,
     "payoutsEnabled": true,
-    "stripeAccountId": "acct_dev_d3b950df24b5",
+    "stripeAccountId": "acct_dev_7ec575f59c92",
     "safetyStatus": "verified",
     "payHow": {
       "venmoHandle": "alex-rivera-tennis",

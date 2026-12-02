@@ -1,5 +1,6 @@
 import { processingFeeCents } from '@/lib/fees'
 import { requireCanReach, requireNotBlocked } from '../clients/blocks'
+import { requireCanTakeBookings } from '../providers/setup'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
 import { formatDateTime } from '@/lib/time'
@@ -133,7 +134,9 @@ export const bookingCommands = {
       const waitlist = await Promise.all([...new Set(input.waitlistPlayerIds ?? [])].map((id) => requireManagedPlayer(db, actor, id)))
       const request = await Promise.all([...new Set(input.requestPlayerIds ?? [])].map((id) => requireManagedPlayer(db, actor, id)))
       ;[...players, ...waitlist, ...request].forEach(requireLevel)
-      await requireNotBlocked(db, (await requireSession(db, input.sessionId)).providerId, actor.userId)
+      const providerId = (await requireSession(db, input.sessionId)).providerId
+      await requireNotBlocked(db, providerId, actor.userId)
+      await requireCanTakeBookings(db, providerId)
       if (players.length > 1 || waitlist.length || request.length || input.repeat) {
         return bookFamily(db, actor, {
           sessionId: input.sessionId, players, waitlist, request, method: input.method ?? null, useCredit: input.useCredit,
@@ -260,6 +263,7 @@ export const bookingCommands = {
       const booking = await requirePlayerSide(db, actor, bookingId, token, 'accept')
       if (booking.playerId) requireLevel((await getPlayer(db, booking.playerId))!)
       await requireNotBlocked(db, booking.providerId, booking.bookedByUserId)
+      await requireCanTakeBookings(db, booking.providerId)
       const series = allInSeries
       const { confirmed, firstCheckout, doneIds } = await tx(async (t) => {
         await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [booking.providerId])

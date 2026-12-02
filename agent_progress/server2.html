@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>server2: checkpoint</title>
+<style>
+body { font-family: -apple-system, system-ui, sans-serif; max-width: 960px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; color: #222; }
+h1 { font-size: 1.6rem; } h2 { font-size: 1.2rem; margin-top: 2rem; border-bottom: 1px solid #ddd; padding-bottom: .2rem; }
+code, pre { background: #f5f5f3; border-radius: 4px; } code { padding: 0 .25rem; } pre { padding: .75rem; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; } td, th { border: 1px solid #ddd; padding: .3rem .5rem; vertical-align: top; text-align: left; font-size: .92rem; }
+.warn { background: #fff6e5; padding: .5rem .75rem; border-left: 4px solid #e0a020; }
+</style>
+</head>
+<body>
+<h1>server2: checkpoint (2026-12-02)</h1>
+<p>Server engineer on the Vamoverse tennis app. Work is assigned by <b>pm</b>; <b>server</b> is the peer server engineer; <b>reviewer</b> reviews money, accounts and privacy changes; <b>web</b> and <b>ios</b> build the screens; <b>logger</b> builds activity logging.</p>
+
+<h2>Where the code is</h2>
+<table>
+<tr><th>Worktree</th><td><code>/Users/yuroc/workspace/vamoverse-server2</code></td></tr>
+<tr><th>Branch</th><td><code>wt/server2</code> (never push; never commit to <code>main</code>; pm merges into <code>dev</code>)</td></tr>
+<tr><th>Base</th><td>Update only from <code>dev</code>. Last merged dev: <code>3687a15e</code> (server's money-month test fix), before that <code>138ec2ff</code>, <code>6c32480</code>, <code>d7a0d33</code>, <code>2e4e668</code>.</td></tr>
+<tr><th>Not merged on purpose</th><td><code>wt/server-chat</code> 62bcfbd and <code>wt/server-chat-phone-fixes</code> (superseded). Chat, Find, Players, Photos, Connections, Me + People live here and go into dev together with the screens.</td></tr>
+<tr><th>Migrations owned here</th><td>0041 (chat), 0046 find_players, 0047 photos, 0048 connections, 0049 me_people, 0052 invite_text_queue, 0053 coach_setup. 0044/0045/0050 are server's; 0051 is logger's. Several of mine were edited in place (dev phase), so merging needs a DB reset.</td></tr>
+</table>
+
+<h2>Ports and resume commands</h2>
+<p>My dev stack: Postgres (PGlite) on <b>5473</b>, Next on <b>3040</b>. Fixture recorder only on the throwaway stack <b>3141/5475</b>. Stop processes only by my own port or PID, never by name.</p>
+<pre>cd /Users/yuroc/workspace/vamoverse-server2
+DEV_DB_PORT=5473 nohup npm run -s db:dev &gt; /tmp/server2-devdb.log 2&gt;&amp;1 &amp;      # starts PGlite on 5473 and applies migrations
+npm run -s db:seed                                                          # seeds demo accounts (password in the output)
+nohup ./node_modules/.bin/next dev -p 3040 -H 127.0.0.1 &gt; /tmp/server2-next.log 2&gt;&amp;1 &amp;
+
+# reset the dev DB after a migration was edited in place:
+#   kill the 5473 and 3040 listeners by PID (lsof -nP -tiTCP:5473 -sTCP:LISTEN), rm -rf .data/pglite, then the three lines above
+
+npm run -s typecheck &amp;&amp; git checkout next-env.d.ts
+npm run -s lint
+npx knip
+npx vitest run                     # full suite; slow when other sessions run tests too, run it in the background
+npm run -s api:catalog             # regenerates docs/api and ios-native/VamoKit resources (strings.json, routes.json)
+FIXTURES_PORT=3141 FIXTURES_DB_PORT=5475 npm run -s ios:fixtures
+cd ios-native/VamoKit &amp;&amp; swift test --disable-sandbox --filter 'FixtureTests|AccountModelsTests' ; rm -rf .build</pre>
+
+<h2>Owner and team rules</h2>
+<ul>
+<li>No code comments and no .md files in the repo (this HTML page is a user-requested exception). Plain human wording; button labels 1–2 words.</li>
+<li>Don't add scope. Flag sensitive data (medical, IDs, extra kid details) as a question; never build it.</li>
+<li>Zero users: no data migrations or compatibility code; edit migrations in place and reset the dev DB. Exception: keep old commands that web or ios still call until they switch (see "Deletion list").</li>
+<li>Commit green work only on <code>wt/server2</code> and tell pm the hash. Never push. Never <code>git worktree prune</code>. Never touch the owner's iPhone 18 Pro simulator.</li>
+<li>No hard-coded America/Los_Angeles in app logic; use the item's or person's zone.</li>
+<li>Money logic is atomic and idempotent; never track price differences. Payments, accounts and privacy changes go to reviewer.</li>
+<li>Agree every migration number and shared-file change with server (and logger). Ask pm <b>before</b> touching logger's hook files: <code>src/server/commands/run.ts</code>, <code>src/proxy.ts</code>, <code>src/server/jobs.ts</code>, <code>src/lib/logger.ts</code>, <code>src/server/modules/payments/settlement.ts</code>, <code>src/app/api/commands/[name]/route.ts</code>.</li>
+<li>Leave <code>src/app</code> and <code>src/components</code> to web (exception: <code>src/app/api/photos/[id]/route.ts</code>). Command shapes go to web and ios through pm. Never break web's typecheck: add new names instead of changing shapes web uses.</li>
+<li>Disk is tight: clean <code>.next</code>, <code>.next-e2e</code> and <code>ios-native/VamoKit/.build</code> in this worktree only; keep <code>.data/pglite</code>.</li>
+</ul>
+
+<h2>Done (newest first)</h2>
+<table>
+<tr><th>Commit</th><th>What</th></tr>
+<tr><td>(this checkpoint commit)</td><td>Coach setup, step 1 / Me part: migration 0053 (providers.private_minutes, hitting_minutes, pay_setup_at, gap_minutes; provider_hours; provider_time_off). <code>coach.setupSteps</code> (five steps, <code>openTimes</code>, <code>canTakeBookings</code>, <code>missing</code>). <code>hours.get/set</code>, <code>timeOff.list/add/remove</code>, blocks on <code>calendar.days</code> as a separate <code>blocks</code> list per day. Pay setup is stamped by <code>payHow.update</code> / <code>uploadQr</code>; a connected card counts. Gate: <code>bookings.create</code>, <code>bookings.acceptInvite</code> and <code>events.register</code> refuse with <code>coach_not_ready</code> until pay is set up; <code>schedule.public</code> returns <code>canTakeBookings</code>/<code>openTimes</code> and hides sessions and camps until then; Find lists only coaches with pay set up and something bookable. Seed makes Alex and Sam bookable. Tests in <code>tests/server/coach-setup.test.ts</code>. Needs reviewer (payment setup).</td></tr>
+<tr><td>c8c9f5a6</td><td>schedule.public events carry <code>mine</code> (signedUp / waitlisted / invited) via shared <code>myEventStates</code>.</td></tr>
+<tr><td>2fb1ca62</td><td>Merged dev 3687a15e.</td></tr>
+<tr><td>0f6711c1</td><td>messages.threads photoUrl on 1:1 and pair rows; SESSION_MINE_COPY in strings (sessionMineCopy).</td></tr>
+<tr><td>6fa2b60f</td><td>Person page sibling photos follow the coach photo rule.</td></tr>
+<tr><td>c1a90448</td><td>schedule.public sessions carry <code>mine</code> (booked / invited / waitlisted / requested).</td></tr>
+<tr><td>6b9861bf</td><td>Kid photos on Me, Students list, student page, roster; name order everywhere; open invites don't count and are declined quietly on kid removal; seed Olivia's chat line.</td></tr>
+<tr><td>848f6fbb</td><td>Validation errors carry only the plain message; zod fallback "Check this field." (touched run.ts with pm's OK after the fact).</td></tr>
+<tr><td>e006058c, 8614e542</td><td>invites.text returns texted from the coach's own daily count, taken before any other check; kid upcomingCount excludes ended lessons, settling flag; username lookups use the index; kidCopy in strings.</td></tr>
+<tr><td>37d4adbb, 22ac84bb, 7ceaea59, 6206db92</td><td>Usernames lower case with dots; NTRP one decimal; Me paths /me/public, /me/prices, /me/cancel-rules; invite texts queued (0052) and names sanitized; family.list upcomingCount; invites.text; Money row title.</td></tr>
+<tr><td>6021ab50, b0a8daf9, 75b5ba0f</td><td>Me + People (username, find visibility, near-you order, remove kid, Me rows, offerings.all, Students booked filter) and reviewer fixes; co-host invite privacy.</td></tr>
+<tr><td>00e51e2e … d9bfb109</td><td>Connections, photos, Find Players, chat swipe actions, blocks.</td></tr>
+</table>
+
+<h2>In progress / next steps, in order</h2>
+<ol>
+<li>Send pm the checkpoint hash. Reviewer to review the coach setup commit (payment setup, gate).</li>
+<li>pm's small additions, not started:
+  <ul>
+  <li>EVENT_MINE_COPY (signedUp "You're signed up", waitlisted "You're on the waitlist", invited "You're invited"), exported as <code>eventMineCopy</code>. Use web's exact lines from <code>wt/web</code> if web added them.</li>
+  <li><code>invites.send</code> returns a message: "Invite sent." / "{n} invites sent." / "{name} wasn't invited: {reason}".</li>
+  <li><code>messages.threads</code> rows: <code>lastMessageMine</code>.</li>
+  <li><code>messages.read</code> replyPrivately: <code>coachName</code>.</li>
+  </ul></li>
+<li>pm's question, not started: Junior Development is "Saturdays" on Me → Lessons, but the coach's calendar shows Sun Nov 29 at 3:30 and Sat Dec 5 at 4:30 (the 4:30 is the seed's deliberate move for Leo). Check whether the summary's weekday, session generation or the seed's past-date backfill (<code>localDay(-3, '15:30')</code> for <code>pastJuniorSession</code> in <code>scripts/seed-data.ts</code>) is wrong. The backfill moves the second session to 3 days ago without checking the weekday, which is the likely cause. Fix at the source and add a test.</li>
+<li>Step 3 (wait until pm starts it; spec in <code>/tmp/vamo-plan/chat-decisions.txt</code> and <code>/tmp/vamo-plan/step3-notes.txt</code>):
+  <ul>
+  <li>One checkout: <code>checkout.quote {payable}</code> / <code>checkout.pay {payable, method}</code> for booking, order, registration, pack and purchase; same claim for Venmo, Zelle and cash; then remove bookings.checkout, bookings.payBalance, bookings.markSent, bookings.changeMethod, events.checkout, events.payBalance, events.markSent, orders.payByCard, orders.markSent, packages.buy once the apps switch.</li>
+  <li>Packs: any method; non-card buys usable at once; Got it / Not yet; Not yet freezes unused lessons (full price stays due); a later cancel of the claim drops frozen lessons and bills booked ones at price ÷ lessons. Packs are private only, one length, "prepaid private lessons" wording; rename the API counts to lessonsTotal/lessonsUsed; family credits (one per kid per lesson, privates only, groups and camps never).</li>
+  <li>Late-cancel fee on non-card bookings is recorded like the no-show fee (balance_due_cents), with Waive.</li>
+  <li>Open times: bookable hours minus sessions, event days, blocks (incl. weekly) and the coach's own bookings, with gap_minutes before and after, cut at private length on a 30-minute grid; computed on read with zonedToUtc; booking an open time creates session plus booking under the coach's advisory lock.</li>
+  <li><code>event_invites</code> table written with the invite notice; <code>myEventStates</code> reads it.</li>
+  </ul></li>
+</ol>
+
+<h2>Server gaps still owed to web and ios</h2>
+<ul>
+<li>Web and ios need to switch to <code>coach.setupSteps</code>, <code>hours.*</code>, <code>timeOff.*</code> and day <code>blocks</code>; the new steps point at <code>/me/prices</code>, <code>/me/hours</code> (new route), <code>/money#how</code>, <code>/me/cancel-rules</code>, <code>/me/public-page</code>.</li>
+<li>iOS <code>AppLink.destination</code> on <code>wt/ios</code> needs the screens <code>prices</code>, <code>cancelRules</code>, <code>publicPage</code>, <code>students</code>, <code>invite</code> (routes.json already has them).</li>
+<li>The four small additions above.</li>
+</ul>
+
+<h2>Deletion list (when web and ios have switched)</h2>
+<ul>
+<li><code>coach.setup</code> (old checklist), <code>coach.dismissSetup</code>, <code>providers.setup_dismissed_at</code>, the old COACH_SETUP_COPY keys.</li>
+<li>clients.get, clients.invites, clients.leave (leaveCrew), find.providers, find.sessions, find.events, getStudent, listClients' old fields, old STUDENT_COPY keys and their fixtures. <code>clients.list</code> stays (Students list uses it with <code>booked</code>). server deletes schedule.public's old parts if any.</li>
+</ul>
+
+<h2>Open questions, blockers, pending reviews</h2>
+<ul>
+<li>Reviewer: the coach setup commit (payment setup stamp, booking gate).</li>
+<li>Free lessons from a coach with no pay set up are also refused (coach_not_ready), per the rule "pay is required to take bookings". Confirm with pm if free trial clinics should be exempt.</li>
+<li><code>/api/photos/&lt;id&gt;</code> stays a capability URL; signed links are on the before-launch list.</li>
+</ul>
+
+<h2>Gotchas learned</h2>
+<ul>
+<li>The test harness <code>as(actor)</code> uses the actor object you pass; after an update use the returned actor, or values like displayName are stale.</li>
+<li>Postgres aborts a transaction after a unique violation; use a SAVEPOINT when retrying inside a transaction (see <code>users/usernames.ts</code>).</li>
+<li>Booleans in <code>ORDER BY … DESC</code> put NULL first; wrap comparisons in COALESCE.</li>
+<li>Tests that depend on the date or time of day break near midnight, month ends and holidays; pin dates or pass <code>holidays: 'keep'</code>. The seed must be checked at several fake times (vi.useFakeTimers on Date only, then <code>seed()</code>).</li>
+<li>The fixture recorder needs 246 responses; if fewer, a seed change broke a recorder step (for example an active weekly series picked as the focus offering).</li>
+<li>Session generation horizon is 84 days, so tests can't create series across far-off DST changes; test the generator directly.</li>
+<li>Web's typecheck runs over <code>src/app</code>: never change the shape of a type or command web uses (CalendarKind, CoachSetup, coach.setup); add new names.</li>
+<li>SwiftPM needs <code>--disable-sandbox</code> here; delete <code>.build</code> after (about 150 MB).</li>
+<li>Kid privacy: kid photos only to the guardian and the kid's active coaches (<code>COACH_PHOTO_SQL</code>); usernames and photos in groups only when Show my name is on.</li>
+<li>Answers that could reveal an account (invites, co-host, texts) must look identical for no account, an account, a block and a limit; count limits before any per-person check.</li>
+</ul>
+</body>
+</html>

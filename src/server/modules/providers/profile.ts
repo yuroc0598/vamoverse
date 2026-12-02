@@ -23,6 +23,8 @@ export interface ProviderSettings {
   rateSemiPrivateCents: number | null
   rateGroupCents: number | null
   rateHittingCents: number | null
+  privateMinutes: number | null
+  hittingMinutes: number | null
   cancelWindowHours: number
   lateCancelFeePct: number
   noShowFeePct: number
@@ -39,7 +41,7 @@ const PROVIDER_COLUMNS = `pr.id, pr.user_id AS "userId", pr.slug, u.display_name
   pr.offers_coaching AS "offersCoaching", pr.offers_hitting AS "offersHitting", pr.headline, pr.bio,
   pr.home_area AS "homeArea", pr.timezone, pr.rate_private_cents AS "ratePrivateCents",
   pr.rate_semi_private_cents AS "rateSemiPrivateCents", pr.rate_group_cents AS "rateGroupCents",
-  pr.rate_hitting_cents AS "rateHittingCents", pr.cancel_window_hours AS "cancelWindowHours",
+  pr.rate_hitting_cents AS "rateHittingCents", pr.private_minutes AS "privateMinutes", pr.hitting_minutes AS "hittingMinutes", pr.cancel_window_hours AS "cancelWindowHours",
   pr.late_cancel_fee_pct AS "lateCancelFeePct", pr.no_show_fee_pct AS "noShowFeePct", pr.listed,
   pr.plan, pr.plan_status AS "planStatus", pr.charges_enabled AS "chargesEnabled",
   pr.payouts_enabled AS "payoutsEnabled", pr.stripe_account_id AS "stripeAccountId", pr.safety_status AS "safetyStatus"`
@@ -104,6 +106,8 @@ export const providerUpdateInput = z.object({
   rateSemiPrivateCents: sessionPrice.nullish(),
   rateGroupCents: sessionPrice.nullish(),
   rateHittingCents: sessionPrice.nullish(),
+  privateMinutes: z.number().int().min(15).max(240).nullish(),
+  hittingMinutes: z.number().int().min(15).max(240).nullish(),
   cancelWindowHours: z.number().int().min(0).max(168).optional(),
   lateCancelFeePct: pct.optional(),
   noShowFeePct: pct.optional(),
@@ -121,6 +125,7 @@ export async function updateProvider(db: Db, providerId: string, input: z.output
       headline: input.headline, bio: input.bio, home_area: input.homeArea, timezone: input.timezone,
       rate_private_cents: input.ratePrivateCents, rate_semi_private_cents: input.rateSemiPrivateCents,
       rate_group_cents: input.rateGroupCents, rate_hitting_cents: input.rateHittingCents,
+      private_minutes: input.privateMinutes, hitting_minutes: input.hittingMinutes,
       cancel_window_hours: input.cancelWindowHours, late_cancel_fee_pct: input.lateCancelFeePct,
       no_show_fee_pct: input.noShowFeePct, listed: input.listed,
     })

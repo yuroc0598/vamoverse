@@ -14,7 +14,8 @@
         },
         "title": "Today · Wed, Dec 2",
         "emptyText": "Nothing on today.",
-        "items": []
+        "items": [],
+        "blocks": []
       },
       {
         "date": "2026-12-03",
@@ -22,19 +23,19 @@
         "canAdd": true,
         "addStart": {
           "date": "2026-12-03",
-          "time": "09:00"
+          "time": "11:00"
         },
         "title": "Tomorrow · Thu, Dec 3",
         "emptyText": "Nothing on tomorrow.",
         "items": [
           {
-            "id": "session:ses_9e622d43cece4122b862a21bdffd41c2",
+            "id": "session:ses_4b014972195f45f68434699df1a1e66d",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
-            "startsAt": "2026-12-03T16:00:00.000Z",
-            "endsAt": "2026-12-03T17:00:00.000Z",
-            "timeText": "8:00 – 9:00 AM",
+            "startsAt": "2026-12-03T18:00:00.000Z",
+            "endsAt": "2026-12-03T19:00:00.000Z",
+            "timeText": "10:00 – 11:00 AM",
             "place": "Fremont Tennis Center",
             "who": "Noah Kim",
             "dayText": null,
@@ -44,7 +45,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_9e622d43cece4122b862a21bdffd41c2",
+              "sessionId": "ses_4b014972195f45f68434699df1a1e66d",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -52,7 +53,7 @@
             }
           },
           {
-            "id": "session:ses_c695eb2c63bb4efcad32ab3282c8ba53",
+            "id": "session:ses_2ce2f5b93c0b43ff86e48d70d3b746fb",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "3.5 Doubles Clinic",
@@ -68,14 +69,15 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_c695eb2c63bb4efcad32ab3282c8ba53",
+              "sessionId": "ses_2ce2f5b93c0b43ff86e48d70d3b746fb",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
               "registrationId": null
             }
           }
-        ]
+        ],
+        "blocks": []
       }
     ]
   }

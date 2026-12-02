@@ -1,0 +1,118 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { db } from '@/server/db'
+import { resetDb } from '../helpers/db'
+import { inDays, makeProvider, makeSeries, makeUser } from '../helpers/factories'
+import { as } from '../helpers/run'
+import type { ProviderActor } from '@/server/commands/define'
+
+beforeEach(resetDb)
+
+const slugOf = async (coach: ProviderActor) => (await db.query<{ slug: string }>(`SELECT slug FROM providers WHERE id = $1`, [coach.providerId]))[0].slug
+const week = [{ weekday: 1, startTime: '15:00', endTime: '19:00' }, { weekday: 6, startTime: '08:00', endTime: '12:00' }]
+
+describe('the coach setup flow', () => {
+  it('walks through offer, hours and pay, then opens times; pay alone lets invites and lessons be booked', async () => {
+    const coach = await makeProvider('Alex Rivera', { paySetUp: false })
+    const first = await as(coach)('coach.setupSteps', {})
+    expect(first.steps.map((s) => [s.key, s.done, s.required])).toEqual([['offer', false, true], ['hours', false, true], ['pay', false, true], ['cancel', true, false], ['page', false, false]])
+    expect(first).toMatchObject({ openTimes: false, canTakeBookings: false, missing: ['offer', 'hours', 'pay'] })
+    expect(first.steps[3].text).toBe('Free to cancel until 24 hours before.')
+    await as(coach)('provider.update', { ratePrivateCents: 9000 })
+    expect((await as(coach)('coach.setupSteps', {})).missing).toEqual(['offer', 'hours', 'pay'])
+    await as(coach)('provider.update', { privateMinutes: 60 })
+    expect((await as(coach)('provider.settings', {})).privateMinutes).toBe(60)
+    await as(coach)('hours.set', { hours: week })
+    expect((await as(coach)('coach.setupSteps', {})).missing).toEqual(['pay'])
+    await as(coach)('payHow.update', { takesCash: true })
+    expect(await as(coach)('coach.setupSteps', {})).toMatchObject({ openTimes: true, canTakeBookings: true, missing: [] })
+  })
+
+  it('asks a hitter for their hitting length and price', async () => {
+    const sam = await makeProvider('Sam Hit', { coaching: false, hitting: true, paySetUp: false })
+    expect((await as(sam)('coach.setupSteps', {})).steps[0].text).toBe('Your hitting session length and price.')
+    await as(sam)('provider.update', { rateHittingCents: 6000, hittingMinutes: 60 })
+    expect((await as(sam)('coach.setupSteps', {})).steps[0].done).toBe(true)
+  })
+
+  it('doesn’t count the default cash setting until the coach saves how they get paid; a connected card counts', async () => {
+    const coach = await makeProvider('Alex Rivera', { paySetUp: false })
+    expect((await as(coach)('coach.setupSteps', {})).canTakeBookings).toBe(false)
+    await db.query(`UPDATE providers SET charges_enabled = true, stripe_account_id = 'acct_test' WHERE id = $1`, [coach.providerId])
+    expect((await as(coach)('coach.setupSteps', {})).canTakeBookings).toBe(true)
+  })
+})
+
+describe('coaches who can’t take bookings yet', () => {
+  it('can’t be booked, show no sessions on their page and stay out of Find until pay is set up', async () => {
+    const coach = await makeProvider('Alex Rivera', { paySetUp: false })
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Open clinic', capacity: 4, repeatWeekdays: null })
+    const maya = await makeUser('Maya Chen')
+    await expect(as(maya)('bookings.create', { sessionId })).rejects.toMatchObject({ code: 'conflict', message: 'Alex isn’t taking bookings yet.', details: { reason: 'coach_not_ready' } })
+    const slug = await slugOf(coach)
+    expect(await as(maya)('schedule.public', { slug })).toMatchObject({ canTakeBookings: false, openTimes: false, sessions: [], events: [] })
+    const listed = async () => (await as(maya)('find.search', {})).people.map((p) => p.name)
+    expect(await listed()).not.toContain('Alex Rivera')
+    await as(coach)('payHow.update', { takesCash: true })
+    expect(await as(maya)('schedule.public', { slug })).toMatchObject({ canTakeBookings: true, sessions: [expect.objectContaining({ id: sessionId })] })
+    expect(await listed()).toContain('Alex Rivera')
+    await expect(as(maya)('bookings.create', { sessionId })).resolves.toMatchObject({ booking: { status: 'confirmed' } })
+  })
+
+  it('stops camp sign-ups the same way', async () => {
+    const coach = await makeProvider('Alex Rivera', { paySetUp: false })
+    const detail = await as(coach)('events.create', {
+      title: 'Camp', audience: 'adults', methods: [], capacity: 4,
+      schedule: { startDate: inDays(14), endDate: inDays(15), startTime: '09:00', endTime: '12:00' },
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Both days', priceCents: 0 }],
+    } as never)
+    await as(coach)('events.publish', { eventId: detail.event.id })
+    const optionId = (await as(coach)('events.get', { eventId: detail.event.id })).options[0].id
+    const maya = await makeUser('Maya Chen')
+    await expect(as(maya)('events.register', { eventId: detail.event.id, optionId, playerId: maya.playerId, photoConsent: true } as never))
+      .rejects.toMatchObject({ details: { reason: 'coach_not_ready' } })
+  })
+})
+
+describe('bookable hours', () => {
+  it('saves the whole week at once with the time between lessons, and refuses overlaps, backwards times and other coaches’ courts', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const saved = await as(coach)('hours.set', { hours: [week[1], week[0]], gapMinutes: 15 })
+    expect(saved).toEqual({ timezone: 'America/Los_Angeles', gapMinutes: 15, hours: week.map((h) => ({ ...h, courtId: null })) })
+    expect(await as(coach)('hours.get', {})).toEqual(saved)
+    await expect(as(coach)('hours.set', { hours: [{ weekday: 1, startTime: '15:00', endTime: '17:00' }, { weekday: 1, startTime: '16:00', endTime: '18:00' }] }))
+      .rejects.toMatchObject({ code: 'bad_request', details: { reason: 'hours_overlap' } })
+    await expect(as(coach)('hours.set', { hours: [{ weekday: 2, startTime: '18:00', endTime: '17:00' }] })).rejects.toMatchObject({ details: { reason: 'hours_invalid' } })
+    await expect(as(coach)('hours.set', { hours: [], gapMinutes: 20 } as never)).rejects.toMatchObject({ code: 'bad_request' })
+    const other = await makeProvider('Other Coach')
+    const court = await as(other)('courts.save', { name: 'Their court' } as never)
+    await expect(as(coach)('hours.set', { hours: [{ ...week[0], courtId: court.id }] })).rejects.toMatchObject({ code: 'not_found' })
+    const mine = await as(coach)('courts.save', { name: 'My court' } as never)
+    expect((await as(coach)('hours.set', { hours: [{ ...week[0], courtId: mine.id }] })).hours).toEqual([{ ...week[0], courtId: mine.id }])
+    expect((await as(coach)('hours.set', { hours: [] })).hours).toEqual([])
+  })
+})
+
+describe('blocked time', () => {
+  it('shows once and weekly blocks with their note on the coach’s own calendar, across a clock change, and nowhere else', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const once = await as(coach)('timeOff.add', { date: '2027-03-03', startTime: '09:00', endTime: '10:00', note: 'Dentist' })
+    expect(once).toMatchObject({ weekly: false, until: null, note: 'Dentist' })
+    await as(coach)('timeOff.add', { date: '2027-03-02', startTime: '12:00', endTime: '13:00', weekly: true, until: '2027-03-16' })
+    const days = (await as(coach)('calendar.days', { from: '2027-03-01', to: '2027-03-21' })).days
+    const blocks = days.flatMap((d) => d.blocks.map((b) => [d.date, b.timeText, b.title, b.repeatText]))
+    expect(blocks).toEqual([
+      ['2027-03-02', '12:00 – 1:00 PM', 'Blocked', 'Every week'],
+      ['2027-03-03', '9:00 – 10:00 AM', 'Dentist', null],
+      ['2027-03-09', '12:00 – 1:00 PM', 'Blocked', 'Every week'],
+      ['2027-03-16', '12:00 – 1:00 PM', 'Blocked', 'Every week'],
+    ])
+    expect(days.every((d) => d.items.length === 0)).toBe(true)
+    const other = await makeProvider('Other Coach')
+    expect((await as(other)('calendar.days', { from: '2027-03-01', to: '2027-03-21' })).days.flatMap((d) => d.blocks)).toEqual([])
+    await expect(as(other)('timeOff.remove', { id: once.id })).rejects.toMatchObject({ code: 'not_found' })
+    await as(coach)('timeOff.remove', { id: once.id })
+    expect((await as(coach)('timeOff.list', {})).map((b) => b.weekly)).toEqual([true])
+    await expect(as(coach)('timeOff.add', { date: '2027-03-02', startTime: '13:00', endTime: '12:00' })).rejects.toMatchObject({ details: { reason: 'time_off_invalid' } })
+    await expect(as(coach)('timeOff.add', { date: '2027-03-02', startTime: '12:00', endTime: '13:00', until: '2027-04-01' })).rejects.toMatchObject({ details: { reason: 'time_off_invalid' } })
+  })
+})

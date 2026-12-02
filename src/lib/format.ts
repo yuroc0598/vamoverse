@@ -1434,6 +1434,29 @@ export const COACH_SETUP_COPY = {
   shareAction: 'Share',
   shareMessage: 'Book tennis with me on Vamoverse: {url}',
   shareLabel: 'Share my link',
+  flowTitle: 'Get ready for bookings',
+  offerTitle: 'What you offer',
+  offerText: 'Your private lesson length and price. Semi-private is optional.',
+  offerHittingText: 'Your hitting session length and price.',
+  hoursTitle: 'Bookable hours',
+  hoursText: 'The weekly times players can book, and where you play.',
+  payTitle: 'How you get paid',
+  payText: 'Card, Venmo, Zelle or cash. Pick at least one.',
+  cancelTitle: 'Cancel rule',
+  cancelText: 'Free to cancel until {hours} hours before.',
+  pageTitle: 'Your page',
+  pageText: 'A photo, a short bio and your certifications.',
+  notReady: '{coach} isn’t taking bookings yet.',
+} as const
+
+export const HOURS_COPY = {
+  endAfterStart: 'The end time has to be after the start.',
+  overlap: 'These hours overlap. Change one of them.',
+  untilAfterStart: 'Repeat until has to be after the first day.',
+  gap: 'Time between lessons',
+  blockTitle: 'Blocked',
+  weekly: 'Every week',
+  blockThis: 'Block this time',
 } as const
 
 export const BOOKING_COPY = {

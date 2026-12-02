@@ -1,4 +1,6 @@
 import { eventDateRange, EVENT_STATUS_LABELS, refundRuleLabel } from '@/lib/events-format'
+import { blocksBetween } from '../providers/hours'
+import { HOURS_COPY } from '@/lib/format'
 import { getEventRow } from '../events/events'
 import { listOptions, toEventCard } from '../events/views'
 import { seriesStatuses } from '../schedule/series-status'
@@ -203,7 +205,9 @@ function dayTitle(date: string, today: string, timeZone: string): string {
   return date === today ? COACH_CALENDAR_COPY.today.replace('{date}', label) : date === addDays(today, 1) ? COACH_CALENDAR_COPY.tomorrow.replace('{date}', label) : label
 }
 
-export interface CalendarDay { date: string; title: string; isToday: boolean; canAdd: boolean; addStart: { date: string; time: string } | null; emptyText: string; items: CalendarItem[] }
+interface CalendarBlock { id: string; title: string; note: string | null; startsAt: Date; endsAt: Date; timeText: string; weekly: boolean; repeatText: string | null }
+
+export interface CalendarDay { date: string; title: string; isToday: boolean; canAdd: boolean; addStart: { date: string; time: string } | null; emptyText: string; items: CalendarItem[]; blocks: CalendarBlock[] }
 
 export async function calendarDays(db: Db, providerId: string, userId: string, from: string, to: string): Promise<{ timezone: string; today: string; title: string; days: CalendarDay[] }> {
   const span = checkRange(from, to)
@@ -211,6 +215,11 @@ export async function calendarDays(db: Db, providerId: string, userId: string, f
   const today = todayIn(timeZone)
   const tomorrow = addDays(today, 1)
   const entries = await loadEntries(db, providerId, userId, from, to, timeZone)
+  const blocks = await blocksBetween(db, providerId, zonedToUtc(from, '00:00', timeZone), zonedToUtc(addDays(to, 1), '00:00', timeZone), timeZone)
+  const blockRows = blocks.map((b) => ({
+    date: zonedParts(new Date(b.startsAt), timeZone).date,
+    block: { id: b.id, title: b.note ?? HOURS_COPY.blockTitle, note: b.note, startsAt: b.startsAt, endsAt: b.endsAt, timeText: timeRangeText(b.startsAt, b.endsAt, timeZone), weekly: b.weekly, repeatText: b.weekly ? HOURS_COPY.weekly : null },
+  }))
   const days: CalendarDay[] = []
   const usual = await usualStart(db, providerId)
   for (let i = 0; i < span; i++) {
@@ -221,6 +230,7 @@ export async function calendarDays(db: Db, providerId: string, userId: string, f
       title: dayTitle(date, today, timeZone),
       emptyText: date === today ? COACH_CALENDAR_COPY.nothingToday : date === tomorrow ? COACH_CALENDAR_COPY.nothingTomorrow : COACH_CALENDAR_COPY.free,
       items: entries.filter((e) => e.date === date).map((e) => e.item),
+      blocks: blockRows.filter((b) => b.date === date).map((b) => b.block),
     })
   }
   return { timezone: timeZone, today, title: weekRangeText(from, to), days }
