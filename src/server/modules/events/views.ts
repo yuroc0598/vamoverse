@@ -46,7 +46,7 @@ export function permissionsFor(access: HostAccess | null, event: Pick<EventRow, 
 
 export interface EventHostView { hostId: string; userId: string | null; name: string; slug: string | null; role: HostRole; status: 'invited' | 'accepted' | 'declined' | 'removed' }
 
-export function maskContact(email: string | null, phone: string | null): string {
+function maskContact(email: string | null, phone: string | null): string {
   if (email) { const [name, domain] = email.split('@'); return `${name.slice(0, 1)}•••@${domain}` }
   return phone ? `${phone.slice(0, 2)} •••• ${phone.slice(-4)}` : 'Invited'
 }

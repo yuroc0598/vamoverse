@@ -1,9 +1,9 @@
 {
   "data": {
-    "id": "ses_eb0df4294baa47daabc8d87bc3a1ea9a",
-    "offeringId": "off_001dfb18667841c1a0bad5944b086547",
-    "providerId": "pro_0bad5b2323fd48c091e9c58cde4fe571",
-    "providerUserId": "usr_d2ca2bf897aa4b769efc8da71fa67a59",
+    "id": "ses_38c98969764f47f4af1ce3468da52d13",
+    "offeringId": "off_6ad5581eaffa4e2fa280f1d05677a341",
+    "providerId": "pro_10cafb8e5f9e4ca7ac5ebb084d185dc2",
+    "providerUserId": "usr_85e5f006eb9241a7b09fcb2a24d14c1d",
     "providerSlug": "sam-okafor",
     "providerName": "Sam Okafor",
     "kind": "hitting",

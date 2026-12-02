@@ -27,6 +27,13 @@ export const PLAYER_OWES_SQL = `(b.pay_method IN ('venmo','zelle','cash') OR b.p
 
 export const OWED_AMOUNT_SQL = `COALESCE(b.balance_due_cents, b.price_cents)`
 
+export async function failedChargeAt(db: Db, bookingId: string): Promise<Date | null> {
+  return (await maybeOne<{ at: Date | null }>(db, `SELECT charge_failed_at AS at FROM bookings WHERE id = $1`, [bookingId]))?.at ?? null
+}
+
+export const dueAfterFailure = (deadline: Date, failedAt: Date | string | null | undefined): Date =>
+  failedAt && new Date(failedAt).getTime() > deadline.getTime() ? new Date(failedAt) : deadline
+
 const REMINDER_DAYS = [1, 3, 7] as const
 const REMINDER_HOUR = '09:00'
 const MANUAL_GAP_MS = 24 * 3_600_000

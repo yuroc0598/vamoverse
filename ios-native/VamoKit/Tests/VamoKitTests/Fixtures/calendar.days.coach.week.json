@@ -19,37 +19,13 @@
         "canAdd": true,
         "addStart": {
           "date": "2026-12-02",
-          "time": "20:00"
+          "time": "21:00"
         },
         "title": "Tomorrow · Wed, Dec 2",
         "emptyText": "Nothing on tomorrow.",
         "items": [
           {
-            "id": "session:ses_669e7a597c264c93bac996a0595874d6",
-            "kind": "lesson",
-            "kindLabel": "Lesson",
-            "title": "Private lesson",
-            "startsAt": "2026-12-03T01:30:00.000Z",
-            "endsAt": "2026-12-03T02:30:00.000Z",
-            "timeText": "5:30 – 6:30 PM",
-            "place": "Fremont Tennis Center",
-            "who": "Noah Kim",
-            "dayText": null,
-            "notPaid": null,
-            "alerts": [],
-            "open": false,
-            "cancelled": false,
-            "statusLabel": null,
-            "link": {
-              "sessionId": "ses_669e7a597c264c93bac996a0595874d6",
-              "eventId": null,
-              "dayId": null,
-              "bookingId": null,
-              "registrationId": null
-            }
-          },
-          {
-            "id": "session:ses_dd012c0422a8459bb7780d8b5cf0074f",
+            "id": "session:ses_c5f9d3bc375e41fca7d0fdfad2b2b4c2",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "3.5 Doubles Clinic",
@@ -65,7 +41,31 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_dd012c0422a8459bb7780d8b5cf0074f",
+              "sessionId": "ses_c5f9d3bc375e41fca7d0fdfad2b2b4c2",
+              "eventId": null,
+              "dayId": null,
+              "bookingId": null,
+              "registrationId": null
+            }
+          },
+          {
+            "id": "session:ses_c89de227940b4c47a3bf11a441132855",
+            "kind": "lesson",
+            "kindLabel": "Lesson",
+            "title": "Private lesson",
+            "startsAt": "2026-12-03T04:00:00.000Z",
+            "endsAt": "2026-12-03T05:00:00.000Z",
+            "timeText": "8:00 – 9:00 PM",
+            "place": "Fremont Tennis Center",
+            "who": "Noah Kim",
+            "dayText": null,
+            "notPaid": null,
+            "alerts": [],
+            "open": false,
+            "cancelled": false,
+            "statusLabel": null,
+            "link": {
+              "sessionId": "ses_c89de227940b4c47a3bf11a441132855",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -86,7 +86,7 @@
         "emptyText": "Free",
         "items": [
           {
-            "id": "session:ses_9bc98cce6abc4dedb8681f8bdc7610d7",
+            "id": "session:ses_6960059a6ea74c5991c6ceb5057fc593",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "Cardio Tennis",
@@ -102,7 +102,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_9bc98cce6abc4dedb8681f8bdc7610d7",
+              "sessionId": "ses_6960059a6ea74c5991c6ceb5057fc593",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -110,7 +110,7 @@
             }
           },
           {
-            "id": "session:ses_900fa8beaa424dcc99596e06f544f1e2",
+            "id": "session:ses_97147ca542f74bb7a9db60c4909b6721",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -126,7 +126,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_900fa8beaa424dcc99596e06f544f1e2",
+              "sessionId": "ses_97147ca542f74bb7a9db60c4909b6721",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -134,7 +134,7 @@
             }
           },
           {
-            "id": "session:ses_d323a4c855374cc4b19f15dfa322d868",
+            "id": "session:ses_a379ddb0af494b82a4b9219e8cb3c83c",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -150,7 +150,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_d323a4c855374cc4b19f15dfa322d868",
+              "sessionId": "ses_a379ddb0af494b82a4b9219e8cb3c83c",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -158,7 +158,7 @@
             }
           },
           {
-            "id": "session:ses_761802991d8642afb574e7b18a7a33e8",
+            "id": "session:ses_ae0c0d1d6d234570a63421723cf228cf",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -174,7 +174,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_761802991d8642afb574e7b18a7a33e8",
+              "sessionId": "ses_ae0c0d1d6d234570a63421723cf228cf",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -195,7 +195,7 @@
         "emptyText": "Free",
         "items": [
           {
-            "id": "session:ses_4cbc71a4f3944925a1cfafd480396600",
+            "id": "session:ses_c04ff3c182494a86a9e54c418d46f725",
             "kind": "group_lesson",
             "kindLabel": "Group lesson",
             "title": "Junior Development (10–14)",
@@ -211,7 +211,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_4cbc71a4f3944925a1cfafd480396600",
+              "sessionId": "ses_c04ff3c182494a86a9e54c418d46f725",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -219,7 +219,7 @@
             }
           },
           {
-            "id": "session:ses_0eb7e7c704ea41b29c738bcbb4b83597",
+            "id": "session:ses_897d90301efc4748b3eda57ecbbb95a1",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -235,7 +235,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_0eb7e7c704ea41b29c738bcbb4b83597",
+              "sessionId": "ses_897d90301efc4748b3eda57ecbbb95a1",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -256,7 +256,7 @@
         "emptyText": "Free",
         "items": [
           {
-            "id": "session:ses_405408b2b24a40a0a5a1bbeabe57c132",
+            "id": "session:ses_6975fbdcfd5a4c1fb9d388f17ce1eb9b",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Semi-private lesson",
@@ -272,7 +272,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_405408b2b24a40a0a5a1bbeabe57c132",
+              "sessionId": "ses_6975fbdcfd5a4c1fb9d388f17ce1eb9b",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -280,7 +280,7 @@
             }
           },
           {
-            "id": "session:ses_b0392ddf10344de29c30e9b7e21dd2aa",
+            "id": "session:ses_006a3de336ba442b983b113f88efec09",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Junior semi-private",
@@ -296,7 +296,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_b0392ddf10344de29c30e9b7e21dd2aa",
+              "sessionId": "ses_006a3de336ba442b983b113f88efec09",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -304,7 +304,7 @@
             }
           },
           {
-            "id": "session:ses_e6e23088e30d4819a0005da92594368d",
+            "id": "session:ses_f816a668162c4bf4a37ce20117efe6ec",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -320,7 +320,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_e6e23088e30d4819a0005da92594368d",
+              "sessionId": "ses_f816a668162c4bf4a37ce20117efe6ec",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -328,7 +328,7 @@
             }
           },
           {
-            "id": "session:ses_8e272f9144b9453b9cc13d940037d81b",
+            "id": "session:ses_3a8878e7ea8a461391ff99d229724870",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -344,7 +344,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_8e272f9144b9453b9cc13d940037d81b",
+              "sessionId": "ses_3a8878e7ea8a461391ff99d229724870",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -352,7 +352,7 @@
             }
           },
           {
-            "id": "session:ses_5b075c3b4ed9496bb764d1f2dace4095",
+            "id": "session:ses_cd95de4ca01545aab8651c0d92aa3505",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Private lesson",
@@ -368,7 +368,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_5b075c3b4ed9496bb764d1f2dace4095",
+              "sessionId": "ses_cd95de4ca01545aab8651c0d92aa3505",
               "eventId": null,
               "dayId": null,
               "bookingId": null,
@@ -401,7 +401,7 @@
         "emptyText": "Free",
         "items": [
           {
-            "id": "session:ses_94531f7a6f064f93a4247c3dfa3f7dae",
+            "id": "session:ses_edcbe7a26dc24fb69f1aef3784efdcc2",
             "kind": "lesson",
             "kindLabel": "Lesson",
             "title": "Leo’s private lesson",
@@ -417,7 +417,7 @@
             "cancelled": false,
             "statusLabel": null,
             "link": {
-              "sessionId": "ses_94531f7a6f064f93a4247c3dfa3f7dae",
+              "sessionId": "ses_edcbe7a26dc24fb69f1aef3784efdcc2",
               "eventId": null,
               "dayId": null,
               "bookingId": null,

@@ -5,7 +5,7 @@ import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
 import { normalizeEmail, normalizePhone } from '../users/accounts'
 import type { EventRow } from './events'
-import { listHosts, maskContact, type EventHostView } from './views'
+import { listHosts, type EventHostView } from './views'
 import { eitherBlocked } from '../clients/blocks'
 
 async function notifyInvite(db: Db, event: Pick<EventRow, 'id' | 'title' | 'creatorName'>, userId: string): Promise<void> {
@@ -24,18 +24,18 @@ export async function inviteHost(db: Db, event: EventRow, byUserId: string, cont
      WHERE ($1::text IS NOT NULL AND lower(u.email) = $1) OR ($2::text IS NOT NULL AND u.phone = $2 AND u.phone_verified_at IS NOT NULL) LIMIT 1`, [email, phone])
   if (user?.id === event.creatorUserId || user?.id === byUserId) throw fail.conflict('You’re already hosting this.', { reason: 'already_host' })
   const existing = await maybeOne<{ sameContact: boolean }>(db,
-    `SELECT (($3::text IS NOT NULL AND lower(invite_email) = $3) OR ($4::text IS NOT NULL AND invite_phone = $4)) AS "sameContact"
+    `SELECT COALESCE(($3::text IS NOT NULL AND lower(invite_email) = $3) OR ($4::text IS NOT NULL AND invite_phone = $4), false) AS "sameContact"
      FROM event_hosts WHERE event_id = $1 AND status IN ('invited','accepted')
        AND (($2::text IS NOT NULL AND user_id = $2) OR ($3::text IS NOT NULL AND lower(invite_email) = $3) OR ($4::text IS NOT NULL AND invite_phone = $4))
      ORDER BY 1 DESC LIMIT 1`,
     [event.id, user?.id ?? null, email, phone])
   if (existing?.sameContact) throw fail.conflict('They’re already invited.', { reason: 'already_host' })
   const id = newId('eho')
-  if (existing || (user && await eitherBlocked(db, byUserId, user.id))) return { hostId: id, userId: null, name: maskContact(email, phone), slug: null, role: 'cohost', status: 'invited' }
+  const reach = user && !existing && !(await eitherBlocked(db, byUserId, user.id)) ? user.id : null
   await db.query(
     `INSERT INTO event_hosts (id, event_id, user_id, invite_email, invite_phone, role, status, invited_by_user_id) VALUES ($1, $2, $3, $4, $5, 'cohost', 'invited', $6)`,
-    [id, event.id, user?.id ?? null, email, phone, byUserId])
-  if (user) await notifyInvite(db, event, user.id)
+    [id, event.id, reach, email, phone, byUserId])
+  if (reach) await notifyInvite(db, event, reach)
   return (await listHosts(db, event.id)).find((h) => h.hostId === id)!
 }
 
@@ -74,9 +74,14 @@ export async function attachPendingInvites(db: Db, userId: string): Promise<numb
   if (!user || (!user.email && !user.phone)) return 0
   const attached = await db.query<{ eventId: string }>(
     `UPDATE event_hosts h SET user_id = $1, invite_email = NULL, invite_phone = NULL
-     WHERE h.user_id IS NULL AND h.status = 'invited'
-       AND (($2::text IS NOT NULL AND lower(h.invite_email) = $2) OR ($3::text IS NOT NULL AND h.invite_phone = $3))
-       AND NOT EXISTS (SELECT 1 FROM event_hosts o WHERE o.event_id = h.event_id AND o.user_id = $1 AND o.status IN ('invited','accepted'))
+     WHERE h.id IN (SELECT DISTINCT ON (p.event_id) p.id FROM event_hosts p
+       WHERE p.user_id IS NULL AND p.status = 'invited'
+         AND (($2::text IS NOT NULL AND lower(p.invite_email) = $2) OR ($3::text IS NOT NULL AND p.invite_phone = $3))
+         AND NOT EXISTS (SELECT 1 FROM event_hosts o WHERE o.event_id = p.event_id AND o.user_id = $1 AND o.status IN ('invited','accepted'))
+         AND NOT EXISTS (SELECT 1 FROM user_blocks ub WHERE (ub.blocker_user_id = $1 AND ub.blocked_user_id = p.invited_by_user_id) OR (ub.blocker_user_id = p.invited_by_user_id AND ub.blocked_user_id = $1))
+         AND NOT EXISTS (SELECT 1 FROM provider_blocks pb JOIN providers bp ON bp.id = pb.provider_id
+           WHERE (bp.user_id = $1 AND pb.user_id = p.invited_by_user_id) OR (bp.user_id = p.invited_by_user_id AND pb.user_id = $1))
+       ORDER BY p.event_id, p.invited_at)
      RETURNING h.event_id AS "eventId"`, [userId, user.email, user.phone])
   for (const { eventId } of attached) {
     const e = await maybeOne<{ id: string; title: string; creatorName: string }>(db,

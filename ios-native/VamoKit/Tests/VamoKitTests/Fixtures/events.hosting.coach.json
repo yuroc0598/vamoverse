@@ -2,7 +2,7 @@
   "data": {
     "events": [
       {
-        "id": "evt_79d67dcd4a1d435e92a55d1e5b8ef0b4",
+        "id": "evt_eeb1d7b7deca48059311c4bc93875650",
         "kind": "camp",
         "status": "published",
         "title": "Junior Camp",
@@ -54,7 +54,7 @@
         "spotsText": "Mon–Wed full · 9 spots left"
       },
       {
-        "id": "evt_d4d8ca8f253d403d908eec73b310c3ba",
+        "id": "evt_af0acc43d6ca4132abf1e87afa33fb18",
         "kind": "match",
         "status": "published",
         "title": "Fremont Open",
@@ -96,7 +96,7 @@
         "spotsText": "25 spots left"
       },
       {
-        "id": "evt_f6facdffcb13400abefd75b41847d55f",
+        "id": "evt_c308cd46bc854c259cf1f6c148d4e7ac",
         "kind": "camp",
         "status": "published",
         "title": "Winter Camp",
