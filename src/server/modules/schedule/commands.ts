@@ -22,7 +22,7 @@ import { bookedIn, changeText, movePreview } from './move-preview'
 import { cancelDay, dayCancelDoneText } from './day-cancel'
 import { addDateBack, applyOfferingUpdate, createOffering, listOfferings, offeringInput, offeringUpdateInput, requireOwnOffering, seriesGaps, updateOffering } from './offerings'
 import { inviteText, seriesStatuses, emptyInviteDates, sessionWho } from './series-status'
-import { listOfferingSessions, listProviderSessions, listPublicSessions, managedSession, sessionUpdateInput, updateSession } from './sessions'
+import { listOfferingSessions, listProviderSessions, listPublicSessions, managedSession, mySessionStates, sessionUpdateInput, updateSession } from './sessions'
 import { focusView, offeringFocus } from '../progress/progress'
 import { holdForPhone, inviteToLessons, playerWithPhone, textInvite } from './phone-invites'
 import { normalizePhone } from '../users/accounts'
@@ -355,13 +355,16 @@ export const scheduleCommands = {
   }),
 
   'schedule.public': command({
-    summary: 'Get a coach or hitter’s public page with upcoming bookable sessions.',
+    summary: 'Get a coach or hitter’s public page with upcoming bookable sessions. Signed in, each session also says mine: booked, invited, waitlisted or requested when you or one of your kids is on it (null otherwise), so the page can say You’re booked instead of Full. Guests get no mine.',
     access: 'public',
     mutates: false,
     input: z.object({ slug: profileSlug }),
     run: async ({ actor, db }, { slug }) => {
       const provider = await requirePublicProvider(db, slug)
-      return { provider, sessions: await listPublicSessions(db, provider.id), events: await eventCards(db, provider.id), signedOutNote: actor ? null : BOOKING_COPY.signedOutNote }
+      const listed = await listPublicSessions(db, provider.id)
+      const states = actor ? await mySessionStates(db, actor.userId, listed.map((s) => s.id)) : null
+      const sessions = states ? listed.map((s) => ({ ...s, mine: states.get(s.id) ?? null })) : listed
+      return { provider, sessions, events: await eventCards(db, provider.id), signedOutNote: actor ? null : BOOKING_COPY.signedOutNote }
     },
   }),
 }

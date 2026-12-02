@@ -8562,7 +8562,7 @@
       "name": "schedule.public",
       "access": "public",
       "mutates": false,
-      "summary": "Get a coach or hitter’s public page with upcoming bookable sessions.",
+      "summary": "Get a coach or hitter’s public page with upcoming bookable sessions. Signed in, each session also says mine: booked, invited, waitlisted or requested when you or one of your kids is on it (null otherwise), so the page can say You’re booked instead of Full. Guests get no mine.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

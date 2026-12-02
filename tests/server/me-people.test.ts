@@ -445,3 +445,22 @@ describe('a coach’s invite for a kid', () => {
     expect(await db.query(`SELECT kind FROM notifications WHERE user_id = $1`, [coach.userId])).toEqual([])
   })
 })
+
+describe('the public page for someone signed in', () => {
+  it('says which sessions you or your kids are booked, invited or waitlisted on; guests get nothing new', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const { sessionIds: [semi] } = await makeSeries(coach, { kind: 'semi_private', title: 'Semi', capacity: 2, repeatWeekdays: null, startDate: inDays(4) })
+    const { sessionIds: [clinic] } = await makeSeries(coach, { title: 'Clinic', capacity: 1, repeatWeekdays: null, startDate: inDays(5) })
+    const { sessionIds: [open] } = await makeSeries(coach, { title: 'Open', capacity: 4, repeatWeekdays: null, startDate: inDays(6) })
+    const [maya, sarah, dana] = [await makeUser('Maya Chen'), await makeUser('Sarah Patel'), await makeUser('Dana Cruz')]
+    await as(maya)('bookings.create', { sessionId: semi })
+    await as(sarah)('bookings.create', { sessionId: semi })
+    await as(dana)('bookings.create', { sessionId: clinic })
+    await as(maya)('bookings.create', { sessionId: clinic })
+    const [{ slug }] = await db.query<{ slug: string }>(`SELECT slug FROM providers WHERE id = $1`, [coach.providerId])
+    const mine = async (who: Actor | null) => Object.fromEntries((await as(who)('schedule.public', { slug })).sessions.map((s) => [s.id, 'mine' in s ? s.mine : 'none']))
+    expect(await mine(maya)).toEqual({ [semi]: 'booked', [clinic]: 'waitlisted', [open]: null })
+    expect(await mine(dana)).toEqual({ [semi]: null, [clinic]: 'booked', [open]: null })
+    expect(await mine(null)).toEqual({ [semi]: 'none', [clinic]: 'none', [open]: 'none' })
+  })
+})
