@@ -7,7 +7,6 @@ import { gender, isoDate, personName } from '../../schemas'
 import type { Actor } from './accounts'
 import { ERROR_REASONS, KID_COPY } from '@/lib/format'
 import { ageOn, getPlayer, levelInput, requireManagedPlayer, resolveLevel, SETTLING_SQL, UPCOMING_COUNT_SQL, type Player } from './players'
-import { UNSETTLED_NOTE } from '../bookings/status'
 
 export const addJuniorInput = z.object({
   displayName: personName,
@@ -69,7 +68,7 @@ export async function removeJunior(db: Db, actor: Actor, playerId: string): Prom
       throw fail.conflict((n === 1 ? KID_COPY.hasUpcomingOne : KID_COPY.hasUpcomingMany).replace('{name}', name).replace('{n}', String(n)),
         { reason: 'kid_has_upcoming', title, upcomingCount: n })
     }
-    if (settling) throw fail.conflict(UNSETTLED_NOTE, { reason: 'kid_payments_settling', title })
+    if (settling) throw fail.conflict(KID_COPY.settling, { reason: 'kid_payments_settling', title })
     await t.query(`UPDATE players SET removed_at = now(), avatar_url = NULL, updated_at = now() WHERE id = $1`, [playerId])
     await t.query(`DELETE FROM photos WHERE player_id = $1`, [playerId])
     await t.query(`DELETE FROM student_group_members WHERE player_id = $1`, [playerId])

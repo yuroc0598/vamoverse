@@ -53,9 +53,9 @@ export async function textInvite(db: Db, inviteId: string, accountUserId: string
     `SELECT i.provider_id AS "providerId", i.phone, i.name, u.display_name AS coach, pr.slug, pr.invite_code AS code,
        (SELECT t.texted_at FROM invite_texts t WHERE t.provider_id = i.provider_id AND t.phone = i.phone) AS "lastTexted"
      FROM client_invites i JOIN providers pr ON pr.id = i.provider_id JOIN users u ON u.id = pr.user_id WHERE i.id = $1 AND i.status = 'pending'`, [inviteId])
-  if (!invite || (invite.lastTexted && Date.now() - new Date(invite.lastTexted).getTime() < TEXT_COOLDOWN_DAYS * DAY * 1000)) return done
+  if (!invite) return done
   if (!(await consume(db, `invite-text:coach:${invite.providerId}`, TEXTS_PER_COACH_PER_DAY, DAY))) return { capped: true }
-  if (!send) return done
+  if (!send || (invite.lastTexted && Date.now() - new Date(invite.lastTexted).getTime() < TEXT_COOLDOWN_DAYS * DAY * 1000)) return done
   if (!(await consume(db, `invite-text:number:${invite.phone}`, TEXTS_PER_NUMBER_PER_DAY, DAY))) return done
   if (!accountUserId && !(await withinInviteTextBudget(db))) return done
   const claimed = await db.query(

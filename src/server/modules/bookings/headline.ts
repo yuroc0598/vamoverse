@@ -1,8 +1,8 @@
 import { formatDateTime } from '@/lib/time'
 import { collectionOf } from '@/lib/pay-methods'
-import { BOOKING_COPY, formatMoney } from '@/lib/format'
+import { BOOKING_COPY, TO_PAY_COPY, formatMoney } from '@/lib/format'
 import type { Booking } from './engine'
-import { dueAfterFailure } from './owed'
+import { cashWhen, dueAfterFailure, payDeadline } from './owed'
 import type { SessionView } from '../schedule/sessions'
 
 export interface BookingHeadline {
@@ -11,7 +11,7 @@ export interface BookingHeadline {
   body: string | null
 }
 
-export function bookingHeadline(booking: Booking, session: SessionView, opts: { playerIsBooker?: boolean; claimText?: string | null; waitText?: string | null; requestText?: string | null; cardDueCents?: number | null; orCard?: { plainCents: number; how: string } | null; failedAt?: Date | null } = {}): BookingHeadline {
+export function bookingHeadline(booking: Booking, session: SessionView, opts: { playerIsBooker?: boolean; claimText?: string | null; waitText?: string | null; requestText?: string | null; cardDueCents?: number | null; orCard?: { plainCents: number; how: string } | null; failedAt?: Date | null; owedCents?: number | null } = {}): BookingHeadline {
   const until = (d: Date | string | null) => (d ? formatDateTime(d, session.timezone) : 'soon')
   const good = (title: string, body: string | null = null): BookingHeadline => ({ tone: 'good', title, body })
   const wait = (title: string, body: string | null = null): BookingHeadline => ({ tone: 'wait', title, body })
@@ -32,10 +32,11 @@ export function bookingHeadline(booking: Booking, session: SessionView, opts: { 
       if ((booking.paymentStatus === 'failed' || owesDirect) && opts.claimText) return wait(BOOKING_COPY.claimPendingTitle.replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName), opts.claimText)
       if (booking.paymentStatus === 'failed') return declined()
       if (owesDirect) {
-        const deadline = new Date(new Date(session.startsAt).getTime() - session.cancelWindowHours * 3_600_000)
+        const deadline = payDeadline(session.startsAt, session.cancelWindowHours, booking.payMethod)
         if (deadline.getTime() > Date.now()) {
           const by = formatDateTime(deadline, session.timezone)
-          return wait(BOOKING_COPY.payByTitle.replace('{coach}', session.providerName).replace('{when}', by), BOOKING_COPY.payByBody.replace('{when}', by))
+          const body = booking.payMethod === 'cash' ? `${TO_PAY_COPY.bringCash.replace('{amount}', formatMoney(opts.owedCents ?? booking.priceCents)).replace('{when}', cashWhen(session.startsAt, session.timezone))}.` : BOOKING_COPY.payByBody.replace('{when}', by)
+          return wait(BOOKING_COPY.payByTitle.replace('{coach}', session.providerName).replace('{when}', by), body)
         }
         return wait(`You’re booked · pay ${session.providerName}`)
       }

@@ -31,6 +31,9 @@ export interface ClaimColumns { sentMethod: SentMethod | null; sentAt: Date | nu
 export const claimColumns = (alias: string) =>
   `${alias}.sent_method AS "sentMethod", ${alias}.sent_at AS "sentAt", ${alias}.sent_cents AS "sentCents", ${alias}.sent_back_cents AS "sentBackCents", ${alias}.not_received_at AS "notReceivedAt"`
 
+export const shownMethodSql = (alias: string) =>
+  `CASE WHEN ${alias}.sent_at IS NOT NULL AND ${alias}.payment_status IN ('due','failed') THEN ${alias}.sent_method ELSE ${alias}.pay_method END`
+
 export function sentClaimOf(r: ClaimColumns): SentClaim | null {
   return r.sentMethod && r.sentAt ? { method: r.sentMethod, at: r.sentAt, amountCents: r.sentCents ?? 0, backCents: r.sentBackCents ?? 0 } : null
 }

@@ -152,3 +152,33 @@ describe('the coach’s daily invite texts', () => {
     expect(await run(true)).toEqual(plain)
   })
 })
+
+describe('re-inviting a number the next day', () => {
+  it('gives the same texted and message for a plain, held, blocked or account number when the cap is nearly used', async () => {
+    vi.spyOn(channels, 'sendSms').mockResolvedValue(true)
+    const X = number(50)
+    const run = async (kind: 'plain' | 'held' | 'blocked' | 'account') => {
+      await resetDb()
+      const coach = await makeProvider('Alex Rivera')
+      if (kind === 'blocked' || kind === 'account') {
+        const owner = await verifyMobile(await makeUser('Xena Owner'), X)
+        if (kind === 'blocked') await db.query(`INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2)`, [owner.userId, coach.userId])
+      }
+      if (kind === 'held') await db.query(`INSERT INTO rate_limits (key, window_start, count) VALUES ($1, now(), 3)`, [`invite-text:number:${X}`])
+      const day1 = await as(coach)('invites.text', { people: [{ name: 'Xena', phone: X }] })
+      await db.query(`UPDATE rate_limits SET window_start = now() - interval '25 hours'`)
+      await flushTexts()
+      await as(coach)('invites.text', { people: Array.from({ length: 9 }, (_, i) => ({ name: `Person ${i}`, phone: number(i) })) })
+      const again = await as(coach)('invites.text', { people: [{ name: 'Xena', phone: X }] })
+      const capped = await as(coach)('invites.text', { people: [{ name: 'Xena', phone: X }] })
+      return [day1, again, capped]
+    }
+    const plain = await run('plain')
+    expect(plain).toEqual([
+      { invited: 1, texted: 1, message: 'Invite sent by text.' },
+      { invited: 1, texted: 1, message: 'Invite sent by text.' },
+      { invited: 1, texted: 0, message: 'You’ve sent today’s invite texts. They’re under Not joined yet; you can text them tomorrow.' },
+    ])
+    for (const kind of ['held', 'blocked', 'account'] as const) expect(await run(kind)).toEqual(plain)
+  })
+})

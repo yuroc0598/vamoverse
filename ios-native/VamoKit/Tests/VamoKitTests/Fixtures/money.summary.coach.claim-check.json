@@ -9,7 +9,7 @@
       {
         "at": "2026-11-11T08:00:00.000Z",
         "type": "payment",
-        "paymentId": "pay_f912316ce10c4d5daa34f58c98340ff5",
+        "paymentId": "pay_a9412c63490e432aa4749a830c4975a5",
         "purpose": "booking",
         "description": "3.5 Doubles Clinic · Dec 10",
         "payerName": "Sarah Patel",
@@ -20,13 +20,13 @@
         "fix": null,
         "whoText": "Sarah Patel",
         "detail": null,
-        "playerId": "ply_d9f28ccdf54b4511bf4b0552bfeff3a5",
+        "playerId": "ply_3aac5c22ea56478296cd63dfb041825b",
         "student": true
       },
       {
         "at": "2026-11-13T08:00:00.000Z",
         "type": "refund",
-        "paymentId": "pay_f912316ce10c4d5daa34f58c98340ff5",
+        "paymentId": "pay_a9412c63490e432aa4749a830c4975a5",
         "purpose": "booking",
         "description": "3.5 Doubles Clinic · Dec 10",
         "payerName": "Sarah Patel",
@@ -37,13 +37,13 @@
         "fix": null,
         "whoText": "Sarah Patel",
         "detail": "Refunded $41.51 (includes the $1.51 card fee)",
-        "playerId": "ply_d9f28ccdf54b4511bf4b0552bfeff3a5",
+        "playerId": "ply_3aac5c22ea56478296cd63dfb041825b",
         "student": true
       },
       {
-        "at": "2026-12-02T09:58:33.402Z",
+        "at": "2026-12-02T10:20:52.734Z",
         "type": "payment",
-        "paymentId": "pay_a3c1c623c4b84c72985bb0a6db848377",
+        "paymentId": "pay_6ab0bfeb585540adb4e26ad322731f29",
         "purpose": "booking",
         "description": "3.5 Doubles Clinic · Dec 3",
         "payerName": "Maya Chen",
@@ -54,13 +54,13 @@
         "fix": null,
         "whoText": "Maya Chen",
         "detail": null,
-        "playerId": "ply_baff148762544f99a4286d8f75b35f5f",
+        "playerId": "ply_9e202a42e7ce419ba72794eed2aa0a77",
         "student": true
       },
       {
-        "at": "2026-12-02T09:58:33.711Z",
+        "at": "2026-12-02T10:20:52.960Z",
         "type": "payment",
-        "paymentId": "pay_b87837b61b0b4057b65e9e19b1a6e004",
+        "paymentId": "pay_432feed8b3444f24a03486a56a040d5b",
         "purpose": "booking",
         "description": "Private lesson · Dec 2",
         "payerName": "Dave Kim",
@@ -71,13 +71,13 @@
         "fix": null,
         "whoText": "Noah Kim · parent Dave Kim",
         "detail": null,
-        "playerId": "ply_d363da886d5b4732a687a64517730739",
+        "playerId": "ply_f699d48d30c74fd98a5a2385b8b1a922",
         "student": true
       },
       {
-        "at": "2026-12-02T09:58:33.900Z",
+        "at": "2026-12-02T10:20:53.138Z",
         "type": "payment",
-        "paymentId": "pay_743b4f2404b94770874735d52b73a3c6",
+        "paymentId": "pay_e818b57ad955426f8a270f6acd2b770d",
         "purpose": "event",
         "description": "Junior Camp",
         "payerName": "Dave Kim",
@@ -88,15 +88,15 @@
         "fix": null,
         "whoText": "Leo Kim · parent Dave Kim",
         "detail": null,
-        "playerId": "ply_e0ecfb86f5754b349300c36e1c5e754f",
+        "playerId": "ply_c9d62692d1434e0c9272c7573ec8f0fc",
         "student": true
       }
     ],
     "owedCents": 104000,
     "owed": [
       {
-        "bookingId": "bkg_84a8ec83a62f410297ba5ba96533df67",
-        "sessionId": "ses_785c503446a545a3ab54dda0e23ba05c",
+        "bookingId": "bkg_a1e4058f6b994c50bc3e841d09887178",
+        "sessionId": "ses_a323308439bd46b68889e4cecd0c13bf",
         "playerName": "Maya Chen",
         "whoText": "Maya Chen",
         "sessionTitle": "Private lesson",
@@ -121,12 +121,12 @@
         },
         "markPaidLabel": "Mark paid",
         "notReceivedLabel": "Not yet",
-        "playerId": "ply_baff148762544f99a4286d8f75b35f5f",
+        "playerId": "ply_9e202a42e7ce419ba72794eed2aa0a77",
         "student": true
       },
       {
-        "bookingId": "bkg_8d59845e4aaa4512be5ad2ace0f93cce",
-        "sessionId": "ses_42e75670c7d742799babd922c6cff843",
+        "bookingId": "bkg_e39bb70b9dd341fba66ab31523fe8b3f",
+        "sessionId": "ses_39aea587d3c24c538de5f2a938e6f712",
         "playerName": "Leo Kim",
         "whoText": "Leo Kim · parent Dave Kim",
         "sessionTitle": "Junior Development (10–14)",
@@ -134,9 +134,9 @@
         "amountCents": 3500,
         "payMethod": "venmo",
         "paymentStatus": "due",
-        "lastRemindedAt": "2026-12-02T09:58:33.834Z",
+        "lastRemindedAt": "2026-12-02T10:20:53.060Z",
         "remindersSent": 1,
-        "remindedText": "Reminded Dec 2, 1:58 AM",
+        "remindedText": "Reminded Dec 2, 2:20 AM",
         "canRemind": false,
         "canPayByCard": false,
         "sentClaim": null,
@@ -153,19 +153,19 @@
         },
         "markPaidLabel": "Mark paid",
         "notReceivedLabel": "Not yet",
-        "playerId": "ply_e0ecfb86f5754b349300c36e1c5e754f",
+        "playerId": "ply_c9d62692d1434e0c9272c7573ec8f0fc",
         "student": true
       }
     ],
     "recent": [
       {
-        "id": "pay_743b4f2404b94770874735d52b73a3c6",
-        "providerId": "pro_f62ede4d6ec9494da51a7eb2d49fe426",
-        "payerUserId": "usr_6d192a1cde424d04919913acdc146a83",
+        "id": "pay_e818b57ad955426f8a270f6acd2b770d",
+        "providerId": "pro_01de31a480dd4a23bed22ed977742e7b",
+        "payerUserId": "usr_1938c24d98fe4651ada15b51b495181f",
         "purpose": "event",
         "bookingId": null,
         "packagePurchaseId": null,
-        "registrationId": "reg_591d17679ecb466e991b6933b5b9bae3",
+        "registrationId": "reg_a8d3b01028b44662921a2398e9a701d3",
         "amountCents": 37500,
         "processingFeeCents": 1151,
         "totalCents": 38651,
@@ -178,20 +178,20 @@
         "paymentMethodId": null,
         "attempts": 0,
         "status": "succeeded",
-        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_743b4f2404b94770874735d52b73a3c6",
-        "paymentIntentId": "pi_dev_pay_743b4f2404b94770874735d52b73a3c6",
+        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_e818b57ad955426f8a270f6acd2b770d",
+        "paymentIntentId": "pi_dev_pay_e818b57ad955426f8a270f6acd2b770d",
         "failureMessage": null,
-        "createdAt": "2026-12-02T09:58:33.888Z",
+        "createdAt": "2026-12-02T10:20:53.125Z",
         "payerName": "Dave Kim",
-        "playerId": "ply_e0ecfb86f5754b349300c36e1c5e754f",
+        "playerId": "ply_c9d62692d1434e0c9272c7573ec8f0fc",
         "student": true
       },
       {
-        "id": "pay_b87837b61b0b4057b65e9e19b1a6e004",
-        "providerId": "pro_f62ede4d6ec9494da51a7eb2d49fe426",
-        "payerUserId": "usr_6d192a1cde424d04919913acdc146a83",
+        "id": "pay_432feed8b3444f24a03486a56a040d5b",
+        "providerId": "pro_01de31a480dd4a23bed22ed977742e7b",
+        "payerUserId": "usr_1938c24d98fe4651ada15b51b495181f",
         "purpose": "booking",
-        "bookingId": "bkg_dfe60697929d4f98a4a3dd0d64414930",
+        "bookingId": "bkg_ae1178238751403aa75ef680c71b9404",
         "packagePurchaseId": null,
         "registrationId": null,
         "amountCents": 9000,
@@ -206,20 +206,20 @@
         "paymentMethodId": null,
         "attempts": 0,
         "status": "succeeded",
-        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_b87837b61b0b4057b65e9e19b1a6e004",
-        "paymentIntentId": "pi_dev_pay_b87837b61b0b4057b65e9e19b1a6e004",
+        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_432feed8b3444f24a03486a56a040d5b",
+        "paymentIntentId": "pi_dev_pay_432feed8b3444f24a03486a56a040d5b",
         "failureMessage": null,
-        "createdAt": "2026-12-02T09:58:33.691Z",
+        "createdAt": "2026-12-02T10:20:52.949Z",
         "payerName": "Dave Kim",
-        "playerId": "ply_d363da886d5b4732a687a64517730739",
+        "playerId": "ply_f699d48d30c74fd98a5a2385b8b1a922",
         "student": true
       },
       {
-        "id": "pay_a3c1c623c4b84c72985bb0a6db848377",
-        "providerId": "pro_f62ede4d6ec9494da51a7eb2d49fe426",
-        "payerUserId": "usr_575e053baf9642dcace559bc7d4f9aba",
+        "id": "pay_6ab0bfeb585540adb4e26ad322731f29",
+        "providerId": "pro_01de31a480dd4a23bed22ed977742e7b",
+        "payerUserId": "usr_d820949a910a4f9baf373964e6a58cab",
         "purpose": "booking",
-        "bookingId": "bkg_b209b5b430f94359863bd5cef3cf5b25",
+        "bookingId": "bkg_73435ef026a840d189d5d455b2c31263",
         "packagePurchaseId": null,
         "registrationId": null,
         "amountCents": 4000,
@@ -234,20 +234,20 @@
         "paymentMethodId": null,
         "attempts": 0,
         "status": "succeeded",
-        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_a3c1c623c4b84c72985bb0a6db848377",
-        "paymentIntentId": "pi_dev_pay_a3c1c623c4b84c72985bb0a6db848377",
+        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_6ab0bfeb585540adb4e26ad322731f29",
+        "paymentIntentId": "pi_dev_pay_6ab0bfeb585540adb4e26ad322731f29",
         "failureMessage": null,
-        "createdAt": "2026-12-02T09:58:33.388Z",
+        "createdAt": "2026-12-02T10:20:52.720Z",
         "payerName": "Maya Chen",
-        "playerId": "ply_baff148762544f99a4286d8f75b35f5f",
+        "playerId": "ply_9e202a42e7ce419ba72794eed2aa0a77",
         "student": true
       },
       {
-        "id": "pay_f912316ce10c4d5daa34f58c98340ff5",
-        "providerId": "pro_f62ede4d6ec9494da51a7eb2d49fe426",
-        "payerUserId": "usr_f533438318494b54b6458f7b592d19b6",
+        "id": "pay_a9412c63490e432aa4749a830c4975a5",
+        "providerId": "pro_01de31a480dd4a23bed22ed977742e7b",
+        "payerUserId": "usr_7ef3d7890ca547f1be3974d91f4ff6e4",
         "purpose": "booking",
-        "bookingId": "bkg_d888052fddd241a4962875b6fa33d319",
+        "bookingId": "bkg_85b42c60dc354ebf89a94b0d47441372",
         "packagePurchaseId": null,
         "registrationId": null,
         "amountCents": 4000,
@@ -262,19 +262,19 @@
         "paymentMethodId": null,
         "attempts": 0,
         "status": "refunded",
-        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_f912316ce10c4d5daa34f58c98340ff5",
-        "paymentIntentId": "pi_dev_pay_f912316ce10c4d5daa34f58c98340ff5",
+        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_a9412c63490e432aa4749a830c4975a5",
+        "paymentIntentId": "pi_dev_pay_a9412c63490e432aa4749a830c4975a5",
         "failureMessage": null,
         "createdAt": "2026-11-11T08:00:00.000Z",
         "payerName": "Sarah Patel",
-        "playerId": "ply_d9f28ccdf54b4511bf4b0552bfeff3a5",
+        "playerId": "ply_3aac5c22ea56478296cd63dfb041825b",
         "student": true
       }
     ],
     "owedEvents": [
       {
-        "registrationId": "reg_f8c5d292c8be4c0d8c228cf9fad05f3b",
-        "eventId": "evt_77529a22409f4dbea6f9923d03021e43",
+        "registrationId": "reg_ebb6e75d5c474a01aa6e7a34cdb10a1c",
+        "eventId": "evt_4006dd2085f4483cb1b72784fefba7bb",
         "playerName": "Ravi Patel",
         "eventTitle": "Fremont Open",
         "payMethod": "cash",
@@ -298,12 +298,12 @@
           "cash"
         ],
         "markPaidMethod": "cash",
-        "playerId": "ply_b52abc1eddda48f3a79d7dacba45c0ce",
+        "playerId": "ply_1f37aac95a0d4d7f8f387e1d74b51cfa",
         "student": true
       },
       {
-        "registrationId": "reg_47c49e99ea2340e4973a90539ab68b53",
-        "eventId": "evt_77529a22409f4dbea6f9923d03021e43",
+        "registrationId": "reg_87cad2c7e99d45c79cd2fbd5fcbe9c2f",
+        "eventId": "evt_4006dd2085f4483cb1b72784fefba7bb",
         "playerName": "Kai Ito",
         "eventTitle": "Fremont Open",
         "payMethod": "cash",
@@ -327,12 +327,12 @@
           "cash"
         ],
         "markPaidMethod": "cash",
-        "playerId": "ply_5a450857469c41c79604385dd82a5274",
+        "playerId": "ply_7073bc051f1d417aafa457517963b655",
         "student": true
       },
       {
-        "registrationId": "reg_1cc159ca89dd40d79c797577e191dec5",
-        "eventId": "evt_77529a22409f4dbea6f9923d03021e43",
+        "registrationId": "reg_a897f9d7ad3d41be9466a9016e6547f6",
+        "eventId": "evt_4006dd2085f4483cb1b72784fefba7bb",
         "playerName": "Leo Kim",
         "eventTitle": "Fremont Open",
         "payMethod": "cash",
@@ -356,12 +356,12 @@
           "cash"
         ],
         "markPaidMethod": "cash",
-        "playerId": "ply_e0ecfb86f5754b349300c36e1c5e754f",
+        "playerId": "ply_c9d62692d1434e0c9272c7573ec8f0fc",
         "student": true
       },
       {
-        "registrationId": "reg_7543ecf032c142f0b915c433319854b8",
-        "eventId": "evt_77529a22409f4dbea6f9923d03021e43",
+        "registrationId": "reg_6604effda73049a4a50326ecbfdf4d9c",
+        "eventId": "evt_4006dd2085f4483cb1b72784fefba7bb",
         "playerName": "Ren Ito",
         "eventTitle": "Fremont Open",
         "payMethod": "cash",
@@ -385,12 +385,12 @@
           "cash"
         ],
         "markPaidMethod": "cash",
-        "playerId": "ply_0dd9ce2dc09d450eb8ed78bfba1baad6",
+        "playerId": "ply_d5be770aaf7b4feb997c0ed39edf4568",
         "student": true
       },
       {
-        "registrationId": "reg_47bd9820d36b4a1cb437930f99aabd38",
-        "eventId": "evt_77529a22409f4dbea6f9923d03021e43",
+        "registrationId": "reg_082bc7d0201c4600b288983e085294a1",
+        "eventId": "evt_4006dd2085f4483cb1b72784fefba7bb",
         "playerName": "Maya Chen",
         "eventTitle": "Fremont Open",
         "payMethod": "cash",
@@ -414,12 +414,12 @@
           "cash"
         ],
         "markPaidMethod": "cash",
-        "playerId": "ply_baff148762544f99a4286d8f75b35f5f",
+        "playerId": "ply_9e202a42e7ce419ba72794eed2aa0a77",
         "student": true
       },
       {
-        "registrationId": "reg_2d70bff4995a405f86337c0478978531",
-        "eventId": "evt_77529a22409f4dbea6f9923d03021e43",
+        "registrationId": "reg_a0b8338dac9b4e8f8333c9e8b85ba5e2",
+        "eventId": "evt_4006dd2085f4483cb1b72784fefba7bb",
         "playerName": "Sarah Patel",
         "eventTitle": "Fremont Open",
         "payMethod": "cash",
@@ -443,12 +443,12 @@
           "cash"
         ],
         "markPaidMethod": "cash",
-        "playerId": "ply_d9f28ccdf54b4511bf4b0552bfeff3a5",
+        "playerId": "ply_3aac5c22ea56478296cd63dfb041825b",
         "student": true
       },
       {
-        "registrationId": "reg_19b21d75ce7b424886cc75a16c28dfc9",
-        "eventId": "evt_77529a22409f4dbea6f9923d03021e43",
+        "registrationId": "reg_650e504ca7da4ea59c8ca0665d6ab16c",
+        "eventId": "evt_4006dd2085f4483cb1b72784fefba7bb",
         "playerName": "Sam Okafor",
         "eventTitle": "Fremont Open",
         "payMethod": "cash",
@@ -472,12 +472,12 @@
           "cash"
         ],
         "markPaidMethod": "cash",
-        "playerId": "ply_846995df27fc43acb49e5f5ec8c8707a",
+        "playerId": "ply_38d99ba855e34eedb2561928d8bed2ee",
         "student": true
       },
       {
-        "registrationId": "reg_ab0076282eef4a56bb57bb426b1ba536",
-        "eventId": "evt_79d14193d03c430e973ec76b73a72e88",
+        "registrationId": "reg_9673335515774b849e518019029284ad",
+        "eventId": "evt_d45581fef92448088910c12924dfd949",
         "playerName": "Mia Kim",
         "eventTitle": "Junior Camp",
         "payMethod": "venmo",
@@ -501,12 +501,12 @@
           "venmo"
         ],
         "markPaidMethod": "venmo",
-        "playerId": "ply_05d239e17ed6449d8d9b962daccc9309",
+        "playerId": "ply_7ef591bfe8d946c7b5d69ef773b99057",
         "student": true
       },
       {
-        "registrationId": "reg_43b122cda9394c029e841445c059fd4d",
-        "eventId": "evt_79d14193d03c430e973ec76b73a72e88",
+        "registrationId": "reg_4b9ee47172854af5806d577ce7584294",
+        "eventId": "evt_d45581fef92448088910c12924dfd949",
         "playerName": "Ava Patel",
         "eventTitle": "Junior Camp",
         "payMethod": "venmo",
@@ -530,7 +530,7 @@
           "venmo"
         ],
         "markPaidMethod": "venmo",
-        "playerId": "ply_bdbe923e66ec4483a37654dfe4a6b8f3",
+        "playerId": "ply_2279cc4301634a8791fb5727dbf4360c",
         "student": true
       }
     ],
@@ -544,12 +544,12 @@
         {
           "orderId": null,
           "bookingIds": [
-            "bkg_1a20e46836744c68b198b0bf6e305b43"
+            "bkg_afb25ff5e99346bb8eced4a2b598dc70"
           ],
           "registrationIds": [],
-          "bookingId": "bkg_1a20e46836744c68b198b0bf6e305b43",
+          "bookingId": "bkg_afb25ff5e99346bb8eced4a2b598dc70",
           "registrationId": null,
-          "sessionId": "ses_3ea1bca5a5d94ae596656d5cbe1bd124",
+          "sessionId": "ses_0b061f5dcfb743828beb7917f1b62008",
           "eventId": null,
           "playerName": "Sarah Patel",
           "payerName": "Sarah Patel",
@@ -564,7 +564,7 @@
             "cash"
           ],
           "markPaidMethod": "venmo",
-          "playerId": "ply_d9f28ccdf54b4511bf4b0552bfeff3a5",
+          "playerId": "ply_3aac5c22ea56478296cd63dfb041825b",
           "student": true
         }
       ]
@@ -573,9 +573,9 @@
       "title": "Did these payments arrive?",
       "rows": [
         {
-          "id": "clc_b4dc16cacd9d4c488112481fcb2dc08c",
+          "id": "clc_7ea641d385fc4cdc8759ffc90788188c",
           "bookingId": null,
-          "registrationId": "reg_8dd35b56a2c8408c923844f3b3326db6",
+          "registrationId": "reg_d7c84f3abf3646ad99d3210bc4f61f24",
           "yesLabel": "Yes, I got it",
           "noLabel": "No, it never came",
           "text": "Did you get Dave’s $270 by Venmo for Mia’s Junior Camp?"
@@ -588,8 +588,8 @@
       "amountCents": 48500,
       "rows": [
         {
-          "bookingId": "bkg_cb4ecf9368e447a3a47f384ade160dbf",
-          "sessionId": "ses_d75398ebb56943328a4f041f9e8dcd73",
+          "bookingId": "bkg_deef21c91c2145059d0f229f37c36804",
+          "sessionId": "ses_859304f7458644f7861ce258d4e7c976",
           "whoText": "Sarah Patel",
           "sessionTitle": "3.5 Doubles Clinic",
           "startsAt": "2026-12-04T02:30:00.000Z",
@@ -606,12 +606,12 @@
           ],
           "markPaidMethod": "venmo",
           "markPaidLabel": "Mark paid",
-          "playerId": "ply_d9f28ccdf54b4511bf4b0552bfeff3a5",
+          "playerId": "ply_3aac5c22ea56478296cd63dfb041825b",
           "student": true
         },
         {
-          "bookingId": "bkg_bd59a32c7d024231ab674033feacd3b9",
-          "sessionId": "ses_0cf4078909bd438296e0aeb83c8a6217",
+          "bookingId": "bkg_f8078c249b0a439694c78ea5e65887c9",
+          "sessionId": "ses_65ea8edabee04047a95abc1dc43414bd",
           "whoText": "Maya Chen",
           "sessionTitle": "Cardio Tennis",
           "startsAt": "2026-12-04T17:00:00.000Z",
@@ -628,12 +628,12 @@
           ],
           "markPaidMethod": "venmo",
           "markPaidLabel": "Mark paid",
-          "playerId": "ply_baff148762544f99a4286d8f75b35f5f",
+          "playerId": "ply_9e202a42e7ce419ba72794eed2aa0a77",
           "student": true
         },
         {
-          "bookingId": "bkg_d0480ccd6aa749f792074f1f2f48ca2a",
-          "sessionId": "ses_0cf4078909bd438296e0aeb83c8a6217",
+          "bookingId": "bkg_7501044710094146bb0e075bed14fa03",
+          "sessionId": "ses_65ea8edabee04047a95abc1dc43414bd",
           "whoText": "Sarah Patel",
           "sessionTitle": "Cardio Tennis",
           "startsAt": "2026-12-04T17:00:00.000Z",
@@ -650,12 +650,12 @@
           ],
           "markPaidMethod": "cash",
           "markPaidLabel": "Mark paid",
-          "playerId": "ply_d9f28ccdf54b4511bf4b0552bfeff3a5",
+          "playerId": "ply_3aac5c22ea56478296cd63dfb041825b",
           "student": true
         },
         {
-          "bookingId": "bkg_218c1ef5a5734e90a0a13829cd5274ee",
-          "sessionId": "ses_7da963945c9a4162a85a5d5bb9a247a4",
+          "bookingId": "bkg_82942596106c4e5eb19cbf6b69fc7ef5",
+          "sessionId": "ses_3fdd347d5a8b43f88adad0ce92a87a50",
           "whoText": "Leo Kim · parent Dave Kim",
           "sessionTitle": "Junior Development (10–14)",
           "startsAt": "2026-12-06T00:30:00.000Z",
@@ -673,12 +673,12 @@
           ],
           "markPaidMethod": "zelle",
           "markPaidLabel": "Mark paid",
-          "playerId": "ply_e0ecfb86f5754b349300c36e1c5e754f",
+          "playerId": "ply_c9d62692d1434e0c9272c7573ec8f0fc",
           "student": true
         },
         {
-          "bookingId": "bkg_0b1a0ea3ab2a420385cfdaea2192befd",
-          "sessionId": "ses_09d90295ffb74554941fdb0625a9f089",
+          "bookingId": "bkg_6667f564a9ec4d3b811fb1c8d267d8fa",
+          "sessionId": "ses_1c0b51fb4c1b4c908c2f584072a33df7",
           "whoText": "Mia Kim · parent Dave Kim",
           "sessionTitle": "Private lesson",
           "startsAt": "2026-12-06T02:00:00.000Z",
@@ -695,12 +695,12 @@
           ],
           "markPaidMethod": "venmo",
           "markPaidLabel": "Mark paid",
-          "playerId": "ply_05d239e17ed6449d8d9b962daccc9309",
+          "playerId": "ply_7ef591bfe8d946c7b5d69ef773b99057",
           "student": true
         },
         {
-          "bookingId": "bkg_6de634d712f340faaf54898acdfc3e4e",
-          "sessionId": "ses_2ac3243daa33463ca0dd7d61b710a18f",
+          "bookingId": "bkg_35d6b08dd2a8424f911a6103fadff95a",
+          "sessionId": "ses_95f80ab913834065949d7d36f37a4979",
           "whoText": "Maya Chen",
           "sessionTitle": "Semi-private lesson",
           "startsAt": "2026-12-06T17:00:00.000Z",
@@ -718,12 +718,12 @@
           ],
           "markPaidMethod": "cash",
           "markPaidLabel": "Mark paid",
-          "playerId": "ply_baff148762544f99a4286d8f75b35f5f",
+          "playerId": "ply_9e202a42e7ce419ba72794eed2aa0a77",
           "student": true
         },
         {
-          "bookingId": "bkg_2a0c40630174420e923008b5ecc5b9f0",
-          "sessionId": "ses_2ac3243daa33463ca0dd7d61b710a18f",
+          "bookingId": "bkg_990547a4993c44a193362cee8c4201a5",
+          "sessionId": "ses_95f80ab913834065949d7d36f37a4979",
           "whoText": "Sarah Patel",
           "sessionTitle": "Semi-private lesson",
           "startsAt": "2026-12-06T17:00:00.000Z",
@@ -741,12 +741,12 @@
           ],
           "markPaidMethod": "zelle",
           "markPaidLabel": "Mark paid",
-          "playerId": "ply_d9f28ccdf54b4511bf4b0552bfeff3a5",
+          "playerId": "ply_3aac5c22ea56478296cd63dfb041825b",
           "student": true
         },
         {
-          "bookingId": "bkg_372f0b5edbb743ee9efb2f31a2bbd18e",
-          "sessionId": "ses_cb253056e7f744dfbd9e4ac1b5363985",
+          "bookingId": "bkg_303fbaff8d094c26bcb9735ae00c3812",
+          "sessionId": "ses_4905d26e07244c40bc1d943c83affb72",
           "whoText": "Kai Ito · parent Ken Ito",
           "sessionTitle": "Junior semi-private",
           "startsAt": "2026-12-06T18:30:00.000Z",
@@ -764,12 +764,12 @@
           ],
           "markPaidMethod": "venmo",
           "markPaidLabel": "Mark paid",
-          "playerId": "ply_5a450857469c41c79604385dd82a5274",
+          "playerId": "ply_7073bc051f1d417aafa457517963b655",
           "student": true
         },
         {
-          "bookingId": "bkg_b5b190fdddb94ae7a2574b9c9d3e1c86",
-          "sessionId": "ses_cb253056e7f744dfbd9e4ac1b5363985",
+          "bookingId": "bkg_020435b0506e49a2be67d604d1fb6257",
+          "sessionId": "ses_4905d26e07244c40bc1d943c83affb72",
           "whoText": "Ren Ito · parent Ken Ito",
           "sessionTitle": "Junior semi-private",
           "startsAt": "2026-12-06T18:30:00.000Z",
@@ -787,12 +787,12 @@
           ],
           "markPaidMethod": "venmo",
           "markPaidLabel": "Mark paid",
-          "playerId": "ply_0dd9ce2dc09d450eb8ed78bfba1baad6",
+          "playerId": "ply_d5be770aaf7b4feb997c0ed39edf4568",
           "student": true
         },
         {
-          "bookingId": "bkg_16c7701546944b1a85cf01be62a134cd",
-          "sessionId": "ses_3ea1bca5a5d94ae596656d5cbe1bd124",
+          "bookingId": "bkg_1546c08d90ba449181e146421e83feee",
+          "sessionId": "ses_0b061f5dcfb743828beb7917f1b62008",
           "whoText": "Maya Chen",
           "sessionTitle": "Saturday Match Play",
           "startsAt": "2026-12-12T18:00:00.000Z",
@@ -809,7 +809,7 @@
           ],
           "markPaidMethod": "cash",
           "markPaidLabel": "Mark paid",
-          "playerId": "ply_baff148762544f99a4286d8f75b35f5f",
+          "playerId": "ply_9e202a42e7ce419ba72794eed2aa0a77",
           "student": true
         }
       ]
