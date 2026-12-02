@@ -9,12 +9,18 @@ import { claimColumns, clearClaimIfSettled, paidByCardTooText, type ClaimColumns
 import { providerTimeZone } from '../providers/profile'
 import { bookingPath } from './links'
 
+export const CHARGE_AFTER_END_HOURS = 2
+
+const CARD_AFTER_SQL = `(b.pay_method = 'card' AND b.card_timing = 'after_session')`
+
+const CHARGE_AT_SQL = `s.ends_at + make_interval(hours => ${CHARGE_AFTER_END_HOURS})`
+
 export const OWED_SQL = `b.payment_status IN ('due','failed') AND b.status IN ('confirmed','attended','late_cancelled','no_show')
-  AND (b.pay_method IN ('venmo','zelle','cash') OR b.payment_status = 'failed' OR s.starts_at < now())`
+  AND (b.pay_method IN ('venmo','zelle','cash') OR b.payment_status = 'failed' OR CASE WHEN ${CARD_AFTER_SQL} THEN ${CHARGE_AT_SQL} ELSE s.starts_at END < now())`
 
 const WINDOW_SQL = `(SELECT make_interval(hours => pr2.cancel_window_hours) FROM providers pr2 WHERE pr2.id = b.provider_id)`
 
-export const payDeadlineSql = (window: string) => `s.starts_at - CASE WHEN b.pay_method = 'cash' OR (b.pay_method = 'card' AND b.card_timing = 'after_session') THEN interval '0' ELSE ${window} END`
+export const payDeadlineSql = (window: string) => `CASE WHEN b.pay_method = 'cash' THEN s.starts_at WHEN ${CARD_AFTER_SQL} THEN ${CHARGE_AT_SQL} ELSE s.starts_at - ${window} END`
 
 const PAY_OPEN_SQL = `(${payDeadlineSql(WINDOW_SQL)} <= now() OR b.payment_status = 'failed' OR b.status IN ('late_cancelled','no_show'))`
 
@@ -38,8 +44,11 @@ export function cashWhen(at: Date | string, timeZone: string): string {
   return formatDateTime(at, timeZone, { month: undefined, day: undefined, minute: Number(minutes) ? '2-digit' : undefined }).replace(',', '').replace(/\u202f/g, ' ')
 }
 
-export const payDeadline = (startsAt: Date | string, windowHours: number, method: string | null | undefined, cardTiming?: string | null): Date =>
-  new Date(new Date(startsAt).getTime() - (method === 'cash' || (method === 'card' && cardTiming === 'after_session') ? 0 : windowHours * 3_600_000))
+export function payDeadline(at: { startsAt: Date | string; endsAt: Date | string }, windowHours: number, method: string | null | undefined, cardTiming?: string | null): Date {
+  if (method === 'cash') return new Date(at.startsAt)
+  if (method === 'card' && cardTiming === 'after_session') return new Date(new Date(at.endsAt).getTime() + CHARGE_AFTER_END_HOURS * 3_600_000)
+  return new Date(new Date(at.startsAt).getTime() - windowHours * 3_600_000)
+}
 
 export const dueAfterFailure = (deadline: Date, failedAt: Date | string | null | undefined): Date =>
   failedAt && new Date(failedAt).getTime() > deadline.getTime() ? new Date(failedAt) : deadline
@@ -96,8 +105,8 @@ export async function listUpcomingUnpaid(db: Db, providerId: string, limit = 100
   return db.query<OwedBooking>(`${OWED_SELECT} WHERE b.provider_id = $1 AND ${UPCOMING_UNPAID_SQL} ORDER BY s.starts_at LIMIT $2`, [providerId, limit])
 }
 
-export const payWindowOpen = (o: { startsAt: Date | string; paymentStatus: string; status: string; cancelWindowHours: number; payMethod: string | null; cardTiming: string | null }, now = Date.now()) =>
-  payDeadline(o.startsAt, o.cancelWindowHours, o.payMethod, o.cardTiming).getTime() <= now || o.paymentStatus === 'failed' || o.status === 'late_cancelled' || o.status === 'no_show'
+export const payWindowOpen = (o: { startsAt: Date | string; endsAt: Date | string; paymentStatus: string; status: string; cancelWindowHours: number; payMethod: string | null; cardTiming: string | null }, now = Date.now()) =>
+  payDeadline(o, o.cancelWindowHours, o.payMethod, o.cardTiming).getTime() <= now || o.paymentStatus === 'failed' || o.status === 'late_cancelled' || o.status === 'no_show'
 
 export async function getOwed(db: Db, bookingId: string): Promise<OwedBooking | null> {
   return maybeOne<OwedBooking>(db, `${OWED_SELECT} WHERE b.id = $1 AND ((${OWED_SQL} AND ${PLAYER_OWES_SQL}) OR ${EARLY_CARD_SQL})`, [bookingId])
