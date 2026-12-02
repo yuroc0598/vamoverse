@@ -801,10 +801,11 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await fill(ui, ME_EDIT_COPY.username, taken.username, '[role=dialog]')
         await save()
         const takenMsg = await errorText()
-        check(takenMsg === USERNAME_COPY.taken, `taken says "${takenMsg}"`)
+        const takenText = USERNAME_COPY.taken.replace('{username}', taken.username)
+        check(takenMsg === takenText, `taken says "${takenMsg}"`)
         await fill(ui, ME_EDIT_COPY.username, 'admin', '[role=dialog]')
         await save()
-        const reservedMsg = await ui.waitFor<string>('the reserved error', `const e = document.querySelector('[role=dialog] [role=alert]'); const t = e ? norm(e.innerText) : ''; return t && t !== ${q(USERNAME_COPY.taken)} ? t : null`)
+        const reservedMsg = await ui.waitFor<string>('the reserved error', `const e = document.querySelector('[role=dialog] [role=alert]'); const t = e ? norm(e.innerText) : ''; return t && t !== ${q(takenText)} ? t : null`)
         check(reservedMsg === USERNAME_COPY.reserved, `reserved says "${reservedMsg}"`)
         await fill(ui, ME_EDIT_COPY.username, 'a b', '[role=dialog]')
         await save()
@@ -952,7 +953,7 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
           const field = document.getElementById('onboarding-username');
           if (r.top < 0 || r.bottom > vh) return null;
           return { text: norm(e.innerText), top: r.top, bottom: r.bottom, vh, afterField: !!(field.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING) }`)
-        check(shown.text === USERNAME_COPY.taken && shown.afterField, `error "${shown.text}" (under the field: ${shown.afterField})`)
+        check(shown.text === USERNAME_COPY.taken.replace('{username}', taken.username) && shown.afterField, `error "${shown.text}" (under the field: ${shown.afterField})`)
         await ui.run(js(`setv(document.getElementById('onboarding-username'), ${q(suggested)}); return true`))
         await ui.run(`e2e.calls.length = 0; window.__e2eLeaving = location.href; $$('button').find((b) => norm(b.innerText) === ${q(ONBOARDING_COPY.continue)}).click(); return true`)
         const done = await waitCall(ui, 'onboarding.complete')

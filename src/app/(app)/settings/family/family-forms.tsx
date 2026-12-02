@@ -68,7 +68,7 @@ export function RemoveJuniorButton({ playerId, name, upcomingCount }: { playerId
         router.refresh()
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Something went wrong.'
-        if (error instanceof CommandError && error.reason === 'kid_has_upcoming') await refuse(String(error.details?.title ?? ''), message)
+        if (error instanceof CommandError && (error.reason === 'kid_has_upcoming' || error.reason === 'kid_payments_settling')) await refuse(String(error.details?.title ?? ''), message)
         else toast.error(message)
       } finally {
         setPending(false)
