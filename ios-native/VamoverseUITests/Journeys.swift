@@ -397,6 +397,16 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(app.staticTexts["invite.link"].label.contains("?invite="), "the invite link carries the code: \(app.staticTexts["invite.link"].label)")
         XCTAssertTrue(app.images["invite.qr"].exists, "the QR code")
         XCTAssertFalse(app.staticTexts["Current"].exists, "no student list on the Invite page")
+        let phoneName = scrolledTo(app.textFields["invite.phone.name"], in: app)
+        focus(phoneName, in: app)
+        phoneName.typeText("Tess \(run)")
+        let phone = app.textFields["invite.phone.number"]
+        focus(phone, in: app)
+        phone.typeText("415555\(env("VAMO_PHONE_SUFFIX2"))")
+        dismissKeyboard(app)
+        scrolledTo(app.buttons["invite.phone.send"], in: app).tap()
+        waitFor(app.buttons["toast"], named: "the saved message", "label BEGINSWITH %@", "Saved. Tap Text")
+        XCTAssertTrue(scrolledTo(text(containing: "Tess \(run)", in: app), in: app).exists, "Tess under Not joined yet")
         var field = app.textFields["crew.import.text"]
         var tries = 0
         while !field.exists && !app.textViews["crew.import.text"].exists && tries < 10 { app.swipeUp(); tries += 1 }
@@ -414,17 +424,6 @@ final class Journeys: XCTestCase {
         alert.buttons["OK"].tap()
         XCTAssertTrue(text(containing: "Maya Lookup \(run)", in: app).waitForExistence(timeout: 10), "the invite list")
 
-        let phoneName = scrolledTo(app.textFields["invite.phone.name"], in: app)
-        focus(phoneName, in: app)
-        phoneName.typeText("Tess \(run)")
-        let phone = app.textFields["invite.phone.number"]
-        focus(phone, in: app)
-        phone.typeText("415555\(env("VAMO_PHONE_SUFFIX2"))")
-        app.buttons["invite.phone.send"].tap()
-        if app.wait(for: .runningForeground, timeout: 3) == false || app.state != .runningForeground { app.activate() }
-        let messages = app.buttons["Cancel"]
-        if messages.waitForExistence(timeout: 5) { messages.tap() }
-        XCTAssertTrue(text(containing: "Tess \(run)", in: app).waitForExistence(timeout: 15) || scrolledTo(text(containing: "Tess \(run)", in: app), in: app).exists, "Tess under Not joined yet")
     }
 
     @MainActor
@@ -540,8 +539,9 @@ final class Journeys: XCTestCase {
         XCTAssertLessThanOrEqual(devCount(phone: phone, seconds: 6), 3, "the app sits quietly on Setup")
         XCTAssertFalse(app.buttons["No thanks"].exists, "no texts question")
         XCTAssertFalse(app.buttons["Sign out"].exists, "no red Sign out on setup")
-        XCTAssertTrue(app.buttons["signin.differentNumber"].exists, "Not you? Use a different number on setup")
+        XCTAssertTrue(scrolledTo(app.buttons["signin.differentNumber"], in: app).exists, "Not you? Use a different number on setup")
         let name = app.textFields["setup.name"]
+        for _ in 0..<6 where !name.isHittable { app.swipeDown() }
         focus(name, in: app)
         name.typeText("Nina Park")
         let handle = app.textFields["setup.username"]

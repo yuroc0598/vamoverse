@@ -130,18 +130,21 @@ struct FixtureTests {
         #expect(AppLink.provider(slug: slug, invite: invite).path == "/p/\(slug)?invite=\(invite)")
     }
 
-    @Test func archivedClientsAreIncluded() throws {
-        let all = try detail("clients.list.coach.archived.json", [Client].self)
+    @Test func studentsAreTheBookedClientsWithRatings() throws {
+        let booked = try detail("clients.list.coach.booked.json", [Client].self)
         let active = try detail("clients.list.coach.json", [Client].self)
-        #expect(all.count >= active.count)
+        #expect(!booked.isEmpty && booked.count <= active.count + booked.filter { $0.status == "archived" }.count)
+        #expect(booked.contains { $0.ratingText != nil })
     }
 
     @Test func offeringsAllSplitsCurrentAndPast() throws {
         let lessons = try detail("offerings.all.coach.json", AllOfferings.self)
         #expect(!lessons.current.isEmpty)
-        #expect(lessons.current.allSatisfy { $0.kind != "hitting" })
+        #expect(lessons.current.allSatisfy { $0.kind != "hitting" && !$0.priceText.isEmpty && !$0.cancelText.isEmpty })
+        #expect((lessons.current + lessons.past).contains { $0.isEvent && ["camp", "match"].contains($0.kind) })
+        #expect((lessons.current + lessons.past).allSatisfy { ["offering", "event"].contains($0.type) })
         let hitting = try detail("offerings.all.hitter.json", AllOfferings.self)
-        #expect((hitting.current + hitting.past).allSatisfy { $0.kind == "hitting" })
+        #expect((hitting.current + hitting.past).allSatisfy { $0.kind == "hitting" && !$0.isEvent })
     }
 
     static func decode<T: Decodable>(_ data: Data, as type: T.Type) throws -> T {

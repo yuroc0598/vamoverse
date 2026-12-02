@@ -184,15 +184,13 @@ struct NameSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    FormField("Name", text: $name, contentType: .name, capitalization: .words)
-                        .accessibilityIdentifier("name.name")
+                    FormField("Name", text: $name, contentType: .name, capitalization: .words, identifier: "name.name")
                     FieldErrorText(error: error, field: "displayName")
                     HStack(spacing: 4) {
                         Text("@").foregroundStyle(.secondary)
                         TextField("Username", text: $username, prompt: Text(details.username))
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                            .textContentType(.username)
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("name.username")
                     }

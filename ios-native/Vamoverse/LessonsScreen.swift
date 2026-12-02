@@ -6,7 +6,6 @@ struct ChatScreen: View {
 
     var body: some View {
         MessagesScreen()
-            .navigationTitle("Chat")
             .toolbar {
                 if account.isProvider {
                     ToolbarItem(placement: .topBarLeading) {
@@ -23,40 +22,19 @@ struct LessonsScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
 
-    struct Data: Sendable {
-        let all: AllOfferings
-        let upcomingEvents: [EventCard]
-        let draftEvents: [EventCard]
-        let pastEvents: [EventCard]
-    }
-
-    private enum Entry: Identifiable {
-        case offering(OfferingSummary)
-        case event(EventCard)
-
-        var id: String {
-            switch self {
-            case .offering(let o): "o:\(o.id)"
-            case .event(let e): "e:\(e.id)"
-            }
-        }
-    }
-
     private var hitting: Bool { kind == "hitting" }
     private var addLink: AppLink { hitting ? .newOffering(kind: "hitting") : .newOffering() }
     private var addLabel: String { hitting ? "Add paid hitting" : "Add a lesson" }
 
     var body: some View {
-        Loaded(load: load) { data, reload in
-            let current = data.all.current.map(Entry.offering) + (data.upcomingEvents + data.draftEvents).map(Entry.event)
-            let past = data.all.past.map(Entry.offering) + data.pastEvents.map(Entry.event)
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.offeringsAll, OfferingsAllInput(kind: kind)) }) { data, reload in
             List {
                 Section("Current") {
-                    if current.isEmpty { Text("Nothing yet.").foregroundStyle(.secondary).accessibilityIdentifier("lessons.empty") }
-                    ForEach(current) { row($0) }
+                    if data.current.isEmpty { Text("Nothing yet.").foregroundStyle(.secondary).accessibilityIdentifier("lessons.empty") }
+                    ForEach(data.current) { row($0) }
                 }
-                if !past.isEmpty {
-                    Section("Past") { ForEach(past) { row($0) } }
+                if !data.past.isEmpty {
+                    Section("Past") { ForEach(data.past) { row($0) } }
                 }
                 Section {
                     Button { navigator.open(addLink, isProvider: true) } label: {
@@ -72,36 +50,19 @@ struct LessonsScreen: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    @ViewBuilder
-    private func row(_ entry: Entry) -> some View {
-        switch entry {
-        case .offering(let o):
-            NavigationLink(value: AppLink.offering(id: o.id)) {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack {
-                        Text(o.title).fontWeight(.medium)
-                        Spacer()
-                        if let status = o.statusLabel { StatusBadge(text: status, variant: "muted") }
-                    }
-                    Text(o.summary).font(.subheadline).foregroundStyle(.secondary)
-                    if let series = o.seriesText { Text(series).font(.caption).foregroundStyle(.secondary) }
+    private func row(_ item: LessonItem) -> some View {
+        NavigationLink(value: item.isEvent ? AppLink.manageEvent(id: item.id) : AppLink.offering(id: item.id)) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack {
+                    Text(item.title).fontWeight(.medium)
+                    Spacer()
+                    if let status = item.statusLabel { StatusBadge(text: status, variant: "muted") }
                 }
+                Text(item.isEvent ? "\(item.kindLabel) · \(item.summary)" : item.summary).font(.subheadline).foregroundStyle(.secondary)
+                if let series = item.seriesText { Text(series).font(.caption).foregroundStyle(.secondary) }
+                Text(item.cancelText).font(.caption).foregroundStyle(.secondary)
             }
-            .accessibilityIdentifier("offerings.row")
-        case .event(let e):
-            NavigationLink(value: AppLink.manageEvent(id: e.id)) { EventRow(event: e) }
-                .accessibilityIdentifier("lessons.event")
         }
-    }
-
-    private func load() async throws(APIError) -> Data {
-        let api = session.api
-        let kind = kind
-        async let all = attempt { () async throws(APIError) in try await api.run(.offeringsAll, OfferingsAllInput(kind: kind)) }
-        if hitting { return Data(all: try await all.get(), upcomingEvents: [], draftEvents: [], pastEvents: []) }
-        async let upcoming = attempt { () async throws(APIError) in try await api.run(.eventsHosting, HostingInput(scope: "upcoming")) }
-        async let drafts = attempt { () async throws(APIError) in try await api.run(.eventsHosting, HostingInput(scope: "drafts")) }
-        async let past = attempt { () async throws(APIError) in try await api.run(.eventsHosting, HostingInput(scope: "past")) }
-        return Data(all: try await all.get(), upcomingEvents: try await upcoming.get().events, draftEvents: try await drafts.get().events, pastEvents: try await past.get().events)
+        .accessibilityIdentifier(item.isEvent ? "lessons.event" : "offerings.row")
     }
 }

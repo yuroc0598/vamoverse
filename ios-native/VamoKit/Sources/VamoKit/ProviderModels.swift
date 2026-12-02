@@ -149,6 +149,7 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
     public let upcomingText: String?
     public let contactName: String
     public let contactUsername: String?
+    public let ratingText: String?
     public let whoText: String?
     public let status: String
     public let notes: String?

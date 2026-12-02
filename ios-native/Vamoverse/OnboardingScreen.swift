@@ -64,7 +64,6 @@ struct OnboardingScreen: View {
                         TextField("Username", text: Binding { username } set: { username = $0; usernameEdited = true })
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                            .textContentType(.username)
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("setup.username")
                     }

@@ -99,7 +99,7 @@ struct MessagesScreen: View {
             }
             .refreshable { await reload() }
         }
-        .navigationTitle("Messages")
+        .navigationTitle("Chat")
     }
 
     private func load() async throws(APIError) -> Data {

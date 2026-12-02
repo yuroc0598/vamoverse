@@ -319,7 +319,8 @@ extension Command where Input == OfferingIdInput, Output == StopPreview { public
 public struct ClientsListInput: Encodable, Sendable {
     public let search: String?
     public let includeArchived: Bool?
-    public init(search: String? = nil, includeArchived: Bool? = nil) { self.search = search; self.includeArchived = includeArchived }
+    public let booked: Bool?
+    public init(search: String? = nil, includeArchived: Bool? = nil, booked: Bool? = nil) { self.search = search; self.includeArchived = includeArchived; self.booked = booked }
 }
 
 public struct ImportInvitesInput: Encodable, Sendable {
@@ -445,9 +446,23 @@ public struct OfferingsAllInput: Encodable, Sendable {
     public init(kind: String) { self.kind = kind }
 }
 
+public struct LessonItem: Decodable, Sendable, Equatable, Identifiable {
+    public let type: String
+    public let id: String
+    public let title: String
+    public let kind: String
+    public let kindLabel: String
+    public let summary: String
+    public let priceText: String
+    public let cancelText: String
+    public let seriesText: String?
+    public let statusLabel: String?
+    public var isEvent: Bool { type == "event" }
+}
+
 public struct AllOfferings: Decodable, Sendable, Equatable {
-    public let current: [OfferingSummary]
-    public let past: [OfferingSummary]
+    public let current: [LessonItem]
+    public let past: [LessonItem]
 }
 
 public struct DeleteAccountInput: Encodable, Sendable {

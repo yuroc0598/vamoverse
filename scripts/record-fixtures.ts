@@ -143,7 +143,7 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
       await record(who, token, 'offerings.tab', { kind: 'lessons', schedule: 'once' }, '.once')
     } else await record(who, token, 'offerings.tab', { kind: 'hitting', schedule: 'weekly' })
     await record(who, token, 'offerings.all', { kind: who === 'coach' ? 'lessons' : 'hitting' })
-    await record(who, token, 'clients.list', { includeArchived: true }, '.archived')
+    await record(who, token, 'clients.list', { booked: true, includeArchived: true }, '.booked')
     if (settings?.slug) {
       for (const name of ['schedule.public', 'packages.public']) await record('guest', null, name, { slug: settings.slug }, `.${who}`)
     }

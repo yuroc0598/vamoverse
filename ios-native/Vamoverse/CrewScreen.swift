@@ -20,7 +20,7 @@ struct StudentsScreen: View {
         Loaded(load: { () async throws(APIError) in
             let api = session.api
             let search = query.isEmpty ? nil : query
-            async let clients = attempt { () async throws(APIError) in try await api.run(.clientsList, ClientsListInput(search: search, includeArchived: true)) }
+            async let clients = attempt { () async throws(APIError) in try await api.run(.clientsList, ClientsListInput(search: search, includeArchived: true, booked: true)) }
             async let settings = attempt { () async throws(APIError) in try await api.run(.providerSettings) }
             return Data(clients: try await clients.get(), timeZone: try await settings.get().timezone)
         }) { data, reload in
@@ -121,10 +121,8 @@ private struct InviteContent: View {
             }
 
             Section {
-                FormField("Name", text: $phoneName, contentType: .name, capitalization: .words)
-                    .accessibilityIdentifier("invite.phone.name")
-                FormField("Phone number", text: $phone, keyboard: .phonePad, contentType: .telephoneNumber)
-                    .accessibilityIdentifier("invite.phone.number")
+                FormField("Name", text: $phoneName, contentType: .name, capitalization: .words, identifier: "invite.phone.name")
+                FormField("Phone number", text: $phone, keyboard: .phonePad, contentType: .telephoneNumber, identifier: "invite.phone.number")
                 Button(sendingPhone ? "Saving…" : "Send") { endEditingThen { Task { await invitePhone() } } }
                     .frame(minHeight: 44)
                     .disabled(sendingPhone || phoneName.trimmingCharacters(in: .whitespaces).isEmpty || phone.filter(\.isNumber).count < 10)
@@ -133,7 +131,7 @@ private struct InviteContent: View {
             } header: {
                 Text("Invite by phone")
             } footer: {
-                Text("Sends the invite as a text from your phone.")
+                Text("Then tap Text under Not joined yet to send it from your phone.")
             }
 
             if !data.page.pending.isEmpty {
@@ -208,16 +206,10 @@ private struct InviteContent: View {
             toasts.error(APIError(code: "bad_request", message: "\(failed.name): \(failed.reason)", status: 400))
             return
         }
-        let digits = String(number.filter(\.isNumber).suffix(10))
-        let page = try? await session.api.run(.invitesPage)
         phoneName = ""
         phone = ""
+        toasts.success(imported.duplicates > 0 ? "Already invited. Tap Text under Not joined yet to send it again." : "Saved. Tap Text under Not joined yet to send it.")
         await reload()
-        if let invite = page?.pending.first(where: { ($0.phone ?? "").filter(\.isNumber).hasSuffix(digits) }), let to = invite.phone {
-            send(.text(to: to, body: invite.message))
-        } else {
-            toasts.success(imported.duplicates > 0 ? "Already invited. Send it again from Not joined yet." : "Saved")
-        }
     }
 
     private func send(_ compose: Compose) {
@@ -274,6 +266,8 @@ private struct ClientRow: View {
                         } else {
                             Text(client.playerName).fontWeight(.medium) + Text(client.junior ? " · parent \(client.contactName)" : "").foregroundStyle(.secondary)
                         }
+                        let facts = [client.junior ? nil : client.contactUsername.map { "@\($0)" }, client.ratingText].compactMap { $0 }
+                        if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
                         (Text(client.upcomingText ?? (client.upcoming > 0 ? "\(client.upcoming) upcoming" : "Nothing booked"))
                          + Text(client.lastSessionAt.map { " · last played \(VamoFormat.date($0, timeZone: timeZone))" } ?? "")
                          + Text(client.owedCents > 0 ? " · \(VamoFormat.notPaid(client.owedCents))" : "").foregroundStyle(.red))

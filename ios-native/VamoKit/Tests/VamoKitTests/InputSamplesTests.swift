@@ -135,6 +135,7 @@ struct InputSamplesTests {
         Sample(.offeringsAll, OfferingsAllInput(kind: "lessons")),
         Sample(.offeringsAll, OfferingsAllInput(kind: "hitting")),
         Sample(.clientsList, ClientsListInput(search: "@maya", includeArchived: true)),
+        Sample(.clientsList, ClientsListInput(includeArchived: true, booked: true)),
         Sample(.accountDelete, DeleteAccountInput(confirm: "DELETE")),
         Sample(.providerSetup, ProviderSetupInput(offersCoaching: true, offersHitting: false)),
         Sample(.courtsSave, CourtInput(name: "Central Park", address: "", notes: "", bookingUrl: "", bookingNote: "")),

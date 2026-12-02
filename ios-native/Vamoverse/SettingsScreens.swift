@@ -271,8 +271,7 @@ private struct BioSection: View {
 
     var body: some View {
         Section {
-            FormField("Bio", text: $bio, multiline: true)
-                .accessibilityIdentifier("public.bio")
+            FormField("Bio", text: $bio, multiline: true, identifier: "public.bio")
             if bio.trimmingCharacters(in: .whitespacesAndNewlines) != (settings.bio ?? "") {
                 Button(saving ? "Saving…" : "Save") { endEditingThen { save() } }
                     .frame(minHeight: 44)
