@@ -193,7 +193,7 @@ export const userCommands = {
   }),
 
   'family.removeJunior': command({
-    summary: 'Remove a kid you manage. Refused while they have lessons or camps coming up (reason kid_has_upcoming, with the count), or while a lesson that just ended is still settling its payment (reason kid_payments_settling). family.list gives each row upcomingCount and settling, so the app can say so before asking. They leave your family and can’t be booked again; their photo is deleted; their coaches keep their past lessons, notes and progress.',
+    summary: 'Remove a kid you manage. Refused while they have lessons or camps coming up that you booked or signed up for (reason kid_has_upcoming, with the count; a coach’s invite you haven’t answered doesn’t count and is declined quietly), or while a lesson that just ended is still settling its payment (reason kid_payments_settling). family.list gives each row upcomingCount and settling, so the app can say so before asking. They leave your family and can’t be booked again; their photo is deleted; their coaches keep their past lessons, notes and progress.',
     access: 'user',
     mutates: true,
     assistant: false,

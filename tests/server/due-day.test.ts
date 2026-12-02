@@ -4,7 +4,7 @@ import { formatDateTime } from '@/lib/time'
 import { completeSessions } from '@/server/modules/bookings/engine'
 import { runEffects } from '@/server/modules/payments/settlement'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, startSession } from '../helpers/factories'
+import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, startSession, inviteCode } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -31,11 +31,11 @@ async function declinedAfterTheLesson({ methods = ['card'], card = 'declined' }:
   else await db.query(`DELETE FROM payment_methods WHERE user_id = $1`, [maya.userId])
   await startSession(sessionIds[0], 72)
   await runEffects(db, await completeSessions(db))
-  const [row] = await db.query<{ status: string; paymentStatus: string; deadline: Date; timezone: string }>(
-    `SELECT b.status, b.payment_status AS "paymentStatus", s.starts_at - make_interval(hours => pr.cancel_window_hours) AS deadline, o.timezone
-     FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id WHERE b.id = $1`, [first.booking.id])
+  const [row] = await db.query<{ status: string; paymentStatus: string; startsAt: Date; deadline: Date; timezone: string }>(
+    `SELECT b.status, b.payment_status AS "paymentStatus", s.starts_at AS "startsAt", s.ends_at + interval '2 hours' AS deadline, o.timezone
+     FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id WHERE b.id = $1`, [first.booking.id])
   expect(row).toMatchObject({ status: 'attended', paymentStatus: 'failed' })
-  return { coach, maya, bookingId: first.booking.id, deadline: row.deadline, timeZone: row.timezone }
+  return { coach, maya, bookingId: first.booking.id, startsAt: row.startsAt, deadline: row.deadline, timeZone: row.timezone }
 }
 
 describe('a declined card’s due day', () => {
@@ -48,7 +48,7 @@ describe('a declined card’s due day', () => {
     expect((await as(maya)('bookings.get', { bookingId })).headline.body).toContain(`Was due ${today}.`)
   })
 
-  it('stays the pay-by deadline when the charge was tried before it', async () => {
+  it('stays the charge time, 2 hours after the lesson, when the charge was tried before it', async () => {
     const { maya, bookingId, deadline, timeZone } = await declinedAfterTheLesson()
     await db.query(`UPDATE bookings SET charge_failed_at = $2::timestamptz - interval '2 days' WHERE id = $1`, [bookingId, deadline])
     const day = dayIn(deadline, timeZone)
@@ -56,10 +56,24 @@ describe('a declined card’s due day', () => {
     expect((await as(maya)('bookings.get', { bookingId })).headline.body).toContain(`Was due ${day}.`)
   })
 
-  it('falls back to the pay-by deadline when no failed charge is on record', async () => {
-    const { maya, bookingId, deadline, timeZone } = await declinedAfterTheLesson()
+  it('falls back to the charge time, 2 hours after the lesson, not the day before, when no failed charge is on record, and the coach can collect it', async () => {
+    const { coach, maya, bookingId, startsAt, deadline, timeZone } = await declinedAfterTheLesson()
     await db.query(`UPDATE bookings SET charge_failed_at = NULL WHERE id = $1`, [bookingId])
-    expect((await billFor(maya, bookingId)).dueText).toBe(`Was due ${dayIn(deadline, timeZone)}`)
+    const lessonDay = dayIn(deadline, timeZone)
+    expect(lessonDay).not.toBe(dayIn(new Date(new Date(startsAt).getTime() - 24 * 3_600_000), timeZone))
+    expect((await billFor(maya, bookingId)).dueText).toBe(`Was due ${lessonDay}`)
+    expect((await as(maya)('bookings.get', { bookingId })).headline.body).toContain(`Was due ${lessonDay}.`)
+    expect((await as(coach)('money.summary', {})).owed.map((o) => o.bookingId)).toContain(bookingId)
+    await as(coach)('money.remind', { bookingId })
+  })
+
+  it('a card charged at booking that failed keeps the pay-by deadline before the lesson', async () => {
+    const { maya, bookingId, startsAt, timeZone } = await declinedAfterTheLesson()
+    await db.query(`UPDATE bookings SET card_timing = 'at_booking', charge_failed_at = NULL WHERE id = $1`, [bookingId])
+    const [{ hours }] = await db.query<{ hours: number }>(`SELECT pr.cancel_window_hours AS hours FROM bookings b JOIN providers pr ON pr.id = b.provider_id WHERE b.id = $1`, [bookingId])
+    const day = dayIn(new Date(new Date(startsAt).getTime() - hours * 3_600_000), timeZone)
+    expect((await billFor(maya, bookingId)).dueText).toBe(`Was due ${day}`)
+    expect((await as(maya)('bookings.get', { bookingId })).headline.body).toContain(`Was due ${day}.`)
   })
 
   it('is the day the charge was blocked when there was no card to charge', async () => {
@@ -85,5 +99,35 @@ describe('a declined card’s due day', () => {
     const bill = await billFor(maya, bookingId)
     expect(bill.method).toBe('venmo')
     expect(bill.dueText).toBe(`Was due ${dayIn(failedAt, timeZone)}`)
+  })
+})
+
+describe('a card charged after the lesson is not owed before the charge is tried', () => {
+  it('stays out of the owed list, the roster’s owed amount and Students from the start until 2 hours after the end; a failed charge puts it in', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await connectPayouts(coach)
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { methods: ['card'], cardTiming: 'after_session', priceCents: 9000, kind: 'private', capacity: 1 })
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('clients.join', { code: await inviteCode(coach) })
+    const { booking, checkoutUrl } = await as(maya)('bookings.create', { sessionId, method: 'card' })
+    await payCheckout(checkoutUrl)
+    await db.query(`UPDATE payment_methods SET id = id || '0002' WHERE user_id = $1`, [maya.userId])
+    const at = (startHoursAgo: number) =>
+      db.query(`UPDATE sessions SET starts_at = now() - make_interval(mins => $2), ends_at = now() - make_interval(mins => $2) + interval '1 hour' WHERE id = $1`, [sessionId, Math.round(startHoursAgo * 60)])
+    const seen = async () => {
+      const money = await as(coach)('money.summary', {})
+      const row = (await as(coach)('sessions.roster', { sessionId })).find((r) => r.bookingId === booking.id)!
+      const student = (await as(coach)('clients.list', {})).find((c) => c.playerId === maya.playerId)!
+      return { owed: money.owed.some((o) => o.bookingId === booking.id), rosterOwed: row.owedCents, remind: row.canRemind, students: student.owedCents }
+    }
+    const nothing = { owed: false, rosterOwed: 0, remind: false, students: 0 }
+    await at(0.5)
+    expect(await seen()).toEqual(nothing)
+    await at(2.5)
+    expect(await seen()).toEqual(nothing)
+    await at(3.5)
+    await runEffects(db, await completeSessions(db))
+    expect((await db.query<{ p: string }>(`SELECT payment_status AS p FROM bookings WHERE id = $1`, [booking.id]))[0].p).toBe('failed')
+    expect(await seen()).toEqual({ owed: true, rosterOwed: 9000, remind: true, students: 9000 })
   })
 })

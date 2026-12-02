@@ -23,7 +23,7 @@ export function bookingHeadline(booking: Booking, session: SessionView, opts: { 
     : bad(BOOKING_COPY.declinedTitle.replace('{amount}', toPay), [BOOKING_COPY.declinedBody.replace('{amount}', toPay).replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName), dueLine()].filter(Boolean).join(' '))
   const dueLine = () => {
     if (!session.startsAt) return null
-    const deadline = dueAfterFailure(new Date(new Date(session.startsAt).getTime() - (session.cancelWindowHours ?? 0) * 3_600_000), opts.failedAt)
+    const deadline = dueAfterFailure(payDeadline(session, session.cancelWindowHours ?? 0, booking.payMethod, booking.cardTiming), opts.failedAt)
     const day = formatDateTime(deadline, session.timezone, { hour: undefined, minute: undefined })
     return (deadline.getTime() > Date.now() ? BOOKING_COPY.payByDay : BOOKING_COPY.wasDueDay).replace('{when}', day)
   }
@@ -32,7 +32,7 @@ export function bookingHeadline(booking: Booking, session: SessionView, opts: { 
       if ((booking.paymentStatus === 'failed' || owesDirect) && opts.claimText) return wait(BOOKING_COPY.claimPendingTitle.replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName), opts.claimText)
       if (booking.paymentStatus === 'failed') return declined()
       if (owesDirect) {
-        const deadline = payDeadline(session.startsAt, session.cancelWindowHours, booking.payMethod)
+        const deadline = payDeadline(session, session.cancelWindowHours, booking.payMethod, booking.cardTiming)
         if (deadline.getTime() > Date.now()) {
           const by = formatDateTime(deadline, session.timezone)
           const body = booking.payMethod === 'cash' ? `${TO_PAY_COPY.bringCash.replace('{amount}', formatMoney(opts.owedCents ?? booking.priceCents)).replace('{when}', cashWhen(session.startsAt, session.timezone))}.` : BOOKING_COPY.payByBody.replace('{when}', by)
