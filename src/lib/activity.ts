@@ -68,10 +68,7 @@ export function cleanProps(raw: unknown, opts: { client?: boolean; trustedKeys?:
 
 export function screenOf(path: string): { screen: string; props: Props } {
   const match = matchAppRoute(path)
-  if (!match || !isScreenName(match.route.screen)) {
-    const first = new URL(path, 'https://app.invalid').pathname.split('/').filter(Boolean)[0] ?? 'home'
-    return { screen: isScreenName(first) ? first : 'other', props: {} }
-  }
+  if (!match || !isScreenName(match.route.screen)) return { screen: 'other', props: {} }
   const props: Props = {}
   for (const [key, value] of Object.entries(match.params)) {
     if (KEY.test(key) && !BLOCKED_KEYS.test(key) && isId(value)) props[key] = value
