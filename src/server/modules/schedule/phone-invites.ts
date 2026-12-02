@@ -48,7 +48,7 @@ export async function holdForPhone(t: Db, providerId: string, offeringId: string
   return inviteId
 }
 
-export async function textInvite(db: Db, inviteId: string, accountUserId: string | null): Promise<boolean> {
+export async function textInvite(db: Db, inviteId: string, accountUserId: string | null, kind: 'lesson' | 'join' = 'lesson'): Promise<boolean> {
   const invite = await maybeOne<{ providerId: string; phone: string; name: string; coach: string; slug: string; code: string; lastTexted: Date | null }>(db,
     `SELECT i.provider_id AS "providerId", i.phone, i.name, u.display_name AS coach, pr.slug, pr.invite_code AS code,
        (SELECT t.texted_at FROM invite_texts t WHERE t.provider_id = i.provider_id AND t.phone = i.phone) AS "lastTexted"
@@ -64,11 +64,12 @@ export async function textInvite(db: Db, inviteId: string, accountUserId: string
   if (!claimed.length) return false
   const link = inviteUrl(invite.slug, invite.code)
   if (accountUserId) {
-    await enqueue(db, { userId: accountUserId, kind: 'invite.connect', title: PHONE_INVITE_COPY.noticeTitle.replace('{coach}', invite.coach), body: PHONE_INVITE_COPY.noticeBody,
+    const join = kind === 'join'
+    await enqueue(db, { userId: accountUserId, kind: 'invite.connect', title: (join ? PHONE_INVITE_COPY.joinNoticeTitle : PHONE_INVITE_COPY.noticeTitle).replace('{coach}', invite.coach), body: join ? PHONE_INVITE_COPY.joinNoticeBody : PHONE_INVITE_COPY.noticeBody,
       link: new URL(link).pathname + new URL(link).search, dedupeKey: `phone-invite:${invite.providerId}:${accountUserId}:${Date.now()}` })
     return true
   }
-  const body = PHONE_INVITE_COPY.text.replace('{first}', invite.name.trim().split(/\s+/)[0] || invite.name).replace('{coach}', invite.coach).replace('{link}', link)
+  const body = (kind === 'join' ? PHONE_INVITE_COPY.joinText : PHONE_INVITE_COPY.text).replace('{first}', invite.name.trim().split(/\s+/)[0] || invite.name).replace('{coach}', invite.coach).replace('{link}', link)
   let sent = false
   try { sent = await sendSms(invite.phone, body) } catch { sent = false }
   if (!sent) {

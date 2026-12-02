@@ -36,7 +36,7 @@ describe('one booking is paid one way: no card while an “I’ve sent it” is 
     expect(await as(maya)('payments.toPay', {})).toMatchObject({ title: 'Nothing to pay now', totalCents: 0, count: 0 })
     expect((await as(maya)('todo.list', {})).cards.filter((c) => c.kind === 'pay')).toEqual([])
     const money = (await as(maya)('me.get', {})).groups.find((g) => g.key === 'money')!
-    expect(money.rows[0].title).toBe('Nothing to pay')
+    expect(money.rows[0].detail).toBe('Nothing to pay')
     expect((await as(maya)('bookings.get', { bookingId })).payByCard).toBeNull()
     await expect(as(maya)('bookings.payBalance', { bookingId })).rejects.toMatchObject({ details: { reason: 'claim_pending' } })
   })

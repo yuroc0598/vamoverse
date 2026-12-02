@@ -404,6 +404,12 @@ export const PHONE_INVITE_COPY = {
   published: 'Published. {name} gets it at {phone}. You can also share your invite link with them.',
   noticeTitle: '{coach} set up a lesson for you',
   noticeBody: 'Connect to see it and accept.',
+  joinText: 'Hi {first}, it’s {coach}. Join me on Vamoverse with this number: {link}',
+  joinNoticeTitle: '{coach} invited you to connect',
+  joinNoticeBody: 'Connect to book and message.',
+  sent: 'Invite sent by text.',
+  sentMany: 'Invites sent by text.',
+  badPhone: 'Check the number for {name}.',
 } as const
 
 export const SERIES_GAP_COPY = {
@@ -459,8 +465,9 @@ export const ME_COPY = {
   shareText: 'Book a lesson with me on Vamoverse: {url}',
   addChild: 'Add child',
   money: 'Money',
-  toPay: '{amount} to pay',
+  toPay: 'To pay {amount}',
   earned: '{amount} in the last 30 days',
+  setUpPay: 'Set up how you get paid',
   nothingToPay: 'Nothing to pay',
   lessons: 'Lessons',
   hitting: 'Paid hitting',

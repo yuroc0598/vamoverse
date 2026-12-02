@@ -3,6 +3,7 @@ import { command } from '../../commands/define'
 import { clientUpdateInput, contactRow, getStudent, importInviteText, importInvites, previewInviteText, joinCrew, leaveCrew, listClients, listInvites, listMyCoaches, removeInvite, updateClient } from './clients'
 import { addToGroup, createGroup, deleteGroup, invitePage, personPage, removeFromGroup, renameGroup } from './people'
 import { inviteTo } from './invites'
+import { textInvites, textInvitesInput } from './text-invites'
 import { tx } from '../../db'
 import { deliverWaitingLessons } from '../schedule/phone-invites'
 
@@ -112,6 +113,15 @@ export const clientCommands = {
     mutates: false,
     input: z.object({ playerId: z.string() }),
     run: ({ actor, db }, { playerId }) => getStudent(db, actor.providerId, playerId),
+  }),
+
+  'invites.text': command({
+    summary: 'Invite page: text a plain join invite (your invite link) to up to 10 phone numbers, each with a name. Each number shows under Not joined yet; joining with that number connects you. The answer is always the same, whether the number has an account (they get an app notice instead of a text), has blocked you (nothing is sent) or a text is held back by the limits (10 invite texts a day per coach, 3 a day per number, one per coach and number every 30 days).',
+    access: 'provider',
+    mutates: true,
+    assistant: false,
+    input: textInvitesInput,
+    run: ({ actor, db }, input) => textInvites(db, actor, input),
   }),
 
   'clients.import': command({

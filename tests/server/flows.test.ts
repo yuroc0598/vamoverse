@@ -141,7 +141,7 @@ describe('F1–F12 walked through the server', () => {
     const moved = await as(emma)('bookings.move', { bookingId: booked.booking.id, sessionId: other })
     expect(JSON.stringify(moved)).toBeTruthy()
     expect((await db.query<{ session_id: string }>(`SELECT session_id FROM bookings WHERE booked_by_user_id = $1 AND status = 'confirmed'`, [emma.userId]))[0].session_id).toBe(other)
-    const { sessionIds: [soon] } = await makeSeries(alex, { kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['venmo'], repeatWeekdays: null, startDate: day(0), startTime: '23:30' })
+    const { sessionIds: [soon] } = await makeSeries(alex, { kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['venmo'], repeatWeekdays: null, startDate: day(2), startTime: '05:30' })
     await startSession(soon, -3)
     const late = await as(emma)('bookings.create', { sessionId: soon, method: 'venmo' })
     const before = await as(emma)('bookings.get', { bookingId: late.booking.id })
