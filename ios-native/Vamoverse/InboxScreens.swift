@@ -92,7 +92,6 @@ struct MessagesScreen: View {
     }
 
     private func threadRow(_ thread: MessageThread) -> some View {
-        let right = ChatList.rightSwipe(thread)
         return NavigationLink(value: AppLink.conversation(id: thread.id)) {
             HStack(alignment: .center, spacing: 12) {
                 ChatAvatar(thread: thread)
@@ -116,7 +115,9 @@ struct MessagesScreen: View {
         }
         .accessibilityIdentifier("chat.row.\(thread.id)")
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            Button(right.label) { Task { await apply(right, to: thread) } }.tint(.blue).accessibilityIdentifier("chat.swipe.\(right.label.lowercased())")
+            if let right = ChatList.rightSwipe(thread) {
+                Button(right.label) { Task { await apply(right, to: thread) } }.tint(.blue).accessibilityIdentifier("chat.swipe.\(right.label.lowercased())")
+            }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if let left = ChatList.leftSwipe(thread) {
@@ -238,11 +239,14 @@ struct MessagesScreen: View {
         let result: Result<ChatSearchResult, APIError>
         do throws(APIError) { result = .success(try await session.api.run(.messagesSearch, ChatSearchInput(q: q))) } catch { result = .failure(error) }
         guard !Task.isCancelled, searchGate.accepts(token, for: String(trimmed.prefix(80))) else { return }
+        if case .failure(let error) = result { session.handle(error) }
+        if quiet {
+            if case .done(let current) = search { search = .done(ChatSearchGate.afterQuietRefresh(current: current, outcome: result)) }
+            return
+        }
         switch result {
         case .success(let found): search = .done(found)
-        case .failure(let error):
-            session.handle(error)
-            search = .failed
+        case .failure: search = .failed
         }
     }
 

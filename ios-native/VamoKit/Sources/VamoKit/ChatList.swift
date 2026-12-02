@@ -54,11 +54,15 @@ public enum ChatList {
     }
 
     public static func subtitle(_ thread: MessageThread) -> String {
+        guard isKnownKind(thread.kind) else { return "" }
         if isGroup(thread.kind) { return thread.subtitle ?? "" }
         return thread.lastMessage ?? "No messages yet"
     }
 
-    public static func rightSwipe(_ thread: MessageThread) -> ChatSwipe { thread.unread > 0 ? .read : .unread }
+    public static func rightSwipe(_ thread: MessageThread) -> ChatSwipe? {
+        guard isKnownKind(thread.kind) else { return nil }
+        return thread.unread > 0 ? .read : .unread
+    }
 
     public static func leftSwipe(_ thread: MessageThread) -> ChatSwipe? {
         guard isKnownKind(thread.kind) else { return nil }
@@ -199,6 +203,11 @@ public struct ChatSearchGate: Sendable, Equatable {
     }
 
     public func accepts(_ token: Int, for current: String) -> Bool { token == generation && current == query }
+
+    public static func afterQuietRefresh(current: ChatSearchResult, outcome: Result<ChatSearchResult, APIError>) -> ChatSearchResult {
+        if case .success(let fresh) = outcome { return fresh }
+        return current
+    }
 
     public static func apply(_ result: ChatSearchResult, after change: ThreadChange) -> ChatSearchResult {
         switch change {

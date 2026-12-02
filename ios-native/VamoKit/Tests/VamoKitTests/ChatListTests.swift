@@ -59,8 +59,8 @@ struct ChatListTests {
     }
 
     @Test func swipeRightTogglesReadAndSwipeLeftFollowsTheServer() {
-        #expect(ChatList.rightSwipe(thread(unread: 2)) == .read && ChatList.rightSwipe(thread(unread: 2)).label == "Read")
-        #expect(ChatList.rightSwipe(thread(unread: 0)) == .unread && ChatList.rightSwipe(thread(unread: 0)).label == "Unread")
+        #expect(ChatList.rightSwipe(thread(unread: 2)) == .read && ChatList.rightSwipe(thread(unread: 2))?.label == "Read")
+        #expect(ChatList.rightSwipe(thread(unread: 0)) == .unread && ChatList.rightSwipe(thread(unread: 0))?.label == "Unread")
         #expect(ChatList.leftSwipe(thread(swipeLeft: "delete")) == .delete)
         #expect(ChatList.leftSwipe(thread(kind: "offering", swipeLeft: "mute")) == .mute)
         #expect(ChatList.leftSwipe(thread(kind: "offering", muted: true, swipeLeft: "unmute")) == .unmute)
@@ -96,6 +96,22 @@ struct ChatListTests {
         #expect(ChatList.leftSwipe(thread(kind: "pair", swipeLeft: "unmute")) == nil)
         let all = ChatList.sections([odd, thread("g", kind: "offering")], filter: .groups)
         #expect(all.live.map(\.id) == ["g"])
+    }
+
+    @Test func anUnknownKindShowsNeitherSwipeActionNorAPreview() {
+        let odd = thread(kind: "channel", title: "New thing", subtitle: "private fact", last: "Another family's words", unread: 3, swipeLeft: "delete")
+        #expect(ChatList.rightSwipe(odd) == nil && ChatList.leftSwipe(odd) == nil)
+        #expect(ChatList.subtitle(odd) == "")
+        #expect(ChatList.rightSwipe(thread(kind: "pair", unread: 1)) == .read && ChatList.rightSwipe(thread(kind: "event", unread: 0)) == .unread)
+        #expect(ChatList.subtitle(thread(kind: "pair", last: "See you")) == "See you")
+    }
+
+    @Test func aFailedQuietRefreshKeepsTheReconciledResultsForTheSameQuery() {
+        let shown = ChatSearchResult(threads: [thread("b")], people: [])           // "a" was hidden and already reconciled away
+        let offline = APIError(code: "network", message: "offline", status: 0)
+        #expect(ChatSearchGate.afterQuietRefresh(current: shown, outcome: .failure(offline)) == shown)
+        let fresh = ChatSearchResult(threads: [thread("b"), thread("c")], people: [])
+        #expect(ChatSearchGate.afterQuietRefresh(current: shown, outcome: .success(fresh)) == fresh)
     }
 
     @Test func deleteAndMuteWordingMatchesTheSpec() {
