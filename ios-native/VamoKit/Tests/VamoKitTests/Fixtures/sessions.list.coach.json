@@ -1,10 +1,10 @@
 {
   "data": [
     {
-      "id": "ses_554c2a8af3a243799c7a9e0be5bf78cc",
-      "offeringId": "off_92505b48d8ab483e9408848defa4314e",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_9e622d43cece4122b862a21bdffd41c2",
+      "offeringId": "off_cef3b4d8c7e74c64bdaf08d69894a5fa",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -13,8 +13,8 @@
       "discipline": null,
       "audience": "all",
       "visibility": "public",
-      "startsAt": "2026-12-03T15:00:00.000Z",
-      "endsAt": "2026-12-03T16:00:00.000Z",
+      "startsAt": "2026-12-03T16:00:00.000Z",
+      "endsAt": "2026-12-03T17:00:00.000Z",
       "timezone": "America/Los_Angeles",
       "capacity": 1,
       "priceCents": 9000,
@@ -51,10 +51,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_1ad9fd550d9b4f6789fea587fcd174a5",
-      "offeringId": "off_5ac5bbebe85e4ccc9b8dc9410b98438e",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_c695eb2c63bb4efcad32ab3282c8ba53",
+      "offeringId": "off_c97a768f7d104f72a2ce6ccf315393cd",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -102,10 +102,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_a91de79ff66049af8e33818f35f91e87",
-      "offeringId": "off_0d56a16373cf47e1bb15d0a013c8e414",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_b17ab756f6744151869c1f7dd5e3a873",
+      "offeringId": "off_7bc5a29d485c4aea82acdb3e5b81f62d",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -152,10 +152,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_054cb7a59c6b4e2f9881bc89feaf7a64",
-      "offeringId": "off_b74ea22f47714a1ab49901f64ceef418",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_2ef767e0dc92402c89eb89d4e0c7457b",
+      "offeringId": "off_0fba386879194a07af4030d3dd772b36",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -202,10 +202,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_bdc992cb60244ab192ef8d4766169962",
-      "offeringId": "off_b74ea22f47714a1ab49901f64ceef418",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_2d7dee79f92c453fb002ed8ff5ac9f14",
+      "offeringId": "off_0fba386879194a07af4030d3dd772b36",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -252,10 +252,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_4683b923e6f14ad5afdcc5df2132ef09",
-      "offeringId": "off_b74ea22f47714a1ab49901f64ceef418",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_6c088fd8a50e4ecfaec01a6ac5802f6c",
+      "offeringId": "off_0fba386879194a07af4030d3dd772b36",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -302,10 +302,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_18fff0a938a84a9191b506cf901367d9",
-      "offeringId": "off_253ee23494df419c8cd4fa67b8c7f752",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_a8e11538d75346e7996a331ea2e971b3",
+      "offeringId": "off_ad1b1433cc68459eb93f88d3da940c10",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -353,10 +353,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_98d1b3d51132468a87d4587e66e1441e",
-      "offeringId": "off_7c8c716cae1d4ab0812a29aa83b1cfa6",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_886dd828d3384f7688be93275f0f9a98",
+      "offeringId": "off_2ff963e8100e44499594b81123356e7c",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -403,10 +403,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_7f90c214d2a8476bb143975b2e0d0fd8",
-      "offeringId": "off_b4509e067cd44af8834bfe7ed7b1b3db",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_932475198d7f4fea88c97c54e1a624a6",
+      "offeringId": "off_5975d471dbeb4a658e27444ff9612525",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "semi_private",
@@ -454,10 +454,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_451d68c13f6b41d2ba4c83526cc0fcec",
-      "offeringId": "off_7b42cb7715884947a5b646653a981bf8",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_b8b41d75370243ca97771806402c6758",
+      "offeringId": "off_c541e054710f417cb266631f3b7a40ec",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "semi_private",
@@ -505,10 +505,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_6bb9f16e51c641bfaac4a574e9fa6d4b",
-      "offeringId": "off_b74ea22f47714a1ab49901f64ceef418",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_80062353eef94ba6afa41f4967c385ff",
+      "offeringId": "off_0fba386879194a07af4030d3dd772b36",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -555,10 +555,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_b7d69ad68a214da384d1e05ee92bd1f7",
-      "offeringId": "off_b74ea22f47714a1ab49901f64ceef418",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_2e58d5690cb640d895e2d87f26b39ec2",
+      "offeringId": "off_0fba386879194a07af4030d3dd772b36",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -605,10 +605,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_7406ea8c6d264af1bfb00e201f3f69e6",
-      "offeringId": "off_b74ea22f47714a1ab49901f64ceef418",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_6be0ba11ee084578ab8f78a01ff5944b",
+      "offeringId": "off_0fba386879194a07af4030d3dd772b36",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -655,10 +655,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_5aa62fb6550046bbbf43d7a1dedcfe35",
-      "offeringId": "off_2156aabe09214a73a540b7e94a6933f1",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_d4d95feb495c4ca4bd004214693ef357",
+      "offeringId": "off_1d853fb1455843ac8856d0a72de20d8e",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -707,10 +707,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_26f7c970a0664ea99c8e71af904fe5f8",
-      "offeringId": "off_5ac5bbebe85e4ccc9b8dc9410b98438e",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_805db4f6850747b9831d88e3cebbdc76",
+      "offeringId": "off_c97a768f7d104f72a2ce6ccf315393cd",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -758,10 +758,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_c63c5c2c5fc641a1aa347c978f7468a4",
-      "offeringId": "off_0d56a16373cf47e1bb15d0a013c8e414",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_587cc7ca7bb7484c88dfbe965475dcb8",
+      "offeringId": "off_7bc5a29d485c4aea82acdb3e5b81f62d",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -808,10 +808,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_5c2e3673c3e8488299e56563fdcfd5fb",
-      "offeringId": "off_b74ea22f47714a1ab49901f64ceef418",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_3f54e480d9f544db968157ce36e965b9",
+      "offeringId": "off_0fba386879194a07af4030d3dd772b36",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -858,10 +858,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_8f749ed8b3f54633b55e2d50892582fa",
-      "offeringId": "off_b74ea22f47714a1ab49901f64ceef418",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_cc896ac31aa14ff8b3f6130aba9b8926",
+      "offeringId": "off_0fba386879194a07af4030d3dd772b36",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -908,10 +908,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_ce7a8b28118442118bc60db4df99b869",
-      "offeringId": "off_b74ea22f47714a1ab49901f64ceef418",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_7803ff465bad4e22a3e68e861bb9c414",
+      "offeringId": "off_0fba386879194a07af4030d3dd772b36",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -958,10 +958,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_c5aac4dea64b42a5be643046e1a0fab3",
-      "offeringId": "off_b2a19244fcbd4296bd65905800172468",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_afbf4524945c4b5783fc04747e5b9d69",
+      "offeringId": "off_5cc58c6d5ddb4dadbe9cd3f9495319d1",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -1008,10 +1008,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_3c8f0fb3fa504292bbef46d6cad391ca",
-      "offeringId": "off_7dd763e1d2c64d208a6890cb3c6325ca",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_63f3b40718f54002a821bf020ce374f5",
+      "offeringId": "off_68d9ac2e0af74358922081e1a75a925e",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -1059,10 +1059,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_3f24f70d15584e21b4eb16207857b285",
-      "offeringId": "off_b74ea22f47714a1ab49901f64ceef418",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_2f224d29fa0c489cb493dde757503913",
+      "offeringId": "off_0fba386879194a07af4030d3dd772b36",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -1109,10 +1109,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_f7102d67674846988d72f81f6d498a13",
-      "offeringId": "off_b74ea22f47714a1ab49901f64ceef418",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_f8add405042f43c18b3a5bb04ae9e3a5",
+      "offeringId": "off_0fba386879194a07af4030d3dd772b36",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -1159,10 +1159,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_072cf16fb6b64a7280615a22e8b447d1",
-      "offeringId": "off_b74ea22f47714a1ab49901f64ceef418",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_ba569d9507d640d38a0b4577edfec6f9",
+      "offeringId": "off_0fba386879194a07af4030d3dd772b36",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",
@@ -1209,10 +1209,10 @@
       "noShowFeePct": 100
     },
     {
-      "id": "ses_a7e19888230448cdb95b770a0266c9d5",
-      "offeringId": "off_2156aabe09214a73a540b7e94a6933f1",
-      "providerId": "pro_5e49aa1646f94bff8877aa8029ea1465",
-      "providerUserId": "usr_ef71e967d76d4e9ea211b708227fca87",
+      "id": "ses_ccd4df97a6c146b5aaae5a36bfe462a8",
+      "offeringId": "off_1d853fb1455843ac8856d0a72de20d8e",
+      "providerId": "pro_1def72fa0b5b4297985ed3b950df24b5",
+      "providerUserId": "usr_b674c18629d04c568715add4f2cb914b",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "private",

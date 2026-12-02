@@ -470,3 +470,26 @@ describe('the public page for someone signed in', () => {
     expect(await mine(null)).toEqual({ [semi]: 'none', [clinic]: 'none', [open]: 'none' })
   })
 })
+
+describe('camps on the public page for someone signed in', () => {
+  it('says signed up, waitlisted or invited for you or your kids; guests get nothing new', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4, repeatWeekdays: null })
+    const detail = await as(coach)('events.create', {
+      title: 'Fremont Open', audience: 'adults', methods: ['cash'], capacity: 1,
+      schedule: { startDate: inDays(14), endDate: inDays(15), startTime: '09:00', endTime: '12:00' },
+      refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Both days', priceCents: 3000 }],
+    } as never)
+    const eventId = detail.event.id
+    await as(coach)('events.publish', { eventId })
+    const optionId = (await as(coach)('events.get', { eventId })).options[0].id
+    const [maya, dana, sarah, lee] = [await makeUser('Maya Chen'), await makeUser('Dana Cruz'), await makeUser('Sarah Patel'), await makeUser('Lee Park')]
+    await as(maya)('events.register', { eventId, optionId, playerId: maya.playerId, photoConsent: true, method: 'cash' } as never)
+    await as(dana)('events.register', { eventId, optionId, playerId: dana.playerId, photoConsent: true, method: 'cash' } as never)
+    await as(sarah)('bookings.create', { sessionId })
+    await as(coach)('invites.send', { playerIds: [sarah.playerId], eventId })
+    const [{ slug }] = await db.query<{ slug: string }>(`SELECT slug FROM providers WHERE id = $1`, [coach.providerId])
+    const mine = async (who: Actor | null) => { const e = (await as(who)('schedule.public', { slug })).events.find((x) => x.id === eventId)!; return 'mine' in e ? e.mine : 'none' }
+    expect([await mine(maya), await mine(dana), await mine(sarah), await mine(lee), await mine(null)]).toEqual(['signedUp', 'waitlisted', 'invited', null, 'none'])
+  })
+})
