@@ -2,24 +2,24 @@
   "data": {
     "receipts": [
       {
-        "id": "pay_9f8d643ecbe641489528a99eedc87556",
-        "paidAt": "2026-12-02T09:24:19.121Z",
+        "id": "pay_a8b3f78ae9d84af9b08433ba6b464588",
+        "paidAt": "2026-12-02T09:36:25.603Z",
         "title": "3.5 Doubles Clinic · Maya",
         "amountCents": 4151,
         "amountText": "$41.51",
         "how": "Card",
         "providerName": "Alex Rivera",
         "refundedText": null,
-        "link": "/b/bkg_ba8563a1b7e1482abf58388340e80173"
+        "link": "/b/bkg_a8c6127071e04fd09c4b1fd07b86bc90"
       }
     ],
     "payments": [
       {
-        "id": "pay_9f8d643ecbe641489528a99eedc87556",
-        "providerId": "pro_4b9ee93b0de245f08853ade2d80ac470",
-        "payerUserId": "usr_ecca2b7fee9f4c61ad6f3c0c6c023836",
+        "id": "pay_a8b3f78ae9d84af9b08433ba6b464588",
+        "providerId": "pro_f8e73366226847718f7f5a110bd346d0",
+        "payerUserId": "usr_0a773c49c2ae4c0eb310f1b945612dde",
         "purpose": "booking",
-        "bookingId": "bkg_ba8563a1b7e1482abf58388340e80173",
+        "bookingId": "bkg_a8c6127071e04fd09c4b1fd07b86bc90",
         "packagePurchaseId": null,
         "registrationId": null,
         "amountCents": 4000,
@@ -34,15 +34,15 @@
         "paymentMethodId": null,
         "attempts": 0,
         "status": "succeeded",
-        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_9f8d643ecbe641489528a99eedc87556",
-        "paymentIntentId": "pi_dev_pay_9f8d643ecbe641489528a99eedc87556",
+        "checkoutUrl": "http://localhost:3000/dev/simulate?action=checkout&id=pay_a8b3f78ae9d84af9b08433ba6b464588",
+        "paymentIntentId": "pi_dev_pay_a8b3f78ae9d84af9b08433ba6b464588",
         "failureMessage": null,
-        "createdAt": "2026-12-02T09:24:19.103Z",
+        "createdAt": "2026-12-02T09:36:25.581Z",
         "providerName": "Alex Rivera"
       }
     ],
     "card": {
-      "id": "pm_dev_6c0238364242",
+      "id": "pm_dev_45612dde4242",
       "brand": "visa",
       "last4": "4242"
     }
