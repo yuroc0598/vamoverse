@@ -2,7 +2,7 @@
   "data": [
     {
       "tier": null,
-      "id": "pro_4ec63c8974cc4e208e5077294afa2d36",
+      "id": "pro_9e0e59abae694ac5aa6644ef5cbc1e02",
       "slug": "sam-okafor",
       "name": "Sam Okafor",
       "headline": "Former D1 player · consistent, heavy ball",
@@ -26,7 +26,7 @@
     },
     {
       "tier": null,
-      "id": "pro_fdcbf1aa0fab4104bbb89ebf8ccd3d11",
+      "id": "pro_ab00366c47ba48d3905d6e16cb23126f",
       "slug": "alex-rivera",
       "name": "Alex Rivera",
       "headline": "USPTA pro · adult doubles and junior development",
@@ -38,7 +38,7 @@
       "safetyVerified": true,
       "ownNtrp": 5,
       "ownUtr": 9.4,
-      "nextOpening": "2026-12-03T02:30:00.000Z",
+      "nextOpening": "2026-12-03T05:00:00.000Z",
       "openSessions": 17,
       "ratings": [
         {

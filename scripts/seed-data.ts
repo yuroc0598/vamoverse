@@ -89,7 +89,7 @@ export async function seed(): Promise<boolean> {
 
   const court = await coach('courts.save', { name: 'Fremont Tennis Center', address: '1801 Stevenson Blvd, Fremont, CA 94538', bookingNote: '7 days ahead at 8 AM', bookingUrl: 'https://example.com/courts' })
   const lateSoon = localSlot(20)
-  const clinicTime = lateSoon.date === inDays(1) && lateSoon.time >= '17:30' && lateSoon.time < '20:00' ? '07:30' : '18:30'
+  const clinicTime = lateSoon.date === inDays(1) && lateSoon.time >= '17:30' && lateSoon.time < '20:00' ? '21:00' : '18:30'
   const clinic = await coach('offerings.create', { holidays: 'keep',
     kind: 'group', title: '3.5 Doubles Clinic', capacity: 8, priceCents: 4000, methods: ['card', 'venmo', 'zelle'], acceptsCredits: true,
     discipline: 'doubles', levelSystem: 'ntrp', levelMin: 3, levelMax: 4, courtId: court.id,

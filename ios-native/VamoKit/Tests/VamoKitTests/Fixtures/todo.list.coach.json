@@ -3,7 +3,7 @@
     "badge": 4,
     "cards": [
       {
-        "id": "claim:bkg_46ab3d52d5b14d0895def015547dc8dd",
+        "id": "claim:bkg_0042dd294c1f41df98c5e9d3c96ccdf0",
         "kind": "claim",
         "badge": true,
         "path": "/money",
@@ -15,7 +15,7 @@
             "style": "primary",
             "command": "bookings.markPaid",
             "input": {
-              "bookingId": "bkg_46ab3d52d5b14d0895def015547dc8dd",
+              "bookingId": "bkg_0042dd294c1f41df98c5e9d3c96ccdf0",
               "method": "venmo"
             },
             "path": null,
@@ -27,7 +27,7 @@
             "style": "secondary",
             "command": "bookings.notReceived",
             "input": {
-              "bookingId": "bkg_46ab3d52d5b14d0895def015547dc8dd"
+              "bookingId": "bkg_0042dd294c1f41df98c5e9d3c96ccdf0"
             },
             "path": null,
             "confirm": {
@@ -38,11 +38,11 @@
         ]
       },
       {
-        "id": "request:bkg_11c417425b9f43b5be906578d2e26cc4",
+        "id": "request:bkg_2c53ef56c9164c6c938ebb3d1d28eea0",
         "kind": "join_request",
         "badge": true,
-        "path": "/sessions/ses_ab6ccf8fcefb4090aeaa58a70d8c1d2c",
-        "text": "Sam Okafor asked to join 3.5 Doubles Clinic on Wed, Dec 9, 6:30 PM.",
+        "path": "/sessions/ses_63a93f28397c4c01b7a41ec9e72b1dbf",
+        "text": "Sam Okafor asked to join 3.5 Doubles Clinic on Wed, Dec 9, 9:00 PM.",
         "actions": [
           {
             "key": "approve",
@@ -50,7 +50,7 @@
             "style": "primary",
             "command": "bookings.approve",
             "input": {
-              "bookingId": "bkg_11c417425b9f43b5be906578d2e26cc4"
+              "bookingId": "bkg_2c53ef56c9164c6c938ebb3d1d28eea0"
             },
             "path": null,
             "confirm": null
@@ -61,7 +61,7 @@
             "style": "secondary",
             "command": "bookings.decline",
             "input": {
-              "bookingId": "bkg_11c417425b9f43b5be906578d2e26cc4"
+              "bookingId": "bkg_2c53ef56c9164c6c938ebb3d1d28eea0"
             },
             "path": null,
             "confirm": {
@@ -72,10 +72,10 @@
         ]
       },
       {
-        "id": "waiting:bkg_abeb4cb8b1c84d559c1c51f462af4c1a",
+        "id": "waiting:bkg_99157ddd555246b6b2e1ac3ab854f192",
         "kind": "waiting",
         "badge": true,
-        "path": "/sessions/ses_f4df13b9570b488b94ce4740171313a0",
+        "path": "/sessions/ses_ec5af11002d443808a880c735a3f643b",
         "text": "Sam Okafor is waiting for a spot in Saturday Match Play on Sat, Dec 12, 10:00 AM.",
         "actions": [
           {
@@ -84,7 +84,7 @@
             "style": "primary",
             "command": "bookings.admit",
             "input": {
-              "bookingId": "bkg_abeb4cb8b1c84d559c1c51f462af4c1a"
+              "bookingId": "bkg_99157ddd555246b6b2e1ac3ab854f192"
             },
             "path": null,
             "confirm": {
@@ -98,16 +98,16 @@
             "style": "secondary",
             "command": null,
             "input": null,
-            "path": "/sessions/ses_f4df13b9570b488b94ce4740171313a0",
+            "path": "/sessions/ses_ec5af11002d443808a880c735a3f643b",
             "confirm": null
           }
         ]
       },
       {
-        "id": "attendance:ses_6a79b1bbb654498e8fcb92dca598d8ad",
+        "id": "attendance:ses_b35f5d3b6d52445785bceba76a661a50",
         "kind": "attendance",
         "badge": true,
-        "path": "/sessions/ses_6a79b1bbb654498e8fcb92dca598d8ad",
+        "path": "/sessions/ses_b35f5d3b6d52445785bceba76a661a50",
         "text": "Who came to Junior Development (10–14), Sat, Nov 28?",
         "actions": [
           {
@@ -116,7 +116,7 @@
             "style": "primary",
             "command": "attendance.everyoneCame",
             "input": {
-              "sessionId": "ses_6a79b1bbb654498e8fcb92dca598d8ad"
+              "sessionId": "ses_b35f5d3b6d52445785bceba76a661a50"
             },
             "path": null,
             "confirm": null
@@ -127,7 +127,7 @@
             "style": "secondary",
             "command": null,
             "input": null,
-            "path": "/sessions/ses_6a79b1bbb654498e8fcb92dca598d8ad",
+            "path": "/sessions/ses_b35f5d3b6d52445785bceba76a661a50",
             "confirm": null
           }
         ]
