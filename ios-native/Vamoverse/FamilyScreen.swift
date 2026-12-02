@@ -91,6 +91,7 @@ private struct JuniorSection: View {
         defer { removing = false }
         do throws(APIError) {
             _ = try await session.api.run(.familyRemoveJunior, PlayerIdInput(playerId: junior.id))
+            PhotoCache.shared.clear()
             session.dataChanged()
             toasts.success("\(first) removed.")
             await reload()

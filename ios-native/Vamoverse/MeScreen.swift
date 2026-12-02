@@ -329,6 +329,7 @@ struct PhotoButton: View {
         }
         let input = PhotoSetInput(playerId: playerId, image: "data:image/jpeg;base64,\(base64)")
         if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.photosSet, input) }) != nil {
+            PhotoCache.shared.clear()
             toasts.success(mine ? "Photo saved." : "Saved. Only \(first)’s coaches see it.")
             await saved()
         }
@@ -338,10 +339,16 @@ struct PhotoButton: View {
         busy = true
         defer { busy = false }
         if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.photosRemove, PhotoRemoveInput(playerId: playerId)) }) != nil {
+            PhotoCache.shared.clear()
             toasts.success("Photo removed.")
             await saved()
         }
     }
+}
+
+private struct AvatarKey: Hashable {
+    let url: URL?
+    let epoch: Int
 }
 
 struct Avatar: View {
@@ -369,8 +376,9 @@ struct Avatar: View {
         .frame(width: size, height: size)
         .clipShape(Circle())
         .accessibilityHidden(true)
-        .task(id: url) {
-            guard let url else { loaded = nil; return }
+        .task(id: AvatarKey(url: url, epoch: PhotoCache.shared.epoch)) {
+            loaded = nil
+            guard let url else { return }
             if let image = await PhotoCache.shared.load(url) { loaded = (url, image) }
         }
     }
@@ -383,25 +391,27 @@ struct Avatar: View {
     }
 }
 
-@MainActor
+@MainActor @Observable
 final class PhotoCache {
     static let shared = PhotoCache()
-    private let images = NSCache<NSURL, UIImage>()
+    private(set) var epoch = 0
+    @ObservationIgnored private let images = NSCache<NSURL, UIImage>()
+    @ObservationIgnored private let vault = PhotoVault { PhotoStore(origin: AppConfig.baseURL) }
 
     func image(for url: URL) -> UIImage? { images.object(forKey: url as NSURL) }
 
     func load(_ url: URL) async -> UIImage? {
         if let image = image(for: url) { return image }
-        for attempt in 0..<3 {
-            if attempt > 0 { try? await Task.sleep(for: .milliseconds(400 * attempt)) }
-            guard !Task.isCancelled else { return nil }
-            if let (data, response) = try? await URLSession.shared.data(from: url),
-               (response as? HTTPURLResponse)?.statusCode == 200, let image = UIImage(data: data) {
-                images.setObject(image, forKey: url as NSURL)
-                return image
-            }
-        }
-        return nil
+        let lease = vault.lease()
+        guard let data = await lease.store.data(for: url), vault.isCurrent(lease), let image = UIImage(data: data) else { return nil }
+        images.setObject(image, forKey: url as NSURL)
+        return image
+    }
+
+    func clear() {
+        vault.rotate()
+        images.removeAllObjects()
+        epoch += 1
     }
 }
 

@@ -68,7 +68,7 @@ final class SessionStore {
     func reload() async {
         do {
             if let account = try await api.run(.accountMe) {
-                phase = .signedIn(account)
+                enter(account)
                 await afterSignIn()
             } else {
                 signOut()
@@ -80,9 +80,14 @@ final class SessionStore {
         }
     }
 
+    private func enter(_ account: Account) {
+        if case .signedIn(let previous) = phase, previous.userId != account.userId { PhotoCache.shared.clear() }
+        phase = .signedIn(account)
+    }
+
     func refreshAccount() async {
         guard case .signedIn(let current) = phase, let fresh = try? await api.run(.accountMe), fresh.userId == current.userId, fresh != current else { return }
-        phase = .signedIn(fresh)
+        enter(fresh)
     }
 
     private(set) var wantsPhoneStep = false
@@ -115,7 +120,7 @@ final class SessionStore {
             tokens.clear()
             throw APIError(code: "unauthorized", message: "Please sign in.", status: 401)
         }
-        phase = .signedIn(account)
+        enter(account)
         await afterSignIn()
     }
 
@@ -146,6 +151,7 @@ final class SessionStore {
     }
 
     func signOut() {
+        PhotoCache.shared.clear()
         if let token = tokens.read() {
             let device = account != nil ? UserDefaults.standard.string(forKey: Self.deviceTokenKey) : nil
             let refreshToken = tokens.readRefreshToken()
