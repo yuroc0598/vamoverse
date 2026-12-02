@@ -4,6 +4,7 @@ import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
 import { inDays, inviteCode, makeProvider, makeSeries, makeUser, startSession, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
+import { weekdayOf as weekdayOfDate } from '@/lib/time'
 import type { Actor } from '@/server/modules/users/accounts'
 
 beforeEach(resetDb)
@@ -141,9 +142,13 @@ describe('removing a kid', () => {
     const image = (await sharp({ create: { width: 64, height: 64, channels: 3, background: 'red' } }).png().toBuffer()).toString('base64')
     await as(dave)('photos.set', { playerId: mia.id, image })
     await as(dave)('bookings.create', { sessionId, playerIds: [mia.id, leo.id] })
+    expect((await as(dave)('family.list', {})).map((p) => [p.displayName, p.upcomingCount])).toEqual([['Dave Kim', 0], ['Leo Kim', 1], ['Mia Kim', 1]])
     await expect(as(dave)('family.removeJunior', { playerId: mia.id })).rejects.toMatchObject({
-      code: 'conflict', message: expect.stringContaining('Mia has lessons or camps coming up. Cancel them first, then remove Mia.'), details: { reason: 'kid_has_upcoming' },
+      code: 'conflict', message: 'Mia has 1 booking coming up. Cancel it first.', details: { reason: 'kid_has_upcoming', title: 'Can’t remove Mia yet', upcomingCount: 1 },
     })
+    const { sessionIds: [second] } = await makeSeries(coach, { audience: 'juniors', capacity: 4, repeatWeekdays: null, levelTiers: ['green_ball'], startDate: inDays(9) })
+    await as(dave)('bookings.create', { sessionId: second, playerIds: [leo.id] })
+    await expect(as(dave)('family.removeJunior', { playerId: leo.id })).rejects.toMatchObject({ message: 'Leo has 2 bookings coming up. Cancel them first.', details: { upcomingCount: 2 } })
     await startSession(sessionId)
     const miaBooking = (await db.query<{ id: string }>(`SELECT id FROM bookings WHERE player_id = $1`, [mia.id]))[0].id
     await as(coach)('bookings.attendance', { bookingId: miaBooking, outcome: 'attended' })
@@ -332,5 +337,29 @@ describe('the Me money row', () => {
     await as(coach)('payHow.update', { venmoHandle: 'alex-rivera' })
     expect(await moneyRow(coach)).toMatchObject({ title: 'Money', detail: '$0 in the last 30 days' })
     expect(await moneyRow(await makeUser('Maya Chen'))).toMatchObject({ title: 'Money', detail: 'Nothing to pay' })
+  })
+})
+
+describe('lesson times across a daylight saving change', () => {
+  const local = (at: Date | string) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(at))
+
+  it('generates weekly sessions at the same wall-clock time on both sides of the November change', async () => {
+    const { expand } = await import('@/server/modules/schedule/recurrence')
+    const spec = { timezone: 'America/Los_Angeles', startDate: '2026-10-23', startTime: '15:30', durationMinutes: 75, slotsPerDay: 1, repeatWeekdays: [5], repeatEveryWeeks: 1, endDate: '2026-11-13' }
+    expect(expand(spec, '2026-10-23', '2026-11-13').map((o) => local(o.startsAt))).toEqual(['Oct 23, 3:30 PM', 'Oct 30, 3:30 PM', 'Nov 6, 3:30 PM', 'Nov 13, 3:30 PM'])
+  })
+
+  it('shows the same time on Lessons and the public page for a series that started before the change; only a moved date differs', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const { offering, sessionIds } = await makeSeries(coach, { title: 'Junior Development', startTime: '15:30', durationMinutes: 75, repeatWeekdays: [weekdayOfDate(inDays(3))], endDate: inDays(40), capacity: 6 })
+    await db.query(`UPDATE offerings SET start_date = '2026-10-23' WHERE id = $1`, [offering.id])
+    const card = (await as(coach)('offerings.all', { kind: 'lessons' })).current.find((o) => o.id === offering.id)!
+    expect(card.summary).toContain('3:30 – 4:45 PM')
+    const [{ slug }] = await db.query<{ slug: string }>(`SELECT slug FROM providers WHERE id = $1`, [coach.providerId])
+    const times = async () => (await as(null)('schedule.public', { slug })).sessions.filter((x) => x.offeringId === offering.id).map((x) => local(x.startsAt).split(', ')[1])
+    expect(new Set(await times())).toEqual(new Set(['3:30 PM']))
+    await as(coach)('sessions.move', { sessionId: sessionIds[0], startTime: '16:30' })
+    expect((await times())[0]).toBe('4:30 PM')
+    expect((await as(coach)('offerings.all', { kind: 'lessons' })).current.find((o) => o.id === offering.id)!.summary).toContain('3:30 – 4:45 PM')
   })
 })

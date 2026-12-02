@@ -114,3 +114,15 @@ describe('how invite texts go out', () => {
     expect(sms.mock.calls[0][1]).toMatch(/^Hi Jo, it’s Alex\. Join me on Vamoverse with this number: http:\/\/localhost:3000\/p\//)
   })
 })
+
+describe('a phone number with no name', () => {
+  it('texts without a greeting name and lists the number under Not joined yet', async () => {
+    const sms = vi.spyOn(channels, 'sendSms').mockResolvedValue(true)
+    const coach = await makeProvider('Alex Rivera')
+    await as(coach)('invites.text', { people: [{ phone: '415-555-0142' }] })
+    await flushTexts()
+    expect(sms.mock.calls[0][1]).toMatch(/^Hi, it’s Alex Rivera\. Join me on Vamoverse/)
+    expect(await pending(coach)).toEqual([['(415) 555-0142', JO]])
+    await expect(as(coach)('invites.text', { people: [{ phone: '12' }] })).rejects.toMatchObject({ message: 'Check that number.' })
+  })
+})

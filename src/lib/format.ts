@@ -240,7 +240,9 @@ export const PLAYERS_COPY = {
 } as const
 
 export const KID_COPY = {
-  hasUpcoming: '{name} has lessons or camps coming up. Cancel them first, then remove {name}.',
+  cantRemoveTitle: 'Can’t remove {name} yet',
+  hasUpcomingOne: '{name} has 1 booking coming up. Cancel it first.',
+  hasUpcomingMany: '{name} has {n} bookings coming up. Cancel them first.',
 } as const
 
 export const USERNAME_COPY = {
@@ -354,6 +356,7 @@ export const PHONE_INVITE_COPY = {
   sent: 'Invite sent by text.',
   sentMany: 'Invites sent by text.',
   badPhone: 'Check the number for {name}.',
+  badPhoneNoName: 'Check that number.',
 } as const
 
 export const SERIES_GAP_COPY = {

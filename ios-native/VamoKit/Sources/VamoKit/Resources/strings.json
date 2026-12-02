@@ -1199,7 +1199,8 @@
       "joinNoticeBody": "Connect to book and message.",
       "sent": "Invite sent by text.",
       "sentMany": "Invites sent by text.",
-      "badPhone": "Check the number for {name}."
+      "badPhone": "Check the number for {name}.",
+      "badPhoneNoName": "Check that number."
     }
   },
   "vectors": {
