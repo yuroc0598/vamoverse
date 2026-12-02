@@ -20,13 +20,13 @@
     "hold": null,
     "moveAsk": null,
     "booking": {
-      "id": "bkg_9a494024827244278706225031d553f4",
-      "sessionId": "ses_e318f14b42934bf5b47781a54e4aef61",
-      "offeringId": "off_e64b46777d554c6bb2a07eb6fd174ef3",
-      "providerId": "pro_88ecb81a65d4488595346381b7ec5c82",
-      "playerId": "ply_6d14b10db557414588f7e5f1f9452222",
+      "id": "bkg_1bbf215d36b144e281e030e5225dfa6c",
+      "sessionId": "ses_d8d0dfc420ab41149b5b0a18c1822fc6",
+      "offeringId": "off_adbe29b8c4fd4076b5639e51e450177d",
+      "providerId": "pro_86a8bb43c3f84f7fac2842be7ff0ff8f",
+      "playerId": "ply_91c5899737e749b4a02c1084037d0bf0",
       "playerName": "Maya Chen",
-      "bookedByUserId": "usr_c47f36887e9044388329372c35053869",
+      "bookedByUserId": "usr_f50215fda65f404293ce0ecd3705dab9",
       "status": "confirmed",
       "payMethod": "card",
       "cardTiming": "at_booking",
@@ -37,16 +37,16 @@
       "holdExpiresAt": null,
       "offerExpiresAt": null,
       "waitlistedAt": null,
-      "createdAt": "2026-12-02T07:57:21.686Z",
+      "createdAt": "2026-12-02T09:25:35.571Z",
       "movedByCoach": false,
       "orderId": null,
       "feeShareCents": null
     },
     "session": {
-      "id": "ses_e318f14b42934bf5b47781a54e4aef61",
-      "offeringId": "off_e64b46777d554c6bb2a07eb6fd174ef3",
-      "providerId": "pro_88ecb81a65d4488595346381b7ec5c82",
-      "providerUserId": "usr_ef036ab908b44e86b7f9a4ddb3f589a8",
+      "id": "ses_d8d0dfc420ab41149b5b0a18c1822fc6",
+      "offeringId": "off_adbe29b8c4fd4076b5639e51e450177d",
+      "providerId": "pro_86a8bb43c3f84f7fac2842be7ff0ff8f",
+      "providerUserId": "usr_e09d2a466b734809ba131c9ea7e5abf3",
       "providerSlug": "alex-rivera",
       "providerName": "Alex Rivera",
       "kind": "group",
@@ -55,8 +55,8 @@
       "discipline": "doubles",
       "audience": "adults",
       "visibility": "public",
-      "startsAt": "2026-12-03T02:30:00.000Z",
-      "endsAt": "2026-12-03T04:00:00.000Z",
+      "startsAt": "2026-12-04T02:30:00.000Z",
+      "endsAt": "2026-12-04T04:00:00.000Z",
       "timezone": "America/Los_Angeles",
       "capacity": 8,
       "priceCents": 4000,
@@ -98,15 +98,15 @@
     "refundedCents": 0,
     "access": "owner",
     "cancelTerms": {
-      "late": true,
-      "newStatus": "late_cancelled",
+      "late": false,
+      "newStatus": "cancelled",
       "outsideBackCents": 0,
       "claimBackCents": 0,
-      "refundCents": 2000,
+      "refundCents": 4000,
       "returnCredit": false,
       "feeCents": 0,
-      "summary": "Late cancellation: $20 back (50% fee). The $1.51 card fee isn’t given back.",
-      "rule": "It’s less than 24 hours away. Alex charges $20 for that. You get $20 back of $41.51; the $1.51 card fee is kept."
+      "summary": "Full refund: $41.51 back to your card.",
+      "rule": "Free to cancel until Wed, Dec 2, 6:30 PM."
     },
     "headline": {
       "tone": "good",
@@ -124,7 +124,7 @@
     "suggestedMethod": null,
     "claimState": null,
     "changeMethod": null,
-    "calendarUrl": "/api/bookings/bkg_9a494024827244278706225031d553f4/calendar",
-    "cancelConfirm": "Cancel your lesson on Wed, Dec 2? Late cancellation: $20 back (50% fee). The $1.51 card fee isn’t given back."
+    "calendarUrl": "/api/bookings/bkg_1bbf215d36b144e281e030e5225dfa6c/calendar",
+    "cancelConfirm": "Cancel your lesson on Thu, Dec 3? Full refund: $41.51 back to your card."
   }
 }

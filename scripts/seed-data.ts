@@ -309,7 +309,7 @@ export async function seed(): Promise<boolean> {
   })
   const avaBooked = await runAs(sarah)('bookings.create', { sessionId: fallClinic.sessionId!, playerIds: [ava.id], method: 'cash' })
   await db.query(`UPDATE sessions SET starts_at = ${localDay(-28, '09:00')}, ends_at = ${localDay(-28, '10:00')}, status = 'completed' WHERE id = $1`, [fallClinic.sessionId])
-  await db.query(`UPDATE offerings SET start_date = ${pastDay(70)}, start_time = '09:00', repeat_weekdays = ARRAY[extract(dow FROM ${pastDay(28)})::int], end_date = ${pastDay(28)} WHERE id = $1`, [fallClinic.offering.id])
+  await db.query(`UPDATE offerings SET start_date = ${pastDay(70)}, start_time = '09:00', repeat_weekdays = ARRAY[extract(dow FROM ${pastDay(28)})::int], end_date = ${pastDay(28)}, status = 'archived' WHERE id = $1`, [fallClinic.offering.id])
   await db.query(`UPDATE bookings SET status = 'attended', payment_status = 'paid_external', updated_at = now() WHERE id = $1`, [avaBooked.booking.id])
   await forgetNotices(fallClinic.sessionId!)
 

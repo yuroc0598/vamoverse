@@ -1,8 +1,8 @@
 {
   "data": [
     {
-      "bookingId": "bkg_46c92dfd083a475dbc6314516ad34212",
-      "playerId": "ply_5a215d1269ec4eb69b3bae26334dfaed",
+      "bookingId": "bkg_d3f8501d82b74274b0911207fff391e8",
+      "playerId": "ply_ea313d3aacb34d1dbe45aab4a22a4045",
       "playerName": "Leo Kim",
       "junior": true,
       "tier": "green_ball",
@@ -12,7 +12,7 @@
       "paymentStatus": "paid_external",
       "priceCents": 3500,
       "waitlistedAt": null,
-      "lastRemindedAt": "2026-12-02T07:57:22.196Z",
+      "lastRemindedAt": "2026-12-02T09:25:35.882Z",
       "ratings": [],
       "markPaidConfirm": null,
       "paymentText": "Paid · Cash",
@@ -23,7 +23,7 @@
       "removeConfirm": "Remove Leo Kim? You’ll need to send Dave $35 back in cash. Dave Kim will be told.",
       "paidFix": {
         "target": {
-          "bookingId": "bkg_46c92dfd083a475dbc6314516ad34212"
+          "bookingId": "bkg_d3f8501d82b74274b0911207fff391e8"
         },
         "methods": [
           "venmo",
@@ -33,7 +33,7 @@
         "current": "cash",
         "changeLabel": "Change how they paid",
         "notPaidLabel": "Mark not paid",
-        "notPaidConfirm": "Mark Leo Kim’s Junior Development (10–14) on Sat, Nov 28 as not paid? Dave Kim isn’t told now; the usual payment reminders will go out."
+        "notPaidConfirm": "Mark Leo Kim’s Junior Development (10–14) on Sun, Nov 29 as not paid? Dave Kim isn’t told now; the usual payment reminders will go out."
       },
       "markPaidMethods": [
         "venmo",
@@ -42,7 +42,7 @@
       ],
       "markPaidMethod": "cash",
       "owedCents": 0,
-      "remindedText": "Reminded Dec 1, 11:57 PM",
+      "remindedText": "Reminded Dec 2, 1:25 AM",
       "canRemind": false,
       "sentClaim": null,
       "refundDirect": null,

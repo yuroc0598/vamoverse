@@ -67,12 +67,12 @@
     },
     "courts": [
       {
-        "id": "crt_70e5a5c3a5044450a04d11e46dc82e2b",
+        "id": "crt_6040f2599aa94016af91570171d152ff",
         "name": "Fremont Tennis Center",
         "address": "1801 Stevenson Blvd, Fremont, CA 94538"
       }
     ],
-    "defaultCourtId": "crt_70e5a5c3a5044450a04d11e46dc82e2b",
+    "defaultCourtId": "crt_6040f2599aa94016af91570171d152ff",
     "limits": {
       "maxCapacity": 500,
       "maxOptions": 10,
