@@ -2,6 +2,7 @@ import { formatMoney, ME_COPY as M, TIER_LABELS, type Tier } from '@/lib/format'
 import { appUrl } from '../../config'
 import { maybeOne, type Db } from '../../db'
 import { moneySummary } from '../payments/account'
+import { getPayHow } from '../payments/payhow'
 import { familyToPay } from '../payments/to-pay'
 import type { Actor } from './accounts'
 import { BOOKED_SQL } from '../clients/clients'
@@ -41,8 +42,10 @@ export async function mePage(db: Db, actor: Actor): Promise<{ groups: Group[] }>
 
   const family: Row[] = [...kids.map((k) => row(`kid:${k.id}`, k.name, `/settings/family#${k.id}`, levelText(k) ?? M.addKidRating.replace('{name}', k.name.trim().split(/\s+/)[0]))), row('addChild', M.addChild, '/settings/family#add')]
 
-  const moneyLine = [toPay && toPay.totalCents > 0 ? M.toPay.replace('{amount}', formatMoney(toPay.totalCents)) : null, earned ? M.earned.replace('{amount}', formatMoney(earned.collectedCents)) : null].filter(Boolean).join(' · ')
-  const money: Row[] = [row('money', moneyLine || M.nothingToPay, '/money')]
+  const canGetPaid = actor.providerId ? (await getPayHow(db, actor.providerId)).methodChoices.some((m) => m.allowed && m.value !== 'cash') : true
+  const earnedLine = earned ? (canGetPaid ? M.earned.replace('{amount}', formatMoney(earned.collectedCents)) : M.setUpPay) : null
+  const moneyLine = [toPay && toPay.totalCents > 0 ? M.toPay.replace('{amount}', formatMoney(toPay.totalCents)) : null, earnedLine].filter(Boolean).join(' · ')
+  const money: Row[] = [row('money', M.money, '/money', moneyLine || M.nothingToPay)]
 
   const coaching: Row[] = provider
     ? [

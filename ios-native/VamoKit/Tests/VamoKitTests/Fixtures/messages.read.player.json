@@ -1,7 +1,7 @@
 {
   "data": {
     "thread": {
-      "id": "cnv_33b1fd693b3f4f5992068c0b9305ce96",
+      "id": "cnv_6daf948fdbed47d0a031198056637764",
       "kind": "direct",
       "mode": null,
       "muted": false,
@@ -20,10 +20,10 @@
     },
     "messages": [
       {
-        "id": "msg_3f68de8181af430eb5a56dd88f9a7655",
+        "id": "msg_7d366e7abd06428384b1c6f39008353b",
         "kind": "system",
         "body": "Maya joined through Alex’s link",
-        "createdAt": "2026-12-02T06:47:46.966Z",
+        "createdAt": "2026-12-02T07:57:22.057Z",
         "mine": false,
         "fromCoach": false,
         "senderName": "",
@@ -34,10 +34,10 @@
         }
       },
       {
-        "id": "msg_5d25b3abc34549f087ff53287e9d1fe0",
+        "id": "msg_ea9075c4de9e429bbee96851764d7845",
         "kind": "text",
         "body": "Hi Alex! Could we work on my second serve at the clinic this week?",
-        "createdAt": "2026-12-02T06:47:47.075Z",
+        "createdAt": "2026-12-02T07:57:22.238Z",
         "mine": true,
         "fromCoach": false,
         "senderName": "Maya Chen",
@@ -46,10 +46,10 @@
         "system": null
       },
       {
-        "id": "msg_81cb3041030d43578dabc2c993cb5887",
+        "id": "msg_75e927587f8e4617a75f3757cdd4296c",
         "kind": "text",
         "body": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
-        "createdAt": "2026-12-02T06:47:47.079Z",
+        "createdAt": "2026-12-02T07:57:22.244Z",
         "mine": false,
         "fromCoach": true,
         "senderName": "Alex Rivera",

@@ -19,24 +19,24 @@
         "title": "Family",
         "rows": [
           {
-            "key": "kid:ply_3a93a0a409de46fcb686752b4ec0e9bc",
+            "key": "kid:ply_4f3e2eea92994d4481fb539ac9bcadb2",
             "title": "Mia Kim",
             "detail": "Orange ball",
-            "path": "/settings/family#ply_3a93a0a409de46fcb686752b4ec0e9bc",
+            "path": "/settings/family#ply_4f3e2eea92994d4481fb539ac9bcadb2",
             "action": null
           },
           {
-            "key": "kid:ply_6c940cb6ed19449b94cab75c751c77a1",
+            "key": "kid:ply_7713c98a24114d78b0eb775b5d4cdae6",
             "title": "Noah Kim",
             "detail": "Add Noah’s rating",
-            "path": "/settings/family#ply_6c940cb6ed19449b94cab75c751c77a1",
+            "path": "/settings/family#ply_7713c98a24114d78b0eb775b5d4cdae6",
             "action": null
           },
           {
-            "key": "kid:ply_b79ec1f2b975486182808bdc03c44a57",
+            "key": "kid:ply_5a215d1269ec4eb69b3bae26334dfaed",
             "title": "Leo Kim",
             "detail": "Green ball",
-            "path": "/settings/family#ply_b79ec1f2b975486182808bdc03c44a57",
+            "path": "/settings/family#ply_5a215d1269ec4eb69b3bae26334dfaed",
             "action": null
           },
           {
@@ -54,8 +54,8 @@
         "rows": [
           {
             "key": "money",
-            "title": "$475 to pay",
-            "detail": null,
+            "title": "Money",
+            "detail": "To pay $475",
             "path": "/money",
             "action": null
           }
