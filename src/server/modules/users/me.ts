@@ -1,4 +1,4 @@
-import { formatMoney, ME_COPY as M, TIER_LABELS, type Tier } from '@/lib/format'
+import { formatMoney, ME_COPY as M, ratingValueText, TIER_LABELS, type Tier } from '@/lib/format'
 import { appUrl } from '../../config'
 import { maybeOne, type Db } from '../../db'
 import { moneySummary } from '../payments/account'
@@ -14,7 +14,7 @@ type Level = { utrSingles: number | null; utrDoubles: number | null; ntrp: numbe
 
 function levelText(p: Level | null): string | null {
   if (!p) return null
-  const parts = [p.utrSingles != null ? `UTR ${p.utrSingles}` : null, p.ntrp != null ? `NTRP ${p.ntrp}` : null, p.wtn != null ? `WTN ${p.wtn}` : null].filter(Boolean)
+  const parts = [p.utrSingles != null ? `UTR ${p.utrSingles}` : null, p.ntrp != null ? `NTRP ${ratingValueText('ntrp', p.ntrp)}` : null, p.wtn != null ? `WTN ${p.wtn}` : null].filter(Boolean)
   return parts.length ? parts.join(' · ') : p.tier ? TIER_LABELS[p.tier] : null
 }
 
@@ -37,7 +37,7 @@ export async function mePage(db: Db, actor: Actor): Promise<{ groups: Group[] }>
   const you: Row[] = [row('profile', actor.displayName || me?.name || '', '/settings/account#profile', levelText(me) ?? M.addRating)]
   if (provider) {
     const url = `${appUrl()}/p/${provider.slug}`
-    you.push(row('publicPage', M.publicPage, `/p/${provider.slug}`), { ...row('share', M.share, null, null, 'share'), share: { url, text: M.shareText.replace('{url}', url) } })
+    you.push(row('publicPage', M.publicPage, '/me/public'), { ...row('share', M.share, null, null, 'share'), share: { url, text: M.shareText.replace('{url}', url) } })
   }
 
   const family: Row[] = [...kids.map((k) => row(`kid:${k.id}`, k.name, `/settings/family#${k.id}`, levelText(k) ?? M.addKidRating.replace('{name}', k.name.trim().split(/\s+/)[0]))), row('addChild', M.addChild, '/settings/family#add')]
@@ -53,8 +53,8 @@ export async function mePage(db: Db, actor: Actor): Promise<{ groups: Group[] }>
       ...(provider.hitting ? [row('hitting', M.hitting, '/hitting')] : []),
       row('students', (provider.coaching ? M.students : M.players).replace('{n}', String(provider.students)), '/students'),
       row('packages', M.packages, '/settings/payouts'),
-      row('prices', M.prices, '/settings/business#rates'),
-      row('cancelRules', M.cancelRules, '/settings/business#cancel-rules'),
+      row('prices', M.prices, '/me/prices'),
+      row('cancelRules', M.cancelRules, '/me/cancel-rules'),
     ]
     : [row('start', M.startCoaching, '/settings/business?welcome=1')]
 

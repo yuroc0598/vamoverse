@@ -16,7 +16,7 @@ const addKid = (parent: Actor, name: string) =>
   as(parent)('family.addJunior', { displayName: name, birthDate: '2014-03-03', guardianConsent: true, level: { tier: 'green_ball' } })
 
 describe('@username', () => {
-  it('makes one from the name at sign-up, or takes the one picked, unique in any letter case', async () => {
+  it('makes one from the name at sign-up, or takes the one picked, saved in lower case', async () => {
     const maya = await makeUser('Maya Chen')
     expect(await usernameOf(maya)).toBe('mayachen')
     expect((await as(maya)('account.me', {}))!.username).toBe('mayachen')
@@ -26,21 +26,21 @@ describe('@username', () => {
     const { username } = await as(fresh)('account.suggestUsername', { name: 'Maya Chen' })
     expect(username).toMatch(/^mayachen\d{1,4}$/)
     await expect(as(fresh)('onboarding.complete', { displayName: 'Pat Lee', username: 'MAYACHEN', adult: true, playsTennis: true, level: { tier: 'beginner' } }))
-      .rejects.toMatchObject({ code: 'conflict', message: 'That username is taken. Try another.', details: { reason: 'username_taken', field: 'username' } })
+      .rejects.toMatchObject({ code: 'conflict', message: '@mayachen is taken. Try another.', details: { reason: 'username_taken', field: 'username' } })
     await as(fresh)('onboarding.complete', { displayName: 'Pat Lee', username: '@PatL', adult: true, playsTennis: true, level: { tier: 'beginner' } })
-    expect(await usernameOf(fresh)).toBe('PatL')
+    expect(await usernameOf(fresh)).toBe('patl')
     expect((await as(fresh)('account.suggestUsername', { name: 'É' })).username).toMatch(/^eplayer/)
   })
 
-  it('can be changed, keeps letter case, and refuses bad, reserved or taken names', async () => {
+  it('can be changed, is saved in lower case with dots allowed, and refuses bad, reserved or taken names', async () => {
     const [maya, dana] = [await makeUser('Maya Chen'), await makeUser('Dana Cruz')]
+    await as(maya)('account.update', { username: ' @AlexRivera.Tennis ' })
+    expect(await usernameOf(maya)).toBe('alexrivera.tennis')
     await as(maya)('account.update', { username: 'Maya_C' })
-    expect(await usernameOf(maya)).toBe('Maya_C')
-    await as(maya)('account.update', { username: 'maya_c' })
     expect(await usernameOf(maya)).toBe('maya_c')
-    await expect(as(dana)('account.update', { username: 'MAYA_C' })).rejects.toMatchObject({ code: 'conflict', details: { reason: 'username_taken' } })
-    for (const bad of ['ab', 'has space', 'a'.repeat(21), 'dot.name']) {
-      await expect(as(dana)('account.update', { username: bad })).rejects.toMatchObject({ code: 'bad_request', message: expect.stringContaining('Use 3 to 20 letters, numbers or underscores.') })
+    await expect(as(dana)('account.update', { username: 'MAYA_C' })).rejects.toMatchObject({ code: 'conflict', message: '@maya_c is taken. Try another.', details: { reason: 'username_taken' } })
+    for (const bad of ['ab', 'has space', 'a'.repeat(21), 'dash-name', 'é_name']) {
+      await expect(as(dana)('account.update', { username: bad })).rejects.toMatchObject({ code: 'bad_request', message: expect.stringContaining('Use 3 to 20 letters, numbers, dots or underscores.') })
     }
     await expect(as(dana)('account.update', { username: 'Admin' })).rejects.toMatchObject({ code: 'bad_request', details: { reason: 'username_reserved' } })
     expect(await usernameOf(dana)).toBe('danacruz')
@@ -361,5 +361,21 @@ describe('lesson times across a daylight saving change', () => {
     await as(coach)('sessions.move', { sessionId: sessionIds[0], startTime: '16:30' })
     expect((await times())[0]).toBe('4:30 PM')
     expect((await as(coach)('offerings.all', { kind: 'lessons' })).current.find((o) => o.id === offering.id)!.summary).toContain('3:30 – 4:45 PM')
+  })
+})
+
+describe('rating lines', () => {
+  it('always shows NTRP with one decimal, and UTR and WTN as they are', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4, repeatWeekdays: null })
+    const maya = await makeUser('Maya Chen')
+    await as(maya)('account.setLevel', { playsTennis: true, level: { ntrp: 3 } })
+    expect((await as(maya)('me.get', {})).groups[0].rows[0].detail).toBe('NTRP 3.0')
+    await as(maya)('bookings.create', { sessionId })
+    expect((await as(coach)('clients.list', {}))[0].ratingText).toBe('NTRP 3.0')
+    expect((await as(coach)('people.get', { playerId: maya.playerId })).rating).toBe('NTRP 3.0')
+    await as(maya)('account.setLevel', { playsTennis: true, level: { ntrp: null, utrSingles: 4.5, wtn: 22 } })
+    expect((await as(maya)('me.get', {})).groups[0].rows[0].detail).toBe('UTR 4.5 · WTN 22')
+    expect((await as(coach)('people.get', { playerId: maya.playerId })).rating).toBe('UTR 4.5')
   })
 })

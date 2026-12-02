@@ -246,8 +246,8 @@ export const KID_COPY = {
 } as const
 
 export const USERNAME_COPY = {
-  invalid: 'Use 3 to 20 letters, numbers or underscores.',
-  taken: 'That username is taken. Try another.',
+  invalid: 'Use 3 to 20 letters, numbers, dots or underscores.',
+  taken: '@{username} is taken. Try another.',
   reserved: 'That username isn’t available. Try another.',
 } as const
 
@@ -1506,8 +1506,12 @@ export type RatingSource = 'utr_profile_linked' | 'self_reported'
 export const RATING_SYSTEM_LABELS: Record<RatingSystem, string> = { utr_singles: 'UTR', utr_doubles: 'UTR doubles', ntrp: 'NTRP', wtn: 'WTN' }
 export const RATING_SOURCE_LABELS: Record<RatingSource, string> = { utr_profile_linked: 'UTR profile linked', self_reported: 'self-reported' }
 
+export function ratingValueText(system: RatingSystem, value: number): string {
+  return system === 'ntrp' ? Number(value).toFixed(1) : String(Number(value))
+}
+
 export function ratingLabel(r: { system: RatingSystem; value: number; source: RatingSource }): string {
-  return `${RATING_SYSTEM_LABELS[r.system]} ${r.value} (${RATING_SOURCE_LABELS[r.source]})`
+  return `${RATING_SYSTEM_LABELS[r.system]} ${ratingValueText(r.system, r.value)} (${RATING_SOURCE_LABELS[r.source]})`
 }
 
 export function levelLimitLabel(system: LevelSystem | null, min: number | null, max: number | null, tiers: readonly Tier[] | null): string | null {

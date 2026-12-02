@@ -3,7 +3,7 @@ import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { formatSessionRange } from '@/lib/time'
 import { eventDateRange, REGISTRATION_STATUS_LABELS } from '@/lib/events-format'
-import { BOOKING_STATUS_LABELS, notPaidAmount, RATING_SYSTEM_LABELS, STUDENT_COPY, TIER_LABELS, type Tier } from '@/lib/format'
+import { BOOKING_STATUS_LABELS, notPaidAmount, RATING_SYSTEM_LABELS, ratingValueText, STUDENT_COPY, TIER_LABELS, type Tier } from '@/lib/format'
 import { playerRatings } from '../users/players'
 import { groupThread } from '../messaging/messages'
 import { inviteUrl, listClients, listInvites, type Invite } from './clients'
@@ -36,7 +36,7 @@ export type Level = { utrSingles: number | null; utrDoubles: number | null; ntrp
 
 export function ratingText(p: Level): string | null {
   const [first] = playerRatings(p)
-  if (first) return `${RATING_SYSTEM_LABELS[first.system]} ${Number(first.value)}`
+  if (first) return `${RATING_SYSTEM_LABELS[first.system]} ${ratingValueText(first.system, first.value)}`
   return p.tier ? TIER_LABELS[p.tier] : null
 }
 
