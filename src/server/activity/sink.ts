@@ -33,10 +33,21 @@ function state(): State {
   return store.vamoActivity
 }
 
+const PERSON = /^(usr|ply)_/
+
+export function subjectsOf(props: Props | undefined): string[] {
+  const found = new Set<string>()
+  for (const value of Object.values(props ?? {})) {
+    for (const v of Array.isArray(value) ? value : [value]) if (typeof v === 'string' && PERSON.test(v) && isId(v)) found.add(v)
+  }
+  return [...found]
+}
+
 export function enqueueActivity(row: ActivityRow): void {
   if (activitySink() === 'off') return
   const s = state()
-  s.rows.push(row)
+  const subjects = subjectsOf(row.props)
+  s.rows.push(subjects.length ? { ...row, props: { ...row.props, subjects } } : row)
   if (s.rows.length >= BATCH_ROWS) void flushActivity()
   else if (!s.timer && activityFlushMode() === 'batch') {
     s.timer = setTimeout(() => void flushActivity(), BATCH_MS)
@@ -51,6 +62,10 @@ export function pendingActivity(): readonly ActivityRow[] {
 export function dropPendingActivity(match: (row: ActivityRow) => boolean): void {
   const s = state()
   s.rows = s.rows.filter((row) => !match(row))
+}
+
+export function settleActivity(): Promise<void> {
+  return state().flushing
 }
 
 export function flushActivity(): Promise<void> {

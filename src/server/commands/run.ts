@@ -6,7 +6,7 @@ import type { Actor } from '../modules/users/accounts'
 import type { CommandDef } from './define'
 import { commands, type CommandInput, type CommandName, type CommandOutput } from './registry'
 import { releaseExpiredHolds } from '../modules/bookings/sweep'
-import { forgetActivity, recordCommandFailed, recordCommandOk, whoToForget } from '../activity/record'
+import { recordCommandFailed, recordCommandOk, safelyForget, safelyWhoToForget } from '../activity/record'
 
 export interface RunContext {
   actor: Actor | null
@@ -62,10 +62,10 @@ z.config({ customError: () => ERROR_REASONS.invalid_input })
 export async function runCommand(name: string, input: unknown, context: RunContext): Promise<unknown> {
   const started = performance.now()
   try {
-    const forget = await whoToForget(db, name, context.actor, input)
+    const forget = await safelyWhoToForget(db, name, context.actor, input)
     const { parsed, result } = await execute(name, input, context)
     recordCommandOk(name, context, performance.now() - started, parsed, result)
-    if (forget) await forgetActivity(db, forget)
+    if (forget) await safelyForget(db, forget)
     return result
   } catch (error) {
     recordCommandFailed(name, context, performance.now() - started, error)

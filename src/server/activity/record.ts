@@ -1,11 +1,11 @@
-import { onLogged } from '@/lib/logger'
+import { logger, onLogged } from '@/lib/logger'
 import { cleanProps, isEventName, type ActivitySource, type Props } from '@/lib/activity'
 import type { Db } from '../db'
 import { AppError } from '../errors'
 import type { Actor } from '../modules/users/accounts'
 import { activityRetentionDays, activitySink } from './config'
 import { commandEvent } from './events'
-import { dropPendingActivity, enqueueActivity, type ActivityRow } from './sink'
+import { dropPendingActivity, enqueueActivity, pendingActivity, settleActivity, type ActivityRow } from './sink'
 
 export interface CommandTrace {
   actor: Actor | null
@@ -49,7 +49,7 @@ export function recordEvent(row: Omit<ActivityRow, 'ts' | 'kind' | 'props'> & { 
   enqueueActivity({ ts: new Date(), kind: 'event', ...row, props: cleanProps(row.props ?? {}, { trustedKeys: true }) })
 }
 
-export async function whoToForget(db: Db, name: string, actor: Actor | null, input: unknown): Promise<{ userId: string | null; playerIds: string[] } | null> {
+async function whoToForget(db: Db, name: string, actor: Actor | null, input: unknown): Promise<{ userId: string | null; playerIds: string[] } | null> {
   if (!FORGETS.has(name) || !actor) return null
   if (name === 'family.removeJunior') {
     const playerId = (input as { playerId?: unknown } | null)?.playerId
@@ -59,21 +59,41 @@ export async function whoToForget(db: Db, name: string, actor: Actor | null, inp
   return { userId: actor.userId, playerIds: [actor.playerId, ...kids.map((k) => k.id)] }
 }
 
-function mentions(props: Props | undefined, playerIds: Set<string>): boolean {
-  const one = props?.playerId
-  const many = props?.playerIds
-  return (typeof one === 'string' && playerIds.has(one)) || (Array.isArray(many) && many.some((p) => typeof p === 'string' && playerIds.has(p)))
+function mentions(props: Props | undefined, ids: Set<string>): boolean {
+  const subjects = props?.subjects
+  return Array.isArray(subjects) && subjects.some((s) => typeof s === 'string' && ids.has(s))
 }
 
-export async function forgetActivity(db: Db, who: { userId: string | null; playerIds: string[] }): Promise<void> {
-  const players = new Set(who.playerIds)
-  dropPendingActivity((row) => (who.userId !== null && row.userId === who.userId) || mentions(row.props, players))
+async function forgetActivity(db: Db, who: { userId: string | null; playerIds: string[] }): Promise<void> {
+  const ids = [...new Set([...(who.userId ? [who.userId] : []), ...who.playerIds])]
+  const set = new Set(ids)
+  const mine = (row: ActivityRow) => who.userId !== null && row.userId === who.userId
+  const sessions = new Set(pendingActivity().filter(mine).map((row) => row.sessionId).filter((id): id is string => !!id))
+  dropPendingActivity((row) => mine(row) || mentions(row.props, set) || (!!row.sessionId && sessions.has(row.sessionId)))
+  await settleActivity()
   await db.query(
     `DELETE FROM activity_log
-      WHERE ($1::text IS NOT NULL AND (user_id = $1 OR session_id IN (SELECT session_id FROM activity_log WHERE user_id = $1 AND session_id IS NOT NULL)))
-         OR props->>'playerId' = ANY($2::text[])
-         OR (jsonb_typeof(props->'playerIds') = 'array' AND props->'playerIds' ?| $2::text[])`,
-    [who.userId, who.playerIds])
+      WHERE ($1::text IS NOT NULL AND (user_id = $1 OR session_id = ANY($3::text[])
+               OR session_id IN (SELECT session_id FROM activity_log WHERE user_id = $1 AND session_id IS NOT NULL)))
+         OR (jsonb_typeof(props->'subjects') = 'array' AND props->'subjects' ?| $2::text[])`,
+    [who.userId, ids, [...sessions]])
+}
+
+export async function safelyWhoToForget(db: Db, name: string, actor: Actor | null, input: unknown) {
+  try {
+    return await whoToForget(db, name, actor, input)
+  } catch (error) {
+    logger.warn('activity.forget_lookup_failed', { name, error })
+    return null
+  }
+}
+
+export async function safelyForget(db: Db, who: { userId: string | null; playerIds: string[] }): Promise<void> {
+  try {
+    await forgetActivity(db, who)
+  } catch (error) {
+    logger.warn('activity.forget_failed', { error })
+  }
 }
 
 export async function pruneActivity(db: Db): Promise<number> {

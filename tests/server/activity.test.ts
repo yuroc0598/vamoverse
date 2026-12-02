@@ -6,6 +6,7 @@ import { completeSessions } from '@/server/modules/bookings/engine'
 import { runEffects } from '@/server/modules/payments/settlement'
 import { DEV_PHONE_CODE } from '@/server/modules/users/auth'
 import { flushActivity, pendingActivity } from '@/server/activity/sink'
+import { recordEvent } from '@/server/activity/record'
 import { resetDb } from '../helpers/db'
 import { connectPayouts, inviteCode, makeProvider, makeSeries, makeUser, payCheckout, startSession } from '../helpers/factories'
 import { as } from '../helpers/run'
@@ -159,8 +160,9 @@ describe('forgetting people', () => {
     const kidId = added.props.playerId as string
     expect(kidId).toMatch(/^ply_/)
     await db.query(`INSERT INTO activity_log (env, source, kind, name, session_id) VALUES ('test', 'ios', 'screen', 'find', $1)`, [session])
-    await db.query(`INSERT INTO activity_log (env, source, kind, name, user_id, props) VALUES ('test', 'server', 'event', 'progress.level_set', $1, $2)`, [coach.userId, JSON.stringify({ playerId: kidId })])
-    await db.query(`INSERT INTO activity_log (env, source, kind, name, user_id, props) VALUES ('test', 'server', 'event', 'invite.sent', $1, $2)`, [coach.userId, JSON.stringify({ playerIds: [kidId, 'ply_other'] })])
+    recordEvent({ source: 'server', name: 'progress.level_set', userId: coach.userId, props: { playerId: kidId } })
+    recordEvent({ source: 'server', name: 'invite.sent', userId: coach.userId, props: { playerIds: [kidId, 'ply_other'] } })
+    await flushActivity()
     await as(dave)('account.delete', { confirm: 'DELETE' })
     const left = await rows()
     expect(left.some((r) => r.user_id === dave.userId || r.session_id === session)).toBe(false)
@@ -178,5 +180,35 @@ describe('forgetting people', () => {
     expect(left.some((r) => JSON.stringify(r.props).includes(leo.id))).toBe(false)
     expect(left.some((r) => r.props.playerId === mia.id)).toBe(true)
     expect(left.some((r) => r.user_id === dave.userId)).toBe(true)
+  })
+  it('forgets every row that names the person or their kid, under any key, even a batch that was already on its way', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const dave = await findable('Dave Park')
+    const dana = await findable('Dana Cruz')
+    const kid = await as(dave)('family.addJunior', { displayName: 'Mia Park', birthDate: '2015-04-02', guardianConsent: true, level: { tier: 'green_ball' } })
+    recordEvent({ source: 'server', name: 'booking.waitlisted', userId: coach.userId, props: { waitlistPlayerIds: [kid.id], sessionId: 'ses_1' } })
+    recordEvent({ source: 'server', name: 'booking.requested', userId: coach.userId, props: { requestPlayerIds: ['ply_other', kid.id] } })
+    await as(dana)('connections.request', { userId: dave.userId, note: 'Hit Saturday?' })
+    await flushActivity()
+    recordEvent({ source: 'server', name: 'progress.level_set', userId: coach.userId, props: { playerId: kid.id } })
+    const inFlight = flushActivity()
+    await as(dave)('account.delete', { confirm: 'DELETE' })
+    await inFlight
+    const left = await rows()
+    expect(left.filter((r) => JSON.stringify(r.props).includes(dave.userId) || JSON.stringify(r.props).includes(kid.id))).toEqual([])
+    expect(left.some((r) => r.name === 'connection.requested')).toBe(false)
+    expect(left.some((r) => r.user_id === dana.userId)).toBe(true)
+  })
+
+  it('a failed clean-up never changes the answer to account.delete', async () => {
+    const dave = await makeUser('Dave Park')
+    await flushActivity()
+    await db.query('ALTER TABLE activity_log RENAME TO activity_log_away')
+    try {
+      await expect(as(dave)('account.delete', { confirm: 'DELETE' })).resolves.toEqual({ deleted: true })
+    } finally {
+      await db.query('ALTER TABLE activity_log_away RENAME TO activity_log')
+    }
+    expect(await db.query(`SELECT display_name FROM users WHERE id = $1`, [dave.userId])).toEqual([{ display_name: 'Deleted user' }])
   })
 })
