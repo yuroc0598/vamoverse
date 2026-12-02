@@ -53,11 +53,7 @@ function authorize(def: CommandDef, actor: Actor | null): void {
   if (access === 'admin' && !actor.isAdmin) throw fail.forbidden()
 }
 
-function describeIssue(error: z.ZodError): string {
-  const issue = error.issues[0]
-  const field = issue.path.join('.')
-  return field ? `${field}: ${issue.message}` : issue.message
-}
+z.config({ customError: () => ERROR_REASONS.invalid_input })
 
 export async function runCommand(name: string, input: unknown, context: RunContext): Promise<unknown> {
   const def = getCommand(name)
@@ -70,7 +66,7 @@ export async function runCommand(name: string, input: unknown, context: RunConte
     const issue = parsed.error.issues[0]
     const params = issue.code === 'custom' ? (issue.params as { reason?: string } | undefined) : undefined
     if (params?.reason) throw fail.badRequest(issue.message, { ...params, reason: params.reason, field: issue.path.join('.') })
-    throw fail.badRequest(describeIssue(parsed.error), { ...z.flattenError(parsed.error), field: issue.path.join('.') })
+    throw fail.badRequest(issue.message, { ...z.flattenError(parsed.error), field: issue.path.join('.') })
   }
   if (SHOWS_HOLDS.has(name)) await releaseExpiredHolds(db)
   return def.run({ ...context, db } as never, parsed.data)

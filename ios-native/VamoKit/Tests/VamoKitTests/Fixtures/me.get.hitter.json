@@ -16,7 +16,7 @@
             "key": "publicPage",
             "title": "Public page",
             "detail": null,
-            "path": "/p/sam-okafor",
+            "path": "/me/public",
             "action": null
           },
           {
@@ -74,14 +74,14 @@
             "key": "prices",
             "title": "Prices",
             "detail": null,
-            "path": "/settings/business#rates",
+            "path": "/me/prices",
             "action": null
           },
           {
             "key": "cancelRules",
             "title": "Cancel rules",
             "detail": null,
-            "path": "/settings/business#cancel-rules",
+            "path": "/me/cancel-rules",
             "action": null
           }
         ]

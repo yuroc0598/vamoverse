@@ -99,6 +99,31 @@ export async function deliverPending(db: Db, limit = 50): Promise<number> {
          next_attempt_at = now() + make_interval(mins => $6) WHERE id = $1`,
       [n.id, email, sms, push, errors.join(' | ').slice(0, 500) || null, 2 ** Math.min(n.attempts, 6)])
   }
+  await deliverInviteTexts(db, limit)
+  return due.length
+}
+
+export async function deliverInviteTexts(db: Db, limit = 50): Promise<number> {
+  const due = await tx((t) => t.query<{ providerId: string; phone: string; body: string; prevTextedAt: Date | null; attempts: number }>(
+    `UPDATE invite_text_queue q SET attempts = q.attempts + 1, next_attempt_at = now() + interval '10 minutes'
+     WHERE (q.provider_id, q.phone) IN (SELECT provider_id, phone FROM invite_text_queue WHERE next_attempt_at <= now() ORDER BY created_at LIMIT $1 FOR UPDATE SKIP LOCKED)
+     RETURNING q.provider_id AS "providerId", q.phone, q.body, q.prev_texted_at AS "prevTextedAt", q.attempts`, [limit]))
+  for (const q of due) {
+    let sent = false
+    let error: string | null = null
+    try { sent = await sendSms(q.phone, q.body) } catch (e) { error = String(e).slice(0, 500) }
+    if (!sent && error && q.attempts < MAX_ATTEMPTS) {
+      await db.query(`UPDATE invite_text_queue SET last_error = $3, next_attempt_at = now() + make_interval(mins => $4) WHERE provider_id = $1 AND phone = $2`,
+        [q.providerId, q.phone, error, 2 ** Math.min(q.attempts, 6)])
+      continue
+    }
+    await tx(async (t) => {
+      await t.query(`DELETE FROM invite_text_queue WHERE provider_id = $1 AND phone = $2`, [q.providerId, q.phone])
+      if (sent) return
+      if (q.prevTextedAt) await t.query(`UPDATE invite_texts SET texted_at = $3 WHERE provider_id = $1 AND phone = $2`, [q.providerId, q.phone, q.prevTextedAt])
+      else await t.query(`DELETE FROM invite_texts WHERE provider_id = $1 AND phone = $2`, [q.providerId, q.phone])
+    })
+  }
   return due.length
 }
 

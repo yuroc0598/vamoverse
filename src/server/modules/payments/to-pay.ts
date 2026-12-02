@@ -3,7 +3,7 @@ import { cardFeeNow, processingFeeCents } from '@/lib/fees'
 import { eventDateRange, optionDaysText } from '@/lib/events-format'
 import { formatDateTime, formatTime } from '@/lib/time'
 import type { Db } from '../../db'
-import { dueAfterFailure, OWED_AMOUNT_SQL, OWED_SQL, PLAYER_OWES_SQL } from '../bookings/owed'
+import { cashWhen, dueAfterFailure, OWED_AMOUNT_SQL, OWED_SQL, PLAYER_OWES_SQL } from '../bookings/owed'
 import { playersText } from './orders'
 import { bookingPath } from '../bookings/links'
 import { registrationPath } from '../events/links'
@@ -44,11 +44,6 @@ function payHowText(coach: string, method: string | null, failed = false): strin
 
 const day = (at: Date, timeZone: string) => formatDateTime(at, timeZone, { hour: undefined, minute: undefined })
 
-function shortWhen(at: Date, timeZone: string): string {
-  const minutes = new Intl.DateTimeFormat('en-US', { timeZone, minute: 'numeric' }).format(new Date(at))
-  return formatDateTime(at, timeZone, { month: undefined, day: undefined, minute: Number(minutes) ? '2-digit' : undefined }).replace(',', '').replace(/\u202f/g, ' ')
-}
-
 type Card = { priceCents: number; feeShareCents: number | null } | null
 type OrCard = { ways: string[]; card: { priceCents: number; feeShareCents: number | null } | null } | null
 
@@ -64,7 +59,7 @@ function dueText(d: Due, amountCents: number): string {
   const cash = d.method === 'cash' && !d.failed
   const due = dueAfterFailure(new Date(cash ? d.startsAt : d.dueAt), d.failedAt)
   if (new Date(due).getTime() <= Date.now()) return TO_PAY_COPY.wasDue.replace('{when}', day(due, d.timeZone))
-  if (cash) return d.event ? TO_PAY_COPY.bringCashCamp.replace('{amount}', formatMoney(amountCents)).replace('{when}', day(d.startsAt, d.timeZone)) : TO_PAY_COPY.bringCash.replace('{amount}', formatMoney(amountCents)).replace('{when}', shortWhen(d.startsAt, d.timeZone))
+  if (cash) return d.event ? TO_PAY_COPY.bringCashCamp.replace('{amount}', formatMoney(amountCents)).replace('{when}', day(d.startsAt, d.timeZone)) : TO_PAY_COPY.bringCash.replace('{amount}', formatMoney(amountCents)).replace('{when}', cashWhen(d.startsAt, d.timeZone))
   return TO_PAY_COPY.payBy.replace('{when}', day(due, d.timeZone))
 }
 

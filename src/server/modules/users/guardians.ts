@@ -4,10 +4,9 @@ import { maybeOne, tx, type Db } from '../../db'
 import { AppError, fail } from '../../errors'
 import { newId } from '../../ids'
 import { gender, isoDate, personName } from '../../schemas'
-import { UNSETTLED_NOTE, UNSETTLED_SQL } from '../bookings/status'
 import type { Actor } from './accounts'
 import { ERROR_REASONS, KID_COPY } from '@/lib/format'
-import { ageOn, getPlayer, levelInput, requireManagedPlayer, resolveLevel, type Player } from './players'
+import { ageOn, getPlayer, levelInput, requireManagedPlayer, resolveLevel, SETTLING_SQL, UPCOMING_COUNT_SQL, type Player } from './players'
 
 export const addJuniorInput = z.object({
   displayName: personName,
@@ -62,17 +61,14 @@ export async function removeJunior(db: Db, actor: Actor, playerId: string): Prom
   if (!player.guardianUserId) throw fail.badRequest('You can only remove juniors you manage.')
   await tx(async (t) => {
     await t.query(`SELECT 1 FROM players WHERE id = $1 FOR UPDATE`, [playerId])
-    const upcoming = await maybeOne(t,
-      `SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.player_id = $1 AND ${UNSETTLED_SQL}
-       UNION ALL
-       SELECT 1 FROM event_registrations r JOIN events e ON e.id = r.event_id
-       WHERE r.player_id = $1 AND r.status IN ('held','confirmed','waitlisted','offered') AND e.status IN ('draft','published')
-         AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) > now()
-       LIMIT 1`, [playerId])
-    if (upcoming) {
-      const name = player.displayName.trim().split(/\s+/)[0]
-      throw fail.conflict(`${KID_COPY.hasUpcoming.replaceAll('{name}', name)} ${UNSETTLED_NOTE}`, { reason: 'kid_has_upcoming' })
+    const { n, settling } = (await maybeOne<{ n: number; settling: boolean }>(t, `SELECT ${UPCOMING_COUNT_SQL('$1')} AS n, ${SETTLING_SQL('$1')} AS settling`, [playerId]))!
+    const name = player.displayName.trim().split(/\s+/)[0]
+    const title = KID_COPY.cantRemoveTitle.replace('{name}', name)
+    if (n > 0) {
+      throw fail.conflict((n === 1 ? KID_COPY.hasUpcomingOne : KID_COPY.hasUpcomingMany).replace('{name}', name).replace('{n}', String(n)),
+        { reason: 'kid_has_upcoming', title, upcomingCount: n })
     }
+    if (settling) throw fail.conflict(KID_COPY.settling, { reason: 'kid_payments_settling', title })
     await t.query(`UPDATE players SET removed_at = now(), avatar_url = NULL, updated_at = now() WHERE id = $1`, [playerId])
     await t.query(`DELETE FROM photos WHERE player_id = $1`, [playerId])
     await t.query(`DELETE FROM student_group_members WHERE player_id = $1`, [playerId])

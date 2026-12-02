@@ -59,18 +59,22 @@
     {
       "pattern": "/lessons",
       "screen": "lessons",
-      "target": "native",
-      "query": [
-        "schedule"
-      ]
+      "target": "native"
     },
     {
       "pattern": "/hitting",
       "screen": "hitting",
-      "target": "native",
-      "query": [
-        "schedule"
-      ]
+      "target": "native"
+    },
+    {
+      "pattern": "/students",
+      "screen": "students",
+      "target": "native"
+    },
+    {
+      "pattern": "/invite",
+      "screen": "invite",
+      "target": "native"
     },
     {
       "pattern": "/find",
@@ -266,6 +270,26 @@
       "query": [
         "welcome"
       ]
+    },
+    {
+      "pattern": "/me/public-page",
+      "screen": "publicPageEdit",
+      "target": "native"
+    },
+    {
+      "pattern": "/me/public",
+      "screen": "publicPage",
+      "target": "native"
+    },
+    {
+      "pattern": "/me/prices",
+      "screen": "prices",
+      "target": "native"
+    },
+    {
+      "pattern": "/me/cancel-rules",
+      "screen": "cancelRules",
+      "target": "native"
     },
     {
       "pattern": "/settings/payments",

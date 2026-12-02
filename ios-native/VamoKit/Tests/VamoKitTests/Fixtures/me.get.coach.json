@@ -8,7 +8,7 @@
           {
             "key": "profile",
             "title": "Alex Rivera",
-            "detail": "UTR 9.4 · NTRP 5",
+            "detail": "UTR 9.4 · NTRP 5.0",
             "path": "/settings/account#profile",
             "action": null
           },
@@ -16,7 +16,7 @@
             "key": "publicPage",
             "title": "Public page",
             "detail": null,
-            "path": "/p/alex-rivera",
+            "path": "/me/public",
             "action": null
           },
           {
@@ -58,7 +58,7 @@
           },
           {
             "key": "students",
-            "title": "Students · 9",
+            "title": "Students · 11",
             "detail": null,
             "path": "/students",
             "action": null
@@ -74,14 +74,14 @@
             "key": "prices",
             "title": "Prices",
             "detail": null,
-            "path": "/settings/business#rates",
+            "path": "/me/prices",
             "action": null
           },
           {
             "key": "cancelRules",
             "title": "Cancel rules",
             "detail": null,
-            "path": "/settings/business#cancel-rules",
+            "path": "/me/cancel-rules",
             "action": null
           }
         ]

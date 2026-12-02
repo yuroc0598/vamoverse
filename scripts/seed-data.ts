@@ -287,6 +287,42 @@ export async function seed(): Promise<boolean> {
   await db.query(`UPDATE players SET ntrp = 4.5, utr_singles = NULL WHERE id = $1`, [sam.playerId])
   await runAs(sam)('events.register', { eventId: fall.event.id, optionId: doubles.id, playerId: sam.playerId, photoConsent: true, partner: { lookingForPartner: true } })
 
+  await coach('provider.update', { bio: 'I’ve coached in Fremont and San Jose for twelve years: adult doubles, junior development and match play. Lessons are relaxed, focused and fun.' })
+  const pastDay = (days: number) => `((now() AT TIME ZONE 'America/Los_Angeles')::date - ${days})`
+  const olivia = await person('olivia@demo.vamoverse.app', 'Olivia Martinez', '+14155550109', { level: { ntrp: 3.5 } })
+  await db.query(`UPDATE users SET city = 'Fremont' WHERE id = $1`, [olivia.userId])
+  const oliviaSlot = await freeSlot(alex.providerId, 24 * 9, 60, 24 * 8, 24 * 12)
+  const oliviaLesson = await coach('offerings.create', { holidays: 'keep',
+    kind: 'private', title: 'Olivia’s private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], courtId: court.id,
+    startDate: oliviaSlot.date, startTime: oliviaSlot.time, durationMinutes: 60, allowOverlap: true,
+  })
+  const oliviaBooked = await runAs(olivia)('bookings.create', { sessionId: oliviaLesson.sessionId!, method: 'cash' })
+  await db.query(`UPDATE sessions SET starts_at = ${localDay(-12, '10:00')}, ends_at = ${localDay(-12, '11:00')}, status = 'completed' WHERE id = $1`, [oliviaLesson.sessionId])
+  await db.query(`UPDATE offerings SET start_date = ${pastDay(12)}, start_time = '10:00' WHERE id = $1`, [oliviaLesson.offering.id])
+  await db.query(`UPDATE bookings SET status = 'attended', payment_status = 'paid_external', updated_at = now() WHERE id = $1`, [oliviaBooked.booking.id])
+  await forgetNotices(oliviaLesson.sessionId!)
+
+  const clinicSlot = await freeSlot(alex.providerId, 24 * 9, 60, 24 * 8, 24 * 12)
+  const fallClinic = await coach('offerings.create', { holidays: 'keep',
+    kind: 'group', title: 'Fall Junior Clinic', capacity: 8, priceCents: 3500, methods: ['venmo', 'cash'], audience: 'juniors', courtId: court.id,
+    startDate: clinicSlot.date, startTime: clinicSlot.time, durationMinutes: 60, allowOverlap: true,
+  })
+  const avaBooked = await runAs(sarah)('bookings.create', { sessionId: fallClinic.sessionId!, playerIds: [ava.id], method: 'cash' })
+  await db.query(`UPDATE sessions SET starts_at = ${localDay(-28, '09:00')}, ends_at = ${localDay(-28, '10:00')}, status = 'completed' WHERE id = $1`, [fallClinic.sessionId])
+  await db.query(`UPDATE offerings SET start_date = ${pastDay(70)}, start_time = '09:00', repeat_weekdays = ARRAY[extract(dow FROM ${pastDay(28)})::int], end_date = ${pastDay(28)}, status = 'archived' WHERE id = $1`, [fallClinic.offering.id])
+  await db.query(`UPDATE bookings SET status = 'attended', payment_status = 'paid_external', updated_at = now() WHERE id = $1`, [avaBooked.booking.id])
+  await forgetNotices(fallClinic.sessionId!)
+
+  const summer = await coach('events.create', {
+    kind: 'camp', title: 'Summer Camp 2026', description: 'A week of drills, footwork and match play.', audience: 'juniors', courtId: court.id, methods: ['venmo', 'cash'],
+    capacity: 12, ageMin: 8, ageMax: 14, schedule: { startDate: inDays(60), endDate: inDays(64), startTime: '09:00', endTime: '12:00' },
+    refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Whole week', priceCents: 32500 }],
+  })
+  await db.query(
+    `UPDATE event_days d SET date = v.day, starts_at = (v.day + time '09:00') AT TIME ZONE 'America/Los_Angeles', ends_at = (v.day + time '12:00') AT TIME ZONE 'America/Los_Angeles'
+     FROM (SELECT id, DATE '2026-07-13' + (row_number() OVER (ORDER BY date) - 1)::int AS day FROM event_days WHERE event_id = $1) v WHERE d.id = v.id`, [summer.event.id])
+  await db.query(`UPDATE events SET status = 'completed' WHERE id = $1`, [summer.event.id])
+
   return true
 }
 
@@ -298,4 +334,5 @@ export const SEEDED = `Seeded. Sign in at /login with the number and the passwor
   (415) 555-0105  Dave Kim     parent of Mia, Noah and Leo
   (415) 555-0106  Lee Park     plays but hasn't added a rating or level yet (the level step)
   (415) 555-0107  Ken Ito      parent of Kai and Ren
-  (415) 555-0108  Nico Newbie  signed up but hasn't finished setup (the setup page)`
+  (415) 555-0108  Nico Newbie  signed up but hasn't finished setup (the setup page)
+  (415) 555-0109  Olivia Martinez  Alex's past student (one lesson 12 days ago, nothing coming up)`

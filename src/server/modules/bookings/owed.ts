@@ -14,7 +14,7 @@ export const OWED_SQL = `b.payment_status IN ('due','failed') AND b.status IN ('
 
 const WINDOW_SQL = `(SELECT make_interval(hours => pr2.cancel_window_hours) FROM providers pr2 WHERE pr2.id = b.provider_id)`
 
-const PAY_OPEN_SQL = `(s.starts_at - ${WINDOW_SQL} <= now() OR b.payment_status = 'failed' OR b.status IN ('late_cancelled','no_show'))`
+const PAY_OPEN_SQL = `(s.starts_at - CASE WHEN b.pay_method = 'cash' THEN interval '0' ELSE ${WINDOW_SQL} END <= now() OR b.payment_status = 'failed' OR b.status IN ('late_cancelled','no_show'))`
 
 
 export const COACH_OWED_SQL = `(${OWED_SQL}) AND ${PAY_OPEN_SQL}`
@@ -30,6 +30,14 @@ export const OWED_AMOUNT_SQL = `COALESCE(b.balance_due_cents, b.price_cents)`
 export async function failedChargeAt(db: Db, bookingId: string): Promise<Date | null> {
   return (await maybeOne<{ at: Date | null }>(db, `SELECT charge_failed_at AS at FROM bookings WHERE id = $1`, [bookingId]))?.at ?? null
 }
+
+export function cashWhen(at: Date | string, timeZone: string): string {
+  const minutes = new Intl.DateTimeFormat('en-US', { timeZone, minute: 'numeric' }).format(new Date(at))
+  return formatDateTime(at, timeZone, { month: undefined, day: undefined, minute: Number(minutes) ? '2-digit' : undefined }).replace(',', '').replace(/\u202f/g, ' ')
+}
+
+export const payDeadline = (startsAt: Date | string, windowHours: number, method: string | null | undefined): Date =>
+  new Date(new Date(startsAt).getTime() - (method === 'cash' ? 0 : windowHours * 3_600_000))
 
 export const dueAfterFailure = (deadline: Date, failedAt: Date | string | null | undefined): Date =>
   failedAt && new Date(failedAt).getTime() > deadline.getTime() ? new Date(failedAt) : deadline
@@ -86,8 +94,8 @@ export async function listUpcomingUnpaid(db: Db, providerId: string, limit = 100
   return db.query<OwedBooking>(`${OWED_SELECT} WHERE b.provider_id = $1 AND ${UPCOMING_UNPAID_SQL} ORDER BY s.starts_at LIMIT $2`, [providerId, limit])
 }
 
-const hasStarted = (o: Pick<OwedBooking, 'startsAt' | 'paymentStatus' | 'status' | 'cancelWindowHours'>, now = Date.now()) =>
-  new Date(o.startsAt).getTime() - o.cancelWindowHours * 3_600_000 <= now || o.paymentStatus === 'failed' || o.status === 'late_cancelled' || o.status === 'no_show'
+export const payWindowOpen = (o: { startsAt: Date | string; paymentStatus: string; status: string; cancelWindowHours: number; payMethod: string | null }, now = Date.now()) =>
+  payDeadline(o.startsAt, o.cancelWindowHours, o.payMethod).getTime() <= now || o.paymentStatus === 'failed' || o.status === 'late_cancelled' || o.status === 'no_show'
 
 export async function getOwed(db: Db, bookingId: string): Promise<OwedBooking | null> {
   return maybeOne<OwedBooking>(db, `${OWED_SELECT} WHERE b.id = $1 AND ((${OWED_SQL} AND ${PLAYER_OWES_SQL}) OR ${EARLY_CARD_SQL})`, [bookingId])
@@ -130,7 +138,7 @@ export async function remindNow(db: Db, providerId: string, bookingId: string, b
     if (!exists) throw fail.notFound('Booking')
     throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
   }
-  if (!hasStarted(owed)) throw fail.conflict(PAYMENT_REMINDER_COPY.notYet, { reason: 'not_started' })
+  if (!payWindowOpen(owed)) throw fail.conflict(PAYMENT_REMINDER_COPY.notYet, { reason: 'not_started' })
   if (!canRemind(owed)) throw remindedTodayError(owed.lastRemindedAt!, await providerTimeZone(db, providerId))
   const id = newId('prm')
   const [{ sentAt }] = await db.query<{ sentAt: Date }>(
