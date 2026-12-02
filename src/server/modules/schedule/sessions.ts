@@ -176,6 +176,24 @@ export async function listPublicSessions(db: Db, providerId: string, days = 28):
     [providerId, days])
 }
 
+export type MySessionState = 'booked' | 'invited' | 'waitlisted' | 'requested'
+
+const STATE_RANK: Record<MySessionState, number> = { booked: 0, invited: 1, waitlisted: 2, requested: 3 }
+
+export async function mySessionStates(db: Db, userId: string, sessionIds: string[]): Promise<Map<string, MySessionState>> {
+  const rows = sessionIds.length ? await db.query<{ sessionId: string; status: string }>(
+    `SELECT b.session_id AS "sessionId", b.status FROM bookings b LEFT JOIN players p ON p.id = b.player_id
+     WHERE b.session_id = ANY($1::text[]) AND b.status IN ('held','confirmed','invited','waitlisted','offered','requested')
+       AND (b.booked_by_user_id = $2 OR p.user_id = $2 OR p.guardian_user_id = $2)`, [sessionIds, userId]) : []
+  const states = new Map<string, MySessionState>()
+  for (const r of rows) {
+    const state: MySessionState = r.status === 'confirmed' || r.status === 'held' ? 'booked' : r.status === 'invited' ? 'invited' : r.status === 'requested' ? 'requested' : 'waitlisted'
+    const had = states.get(r.sessionId)
+    if (!had || STATE_RANK[state] < STATE_RANK[had]) states.set(r.sessionId, state)
+  }
+  return states
+}
+
 export const sessionUpdateInput = z.object({
   sessionId: z.string(),
   date: isoDate.optional(),

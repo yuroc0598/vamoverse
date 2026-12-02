@@ -14,7 +14,7 @@ import { requireNotBlocked } from './blocks'
 import { postJoined } from '../messaging/system'
 import { connectClient } from '../connections/connections'
 import { normalizeEmail, normalizePhone, type Actor } from '../users/accounts'
-import { requireManagedPlayer } from '../users/players'
+import { COACH_PHOTO_SQL, requireManagedPlayer } from '../users/players'
 import { formatPhone } from '@/lib/phone'
 import { formatDateTime, formatSessionRange } from '@/lib/time'
 import { eventDateRange, REGISTRATION_STATUS_LABELS } from '@/lib/events-format'
@@ -31,6 +31,7 @@ export interface Client {
   contactName: string
   contactUsername: string
   ratingText: string | null
+  photoUrl: string | null
   status: 'active' | 'archived'
   source: string
   notes: string | null
@@ -49,6 +50,7 @@ export async function listClients(db: Db, providerId: string, opts: { search?: s
   const rows = await db.query<Omit<Client, 'upcoming' | 'upcomingText' | 'whoText' | 'ratingText'> & Level & { upcomingLessons: number; upcomingCamps: number; upcomingTournaments: number }>(
     `SELECT p.id AS "playerId", p.display_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior,
        p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier,
+       ${COACH_PHOTO_SQL('c.provider_id', 'p')} AS "photoUrl",
        CASE WHEN p.birth_date IS NOT NULL THEN date_part('year', age(p.birth_date))::int END AS age,
        u.id AS "contactUserId", u.display_name AS "contactName", u.username AS "contactUsername",
        CASE WHEN p.removed_at IS NULL THEN c.status ELSE 'archived' END AS status, c.source, c.notes,

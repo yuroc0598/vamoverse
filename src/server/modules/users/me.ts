@@ -7,7 +7,7 @@ import { familyToPay } from '../payments/to-pay'
 import type { Actor } from './accounts'
 import { BOOKED_SQL } from '../clients/clients'
 
-interface Row { key: string; title: string; detail: string | null; path: string | null; action: 'share' | 'signOut' | null; share?: { url: string; text: string } }
+interface Row { key: string; title: string; detail: string | null; path: string | null; action: 'share' | 'signOut' | null; share?: { url: string; text: string }; photoUrl?: string | null }
 interface Group { key: 'you' | 'family' | 'money' | 'coaching' | 'settings'; title: string; rows: Row[] }
 
 type Level = { utrSingles: number | null; utrDoubles: number | null; ntrp: number | null; wtn: number | null; tier: Tier | null }
@@ -30,7 +30,7 @@ export async function mePage(db: Db, actor: Actor): Promise<{ groups: Group[] }>
          (SELECT count(*)::int FROM clients c WHERE c.provider_id = pr.id AND ${BOOKED_SQL('c.provider_id', 'c.player_id')}) AS students
        FROM providers pr WHERE pr.id = $1`, [actor.providerId])
     : null
-  const kids = await db.query<Level & { id: string; name: string }>(`SELECT id, display_name AS name, ${LEVEL_COLUMNS} FROM players WHERE guardian_user_id = $1 AND removed_at IS NULL ORDER BY created_at, id`, [actor.userId])
+  const kids = await db.query<Level & { id: string; name: string; photoUrl: string | null }>(`SELECT id, display_name AS name, avatar_url AS "photoUrl", ${LEVEL_COLUMNS} FROM players WHERE guardian_user_id = $1 AND removed_at IS NULL ORDER BY display_name, id`, [actor.userId])
   const toPay = await familyToPay(db, actor.userId)
   const earned = actor.providerId ? await moneySummary(db, actor.providerId) : null
 
@@ -40,7 +40,7 @@ export async function mePage(db: Db, actor: Actor): Promise<{ groups: Group[] }>
     you.push(row('publicPage', M.publicPage, '/me/public'), { ...row('share', M.share, null, null, 'share'), share: { url, text: M.shareText.replace('{url}', url) } })
   }
 
-  const family: Row[] = [...kids.map((k) => row(`kid:${k.id}`, k.name, `/settings/family#${k.id}`, levelText(k) ?? M.addKidRating.replace('{name}', k.name.trim().split(/\s+/)[0]))), row('addChild', M.addChild, '/settings/family#add')]
+  const family: Row[] = [...kids.map((k) => ({ ...row(`kid:${k.id}`, k.name, `/settings/family#${k.id}`, levelText(k) ?? M.addKidRating.replace('{name}', k.name.trim().split(/\s+/)[0])), photoUrl: k.photoUrl })), row('addChild', M.addChild, '/settings/family#add')]
 
   const canGetPaid = actor.providerId ? (await getPayHow(db, actor.providerId)).methodChoices.some((m) => m.allowed && m.value !== 'cash') : true
   const earnedLine = earned ? (canGetPaid ? M.earned.replace('{amount}', formatMoney(earned.collectedCents)) : M.setUpPay) : null
