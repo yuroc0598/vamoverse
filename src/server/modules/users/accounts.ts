@@ -138,9 +138,6 @@ export async function setEmail(db: Db, userId: string, email: string | null): Pr
 
 type FindVisibility = 'everyone' | 'connections' | 'none'
 
-export const FIND_VISIBILITY_SQL = (u: string) =>
-  `COALESCE(${u}.find_visibility, CASE WHEN EXISTS (SELECT 1 FROM providers fv WHERE fv.user_id = ${u}.id) THEN 'everyone' ELSE 'connections' END)`
-
 export interface AccountDetails {
   timezone: string | null
   emailNotifications?: { available: boolean; on: boolean; hint: string | null }
@@ -163,7 +160,7 @@ export async function getAccount(db: Db, userId: string): Promise<AccountDetails
   const row = await maybeOne<AccountDetails>(db,
     `SELECT CASE WHEN onboarded_at IS NULL AND display_name = '${NO_NAME}' THEN '' ELSE display_name END AS "displayName", email, phone, (phone IS NOT NULL AND phone_verified_at IS NOT NULL) AS "phoneVerified",
        phone_verified_at AS "phoneVerifiedAt", notify_email AS "notifyEmail", notify_sms AS "notifySms",
-       notify_push AS "notifyPush", timezone, username, ${FIND_VISIBILITY_SQL('users')} AS "findVisibility", city, avatar_url AS "photoUrl"
+       notify_push AS "notifyPush", timezone, username, find_visibility AS "findVisibility", city, avatar_url AS "photoUrl"
      FROM users WHERE id = $1`, [userId])
   if (!row) throw fail.notFound('Account')
   const hasEmail = Boolean(row.email)

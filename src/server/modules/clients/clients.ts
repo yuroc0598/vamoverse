@@ -20,6 +20,7 @@ import { formatDateTime, formatSessionRange } from '@/lib/time'
 import { eventDateRange, REGISTRATION_STATUS_LABELS } from '@/lib/events-format'
 import { formatMoney, INVITE_COPY, MESSAGE_COPY, lessonWhat, studentComingUpTitle, markPaidConfirm, notPaidAmount, paymentLabel, ROSTER_STATUS_LABELS, STUDENT_COPY, upcomingText } from '@/lib/format'
 import { whoText } from '../bookings/owed'
+import { ratingText, type Level } from './people'
 
 export interface Client {
   playerId: string
@@ -29,6 +30,7 @@ export interface Client {
   contactUserId: string
   contactName: string
   contactUsername: string
+  ratingText: string | null
   status: 'active' | 'archived'
   source: string
   notes: string | null
@@ -39,9 +41,14 @@ export interface Client {
   owedCents: number
 }
 
-export async function listClients(db: Db, providerId: string, opts: { search?: string; includeArchived?: boolean; playerId?: string } = {}): Promise<Client[]> {
-  const rows = await db.query<Omit<Client, 'upcoming' | 'upcomingText' | 'whoText'> & { upcomingLessons: number; upcomingCamps: number; upcomingTournaments: number }>(
+export const BOOKED_SQL = (provider: string, player: string) => `(
+  EXISTS (SELECT 1 FROM bookings bk WHERE bk.provider_id = ${provider} AND bk.player_id = ${player} AND bk.status NOT IN ('held','invited','expired','declined'))
+  OR EXISTS (SELECT 1 FROM event_registrations er WHERE er.provider_id = ${provider} AND er.player_id = ${player} AND er.status NOT IN ('held','expired','declined')))`
+
+export async function listClients(db: Db, providerId: string, opts: { search?: string; includeArchived?: boolean; playerId?: string; booked?: boolean } = {}): Promise<Client[]> {
+  const rows = await db.query<Omit<Client, 'upcoming' | 'upcomingText' | 'whoText' | 'ratingText'> & Level & { upcomingLessons: number; upcomingCamps: number; upcomingTournaments: number }>(
     `SELECT p.id AS "playerId", p.display_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior,
+       p.utr_singles AS "utrSingles", p.utr_doubles AS "utrDoubles", p.ntrp, p.wtn, p.utr_profile_id AS "utrProfileId", p.tier,
        CASE WHEN p.birth_date IS NOT NULL THEN date_part('year', age(p.birth_date))::int END AS age,
        u.id AS "contactUserId", u.display_name AS "contactName", u.username AS "contactUsername",
        CASE WHEN p.removed_at IS NULL THEN c.status ELSE 'archived' END AS status, c.source, c.notes,
@@ -61,10 +68,11 @@ export async function listClients(db: Db, providerId: string, opts: { search?: s
          WHERE r.player_id = p.id AND r.provider_id = c.provider_id AND ${REG_OWED_SQL})::int AS "owedCents"
      FROM clients c JOIN players p ON p.id = c.player_id JOIN users u ON u.id = COALESCE(p.user_id, p.guardian_user_id)
      WHERE c.provider_id = $1 AND ($2 OR (c.status = 'active' AND p.removed_at IS NULL)) AND ($4::text IS NULL OR p.id = $4)
+       AND (NOT $5::boolean OR ${BOOKED_SQL('c.provider_id', 'p.id')})
        AND ($3::text IS NULL OR p.display_name ILIKE '%' || $3 || '%' OR u.display_name ILIKE '%' || $3 || '%' OR u.username ILIKE ltrim($3, '@') || '%')
-     ORDER BY p.display_name`, [providerId, Boolean(opts.includeArchived), opts.search?.trim() || null, opts.playerId ?? null])
-  return rows.map(({ upcomingLessons, upcomingCamps, upcomingTournaments, ...c }) => ({
-    ...c, whoText: whoText(c.playerName, c.junior ? c.contactName : null),
+     ORDER BY p.display_name`, [providerId, Boolean(opts.includeArchived), opts.search?.trim() || null, opts.playerId ?? null, Boolean(opts.booked)])
+  return rows.map(({ upcomingLessons, upcomingCamps, upcomingTournaments, utrSingles, utrDoubles, ntrp, wtn, utrProfileId, tier, ...c }) => ({
+    ...c, ratingText: ratingText({ utrSingles, utrDoubles, ntrp, wtn, utrProfileId, tier }), whoText: whoText(c.playerName, c.junior ? c.contactName : null),
     upcoming: upcomingLessons + upcomingCamps + upcomingTournaments,
     upcomingText: upcomingText({ lessons: upcomingLessons, camps: upcomingCamps, tournaments: upcomingTournaments }),
   }))
@@ -380,5 +388,5 @@ export async function isClientOf(db: Db, providerId: string, playerId: string): 
 export async function isClientUser(db: Db, providerId: string, userId: string): Promise<boolean> {
   return Boolean(await maybeOne(db,
     `SELECT 1 FROM clients c JOIN players p ON p.id = c.player_id
-     WHERE c.provider_id = $1 AND c.status = 'active' AND (p.user_id = $2 OR p.guardian_user_id = $2)`, [providerId, userId]))
+     WHERE c.provider_id = $1 AND c.status = 'active' AND p.removed_at IS NULL AND (p.user_id = $2 OR p.guardian_user_id = $2)`, [providerId, userId]))
 }

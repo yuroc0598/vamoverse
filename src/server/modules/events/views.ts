@@ -46,7 +46,7 @@ export function permissionsFor(access: HostAccess | null, event: Pick<EventRow, 
 
 export interface EventHostView { hostId: string; userId: string | null; name: string; slug: string | null; role: HostRole; status: 'invited' | 'accepted' | 'declined' | 'removed' }
 
-function maskContact(email: string | null, phone: string | null): string {
+export function maskContact(email: string | null, phone: string | null): string {
   if (email) { const [name, domain] = email.split('@'); return `${name.slice(0, 1)}•••@${domain}` }
   return phone ? `${phone.slice(0, 2)} •••• ${phone.slice(-4)}` : 'Invited'
 }
@@ -57,7 +57,9 @@ export async function listHosts(db: Db, eventId: string, opts: { acceptedOnly?: 
      FROM event_hosts h LEFT JOIN users u ON u.id = h.user_id LEFT JOIN providers pr ON pr.user_id = h.user_id AND pr.listed
      WHERE h.event_id = $1 AND h.status IN ${opts.acceptedOnly ? `('accepted')` : `('invited','accepted')`}
      ORDER BY h.role = 'creator' DESC, h.invited_at`, [eventId])
-  return rows.map((r) => ({ hostId: r.hostId, userId: r.userId, name: r.userName ?? maskContact(r.email, r.phone), slug: r.slug, role: r.role, status: r.status }))
+  return rows.map((r) => r.status === 'accepted'
+    ? { hostId: r.hostId, userId: r.userId, name: r.userName ?? maskContact(r.email, r.phone), slug: r.slug, role: r.role, status: r.status }
+    : { hostId: r.hostId, userId: null, name: maskContact(r.email, r.phone), slug: null, role: r.role, status: r.status })
 }
 
 export const publicHosts = async (db: Db, eventId: string) => (await listHosts(db, eventId, { acceptedOnly: true })).map((h) => ({ name: h.name, slug: h.slug }))

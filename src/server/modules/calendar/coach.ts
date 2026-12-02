@@ -1,7 +1,9 @@
-import { eventDateRange } from '@/lib/events-format'
+import { eventDateRange, EVENT_STATUS_LABELS, refundRuleLabel } from '@/lib/events-format'
+import { getEventRow } from '../events/events'
+import { listOptions, toEventCard } from '../events/views'
 import { seriesStatuses } from '../schedule/series-status'
 import { clockText, daysText } from '../schedule/series-notice'
-import { formatMoney, WEEKDAY_LABELS, type OfferingKind } from '@/lib/format'
+import { CANCEL_RULE_COPY, FIND_CARD_COPY, formatMoney, WEEKDAY_LABELS, type OfferingKind } from '@/lib/format'
 import { addDays, formatDateTime, formatTime, todayIn, weekdayOf, zonedParts, zonedToUtc } from '@/lib/time'
 import { CALENDAR_KIND_LABELS, COACH_ADD_LABELS, COACH_CALENDAR_COPY, COACH_MENU_LABELS, COACH_TAB_LABELS, MONEY_NOTICE, type CalendarKind } from '@/lib/calendar-format'
 import { maybeOne, type Db } from '../../db'
@@ -298,7 +300,7 @@ function seriesText(o: { repeatWeekdays: number[] | null; startTime: string; eve
   return [`${every} ${clockText(o.startTime)}`, o.students, span].filter(Boolean).join(' · ')
 }
 
-interface OfferingCard { id: string; title: string; kind: OfferingKind; kindLabel: string; summary: string; seriesText: string | null; statusLabel: string | null }
+interface OfferingCard { id: string; title: string; kind: OfferingKind; kindLabel: string; summary: string; priceText: string; cancelText: string; seriesText: string | null; statusLabel: string | null }
 
 type OfferingRow = { id: string; title: string; kind: OfferingKind; startDate: string; startTime: string; durationMinutes: number; repeatWeekdays: number[] | null; priceCents: number; methods: string[]; everyWeeks: number; weeksLeft: number; endDate: string | null; students: string | null }
 
@@ -310,27 +312,67 @@ const OFFERING_CARD_SQL = (today: string) => `o.id, o.title, o.kind, o.start_dat
        CASE WHEN o.visibility = 'invite' THEN (SELECT string_agg(DISTINCT b.player_name, ', ') FROM bookings b JOIN sessions s ON s.id = b.session_id
          WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.starts_at > now() AND b.status IN ('held','invited','confirmed','offered')) END AS students`
 
-async function offeringCards(db: Db, rows: OfferingRow[], timeZone: string): Promise<OfferingCard[]> {
+const freeUntilHours = (hours: number) => (hours > 0 ? CANCEL_RULE_COPY.freeUntil.replace('{when}', `${hours} ${hours === 1 ? 'hour' : 'hours'} before`) : CANCEL_RULE_COPY.free)
+
+async function offeringCards(db: Db, rows: OfferingRow[], timeZone: string, providerId: string): Promise<OfferingCard[]> {
   const statuses = await seriesStatuses(db, rows.map((o) => o.id))
+  const windowHours = (await maybeOne<{ hours: number }>(db, `SELECT cancel_window_hours AS hours FROM providers WHERE id = $1`, [providerId]))?.hours ?? 0
   return rows.map((o) => {
     const startsAt = zonedToUtc(o.startDate, o.startTime.slice(0, 5), timeZone)
     const endsAt = new Date(startsAt.getTime() + o.durationMinutes * 60_000)
     const when = o.repeatWeekdays ? weekdaysText(o.repeatWeekdays) : dayLabel(o.startDate, timeZone)
     const price = o.priceCents > 0 && o.methods.length ? formatMoney(o.priceCents) : 'Free'
     const kind = kindOf(o.kind)
-    return { id: o.id, title: o.title, kind: o.kind, kindLabel: CALENDAR_KIND_LABELS[kind], summary: `${when} · ${timeRangeText(startsAt, endsAt, timeZone)} · ${price}`, seriesText: o.repeatWeekdays?.length ? seriesText(o) : null, statusLabel: statuses.get(o.id) ?? null }
+    const cancelText = price === 'Free' ? CANCEL_RULE_COPY.free : freeUntilHours(windowHours)
+    return { id: o.id, title: o.title, kind: o.kind, kindLabel: CALENDAR_KIND_LABELS[kind], summary: `${when} · ${timeRangeText(startsAt, endsAt, timeZone)} · ${price}`, priceText: price, cancelText, seriesText: o.repeatWeekdays?.length ? seriesText(o) : null, statusLabel: statuses.get(o.id) ?? null }
   })
 }
 
-export async function allOfferings(db: Db, providerId: string, tab: 'lessons' | 'hitting'): Promise<{ current: OfferingCard[]; past: OfferingCard[] }> {
+type LessonItem = (OfferingCard & { type: 'offering' }) | (EventItem & { type: 'event' })
+interface EventItem { id: string; kind: 'camp' | 'match'; kindLabel: string; title: string; summary: string; priceText: string; cancelText: string; statusLabel: string | null }
+
+async function hostedEvents(db: Db, userId: string): Promise<{ item: EventItem; past: boolean; at: string }[]> {
+  const rows = await db.query<{ id: string; past: boolean; first: string | null; last: string | null }>(
+    `SELECT e.id, (SELECT min(d.date)::text FROM event_days d WHERE d.event_id = e.id) AS first, (SELECT max(d.date)::text FROM event_days d WHERE d.event_id = e.id) AS last,
+       (e.status IN ('cancelled','completed') OR NOT EXISTS (SELECT 1 FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled' AND d.ends_at > now())) AS past
+     FROM events e JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status = 'accepted'
+     WHERE e.status IN ('draft','published','cancelled','completed')`, [userId])
+  const out = []
+  for (const r of rows) {
+    const e = (await getEventRow(db, r.id))!
+    const card = await toEventCard(db, e)
+    const options = await listOptions(db, e)
+    const free = !e.methods.length || card.priceFromCents <= 0
+    const varied = new Set(options.map((o) => o.currentPriceCents)).size > 1
+    const priceText = free ? 'Free' : varied ? FIND_CARD_COPY.from.replace('{price}', formatMoney(card.priceFromCents)) : formatMoney(card.priceFromCents)
+    const when = r.first && r.last ? eventDateRange(r.first, r.last) : null
+    const deadline = card.firstStartsAt ? new Date(new Date(card.firstStartsAt).getTime() - e.refundFullDaysBefore * 86_400_000) : null
+    const cancelText = free ? CANCEL_RULE_COPY.free
+      : deadline && deadline.getTime() > Date.now() ? CANCEL_RULE_COPY.freeUntil.replace('{when}', formatDateTime(deadline, e.timezone, { hour: undefined, minute: undefined }))
+        : refundRuleLabel(e.refundFullDaysBefore, e.lateRefundPct)
+    out.push({
+      past: r.past, at: r.first ?? '',
+      item: {
+        id: e.id, kind: e.kind, kindLabel: CALENDAR_KIND_LABELS[e.kind === 'camp' ? 'camp' : 'tournament'], title: e.title,
+        summary: [when, priceText].filter(Boolean).join(' · '), priceText, cancelText,
+        statusLabel: e.status === 'published' ? null : EVENT_STATUS_LABELS[e.status],
+      },
+    })
+  }
+  return out
+}
+
+export async function allOfferings(db: Db, providerId: string, userId: string, tab: 'lessons' | 'hitting'): Promise<{ current: LessonItem[]; past: LessonItem[] }> {
   const timeZone = await providerTimeZone(db, providerId)
   const rows = await db.query<OfferingRow & { past: boolean }>(
     `SELECT ${OFFERING_CARD_SQL('$3')}, (o.status = 'archived' OR NOT EXISTS (SELECT 1 FROM sessions s WHERE s.offering_id = o.id AND s.status = 'scheduled' AND s.ends_at > now())) AS past
-     FROM offerings o WHERE o.provider_id = $1 AND o.kind = ANY($2)
-     ORDER BY o.start_date DESC, o.start_time DESC, o.id`, [providerId, TAB_KINDS[tab], todayIn(timeZone)])
-  const cards = await offeringCards(db, rows, timeZone)
-  const past = new Set(rows.filter((r) => r.past).map((r) => r.id))
-  return { current: cards.filter((c) => !past.has(c.id)).reverse(), past: cards.filter((c) => past.has(c.id)) }
+     FROM offerings o WHERE o.provider_id = $1 AND o.kind = ANY($2)`, [providerId, TAB_KINDS[tab], todayIn(timeZone)])
+  const cards = await offeringCards(db, rows, timeZone, providerId)
+  const all = [
+    ...rows.map((r, i) => ({ past: r.past, at: `${r.startDate} ${r.startTime}`, item: { ...cards[i], type: 'offering' as const } })),
+    ...(tab === 'lessons' ? (await hostedEvents(db, userId)).map((e) => ({ ...e, item: { ...e.item, type: 'event' as const } })) : []),
+  ].sort((a, b) => a.at.localeCompare(b.at) || a.item.id.localeCompare(b.item.id))
+  return { current: all.filter((x) => !x.past).map((x) => x.item), past: all.filter((x) => x.past).reverse().map((x) => x.item) }
 }
 
 export async function offeringsTab(db: Db, providerId: string, userId: string, tab: 'lessons' | 'hitting', schedule: 'weekly' | 'once') {
@@ -352,7 +394,7 @@ export async function offeringsTab(db: Db, providerId: string, userId: string, t
        AND (o.repeat_weekdays IS NOT NULL OR o.start_date >= $4::date)
      ORDER BY o.start_date, o.start_time`, [providerId, kinds, weekly, today])
   const shown = new Set(weekly ? [] : entries.map((e) => e.offeringId))
-  const offerings = await offeringCards(db, rows.filter((o) => !shown.has(o.id)), timeZone)
+  const offerings = await offeringCards(db, rows.filter((o) => !shown.has(o.id)), timeZone, providerId)
   const noun = tab === 'hitting' ? 'paid hitting times' : 'lessons'
   return {
     upcoming, offerings,

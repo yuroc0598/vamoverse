@@ -55,7 +55,7 @@ export const userCommands = {
   }),
 
   'account.update': command({
-    summary: 'Update your name, your @username (unique, any letter case), your optional email (never a way to sign in), notification preferences, your optional city, or who can find you in Find → Players: everyone, connections (only people you’re connected to) or none (nobody; your connections, chats and bookings keep working). Unset, coaches and paid hitters are everyone and everyone else is connections.',
+    summary: 'Update your name, your @username (unique, any letter case), your optional email (never a way to sign in), notification preferences, your optional city, or who can find you in Find → Players: everyone, connections (only people you’re connected to) or none (nobody; your connections, chats and bookings keep working). Everyone starts at everyone.',
     access: 'user',
     mutates: true,
     input: z.object({

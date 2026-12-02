@@ -35,7 +35,10 @@ const idOf = (url: string | null) => (url?.startsWith(PHOTO_PATH) ? url.slice(PH
 async function swap(db: Db, actor: Actor, playerId: string | undefined, bytes: Buffer | null): Promise<string | null> {
   const where = await target(db, actor, playerId)
   return tx(async (t) => {
-    const old = (await maybeOne<{ url: string | null }>(t, `SELECT avatar_url AS url FROM ${where.table} WHERE id = $1 FOR UPDATE`, [where.id]))?.url ?? null
+    const row = await maybeOne<{ url: string | null }>(t,
+      `SELECT avatar_url AS url FROM ${where.table} WHERE id = $1 ${where.table === 'players' ? 'AND removed_at IS NULL' : ''} FOR UPDATE`, [where.id])
+    if (!row) throw fail.notFound('Player')
+    const old = row.url
     let url: string | null = null
     if (bytes) {
       const id = newId('pho')

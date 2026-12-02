@@ -130,12 +130,13 @@ describe('co-hosts (D2, D3)', () => {
     const { creator, eventId } = await camp()
     const sam = await makeProvider('Sam')
     const invited = await as(creator)('events.inviteHost', { eventId, email: sam.email })
-    expect(invited).toMatchObject({ role: 'cohost', status: 'invited', name: 'Sam' })
+    expect(invited).toEqual({ hostId: expect.any(String), userId: null, role: 'cohost', status: 'invited', name: expect.stringMatching(/^s•••@example\.com$/), slug: null })
     const asInvitee = await as(sam)('events.get', { eventId })
     expect(asInvitee.myRole).toBe('invited')
     expect(Object.values(asInvitee.permissions).every((v) => v === false)).toBe(true)
     expect((await as(sam)('events.hosting', {})).invites.map((e) => e.id)).toEqual([eventId])
     await as(sam)('events.respondHost', { eventId, accept: true })
+    expect((await as(creator)('events.get', { eventId })).hosts.find((h) => h.role === 'cohost')).toMatchObject({ userId: sam.userId, name: 'Sam', status: 'accepted' })
     const asHost = await as(sam)('events.get', { eventId })
     expect(asHost.permissions).toMatchObject({ canViewSignups: true, canAttendance: true, canMessage: true, canExport: true, canMove: true,
       canEditEvent: false, canEditWaiver: false, canPublish: false, canCancel: false, canDelete: false, canManageHosts: false, canManageMoney: false })
@@ -158,8 +159,8 @@ describe('co-hosts (D2, D3)', () => {
     const signed = await as(null)('auth.verifyCode', { phone: '+14155550177', code: DEV_PHONE_CODE })
     const nina = (await loadActor(db, (await sessionForToken(db, signed.session!.token))!.userId))!
     expect(await as(nina)('account.get', {})).toMatchObject({ phone: '+14155550177', phoneText: '(415) 555-0177' })
-    const hosts = (await as(creator)('events.get', { eventId })).hosts
-    expect(hosts.find((h) => h.role === 'cohost')).toMatchObject({ userId: nina.userId, status: 'invited' })
+    expect(await db.query(`SELECT user_id, status FROM event_hosts WHERE event_id = $1 AND role = 'cohost'`, [eventId])).toEqual([{ user_id: nina.userId, status: 'invited' }])
+    expect((await as(creator)('events.get', { eventId })).hosts.find((h) => h.role === 'cohost')).toMatchObject({ userId: null, status: 'invited' })
   })
 
   it('lets the creator remove a co-host and a co-host leave', async () => {
@@ -233,14 +234,27 @@ describe('event days and the coach’s own open slots (D20)', () => {
 })
 
 describe('co-hosts are coaches', () => {
-  it('refuses to invite someone who isn’t a coach', async () => {
+  it('answers the same for a player, a hidden or blocked account and no account, and stores nothing when blocked', async () => {
     const creator = await makeProvider('Coach Alex')
     const made = await as(creator)('events.create', {
       title: 'Camp', audience: 'adults', methods: ['cash'], capacity: 10,
       schedule: { startDate: daysFromToday(20), endDate: daysFromToday(21), startTime: '09:00', endTime: '12:00' },
       refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Whole camp', priceCents: 20000 }],
     } as never)
+    const eventId = made.event.id
+    const shape = (email: string) => ({ hostId: expect.any(String), userId: null, role: 'cohost', status: 'invited', name: `${email[0]}•••@example.com`, slug: null })
     const player = await makeUser('Maya Chen')
-    await expect(as(creator)('events.inviteHost', { eventId: made.event.id, email: player.email })).rejects.toMatchObject({ details: { reason: 'not_a_coach' } })
+    expect(await as(creator)('events.inviteHost', { eventId, email: player.email })).toEqual(shape(player.email!))
+    await expect(as(player)('events.respondHost', { eventId, accept: true })).rejects.toMatchObject({ details: { reason: 'not_a_coach' } })
+    const hidden = await makeProvider('Hidden Coach')
+    await as(hidden)('account.update', { findVisibility: 'none' })
+    expect(await as(creator)('events.inviteHost', { eventId, email: hidden.email })).toEqual(shape(hidden.email!))
+    expect(await db.query(`SELECT 1 FROM notifications WHERE user_id = $1 AND kind = 'event.host_invited'`, [hidden.userId])).toHaveLength(1)
+    const blocker = await makeProvider('Blocking Coach')
+    await db.query(`INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2)`, [blocker.userId, creator.userId])
+    expect(await as(creator)('events.inviteHost', { eventId, email: blocker.email })).toEqual(shape(blocker.email!))
+    expect(await as(creator)('events.inviteHost', { eventId, email: 'nobody@example.com' })).toEqual(shape('nobody@example.com'))
+    expect(await db.query(`SELECT 1 FROM event_hosts WHERE user_id = $1`, [blocker.userId])).toEqual([])
+    expect(await db.query(`SELECT 1 FROM notifications WHERE user_id = $1`, [blocker.userId])).toHaveLength(0)
   })
 })

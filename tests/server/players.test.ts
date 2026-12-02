@@ -72,7 +72,7 @@ describe('players search', () => {
     expect((await as(dana)('players.search', { query: 'Maya' })).phone).toBeNull()
   })
 
-  it('follows Who can find me: coaches and paid hitters default to everyone, players and parents to connections, and none hides from everyone', async () => {
+  it('follows Who can find me: everyone by default, connections, or none, which hides from everyone', async () => {
     const coach = await makeProvider('Alex Rivera')
     const sam = await makeProvider('Sam Hit', { coaching: false, hitting: true })
     const { sessionIds: [sessionId] } = await makeSeries(coach, { capacity: 4, repeatWeekdays: null })
@@ -82,7 +82,7 @@ describe('players search', () => {
     await connectPair(maya, friend)
     await as(maya)('account.update', { findVisibility: 'connections' })
     expect([(await as(coach)('account.get', {})).findVisibility, (await as(sam)('account.get', {})).findVisibility, (await as(dana)('account.get', {})).findVisibility])
-      .toEqual(['everyone', 'everyone', 'connections'])
+      .toEqual(['everyone', 'everyone', 'everyone'])
     expect([await names(dana, 'Alex'), await names(dana, 'Sam')]).toEqual([['Alex Rivera'], ['Sam Hit']])
     expect(await names(dana, 'Maya')).toEqual([])
     expect((await as(dana)('players.search', { query: await phoneOf(maya) })).results).toEqual([])
@@ -96,6 +96,16 @@ describe('players search', () => {
     expect((await as(coach)('messages.contacts', {})).students.map((s) => s.label)).toEqual(['Maya'])
     await as(maya)('account.update', { findVisibility: 'everyone' })
     expect(await names(dana, 'Maya')).toEqual(['Maya'])
+  })
+
+  it('finds a brand-new player and a brand-new parent with no setting changed', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await makeUser('Nina New')
+    const parent = await makeUser('Pat Parent', { onboard: false })
+    await as(parent)('onboarding.complete', { displayName: 'Pat Parent', adult: true, playsTennis: false, booksForKids: true, kids: [{ displayName: 'Leo', birthDate: '2015-01-01', guardianConsent: true, level: { tier: 'green_ball' } }] } as never)
+    expect(await names(coach, 'Nina')).toEqual(['Nina New'])
+    expect(await names(coach, 'Pat')).toEqual(['Pat Parent'])
+    expect(await names(coach, 'Leo')).toEqual([])
   })
 
   it('leaves out people blocked either way, by a player or a coach', async () => {
@@ -124,8 +134,6 @@ describe('players search', () => {
 describe('chats between two players', () => {
   it('is one chat per pair once two players connect, with no limits after that', async () => {
     const [maya, dana] = [await makeUser('Maya'), await makeUser('Dana')]
-    await expect(as(maya)('messages.start', { userId: dana.userId })).rejects.toMatchObject({ code: 'not_found' })
-    await everyone(dana)
     await expect(as(maya)('messages.start', { userId: dana.userId })).rejects.toMatchObject({ code: 'forbidden', message: 'Connect with Dana first.', details: { reason: 'not_connected' } })
     const threadId = await connectPair(maya, dana)
     expect((await as(dana)('messages.start', { userId: maya.userId })).threadId).toBe(threadId)
