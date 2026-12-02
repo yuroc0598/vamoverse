@@ -1,7 +1,7 @@
 {
   "data": {
-    "id": "off_e70f24c4c78343ba972aee70c06fc570",
-    "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
+    "id": "off_b319630d9b494c279d62fcf86c506775",
+    "providerId": "pro_0a415422d04b462780fef4953ace6bce",
     "kind": "hitting",
     "title": "Paid hitting",
     "description": null,
@@ -37,10 +37,10 @@
     "status": "active",
     "upcoming": [
       {
-        "id": "ses_4af412ae96b64c35b1a2f05d30ae5e2f",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_2bfe0e8a60244776ae3b4a9e83e88765",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -88,10 +88,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_4bdc8fc011864031904f748bbe8cc1d7",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_c52735d4046747e7ab9d8a783a605989",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -139,10 +139,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_5523832c3f464356a34b9cc031941bfd",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_485d490de1f54c5e88ba2fbe8721cf8b",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -190,10 +190,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_1243c0cdc0c44aa787369616a41618b8",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_69abeb6a79c84c7ebfb06f531f5c1578",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -241,10 +241,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_c21dd7086f644d21957ded9c41bef921",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_bd88686dbfd04c4197887648dddea3ef",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -292,10 +292,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_e521af0c59564b118dfcd4a879e94ed0",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_9e5f31c8dd4640f599d0c5965a5c92d5",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -343,10 +343,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_79bf232634e849539b0bc4c32f05e52e",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_719e2b74e1dc44aba03d0ae2e467afc1",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -394,10 +394,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_9ef72868c08240009fe41ba0540d1726",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_eb62796d20774ac7b86ab81d5b1d09c8",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -445,10 +445,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_9c6ac59cfe0b4e6cbfdb94338820443a",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_f1d5063a7697435984ddb5eeaf165f41",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -496,10 +496,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_e34c90c5396149979bbe5e5b79bb9385",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_67cff177472f4627b50c9e111f7ba244",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -547,10 +547,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_69d0b862339f45e08ad648df57a07b10",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_278802d478254da6a13a600f63ca6e1d",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -598,10 +598,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_5de7bbd3b12742d0893ae9eea11408eb",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_f0844cd86fdf400aa22c2c93bb172571",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -649,10 +649,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_4082ac62535d4ab5bbd6d679b1b5c148",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_20c6753340ec4010871381af29c4e1ae",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -700,10 +700,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_ff0ae28129844f5e9b52a31c7d967a5c",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_38582a7d9498413aa185227d1ca5fc38",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -751,10 +751,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_ccb1bbaec610408c895699717c0bf81a",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_1dabd033d0654dd3bda8fa78ab363512",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -802,10 +802,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_78e5cf248ff548b0b09d3ce7a7b0ce02",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_bccac4b080ab4a5e9f76336187eac655",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -853,10 +853,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_42505ce923aa4e729a4992813a38d68a",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_abd9be8128dd41d18ca0ecd996effacb",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -904,10 +904,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_2599146f193c4b6ca326e3f481622a59",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_478f9a7ca051424fabfe47c88f9ea0bf",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -955,10 +955,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_bf55c61a0b9f4fe69b4aa35af7f2dd31",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_95ce1bc46ec644a0b817138ae30b0819",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -1006,10 +1006,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_1ba02917c30d42d0ae5b0bf2d85f02fb",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_f1c01d004f1043c29fcbe9eb7fe76eed",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -1057,10 +1057,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_41e9c1a14d70434cb866a09f99fe1c84",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_9a02a6ccd008454c9d297422ca614abe",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -1108,10 +1108,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_f7a3ac9941234075a2b98f84c000fee1",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_92233ce3d9b7410fa6d55d9c834868cb",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -1159,10 +1159,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_e8cd3f10ef864ac9954a97141c7bc309",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_d06029adf814420198d9776cd8d0179b",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -1210,10 +1210,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_fedb83155c3a4a04b0b3be97b7c81ead",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_60a1184d943642b6bdba8ef7638e8b9d",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -1261,10 +1261,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_4fcfc91b85c84e1b85bd5deb0eae6d03",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_b73a9cde140c4c8c94262dc2de9093fe",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -1312,10 +1312,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_87348aab58dd41fb8cc7558f709c83cc",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_24fa677100684f1f946f13dcf9ff1324",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -1363,10 +1363,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_eb57339e2f0248139018d87d8fce812c",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_49284ff86d9145d78f43b28037a27cda",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -1414,10 +1414,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_2af3b5dfc97a449cb4b327a451ad80a1",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_4c12d84342944584b6c906d902ed00e7",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -1465,10 +1465,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_537603d1d8d543328822b1c9c2ba98ea",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_196c9ef88d35499c96ac2f92476b5000",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -1516,10 +1516,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_7d45c053f08447098a51cf1e957e8ced",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_f84f164429384c0eb730fb73596cebd6",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -1567,10 +1567,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_039504184b6e41b5bb72bf5e80617d0b",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_ba04e92bd5e94a88bc1e423ed71d0832",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -1618,10 +1618,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_a1f40c0cbd0b409492e635aac231ed94",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_62de97a041d34398ae5206857754a804",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -1669,10 +1669,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_6469173475ad4239a5f69e2f141ef82c",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_b936740092c84285ad3dcf0b1d2c3601",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -1720,10 +1720,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_cc6bb1ba56af4a4ebd313b7781df72ad",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_d0acb33f5bd4421aadc424587b4ec72c",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -1771,10 +1771,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_35f8e91ee0d94687b3db3c981e66e853",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_de1e9df54ca64cbd9f071d21f750a0bb",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -1822,10 +1822,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_53bea51d5716462382ea24a013028490",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_088637816f224d55a82776b4577ac139",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -1873,10 +1873,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_bf71071d07d74430a237cab73e1e4085",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_93366bb6c80b4d4690b18d67f0b4b1a0",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -1924,10 +1924,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_a73e318bf8b54844a66ae7dacd6bacb9",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_09a17a1dbb154785923e7b76bcb28fcf",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -1975,10 +1975,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_4901c7aa62e34560ad97f2edc2cdedd3",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_c543e07f311c496394bd26c1ed8e9c1a",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -2026,10 +2026,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_65971eb275884f9390d4946ccee15672",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_9893a115091d4d1e91aa5862d2ab2e8f",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -2077,10 +2077,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_1be9761ce91644b294658818b877ebd1",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_fc787cd2f5c841a8accee7dae09cb89a",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -2128,10 +2128,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_597e33937cad4f3884da0d1958df6fbe",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_1abe5d2222584026a1d0cecb4f16e177",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -2179,10 +2179,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_131b77238c324bb096364d7c4e4991e8",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_def5b94945f54c6ab599fb692b5f8dd3",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -2230,10 +2230,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_f966e4633b18410db5a8e489f729ac38",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_d61603088d854b82b2f86b87ae37ab10",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -2281,10 +2281,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_42c9744ab3974bb7b0727825dbbe6d5e",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_adae234caa324a55ae08d1919b572e2e",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -2332,10 +2332,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_d39a709eac0e4f32883d85c864d983fa",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_e7fad55f893e4ef3b82a1ba2ca308fea",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -2383,10 +2383,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_8cabaa3910734ecf96fd50d9d95445e2",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_bc4dab9bdde144d8b27f9596b7c7c4e2",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -2434,10 +2434,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_ccd1cde0890847388f07a607d40a6d81",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_e2eb1deb9ae1460b87bb8edfd1185ed2",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -2485,10 +2485,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_0615d72056054c73bcac9a3c104bc147",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_4432cf69a8b043b1926fa663c502b12c",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -2536,10 +2536,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_3246b26d409847258b16a6237174dcbf",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_e85ccf46a62f47fd8c34a4452a973c23",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -2587,10 +2587,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_a0592025a8d24910906fc8972e01625b",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_7aa4329881224562a39e8c0270b11424",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -2638,10 +2638,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_e823580112964f7c82a1862451918641",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_88a99f6a5492445182397e5cbde065eb",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -2689,10 +2689,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_9d3b3a02ce5248048321d75ecc0d2396",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_15a57c2bb9f24652a7bbf92495a3fcce",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -2740,10 +2740,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_856f9172f17a422ba6d6ab0c4284033e",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_918c4fcd41b245579bd5310ce7b658d2",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -2791,10 +2791,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_858aa6b143f84999b514d8d20f83cba8",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_cae46202edbc4732a731c30d8d98d876",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -2842,10 +2842,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_b3345a377c284868a19b84f16dd4c64a",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_66305125f6454c83a92eb96c25853251",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -2893,10 +2893,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_1a44bf2884e74cbba236c56c0fd488ee",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_9b334ca7b0e94fcabb55f808879ee0d8",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -2944,10 +2944,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_4d2fe8ac5637489ba935acfcca88f43f",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_70f5ea8f62ac42d7aa446bc92df68739",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -2995,10 +2995,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_7b5c69c772484265b8153056c9def5de",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_6c1b0af4884649a9b05d40047f96e79e",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -3046,10 +3046,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_4862d3ee98304efe9452df27a038d130",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_533258a0ae9d405988a0d5d88fd9d0e0",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -3097,10 +3097,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_466750d5576445f59bac87871e04c35e",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_152bc600df824fa0b96e866759d283f4",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -3148,10 +3148,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_b42f4102b4334e5e9d1d4a7e756c97c9",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_80cdbe859262442e95e06e7f56b6d18c",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -3199,10 +3199,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_976ff903ebe44d05b847b91d6d38604f",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_329c787354ae4bfb9233b0b579600a29",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -3250,10 +3250,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_b58fd14126884db9b94964d9b8eedfdf",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_0b8ef019087e45bcbdd7764a41aab11f",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -3301,10 +3301,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_ed678441359148a7b777e45e25b53983",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_37f427a65e884f27901dfc49ea56dec0",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -3352,10 +3352,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_0d58ff287cce465d9862508cea434dc0",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_355d0e671d1b424b94b01fdd7965ffa1",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -3403,10 +3403,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_b4a56243c4694d90884d349c99e89b89",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_1012691dfae648358ce1e76682cdb8f1",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -3454,10 +3454,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_206e84ddfb59473c858e7deeafd16c28",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_d0a3379ce4794031af98c62f067f5b93",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -3505,10 +3505,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_53e0066c59ad45d1acc0bba7d9da9dd9",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_a5b9b0a63f1247c28e2de7e5eb5903b1",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -3556,10 +3556,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_39d4c7d713174071ab87a8b93d1bbcb3",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_1844b4f58a4d4905abdb2168c1028f3b",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -3607,10 +3607,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_97a56851f0a443dbae3376be9fa45288",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_d6b859dd807146f48fe5df18f7ccbcbf",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",
@@ -3658,10 +3658,10 @@
         "statusLabel": null
       },
       {
-        "id": "ses_fadaafb29d5b44f2a1aadb6c96aa57b1",
-        "offeringId": "off_e70f24c4c78343ba972aee70c06fc570",
-        "providerId": "pro_2143f8771cf745cdae36faa82496dc2d",
-        "providerUserId": "usr_1080ddd10b784a8cb3be11129f1746de",
+        "id": "ses_b909640757f449feaa83f8b5f63c46b9",
+        "offeringId": "off_b319630d9b494c279d62fcf86c506775",
+        "providerId": "pro_0a415422d04b462780fef4953ace6bce",
+        "providerUserId": "usr_e224235fcdfd476a8710aa32a94a5db5",
         "providerSlug": "sam-okafor",
         "providerName": "Sam Okafor",
         "kind": "hitting",

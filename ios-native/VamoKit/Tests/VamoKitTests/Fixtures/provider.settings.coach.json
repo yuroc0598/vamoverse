@@ -1,7 +1,7 @@
 {
   "data": {
-    "id": "pro_097ed465432547acb22c7166e0714c80",
-    "userId": "usr_c03030b265054f14aac45e3c76fa861c",
+    "id": "pro_d7a631f516a045dea36993004b071248",
+    "userId": "usr_8a8ef8ac031c4b42953afef4b69052ee",
     "slug": "alex-rivera",
     "displayName": "Alex Rivera",
     "offersCoaching": true,
@@ -22,7 +22,7 @@
     "planStatus": null,
     "chargesEnabled": true,
     "payoutsEnabled": true,
-    "stripeAccountId": "acct_dev_7166e0714c80",
+    "stripeAccountId": "acct_dev_93004b071248",
     "safetyStatus": "verified",
     "payHow": {
       "venmoHandle": "alex-rivera-tennis",
@@ -59,7 +59,7 @@
     },
     "defaultStart": {
       "date": "2026-12-02",
-      "time": "20:00"
+      "time": "21:00"
     },
     "weeklyCardText": "Card · charged the day before each lesson (when free cancelling ends)"
   }

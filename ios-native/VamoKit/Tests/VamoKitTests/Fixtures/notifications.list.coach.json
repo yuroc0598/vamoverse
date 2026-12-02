@@ -2,247 +2,247 @@
   "data": {
     "items": [
       {
-        "id": "ntf_6537678e68704e13b310b049e763e37e",
+        "id": "ntf_b8fa9d9b50a44753b912686d43e994b0",
         "kind": "event.signup",
         "title": "Sam Okafor signed up for Fremont Open",
         "body": "Open doubles.",
-        "link": "/events/evt_437745434dab474eb72dc600381a988d?tab=signups",
+        "link": "/events/evt_723c067bba5449dcba025bf494b59c6b?tab=signups",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.957Z"
+        "createdAt": "2026-12-02T06:35:34.849Z"
       },
       {
-        "id": "ntf_e28f455c08c74ca59edb63e089306ab4",
+        "id": "ntf_de67a71ef5d246ca94469357f5f01b92",
         "kind": "event.signup",
         "title": "Sarah Patel signed up for Fremont Open",
         "body": "Open doubles.",
-        "link": "/events/evt_437745434dab474eb72dc600381a988d?tab=signups",
+        "link": "/events/evt_723c067bba5449dcba025bf494b59c6b?tab=signups",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.952Z"
+        "createdAt": "2026-12-02T06:35:34.844Z"
       },
       {
-        "id": "ntf_d42539bca44947f781b4da7b066f2bc9",
+        "id": "ntf_c738175071a7451cabd457193978647b",
         "kind": "event.signup",
         "title": "Maya Chen signed up for Fremont Open",
         "body": "Open doubles.",
-        "link": "/events/evt_437745434dab474eb72dc600381a988d?tab=signups",
+        "link": "/events/evt_723c067bba5449dcba025bf494b59c6b?tab=signups",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.937Z"
+        "createdAt": "2026-12-02T06:35:34.826Z"
       },
       {
-        "id": "ntf_17c7ef538ac14e8d8dadbc2bec9b583b",
+        "id": "ntf_28bf3b9edcf74201916df82113cfb9e9",
         "kind": "event.signup",
         "title": "Ren Ito signed up for Fremont Open",
         "body": "Boys 14U singles.",
-        "link": "/events/evt_437745434dab474eb72dc600381a988d?tab=signups",
+        "link": "/events/evt_723c067bba5449dcba025bf494b59c6b?tab=signups",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.888Z"
+        "createdAt": "2026-12-02T06:35:34.766Z"
       },
       {
-        "id": "ntf_62edc0c47cc14795bd3863676325aa1b",
+        "id": "ntf_dcc4caf86db840a7afba176b928278c9",
         "kind": "event.signup",
         "title": "Leo Kim signed up for Fremont Open",
         "body": "Boys 14U singles. No photos.",
-        "link": "/events/evt_437745434dab474eb72dc600381a988d?tab=signups",
+        "link": "/events/evt_723c067bba5449dcba025bf494b59c6b?tab=signups",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.883Z"
+        "createdAt": "2026-12-02T06:35:34.761Z"
       },
       {
-        "id": "ntf_f66607afe8ac46a79eccc03338c22f60",
+        "id": "ntf_9cde6bf50eee42e0b9b0891ddbe27b0f",
         "kind": "event.signup",
         "title": "Kai Ito signed up for Fremont Open",
         "body": "Boys 14U singles.",
-        "link": "/events/evt_437745434dab474eb72dc600381a988d?tab=signups",
+        "link": "/events/evt_723c067bba5449dcba025bf494b59c6b?tab=signups",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.879Z"
+        "createdAt": "2026-12-02T06:35:34.756Z"
       },
       {
-        "id": "ntf_a30568de41d54fac9d08c978bb84c93b",
+        "id": "ntf_818146fa986a424e92f16ad7da4be738",
         "kind": "event.signup",
         "title": "Ravi Patel signed up for Fremont Open",
         "body": "Boys 14U singles.",
-        "link": "/events/evt_437745434dab474eb72dc600381a988d?tab=signups",
+        "link": "/events/evt_723c067bba5449dcba025bf494b59c6b?tab=signups",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.872Z"
+        "createdAt": "2026-12-02T06:35:34.751Z"
       },
       {
-        "id": "ntf_1fed989cfff84b44b01a4a65802e9f20",
+        "id": "ntf_c004fbf887264e62a48eee2096a037c4",
         "kind": "event.waitlisted",
         "title": "Ava Patel is waiting for Mon–Wed in Junior Camp.",
         "body": "",
-        "link": "/events/evt_fc322e8a4752463b941a385a53608d49?tab=signups",
+        "link": "/events/evt_77de21a6692f4f9fad964d70fae04882?tab=signups",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.816Z"
+        "createdAt": "2026-12-02T06:35:34.682Z"
       },
       {
-        "id": "ntf_54fdbfe2ded447b5b31f3f42fe738674",
+        "id": "ntf_a2942ea6141b46bfb9f90fab93bf61ba",
         "kind": "event.signup",
         "title": "Mia Kim signed up for Junior Camp",
         "body": "Mon–Wed.",
-        "link": "/events/evt_fc322e8a4752463b941a385a53608d49?tab=signups",
+        "link": "/events/evt_77de21a6692f4f9fad964d70fae04882?tab=signups",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.812Z"
+        "createdAt": "2026-12-02T06:35:34.675Z"
       },
       {
-        "id": "ntf_d67806fd510242f3b713ac3ab72c2267",
+        "id": "ntf_7b16db7aef9449adb3364864a9bc437c",
         "kind": "event.signup",
         "title": "Leo Kim signed up for Junior Camp",
         "body": "Whole week. No photos.",
-        "link": "/events/evt_fc322e8a4752463b941a385a53608d49?tab=signups",
+        "link": "/events/evt_77de21a6692f4f9fad964d70fae04882?tab=signups",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.806Z"
+        "createdAt": "2026-12-02T06:35:34.667Z"
       },
       {
-        "id": "ntf_fdacd7403275413f9351b503594b119c",
+        "id": "ntf_a4594a3377144adcbc5f8c19c3c90202",
         "kind": "message.new",
         "title": "Message from Maya Chen",
         "body": "Hi Alex! Could we work on my second serve at the clinic this week?",
-        "link": "/messages/cnv_50cd7bbd62074d05ab77367839e63000",
+        "link": "/messages/cnv_26e4fcd728674a6c8f58fe8d5c32a566",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.782Z"
+        "createdAt": "2026-12-02T06:35:34.636Z"
       },
       {
-        "id": "ntf_aa3a20e855514319bdcd816c45039a09",
+        "id": "ntf_d9c9250f71e2487cb3b594ce0ca7fdf3",
         "kind": "booking.new",
         "title": "Leo Kim booked",
         "body": "Junior Development (10–14), Fri, Dec 4, 3:30 PM.",
-        "link": "/sessions/ses_600fcb8ca1074520869246e21d84ee8e",
+        "link": "/sessions/ses_8279199eec0845a8adfc02d73246b18d",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.737Z"
+        "createdAt": "2026-12-02T06:35:34.569Z"
       },
       {
-        "id": "ntf_be903209f8854d3f8b40fd942201f8f4",
+        "id": "ntf_d45f4f6313684f0282c87af6b81c413c",
         "kind": "booking.new",
         "title": "Mia Kim booked",
         "body": "Private lesson, Fri, Dec 4, 6:00 PM.",
-        "link": "/sessions/ses_ca265831e1eb4a14abb1592ca8610d8f",
+        "link": "/sessions/ses_707017b033544b54bc01b03fea141c62",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.684Z"
+        "createdAt": "2026-12-02T06:35:34.501Z"
       },
       {
-        "id": "ntf_0fb33b33ea82485ea2d7050864320eed",
+        "id": "ntf_34ff31c509a345ff8318cb68bf167419",
         "kind": "booking.new",
         "title": "Noah Kim booked",
-        "body": "Private lesson, Wed, Dec 2, 5:30 PM · paid by card.",
-        "link": "/sessions/ses_5bdbc0c877434089afa0416721759986",
+        "body": "Private lesson, Wed, Dec 2, 8:00 PM · paid by card.",
+        "link": "/sessions/ses_c35da1b4e27e4f9ea4b2bae6b5a0783a",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.671Z"
+        "createdAt": "2026-12-02T06:35:34.488Z"
       },
       {
-        "id": "ntf_5a356f88b88342fa8474544cbaae7af8",
+        "id": "ntf_9ee2d222ba5b4d8c99da3a53724c1eda",
         "kind": "booking.new",
         "title": "Kai and Ren booked",
         "body": "Junior semi-private, Sat, Dec 5, 10:30 AM. Booked by Ken Ito.",
-        "link": "/sessions/ses_a366ec4247c5428cb9089edde8bafc76",
+        "link": "/sessions/ses_ec723ca5387b4d089985c07f6bbe4633",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.646Z"
+        "createdAt": "2026-12-02T06:35:34.458Z"
       },
       {
-        "id": "ntf_8aa7a3506b304ada8f2141ff4dadbc45",
+        "id": "ntf_2cf707f1ccf94935857ea87e6c325c21",
         "kind": "booking.new",
         "title": "Sarah Patel booked",
         "body": "Semi-private lesson, Sat, Dec 5, 9:00 AM.",
-        "link": "/sessions/ses_93a6661a19334a62ae94f85693dc3556",
+        "link": "/sessions/ses_b8ca38676fb042cca2a031e4b6159472",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.626Z"
+        "createdAt": "2026-12-02T06:35:34.433Z"
       },
       {
-        "id": "ntf_f628e3df64fb412aa7d2317ba3749979",
+        "id": "ntf_44ab926d87bb44b0a3d1627d124603e5",
         "kind": "booking.new",
         "title": "Maya Chen booked",
         "body": "Semi-private lesson, Sat, Dec 5, 9:00 AM.",
-        "link": "/sessions/ses_93a6661a19334a62ae94f85693dc3556",
+        "link": "/sessions/ses_b8ca38676fb042cca2a031e4b6159472",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.622Z"
+        "createdAt": "2026-12-02T06:35:34.428Z"
       },
       {
-        "id": "ntf_3d59cb1edf044bffab9a60613e6225cf",
+        "id": "ntf_17cfbc182a1e43f3b74473f1423222dc",
         "kind": "booking.new",
         "title": "Sarah Patel booked",
         "body": "Cardio Tennis, Thu, Dec 3, 9:00 AM.",
-        "link": "/sessions/ses_6b7385302c4d45e4ba574dd21573cf38",
+        "link": "/sessions/ses_15d59f34343545d8b7f910b3f0a003de",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.612Z"
+        "createdAt": "2026-12-02T06:35:34.416Z"
       },
       {
-        "id": "ntf_ae16d926382a42f48a963b3f704a02c0",
+        "id": "ntf_c4f44aef33284ad5ad9c607e00a9c98f",
         "kind": "booking.new",
         "title": "Maya Chen booked",
         "body": "Cardio Tennis, Thu, Dec 3, 9:00 AM.",
-        "link": "/sessions/ses_6b7385302c4d45e4ba574dd21573cf38",
+        "link": "/sessions/ses_15d59f34343545d8b7f910b3f0a003de",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.607Z"
+        "createdAt": "2026-12-02T06:35:34.410Z"
       },
       {
-        "id": "ntf_3cf51988f19f4c2ebfe55d6cfda231bd",
+        "id": "ntf_05cb4b96e40f438e9615b617b3ce8cfa",
         "kind": "booking.waitlisted",
         "title": "Sam Okafor is waiting for Saturday Match Play · Sat, Dec 12, 10:00 AM.",
         "body": "",
-        "link": "/sessions/ses_d75ee02235194f46ab4c1f9e1d839c26",
+        "link": "/sessions/ses_cb0fdd4676534429b6b0c6ba3e412de2",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.593Z"
+        "createdAt": "2026-12-02T06:35:34.397Z"
       },
       {
-        "id": "ntf_4785f9bd6b0e41ec8d1007d659761a7a",
+        "id": "ntf_20f2dd2a26c84890a5bd56b5a82d4a43",
         "kind": "payment.sent",
         "title": "Sarah Patel says they paid $30 by Venmo",
         "body": "Saturday Match Play, Sat, Dec 12. Check your Venmo and mark it paid.",
-        "link": "/sessions/ses_d75ee02235194f46ab4c1f9e1d839c26",
+        "link": "/sessions/ses_cb0fdd4676534429b6b0c6ba3e412de2",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.576Z"
+        "createdAt": "2026-12-02T06:35:34.377Z"
       },
       {
-        "id": "ntf_aadaa95f83514cbaa0da197dde4e2699",
+        "id": "ntf_0aaa2f88ce0f42a982e836816bb55dcf",
         "kind": "booking.new",
         "title": "Sarah Patel booked",
         "body": "Saturday Match Play, Sat, Dec 12, 10:00 AM.",
-        "link": "/sessions/ses_d75ee02235194f46ab4c1f9e1d839c26",
+        "link": "/sessions/ses_cb0fdd4676534429b6b0c6ba3e412de2",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.571Z"
+        "createdAt": "2026-12-02T06:35:34.373Z"
       },
       {
-        "id": "ntf_7a2a29979f9d46488504b61d09d8825b",
+        "id": "ntf_29aac79b43004881b306caa95725d046",
         "kind": "booking.new",
         "title": "Maya Chen booked",
         "body": "Saturday Match Play, Sat, Dec 12, 10:00 AM.",
-        "link": "/sessions/ses_d75ee02235194f46ab4c1f9e1d839c26",
+        "link": "/sessions/ses_cb0fdd4676534429b6b0c6ba3e412de2",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.567Z"
+        "createdAt": "2026-12-02T06:35:34.368Z"
       },
       {
-        "id": "ntf_c56e95e2e3ec4ababd22c66c13506a69",
+        "id": "ntf_49da7355eb034adfa9692eceb24b3263",
         "kind": "booking.requested",
         "title": "Sam Okafor asked to join",
         "body": "3.5 Doubles Clinic, Wed, Dec 9, 6:30 PM. No NTRP on your profile, so the coach will confirm your spot.",
-        "link": "/sessions/ses_edaae23352a44d57a6837445672d31f1",
+        "link": "/sessions/ses_309e3f240ccd4653ba331f6cbe17ac68",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.552Z"
+        "createdAt": "2026-12-02T06:35:34.352Z"
       },
       {
-        "id": "ntf_f7ac1d974ba04810825673132796365c",
+        "id": "ntf_14c087f8e49045db830a7c5836e147ef",
         "kind": "booking.new",
         "title": "Sarah Patel booked",
         "body": "3.5 Doubles Clinic, Wed, Dec 9, 6:30 PM · paid by card.",
-        "link": "/sessions/ses_edaae23352a44d57a6837445672d31f1",
+        "link": "/sessions/ses_309e3f240ccd4653ba331f6cbe17ac68",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.533Z"
+        "createdAt": "2026-12-02T06:35:34.333Z"
       },
       {
-        "id": "ntf_4c7b2f1c62e4464a8313bc7c114d99fd",
+        "id": "ntf_d84d48bce5954ba29680b6ea90451458",
         "kind": "booking.new",
         "title": "Sarah Patel booked",
         "body": "3.5 Doubles Clinic, Wed, Dec 2, 6:30 PM.",
-        "link": "/sessions/ses_f3dc48c9a7944aa397c2c8ec0828bd7f",
+        "link": "/sessions/ses_31bd3edbb2a24d43ab748c06f4099322",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.515Z"
+        "createdAt": "2026-12-02T06:35:34.314Z"
       },
       {
-        "id": "ntf_d658b4195c364c6ba951227b1f65e7c3",
+        "id": "ntf_7a1846487eb94937b5bbe5b47af78ae0",
         "kind": "booking.new",
         "title": "Maya Chen booked",
         "body": "3.5 Doubles Clinic, Wed, Dec 2, 6:30 PM · paid by card.",
-        "link": "/sessions/ses_f3dc48c9a7944aa397c2c8ec0828bd7f",
+        "link": "/sessions/ses_31bd3edbb2a24d43ab748c06f4099322",
         "readAt": null,
-        "createdAt": "2026-12-02T06:16:19.507Z"
+        "createdAt": "2026-12-02T06:35:34.305Z"
       }
     ],
     "unread": 27

@@ -7,9 +7,9 @@
         "text": "Sarah Patel says they sent $30 by Venmo for Saturday Match Play",
         "actionLabel": "Check",
         "href": "/money",
-        "bookingId": "bkg_efc21e99055c4632a5d859b8155d4295",
+        "bookingId": "bkg_d6cb58801b734e5991bb34085904148e",
         "registrationId": null,
-        "sessionId": "ses_d75ee02235194f46ab4c1f9e1d839c26",
+        "sessionId": "ses_cb0fdd4676534429b6b0c6ba3e412de2",
         "eventId": null
       },
       {
@@ -19,17 +19,17 @@
         "href": "/money",
         "bookingId": null,
         "registrationId": null,
-        "sessionId": "ses_18898295ec6e41bb9fa8d414a9b4b6bb",
+        "sessionId": "ses_4129f21f7844490499de48f4e45244bd",
         "eventId": null
       },
       {
         "kind": "waiting",
         "text": "Sam Okafor is waiting for Saturday Match Play",
         "actionLabel": "Admit",
-        "href": "/sessions/ses_d75ee02235194f46ab4c1f9e1d839c26",
-        "bookingId": "bkg_7119c889a97f4f379aa9897fdda60ed1",
+        "href": "/sessions/ses_cb0fdd4676534429b6b0c6ba3e412de2",
+        "bookingId": "bkg_87e51f50ad4047f58004806aebac8d9f",
         "registrationId": null,
-        "sessionId": "ses_d75ee02235194f46ab4c1f9e1d839c26",
+        "sessionId": "ses_cb0fdd4676534429b6b0c6ba3e412de2",
         "eventId": null
       },
       {
@@ -37,9 +37,9 @@
         "text": "Sarah Patel hasn’t paid for Wed, Dec 2 · $40",
         "actionLabel": null,
         "href": "/money",
-        "bookingId": "bkg_4fa325f34a7946bb97f7842b0e04459c",
+        "bookingId": "bkg_ed96fb12939a4a80ac6c8f58ed8ff5fc",
         "registrationId": null,
-        "sessionId": "ses_f3dc48c9a7944aa397c2c8ec0828bd7f",
+        "sessionId": "ses_31bd3edbb2a24d43ab748c06f4099322",
         "eventId": null
       },
       {
@@ -47,9 +47,9 @@
         "text": "Maya Chen hasn’t paid for Sun, Nov 29 · $90",
         "actionLabel": null,
         "href": "/money",
-        "bookingId": "bkg_a4e34da754a34de0830896c34f64e8b1",
+        "bookingId": "bkg_7a51cc8b6e2f409f99bcd6a5fca0bd46",
         "registrationId": null,
-        "sessionId": "ses_2149bf724d9a494fab09717389636ff8",
+        "sessionId": "ses_30227793cf82406986d011615c2e631b",
         "eventId": null
       },
       {
@@ -58,7 +58,7 @@
         "actionLabel": null,
         "href": "/money",
         "bookingId": null,
-        "registrationId": "reg_93d2c9ad4ded4390a224e6be3baff7c5",
+        "registrationId": "reg_191b77dde3714b15bb390416e82ab6bb",
         "sessionId": null,
         "eventId": null
       }
