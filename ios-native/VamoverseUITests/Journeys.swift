@@ -406,10 +406,18 @@ final class Journeys: XCTestCase {
         phoneName.typeText("Tess \(run)")
         let phone = app.textFields["invite.phone.number"]
         focus(phone, in: app)
-        phone.typeText("415555\(env("VAMO_PHONE_SUFFIX2"))")
+        phone.typeText("41555501234567")
         dismissKeyboard(app)
         scrolledTo(app.buttons["invite.phone.send"], in: app).tap()
-        waitFor(app.buttons["toast"], named: "the saved message", "label BEGINSWITH %@", "Saved. Tap Text")
+        let bad = app.staticTexts["invite.phone.error"]
+        XCTAssertTrue(bad.waitForExistence(timeout: 15), "the bad number is called out on the row")
+        XCTAssertEqual(bad.label, "Check the number for Tess \(run).")
+        XCTAssertGreaterThan(bad.frame.minY, phone.frame.minY, "under the phone field")
+        replace(phone, with: "415555\(env("VAMO_PHONE_SUFFIX2"))")
+        XCTAssertTrue(bad.waitForNonExistence(timeout: 5), "the message clears while fixing the number")
+        dismissKeyboard(app)
+        scrolledTo(app.buttons["invite.phone.send"], in: app).tap()
+        waitFor(app.buttons["toast"], named: "the server's answer", "label == %@", "Invite sent by text.")
         XCTAssertTrue(scrolledTo(text(containing: "Tess \(run)", in: app), in: app).exists, "Tess under Not joined yet")
         var field = app.textFields["crew.import.text"]
         var tries = 0
@@ -451,14 +459,11 @@ final class Journeys: XCTestCase {
         let remove = app.buttons["family.remove"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 20), "Leo on the Family screen")
         remove.tap()
-        let ask = app.alerts.firstMatch
-        XCTAssertTrue(ask.waitForExistence(timeout: 5), "the confirmation")
-        XCTAssertTrue(ask.label.hasPrefix("Remove "), "asks: \(ask.label)")
-        XCTAssertTrue(ask.staticTexts.allElementsBoundByIndex.contains { $0.label.contains("Past lessons stay with") }, "says past lessons stay")
-        ask.buttons["Remove"].tap()
         let refused = app.alerts.firstMatch
-        waitFor(refused, named: "the refusal", "label BEGINSWITH %@", "Can’t remove ")
-        XCTAssertTrue(refused.staticTexts.allElementsBoundByIndex.contains { $0.label.contains("coming up. Cancel them first") }, "the kid_has_upcoming message")
+        XCTAssertTrue(refused.waitForExistence(timeout: 5), "an answer straight away")
+        XCTAssertTrue(refused.label.hasPrefix("Can’t remove "), "blocked without a confirm first: \(refused.label)")
+        XCTAssertTrue(refused.staticTexts.allElementsBoundByIndex.contains { $0.label.contains("coming up. Cancel them first") }, "says what’s coming up")
+        XCTAssertFalse(refused.buttons["Remove"].exists, "no Remove in the blocked answer")
         refused.buttons["OK"].tap()
         XCTAssertTrue(remove.waitForExistence(timeout: 5), "the kid is still listed")
     }
@@ -2177,5 +2182,41 @@ final class Journeys: XCTestCase {
         XCTAssertEqual(confirm.label, "Remove your photo?")
         confirm.buttons["Remove"].tap()
         waitFor(app.buttons["toast"], named: "the removed message", "label == %@", "Photo removed.")
+    }
+
+    @MainActor
+    func test79_CoachChangesAPriceAndOpensShortPricePages() {
+        let price = env("VAMO_PRICE")
+        let app = launch(as: "alex@demo.vamoverse.app")
+        openMe(app)
+        scrolledTo(app.buttons["me.lessons"], in: app).tap()
+        XCTAssertTrue(app.navigationBars["Lessons"].waitForExistence(timeout: 15), "the Lessons page")
+        let row = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label BEGINSWITH %@", "offerings.row", "Private lesson")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15) || scrolledTo(row, in: app).exists, "a private lesson")
+        row.tap()
+        let amount = app.textFields["price.amount"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 15), "the small price sheet")
+        XCTAssertTrue(app.descendants(matching: .any)["price.length"].exists, "Length")
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label BEGINSWITH %@", "Free to cancel until")).firstMatch.exists, "Free to cancel until")
+        XCTAssertTrue(app.buttons["price.details"].exists, "All details")
+        replace(amount, with: price)
+        dismissKeyboard(app)
+        app.buttons["price.save"].tap()
+        waitFor(app.buttons["toast"], named: "the saved message", "label == %@", "Saved. New bookings use this.")
+        XCTAssertTrue(amount.waitForNonExistence(timeout: 10), "the sheet closes")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+
+        scrolledTo(app.buttons["me.prices"], in: app).tap()
+        XCTAssertTrue(app.navigationBars["Prices"].waitForExistence(timeout: 15), "a short Prices page")
+        XCTAssertTrue(app.buttons["business.save"].waitForExistence(timeout: 15), "Save on the page")
+        XCTAssertTrue(app.buttons["business.save"].isHittable, "Save is on screen without scrolling")
+        XCTAssertFalse(app.staticTexts["Cancellation policy"].exists || app.staticTexts["Business settings"].exists, "only prices")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        scrolledTo(app.buttons["me.cancelRules"], in: app).tap()
+        XCTAssertTrue(app.navigationBars["Cancel rules"].waitForExistence(timeout: 15), "a short Cancel rules page")
+        XCTAssertTrue(app.buttons["business.save"].waitForExistence(timeout: 15) && app.buttons["business.save"].isHittable, "Save on screen")
+        XCTAssertFalse(app.staticTexts["Business settings"].exists, "only the cancel rules")
+        app.buttons["business.save"].tap()
+        waitFor(app.buttons["toast"], named: "the saved message", "label == %@", "Saved. New bookings use this.")
     }
 }

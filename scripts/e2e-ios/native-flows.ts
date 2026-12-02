@@ -26,6 +26,8 @@ interface Shared {
   kenEmail?: string | null
   kenNotifyEmail?: boolean
   mayaMe?: { run: string; username: string; find: string | null }
+  privatePrices?: { id: string; price: number }[]
+  newPrice?: number
   visitor?: { phone: string; run: string; sessionId?: string; eventId?: string }
   juniorRun?: string
   campRun?: string
@@ -1464,6 +1466,27 @@ export const nativeJourneys: NativeStep[] = [
       const row = await one<{ url: string | null }>(db, `SELECT avatar_url AS url FROM users WHERE email = 'maya@demo.vamoverse.app'`)
       check(row.url === null, `Expected no photo, found ${row.url}`)
       return 'photo removed'
+    },
+  },
+  {
+    name: 'A coach changes a private lesson price in a small sheet from Me → Lessons, and Prices and Cancel rules open short pages',
+    test: 'Journeys/test79_CoachChangesAPriceAndOpensShortPricePages',
+    prepare: async (db, shared) => {
+      const { rows } = await db.query<{ id: string; price: number }>(`
+        SELECT o.id, o.price_cents AS price FROM offerings o JOIN providers pr ON pr.id = o.provider_id JOIN users u ON u.id = pr.user_id
+        WHERE u.email = 'alex@demo.vamoverse.app' AND o.kind = 'private'`)
+      shared.privatePrices = rows
+      shared.newPrice = 91 + Math.floor(Math.random() * 8)
+      return { VAMO_PRICE: String(shared.newPrice) }
+    },
+    check: async (db, shared) => {
+      const { rows } = await db.query<{ id: string; price: number }>(`
+        SELECT o.id, o.price_cents AS price FROM offerings o JOIN providers pr ON pr.id = o.provider_id JOIN users u ON u.id = pr.user_id
+        WHERE u.email = 'alex@demo.vamoverse.app' AND o.kind = 'private'`)
+      for (const before of shared.privatePrices ?? []) await db.query(`UPDATE offerings SET price_cents = $2 WHERE id = $1`, [before.id, before.price])
+      const changed = rows.filter((r) => r.price === (shared.newPrice ?? 0) * 100)
+      check(changed.length === 1, `Expected one private lesson at $${shared.newPrice}, found ${changed.length}`)
+      return `private lesson ${changed[0].id} priced $${shared.newPrice} from the sheet (then restored); Prices and Cancel rules pages saved`
     },
   },
 ]

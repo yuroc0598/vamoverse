@@ -50,6 +50,7 @@ struct OnboardingScreen: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             Form {
                 Section {
                     KeypadField(label: copy("nameLabel", "Your name"), placeholder: copy("nameLabel", "Your name"), text: $name, alignment: .natural,
@@ -58,10 +59,11 @@ struct OnboardingScreen: View {
                 } header: {
                     Text(copy("nameLabel", "Your name"))
                 }
+                .id("displayName")
                 Section {
                     HStack(spacing: 4) {
                         Text("@").foregroundStyle(.secondary)
-                        TextField("Username", text: Binding { username } set: { username = $0; usernameEdited = true })
+                        TextField("Username", text: Binding { username } set: { username = $0.lowercased(); usernameEdited = true })
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .frame(minHeight: 44)
@@ -73,6 +75,7 @@ struct OnboardingScreen: View {
                 } footer: {
                     Text("People can find you by it. You can change it later in Me.")
                 }
+                .id("username")
                 Section {
                     box(copy("adult", "I’m 18 or older"), copy("adultHint", "Players under 18 are added by a parent or guardian."), $adult, id: "setup.adult")
                     fieldError("adult")
@@ -109,6 +112,11 @@ struct OnboardingScreen: View {
                         .accessibilityIdentifier("onboarding.continue")
                 }
                 Section { DifferentNumberButton() }.listRowBackground(Color.clear)
+            }
+            .onChange(of: error) { _, now in
+                guard let field = now?.detail("field"), ["displayName", "username"].contains(field) else { return }
+                withAnimation { proxy.scrollTo(field, anchor: .top) }
+            }
             }
             .navigationTitle(copy("title", "Set up your account"))
         }

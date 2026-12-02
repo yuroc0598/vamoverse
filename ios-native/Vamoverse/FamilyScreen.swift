@@ -44,7 +44,13 @@ private struct JuniorSection: View {
             HStack {
                 Text(junior.displayName)
                 Spacer()
-                Button("Remove") { confirmRemove = true }
+                Button("Remove") {
+                    if let n = junior.upcomingCount, n > 0 {
+                        refused = "\(first) has \(n) \(n == 1 ? "booking" : "bookings") coming up. Cancel them first."
+                    } else {
+                        confirmRemove = true
+                    }
+                }
                     .font(.subheadline).textCase(nil).disabled(removing)
                     .accessibilityIdentifier("family.remove")
             }

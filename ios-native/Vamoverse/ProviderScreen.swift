@@ -10,7 +10,6 @@ struct ProviderScreen: View {
     @Environment(Navigator.self) private var navigator
     @Environment(\.visitorSignUp) private var visitorSignUp
     @State private var checkout: HostedPage?
-    @State private var confirmLeave = false
     @State private var busy = false
 
     struct Data: Sendable {
@@ -45,11 +44,6 @@ struct ProviderScreen: View {
                 }
             }
             .refreshable { await reload() }
-            .confirmationDialog(Labels.shared.myCoaches("confirm", ["coach": provider.displayName], fallback: "Remove \(provider.displayName) from your coaches? You won’t get their messages or invites."),
-                                isPresented: $confirmLeave, titleVisibility: .visible) {
-                Button(Labels.shared.myCoaches("confirmButton", fallback: "Remove"), role: .destructive) { Task { await leave(provider.id, name: provider.displayName, reload: reload) } }
-                Button(Labels.shared.myCoaches("keepButton", fallback: "Keep"), role: .cancel) {}
-            }
             .checkoutSession($checkout) { _ in Task { await reload() } }
             .navigationTitle(provider.displayName)
             .toolbar {
@@ -98,12 +92,6 @@ struct ProviderScreen: View {
                 } else if !isSelf && account != nil {
                     if joined {
                         Button { Task { await message(provider.id) } } label: { Label("Message", systemImage: "message") }.disabled(busy)
-                        Menu {
-                            Button(Labels.shared.myCoaches("remove", ["coach": provider.displayName], fallback: "Remove \(provider.displayName) from my coaches"), role: .destructive) { confirmLeave = true }
-                        } label: { Image(systemName: "ellipsis") }
-                            .accessibilityLabel("More")
-                            .accessibilityIdentifier("provider.more")
-                            .disabled(busy)
                     } else if invite != nil {
                         Button(joinLabel(provider)) { Task { await join(provider.displayName, reload: reload) } }
                             .buttonStyle(.borderedProminent).disabled(busy)
@@ -157,15 +145,6 @@ struct ProviderScreen: View {
         defer { busy = false }
         if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsJoin, JoinInput(code: invite ?? "")) }) != nil {
             toasts.success(Labels.shared.myCoaches("joined", ["coach": first], fallback: "Joined"))
-            await reload()
-        }
-    }
-
-    private func leave(_ providerId: String, name: String, reload: @escaping @MainActor () async -> Void) async {
-        busy = true
-        defer { busy = false }
-        if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsLeave, ProviderIdInput(providerId: providerId)) }) != nil {
-            toasts.success(Labels.shared.myCoaches("removed", ["coach": name], fallback: "\(name) was removed from your coaches."))
             await reload()
         }
     }

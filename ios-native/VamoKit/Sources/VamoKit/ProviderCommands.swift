@@ -446,6 +446,14 @@ public struct OfferingsAllInput: Encodable, Sendable {
     public init(kind: String) { self.kind = kind }
 }
 
+public struct OfferingPriceInput: Encodable, Sendable {
+    public let offeringId: String
+    public let priceCents: Int
+    public init(offeringId: String, priceCents: Int) { self.offeringId = offeringId; self.priceCents = priceCents }
+}
+
+extension Command where Input == OfferingPriceInput, Output == OfferingSaved { public static var offeringsSetPrice: Self { .init("offerings.update") } }
+
 public struct LessonItem: Decodable, Sendable, Equatable, Identifiable {
     public let type: String
     public let id: String

@@ -81,7 +81,7 @@ private struct InviteContent: View {
     @State private var phoneName = ""
     @State private var phone = ""
     @State private var sendingPhone = false
-    @State private var showingQr = false
+    @State private var phoneError: String?
 
     private var saveLabel: String {
         let n = preview?.rows.count ?? 0
@@ -121,17 +121,18 @@ private struct InviteContent: View {
             }
 
             Section {
-                FormField("Name", text: $phoneName, contentType: .name, capitalization: .words, identifier: "invite.phone.name")
                 FormField("Phone number", text: $phone, keyboard: .phonePad, contentType: .telephoneNumber, identifier: "invite.phone.number")
+                if let phoneError { Text(phoneError).font(.caption).foregroundStyle(.red).accessibilityIdentifier("invite.phone.error") }
+                FormField("Name (optional)", text: $phoneName, contentType: .name, capitalization: .words, identifier: "invite.phone.name")
                 Button(sendingPhone ? "Saving…" : "Send") { endEditingThen { Task { await invitePhone() } } }
                     .frame(minHeight: 44)
-                    .disabled(sendingPhone || phoneName.trimmingCharacters(in: .whitespaces).isEmpty || phone.filter(\.isNumber).count < 10)
+                    .disabled(sendingPhone || phone.filter(\.isNumber).count < 10)
                     .transaction { $0.animation = nil }
                     .accessibilityIdentifier("invite.phone.send")
             } header: {
                 Text("Invite by phone")
             } footer: {
-                Text("Then tap Text under Not joined yet to send it from your phone.")
+                Text("They get a text with your invite link and show under Not joined yet.")
             }
 
             if !data.page.pending.isEmpty {
@@ -163,6 +164,7 @@ private struct InviteContent: View {
             }
         }
         .refreshable { await reload() }
+        .onChange(of: phone) { _, _ in phoneError = nil }
         .task(id: pasted) {
             guard !pasted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { preview = nil; return }
             try? await Task.sleep(for: .milliseconds(350))
@@ -196,20 +198,41 @@ private struct InviteContent: View {
 
     private func invitePhone() async {
         sendingPhone = true
+        phoneError = nil
         defer { sendingPhone = false }
         let name = phoneName.trimmingCharacters(in: .whitespaces)
-        let number = phone.trimmingCharacters(in: .whitespaces)
-        guard let imported = await perform(session, toasts, { () async throws(APIError) in
-            try await session.api.run(.clientsImport, .contacts([.init(name: name, email: nil, phone: number)]))
-        }) else { return }
-        if let failed = imported.failed.first {
-            toasts.error(APIError(code: "bad_request", message: "\(failed.name): \(failed.reason)", status: 400))
-            return
+        let input = TextInvitesInput(people: [.init(name: name.isEmpty ? nil : name, phone: phone.trimmingCharacters(in: .whitespaces))])
+        do throws(APIError) {
+            let sent = try await session.api.run(.invitesText, input)
+            session.dataChanged()
+            phoneName = ""
+            phone = ""
+            toasts.success(sent.message)
+            await reload()
+        } catch {
+            session.handle(error)
+            if let field = error.detail("field"), field.hasPrefix("people.") { phoneError = error.message } else { toasts.error(error) }
         }
-        phoneName = ""
-        phone = ""
-        toasts.success(imported.duplicates > 0 ? "Already invited. Tap Text under Not joined yet to send it again." : "Saved. Tap Text under Not joined yet to send it.")
-        await reload()
+    }
+
+    private func textContacts(_ contacts: [ImportInvitesInput.Contact]) async -> [ImportInvitesInput.Contact] {
+        let withPhone = contacts.compactMap { c in c.phone.map { TextInvitesInput.Person(name: c.name, phone: $0) } }
+        guard !withPhone.isEmpty else { return contacts }
+        var message: String?
+        var refused: [String] = []
+        for start in stride(from: 0, to: withPhone.count, by: 10) {
+            let batch = Array(withPhone[start..<min(start + 10, withPhone.count)])
+            do throws(APIError) {
+                message = try await session.api.run(.invitesText, TextInvitesInput(people: batch)).message
+            } catch {
+                session.handle(error)
+                refused.append(error.message)
+            }
+        }
+        session.dataChanged()
+        if let message { toasts.success(message) }
+        if let first = refused.first { toasts.error(APIError(code: "bad_request", message: first, status: 400)) }
+        return contacts.filter { $0.phone == nil }
     }
 
     private func send(_ compose: Compose) {
@@ -232,8 +255,9 @@ private struct InviteContent: View {
         await reload()
     }
 
-    private func importContacts(_ contacts: [ImportInvitesInput.Contact]) async {
-        guard !contacts.isEmpty else { return }
+    private func importContacts(_ picked: [ImportInvitesInput.Contact]) async {
+        let contacts = await textContacts(picked)
+        guard !contacts.isEmpty else { await reload(); return }
         guard let imported = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.clientsImport, .contacts(contacts)) }) else { return }
         result = summary(imported)
         await reload()

@@ -29,6 +29,8 @@ public enum AppLink: Hashable, Sendable {
     case students
     case invite
     case publicEdit
+    case prices
+    case cancelRules
     case student(id: String)
     case money(month: String? = nil)
     case calendar
@@ -73,6 +75,10 @@ public enum AppLink: Hashable, Sendable {
                 if p.hasPrefix(":") { params[String(p.dropFirst())] = s.removingPercentEncoding ?? s; return true }
                 return p == s
             }) else { continue }
+            if route.screen == "settingsBusiness", let fragment = components.fragment {
+                if fragment == "rates" { return .prices }
+                if fragment == "cancel-rules" { return .cancelRules }
+            }
             if route.screen == "money", let fragment = components.fragment {
                 if fragment == "card" { return .payouts(returned: false) }
                 if ["how", "venmo", "zelle", "cash"].contains(fragment) { return .gettingPaid }
@@ -156,6 +162,8 @@ public enum AppLink: Hashable, Sendable {
         case .students: "/students"
         case .invite: "/crew"
         case .publicEdit: "/settings/business"
+        case .prices: "/settings/business#rates"
+        case .cancelRules: "/settings/business#cancel-rules"
         case .student(let id): "/crew/\(id)"
         case .money(let month): "/money" + (month.map { "?month=\($0)" } ?? "")
         case .calendar: "/settings/calendar"

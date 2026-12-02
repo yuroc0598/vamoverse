@@ -197,21 +197,25 @@ struct NameSheet: View {
                     }
                     FieldErrorText(error: error, field: "username")
                 } footer: {
-                    Text(Labels.shared.errorReason("username_invalid") ?? "3 to 20 letters, numbers or underscores.")
+                    Text("3 to 20 letters, numbers, dots or underscores.")
                 }
-                Section {
+            }
+            .navigationTitle("Edit")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.accessibilityIdentifier("name.cancel") }
+                ToolbarItem(placement: .confirmationAction) {
                     Button(busy ? "Saving…" : "Save") { Task { await save() } }
-                        .frame(maxWidth: .infinity, minHeight: 44)
                         .disabled(busy || cleanName.isEmpty || cleanUsername.isEmpty)
                         .transaction { $0.animation = nil }
                         .accessibilityIdentifier("name.save")
                 }
             }
-            .navigationTitle("Edit")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.accessibilityIdentifier("name.cancel") } }
             .onChange(of: name) { _, _ in if error?.field == "displayName" { error = nil } }
-            .onChange(of: username) { _, _ in if error?.field == "username" { error = nil } }
+            .onChange(of: username) { _, now in
+                if now != now.lowercased() { username = now.lowercased() }
+                if error?.field == "username" { error = nil }
+            }
         }
         .presentationDetents([.medium, .large])
         .toastLayer(toasts)
@@ -233,7 +237,7 @@ struct NameSheet: View {
         do throws(APIError) {
             _ = try await session.api.run(.accountPatch, AccountPatchInput(displayName: newName, username: newUsername))
             session.dataChanged()
-            toasts.success("Saved")
+            toasts.success("Saved.")
             dismiss()
             await session.refreshAccount()
             await saved()

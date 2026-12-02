@@ -177,6 +177,8 @@ struct LinkDestination: View {
         case .students: StudentsScreen(account: account)
         case .invite: InviteScreen()
         case .publicEdit: PublicPageEditScreen()
+        case .prices: BusinessPartScreen(part: .prices)
+        case .cancelRules: BusinessPartScreen(part: .cancelRules)
         case .manageSession(let id): ManageSessionScreen(sessionId: id)
         case .newOffering(let kind, let date, let time): NewOfferingScreen(kind: kind, date: date, time: time)
         case .offering(let id): OfferingScreen(offeringId: id)

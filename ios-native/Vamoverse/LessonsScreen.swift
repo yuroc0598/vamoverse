@@ -21,7 +21,9 @@ struct LessonsScreen: View {
     let kind: String
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
+    @State private var editing: LessonItem?
 
+    private static let quickKinds: Set<String> = ["private", "semi_private", "hitting"]
     private var hitting: Bool { kind == "hitting" }
     private var addLink: AppLink { hitting ? .newOffering(kind: "hitting") : .newOffering() }
     private var addLabel: String { hitting ? "Add paid hitting" : "Add a lesson" }
@@ -45,13 +47,27 @@ struct LessonsScreen: View {
                 }
             }
             .refreshable { await reload() }
+            .sheet(item: $editing) { item in
+                LessonPriceSheet(item: item) { await reload() }
+            }
         }
         .navigationTitle(hitting ? "Paid hitting" : "Lessons")
         .navigationBarTitleDisplayMode(.inline)
     }
 
+    @ViewBuilder
     private func row(_ item: LessonItem) -> some View {
-        NavigationLink(value: item.isEvent ? AppLink.manageEvent(id: item.id) : AppLink.offering(id: item.id)) {
+        if !item.isEvent && Self.quickKinds.contains(item.kind) {
+            Button { editing = item } label: { rowLabel(item).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("offerings.row")
+        } else {
+            NavigationLink(value: item.isEvent ? AppLink.manageEvent(id: item.id) : AppLink.offering(id: item.id)) { rowLabel(item) }
+                .accessibilityIdentifier(item.isEvent ? "lessons.event" : "offerings.row")
+        }
+    }
+
+    private func rowLabel(_ item: LessonItem) -> some View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
                     Text(item.title).fontWeight(.medium)
@@ -62,7 +78,115 @@ struct LessonsScreen: View {
                 if let series = item.seriesText { Text(series).font(.caption).foregroundStyle(.secondary) }
                 Text(item.cancelText).font(.caption).foregroundStyle(.secondary)
             }
+    }
+}
+
+struct LessonPriceSheet: View {
+    let item: LessonItem
+    let saved: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @Environment(Navigator.self) private var navigator
+    @Environment(\.dismiss) private var dismiss
+
+    struct Data: Sendable {
+        let offering: Offering
+        let settings: ProviderSettings
+    }
+
+    var body: some View {
+        NavigationStack {
+            Loaded(load: { () async throws(APIError) in
+                Data(offering: try await session.api.run(.offeringsGet, OfferingIdInput(offeringId: item.id)), settings: try await session.api.run(.providerSettings))
+            }, reloadsOnDataChange: false) { data, _ in
+                LessonPriceForm(item: item, data: data) { await saved() } openDetails: {
+                    dismiss()
+                    navigator.open(.offering(id: item.id), isProvider: true)
+                }
+            }
+            .navigationTitle(item.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.accessibilityIdentifier("price.cancel") } }
         }
-        .accessibilityIdentifier(item.isEvent ? "lessons.event" : "offerings.row")
+        .presentationDetents([.large])
+        .toastLayer(toasts)
+    }
+}
+
+private struct LessonPriceForm: View {
+    let item: LessonItem
+    let data: LessonPriceSheet.Data
+    let saved: @MainActor () async -> Void
+    let openDetails: @MainActor () -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @Environment(\.dismiss) private var dismiss
+    @State private var price = ""
+    @State private var window = 24
+    @State private var filled = false
+    @State private var error: FieldError?
+    @State private var busy = false
+
+    private static let windows = [0, 12, 24, 48, 72]
+
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent("Price") {
+                    KeypadField(label: "Price", text: $price, identifier: "price.amount")
+                }
+                FieldErrorText(error: error, field: "priceCents")
+                LabeledContent("Length", value: "\(data.offering.durationMinutes) min")
+                    .accessibilityIdentifier("price.length")
+                Picker("Free to cancel until", selection: $window) {
+                    ForEach(Self.windows, id: \.self) { Text($0 == 0 ? "Any time before start" : "\($0) hours before").tag($0) }
+                }
+                .accessibilityIdentifier("price.window")
+            } footer: {
+                Text("Free to cancel until applies to all your lessons.")
+            }
+            Section {
+                Button(busy ? "Saving…" : "Save") { endEditingThen { Task { await save() } } }
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .disabled(busy)
+                    .transaction { $0.animation = nil }
+                    .accessibilityIdentifier("price.save")
+                Button { openDetails() } label: { Text("All details").frame(maxWidth: .infinity, minHeight: 44) }
+                    .accessibilityIdentifier("price.details")
+            }
+        }
+        .onChange(of: price) { _, _ in error = nil }
+        .onAppear {
+            guard !filled else { return }
+            filled = true
+            let cents = data.offering.priceCents
+            price = cents % 100 == 0 ? String(cents / 100) : String(format: "%.2f", Double(cents) / 100)
+            window = Self.windows.contains(data.settings.cancelWindowHours) ? data.settings.cancelWindowHours : 24
+        }
+    }
+
+    private func save() async {
+        let cleaned = price.replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "").trimmingCharacters(in: .whitespaces)
+        guard let dollars = Double(cleaned) else { error = FieldError(field: "priceCents", message: "Add a price."); return }
+        let cents = Int((dollars * 100).rounded())
+        busy = true
+        defer { busy = false }
+        do throws(APIError) {
+            if cents != data.offering.priceCents {
+                _ = try await session.api.run(.offeringsSetPrice, OfferingPriceInput(offeringId: item.id, priceCents: cents))
+            }
+            if window != data.settings.cancelWindowHours {
+                var input = ProviderUpdateInput(data.settings)
+                input.cancelWindowHours = window
+                _ = try await session.api.run(.providerUpdate, input)
+            }
+            session.dataChanged()
+            toasts.success("Saved. New bookings use this.")
+            dismiss()
+            await saved()
+        } catch {
+            session.handle(error)
+            if let field = FieldError(error), field.field == "priceCents" { self.error = field } else { toasts.error(error) }
+        }
     }
 }

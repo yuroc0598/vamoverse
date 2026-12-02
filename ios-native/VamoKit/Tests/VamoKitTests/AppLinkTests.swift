@@ -8,6 +8,11 @@ struct AppLinkTests {
         #expect(AppLink.parse("/b/bkg_1") == .booking(id: "bkg_1", token: nil))
         #expect(AppLink.parse("/s/ses_1?cancelled=1") == .session(id: "ses_1"))
         #expect(AppLink.parse("https://vamoverse.app/p/alex-rivera") == .provider(slug: "alex-rivera"))
+        #expect(AppLink.parse("/p/alex-rivera?invite=ab12") == .provider(slug: "alex-rivera", invite: "ab12"))
+        #expect(AppLink.parse("/settings/business#rates") == .prices)
+        #expect(AppLink.parse("/settings/business#cancel-rules") == .cancelRules)
+        #expect(AppLink.parse("/settings/business") == .business(welcome: false))
+        #expect(AppLink.parse("/students") == .students)
         #expect(AppLink.parse("vamoverse://p/alex-rivera") == .provider(slug: "alex-rivera"))
         #expect(AppLink.parse("/money#card") == .payouts(returned: false))
         for method in ["how", "venmo", "zelle", "cash"] { #expect(AppLink.parse("/money#\(method)") == .gettingPaid) }

@@ -167,8 +167,23 @@ public struct InvitePage: Decodable, Sendable, Equatable {
 }
 
 extension Command where Input == JoinInput, Output == Ignored { public static var clientsJoin: Self { .init("clients.join") } }
+public struct TextInvitesInput: Encodable, Sendable {
+    public struct Person: Encodable, Sendable {
+        public let name: String?
+        public let phone: String
+        public init(name: String? = nil, phone: String) { self.name = name; self.phone = phone }
+    }
+    public let people: [Person]
+    public init(people: [Person]) { self.people = people }
+}
+
+public struct TextInvitesResult: Decodable, Sendable, Equatable {
+    public let invited: Int
+    public let message: String
+}
+
 extension Command where Input == NoInput, Output == InvitePage { public static var invitesPage: Self { .init("invites.page") } }
-extension Command where Input == ProviderIdInput, Output == Ignored { public static var clientsLeave: Self { .init("clients.leave") } }
+extension Command where Input == TextInvitesInput, Output == TextInvitesResult { public static var invitesText: Self { .init("invites.text") } }
 extension Command where Input == PackageIdInput, Output == CheckoutLink { public static var packagesBuy: Self { .init("packages.buy") } }
 extension Command where Input == NoInput, Output == [PackagePurchase] { public static var creditsMine: Self { .init("credits.mine") } }
 extension Command where Input == NoInput, Output == [MyCoach] { public static var coachesMine: Self { .init("coaches.mine") } }
