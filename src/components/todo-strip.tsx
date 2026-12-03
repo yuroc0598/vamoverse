@@ -33,7 +33,7 @@ function Card({ card }: { card: TodoCard }) {
   }
 
   return (
-    <li className="space-y-2 rounded-xl border bg-white p-3 text-sm">
+    <li className="space-y-2 py-3 text-sm">
       <Link href={card.path} className="block hover:underline"><span className="font-medium">{card.text}</span>{card.detail && <span className="block text-xs text-muted-foreground">{card.detail}</span>}</Link>
       {asking?.confirm ? (
         <div className="space-y-2 rounded-lg bg-gray-50 p-3">
@@ -60,7 +60,7 @@ export function TodoStrip({ title, cards }: { title: string; cards: TodoCard[] }
   return (
     <section>
       <h2 className="mb-2 text-sm font-semibold text-muted-foreground">{title} ({cards.length})</h2>
-      <ul className="space-y-2">{cards.map((c) => <Card key={c.id} card={c} />)}</ul>
+      <ul className="divide-y">{cards.map((c) => <Card key={c.id} card={c} />)}</ul>
     </section>
   )
 }

@@ -47,9 +47,9 @@ export default async function FindPage({ searchParams }: { searchParams: Promise
       {events.length > 0 && (
         <section>
           <h2 className="mb-2 font-semibold">{FIND_COPY.events}</h2>
-          <div className="space-y-2">
+          <div className="divide-y">
             {events.map((e) => (
-              <Link key={e.id} href={`/e/${e.id}`} className="block rounded-xl border bg-white p-4 hover:border-clay-500">
+              <Link key={e.id} href={`/e/${e.id}`} className="block py-3 hover:bg-gray-50">
                 <div className="flex justify-between gap-3">
                   <div>
                     <div className="font-semibold">{e.title}</div>
@@ -71,9 +71,9 @@ export default async function FindPage({ searchParams }: { searchParams: Promise
         </section>
       )}
 
-      {type !== 'events' && <section className="space-y-2">
+      {type !== 'events' && <section className="divide-y">
         {providers.length === 0 ? <EmptyState title="No one matches yet" description="Try a nearby city or clear the filters." /> : providers.map((p) => (
-          <Link key={p.id} href={`/p/${p.slug}`} className="block rounded-xl border bg-white p-4 hover:border-clay-500">
+          <Link key={p.id} href={`/p/${p.slug}`} className="block py-3 hover:bg-gray-50">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <div className="font-semibold">{p.name} {p.safetyVerified && <ShieldCheck className="inline h-4 w-4 text-green-700" aria-label="Safety check completed" />}</div>
@@ -97,7 +97,7 @@ export default async function FindPage({ searchParams }: { searchParams: Promise
       {sessions.length > 0 && (
         <section>
           <h2 className="mb-2 font-semibold">Open group lessons this week and next</h2>
-          <div className="space-y-2">{sessions.map((s) => <SessionRow key={s.id} session={s} href={`/s/${s.id}`} />)}</div>
+          <div>{sessions.map((s) => <SessionRow key={s.id} session={s} href={`/s/${s.id}`} />)}</div>
         </section>
       )}
     </div>

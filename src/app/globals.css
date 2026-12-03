@@ -10,7 +10,7 @@
     --card-foreground: 220 14% 10%;
     --popover: 0 0% 100%;
     --popover-foreground: 220 14% 10%;
-    --primary: 16 68% 54%;
+    --primary: 17 83% 33%;
     --primary-foreground: 0 0% 98%;
     --secondary: 220 54% 36%;
     --secondary-foreground: 0 0% 98%;
@@ -22,7 +22,7 @@
     --destructive-foreground: 0 0% 98%;
     --border: 40 20% 88%;
     --input: 40 20% 88%;
-    --ring: 16 68% 54%;
+    --ring: 17 83% 33%;
     --radius: 0.75rem;
   }
 }
