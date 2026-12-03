@@ -120,6 +120,22 @@ describe('model-only spec: one-use token bound to interval, value, draw and the 
     }
   })
 
+  it('after a rollback the consumed state is restored, the rolled-back token is unknown and a fresh writer attempt draws its own', () => {
+    const ledger = new ModelLedger(BOUNDARY - 500, BOUNDARY, [intervalFixture({ id: 'int_a', endsAt: BOUNDARY + 5000 })])
+    const before = ledger.snapshot()
+    const first = ledger.draw()
+    const token = ledger.issue('int_a', BOUNDARY + 9000, first)
+    expect(ledger.statement([{ intervalId: 'int_a', newEnd: BOUNDARY + 9000 }], token)).toEqual(['ok'])
+    expect(ledger.consumedDraws()).toEqual([first.draw])
+    ledger.restore(before)
+    expect(ledger.consumedDraws()).toEqual([])
+    expect(ledger.intervals.get('int_a')!.endsAt).toBe(BOUNDARY + 5000)
+    expect(ledger.statement([{ intervalId: 'int_a', newEnd: BOUNDARY + 9000 }], token)).toEqual(['token_mismatch'])
+    const fresh = ledger.draw()
+    expect(fresh.draw).toBeGreaterThan(first.draw)
+    expect(ledger.statement([{ intervalId: 'int_a', newEnd: BOUNDARY + 9000 }], ledger.issue('int_a', BOUNDARY + 9000, fresh))).toEqual(['ok'])
+  })
+
   it('each adjustment draws its own boundary, so a token from an earlier draw is stale', () => {
     const ledger = new ModelLedger(BOUNDARY - 500, BOUNDARY, [intervalFixture({ id: 'int_a', endsAt: BOUNDARY + 5000 })])
     const first = ledger.draw()
@@ -133,7 +149,7 @@ describe('model-only spec: atomic reschedule with required adjustments', () => {
   it.each(RESCHEDULE_MATRIX)('$scenario.name', async ({ scenario, expected }) => {
     const out = await modelDriver.reschedule(scenario)
     const { final, ...rest } = expected
-    expect({ ...out, preState: undefined, state: undefined }).toEqual({ ...rest, preState: undefined, state: undefined })
+    expect({ ...out, preState: undefined, state: undefined, consumedPeak: undefined, consumed: undefined }).toEqual({ ...rest, preState: undefined, state: undefined, consumedPeak: undefined, consumed: undefined })
     expect(out.state.sessionStart).toBe(final.sessionStart)
     expect(Object.fromEntries(Object.entries(out.state.intervals).map(([id, i]) => [id, i.endsAt]))).toEqual(final.ends)
     expect(out.state.fences).toEqual(final.fences)
@@ -170,6 +186,43 @@ describe('model-only spec: atomic reschedule with required adjustments', () => {
       for (const result of Object.values(out.results)) if (result !== 'applied') skips.add(result)
     }
     expect([...skips].sort()).toEqual(['skipped:closed', 'skipped:denied', 'skipped:expired'])
+  })
+
+  it('verdicts do not depend on how the fixtures are named or ordered', async () => {
+    for (const { scenario, expected } of RESCHEDULE_MATRIX.filter((c) => c.scenario.intervals.length > 1 && !c.scenario.failure)) {
+      const rename = (id: string) => id.split('').map((ch) => String.fromCharCode(219 - ch.charCodeAt(0))).join('')
+      const swapped = {
+        ...scenario,
+        intervals: [...scenario.intervals].reverse().map((i) => ({ ...i, id: rename(i.id) })),
+        external: scenario.external && { ...scenario.external, add: scenario.external.add?.map((i) => ({ ...i, id: rename(i.id) })), detach: scenario.external.detach?.map(rename) },
+      }
+      const original = await modelDriver.reschedule(scenario)
+      const out = await modelDriver.reschedule(swapped)
+      const byUser = (r: typeof original, intervals: { id: string; user: string }[]) => Object.fromEntries(intervals.map((i) => [i.user, r.results[i.id] ?? null]))
+      const all = [...scenario.intervals, ...(scenario.external?.add ?? [])]
+      const swappedAll = [...swapped.intervals, ...(swapped.external?.add ?? [])]
+      const userOfId = (intervals: { id: string; user: string }[]) => Object.fromEntries(intervals.map((i) => [i.id, i.user]))
+      const originalOrder = original.resolved.map((id) => userOfId(all)[id])
+      const swappedOrder = out.resolved.map((id) => userOfId(swappedAll)[id])
+      if (originalOrder.length > 1) expect(swappedOrder).toEqual([...originalOrder].reverse())
+      expect(byUser(out, swappedAll)).toEqual(byUser(original, all))
+      const endsByUser = (r: typeof original, intervals: { id: string; user: string }[]) => Object.fromEntries(intervals.map((i) => [i.user, r.state.intervals[i.id].endsAt]))
+      expect(endsByUser(out, swappedAll)).toEqual(endsByUser(original, all))
+      expect([out.committed, out.state.fences, out.state.chatRows, out.state.outboxRows]).toEqual([original.committed, original.state.fences, original.state.chatRows, original.state.outboxRows])
+      expect(original.committed).toBe(expected.committed)
+    }
+  })
+
+  it('a rolled-back flush gives back its consumed tokens, and the injected failure index counts resolved targets including skipped ones', async () => {
+    const lockTimeout = RESCHEDULE_MATRIX.find((c) => c.scenario.failure?.kind === 'lock_timeout')!.scenario
+    const out = await modelDriver.reschedule(lockTimeout)
+    expect(out.consumedPeak.length).toBe(1)
+    expect(out.consumed).toEqual([])
+    const withSkip = { ...lockTimeout, members: { ua: { entitled: true, denied: true }, ub: { entitled: true, denied: false } }, failure: { atTargetIndex: 1, kind: 'lock_timeout' as const } }
+    const skipped = await modelDriver.reschedule(withSkip)
+    expect(skipped.committed).toBe(false)
+    expect(skipped.staged).toEqual(['domain:session_start', 'chat:notice', 'outbox:notice'])
+    expect(skipped.consumedPeak).toEqual([])
   })
 
   it('boundaries are drawn only for intervals that reach the expiry check and strictly increase', async () => {

@@ -15,6 +15,7 @@ export const SPEC_SCOPE = {
     'foreign key catalog, cascade or incoming-constraint behavior',
     'stamp draw cost or contention',
     'how an ordinary lapse or a combined cancellation interacts with a reschedule (flagged as a policy gap, modeled only as filtered)',
+    'the production order in which affected intervals are processed (the model iterates by interval id only as a deterministic harness choice)',
   ],
 } as const
 
@@ -76,6 +77,7 @@ export class ModelLedger {
   private currentDraw = 0
   private boundaryOf = new Map<number, number>()
   private used = new Set<number>()
+  consumedDraws(): number[] { return [...this.used].sort((a, b) => a - b) }
   readonly intervals = new Map<string, Interval>()
   fences: { provider: number; thread: number }
   chatRows = 0
@@ -87,12 +89,12 @@ export class ModelLedger {
   }
 
   snapshot() {
-    return { last: this.last, drawCount: this.drawCount, intervals: [...this.intervals.values()].map((i) => ({ ...i })), fences: { ...this.fences }, chatRows: this.chatRows }
+    return { last: this.last, used: [...this.used], intervals: [...this.intervals.values()].map((i) => ({ ...i })), fences: { ...this.fences }, chatRows: this.chatRows }
   }
 
   restore(snap: ReturnType<ModelLedger['snapshot']>) {
     this.last = snap.last
-    this.drawCount = snap.drawCount
+    this.used = new Set(snap.used)
     this.currentDraw = 0
     this.boundaryOf.clear()
     this.intervals.clear()
@@ -241,7 +243,7 @@ export interface RescheduleScenario {
   members: Record<string, ScenarioMember>
   external?: { deny?: string[]; add?: ScenarioInterval[]; detach?: string[] }
   notice: boolean
-  failure?: { atAdjustment: number; kind: HardFailure }
+  failure?: { atTargetIndex: number; kind: HardFailure }
   fences: { provider: number; thread: number }
 }
 export interface State {
@@ -261,6 +263,8 @@ export interface RescheduleOutcome {
   resolved: string[]
   filtered: string[]
   peak: Pick<State, 'chatRows' | 'outboxRows' | 'sessionStart'>
+  consumedPeak: number[]
+  consumed: number[]
   preState: State
   state: State
 }
@@ -306,7 +310,7 @@ export function runReschedule(scenario: RescheduleScenario): RescheduleOutcome {
     const targets = affected.filter(qualifies)
     resolved = targets.map((i) => i.id)
     targets.forEach((interval, index) => {
-      if (scenario.failure && scenario.failure.atAdjustment === index) throw new Error(scenario.failure.kind)
+      if (scenario.failure && scenario.failure.atTargetIndex === index) throw new Error(scenario.failure.kind)
       if (members[interval.user].denied) { results[interval.id] = 'skipped:denied'; return }
       if (interval.revokeSeq !== null) { results[interval.id] = 'skipped:closed'; return }
       const drawn = ledger.draw()
@@ -320,14 +324,15 @@ export function runReschedule(scenario: RescheduleScenario): RescheduleOutcome {
   } catch (error) {
     const kind: HardFailure = (error as Error).message === 'lock_timeout' ? 'lock_timeout' : 'invariant'
     peak = { chatRows: ledger.chatRows, outboxRows: db.outboxRows, sessionStart: db.sessionStart }
+    const consumedPeak = ledger.consumedDraws()
     const stagedBeforeFailure = [...staged]
     ledger.restore(snapshot.ledger)
     db.sessionStart = snapshot.sessionStart
     db.outboxRows = snapshot.outboxRows
-    return { committed: false, error: kind, results: {}, boundaries: [], staged: stagedBeforeFailure, collected, resolved: [], filtered: [], peak, preState, state: readState() }
+    return { committed: false, error: kind, results: {}, boundaries: [], staged: stagedBeforeFailure, collected, resolved: [], filtered: [], peak, consumedPeak, consumed: ledger.consumedDraws(), preState, state: readState() }
   }
   peak = { chatRows: ledger.chatRows, outboxRows: db.outboxRows, sessionStart: db.sessionStart }
-  return { committed: true, error: null, results, boundaries, staged: [], collected, resolved, filtered, peak, preState, state: readState() }
+  return { committed: true, error: null, results, boundaries, staged: [], collected, resolved, filtered, peak, consumedPeak: ledger.consumedDraws(), consumed: ledger.consumedDraws(), preState, state: readState() }
 }
 
 const toEnd = (value: number | 'NULL'): End => (value === 'NULL' ? null : BOUNDARY + value)
@@ -400,7 +405,7 @@ const day = 86_400_000
 
 export interface RescheduleCase {
   scenario: RescheduleScenario
-  expected: Omit<RescheduleOutcome, 'preState' | 'state'> & { final: { sessionStart: number; ends: Record<string, End>; fences: State['fences']; chatRows: number; outboxRows: number } }
+  expected: Omit<RescheduleOutcome, 'preState' | 'state' | 'consumedPeak' | 'consumed'> & { final: { sessionStart: number; ends: Record<string, End>; fences: State['fences']; chatRows: number; outboxRows: number } }
 }
 
 const done = (over: Partial<RescheduleCase['expected']> & { final: RescheduleCase['expected']['final'] }): RescheduleCase['expected'] => ({
@@ -442,8 +447,12 @@ export const RESCHEDULE_MATRIX: RescheduleCase[] = [
     expected: done({ final: fin({ a: NEW_START, b: NOW - 100 }), results: { a: 'applied', b: 'skipped:expired' }, boundaries: [NOW, NOW + 1], collected: ['a', 'b'], resolved: ['a', 'b'] }),
   },
   {
-    scenario: { ...BASE, name: 'an end equal to its own drawn boundary is expired', newStart: NEW_START, intervals: [{ id: 'a', user: 'ua', endsAt: NOW + 2000 }, { id: 'b', user: 'ub', endsAt: NOW + 1 }], members: { ua: entitled, ub: entitled } },
-    expected: done({ final: fin({ a: NEW_START, b: NOW + 1 }), results: { a: 'applied', b: 'skipped:expired' }, boundaries: [NOW, NOW + 1], collected: ['a', 'b'], resolved: ['a', 'b'] }),
+    scenario: { ...BASE, name: 'a single interval ending exactly at its own drawn boundary is expired and left alone', newStart: NEW_START, intervals: [{ id: 'a', user: 'ua', endsAt: NOW }], members: { ua: entitled } },
+    expected: done({ final: fin({ a: NOW }), results: { a: 'skipped:expired' }, boundaries: [NOW], collected: ['a'], resolved: ['a'] }),
+  },
+  {
+    scenario: { ...BASE, name: 'a single interval ending one tick after its own drawn boundary is adjusted', newStart: NEW_START, intervals: [{ id: 'a', user: 'ua', endsAt: NOW + 1 }], members: { ua: entitled } },
+    expected: done({ final: fin({ a: NEW_START }), results: { a: 'applied' }, boundaries: [NOW], collected: ['a'], resolved: ['a'] }),
   },
   {
     scenario: { ...BASE, name: 'quiet thread: last message 30 days old, grant ended 10 days ago', lastStamp: NOW - 30 * day, newStart: NEW_START, intervals: [{ id: 'a', user: 'ua', endsAt: NOW - 10 * day }], members: { ua: entitled } },
@@ -454,11 +463,11 @@ export const RESCHEDULE_MATRIX: RescheduleCase[] = [
     expected: done({ final: fin({ a: NEW_START, b: NEW_START }), results: { a: 'applied', b: 'applied' }, boundaries: [NOW, NOW + 1], collected: ['a', 'b'], resolved: ['a', 'b'] }),
   },
   {
-    scenario: { ...BASE, name: 'lock timeout on the second adjustment undoes the staged session change, notice, outbox row and first adjustment', newStart: NEW_START, intervals: two, members: { ua: entitled, ub: entitled }, failure: { atAdjustment: 1, kind: 'lock_timeout' } },
+    scenario: { ...BASE, name: 'lock timeout on the second adjustment undoes the staged session change, notice, outbox row and first adjustment', newStart: NEW_START, intervals: two, members: { ua: entitled, ub: entitled }, failure: { atTargetIndex: 1, kind: 'lock_timeout' } },
     expected: undone({ error: 'lock_timeout', final: fin({ a: NOW + 2000, b: NOW + 2000 }, { sessionStart: OLD_START, chatRows: 0, outboxRows: 0 }), collected: ['a', 'b'], staged: ['domain:session_start', 'chat:notice', 'outbox:notice', 'adjust:a'] }),
   },
   {
-    scenario: { ...BASE, name: 'invariant failure on the first adjustment undoes the staged session change, notice and outbox row', newStart: NEW_START, intervals: [{ id: 'a', user: 'ua', endsAt: NOW + 2000 }], members: { ua: entitled }, failure: { atAdjustment: 0, kind: 'invariant' } },
+    scenario: { ...BASE, name: 'invariant failure on the first adjustment undoes the staged session change, notice and outbox row', newStart: NEW_START, intervals: [{ id: 'a', user: 'ua', endsAt: NOW + 2000 }], members: { ua: entitled }, failure: { atTargetIndex: 0, kind: 'invariant' } },
     expected: undone({ error: 'invariant', final: fin({ a: NOW + 2000 }, { sessionStart: OLD_START, chatRows: 0, outboxRows: 0 }), collected: ['a'], staged: ['domain:session_start', 'chat:notice', 'outbox:notice'] }),
   },
   {
