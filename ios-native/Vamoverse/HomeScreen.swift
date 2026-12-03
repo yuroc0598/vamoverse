@@ -42,7 +42,7 @@ struct HomeScreen: View {
                                     SessionRow(session: item.session, showPrice: item.priceText == nil) {
                                         StatusBadge(text: badge(item.booking), variant: item.booking.status == "confirmed" ? "success" : "warning")
                                     }
-                                    if let price = BookingPayLine.text(item) { Text(price).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("home.booking.payLine") }
+                                    if let price = BookingPayLine.text(item, viewerPays: nil, now: Date()) { Text(price).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("home.booking.payLine") }
                                 }
                             }
                         }
