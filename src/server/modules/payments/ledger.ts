@@ -1,15 +1,13 @@
 import { ERROR_REASONS, formatMoney, LEDGER_COPY, monthLabel, PAY_METHOD_LABELS } from '@/lib/format'
-import { processingFeeCents, cardFeeNow } from '@/lib/fees'
 import { eventDateRange } from '@/lib/events-format'
 import { formatDateTime, zonedParts, zonedToUtc } from '@/lib/time'
 import type { PayMethod } from '@/lib/pay-methods'
 import type { Db } from '../../db'
 import { AppError } from '../../errors'
 import type { Actor } from '../users/accounts'
-import { COACH_OWED_SQL, OWED_AMOUNT_SQL, OWED_SQL, PLAYER_OWES_SQL } from '../bookings/owed'
-import { REG_OWED_SQL } from '../events/events'
 import { fallbackZone, validTimeZone } from '../calendar/list'
 import { playersText } from './orders'
+import { pendingGroups, type StatusGroup } from './order-status'
 
 export type LedgerState = 'due' | 'sent' | 'failed' | 'paid' | 'refunded'
 
@@ -44,142 +42,26 @@ const signed = (cents: number) => `${cents < 0 ? '−' : '+'}${formatMoney(Math.
 const method = (m: string | null | undefined): PayMethod | null => (m === 'card' || m === 'venmo' || m === 'zelle' || m === 'cash' ? m : null)
 const methodLabel = (m: string) => PAY_METHOD_LABELS[m as PayMethod] ?? m
 
-interface Member {
-  kind: 'booking' | 'registration'
-  id: string
-  orderId: string | null
-  role: 'pay' | 'receive'
-  state: 'due' | 'sent' | 'failed' | 'held'
-  method: string | null
-  cardTiming: string | null
-  baseCents: number
-  priceCents: number
-  feeShareCents: number | null
-  sentCents: number | null
-  sentMethod: string | null
-  heldCents: number
-  person: string
-  player: string
-  title: string
-  whenText: string
-  at: Date
-}
-
-interface PendingRaw {
-  id: string; orderId: string | null; asPayer: boolean; asProvider: boolean; status: string; paymentStatus: string; payMethod: string | null; cardTiming: string | null
-  base: number; price: number; feeShare: number | null; sentAt: Date | null; sentCents: number | null; sentMethod: string | null; heldCents: number
-  providerName: string; payerName: string; isKid: boolean; player: string; title: string; startsAt: Date | null; timezone: string; firstDay: string | null; lastDay: string | null
-}
-
-async function pendingMembers(db: Db, actor: Actor): Promise<Member[]> {
-  const bookings = await db.query<PendingRaw>(
-    `SELECT b.id, b.order_id AS "orderId",
-       ((b.booked_by_user_id = $1 OR pl.guardian_user_id = $1) AND ((${OWED_SQL} AND ${PLAYER_OWES_SQL}) OR (b.status = 'held' AND b.hold_expires_at > now()))) AS "asPayer",
-       (b.provider_id = $2 AND ${COACH_OWED_SQL}) AS "asProvider",
-       b.status, b.payment_status AS "paymentStatus", b.pay_method AS "payMethod", b.card_timing AS "cardTiming",
-       ${OWED_AMOUNT_SQL} AS base, b.price_cents AS price, b.fee_share_cents AS "feeShare", b.sent_at AS "sentAt", b.sent_cents AS "sentCents", b.sent_method AS "sentMethod",
-       (SELECT COALESCE(sum(x.amount_cents + x.processing_fee_cents), 0)::int FROM payments x WHERE x.booking_id = b.id AND x.status = 'pending' AND x.purpose <> 'card_setup') AS "heldCents",
-       pu.display_name AS "providerName", ub.display_name AS "payerName", (pl.guardian_user_id IS NOT NULL) AS "isKid", b.player_name AS player, o.title,
-       s.starts_at AS "startsAt", o.timezone, NULL::text AS "firstDay", NULL::text AS "lastDay"
-     FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
-       JOIN providers pr ON pr.id = b.provider_id JOIN users pu ON pu.id = pr.user_id JOIN users ub ON ub.id = b.booked_by_user_id LEFT JOIN players pl ON pl.id = b.player_id
-     WHERE (b.booked_by_user_id = $1 OR pl.guardian_user_id = $1 OR b.provider_id = $2)
-       AND ((${OWED_SQL}) OR (b.status = 'held' AND b.hold_expires_at > now()))`, [actor.userId, actor.providerId ?? null])
-  const registrations = await db.query<PendingRaw>(
-    `SELECT r.id, r.order_id AS "orderId",
-       ((r.booked_by_user_id = $1 OR pl.guardian_user_id = $1) AND (${REG_OWED_SQL} OR (r.status = 'held' AND r.hold_expires_at > now()))) AS "asPayer",
-       (r.provider_id = $2 AND ${REG_OWED_SQL}) AS "asProvider",
-       r.status, r.payment_status AS "paymentStatus", r.pay_method AS "payMethod", NULL::text AS "cardTiming",
-       COALESCE(r.balance_due_cents, r.price_cents) AS base, r.price_cents AS price, r.fee_share_cents AS "feeShare", r.sent_at AS "sentAt", r.sent_cents AS "sentCents", r.sent_method AS "sentMethod",
-       (SELECT COALESCE(sum(x.amount_cents + x.processing_fee_cents), 0)::int FROM payments x WHERE x.registration_id = r.id AND x.status = 'pending' AND x.purpose <> 'card_setup') AS "heldCents",
-       pu.display_name AS "providerName", ub.display_name AS "payerName", (pl.guardian_user_id IS NOT NULL) AS "isKid", r.player_name AS player, e.title || ' · ' || o.label AS title,
-       NULL::timestamptz AS "startsAt", e.timezone,
-       (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(o.day_ids)) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(o.day_ids)) AS "lastDay"
-     FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id
-       JOIN providers pr ON pr.id = r.provider_id JOIN users pu ON pu.id = pr.user_id JOIN users ub ON ub.id = r.booked_by_user_id LEFT JOIN players pl ON pl.id = r.player_id
-     WHERE (r.booked_by_user_id = $1 OR pl.guardian_user_id = $1 OR r.provider_id = $2)
-       AND (${REG_OWED_SQL} OR (r.status = 'held' AND r.hold_expires_at > now()))`, [actor.userId, actor.providerId ?? null])
-  const members: Member[] = []
-  const add = (kind: Member['kind'], raw: PendingRaw) => {
-    const held = raw.status === 'held'
-    const state: Member['state'] = held ? 'held' : raw.sentAt ? 'sent' : raw.paymentStatus === 'failed' ? 'failed' : 'due'
-    const at = raw.startsAt ?? new Date(`${raw.firstDay ?? '1970-01-01'}T00:00:00Z`)
-    const whenText = raw.startsAt ? formatDateTime(raw.startsAt, raw.timezone, { hour: undefined, minute: undefined }) : raw.firstDay && raw.lastDay ? eventDateRange(raw.firstDay, raw.lastDay) : ''
-    const common = { kind, id: raw.id, orderId: raw.orderId, state, method: raw.payMethod, cardTiming: raw.cardTiming, baseCents: raw.base, priceCents: raw.price, feeShareCents: raw.feeShare, sentCents: raw.sentCents, sentMethod: raw.sentMethod, heldCents: raw.heldCents, player: raw.player, title: raw.title, whenText, at }
-    if (raw.asPayer) members.push({ ...common, role: 'pay', person: first(raw.providerName) })
-    if (raw.asProvider && !held) members.push({ ...common, role: 'receive', person: first(raw.payerName) })
-  }
-  bookings.forEach((r) => add('booking', r))
-  registrations.forEach((r) => add('registration', r))
-  return members
-}
-
-async function liveCounts(db: Db, orderIds: string[]): Promise<Map<string, number>> {
-  if (!orderIds.length) return new Map()
-  const rows = await db.query<{ orderId: string; n: number }>(
-    `SELECT order_id AS "orderId", count(*)::int AS n FROM (
-       SELECT order_id FROM bookings WHERE order_id = ANY($1) AND status IN ('confirmed','attended','late_cancelled','no_show','held')
-       UNION ALL SELECT order_id FROM event_registrations WHERE order_id = ANY($1) AND status IN ('confirmed','held')) x GROUP BY order_id`, [orderIds])
-  return new Map(rows.map((r) => [r.orderId, r.n]))
-}
-
-const payLater = (m: Member) => m.method === 'card' && (m.cardTiming === 'after_session' || m.cardTiming === 'day_before')
-
-function memberCents(m: Member): number {
-  if (m.role === 'receive') return m.state === 'sent' ? m.sentCents ?? m.baseCents : m.baseCents
-  if (m.state === 'held') return m.heldCents
-  if (m.state === 'sent') return m.sentCents ?? m.baseCents
-  if (m.method !== 'card') return m.baseCents
-  const fee = m.kind === 'booking' ? cardFeeNow(m.baseCents, { priceCents: m.priceCents, feeShareCents: m.feeShareCents }) : cardFeeNow(m.baseCents)
-  return m.baseCents + fee
-}
-
-function pendingRow(group: Member[], orderId: string | null): LedgerRow {
-  const lead = group[0]
-  const pay = lead.role === 'pay'
-  const state = lead.state === 'held' ? 'due' : lead.state
-  const whole = orderId !== null && group.length > 1
-  let cents = group.reduce((n, m) => n + memberCents(m), 0)
-  if (whole && pay && lead.method === 'card' && lead.state !== 'held' && lead.state !== 'sent') cents = group.reduce((n, m) => n + m.baseCents, 0) + processingFeeCents(group.reduce((n, m) => n + m.baseCents, 0))
-  const amountCents = pay ? -cents : cents
-  const label = pay
-    ? state === 'sent' ? LEDGER_COPY.iSent.replace('{amount}', formatMoney(cents)).replace('{person}', lead.person) : LEDGER_COPY.toPay
-    : state === 'sent' ? LEDGER_COPY.sentWaiting.replace('{method}', methodLabel(lead.sentMethod ?? lead.method ?? 'venmo')) : LEDGER_COPY.waitingForPayment
-  const names = pay || whole ? playersText([...new Set(group.map((m) => first(m.player)))]) : first(lead.player)
+function pendingRow(group: StatusGroup): LedgerRow {
+  const { status, members } = group
+  const lead = members[0]
+  const pay = status.side === 'pay'
+  const whole = status.scope === 'order'
+  const amountCents = pay ? -status.amountCents : status.amountCents
+  const names = pay || whole ? playersText([...new Set(members.map((m) => first(m.player)))]) : first(lead.player)
   const title = whole ? `${lead.title.split(' · ')[0]} · ${names}` : `${lead.title} · ${first(lead.player)}`
   return {
-    id: whole ? `pending:order:${orderId}:${lead.role}` : `pending:${lead.kind}:${lead.id}:${lead.role}`,
-    kind: whole ? 'order' : lead.kind, ref: whole ? orderId! : lead.id, side: pay ? 'pay' : 'receive',
-    amountCents, amountText: signed(amountCents), person: lead.person, title, whenText: lead.whenText, at: lead.at, state, label, method: method(state === 'sent' ? lead.sentMethod ?? lead.method : lead.method),
+    id: whole ? `pending:order:${status.ref}:${lead.role}` : `pending:${lead.kind}:${lead.id}:${lead.role}`,
+    kind: status.scope, ref: status.ref, side: status.side,
+    amountCents, amountText: signed(amountCents), person: status.person, title, whenText: lead.whenText, at: lead.at, state: status.state, label: status.label, method: status.method,
   }
 }
 
 export interface PendingResult { rows: LedgerRow[]; omitted: number }
 
 export async function pendingWithInventory(db: Db, actor: Actor): Promise<PendingResult> {
-  const members = await pendingMembers(db, actor)
-  const orderIds = [...new Set(members.flatMap((m) => (m.orderId ? [m.orderId] : [])))]
-  const live = await liveCounts(db, orderIds)
-  const byOrder = new Map<string, Member[]>()
-  const single: Member[] = []
-  for (const m of members) {
-    if (!m.orderId) { single.push(m); continue }
-    const key = `${m.orderId}:${m.role}`
-    byOrder.set(key, [...(byOrder.get(key) ?? []), m])
-  }
-  const rows: LedgerRow[] = single.map((m) => pendingRow([m], null))
-  let omitted = 0
-  for (const [key, group] of byOrder) {
-    const orderId = key.split(':')[0]
-    const covers = group.length === live.get(orderId)
-    const later = group.filter(payLater).length
-    if (covers && later === group.length) {
-      for (const m of group) rows.push(pendingRow([m], null))
-    } else if (covers && later === 0 && group.every((m) => m.state === group[0].state && m.method === group[0].method)) {
-      rows.push(pendingRow(group, group.length > 1 ? orderId : null))
-    } else omitted += group.length
-  }
-  rows.sort((a, b) => b.at.getTime() - a.at.getTime() || a.id.localeCompare(b.id))
+  const { groups, omitted } = await pendingGroups(db, actor)
+  const rows = groups.map(pendingRow).sort((a, b) => b.at.getTime() - a.at.getTime() || a.id.localeCompare(b.id))
   return { rows, omitted }
 }
 

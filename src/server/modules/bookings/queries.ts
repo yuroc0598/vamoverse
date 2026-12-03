@@ -26,6 +26,7 @@ import { bookingHowToPay } from './sent'
 import { outsideMethods, paidFixes, type OutsideMethod, type PaidFix } from '../payments/paid-fix'
 import { bookedTexts, inviteTexts, seriesCancelTexts, type CancelAll, type InvitePicker, type SeriesWaiting } from './invite-texts'
 import { heldFor, type HeldNotice } from '../payments/holds'
+import { orderStatusFor, type OrderStatus } from '../payments/order-status'
 import { bookingTags, focusView, LIVE_BOOKING_SQL, sessionFocus, type EditableFocus, type FocusView } from '../progress/progress'
 
 export type BookingAccess = 'owner' | 'provider'
@@ -43,6 +44,7 @@ export async function bookingAccess(db: Db, actor: Actor, booking: Booking, toke
 
 export interface BookingDetail {
   booking: Booking
+  orderStatus: OrderStatus | null
   hold: HeldNotice | null
   moveAsk: { text: string; okLabel: string; cantLabel: string } | null
   session: SessionView
@@ -173,6 +175,7 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
   const hitting = session!.kind === 'hitting'
   return {
     order,
+    orderStatus: await orderStatusFor(db, actor, { kind: 'booking', id: booking.id }, access === 'provider' ? 'receive' : 'pay'),
     focus: hitting ? null : focusView((await sessionFocus(db, [booking.sessionId])).get(booking.sessionId) ?? []),
     tags: hitting ? null : { ...focusView(await bookingTags(db, booking.id)), canEdit: access === 'owner' && LIVE_BOOKING_SQL.includes(`'${booking.status}'`) },
     balanceDueCents: leftCents,

@@ -112,7 +112,7 @@ describe('after “I sent it”, cards show the way it was sent', () => {
     expect((await as(maya)('bookings.get', { bookingId: booking.id })).priceText).toBe('$30 · Venmo')
     expect((await as(maya)('bookings.mine', {})).find((b) => b.id === booking.id)!.priceText).toBe('$30 · Venmo')
     expect((await as(maya)('bookings.mine', {})).find((b) => b.id === booking.id)).not.toHaveProperty('shownMethod')
-    expect(await chip()).toEqual({ key: 'not_paid', label: 'Not paid' })
+    expect(await chip()).toEqual({ key: 'sent', label: 'I paid $30 · waiting for Alex' })
     expect((await coachRow())).toBeUndefined()
     expect((await as(coach)('money.summary', {})).claims!.rows.find((r) => r.bookingId === booking.id)!.text).toContain('Venmo')
     expect((await as(maya)('bookings.get', { bookingId: booking.id })).booking.payMethod).toBe('cash')

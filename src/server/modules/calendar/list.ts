@@ -4,6 +4,7 @@ import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
 import type { Actor } from '../users/accounts'
 import { shownMethodSql } from '../payments/direct'
+import { groupStatusOf, pendingGroups } from '../payments/order-status'
 import { loadEntries, timeRangeText } from './coach'
 
 export type ItemKind = keyof typeof CALENDAR_NOUNS
@@ -22,7 +23,7 @@ export interface ListItem {
   place: string | null
   who: string | null
   whose: Whose
-  pay: { key: 'paid' | 'not_paid' | 'pay_at_court'; label: string } | null
+  pay: { key: 'paid' | 'not_paid' | 'pay_at_court' | 'sent'; label: string } | null
   notPaid: string | null
   status: { key: string; label: string } | null
   alerts: string[]
@@ -126,16 +127,6 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
      WHERE (b.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND pr.user_id <> $1
        AND b.status IN ('confirmed','attended','no_show','invited','requested','waitlisted','offered','held') AND s.starts_at >= $2 AND s.starts_at < $3
      ORDER BY s.starts_at, b.created_at`, [actor.userId, start, end])
-  for (const b of bookings) {
-    const whose = b.self ? who.me : who.kids.get(b.playerId ?? '') ?? who.me
-    items.push({
-      id: `booking:${b.id}`, kind: offeringKind(b.kind), startsAt: b.startsAt, endsAt: b.endsAt, ...place(b.timezone, b.startsAt, b.endsAt), title: b.title, place: b.place,
-      who: whose.key === 'me' ? b.coach : C.kidWho.replace('{kid}', firstName(b.playerName)).replace('{coach}', b.coach), whose,
-      pay: payTag(b), notPaid: null, status: b.cancelled ? { key: 'cancelled', label: C.cancelled } : statusOf(b.status, b.coach, b.status === 'held' ? b.holdUntil : b.offerUntil, viewTz ?? b.timezone),
-      alerts: [], clash: null, path: `/b/${b.id}`, link: { sessionId: b.sessionId, eventId: null, dayId: null, bookingId: b.id, registrationId: null },
-    })
-  }
-
   const signups = await db.query<{ id: string; dayId: string; eventId: string; kind: string; title: string; timezone: string; startsAt: Date; endsAt: Date; place: string | null; status: string; paymentStatus: string; payMethod: string | null; price: number; playerId: string | null; playerName: string; self: boolean; holdUntil: Date | null; offerUntil: Date | null; dayNumber: number; dayCount: number; coach: string | null }>(
     `SELECT r.id, d.id AS "dayId", e.id AS "eventId", e.kind, e.title, e.timezone, d.starts_at AS "startsAt", d.ends_at AS "endsAt", COALESCE(c.name, e.location_name) AS place,
        r.status, r.payment_status AS "paymentStatus", ${shownMethodSql('r')} AS "payMethod", r.price_cents AS price, r.player_id AS "playerId", r.player_name AS "playerName",
@@ -149,6 +140,21 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
        AND NOT EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = e.id AND h.user_id = $1 AND h.status = 'accepted')
        AND d.status = 'scheduled' AND e.status IN ('published','completed') AND d.starts_at >= $2 AND d.starts_at < $3
      ORDER BY d.starts_at, r.created_at`, [actor.userId, start, end])
+  const claims = (await pendingGroups(db, actor, { bookingIds: bookings.map((b) => b.id), registrationIds: [...new Set(signups.map((r) => r.id))] })).groups
+  const payOf = (kind: 'booking' | 'registration', id: string, fallback: ListItem['pay']): ListItem['pay'] => {
+    const status = groupStatusOf(claims, { kind, id }, 'pay')
+    return status?.state === 'sent' ? { key: 'sent', label: status.label } : fallback
+  }
+  for (const b of bookings) {
+    const whose = b.self ? who.me : who.kids.get(b.playerId ?? '') ?? who.me
+    items.push({
+      id: `booking:${b.id}`, kind: offeringKind(b.kind), startsAt: b.startsAt, endsAt: b.endsAt, ...place(b.timezone, b.startsAt, b.endsAt), title: b.title, place: b.place,
+      who: whose.key === 'me' ? b.coach : C.kidWho.replace('{kid}', firstName(b.playerName)).replace('{coach}', b.coach), whose,
+      pay: payOf('booking', b.id, payTag(b)), notPaid: null, status: b.cancelled ? { key: 'cancelled', label: C.cancelled } : statusOf(b.status, b.coach, b.status === 'held' ? b.holdUntil : b.offerUntil, viewTz ?? b.timezone),
+      alerts: [], clash: null, path: `/b/${b.id}`, link: { sessionId: b.sessionId, eventId: null, dayId: null, bookingId: b.id, registrationId: null },
+    })
+  }
+
   for (const r of signups) {
     const whose = r.self ? who.me : who.kids.get(r.playerId ?? '') ?? who.me
     const coach = r.coach ?? ''
@@ -156,7 +162,7 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
       id: `signup:${r.id}:${r.dayId}`, kind: r.kind === 'match' ? 'tournament' : 'camp', startsAt: r.startsAt, endsAt: r.endsAt, ...place(r.timezone, r.startsAt, r.endsAt),
       title: r.dayCount > 1 ? C.campDay.replace('{title}', r.title).replace('{n}', String(r.dayNumber)) : r.title, place: r.place,
       who: whose.key === 'me' ? coach : C.kidWho.replace('{kid}', firstName(r.playerName)).replace('{coach}', coach), whose,
-      pay: payTag({ ...r, cardTiming: 'at_booking' }), notPaid: null, status: statusOf(r.status, coach, r.status === 'held' ? r.holdUntil : r.offerUntil, viewTz ?? r.timezone),
+      pay: payOf('registration', r.id, payTag({ ...r, cardTiming: 'at_booking' })), notPaid: null, status: statusOf(r.status, coach, r.status === 'held' ? r.holdUntil : r.offerUntil, viewTz ?? r.timezone),
       alerts: [], clash: null, path: `/r/${r.id}`, link: { sessionId: null, eventId: r.eventId, dayId: r.dayId, bookingId: null, registrationId: r.id },
     })
   }

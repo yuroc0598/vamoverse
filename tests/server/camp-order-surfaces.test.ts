@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { addDays, daysFromToday } from '@/lib/time'
 import { processingFeeCents } from '@/lib/fees'
+import { moneyLedger } from '@/server/modules/payments/ledger'
 import { applyProcessorEvent } from '@/server/modules/payments/settlement'
 import { resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeUser, payCheckout, verifySafety } from '../helpers/factories'
@@ -13,6 +14,8 @@ const y = new Date().getUTCFullYear()
 const TABLES = ['event_registrations', 'orders', 'payments', 'payment_refunds', 'outside_receipts', 'refunds_due', 'claim_checks', 'notifications', 'payment_reminders']
 const businessSnapshot = async () => JSON.stringify(await Promise.all(TABLES.map((t) => db.query(`SELECT * FROM ${t} ORDER BY ${t}::text`))))
 const CHARACTERIZED_CARD_TOTAL_CENTS = 48000 + processingFeeCents(48000)
+const OPEN_CLAIM_LABEL = 'I paid $480 · waiting for Alex'
+const ledgerOf = (f: Family) => moneyLedger(db, { userId: f.dave.userId } as never, { timezone: 'America/Los_Angeles' })
 const attempt = (promise: Promise<unknown>) => promise.then(() => 'done', () => 'refused')
 
 async function campFamily(method: 'card' | 'venmo') {
@@ -65,6 +68,10 @@ describe('3-day family camp paid by card: one order status on every surface, and
     expect(after.details.map((d) => [d.registration.status, d.registration.paymentStatus, d.registration.payMethod])).toEqual([['confirmed', 'paid', 'card'], ['confirmed', 'paid', 'card']])
     expect(after.details.every((d) => d.payByCard === null && d.howToPay === null && d.hold === null)).toBe(true)
     expect(after.details.map((d) => d.order?.totalCents)).toEqual([CHARACTERIZED_CARD_TOTAL_CENTS, CHARACTERIZED_CARD_TOTAL_CENTS])
+    expect(after.details.map((d) => d.orderStatus)).toEqual([null, null])
+    const ledger = await ledgerOf(f)
+    expect(ledger.pending).toEqual([])
+    expect(ledger.completed.flatMap((m) => m.rows)).toEqual([expect.objectContaining({ kind: 'order', ref: f.orderId, state: 'paid', amountCents: -CHARACTERIZED_CARD_TOTAL_CENTS })])
   })
 
   it('every repeat or alternate request after the card payment creates no second charge and no claim', async () => {
@@ -105,6 +112,9 @@ describe('3-day family camp with an open “I paid” claim: one order status on
       expect(d.howToPay).toMatchObject({ canMarkSent: false, payNow: false, sent: expect.objectContaining({ method: 'venmo', amountCents: 24000 }) })
     }
     expect(claimed.details.map((d) => d.order?.totalCents)).toEqual([48000, 48000])
+    expect(claimed.days.map((d) => d.pay)).toEqual(Array(6).fill({ key: 'sent', label: OPEN_CLAIM_LABEL }))
+    expect(claimed.details.map((d) => d.orderStatus)).toEqual(Array(2).fill({ ref: f.orderId, scope: 'order', side: 'pay', state: 'sent', held: false, method: 'venmo', amountCents: 48000, person: 'Alex', label: OPEN_CLAIM_LABEL }))
+    expect((await ledgerOf(f)).pending).toEqual([expect.objectContaining({ kind: 'order', ref: f.orderId, side: 'pay', state: 'sent', amountCents: -48000, label: OPEN_CLAIM_LABEL, method: 'venmo' })])
     expect(claimed.coachTodo.cards.filter((c) => c.kind === 'claim')).toEqual([expect.objectContaining({ id: `claim:${f.orderId}`, actions: [expect.objectContaining({ label: 'Got it' }), expect.objectContaining({ label: 'Not yet' })] })])
   })
 
@@ -213,12 +223,14 @@ describe('each calendar day entry opens the same registration detail: there is n
     expect(await businessSnapshot()).toBe(settled)
   })
 
-  it('CHARACTERIZATION, not the intended contract: with the claim open the Calendar tag still reads Not paid while the detail says it was sent', async () => {
+  it('one open claim reads the same on all six Calendar entries, both registration details and the Money row, with the whole-order amount', async () => {
     const f = await campFamily('venmo')
     await as(f.dave)('orders.markSent', { orderId: f.orderId, method: 'venmo' })
     const t = await trace(f)
-    expect(new Set(t.days.map((d) => JSON.stringify(d.pay))).size).toBe(1)
-    expect(t.days[0].pay).toEqual({ key: 'not_paid', label: 'Not paid' })
+    const ledger = await ledgerOf(f)
+    const labels = [...t.days.map((d) => d.pay?.label), ...t.details.map((d) => d.orderStatus?.label), ...ledger.pending.map((r) => r.label)]
+    expect(labels).toHaveLength(6 + 6 + 1)
+    expect(new Set(labels)).toEqual(new Set([OPEN_CLAIM_LABEL]))
     expect(t.details.every((d) => d.howToPay?.sent !== null && d.howToPay?.sent !== undefined)).toBe(true)
   })
 })
