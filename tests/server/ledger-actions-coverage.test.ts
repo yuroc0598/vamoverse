@@ -15,11 +15,11 @@ const y = new Date().getUTCFullYear()
 type Class =
   | 'same' | 'removed_by_approval' | 'replaced_by_order_command'
   | 'gap_member_action_on_order' | 'gap_order_scope_broader' | 'gap_before_pay_window' | 'gap_unmappable_order' | 'gap_pay_later_or_held' | 'gap_guardian_order'
-  | 'gap_legacy_shows_refused' | 'gap_not_yet' | 'gap_claim_answer' | 'gap_refund_sent' | 'gap_fix_paid' | 'gap_undo_after_got_it' | 'gap_confirmation_differs'
+  | 'gap_legacy_shows_refused' | 'gap_order_method_change' | 'gap_not_yet' | 'gap_claim_answer' | 'gap_refund_sent' | 'gap_fix_paid' | 'gap_undo_after_got_it' | 'gap_confirmation_differs'
 const APPROVED_REMOVALS: string[] = []
 const PASSES: Class[] = ['same', 'removed_by_approval']
 
-interface Legacy { who: 'provider' | 'payer'; item: string; action: 'gotIt' | 'remind' | 'notYet' | 'pay' | 'iPaid' | 'claimAnswer' | 'refundSent' | 'fixPaid' | 'undo' | 'waiting' | 'checkout' | 'letGo'; command: string; input: Record<string, string>; method?: string | null; methods?: string[]; confirm?: string | null; claimed?: boolean; before?: boolean; held?: boolean; booker?: boolean }
+interface Legacy { who: 'provider' | 'payer'; item: string; action: 'gotIt' | 'remind' | 'notYet' | 'pay' | 'iPaid' | 'claimAnswer' | 'refundSent' | 'fixPaid' | 'undo' | 'waiting' | 'checkout' | 'letGo' | 'changeMethod'; command: string; input: Record<string, string>; method?: string | null; methods?: string[]; confirm?: string | null; claimed?: boolean; before?: boolean; held?: boolean; booker?: boolean }
 interface Verdict { legacy: Legacy; cls: Class | string }
 
 async function world() {
@@ -91,6 +91,13 @@ async function richWorld() {
   await as(dave)('bookings.create', { sessionId: heldLesson, playerIds: [noah], method: 'card' })
   const heldCamp = await camp('Camp held', ['card', 'venmo'])
   await as(dave)('events.register', { eventId: heldCamp.eventId, photoConsent: true, method: 'card', requestId: 'req-cov-held-camp', entries: [{ playerId: ava, optionId: heldCamp.optionId }] })
+  const goneLesson = await lesson({ startTime: '19:00', methods: ['venmo'] })
+  await as(dave)('bookings.create', { sessionId: goneLesson, playerIds: [eli], method: 'venmo' })
+  await startSession(goneLesson)
+  const goneOrder = await lesson({ kind: 'group', capacity: 4, priceCents: 4000, startTime: '20:00', methods: ['venmo'] })
+  await as(dave)('bookings.create', { sessionId: goneOrder, playerIds: [ivy, max], method: 'venmo', requestId: 'req-cov-gone-order' })
+  await startSession(goneOrder)
+  await db.query(`UPDATE offerings SET pay_methods = ARRAY['cash','zelle'] WHERE id IN (SELECT offering_id FROM sessions WHERE id = ANY($1))`, [[goneLesson, goneOrder]])
   const guardianOrder = await lesson({ kind: 'group', capacity: 4, priceCents: 4000, startTime: '17:00' })
   const g = await as(dave)('bookings.create', { sessionId: guardianOrder, playerIds: [zed, ivy], method: 'venmo', requestId: 'req-cov-guardian' })
   await startSession(guardianOrder)
@@ -184,6 +191,8 @@ async function payerLegacy(dave: Actor): Promise<Legacy[]> {
       continue
     }
     if (pay) out.push({ who: 'payer', item: label, action: 'pay', command: `${ns}.payBalance`, input })
+    const change = (detail as { changeMethod?: { options: { method: string }[] } | null }).changeMethod
+    if (change) out.push({ who: 'payer', item: label, action: 'changeMethod', command: 'bookings.changeMethod', input, methods: change.options.map((o) => o.method).filter((m) => m !== 'card') })
     if (sent) out.push({ who: 'payer', item: label, action: 'iPaid', command: `${ns}.markSent`, input, methods: [how!.venmo ? 'venmo' : null, how!.zelle ? 'zelle' : null].filter((m): m is string => Boolean(m)) })
   }
   return out
@@ -218,11 +227,12 @@ async function classify(legacy: Legacy, viewer: Actor): Promise<Verdict> {
       if (!methodOk) return { legacy, cls: `MISSING method semantics ${legacy.item}` }
       return { legacy, cls: (a.confirm ?? null) === (legacy.confirm ?? null) ? 'same' : 'gap_confirmation_differs' }
     }
-    if (legacy.action === 'iPaid') return { legacy, cls: JSON.stringify([...(a.methods ?? [])].sort()) === JSON.stringify([...(legacy.methods ?? [])].sort()) ? 'same' : (`MISSING methods ${legacy.item}` as Class) }
+    if (legacy.action === 'iPaid' || legacy.action === 'changeMethod') return { legacy, cls: JSON.stringify([...(a.methods ?? [])].sort()) === JSON.stringify([...(legacy.methods ?? [])].sort()) ? 'same' : (`MISSING methods ${legacy.item}` as Class) }
     return { legacy, cls: 'same' }
   }
   if (legacy.before) return { legacy, cls: 'gap_before_pay_window' }
   if (legacy.held && orderRow) return { legacy, cls: 'gap_pay_later_or_held' }
+  if (legacy.action === 'changeMethod' && orderRow) return { legacy, cls: 'gap_order_method_change' }
   if (legacy.action === 'letGo' && legacy.booker === false) return { legacy, cls: 'gap_legacy_shows_refused' }
   if (orderRow) {
     const wanted = legacy.action
@@ -257,6 +267,7 @@ const STATIC_GAP_COMMANDS = [
 const PARITY_EVIDENCE: Record<string, string> = {
   'bookings.checkout': 'standalone held booking: exact command and target offered to the booker or guardian and run from its descriptor (ledger-held-actions); held orders stay the named gap gap_pay_later_or_held',
   'events.checkout': 'standalone held registration: exact command and target offered to the booker or guardian and run from its descriptor (ledger-held-actions); held orders stay the named gap gap_pay_later_or_held',
+  'bookings.changeMethod': 'standalone booking only, the existing player-side predicate (way chosen is no longer taken, due or failed, no claim) and the session’s direct ways; run from its descriptor (ledger-change-method); an order member stays the named gap gap_order_method_change',
   'checkout.letGo': 'standalone held row, booker only (the real command refuses a guardian who did not book, which legacy still shows as gap_legacy_shows_refused); held orders stay the named gap gap_pay_later_or_held',
 }
 const APPROVED_STATIC: Record<string, string> = {}
@@ -291,7 +302,7 @@ const COMMAND_CLASS: Record<string, CommandClass> = {
   'bookings.payBalance': 'dynamic_comparison', 'events.payBalance': 'dynamic_comparison',
   'money.claimAnswer': 'static_gap', 'bookings.refundSent': 'static_gap', 'events.refundSent': 'static_gap',
   'bookings.changePaid': 'static_gap', 'events.changePaid': 'static_gap', 'bookings.markNotPaid': 'static_gap', 'events.markNotPaid': 'static_gap',
-  'bookings.checkout': 'dynamic_comparison', 'events.checkout': 'dynamic_comparison', 'checkout.letGo': 'dynamic_comparison', 'bookings.changeMethod': 'static_gap',
+  'bookings.checkout': 'dynamic_comparison', 'events.checkout': 'dynamic_comparison', 'checkout.letGo': 'dynamic_comparison', 'bookings.changeMethod': 'dynamic_comparison',
   'credits.sold': 'read', 'money.month': 'read', 'money.summary': 'read', 'provider.settings': 'read', 'payHow.get': 'read',
   'payments.mine': 'read', 'payments.toPay': 'read', 'events.registration': 'read', 'bookings.get': 'read', 'bookings.moveTargets': 'read',
   'money.monthCsv': 'outside_pending', 'payouts.refresh': 'outside_pending', 'bookings.cancel': 'outside_pending', 'events.cancelRegistration': 'outside_pending',
@@ -402,7 +413,7 @@ describe('coverage of the existing Money view: every legacy action is compared b
       expect(stillGap || evidenced || approved, `${command} left the static gaps without parity evidence or an approval`).toBe(true)
     }
     expect(staticGaps).toEqual(STATIC_GAP_COMMANDS.filter((c) => !PARITY_EVIDENCE[c] && !APPROVED_STATIC[c]).sort())
-    expect(Object.keys(PARITY_EVIDENCE).sort()).toEqual(['bookings.checkout', 'checkout.letGo', 'events.checkout'])
+    expect(Object.keys(PARITY_EVIDENCE).sort()).toEqual(['bookings.changeMethod', 'bookings.checkout', 'checkout.letGo', 'events.checkout'])
     expect(APPROVED_STATIC).toEqual({})
     expect(COMMAND_CLASS['money.monthCsv']).toBe('outside_pending')
     expect(OUTSIDE_PENDING['money.monthCsv']).toMatch(/CSV/)
@@ -454,7 +465,7 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect(missing(verdicts)).toEqual([])
     expect(verdicts.filter((v) => v.legacy.action === 'waiting').length).toBeGreaterThan(0)
     expect(verdicts.filter((v) => v.legacy.action === 'waiting').every((v) => v.cls === 'same' || v.cls === 'gap_unmappable_order')).toBe(true)
-    expect(names(verdicts).sort()).toEqual(['gap_guardian_order', 'gap_pay_later_or_held', 'gap_unmappable_order', 'replaced_by_order_command', 'same'])
+    expect(names(verdicts).sort()).toEqual(['gap_guardian_order', 'gap_order_method_change', 'gap_pay_later_or_held', 'gap_unmappable_order', 'replaced_by_order_command', 'same'])
     expect(await gate(dave, verdicts)).toMatchObject({ fixtureOpen: false })
   })
 

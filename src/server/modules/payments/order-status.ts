@@ -6,7 +6,7 @@ import type { PayMethod } from '@/lib/pay-methods'
 import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
 import { canRemind, COACH_OWED_SQL, MANUAL_GAP_MS, OWED_AMOUNT_SQL, OWED_SQL, payWindowOpen, PLAYER_OWES_SQL } from '../bookings/owed'
-import { markPaidWaysFor } from './paid-fix'
+import { markPaidWaysFor, outsideMethods, type OutsideMethod } from './paid-fix'
 import { REG_OWED_SQL } from '../events/events'
 import { regDaysSql } from '../events/coverage'
 
@@ -156,7 +156,7 @@ export interface OrderStatus {
 }
 
 export interface StatusAction {
-  key: 'pay' | 'iPaid' | 'gotIt' | 'remind' | 'checkout' | 'letGo'
+  key: 'pay' | 'iPaid' | 'gotIt' | 'remind' | 'checkout' | 'letGo' | 'changeMethod'
   command: string
   input: Record<string, string>
   methods?: string[]
@@ -192,6 +192,12 @@ function confinedTo(group: PendingMember[], whole: boolean, orderLive: number): 
   return whole || !group[0].orderId || orderLive === 1
 }
 
+function methodChangeOptions(lead: PendingMember, whole: boolean): OutsideMethod[] {
+  if (whole || lead.orderId || lead.kind !== 'booking' || lead.state === 'sent' || !lead.method || lead.method === 'card') return []
+  if (lead.accepted.includes(lead.method) || !['due', 'failed'].includes(lead.paymentStatus) || lead.baseCents <= 0) return []
+  return outsideMethods(lead.accepted)
+}
+
 function heldActionsOf(group: PendingMember[], whole: boolean): StatusAction[] {
   const lead = group[0]
   if (lead.role !== 'pay' || whole || group.length !== 1 || lead.orderId) return []
@@ -214,6 +220,8 @@ function actionsOf(group: PendingMember[], whole: boolean, orderLive: number): S
     if (everyone(group, (m) => m.cardOk)) out.push({ key: 'pay', command: whole ? 'orders.payByCard' : `${ns}.payBalance`, input: target })
     const ways = common(group, (m) => m.sentWays)
     if (ways.length) out.push({ key: 'iPaid', command: `${ns}.markSent`, input: target, methods: ways })
+    const changeTo = methodChangeOptions(lead, whole)
+    if (changeTo.length) out.push({ key: 'changeMethod', command: 'bookings.changeMethod', input: target, methods: changeTo })
     return out
   }
   const ways = common(group, (m) => markPaidWaysFor(m.accepted, cardTrouble(m)))
