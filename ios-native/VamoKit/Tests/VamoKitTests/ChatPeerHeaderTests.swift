@@ -88,7 +88,7 @@ struct ChatPeerHeaderTests {
         }
     }
 
-    @Test func aDeletedPeerHasAGeneratedInertFaceWithNoPhotoNoActionAndNoAccessibilityLabelOnEveryRecordedPath() throws {
+    @Test func aDeletedPeerHeaderIsGeneratedAndInertInBothRecordedThreadsAndTheDeletedSenderRowsAreCoveredOnlyWhereThePairThreadHasThem() throws {
         let files = ["messages.read.coach.peer-deleted-client-direct.json", "messages.read.coach.peer-deleted-provider-pair.json"]
         for file in files {
             let read = try conversation(file)
@@ -104,14 +104,23 @@ struct ChatPeerHeaderTests {
             let withPhotoSupplied = Conversation.Thread(id: deleted.id, title: deleted.title, kind: deleted.kind, peer: ChatPeer(label: name, photoUrl: "/api/photos/stale", shownAs: .real, profile: nil))
             #expect(face(withPhotoSupplied) == .photo(name: name, url: "/api/photos/stale"), "\(file) a photo the server did supply is the server's call, never an action")
             #expect(action(withPhotoSupplied) == .inert && ChatPeerHeader.accessibilityLabel(withPhotoSupplied, loaded: scope, current: scope, actionable: true) == nil, "\(file)")
-            for message in read.messages where message.kind == "text" && message.senderName == name {
-                #expect(message.senderProfile == nil && message.senderPhotoUrl == nil, "\(file)")
-                #expect(ChatProfileTap.action(message, threadKind: deleted.kind, loaded: scope, current: scope, actionable: true) == .inert, "\(file)")
-                #expect(ChatProfileTap.accessibilityLabel(message, threadKind: deleted.kind, loaded: scope, current: scope, actionable: true) == nil, "\(file)")
-                #expect(ChatProfileTap.face(message, threadKind: deleted.kind, loaded: scope, current: scope) == .generated(name: name), "\(file)")
-            }
+        }
+        let deletedClientThread = try conversation("messages.read.coach.peer-deleted-client-direct.json")
+        #expect(deletedClientThread.messages.map { $0.kind } == ["system"])
+        #expect(deletedClientThread.messages.filter { $0.kind == "text" }.isEmpty)
+        for message in deletedClientThread.messages {
+            #expect(ChatProfileTap.action(message, threadKind: "direct", loaded: scope, current: scope, actionable: true) == .inert)
+            #expect(ChatProfileTap.face(message, threadKind: "direct", loaded: scope, current: scope) == .none)
         }
         let providerPair = try conversation("messages.read.coach.peer-deleted-provider-pair.json")
+        let deletedSenderRows = providerPair.messages.filter { $0.kind == "text" && $0.senderName == "Deleted user" }
+        #expect(!deletedSenderRows.isEmpty)
+        for message in deletedSenderRows {
+            #expect(message.senderProfile == nil && message.senderPhotoUrl == nil)
+            #expect(ChatProfileTap.action(message, threadKind: "pair", loaded: scope, current: scope, actionable: true) == .inert)
+            #expect(ChatProfileTap.accessibilityLabel(message, threadKind: "pair", loaded: scope, current: scope, actionable: true) == nil)
+            #expect(ChatProfileTap.face(message, threadKind: "pair", loaded: scope, current: scope) == .generated(name: "Deleted user"))
+        }
         let live = providerPair.messages.filter { $0.kind == "text" && $0.senderName != "Deleted user" }
         #expect(!live.isEmpty && live.allSatisfy { $0.senderShownAs == .real && $0.senderProfile == .provider(slug: "alex-rivera") })
     }
