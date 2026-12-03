@@ -62,6 +62,10 @@ public enum SaveEffects {
         viewer != nil && viewer == current
     }
 
+    public static func maySend(startedFor viewer: String?, current: String?) -> Bool {
+        ownsSession(startedFor: viewer, current: current)
+    }
+
     public static func mayComplete(startedFor viewer: String?, current: String?) -> Bool {
         ownsSession(startedFor: viewer, current: current)
     }

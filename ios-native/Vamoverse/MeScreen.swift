@@ -382,6 +382,10 @@ private struct FindVisibilityRow: View {
         let viewer = meScope(session)
         guard let token = choice.begin(value) else { return }
         Task {
+            guard SaveEffects.maySend(startedFor: viewer, current: meScope(session)) else {
+                choice.discard(token)
+                return
+            }
             var failure: APIError?
             do throws(APIError) { _ = try await session.api.run(.accountPatch, AccountPatchInput(findVisibility: value)) } catch { failure = error }
             let current = meScope(session)
