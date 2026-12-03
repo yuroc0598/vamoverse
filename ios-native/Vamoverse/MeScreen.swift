@@ -49,7 +49,7 @@ private struct MeContent: View {
                 }
             }
             Section {
-                NavigationLink { SettingsScreen() } label: { Text("Settings").frame(minHeight: 44, alignment: .leading) }
+                NavigationLink { SettingsScreen(viewer: account.userId, snapshot: data) } label: { Text("Settings").frame(minHeight: 44, alignment: .leading) }
                     .accessibilityIdentifier("me.settings")
             }
         }
@@ -139,13 +139,28 @@ struct MeShareScreen: View {
 
 struct SettingsScreen: View {
     @Environment(SessionStore.self) private var session
+    @State private var scoped: ViewerScoped<MeScreen.Data>
+
+    init(viewer: String, snapshot: MeScreen.Data) {
+        _scoped = State(initialValue: ViewerScoped(viewer: viewer, value: snapshot))
+    }
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in try await MeScreen.load(session) }) { data, reload in
-            SettingsContent(data: data, reload: reload)
+        Group {
+            if let data = scoped.visible(for: session.account?.userId) {
+                SettingsContent(data: data, reload: refresh)
+            } else {
+                Color.clear
+            }
         }
+        .task { await refresh() }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func refresh() async {
+        let fresh = try? await MeScreen.load(session)
+        scoped.apply(fresh, current: session.account?.userId)
     }
 }
 

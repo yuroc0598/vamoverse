@@ -134,6 +134,45 @@ struct MeLayoutTests {
         #expect(layout.settings.top.isEmpty)
     }
 
+    @Test func handledSettingsKeysNeverAppearInMeBlocksEvenFromOtherGroups() throws {
+        let layout = try make([
+            group("coaching", "Coaching", [row("lessons", "Lessons", path: "/lessons"), row("notifications", "Notifications", path: "/n"), row("calendarSync", "Calendar sync", path: "/c"), row("account", "Account", path: "/a")]),
+            serverSettings(),
+        ])
+        #expect(layout.blocks.flatMap { $0.rows.map(\.key) } == ["lessons"])
+        #expect(layout.settings.general.contains(.link(SettingsEntry(id: "me.notifications", title: "Notifications", path: "/n"))))
+    }
+
+    @Test func duplicateRowsRenderOnceAcrossBlocksAndSettings() throws {
+        let layout = try make([
+            group("coaching", "Coaching", [row("lessons", "Lessons", path: "/lessons"), row("lessons", "Lessons again", path: "/other"), row("start", "Start coaching", path: "/s1")]),
+            group("money", "Money", [row("lessons", "Lessons third", path: "/third"), row("money", "Money", path: "/money")]),
+            serverSettings(extra: [row("start", "Start coaching", path: "/s2"), row("addChild", "Add child", path: "/a1"), row("addChild", "Add child", path: "/a2"), row("futureRow", "Future", path: "/f1"), row("futureRow", "Future again", path: "/f2")]),
+        ])
+        #expect(layout.blocks.flatMap { $0.rows.map(\.key) } == ["lessons", "money"])
+        #expect(layout.blocks[0].rows[0].path == "/lessons")
+        #expect(layout.settings.top.map(\.key) == ["start", "addChild", "futureRow"])
+        #expect(layout.settings.top.map(\.path) == ["/s1", "/a1", "/f1"])
+    }
+
+    @Test func addChildLeadsTheRemainingSettingsRowsWhichKeepTheirOriginalOrder() throws {
+        let top = try make([serverSettings(extra: [row("f1", "One", path: "/1"), row("addChild", "Add child", path: "/a"), row("f2", "Two", path: "/2"), row("f3", "Three", path: "/3")])]).settings.top
+        #expect(top.map(\.key) == ["addChild", "f1", "f2", "f3"])
+        let without = try make([serverSettings(extra: [row("f3", "Three", path: "/3"), row("f1", "One", path: "/1"), row("f2", "Two", path: "/2")])]).settings.top
+        #expect(without.map(\.key) == ["f3", "f1", "f2"])
+    }
+
+    @Test func settingsKeepSignOutAndDeleteWhenTheOpenSnapshotCannotBeRefreshed() throws {
+        let opened = try page(#"{"groups":[\#(group("you", "You", [row("profile", "Dave", path: "/p")])),\#(serverSettings())]}"#)
+        var held = ViewerScoped(viewer: "usr_1", value: opened)
+        held.apply(nil, current: "usr_1")
+        let visible = try #require(held.visible(for: "usr_1"))
+        let settings = MeLayout(visible).settings
+        #expect(settings.signOut?.action == "signOut")
+        #expect(settings.delete?.path == "/settings/account#delete")
+        #expect(settings.general.contains(.visibility))
+    }
+
     @Test func helpAndLegalContentMatchTheTour() {
         #expect(MeLayout.helpCenter.map(\.title) == ["Bookings", "Payments"])
         let urls = MeLayout.legalURLs(base: URL(string: "http://127.0.0.1:3000")!)

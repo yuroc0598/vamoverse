@@ -26,7 +26,7 @@ public struct SettingsLayout: Sendable, Equatable {
 
     static let handled: Set<String> = ["profile", "account", "notifications", "calendarSync"]
 
-    init(_ page: MePage) {
+    init(_ page: MePage, placed: Set<String> = []) {
         let all = page.groups.flatMap(\.rows)
         signOut = all.first(where: MeLayout.isSignOut)
         delete = all.first(where: MeLayout.isDelete)
@@ -43,11 +43,13 @@ public struct SettingsLayout: Sendable, Equatable {
             entry("calendarSync", id: "me.calendarSync", title: "Calendar sync").map(Item.link),
         ].compactMap { $0 }
         let settingsRows = page.groups.first { $0.key == "settings" }?.rows ?? []
-        let start = all.first { $0.key == "start" }
-        let rest = settingsRows.filter { row in
-            !MeLayout.isSignOut(row) && !MeLayout.isDelete(row) && !Self.handled.contains(row.key) && row.key != "start"
+        let start = all.first { $0.key == "start" && !placed.contains("start") }
+        var seen = placed.union(["start"])
+        var rest: [MePage.Row] = []
+        for row in settingsRows where !MeLayout.isSignOut(row) && !MeLayout.isDelete(row) && !Self.handled.contains(row.key) {
+            if seen.insert(row.key).inserted { rest.append(row) }
         }
-        top = (start.map { [$0] } ?? []) + rest.sorted { ($0.key == "addChild" ? 0 : 1) < ($1.key == "addChild" ? 0 : 1) }
+        top = (start.map { [$0] } ?? []) + rest.filter { $0.key == "addChild" } + rest.filter { $0.key != "addChild" }
     }
 }
 
@@ -72,16 +74,18 @@ public struct MeLayout: Sendable, Equatable {
         profile = all.first { $0.key == "profile" }
         share = all.first { $0.action == "share" }?.share
         var blocks: [Block] = []
+        var seen = Set<String>()
         for group in page.groups where group.key != "settings" {
             let rows = group.rows.filter { row in
-                !Self.isSignOut(row) && !Self.isDelete(row) && row.key != "profile" && row.action != "share" && row.key != "start"
+                !Self.isSignOut(row) && !Self.isDelete(row) && row.action != "share" && row.key != "start"
+                    && row.key != "profile" && !SettingsLayout.handled.contains(row.key) && seen.insert(row.key).inserted
             }
             if rows.isEmpty { continue }
             let heading = group.heading ?? (group.key == "family" ? group.title : nil)
             blocks.append(Block(key: group.key, heading: heading, rows: rows))
         }
         self.blocks = blocks
-        settings = SettingsLayout(page)
+        settings = SettingsLayout(page, placed: seen)
     }
 
     public static let helpCenter: [(title: String, text: String)] = [
