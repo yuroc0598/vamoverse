@@ -102,7 +102,7 @@ struct RequestActionsTests {
 
     @Test func theCopyMatchesTheTour() {
         #expect(RequestsCopy.accept == "Accept" && RequestsCopy.decline == "Decline" && RequestsCopy.empty == "No requests.")
-        #expect(RequestsCopy.gone == "This request is gone." && RequestsCopy.declined == "Declined. They aren’t told.")
+        #expect(RequestsCopy.gone == "This request is gone.")
         #expect(RequestsCopy.connected("Ken Ito") == "Connected with Ken." && RequestsCopy.connected("Priya") == "Connected with Priya.")
     }
 

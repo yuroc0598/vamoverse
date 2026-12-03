@@ -49,7 +49,6 @@ public enum RequestsCopy {
     public static let accept = "Accept"
     public static let decline = "Decline"
     public static let gone = "This request is gone."
-    public static let declined = "Declined. They aren’t told."
     public static let empty = "No requests."
 
     public static func connected(_ name: String) -> String {
@@ -299,7 +298,7 @@ public struct RequestsCoordinator: Sendable, Equatable {
                 effects.leave = true
             }
         case .decline:
-            effects.toast = .success(RequestsCopy.declined)
+            break
         }
         return effects
     }

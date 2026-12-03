@@ -38,8 +38,9 @@ struct RequestsFlowTests {
         let began = c.beginAnswer(id, t, now: at(maya))
         let fx = c.answerSucceeded(.decline, id: id, threadId: nil, t, now: at(maya))
         let claimed = c.claimHandoff(generation: t.generation)
-        #expect(began && fx.toast == .success(RequestsCopy.declined) && !fx.leave && fx.dataChanged && fx.refreshBoard)
-        #expect(c.handoff.pending == nil && claimed == nil && c.board.count == 2)
+        #expect(began && fx.toast == nil && !fx.leave && fx.dataChanged && fx.refreshBoard && fx.handle == nil)
+        #expect(fx == RequestsEffects(toast: nil, handle: nil, dataChanged: true, refreshBoard: true, leave: false))
+        #expect(c.handoff.pending == nil && claimed == nil && c.board.count == 2 && c.board.request(id) == nil)
     }
 
     @Test func presenceFollowsSignInTabAndTheRequestsScreen() {
