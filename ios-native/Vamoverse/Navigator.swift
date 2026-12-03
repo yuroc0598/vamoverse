@@ -166,9 +166,11 @@ struct LinkDestination: View {
         case .account: AccountScreen(account: account)
         case .family(let welcome, let kid): FamilyScreen(welcome: welcome, kid: kid)
         case .business(let welcome): BusinessScreen(account: account, welcome: welcome)
-        case .payments: if account.isProvider { MoneyScreen(part: .pay) } else { MoneyScreen(isProvider: false) }
+        case .payments: if account.isProvider { MoneyScreen(part: .pay, host: .payments) } else { MoneyScreen(isProvider: false) }
         case .payouts(let returned): PayoutsScreen(returned: returned)
         case .gettingPaid: GettingPaidScreen()
+        case .howIGetPaid(let host): HowIGetPaidScreen(host: host)
+        case .howIGetPaidEditor: GettingPaidScreen()
         case .schedule, .coachCalendar: CoachCalendarScreen()
         case .calendarWeek(let start): CalendarWeekScreen(start: start)
         case .lessons: LessonsScreen(kind: "lessons")
@@ -184,7 +186,7 @@ struct LinkDestination: View {
         case .offering(let id): OfferingScreen(offeringId: id)
         case .crew: StudentsScreen(account: account)
         case .student(let id): StudentScreen(playerId: id)
-        case .money(let month): MoneyScreen(isProvider: account.isProvider, month: month)
+        case .money(let month): MoneyScreen(isProvider: account.isProvider, month: month, host: .money(month: month))
         case .hosting: HostingScreen()
         case .newEvent(let kind, let date): EventFormScreen(eventId: nil, kind: kind, date: date)
         case .editEvent(let id): EventFormScreen(eventId: id)

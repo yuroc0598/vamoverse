@@ -32,13 +32,14 @@ final class PaidSummaryStore {
 }
 
 struct HowIGetPaidEntry: View {
+    let host: MoneyHost
     @Environment(SessionStore.self) private var session
     @State private var store = PaidSummaryStore()
 
     var body: some View {
         Group {
             if HowIGetPaid.entryVisible(liveIsProvider: session.account?.isProvider) {
-                NavigationLink { HowIGetPaidScreen(store: store) } label: {
+                NavigationLink(value: AppLink.howIGetPaid(from: host)) {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("How I get paid").foregroundStyle(.primary)
@@ -67,7 +68,8 @@ struct HowIGetPaidEntry: View {
 }
 
 struct HowIGetPaidScreen: View {
-    let store: PaidSummaryStore
+    let host: MoneyHost
+    @State private var store = PaidSummaryStore()
     @Environment(SessionStore.self) private var session
 
     var body: some View {
@@ -91,7 +93,7 @@ struct HowIGetPaidScreen: View {
                     Section { ForEach(rows) { HowIGetPaidRowView(row: $0) } }
                     if HowIGetPaid.showsSharedEdit(rows) {
                         Section {
-                            NavigationLink { GettingPaidScreen() } label: { Text(HowIGetPaid.editMethodsTitle).frame(minHeight: 44, alignment: .leading) }
+                            NavigationLink(value: AppLink.howIGetPaidEditor(from: host)) { Text(HowIGetPaid.editMethodsTitle).frame(minHeight: 44, alignment: .leading) }
                                 .accessibilityIdentifier("getpaid.edit")
                         }
                     }

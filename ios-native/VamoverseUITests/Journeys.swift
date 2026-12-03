@@ -1193,6 +1193,37 @@ final class Journeys: XCTestCase {
     }
 
     @MainActor
+    func test38a_SummaryCardOpensPayoutsAndLegacyEditorIsTheControl() {
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/money")
+        let entry = app.buttons["money.howIGetPaid"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 30), "the How I get paid row on Money")
+        entry.tap()
+        XCTAssertTrue(app.navigationBars["How I get paid"].waitForExistence(timeout: 15), "the summary")
+        let card = app.buttons["getpaid.card"]
+        XCTAssertTrue(card.waitForExistence(timeout: 20) || scrolledTo(card, in: app).exists, "the Card row")
+        card.tap()
+        let payouts = app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH %@", "Card payments")).firstMatch
+        XCTAssertTrue(payouts.waitForExistence(timeout: 15), "the Card row opens the payouts screen, not just a highlight")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["How I get paid"].waitForExistence(timeout: 15), "Back returns to the summary")
+        let edit = scrolledTo(app.buttons["getpaid.edit"], in: app)
+        edit.tap()
+        XCTAssertTrue(app.navigationBars["How you get paid"].waitForExistence(timeout: 15), "Edit payment methods opens the existing editor")
+        let editorCard = scrolledTo(app.buttons["Card payments"], in: app)
+        XCTAssertTrue(editorCard.exists, "Card payments inside the editor")
+        editorCard.tap()
+        XCTAssertTrue(payouts.waitForExistence(timeout: 15), "Card payments in the editor opens payouts too")
+        app.terminate()
+        let control = launch(as: "sam@demo.vamoverse.app", open: "/settings/getting-paid")
+        XCTAssertTrue(control.navigationBars["How you get paid"].waitForExistence(timeout: 30), "the legacy deep link opens the editor")
+        let legacyCard = scrolledTo(control.buttons["Card payments"], in: control)
+        XCTAssertTrue(legacyCard.exists, "Card payments in the legacy editor")
+        legacyCard.tap()
+        let legacyPayouts = control.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH %@", "Card payments")).firstMatch
+        XCTAssertTrue(legacyPayouts.waitForExistence(timeout: 15), "the control opens payouts")
+    }
+
+    @MainActor
     func test39_CoachSetsUpVenmoAndZelle() {
         let app = launch(as: "sam@demo.vamoverse.app", open: "/settings/getting-paid")
         XCTAssertTrue(app.navigationBars["How you get paid"].waitForExistence(timeout: 20), "the link opens the existing How you get paid editor")
