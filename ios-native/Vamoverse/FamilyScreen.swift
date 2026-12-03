@@ -50,7 +50,7 @@ private struct JuniorSection: View {
                 PhotoButton(playerId: junior.id, name: junior.displayName, photoUrl: junior.photoUrl, size: 56, saved: reload)
                 Text("Only \(first)’s coaches see this photo.").font(.caption).foregroundStyle(.secondary)
             }
-            PlayerProfileForm(player: junior, showName: true, saved: reload)
+            PlayerProfileForm(player: junior, showName: true, hidesRatingPromptWhenLevelSet: true, saved: reload)
         } header: {
             HStack {
                 Text(junior.displayName)
@@ -158,6 +158,7 @@ private struct AddJuniorSection: View {
 struct PlayerProfileForm: View {
     let player: Player
     var showName = false
+    var hidesRatingPromptWhenLevelSet = false
     let saved: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -182,8 +183,10 @@ struct PlayerProfileForm: View {
             }
             if player.isJunior { DatePicker("Birth date", selection: $birthDate, in: ...Date.now, displayedComponents: .date).frame(minHeight: 44) }
             GenderPicker(selection: $gender)
-            Text(Labels.shared.onboardingCopy("ratingIntro", fallback: "Add at least one rating. No rating yet? Pick a level.")).font(.subheadline)
-                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if !hidesRatingPromptWhenLevelSet || needsLevel {
+                Text(Labels.shared.onboardingCopy("ratingIntro", fallback: "Add at least one rating. No rating yet? Pick a level.")).font(.subheadline)
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("profile.ratingIntro")
+            }
             field("NTRP", prompt: "e.g. 3.5", $ntrp, keyboard: .decimalPad)
             field("UTR singles", $utrSingles, keyboard: .decimalPad)
             field("UTR doubles", $utrDoubles, keyboard: .decimalPad)
@@ -203,6 +206,10 @@ struct PlayerProfileForm: View {
         }
         .onAppear(perform: fill)
         .task { tiers = (try? await session.api.run(.profileTierOptions, TierOptionsInput(playerId: player.id)).tiers) ?? [] }
+    }
+
+    private var needsLevel: Bool {
+        LevelPrompt.needsLevel(needsRatingOrTier: player.needsRatingOrTier, ratings: player.ratings, tier: player.tier, draftHasRating: hasRating)
     }
 
     private var hasRating: Bool { [ntrp, utrSingles, utrDoubles, wtn].contains { !$0.trimmingCharacters(in: .whitespaces).isEmpty } }
