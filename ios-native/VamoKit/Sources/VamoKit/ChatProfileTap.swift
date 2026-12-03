@@ -41,17 +41,19 @@ public enum ChatProfileTap {
             let name = message.senderName.trimmingCharacters(in: .whitespacesAndNewlines)
             return name.isEmpty ? .inert : .aliasCard(name: name)
         case .real:
-            guard case .provider(let slug)? = message.senderProfile, isSafeSlug(slug), !message.senderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return .inert }
+            guard case .provider(let slug)? = message.senderProfile, isSafeSlug(slug) else { return .inert }
+            if ChatList.oneToOneKinds.contains(threadKind), message.senderName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .inert }
             return .provider(slug: slug)
         }
     }
 
     public static func accessibilityLabel(_ message: ChatMessage, threadKind: String, loaded: GroupContext?, current: GroupContext, actionable: Bool) -> String? {
-        let name = message.senderName.trimmingCharacters(in: .whitespacesAndNewlines)
         switch action(message, threadKind: threadKind, loaded: loaded, current: current, actionable: actionable) {
         case .inert: return nil
-        case .aliasCard: return name
-        case .provider: return ChatList.oneToOneKinds.contains(threadKind) ? "Open profile for \(name)" : name
+        case .aliasCard: return message.senderName
+        case .provider:
+            guard ChatList.oneToOneKinds.contains(threadKind) else { return message.senderName }
+            return "Open profile for \(message.senderName.trimmingCharacters(in: .whitespacesAndNewlines))"
         }
     }
 

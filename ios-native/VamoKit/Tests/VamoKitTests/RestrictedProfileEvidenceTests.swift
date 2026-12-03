@@ -133,9 +133,20 @@ struct RestrictedProfileEvidenceTests {
         #expect(label(alias, "direct") == nil && label(alias, "pair") == nil)
         #expect(label(provider, "direct", actionable: false) == nil && label(provider, "mystery") == nil && label(provider, "") == nil)
         let blank = ChatMessage(id: "m", senderName: "  ", body: "Hi", createdAt: Date(timeIntervalSince1970: 1), mine: false, kind: "text", senderPhotoUrl: nil, senderShownAs: .real, senderProfile: alex)
-        #expect(label(blank, "direct") == nil && label(blank, "offering") == nil)
+        #expect(label(blank, "direct") == nil && label(blank, "pair") == nil)
         let padded = ChatMessage(id: "m", senderName: "  Alex Rivera ", body: "Hi", createdAt: Date(timeIntervalSince1970: 1), mine: false, kind: "text", senderPhotoUrl: nil, senderShownAs: .real, senderProfile: alex)
-        #expect(label(padded, "direct") == "Open profile for Alex Rivera")
+        #expect(label(padded, "direct") == "Open profile for Alex Rivera" && label(padded, "pair") == "Open profile for Alex Rivera")
+        for kind in ["offering", "event", "group"] {
+            #expect(label(blank, kind) == "  ", "\(kind)")
+            #expect(label(padded, kind) == "  Alex Rivera ", "\(kind)")
+            #expect(ChatProfileTap.action(blank, threadKind: kind, loaded: scope, current: scope, actionable: true) == .provider(slug: "alex-rivera"), "\(kind)")
+            #expect(ChatProfileTap.action(padded, threadKind: kind, loaded: scope, current: scope, actionable: true) == .provider(slug: "alex-rivera"), "\(kind)")
+        }
+        let paddedAlias = ChatMessage(id: "m", senderName: "  Breezy Jackrabbit ", body: "Hi", createdAt: Date(timeIntervalSince1970: 1), mine: false, kind: "text", senderPhotoUrl: nil, senderShownAs: .alias, senderProfile: nil)
+        #expect(label(paddedAlias, "offering") == "  Breezy Jackrabbit ")
+        #expect(ChatProfileTap.action(paddedAlias, threadKind: "offering", loaded: scope, current: scope, actionable: true) == .aliasCard(name: "Breezy Jackrabbit"))
+        let blankAlias = ChatMessage(id: "m", senderName: "  ", body: "Hi", createdAt: Date(timeIntervalSince1970: 1), mine: false, kind: "text", senderPhotoUrl: nil, senderShownAs: .alias, senderProfile: nil)
+        #expect(label(blankAlias, "offering") == nil)
         for kind in ["direct", "pair", "offering"] {
             #expect(label(ChatMessage(id: "m", senderName: "Alex Rivera", body: "Hi", createdAt: Date(timeIntervalSince1970: 1), mine: true, kind: "text", senderPhotoUrl: nil, senderShownAs: .real, senderProfile: alex), kind) == nil)
             #expect(label(ChatMessage(id: "m", senderName: "Alex Rivera", body: "Hi", createdAt: Date(timeIntervalSince1970: 1), mine: false, kind: "system", senderPhotoUrl: nil, senderShownAs: nil, senderProfile: nil), kind) == nil)
