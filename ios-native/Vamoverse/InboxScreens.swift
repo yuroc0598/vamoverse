@@ -10,6 +10,8 @@ struct MessagesScreen: View {
     @State private var searchGate = ChatSearchGate()
     @State private var deleting: MessageThread?
     @State private var showRequests = false
+    @State private var requests: RequestsModel?
+    @State private var handoff = RequestsHandoff()
     @State private var showNewMessage = false
 
     struct Data: Sendable {
@@ -40,6 +42,7 @@ struct MessagesScreen: View {
             }
             .listStyle(.plain)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
+            .onAppear { openHandoff() }
             .task(id: trimmed) { await runSearch() }
             .onChange(of: session.dataVersion) { _, _ in if !trimmed.isEmpty { Task { await runSearch(quiet: true) } } }
             .alert(deleting.map(ChatList.deleteTitle) ?? "", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { thread in
@@ -52,7 +55,22 @@ struct MessagesScreen: View {
         }
         .navigationTitle("Chat")
         .toolbar { ToolbarItem(placement: .topBarTrailing) { plusMenu } }
-        .navigationDestination(isPresented: $showRequests) { RequestsListScreen() }
+        .navigationDestination(isPresented: $showRequests) {
+            if let requests { RequestsListScreen(model: requests) }
+        }
+        .onChange(of: showRequests) { _, shown in
+            requests?.setShown(shown)
+            if !shown { handoff.markPopped(generation: handoff.pending?.generation ?? -1) }
+            requests?.checkPresence(session)
+        }
+        .onChange(of: navigator.selected) { _, _ in requests?.checkPresence(session) }
+        .onChange(of: session.account?.userId) { _, _ in requests?.checkPresence(session) }
+        .onChange(of: requests?.leavingWith) { _, pending in if let pending { leaveRequests(pending) } }
+        .onChange(of: requests?.presence) { _, presence in if let presence { requestsPresenceChanged(presence) } }
+        .onDisappear {
+            requests?.checkPresence(session)
+            if !showRequests { handoff.cancel() }
+        }
         .navigationDestination(isPresented: $showNewMessage) { NewMessageScreen { threadId in open(threadId, closing: $showNewMessage) } }
     }
 
@@ -69,7 +87,7 @@ struct MessagesScreen: View {
     }
 
     private func requestsRow(_ requests: ConnectionRequests?) -> some View {
-        Button { showRequests = true } label: {
+        Button { beginRequests() } label: {
             HStack(spacing: 12) {
                 ZStack {
                     Circle().fill(Color.accentColor.opacity(0.15))
@@ -264,6 +282,38 @@ struct MessagesScreen: View {
         }
     }
 
+    private func beginRequests() {
+        guard let userId = session.account?.userId else { return }
+        let model = RequestsModel()
+        model.start(userId: userId, navigator: navigator)
+        requests = model
+        handoff.cancel()
+        showRequests = true
+    }
+
+    private func leaveRequests(_ pending: RequestsHandoff.Pending) {
+        handoff.adopt(pending)
+        handoff.requestPop(generation: pending.generation)
+        showRequests = false
+    }
+
+    private func requestsPresenceChanged(_ presence: RequestsPresence) {
+        switch presence {
+        case .live: break
+        case .popped:
+            requests = nil
+        case .leftChat, .signedOut:
+            handoff.cancel()
+            showRequests = false
+            requests = nil
+        }
+    }
+
+    private func openHandoff() {
+        guard let threadId = handoff.take(currentUserId: session.account?.userId, chatTabSelected: navigator.selected == .chat) else { return }
+        navigator.open(.conversation(id: threadId), isProvider: isProvider)
+    }
+
     private func open(_ threadId: String, closing flag: Binding<Bool>) {
         flag.wrappedValue = false
         Task {
@@ -273,36 +323,221 @@ struct MessagesScreen: View {
     }
 }
 
+@MainActor @Observable
+final class RequestsModel {
+    private(set) var coordinator = RequestsCoordinator()
+    private(set) var leavingWith: RequestsHandoff.Pending?
+    private(set) var presence: RequestsPresence = .live
+    private(set) var answeredDecision: [String: RequestDecision] = [:]
+    @ObservationIgnored private var ticket: RequestsFlow.Ticket?
+    @ObservationIgnored private var userId: String?
+    @ObservationIgnored private var shown = true
+    @ObservationIgnored private weak var navigator: Navigator?
+
+    var board: RequestsBoard { coordinator.board }
+    var loaded: Bool { coordinator.loaded }
+    var loadFailure: String? { coordinator.loadFailure }
+
+    func start(userId: String, navigator: Navigator) {
+        self.userId = userId
+        self.navigator = navigator
+        ticket = coordinator.open(userId: userId)
+    }
+
+    func setShown(_ shown: Bool) { self.shown = shown }
+
+    func checkPresence(_ session: SessionStore) {
+        guard let userId else { return }
+        let now = RequestsPresence.evaluate(ticketUserId: userId, currentUserId: session.account?.userId, chatTabSelected: navigator?.selected == .chat, requestsShown: shown)
+        guard now != .live, Self.rank(now) > Self.rank(presence) else { return }
+        coordinator.reconcile(now)
+        presence = now
+    }
+
+    private static func rank(_ presence: RequestsPresence) -> Int {
+        switch presence {
+        case .live: 0
+        case .popped: 1
+        case .leftChat: 2
+        case .signedOut: 3
+        }
+    }
+
+    func load(_ session: SessionStore, quiet: Bool = false) async {
+        checkPresence(session)
+        guard let ticket, let token = coordinator.beginLoad(ticket, currentUserId: session.account?.userId) else { return }
+        let result: Result<ConnectionRequests, APIError>
+        do throws(APIError) { result = .success(try await session.api.run(.connectionsRequests)) } catch { result = .failure(error) }
+        checkPresence(session)
+        switch result {
+        case .success(let fresh):
+            coordinator.loadSucceeded(token, fresh, ticket, currentUserId: session.account?.userId)
+        case .failure(let error):
+            let effects = coordinator.loadFailed(error, quiet: quiet, ticket, currentUserId: session.account?.userId)
+            if let handled = effects.handle { session.handle(handled) }
+        }
+    }
+
+    func answer(_ decision: RequestDecision, _ id: String, session: SessionStore, toasts: Toasts) {
+        checkPresence(session)
+        guard let ticket, coordinator.beginAnswer(id, ticket, currentUserId: session.account?.userId) else { return }
+        let api = session.api
+        Task { [weak session, weak toasts] in
+            let result: Result<String?, APIError>
+            do throws(APIError) {
+                switch decision {
+                case .accept: result = .success(try await api.run(.connectionsAccept, ConnectionRequestInput(requestId: id)).threadId)
+                case .decline:
+                    _ = try await api.run(.connectionsDecline, ConnectionRequestInput(requestId: id))
+                    result = .success(nil)
+                }
+            } catch { result = .failure(error) }
+            guard let session, let toasts else { return }
+            self.finish(decision, id, result, ticket, session, toasts)
+        }
+    }
+
+    private func finish(_ decision: RequestDecision, _ id: String, _ result: Result<String?, APIError>, _ ticket: RequestsFlow.Ticket, _ session: SessionStore, _ toasts: Toasts) {
+        checkPresence(session)
+        let user = session.account?.userId
+        let effects: RequestsEffects
+        switch result {
+        case .success(let threadId):
+            effects = coordinator.answerSucceeded(decision, id: id, threadId: threadId, ticket, currentUserId: user)
+            if effects.refreshBoard { answeredDecision[id] = decision }
+        case .failure(let error):
+            effects = coordinator.answerFailed(id: id, error: error, ticket, currentUserId: user)
+        }
+        guard effects != .none else { return }
+        if let handled = effects.handle { session.handle(handled) }
+        switch effects.toast {
+        case .success(let text)?: toasts.success(text)
+        case .gone?: toasts.error(APIError(code: "not_found", message: RequestsCopy.gone, status: 404))
+        case .failure(let error)?: toasts.error(error)
+        case nil: break
+        }
+        if effects.dataChanged { session.dataChanged() }
+        if effects.leave { leavingWith = coordinator.claimHandoff(generation: ticket.generation) }
+        if effects.refreshBoard { Task { await self.load(session, quiet: true) } }
+    }
+}
+
 struct RequestsListScreen: View {
+    let model: RequestsModel
     @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var selected: String?
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.connectionsRequests) }) { requests, reload in
-            List {
-                if requests.incoming.isEmpty {
-                    Text("No requests.").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 24)
-                        .listRowSeparator(.hidden).accessibilityIdentifier("requests.empty")
-                }
-                ForEach(requests.incoming) { request in
-                    HStack(alignment: .top, spacing: 12) {
-                        Avatar(name: request.person.name, photoUrl: request.person.photoUrl, size: 44)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(request.person.name).fontWeight(.medium)
-                            Text(RequestsList.detail(request.person)).font(.subheadline).foregroundStyle(.secondary)
-                            if let note = request.note, !note.isEmpty { Text(note).font(.subheadline).lineLimit(2) }
-                        }
-                        Spacer(minLength: 0)
+        Group {
+            if !model.loaded {
+                if let failure = model.loadFailure {
+                    ContentUnavailableView {
+                        Label("Something went wrong", systemImage: "exclamationmark.triangle")
+                    } description: {
+                        Text(failure)
+                    } actions: {
+                        Button("Try again") { Task { await model.load(session) } }.buttonStyle(.borderedProminent)
                     }
-                    .frame(minHeight: 44)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("requests.row.\(request.requestId)")
+                } else {
+                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+            } else {
+                list
             }
-            .listStyle(.plain)
-            .refreshable { await reload() }
         }
         .navigationTitle("Requests")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(item: $selected) { id in RequestDetailScreen(model: model, requestId: id) }
+        .onChange(of: model.board.incoming.map(\.requestId)) { _, ids in
+            if let id = selected, !ids.contains(id), !model.board.wasAnsweredHere(id) { selected = nil }
+        }
+        .task { await model.load(session) }
+        .onDisappear { model.checkPresence(session) }
+    }
+
+    private var list: some View {
+        List {
+            if model.board.incoming.isEmpty {
+                Text(RequestsCopy.empty).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 24)
+                    .listRowSeparator(.hidden).accessibilityIdentifier("requests.empty")
+            }
+            ForEach(model.board.incoming) { request in
+                HStack(alignment: .center, spacing: 12) {
+                    Button { selected = request.requestId } label: {
+                        HStack(alignment: .top, spacing: 12) {
+                            Avatar(name: request.person.name, photoUrl: request.person.photoUrl, size: 44)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(request.person.name).fontWeight(.medium).foregroundStyle(.primary)
+                                if let note = request.note, !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(.secondary).lineLimit(2) }
+                                else { Text(RequestsList.detail(request.person)).font(.subheadline).foregroundStyle(.secondary) }
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("requests.row.\(request.requestId)")
+                    actionButtons(request.requestId)
+                }
+            }
+        }
+        .listStyle(.plain)
+        .refreshable { await model.load(session, quiet: true) }
+    }
+
+    private func actionButtons(_ id: String) -> some View {
+        let busy = model.board.isBusy(id)
+        return HStack(spacing: 8) {
+            Button(RequestsCopy.accept) { model.answer(.accept, id, session: session, toasts: toasts) }
+                .buttonStyle(.borderedProminent).frame(minHeight: 44).disabled(busy).accessibilityIdentifier("requests.accept.\(id)")
+            Button(RequestsCopy.decline) { model.answer(.decline, id, session: session, toasts: toasts) }
+                .buttonStyle(.bordered).frame(minHeight: 44).disabled(busy).accessibilityIdentifier("requests.decline.\(id)")
+        }
+        .controlSize(.small)
+    }
+}
+
+struct RequestDetailScreen: View {
+    let model: RequestsModel
+    let requestId: String
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                if let request = model.board.displayRequest(requestId) {
+                    HStack(spacing: 14) {
+                        Avatar(name: request.person.name, photoUrl: request.person.photoUrl, size: 64)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(request.person.name).font(.title3.bold())
+                            Text(RequestsList.detail(request.person)).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    if let note = request.note, !note.isEmpty {
+                        Text(note).padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 14)).accessibilityIdentifier("request.note")
+                    }
+                    let busy = model.board.isBusy(requestId) || model.board.wasAnsweredHere(requestId)
+                    HStack(spacing: 12) {
+                        Button { model.answer(.accept, requestId, session: session, toasts: toasts) } label: { Text(RequestsCopy.accept).frame(maxWidth: .infinity) }
+                            .buttonStyle(.borderedProminent).disabled(busy).accessibilityIdentifier("request.accept")
+                        Button { model.answer(.decline, requestId, session: session, toasts: toasts) } label: { Text(RequestsCopy.decline).frame(maxWidth: .infinity) }
+                            .buttonStyle(.bordered).disabled(busy).accessibilityIdentifier("request.decline")
+                    }
+                    .controlSize(.large)
+                } else {
+                    Text(RequestsCopy.gone).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.top, 40).accessibilityIdentifier("request.gone")
+                }
+            }
+            .padding()
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .onDisappear { model.checkPresence(session) }
+        .onChange(of: model.answeredDecision[requestId]) { _, decision in if decision == .decline { dismiss() } }
+        .onChange(of: model.board.displayRequest(requestId) == nil) { _, gone in if gone { dismiss() } }
     }
 }
 

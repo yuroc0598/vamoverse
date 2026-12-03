@@ -39,3 +39,291 @@ public enum RequestsList {
         [person.roleLabel, person.city].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }
+
+public enum RequestDecision: Sendable, Equatable {
+    case accept
+    case decline
+}
+
+public enum RequestsCopy {
+    public static let accept = "Accept"
+    public static let decline = "Decline"
+    public static let gone = "This request is gone."
+    public static let declined = "Declined. They aren’t told."
+    public static let empty = "No requests."
+
+    public static func connected(_ name: String) -> String {
+        "Connected with \(name.split(separator: " ").first.map(String.init) ?? name)."
+    }
+}
+
+public struct RequestsBoard: Sendable, Equatable {
+    public enum Failure: Sendable, Equatable {
+        case gone
+        case kept(String)
+    }
+
+    public private(set) var requests: ConnectionRequests?
+    public private(set) var inFlight: Set<String> = []
+    public private(set) var generation = 0
+    public private(set) var answeredHere: [String: ConnectionRequests.Incoming] = [:]
+
+    public init(requests: ConnectionRequests? = nil) { self.requests = requests }
+
+    public var incoming: [ConnectionRequests.Incoming] { requests?.incoming ?? [] }
+    public var count: Int { incoming.count }
+
+    public func isBusy(_ id: String) -> Bool { inFlight.contains(id) }
+    public func canAct(_ id: String) -> Bool { incoming.contains { $0.requestId == id } && !inFlight.contains(id) }
+    public func request(_ id: String) -> ConnectionRequests.Incoming? { incoming.first { $0.requestId == id } }
+
+    @discardableResult
+    public mutating func begin(_ id: String) -> Bool {
+        guard canAct(id) else { return false }
+        inFlight.insert(id)
+        return true
+    }
+
+    public mutating func answered(_ id: String) {
+        inFlight.remove(id)
+        if let request = request(id) { answeredHere[id] = request }
+        remove(id)
+    }
+
+    public func displayRequest(_ id: String) -> ConnectionRequests.Incoming? { request(id) ?? answeredHere[id] }
+    public func wasAnsweredHere(_ id: String) -> Bool { answeredHere[id] != nil }
+
+    public mutating func failed(_ id: String, _ error: APIError) -> Failure {
+        inFlight.remove(id)
+        if error.status == 404 || error.code == "not_found" {
+            remove(id)
+            return .gone
+        }
+        return .kept(error.plainMessage)
+    }
+
+    public mutating func beginLoad() -> Int {
+        generation += 1
+        return generation
+    }
+
+    @discardableResult
+    public mutating func applyLoad(_ token: Int, _ fresh: ConnectionRequests) -> Bool {
+        guard token == generation else { return false }
+        requests = fresh
+        inFlight = inFlight.filter { id in fresh.incoming.contains { $0.requestId == id } }
+        return true
+    }
+
+    private mutating func remove(_ id: String) {
+        guard let requests else { return }
+        self.requests = RequestsList.removing(id, from: requests)
+        generation += 1
+    }
+}
+
+public struct RequestsFlow: Sendable, Equatable {
+    public struct Ticket: Sendable, Equatable {
+        public let generation: Int
+        public let userId: String
+    }
+
+    public private(set) var generation = 0
+    public private(set) var isOpen = false
+    public private(set) var sessionLive = false
+    public private(set) var userId: String?
+
+    public init() {}
+
+    public mutating func open(userId: String) -> Ticket {
+        generation += 1
+        isOpen = true
+        sessionLive = true
+        self.userId = userId
+        return Ticket(generation: generation, userId: userId)
+    }
+
+    public mutating func closeFlow() {
+        generation += 1
+        isOpen = false
+    }
+
+    public mutating func endSession() {
+        closeFlow()
+        sessionLive = false
+    }
+
+    public func isSessionCurrent(_ ticket: Ticket, currentUserId: String?) -> Bool {
+        sessionLive && ticket.userId == userId && ticket.userId == currentUserId
+    }
+
+    public func isFlowLive(_ ticket: Ticket, currentUserId: String?) -> Bool {
+        isOpen && ticket.generation == generation && isSessionCurrent(ticket, currentUserId: currentUserId)
+    }
+}
+
+public enum RequestsPresence: Sendable, Equatable {
+    case live
+    case popped
+    case leftChat
+    case signedOut
+
+    public static func evaluate(ticketUserId: String, currentUserId: String?, chatTabSelected: Bool, requestsShown: Bool) -> RequestsPresence {
+        guard currentUserId == ticketUserId else { return .signedOut }
+        guard chatTabSelected else { return .leftChat }
+        return requestsShown ? .live : .popped
+    }
+}
+
+public struct RequestsHandoff: Sendable, Equatable {
+    public struct Pending: Sendable, Equatable {
+        public let threadId: String
+        public let userId: String
+        public let requestId: String
+        public let generation: Int
+        public var popRequested = false
+        public var popped = false
+    }
+
+    public private(set) var pending: Pending?
+
+    public init() {}
+
+    public mutating func arm(threadId: String, userId: String, requestId: String, generation: Int) {
+        pending = Pending(threadId: threadId, userId: userId, requestId: requestId, generation: generation)
+    }
+
+    public mutating func adopt(_ other: Pending) { pending = other }
+
+    public mutating func requestPop(generation: Int) {
+        guard var current = pending, current.generation == generation else { return }
+        current.popRequested = true
+        pending = current
+    }
+
+    public mutating func markPopped(generation: Int) {
+        guard var current = pending, current.generation == generation, current.popRequested else { return }
+        current.popped = true
+        pending = current
+    }
+
+    public mutating func take(currentUserId: String?, chatTabSelected: Bool) -> String? {
+        guard let current = pending, current.popped else { return nil }
+        defer { pending = nil }
+        guard chatTabSelected, current.userId == currentUserId else { return nil }
+        return current.threadId
+    }
+
+    public mutating func cancel() { pending = nil }
+}
+
+public struct RequestsEffects: Sendable, Equatable {
+    public enum Toast: Sendable, Equatable {
+        case success(String)
+        case gone
+        case failure(APIError)
+    }
+
+    public var toast: Toast?
+    public var handle: APIError?
+    public var dataChanged = false
+    public var refreshBoard = false
+    public var leave = false
+
+    public static let none = RequestsEffects()
+}
+
+public struct RequestsCoordinator: Sendable, Equatable {
+    public private(set) var board = RequestsBoard()
+    public private(set) var flow = RequestsFlow()
+    public private(set) var handoff = RequestsHandoff()
+    public private(set) var loaded = false
+    public private(set) var loadFailure: String?
+
+    public init(board: RequestsBoard = RequestsBoard()) { self.board = board }
+
+    public var generation: Int { flow.generation }
+
+    public mutating func open(userId: String) -> RequestsFlow.Ticket { flow.open(userId: userId) }
+
+    public mutating func reconcile(_ presence: RequestsPresence) {
+        switch presence {
+        case .live: break
+        case .popped:
+            flow.closeFlow()
+        case .leftChat:
+            flow.closeFlow()
+            handoff.cancel()
+        case .signedOut:
+            flow.endSession()
+            handoff.cancel()
+        }
+    }
+
+    public mutating func beginAnswer(_ id: String, _ ticket: RequestsFlow.Ticket, currentUserId: String?) -> Bool {
+        guard flow.isFlowLive(ticket, currentUserId: currentUserId) else { return false }
+        return board.begin(id)
+    }
+
+    public mutating func answerSucceeded(_ decision: RequestDecision, id: String, threadId: String?, _ ticket: RequestsFlow.Ticket, currentUserId: String?) -> RequestsEffects {
+        guard flow.isSessionCurrent(ticket, currentUserId: currentUserId) else { return .none }
+        var effects = RequestsEffects()
+        effects.dataChanged = true
+        guard flow.isFlowLive(ticket, currentUserId: currentUserId) else { return effects }
+        let name = board.request(id)?.person.name ?? ""
+        board.answered(id)
+        effects.refreshBoard = true
+        switch decision {
+        case .accept:
+            effects.toast = .success(RequestsCopy.connected(name))
+            if let threadId {
+                handoff.arm(threadId: threadId, userId: ticket.userId, requestId: id, generation: ticket.generation)
+                effects.leave = true
+            }
+        case .decline:
+            effects.toast = .success(RequestsCopy.declined)
+        }
+        return effects
+    }
+
+    public mutating func answerFailed(id: String, error: APIError, _ ticket: RequestsFlow.Ticket, currentUserId: String?) -> RequestsEffects {
+        guard flow.isSessionCurrent(ticket, currentUserId: currentUserId) else { return .none }
+        var effects = RequestsEffects()
+        effects.handle = error
+        effects.dataChanged = true
+        guard flow.isFlowLive(ticket, currentUserId: currentUserId) else { return effects }
+        switch board.failed(id, error) {
+        case .gone: effects.toast = .gone
+        case .kept: effects.toast = .failure(error)
+        }
+        effects.refreshBoard = true
+        return effects
+    }
+
+    public mutating func beginLoad(_ ticket: RequestsFlow.Ticket, currentUserId: String?) -> Int? {
+        guard flow.isFlowLive(ticket, currentUserId: currentUserId) else { return nil }
+        return board.beginLoad()
+    }
+
+    public mutating func loadSucceeded(_ token: Int, _ fresh: ConnectionRequests, _ ticket: RequestsFlow.Ticket, currentUserId: String?) {
+        guard flow.isFlowLive(ticket, currentUserId: currentUserId) else { return }
+        if board.applyLoad(token, fresh) {
+            loaded = true
+            loadFailure = nil
+        }
+    }
+
+    public mutating func loadFailed(_ error: APIError, quiet: Bool, _ ticket: RequestsFlow.Ticket, currentUserId: String?) -> RequestsEffects {
+        guard flow.isSessionCurrent(ticket, currentUserId: currentUserId) else { return .none }
+        var effects = RequestsEffects()
+        effects.handle = error
+        if flow.isFlowLive(ticket, currentUserId: currentUserId), !quiet, !loaded { loadFailure = error.plainMessage }
+        return effects
+    }
+
+    public mutating func claimHandoff(generation: Int) -> RequestsHandoff.Pending? {
+        guard let pending = handoff.pending, pending.generation == generation else { return nil }
+        handoff.cancel()
+        return pending
+    }
+}
