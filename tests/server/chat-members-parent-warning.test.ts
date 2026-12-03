@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { addDays, todayIn, weekdayOf } from '@/lib/time'
 import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
-import { mentionsName } from '../helpers/mentions'
+import { identityLeaks } from '../helpers/mentions'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { Actor } from '@/server/modules/users/accounts'
@@ -58,9 +58,9 @@ describe('messages.members showNameParentWarning: membership that comes from a c
     expect(await warning(coach, threadId)).toBe(false)
     const response = await as(parent)('messages.members', { threadId })
     expect(Object.keys(response).sort()).toEqual(['canLeave', 'leaveReason', 'members', 'muted', 'showName', 'showNameParentWarning'])
-    const text = JSON.stringify(response)
-    for (const name of ['Leo', 'Mia', 'Jo Lin']) expect(mentionsName(text, name)).toBe(false)
-    expect(text).not.toMatch(/guardian|birth/i)
+    const aliases = response.members.filter((m) => m.shownAs === 'alias').map((m) => m.label)
+    expect(identityLeaks(JSON.parse(JSON.stringify(response)), { names: ['Leo Cruz', 'Leo', 'Mia Park', 'Mia', 'Jo Lin'], ids: [] }, aliases)).toEqual([])
+    expect(JSON.stringify(response)).not.toMatch(/guardian|birth/i)
   })
 
   it('event: a juniors-only event warns the parent and an adults event warns nobody', async () => {
