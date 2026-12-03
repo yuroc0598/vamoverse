@@ -18,6 +18,7 @@ final class SessionStore {
     private(set) var resettingPassword = false
     private(set) var unread = 0
     private(set) var dataVersion = 0
+    @ObservationIgnored private(set) var signInGeneration = 0
 
     func dataChanged() { dataVersion += 1 }
     private(set) var assistantEnabled = false
@@ -105,6 +106,7 @@ final class SessionStore {
 
     func signedIn(_ result: AuthSignedIn, resetting: Bool = false) async {
         resettingPassword = resetting
+        signInGeneration += 1
         tokens.save(result.session)
         signedOutNotice = nil
         wantsPhoneStep = false
@@ -116,6 +118,7 @@ final class SessionStore {
         guard AppConfig.usesDevSignIn else { throw APIError(code: "forbidden", message: "Development sign-in is off in this build.", status: 403) }
         let signedIn = try await api.devSignIn(email: email.trimmingCharacters(in: .whitespaces), verify: AppConfig.devAutoVerify, devKey: AppConfig.devKey,
                                                ttlSeconds: AppConfig.devTokenSeconds)
+        signInGeneration += 1
         tokens.save(signedIn)
         guard let account = try await api.run(.accountMe) else {
             tokens.clear()
@@ -152,6 +155,7 @@ final class SessionStore {
     }
 
     func signOut() {
+        signInGeneration += 1
         PhotoCache.shared.clear()
         if let token = tokens.read() {
             let device = account != nil ? UserDefaults.standard.string(forKey: Self.deviceTokenKey) : nil

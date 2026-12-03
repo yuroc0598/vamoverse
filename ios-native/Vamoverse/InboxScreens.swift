@@ -285,7 +285,7 @@ struct MessagesScreen: View {
     private func beginRequests() {
         guard let userId = session.account?.userId else { return }
         let model = RequestsModel()
-        model.start(userId: userId, navigator: navigator)
+        model.start(userId: userId, signInGeneration: session.signInGeneration, navigator: navigator)
         requests = model
         handoff.cancel()
         showRequests = true
@@ -310,7 +310,7 @@ struct MessagesScreen: View {
     }
 
     private func openHandoff() {
-        guard let threadId = handoff.take(currentUserId: session.account?.userId, chatTabSelected: navigator.selected == .chat) else { return }
+        guard let threadId = handoff.take(now: SessionNow(userId: session.account?.userId, signInGeneration: session.signInGeneration), chatTabSelected: navigator.selected == .chat) else { return }
         navigator.open(.conversation(id: threadId), isProvider: isProvider)
     }
 
@@ -331,6 +331,7 @@ final class RequestsModel {
     private(set) var answeredDecision: [String: RequestDecision] = [:]
     @ObservationIgnored private var ticket: RequestsFlow.Ticket?
     @ObservationIgnored private var userId: String?
+    @ObservationIgnored private var signInGeneration = 0
     @ObservationIgnored private var shown = true
     @ObservationIgnored private weak var navigator: Navigator?
 
@@ -338,20 +339,23 @@ final class RequestsModel {
     var loaded: Bool { coordinator.loaded }
     var loadFailure: String? { coordinator.loadFailure }
 
-    func start(userId: String, navigator: Navigator) {
+    func start(userId: String, signInGeneration: Int, navigator: Navigator) {
         self.userId = userId
+        self.signInGeneration = signInGeneration
         self.navigator = navigator
-        ticket = coordinator.open(userId: userId)
+        ticket = coordinator.open(userId: userId, signInGeneration: signInGeneration)
     }
+
+    private func now(_ session: SessionStore) -> SessionNow { SessionNow(userId: session.account?.userId, signInGeneration: session.signInGeneration) }
 
     func setShown(_ shown: Bool) { self.shown = shown }
 
     func checkPresence(_ session: SessionStore) {
         guard let userId else { return }
-        let now = RequestsPresence.evaluate(ticketUserId: userId, currentUserId: session.account?.userId, chatTabSelected: navigator?.selected == .chat, requestsShown: shown)
-        guard now != .live, Self.rank(now) > Self.rank(presence) else { return }
-        coordinator.reconcile(now)
-        presence = now
+        let state = RequestsPresence.evaluate(ticketUserId: userId, ticketSignInGeneration: signInGeneration, now: now(session), chatTabSelected: navigator?.selected == .chat, requestsShown: shown)
+        guard state != .live, Self.rank(state) > Self.rank(presence) else { return }
+        coordinator.reconcile(state)
+        presence = state
     }
 
     private static func rank(_ presence: RequestsPresence) -> Int {
@@ -365,22 +369,22 @@ final class RequestsModel {
 
     func load(_ session: SessionStore, quiet: Bool = false) async {
         checkPresence(session)
-        guard let ticket, let token = coordinator.beginLoad(ticket, currentUserId: session.account?.userId) else { return }
+        guard let ticket, let token = coordinator.beginLoad(ticket, now: now(session)) else { return }
         let result: Result<ConnectionRequests, APIError>
         do throws(APIError) { result = .success(try await session.api.run(.connectionsRequests)) } catch { result = .failure(error) }
         checkPresence(session)
         switch result {
         case .success(let fresh):
-            coordinator.loadSucceeded(token, fresh, ticket, currentUserId: session.account?.userId)
+            coordinator.loadSucceeded(token, fresh, ticket, now: now(session))
         case .failure(let error):
-            let effects = coordinator.loadFailed(error, quiet: quiet, ticket, currentUserId: session.account?.userId)
+            let effects = coordinator.loadFailed(error, quiet: quiet, ticket, now: now(session))
             if let handled = effects.handle { session.handle(handled) }
         }
     }
 
     func answer(_ decision: RequestDecision, _ id: String, session: SessionStore, toasts: Toasts) {
         checkPresence(session)
-        guard let ticket, coordinator.beginAnswer(id, ticket, currentUserId: session.account?.userId) else { return }
+        guard let ticket, coordinator.beginAnswer(id, ticket, now: now(session)) else { return }
         let api = session.api
         Task { [weak session, weak toasts] in
             let result: Result<String?, APIError>
@@ -399,14 +403,14 @@ final class RequestsModel {
 
     private func finish(_ decision: RequestDecision, _ id: String, _ result: Result<String?, APIError>, _ ticket: RequestsFlow.Ticket, _ session: SessionStore, _ toasts: Toasts) {
         checkPresence(session)
-        let user = session.account?.userId
+        let user = now(session)
         let effects: RequestsEffects
         switch result {
         case .success(let threadId):
-            effects = coordinator.answerSucceeded(decision, id: id, threadId: threadId, ticket, currentUserId: user)
+            effects = coordinator.answerSucceeded(decision, id: id, threadId: threadId, ticket, now: user)
             if effects.refreshBoard { answeredDecision[id] = decision }
         case .failure(let error):
-            effects = coordinator.answerFailed(id: id, error: error, ticket, currentUserId: user)
+            effects = coordinator.answerFailed(id: id, error: error, ticket, now: user)
         }
         guard effects != .none else { return }
         if let handled = effects.handle { session.handle(handled) }
