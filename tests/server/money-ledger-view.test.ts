@@ -233,12 +233,15 @@ describe('pendingIncomplete tells an incomplete Pending from a genuinely empty o
 })
 
 describe('what false does and does not mean', () => {
-  it('provider before the pay window: the payer has an obligation, the provider’s first page is empty and false', async () => {
+  it('provider before the pay window: the payer has an obligation and the provider has the same standalone booking as one early Got it row; false still only means no row was unmappable', async () => {
     const { coach, dave, mia, lesson } = await family()
     const { sessionIds: [sessionId] } = await lesson('Private lesson', { kind: 'private', capacity: 1 })
     await as(dave)('bookings.create', { sessionId, playerIds: [mia], method: 'venmo' })
     expect((await ledger(dave)).pending).toHaveLength(1)
-    expect(await ledger(coach)).toMatchObject({ pending: [], pendingCount: 0, pendingIncomplete: false })
+    const early = await ledger(coach)
+    expect(early).toMatchObject({ pendingCount: 1, pendingIncomplete: false })
+    expect(early.pending[0]).toMatchObject({ kind: 'booking', side: 'receive', state: 'due' })
+    expect(early.pending[0].actions.map((a) => a.key)).toEqual(['gotIt'])
   })
 
   it('a Completed-only cursor page is false with no pending even while an unmapped obligation exists', async () => {

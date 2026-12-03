@@ -314,13 +314,17 @@ describe('completed rows and later pages carry no actions', () => {
 })
 
 describe('offered descriptors against their real commands, and why the others are not offered', () => {
-  it('before the pay window the coach has no row and the real Remind refuses; once the window is open the row and its Remind descriptor exist and the real command accepts it', async () => {
+  it('before the pay window the coach has one early Got it row without Remind and the real Remind refuses; once the window is open the same row gains Remind and the real command accepts it', async () => {
     const { coach, dave, noah, lesson } = await world()
     const sessionId = await lesson()
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noah], method: 'venmo' })
-    expect(await pending(coach)).toEqual([])
+    const early = await pending(coach)
+    expect(early).toHaveLength(1)
+    expect(early[0].actions.map((a) => a.key)).toEqual(['gotIt'])
     await expect(as(coach)('money.remind', { bookingId: booked.booking.id })).rejects.toMatchObject({ details: { reason: 'not_started' } })
     await startSession(sessionId)
+    expect(await pending(coach)).toHaveLength(1)
+    expect((await pending(coach))[0].id).toBe(early[0].id)
     const remind = (await pending(coach))[0].actions.find((a) => a.key === 'remind')!
     expect(remind).toEqual({ key: 'remind', command: 'money.remind', input: { bookingId: booked.booking.id } })
     await as(coach)('money.remind', remind.input as { bookingId: string })

@@ -82,6 +82,8 @@ async function richWorld() {
   await as(dave)('bookings.create', { sessionId: heldSession, playerIds: [noah, leo], method: 'card', requestId: 'req-cov-held' })
   const upcoming = await lesson({ startDate: daysFromToday(8), startTime: '14:00' })
   await as(dave)('bookings.create', { sessionId: upcoming, playerIds: [noah], method: 'venmo' })
+  const upcomingOrder = await lesson({ kind: 'group', capacity: 4, priceCents: 4000, startDate: daysFromToday(9), startTime: '14:30' })
+  await as(dave)('bookings.create', { sessionId: upcomingOrder, playerIds: [ava, zed], method: 'venmo', requestId: 'req-cov-upcoming-order' })
   const c1 = await camp('Camp one')
   await as(dave)('events.register', { eventId: c1.eventId, photoConsent: true, method: 'venmo', requestId: 'req-cov-camp-1', entries: [{ playerId: noah, optionId: c1.optionId }] })
   const c2 = await camp('Camp two')
@@ -311,7 +313,7 @@ const STATIC_GAP_DECISIONS: Record<string, string> = {
 const GAP_CLASS_REASONS: Record<string, string> = {
   gap_member_action_on_order: 'legacy member actions on an order; a bulk Got it or Remind for an unpaid order has no approved confirmation or command',
   gap_order_scope_broader: 'an order command that acts on more than the legacy member action',
-  gap_before_pay_window: 'legacy Got it before the pay window opens has no Pending row',
+  gap_before_pay_window: 'legacy Got it before the pay window opens on an order member or a claimed booking has no Pending row (a standalone unclaimed outside-way booking now has the ledger-only early row)',
   gap_unmappable_order: 'members of an order the eligible read cannot map; pendingIncomplete keeps its meaning',
   gap_pay_later_or_held: 'a held or pay-later order has no exact order command: a member id resolves to the whole order or releases every held sibling',
   gap_guardian_order: 'the guardian who did not book is shown the legacy order actions but the order commands require the booker',
@@ -496,7 +498,7 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect((await as(dave)('bookings.get', { bookingId: offered[0].id })).changeMethod).toBeNull()
   })
 
-  it('a future confirmed booking whose way the coach dropped: the payer’s Change method is the same in the ledger and the legacy detail (owed now, not a before-window gap), while the coach’s legacy before-window Got it is the real before-window gap', async () => {
+  it('a future confirmed booking whose way the coach dropped: the payer’s Change method and the coach’s early Got it are both the same in the ledger and the legacy views', async () => {
     const { coach, dave, kids, lesson } = await world()
     const sessionId = await lesson({ methods: ['venmo', 'cash'] })
     await as(dave)('bookings.create', { sessionId, playerIds: [kids[0]], method: 'venmo' })
@@ -505,7 +507,7 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect(verdicts.map((v) => v.cls)).toEqual(['same'])
     const coachLegacy = await providerLegacy(coach)
     expect(coachLegacy.map((a) => `${a.action}:${a.before}`)).toEqual(['gotIt:true'])
-    expect((await classify(coachLegacy[0], coach)).cls).toBe('gap_before_pay_window')
+    expect((await classify(coachLegacy[0], coach)).cls).toBe('same')
   })
 
   it('coach roster surfaces (admit, waive and their session and camp rosters) are unchanged existing destinations and are not covered by this Money inventory', () => {

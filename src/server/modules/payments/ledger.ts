@@ -87,7 +87,7 @@ function pendingRow(group: StatusGroup): LedgerRow {
 export interface PendingResult { rows: LedgerRow[]; omitted: number }
 
 export async function pendingWithInventory(db: Db, actor: Actor): Promise<PendingResult> {
-  const { groups, omitted } = await pendingGroups(db, actor)
+  const { groups, omitted } = await pendingGroups(db, actor, undefined, { early: true })
   const rows = groups.map(pendingRow).sort((a, b) => b.at.getTime() - a.at.getTime() || a.id.localeCompare(b.id))
   return { rows, omitted }
 }

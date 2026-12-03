@@ -101,7 +101,7 @@ describe('change method is offered exactly where the existing player-side detail
     expect(await snapshot()).toBe(before)
   })
 
-  it('BEFORE THE PAY WINDOW: an outside way is owed by the payer as soon as it is booked (To pay and Pending include it), so a future confirmed booking has the descriptor and the legacy detail agrees; the coach has no row and is not the actor; this is not a before-window gap', async () => {
+  it('BEFORE THE PAY WINDOW: an outside way is owed by the payer as soon as it is booked (To pay and Pending include it), so a future confirmed booking has the descriptor and the legacy detail agrees; the coach’s early row carries only Got it (the coach is not the actor of Change method); this is not a before-window gap', async () => {
     const { coach, dave, noah, lesson, dropVenmo } = await world()
     const sessionId = await lesson()
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noah], method: 'venmo' })
@@ -111,7 +111,7 @@ describe('change method is offered exactly where the existing player-side detail
     const [row] = await pending(dave)
     const change = row.actions.find((x) => x.key === 'changeMethod')!
     expect(change.methods!.sort()).toEqual(detail.changeMethod!.options.map((o) => o.method).filter((m) => m !== 'card').sort())
-    expect(await pending(coach)).toEqual([])
+    expect((await pending(coach)).flatMap((r) => r.actions.map((a) => a.key))).toEqual(['gotIt'])
     const done = await as(dave)('bookings.changeMethod', { ...(change.input as { bookingId: string }), method: 'cash' })
     expect(done.booking.payMethod).toBe('cash')
   })

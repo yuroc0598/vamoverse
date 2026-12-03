@@ -5,7 +5,7 @@ import { formatDateTime } from '@/lib/time'
 import type { PayMethod } from '@/lib/pay-methods'
 import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
-import { canRemind, COACH_OWED_SQL, MANUAL_GAP_MS, OWED_AMOUNT_SQL, OWED_SQL, payWindowOpen, PLAYER_OWES_SQL } from '../bookings/owed'
+import { canRemind, COACH_OWED_SQL, EARLY_COACH_SQL, MANUAL_GAP_MS, OWED_AMOUNT_SQL, OWED_SQL, payWindowOpen, PLAYER_OWES_SQL } from '../bookings/owed'
 import { markPaidWaysFor, outsideMethods, type OutsideMethod } from './paid-fix'
 import { REG_OWED_SQL } from '../events/events'
 import { regDaysSql } from '../events/coverage'
@@ -45,6 +45,7 @@ export interface PendingMember {
   eventId: string | null
   orderPayer: boolean
   bookedByViewer: boolean
+  early: boolean
   cardOk: boolean
   sentWays: string[]
   accepted: string[]
@@ -56,7 +57,7 @@ interface PendingRaw {
   id: string; orderId: string | null; asPayer: boolean; asProvider: boolean; status: string; paymentStatus: string; payMethod: string | null; cardTiming: string | null
   base: number; price: number; feeShare: number | null; sentAt: Date | null; sentCents: number | null; sentMethod: string | null; heldCents: number
   providerName: string; payerName: string; isKid: boolean; player: string; title: string; startsAt: Date | null; timezone: string; firstDay: string | null; lastDay: string | null
-  sessionId: string | null; eventId: string | null; endsAt: Date | null; cancelWindowHours: number | null; providerZone: string; eventTitle: string | null; orderPayer: boolean; bookedByViewer: boolean; cardOk: boolean; sentWays: string[]; accepted: string[]; playerOwes: boolean; lastRemindedAt: Date | null
+  sessionId: string | null; eventId: string | null; endsAt: Date | null; cancelWindowHours: number | null; providerZone: string; eventTitle: string | null; orderPayer: boolean; bookedByViewer: boolean; asEarly: boolean; cardOk: boolean; sentWays: string[]; accepted: string[]; playerOwes: boolean; lastRemindedAt: Date | null
 }
 
 export const PAYER_SQL = (row: string, player: string, viewer: string) => `(${row}.booked_by_user_id = ${viewer} OR COALESCE(${player}.guardian_user_id = ${viewer}, false))`
@@ -65,13 +66,14 @@ export type StatusViewer = Pick<Actor, 'userId' | 'providerId'>
 
 export interface StatusScope { bookingIds?: string[]; registrationIds?: string[] }
 
-async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope): Promise<PendingMember[]> {
+async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope, early = false): Promise<PendingMember[]> {
   const bookingIds = scope ? scope.bookingIds ?? [] : null
   const registrationIds = scope ? scope.registrationIds ?? [] : null
   const bookings = await db.query<PendingRaw>(
     `SELECT b.id, b.order_id AS "orderId",
        (${PAYER_SQL('b', 'pl', '$1')} AND ((${OWED_SQL} AND ${PLAYER_OWES_SQL}) OR (b.status = 'held' AND b.hold_expires_at > now()))) AS "asPayer",
        (b.provider_id = $2 AND ${COACH_OWED_SQL}) AS "asProvider",
+       (${early ? `b.provider_id = $2 AND ${EARLY_COACH_SQL} AND ${OWED_AMOUNT_SQL} > 0` : 'false'}) AS "asEarly",
        b.status, b.payment_status AS "paymentStatus", b.pay_method AS "payMethod", b.card_timing AS "cardTiming",
        ${OWED_AMOUNT_SQL} AS base, b.price_cents AS price, b.fee_share_cents AS "feeShare", b.sent_at AS "sentAt", b.sent_cents AS "sentCents", b.sent_method AS "sentMethod",
        (SELECT COALESCE(sum(x.amount_cents + x.processing_fee_cents), 0)::int FROM payments x WHERE x.booking_id = b.id AND x.status = 'pending' AND x.purpose <> 'card_setup') AS "heldCents",
@@ -91,6 +93,7 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope):
     `SELECT r.id, r.order_id AS "orderId",
        (${PAYER_SQL('r', 'pl', '$1')} AND (${REG_OWED_SQL} OR (r.status = 'held' AND r.hold_expires_at > now()))) AS "asPayer",
        (r.provider_id = $2 AND ${REG_OWED_SQL}) AS "asProvider",
+       false AS "asEarly",
        r.status, r.payment_status AS "paymentStatus", r.pay_method AS "payMethod", NULL::text AS "cardTiming",
        COALESCE(r.balance_due_cents, r.price_cents) AS base, r.price_cents AS price, r.fee_share_cents AS "feeShare", r.sent_at AS "sentAt", r.sent_cents AS "sentCents", r.sent_method AS "sentMethod",
        (SELECT COALESCE(sum(x.amount_cents + x.processing_fee_cents), 0)::int FROM payments x WHERE x.registration_id = r.id AND x.status = 'pending' AND x.purpose <> 'card_setup') AS "heldCents",
@@ -113,9 +116,10 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope):
     const state: PendingMember['state'] = held ? 'held' : raw.sentAt ? 'sent' : raw.paymentStatus === 'failed' ? 'failed' : 'due'
     const at = raw.startsAt ?? new Date(`${raw.firstDay ?? '1970-01-01'}T00:00:00Z`)
     const whenText = raw.startsAt ? formatDateTime(raw.startsAt, raw.timezone, { hour: undefined, minute: undefined }) : raw.firstDay && raw.lastDay ? eventDateRange(raw.firstDay, raw.lastDay) : ''
-    const common = { kind, id: raw.id, orderId: raw.orderId, state, method: raw.payMethod, cardTiming: raw.cardTiming, baseCents: raw.base, priceCents: raw.price, feeShareCents: raw.feeShare, sentCents: raw.sentCents, sentMethod: raw.sentMethod, heldCents: raw.heldCents, player: raw.player, title: raw.title, whenText, at, paymentStatus: raw.paymentStatus, bookingStatus: raw.status, startsAt: raw.startsAt, endsAt: raw.endsAt, cancelWindowHours: raw.cancelWindowHours, providerZone: raw.providerZone, eventTitle: raw.eventTitle, timezone: raw.timezone, sessionId: raw.sessionId, eventId: raw.eventId, orderPayer: raw.orderPayer, bookedByViewer: raw.bookedByViewer, cardOk: raw.cardOk, sentWays: raw.sentWays, accepted: raw.accepted, playerOwes: raw.playerOwes, lastRemindedAt: raw.lastRemindedAt }
+    const common = { kind, id: raw.id, orderId: raw.orderId, state, method: raw.payMethod, cardTiming: raw.cardTiming, baseCents: raw.base, priceCents: raw.price, feeShareCents: raw.feeShare, sentCents: raw.sentCents, sentMethod: raw.sentMethod, heldCents: raw.heldCents, player: raw.player, title: raw.title, whenText, at, paymentStatus: raw.paymentStatus, bookingStatus: raw.status, startsAt: raw.startsAt, endsAt: raw.endsAt, cancelWindowHours: raw.cancelWindowHours, providerZone: raw.providerZone, eventTitle: raw.eventTitle, timezone: raw.timezone, sessionId: raw.sessionId, eventId: raw.eventId, orderPayer: raw.orderPayer, bookedByViewer: raw.bookedByViewer, early: false, cardOk: raw.cardOk, sentWays: raw.sentWays, accepted: raw.accepted, playerOwes: raw.playerOwes, lastRemindedAt: raw.lastRemindedAt }
     if (raw.asPayer) members.push({ ...common, role: 'pay', person: first(raw.providerName) })
     if (raw.asProvider && !held) members.push({ ...common, role: 'receive', person: first(raw.payerName) })
+    else if (raw.asEarly && !held) members.push({ ...common, early: true, role: 'receive', person: first(raw.payerName) })
   }
   bookings.forEach((r) => add('booking', r))
   registrations.forEach((r) => add('registration', r))
@@ -231,7 +235,7 @@ function actionsOf(group: PendingMember[], whole: boolean, orderLive: number): S
     const confirm = whole || lead.state === 'sent' ? null : markPaidConfirm(lead.player, memberCents(lead), lead.kind === 'booking' && lead.startsAt ? lessonWhat(lead.title, lead.startsAt, lead.providerZone) : lead.eventTitle)
     out.push({ key: 'gotIt', command: `${ns}.markPaid`, input: target, methods: ways, defaultMethod, confirm })
   }
-  if (!whole && !lead.orderId && lead.state !== 'sent' && canRemindNow(lead)) out.push({ key: 'remind', command: 'money.remind', input: target })
+  if (!whole && !lead.orderId && !lead.early && lead.state !== 'sent' && canRemindNow(lead)) out.push({ key: 'remind', command: 'money.remind', input: target })
   return out
 }
 
@@ -274,8 +278,8 @@ function groupStatus(group: PendingMember[], orderId: string | null, orderLive =
 
 export interface PendingGroups { groups: StatusGroup[]; omitted: number }
 
-export async function pendingGroups(db: Db, actor: StatusViewer, scope?: StatusScope): Promise<PendingGroups> {
-  const members = await pendingMembers(db, actor, scope)
+export async function pendingGroups(db: Db, actor: StatusViewer, scope?: StatusScope, opts: { early?: boolean } = {}): Promise<PendingGroups> {
+  const members = await pendingMembers(db, actor, scope, opts.early === true)
   const orderIds = [...new Set(members.flatMap((m) => (m.orderId ? [m.orderId] : [])))]
   const live = await liveCounts(db, orderIds)
   const byOrder = new Map<string, PendingMember[]>()
