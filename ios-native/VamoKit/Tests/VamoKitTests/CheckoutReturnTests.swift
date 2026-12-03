@@ -283,51 +283,36 @@ struct CheckoutReturnTests {
         BookingPaymentLines.make(paidCents: paid, refundedCents: refunded, paymentStatus: status, payMethod: method)
     }
 
-    private func outcome(_ access: String = "owner", _ status: String, _ payment: String, paid: Int, balance: Int? = nil) -> CheckoutConfirmation.Outcome {
-        CheckoutConfirmation.outcome(access: access, status: status, paymentStatus: payment, paidCents: paid, balanceDueCents: balance)
-    }
-
-    @Test func anImmediatelyPaidOwnerBookingRendersThePaidLineAndIsSettled() {
+    @Test func anImmediatelyPaidOwnerBookingRendersThePaidLine() {
         let shown = lines(paid: 3500, status: "paid")
         let expected = VamoFormat.paidLine(paidCents: 3500, refundedCents: 0)
         #expect(shown.paid == expected && expected != nil)
         #expect(shown.external == nil && shown.credit == nil)
-        #expect(outcome("confirmed", "paid", paid: 3500) == .settled)
     }
 
-    @Test func aSavedCardOrADueBalanceRendersNoPaidLineAndIsNotSettled() {
+    @Test func aSavedCardOrADueBalanceRendersNoPaidLine() {
         let saved = lines(paid: 0, status: "due")
         #expect(saved.paid == nil && saved.external == nil && saved.credit == nil)
-        #expect(outcome("confirmed", "due", paid: 0, balance: 3500) == .notSettled)
-        #expect(outcome("confirmed", "due", paid: 0) == .notSettled)
     }
 
-    @Test func aFailedPaymentRendersNoPaidLineAndIsNotSettled() {
+    @Test func aFailedPaymentRendersNoPaidLine() {
         let failed = lines(paid: 0, status: "failed")
-        #expect(failed.paid == nil)
-        #expect(outcome("held", "failed", paid: 0) == .notSettled)
-        #expect(outcome("confirmed", "failed", paid: 0) == .notSettled)
+        #expect(failed.paid == nil && failed.external == nil && failed.credit == nil)
     }
 
-    @Test func aChargeStillSettlingIsCheckingNeverSettled() {
-        #expect(outcome("confirmed", "charging", paid: 0) == .checking)
-        #expect(outcome("held", "due", paid: 0) == .checking)
-        #expect(outcome("held", "charging", paid: 0) == .checking)
+    @Test func aChargeStillSettlingRendersNoPaidLineAndKeepsThePollGoing() {
+        let charging = lines(paid: 0, status: "charging")
+        let polling = PaidReadback.state(access: "owner", status: "confirmed", paymentStatus: "charging", tone: "wait")
+        #expect(charging.paid == nil)
+        #expect(polling == .pending)
     }
 
-    @Test func aPositiveAmountOrAConfirmedStatusAloneDoesNotSettleTheReturn() {
+    @Test func aPartialPaymentRendersItsHistoricalAmountButTheReadbackDoesNotCallItPaid() {
         let partial = lines(paid: 1000, status: "due")
         let expected = VamoFormat.paidLine(paidCents: 1000, refundedCents: 0)
+        let state = PaidReadback.state(access: "owner", status: "confirmed", paymentStatus: "due", tone: "good")
         #expect(partial.paid == expected && expected != nil)
-        #expect(outcome("confirmed", "due", paid: 1000, balance: 2500) == .notSettled)
-        #expect(outcome("confirmed", "paid", paid: 3500, balance: 500) == .notSettled)
-        #expect(outcome("confirmed", "paid", paid: 0) == .notSettled)
-        #expect(outcome("confirmed", "refunded", paid: 3500) == .notSettled)
-    }
-
-    @Test func aProviderReadOrAnotherStatusIsNeverSettled() {
-        #expect(outcome("provider", "confirmed", "paid", paid: 3500) == .notSettled)
-        #expect(outcome("cancelled", "paid", paid: 3500) == .notSettled)
+        #expect(state == .notPaid)
     }
 
     @Test func theExistingPaidLineKeepsServingAsTheHistoricalReceiptWithRefundsAndExternalPayments() {
@@ -392,38 +377,32 @@ struct CheckoutReturnTests {
         return try FixtureTests.decode(fixture.data, as: BookingDetail.self)
     }
 
-    @Test func theRecordedPaidOwnerBookingRendersItsPaidLineAndIsCurrentlySettledButItsHeadlineAloneIsNotProof() throws {
+    @Test func theRecordedPaidOwnerBookingRendersItsPaidLineAndItsServerHeadlineAloneIsNotPaidProof() throws {
         let detail = try recorded("bookings.get.player.json")
         let shown = BookingPaymentLines.make(detail)
         let text = BookingHeadlineText.make(detail)
-        let outcome = CheckoutConfirmation.outcome(detail)
         let expectedPaid = VamoFormat.paidLine(paidCents: detail.paidCents, refundedCents: detail.refundedCents)
         #expect(detail.access == "owner" && detail.booking.status == "confirmed" && detail.booking.paymentStatus == "paid")
         #expect(shown.paid == expectedPaid && expectedPaid != nil)
         #expect(text.title == detail.headline.title && text.title == "You’re booked")
-        #expect(outcome == .settled)
     }
 
     @Test func theRecordedFailedCardBookingRendersNoPaidLineAndTheServersDeclinedHeadline() throws {
         let detail = try recorded("bookings.get.player.how-to-pay-card-first.json")
         let shown = BookingPaymentLines.make(detail)
         let text = BookingHeadlineText.make(detail)
-        let outcome = CheckoutConfirmation.outcome(detail)
         #expect(detail.booking.paymentStatus == "failed" && detail.paidCents == 0 && detail.refundedCents == 0)
         #expect(shown.paid == nil && shown.external == nil && shown.credit == nil)
         #expect(text.title.hasPrefix("Card didn’t go through"))
-        #expect(outcome == .notSettled)
     }
 
     @Test func theRecordedUnpaidOrderBookingShowsTheServersWaitHeadlineAndNoPaidLine() throws {
         let detail = try recorded("bookings.get.parent.order.json")
         let shown = BookingPaymentLines.make(detail)
         let text = BookingHeadlineText.make(detail)
-        let outcome = CheckoutConfirmation.outcome(detail)
         #expect(detail.booking.paymentStatus == "due" && detail.paidCents == 0 && detail.headline.tone == "wait")
         #expect(shown.paid == nil)
         #expect(text.title == detail.headline.title)
-        #expect(outcome == .notSettled)
     }
 
     @Test func theHeadlineSubtitleIsTheServersSummaryOrPlayerAndSessionWithoutAnyClientRelabeling() {
@@ -435,11 +414,9 @@ struct CheckoutReturnTests {
         #expect(withBody.subtitle == "Mia · Orange ball · pay Alex")
     }
 
-    @Test func anOrderMemberWithAPriorPaymentKeepsItsHistoricalPaidLineAndOnlyReadsAsCurrentlySettledWhenPaidInFull() {
+    @Test func anOrderMemberWithAPriorPaymentKeepsItsHistoricalPaidLine() {
         let memberPaidEarlier = lines(paid: 2000, status: "paid")
         let expected = VamoFormat.paidLine(paidCents: 2000, refundedCents: 0)
         #expect(memberPaidEarlier.paid == expected && expected != nil)
-        #expect(outcome("confirmed", "paid", paid: 2000, balance: 0) == .settled)
-        #expect(outcome("confirmed", "due", paid: 2000, balance: 6000) == .notSettled)
     }
 }

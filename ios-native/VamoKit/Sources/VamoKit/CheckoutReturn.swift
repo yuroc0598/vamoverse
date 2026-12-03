@@ -125,26 +125,6 @@ public struct BookingPaymentLines: Equatable, Sendable {
     }
 }
 
-public enum CheckoutConfirmation {
-    public enum Outcome: Equatable, Sendable {
-        /// The server currently shows this booking as paid in full to its owner. It does not say that this return was the payment that settled it.
-        case settled
-        case checking
-        case notSettled
-    }
-
-    public static func outcome(access: String, status: String, paymentStatus: String, paidCents: Int, balanceDueCents: Int?) -> Outcome {
-        guard access == "owner", status == "confirmed" else { return paymentStatus == "charging" || status == "held" ? .checking : .notSettled }
-        if paymentStatus == "paid" && paidCents > 0 && (balanceDueCents ?? 0) == 0 { return .settled }
-        return paymentStatus == "charging" ? .checking : .notSettled
-    }
-
-    public static func outcome(_ detail: BookingDetail) -> Outcome {
-        outcome(access: detail.access, status: detail.booking.status, paymentStatus: detail.booking.paymentStatus,
-                paidCents: detail.paidCents, balanceDueCents: detail.balanceDueCents)
-    }
-}
-
 public struct BookingReadOrder: Sendable {
     public struct Ticket: Equatable, Sendable {
         let sequence: Int
