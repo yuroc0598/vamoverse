@@ -192,4 +192,49 @@ struct BookingPayLineTests {
             #expect(BookingPayLine.text(item, now: now) == "$90 · Card")
         }
     }
+
+    @Test func aPlayerOnlyRowIsFalseEvenWhenTheCardIsPaidAndKeepsEveryServerCaption() throws {
+        let paidByAnotherPayer = try row(timing: "at_booking", payment: "paid", flag: false)
+        let deferredByAnotherPayer = try row(timing: "after_session", payment: "due", flag: false)
+        #expect(paidByAnotherPayer.canShowPayerCardStatus == false && paidByAnotherPayer.booking.paymentStatus == "paid" && paidByAnotherPayer.booking.payMethod == "card")
+        #expect(BookingPayLine.kind(paidByAnotherPayer, now: now) == .unchanged)
+        #expect(BookingPayLine.text(paidByAnotherPayer, now: now) == "$90 · Card")
+        #expect(BookingPayLine.text(deferredByAnotherPayer, now: now) == "$90 · Card")
+    }
+
+    @Test func aMissingFlagOnAnOlderResponseDecodesTheWholeRowAndKeepsTheServersCaption() throws {
+        let older = try row(timing: "at_booking", payment: "paid", flag: nil)
+        #expect(older.canShowPayerCardStatus == nil)
+        #expect(older.booking.status == "confirmed" && older.priceText == "$90 · Card" && older.booking.priceCents == 9000)
+        #expect(BookingPayLine.text(older, now: now) == "$90 · Card")
+    }
+
+    @Test func aMalformedFlagPreservesTheRowItsOtherFieldsAndTheListItBelongsTo() throws {
+        let plain = try row(timing: "after_session", payment: "due", flag: true)
+        for bad: Any in ["true", 1, NSNull(), ["a": 1], [true], 2.5] {
+            let broken = try row(timing: "after_session", payment: "due", flag: bad)
+            #expect(broken.canShowPayerCardStatus == nil, "\(bad)")
+            #expect(broken.id == plain.id && broken.booking == plain.booking && broken.session == plain.session && broken.priceText == plain.priceText, "\(bad)")
+            #expect(BookingPayLine.text(broken, now: now) == "$90 · Card", "\(bad)")
+        }
+        let base = try #require(FixtureTests.fixtures.first { $0.file == "bookings.mine.parent.json" })
+        var rows = try JSONSerialization.jsonObject(with: JSONSerialization.data(withJSONObject: (try JSONSerialization.jsonObject(with: base.data) as? [String: Any] ?? [:])["data"] ?? [])) as? [[String: Any]] ?? []
+        #expect(rows.count >= 3)
+        rows[0]["canShowPayerCardStatus"] = "yes"
+        rows[1]["canShowPayerCardStatus"] = true
+        rows[2]["canShowPayerCardStatus"] = false
+        let decoded = try VamoJSON.decoder().decode([MyBooking].self, from: JSONSerialization.data(withJSONObject: rows))
+        #expect(decoded.count == rows.count)
+        #expect(decoded[0].canShowPayerCardStatus == nil && decoded[1].canShowPayerCardStatus == true && decoded[2].canShowPayerCardStatus == false)
+        #expect(decoded.map(\.id) == rows.compactMap { $0["id"] as? String })
+    }
+
+    @Test func theCaptionNeverSaysWhoPaidOrThatItIsSettledAndOnlyNamesTheCardState() throws {
+        let deferred = try row(timing: "after_session", payment: "due")
+        let paid = try row(timing: "at_booking", payment: "paid")
+        let lines = [BookingPayLine.text(deferred, now: now), BookingPayLine.text(paid, now: now), BookingPayLine.deferredCard, BookingPayLine.paidByCard].compactMap { $0?.lowercased() }
+        let forbidden = ["you paid", "i paid", "you've paid", "your card was", "settled", "in full", "fully", "received", "refund"]
+        #expect(lines.count == 4 && lines.allSatisfy { line in forbidden.allSatisfy { !line.contains($0) } })
+        #expect(BookingPayLine.text(paid, now: now) == "$90 · Paid by card" && BookingPayLine.text(deferred, now: now) == "$90 · Card · charged after the lesson")
+    }
 }
