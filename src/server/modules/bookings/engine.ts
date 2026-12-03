@@ -89,10 +89,14 @@ export async function lockSession(t: Db, sessionId: string): Promise<SessionView
 }
 
 async function lockBooking(t: Db, bookingId: string, providerId?: string): Promise<{ session: SessionView; booking: Booking }> {
+  const first = await requireBooking(t, bookingId)
+  if (providerId && first.providerId !== providerId) throw fail.notFound('Booking')
+  await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [first.providerId])
   const current = await requireBooking(t, bookingId)
-  if (providerId && current.providerId !== providerId) throw fail.notFound('Booking')
   const session = await lockSession(t, current.sessionId)
-  return { session, booking: await requireBooking(t, bookingId, { forUpdate: true }) }
+  const booking = await requireBooking(t, bookingId, { forUpdate: true })
+  if (booking.sessionId !== session.id) throw fail.conflict('This booking just changed. Please try again.')
+  return { session, booking }
 }
 
 export async function lockOwnBooking(t: Db, providerId: string, bookingId: string): Promise<Booking> {
