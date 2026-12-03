@@ -10,6 +10,72 @@ public struct PayHow: Decodable, Sendable, Equatable {
     public let methodChoices: [MethodChoice]
 }
 
+public struct GetPaid: Decodable, Sendable, Equatable {
+    public struct Method: Decodable, Sendable, Equatable, Identifiable {
+        public let method: PayMethod
+        public let on: Bool
+        public let summary: String
+        public let hasQr: Bool
+        public let reason: String?
+        public var id: String { method }
+    }
+
+    public let payHow: PayHow
+    public let takesCash: Bool
+    public let methods: [Method]
+    public let ready: Bool
+
+    private enum CodingKeys: String, CodingKey { case takesCash, methods, ready }
+
+    public init(from decoder: any Decoder) throws {
+        payHow = try PayHow(from: decoder)
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        takesCash = try c.decode(Bool.self, forKey: .takesCash)
+        methods = try c.decode([Method].self, forKey: .methods)
+        ready = try c.decode(Bool.self, forKey: .ready)
+    }
+}
+
+public struct HowIGetPaidRow: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let title: String
+    public let summary: String
+    public let on: Bool
+    public let qr: String?
+}
+
+public enum HowIGetPaid {
+    public static func title(for method: PayMethod) -> String {
+        switch method {
+        case "venmo": "Venmo"
+        case "zelle": "Zelle"
+        case "card": "Card"
+        case "cash": "Cash at court"
+        default: method.prefix(1).uppercased() + method.dropFirst()
+        }
+    }
+
+    public static func rows(_ paid: GetPaid) -> [HowIGetPaidRow] {
+        paid.methods.map { method in
+            let qr: String? = switch method.method {
+            case "venmo": method.hasQr ? paid.payHow.venmoQr.flatMap { $0.isEmpty ? nil : $0 } : nil
+            case "zelle": method.hasQr ? paid.payHow.zelleQr.flatMap { $0.isEmpty ? nil : $0 } : nil
+            default: nil
+            }
+            return HowIGetPaidRow(id: method.method, title: title(for: method.method), summary: method.summary, on: method.on, qr: qr)
+        }
+    }
+
+    public static func enabledSummary(_ paid: GetPaid) -> String {
+        let enabled = paid.methods.filter(\.on).map { title(for: $0.method) }
+        return enabled.isEmpty ? "No methods" : enabled.joined(separator: " · ")
+    }
+}
+
+extension Command where Input == NoInput, Output == GetPaid {
+    public static var payHowGet: Self { .init("payHow.get") }
+}
+
 public struct MethodChoice: Codable, Sendable, Equatable, Hashable, Identifiable {
     public let value: PayMethod
     public let allowed: Bool

@@ -1,0 +1,73 @@
+import Foundation
+import Testing
+@testable import VamoKit
+
+struct HowIGetPaidTests {
+    private func paid(venmo: String? = "alex-rivera", venmoQr: String? = nil, zelle: String? = "alex@example.test", zelleQr: String? = nil, cash: Bool = true, card: Bool = true, ready: Bool = true, extra: String = "") throws -> GetPaid {
+        func s(_ v: String?) -> String { v.map { "\"\($0)\"" } ?? "null" }
+        let json = #"""
+        {"venmoHandle":\#(s(venmo)),"venmoQr":\#(s(venmoQr)),"zelleQr":\#(s(zelleQr)),"zelleContact":\#(s(zelle)),"takesCash":\#(cash),
+         "methodChoices":[{"value":"venmo","allowed":\#(venmo != nil),"reason":null,"message":null},{"value":"card","allowed":\#(card),"reason":\#(card ? "null" : "\"payouts_not_connected\""),"message":null}],
+         "methods":[
+           {"method":"venmo","on":\#(venmo != nil),"summary":\#(s(venmo.map { "@\($0)" } ?? "Not set")),"hasQr":\#(venmoQr != nil),"reason":null},
+           {"method":"zelle","on":\#(zelle != nil || zelleQr != nil),"summary":\#(s(zelle ?? (zelleQr != nil ? "QR code only" : "Not set"))),"hasQr":\#(zelleQr != nil),"reason":null},
+           {"method":"card","on":\#(card),"summary":\#(s(card ? "Payouts connected" : "Payouts not connected")),"hasQr":false,"reason":\#(card ? "null" : "\"payouts_not_connected\"")},
+           {"method":"cash","on":\#(cash),"summary":\#(s(cash ? "On" : "Off")),"hasQr":false,"reason":null}\#(extra)],
+         "ready":\#(ready)}
+        """#
+        return try VamoJSON.decoder().decode(GetPaid.self, from: Data(json.utf8))
+    }
+
+    @Test func decodesTheProviderPayHowGetShape() throws {
+        let value = try paid()
+        #expect(value.methods.map(\.method) == ["venmo", "zelle", "card", "cash"])
+        #expect(value.payHow.venmoHandle == "alex-rivera" && value.payHow.zelleContact == "alex@example.test")
+        #expect(value.takesCash && value.ready)
+        #expect(value.payHow.methodChoices.map(\.value) == ["venmo", "card"])
+    }
+
+    @Test func rowsFollowTheTourOrderAndTitlesWithTheServersSummaries() throws {
+        let rows = HowIGetPaid.rows(try paid())
+        #expect(rows.map(\.title) == ["Venmo", "Zelle", "Card", "Cash at court"])
+        #expect(rows.map(\.summary) == ["@alex-rivera", "alex@example.test", "Payouts connected", "On"])
+        #expect(rows.allSatisfy(\.on))
+    }
+
+    @Test func offMethodsKeepTheServersWordingAndNeverInventAnything() throws {
+        let rows = HowIGetPaid.rows(try paid(venmo: nil, zelle: nil, cash: false, card: false))
+        #expect(rows.map(\.summary) == ["Not set", "Not set", "Payouts not connected", "Off"])
+        #expect(rows.allSatisfy { !$0.on && $0.qr == nil })
+    }
+
+    @Test func aQrIsShownOnlyWhenTheServerSaysItHasOneAndSendsItsContent() throws {
+        let with = HowIGetPaid.rows(try paid(venmoQr: "https://venmo.example.test/u/alex", zelleQr: "zelle-payload"))
+        #expect(with[0].qr == "https://venmo.example.test/u/alex" && with[1].qr == "zelle-payload")
+        #expect(with[2].qr == nil && with[3].qr == nil)
+        let without = HowIGetPaid.rows(try paid())
+        #expect(without.allSatisfy { $0.qr == nil })
+        #expect(HowIGetPaid.rows(try paid(zelle: nil, zelleQr: "x"))[1].summary == "QR code only")
+    }
+
+    @Test func theSetupStampIsNotEligibilityAndNeverChangesTheRows() throws {
+        let stamped = HowIGetPaid.rows(try paid(ready: true))
+        let unstamped = HowIGetPaid.rows(try paid(ready: false))
+        #expect(stamped == unstamped)
+        #expect(try paid(ready: false).ready == false)
+    }
+
+    @Test func aMethodTheServerAddsLaterStillDecodesAndIsTitledPlainly() throws {
+        let rows = HowIGetPaid.rows(try paid(extra: #",{"method":"check","on":false,"summary":"Off","hasQr":false,"reason":null}"#))
+        #expect(rows.count == 5 && rows[4].title == "Check" && rows[4].summary == "Off" && rows[4].qr == nil)
+    }
+
+    @Test func theMeMoneyLineListsOnlyTheEnabledMethods() throws {
+        #expect(HowIGetPaid.enabledSummary(try paid()) == "Venmo · Zelle · Card · Cash at court")
+        #expect(HowIGetPaid.enabledSummary(try paid(venmo: nil, zelle: nil, cash: false, card: false)) == "No methods")
+        #expect(HowIGetPaid.enabledSummary(try paid(venmo: nil, cash: false, card: false)) == "Zelle")
+    }
+
+    @Test func aPayerShapedAnswerWithoutTheProviderFieldsDoesNotDecode() {
+        let json = #"{"venmoHandle":"x","venmoQr":null,"zelleQr":null,"zelleContact":null,"methodChoices":[]}"#
+        #expect((try? VamoJSON.decoder().decode(GetPaid.self, from: Data(json.utf8))) == nil)
+    }
+}
