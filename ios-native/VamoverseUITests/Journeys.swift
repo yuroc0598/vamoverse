@@ -1669,8 +1669,7 @@ final class Journeys: XCTestCase {
 
         app = launch(as: "alex@demo.vamoverse.app", open: "/money")
         let row = app.cells.containing(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@", "Dana \(run)", "Mia", "Leo")).firstMatch
-        XCTAssertTrue(app.buttons["topbar.notifications"].waitForExistence(timeout: 30), "Money")
-        XCTAssertTrue(row.exists || scrolledTo(row, in: app).exists, "one says-they-paid row naming both kids on Money")
+        XCTAssertTrue(row.waitForExistence(timeout: 30) || scrolledTo(row, in: app).exists, "one says-they-paid row naming both kids on Money")
         rowAction("Mark paid", in: row, app: app).tap()
         let venmo = app.buttons["Venmo"].firstMatch
         XCTAssertTrue(venmo.waitForExistence(timeout: 5), "How did they pay?")

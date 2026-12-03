@@ -1,50 +1,6 @@
 import SwiftUI
 import VamoKit
 
-struct NotificationsScreen: View {
-    @Environment(SessionStore.self) private var session
-    @Environment(Navigator.self) private var navigator
-
-    var body: some View {
-        Loaded(load: load) { page, reload in
-            List {
-                Section { PushPrompt() }
-                Section {
-                    if page.items.isEmpty { ContentUnavailableView("All caught up", systemImage: "bell") }
-                    ForEach(page.items) { item in
-                        Button { navigator.open(AppLink.parse(item.link ?? "/today"), isProvider: session.account?.isProvider ?? false) } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack(alignment: .firstTextBaseline) {
-                                    Text(item.title).fontWeight(.medium).foregroundStyle(.primary)
-                                    Spacer()
-                                    Text(VamoFormat.dateTime(item.createdAt, timeZone: defaultTimeZone)).font(.caption).foregroundStyle(.secondary)
-                                }
-                                Text(item.body).font(.subheadline).foregroundStyle(.secondary)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .listRowBackground(item.readAt == nil ? Color.accentColor.opacity(0.07) : nil)
-                    }
-                } footer: {
-                    Text("We also send these by email, and by text for anything time-sensitive.")
-                }
-            }
-            .refreshable { await reload() }
-        }
-        .navigationTitle("Notifications")
-    }
-
-    private func load() async throws(APIError) -> NotificationsPage {
-        let page = try await session.api.run(.notificationsList, NotificationsInput(limit: 50))
-        if page.unread > 0 {
-            _ = try? await session.api.run(.notificationsMarkRead)
-            await session.refreshUnread()
-        }
-        return page
-    }
-}
-
 struct MessagesScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts

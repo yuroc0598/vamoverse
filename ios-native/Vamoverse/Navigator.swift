@@ -139,7 +139,7 @@ final class Navigator {
 
     private func rootTab(for link: AppLink, isProvider: Bool) -> AppTab? {
         switch link {
-        case .home, .schedule: .calendar
+        case .home, .schedule, .notifications: .calendar
         case .coachCalendar: isProvider ? .calendar : nil
         case .find: .find
         case .messages: .chat
@@ -155,14 +155,13 @@ struct LinkDestination: View {
 
     var body: some View {
         switch link {
-        case .home: if account.isProvider { CoachCalendarScreen() } else { HomeScreen(account: account) }
+        case .home, .notifications: if account.isProvider { CoachCalendarScreen() } else { HomeScreen(account: account) }
         case .find: FindScreen()
         case .provider(let slug, let invite): ProviderScreen(slug: slug, invite: invite, account: account)
         case .session(let id): SessionScreen(sessionId: id)
         case .booking(let id, let token): BookingScreen(bookingId: id, token: token)
         case .messages: ChatScreen(account: account)
         case .conversation(let id): ConversationScreen(threadId: id)
-        case .notifications: NotificationsScreen()
         case .settings: MeScreen(account: account)
         case .account: AccountScreen(account: account)
         case .family(let welcome, let kid): FamilyScreen(welcome: welcome, kid: kid)
