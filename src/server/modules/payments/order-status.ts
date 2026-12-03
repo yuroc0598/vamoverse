@@ -5,7 +5,7 @@ import { formatDateTime } from '@/lib/time'
 import type { PayMethod } from '@/lib/pay-methods'
 import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
-import { COACH_OWED_SQL, OWED_AMOUNT_SQL, OWED_SQL, PLAYER_OWES_SQL } from '../bookings/owed'
+import { canRemind, COACH_OWED_SQL, MANUAL_GAP_MS, OWED_AMOUNT_SQL, OWED_SQL, payWindowOpen, PLAYER_OWES_SQL } from '../bookings/owed'
 import { markPaidWaysFor } from './paid-fix'
 import { REG_OWED_SQL } from '../events/events'
 
@@ -33,7 +33,12 @@ export interface PendingMember {
   whenText: string
   at: Date
   paymentStatus: string
+  bookingStatus: string
   startsAt: Date | null
+  endsAt: Date | null
+  cancelWindowHours: number | null
+  providerZone: string
+  eventTitle: string | null
   timezone: string
   sessionId: string | null
   eventId: string | null
@@ -49,7 +54,7 @@ interface PendingRaw {
   id: string; orderId: string | null; asPayer: boolean; asProvider: boolean; status: string; paymentStatus: string; payMethod: string | null; cardTiming: string | null
   base: number; price: number; feeShare: number | null; sentAt: Date | null; sentCents: number | null; sentMethod: string | null; heldCents: number
   providerName: string; payerName: string; isKid: boolean; player: string; title: string; startsAt: Date | null; timezone: string; firstDay: string | null; lastDay: string | null
-  sessionId: string | null; eventId: string | null; orderPayer: boolean; cardOk: boolean; sentWays: string[]; accepted: string[]; playerOwes: boolean; lastRemindedAt: Date | null
+  sessionId: string | null; eventId: string | null; endsAt: Date | null; cancelWindowHours: number | null; providerZone: string; eventTitle: string | null; orderPayer: boolean; cardOk: boolean; sentWays: string[]; accepted: string[]; playerOwes: boolean; lastRemindedAt: Date | null
 }
 
 export const PAYER_SQL = (row: string, player: string, viewer: string) => `(${row}.booked_by_user_id = ${viewer} OR COALESCE(${player}.guardian_user_id = ${viewer}, false))`
@@ -70,7 +75,7 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope):
        (SELECT COALESCE(sum(x.amount_cents + x.processing_fee_cents), 0)::int FROM payments x WHERE x.booking_id = b.id AND x.status = 'pending' AND x.purpose <> 'card_setup') AS "heldCents",
        pu.display_name AS "providerName", ub.display_name AS "payerName", (pl.guardian_user_id IS NOT NULL) AS "isKid", b.player_name AS player, o.title,
        s.starts_at AS "startsAt", o.timezone, NULL::text AS "firstDay", NULL::text AS "lastDay",
-       s.id AS "sessionId", NULL::text AS "eventId", COALESCE((SELECT od.payer_user_id = $1 FROM orders od WHERE od.id = b.order_id), false) AS "orderPayer",
+       s.id AS "sessionId", NULL::text AS "eventId", s.ends_at AS "endsAt", pr.cancel_window_hours AS "cancelWindowHours", pr.timezone AS "providerZone", NULL::text AS "eventTitle", COALESCE((SELECT od.payer_user_id = $1 FROM orders od WHERE od.id = b.order_id), false) AS "orderPayer",
        (pr.charges_enabled AND pr.stripe_account_id IS NOT NULL AND 'card' = ANY(o.pay_methods)) AS "cardOk",
        ARRAY_REMOVE(ARRAY[CASE WHEN 'venmo' = ANY(o.pay_methods) AND pr.venmo_handle IS NOT NULL THEN 'venmo' END, CASE WHEN 'zelle' = ANY(o.pay_methods) AND (pr.zelle_contact IS NOT NULL OR pr.zelle_qr IS NOT NULL) THEN 'zelle' END], NULL) AS "sentWays",
        o.pay_methods AS accepted, (${PLAYER_OWES_SQL}) AS "playerOwes",
@@ -90,7 +95,7 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope):
        pu.display_name AS "providerName", ub.display_name AS "payerName", (pl.guardian_user_id IS NOT NULL) AS "isKid", r.player_name AS player, e.title || ' · ' || o.label AS title,
        NULL::timestamptz AS "startsAt", e.timezone,
        (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(o.day_ids)) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(o.day_ids)) AS "lastDay",
-       NULL::text AS "sessionId", e.id AS "eventId", COALESCE((SELECT od.payer_user_id = $1 FROM orders od WHERE od.id = r.order_id), false) AS "orderPayer",
+       NULL::text AS "sessionId", e.id AS "eventId", NULL::timestamptz AS "endsAt", NULL::int AS "cancelWindowHours", pr.timezone AS "providerZone", e.title AS "eventTitle", COALESCE((SELECT od.payer_user_id = $1 FROM orders od WHERE od.id = r.order_id), false) AS "orderPayer",
        (pr.charges_enabled AND pr.stripe_account_id IS NOT NULL AND 'card' = ANY(e.pay_methods)) AS "cardOk",
        ARRAY_REMOVE(ARRAY[CASE WHEN 'venmo' = ANY(e.pay_methods) AND ep.venmo_handle IS NOT NULL THEN 'venmo' END, CASE WHEN 'zelle' = ANY(e.pay_methods) AND (ep.zelle_contact IS NOT NULL OR ep.zelle_qr IS NOT NULL) THEN 'zelle' END], NULL) AS "sentWays",
        e.pay_methods AS accepted, true AS "playerOwes",
@@ -106,7 +111,7 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope):
     const state: PendingMember['state'] = held ? 'held' : raw.sentAt ? 'sent' : raw.paymentStatus === 'failed' ? 'failed' : 'due'
     const at = raw.startsAt ?? new Date(`${raw.firstDay ?? '1970-01-01'}T00:00:00Z`)
     const whenText = raw.startsAt ? formatDateTime(raw.startsAt, raw.timezone, { hour: undefined, minute: undefined }) : raw.firstDay && raw.lastDay ? eventDateRange(raw.firstDay, raw.lastDay) : ''
-    const common = { kind, id: raw.id, orderId: raw.orderId, state, method: raw.payMethod, cardTiming: raw.cardTiming, baseCents: raw.base, priceCents: raw.price, feeShareCents: raw.feeShare, sentCents: raw.sentCents, sentMethod: raw.sentMethod, heldCents: raw.heldCents, player: raw.player, title: raw.title, whenText, at, paymentStatus: raw.paymentStatus, startsAt: raw.startsAt, timezone: raw.timezone, sessionId: raw.sessionId, eventId: raw.eventId, orderPayer: raw.orderPayer, cardOk: raw.cardOk, sentWays: raw.sentWays, accepted: raw.accepted, playerOwes: raw.playerOwes, lastRemindedAt: raw.lastRemindedAt }
+    const common = { kind, id: raw.id, orderId: raw.orderId, state, method: raw.payMethod, cardTiming: raw.cardTiming, baseCents: raw.base, priceCents: raw.price, feeShareCents: raw.feeShare, sentCents: raw.sentCents, sentMethod: raw.sentMethod, heldCents: raw.heldCents, player: raw.player, title: raw.title, whenText, at, paymentStatus: raw.paymentStatus, bookingStatus: raw.status, startsAt: raw.startsAt, endsAt: raw.endsAt, cancelWindowHours: raw.cancelWindowHours, providerZone: raw.providerZone, eventTitle: raw.eventTitle, timezone: raw.timezone, sessionId: raw.sessionId, eventId: raw.eventId, orderPayer: raw.orderPayer, cardOk: raw.cardOk, sentWays: raw.sentWays, accepted: raw.accepted, playerOwes: raw.playerOwes, lastRemindedAt: raw.lastRemindedAt }
     if (raw.asPayer) members.push({ ...common, role: 'pay', person: first(raw.providerName) })
     if (raw.asProvider && !held) members.push({ ...common, role: 'receive', person: first(raw.payerName) })
   }
@@ -167,10 +172,19 @@ export interface StatusGroup {
   destination: StatusDestination | null
 }
 
-const REMIND_GAP_MS = 24 * 3_600_000
 const everyone = (group: PendingMember[], test: (m: PendingMember) => boolean) => group.every(test)
 const common = (group: PendingMember[], pick: (m: PendingMember) => string[]) => pick(group[0]).filter((v) => group.every((m) => pick(m).includes(v)))
 const cardTrouble = (m: PendingMember) => m.paymentStatus === 'failed' || (m.method === 'card' && m.startsAt !== null && new Date(m.startsAt).getTime() <= Date.now())
+
+function canRemindNow(m: PendingMember): boolean {
+  if (m.kind === 'booking') {
+    if (!m.startsAt || !m.endsAt || m.cancelWindowHours === null) return false
+    const reminder = { lastRemindedAt: m.lastRemindedAt, playerOwes: m.playerOwes }
+    const timing = { startsAt: m.startsAt, endsAt: m.endsAt, paymentStatus: m.paymentStatus, status: m.bookingStatus, cancelWindowHours: m.cancelWindowHours, payMethod: m.method, cardTiming: m.cardTiming }
+    return payWindowOpen(timing) && canRemind(reminder)
+  }
+  return m.lastRemindedAt === null || Date.now() - new Date(m.lastRemindedAt).getTime() >= MANUAL_GAP_MS
+}
 
 function confinedTo(group: PendingMember[], whole: boolean, orderLive: number): boolean {
   return whole || !group[0].orderId || orderLive === 1
@@ -191,19 +205,24 @@ function actionsOf(group: PendingMember[], whole: boolean, orderLive: number): S
     return out
   }
   const ways = common(group, (m) => markPaidWaysFor(m.accepted, cardTrouble(m)))
-  if (ways.length) {
+  if (ways.length && (!whole || lead.state === 'sent')) {
     const defaultMethod = ways.find((w) => w === (lead.sentMethod ?? lead.method)) ?? null
-    const confirm = whole || lead.state === 'sent' ? null : markPaidConfirm(first(lead.player), memberCents(lead), lead.kind === 'booking' && lead.startsAt ? lessonWhat(lead.title, lead.startsAt, lead.timezone) : lead.title)
+    const confirm = whole || lead.state === 'sent' ? null : markPaidConfirm(lead.player, memberCents(lead), lead.kind === 'booking' && lead.startsAt ? lessonWhat(lead.title, lead.startsAt, lead.providerZone) : lead.eventTitle)
     out.push({ key: 'gotIt', command: `${ns}.markPaid`, input: target, methods: ways, defaultMethod, confirm })
   }
-  const settled = lead.lastRemindedAt === null || Date.now() - new Date(lead.lastRemindedAt).getTime() >= REMIND_GAP_MS
-  if (!whole && !lead.orderId && lead.state !== 'sent' && lead.playerOwes && settled) out.push({ key: 'remind', command: 'money.remind', input: target })
+  if (!whole && !lead.orderId && lead.state !== 'sent' && canRemindNow(lead)) out.push({ key: 'remind', command: 'money.remind', input: target })
   return out
 }
 
 function destinationOf(group: PendingMember[], whole: boolean, orderLive: number): StatusDestination | null {
   const lead = group[0]
-  if (whole || lead.state === 'held' || !confinedTo(group, whole, orderLive)) return null
+  if (lead.state === 'held') return null
+  if (whole) {
+    if (lead.role !== 'receive') return null
+    if (lead.kind === 'booking') return lead.sessionId && group.every((m) => m.sessionId === lead.sessionId) ? { kind: 'lesson', path: `/sessions/${lead.sessionId}` } : null
+    return lead.eventId && group.every((m) => m.eventId === lead.eventId) ? { kind: 'event', path: `/events/${lead.eventId}` } : null
+  }
+  if (!confinedTo(group, whole, orderLive)) return null
   if (lead.role === 'pay') return lead.kind === 'booking' ? { kind: 'lesson', path: `/b/${lead.id}` } : { kind: 'event', path: `/r/${lead.id}` }
   if (lead.kind === 'booking') return lead.sessionId ? { kind: 'lesson', path: `/sessions/${lead.sessionId}` } : null
   return lead.eventId ? { kind: 'event', path: `/events/${lead.eventId}` } : null

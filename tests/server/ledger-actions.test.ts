@@ -131,16 +131,35 @@ describe('whole orders: one row, the exact order command, payer or manager autho
     return { ...w, sessionId, booked, orderId: booked.order!.id }
   }
 
-  it('lesson order: payer I paid on the order, coach Got it on the order, no Remind anywhere, no destination on either side', async () => {
-    const { coach, dave, orderId } = await twoKidOrder()
+  it('lesson order: payer I paid on the order; the coach has no bulk Got it before a claim (held: no confirmation text exists) and no Remind; the session page only for the coach, since every member is in that one session', async () => {
+    const { coach, dave, orderId, sessionId } = await twoKidOrder()
     const mine = await pending(dave)
     expect(mine).toHaveLength(1)
     expect(mine[0]).toMatchObject({ kind: 'order', ref: orderId, destination: null })
     expect(mine[0].actions).toEqual([{ key: 'iPaid', command: 'orders.markSent', input: { orderId }, methods: ['venmo'] }])
     const theirs = await pending(coach)
     expect(theirs).toHaveLength(1)
-    expect(theirs[0]).toMatchObject({ kind: 'order', ref: orderId, destination: null })
-    expect(theirs[0].actions).toEqual([{ key: 'gotIt', command: 'orders.markPaid', input: { orderId }, methods: ['venmo'], defaultMethod: 'venmo', confirm: null }])
+    expect(theirs[0]).toMatchObject({ kind: 'order', ref: orderId, destination: { kind: 'lesson', path: `/sessions/${sessionId}` } })
+    expect(theirs[0].actions).toEqual([])
+  })
+
+  it('that session page really holds the whole order for the coach: the roster of the destination lists both members', async () => {
+    const { coach, orderId, sessionId, booked } = await twoKidOrder()
+    const [row] = await pending(coach)
+    expect(row.destination?.path).toBe(`/sessions/${sessionId}`)
+    const roster = await as(coach)('sessions.roster', { sessionId })
+    const members = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE order_id = $1`, [orderId])
+    expect(roster.map((r) => r.bookingId).sort()).toEqual(members.map((m) => m.id).sort())
+    expect(booked.bookings).toHaveLength(2)
+  })
+
+  it('an order whose members sit in different sessions (after a move) has no coach destination', async () => {
+    const { coach, orderId, booked, lesson } = await twoKidOrder()
+    const other = await lesson({ kind: 'group', capacity: 4, priceCents: 4000, startDate: daysFromToday(6), startTime: '10:00' })
+    await startSession(other)
+    await db.query(`UPDATE bookings SET session_id = $2, offering_id = (SELECT offering_id FROM sessions WHERE id = $2) WHERE id = $1`, [booked.bookings[1].id, other])
+    const [row] = await pending(coach)
+    expect(row).toMatchObject({ kind: 'order', ref: orderId, destination: null })
   })
 
   it('a guardian who did not book the order sees the row but gets no order action (orders.* belongs to the booker); the booker keeps it', async () => {
@@ -213,7 +232,7 @@ describe('camps', () => {
     ])
   })
 
-  it('two-kid camp order: one row each side, order commands only, no Remind, no destination', async () => {
+  it('two-kid camp order: payer I paid on the order, coach nothing before a claim; the camp page only for the coach (one event); both registrations are on that page', async () => {
     const { coach, dave, noah, leo, camp } = await world()
     const c = await camp()
     const signed = await as(dave)('events.register', { eventId: c.eventId, photoConsent: true, method: 'venmo', requestId: 'req-ledger-camp-2', entries: [{ playerId: noah, optionId: c.optionId }, { playerId: leo, optionId: c.optionId }] })
@@ -222,8 +241,13 @@ describe('camps', () => {
     expect(mine).toMatchObject({ kind: 'order', ref: orderId, destination: null })
     expect(mine.actions).toEqual([expect.objectContaining({ key: 'iPaid', command: 'orders.markSent', input: { orderId } })])
     const [theirs] = await pending(coach)
-    expect(theirs).toMatchObject({ kind: 'order', ref: orderId, destination: null })
-    expect(theirs.actions).toEqual([expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId }, confirm: null })])
+    expect(theirs).toMatchObject({ kind: 'order', ref: orderId, destination: { kind: 'event', path: `/events/${c.eventId}` } })
+    expect(theirs.actions).toEqual([])
+    const listed = await as(coach)('events.registrations', { eventId: c.eventId })
+    expect(JSON.stringify(listed)).toContain(signed.registrations[0].id)
+    expect(JSON.stringify(listed)).toContain(signed.registrations[1].id)
+    await as(dave)('orders.markSent', { orderId, method: 'venmo' })
+    expect((await pending(coach))[0].actions).toEqual([expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId }, defaultMethod: 'venmo', confirm: null })])
   })
 })
 
@@ -282,5 +306,77 @@ describe('completed rows and later pages carry no actions', () => {
       expect(rows.length).toBeGreaterThan(0)
       for (const r of rows) expect(r).toMatchObject({ actions: [], destination: null })
     }
+  })
+})
+
+describe('offered descriptors against their real commands, and why the others are not offered', () => {
+  it('before the pay window the coach has no row and the real Remind refuses; once the window is open the row and its Remind descriptor exist and the real command accepts it', async () => {
+    const { coach, dave, noah, lesson } = await world()
+    const sessionId = await lesson()
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noah], method: 'venmo' })
+    expect(await pending(coach)).toEqual([])
+    await expect(as(coach)('money.remind', { bookingId: booked.booking.id })).rejects.toMatchObject({ details: { reason: 'not_started' } })
+    await startSession(sessionId)
+    const remind = (await pending(coach))[0].actions.find((a) => a.key === 'remind')!
+    expect(remind).toEqual({ key: 'remind', command: 'money.remind', input: { bookingId: booked.booking.id } })
+    await as(coach)('money.remind', remind.input as { bookingId: string })
+    expect((await pending(coach))[0].actions.map((a) => a.key)).toEqual(['gotIt'])
+    await expect(as(coach)('money.remind', remind.input as { bookingId: string })).rejects.toMatchObject({ details: { reason: 'reminded_today' } })
+  })
+
+  it('a registration Remind follows the same 24 hour rule as the real command', async () => {
+    const { coach, dave, noah, camp } = await world()
+    const c = await camp()
+    const signed = await as(dave)('events.register', { eventId: c.eventId, photoConsent: true, method: 'venmo', requestId: 'req-ledger-remind-reg', entries: [{ playerId: noah, optionId: c.optionId }] })
+    const registrationId = signed.registrations[0].id
+    expect((await pending(coach))[0].actions.map((a) => a.key)).toEqual(['gotIt', 'remind'])
+    await as(coach)('money.remind', { registrationId })
+    expect((await pending(coach))[0].actions.map((a) => a.key)).toEqual(['gotIt'])
+    await expect(as(coach)('money.remind', { registrationId })).rejects.toMatchObject({ details: { reason: 'reminded_today' } })
+  })
+
+  it('a member Pay command would pay the whole order, so no member Pay is offered: the order row carries the order command only', async () => {
+    const { dave, noah, leo, lesson } = await world()
+    const sessionId = await lesson({ kind: 'group', capacity: 4, priceCents: 4000, methods: ['card', 'venmo'], cardTiming: 'at_booking' })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noah, leo], method: 'card', requestId: 'req-ledger-expand-1' })
+    await db.query(`UPDATE payments SET status = 'canceled' WHERE booking_id = ANY($1)`, [booked.bookings.map((b) => b.id)])
+    await db.query(`UPDATE bookings SET status = 'confirmed', payment_status = 'failed', hold_expires_at = NULL, charge_failed_at = now() WHERE order_id = $1`, [booked.order!.id])
+    await startSession(sessionId)
+    const rows = await pending(dave)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ kind: 'order', ref: booked.order!.id })
+    expect(rows[0].actions.find((a) => a.key === 'pay')).toEqual({ key: 'pay', command: 'orders.payByCard', input: { orderId: booked.order!.id } })
+    expect(rows[0].actions.some((a) => a.command === 'bookings.payBalance')).toBe(false)
+    await as(dave)('bookings.payBalance', { bookingId: booked.bookings[0].id })
+    const open = await db.query<{ booking_id: string }>(`SELECT booking_id FROM payments WHERE status = 'pending' AND booking_id = ANY($1)`, [booked.bookings.map((b) => b.id)])
+    expect(new Set(open.map((p) => p.booking_id))).toEqual(new Set(booked.bookings.map((b) => b.id)))
+  })
+
+  it('a standalone failed card: the offered Pay command opens one payment for that booking only', async () => {
+    const { dave, noah, leo, lesson } = await world()
+    const [a, b] = [await lesson({ methods: ['card', 'venmo'], cardTiming: 'at_booking', startTime: '08:00' }), await lesson({ methods: ['card', 'venmo'], cardTiming: 'at_booking', startTime: '10:00' })]
+    const first = await as(dave)('bookings.create', { sessionId: a, playerIds: [noah], method: 'card' })
+    const second = await as(dave)('bookings.create', { sessionId: b, playerIds: [leo], method: 'card' })
+    await db.query(`UPDATE payments SET status = 'canceled' WHERE booking_id = ANY($1)`, [[first.booking.id, second.booking.id]])
+    await db.query(`UPDATE bookings SET status = 'confirmed', payment_status = 'failed', hold_expires_at = NULL, charge_failed_at = now() WHERE id = ANY($1)`, [[first.booking.id, second.booking.id]])
+    await startSession(a)
+    await startSession(b)
+    const pay = (await pending(dave)).find((r) => r.ref === first.booking.id)!.actions.find((x) => x.key === 'pay')!
+    expect(pay).toEqual({ key: 'pay', command: 'bookings.payBalance', input: { bookingId: first.booking.id } })
+    const done = await as(dave)('bookings.payBalance', pay.input as { bookingId: string })
+    expect(typeof done.checkoutUrl).toBe('string')
+    const open = await db.query<{ booking_id: string }>(`SELECT booking_id FROM payments WHERE status = 'pending' AND booking_id = ANY($1)`, [[first.booking.id, second.booking.id]])
+    expect(open.map((p) => p.booking_id)).toEqual([first.booking.id])
+  })
+
+  it('a co-host who manages money is not a provider of the camp: no ledger row, and the existing Money summary shows nothing either', async () => {
+    const { coach, dave, noah, camp } = await world()
+    const c = await camp()
+    await as(dave)('events.register', { eventId: c.eventId, photoConsent: true, method: 'venmo', requestId: 'req-ledger-cohost', entries: [{ playerId: noah, optionId: c.optionId }] })
+    const cohost = await makeProvider('Beth Coach')
+    await db.query(`INSERT INTO event_hosts (id, event_id, user_id, role, status) VALUES ('eho_cohost_1', $1, $2, 'cohost', 'accepted')`, [c.eventId, cohost.userId])
+    expect(await pending(cohost)).toEqual([])
+    expect((await as(cohost)('money.summary', { days: 30 })).owedEvents).toEqual([])
+    expect((await pending(coach))).toHaveLength(1)
   })
 })

@@ -10,8 +10,14 @@ beforeEach(resetDb)
 
 const y = new Date().getUTCFullYear()
 
-type Class = 'covered' | 'covered_by_order' | 'flagged_incomplete' | 'uncovered_before_pay_window' | 'uncovered_not_a_payment'
-interface Verdict { item: string; cls: Class }
+type Class =
+  | 'same' | 'removed_by_design' | 'replaced_by_order_command'
+  | 'gap_member_action_on_order' | 'gap_order_scope_broader' | 'gap_before_pay_window' | 'gap_unmappable_order' | 'gap_pay_later_or_held' | 'gap_guardian_order'
+  | 'not_a_payment'
+const PASSES: Class[] = ['same', 'removed_by_design']
+
+interface Legacy { who: 'provider' | 'payer'; item: string; action: 'gotIt' | 'remind' | 'notYet' | 'pay' | 'iPaid'; command: string; input: Record<string, string>; method?: string | null; methods?: string[]; confirm?: string | null; claimed?: boolean; before?: boolean }
+interface Verdict { legacy: Legacy; cls: Class | string }
 
 async function world() {
   const coach = await makeProvider('Alex Rivera')
@@ -20,7 +26,7 @@ async function world() {
   await as(coach)('payHow.update', { venmoHandle: 'alex-tennis', zelleContact: 'alex@example.com', takesCash: true })
   const dave = await makeUser('Dave Kim')
   const kid = async (name: string) => (await as(dave)('family.addJunior', { displayName: name, birthDate: `${y - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
-  const [noah, leo, ava, zed] = [await kid('Noah Kim'), await kid('Leo Kim'), await kid('Ava Kim'), await kid('Zed Kim')]
+  const kids = await Promise.all(['Noah Kim', 'Leo Kim', 'Ava Kim', 'Zed Kim', 'Ivy Kim', 'Max Kim', 'Eli Kim', 'Sue Kim'].map(kid))
   const lesson = async (over: Record<string, unknown> = {}) => (await makeSeries(coach, {
     title: 'Private lesson', kind: 'private', capacity: 1, audience: 'all', methods: ['venmo'], priceCents: 9000, startDate: daysFromToday(4), startTime: '09:00', repeatWeekdays: null, ...over,
   })).sessionIds[0]
@@ -33,144 +39,217 @@ async function world() {
     await as(coach)('events.publish', { eventId: made.event.id })
     return { eventId: made.event.id, optionId: (await as(coach)('events.get', { eventId: made.event.id })).options[0].id }
   }
-  return { coach, dave, noah, leo, ava, zed, lesson, camp }
+  return { coach, dave, kids, lesson, camp }
 }
 
 async function richWorld() {
   const w = await world()
-  const { dave, noah, leo, ava, zed, lesson, camp } = w
-  const started = async (sessionId: string) => { await startSession(sessionId) }
+  const { dave, kids, lesson, camp } = w
+  const [noah, leo, ava, zed, ivy, max, eli, sue] = kids
   const venmoLesson = await lesson({ startTime: '06:00' })
   await as(dave)('bookings.create', { sessionId: venmoLesson, playerIds: [noah], method: 'venmo' })
-  await started(venmoLesson)
+  await startSession(venmoLesson)
   const cashLesson = await lesson({ startTime: '07:00', methods: ['cash'] })
   await as(dave)('bookings.create', { sessionId: cashLesson, playerIds: [leo], method: 'cash' })
-  await started(cashLesson)
+  await startSession(cashLesson)
   const claimedLesson = await lesson({ startTime: '08:00' })
   const claimed = await as(dave)('bookings.create', { sessionId: claimedLesson, playerIds: [ava], method: 'venmo' })
-  await started(claimedLesson)
+  await startSession(claimedLesson)
   await as(dave)('bookings.markSent', { bookingId: claimed.booking.id, method: 'venmo' })
   const failedCard = await lesson({ startTime: '10:00', methods: ['card', 'venmo'], cardTiming: 'at_booking' })
   const failed = await as(dave)('bookings.create', { sessionId: failedCard, playerIds: [zed], method: 'card' })
+  await db.query(`UPDATE payments SET status = 'canceled' WHERE booking_id = $1`, [failed.booking.id])
   await db.query(`UPDATE bookings SET status = 'confirmed', payment_status = 'failed', hold_expires_at = NULL, charge_failed_at = now() WHERE id = $1`, [failed.booking.id])
-  await started(failedCard)
+  await startSession(failedCard)
   const orderSession = await lesson({ kind: 'group', capacity: 4, priceCents: 4000, startTime: '11:00' })
-  const order = await as(dave)('bookings.create', { sessionId: orderSession, playerIds: [noah, leo], method: 'venmo', requestId: 'req-cov-order' })
-  await started(orderSession)
+  await as(dave)('bookings.create', { sessionId: orderSession, playerIds: [noah, leo], method: 'venmo', requestId: 'req-cov-order' })
+  await startSession(orderSession)
+  const claimedOrderSession = await lesson({ kind: 'group', capacity: 4, priceCents: 4000, startTime: '13:00' })
+  const claimedOrder = await as(dave)('bookings.create', { sessionId: claimedOrderSession, playerIds: [ivy, max], method: 'venmo', requestId: 'req-cov-order-claimed' })
+  await startSession(claimedOrderSession)
+  await as(dave)('orders.markSent', { orderId: claimedOrder.order!.id, method: 'venmo' })
   const partSession = await lesson({ kind: 'group', capacity: 4, priceCents: 4000, startTime: '12:00' })
   const part = await as(dave)('bookings.create', { sessionId: partSession, playerIds: [ava, zed], method: 'venmo', requestId: 'req-cov-part' })
-  await started(partSession)
+  await startSession(partSession)
   await as(dave)('bookings.markSent', { bookingId: part.bookings[0].id, method: 'venmo' })
+  const laterSession = await lesson({ kind: 'group', capacity: 4, priceCents: 4000, startTime: '15:00', methods: ['card'], cardTiming: 'after_session' })
+  const later = await as(dave)('bookings.create', { sessionId: laterSession, playerIds: [eli, sue], method: 'card', requestId: 'req-cov-later' })
+  await db.query(`UPDATE bookings SET status = 'attended', payment_status = 'failed', charge_failed_at = now() WHERE order_id = $1`, [later.order!.id])
+  const heldSession = await lesson({ kind: 'group', capacity: 4, priceCents: 4000, startDate: daysFromToday(7), startTime: '16:00', methods: ['card'], cardTiming: 'at_booking' })
+  await as(dave)('bookings.create', { sessionId: heldSession, playerIds: [noah, leo], method: 'card', requestId: 'req-cov-held' })
   const upcoming = await lesson({ startDate: daysFromToday(8), startTime: '14:00' })
   await as(dave)('bookings.create', { sessionId: upcoming, playerIds: [noah], method: 'venmo' })
   const c1 = await camp('Camp one')
-  const single = await as(dave)('events.register', { eventId: c1.eventId, photoConsent: true, method: 'venmo', requestId: 'req-cov-camp-1', entries: [{ playerId: noah, optionId: c1.optionId }] })
+  await as(dave)('events.register', { eventId: c1.eventId, photoConsent: true, method: 'venmo', requestId: 'req-cov-camp-1', entries: [{ playerId: noah, optionId: c1.optionId }] })
   const c2 = await camp('Camp two')
   const campOrder = await as(dave)('events.register', { eventId: c2.eventId, photoConsent: true, method: 'venmo', requestId: 'req-cov-camp-2', entries: [{ playerId: leo, optionId: c2.optionId }, { playerId: ava, optionId: c2.optionId }] })
   await as(dave)('orders.markSent', { orderId: campOrder.order!.id, method: 'venmo' })
-  return { ...w, ids: { claimed: claimed.booking.id, failed: failed.booking.id, order: order.order!.id, partMembers: part.bookings.map((b) => b.id), singleReg: single.registrations[0].id, campOrder: campOrder.order!.id } }
+  const guardianOrder = await lesson({ kind: 'group', capacity: 4, priceCents: 4000, startTime: '17:00' })
+  const g = await as(dave)('bookings.create', { sessionId: guardianOrder, playerIds: [zed, ivy], method: 'venmo', requestId: 'req-cov-guardian' })
+  await startSession(guardianOrder)
+  const eve = await makeUser('Eve Kim')
+  await db.query(`UPDATE bookings SET booked_by_user_id = $2 WHERE order_id = $1`, [g.order!.id, eve.userId])
+  await db.query(`UPDATE orders SET payer_user_id = $2 WHERE id = $1`, [g.order!.id, eve.userId])
+  return { ...w, guardianOrderId: g.order!.id, eve }
 }
 
 const orderOf = async (kind: 'booking' | 'registration', id: string) =>
   (await db.query<{ orderId: string | null }>(`SELECT order_id AS "orderId" FROM ${kind === 'booking' ? 'bookings' : 'event_registrations'} WHERE id = $1`, [id]))[0].orderId
+const asKind = (input: Record<string, string>): { kind: 'booking' | 'registration'; id: string } | null => (input.bookingId ? { kind: 'booking', id: input.bookingId } : input.registrationId ? { kind: 'registration', id: input.registrationId } : null)
 
-async function providerVerdicts(coach: Actor): Promise<Verdict[]> {
+async function providerLegacy(coach: Actor): Promise<Legacy[]> {
   const summary = await as(coach)('money.summary', { days: 30 })
-  const l = await as(coach)('money.ledger', { timezone: 'America/Los_Angeles', before: null })
-  const rows = l.pending.filter((r) => r.side === 'receive')
-  const out: Verdict[] = []
-  const classify = async (kind: 'booking' | 'registration', id: string, wantsGotIt: boolean, wantsRemind: boolean): Promise<Class> => {
-    const own = rows.find((r) => r.kind === kind && r.ref === id)
-    if (own) {
-      const keys = own.actions.map((a) => a.key)
-      if (wantsGotIt) expect(keys).toContain('gotIt')
-      if (wantsRemind) expect(keys).toContain('remind')
-      return 'covered'
-    }
-    const orderId = await orderOf(kind, id)
-    if (orderId && rows.some((r) => r.kind === 'order' && r.ref === orderId)) return 'covered_by_order'
-    return l.pendingIncomplete ? 'flagged_incomplete' : (`MISSING ${kind} ${id}` as Class)
+  const out: Legacy[] = []
+  const rows = [
+    ...summary.owed.map((o) => ({ ns: 'bookings', key: 'bookingId', id: o.bookingId, o: o as never as { actions: { markPaid: boolean; notReceived: boolean }; markPaidMethod: string | null; markPaidConfirm: string; canRemind: boolean; sentClaim: unknown } })),
+    ...summary.owedEvents.map((o) => ({ ns: 'events', key: 'registrationId', id: o.registrationId, o: o as never as { actions: { markPaid: boolean; notReceived: boolean }; markPaidMethod: string | null; markPaidConfirm: string; canRemind: boolean; sentClaim: unknown } })),
+  ]
+  for (const r of rows) {
+    const item = `${r.ns} ${r.id}`
+    const input = { [r.key]: r.id }
+    if (r.o.actions.markPaid) out.push({ who: 'provider', item, action: 'gotIt', command: `${r.ns}.markPaid`, input, method: r.o.markPaidMethod, confirm: r.o.sentClaim ? null : r.o.markPaidConfirm, claimed: Boolean(r.o.sentClaim) })
+    if (r.o.canRemind) out.push({ who: 'provider', item, action: 'remind', command: 'money.remind', input })
+    if (r.o.actions.notReceived) out.push({ who: 'provider', item, action: 'notYet', command: `${r.ns}.notReceived`, input })
   }
-  for (const o of summary.owed) out.push({ item: `owed booking ${o.bookingId}`, cls: await classify('booking', o.bookingId, o.actions.markPaid, o.canRemind) })
-  for (const o of summary.owedEvents) out.push({ item: `owed registration ${o.registrationId}`, cls: await classify('registration', o.registrationId, o.actions.markPaid, o.canRemind) })
   for (const c of summary.claims?.rows ?? []) {
-    const orderId = c.orderId
-    const covered = orderId ? rows.some((r) => r.kind === 'order' && r.ref === orderId && r.actions.some((a) => a.key === 'gotIt' && a.command === 'orders.markPaid')) : c.bookingId ? rows.some((r) => r.ref === c.bookingId && r.actions.some((a) => a.key === 'gotIt')) : rows.some((r) => r.ref === c.registrationId && r.actions.some((a) => a.key === 'gotIt'))
-    out.push({ item: `claim ${orderId ?? c.bookingId ?? c.registrationId}`, cls: covered ? 'covered' : l.pendingIncomplete ? 'flagged_incomplete' : (`MISSING claim ${c.bookingId}` as Class) })
+    const ns = c.orderId ? 'orders' : c.bookingId ? 'bookings' : 'events'
+    const input: Record<string, string> = c.orderId ? { orderId: c.orderId } : c.bookingId ? { bookingId: c.bookingId } : { registrationId: c.registrationId! }
+    const item = `claim ${Object.values(input)[0]}`
+    out.push({ who: 'provider', item, action: 'gotIt', command: `${ns}.markPaid`, input, method: c.markPaidMethod, confirm: null, claimed: true })
+    out.push({ who: 'provider', item, action: 'notYet', command: `${ns}.notReceived`, input })
   }
-  for (const u of summary.comingUp?.rows ?? []) out.push({ item: `coming up booking ${u.bookingId}`, cls: rows.some((r) => r.ref === u.bookingId) ? 'covered' : 'uncovered_before_pay_window' })
-  for (const r of summary.toRefund ?? []) out.push({ item: `refund ${JSON.stringify(Object.keys(r).slice(0, 1))}`, cls: 'uncovered_not_a_payment' })
-  for (const c of summary.claimChecks?.rows ?? []) out.push({ item: `claim check ${c.id}`, cls: 'uncovered_not_a_payment' })
+  for (const u of summary.comingUp?.rows ?? []) {
+    if (u.actions.markPaid) out.push({ who: 'provider', item: `coming up ${u.bookingId}`, action: 'gotIt', command: 'bookings.markPaid', input: { bookingId: u.bookingId }, method: u.markPaidMethod, confirm: u.markPaidConfirm, before: true })
+  }
   return out
 }
 
-async function payerVerdicts(dave: Actor): Promise<Verdict[]> {
+async function payerLegacy(dave: Actor): Promise<Legacy[]> {
   const toPay = await as(dave)('payments.toPay', {})
-  const l = await as(dave)('money.ledger', { timezone: 'America/Los_Angeles', before: null })
-  const rows = l.pending.filter((r) => r.side === 'pay')
-  const out: Verdict[] = []
+  const out: Legacy[] = []
   for (const item of toPay?.items ?? []) {
-    const kind: 'booking' | 'registration' = item.bookingId ? 'booking' : 'registration'
-    const id = (item.bookingId ?? item.registrationId)!
-    const orderId = item.orderId
-    const own = orderId ? rows.find((r) => r.kind === 'order' && r.ref === orderId) : rows.find((r) => r.kind === kind && r.ref === id)
-    out.push({ item: `toPay ${kind} ${id}${item.waiting ? ' (waiting)' : ''}`, cls: own ? 'covered' : l.pendingIncomplete ? 'flagged_incomplete' : (`MISSING ${kind} ${id}` as Class) })
+    if (item.waiting) continue
+    const detail = item.bookingId
+      ? await as(dave)('bookings.get', { bookingId: item.bookingId })
+      : await as(dave)('events.registration', { registrationId: item.registrationId! })
+    const ns = item.bookingId ? 'bookings' : 'events'
+    const input: Record<string, string> = item.bookingId ? { bookingId: item.bookingId } : { registrationId: item.registrationId! }
+    const label = `toPay ${Object.values(input)[0]}${item.orderId ? ' (order)' : ''}`
+    if (detail.canPayBalance) out.push({ who: 'payer', item: label, action: 'pay', command: `${ns}.payBalance`, input })
+    const how = detail.howToPay
+    if (how?.canMarkSent) out.push({ who: 'payer', item: label, action: 'iPaid', command: `${ns}.markSent`, input, methods: [how.venmo ? 'venmo' : null, how.zelle ? 'zelle' : null].filter((m): m is string => Boolean(m)) })
   }
   return out
 }
 
-describe('coverage of the existing Money view by ledger rows and actions (separate proof, not the cutover itself)', () => {
-  it('every legacy actionable provider item is a ledger row with the same command and target, covered by its whole-order row, flagged by pendingIncomplete, or in a named uncovered category', async () => {
-    const { coach, ids } = await richWorld()
-    const verdicts = await providerVerdicts(coach)
-    const tally = verdicts.reduce<Record<string, number>>((m, v) => ({ ...m, [v.cls]: (m[v.cls] ?? 0) + 1 }), {})
-    console.log('COVERAGE provider', JSON.stringify(tally))
-    expect(verdicts.filter((v) => v.cls.startsWith('MISSING'))).toEqual([])
-    expect(tally.covered).toBeGreaterThan(0)
-    expect(tally.covered_by_order).toBeGreaterThan(0)
-    expect(tally.flagged_incomplete).toBeGreaterThan(0)
-    expect(tally.uncovered_before_pay_window).toBeGreaterThan(0)
-    const l = await as(coach)('money.ledger', { timezone: 'America/Los_Angeles', before: null })
-    expect(l.pendingIncomplete).toBe(true)
-    expect(l.pending.some((r) => r.kind === 'order' && r.ref === ids.order)).toBe(true)
-    expect(ids.partMembers.every((id) => !l.pending.some((r) => r.ref === id))).toBe(true)
-  })
-
-  it('every legacy To pay item of the payer is a ledger row or flagged', async () => {
-    const { dave } = await richWorld()
-    const verdicts = await payerVerdicts(dave)
-    const tally = verdicts.reduce<Record<string, number>>((m, v) => ({ ...m, [v.cls]: (m[v.cls] ?? 0) + 1 }), {})
-    console.log('COVERAGE payer', JSON.stringify(tally))
-    expect(verdicts.filter((v) => v.cls.startsWith('MISSING'))).toEqual([])
-  })
-
-  it('CUTOVER GATE as data: closed on the rich world, closed on a world whose only item is a whole order (an order-wide Got it is broader than the legacy per-member action, so covered_by_order is not parity), open on a clean world', async () => {
-    const { coach, dave } = await richWorld()
-    const gate = async (who: Actor, verdicts: Verdict[]) => {
-      const l = await as(who)('money.ledger', { timezone: 'America/Los_Angeles', before: null })
-      const blockers = verdicts.filter((v) => v.cls === 'flagged_incomplete' || v.cls === 'covered_by_order' || v.cls.startsWith('uncovered') || v.cls.startsWith('MISSING'))
-      return { open: l.pendingIncomplete === false && blockers.length === 0, pendingIncomplete: l.pendingIncomplete, blockers: blockers.length }
+async function classify(legacy: Legacy, viewer: Actor): Promise<Verdict> {
+  const l = await as(viewer)('money.ledger', { timezone: 'America/Los_Angeles', before: null })
+  const side = legacy.who === 'provider' ? 'receive' : 'pay'
+  const rows = l.pending.filter((r) => r.side === side)
+  if (legacy.action === 'notYet') return { legacy, cls: 'removed_by_design' }
+  const target = asKind(legacy.input)
+  const orderId = legacy.input.orderId ?? (target ? await orderOf(target.kind, target.id) : null)
+  const exact = rows.flatMap((r) => r.actions.map((a) => ({ r, a }))).find(({ a }) => a.command === legacy.command && JSON.stringify(a.input) === JSON.stringify(legacy.input))
+  if (exact) {
+    const { a } = exact
+    if (legacy.action === 'gotIt') {
+      const methodOk = a.defaultMethod === (legacy.method ?? null) && (legacy.method === null || (a.methods ?? []).includes(legacy.method!))
+      const confirmOk = legacy.claimed ? true : (a.confirm ?? null) === (legacy.confirm ?? null)
+      return { legacy, cls: methodOk && confirmOk ? 'same' : (`MISSING semantics ${legacy.item}` as Class) }
     }
-    const closedProvider = await gate(coach, await providerVerdicts(coach))
-    const closedPayer = await gate(dave, await payerVerdicts(dave))
-    expect(closedProvider.open).toBe(false)
-    expect(closedPayer.open).toBe(false)
-    await resetDb()
+    if (legacy.action === 'iPaid') return { legacy, cls: JSON.stringify([...(a.methods ?? [])].sort()) === JSON.stringify([...(legacy.methods ?? [])].sort()) ? 'same' : (`MISSING methods ${legacy.item}` as Class) }
+    return { legacy, cls: 'same' }
+  }
+  if (legacy.before) return { legacy, cls: 'gap_before_pay_window' }
+  const own = target ? rows.find((r) => r.kind === target.kind && r.ref === target.id) : undefined
+  const orderRow = orderId ? rows.find((r) => r.kind === 'order' && r.ref === orderId) : undefined
+  if (orderRow) {
+    const wanted = legacy.action === 'pay' ? 'pay' : legacy.action === 'iPaid' ? 'iPaid' : legacy.action
+    const order = orderRow.actions.find((a) => a.key === wanted)
+    if (order) return { legacy, cls: legacy.who === 'payer' ? 'replaced_by_order_command' : 'gap_order_scope_broader' }
+    if (legacy.who === 'payer') return { legacy, cls: 'gap_guardian_order' }
+    return { legacy, cls: 'gap_member_action_on_order' }
+  }
+  if (own) {
+    if (orderId) return { legacy, cls: legacy.who === 'payer' ? 'gap_pay_later_or_held' : 'gap_member_action_on_order' }
+    return { legacy, cls: `MISSING row without action ${legacy.item}` }
+  }
+  if (l.pendingIncomplete) return { legacy, cls: 'gap_unmappable_order' }
+  return { legacy, cls: `MISSING no row ${legacy.item}` }
+}
+
+const tally = (v: Verdict[]) => v.reduce<Record<string, number>>((m, x) => ({ ...m, [x.cls]: (m[x.cls] ?? 0) + 1 }), {})
+const missing = (v: Verdict[]) => v.filter((x) => x.cls.startsWith('MISSING')).map((x) => `${x.cls} :: ${x.legacy.action} ${x.legacy.item}`)
+const gate = async (viewer: Actor, v: Verdict[]) => {
+  const l = await as(viewer)('money.ledger', { timezone: 'America/Los_Angeles', before: null })
+  const blockers = v.filter((x) => !PASSES.includes(x.cls as Class))
+  return { open: l.pendingIncomplete === false && blockers.length === 0, pendingIncomplete: l.pendingIncomplete, blockers: blockers.length }
+}
+
+describe('coverage of the existing Money view: each legacy action is compared by command, target, method and confirmation (separate proof, not the cutover)', () => {
+  it('provider side on the rich world: nothing is silently missing and every gap is named', async () => {
+    const { coach } = await richWorld()
+    const verdicts = await Promise.all((await providerLegacy(coach)).map((a) => classify(a, coach)))
+    console.log('COVERAGE provider', JSON.stringify(tally(verdicts)))
+    expect(missing(verdicts)).toEqual([])
+    const t = tally(verdicts)
+    expect(t.same).toBeGreaterThan(0)
+    expect(t.removed_by_design).toBeGreaterThan(0)
+    expect(t.gap_member_action_on_order).toBeGreaterThan(0)
+    expect(t.gap_before_pay_window).toBeGreaterThan(0)
+    expect(t.gap_unmappable_order).toBeGreaterThan(0)
+    expect(await gate(coach, verdicts)).toMatchObject({ open: false, pendingIncomplete: true })
+  })
+
+  it('payer side on the rich world: same actions, order commands that replace member commands, and the named gaps (guardian-only, pay-later, held, unmappable)', async () => {
+    const { dave } = await richWorld()
+    const verdicts = await Promise.all((await payerLegacy(dave)).map((a) => classify(a, dave)))
+    console.log('COVERAGE payer', JSON.stringify(tally(verdicts)))
+    expect(missing(verdicts)).toEqual([])
+    const t = tally(verdicts)
+    expect(t.same).toBeGreaterThan(0)
+    expect(t.replaced_by_order_command).toBeGreaterThan(0)
+    expect(t.gap_pay_later_or_held).toBeGreaterThan(0)
+    expect(await gate(dave, verdicts)).toMatchObject({ open: false })
+  })
+
+  it('guardian-only order: the family who did not book sees the legacy actions and the ledger offers none, which is a named gap, not coverage', async () => {
+    const { dave, guardianOrderId } = await richWorld()
+    const verdicts = await Promise.all((await payerLegacy(dave)).map((a) => classify(a, dave)))
+    const guardian = verdicts.filter((v) => v.legacy.item.includes('(order)') && v.cls === 'gap_guardian_order')
+    expect(guardian.length).toBeGreaterThan(0)
+    const rows = (await as(dave)('money.ledger', { timezone: 'America/Los_Angeles', before: null })).pending
+    expect(rows.find((r) => r.kind === 'order' && r.ref === guardianOrderId)?.actions).toEqual([])
+  })
+
+  it('CUTOVER GATE as data: closed for an order-only world (order commands replace member commands, bulk Got it is held), open only when every legacy action is the same or removed by design', async () => {
     const orderOnly = await world()
-    const orderSession = await orderOnly.lesson({ kind: 'group', capacity: 4, priceCents: 4000, startTime: '11:00' })
-    await as(orderOnly.dave)('bookings.create', { sessionId: orderSession, playerIds: [orderOnly.noah, orderOnly.leo], method: 'venmo', requestId: 'req-cov-order-only' })
-    await startSession(orderSession)
-    const orderVerdicts = await providerVerdicts(orderOnly.coach)
-    expect(orderVerdicts.map((v) => v.cls)).toEqual(['covered_by_order', 'covered_by_order'])
-    const lo = await as(orderOnly.coach)('money.ledger', { timezone: 'America/Los_Angeles', before: null })
-    expect(lo.pendingIncomplete).toBe(false)
-    expect(await gate(orderOnly.coach, orderVerdicts)).toEqual({ open: false, pendingIncomplete: false, blockers: 2 })
+    const session = await orderOnly.lesson({ kind: 'group', capacity: 4, priceCents: 4000, startTime: '11:00' })
+    await as(orderOnly.dave)('bookings.create', { sessionId: session, playerIds: [orderOnly.kids[0], orderOnly.kids[1]], method: 'venmo', requestId: 'req-cov-order-only' })
+    await startSession(session)
+    const providerOrder = await Promise.all((await providerLegacy(orderOnly.coach)).map((a) => classify(a, orderOnly.coach)))
+    expect(tally(providerOrder)).toEqual({ gap_member_action_on_order: 4 })
+    const payerOrder = await Promise.all((await payerLegacy(orderOnly.dave)).map((a) => classify(a, orderOnly.dave)))
+    expect(tally(payerOrder)).toEqual({ replaced_by_order_command: 1 })
+    expect((await gate(orderOnly.coach, providerOrder)).open).toBe(false)
+    expect((await gate(orderOnly.dave, payerOrder)).open).toBe(false)
     await resetDb()
     const clean = await world()
-    const sessionId = await clean.lesson({ startTime: '06:00' })
-    await as(clean.dave)('bookings.create', { sessionId, playerIds: [clean.noah], method: 'venmo' })
-    await startSession(sessionId)
-    expect(await gate(clean.coach, await providerVerdicts(clean.coach))).toEqual({ open: true, pendingIncomplete: false, blockers: 0 })
-    expect(await gate(clean.dave, await payerVerdicts(clean.dave))).toEqual({ open: true, pendingIncomplete: false, blockers: 0 })
+    const one = await clean.lesson({ startTime: '06:00' })
+    const booked = await as(clean.dave)('bookings.create', { sessionId: one, playerIds: [clean.kids[0]], method: 'venmo' })
+    await startSession(one)
+    const claimedLesson = await clean.lesson({ startTime: '07:00' })
+    const claimed = await as(clean.dave)('bookings.create', { sessionId: claimedLesson, playerIds: [clean.kids[1]], method: 'venmo' })
+    await startSession(claimedLesson)
+    await as(clean.dave)('bookings.markSent', { bookingId: claimed.booking.id, method: 'venmo' })
+    const cleanProvider = await Promise.all((await providerLegacy(clean.coach)).map((a) => classify(a, clean.coach)))
+    expect(missing(cleanProvider)).toEqual([])
+    expect(cleanProvider.every((v) => PASSES.includes(v.cls as Class))).toBe(true)
+    expect(cleanProvider.some((v) => v.cls === 'removed_by_design')).toBe(true)
+    const cleanPayer = await Promise.all((await payerLegacy(clean.dave)).map((a) => classify(a, clean.dave)))
+    expect(cleanPayer.every((v) => PASSES.includes(v.cls as Class))).toBe(true)
+    expect(await gate(clean.coach, cleanProvider)).toEqual({ open: true, pendingIncomplete: false, blockers: 0 })
+    expect(await gate(clean.dave, cleanPayer)).toEqual({ open: true, pendingIncomplete: false, blockers: 0 })
+    expect(booked.booking.id).toBeTruthy()
   })
 })

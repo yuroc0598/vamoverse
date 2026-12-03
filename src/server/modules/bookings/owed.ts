@@ -55,7 +55,7 @@ export const dueAfterFailure = (deadline: Date, failedAt: Date | string | null |
 
 const REMINDER_DAYS = [1, 3, 7] as const
 const REMINDER_HOUR = '09:00'
-const MANUAL_GAP_MS = 24 * 3_600_000
+export const MANUAL_GAP_MS = 24 * 3_600_000
 
 export interface OwedBooking extends ClaimColumns {
   bookingId: string
