@@ -1105,8 +1105,11 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["money.period"].waitForExistence(timeout: 20), "back to You get paid")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.descendants(matching: .any)["me.header"].waitForExistence(timeout: 15), "the name and @username at the top")
-        XCTAssertTrue(app.buttons["me.calendarSync"].exists || scrolledTo(app.buttons["me.calendarSync"], in: app).exists, "Calendar sync in Me")
-        XCTAssertTrue(scrolledTo(app.buttons["settings.signOut"], in: app).exists, "Sign out in Me")
+        openSettings(app)
+        XCTAssertTrue(app.buttons["me.calendarSync"].exists || scrolledTo(app.buttons["me.calendarSync"], in: app).exists, "Calendar sync in Settings")
+        XCTAssertTrue(scrolledTo(app.buttons["settings.signOut"], in: app).exists, "Sign out in Settings")
+        XCTAssertTrue(scrolledTo(app.buttons["me.delete"], in: app).exists, "Delete account after Sign out")
+        XCTAssertLessThan(app.buttons["settings.signOut"].frame.minY, app.buttons["me.delete"].frame.minY, "Sign out comes before Delete account")
         XCTAssertFalse(app.buttons["topbar.profile"].exists || app.buttons["topbar.messages"].exists, "no person or messages buttons in the top bar")
         app.terminate()
         app = launch(as: "alex@demo.vamoverse.app", open: "/settings/calendar")
@@ -1987,8 +1990,9 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(me.waitForExistence(timeout: 30), "signed in")
         me.tap()
         XCTAssertTrue(app.navigationBars["Me"].waitForExistence(timeout: 20), "the Me page")
+        openSettings(app)
         let accountRow = scrolledTo(app.buttons["me.account"], in: app)
-        XCTAssertTrue(accountRow.waitForExistence(timeout: 15), "Account in Me")
+        XCTAssertTrue(accountRow.waitForExistence(timeout: 15), "Password & security in Settings")
         accountRow.tap()
         let emailField = scrolledTo(app.textFields["Email (optional)"], in: app)
         XCTAssertTrue(emailField.waitForExistence(timeout: 20), "the optional email on the account page")
@@ -2054,6 +2058,14 @@ final class Journeys: XCTestCase {
     }
 
     @MainActor
+    private func openSettings(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let row = scrolledTo(app.buttons["me.settings"], in: app)
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "the Settings row in Me", file: file, line: line)
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 15), "the Settings page", file: file, line: line)
+    }
+
+    @MainActor
     private func pickNewestPhoto(_ app: XCUIApplication) {
         let picker = app.navigationBars["Photos"]
         XCTAssertTrue(picker.waitForExistence(timeout: 15), "the Photos picker")
@@ -2073,14 +2085,16 @@ final class Journeys: XCTestCase {
         openMe(app)
         let name = app.buttons["me.name"]
         XCTAssertTrue(name.label.contains("Maya Chen") && name.label.contains("@mayachen"), "name and @username: \(name.label)")
-        let settings = app.staticTexts["Settings"]
+        openSettings(app)
         let find = scrolledTo(app.buttons["me.findVisibility"], in: app)
         XCTAssertTrue(find.exists, "Who can find me in Settings")
         XCTAssertEqual(find.value as? String, "Everyone", "the server's value")
-        let nextRow = app.buttons["me.notifications"]
-        XCTAssertTrue(nextRow.exists || scrolledTo(nextRow, in: app).exists, "Notifications in Settings")
-        XCTAssertLessThan(find.frame.minY, nextRow.frame.minY, "Who can find me comes before the other Settings rows")
-        if settings.exists { XCTAssertGreaterThan(find.frame.minY, settings.frame.minY, "under the Settings heading") }
+        let notifications = app.buttons["me.notifications"]
+        let sync = app.buttons["me.calendarSync"]
+        XCTAssertTrue(notifications.exists || scrolledTo(notifications, in: app).exists, "Notifications in Settings")
+        XCTAssertTrue(sync.exists || scrolledTo(sync, in: app).exists, "Calendar sync in Settings")
+        XCTAssertLessThan(notifications.frame.minY, find.frame.minY, "Notifications comes before Who can find me")
+        XCTAssertLessThan(find.frame.minY, sync.frame.minY, "Who can find me comes before Calendar sync")
         find.tap()
         let none = app.buttons["No one"].exists ? app.buttons["No one"] : app.cells.containing(.staticText, identifier: "No one").firstMatch
         XCTAssertTrue(none.waitForExistence(timeout: 10), "the three choices")
@@ -2088,6 +2102,8 @@ final class Journeys: XCTestCase {
         none.tap()
         waitFor(app.buttons["toast"], named: "the saved message", "label BEGINSWITH %@", "No one can find you")
         waitFor(scrolledTo(app.buttons["me.findVisibility"], in: app), named: "Who can find me", "value == %@", "No one")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["me.name"].waitForExistence(timeout: 15), "back on Me")
 
         let top = app.buttons["me.name"]
         if !top.isHittable { app.swipeDown(); app.swipeDown() }
@@ -2105,6 +2121,32 @@ final class Journeys: XCTestCase {
         app.buttons["name.save"].tap()
         XCTAssertTrue(handle.waitForNonExistence(timeout: 15), "the sheet closes after saving")
         waitFor(app.buttons["me.name"], named: "the new username", "label CONTAINS %@", "@maya_\(run)")
+    }
+
+    @MainActor
+    func test74a_PlayerSettingsFollowTheTour() {
+        let app = launch(as: "maya@demo.vamoverse.app")
+        openMe(app)
+        XCTAssertFalse(app.buttons["me.notifications"].exists, "Notifications moved into Settings")
+        XCTAssertFalse(app.buttons["settings.signOut"].exists, "Sign out moved into Settings")
+        openSettings(app)
+        let start = app.buttons["me.start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 15), "Start coaching in Settings for a player")
+        XCTAssertTrue(app.buttons["me.addChild"].exists || scrolledTo(app.buttons["me.addChild"], in: app).exists, "the existing first-child path")
+        for title in ["Account", "General", "Help"] {
+            XCTAssertTrue(app.staticTexts[title].exists || scrolledTo(app.staticTexts[title], in: app).exists, "\(title) section")
+        }
+        for id in ["settings.profile", "me.account", "me.notifications", "me.findVisibility", "me.calendarSync", "me.help", "me.legal"] {
+            XCTAssertTrue(scrolledTo(app.buttons[id], in: app).exists, "\(id) in Settings")
+        }
+        XCTAssertLessThan(app.buttons["settings.profile"].frame.minY, app.buttons["me.account"].frame.minY, "Profile before Password & security")
+        let signOut = scrolledTo(app.buttons["settings.signOut"], in: app)
+        let delete = scrolledTo(app.buttons["me.delete"], in: app)
+        XCTAssertLessThan(signOut.frame.minY, delete.frame.minY, "Sign out then Delete account at the bottom")
+        scrolledTo(app.buttons["me.help"], in: app).tap()
+        XCTAssertTrue(app.navigationBars["Help & support"].waitForExistence(timeout: 15), "Help & support")
+        XCTAssertTrue(app.staticTexts["Find lessons on Calendar. Open a lesson for changes and cancellations."].exists, "the Help center text")
+        XCTAssertFalse(app.buttons["Contact us"].exists, "no Contact us until its route is approved")
     }
 
     @MainActor

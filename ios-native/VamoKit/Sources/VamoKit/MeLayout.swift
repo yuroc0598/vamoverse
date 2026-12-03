@@ -1,5 +1,56 @@
 import Foundation
 
+public struct SettingsEntry: Sendable, Equatable, Identifiable {
+    public let id: String
+    public let title: String
+    public let path: String
+
+    public init(id: String, title: String, path: String) {
+        self.id = id
+        self.title = title
+        self.path = path
+    }
+}
+
+public struct SettingsLayout: Sendable, Equatable {
+    public enum Item: Sendable, Equatable {
+        case link(SettingsEntry)
+        case visibility
+    }
+
+    public let top: [MePage.Row]
+    public let account: [SettingsEntry]
+    public let general: [Item]
+    public let signOut: MePage.Row?
+    public let delete: MePage.Row?
+
+    static let handled: Set<String> = ["profile", "account", "notifications", "calendarSync"]
+
+    init(_ page: MePage) {
+        let all = page.groups.flatMap(\.rows)
+        signOut = all.first(where: MeLayout.isSignOut)
+        delete = all.first(where: MeLayout.isDelete)
+        func entry(_ key: String, id: String, title: String) -> SettingsEntry? {
+            all.first { $0.key == key && $0.path != nil }.flatMap { row in row.path.map { SettingsEntry(id: id, title: title, path: $0) } }
+        }
+        account = [
+            entry("profile", id: "settings.profile", title: "Profile"),
+            entry("account", id: "me.account", title: "Password & security"),
+        ].compactMap { $0 }
+        general = [
+            entry("notifications", id: "me.notifications", title: "Notifications").map(Item.link),
+            Item.visibility,
+            entry("calendarSync", id: "me.calendarSync", title: "Calendar sync").map(Item.link),
+        ].compactMap { $0 }
+        let settingsRows = page.groups.first { $0.key == "settings" }?.rows ?? []
+        let start = all.first { $0.key == "start" }
+        let rest = settingsRows.filter { row in
+            !MeLayout.isSignOut(row) && !MeLayout.isDelete(row) && !Self.handled.contains(row.key) && row.key != "start"
+        }
+        top = (start.map { [$0] } ?? []) + rest.sorted { ($0.key == "addChild" ? 0 : 1) < ($1.key == "addChild" ? 0 : 1) }
+    }
+}
+
 public struct MeLayout: Sendable, Equatable {
     public struct Block: Sendable, Equatable, Identifiable {
         public let key: String
@@ -11,9 +62,7 @@ public struct MeLayout: Sendable, Equatable {
     public let profile: MePage.Row?
     public let share: MePage.Row.Share?
     public let blocks: [Block]
-    public let settings: [MePage.Row]
-    public let signOut: MePage.Row?
-    public let delete: MePage.Row?
+    public let settings: SettingsLayout
 
     public static func isSignOut(_ row: MePage.Row) -> Bool { row.action == "signOut" }
     public static func isDelete(_ row: MePage.Row) -> Bool { row.key == "delete" }
@@ -22,20 +71,17 @@ public struct MeLayout: Sendable, Equatable {
         let all = page.groups.flatMap(\.rows)
         profile = all.first { $0.key == "profile" }
         share = all.first { $0.action == "share" }?.share
-        signOut = all.first(where: Self.isSignOut)
-        delete = all.first(where: Self.isDelete)
-        let start = all.first { $0.key == "start" }
-        let leavesBlocks: (MePage.Row) -> Bool = { !Self.isSignOut($0) && !Self.isDelete($0) }
         var blocks: [Block] = []
         for group in page.groups where group.key != "settings" {
-            let rows = group.rows.filter { leavesBlocks($0) && $0.key != "profile" && $0.action != "share" && $0.key != "start" }
+            let rows = group.rows.filter { row in
+                !Self.isSignOut(row) && !Self.isDelete(row) && row.key != "profile" && row.action != "share" && row.key != "start"
+            }
             if rows.isEmpty { continue }
             let heading = group.heading ?? (group.key == "family" ? group.title : nil)
             blocks.append(Block(key: group.key, heading: heading, rows: rows))
         }
         self.blocks = blocks
-        let settingsRows = page.groups.first { $0.key == "settings" }?.rows ?? []
-        settings = (start.map { [$0] } ?? []) + settingsRows.filter { leavesBlocks($0) && $0.key != "start" }
+        settings = SettingsLayout(page)
     }
 
     public static let helpCenter: [(title: String, text: String)] = [

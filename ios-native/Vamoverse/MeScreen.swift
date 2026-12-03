@@ -13,14 +13,19 @@ struct MeScreen: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            let api = session.api
-            async let page = attempt { () async throws(APIError) in try await api.run(.meGet) }
-            async let details = attempt { () async throws(APIError) in try await api.run(.accountGet) }
-            return Data(page: try await page.get(), details: try await details.get())
+            try await MeScreen.load(session)
         }) { data, reload in
             MeContent(account: session.account ?? account, data: data, reload: reload)
         }
         .navigationTitle("Me")
+    }
+
+    @MainActor
+    static func load(_ session: SessionStore) async throws(APIError) -> Data {
+        let api = session.api
+        async let page = attempt { () async throws(APIError) in try await api.run(.meGet) }
+        async let details = attempt { () async throws(APIError) in try await api.run(.accountGet) }
+        return Data(page: try await page.get(), details: try await details.get())
     }
 }
 
@@ -34,7 +39,6 @@ private struct MeContent: View {
 
     private var layout: MeLayout { MeLayout(data.page) }
     private var profileRow: MePage.Row? { layout.profile }
-    private var settingsHeading: String { data.page.groups.first { $0.key == "settings" }.map { $0.heading ?? $0.title } ?? "Settings" }
 
     var body: some View {
         List {
@@ -44,15 +48,9 @@ private struct MeContent: View {
                     ForEach(block.rows) { row in MeRow(row: row, kidPhoto: row.key.hasPrefix("kid:") ? row.photoUrl ?? "" : nil) }
                 }
             }
-            Section(settingsHeading) {
-                FindVisibilityRow(current: data.details.findVisibility)
-                ForEach(layout.settings) { row in MeRow(row: row) }
-                NavigationLink { HelpScreen() } label: { Text("Help & support").frame(minHeight: 44, alignment: .leading) }
-                    .accessibilityIdentifier("me.help")
-                NavigationLink { LegalScreen() } label: { Text("Terms & privacy").frame(minHeight: 44, alignment: .leading) }
-                    .accessibilityIdentifier("me.legal")
-                if let signOut = layout.signOut { MeRow(row: signOut) }
-                if let delete = layout.delete { MeRow(row: delete) }
+            Section {
+                NavigationLink { SettingsScreen() } label: { Text("Settings").frame(minHeight: 44, alignment: .leading) }
+                    .accessibilityIdentifier("me.settings")
             }
         }
         .refreshable { await reload() }
@@ -136,6 +134,66 @@ struct MeShareScreen: View {
         }
         .navigationTitle("Share my page")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct SettingsScreen: View {
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        Loaded(load: { () async throws(APIError) in try await MeScreen.load(session) }) { data, reload in
+            SettingsContent(data: data, reload: reload)
+        }
+        .navigationTitle("Settings")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct SettingsContent: View {
+    let data: MeScreen.Data
+    let reload: @MainActor () async -> Void
+
+    private var settings: SettingsLayout { MeLayout(data.page).settings }
+
+    var body: some View {
+        List {
+            if !settings.top.isEmpty {
+                Section { ForEach(settings.top) { row in MeRow(row: row) } }
+            }
+            if !settings.account.isEmpty {
+                Section("Account") { ForEach(settings.account) { entry in SettingsLink(entry: entry) } }
+            }
+            Section("General") {
+                ForEach(Array(settings.general.enumerated()), id: \.offset) { _, item in
+                    switch item {
+                    case .link(let entry): SettingsLink(entry: entry)
+                    case .visibility: FindVisibilityRow(current: data.details.findVisibility)
+                    }
+                }
+            }
+            Section("Help") {
+                NavigationLink { HelpScreen() } label: { Text("Help & support").frame(minHeight: 44, alignment: .leading) }
+                    .accessibilityIdentifier("me.help")
+                NavigationLink { LegalScreen() } label: { Text("Terms & privacy").frame(minHeight: 44, alignment: .leading) }
+                    .accessibilityIdentifier("me.legal")
+            }
+            if settings.signOut != nil || settings.delete != nil {
+                Section {
+                    if let signOut = settings.signOut { MeRow(row: signOut) }
+                    if let delete = settings.delete { MeRow(row: delete) }
+                }
+            }
+        }
+        .refreshable { await reload() }
+    }
+}
+
+private struct SettingsLink: View {
+    let entry: SettingsEntry
+
+    var body: some View {
+        NavigationLink(value: AppLink.parse(entry.path)) { Text(entry.title).frame(minHeight: 44, alignment: .leading) }
+            .accessibilityIdentifier(entry.id)
     }
 }
 
