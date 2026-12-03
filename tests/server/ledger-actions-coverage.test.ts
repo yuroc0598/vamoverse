@@ -126,7 +126,7 @@ async function richWorld() {
 }
 
 const orderOf = async (kind: 'booking' | 'registration', id: string) =>
-  (await db.query<{ orderId: string | null }>(`SELECT order_id AS "orderId" FROM ${kind === 'booking' ? 'bookings' : 'event_registrations'} WHERE id = $1`, [id]))[0].orderId
+  ((await db.query<{ orderId: string | null }>(`SELECT order_id AS "orderId" FROM ${kind === 'booking' ? 'bookings' : 'event_registrations'} WHERE id = $1`, [id]))[0]?.orderId ?? null)
 const asKind = (input: Record<string, string>): { kind: 'booking' | 'registration'; id: string } | null => (input.bookingId ? { kind: 'booking', id: input.bookingId } : input.registrationId ? { kind: 'registration', id: input.registrationId } : null)
 
 async function providerLegacy(coach: Actor): Promise<Legacy[]> {
@@ -273,6 +273,7 @@ async function classify(legacy: Legacy, viewer: Actor): Promise<Verdict> {
     if (orderId) return { legacy, cls: legacy.who === 'payer' ? 'gap_pay_later_or_held' : 'gap_member_action_on_order' }
     return { legacy, cls: `MISSING row without action ${legacy.item}` }
   }
+  if (legacy.detailOnly) return { legacy, cls: `MISSING detail-only action without a Pending row ${legacy.item}` }
   if (l.pendingIncomplete) return { legacy, cls: 'gap_unmappable_order' }
   return { legacy, cls: `MISSING no row ${legacy.item}` }
 }
@@ -332,6 +333,11 @@ const GAP_CLASSES = [
   'gap_legacy_shows_refused', 'gap_order_method_change', 'gap_not_yet', 'gap_claim_answer', 'gap_refund_sent', 'gap_fix_paid',
   'gap_undo_after_got_it', 'gap_confirmation_differs',
 ] as const satisfies readonly Class[]
+
+const CUTOVER_RECORD = {
+  pendingIncludesEarlyRows: true,
+  remainingGaps: ['order_and_claimed_upcoming', 'not_yet', 'refund_sent', 'claim_answer'],
+}
 
 const ROSTER_SURFACES: Record<string, string[]> = {
   'app/(app)/sessions/[id]/session-manage.tsx': ['bookings.admit', 'bookings.waiveFee'],
@@ -496,6 +502,44 @@ describe('coverage of the existing Money view: every legacy action is compared b
     const offered = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE status = 'offered'`)
     expect(offered).toHaveLength(1)
     expect((await as(dave)('bookings.get', { bookingId: offered[0].id })).changeMethod).toBeNull()
+  })
+
+  it('a synthetic detail-only Change method item with no Pending row is reported as MISSING and rejected by missing(), the fixture gate and the overall verdict', async () => {
+    const { dave } = await world()
+    const synthetic: Legacy = { who: 'payer', item: 'detail bkg_synthetic', action: 'changeMethod', command: 'bookings.changeMethod', input: { bookingId: 'bkg_synthetic' }, methods: ['cash', 'zelle'], detailOnly: true }
+    const verdict = await classify(synthetic, dave)
+    expect(verdict.cls).toMatch(/^MISSING/)
+    expect(missing([verdict])).toHaveLength(1)
+    expect((await gate(dave, [verdict])).fixtureOpen).toBe(false)
+    const overall = cutoverVerdict(true, [verdict])
+    expect(overall.open).toBe(false)
+    expect(overall.reasons.some((r) => r.startsWith('unapproved legacy gaps'))).toBe(true)
+  })
+
+  it('the same synthetic item is still MISSING in a world where pendingIncomplete is true (it is never absorbed into the unmappable-order gap)', async () => {
+    const { dave } = await richWorld()
+    expect((await as(dave)('money.ledger', { timezone: 'America/Los_Angeles', before: null })).pendingIncomplete).toBe(true)
+    const synthetic: Legacy = { who: 'payer', item: 'detail bkg_synthetic', action: 'changeMethod', command: 'bookings.changeMethod', input: { bookingId: 'bkg_synthetic' }, methods: ['cash'], detailOnly: true }
+    const verdict = await classify(synthetic, dave)
+    expect(verdict.cls).toMatch(/^MISSING detail-only/)
+    expect(missing([verdict])).toHaveLength(1)
+  })
+
+  it('RECORD FOR THE CUTOVER: the coach’s Pending and pendingCount now include eligible future standalone rows, and these gaps remain', async () => {
+    const { coach, dave, kids, lesson } = await world()
+    const sessionId = await lesson({ methods: ['cash'] })
+    await as(dave)('bookings.create', { sessionId, playerIds: [kids[0]], method: 'cash' })
+    const summary = await as(coach)('money.summary', { days: 30 })
+    const ledgerNow = await as(coach)('money.ledger', { timezone: 'America/Los_Angeles', before: null })
+    expect(summary.owed).toEqual([])
+    expect(ledgerNow.pendingCount).toBe(1)
+    expect(ledgerNow.pending).toHaveLength(1)
+    expect(CUTOVER_RECORD.pendingIncludesEarlyRows).toBe(true)
+    expect(CUTOVER_RECORD.remainingGaps.sort()).toEqual(['claim_answer', 'not_yet', 'order_and_claimed_upcoming', 'refund_sent'])
+    expect(GAP_CLASS_REASONS.gap_not_yet).toBeTruthy()
+    expect(GAP_CLASS_REASONS.gap_claim_answer).toBeTruthy()
+    expect(GAP_CLASS_REASONS.gap_refund_sent).toBeTruthy()
+    expect(GAP_CLASS_REASONS.gap_before_pay_window).toMatch(/order member or a claimed booking/)
   })
 
   it('a future confirmed booking whose way the coach dropped: the payer’s Change method and the coach’s early Got it are both the same in the ledger and the legacy views', async () => {
