@@ -97,7 +97,7 @@ export default async function FindPage({ searchParams }: { searchParams: Promise
       {sessions.length > 0 && (
         <section>
           <h2 className="mb-2 font-semibold">Open group lessons this week and next</h2>
-          <div>{sessions.map((s) => <SessionRow key={s.id} session={s} href={`/s/${s.id}`} />)}</div>
+          <div>{sessions.map((s) => <SessionRow key={s.id} session={s} href={`/s/${s.id}`} flat />)}</div>
         </section>
       )}
     </div>
