@@ -5,17 +5,20 @@ import VamoKit
 struct MeScreen: View {
     let account: Account
     @Environment(SessionStore.self) private var session
+    @State private var store = MeSnapshotStore()
 
     struct Data: Sendable {
         let page: MePage
         let details: AccountDetails
+
+        func replacing(findVisibility: FindVisibility) -> Data { Data(page: page, details: details.replacing(findVisibility: findVisibility)) }
     }
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            try await MeScreen.load(session)
+            try await store.load(session)
         }) { data, reload in
-            MeContent(account: session.account ?? account, data: data, reload: reload)
+            MeContent(account: session.account ?? account, data: data, store: store, reload: reload)
         }
         .navigationTitle("Me")
     }
@@ -29,9 +32,33 @@ struct MeScreen: View {
     }
 }
 
+@MainActor @Observable
+final class MeSnapshotStore {
+    private(set) var held = HeldSnapshot<MeScreen.Data>()
+
+    func visible(for viewer: String?) -> MeScreen.Data? { held.visible(for: viewer) }
+
+    func load(_ session: SessionStore) async throws(APIError) -> MeScreen.Data {
+        let viewer = session.account?.userId
+        let ticket = held.begin(for: viewer)
+        let fresh = try await MeScreen.load(session)
+        held.finish(ticket, with: fresh, for: session.account?.userId)
+        return held.visible(for: viewer) ?? fresh
+    }
+
+    func refresh(_ session: SessionStore) async {
+        _ = try? await load(session)
+    }
+
+    func confirmFindVisibility(_ value: FindVisibility, viewer: String?) {
+        held.writeThrough(for: viewer) { $0 = $0.replacing(findVisibility: value) }
+    }
+}
+
 private struct MeContent: View {
     let account: Account
     let data: MeScreen.Data
+    let store: MeSnapshotStore
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @State private var editingName = false
@@ -49,7 +76,7 @@ private struct MeContent: View {
                 }
             }
             Section {
-                NavigationLink { SettingsScreen(viewer: account.userId, snapshot: data) } label: { Text("Settings").frame(minHeight: 44, alignment: .leading) }
+                NavigationLink { SettingsScreen(store: store) } label: { Text("Settings").frame(minHeight: 44, alignment: .leading) }
                     .accessibilityIdentifier("me.settings")
             }
         }
@@ -138,34 +165,26 @@ struct MeShareScreen: View {
 }
 
 struct SettingsScreen: View {
+    let store: MeSnapshotStore
     @Environment(SessionStore.self) private var session
-    @State private var scoped: ViewerScoped<MeScreen.Data>
-
-    init(viewer: String, snapshot: MeScreen.Data) {
-        _scoped = State(initialValue: ViewerScoped(viewer: viewer, value: snapshot))
-    }
 
     var body: some View {
         Group {
-            if let data = scoped.visible(for: session.account?.userId) {
-                SettingsContent(data: data, reload: refresh)
+            if let data = store.visible(for: session.account?.userId) {
+                SettingsContent(data: data, store: store, reload: { await store.refresh(session) })
             } else {
                 Color.clear
             }
         }
-        .task { await refresh() }
+        .task { await store.refresh(session) }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func refresh() async {
-        let fresh = try? await MeScreen.load(session)
-        scoped.apply(fresh, current: session.account?.userId)
     }
 }
 
 private struct SettingsContent: View {
     let data: MeScreen.Data
+    let store: MeSnapshotStore
     let reload: @MainActor () async -> Void
 
     private var settings: SettingsLayout { MeLayout(data.page).settings }
@@ -182,7 +201,7 @@ private struct SettingsContent: View {
                 ForEach(Array(settings.general.enumerated()), id: \.offset) { _, item in
                     switch item {
                     case .link(let entry): SettingsLink(entry: entry)
-                    case .visibility: FindVisibilityRow(current: data.details.findVisibility)
+                    case .visibility: FindVisibilityRow(current: data.details.findVisibility) { value, savedFor in store.confirmFindVisibility(value, viewer: savedFor) }
                     }
                 }
             }
@@ -296,13 +315,19 @@ extension FindVisibility {
 
 private struct FindVisibilityRow: View {
     let current: FindVisibility
+    let confirmed: (FindVisibility, String?) -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
-    @State private var choice: FindVisibility?
-    @State private var saving = false
+    @State private var choice: OptimisticChoice<FindVisibility>
+
+    init(current: FindVisibility, confirmed: @escaping (FindVisibility, String?) -> Void) {
+        self.current = current
+        self.confirmed = confirmed
+        _choice = State(initialValue: OptimisticChoice(confirmed: current))
+    }
 
     var body: some View {
-        let shown = choice ?? current
+        let shown = choice.shown
         Menu {
             ForEach(FindVisibility.allCases, id: \.self) { option in
                 Button { pick(option) } label: {
@@ -319,23 +344,21 @@ private struct FindVisibilityRow: View {
             .frame(minHeight: 44)
             .contentShape(Rectangle())
         }
-        .disabled(saving)
+        .disabled(choice.isSaving)
         .accessibilityLabel("Who can find me")
         .accessibilityValue(shown.label)
         .accessibilityIdentifier("me.findVisibility")
+        .onChange(of: current) { _, value in choice.sync(value) }
     }
 
     private func pick(_ value: FindVisibility) {
-        guard value != (choice ?? current), !saving else { return }
-        let before = choice
-        choice = value
-        saving = true
+        let viewer = session.account?.userId
+        guard choice.begin(value) else { return }
         Task {
-            defer { saving = false }
-            if await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.accountPatch, AccountPatchInput(findVisibility: value)) }) != nil {
-                toasts.success(value.savedText)
-            } else {
-                choice = before
+            let saved = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.accountPatch, AccountPatchInput(findVisibility: value)) }) != nil
+            if let done = choice.finish(success: saved) {
+                confirmed(done, viewer)
+                toasts.success(done.savedText)
             }
         }
     }

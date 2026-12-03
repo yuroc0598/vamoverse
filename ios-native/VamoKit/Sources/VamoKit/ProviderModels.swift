@@ -468,6 +468,13 @@ public struct AccountDetails: Decodable, Sendable, Equatable {
     public let photoUrl: String?
 }
 
+extension AccountDetails {
+    public func replacing(findVisibility: FindVisibility) -> AccountDetails {
+        AccountDetails(displayName: displayName, email: email, phone: phone, phoneText: phoneText, notifyEmail: notifyEmail, notifySms: notifySms,
+                       notifyPush: notifyPush, username: username, findVisibility: findVisibility, city: city, photoUrl: photoUrl)
+    }
+}
+
 public enum FindVisibility: String, Codable, Sendable, CaseIterable {
     case everyone, connections, none
 }

@@ -164,8 +164,9 @@ struct MeLayoutTests {
 
     @Test func settingsKeepSignOutAndDeleteWhenTheOpenSnapshotCannotBeRefreshed() throws {
         let opened = try page(#"{"groups":[\#(group("you", "You", [row("profile", "Dave", path: "/p")])),\#(serverSettings())]}"#)
-        var held = ViewerScoped(viewer: "usr_1", value: opened)
-        held.apply(nil, current: "usr_1")
+        var held = HeldSnapshot(scope: "usr_1", value: opened)
+        let ticket = held.begin(for: "usr_1")
+        held.finish(ticket, with: nil, for: "usr_1")
         let visible = try #require(held.visible(for: "usr_1"))
         let settings = MeLayout(visible).settings
         #expect(settings.signOut?.action == "signOut")
