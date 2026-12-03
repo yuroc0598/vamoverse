@@ -1,3 +1,4 @@
+import { openClaimLabel } from '@/lib/order-status-label'
 import Link from 'next/link'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { CheckCircle2, Clock, XCircle } from 'lucide-react'
@@ -41,9 +42,10 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
   const moveAsk = detail.moveAsk
   const Icon = ICON[h.tone]
   const { booking, session } = detail
+  const claimLabel = detail.hold ? null : openClaimLabel(detail.orderStatus)
   const claimInHeadline = !detail.hold && h.title === BOOKING_COPY.claimPendingTitle.replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName)
   const howToPay = detail.howToPay
-    ? <HowToPayCard howToPay={detail.howToPay} sentShownAbove={claimInHeadline} target={{ bookingId: booking.id, orderId: detail.order?.id ?? null }} token={token ?? null}
+    ? <HowToPayCard howToPay={detail.howToPay} sentShownAbove={claimInHeadline || Boolean(claimLabel)} target={{ bookingId: booking.id, orderId: detail.order?.id ?? null }} token={token ?? null}
         qr={{ venmo: await qrSvg(detail.howToPay.venmo?.qr), zelle: await qrSvg(detail.howToPay.zelle?.qr) }}
         otherWays={detail.howToPay.method && detail.payByCard ? <PayByCardButton bookingId={booking.id} token={token ?? null} quote={detail.payByCard} /> : null} />
     : null
@@ -61,8 +63,8 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
       <section className={`flex items-start gap-3 rounded-2xl p-5 ${TONE[h.tone]}`}>
         <Icon className="mt-0.5 h-6 w-6 shrink-0" aria-hidden />
         <div>
-          <h1 className="text-xl font-bold">{h.title}</h1>
-          <p className="text-sm">{detail.playerName} · {session.title}{h.body ? ` · ${h.body}` : ''}</p>
+          <h1 className="text-xl font-bold">{claimLabel ?? h.title}</h1>
+          <p className="text-sm">{detail.playerName} · {session.title}{h.body && !claimLabel ? ` · ${h.body}` : ''}</p>
           {detail.summaryText && <p className="mt-1 text-sm font-medium">{detail.summaryText}</p>}
         </div>
       </section>

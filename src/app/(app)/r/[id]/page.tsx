@@ -1,3 +1,4 @@
+import { openClaimLabel } from '@/lib/order-status-label'
 import Link from 'next/link'
 import { StartThreadButton } from '@/components/start-thread-button'
 import { CalendarPlus } from 'lucide-react'
@@ -29,8 +30,9 @@ export default async function RegistrationPage({ params, searchParams }: { param
     throw error
   }
   const { registration: r, event: e } = d
+  const claimLabel = d.hold ? null : openClaimLabel(d.orderStatus)
   const howToPay = d.howToPay
-    ? <HowToPayCard howToPay={d.howToPay} target={{ registrationId: r.id, orderId: d.order?.id ?? null }} token={token ?? null}
+    ? <HowToPayCard howToPay={d.howToPay} sentShownAbove={Boolean(claimLabel)} target={{ registrationId: r.id, orderId: d.order?.id ?? null }} token={token ?? null}
         qr={{ venmo: await qrSvg(d.howToPay.venmo?.qr), zelle: await qrSvg(d.howToPay.zelle?.qr) }}
         otherWays={d.howToPay.method && d.payByCard ? <RegistrationPayByCard registrationId={r.id} token={token ?? null} quote={d.payByCard} /> : null} />
     : null
@@ -41,9 +43,9 @@ export default async function RegistrationPage({ params, searchParams }: { param
       {d.hold && <HoldNotice hold={d.hold} target={{ registrationId: r.id }} token={token ?? null} />}
       {checkout === 'cancelled' && !d.hold && r.status !== 'confirmed' && <p className="rounded-xl bg-gray-100 p-4 text-sm">{HOLD_COPY.notHeld}</p>}
       <section className={`rounded-2xl p-5 ${TONE[d.headline.tone]}`}>
-        <h1 className="text-xl font-bold">{d.headline.title}</h1>
+        <h1 className="text-xl font-bold">{claimLabel ?? d.headline.title}</h1>
         <p className="text-sm">{r.playerName} · {d.groupLine}</p>
-        {d.headline.body && <p className="mt-1 text-sm font-medium">{d.headline.body}</p>}
+        {d.headline.body && !claimLabel && <p className="mt-1 text-sm font-medium">{d.headline.body}</p>}
       </section>
       <section className="space-y-2 rounded-2xl border bg-white p-6 text-sm">
         <Link href={`/e/${e.id}`} className="text-lg font-semibold hover:underline">{e.title}</Link>
