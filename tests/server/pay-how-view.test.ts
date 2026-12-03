@@ -84,6 +84,50 @@ describe('payHow.get: the provider’s own How I get paid', () => {
   })
 })
 
+describe('ready is the stored setup stamp, not booking readiness', () => {
+  const stamped = async (providerId: string) => (await db.query<{ s: boolean }>(`SELECT pay_setup_at IS NOT NULL AS s FROM providers WHERE id = $1`, [providerId]))[0].s
+  const setup = (actor: Parameters<typeof as>[0]) => as(actor)('coach.setupSteps', {})
+
+  it('a new provider with no stamp has cash On by default, ready false, and cannot take bookings', async () => {
+    const coach = await makeProvider('Alex Rivera', { paySetUp: false })
+    expect(await stamped(coach.providerId)).toBe(false)
+    const view = await getView(coach)
+    expect(byMethod(view)).toMatchObject({ cash: { on: true, summary: 'On' }, venmo: { on: false }, zelle: { on: false }, card: { on: false } })
+    expect(view.ready).toBe(false)
+    expect(view.takesCash).toBe(true)
+    expect((await setup(coach)).canTakeBookings).toBe(false)
+  })
+
+  it('a connected card can take bookings with no stamp while ready stays false', async () => {
+    const coach = await makeProvider('Alex Rivera', { paySetUp: false })
+    await connectPayouts(coach)
+    expect(await stamped(coach.providerId)).toBe(false)
+    const view = await getView(coach)
+    expect(view.ready).toBe(false)
+    expect(byMethod(view).card.on).toBe(true)
+    expect((await setup(coach)).canTakeBookings).toBe(true)
+  })
+
+  it('saving a method stamps the setup, ready follows the stamp and booking readiness comes from the setup steps', async () => {
+    const coach = await makeProvider('Alex Rivera', { paySetUp: false })
+    await as(coach)('payHow.update', { venmoHandle: '@alex-rivera-tennis' })
+    const view = await getView(coach)
+    expect(await stamped(coach.providerId)).toBe(true)
+    expect(view.ready).toBe(true)
+    expect((await setup(coach)).canTakeBookings).toBe(true)
+    await db.query(`UPDATE providers SET pay_setup_at = NULL WHERE id = $1`, [coach.providerId])
+    expect((await getView(coach)).ready).toBe(false)
+    expect((await setup(coach)).canTakeBookings).toBe(false)
+  })
+
+  it('reading it never stamps anything', async () => {
+    const coach = await makeProvider('Alex Rivera', { paySetUp: false })
+    await getView(coach)
+    await getView(coach)
+    expect(await stamped(coach.providerId)).toBe(false)
+  })
+})
+
 describe('the payer’s Pay sheet shows only what the session accepts and the coach has set up', () => {
   it('no payout status, no unpublished method and no private setting in the payer payload', async () => {
     const coach = await makeProvider('Alex Rivera')

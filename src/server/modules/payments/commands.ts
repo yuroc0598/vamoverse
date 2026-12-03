@@ -18,7 +18,7 @@ const qrKind = z.enum(['venmo', 'zelle'])
 
 export const paymentCommands = {
   'payHow.get': command({
-    summary: 'How you get paid, in one place: Venmo, Zelle, Card payouts and Cash, each with whether it is on and a one-line summary (your own settings only), plus whether pay setup is done. The edit commands and the Pay sheet use the same stored settings.',
+    summary: 'How you get paid, in one place: Venmo, Zelle, Card payouts and Cash, each with whether it is on and a one-line summary (your own settings only), plus `ready`, which is only the stored pay-setup stamp (set the first time you save a Venmo or Zelle method, QR or cash choice). It does not say whether you can take bookings: cash is on by default, and a connected card can take bookings with no stamp. For booking readiness use the setup steps (`coach.setupSteps`). The edit commands and the Pay sheet use the same stored settings.',
     access: 'provider',
     mutates: false,
     input: z.object({}),
