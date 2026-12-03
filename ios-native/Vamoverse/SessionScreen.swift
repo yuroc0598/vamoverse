@@ -123,7 +123,7 @@ private struct BookPanel: View {
                 Toggle("Use your package (\(page.credits) left)", isOn: $useCredit)
             }
             if !creditPays && payOptions.count > 1 {
-                Text("How you’ll pay").font(.subheadline.weight(.medium))
+                Text("How I’ll pay").font(.subheadline.weight(.medium))
                 PayOptionPicker(options: payOptions, selection: Binding { method ?? "" } set: { method = $0 }, showsFee: false)
             }
             if !creditPays && !full { QuoteLines(quote: quote) }
