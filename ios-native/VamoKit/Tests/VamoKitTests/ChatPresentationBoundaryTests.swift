@@ -6,21 +6,31 @@ import Testing
 @Observable final class ObservedSessionHarness {
     private(set) var accountUserId: String?
     private(set) var signInGeneration = 0
+    private(set) var confirmedGeneration = 0
 
     init(user: String?) { accountUserId = user }
 
     func bumpGeneration() { signInGeneration += 1 }
-    func assignAccount(_ user: String?) { accountUserId = user }
+
+    func assignAccount(_ user: String?) {
+        accountUserId = user
+        confirmedGeneration = signInGeneration
+    }
 }
 
 @Observable final class IgnoredGenerationSessionHarness {
     private(set) var accountUserId: String?
     @ObservationIgnored private(set) var signInGeneration = 0
+    private(set) var confirmedGeneration = 0
 
     init(user: String?) { accountUserId = user }
 
     func bumpGeneration() { signInGeneration += 1 }
-    func assignAccount(_ user: String?) { accountUserId = user }
+
+    func assignAccount(_ user: String?) {
+        accountUserId = user
+        confirmedGeneration = signInGeneration
+    }
 }
 
 final class FireCount: @unchecked Sendable {
@@ -47,6 +57,7 @@ final class ChatPresentationHarness {
     let threadId = "cnv_1"
     let user: () -> String?
     let generation: () -> Int
+    let confirmed: () -> Int
     var conversation: Conversation?
     var loadedContext: GroupContext?
     var readSucceeded = true
@@ -59,13 +70,14 @@ final class ChatPresentationHarness {
     var muteState = MuteState()
     var handled: [APIError] = []
 
-    init(user: @escaping () -> String?, generation: @escaping () -> Int) {
+    init(user: @escaping () -> String?, generation: @escaping () -> Int, confirmed: @escaping () -> Int) {
         self.user = user
         self.generation = generation
+        self.confirmed = confirmed
     }
 
     func currentContext() -> GroupContext {
-        GroupContext(userId: user(), threadId: threadId, signInGeneration: generation())
+        GroupContext.live(userId: user(), threadId: threadId, signInGeneration: generation(), confirmedGeneration: confirmed())
     }
 
     func render() -> Rendered {
@@ -166,7 +178,7 @@ struct ChatPresentationBoundaryTests {
 
     private func session(user: String) -> (ObservedSessionHarness, ChatPresentationHarness) {
         let observed = ObservedSessionHarness(user: user)
-        let harness = ChatPresentationHarness(user: { observed.accountUserId }, generation: { observed.signInGeneration })
+        let harness = ChatPresentationHarness(user: { observed.accountUserId }, generation: { observed.signInGeneration }, confirmed: { observed.confirmedGeneration })
         return (observed, harness)
     }
 
@@ -332,7 +344,7 @@ struct ChatPresentationBoundaryTests {
 
     @Test func theControlProvesTheBoundaryTestWouldCatchAnUnobservedGenerationWhichOnlyFiresAtThePhaseAssignment() throws {
         let observed = IgnoredGenerationSessionHarness(user: "usr_maya")
-        let harness = ChatPresentationHarness(user: { observed.accountUserId }, generation: { observed.signInGeneration })
+        let harness = ChatPresentationHarness(user: { observed.accountUserId }, generation: { observed.signInGeneration }, confirmed: { observed.confirmedGeneration })
         _ = try loadOld(harness)
         let fired = FireCount()
         withObservationTracking { _ = harness.render() } onChange: { fired.count += 1 }
@@ -356,7 +368,13 @@ struct ChatPresentationBoundaryTests {
         #expect(!store.contains("ObservationIgnored private(set) var signInGeneration") && !store.contains("@ObservationIgnored var signInGeneration"))
         #expect(store.components(separatedBy: "signInGeneration += 1").count - 1 == 3)
         #expect(store.contains("@Observable") && store.contains("private(set) var phase: Phase"))
-        #expect(screen.contains("GroupContext(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration)"))
+        #expect(store.contains("\n    private(set) var confirmedGeneration = 0\n"))
+        #expect(store.contains("phase = .signedIn(account)\n        confirmedGeneration = signInGeneration\n"))
+        #expect(store.components(separatedBy: "confirmedGeneration = signInGeneration").count - 1 == 1)
+        #expect(store.components(separatedBy: "phase = .signedIn(").count - 1 == 1)
+        let contextStart = try #require(screen.range(of: "private func currentContext() -> GroupContext {"))
+        let contextBody = String(screen[contextStart.upperBound...].prefix(260))
+        #expect(contextBody.contains("GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)"))
         #expect(screen.contains("let visible = ChatRead.visible(loaded: loadedContext, current: currentContext())"))
         #expect(screen.contains("if let conversation, visible {"))
         #expect(screen.contains(".onChange(of: visible) { _, nowVisible in if !nowVisible { clearConversation() } }"))

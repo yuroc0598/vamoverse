@@ -50,6 +50,12 @@ public enum ChatProfileTap {
     }
 }
 
+extension GroupContext {
+    public static func live(userId: String?, threadId: String, signInGeneration: Int, confirmedGeneration: Int) -> GroupContext {
+        GroupContext(userId: confirmedGeneration == signInGeneration ? userId : nil, threadId: threadId, signInGeneration: signInGeneration)
+    }
+}
+
 public enum ChatRead {
     public static func denies(_ error: APIError) -> Bool {
         (error.status == 404 && error.code == "not_found") || (error.status == 403 && error.code == "forbidden")

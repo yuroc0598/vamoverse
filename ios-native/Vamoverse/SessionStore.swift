@@ -19,6 +19,7 @@ final class SessionStore {
     private(set) var unread = 0
     private(set) var dataVersion = 0
     private(set) var signInGeneration = 0
+    private(set) var confirmedGeneration = 0
 
     func dataChanged() { dataVersion += 1 }
     private(set) var assistantEnabled = false
@@ -85,6 +86,7 @@ final class SessionStore {
     private func enter(_ account: Account) {
         if case .signedIn(let previous) = phase, previous.userId != account.userId { PhotoCache.shared.clear() }
         phase = .signedIn(account)
+        confirmedGeneration = signInGeneration
     }
 
     func refreshAccount() async {

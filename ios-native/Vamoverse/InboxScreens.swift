@@ -825,7 +825,7 @@ struct ConversationScreen: View {
     }
 
     private func currentContext() -> GroupContext {
-        GroupContext(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration)
+        GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)
     }
 
     private func refresh(initiatedBy initiating: GroupContext? = nil) async {

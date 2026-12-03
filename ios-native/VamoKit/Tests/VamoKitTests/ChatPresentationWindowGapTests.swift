@@ -26,113 +26,168 @@ struct ChatPresentationWindowGapTests {
 
     private func session(user: String) -> (ObservedSessionHarness, ChatPresentationHarness) {
         let observed = ObservedSessionHarness(user: user)
-        let harness = ChatPresentationHarness(user: { observed.accountUserId }, generation: { observed.signInGeneration })
+        let harness = ChatPresentationHarness(user: { observed.accountUserId }, generation: { observed.signInGeneration }, confirmed: { observed.confirmedGeneration })
         return (observed, harness)
     }
 
-    private func bumpedWithTheOldAccountStillInPlace() throws -> (ObservedSessionHarness, ChatPresentationHarness) {
-        let (session, harness) = session(user: "usr_maya")
-        let first = try #require(harness.beginRead())
-        harness.complete(first, success: try oldViewerConversation())
+    private func loaded(_ harness: ChatPresentationHarness) throws -> GroupReadStart {
+        let start = try #require(harness.beginRead())
+        harness.complete(start, success: try oldViewerConversation())
         #expect(harness.render().visible)
+        return start
+    }
+
+    private func bumped(_ session: ObservedSessionHarness, _ harness: ChatPresentationHarness) {
         session.bumpGeneration()
         let atBump = harness.render()
         #expect(atBump == Rendered())
         harness.onVisibleChange(atBump.visible)
         #expect(harness.conversation == nil && session.accountUserId == "usr_maya")
-        return (session, harness)
     }
 
-    @Test func knownGapTheGatesAcceptADifferentViewersFixtureForAReadStartedBetweenTheBumpAndTheAccountAssignmentAndShowItUnderTheOldIdentity() throws {
-        let (session, harness) = try bumpedWithTheOldAccountStillInPlace()
-        let inWindow = try #require(harness.beginRead())
-        #expect(inWindow.context == GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 1))
-        #expect(GroupReadGate.mayApplyData(inWindow, current: harness.currentContext(), cancelled: false, gate: harness.readGate))
-        #expect(!ChatRead.clearsStale(inWindow, current: harness.currentContext(), cancelled: false, gate: harness.readGate))
-
-        harness.complete(inWindow, success: try otherViewerConversation())
-        let during = harness.render()
-        #expect(during.visible)
-        #expect(during.names.contains("Breezy Jackrabbit") && during.names.contains("Dave Kim") == false)
-        #expect(harness.loadedContext == GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 1))
-        #expect(ChatRead.visible(loaded: harness.loadedContext, current: harness.currentContext()))
-        harness.aliasCardMessage = "msg_x"
-        harness.returnFocus = "msg_x"
-        harness.showSettings = true
-        harness.menuOpen = true
-
-        let fired = FireCount()
-        withObservationTracking { _ = harness.render() } onChange: { fired.count += 1 }
+    @Test func theGapContextCarriesNoViewerSoNothingCanLaunchApplyOrReportInsideIt() throws {
+        let (session, harness) = session(user: "usr_maya")
+        let before = harness.currentContext()
+        session.bumpGeneration()
+        let gap = harness.currentContext()
         session.assignAccount("usr_dave")
-        #expect(fired.count == 1)
-        let after = harness.render()
-        #expect(after == Rendered())
-        harness.onVisibleChange(after.visible)
-        #expect(harness.conversation == nil && harness.loadedContext == nil && harness.aliasCardMessage == nil && harness.returnFocus == nil && !harness.showSettings && !harness.menuOpen && harness.failed == nil)
+        let after = harness.currentContext()
+        #expect(before == GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 0))
+        #expect(gap == GroupContext(userId: nil, threadId: "cnv_1", signInGeneration: 1))
+        #expect(after == GroupContext(userId: "usr_dave", threadId: "cnv_1", signInGeneration: 1))
+        #expect(!gap.accepts(gap) && !gap.accepts(before) && !gap.accepts(after) && !after.accepts(gap))
+        let unconfirmedPair = GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 1)
+        #expect(unconfirmedPair.accepts(unconfirmedPair))
+        #expect(GroupContext.live(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 1, confirmedGeneration: 0) == gap)
+        #expect(GroupContext.live(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 1, confirmedGeneration: 1) == unconfirmedPair)
+    }
 
+    @Test func aReadCannotStartInTheGapNoMatterHowOftenTheSameOldAccountAndNewGenerationPairIsSampledAndBurnsNoMuteEpoch() throws {
+        let (session, harness) = session(user: "usr_maya")
+        _ = try loaded(harness)
+        bumped(session, harness)
+        let epoch = harness.muteState.epoch
+        for _ in 1...4 {
+            #expect(harness.beginRead() == nil)
+            #expect(harness.currentContext().userId == nil && session.accountUserId == "usr_maya")
+            #expect(harness.render() == Rendered())
+        }
+        #expect(harness.muteState.epoch == epoch)
+    }
+
+    @Test func differentUserNothingPublishesInTheGapAndOnlyAFreshReadAfterTheConfirmationShowsTheNewViewersContent() throws {
+        let (session, harness) = session(user: "usr_maya")
+        let stale = try loaded(harness)
+        bumped(session, harness)
+        harness.complete(stale, success: try otherViewerConversation())
+        #expect(harness.render() == Rendered() && harness.conversation == nil)
+        #expect(harness.beginRead() == nil)
+
+        session.assignAccount("usr_dave")
+        #expect(harness.render() == Rendered())
         let fresh = try #require(harness.beginRead())
         #expect(fresh.context == GroupContext(userId: "usr_dave", threadId: "cnv_1", signInGeneration: 1))
+        harness.complete(stale, success: try oldViewerConversation())
+        #expect(harness.render() == Rendered())
+        harness.complete(fresh, success: try otherViewerConversation())
+        let after = harness.render()
+        #expect(after.visible && !after.names.contains("Marian Old") && !after.names.contains("Alex Rivera"))
+        #expect(harness.loadedContext == GroupContext(userId: "usr_dave", threadId: "cnv_1", signInGeneration: 1))
+    }
+
+    @Test func sameUserTheOldSnapshotStaysHiddenThroughTheGapAndTheFreshReadAfterTheConfirmationIsTheOnlyWayBack() throws {
+        let (session, harness) = session(user: "usr_maya")
+        let stale = try loaded(harness)
+        bumped(session, harness)
+        #expect(harness.beginRead() == nil)
+        harness.complete(stale, success: try oldViewerConversation())
+        #expect(harness.render() == Rendered())
+        session.assignAccount("usr_maya")
+        harness.complete(stale, success: try oldViewerConversation())
+        #expect(harness.render() == Rendered())
+        let fresh = try #require(harness.beginRead())
+        harness.complete(fresh, success: try otherViewerConversation())
+        #expect(harness.render().visible && harness.loadedContext == GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 1))
+    }
+
+    @Test func aStale401ForAReadStartedBeforeTheBumpCannotReportInTheGapOrAfterwardsAndAStaleDenialCannotPublish() throws {
+        let (session, harness) = session(user: "usr_maya")
+        let stale = try loaded(harness)
+        bumped(session, harness)
+        let unauthorized = APIError(code: "unauthorized", message: "Please sign in.", status: 401)
+        #expect(!GroupReadGate.mayReportError(stale, current: harness.currentContext(), cancelled: false, gate: harness.readGate, mute: harness.muteState))
+        let inGap = harness.complete(stale, failure: unauthorized)
+        #expect(inGap == .clearedStale || inGap == .dropped)
+        #expect(harness.handled.isEmpty)
+        let denialInGap = harness.complete(stale, failure: APIError(code: "not_found", message: "m", status: 404))
+        #expect(denialInGap == .clearedStale || denialInGap == .dropped)
+        #expect(harness.handled.isEmpty && harness.failed == nil && harness.render() == Rendered())
+        session.assignAccount("usr_dave")
+        let afterAssignment = harness.complete(stale, failure: unauthorized)
+        #expect(afterAssignment == .clearedStale || afterAssignment == .dropped)
+        #expect(harness.handled.isEmpty && harness.render() == Rendered())
+    }
+
+    @Test func aFailedAccountReloadKeepsTheConversationClosedAcrossPollsUntilTheAccountIsConfirmed() throws {
+        let (session, harness) = session(user: "usr_maya")
+        let stale = try loaded(harness)
+        bumped(session, harness)
+        for _ in 1...5 {
+            #expect(harness.beginRead() == nil)
+            harness.complete(stale, success: try oldViewerConversation())
+            #expect(harness.render() == Rendered() && harness.conversation == nil && harness.loadedContext == nil)
+        }
+        #expect(session.accountUserId == "usr_maya" && session.confirmedGeneration == 0 && session.signInGeneration == 1)
+        session.bumpGeneration()
+        #expect(harness.beginRead() == nil && harness.render() == Rendered())
+        session.assignAccount("usr_maya")
+        let reopened = try #require(harness.beginRead())
+        #expect(reopened.context == GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 2))
+        harness.complete(reopened, success: try otherViewerConversation())
+        #expect(harness.render().visible)
+    }
+
+    @Test func signOutKeepsEverythingClosedAndAFreshReadAfterTheNextConfirmedSignInOpensIt() throws {
+        let (session, harness) = session(user: "usr_maya")
+        let stale = try loaded(harness)
+        session.bumpGeneration()
+        session.assignAccount(nil)
+        #expect(harness.render() == Rendered() && harness.beginRead() == nil)
+        harness.complete(stale, success: try oldViewerConversation())
+        #expect(harness.render() == Rendered())
+        session.bumpGeneration()
+        #expect(harness.beginRead() == nil)
+        session.assignAccount("usr_maya")
+        let fresh = try #require(harness.beginRead())
         harness.complete(fresh, success: try otherViewerConversation())
         #expect(harness.render().visible)
     }
 
-    @Test func knownGapAnUnauthorizedAnswerForAReadStartedInTheWindowIsReportedByTheCurrentGatesAndThenEverythingIsClearedWhenTheAccountChanges() throws {
-        let (session, harness) = try bumpedWithTheOldAccountStillInPlace()
-        let inWindow = try #require(harness.beginRead())
-        let unauthorized = APIError(code: "unauthorized", message: "Please sign in.", status: 401)
-        #expect(GroupReadGate.mayReportError(inWindow, current: harness.currentContext(), cancelled: false, gate: harness.readGate, mute: harness.muteState))
-        let effect = harness.complete(inWindow, failure: unauthorized)
-        #expect(effect == .reported)
-        #expect(harness.handled == [unauthorized])
-        #expect(harness.render() == Rendered())
-
-        session.assignAccount("usr_dave")
-        #expect(harness.render() == Rendered())
-        harness.onVisibleChange(harness.render().visible)
-        #expect(harness.conversation == nil && harness.loadedContext == nil && harness.aliasCardMessage == nil && !harness.showSettings)
-    }
-
-    @Test func aDenialForAReadStartedInTheWindowClearsThroughTheCurrentDenialRuleAndNothingStaysActionable() throws {
-        let (session, harness) = try bumpedWithTheOldAccountStillInPlace()
-        let first = try #require(harness.beginRead())
-        harness.complete(first, success: try oldViewerConversation())
-        #expect(harness.render().visible)
-        let second = try #require(harness.beginRead())
-        let effect = harness.complete(second, failure: APIError(code: "not_found", message: "Conversation not found.", status: 404))
-        #expect(effect == .denialCleared)
-        #expect(harness.render() == Rendered() && harness.conversation == nil && harness.failed?.status == 404)
-        session.assignAccount("usr_dave")
-        #expect(harness.render() == Rendered())
-    }
-
-    @Test func aReadStartedInTheWindowButDeliveredAfterTheAccountAssignmentIsDroppedAndClearsAndAnOldBearerErrorCannotReport() throws {
-        let (session, harness) = try bumpedWithTheOldAccountStillInPlace()
-        let successStart = try #require(harness.beginRead())
-        session.assignAccount("usr_dave")
-        #expect(!GroupReadGate.mayApplyData(successStart, current: harness.currentContext(), cancelled: false, gate: harness.readGate))
-        harness.complete(successStart, success: try otherViewerConversation())
-        #expect(harness.render() == Rendered() && harness.conversation == nil)
-
-        let errorStart = try #require(harness.beginRead())
-        session.bumpGeneration()
-        session.assignAccount("usr_maya")
-        let effect = harness.complete(errorStart, failure: APIError(code: "unauthorized", message: "m", status: 401))
-        #expect(effect == .clearedStale)
-        #expect(harness.handled.isEmpty)
-        #expect(harness.render() == Rendered())
-    }
-
-    @Test func theWindowIsExactlyTheIntervalWhereGenerationIsNewButTheAccountIsStillTheOldOne() throws {
+    @Test func aCurrentDenialAfterTheConfirmationStillClearsAndATransientFailureStaysInert() throws {
         let (session, harness) = session(user: "usr_maya")
-        let before = harness.currentContext()
+        _ = try loaded(harness)
+        bumped(session, harness)
+        session.assignAccount("usr_maya")
+        let fresh = try #require(harness.beginRead())
+        harness.complete(fresh, success: try otherViewerConversation())
+        let transient = try #require(harness.beginRead())
+        #expect(harness.complete(transient, failure: APIError(code: "unavailable", message: "m", status: 503)) == .reported)
+        #expect(harness.render().visible && harness.render().actions.allSatisfy { $0 == .inert })
+        let denial = try #require(harness.beginRead())
+        #expect(harness.complete(denial, failure: APIError(code: "not_found", message: "m", status: 404)) == .denialCleared)
+        #expect(harness.render() == Rendered() && harness.conversation == nil)
+    }
+
+    @Test func theControlWithoutTheConfirmationWouldAcceptTheReadInTheGapAsBefore() throws {
+        let (session, harness) = session(user: "usr_maya")
+        _ = try loaded(harness)
         session.bumpGeneration()
-        let window = harness.currentContext()
-        session.assignAccount("usr_dave")
-        let after = harness.currentContext()
-        #expect(before == GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 0))
-        #expect(window == GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 1))
-        #expect(after == GroupContext(userId: "usr_dave", threadId: "cnv_1", signInGeneration: 1))
-        #expect(window.userId == before.userId && window.signInGeneration != before.signInGeneration)
-        #expect(window.accepts(window) && !window.accepts(before) && !window.accepts(after) && !after.accepts(window))
+        let unconfirmed = GroupContext(userId: session.accountUserId, threadId: "cnv_1", signInGeneration: session.signInGeneration)
+        var gate = LatestReadGate()
+        var mute = MuteState()
+        let start = GroupReadStart(context: unconfirmed, sequence: gate.begin(), muteToken: mute.begin())
+        #expect(GroupReadGate.mayApplyData(start, current: unconfirmed, cancelled: false, gate: gate))
+        #expect(!GroupReadGate.mayApplyData(start, current: harness.currentContext(), cancelled: false, gate: gate))
+        #expect(!GroupReadGate.mayReportError(start, current: harness.currentContext(), cancelled: false, gate: gate, mute: mute))
     }
 }
