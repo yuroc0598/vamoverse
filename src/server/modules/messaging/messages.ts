@@ -85,23 +85,24 @@ const SHOWN_SQL = `(cm.hidden_at IS NULL OR (c.kind NOT IN ('direct', 'pair') AN
   OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.created_at > cm.hidden_at AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))`
 const HOST_SQL = (user: string) => `(${user} = pr.user_id OR (c.kind = 'event' AND EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = c.event_id AND h.user_id = ${user} AND h.status = 'accepted')))`
 
-function qualifyingSql(kind: ThreadKind): string | null {
+function qualifyingSql(kind: ThreadKind, childSourcesOnly = false): string | null {
   if (kind === 'offering') {
     return `SELECT b.booked_by_user_id AS u, max(b.created_at) AS since FROM conversations c
-      JOIN bookings b ON b.offering_id = c.offering_id JOIN sessions s ON s.id = b.session_id
-      WHERE c.id = $1 AND ${IN_GROUP} AND (${ACTIVE('b.player_id', 'c.provider_id')} OR ${UPCOMING_BOOKING}) GROUP BY 1`
+      JOIN bookings b ON b.offering_id = c.offering_id JOIN sessions s ON s.id = b.session_id${childSourcesOnly ? ' JOIN players cp ON cp.id = b.player_id' : ''}
+      WHERE c.id = $1 AND ${IN_GROUP} AND (${ACTIVE('b.player_id', 'c.provider_id')} OR ${UPCOMING_BOOKING})${childSourcesOnly ? ' AND cp.guardian_user_id = b.booked_by_user_id' : ''} GROUP BY 1`
   }
   if (kind === 'event') {
-    return `SELECT h.user_id AS u, '-infinity'::timestamptz AS since FROM conversations c JOIN event_hosts h ON h.event_id = c.event_id
+    const hosts = childSourcesOnly ? '' : `SELECT h.user_id AS u, '-infinity'::timestamptz AS since FROM conversations c JOIN event_hosts h ON h.event_id = c.event_id
       WHERE c.id = $1 AND h.status = 'accepted' AND h.user_id IS NOT NULL
       UNION ALL
-      SELECT r.booked_by_user_id, max(r.created_at) FROM conversations c JOIN event_registrations r ON r.event_id = c.event_id JOIN events e ON e.id = r.event_id
-      WHERE c.id = $1 AND ${OPEN_REG} AND (${ACTIVE('r.player_id', 'e.creator_provider_id')} OR ${UPCOMING_REG} OR e.status = 'cancelled') GROUP BY 1`
+      `
+    return `${hosts}SELECT r.booked_by_user_id${childSourcesOnly ? ' AS u' : ''}, max(r.created_at)${childSourcesOnly ? ' AS since' : ''} FROM conversations c JOIN event_registrations r ON r.event_id = c.event_id JOIN events e ON e.id = r.event_id${childSourcesOnly ? ' JOIN players cp ON cp.id = r.player_id' : ''}
+      WHERE c.id = $1 AND ${OPEN_REG} AND (${ACTIVE('r.player_id', 'e.creator_provider_id')} OR ${UPCOMING_REG} OR e.status = 'cancelled')${childSourcesOnly ? ' AND cp.guardian_user_id = r.booked_by_user_id' : ''} GROUP BY 1`
   }
   if (kind === 'group') {
     return `SELECT COALESCE(p.user_id, p.guardian_user_id) AS u, max(gm.added_at) AS since FROM conversations c
       JOIN student_group_members gm ON gm.group_id = c.group_id JOIN players p ON p.id = gm.player_id
-      WHERE c.id = $1 AND (${ACTIVE('p.id', 'c.provider_id')} OR EXISTS (SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id
+      WHERE c.id = $1${childSourcesOnly ? ' AND p.guardian_user_id IS NOT NULL' : ''} AND (${ACTIVE('p.id', 'c.provider_id')} OR EXISTS (SELECT 1 FROM bookings b JOIN sessions s ON s.id = b.session_id
         WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND ${UPCOMING_BOOKING})) GROUP BY 1`
   }
   return null
@@ -533,7 +534,14 @@ async function leaveBlocker(db: Db, convo: Convo, userId: string): Promise<strin
   return null
 }
 
-export async function listMembers(db: Db, actor: Actor, conversationId: string): Promise<{ members: Member[]; muted: boolean; showName: boolean; canLeave: boolean; leaveReason: string | null }> {
+async function parentNameWarning(db: Db, convo: Convo, viewerHost: boolean, userId: string): Promise<boolean> {
+  if (oneToOne(convo.kind) || viewerHost) return false
+  const sql = qualifyingSql(convo.kind, true)
+  if (!sql) return false
+  return Boolean(await maybeOne(db, `SELECT 1 FROM (${sql}) q WHERE q.u = $2 AND ${NOT_BLOCKED} LIMIT 1`, [convo.id, userId]))
+}
+
+export async function listMembers(db: Db, actor: Actor, conversationId: string): Promise<{ members: Member[]; muted: boolean; showName: boolean; showNameParentWarning: boolean; canLeave: boolean; leaveReason: string | null }> {
   const convo = await requireMember(db, actor, conversationId)
   const viewerHost = await isHost(db, convo, actor.userId)
   const rows = await db.query<{ userId: string; name: string; username: string; host: boolean; showName: boolean; alias: string | null; photoUrl: string | null }>(
@@ -551,7 +559,8 @@ export async function listMembers(db: Db, actor: Actor, conversationId: string):
   }
   const leaveReason = oneToOne(convo.kind) || viewerHost ? null : await leaveBlocker(db, convo, actor.userId)
   const showName = rows.find((r) => r.userId === actor.userId)?.showName ?? false
-  return { members, muted: convo.muted, showName, canLeave: !oneToOne(convo.kind) && !viewerHost && !leaveReason, leaveReason }
+  const showNameParentWarning = await parentNameWarning(db, convo, viewerHost, actor.userId)
+  return { members, muted: convo.muted, showName, showNameParentWarning, canLeave: !oneToOne(convo.kind) && !viewerHost && !leaveReason, leaveReason }
 }
 
 export async function setShowName(db: Db, actor: Actor, conversationId: string, show: boolean): Promise<void> {
