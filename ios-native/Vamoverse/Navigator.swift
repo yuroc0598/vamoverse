@@ -160,7 +160,7 @@ struct LinkDestination: View {
         case .provider(let slug, let invite): ProviderScreen(slug: slug, invite: invite, account: account)
         case .session(let id): SessionScreen(sessionId: id)
         case .booking(let id, let token): BookingScreen(bookingId: id, token: token)
-        case .messages: ChatScreen(account: account)
+        case .messages: MessagesScreen()
         case .conversation(let id): ConversationScreen(threadId: id)
         case .settings: MeScreen(account: account)
         case .account: AccountScreen(account: account)

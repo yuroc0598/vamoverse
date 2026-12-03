@@ -390,12 +390,17 @@ final class Journeys: XCTestCase {
     }
 
     @MainActor
+    func test07a_ChatHeaderHasOnlyPlus() {
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/messages")
+        XCTAssertTrue(app.buttons["chat.plus"].waitForExistence(timeout: 20), "the + on the Chat tab")
+        XCTAssertFalse(app.buttons["chat.invite"].exists, "no Invite item on the Chat tab")
+        XCTAssertFalse(app.navigationBars.buttons["Invite"].exists, "no Invite button in the Chat header")
+    }
+
+    @MainActor
     func test07_CoachImportsContacts() {
         let run = env("VAMO_RUN")
-        let app = launch(as: "alex@demo.vamoverse.app", open: "/messages")
-        let invite = app.buttons["chat.invite"]
-        XCTAssertTrue(invite.waitForExistence(timeout: 20), "Invite on the Chat tab")
-        invite.tap()
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/invite")
         XCTAssertTrue(app.navigationBars["Invite"].waitForExistence(timeout: 15), "the invite page")
         XCTAssertTrue(app.buttons["invite.share"].waitForExistence(timeout: 15), "the link to share")
         XCTAssertTrue(app.staticTexts["invite.link"].label.contains("?invite="), "the invite link carries the code: \(app.staticTexts["invite.link"].label)")

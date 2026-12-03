@@ -1,22 +1,6 @@
 import SwiftUI
 import VamoKit
 
-struct ChatScreen: View {
-    let account: Account
-
-    var body: some View {
-        MessagesScreen()
-            .toolbar {
-                if account.isProvider {
-                    ToolbarItem(placement: .topBarLeading) {
-                        NavigationLink(value: AppLink.invite) { Text("Invite").frame(minWidth: 44, minHeight: 44) }
-                            .accessibilityIdentifier("chat.invite")
-                    }
-                }
-            }
-    }
-}
-
 struct LessonsScreen: View {
     let kind: String
     @Environment(SessionStore.self) private var session
