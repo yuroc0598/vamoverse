@@ -20,12 +20,18 @@ export function startLedger<Row>(first: LedgerPage<Row>): LedgerState<Row> {
   return { pending: first.pending, pendingCount: first.pendingCount, pendingIncomplete: first.pendingIncomplete, completed: first.completed, nextBefore: first.nextBefore }
 }
 
-export function appendCompleted<Row>(state: LedgerState<Row>, older: LedgerPage<Row>, requestedBefore: string | null): LedgerState<Row> {
-  if (state.nextBefore === null || requestedBefore !== state.nextBefore) return state
+export type AppendResult<Row> =
+  | { status: 'applied'; state: LedgerState<Row> }
+  | { status: 'ignored'; state: LedgerState<Row> }
+  | { status: 'invalid'; state: LedgerState<Row> }
+
+export function appendCompleted<Row>(state: LedgerState<Row>, older: LedgerPage<Row>, requestedBefore: string | null): AppendResult<Row> {
+  if (state.nextBefore === null || requestedBefore !== state.nextBefore) return { status: 'ignored', state }
+  if (older.nextBefore !== null && older.nextBefore >= requestedBefore) return { status: 'invalid', state }
   const have = new Set(state.completed.map((m) => m.month))
   const added = older.completed.filter((m) => m.month < requestedBefore && !have.has(m.month))
   const completed = [...state.completed, ...added].sort((x, y) => (x.month < y.month ? 1 : x.month > y.month ? -1 : 0))
-  return { ...state, completed, nextBefore: older.nextBefore }
+  return { status: 'applied', state: { ...state, completed, nextBefore: older.nextBefore } }
 }
 
 export type PendingView<Row> =
