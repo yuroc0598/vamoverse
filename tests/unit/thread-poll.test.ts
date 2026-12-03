@@ -107,6 +107,29 @@ describe('thread polling: a current access denial', () => {
     p.stop()
   })
 
+  it('a denial from an earlier request still denies while a newer request is in flight, and the newer reply cannot restore the thread', async () => {
+    const p = setup()
+    await tick(); await tick()
+    p.pending[0].reject(denied(403)); await flush()
+    expect(p.onDenied).toHaveBeenCalledTimes(1)
+    p.pending[1].resolve(reply('cnv_1', 'newer content')); await flush()
+    expect(p.seen).toEqual([])
+    await tick()
+    expect(p.pending).toHaveLength(2)
+    p.stop()
+  })
+
+  it('with three requests in flight, a denial from the middle one denies and neither the older nor the newer reply is applied', async () => {
+    const p = setup()
+    await tick(); await tick(); await tick()
+    p.pending[1].reject(denied(404)); await flush()
+    p.pending[0].resolve(reply('cnv_1', 'oldest')); await flush()
+    p.pending[2].resolve(reply('cnv_1', 'newest')); await flush()
+    expect(p.onDenied).toHaveBeenCalledTimes(1)
+    expect(p.seen).toEqual([])
+    p.stop()
+  })
+
   it('a denial for an older request than an already applied reply is stale and is ignored', async () => {
     const p = setup()
     await tick(); await tick()
