@@ -10,13 +10,19 @@ struct BookingScreen: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
-            let viewer = checkoutScope(session)
-            let ticket = reads.order.begin(viewer: viewer, returnEpoch: navigator.returnEpoch(bookingId: bookingId, viewer: viewer))
-            let afterReturn = navigator.readsTokenless(bookingId: bookingId, viewer: viewer)
-            let detail = try await session.api.run(.bookingsGet, PaidReadback.renderInput(bookingId: bookingId, token: token, afterAcceptedReturn: afterReturn))
-            let now = checkoutScope(session)
-            guard reads.order.accepts(ticket, currentViewer: now, currentEpoch: navigator.returnEpoch(bookingId: bookingId, viewer: now)) else { throw APIError.superseded }
-            return detail
+            let scope = checkoutReadScope(session)
+            let ticket = reads.order.begin(scope: scope, returnEpoch: navigator.returnEpoch(bookingId: bookingId, viewer: scope.viewer))
+            let afterReturn = navigator.readsTokenless(bookingId: bookingId, viewer: scope.viewer)
+            let result = await attempt { () async throws(APIError) in
+                try await session.api.run(.bookingsGet, PaidReadback.renderInput(bookingId: bookingId, token: token, afterAcceptedReturn: afterReturn))
+            }
+            let now = checkoutReadScope(session)
+            let accepted = reads.order.accepts(ticket, current: now, currentEpoch: navigator.returnEpoch(bookingId: bookingId, viewer: now.viewer))
+            switch BookingReadGate.settle(result, accepted: accepted) {
+            case .value(let detail): return detail
+            case .failure(let error): throw error
+            case .dropped: throw APIError.superseded
+            }
         }) { detail, reload in
             BookingContent(detail: detail, token: token, reload: reload)
         }
@@ -100,11 +106,17 @@ private struct BookingContent: View {
         .refreshable { await reload() }
         .bookingCheckout($checkout) { outcome in
             guard !outcome.isIgnored else { return }
-            _ = navigator.takeCheckoutReturn(bookingId: booking.id, viewer: checkoutScope(session))
-            Task { await refetchAfterCheckout() }
+            let viewer = checkoutScope(session)
+            _ = navigator.takeCheckoutReturn(bookingId: booking.id, viewer: viewer)
+            let owner = navigator.beginReturnRefresh(bookingId: booking.id, viewer: viewer)
+            Task { await refetchAfterCheckout(owner: owner) }
         }
         .task {
-            if navigator.takeCheckoutReturn(bookingId: booking.id, viewer: checkoutScope(session)) { await refetchAfterCheckout() }
+            let viewer = checkoutScope(session)
+            if navigator.takeCheckoutReturn(bookingId: booking.id, viewer: viewer) {
+                let owner = navigator.beginReturnRefresh(bookingId: booking.id, viewer: viewer)
+                await refetchAfterCheckout(owner: owner)
+            }
         }
         .sheet(isPresented: $addingToCalendar) {
             CalendarSheet(title: "\(detail.session.title) · \(detail.session.providerName)", start: detail.session.startsAt, end: detail.session.endsAt,
@@ -359,10 +371,8 @@ private struct BookingContent: View {
         }
     }
 
-    private func refetchAfterCheckout() async {
-        let viewer = checkoutScope(session)
-        navigator.beginReturnRefresh(bookingId: booking.id, viewer: viewer)
-        defer { navigator.endReturnRefresh(bookingId: booking.id, viewer: viewer) }
+    private func refetchAfterCheckout(owner: Int?) async {
+        defer { navigator.endReturnRefresh(owner) }
         checkingPayment = true
         defer { checkingPayment = false }
         await reload()

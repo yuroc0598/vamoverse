@@ -125,10 +125,31 @@ public struct BookingPaymentLines: Equatable, Sendable {
     }
 }
 
+public enum ReadScope: Equatable, Sendable {
+    case confirmed(viewer: String, generation: Int)
+    case unconfirmed(generation: Int)
+    case signedOut
+
+    public var viewer: String? {
+        if case .confirmed(let viewer, _) = self { return viewer }
+        return nil
+    }
+
+    public static func accepts(ticket: ReadScope, current: ReadScope) -> Bool {
+        switch (ticket, current) {
+        case (.confirmed(let a, let g), .confirmed(let b, let h)): return a == b && g == h
+        case (.unconfirmed(let g), .unconfirmed(let h)): return g == h
+        case (.unconfirmed(let g), .confirmed(_, let h)): return g == h
+        case (.signedOut, .signedOut): return true
+        default: return false
+        }
+    }
+}
+
 public struct BookingReadOrder: Sendable {
     public struct Ticket: Equatable, Sendable {
         let sequence: Int
-        let viewer: String?
+        let scope: ReadScope
         let returnEpoch: Int
     }
 
@@ -136,13 +157,93 @@ public struct BookingReadOrder: Sendable {
 
     public init() {}
 
-    public mutating func begin(viewer: String?, returnEpoch: Int) -> Ticket {
+    public mutating func begin(scope: ReadScope, returnEpoch: Int) -> Ticket {
         latest += 1
-        return Ticket(sequence: latest, viewer: viewer, returnEpoch: returnEpoch)
+        return Ticket(sequence: latest, scope: scope, returnEpoch: returnEpoch)
     }
 
-    public func accepts(_ ticket: Ticket, currentViewer: String?, currentEpoch: Int) -> Bool {
-        ticket.sequence == latest && (ticket.viewer == nil || ticket.viewer == currentViewer) && ticket.returnEpoch == currentEpoch
+    public func accepts(_ ticket: Ticket, current: ReadScope, currentEpoch: Int) -> Bool {
+        ticket.sequence == latest && ReadScope.accepts(ticket: ticket.scope, current: current) && ticket.returnEpoch == currentEpoch
+    }
+}
+
+public enum BookingReadGate {
+    public enum Verdict<Value: Sendable>: Sendable {
+        case value(Value)
+        case failure(APIError)
+        case dropped
+    }
+
+    public static func settle<Value: Sendable>(_ result: Result<Value, APIError>, accepted: Bool) -> Verdict<Value> {
+        guard accepted else { return .dropped }
+        switch result {
+        case .success(let value): return .value(value)
+        case .failure(let error): return .failure(error)
+        }
+    }
+}
+
+public struct CheckoutReturnState: Sendable {
+    private var pending: Set<String> = []
+    private var refreshes: [String: Set<Int>] = [:]
+    private var epochs: [String: Int] = [:]
+    private var nextToken = 0
+
+    public init() {}
+
+    private func key(_ bookingId: String, _ viewer: String) -> String { "\(viewer)|\(bookingId)" }
+
+    public mutating func prune(keeping viewer: String?) {
+        guard let viewer else {
+            pending = []
+            refreshes = [:]
+            epochs = [:]
+            return
+        }
+        let prefix = "\(viewer)|"
+        pending = pending.filter { $0.hasPrefix(prefix) }
+        refreshes = refreshes.filter { $0.key.hasPrefix(prefix) }
+        epochs = epochs.filter { $0.key.hasPrefix(prefix) }
+    }
+
+    public mutating func noteReturn(bookingId: String, viewer: String) {
+        prune(keeping: viewer)
+        pending.insert(key(bookingId, viewer))
+        epochs[key(bookingId, viewer), default: 0] += 1
+    }
+
+    public mutating func takePending(bookingId: String, viewer: String?) -> Bool {
+        prune(keeping: viewer)
+        guard let viewer else { return false }
+        return pending.remove(key(bookingId, viewer)) != nil
+    }
+
+    public mutating func beginRefresh(bookingId: String, viewer: String?) -> Int? {
+        prune(keeping: viewer)
+        guard let viewer else { return nil }
+        nextToken += 1
+        refreshes[key(bookingId, viewer), default: []].insert(nextToken)
+        return nextToken
+    }
+
+    public mutating func endRefresh(_ token: Int?) {
+        guard let token else { return }
+        for (k, owners) in refreshes where owners.contains(token) {
+            var rest = owners
+            rest.remove(token)
+            refreshes[k] = rest.isEmpty ? nil : rest
+        }
+    }
+
+    public func readsTokenless(bookingId: String, viewer: String?) -> Bool {
+        guard let viewer else { return false }
+        let k = key(bookingId, viewer)
+        return pending.contains(k) || !(refreshes[k] ?? []).isEmpty
+    }
+
+    public func epoch(bookingId: String, viewer: String?) -> Int {
+        guard let viewer else { return 0 }
+        return epochs[key(bookingId, viewer)] ?? 0
     }
 }
 

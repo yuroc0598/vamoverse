@@ -10,6 +10,13 @@ func checkoutScope(_ session: SessionStore) -> String? {
 }
 
 @MainActor
+func checkoutReadScope(_ session: SessionStore) -> ReadScope {
+    guard let account = session.account else { return .signedOut }
+    guard session.confirmedGeneration == session.signInGeneration else { return .unconfirmed(generation: session.signInGeneration) }
+    return .confirmed(viewer: SessionScope.key(userId: account.userId, generation: session.signInGeneration), generation: session.signInGeneration)
+}
+
+@MainActor
 final class BookingReadBox {
     var order = BookingReadOrder()
 }

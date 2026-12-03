@@ -60,41 +60,14 @@ final class Navigator {
     var sheet: AppLink?
     var sheetPath: [AppLink] = []
     @ObservationIgnored let checkouts = CheckoutRunner()
-    @ObservationIgnored private var returnedBookings: Set<String> = []
-    @ObservationIgnored private var refreshing: Set<String> = []
-    @ObservationIgnored private var epochs: [String: Int] = [:]
+    @ObservationIgnored private var returnState = CheckoutReturnState()
 
-    private func key(_ bookingId: String, _ viewer: String) -> String { "\(viewer)|\(bookingId)" }
-
-    func noteCheckoutReturn(bookingId: String, viewer: String) {
-        returnedBookings.insert(key(bookingId, viewer))
-        epochs[key(bookingId, viewer), default: 0] += 1
-    }
-
-    func takeCheckoutReturn(bookingId: String, viewer: String?) -> Bool {
-        guard let viewer else { return false }
-        return returnedBookings.remove(key(bookingId, viewer)) != nil
-    }
-
-    func beginReturnRefresh(bookingId: String, viewer: String?) {
-        guard let viewer else { return }
-        refreshing.insert(key(bookingId, viewer))
-    }
-
-    func endReturnRefresh(bookingId: String, viewer: String?) {
-        guard let viewer else { return }
-        refreshing.remove(key(bookingId, viewer))
-    }
-
-    func readsTokenless(bookingId: String, viewer: String?) -> Bool {
-        guard let viewer else { return false }
-        return returnedBookings.contains(key(bookingId, viewer)) || refreshing.contains(key(bookingId, viewer))
-    }
-
-    func returnEpoch(bookingId: String, viewer: String?) -> Int {
-        guard let viewer else { return 0 }
-        return epochs[key(bookingId, viewer)] ?? 0
-    }
+    func noteCheckoutReturn(bookingId: String, viewer: String) { returnState.noteReturn(bookingId: bookingId, viewer: viewer) }
+    func takeCheckoutReturn(bookingId: String, viewer: String?) -> Bool { returnState.takePending(bookingId: bookingId, viewer: viewer) }
+    func beginReturnRefresh(bookingId: String, viewer: String?) -> Int? { returnState.beginRefresh(bookingId: bookingId, viewer: viewer) }
+    func endReturnRefresh(_ token: Int?) { returnState.endRefresh(token) }
+    func readsTokenless(bookingId: String, viewer: String?) -> Bool { returnState.readsTokenless(bookingId: bookingId, viewer: viewer) }
+    func returnEpoch(bookingId: String, viewer: String?) -> Int { returnState.epoch(bookingId: bookingId, viewer: viewer) }
 
     func present(_ link: AppLink) {
         sheetPath = []

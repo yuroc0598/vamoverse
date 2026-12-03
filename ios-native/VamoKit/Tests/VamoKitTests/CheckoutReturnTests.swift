@@ -326,49 +326,174 @@ struct CheckoutReturnTests {
         #expect(external.paid == nil && credit.paid == nil)
     }
 
+    private let scopeA = ReadScope.confirmed(viewer: "usr_1#4", generation: 4)
+    private let scopeB = ReadScope.confirmed(viewer: "usr_2#5", generation: 5)
+
     @Test func anOlderOverlappingReadNeverReplacesANewerOne() {
         var order = BookingReadOrder()
-        let older = order.begin(viewer: viewer, returnEpoch: 0)
-        let newer = order.begin(viewer: viewer, returnEpoch: 0)
-        let olderLast = order.accepts(older, currentViewer: viewer, currentEpoch: 0)
-        let newerFirst = order.accepts(newer, currentViewer: viewer, currentEpoch: 0)
+        let older = order.begin(scope: scopeA, returnEpoch: 0)
+        let newer = order.begin(scope: scopeA, returnEpoch: 0)
+        let olderLast = order.accepts(older, current: scopeA, currentEpoch: 0)
+        let newerFirst = order.accepts(newer, current: scopeA, currentEpoch: 0)
         #expect(!olderLast && newerFirst)
     }
 
     @Test func aReadStartedBeforeTheAcceptedReturnIsRejectedEvenBeforeAnyPostReturnReadStarts() {
         var order = BookingReadOrder()
-        let beforeReturn = order.begin(viewer: viewer, returnEpoch: 0)
-        let stillOnlyRead = order.accepts(beforeReturn, currentViewer: viewer, currentEpoch: 0)
-        let afterReturnNoNewRead = order.accepts(beforeReturn, currentViewer: viewer, currentEpoch: 1)
+        let beforeReturn = order.begin(scope: scopeA, returnEpoch: 0)
+        let stillOnlyRead = order.accepts(beforeReturn, current: scopeA, currentEpoch: 0)
+        let afterReturnNoNewRead = order.accepts(beforeReturn, current: scopeA, currentEpoch: 1)
         #expect(stillOnlyRead)
         #expect(!afterReturnNoNewRead)
     }
 
     @Test func aReadStartedAfterTheAcceptedReturnIsAccepted() {
         var order = BookingReadOrder()
-        let beforeReturn = order.begin(viewer: viewer, returnEpoch: 0)
-        let afterReturn = order.begin(viewer: viewer, returnEpoch: 1)
-        let oldOne = order.accepts(beforeReturn, currentViewer: viewer, currentEpoch: 1)
-        let newOne = order.accepts(afterReturn, currentViewer: viewer, currentEpoch: 1)
+        let beforeReturn = order.begin(scope: scopeA, returnEpoch: 0)
+        let afterReturn = order.begin(scope: scopeA, returnEpoch: 1)
+        let oldOne = order.accepts(beforeReturn, current: scopeA, currentEpoch: 1)
+        let newOne = order.accepts(afterReturn, current: scopeA, currentEpoch: 1)
         #expect(!oldOne && newOne)
     }
 
-    @Test func aReadFromAChangedViewerOrGenerationOrASignOutIsRejected() {
+    @Test func aConfirmedReadFromAChangedViewerOrGenerationOrASignOutIsRejected() {
         var order = BookingReadOrder()
-        let ticket = order.begin(viewer: viewer, returnEpoch: 0)
-        let otherUser = order.accepts(ticket, currentViewer: "usr_2#1", currentEpoch: 0)
-        let newGeneration = order.accepts(ticket, currentViewer: "usr_1#5", currentEpoch: 0)
-        let signedOut = order.accepts(ticket, currentViewer: nil, currentEpoch: 0)
-        let same = order.accepts(ticket, currentViewer: viewer, currentEpoch: 0)
-        #expect(!otherUser && !newGeneration && !signedOut && same)
+        let ticket = order.begin(scope: scopeA, returnEpoch: 0)
+        let otherUser = order.accepts(ticket, current: scopeB, currentEpoch: 0)
+        let newGeneration = order.accepts(ticket, current: .confirmed(viewer: "usr_1#5", generation: 5), currentEpoch: 0)
+        let signedOut = order.accepts(ticket, current: .signedOut, currentEpoch: 0)
+        let unconfirmedNow = order.accepts(ticket, current: .unconfirmed(generation: 4), currentEpoch: 0)
+        let same = order.accepts(ticket, current: scopeA, currentEpoch: 0)
+        #expect(!otherUser && !newGeneration && !signedOut && !unconfirmedNow && same)
     }
 
-    @Test func aReadStartedBeforeTheSignInWasConfirmedKeepsTodaysBehavior() {
+    @Test func anUnconfirmedReadIsAcceptedOnlyByTheConfirmationOfTheSameRawSignInGeneration() {
         var order = BookingReadOrder()
-        let unconfirmed = order.begin(viewer: nil, returnEpoch: 0)
-        let afterConfirm = order.accepts(unconfirmed, currentViewer: viewer, currentEpoch: 0)
-        let stillUnconfirmed = order.accepts(unconfirmed, currentViewer: nil, currentEpoch: 0)
-        #expect(afterConfirm && stillUnconfirmed)
+        let ticket = order.begin(scope: .unconfirmed(generation: 6), returnEpoch: 0)
+        let stillUnconfirmed = order.accepts(ticket, current: .unconfirmed(generation: 6), currentEpoch: 0)
+        let sameGenerationConfirmed = order.accepts(ticket, current: .confirmed(viewer: "usr_3#6", generation: 6), currentEpoch: 0)
+        let laterGenerationConfirmed = order.accepts(ticket, current: .confirmed(viewer: "usr_3#7", generation: 7), currentEpoch: 0)
+        let earlierGenerationConfirmed = order.accepts(ticket, current: .confirmed(viewer: "usr_1#4", generation: 4), currentEpoch: 0)
+        let laterUnconfirmed = order.accepts(ticket, current: .unconfirmed(generation: 7), currentEpoch: 0)
+        let signedOut = order.accepts(ticket, current: .signedOut, currentEpoch: 0)
+        #expect(stillUnconfirmed && sameGenerationConfirmed)
+        #expect(!laterGenerationConfirmed && !earlierGenerationConfirmed && !laterUnconfirmed && !signedOut)
+    }
+
+    @Test func aSignedOutReadIsAcceptedOnlyWhileStillSignedOut() {
+        var order = BookingReadOrder()
+        let ticket = order.begin(scope: .signedOut, returnEpoch: 0)
+        let stillOut = order.accepts(ticket, current: .signedOut, currentEpoch: 0)
+        let confirmed = order.accepts(ticket, current: scopeA, currentEpoch: 0)
+        let unconfirmed = order.accepts(ticket, current: .unconfirmed(generation: 4), currentEpoch: 0)
+        #expect(stillOut && !confirmed && !unconfirmed)
+    }
+
+    @Test func onlyAConfirmedScopeHasAViewerForTheTokenlessAndEpochBookkeeping() {
+        let confirmed = scopeA.viewer
+        let unconfirmed = ReadScope.unconfirmed(generation: 4).viewer
+        let out = ReadScope.signedOut.viewer
+        #expect(confirmed == "usr_1#4" && unconfirmed == nil && out == nil)
+    }
+
+    @Test func aSuccessfulReadIsReturnedOnlyWhenTheGateAcceptsIt() {
+        let kept = BookingReadGate.settle(Result<Int, APIError>.success(7), accepted: true)
+        let dropped = BookingReadGate.settle(Result<Int, APIError>.success(7), accepted: false)
+        guard case .value(let value) = kept else { Issue.record("expected a value"); return }
+        guard case .dropped = dropped else { Issue.record("expected the read to be dropped"); return }
+        #expect(value == 7)
+    }
+
+    @Test func aStaleUnauthorizedOrOrdinaryFailureIsDroppedSoItNeverReachesTheGenericHandler() {
+        let unauthorized = APIError(code: "unauthorized", message: "Signed out", status: 401)
+        let ordinary = APIError(code: "network", message: "Offline", status: 0)
+        let staleUnauthorized = BookingReadGate.settle(Result<Int, APIError>.failure(unauthorized), accepted: false)
+        let staleOrdinary = BookingReadGate.settle(Result<Int, APIError>.failure(ordinary), accepted: false)
+        guard case .dropped = staleUnauthorized else { Issue.record("a stale 401 must be dropped"); return }
+        guard case .dropped = staleOrdinary else { Issue.record("a stale ordinary error must be dropped"); return }
+    }
+
+    @Test func aFailureFromTheLatestAcceptedReadStillPropagatesItsError() {
+        let unauthorized = APIError(code: "unauthorized", message: "Signed out", status: 401)
+        let ordinary = APIError(code: "network", message: "Offline", status: 0)
+        let latest401 = BookingReadGate.settle(Result<Int, APIError>.failure(unauthorized), accepted: true)
+        let latestOrdinary = BookingReadGate.settle(Result<Int, APIError>.failure(ordinary), accepted: true)
+        guard case .failure(let first) = latest401 else { Issue.record("a latest 401 must propagate"); return }
+        guard case .failure(let second) = latestOrdinary else { Issue.record("a latest error must propagate"); return }
+        #expect(first.code == "unauthorized" && second.code == "network")
+    }
+
+    @Test func tokenlessReadsLastForThePendingReturnAndTheRefreshAndNoLonger() {
+        var state = CheckoutReturnState()
+        let beforeAnything = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_1#4")
+        state.noteReturn(bookingId: "bkg_1", viewer: "usr_1#4")
+        let pending = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_1#4")
+        let taken = state.takePending(bookingId: "bkg_1", viewer: "usr_1#4")
+        let afterTake = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_1#4")
+        let token = state.beginRefresh(bookingId: "bkg_1", viewer: "usr_1#4")
+        let during = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_1#4")
+        state.endRefresh(token)
+        let after = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_1#4")
+        #expect(!beforeAnything && pending && taken && !afterTake && token != nil && during && !after)
+    }
+
+    @Test func anOldRefreshCompletingNeverInvalidatesANewerOverlappingRefresh() {
+        var state = CheckoutReturnState()
+        let first = state.beginRefresh(bookingId: "bkg_1", viewer: "usr_1#4")
+        let second = state.beginRefresh(bookingId: "bkg_1", viewer: "usr_1#4")
+        state.endRefresh(first)
+        let whileSecondRuns = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_1#4")
+        state.endRefresh(second)
+        let whenBothDone = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_1#4")
+        #expect(first != second && whileSecondRuns && !whenBothDone)
+    }
+
+    @Test func endingTheSameRefreshTwiceOrANilTokenChangesNothing() {
+        var state = CheckoutReturnState()
+        let first = state.beginRefresh(bookingId: "bkg_1", viewer: "usr_1#4")
+        let second = state.beginRefresh(bookingId: "bkg_1", viewer: "usr_1#4")
+        state.endRefresh(first)
+        state.endRefresh(first)
+        state.endRefresh(nil)
+        let stillOwned = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_1#4")
+        state.endRefresh(second)
+        let afterBoth = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_1#4")
+        #expect(stillOwned && !afterBoth)
+    }
+
+    @Test func aViewerChangeClearsPendingStateAndRefreshOwnershipOfTheOldViewer() {
+        var state = CheckoutReturnState()
+        state.noteReturn(bookingId: "bkg_1", viewer: "usr_1#4")
+        let oldRefresh = state.beginRefresh(bookingId: "bkg_1", viewer: "usr_1#4")
+        let newViewerRefresh = state.beginRefresh(bookingId: "bkg_1", viewer: "usr_2#5")
+        let oldPendingNow = state.takePending(bookingId: "bkg_1", viewer: "usr_1#4")
+        let oldReadsNow = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_1#4")
+        let oldEpochNow = state.epoch(bookingId: "bkg_1", viewer: "usr_1#4")
+        state.endRefresh(oldRefresh)
+        let newStillOwned = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_2#5")
+        #expect(newViewerRefresh != nil && !oldPendingNow && !oldReadsNow && oldEpochNow == 0)
+        #expect(newStillOwned)
+    }
+
+    @Test func signedOutOrUnconfirmedCallersCannotAcquireOrConsumeAnything() {
+        var state = CheckoutReturnState()
+        state.noteReturn(bookingId: "bkg_1", viewer: "usr_1#4")
+        let acquire = state.beginRefresh(bookingId: "bkg_1", viewer: nil)
+        let take = state.takePending(bookingId: "bkg_1", viewer: nil)
+        let reads = state.readsTokenless(bookingId: "bkg_1", viewer: nil)
+        let afterWipe = state.takePending(bookingId: "bkg_1", viewer: "usr_1#4")
+        #expect(acquire == nil && !take && !reads && !afterWipe)
+    }
+
+    @Test func theReturnEpochCountsAcceptedReturnsPerViewerAndBooking() {
+        var state = CheckoutReturnState()
+        let zero = state.epoch(bookingId: "bkg_1", viewer: "usr_1#4")
+        state.noteReturn(bookingId: "bkg_1", viewer: "usr_1#4")
+        let one = state.epoch(bookingId: "bkg_1", viewer: "usr_1#4")
+        state.noteReturn(bookingId: "bkg_1", viewer: "usr_1#4")
+        let two = state.epoch(bookingId: "bkg_1", viewer: "usr_1#4")
+        let otherBooking = state.epoch(bookingId: "bkg_2", viewer: "usr_1#4")
+        #expect(zero == 0 && one == 1 && two == 2 && otherBooking == 0)
     }
 
     private func recorded(_ file: String) throws -> BookingDetail {
