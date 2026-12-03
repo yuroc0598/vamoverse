@@ -232,6 +232,33 @@ describe('pendingIncomplete tells an incomplete Pending from a genuinely empty o
   })
 })
 
+describe('what false does and does not mean', () => {
+  it('provider before the pay window: the payer has an obligation, the provider’s first page is empty and false', async () => {
+    const { coach, dave, mia, lesson } = await family()
+    const { sessionIds: [sessionId] } = await lesson('Private lesson', { kind: 'private', capacity: 1 })
+    await as(dave)('bookings.create', { sessionId, playerIds: [mia], method: 'venmo' })
+    expect((await ledger(dave)).pending).toHaveLength(1)
+    expect(await ledger(coach)).toMatchObject({ pending: [], pendingCount: 0, pendingIncomplete: false })
+  })
+
+  it('a Completed-only cursor page is false with no pending even while an unmapped obligation exists', async () => {
+    const { dave, mia, leo, lesson } = await family()
+    const { sessionIds: [clinic] } = await lesson('Junior Clinic', { audience: 'juniors', priceCents: 4000 })
+    const order = await as(dave)('bookings.create', { sessionId: clinic, playerIds: [mia, leo], method: 'venmo', requestId: 'req-ledger-cursor-1' })
+    await as(dave)('bookings.markSent', { bookingId: order.bookings[0].id, method: 'venmo' })
+    expect((await ledger(dave)).pendingIncomplete).toBe(true)
+    expect(await ledger(dave, 'America/Los_Angeles', '2099-01')).toMatchObject({ pending: [], pendingCount: 0, pendingIncomplete: false })
+    expect((await pendingWithInventory(db, dave)).omitted).toBe(2)
+  })
+
+  it('a payer hold can qualify as a shown row, so a held checkout is not an exclusion', async () => {
+    const { dave, mia, lesson } = await family()
+    const { sessionIds: [sessionId] } = await lesson('Private lesson', { kind: 'private', capacity: 1 })
+    await as(dave)('bookings.create', { sessionId, playerIds: [mia], method: 'card' })
+    expect(await ledger(dave)).toMatchObject({ pendingCount: 1, pendingIncomplete: false })
+  })
+})
+
 describe('scoping of pending and completed rows', () => {
   it('Pending covers what a guardian or the booker owes; Completed covers only the actual payer', async () => {
     const { coach, dave, mia, leo, lesson } = await family()
