@@ -3,27 +3,24 @@ import { ChevronRight } from 'lucide-react'
 import { ShareButton } from '@/components/share-button'
 import { Avatar } from '@/components/avatar'
 import { buttonVariants } from '@/components/ui/button'
-import { ME_TABS_COPY } from '@/lib/format'
+import { ME_COPY, ME_TABS_COPY } from '@/lib/format'
+import { meGroupRows } from '@/lib/settings-layout'
 import { cn } from '@/lib/utils'
 import { requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import type { CommandOutput } from '@/server/commands/registry'
-import { FindMeRow } from './find-me-row'
 import { MeProfile } from './me-profile'
-import { SignOutButton } from './sign-out-button'
 
 type Group = CommandOutput<'me.get'>['groups'][number]
 type Row = Group['rows'][number]
 
 const rowClass = 'flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50'
-const TITLED = new Set<Group['key']>(['family', 'settings'])
+const TITLED = new Set<Group['key']>(['family'])
 
 function MeRow({ row }: { row: Row }) {
-  const danger = row.key === 'delete'
-  if (row.action === 'signOut') return <SignOutButton label={row.title} />
   const text = (
     <span className="min-w-0">
-      <span className={cn('block text-sm font-medium', danger && 'text-red-700')}>{row.title}</span>
+      <span className="block text-sm font-medium">{row.title}</span>
       {row.detail && <span className="block truncate text-xs text-muted-foreground">{row.detail}</span>}
     </span>
   )
@@ -55,15 +52,19 @@ export default async function MePage() {
           {share?.share && <ShareButton title={share.share.text} url={share.share.url} label={share.title} className="h-11 w-full" />}
         </div>
       )}
-      {groups.filter((g) => g.key !== 'you' && (g.rows.length || g.key === 'settings')).map((g) => (
+      {groups.filter((g) => g.key !== 'you' && g.key !== 'settings' && meGroupRows(g.key, g.rows).length).map((g) => (
         <section key={g.key} aria-label={g.title}>
           {TITLED.has(g.key) && <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{g.title}</h2>}
           <ul className="divide-y overflow-hidden rounded-2xl border bg-white">
-            {g.key === 'settings' && <li><FindMeRow value={account.findVisibility} /></li>}
-            {g.rows.map((r) => <li key={r.key}><MeRow row={r} /></li>)}
+            {meGroupRows(g.key, g.rows).map((r) => <li key={r.key}><MeRow row={r} /></li>)}
           </ul>
         </section>
       ))}
+      <section aria-label={ME_COPY.settings}>
+        <ul className="divide-y overflow-hidden rounded-2xl border bg-white">
+          <li><MeRow row={{ key: 'settings', title: ME_COPY.settings, detail: null, path: '/settings', action: null }} /></li>
+        </ul>
+      </section>
     </div>
   )
 }

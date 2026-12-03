@@ -687,6 +687,16 @@ export const ME_COPY = {
   deleteAccount: 'Delete account',
 } as const
 
+export const SETTINGS_PAGE_COPY = {
+  title: 'Settings',
+  account: 'Account',
+  profile: 'Profile',
+  password: 'Password & security',
+  general: 'General',
+  terms: 'Terms',
+  privacy: 'Privacy',
+} as const
+
 export const ME_TABS_COPY = {
   calendar: 'Calendar',
   chat: 'Chat',
