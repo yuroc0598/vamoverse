@@ -246,11 +246,10 @@ struct SessionDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             row("calendar") { Text(VamoFormat.sessionRange(start: session.startsAt, end: session.endsAt, timeZone: session.timezone)).accessibilityIdentifier("session.when") }
-            if let place = session.locationName {
+            if MapsLink.visible(session.locationName) != nil || MapsLink.visible(session.locationAddress) != nil {
                 row("mappin.and.ellipse") {
                     VStack(alignment: .leading, spacing: 2) {
-                        Link(destination: mapsURL(place)) { Text(place).underline().tapTarget() }
-                        if let address = session.locationAddress, !address.isEmpty { Text(address).foregroundStyle(.secondary) }
+                        PlaceLink(name: session.locationName, address: session.locationAddress)
                         if let note = session.locationNote, !note.isEmpty { Text(note).foregroundStyle(.secondary) }
                         if session.courtStatus == "booked" {
                             Text("Court booked" + (session.courtConfirmation.map { " · #\($0)" } ?? "")).foregroundStyle(.green)
@@ -298,13 +297,6 @@ struct SessionDetails: View {
         if let level = VamoFormat.levelLabel(system: session.levelSystem, min: session.levelMin, max: session.levelMax) { line += " · \(level)" }
         if session.audience != "adults" { line += session.audience == "juniors" ? " · Juniors" : " · Adults and juniors" }
         return line
-    }
-
-    private func mapsURL(_ place: String) -> URL {
-        let query = [place, session.locationAddress].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
-        var components = URLComponents(string: "https://maps.apple.com/")!
-        components.queryItems = [URLQueryItem(name: "q", value: query)]
-        return components.url!
     }
 
     private func row(_ icon: String, @ViewBuilder content: () -> some View) -> some View {
@@ -862,6 +854,29 @@ struct ActivitySheet: UIViewControllerRepresentable {
     let items: [Any]
     func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: items, applicationActivities: nil) }
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+struct PlaceLink: View {
+    let name: String?
+    let address: String?
+
+    var body: some View {
+        let shownName = MapsLink.visible(name)
+        let shownAddress = MapsLink.visible(address)
+        let content = VStack(alignment: .leading, spacing: 2) {
+            if let shownName { Text(shownName).underline(MapsLink.url(name: name, address: address) != nil) }
+            if let shownAddress { Text(shownAddress).foregroundStyle(.secondary) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        if let url = MapsLink.url(name: name, address: address) {
+            Link(destination: url) { content.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle()) }
+                .accessibilityLabel(MapsLink.accessibilityLabel(name: name, address: address) ?? "")
+                .accessibilityHint("Opens Apple Maps")
+                .accessibilityIdentifier("place.link")
+        } else {
+            content
+        }
+    }
 }
 
 extension View {

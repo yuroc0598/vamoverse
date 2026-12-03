@@ -88,8 +88,8 @@ struct EventScreen: View {
                     if !limits.isEmpty { Label(limits.joined(separator: " · "), systemImage: "chart.bar").font(.subheadline) }
                     if let dates = EventText.dateRange(e.startDate, e.endDate) { Label(dates, systemImage: "calendar").font(.subheadline) }
                     Label(EventText.methods(e.methods), systemImage: "creditcard").font(.subheadline)
-                    if let place = e.locationName {
-                        Label(place + (e.locationAddress.map { ", \($0)" } ?? ""), systemImage: "mappin.and.ellipse").font(.subheadline)
+                    if MapsLink.visible(e.locationName) != nil || MapsLink.visible(e.locationAddress) != nil {
+                        Label { PlaceLink(name: e.locationName, address: e.locationAddress) } icon: { Image(systemName: "mappin.and.ellipse") }.font(.subheadline)
                     }
                     if let note = e.locationNote { Text(note).font(.caption).foregroundStyle(.secondary) }
                 }
