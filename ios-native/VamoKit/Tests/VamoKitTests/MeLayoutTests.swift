@@ -77,7 +77,12 @@ struct MeLayoutTests {
         ]).settings
         #expect(player.top.map(\.key) == ["start", "addChild"])
         #expect(player.top.map(\.path) == ["/settings/business?welcome=1", "/settings/family#add"])
-        #expect(player.account.isEmpty)
+        let accountTitles = player.account.map(\.title)
+        let accountIds = player.account.map(\.id)
+        let accountPaths = player.account.map(\.path)
+        #expect(accountTitles == ["Password & security"])
+        #expect(accountIds == ["me.account"])
+        #expect(accountPaths == ["/settings/account#account"])
     }
 
     @Test func parentsKeepAddChildInFamilyAndNotInSettings() throws {
