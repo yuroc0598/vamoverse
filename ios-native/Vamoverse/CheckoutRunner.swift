@@ -35,15 +35,15 @@ final class CheckoutRunner {
     func hasFinished(_ id: UUID) -> Bool { tracker.hasFinished(id) }
 
     func begin(_ page: HostedPage, expected: ActiveCheckout, currentViewer: String?, viewer: @escaping @MainActor () -> String?,
-               authenticate: @escaping @MainActor (URL) async -> URL?, finish: @escaping @MainActor (CheckoutOutcome) -> Void) -> CheckoutTracker.Begin {
+               authenticate: @escaping @MainActor (URL) async -> CheckoutEnd, finish: @escaping @MainActor (CheckoutOutcome) -> Void) -> CheckoutTracker.Begin {
         let began = tracker.begin(page.id, expected: expected, currentViewer: currentViewer)
         guard began == .started else { return began }
         let id = page.id
         let url = page.url
         runs[id] = Run(viewer: viewer, finish: finish, task: nil)
         runs[id]?.task = Task { @MainActor [weak self] in
-            let returned = await authenticate(url)
-            self?.complete(id, url: returned)
+            let end = await authenticate(url)
+            self?.complete(id, end: end)
         }
         return .started
     }
@@ -51,12 +51,12 @@ final class CheckoutRunner {
     func deliver(_ url: URL) -> Bool {
         guard let id = tracker.match(url) else { return false }
         runs[id]?.task?.cancel()
-        complete(id, url: url)
+        complete(id, end: .url(url))
         return true
     }
 
-    private func complete(_ id: UUID, url: URL?) {
-        guard let run = runs[id], let outcome = tracker.complete(id, url: url, viewer: run.viewer()) else { return }
+    private func complete(_ id: UUID, end: CheckoutEnd) {
+        guard let run = runs[id], let outcome = tracker.complete(id, end: end, viewer: run.viewer()) else { return }
         runs[id] = nil
         run.finish(outcome)
     }

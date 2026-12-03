@@ -106,6 +106,10 @@ private struct BookingContent: View {
         .refreshable { await reload() }
         .bookingCheckout($checkout) { outcome in
             guard !outcome.isIgnored else { return }
+            guard outcome.refreshesBooking else {
+                Task { await reload() }
+                return
+            }
             let viewer = checkoutScope(session)
             _ = navigator.takeCheckoutReturn(bookingId: booking.id, viewer: viewer)
             let owner = navigator.beginReturnRefresh(bookingId: booking.id, viewer: viewer)

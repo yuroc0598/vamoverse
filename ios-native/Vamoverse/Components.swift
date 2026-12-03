@@ -365,10 +365,16 @@ private struct BookingCheckoutSession: ViewModifier {
             let close = onOutcome
             let binding = $page
             let began = navigator.checkouts.begin(current, expected: bound, currentViewer: checkoutScope(sessionStore), viewer: { checkoutScope(sessionStore) }, authenticate: { url in
-                try? await web.authenticate(using: url, callbackURLScheme: "vamoverse", preferredBrowserSession: .ephemeral)
+                do {
+                    return .url(try await web.authenticate(using: url, callbackURLScheme: "vamoverse", preferredBrowserSession: .ephemeral))
+                } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
+                    return .cancelled
+                } catch {
+                    return .failed
+                }
             }, finish: { outcome in
                 binding.wrappedValue = nil
-                if case .returned = outcome {
+                if outcome.refreshesBooking {
                     navigator.noteCheckoutReturn(bookingId: bound.bookingId, viewer: bound.viewerKey)
                     sessionStore.dataChanged()
                 }

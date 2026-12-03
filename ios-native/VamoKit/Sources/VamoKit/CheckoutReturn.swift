@@ -31,6 +31,12 @@ public enum CheckoutReturn {
         return parts[0]
     }
 
+    public static func isSessionRoute(_ url: URL) -> Bool {
+        guard url.scheme == "vamoverse", url.host == "s" else { return false }
+        let parts = url.path.split(separator: "/")
+        return parts.count == 1 && !parts[0].isEmpty
+    }
+
     public static func evaluate(_ url: URL?, active: ActiveCheckout, viewerKey: String, consumed: Bool) -> Verdict {
         guard let url, let id = bookingId(in: url) else { return .notAReturn }
         if consumed { return .duplicate }
@@ -39,13 +45,33 @@ public enum CheckoutReturn {
     }
 }
 
+public enum CheckoutEnd: Equatable, Sendable {
+    case url(URL)
+    case cancelled
+    case failed
+}
+
 public struct CheckoutTracker: Sendable {
+    public enum Reason: Equatable, Sendable {
+        case cancelled
+        case unmatched
+        case noCallback
+    }
+
     public enum Result: Equatable, Sendable {
         case returned(URL)
-        case closed
+        case closed(Reason)
         case refused
 
         public var isIgnored: Bool { self == .refused }
+
+        public var refreshesBooking: Bool {
+            switch self {
+            case .returned: return true
+            case .closed(let reason): return reason != .cancelled
+            case .refused: return false
+            }
+        }
     }
 
     private var expected: [UUID: ActiveCheckout] = [:]
@@ -76,11 +102,18 @@ public struct CheckoutTracker: Sendable {
     }
 
     public mutating func complete(_ id: UUID, url: URL?, viewer: String?) -> Result? {
+        complete(id, end: url.map(CheckoutEnd.url) ?? .failed, viewer: viewer)
+    }
+
+    public mutating func complete(_ id: UUID, end: CheckoutEnd, viewer: String?) -> Result? {
         guard let active = expected.removeValue(forKey: id), finished.insert(id).inserted else { return nil }
         guard viewer == active.viewerKey else { return .refused }
-        switch CheckoutReturn.evaluate(url, active: active, viewerKey: active.viewerKey, consumed: false) {
-        case .accepted: return url.map(Result.returned) ?? .closed
-        case .notAReturn, .otherBooking, .duplicate, .otherViewer: return .closed
+        switch end {
+        case .cancelled: return .closed(.cancelled)
+        case .failed: return .closed(.noCallback)
+        case .url(let url):
+            if CheckoutReturn.evaluate(url, active: active, viewerKey: active.viewerKey, consumed: false) == .accepted { return .returned(url) }
+            return .closed(CheckoutReturn.isSessionRoute(url) ? .cancelled : .unmatched)
         }
     }
 }
