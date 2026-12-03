@@ -26,7 +26,7 @@ import { bookingHowToPay } from './sent'
 import { outsideMethods, paidFixes, type OutsideMethod, type PaidFix } from '../payments/paid-fix'
 import { bookedTexts, inviteTexts, seriesCancelTexts, type CancelAll, type InvitePicker, type SeriesWaiting } from './invite-texts'
 import { heldFor, type HeldNotice } from '../payments/holds'
-import { orderStatusFor, type OrderStatus } from '../payments/order-status'
+import { orderStatusFor, payerStatuses, type OrderStatus } from '../payments/order-status'
 import { bookingTags, focusView, LIVE_BOOKING_SQL, sessionFocus, type EditableFocus, type FocusView } from '../progress/progress'
 
 export type BookingAccess = 'owner' | 'provider'
@@ -200,7 +200,7 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
   }
 }
 
-export interface MyBooking extends Booking { session: SessionView; priceText: string | null; inviteGroup: { text: string; count: number; actionLabel: string } | null }
+export interface MyBooking extends Booking { session: SessionView; priceText: string | null; inviteGroup: { text: string; count: number; actionLabel: string } | null; orderStatus: OrderStatus | null }
 
 export async function listMyBookings(db: Db, userId: string, scope: 'upcoming' | 'past'): Promise<MyBooking[]> {
   const rows = await db.query<Booking & { shownMethod: Booking['payMethod'] }>(
@@ -213,6 +213,7 @@ export async function listMyBookings(db: Db, userId: string, scope: 'upcoming' |
   const sessions = await db.query<SessionView>(`${SESSION_SELECT} WHERE s.id = ANY($1)`, [[...new Set(rows.map((r) => r.sessionId))]])
   const byId = new Map(sessions.map((s) => [s.id, s]))
   const self = new Set((await db.query<{ id: string }>(`SELECT id FROM players WHERE user_id = $1`, [userId])).map((p) => p.id))
+  const payerStatus = await payerStatuses(db, userId, { bookingIds: rows.map((r) => r.id) })
   const groups = new Map<string, Booking[]>()
   if (scope === 'upcoming') for (const r of rows) if (r.status === 'invited' && r.playerId) groups.set(`${r.offeringId}:${r.playerId}`, [...(groups.get(`${r.offeringId}:${r.playerId}`) ?? []), r])
   const out: MyBooking[] = []
@@ -226,7 +227,7 @@ export async function listMyBookings(db: Db, userId: string, scope: 'upcoming' |
       const whose = self.has(r.playerId!) ? 'Your' : `${r.playerName.trim().split(/\s+/)[0] || r.playerName}’s`
       inviteGroup = { text: INVITE_COPY.homeGroup.replace('{whose}', whose).replace('{lessons}', lessonsNoun(session.kind)).replace('{days}', days).replace('{range}', range).replace('{n}', String(group.length)), count: group.length, actionLabel: INVITE_COPY.homeGroupAction }
     }
-    out.push({ ...r, session, priceText: chosenPriceText({ ...r, payMethod: shownMethod }), inviteGroup })
+    out.push({ ...r, session, priceText: chosenPriceText({ ...r, payMethod: shownMethod }), inviteGroup, orderStatus: payerStatus({ kind: 'booking', id: r.id }) })
   }
   return out
 }

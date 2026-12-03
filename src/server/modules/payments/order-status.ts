@@ -39,9 +39,11 @@ interface PendingRaw {
   providerName: string; payerName: string; isKid: boolean; player: string; title: string; startsAt: Date | null; timezone: string; firstDay: string | null; lastDay: string | null
 }
 
+export type StatusViewer = Pick<Actor, 'userId' | 'providerId'>
+
 export interface StatusScope { bookingIds?: string[]; registrationIds?: string[] }
 
-async function pendingMembers(db: Db, actor: Actor, scope?: StatusScope): Promise<PendingMember[]> {
+async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope): Promise<PendingMember[]> {
   const bookingIds = scope ? scope.bookingIds ?? [] : null
   const registrationIds = scope ? scope.registrationIds ?? [] : null
   const bookings = await db.query<PendingRaw>(
@@ -152,7 +154,7 @@ function groupStatus(group: PendingMember[], orderId: string | null): StatusGrou
 
 export interface PendingGroups { groups: StatusGroup[]; omitted: number }
 
-export async function pendingGroups(db: Db, actor: Actor, scope?: StatusScope): Promise<PendingGroups> {
+export async function pendingGroups(db: Db, actor: StatusViewer, scope?: StatusScope): Promise<PendingGroups> {
   const members = await pendingMembers(db, actor, scope)
   const orderIds = [...new Set(members.flatMap((m) => (m.orderId ? [m.orderId] : [])))]
   const live = await liveCounts(db, orderIds)
@@ -182,7 +184,12 @@ export function groupStatusOf(groups: StatusGroup[], target: { kind: 'booking' |
   return groups.find((g) => g.status.side === side && g.members.some((m) => m.kind === target.kind && m.id === target.id))?.status ?? null
 }
 
-export async function orderStatusFor(db: Db, actor: Actor, target: { kind: 'booking' | 'registration'; id: string }, side: 'pay' | 'receive'): Promise<OrderStatus | null> {
+export async function orderStatusFor(db: Db, actor: StatusViewer, target: { kind: 'booking' | 'registration'; id: string }, side: 'pay' | 'receive'): Promise<OrderStatus | null> {
   const scope = target.kind === 'booking' ? { bookingIds: [target.id] } : { registrationIds: [target.id] }
   return groupStatusOf((await pendingGroups(db, actor, scope)).groups, target, side)
+}
+
+export async function payerStatuses(db: Db, userId: string, scope: StatusScope): Promise<(target: { kind: 'booking' | 'registration'; id: string }) => OrderStatus | null> {
+  const { groups } = await pendingGroups(db, { userId, providerId: null }, scope)
+  return (target) => groupStatusOf(groups, target, 'pay')
 }

@@ -5,6 +5,7 @@ import { closeCheckouts } from '../payments/core'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
 import { getPayHow } from '../payments/payhow'
+import { payerStatuses } from '../payments/order-status'
 import { command } from '../../commands/define'
 import { appUrl } from '../../config'
 import { dryRun, maybeOne, tx, type Db } from '../../db'
@@ -362,12 +363,13 @@ export const eventCommands = {
   }),
 
   'events.mine': command({
-    summary: 'Your sign-ups for camps and matches (and your juniors’), upcoming or past, with the next match once a draw is published.',
+    summary: 'Your sign-ups for camps and matches (and your juniors’), upcoming or past, with the next match once a draw is published. Each row carries orderStatus: your own payer-side status, the same value events.registration returns for that sign-up (null does not mean nothing is owed; see events.registration).',
     access: 'user',
     mutates: false,
     input: z.object({ scope: z.enum(['upcoming', 'past']).default('upcoming') }),
     run: async ({ actor, db }, { scope }) => {
       const rows = await myRegistrations(db, actor, scope)
+      const payerStatus = await payerStatuses(db, actor.userId, { registrationIds: rows.map((r) => r.id) })
       const out = []
       for (const r of rows) {
         const event = (await getEventRow(db, r.eventId))!
@@ -376,7 +378,7 @@ export const eventCommands = {
         const days = (await listDays(db, r.eventId)).filter((d) => reg.dayIds.includes(d.id))
         const live = days.filter((d) => d.status === 'scheduled').map((d) => d.date)
         const statusText = r.status === 'confirmed' ? MINE_COPY.signedUp : REGISTRATION_STATUS_LABELS[r.status] ?? r.status
-        out.push({ ...r, event: await toEventCard(db, event), days, nextMatch, groupLine: [r.optionLabel, live.length ? optionDaysText(live, r.optionLabel) : null].filter(Boolean).join(' · '), statusText })
+        out.push({ ...r, event: await toEventCard(db, event), days, nextMatch, groupLine: [r.optionLabel, live.length ? optionDaysText(live, r.optionLabel) : null].filter(Boolean).join(' · '), statusText, orderStatus: payerStatus({ kind: 'registration', id: r.id }) })
       }
       return out
     },

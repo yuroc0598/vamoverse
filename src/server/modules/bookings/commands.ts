@@ -160,7 +160,7 @@ export const bookingCommands = {
   }),
 
   'bookings.mine': command({
-    summary: 'Your bookings (and your juniors’): upcoming or past.',
+    summary: 'Your bookings (and your juniors’): upcoming or past. Each row carries orderStatus: your own payer-side status, the same value bookings.get returns for that booking (null does not mean nothing is owed; see bookings.get).',
     access: 'user',
     mutates: false,
     input: z.object({ scope: z.enum(['upcoming', 'past']).default('upcoming') }),

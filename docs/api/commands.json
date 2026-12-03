@@ -1060,7 +1060,7 @@
       "name": "bookings.mine",
       "access": "user",
       "mutates": false,
-      "summary": "Your bookings (and your juniors’): upcoming or past.",
+      "summary": "Your bookings (and your juniors’): upcoming or past. Each row carries orderStatus: your own payer-side status, the same value bookings.get returns for that booking (null does not mean nothing is owed; see bookings.get).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3295,7 +3295,7 @@
       "name": "events.mine",
       "access": "user",
       "mutates": false,
-      "summary": "Your sign-ups for camps and matches (and your juniors’), upcoming or past, with the next match once a draw is published.",
+      "summary": "Your sign-ups for camps and matches (and your juniors’), upcoming or past, with the next match once a draw is published. Each row carries orderStatus: your own payer-side status, the same value events.registration returns for that sign-up (null does not mean nothing is owed; see events.registration).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
