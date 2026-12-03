@@ -120,6 +120,19 @@ describe('ready is the stored setup stamp, not booking readiness', () => {
     expect((await setup(coach)).canTakeBookings).toBe(false)
   })
 
+  it('only turning cash on stamps the setup: saving cash off does not, and an empty save does not', async () => {
+    const coach = await makeProvider('Alex Rivera', { paySetUp: false })
+    await connectPayouts(coach)
+    await as(coach)('payHow.update', {})
+    await as(coach)('payHow.update', { takesCash: false })
+    expect(byMethod(await getView(coach)).cash.on).toBe(false)
+    expect(await stamped(coach.providerId)).toBe(false)
+    expect((await getView(coach)).ready).toBe(false)
+    await as(coach)('payHow.update', { takesCash: true })
+    expect(await stamped(coach.providerId)).toBe(true)
+    expect((await getView(coach)).ready).toBe(true)
+  })
+
   it('reading it never stamps anything', async () => {
     const coach = await makeProvider('Alex Rivera', { paySetUp: false })
     await getView(coach)
