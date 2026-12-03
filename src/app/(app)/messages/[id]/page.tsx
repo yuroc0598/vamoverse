@@ -1,8 +1,9 @@
 import Link from 'next/link'
-import { ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Avatar } from '@/components/avatar'
 import { BackLink } from '@/components/back-to-me'
 import { InviteToButton } from '@/components/chat/invite-to'
+import { ThreadMenu } from '@/components/chat/thread-menu'
 import { buttonVariants } from '@/components/ui/button'
 import { CHAT_LABELS, ME_TABS_COPY } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -28,18 +29,34 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
   const coachName = thread.replyPrivately ? messages.find((m) => m.fromCoach)?.senderName ?? thread.title : null
   return (
     <div className="mx-auto flex h-[calc(100dvh-13rem-env(safe-area-inset-bottom))] max-w-2xl flex-col md:h-[calc(100dvh-8rem)]">
-      <BackLink href="/messages" label={ME_TABS_COPY.chat} />
-      <div className="mb-3 mt-1 flex items-center gap-3">
-        <Link href={`/messages/${thread.id}/info`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3" data-log="chat.info">
-          <Avatar name={thread.title} size={40} />
-          <span className="min-w-0">
-            <span className="flex items-center gap-1 truncate text-lg font-semibold">{thread.title}<ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /></span>
-            {(thread.subtitle || thread.username) && <span className="block truncate text-xs text-muted-foreground">{thread.subtitle ?? `@${thread.username}`}</span>}
-          </span>
-        </Link>
-        {bookHref && <Link href={bookHref} className={cn(buttonVariants({ size: 'sm' }), 'flex')} data-log="chat.book">{CHAT_LABELS.bookThemIn}</Link>}
-        {coachTools && <InviteToButton playerIds={thread.people.map((p) => p.playerId)} targets={targets} />}
-      </div>
+      {group ? (
+        <div className="mb-3 flex items-center gap-2">
+          <Link href="/messages" aria-label={ME_TABS_COPY.chat} data-log="thread.back" className="flex h-11 w-9 shrink-0 items-center justify-center text-clay-600 hover:text-clay-700">
+            <ChevronLeft className="h-6 w-6" aria-hidden />
+          </Link>
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-lg font-semibold">{thread.title}</h1>
+            {thread.subtitle && <p className="truncate text-xs text-muted-foreground">{thread.subtitle}</p>}
+          </div>
+          {coachTools && <InviteToButton playerIds={thread.people.map((p) => p.playerId)} targets={targets} />}
+          <ThreadMenu settingsHref={`/messages/${thread.id}/info`} />
+        </div>
+      ) : (
+        <>
+          <BackLink href="/messages" label={ME_TABS_COPY.chat} />
+          <div className="mb-3 mt-1 flex items-center gap-3">
+            <Link href={`/messages/${thread.id}/info`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3" data-log="chat.info">
+              <Avatar name={thread.title} size={40} />
+              <span className="min-w-0">
+                <span className="flex items-center gap-1 truncate text-lg font-semibold">{thread.title}<ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /></span>
+                {(thread.subtitle || thread.username) && <span className="block truncate text-xs text-muted-foreground">{thread.subtitle ?? `@${thread.username}`}</span>}
+              </span>
+            </Link>
+            {bookHref && <Link href={bookHref} className={cn(buttonVariants({ size: 'sm' }), 'flex')} data-log="chat.book">{CHAT_LABELS.bookThemIn}</Link>}
+            {coachTools && <InviteToButton playerIds={thread.people.map((p) => p.playerId)} targets={targets} />}
+          </div>
+        </>
+      )}
       <Conversation threadId={thread.id} group={group} initialDraft={draft?.slice(0, 2000) ?? ''}
         cantSend={thread.cantSend} replyPrivately={thread.replyPrivately && coachName ? { providerId: thread.replyPrivately.providerId, coach: coachName.split(' ')[0] } : null}
         initial={messages.map((m) => ({ id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: new Date(m.createdAt).toISOString(), mine: m.mine, fromCoach: m.fromCoach }))} />

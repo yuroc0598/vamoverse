@@ -270,6 +270,8 @@ export const CHAT_LIST_COPY = {
 } as const
 
 export const THREAD_COPY = {
+  more: 'More',
+  settings: 'Settings',
   message: 'Message',
   send: 'Send',
   noMessages: 'No messages yet.',
