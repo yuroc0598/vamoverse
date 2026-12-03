@@ -9,6 +9,7 @@ import { as } from '../helpers/run'
 beforeEach(resetDb)
 
 const y = new Date().getUTCFullYear()
+// Business tables only: processor-event bookkeeping (processed event ids) is deliberately not part of the snapshot.
 const TABLES = ['event_registrations', 'orders', 'payments', 'payment_refunds', 'outside_receipts', 'refunds_due', 'claim_checks', 'notifications', 'payment_reminders']
 const world = async () => JSON.stringify(await Promise.all(TABLES.map((t) => db.query(`SELECT * FROM ${t} ORDER BY ${t}::text`))))
 const FROM = daysFromToday(9)
@@ -133,9 +134,89 @@ describe('3-day family camp with an open “I paid” claim: one order status on
     await as(f.coach)('orders.markPaid', { orderId: f.orderId, method: 'venmo' })
     const done = await surfaces(f)
     expect(payCards(done.todo, f.ids)).toEqual([])
+    expect(done.days).toHaveLength(6)
+    expect(new Set(done.days.map((d) => d.link.dayId)).size).toBe(3)
     expect(done.days.every((d) => d.pay?.key === 'paid')).toBe(true)
     expect(done.details.map((d) => d.registration.paymentStatus)).toEqual(['paid_external', 'paid_external'])
     expect(done.coachTodo.cards.filter((c) => c.kind === 'claim')).toEqual([])
     await expect(as(f.dave)('orders.payByCard', { orderId: f.orderId })).rejects.toMatchObject({ details: { reason: 'nothing_owed' } })
+  })
+})
+
+describe('each calendar day entry opens the same registration detail: there is no per-day payment page', () => {
+  type Item = Awaited<ReturnType<typeof surfaces>>['days'][number]
+  const byKid = (days: Item[]) => {
+    const map = new Map<string, Item[]>()
+    for (const d of days) map.set(d.link.registrationId!, [...(map.get(d.link.registrationId!) ?? []), d])
+    return map
+  }
+
+  async function trace(f: Family) {
+    const { days } = await surfaces(f)
+    const kids = byKid(days)
+    expect([...kids.keys()].sort()).toEqual([...f.ids].sort())
+    const dayIds = [...new Set(days.map((d) => d.link.dayId))]
+    expect(dayIds).toHaveLength(3)
+    for (const id of f.ids) {
+      const own = kids.get(id)!
+      expect(own.map((d) => d.link.dayId).sort()).toEqual([...dayIds].sort())
+      expect(own.every((d) => d.path === `/r/${id}` && d.link.eventId !== null && d.link.bookingId === null && d.link.sessionId === null)).toBe(true)
+    }
+    const details = await Promise.all(days.map((d) => as(f.dave)('events.registration', { registrationId: d.link.registrationId! })))
+    return { days, kids, dayIds, details }
+  }
+
+  it('card paid: six entries, three days with both kids on each, every entry reads one of two registration details, none offers Pay or a claim', async () => {
+    const f = await campFamily('card')
+    await payCheckout(f.signed.checkoutUrl)
+    const t = await trace(f)
+    expect(t.days).toHaveLength(6)
+    for (const dayId of t.dayIds) expect(t.days.filter((d) => d.link.dayId === dayId).map((d) => d.link.registrationId).sort()).toEqual([...f.ids].sort())
+    expect(new Set(t.days.map((d) => d.path)).size).toBe(2)
+    expect(t.details.map((d) => d.registration.id)).toEqual(t.days.map((d) => d.link.registrationId))
+    for (const d of t.details) {
+      expect(d.days.map((x) => x.id).sort()).toEqual([...t.dayIds].sort())
+      expect(d.registration).toMatchObject({ status: 'confirmed', paymentStatus: 'paid', payMethod: 'card' })
+      expect(d.payByCard).toBeNull()
+      expect(d.howToPay).toBeNull()
+      expect(d.order?.totalCents).toBe(49465)
+    }
+    const settled = await world()
+    for (const d of t.days) {
+      await expect(as(f.dave)('events.payBalance', { registrationId: d.link.registrationId! })).rejects.toMatchObject({ details: { reason: 'nothing_owed' } })
+      await expect(as(f.dave)('events.markSent', { registrationId: d.link.registrationId!, method: 'venmo' })).rejects.toMatchObject({ details: { reason: 'nothing_owed' } })
+    }
+    await expect(as(f.dave)('orders.payByCard', { orderId: f.orderId })).rejects.toMatchObject({ details: { reason: 'nothing_owed' } })
+    expect(await world()).toBe(settled)
+  })
+
+  it('open claim: every one of the six entries opens a detail that shows the claim and no Pay, and repeating from any entry changes nothing', async () => {
+    const f = await campFamily('venmo')
+    await as(f.dave)('orders.markSent', { orderId: f.orderId, method: 'venmo' })
+    const t = await trace(f)
+    expect(t.details).toHaveLength(6)
+    for (const d of t.details) {
+      expect(d.days.map((x) => x.id).sort()).toEqual([...t.dayIds].sort())
+      expect(d.registration).toMatchObject({ status: 'confirmed', paymentStatus: 'due', payMethod: 'venmo' })
+      expect(d.payByCard).toBeNull()
+      expect(d.howToPay).toMatchObject({ canMarkSent: false, payNow: false, sent: expect.objectContaining({ method: 'venmo' }) })
+      expect(d.order?.totalCents).toBe(48000)
+    }
+    const settled = await world()
+    for (const d of t.days) {
+      await expect(as(f.dave)('events.payBalance', { registrationId: d.link.registrationId! })).rejects.toMatchObject({ details: { reason: 'claim_pending' } })
+      await expect(as(f.dave)('events.checkout', { registrationId: d.link.registrationId! })).rejects.toMatchObject({ details: { reason: 'not_payable' } })
+      await as(f.dave)('events.markSent', { registrationId: d.link.registrationId!, method: 'venmo' })
+    }
+    expect(await world()).toBe(settled)
+  })
+
+  it('CHARACTERIZATION, not the intended contract: with the claim open the Calendar tag still reads Not paid while the detail says it was sent', async () => {
+    const f = await campFamily('venmo')
+    await as(f.dave)('orders.markSent', { orderId: f.orderId, method: 'venmo' })
+    const t = await trace(f)
+    expect(new Set(t.days.map((d) => JSON.stringify(d.pay))).size).toBe(1)
+    expect(t.days[0].pay).toEqual({ key: 'not_paid', label: 'Not paid' })
+    expect(t.details.every((d) => d.howToPay?.sent !== null && d.howToPay?.sent !== undefined)).toBe(true)
   })
 })
