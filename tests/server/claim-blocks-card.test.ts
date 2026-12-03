@@ -167,12 +167,57 @@ describe('existing recovery paths are untouched', () => {
   })
 })
 
-describe('logic interleavings of a claim and a card page (single connection: not proof of row-lock concurrency)', () => {
-  it('a claim and a card page requested together end in one consistent state', async () => {
-    const { dave, orderId } = await lessonOrder()
-    await Promise.allSettled([as(dave)('orders.markSent', { orderId, method: 'venmo' }), as(dave)('orders.payByCard', { orderId })])
-    const claimed = (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM bookings WHERE order_id = $1 AND sent_at IS NOT NULL`, [orderId]))[0].n
-    const pending = (await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM payments WHERE order_id = $1 AND status = 'pending' AND mode = 'checkout'`, [orderId]))[0].n
-    expect([claimed, pending].some((n) => n === 0)).toBe(true)
+describe('explicit orderings of a claim and a card page (single connection: logic coverage only, not proof of row-lock concurrency)', () => {
+  it('claim first: every new card page for the order is refused and nothing is written', async () => {
+    const { dave, orderId, ids } = await lessonOrder()
+    await as(dave)('orders.markSent', { orderId, method: 'venmo' })
+    const before = await world()
+    await expect(as(dave)('orders.payByCard', { orderId })).rejects.toMatchObject(claimPending)
+    await expect(as(dave)('bookings.payBalance', { bookingId: ids[0] })).rejects.toMatchObject(claimPending)
+    expect(await world()).toBe(before)
+  })
+
+  it('page first: a page already returned is outside this guard (no mutual exclusion is claimed); once the claim exists no new page opens', async () => {
+    const { dave, orderId, ids } = await lessonOrder()
+    const first = await as(dave)('orders.payByCard', { orderId })
+    expect(first.checkoutUrl).toContain('checkout')
+    await as(dave)('orders.markSent', { orderId, method: 'venmo' })
+    expect((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM bookings WHERE order_id = $1 AND sent_at IS NOT NULL`, [orderId]))[0].n).toBe(ids.length)
+    const before = await world()
+    await expect(as(dave)('orders.payByCard', { orderId })).rejects.toMatchObject(claimPending)
+    expect(await world()).toBe(before)
+  })
+
+  it('camp order: claim first refuses every new page; a page returned first is outside the guard', async () => {
+    const { dave, orderId, ids } = await campOrder()
+    const first = await as(dave)('orders.payByCard', { orderId })
+    expect(first.checkoutUrl).toContain('checkout')
+    await as(dave)('orders.markSent', { orderId, method: 'venmo' })
+    const before = await world()
+    await expect(as(dave)('orders.payByCard', { orderId })).rejects.toMatchObject(claimPending)
+    await expect(as(dave)('events.payBalance', { registrationId: ids[0] })).rejects.toMatchObject(claimPending)
+    expect(await world()).toBe(before)
+  })
+})
+
+describe('a card payment that already settled refuses a member-level claim before any write', () => {
+  it('lesson order paid by card: bookings.markSent on either kid is refused and no row changes', async () => {
+    const { dave, orderId, ids } = await lessonOrder('card')
+    await payCheckout((await as(dave)('bookings.checkout', { bookingId: ids[0] })).checkoutUrl)
+    expect((await db.query<{ p: string }>(`SELECT payment_status AS p FROM bookings WHERE order_id = $1`, [orderId])).map((r) => r.p)).toEqual(['paid', 'paid'])
+    const before = await world()
+    await expect(as(dave)('bookings.markSent', { bookingId: ids[0], method: 'venmo' })).rejects.toMatchObject({ code: 'conflict', details: { reason: 'nothing_owed' } })
+    await expect(as(dave)('bookings.markSent', { bookingId: ids[1], method: 'zelle' })).rejects.toMatchObject({ code: 'conflict', details: { reason: 'nothing_owed' } })
+    expect(await world()).toBe(before)
+  })
+
+  it('camp order paid by card: events.markSent on either kid is refused and no row changes', async () => {
+    const { dave, orderId, ids } = await campOrder()
+    await payCheckout((await as(dave)('orders.payByCard', { orderId })).checkoutUrl)
+    expect((await db.query<{ p: string }>(`SELECT payment_status AS p FROM event_registrations WHERE order_id = $1`, [orderId])).map((r) => r.p)).toEqual(['paid', 'paid'])
+    const before = await world()
+    await expect(as(dave)('events.markSent', { registrationId: ids[0], method: 'venmo' })).rejects.toMatchObject({ code: 'conflict', details: { reason: 'nothing_owed' } })
+    await expect(as(dave)('events.markSent', { registrationId: ids[1], method: 'venmo' })).rejects.toMatchObject({ code: 'conflict', details: { reason: 'nothing_owed' } })
+    expect(await world()).toBe(before)
   })
 })
