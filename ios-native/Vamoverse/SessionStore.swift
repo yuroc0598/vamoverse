@@ -69,9 +69,10 @@ final class SessionStore {
     }
 
     func reload() async {
+        let generation = signInGeneration
         do {
             if let account = try await api.run(.accountMe) {
-                enter(account)
+                enter(account, generation: generation)
                 await afterSignIn()
             } else {
                 signOut()
@@ -83,15 +84,16 @@ final class SessionStore {
         }
     }
 
-    private func enter(_ account: Account) {
+    private func enter(_ account: Account, generation: Int) {
         if case .signedIn(let previous) = phase, previous.userId != account.userId { PhotoCache.shared.clear() }
         phase = .signedIn(account)
-        confirmedGeneration = signInGeneration
+        confirmedGeneration = generation
     }
 
     func refreshAccount() async {
+        let generation = signInGeneration
         guard case .signedIn(let current) = phase, let fresh = try? await api.run(.accountMe), fresh.userId == current.userId, fresh != current else { return }
-        enter(fresh)
+        enter(fresh, generation: generation)
     }
 
     private(set) var wantsPhoneStep = false
@@ -121,12 +123,13 @@ final class SessionStore {
         let signedIn = try await api.devSignIn(email: email.trimmingCharacters(in: .whitespaces), verify: AppConfig.devAutoVerify, devKey: AppConfig.devKey,
                                                ttlSeconds: AppConfig.devTokenSeconds)
         signInGeneration += 1
+        let generation = signInGeneration
         tokens.save(signedIn)
         guard let account = try await api.run(.accountMe) else {
             tokens.clear()
             throw APIError(code: "unauthorized", message: "Please sign in.", status: 401)
         }
-        enter(account)
+        enter(account, generation: generation)
         await afterSignIn()
     }
 

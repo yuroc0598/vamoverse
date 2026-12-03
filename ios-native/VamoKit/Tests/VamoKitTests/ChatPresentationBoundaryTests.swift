@@ -12,9 +12,11 @@ import Testing
 
     func bumpGeneration() { signInGeneration += 1 }
 
-    func assignAccount(_ user: String?) {
+    func accountReadStarted() -> Int { signInGeneration }
+
+    func assignAccount(_ user: String?, startedAt generation: Int? = nil) {
         accountUserId = user
-        confirmedGeneration = signInGeneration
+        confirmedGeneration = generation ?? signInGeneration
     }
 }
 
@@ -27,9 +29,11 @@ import Testing
 
     func bumpGeneration() { signInGeneration += 1 }
 
-    func assignAccount(_ user: String?) {
+    func accountReadStarted() -> Int { signInGeneration }
+
+    func assignAccount(_ user: String?, startedAt generation: Int? = nil) {
         accountUserId = user
-        confirmedGeneration = signInGeneration
+        confirmedGeneration = generation ?? signInGeneration
     }
 }
 
@@ -369,12 +373,35 @@ struct ChatPresentationBoundaryTests {
         #expect(store.components(separatedBy: "signInGeneration += 1").count - 1 == 3)
         #expect(store.contains("@Observable") && store.contains("private(set) var phase: Phase"))
         #expect(store.contains("\n    private(set) var confirmedGeneration = 0\n"))
-        #expect(store.contains("phase = .signedIn(account)\n        confirmedGeneration = signInGeneration\n"))
-        #expect(store.components(separatedBy: "confirmedGeneration = signInGeneration").count - 1 == 1)
+        #expect(store.contains("private func enter(_ account: Account, generation: Int) {"))
+        #expect(store.contains("phase = .signedIn(account)\n        confirmedGeneration = generation\n"))
+        #expect(!store.contains("confirmedGeneration = signInGeneration"))
+        #expect(store.components(separatedBy: "confirmedGeneration = ").count - 1 == 2)
         #expect(store.components(separatedBy: "phase = .signedIn(").count - 1 == 1)
+        #expect(store.components(separatedBy: "enter(").count - 1 == 4)
+        for (function, call) in [("func reload() async {", "enter(account, generation: generation)"), ("func refreshAccount() async {", "enter(fresh, generation: generation)")] {
+            let start = try #require(store.range(of: function))
+            let tail = String(store[start.upperBound...])
+            let end = try #require(tail.range(of: "\n    }\n"))
+            let body = String(tail[..<end.lowerBound])
+            let capture = try #require(body.range(of: "let generation = signInGeneration"))
+            let network = try #require(body.range(of: "api.run(.accountMe)"))
+            let enterCall = try #require(body.range(of: call))
+            #expect(capture.lowerBound < network.lowerBound && network.lowerBound < enterCall.lowerBound, "\(function)")
+        }
+        let devStart = try #require(store.range(of: "func devSignIn(email: String) async throws(APIError) {"))
+        let devTail = String(store[devStart.upperBound...])
+        let devBody = String(devTail[..<(try #require(devTail.range(of: "\n    }\n")).lowerBound)])
+        let bump = try #require(devBody.range(of: "signInGeneration += 1"))
+        let devCapture = try #require(devBody.range(of: "let generation = signInGeneration"))
+        let devNetwork = try #require(devBody.range(of: "api.run(.accountMe)"))
+        let devEnter = try #require(devBody.range(of: "enter(account, generation: generation)"))
+        #expect(bump.lowerBound < devCapture.lowerBound && devCapture.lowerBound < devNetwork.lowerBound && devNetwork.lowerBound < devEnter.lowerBound)
         let contextStart = try #require(screen.range(of: "private func currentContext() -> GroupContext {"))
         let contextBody = String(screen[contextStart.upperBound...].prefix(260))
         #expect(contextBody.contains("GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)"))
+        #expect(screen.components(separatedBy: "GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)").count - 1 == 5)
+        #expect(!screen.contains("GroupContext(userId: session.account?.userId"))
         #expect(screen.contains("let visible = ChatRead.visible(loaded: loadedContext, current: currentContext())"))
         #expect(screen.contains("if let conversation, visible {"))
         #expect(screen.contains(".onChange(of: visible) { _, nowVisible in if !nowVisible { clearConversation() } }"))

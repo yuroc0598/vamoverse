@@ -889,12 +889,12 @@ private struct GroupSettingsScreen: View {
     }
 
     private func tap(_ wanted: Bool) {
-        _ = machine.tap(wanted, context: GroupContext(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration))
+        _ = machine.tap(wanted, context: GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration))
     }
 
     private func run(_ taskID: Int?) async {
         guard let id = taskID else { return }
-        func current() -> GroupContext { GroupContext(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration) }
+        func current() -> GroupContext { GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration) }
         guard let ticket = machine.dispatch(id: id, current: current(), cancelled: Task.isCancelled) else { return }
         let started = ticket.context
         do throws(APIError) {
@@ -971,12 +971,12 @@ private struct DirectSettingsScreen: View {
     }
 
     private func tap(_ wanted: Bool) {
-        _ = machine.tap(wanted, context: GroupContext(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration))
+        _ = machine.tap(wanted, context: GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration))
     }
 
     private func run(_ taskID: Int?) async {
         guard let id = taskID else { return }
-        func current() -> GroupContext { GroupContext(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration) }
+        func current() -> GroupContext { GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration) }
         guard let ticket = machine.dispatch(id: id, current: current(), cancelled: Task.isCancelled) else { return }
         let started = ticket.context
         do throws(APIError) {
