@@ -5,8 +5,10 @@ import { collectionOf } from '@/lib/pay-methods'
 import { maybeOne, tx, type Db } from '../../db'
 import { fail } from '../../errors'
 import { createCheckoutPayment, openCheckout } from '../payments/core'
+import { orderHasOpenClaim, orderIsPayLater } from '../payments/orders'
+import { lockBookingOrder } from './orders'
 import { requireSession } from '../schedule/sessions'
-import { assertNotStarted, requireBooking, type Booking } from './engine'
+import { assertNotStarted, lockSession, requireBooking, type Booking } from './engine'
 import { bookingPath } from './links'
 import { returnUrl } from '../../return-url'
 import { getOwed } from './owed'
@@ -44,24 +46,33 @@ export async function bookingCheckoutUrl(db: Db, bookingId: string): Promise<str
 }
 
 export async function balanceCheckoutUrl(db: Db, bookingId: string): Promise<string> {
-  const owed = await getOwed(db, bookingId)
-  if (!owed) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
-  if (!owed.canPayByCard) throw fail.conflict(`${owed.providerName} doesn’t take cards. Pay them another way.`, { reason: 'coach_cannot_take_cards' })
-  const purpose = owed.status === 'late_cancelled' ? 'late_cancel_fee' : owed.status === 'no_show' ? 'no_show_fee' : 'booking'
-  const amountCents = owed.amountCents
-  if (sentClaimOf(owed)) throw fail.conflict(CLAIMS_COPY.waitingConfirm.replaceAll('{coach}', owed.providerName.trim().split(/\s+/)[0] || owed.providerName), { reason: 'claim_pending' })
-  let pending = await maybeOne<{ id: string }>(db,
-    `SELECT id FROM payments WHERE booking_id = $1 AND status = 'pending' AND mode = 'checkout' AND purpose = $2 AND amount_cents = $3
-     ORDER BY created_at DESC LIMIT 1`, [bookingId, purpose, amountCents])
-  if (!pending) {
-    const owner = await requireBooking(db, bookingId)
-    const id = await tx((t) => createCheckoutPayment(t, {
-      providerId: owed.providerId, payerUserId: owed.bookedByUserId, bookingId, purpose, amountCents,
-      processingFeeCents: cardFeeNow(amountCents, purpose === 'booking' ? { priceCents: owner.priceCents, feeShareCents: owner.feeShareCents ?? null } : null),
-    }))
-    pending = { id }
-  }
-  return openCheckout(db, pending.id, {
+  const { owed, pendingId } = await tx(async (t) => {
+    const booking = await requireBooking(t, bookingId)
+    if (booking.orderId) await lockBookingOrder(t, booking.orderId)
+    else {
+      await lockSession(t, booking.sessionId)
+      await t.query(`SELECT 1 FROM bookings WHERE id = $1 FOR UPDATE`, [bookingId])
+    }
+    const owed = await getOwed(t, bookingId)
+    if (!owed) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
+    if (!owed.canPayByCard) throw fail.conflict(`${owed.providerName} doesn’t take cards. Pay them another way.`, { reason: 'coach_cannot_take_cards' })
+    const waiting = () => fail.conflict(CLAIMS_COPY.waitingConfirm.replaceAll('{coach}', owed.providerName.trim().split(/\s+/)[0] || owed.providerName), { reason: 'claim_pending' })
+    if (sentClaimOf(owed)) throw waiting()
+    if (booking.orderId && !(await orderIsPayLater(t, booking.orderId)) && (await orderHasOpenClaim(t, 'bookings', booking.orderId))) throw waiting()
+    const purpose = owed.status === 'late_cancelled' ? 'late_cancel_fee' : owed.status === 'no_show' ? 'no_show_fee' : 'booking'
+    const amountCents = owed.amountCents
+    let pending = await maybeOne<{ id: string }>(t,
+      `SELECT id FROM payments WHERE booking_id = $1 AND status = 'pending' AND mode = 'checkout' AND purpose = $2 AND amount_cents = $3
+       ORDER BY created_at DESC LIMIT 1`, [bookingId, purpose, amountCents])
+    if (!pending) {
+      pending = { id: await createCheckoutPayment(t, {
+        providerId: owed.providerId, payerUserId: owed.bookedByUserId, bookingId, purpose, amountCents,
+        processingFeeCents: cardFeeNow(amountCents, purpose === 'booking' ? { priceCents: booking.priceCents, feeShareCents: booking.feeShareCents ?? null } : null),
+      }) }
+    }
+    return { owed, pendingId: pending.id }
+  })
+  return openCheckout(db, pendingId, {
     description: `${owed.sessionTitle} · ${formatDateTime(owed.startsAt, owed.timezone)}`,
     successUrl: returnUrl(`${bookingPath(bookingId)}&paid=1`, 'paid'),
     cancelUrl: returnUrl(bookingPath(bookingId), 'cancelled'),

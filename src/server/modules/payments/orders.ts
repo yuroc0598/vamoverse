@@ -37,6 +37,22 @@ export async function createOrder(t: Db, o: { payerUserId: string; providerId: s
   return id
 }
 
+const CLAIM_LIVE: Record<'bookings' | 'event_registrations', string> = {
+  bookings: `('confirmed','attended','late_cancelled','no_show')`,
+  event_registrations: `('confirmed')`,
+}
+
+export async function orderHasOpenClaim(t: Db, table: 'bookings' | 'event_registrations', orderId: string): Promise<boolean> {
+  const rows = await t.query(
+    `SELECT 1 FROM ${table} WHERE order_id = $1 AND status IN ${CLAIM_LIVE[table]} AND payment_status IN ('due','failed') AND sent_at IS NOT NULL LIMIT 1`, [orderId])
+  return rows.length > 0
+}
+
+export async function orderIsPayLater(t: Db, orderId: string): Promise<boolean> {
+  const rows = await t.query(`SELECT 1 FROM bookings WHERE order_id = $1 AND card_timing IN ('after_session','day_before') LIMIT 1`, [orderId])
+  return rows.length > 0
+}
+
 export async function reshareOrder(t: Db, orderId: string | null | undefined): Promise<void> {
   const order = orderId ? await getOrder(t, orderId) : null
   if (!order) return
