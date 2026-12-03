@@ -61,21 +61,39 @@ final class Navigator {
     var sheetPath: [AppLink] = []
     @ObservationIgnored let checkouts = CheckoutRunner()
     @ObservationIgnored private var returnedBookings: Set<String> = []
+    @ObservationIgnored private var refreshing: Set<String> = []
+    @ObservationIgnored private var epochs: [String: Int] = [:]
 
-    @ObservationIgnored private var verifiedReads: Set<String> = []
+    private func key(_ bookingId: String, _ viewer: String) -> String { "\(viewer)|\(bookingId)" }
 
     func noteCheckoutReturn(bookingId: String, viewer: String) {
-        returnedBookings.insert("\(viewer)|\(bookingId)")
-        verifiedReads.insert("\(viewer)|\(bookingId)")
+        returnedBookings.insert(key(bookingId, viewer))
+        epochs[key(bookingId, viewer), default: 0] += 1
+    }
+
+    func takeCheckoutReturn(bookingId: String, viewer: String?) -> Bool {
+        guard let viewer else { return false }
+        return returnedBookings.remove(key(bookingId, viewer)) != nil
+    }
+
+    func beginReturnRefresh(bookingId: String, viewer: String?) {
+        guard let viewer else { return }
+        refreshing.insert(key(bookingId, viewer))
+    }
+
+    func endReturnRefresh(bookingId: String, viewer: String?) {
+        guard let viewer else { return }
+        refreshing.remove(key(bookingId, viewer))
     }
 
     func readsTokenless(bookingId: String, viewer: String?) -> Bool {
         guard let viewer else { return false }
-        return verifiedReads.contains("\(viewer)|\(bookingId)")
+        return returnedBookings.contains(key(bookingId, viewer)) || refreshing.contains(key(bookingId, viewer))
     }
-    func takeCheckoutReturn(bookingId: String, viewer: String?) -> Bool {
-        guard let viewer else { return false }
-        return returnedBookings.remove("\(viewer)|\(bookingId)") != nil
+
+    func returnEpoch(bookingId: String, viewer: String?) -> Int {
+        guard let viewer else { return 0 }
+        return epochs[key(bookingId, viewer)] ?? 0
     }
 
     func present(_ link: AppLink) {

@@ -203,7 +203,7 @@ private struct BookPanel: View {
             return
         }
         pending = true
-        let captured = sessionScope(session)
+        let captured = checkoutScope(session)
         Task {
             defer { pending = false }
             let input = CreateBookingInput(sessionId: page.session.id, playerIds: playerIds, useCredit: useCredit && playerIds.count <= 1,
@@ -220,7 +220,7 @@ private struct BookPanel: View {
                 return
             }
             requestId = UUID().uuidString
-            guard captured != nil, sessionScope(session) == captured else { return }
+            guard captured != nil, checkoutScope(session) == captured else { return }
             let link = AppLink.parse(result.manageUrl)
             if let url = result.checkoutUrl {
                 if case .booking(let bookingId, _) = link,

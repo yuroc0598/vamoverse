@@ -316,7 +316,7 @@ struct HostedPage: Identifiable, Equatable {
 
     @MainActor
     static func booking(url: URL, bookingId: String, capturedViewer: String?, session: SessionStore) -> HostedPage? {
-        guard let bound = ActiveCheckout.bind(bookingId: bookingId, capturedViewer: capturedViewer, currentViewer: sessionScope(session)) else { return nil }
+        guard let bound = ActiveCheckout.bind(bookingId: bookingId, capturedViewer: capturedViewer, currentViewer: checkoutScope(session)) else { return nil }
         return HostedPage(url: url, bound: bound)
     }
 }
@@ -364,7 +364,7 @@ private struct BookingCheckoutSession: ViewModifier {
             let navigator = navigator
             let close = onOutcome
             let binding = $page
-            let began = navigator.checkouts.begin(current, expected: bound, currentViewer: sessionScope(sessionStore), viewer: { sessionScope(sessionStore) }, authenticate: { url in
+            let began = navigator.checkouts.begin(current, expected: bound, currentViewer: checkoutScope(sessionStore), viewer: { checkoutScope(sessionStore) }, authenticate: { url in
                 try? await web.authenticate(using: url, callbackURLScheme: "vamoverse", preferredBrowserSession: .ephemeral)
             }, finish: { outcome in
                 binding.wrappedValue = nil

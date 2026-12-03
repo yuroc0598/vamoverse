@@ -4,6 +4,17 @@ import VamoKit
 typealias CheckoutOutcome = CheckoutTracker.Result
 
 @MainActor
+func checkoutScope(_ session: SessionStore) -> String? {
+    guard let account = session.account, session.confirmedGeneration == session.signInGeneration else { return nil }
+    return SessionScope.key(userId: account.userId, generation: session.signInGeneration)
+}
+
+@MainActor
+final class BookingReadBox {
+    var order = BookingReadOrder()
+}
+
+@MainActor
 final class CheckoutRunner {
     private struct Run {
         let viewer: @MainActor () -> String?

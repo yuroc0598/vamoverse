@@ -107,3 +107,74 @@ public enum PaidReadback {
         state(access: detail.access, status: detail.booking.status, paymentStatus: detail.booking.paymentStatus, tone: detail.headline.tone)
     }
 }
+
+public struct BookingPaymentLines: Equatable, Sendable {
+    public let paid: String?
+    public let external: String?
+    public let credit: String?
+
+    public static func make(paidCents: Int, refundedCents: Int, paymentStatus: String, payMethod: PayMethod?) -> BookingPaymentLines {
+        BookingPaymentLines(
+            paid: VamoFormat.paidLine(paidCents: paidCents, refundedCents: refundedCents),
+            external: paymentStatus == "paid_external" ? Labels.shared.paymentLabel(paymentStatus, method: payMethod) : nil,
+            credit: paymentStatus == "credit" ? "Paid with your package." : nil)
+    }
+
+    public static func make(_ detail: BookingDetail) -> BookingPaymentLines {
+        make(paidCents: detail.paidCents, refundedCents: detail.refundedCents, paymentStatus: detail.booking.paymentStatus, payMethod: detail.booking.payMethod)
+    }
+}
+
+public enum CheckoutConfirmation {
+    public enum Outcome: Equatable, Sendable {
+        /// The server currently shows this booking as paid in full to its owner. It does not say that this return was the payment that settled it.
+        case settled
+        case checking
+        case notSettled
+    }
+
+    public static func outcome(access: String, status: String, paymentStatus: String, paidCents: Int, balanceDueCents: Int?) -> Outcome {
+        guard access == "owner", status == "confirmed" else { return paymentStatus == "charging" || status == "held" ? .checking : .notSettled }
+        if paymentStatus == "paid" && paidCents > 0 && (balanceDueCents ?? 0) == 0 { return .settled }
+        return paymentStatus == "charging" ? .checking : .notSettled
+    }
+
+    public static func outcome(_ detail: BookingDetail) -> Outcome {
+        outcome(access: detail.access, status: detail.booking.status, paymentStatus: detail.booking.paymentStatus,
+                paidCents: detail.paidCents, balanceDueCents: detail.balanceDueCents)
+    }
+}
+
+public struct BookingReadOrder: Sendable {
+    public struct Ticket: Equatable, Sendable {
+        let sequence: Int
+        let viewer: String?
+        let returnEpoch: Int
+    }
+
+    private var latest = 0
+
+    public init() {}
+
+    public mutating func begin(viewer: String?, returnEpoch: Int) -> Ticket {
+        latest += 1
+        return Ticket(sequence: latest, viewer: viewer, returnEpoch: returnEpoch)
+    }
+
+    public func accepts(_ ticket: Ticket, currentViewer: String?, currentEpoch: Int) -> Bool {
+        ticket.sequence == latest && (ticket.viewer == nil || ticket.viewer == currentViewer) && ticket.returnEpoch == currentEpoch
+    }
+}
+
+public struct BookingHeadlineText: Equatable, Sendable {
+    public let title: String
+    public let subtitle: String
+
+    public static func make(title: String, body: String?, summaryText: String?, playerName: String, sessionTitle: String) -> BookingHeadlineText {
+        BookingHeadlineText(title: title, subtitle: summaryText ?? "\(playerName) · \(sessionTitle)" + (body.map { " · \($0)" } ?? ""))
+    }
+
+    public static func make(_ detail: BookingDetail) -> BookingHeadlineText {
+        make(title: detail.headline.title, body: detail.headline.body, summaryText: detail.summaryText, playerName: detail.playerName, sessionTitle: detail.session.title)
+    }
+}
