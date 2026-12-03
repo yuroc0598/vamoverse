@@ -9,23 +9,40 @@ struct CalendarScreen: View {
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.calendarFeed) }) { feed, reload in
+            let links = CalendarSyncLinks(feed: feed)
             Form {
                 Section {
-                    Button { openURL(feed.webcalUrl) } label: { Label(Labels.shared.calendar("apple"), systemImage: "calendar.badge.plus") }
+                    Text(Labels.shared.calendar("why")).font(.subheadline).foregroundStyle(.secondary)
+                }
+                Section(CalendarSyncCopy.appleHeading) {
+                    Button { openURL(links.apple) } label: { Label(Labels.shared.calendar("apple"), systemImage: "calendar.badge.plus").frame(minHeight: 44, alignment: .leading) }
                         .accessibilityIdentifier("calendar.apple")
-                    Button { openURL(feed.googleUrl) } label: { Label(Labels.shared.calendar("google"), systemImage: "globe") }
-                    Button {
-                        UIPasteboard.general.url = feed.httpsUrl
-                        toasts.success(Labels.shared.calendar("copied"))
-                    } label: { Label(Labels.shared.calendar("copy"), systemImage: "doc.on.doc") }
-                        .accessibilityIdentifier("calendar.copy")
-                } footer: {
-                    Text("\(Labels.shared.calendar("why")) \(Labels.shared.calendar("googleDelay"))")
                 }
                 Section {
-                    Button(Labels.shared.calendar("reset"), role: .destructive) { confirmReset = true }.accessibilityIdentifier("calendar.reset")
+                    Button { openURL(links.google) } label: { Label(Labels.shared.calendar("google"), systemImage: "globe").frame(minHeight: 44, alignment: .leading) }
+                        .accessibilityIdentifier("calendar.google")
+                } header: {
+                    Text(CalendarSyncCopy.googleHeading)
+                } footer: {
+                    Text(Labels.shared.calendar("googleDelay"))
+                }
+                Section {
+                    Text(CalendarSyncCopy.outlookInstruction).font(.subheadline).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("calendar.outlook.instruction")
+                    Button {
+                        UIPasteboard.general.url = links.outlookCopy
+                        toasts.success(Labels.shared.calendar("copied"))
+                    } label: { Label(Labels.shared.calendar("copy"), systemImage: "doc.on.doc").frame(minHeight: 44, alignment: .leading) }
+                        .accessibilityIdentifier("calendar.copy")
+                } header: {
+                    Text(CalendarSyncCopy.outlookHeading)
                 } footer: {
                     Text(Labels.shared.calendar("private"))
+                }
+                Section {
+                    Button(Labels.shared.calendar("reset"), role: .destructive) { confirmReset = true }
+                        .frame(minHeight: 44, alignment: .leading)
+                        .accessibilityIdentifier("calendar.reset")
                 }
             }
             .alert(Labels.shared.calendar("reset"), isPresented: $confirmReset) {

@@ -708,7 +708,8 @@ final class Journeys: XCTestCase {
     func test21_PlayerResetsCalendarLink() {
         let app = launch(as: "maya@demo.vamoverse.app", open: "/settings/calendar")
         XCTAssertTrue(app.buttons["calendar.apple"].waitForExistence(timeout: 20), "the calendar sync screen")
-        XCTAssertTrue(app.buttons["calendar.copy"].exists, "Copy link (the raw link stays hidden)")
+        XCTAssertTrue(app.buttons["calendar.copy"].exists || scrolledTo(app.buttons["calendar.copy"], in: app).exists, "Copy link (the raw link stays hidden)")
+        XCTAssertTrue(app.staticTexts["calendar.outlook.instruction"].exists || scrolledTo(app.staticTexts["calendar.outlook.instruction"], in: app).exists, "the Outlook instruction beside Copy link")
         scrolledTo(app.buttons["calendar.reset"], in: app).tap()
         let confirm = app.alerts.buttons["Reset"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "the reset confirmation")
@@ -1119,7 +1120,7 @@ final class Journeys: XCTestCase {
         app.terminate()
         app = launch(as: "alex@demo.vamoverse.app", open: "/settings/calendar")
         XCTAssertTrue(app.buttons["calendar.apple"].waitForExistence(timeout: 20), "the calendar sync screen")
-        XCTAssertTrue(app.buttons["calendar.copy"].exists, "Copy link")
+        XCTAssertTrue(app.buttons["calendar.copy"].exists || scrolledTo(app.buttons["calendar.copy"], in: app).exists, "Copy link")
     }
 
     @MainActor
