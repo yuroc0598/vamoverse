@@ -1,0 +1,24 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_b947d41050df4905a035a262a9249a44",
+      "kind": "event",
+      "mode": "chat",
+      "muted": false,
+      "blocked": false,
+      "coach": false,
+      "past": false,
+      "title": "Fremont Open",
+      "username": null,
+      "subtitle": "Jan 2–3",
+      "cantSend": null,
+      "replyPrivately": null,
+      "people": [],
+      "bookThemIn": null,
+      "canBlock": false,
+      "iBlocked": false,
+      "peer": null
+    },
+    "messages": []
+  }
+}

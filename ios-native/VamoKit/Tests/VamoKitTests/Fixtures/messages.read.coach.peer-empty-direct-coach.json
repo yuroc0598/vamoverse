@@ -1,0 +1,44 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_fa9ed45cc87b45598f23d80680de4b98",
+      "kind": "direct",
+      "mode": null,
+      "muted": false,
+      "blocked": false,
+      "coach": true,
+      "past": false,
+      "title": "Sam Okafor",
+      "username": "samokafor",
+      "subtitle": null,
+      "cantSend": null,
+      "replyPrivately": null,
+      "people": [
+        {
+          "playerId": "ply_17767a444141429ebb609d77003c08f6",
+          "name": "Sam Okafor"
+        }
+      ],
+      "bookThemIn": {
+        "players": [
+          {
+            "playerId": "ply_17767a444141429ebb609d77003c08f6",
+            "name": "Sam Okafor"
+          }
+        ]
+      },
+      "canBlock": true,
+      "iBlocked": false,
+      "peer": {
+        "label": "Sam Okafor",
+        "photoUrl": null,
+        "shownAs": "real",
+        "profile": {
+          "type": "provider",
+          "slug": "sam-okafor"
+        }
+      }
+    },
+    "messages": []
+  }
+}

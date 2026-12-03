@@ -368,13 +368,14 @@ public struct Conversation: Decodable, Sendable, Equatable {
         public let muted: Bool?
         public let coach: Bool?
         public let cantSend: String?
+        public let peer: ChatPeer?
         public var displayTitle: String { kind == "offering" ? "👥 \(title)" : title }
 
-        public init(id: String, title: String, kind: String, subtitle: String? = nil, muted: Bool? = nil, coach: Bool? = nil, cantSend: String? = nil) {
-            self.id = id; self.title = title; self.kind = kind; self.subtitle = subtitle; self.muted = muted; self.coach = coach; self.cantSend = cantSend
+        public init(id: String, title: String, kind: String, subtitle: String? = nil, muted: Bool? = nil, coach: Bool? = nil, cantSend: String? = nil, peer: ChatPeer? = nil) {
+            self.id = id; self.title = title; self.kind = kind; self.subtitle = subtitle; self.muted = muted; self.coach = coach; self.cantSend = cantSend; self.peer = peer
         }
 
-        private enum Keys: String, CodingKey { case id, title, kind, subtitle, muted, coach, cantSend }
+        private enum Keys: String, CodingKey { case id, title, kind, subtitle, muted, coach, cantSend, peer }
 
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: Keys.self)
@@ -385,6 +386,7 @@ public struct Conversation: Decodable, Sendable, Equatable {
             muted = (try? c.decodeIfPresent(Bool.self, forKey: .muted)) ?? nil
             coach = (try? c.decodeIfPresent(Bool.self, forKey: .coach)) ?? nil
             cantSend = (try? c.decodeIfPresent(String.self, forKey: .cantSend)) ?? nil
+            peer = (try? c.decodeIfPresent(ChatPeer.self, forKey: .peer)) ?? nil
         }
     }
 

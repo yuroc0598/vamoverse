@@ -1,0 +1,59 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_01908d36278c4f3e8b717ea94b7fb18f",
+      "kind": "direct",
+      "mode": null,
+      "muted": false,
+      "blocked": false,
+      "coach": true,
+      "past": false,
+      "title": "Deleted user",
+      "username": "deleted_e98cce7d9a72",
+      "subtitle": null,
+      "cantSend": null,
+      "replyPrivately": null,
+      "people": [
+        {
+          "playerId": "ply_a82cfb1dfb844fc59b32f4000a9dd434",
+          "name": "Deleted player"
+        }
+      ],
+      "bookThemIn": {
+        "players": [
+          {
+            "playerId": "ply_a82cfb1dfb844fc59b32f4000a9dd434",
+            "name": "Deleted player"
+          }
+        ]
+      },
+      "canBlock": true,
+      "iBlocked": false,
+      "peer": {
+        "label": "Deleted user",
+        "photoUrl": null,
+        "shownAs": "real",
+        "profile": null
+      }
+    },
+    "messages": [
+      {
+        "id": "msg_c4379832b074462294f7e5380cf7fe13",
+        "kind": "system",
+        "body": "Olivia booked a private lesson with Alex · Sat Nov 21, 10 AM",
+        "createdAt": "2026-11-20T02:00:00.000Z",
+        "mine": false,
+        "fromCoach": false,
+        "senderName": "",
+        "senderUsername": null,
+        "senderPhotoUrl": null,
+        "system": {
+          "kind": "booked"
+        },
+        "update": null,
+        "senderShownAs": null,
+        "senderProfile": null
+      }
+    ]
+  }
+}

@@ -701,6 +701,9 @@ struct ConversationScreen: View {
                             }
                         }
                     }
+                    if ChatPeerHeader.shows(conversation.thread, loaded: loadedContext, current: currentContext()) {
+                        ToolbarItem(placement: .topBarLeading) { peerAvatar(conversation.thread) }
+                    }
                     if DirectChat.isOneToOne(conversation.thread), DirectChat.hasMuteRow(conversation.thread, muted: muteState.value) {
                         ToolbarItem(placement: .topBarTrailing) { DirectMenuButton { showSettings = true } }
                     }
@@ -788,6 +791,43 @@ struct ConversationScreen: View {
             guard tapContext.accepts(currentContext()) else { return }
             returnFocus = id
             aliasCard = AliasCard(messageId: id, name: name, context: tapContext)
+        case .inert:
+            break
+        }
+    }
+
+    @ViewBuilder
+    private func peerAvatar(_ thread: Conversation.Thread) -> some View {
+        let current = currentContext()
+        switch ChatPeerHeader.face(thread, loaded: loadedContext, current: current) {
+        case .none:
+            EmptyView()
+        case .generated(let name):
+            peerFace(Avatar(name: name, photoUrl: nil, size: avatarSize), thread: thread, current: current)
+        case .photo(let name, let url):
+            peerFace(Avatar(name: name, photoUrl: url, size: avatarSize), thread: thread, current: current)
+        }
+    }
+
+    @ViewBuilder
+    private func peerFace(_ picture: Avatar, thread: Conversation.Thread, current: GroupContext) -> some View {
+        if ChatPeerHeader.isTappable(thread, loaded: loadedContext, current: current, actionable: readSucceeded) {
+            Button { activatePeer() } label: { picture.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityLabel(ChatPeerHeader.accessibilityLabel(thread, loaded: loadedContext, current: current, actionable: readSucceeded) ?? "")
+                .accessibilityIdentifier("conversation.peer")
+        } else {
+            picture.frame(minWidth: 44, minHeight: 44).accessibilityHidden(true)
+        }
+    }
+
+    private func activatePeer() {
+        let tapContext = currentContext()
+        guard let conversation else { return }
+        switch ChatPeerHeader.action(conversation.thread, loaded: loadedContext, current: tapContext, actionable: readSucceeded) {
+        case .provider(let slug):
+            guard tapContext.accepts(currentContext()) else { return }
+            navigator.open(.provider(slug: slug), isProvider: session.account?.isProvider ?? false)
         case .inert:
             break
         }
