@@ -147,7 +147,7 @@ struct ChatConfirmationInterleavingTests {
         _ = try opened(harness, "messages.read.parent.profile-group.json")
     }
 
-    @Test func aDevSignInAccountMeFailureOvertakenByANewerSignInCannotMarkTheStoreUnavailableWhileACurrentOneStillDoes() throws {
+    @Test func anOvertakenDevSignInThrowNeverReachesStartOrChangesTheNewerPhaseOrConfirmationWhileACurrentThrowStillReachesTheUnavailableHandling() throws {
         let (session, harness) = session(user: "usr_maya")
         _ = try opened(harness)
         session.bumpGeneration()
@@ -158,13 +158,48 @@ struct ChatConfirmationInterleavingTests {
         _ = try opened(harness, "messages.read.parent.profile-group.json")
         let before = harness.render()
 
-        session.devSignInFailed(startedAt: overtaken)
+        let threwStale = session.devSignInFailed(startedAt: overtaken)
+        #expect(!threwStale && !session.unavailableAssigned)
         #expect(session.accountUserId == "usr_dave" && session.confirmedGeneration == 2 && session.signInGeneration == 2)
         #expect(harness.render() == before && harness.render().visible)
 
-        session.devSignInFailed(startedAt: newer)
-        #expect(session.accountUserId == nil)
+        let threwCurrent = session.devSignInFailed(startedAt: newer)
+        #expect(threwCurrent && session.unavailableAssigned)
+        #expect(session.accountUserId == nil && session.signInGeneration == 2)
         closed(harness)
+    }
+
+    @Test func anUnchangedAccountRefreshConfirmsOnlyWhenSignedInAndCurrentAndNeverFromSignedOutUnavailableChangedOrStaleStates() throws {
+        let (signedOut, signedOutHarness) = session(user: "usr_maya")
+        _ = try opened(signedOutHarness)
+        let signedOutRefresh = signedOut.accountReadStarted()
+        signedOut.signOut()
+        signedOut.refreshSucceeded(user: "usr_maya", startedAt: signedOut.accountReadStarted())
+        signedOut.refreshSucceeded(user: "usr_maya", startedAt: signedOutRefresh)
+        #expect(signedOut.accountUserId == nil && signedOut.confirmedGeneration == 0)
+        closed(signedOutHarness)
+
+        let (unavailable, unavailableHarness) = session(user: "usr_maya")
+        _ = try opened(unavailableHarness)
+        unavailable.bumpGeneration()
+        unavailable.devSignInFailed(startedAt: unavailable.accountReadStarted())
+        #expect(unavailable.accountUserId == nil && unavailable.unavailableAssigned)
+        unavailable.refreshSucceeded(user: "usr_maya", startedAt: unavailable.accountReadStarted())
+        #expect(unavailable.accountUserId == nil && unavailable.confirmedGeneration == 0)
+        closed(unavailableHarness)
+
+        let (current, harness) = session(user: "usr_maya")
+        _ = try opened(harness)
+        current.bumpGeneration()
+        let started = current.accountReadStarted()
+        current.refreshSucceeded(user: "usr_dave", startedAt: started)
+        current.refreshSucceeded(user: "usr_maya", startedAt: 0)
+        #expect(current.confirmedGeneration == 0)
+        closed(harness)
+        current.refreshSucceeded(user: "usr_maya", startedAt: started)
+        #expect(current.accountUserId == "usr_maya" && current.confirmedGeneration == 1)
+        #expect(harness.currentContext() == GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 1))
+        _ = try opened(harness, "messages.read.parent.profile-group.json")
     }
 
     @Test func aMuteTapOrDispatchInTheGapSendsNothingAndAStaleViewCannotDispatchAfterAReconfirmation() throws {

@@ -7,6 +7,7 @@ import Testing
     private(set) var accountUserId: String?
     private(set) var signInGeneration = 0
     private(set) var confirmedGeneration = 0
+    private(set) var unavailableAssigned = false
 
     init(user: String?) { accountUserId = user }
 
@@ -39,9 +40,12 @@ import Testing
         if unauthorized { signOut() }
     }
 
-    func devSignInFailed(startedAt generation: Int) {
-        guard generation == signInGeneration else { return }
+    @discardableResult
+    func devSignInFailed(startedAt generation: Int) -> Bool {
+        guard generation == signInGeneration else { return false }
         accountUserId = nil
+        unavailableAssigned = true
+        return true
     }
 
     func refreshSucceeded(user: String, startedAt generation: Int) {
@@ -54,6 +58,7 @@ import Testing
     private(set) var accountUserId: String?
     @ObservationIgnored private(set) var signInGeneration = 0
     private(set) var confirmedGeneration = 0
+    private(set) var unavailableAssigned = false
 
     init(user: String?) { accountUserId = user }
 
@@ -86,9 +91,12 @@ import Testing
         if unauthorized { signOut() }
     }
 
-    func devSignInFailed(startedAt generation: Int) {
-        guard generation == signInGeneration else { return }
+    @discardableResult
+    func devSignInFailed(startedAt generation: Int) -> Bool {
+        guard generation == signInGeneration else { return false }
         accountUserId = nil
+        unavailableAssigned = true
+        return true
     }
 
     func refreshSucceeded(user: String, startedAt generation: Int) {
@@ -457,7 +465,7 @@ struct ChatPresentationBoundaryTests {
             "let generation = signInGeneration", "let fetched = try await api.run(.accountMe)", "guard generation == signInGeneration else { return }",
             "enter(account, generation: generation)", "} catch {", "guard generation == signInGeneration else { return }", "signOut(notice: error.message)"])
         try inOrder(try body("func refreshAccount() async {"), [
-            "let generation = signInGeneration", "api.run(.accountMe)", "generation == signInGeneration, fresh.userId == current.userId",
+            "let generation = signInGeneration", "guard case .signedIn(let current) = phase", "api.run(.accountMe)", "generation == signInGeneration, fresh.userId == current.userId",
             "if fresh != current { enter(fresh, generation: generation) } else { confirmedGeneration = generation }"])
         try inOrder(try body("func devSignIn(email: String) async throws(APIError) {"), [
             "signInGeneration += 1", "let generation = signInGeneration", "do throws(APIError) {", "fetched = try await api.run(.accountMe)", "} catch {",
@@ -468,6 +476,20 @@ struct ChatPresentationBoundaryTests {
         #expect(contextBody.contains("GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)"))
         #expect(screen.components(separatedBy: "GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)").count - 1 == 5)
         #expect(!screen.contains("GroupContext(userId: session.account?.userId"))
+        let root = try #require(ProcessInfo.processInfo.environment["VK_APP_SOURCES"])
+        let files = try FileManager.default.contentsOfDirectory(atPath: root).filter { $0.hasSuffix(".swift") }
+        #expect(files.count > 20)
+        var constructions = 0, live = 0
+        for file in files {
+            let text = try String(contentsOfFile: root + "/" + file, encoding: .utf8)
+            constructions += text.components(separatedBy: "GroupContext(").count - 1
+            live += text.components(separatedBy: "GroupContext.live(").count - 1
+            for call in text.components(separatedBy: "GroupContext.live(").dropFirst() {
+                let arguments = String(call.prefix(while: { $0 != ")" }).prefix(300))
+                #expect(arguments.contains("confirmedGeneration: session.confirmedGeneration"), "\(file)")
+            }
+        }
+        #expect(constructions == 0 && live == 5)
         #expect(screen.contains("let visible = ChatRead.visible(loaded: loadedContext, current: currentContext())"))
         #expect(screen.contains("if let conversation, visible {"))
         #expect(screen.contains(".onChange(of: visible) { _, nowVisible in if !nowVisible { clearConversation() } }"))
