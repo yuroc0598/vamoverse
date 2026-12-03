@@ -248,6 +248,7 @@ export const CHAT_LIST_COPY = {
   newMessage: 'New message',
   back: 'Chat',
   requestsRow: 'Requests ({n})',
+  noRequests: 'No requests.',
   search: 'Search',
   all: 'All',
   groups: 'Groups',

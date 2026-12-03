@@ -102,13 +102,7 @@ export function ChatList({ threads, requests, timeZone, view }: { threads: Threa
 
   const current = threads.filter((t) => !t.past)
   const past = threads.filter((t) => t.past)
-  const hasRequests = requests.incoming.length > 0 || requests.outgoing.length > 0
-  const shownView: View = view === 'requests' && hasRequests ? 'requests' : 'chat'
-  const staleRequests = view === 'requests' && !hasRequests
-
-  useEffect(() => {
-    if (staleRequests) router.replace('/messages')
-  }, [staleRequests, router])
+  const shownView: View = view
 
   return (
     <div className="space-y-4">
@@ -141,11 +135,11 @@ export function ChatList({ threads, requests, timeZone, view }: { threads: Threa
         </>
       ) : (
         <>
-          {shownView === 'chat' && hasRequests && (
+          {shownView === 'chat' && (
             <Link href={REQUESTS_HREF} data-log="chat.requestsRow"
               className="flex min-h-14 w-full items-center gap-3 rounded-xl px-1 py-2 text-left hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500">
               <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-clay-50 text-clay-500"><Users className="h-5 w-5" aria-hidden /></span>
-              <span className="min-w-0 flex-1 text-sm font-semibold">{requests.incoming.length ? C.requestsRow.replace('{n}', String(requests.incoming.length)) : C.requests}</span>
+              <span className="min-w-0 flex-1 text-sm font-semibold">{C.requestsRow.replace('{n}', String(requests.incoming.length))}</span>
               <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             </Link>
           )}
@@ -154,6 +148,7 @@ export function ChatList({ threads, requests, timeZone, view }: { threads: Threa
               <ChevronLeft className="h-4 w-4" aria-hidden /> {C.back}
             </Link>
           )}
+          {shownView === 'requests' && requests.incoming.length === 0 && <p className="px-1 text-sm text-muted-foreground">{C.noRequests}</p>}
           {shownView === 'requests' && requests.incoming.length > 0 && (
             <section aria-label={C.requests}>
               <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{C.requests}</h2>
