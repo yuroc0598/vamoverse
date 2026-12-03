@@ -769,7 +769,7 @@ struct ConversationScreen: View {
         if ChatProfileTap.isTappable(message, threadKind: threadKind, loaded: loadedContext, current: current, actionable: readSucceeded) {
             Button { activate(message.id) } label: { picture.frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
-                .accessibilityLabel(message.senderName)
+                .accessibilityLabel(ChatProfileTap.accessibilityLabel(message, threadKind: threadKind, loaded: loadedContext, current: current, actionable: readSucceeded) ?? message.senderName)
                 .accessibilityFocused($focusedAvatar, equals: message.id)
                 .accessibilityIdentifier("conversation.avatar")
         } else {
