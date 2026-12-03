@@ -142,6 +142,12 @@ public struct Offering: Decodable, Sendable, Equatable, Identifiable, Hashable {
     public let status: String
 }
 
+public enum NextSession: Sendable, Equatable {
+    case notSent
+    case noUpcoming
+    case at(Date)
+}
+
 public struct Client: Decodable, Sendable, Equatable, Identifiable {
     public let playerId: String
     public let playerName: String
@@ -157,9 +163,38 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
     public let notes: String?
     public let upcoming: Int
     public let lastSessionAt: Date?
-    public let nextSessionAt: Date?
+    public let nextSession: NextSession
     public let owedCents: Int
     public var id: String { playerId }
+
+    private enum CodingKeys: String, CodingKey {
+        case playerId, playerName, photoUrl, junior, age, upcomingText, contactName, contactUsername, ratingText, whoText
+        case status, notes, upcoming, lastSessionAt, nextSessionAt, owedCents
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        playerId = try c.decode(String.self, forKey: .playerId)
+        playerName = try c.decode(String.self, forKey: .playerName)
+        photoUrl = try c.decodeIfPresent(String.self, forKey: .photoUrl)
+        junior = try c.decode(Bool.self, forKey: .junior)
+        age = try c.decodeIfPresent(Int.self, forKey: .age)
+        upcomingText = try c.decodeIfPresent(String.self, forKey: .upcomingText)
+        contactName = try c.decode(String.self, forKey: .contactName)
+        contactUsername = try c.decodeIfPresent(String.self, forKey: .contactUsername)
+        ratingText = try c.decodeIfPresent(String.self, forKey: .ratingText)
+        whoText = try c.decodeIfPresent(String.self, forKey: .whoText)
+        status = try c.decode(String.self, forKey: .status)
+        notes = try c.decodeIfPresent(String.self, forKey: .notes)
+        upcoming = try c.decode(Int.self, forKey: .upcoming)
+        lastSessionAt = try c.decodeIfPresent(Date.self, forKey: .lastSessionAt)
+        if c.contains(.nextSessionAt) {
+            nextSession = try c.decodeNil(forKey: .nextSessionAt) ? .noUpcoming : .at(try c.decode(Date.self, forKey: .nextSessionAt))
+        } else {
+            nextSession = .notSent
+        }
+        owedCents = try c.decode(Int.self, forKey: .owedCents)
+    }
 }
 
 public struct Invite: Decodable, Sendable, Equatable, Identifiable {
