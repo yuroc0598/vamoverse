@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { daysFromToday } from '@/lib/time'
 import { processingFeeCents } from '@/lib/fees'
+import { moneyLedger, pendingWithInventory } from '@/server/modules/payments/ledger'
 import { resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, startSession, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
@@ -100,12 +101,6 @@ describe('money.ledger: one list from the viewer’s side', () => {
     expect((await ledger(coach)).pending).toEqual([expect.objectContaining({ kind: 'order', ref: booked.order!.id, amountCents: 8000, side: 'receive' })])
     await as(dave)('orders.markSent', { orderId: booked.order!.id, method: 'venmo' })
     expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ kind: 'order', state: 'sent', amountCents: -8000, label: 'I sent $80 · waiting for Alex' })])
-    await as(coach)('orders.notReceived', { orderId: booked.order!.id })
-    await as(dave)('bookings.markSent', { bookingId: booked.bookings[0].id, method: 'venmo' })
-    const partial = (await ledger(dave)).pending
-    expect(partial).toHaveLength(2)
-    expect(partial.every((r) => r.kind === 'booking')).toBe(true)
-    expect(partial.map((r) => [r.state, r.amountCents]).sort()).toEqual([['due', -4000], ['sent', -4000]])
   })
 
   it('a pay-later (card after the lesson) order keeps one row per kid and is never collapsed', async () => {
@@ -158,6 +153,141 @@ describe('money.ledger: one list from the viewer’s side', () => {
     await as(coach)('bookings.refundSent', { bookingId: cash.booking.id })
     expect(completedRows(await ledger(dave)).filter((r) => r.label === 'Refund received' && r.method === 'cash')).toEqual([expect.objectContaining({ amountCents: 9000 })])
     expect(completedRows(await ledger(coach)).filter((r) => r.label === 'Refund sent' && r.method === 'cash')).toEqual([expect.objectContaining({ amountCents: -9000 })])
+  })
+})
+
+describe('orders the list cannot map are left out, not shown as independent records', () => {
+  async function venmoOrder() {
+    const f = await family()
+    const { sessionIds: [sessionId] } = await f.lesson('Junior Clinic', { audience: 'juniors', priceCents: 4000 })
+    const booked = await as(f.dave)('bookings.create', { sessionId, playerIds: [f.mia, f.leo], method: 'venmo', requestId: 'req-ledger-omit-1' })
+    await startSession(sessionId)
+    return { ...f, sessionId, booked }
+  }
+
+  it('a claim on one kid only (legacy partial claim) leaves the order out for both sides, and the inventory counts it', async () => {
+    const { coach, dave, booked } = await venmoOrder()
+    await as(dave)('bookings.markSent', { bookingId: booked.bookings[0].id, method: 'venmo' })
+    expect((await ledger(dave)).pending).toEqual([])
+    expect((await ledger(coach)).pending).toEqual([])
+    expect((await pendingWithInventory(db, dave)).omitted).toBe(2)
+    expect((await pendingWithInventory(db, coach)).omitted).toBe(2)
+  })
+
+  it('one kid settled and the other still owing leaves the owing kid out of Pending; the settled kid stays in Completed', async () => {
+    const { coach, dave, booked } = await venmoOrder()
+    await as(coach)('bookings.markPaid', { bookingId: booked.bookings[0].id, method: 'venmo' })
+    expect((await ledger(dave)).pending).toEqual([])
+    expect((await pendingWithInventory(db, dave)).omitted).toBe(1)
+    expect(completedRows(await ledger(dave))).toEqual([expect.objectContaining({ state: 'paid', amountCents: -4000 })])
+  })
+
+  it('kids on different ways to pay inside one order are left out', async () => {
+    const { dave, booked } = await venmoOrder()
+    await db.query(`UPDATE bookings SET pay_method = 'cash' WHERE id = $1`, [booked.bookings[0].id])
+    expect((await ledger(dave)).pending).toEqual([])
+    expect((await pendingWithInventory(db, dave)).omitted).toBe(2)
+  })
+
+  it('a pay-later kid next to a pay-now kid is left out, but an order that is pay-later throughout keeps one row per kid', async () => {
+    const f = await family()
+    const { sessionIds: [sessionId] } = await f.lesson('Junior Clinic', { audience: 'juniors', priceCents: 4000, methods: ['card'], cardTiming: 'after_session' })
+    const booked = await as(f.dave)('bookings.create', { sessionId, playerIds: [f.mia, f.leo], method: 'card', requestId: 'req-ledger-omit-2' })
+    await db.query(`UPDATE bookings SET status = 'attended', payment_status = 'failed', charge_failed_at = now() WHERE order_id = $1`, [booked.order!.id])
+    expect((await ledger(f.dave)).pending).toHaveLength(2)
+    await db.query(`UPDATE bookings SET card_timing = 'at_booking' WHERE id = $1`, [booked.bookings[0].id])
+    expect((await ledger(f.dave)).pending).toEqual([])
+    expect((await pendingWithInventory(db, f.dave)).omitted).toBe(2)
+  })
+})
+
+describe('scoping of pending and completed rows', () => {
+  it('Pending covers what a guardian or the booker owes; Completed covers only the actual payer', async () => {
+    const { coach, dave, mia, leo, lesson } = await family()
+    const eve = await makeUser('Eve Kim')
+    const { sessionIds: [owed] } = await lesson('Private owed', { kind: 'private', capacity: 1 })
+    const venmo = await as(dave)('bookings.create', { sessionId: owed, playerIds: [mia], method: 'venmo' })
+    await startSession(owed)
+    await db.query(`UPDATE bookings SET booked_by_user_id = $2 WHERE id = $1`, [venmo.booking.id, eve.userId])
+    expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ ref: venmo.booking.id, side: 'pay', amountCents: -9000 })])
+    expect((await ledger(eve)).pending).toEqual([expect.objectContaining({ ref: venmo.booking.id, side: 'pay' })])
+    const { sessionIds: [paidSession] } = await lesson('Private paid', { kind: 'private', capacity: 1, startTime: '07:00' })
+    const card = await as(dave)('bookings.create', { sessionId: paidSession, playerIds: [leo], method: 'card' })
+    await payCheckout(card.checkoutUrl)
+    await db.query(`UPDATE payments SET payer_user_id = $2 WHERE booking_id = $1`, [card.booking.id, eve.userId])
+    expect(completedRows(await ledger(dave))).toEqual([])
+    expect(completedRows(await ledger(eve))).toEqual([expect.objectContaining({ side: 'pay', state: 'paid' })])
+    expect(completedRows(await ledger(coach))).toEqual([expect.objectContaining({ side: 'receive', person: 'Eve' })])
+  })
+
+  it('a held card checkout shows for the payer only, as one To pay row with the card fee, and disappears when the hold ends', async () => {
+    const { coach, dave, mia, leo, lesson } = await family()
+    const { sessionIds: [sessionId] } = await lesson('Junior Clinic', { audience: 'juniors', priceCents: 4000 })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'card', requestId: 'req-ledger-held-1' })
+    expect(booked.bookings.map((b) => b.status)).toEqual(['held', 'held'])
+    expect((await ledger(dave)).pending).toEqual([expect.objectContaining({ kind: 'order', side: 'pay', state: 'due', label: 'To pay', amountCents: -(8000 + processingFeeCents(8000)) })])
+    expect((await ledger(coach)).pending).toEqual([])
+    await db.query(`UPDATE bookings SET hold_expires_at = now() - interval '1 minute' WHERE order_id = $1`, [booked.order!.id])
+    expect((await ledger(dave)).pending).toEqual([])
+  })
+
+  it('the Money pending count is its own count: a cash lesson still to be paid at the court is pending on Money and not a To do', async () => {
+    const { dave, mia, lesson } = await family()
+    const { sessionIds: [sessionId] } = await lesson('Private lesson', { kind: 'private', capacity: 1 })
+    await as(dave)('bookings.create', { sessionId, playerIds: [mia], method: 'cash' })
+    expect((await ledger(dave)).pendingCount).toBe(1)
+    expect((await as(dave)('todo.list', {})).badge).toBe(0)
+  })
+})
+
+describe('paging never skips or silently cuts a month', () => {
+  async function receipts(spec: [string, number][]) {
+    const f = await family()
+    let i = 0
+    for (const [at, count] of spec) {
+      for (let n = 0; n < count; n++) {
+        const { sessionIds: [sessionId] } = await f.lesson(`Lesson ${i}`, { kind: 'private', capacity: 1, startTime: `${String(6 + (i % 14)).padStart(2, '0')}:00`, startDate: daysFromToday(3 + Math.floor(i / 14)) })
+        const booked = await as(f.dave)('bookings.create', { sessionId, playerIds: [f.mia], method: 'cash' })
+        await as(f.coach)('bookings.markPaid', { bookingId: booked.booking.id, method: 'cash' })
+        await db.query(`UPDATE outside_receipts SET received_at = $2 WHERE booking_id = $1`, [booked.booking.id, at])
+        i++
+      }
+    }
+    return f
+  }
+
+  it('with a source at its row cap, each page holds only whole months and the pages together hold every row once', async () => {
+    const { dave } = await receipts([['2026-12-02T18:00:00Z', 3], ['2026-11-10T18:00:00Z', 3], ['2026-10-10T18:00:00Z', 3]])
+    const pages: { month: string; ids: string[] }[][] = []
+    let before: string | null = null
+    for (let guard = 0; guard < 6; guard++) {
+      const page = await moneyLedger(db, dave, { timezone: 'UTC', before }, { eventCap: 4 })
+      pages.push(page.completed.map((m) => ({ month: m.month, ids: m.rows.map((r) => r.id) })))
+      if (!page.nextBefore) break
+      before = page.nextBefore
+    }
+    expect(pages.map((p) => p.map((m) => m.month))).toEqual([['2026-12'], ['2026-11'], ['2026-10']])
+    const all = pages.flat().flatMap((m) => m.ids)
+    expect(all).toHaveLength(9)
+    expect(new Set(all).size).toBe(9)
+    const uncapped = await moneyLedger(db, dave, { timezone: 'UTC' })
+    expect(uncapped.completed.map((m) => [m.month, m.rows.length])).toEqual([['2026-12', 3], ['2026-11', 3], ['2026-10', 3]])
+  })
+
+  it('rows with the same time stay together on one page, in id order, even when the cap cuts through them', async () => {
+    const { dave } = await receipts([['2026-12-02T18:00:00Z', 3], ['2026-11-10T18:00:00Z', 3]])
+    await db.query(`UPDATE outside_receipts SET received_at = '2026-11-10T18:00:00Z' WHERE received_at < '2026-12-01T00:00:00Z'`)
+    const first = await moneyLedger(db, dave, { timezone: 'UTC' }, { eventCap: 4 })
+    expect(first.completed.map((m) => m.month)).toEqual(['2026-12'])
+    const second = await moneyLedger(db, dave, { timezone: 'UTC', before: first.nextBefore }, { eventCap: 4 })
+    expect(second.completed.map((m) => [m.month, m.rows.length])).toEqual([['2026-11', 3]])
+    expect(second.completed[0].rows.map((r) => r.id)).toEqual([...second.completed[0].rows.map((r) => r.id)].sort())
+    expect(second.nextBefore).toBeNull()
+  })
+
+  it('a single month bigger than the cap is refused loudly instead of being cut', async () => {
+    const { dave } = await receipts([['2026-12-02T18:00:00Z', 3]])
+    await expect(moneyLedger(db, dave, { timezone: 'UTC' }, { eventCap: 2 })).rejects.toMatchObject({ code: 'unavailable', details: { reason: 'ledger_month_too_large' } })
   })
 })
 

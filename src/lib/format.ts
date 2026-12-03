@@ -1453,6 +1453,7 @@ export const ERROR_REASONS: Record<string, string> = {
   qr_wrong_kind: 'This QR code is for the other app.',
   method_in_use: 'Something you offer still takes this. Remove it there first.',
   method_required: 'Choose how you’ll pay.',
+  ledger_month_too_large: 'That month has too many payments to show at once. Try again later.',
   method_not_accepted: 'That way of paying isn’t offered here.',
   no_payment_method: 'Choose at least one way to get paid.',
   method_not_set_up: 'Set this up in How you get paid first.',

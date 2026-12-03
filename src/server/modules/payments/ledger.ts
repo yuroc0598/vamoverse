@@ -1,9 +1,10 @@
-import { formatMoney, LEDGER_COPY, monthLabel, PAY_METHOD_LABELS } from '@/lib/format'
+import { ERROR_REASONS, formatMoney, LEDGER_COPY, monthLabel, PAY_METHOD_LABELS } from '@/lib/format'
 import { processingFeeCents, cardFeeNow } from '@/lib/fees'
 import { eventDateRange } from '@/lib/events-format'
 import { formatDateTime, zonedParts, zonedToUtc } from '@/lib/time'
 import type { PayMethod } from '@/lib/pay-methods'
 import type { Db } from '../../db'
+import { AppError } from '../../errors'
 import type { Actor } from '../users/accounts'
 import { COACH_OWED_SQL, OWED_AMOUNT_SQL, OWED_SQL, PLAYER_OWES_SQL } from '../bookings/owed'
 import { REG_OWED_SQL } from '../events/events'
@@ -37,7 +38,7 @@ export interface MoneyLedger {
 }
 
 const MONTHS_PER_PAGE = 6
-const EVENT_CAP = 500
+const EVENT_CAP = 2000
 const first = (name: string | null | undefined) => (name ?? '').trim().split(/\s+/)[0] || ''
 const signed = (cents: number) => `${cents < 0 ? '−' : '+'}${formatMoney(Math.abs(cents))}`
 const method = (m: string | null | undefined): PayMethod | null => (m === 'card' || m === 'venmo' || m === 'zelle' || m === 'cash' ? m : null)
@@ -153,7 +154,9 @@ function pendingRow(group: Member[], orderId: string | null): LedgerRow {
   }
 }
 
-export async function pendingRows(db: Db, actor: Actor): Promise<LedgerRow[]> {
+export interface PendingResult { rows: LedgerRow[]; omitted: number }
+
+export async function pendingWithInventory(db: Db, actor: Actor): Promise<PendingResult> {
   const members = await pendingMembers(db, actor)
   const orderIds = [...new Set(members.flatMap((m) => (m.orderId ? [m.orderId] : [])))]
   const live = await liveCounts(db, orderIds)
@@ -165,13 +168,23 @@ export async function pendingRows(db: Db, actor: Actor): Promise<LedgerRow[]> {
     byOrder.set(key, [...(byOrder.get(key) ?? []), m])
   }
   const rows: LedgerRow[] = single.map((m) => pendingRow([m], null))
+  let omitted = 0
   for (const [key, group] of byOrder) {
     const orderId = key.split(':')[0]
-    const same = group.every((m) => m.state === group[0].state && m.method === group[0].method && !payLater(m))
-    if (same && group.length > 1 && group.length === live.get(orderId)) rows.push(pendingRow(group, orderId))
-    else for (const m of group) rows.push(pendingRow([m], null))
+    const covers = group.length === live.get(orderId)
+    const later = group.filter(payLater).length
+    if (covers && later === group.length) {
+      for (const m of group) rows.push(pendingRow([m], null))
+    } else if (covers && later === 0 && group.every((m) => m.state === group[0].state && m.method === group[0].method)) {
+      rows.push(pendingRow(group, group.length > 1 ? orderId : null))
+    } else omitted += group.length
   }
-  return rows.sort((a, b) => b.at.getTime() - a.at.getTime() || a.id.localeCompare(b.id))
+  rows.sort((a, b) => b.at.getTime() - a.at.getTime() || a.id.localeCompare(b.id))
+  return { rows, omitted }
+}
+
+async function pendingRows(db: Db, actor: Actor): Promise<LedgerRow[]> {
+  return (await pendingWithInventory(db, actor)).rows
 }
 
 interface MoneyEvent {
@@ -192,19 +205,19 @@ const PAYMENT_COLUMNS = `
   p.registration_id AS "registrationId", p.package_purchase_id AS "purchaseId", s.starts_at AS "startsAt", COALESCE(o.timezone, ev.timezone) AS timezone,
   (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(eo.day_ids)) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(eo.day_ids)) AS "lastDay"`
 
-async function cardPayments(db: Db, actor: Actor, before: Date): Promise<MoneyEvent[]> {
+async function cardPayments(db: Db, actor: Actor, before: Date, cap: number): Promise<MoneyEvent[]> {
   return db.query<MoneyEvent>(
     `SELECT * FROM (SELECT p.id AS "rowId", p.paid_at AS at, p.amount_cents AS price, p.processing_fee_cents AS fee, 'card' AS method, ${PAYMENT_COLUMNS}
      FROM payments p ${PAYMENT_FROM}
      WHERE p.status IN ('succeeded','partially_refunded','refunded') AND p.paid_at IS NOT NULL AND p.purpose <> 'card_setup' AND p.paid_at < $3
-       AND (p.payer_user_id = $1 OR p.provider_id = $2)) x ORDER BY at DESC, "rowId" LIMIT ${EVENT_CAP}`, [actor.userId, actor.providerId ?? null, before])
+       AND (p.payer_user_id = $1 OR p.provider_id = $2)) x ORDER BY at DESC, "rowId" LIMIT ${cap + 1}`, [actor.userId, actor.providerId ?? null, before])
 }
 
-async function cardRefunds(db: Db, actor: Actor, before: Date): Promise<MoneyEvent[]> {
+async function cardRefunds(db: Db, actor: Actor, before: Date, cap: number): Promise<MoneyEvent[]> {
   return db.query<MoneyEvent>(
     `SELECT * FROM (SELECT r.id AS "rowId", r.refunded_at AS at, r.amount_cents AS price, r.processing_fee_cents AS fee, 'card' AS method, ${PAYMENT_COLUMNS}
      FROM payment_refunds r JOIN payments p ON p.id = r.payment_id ${PAYMENT_FROM}
-     WHERE r.refunded_at < $3 AND (p.payer_user_id = $1 OR p.provider_id = $2)) x ORDER BY at DESC, "rowId" LIMIT ${EVENT_CAP}`, [actor.userId, actor.providerId ?? null, before])
+     WHERE r.refunded_at < $3 AND (p.payer_user_id = $1 OR p.provider_id = $2)) x ORDER BY at DESC, "rowId" LIMIT ${cap + 1}`, [actor.userId, actor.providerId ?? null, before])
 }
 
 const DIRECT_FROM = (alias: string) => `
@@ -218,19 +231,19 @@ const DIRECT_COLUMNS = (alias: string) => `
   ${alias}.registration_id AS "registrationId", NULL::text AS "purchaseId", s.starts_at AS "startsAt", COALESCE(o.timezone, ev.timezone) AS timezone,
   (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(eo.day_ids)) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(eo.day_ids)) AS "lastDay"`
 
-async function outsideReceipts(db: Db, actor: Actor, before: Date): Promise<MoneyEvent[]> {
+async function outsideReceipts(db: Db, actor: Actor, before: Date, cap: number): Promise<MoneyEvent[]> {
   return db.query<MoneyEvent>(
     `SELECT * FROM (SELECT x.id AS "rowId", x.received_at AS at, x.amount_cents AS price, 0 AS fee, COALESCE(x.method, 'cash') AS method, ${DIRECT_COLUMNS('x')}
      FROM outside_receipts x ${DIRECT_FROM('x')}
      WHERE x.reverses_id IS NULL AND x.amount_cents > 0 AND x.received_at < $3 AND NOT EXISTS (SELECT 1 FROM outside_receipts y WHERE y.reverses_id = x.id)
-       AND (u.id = $1 OR x.provider_id = $2)) q ORDER BY at DESC, "rowId" LIMIT ${EVENT_CAP}`, [actor.userId, actor.providerId ?? null, before])
+       AND (u.id = $1 OR x.provider_id = $2)) q ORDER BY at DESC, "rowId" LIMIT ${cap + 1}`, [actor.userId, actor.providerId ?? null, before])
 }
 
-async function directRefundsSent(db: Db, actor: Actor, before: Date): Promise<MoneyEvent[]> {
+async function directRefundsSent(db: Db, actor: Actor, before: Date, cap: number): Promise<MoneyEvent[]> {
   return db.query<MoneyEvent>(
     `SELECT * FROM (SELECT d.id AS "rowId", d.sent_at AS at, d.amount_cents AS price, 0 AS fee, d.method AS method, ${DIRECT_COLUMNS('d')}
      FROM refunds_due d ${DIRECT_FROM('d')}
-     WHERE d.sent_at IS NOT NULL AND d.sent_at < $3 AND (u.id = $1 OR d.provider_id = $2)) q ORDER BY at DESC, "rowId" LIMIT ${EVENT_CAP}`, [actor.userId, actor.providerId ?? null, before])
+     WHERE d.sent_at IS NOT NULL AND d.sent_at < $3 AND (u.id = $1 OR d.provider_id = $2)) q ORDER BY at DESC, "rowId" LIMIT ${cap + 1}`, [actor.userId, actor.providerId ?? null, before])
 }
 
 type Kind = 'pay' | 'outside' | 'refund' | 'directRefund'
@@ -279,26 +292,34 @@ function completedRows(events: MoneyEvent[], kind: Kind, actor: Actor): LedgerRo
   return out
 }
 
-export async function moneyLedger(db: Db, actor: Actor, input: { timezone?: string | null; before?: string | null }): Promise<MoneyLedger> {
+export async function moneyLedger(db: Db, actor: Actor, input: { timezone?: string | null; before?: string | null }, opts: { eventCap?: number } = {}): Promise<MoneyLedger> {
+  const cap = opts.eventCap ?? EVENT_CAP
   const timezone = validTimeZone(input.timezone) ?? (await fallbackZone(db, actor)) ?? 'UTC'
   const upperMonth = input.before ?? null
   const upper = upperMonth ? zonedToUtc(`${upperMonth}-01`, '00:00', timezone) : new Date(Date.now() + 2 * 86_400_000)
   const [pay, refund, outside, direct, pending] = await Promise.all([
-    cardPayments(db, actor, upper), cardRefunds(db, actor, upper), outsideReceipts(db, actor, upper), directRefundsSent(db, actor, upper),
+    cardPayments(db, actor, upper, cap), cardRefunds(db, actor, upper, cap), outsideReceipts(db, actor, upper, cap), directRefundsSent(db, actor, upper, cap),
     upperMonth ? Promise.resolve<LedgerRow[]>([]) : pendingRows(db, actor),
   ])
-  const rows = [...completedRows(pay, 'pay', actor), ...completedRows(outside, 'outside', actor), ...completedRows(refund, 'refund', actor), ...completedRows(direct, 'directRefund', actor)]
+  const truncated = [pay, refund, outside, direct].filter((list) => list.length > cap)
+  const boundary = truncated.length ? Math.max(...truncated.map((list) => Math.min(...list.map((e) => new Date(e.at).getTime())))) : null
+  const rows = [
+    ...completedRows(pay.slice(0, cap), 'pay', actor), ...completedRows(outside.slice(0, cap), 'outside', actor),
+    ...completedRows(refund.slice(0, cap), 'refund', actor), ...completedRows(direct.slice(0, cap), 'directRefund', actor),
+  ]
   const byMonth = new Map<string, LedgerRow[]>()
   for (const r of rows) {
     const month = zonedParts(r.at, timezone).date.slice(0, 7)
     byMonth.set(month, [...(byMonth.get(month) ?? []), r])
   }
   const months = [...byMonth.keys()].sort().reverse()
-  const shown = months.slice(0, MONTHS_PER_PAGE)
+  const whole = boundary === null ? months : months.filter((month) => zonedToUtc(`${month}-01`, '00:00', timezone).getTime() > boundary)
+  if (boundary !== null && !whole.length && months.length) throw new AppError('unavailable', ERROR_REASONS.ledger_month_too_large, { reason: 'ledger_month_too_large' })
+  const shown = whole.slice(0, MONTHS_PER_PAGE)
   const completed = shown.map((month) => ({
     month, monthText: monthLabel(month),
     rows: (byMonth.get(month) ?? []).sort((a, b) => b.at.getTime() - a.at.getTime() || a.id.localeCompare(b.id)),
   }))
-  const more = months.length > shown.length || [pay, refund, outside, direct].some((list) => list.length >= EVENT_CAP)
+  const more = months.length > shown.length || boundary !== null
   return { timezone, pendingCount: pending.length, pending, completed, nextBefore: more && shown.length ? shown[shown.length - 1] : null }
 }
