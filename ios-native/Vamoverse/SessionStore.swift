@@ -128,7 +128,13 @@ final class SessionStore {
         signInGeneration += 1
         let generation = signInGeneration
         tokens.save(signedIn)
-        let fetched = try await api.run(.accountMe)
+        let fetched: Account?
+        do throws(APIError) {
+            fetched = try await api.run(.accountMe)
+        } catch {
+            guard generation == signInGeneration else { return }
+            throw error
+        }
         guard generation == signInGeneration else { return }
         guard let account = fetched else {
             tokens.clear()

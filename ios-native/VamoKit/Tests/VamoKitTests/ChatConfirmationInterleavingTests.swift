@@ -147,6 +147,26 @@ struct ChatConfirmationInterleavingTests {
         _ = try opened(harness, "messages.read.parent.profile-group.json")
     }
 
+    @Test func aDevSignInAccountMeFailureOvertakenByANewerSignInCannotMarkTheStoreUnavailableWhileACurrentOneStillDoes() throws {
+        let (session, harness) = session(user: "usr_maya")
+        _ = try opened(harness)
+        session.bumpGeneration()
+        let overtaken = session.accountReadStarted()
+        session.bumpGeneration()
+        let newer = session.accountReadStarted()
+        session.reloadSucceeded(user: "usr_dave", startedAt: newer)
+        _ = try opened(harness, "messages.read.parent.profile-group.json")
+        let before = harness.render()
+
+        session.devSignInFailed(startedAt: overtaken)
+        #expect(session.accountUserId == "usr_dave" && session.confirmedGeneration == 2 && session.signInGeneration == 2)
+        #expect(harness.render() == before && harness.render().visible)
+
+        session.devSignInFailed(startedAt: newer)
+        #expect(session.accountUserId == nil)
+        closed(harness)
+    }
+
     @Test func aMuteTapOrDispatchInTheGapSendsNothingAndAStaleViewCannotDispatchAfterAReconfirmation() throws {
         let (session, harness) = session(user: "usr_maya")
         _ = try opened(harness)

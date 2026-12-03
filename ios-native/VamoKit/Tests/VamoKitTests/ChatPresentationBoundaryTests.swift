@@ -39,6 +39,11 @@ import Testing
         if unauthorized { signOut() }
     }
 
+    func devSignInFailed(startedAt generation: Int) {
+        guard generation == signInGeneration else { return }
+        accountUserId = nil
+    }
+
     func refreshSucceeded(user: String, startedAt generation: Int) {
         guard generation == signInGeneration, let current = accountUserId, user == current else { return }
         confirmedGeneration = generation
@@ -79,6 +84,11 @@ import Testing
     func reloadFailed(startedAt generation: Int, unauthorized: Bool) {
         guard generation == signInGeneration else { return }
         if unauthorized { signOut() }
+    }
+
+    func devSignInFailed(startedAt generation: Int) {
+        guard generation == signInGeneration else { return }
+        accountUserId = nil
     }
 
     func refreshSucceeded(user: String, startedAt generation: Int) {
@@ -429,7 +439,7 @@ struct ChatPresentationBoundaryTests {
         #expect(store.components(separatedBy: "confirmedGeneration = ").count - 1 == 3)
         #expect(store.components(separatedBy: "phase = .signedIn(").count - 1 == 1)
         #expect(store.components(separatedBy: "enter(").count - 1 == 4)
-        #expect(store.components(separatedBy: "guard generation == signInGeneration else { return }").count - 1 == 3)
+        #expect(store.components(separatedBy: "guard generation == signInGeneration else { return }").count - 1 == 4)
         func body(_ function: String) throws -> String {
             let start = try #require(store.range(of: function))
             let tail = String(store[start.upperBound...])
@@ -450,7 +460,8 @@ struct ChatPresentationBoundaryTests {
             "let generation = signInGeneration", "api.run(.accountMe)", "generation == signInGeneration, fresh.userId == current.userId",
             "if fresh != current { enter(fresh, generation: generation) } else { confirmedGeneration = generation }"])
         try inOrder(try body("func devSignIn(email: String) async throws(APIError) {"), [
-            "signInGeneration += 1", "let generation = signInGeneration", "let fetched = try await api.run(.accountMe)", "guard generation == signInGeneration else { return }",
+            "signInGeneration += 1", "let generation = signInGeneration", "do throws(APIError) {", "fetched = try await api.run(.accountMe)", "} catch {",
+            "guard generation == signInGeneration else { return }", "throw error", "guard generation == signInGeneration else { return }",
             "tokens.clear()", "enter(account, generation: generation)"])
         let contextStart = try #require(screen.range(of: "private func currentContext() -> GroupContext {"))
         let contextBody = String(screen[contextStart.upperBound...].prefix(260))
