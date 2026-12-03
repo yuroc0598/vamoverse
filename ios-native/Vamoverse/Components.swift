@@ -246,10 +246,12 @@ struct SessionDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             row("calendar") { Text(VamoFormat.sessionRange(start: session.startsAt, end: session.endsAt, timeZone: session.timezone)).accessibilityIdentifier("session.when") }
-            if MapsLink.visible(session.locationName) != nil || MapsLink.visible(session.locationAddress) != nil {
+            if session.locationName != nil {
                 row("mappin.and.ellipse") {
                     VStack(alignment: .leading, spacing: 2) {
-                        PlaceLink(name: session.locationName, address: session.locationAddress)
+                        if MapsLink.visible(session.locationName) != nil || MapsLink.visible(session.locationAddress) != nil {
+                            PlaceLink(name: session.locationName, address: session.locationAddress)
+                        }
                         if let note = session.locationNote, !note.isEmpty { Text(note).foregroundStyle(.secondary) }
                         if session.courtStatus == "booked" {
                             Text("Court booked" + (session.courtConfirmation.map { " · #\($0)" } ?? "")).foregroundStyle(.green)
