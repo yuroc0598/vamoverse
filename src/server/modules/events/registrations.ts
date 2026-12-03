@@ -18,7 +18,7 @@ import type { Effects } from '../bookings/engine'
 import type { Actor } from '../users/accounts'
 import { assertJuniorBookable } from '../users/guardians'
 import { requireManagedPlayer } from '../users/players'
-import { eventSpan, getEventRow, requireEventRow, REG_OPEN_SQL, REG_SEAT_SQL, type EventRow } from './events'
+import { eventSpan, getEventRow, refuseUnfinishedPricing, requireEventRow, REG_OPEN_SQL, REG_SEAT_SQL, type EventRow } from './events'
 import { registrationPath } from './links'
 import { entryForCode, newPartnerCode, onEntryClosing, pairRegistrations, pairWaitingPartner } from './pairing'
 import { currentWaiver, eligibilityFor, INELIGIBLE_MESSAGES, limitsFor, listDays, listOptions, signupState, REGISTRATION_COLUMNS, REGISTRATION_FROM, type RegistrationView } from './views'
@@ -97,6 +97,7 @@ export interface RegisterInput {
 
 export async function register(t: Db, actor: Actor, input: RegisterInput, ip: string | null, opts: { order?: { id: string; feeShareCents: number; position?: number } } = {}): Promise<{ registrationId: string; paymentId: string | null; message: string; status: string }> {
   const event = await requireEventRow(t, input.eventId, { forUpdate: true })
+  refuseUnfinishedPricing(event)
   const span = await eventSpan(t, event.id)
   const state = signupState(event, span?.firstStartsAt ?? null)
   if (!state.open) throw fail.forbidden(INELIGIBLE_MESSAGES[state.reason!], { reason: state.reason! })
@@ -844,6 +845,7 @@ export interface OrderEntry { playerId: string; optionId: string }
 
 export async function registerOrder(t: Db, actor: Actor, input: Omit<RegisterInput, 'optionId' | 'playerId' | 'partner'> & { entries: OrderEntry[]; requestId: string }, ip: string | null): Promise<{ orderId: string; registrationIds: string[]; paymentIds: string[] }> {
   const event = await requireEventRow(t, input.eventId, { forUpdate: true })
+  refuseUnfinishedPricing(event)
   const existing = await findOrder(t, actor.userId, input.requestId)
   if (existing) {
     const regs = await t.query<{ id: string }>(`SELECT id FROM event_registrations WHERE order_id = $1 ORDER BY order_position, created_at, id`, [existing.id])

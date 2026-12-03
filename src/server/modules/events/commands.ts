@@ -24,7 +24,7 @@ import type { Actor } from '../users/accounts'
 import { listFamily } from '../users/players'
 import {
   audienceBlocker, createBlocker, createEvent, eventInput, eventUpdateInput, MAX_DIVISION_CAPACITY, MAX_EVENT_CAPACITY, MAX_OPTIONS,
-  getEventRow, requireEventRow, updateEvent, type EventRow,
+  getEventRow, refuseUnfinishedPricing, requireEventRow, updateEvent, type EventRow,
 } from './events'
 import { registrationBalanceUrl, registrationCheckoutUrl, registrationOrderBalanceUrl, registrationOrderCheckoutUrl } from './checkout'
 import { MAX_ORDER_PLAYERS, orderSummary } from '../payments/orders'
@@ -186,6 +186,7 @@ export const eventCommands = {
     input: eventId,
     run: async ({ actor, db }, { eventId: id }) => {
       const { access } = await requireRole(db, actor, id, 'creator', 'canPublish')
+      refuseUnfinishedPricing((await requireEventRow(db, id)))
       const future = await maybeOne(db, `SELECT 1 FROM event_days WHERE event_id = $1 AND status = 'scheduled' AND starts_at > now()`, [id])
       if (!future) throw fail.badRequest('Add a day in the future before publishing.', { reason: 'schedule_empty' })
       await db.query(`UPDATE events SET status = 'published', published_at = now(), updated_at = now() WHERE id = $1 AND status = 'draft'`, [id])

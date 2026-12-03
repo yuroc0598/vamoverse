@@ -70,6 +70,7 @@ export interface EventView {
   methods: PayMethod[]; capacity: number | null; ageMin: number | null; ageMax: number | null; level: EventLevelLimit | null
   signupDeadline: Date | null; refund: { fullRefundDaysBefore: number; lateRefundPct: number }; refundSummary: string
   listed: boolean; cancelReason: string | null; startDate: string | null; endDate: string | null
+  pricing: { mode: 'options' | 'full' | 'per_day'; pricePerDayCents: number | null }; bring: string | null
 }
 
 function levelOf(e: Pick<EventRow, 'levelSystem' | 'levelMin' | 'levelMax' | 'levelTiers' | 'requireLinkedRating'>): EventLevelLimit | null {
@@ -86,6 +87,7 @@ export async function toEventView(db: Db, e: EventRow): Promise<EventView> {
     refund: { fullRefundDaysBefore: e.refundFullDaysBefore, lateRefundPct: e.lateRefundPct },
     refundSummary: !e.methods.length ? 'Free: cancel any time.' : refundRuleLabel(e.refundFullDaysBefore, e.lateRefundPct),
     listed: e.listed, cancelReason: e.cancelReason, startDate: span?.startDate ?? null, endDate: span?.endDate ?? null,
+    pricing: { mode: e.pricingMode, pricePerDayCents: e.pricePerDayCents }, bring: e.bring,
   }
 }
 

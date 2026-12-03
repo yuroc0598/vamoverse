@@ -12,6 +12,7 @@ import { requireProvider, type ProviderSettings } from '../providers/profile'
 import { refuseMatchPlan, saveDayPlans, skillList } from '../progress/progress'
 
 export type EventKind = 'camp' | 'match'
+export type PricingMode = 'options' | 'full' | 'per_day'
 export type EventStatus = 'draft' | 'published' | 'cancelled' | 'completed'
 export type HostRole = 'creator' | 'cohost'
 
@@ -33,7 +34,7 @@ export interface EventRow {
   methods: PayMethod[]; takesCards: boolean; capacity: number | null; ageMin: number | null; ageMax: number | null
   levelSystem: LevelSystem | null; levelMin: number | null; levelMax: number | null; levelTiers: Tier[] | null; requireLinkedRating: boolean
   signupDeadline: Date | null; refundFullDaysBefore: number; lateRefundPct: number; listed: boolean; cancelReason: string | null
-  publishedAt: Date | null
+  publishedAt: Date | null; pricingMode: PricingMode; pricePerDayCents: number | null; bring: string | null
 }
 
 const EVENT_COLUMNS = `e.id, e.creator_provider_id AS "creatorProviderId", pr.user_id AS "creatorUserId", u.display_name AS "creatorName",
@@ -43,7 +44,7 @@ const EVENT_COLUMNS = `e.id, e.creator_provider_id AS "creatorProviderId", pr.us
   e.age_min AS "ageMin", e.age_max AS "ageMax", e.level_system AS "levelSystem", e.level_min AS "levelMin", e.level_max AS "levelMax",
   e.level_tiers AS "levelTiers", e.require_linked_rating AS "requireLinkedRating", e.signup_deadline AS "signupDeadline",
   e.refund_full_days_before AS "refundFullDaysBefore", e.late_refund_pct AS "lateRefundPct", e.listed, e.cancel_reason AS "cancelReason",
-  e.published_at AS "publishedAt"`
+  e.published_at AS "publishedAt", e.pricing_mode AS "pricingMode", e.price_per_day_cents AS "pricePerDayCents", e.bring`
 const EVENT_FROM = `FROM events e JOIN providers pr ON pr.id = e.creator_provider_id JOIN users u ON u.id = pr.user_id LEFT JOIN courts c ON c.id = e.court_id`
 
 export async function getEventRow(db: Db, eventId: string, opts: { forUpdate?: boolean } = {}): Promise<EventRow | null> {
@@ -108,7 +109,14 @@ const detailFields = {
   signupDeadline: z.iso.datetime({ offset: true }).nullish().transform((v) => (v ? new Date(v) : null)),
   refund: z.object({ fullRefundDaysBefore: z.number().int().min(0).max(60), lateRefundPct: z.number().int().min(0).max(100) }),
   listed: z.boolean().default(true),
+  bring: optionalText(1000),
 }
+
+export const pricingInput = z.discriminatedUnion('mode', [
+  z.object({ mode: z.literal('full'), priceCents: price }),
+  z.object({ mode: z.literal('per_day'), pricePerDayCents: price }),
+])
+export type PricingInput = z.output<typeof pricingInput>
 
 const dayPlanInput = z.object({ date: isoDate, skills: skillList })
 
@@ -116,18 +124,41 @@ export const eventInput = z.object({
   kind: z.enum(['camp', 'match']).default('camp'),
   ...detailFields,
   schedule: scheduleInput,
-  options: z.array(optionInput).min(1).max(MAX_OPTIONS),
+  options: z.array(optionInput).min(1).max(MAX_OPTIONS).optional(),
+  pricing: pricingInput.optional(),
   waiverBody: z.string().trim().max(20000).nullish().transform((v) => v || null),
   dayPlan: z.array(dayPlanInput).max(MAX_DAYS).optional(),
 })
 export type EventInput = z.output<typeof eventInput>
+
+type NormalizedEventInput = Omit<EventInput, 'options'> & { options: z.output<typeof optionInput>[] }
+
+export const PER_DAY_UNAVAILABLE = 'Per-day camp pricing isn’t available yet.'
+
+export function refuseUnfinishedPricing(event: { pricingMode: PricingMode }): void {
+  if (event.pricingMode === 'per_day') throw fail.conflict(PER_DAY_UNAVAILABLE, { reason: 'per_day_unavailable' })
+}
+
+const pricedOption = (p: PricingInput, id?: string): z.output<typeof optionInput> => ({
+  ...(id ? { id } : {}), label: p.mode === 'full' ? 'Whole camp' : 'Per day', priceCents: p.mode === 'full' ? p.priceCents : p.pricePerDayCents,
+  earlyPriceCents: null, earlyUntil: null, dates: null, capacity: null, division: null,
+})
+
+export function normalizeEventInput(raw: EventInput): NormalizedEventInput {
+  if (raw.options && raw.pricing) throw fail.badRequest('Send either price options or a camp price, not both.', { reason: 'pricing_invalid' })
+  if (!raw.options && !raw.pricing) throw fail.badRequest('Set a price or add price options.', { reason: 'pricing_invalid' })
+  if (raw.pricing && raw.kind !== 'camp') throw fail.badRequest('A camp price is for camps.', { reason: 'pricing_invalid' })
+  if (raw.bring && raw.kind !== 'camp') throw fail.badRequest('What to bring is for camps.', { reason: 'bring_invalid' })
+  if (raw.pricing?.mode === 'per_day') throw fail.conflict(PER_DAY_UNAVAILABLE, { reason: 'per_day_unavailable' })
+  return { ...raw, options: raw.options ?? [pricedOption(raw.pricing!)] }
+}
 
 const optionUpdateInput = optionInput.extend({
   capacity: z.number().int().min(1).max(MAX_EVENT_CAPACITY).nullish(),
   dates: z.array(isoDate).max(MAX_DAYS).nullish().transform((v) => (v === undefined ? undefined : v?.length ? [...new Set(v)].sort() : null)),
 })
 
-export const eventUpdateInput = z.object({ eventId: z.string(), ...updateShape(detailFields), options: z.array(optionUpdateInput).min(1).max(MAX_OPTIONS).optional(), dayPlan: z.array(dayPlanInput).max(MAX_DAYS).optional() })
+export const eventUpdateInput = z.object({ eventId: z.string(), ...updateShape(detailFields), options: z.array(optionUpdateInput).min(1).max(MAX_OPTIONS).optional(), pricing: pricingInput.optional(), dayPlan: z.array(dayPlanInput).max(MAX_DAYS).optional() })
 
 async function keepCapacities(db: Db, eventId: string, options: z.output<typeof optionUpdateInput>[]): Promise<z.output<typeof optionInput>[]> {
   const rows = await db.query<{ id: string; capacity: number | null; dates: string[]; allDays: boolean }>(
@@ -256,7 +287,8 @@ async function saveOptions(db: Db, eventId: string, options: z.output<typeof opt
 
 const topPrice = (options: { priceCents: number }[]) => Math.max(0, ...options.map((o) => o.priceCents))
 
-export async function createEvent(db: Db, providerId: string, userId: string, raw: EventInput): Promise<string> {
+export async function createEvent(db: Db, providerId: string, userId: string, given: EventInput): Promise<string> {
+  const raw = normalizeEventInput(given)
   const provider = await requireProvider(db, providerId)
   const { methods } = await checkMethods(db, providerId, topPrice(raw.options), raw.methods)
   const input = { ...raw, methods }
@@ -268,11 +300,12 @@ export async function createEvent(db: Db, providerId: string, userId: string, ra
   await db.query(
     `INSERT INTO events (id, creator_provider_id, kind, title, description, audience, timezone, court_id, location_name, location_note,
        pay_methods, capacity, age_min, age_max, level_system, level_min, level_max, level_tiers, require_linked_rating, signup_deadline,
-       refund_full_days_before, late_refund_pct, listed)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)`,
+       refund_full_days_before, late_refund_pct, listed, pricing_mode, price_per_day_cents, bring)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)`,
     [id, providerId, input.kind, input.title, input.description, input.audience, provider.timezone, input.courtId, input.courtId ? null : input.locationName,
       input.locationNote, input.methods, input.capacity, input.ageMin, input.ageMax, level?.system ?? null, level?.min ?? null, level?.max ?? null,
-      level?.tiers ?? null, level?.requireLinkedRating ?? false, input.signupDeadline, input.refund.fullRefundDaysBefore, input.refund.lateRefundPct, input.listed])
+      level?.tiers ?? null, level?.requireLinkedRating ?? false, input.signupDeadline, input.refund.fullRefundDaysBefore, input.refund.lateRefundPct, input.listed,
+      given.pricing?.mode ?? 'options', given.pricing?.mode === 'per_day' ? given.pricing.pricePerDayCents : null, input.bring])
   for (const date of dates) await insertDay(db, id, provider.timezone, date, input.schedule.startTime, input.schedule.endTime)
   await saveOptions(db, id, input.options)
   await saveDayPlans(db, id, input.dayPlan ?? [])
@@ -319,7 +352,18 @@ export async function updateEvent(db: Db, event: EventRow, input: EventUpdateInp
   refuseMatchPlan(event.kind, input.dayPlan)
   const level = input.level !== undefined ? input.level : event.levelSystem || event.levelTiers
     ? { system: event.levelSystem, min: event.levelMin, max: event.levelMax, tiers: event.levelTiers, requireLinkedRating: event.requireLinkedRating } : null
-  const given = input.options ? await keepCapacities(db, event.id, input.options) : null
+  if (input.pricing && input.options) throw fail.badRequest('Send either price options or a camp price, not both.', { reason: 'pricing_invalid' })
+  if (input.pricing && event.kind !== 'camp') throw fail.badRequest('A camp price is for camps.', { reason: 'pricing_invalid' })
+  if (input.bring && event.kind !== 'camp') throw fail.badRequest('What to bring is for camps.', { reason: 'bring_invalid' })
+  let anchor: z.output<typeof optionInput>[] | null = null
+  if (input.pricing) {
+    if (input.pricing.mode === 'per_day') throw fail.conflict(PER_DAY_UNAVAILABLE, { reason: 'per_day_unavailable' })
+    if (event.pricingMode !== 'full') throw fail.conflict('This camp uses its existing price options. Change them there.', { reason: 'pricing_unsupported' })
+    const only = await db.query<{ id: string }>(`SELECT id FROM event_options WHERE event_id = $1 ORDER BY position`, [event.id])
+    anchor = [pricedOption(input.pricing, only[0]?.id)]
+  }
+  if (input.options && event.pricingMode !== 'options') throw fail.conflict('This camp is priced as a whole camp. Change its price instead.', { reason: 'pricing_managed' })
+  const given = anchor ?? (input.options ? await keepCapacities(db, event.id, input.options) : null)
   const options = given ?? (await db.query<z.output<typeof optionInput>>(
     `SELECT id, label, price_cents AS "priceCents", early_price_cents AS "earlyPriceCents", early_until AS "earlyUntil", capacity, NULL::text[] AS dates,
        CASE WHEN format IS NULL THEN NULL ELSE jsonb_build_object('format', format, 'gender', gender, 'ageMin', age_min, 'ageMax', age_max,
@@ -343,14 +387,17 @@ export async function updateEvent(db: Db, event: EventRow, input: EventUpdateInp
   await db.query(
     `UPDATE events SET title = $2, description = $3, audience = $4, court_id = $5, location_name = $6, location_note = $7, pay_methods = $8,
        capacity = $9, age_min = $10, age_max = $11, level_system = $12, level_min = $13, level_max = $14, level_tiers = $15,
-       require_linked_rating = $16, signup_deadline = $17, refund_full_days_before = $18, late_refund_pct = $19, listed = $20, updated_at = now()
+       require_linked_rating = $16, signup_deadline = $17, refund_full_days_before = $18, late_refund_pct = $19, listed = $20,
+       pricing_mode = $21, price_per_day_cents = $22, bring = $23, updated_at = now()
      WHERE id = $1`,
     [event.id, next.title, input.description !== undefined ? input.description : event.description, next.audience, next.courtId,
       next.courtId ? null : input.locationName !== undefined ? input.locationName : event.courtId ? null : event.locationName,
       input.locationNote !== undefined ? input.locationNote : event.locationNote, next.methods, next.capacity, next.ageMin, next.ageMax,
       level?.system ?? null, level?.min ?? null, level?.max ?? null, level?.tiers ?? null, level?.requireLinkedRating ?? false,
       input.signupDeadline !== undefined ? input.signupDeadline : event.signupDeadline,
-      input.refund?.fullRefundDaysBefore ?? event.refundFullDaysBefore, input.refund?.lateRefundPct ?? event.lateRefundPct, input.listed ?? event.listed])
+      input.refund?.fullRefundDaysBefore ?? event.refundFullDaysBefore, input.refund?.lateRefundPct ?? event.lateRefundPct, input.listed ?? event.listed,
+      event.pricingMode, event.pricePerDayCents,
+      input.bring !== undefined ? input.bring : event.bring])
   if (given && before) {
     await saveOptions(db, event.id, given)
     await checkGroups(db, event.id, before)

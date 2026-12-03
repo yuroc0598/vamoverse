@@ -2731,6 +2731,17 @@
             "default": true,
             "type": "boolean"
           },
+          "bring": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "schedule": {
             "type": "object",
             "properties": {
@@ -2980,6 +2991,46 @@
               ]
             }
           },
+          "pricing": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "const": "full"
+                  },
+                  "priceCents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "mode",
+                  "priceCents"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "const": "per_day"
+                  },
+                  "pricePerDayCents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "mode",
+                  "pricePerDayCents"
+                ]
+              }
+            ]
+          },
           "waiverBody": {
             "anyOf": [
               {
@@ -3031,8 +3082,7 @@
           "title",
           "capacity",
           "refund",
-          "schedule",
-          "options"
+          "schedule"
         ]
       }
     },
@@ -4107,6 +4157,17 @@
           "listed": {
             "type": "boolean"
           },
+          "bring": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "options": {
             "minItems": 1,
             "maxItems": 10,
@@ -4310,6 +4371,46 @@
                 "priceCents"
               ]
             }
+          },
+          "pricing": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "const": "full"
+                  },
+                  "priceCents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "mode",
+                  "priceCents"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "const": "per_day"
+                  },
+                  "pricePerDayCents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "mode",
+                  "pricePerDayCents"
+                ]
+              }
+            ]
           },
           "dayPlan": {
             "maxItems": 120,
@@ -4559,6 +4660,17 @@
           "listed": {
             "type": "boolean"
           },
+          "bring": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "options": {
             "minItems": 1,
             "maxItems": 10,
@@ -4762,6 +4874,46 @@
                 "priceCents"
               ]
             }
+          },
+          "pricing": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "const": "full"
+                  },
+                  "priceCents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "mode",
+                  "priceCents"
+                ]
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "const": "per_day"
+                  },
+                  "pricePerDayCents": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "mode",
+                  "pricePerDayCents"
+                ]
+              }
+            ]
           },
           "dayPlan": {
             "maxItems": 120,
