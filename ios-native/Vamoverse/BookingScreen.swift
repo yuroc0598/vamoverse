@@ -87,11 +87,12 @@ private struct BookingContent: View {
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .refreshable { await reload() }
-        .checkoutReturn($checkout, expecting: booking.id) { _ in
+        .bookingCheckout($checkout) { outcome in
+            guard !outcome.isIgnored else { return }
             Task { await refetchAfterCheckout() }
         }
         .task {
-            if navigator.takeCheckoutReturn(bookingId: booking.id) { await refetchAfterCheckout() }
+            if navigator.takeCheckoutReturn(bookingId: booking.id, viewer: sessionScope(session)) { await refetchAfterCheckout() }
         }
         .sheet(isPresented: $addingToCalendar) {
             CalendarSheet(title: "\(detail.session.title) · \(detail.session.providerName)", start: detail.session.startsAt, end: detail.session.endsAt,
@@ -283,7 +284,7 @@ private struct BookingContent: View {
 
     private func pay() async {
         if let link = await run({ () async throws(APIError) in try await session.api.run(.bookingsCheckout, BookingInput(bookingId: booking.id, token: token)) }) {
-            checkout = HostedPage(url: link.checkoutUrl)
+            checkout = HostedPage.booking(url: link.checkoutUrl, bookingId: booking.id, session: session, toasts: toasts)
         }
     }
 
@@ -302,7 +303,7 @@ private struct BookingContent: View {
 
     private func payBalance() async {
         if let link = await run({ () async throws(APIError) in try await session.api.run(.bookingsPayBalance, BookingInput(bookingId: booking.id, token: token)) }) {
-            checkout = HostedPage(url: link.checkoutUrl)
+            checkout = HostedPage.booking(url: link.checkoutUrl, bookingId: booking.id, session: session, toasts: toasts)
         }
     }
 
@@ -310,7 +311,7 @@ private struct BookingContent: View {
         guard let result = await run({ () async throws(APIError) in
             try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: booking.id, token: token, allInSeries: allInSeries, method: chosen?.method))
         }) else { await reload(); return }
-        if let url = result.checkoutUrl { checkout = HostedPage(url: url) } else { await reload() }
+        if let url = result.checkoutUrl { checkout = HostedPage.booking(url: url, bookingId: booking.id, session: session, toasts: toasts) } else { await reload() }
     }
 
     private func changeMethod() async {
@@ -347,8 +348,8 @@ private struct BookingContent: View {
         defer { checkingPayment = false }
         await reload()
         for _ in 0..<3 {
-            let fresh = try? await session.api.run(.bookingsGet, BookingInput(bookingId: booking.id, token: token))
-            if let fresh, fresh.headline.tone != "wait" { break }
+            let fresh = try? await session.api.run(.bookingsGet, PaidReadback.input(bookingId: booking.id))
+            if let fresh, PaidReadback.state(fresh) != .pending { break }
             try? await Task.sleep(for: .seconds(2))
         }
         await reload()

@@ -14,11 +14,15 @@ struct CheckoutReturnTests {
         #expect(result == .accepted)
     }
 
-    @Test func thePaidFlagInTheUrlNeverChangesTheVerdict() {
+    @Test func noFlagInTheUrlEverChangesTheVerdict() {
         let withFlag = verdict("vamoverse://b/bkg_abc123?t=sig&paid=1")
         let withoutFlag = verdict("vamoverse://b/bkg_abc123?t=sig")
         let falseFlag = verdict("vamoverse://b/bkg_abc123?t=sig&paid=0")
+        let statusPaid = verdict("vamoverse://b/bkg_abc123?t=sig&status=paid")
+        let saved = verdict("vamoverse://b/bkg_abc123?t=sig&saved=1&status=card_saved")
+        let cancelled = verdict("vamoverse://b/bkg_abc123?t=sig&status=cancelled")
         #expect(withFlag == .accepted && withoutFlag == .accepted && falseFlag == .accepted)
+        #expect(statusPaid == .accepted && saved == .accepted && cancelled == .accepted)
     }
 
     @Test func aReturnForAnotherBookingIsStale() {
@@ -62,6 +66,13 @@ struct CheckoutReturnTests {
 
     private let page = UUID()
     private let url = URL(string: "vamoverse://b/bkg_abc123?t=sig&paid=1")!
+    private let viewer = "usr_1#4"
+
+    private func started() -> CheckoutTracker {
+        var tracker = CheckoutTracker()
+        _ = tracker.begin(page, expected: active)
+        return tracker
+    }
 
     @Test func aCheckoutCanOnlyBeStartedOnce() {
         var tracker = CheckoutTracker()
@@ -71,74 +82,137 @@ struct CheckoutReturnTests {
     }
 
     @Test func anAcceptedReturnIsHandledOnceAndALaterCopyIsIgnored() {
-        var tracker = CheckoutTracker()
-        _ = tracker.begin(page, expected: active)
-        let first = tracker.complete(page, url: url, viewer: "usr_1#4")
-        let second = tracker.complete(page, url: url, viewer: "usr_1#4")
-        let cancelledAfter = tracker.complete(page, url: nil, viewer: "usr_1#4")
+        var tracker = started()
+        let first = tracker.complete(page, url: url, viewer: viewer)
+        let second = tracker.complete(page, url: url, viewer: viewer)
+        let cancelledAfter = tracker.complete(page, url: nil, viewer: viewer)
         #expect(first == .returned(url))
         #expect(second == nil && cancelledAfter == nil)
         #expect(tracker.hasFinished(page))
     }
 
-    @Test func aCancelledOrFailedSessionClosesWithoutAReturn() {
-        var tracker = CheckoutTracker()
-        _ = tracker.begin(page, expected: active)
-        let result = tracker.complete(page, url: nil, viewer: "usr_1#4")
+    @Test func aCancelledOrFailedSessionForTheSameViewerClosesWithoutAReturn() {
+        var tracker = started()
+        let result = tracker.complete(page, url: nil, viewer: viewer)
         #expect(result == .closed)
     }
 
-    @Test func aReturnForAnotherBookingOrAForeignUrlClosesWithoutAReturn() {
-        var other = CheckoutTracker()
-        var foreign = CheckoutTracker()
-        _ = other.begin(page, expected: active)
-        _ = foreign.begin(page, expected: active)
-        let otherResult = other.complete(page, url: URL(string: "vamoverse://b/bkg_other?t=x")!, viewer: "usr_1#4")
-        let foreignResult = foreign.complete(page, url: URL(string: "https://evil.example/b/bkg_abc123")!, viewer: "usr_1#4")
+    @Test func aReturnForAnotherBookingOrAForeignUrlForTheSameViewerClosesWithoutAReturn() {
+        var other = started()
+        var foreign = started()
+        let otherResult = other.complete(page, url: URL(string: "vamoverse://b/bkg_other?t=x")!, viewer: viewer)
+        let foreignResult = foreign.complete(page, url: URL(string: "https://evil.example/b/bkg_abc123")!, viewer: viewer)
         #expect(otherResult == .closed)
         #expect(foreignResult == .closed)
     }
 
-    @Test func aReturnAfterTheViewerOrSignInGenerationChangedIsRefused() {
-        var tracker = CheckoutTracker()
-        _ = tracker.begin(page, expected: active)
+    @Test func theViewerIsCheckedBeforeAnyCompletionIsInterpretedIncludingCancelAndForeignUrls() {
+        var cancel = started()
+        var foreign = started()
+        var other = started()
+        var matching = started()
+        let cancelResult = cancel.complete(page, url: nil, viewer: "usr_2#1")
+        let foreignResult = foreign.complete(page, url: URL(string: "https://evil.example/x")!, viewer: "usr_2#1")
+        let otherResult = other.complete(page, url: URL(string: "vamoverse://b/bkg_other")!, viewer: "usr_2#1")
+        let matchingResult = matching.complete(page, url: url, viewer: "usr_2#1")
+        #expect(cancelResult == .refused && foreignResult == .refused)
+        #expect(otherResult == .refused && matchingResult == .refused)
+    }
+
+    @Test func aSignOutWithTheSheetOpenRefusesEveryCompletion() {
+        var cancel = started()
+        var matching = started()
+        let cancelResult = cancel.complete(page, url: nil, viewer: nil)
+        let matchingResult = matching.complete(page, url: url, viewer: nil)
+        #expect(cancelResult == .refused && matchingResult == .refused)
+    }
+
+    @Test func aNewSignInGenerationForTheSameUserIsAnotherViewer() {
+        var tracker = started()
         let result = tracker.complete(page, url: url, viewer: "usr_1#5")
         #expect(result == .refused)
     }
 
-    @Test func aCheckoutWithoutAnExpectationKeepsTodaysBehavior() {
-        var returned = CheckoutTracker()
-        var closed = CheckoutTracker()
-        _ = returned.begin(page, expected: nil)
-        _ = closed.begin(page, expected: nil)
-        let any = URL(string: "vamoverse://r/reg_1?t=x")!
-        let anyResult = returned.complete(page, url: any, viewer: nil)
-        let nilResult = closed.complete(page, url: nil, viewer: nil)
-        #expect(anyResult == .returned(any))
-        #expect(nilResult == .closed)
+    @Test func aRefusedCompletionIsIgnoredAndIsNeverRoutedAgain() {
+        var tracker = started()
+        let first = tracker.complete(page, url: url, viewer: "usr_2#1")
+        let later = tracker.complete(page, url: url, viewer: viewer)
+        let linkAfter = tracker.match(url)
+        #expect(first == .refused && first?.isIgnored == true)
+        #expect(later == nil && linkAfter == nil)
     }
 
-    @Test func aDeepLinkMatchesOnlyTheInFlightCheckoutThatExpectsIt() {
-        var tracker = CheckoutTracker()
-        _ = tracker.begin(page, expected: active)
-        let match = tracker.match(url, viewer: "usr_1#4")
-        let otherBooking = tracker.match(URL(string: "vamoverse://b/bkg_other")!, viewer: "usr_1#4")
-        let otherViewer = tracker.match(url, viewer: "usr_2#1")
-        let legacy = CheckoutTracker().match(url, viewer: "usr_1#4")
+    @Test func onlyARefusedOutcomeIsIgnoredByTheCallers() {
+        let returned = CheckoutTracker.Result.returned(url)
+        let closed = CheckoutTracker.Result.closed
+        let refused = CheckoutTracker.Result.refused
+        #expect(!returned.isIgnored && !closed.isIgnored && refused.isIgnored)
+    }
+
+    @Test func anAppLinkMatchesOnlyTheInFlightCheckoutForThatBooking() {
+        let tracker = started()
+        let match = tracker.match(url)
+        let otherBooking = tracker.match(URL(string: "vamoverse://b/bkg_other")!)
+        let notABooking = tracker.match(URL(string: "vamoverse://s/ses_1")!)
+        let web = tracker.match(URL(string: "https://app.example/b/bkg_abc123")!)
         #expect(match == page)
-        #expect(otherBooking == nil && otherViewer == nil && legacy == nil)
+        #expect(otherBooking == nil && notABooking == nil && web == nil)
     }
 
-    @Test func aFinishedCheckoutNoLongerMatchesADeepLink() {
-        var tracker = CheckoutTracker()
-        _ = tracker.begin(page, expected: active)
-        _ = tracker.complete(page, url: url, viewer: "usr_1#4")
-        #expect(tracker.match(url, viewer: "usr_1#4") == nil)
+    @Test func anAppLinkAfterTheViewerChangedStillFindsTheRunSoItCanBeSwallowedAndRefused() {
+        var tracker = started()
+        let match = tracker.match(url)
+        let result = tracker.complete(page, url: url, viewer: "usr_2#1")
+        #expect(match == page)
+        #expect(result == .refused)
     }
 
-    @Test func aCheckoutWithoutAnExpectationNeverMatchesADeepLink() {
-        var tracker = CheckoutTracker()
-        _ = tracker.begin(page, expected: nil)
-        #expect(tracker.match(url, viewer: "usr_1#4") == nil)
+    @Test func theAppLinkAndTheBrowserCallbackAreHandledExactlyOnceWhicheverComesFirst() {
+        var linkFirst = started()
+        var browserFirst = started()
+        let fromLink = linkFirst.complete(page, url: url, viewer: viewer)
+        let browserAfterLink = linkFirst.complete(page, url: nil, viewer: viewer)
+        let fromBrowser = browserFirst.complete(page, url: url, viewer: viewer)
+        let linkAfterBrowser = browserFirst.match(url)
+        #expect(fromLink == .returned(url) && browserAfterLink == nil)
+        #expect(fromBrowser == .returned(url) && linkAfterBrowser == nil)
+    }
+
+    @Test func aFinishedCheckoutNoLongerMatchesAnAppLink() {
+        var tracker = started()
+        _ = tracker.complete(page, url: nil, viewer: viewer)
+        let match = tracker.match(url)
+        #expect(match == nil)
+    }
+
+    @Test func aStaleCompletionForAnUnknownCheckoutIsDropped() {
+        var tracker = started()
+        let unknown = tracker.complete(UUID(), url: url, viewer: viewer)
+        #expect(unknown == nil)
+        #expect(!tracker.hasFinished(page))
+    }
+
+    @Test func onlyAnOwnerReadOfAConfirmedPaidBookingIsConfirmedPaid() {
+        let owner = PaidReadback.state(access: "owner", status: "confirmed", paymentStatus: "paid", tone: "good")
+        let provider = PaidReadback.state(access: "provider", status: "confirmed", paymentStatus: "paid", tone: "good")
+        #expect(owner == .confirmedPaid)
+        #expect(provider == .notPaid)
+    }
+
+    @Test func aSavedCardAFailureAndAnUnsettledChargeAreNeverConfirmedPaid() {
+        let cardSaved = PaidReadback.state(access: "owner", status: "confirmed", paymentStatus: "due", tone: "good")
+        let failed = PaidReadback.state(access: "owner", status: "held", paymentStatus: "failed", tone: "bad")
+        let charging = PaidReadback.state(access: "owner", status: "confirmed", paymentStatus: "charging", tone: "wait")
+        let held = PaidReadback.state(access: "owner", status: "held", paymentStatus: "due", tone: "wait")
+        let cancelled = PaidReadback.state(access: "owner", status: "cancelled", paymentStatus: "refunded", tone: "bad")
+        #expect(cardSaved == .notPaid && failed == .notPaid && cancelled == .notPaid)
+        #expect(charging == .pending && held == .pending)
+    }
+
+    @Test func theCheckoutReadbackAsksTheServerAsTheSignedInViewerWithNoSignedLink() throws {
+        let data = try JSONEncoder().encode(PaidReadback.input(bookingId: "bkg_abc123"))
+        let object = (try JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        #expect(object["bookingId"] as? String == "bkg_abc123")
+        #expect(object["token"] == nil)
     }
 }

@@ -70,10 +70,6 @@ private struct BookPanel: View {
     @State private var requestId = UUID().uuidString
     @State private var started = false
 
-    private var expectedBookingId: String? {
-        if case .booking(let id, _)? = afterCheckout { id } else { nil }
-    }
-
     private var visitor: Bool { session.account == nil }
     private var full: Bool { page.session.isFull }
     private var payOptions: [PayOption] { page.session.payOptions ?? [] }
@@ -155,9 +151,11 @@ private struct BookPanel: View {
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { addingLevel = nil } } }
             }
         }
-        .checkoutReturn($checkout, expecting: expectedBookingId) { outcome in
-            if outcome != .refused, let link = afterCheckout { navigator.open(link, isProvider: session.account?.isProvider ?? false) }
+        .bookingCheckout($checkout) { outcome in
+            let link = afterCheckout
             afterCheckout = nil
+            guard !outcome.isIgnored else { return }
+            if let link { navigator.open(link, isProvider: session.account?.isProvider ?? false) }
             Task { await reload() }
         }
     }
@@ -223,8 +221,14 @@ private struct BookPanel: View {
             requestId = UUID().uuidString
             let link = AppLink.parse(result.manageUrl)
             if let url = result.checkoutUrl {
-                afterCheckout = link
-                checkout = HostedPage(url: url)
+                if case .booking(let bookingId, _) = link,
+                   let page = HostedPage.booking(url: url, bookingId: bookingId, session: session, toasts: toasts) {
+                    afterCheckout = link
+                    checkout = page
+                } else {
+                    navigator.open(link, isProvider: session.account?.isProvider ?? false)
+                    await reload()
+                }
             } else {
                 navigator.open(link, isProvider: session.account?.isProvider ?? false)
                 await reload()

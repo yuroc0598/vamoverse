@@ -16,7 +16,7 @@ final class CheckoutRunner {
 
     func hasFinished(_ id: UUID) -> Bool { tracker.hasFinished(id) }
 
-    func begin(_ page: HostedPage, expected: ActiveCheckout?, viewer: @escaping @MainActor () -> String?,
+    func begin(_ page: HostedPage, expected: ActiveCheckout, viewer: @escaping @MainActor () -> String?,
                authenticate: @escaping @MainActor (URL) async -> URL?, finish: @escaping @MainActor (CheckoutOutcome) -> Void) {
         guard tracker.begin(page.id, expected: expected) else { return }
         let id = page.id
@@ -28,8 +28,8 @@ final class CheckoutRunner {
         }
     }
 
-    func deliver(_ url: URL, viewer: String?) -> Bool {
-        guard let id = tracker.match(url, viewer: viewer) else { return false }
+    func deliver(_ url: URL) -> Bool {
+        guard let id = tracker.match(url) else { return false }
         runs[id]?.task?.cancel()
         complete(id, url: url)
         return true

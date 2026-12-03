@@ -39,9 +39,11 @@ public struct CheckoutTracker: Sendable {
         case returned(URL)
         case closed
         case refused
+
+        public var isIgnored: Bool { self == .refused }
     }
 
-    private var expected: [UUID: ActiveCheckout?] = [:]
+    private var expected: [UUID: ActiveCheckout] = [:]
     private var started: Set<UUID> = []
     private var finished: Set<UUID> = []
 
@@ -49,28 +51,43 @@ public struct CheckoutTracker: Sendable {
 
     public func hasFinished(_ id: UUID) -> Bool { finished.contains(id) }
 
-    public mutating func begin(_ id: UUID, expected active: ActiveCheckout?) -> Bool {
+    public mutating func begin(_ id: UUID, expected active: ActiveCheckout) -> Bool {
         guard started.insert(id).inserted else { return false }
-        expected[id] = .some(active)
+        expected[id] = active
         return true
     }
 
-    public func match(_ url: URL, viewer: String?) -> UUID? {
-        for (id, entry) in expected {
-            guard let active = entry, !finished.contains(id),
-                  CheckoutReturn.evaluate(url, active: active, viewerKey: viewer ?? "", consumed: false) == .accepted else { continue }
-            return id
-        }
+    public func match(_ url: URL) -> UUID? {
+        guard let booking = CheckoutReturn.bookingId(in: url) else { return nil }
+        for (id, active) in expected where !finished.contains(id) && active.bookingId == booking { return id }
         return nil
     }
 
     public mutating func complete(_ id: UUID, url: URL?, viewer: String?) -> Result? {
-        guard let entry = expected.removeValue(forKey: id), finished.insert(id).inserted else { return nil }
-        guard let active = entry else { return url.map(Result.returned) ?? .closed }
-        switch CheckoutReturn.evaluate(url, active: active, viewerKey: viewer ?? "", consumed: false) {
+        guard let active = expected.removeValue(forKey: id), finished.insert(id).inserted else { return nil }
+        guard viewer == active.viewerKey else { return .refused }
+        switch CheckoutReturn.evaluate(url, active: active, viewerKey: active.viewerKey, consumed: false) {
         case .accepted: return url.map(Result.returned) ?? .closed
-        case .notAReturn, .otherBooking, .duplicate: return .closed
-        case .otherViewer: return .refused
+        case .notAReturn, .otherBooking, .duplicate, .otherViewer: return .closed
         }
+    }
+}
+
+public enum PaidReadback {
+    public enum State: Equatable, Sendable {
+        case confirmedPaid
+        case pending
+        case notPaid
+    }
+
+    public static func input(bookingId: String) -> BookingInput { BookingInput(bookingId: bookingId) }
+
+    public static func state(access: String, status: String, paymentStatus: String, tone: String) -> State {
+        if access == "owner" && status == "confirmed" && paymentStatus == "paid" { return .confirmedPaid }
+        return tone == "wait" ? .pending : .notPaid
+    }
+
+    public static func state(_ detail: BookingDetail) -> State {
+        state(access: detail.access, status: detail.booking.status, paymentStatus: detail.booking.paymentStatus, tone: detail.headline.tone)
     }
 }

@@ -312,25 +312,48 @@ struct SessionDetails: View {
 struct HostedPage: Identifiable, Equatable {
     let id = UUID()
     let url: URL
+    var bound: ActiveCheckout? = nil
+
+    @MainActor
+    static func booking(url: URL, bookingId: String, session: SessionStore, toasts: Toasts) -> HostedPage? {
+        guard let viewer = sessionScope(session) else {
+            toasts.error(APIError(code: "unauthorized", message: "Sign in again to continue.", status: 401))
+            return nil
+        }
+        return HostedPage(url: url, bound: ActiveCheckout(bookingId: bookingId, viewerKey: viewer))
+    }
 }
 
 extension View {
-    func checkoutSession(_ page: Binding<HostedPage?>, expecting bookingId: String? = nil, onClose: @escaping (URL?) -> Void) -> some View {
-        modifier(CheckoutSession(page: page, expecting: bookingId, onClose: { outcome in
-            if case .returned(let url) = outcome { onClose(url) } else { onClose(nil) }
-        }, onOutcome: nil))
-    }
-
-    func checkoutReturn(_ page: Binding<HostedPage?>, expecting bookingId: String?, onOutcome: @escaping (CheckoutOutcome) -> Void) -> some View {
-        modifier(CheckoutSession(page: page, expecting: bookingId, onClose: { _ in }, onOutcome: onOutcome))
+    func checkoutSession(_ page: Binding<HostedPage?>, onClose: @escaping (URL?) -> Void) -> some View {
+        modifier(CheckoutSession(page: page, onClose: onClose))
     }
 }
 
 private struct CheckoutSession: ViewModifier {
     @Binding var page: HostedPage?
-    let expecting: String?
-    let onClose: (CheckoutOutcome) -> Void
-    let onOutcome: ((CheckoutOutcome) -> Void)?
+    let onClose: (URL?) -> Void
+    @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+
+    func body(content: Content) -> some View {
+        content.task(id: page?.id) {
+            guard let url = page?.url else { return }
+            let returned = try? await webAuthenticationSession.authenticate(using: url, callbackURLScheme: "vamoverse", preferredBrowserSession: .ephemeral)
+            page = nil
+            onClose(returned)
+        }
+    }
+}
+
+extension View {
+    func bookingCheckout(_ page: Binding<HostedPage?>, onOutcome: @escaping (CheckoutOutcome) -> Void) -> some View {
+        modifier(BookingCheckoutSession(page: page, onOutcome: onOutcome))
+    }
+}
+
+private struct BookingCheckoutSession: ViewModifier {
+    @Binding var page: HostedPage?
+    let onOutcome: (CheckoutOutcome) -> Void
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
@@ -338,20 +361,18 @@ private struct CheckoutSession: ViewModifier {
     func body(content: Content) -> some View {
         content.onChange(of: page?.id, initial: true) { _, id in
             guard let current = page, current.id == id else { return }
-            if navigator.checkouts.hasFinished(current.id) { page = nil; return }
+            guard let bound = current.bound, !navigator.checkouts.hasFinished(current.id) else { page = nil; return }
             let web = webAuthenticationSession
-            let viewer = sessionScope(session)
-            let active = expecting.flatMap { bookingId in viewer.map { ActiveCheckout(bookingId: bookingId, viewerKey: $0) } }
             let sessionStore = session
             let navigator = navigator
-            let close = onOutcome ?? onClose
+            let close = onOutcome
             let binding = $page
-            navigator.checkouts.begin(current, expected: active, viewer: { sessionScope(sessionStore) }, authenticate: { url in
+            navigator.checkouts.begin(current, expected: bound, viewer: { sessionScope(sessionStore) }, authenticate: { url in
                 try? await web.authenticate(using: url, callbackURLScheme: "vamoverse", preferredBrowserSession: .ephemeral)
             }, finish: { outcome in
                 binding.wrappedValue = nil
-                if case .returned = outcome, let bookingId = expecting {
-                    navigator.noteCheckoutReturn(bookingId: bookingId)
+                if case .returned = outcome {
+                    navigator.noteCheckoutReturn(bookingId: bound.bookingId, viewer: bound.viewerKey)
                     sessionStore.dataChanged()
                 }
                 close(outcome)

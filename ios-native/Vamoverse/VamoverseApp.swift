@@ -113,7 +113,7 @@ struct RootView: View {
     }
 
     private func open(_ url: URL) {
-        if navigator.checkouts.deliver(url, viewer: sessionScope(session)) { return }
+        if navigator.checkouts.deliver(url) { return }
         let link = AppLink.parse(url.absoluteString)
         navigator.pending = link
     }
