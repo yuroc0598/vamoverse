@@ -44,6 +44,7 @@ export interface PendingMember {
   sessionId: string | null
   eventId: string | null
   orderPayer: boolean
+  bookedByViewer: boolean
   cardOk: boolean
   sentWays: string[]
   accepted: string[]
@@ -55,7 +56,7 @@ interface PendingRaw {
   id: string; orderId: string | null; asPayer: boolean; asProvider: boolean; status: string; paymentStatus: string; payMethod: string | null; cardTiming: string | null
   base: number; price: number; feeShare: number | null; sentAt: Date | null; sentCents: number | null; sentMethod: string | null; heldCents: number
   providerName: string; payerName: string; isKid: boolean; player: string; title: string; startsAt: Date | null; timezone: string; firstDay: string | null; lastDay: string | null
-  sessionId: string | null; eventId: string | null; endsAt: Date | null; cancelWindowHours: number | null; providerZone: string; eventTitle: string | null; orderPayer: boolean; cardOk: boolean; sentWays: string[]; accepted: string[]; playerOwes: boolean; lastRemindedAt: Date | null
+  sessionId: string | null; eventId: string | null; endsAt: Date | null; cancelWindowHours: number | null; providerZone: string; eventTitle: string | null; orderPayer: boolean; bookedByViewer: boolean; cardOk: boolean; sentWays: string[]; accepted: string[]; playerOwes: boolean; lastRemindedAt: Date | null
 }
 
 export const PAYER_SQL = (row: string, player: string, viewer: string) => `(${row}.booked_by_user_id = ${viewer} OR COALESCE(${player}.guardian_user_id = ${viewer}, false))`
@@ -79,7 +80,7 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope):
        s.id AS "sessionId", NULL::text AS "eventId", s.ends_at AS "endsAt", pr.cancel_window_hours AS "cancelWindowHours", pr.timezone AS "providerZone", NULL::text AS "eventTitle", COALESCE((SELECT od.payer_user_id = $1 FROM orders od WHERE od.id = b.order_id), false) AS "orderPayer",
        (pr.charges_enabled AND pr.stripe_account_id IS NOT NULL AND 'card' = ANY(o.pay_methods)) AS "cardOk",
        ARRAY_REMOVE(ARRAY[CASE WHEN 'venmo' = ANY(o.pay_methods) AND pr.venmo_handle IS NOT NULL THEN 'venmo' END, CASE WHEN 'zelle' = ANY(o.pay_methods) AND (pr.zelle_contact IS NOT NULL OR pr.zelle_qr IS NOT NULL) THEN 'zelle' END], NULL) AS "sentWays",
-       o.pay_methods AS accepted, (${PLAYER_OWES_SQL}) AS "playerOwes",
+       o.pay_methods AS accepted, (${PLAYER_OWES_SQL}) AS "playerOwes", (b.booked_by_user_id = $1) AS "bookedByViewer",
        (SELECT max(x.sent_at) FROM payment_reminders x WHERE x.booking_id = b.id AND NOT x.skipped) AS "lastRemindedAt"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
        JOIN providers pr ON pr.id = b.provider_id JOIN users pu ON pu.id = pr.user_id JOIN users ub ON ub.id = b.booked_by_user_id LEFT JOIN players pl ON pl.id = b.player_id
@@ -99,7 +100,7 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope):
        NULL::text AS "sessionId", e.id AS "eventId", NULL::timestamptz AS "endsAt", NULL::int AS "cancelWindowHours", pr.timezone AS "providerZone", e.title AS "eventTitle", COALESCE((SELECT od.payer_user_id = $1 FROM orders od WHERE od.id = r.order_id), false) AS "orderPayer",
        (pr.charges_enabled AND pr.stripe_account_id IS NOT NULL AND 'card' = ANY(e.pay_methods)) AS "cardOk",
        ARRAY_REMOVE(ARRAY[CASE WHEN 'venmo' = ANY(e.pay_methods) AND ep.venmo_handle IS NOT NULL THEN 'venmo' END, CASE WHEN 'zelle' = ANY(e.pay_methods) AND (ep.zelle_contact IS NOT NULL OR ep.zelle_qr IS NOT NULL) THEN 'zelle' END], NULL) AS "sentWays",
-       e.pay_methods AS accepted, true AS "playerOwes",
+       e.pay_methods AS accepted, true AS "playerOwes", (r.booked_by_user_id = $1) AS "bookedByViewer",
        (SELECT max(x.sent_at) FROM payment_reminders x WHERE x.registration_id = r.id AND NOT x.skipped) AS "lastRemindedAt"
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id
        JOIN providers pr ON pr.id = r.provider_id JOIN providers ep ON ep.id = e.creator_provider_id JOIN users pu ON pu.id = pr.user_id JOIN users ub ON ub.id = r.booked_by_user_id LEFT JOIN players pl ON pl.id = r.player_id
@@ -112,7 +113,7 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope):
     const state: PendingMember['state'] = held ? 'held' : raw.sentAt ? 'sent' : raw.paymentStatus === 'failed' ? 'failed' : 'due'
     const at = raw.startsAt ?? new Date(`${raw.firstDay ?? '1970-01-01'}T00:00:00Z`)
     const whenText = raw.startsAt ? formatDateTime(raw.startsAt, raw.timezone, { hour: undefined, minute: undefined }) : raw.firstDay && raw.lastDay ? eventDateRange(raw.firstDay, raw.lastDay) : ''
-    const common = { kind, id: raw.id, orderId: raw.orderId, state, method: raw.payMethod, cardTiming: raw.cardTiming, baseCents: raw.base, priceCents: raw.price, feeShareCents: raw.feeShare, sentCents: raw.sentCents, sentMethod: raw.sentMethod, heldCents: raw.heldCents, player: raw.player, title: raw.title, whenText, at, paymentStatus: raw.paymentStatus, bookingStatus: raw.status, startsAt: raw.startsAt, endsAt: raw.endsAt, cancelWindowHours: raw.cancelWindowHours, providerZone: raw.providerZone, eventTitle: raw.eventTitle, timezone: raw.timezone, sessionId: raw.sessionId, eventId: raw.eventId, orderPayer: raw.orderPayer, cardOk: raw.cardOk, sentWays: raw.sentWays, accepted: raw.accepted, playerOwes: raw.playerOwes, lastRemindedAt: raw.lastRemindedAt }
+    const common = { kind, id: raw.id, orderId: raw.orderId, state, method: raw.payMethod, cardTiming: raw.cardTiming, baseCents: raw.base, priceCents: raw.price, feeShareCents: raw.feeShare, sentCents: raw.sentCents, sentMethod: raw.sentMethod, heldCents: raw.heldCents, player: raw.player, title: raw.title, whenText, at, paymentStatus: raw.paymentStatus, bookingStatus: raw.status, startsAt: raw.startsAt, endsAt: raw.endsAt, cancelWindowHours: raw.cancelWindowHours, providerZone: raw.providerZone, eventTitle: raw.eventTitle, timezone: raw.timezone, sessionId: raw.sessionId, eventId: raw.eventId, orderPayer: raw.orderPayer, bookedByViewer: raw.bookedByViewer, cardOk: raw.cardOk, sentWays: raw.sentWays, accepted: raw.accepted, playerOwes: raw.playerOwes, lastRemindedAt: raw.lastRemindedAt }
     if (raw.asPayer) members.push({ ...common, role: 'pay', person: first(raw.providerName) })
     if (raw.asProvider && !held) members.push({ ...common, role: 'receive', person: first(raw.payerName) })
   }
@@ -155,7 +156,7 @@ export interface OrderStatus {
 }
 
 export interface StatusAction {
-  key: 'pay' | 'iPaid' | 'gotIt' | 'remind'
+  key: 'pay' | 'iPaid' | 'gotIt' | 'remind' | 'checkout' | 'letGo'
   command: string
   input: Record<string, string>
   methods?: string[]
@@ -191,9 +192,19 @@ function confinedTo(group: PendingMember[], whole: boolean, orderLive: number): 
   return whole || !group[0].orderId || orderLive === 1
 }
 
+function heldActionsOf(group: PendingMember[], whole: boolean): StatusAction[] {
+  const lead = group[0]
+  if (lead.role !== 'pay' || whole || group.length !== 1 || lead.orderId) return []
+  const input: Record<string, string> = lead.kind === 'booking' ? { bookingId: lead.id } : { registrationId: lead.id }
+  const out: StatusAction[] = [{ key: 'checkout', command: lead.kind === 'booking' ? 'bookings.checkout' : 'events.checkout', input }]
+  if (lead.bookedByViewer) out.push({ key: 'letGo', command: 'checkout.letGo', input })
+  return out
+}
+
 function actionsOf(group: PendingMember[], whole: boolean, orderLive: number): StatusAction[] {
   const lead = group[0]
-  if (lead.state === 'held' || !confinedTo(group, whole, orderLive)) return []
+  if (lead.state === 'held') return heldActionsOf(group, whole)
+  if (!confinedTo(group, whole, orderLive)) return []
   const target: Record<string, string> = whole ? { orderId: lead.orderId! } : lead.kind === 'booking' ? { bookingId: lead.id } : { registrationId: lead.id }
   const ns = whole ? 'orders' : lead.kind === 'booking' ? 'bookings' : 'events'
   const out: StatusAction[] = []

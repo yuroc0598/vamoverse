@@ -15,11 +15,11 @@ const y = new Date().getUTCFullYear()
 type Class =
   | 'same' | 'removed_by_approval' | 'replaced_by_order_command'
   | 'gap_member_action_on_order' | 'gap_order_scope_broader' | 'gap_before_pay_window' | 'gap_unmappable_order' | 'gap_pay_later_or_held' | 'gap_guardian_order'
-  | 'gap_not_yet' | 'gap_claim_answer' | 'gap_refund_sent' | 'gap_fix_paid' | 'gap_undo_after_got_it' | 'gap_confirmation_differs'
+  | 'gap_legacy_shows_refused' | 'gap_not_yet' | 'gap_claim_answer' | 'gap_refund_sent' | 'gap_fix_paid' | 'gap_undo_after_got_it' | 'gap_confirmation_differs'
 const APPROVED_REMOVALS: string[] = []
 const PASSES: Class[] = ['same', 'removed_by_approval']
 
-interface Legacy { who: 'provider' | 'payer'; item: string; action: 'gotIt' | 'remind' | 'notYet' | 'pay' | 'iPaid' | 'claimAnswer' | 'refundSent' | 'fixPaid' | 'undo' | 'waiting'; command: string; input: Record<string, string>; method?: string | null; methods?: string[]; confirm?: string | null; claimed?: boolean; before?: boolean }
+interface Legacy { who: 'provider' | 'payer'; item: string; action: 'gotIt' | 'remind' | 'notYet' | 'pay' | 'iPaid' | 'claimAnswer' | 'refundSent' | 'fixPaid' | 'undo' | 'waiting' | 'checkout' | 'letGo'; command: string; input: Record<string, string>; method?: string | null; methods?: string[]; confirm?: string | null; claimed?: boolean; before?: boolean; held?: boolean; booker?: boolean }
 interface Verdict { legacy: Legacy; cls: Class | string }
 
 async function world() {
@@ -33,10 +33,10 @@ async function world() {
   const lesson = async (over: Record<string, unknown> = {}) => (await makeSeries(coach, {
     title: 'Private lesson', kind: 'private', capacity: 1, audience: 'all', methods: ['venmo'], priceCents: 9000, startDate: daysFromToday(4), startTime: '09:00', repeatWeekdays: null, ...over,
   })).sessionIds[0]
-  const camp = async (title: string) => {
+  const camp = async (title: string, methods: string[] = ['venmo']) => {
     const startDate = daysFromToday(10)
     const made = await as(coach)('events.create', {
-      title, audience: 'juniors', methods: ['venmo'], capacity: 10, ageMin: 8, ageMax: 14,
+      title, audience: 'juniors', methods, capacity: 10, ageMin: 8, ageMax: 14,
       schedule: { startDate, endDate: addDays(startDate, 2), startTime: '09:00', endTime: '12:00' }, refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'All three days', priceCents: 24000 }],
     } as never)
     await as(coach)('events.publish', { eventId: made.event.id })
@@ -87,6 +87,10 @@ async function richWorld() {
   const c2 = await camp('Camp two')
   const campOrder = await as(dave)('events.register', { eventId: c2.eventId, photoConsent: true, method: 'venmo', requestId: 'req-cov-camp-2', entries: [{ playerId: leo, optionId: c2.optionId }, { playerId: ava, optionId: c2.optionId }] })
   await as(dave)('orders.markSent', { orderId: campOrder.order!.id, method: 'venmo' })
+  const heldLesson = await lesson({ startDate: daysFromToday(9), startTime: '10:00', methods: ['card', 'venmo'], cardTiming: 'at_booking' })
+  await as(dave)('bookings.create', { sessionId: heldLesson, playerIds: [noah], method: 'card' })
+  const heldCamp = await camp('Camp held', ['card', 'venmo'])
+  await as(dave)('events.register', { eventId: heldCamp.eventId, photoConsent: true, method: 'card', requestId: 'req-cov-held-camp', entries: [{ playerId: ava, optionId: heldCamp.optionId }] })
   const guardianOrder = await lesson({ kind: 'group', capacity: 4, priceCents: 4000, startTime: '17:00' })
   const g = await as(dave)('bookings.create', { sessionId: guardianOrder, playerIds: [zed, ivy], method: 'venmo', requestId: 'req-cov-guardian' })
   await startSession(guardianOrder)
@@ -154,6 +158,7 @@ async function providerLegacy(coach: Actor): Promise<Legacy[]> {
 }
 
 async function payerLegacy(dave: Actor): Promise<Legacy[]> {
+  const viewerId = dave.userId
   const toPay = await as(dave)('payments.toPay', {})
   const out: Legacy[] = []
   for (const item of toPay?.items ?? []) {
@@ -164,6 +169,13 @@ async function payerLegacy(dave: Actor): Promise<Legacy[]> {
     const input: Record<string, string> = item.bookingId ? { bookingId: item.bookingId } : { registrationId: item.registrationId! }
     const label = `toPay ${Object.values(input)[0]}${item.orderId ? ' (order)' : ''}`
     const how = detail.howToPay
+    if (detail.hold) {
+      const booker = item.bookingId ? (await db.query<{ b: boolean }>(`SELECT booked_by_user_id = $2 AS b FROM bookings WHERE id = $1`, [item.bookingId, viewerId]))[0].b
+        : (await db.query<{ b: boolean }>(`SELECT booked_by_user_id = $2 AS b FROM event_registrations WHERE id = $1`, [item.registrationId, viewerId]))[0].b
+      out.push({ who: 'payer', item: label, action: 'checkout', command: `${ns}.checkout`, input, held: true })
+      out.push({ who: 'payer', item: label, action: 'letGo', command: 'checkout.letGo', input, held: true, booker })
+      continue
+    }
     const pay = Boolean(detail.canPayBalance)
     const sent = Boolean(how?.canMarkSent)
     if (item.waiting) {
@@ -210,6 +222,8 @@ async function classify(legacy: Legacy, viewer: Actor): Promise<Verdict> {
     return { legacy, cls: 'same' }
   }
   if (legacy.before) return { legacy, cls: 'gap_before_pay_window' }
+  if (legacy.held && orderRow) return { legacy, cls: 'gap_pay_later_or_held' }
+  if (legacy.action === 'letGo' && legacy.booker === false) return { legacy, cls: 'gap_legacy_shows_refused' }
   if (orderRow) {
     const wanted = legacy.action
     const order = orderRow.actions.find((a) => a.key === wanted)
@@ -240,7 +254,11 @@ const STATIC_GAP_COMMANDS = [
   'bookings.changeMethod', 'bookings.changePaid', 'bookings.checkout', 'bookings.markNotPaid', 'bookings.refundSent', 'checkout.letGo',
   'events.changePaid', 'events.checkout', 'events.markNotPaid', 'events.refundSent', 'money.claimAnswer',
 ]
-const PARITY_EVIDENCE: Record<string, string> = {}
+const PARITY_EVIDENCE: Record<string, string> = {
+  'bookings.checkout': 'standalone held booking: exact command and target offered to the booker or guardian and run from its descriptor (ledger-held-actions); held orders stay the named gap gap_pay_later_or_held',
+  'events.checkout': 'standalone held registration: exact command and target offered to the booker or guardian and run from its descriptor (ledger-held-actions); held orders stay the named gap gap_pay_later_or_held',
+  'checkout.letGo': 'standalone held row, booker only (the real command refuses a guardian who did not book, which legacy still shows as gap_legacy_shows_refused); held orders stay the named gap gap_pay_later_or_held',
+}
 const APPROVED_STATIC: Record<string, string> = {}
 
 const ROSTER_SURFACES: Record<string, string[]> = {
@@ -273,7 +291,7 @@ const COMMAND_CLASS: Record<string, CommandClass> = {
   'bookings.payBalance': 'dynamic_comparison', 'events.payBalance': 'dynamic_comparison',
   'money.claimAnswer': 'static_gap', 'bookings.refundSent': 'static_gap', 'events.refundSent': 'static_gap',
   'bookings.changePaid': 'static_gap', 'events.changePaid': 'static_gap', 'bookings.markNotPaid': 'static_gap', 'events.markNotPaid': 'static_gap',
-  'bookings.checkout': 'static_gap', 'events.checkout': 'static_gap', 'checkout.letGo': 'static_gap', 'bookings.changeMethod': 'static_gap',
+  'bookings.checkout': 'dynamic_comparison', 'events.checkout': 'dynamic_comparison', 'checkout.letGo': 'dynamic_comparison', 'bookings.changeMethod': 'static_gap',
   'credits.sold': 'read', 'money.month': 'read', 'money.summary': 'read', 'provider.settings': 'read', 'payHow.get': 'read',
   'payments.mine': 'read', 'payments.toPay': 'read', 'events.registration': 'read', 'bookings.get': 'read', 'bookings.moveTargets': 'read',
   'money.monthCsv': 'outside_pending', 'payouts.refresh': 'outside_pending', 'bookings.cancel': 'outside_pending', 'events.cancelRegistration': 'outside_pending',
@@ -375,7 +393,7 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect(IMPORT_SCANNER_LIMITS.join(' ')).toMatch(/import\(\) or require\(\)/)
   })
 
-  it('the static-gap inventory is pinned: reclassifying a command needs recorded parity evidence or a named approval, not a label change; the CSV export and non-Money actions are classified', () => {
+  it('the static-gap inventory is pinned: a command leaves it only with recorded parity evidence or a named approval, not a label change; the CSV export and non-Money actions are classified', () => {
     const staticGaps = Object.entries(COMMAND_CLASS).filter(([, c]) => c === 'static_gap').map(([k]) => k).sort()
     for (const command of STATIC_GAP_COMMANDS) {
       const stillGap = COMMAND_CLASS[command] === 'static_gap'
@@ -383,8 +401,8 @@ describe('coverage of the existing Money view: every legacy action is compared b
       const approved = Boolean(APPROVED_STATIC[command])
       expect(stillGap || evidenced || approved, `${command} left the static gaps without parity evidence or an approval`).toBe(true)
     }
-    expect(staticGaps).toEqual([...STATIC_GAP_COMMANDS].sort())
-    expect(PARITY_EVIDENCE).toEqual({})
+    expect(staticGaps).toEqual(STATIC_GAP_COMMANDS.filter((c) => !PARITY_EVIDENCE[c] && !APPROVED_STATIC[c]).sort())
+    expect(Object.keys(PARITY_EVIDENCE).sort()).toEqual(['bookings.checkout', 'checkout.letGo', 'events.checkout'])
     expect(APPROVED_STATIC).toEqual({})
     expect(COMMAND_CLASS['money.monthCsv']).toBe('outside_pending')
     expect(OUTSIDE_PENDING['money.monthCsv']).toMatch(/CSV/)
@@ -488,6 +506,6 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect(await gate(clean.dave, cleanPayer)).toEqual({ fixtureOpen: true, pendingIncomplete: false, blockers: 0 })
     const overall = cutoverVerdict(true, [...cleanProvider, ...cleanPayer])
     expect(overall.open).toBe(false)
-    expect(overall.reasons).toEqual([`static gaps: ${STATIC_GAP_COMMANDS.length}`])
+    expect(overall.reasons).toEqual([`static gaps: ${Object.values(COMMAND_CLASS).filter((c) => c === 'static_gap').length}`])
   })
 })

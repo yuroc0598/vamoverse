@@ -201,7 +201,7 @@ describe('whole orders: one row, the exact order command, payer or manager autho
     for (const r of rows) expect(r).toMatchObject({ kind: 'booking', actions: [], destination: null })
   })
 
-  it('a held checkout (order or single) has no action and no destination', async () => {
+  it('a held order has no action and no destination (no order-scoped checkout or release exists); a single held booking has checkout and release', async () => {
     const w = await world()
     const sessionId = await w.lesson({ kind: 'group', capacity: 4, priceCents: 4000, methods: ['card'], cardTiming: 'at_booking' })
     await as(w.dave)('bookings.create', { sessionId, playerIds: [w.noah, w.leo], method: 'card', requestId: 'req-ledger-actions-3' })
@@ -211,7 +211,8 @@ describe('whole orders: one row, the exact order command, payer or manager autho
     const single = await w.lesson({ kind: 'private', capacity: 1, priceCents: 9000, methods: ['card'], cardTiming: 'at_booking', startDate: daysFromToday(6) })
     await as(w.dave)('bookings.create', { sessionId: single, playerIds: [w.noah], method: 'card' })
     const held = (await pending(w.dave)).find((r) => r.kind === 'booking')!
-    expect(held).toMatchObject({ actions: [], destination: null })
+    expect(held.destination).toBeNull()
+    expect(keys(held.actions)).toEqual(['checkout', 'letGo'])
   })
 })
 
