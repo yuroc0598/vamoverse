@@ -88,7 +88,7 @@ struct ChatPeerHeaderTests {
         }
     }
 
-    @Test func aDeletedPeerHeaderIsGeneratedAndInertInBothRecordedThreadsAndTheDeletedSenderRowsAreCoveredOnlyWhereThePairThreadHasThem() throws {
+    @Test func aDeletedPeerHeaderIsGeneratedAndInertInBothThreadsWhileDeletedIncomingTextRowsAreCoveredOnlyByThePairFixture() throws {
         let files = ["messages.read.coach.peer-deleted-client-direct.json", "messages.read.coach.peer-deleted-provider-pair.json"]
         for file in files {
             let read = try conversation(file)
@@ -102,10 +102,12 @@ struct ChatPeerHeaderTests {
             #expect(ChatPeerHeader.accessibilityLabel(deleted, loaded: scope, current: scope, actionable: false) == nil, "\(file)")
             if case .photo = face(deleted) { Issue.record("\(file) must not render a photo") }
             let withPhotoSupplied = Conversation.Thread(id: deleted.id, title: deleted.title, kind: deleted.kind, peer: ChatPeer(label: name, photoUrl: "/api/photos/stale", shownAs: .real, profile: nil))
-            #expect(face(withPhotoSupplied) == .photo(name: name, url: "/api/photos/stale"), "\(file) a photo the server did supply is the server's call, never an action")
-            #expect(action(withPhotoSupplied) == .inert && ChatPeerHeader.accessibilityLabel(withPhotoSupplied, loaded: scope, current: scope, actionable: true) == nil, "\(file)")
+            #expect(face(withPhotoSupplied) == .photo(name: name, url: "/api/photos/stale"), "\(file) synthetic: a server-supplied photo renders independently of navigation")
+            #expect(action(withPhotoSupplied) == .inert && ChatPeerHeader.accessibilityLabel(withPhotoSupplied, loaded: scope, current: scope, actionable: true) == nil, "\(file) synthetic: a server-supplied photo gives a profile-less peer no action and no label; the real deleted payloads carry no photo")
         }
         let deletedClientThread = try conversation("messages.read.coach.peer-deleted-client-direct.json")
+        let directFixtureCoversTheHeaderOnly = deletedClientThread.messages.allSatisfy { $0.kind != "text" }
+        #expect(directFixtureCoversTheHeaderOnly, "the direct deleted-client fixture has no incoming text row: it covers the header only, not sender-row eligibility")
         #expect(deletedClientThread.messages.map { $0.kind } == ["system"])
         #expect(deletedClientThread.messages.filter { $0.kind == "text" }.isEmpty)
         for message in deletedClientThread.messages {
@@ -121,8 +123,15 @@ struct ChatPeerHeaderTests {
             #expect(ChatProfileTap.accessibilityLabel(message, threadKind: "pair", loaded: scope, current: scope, actionable: true) == nil)
             #expect(ChatProfileTap.face(message, threadKind: "pair", loaded: scope, current: scope) == .generated(name: "Deleted user"))
         }
-        let live = providerPair.messages.filter { $0.kind == "text" && $0.senderName != "Deleted user" }
-        #expect(!live.isEmpty && live.allSatisfy { $0.senderShownAs == .real && $0.senderProfile == .provider(slug: "alex-rivera") })
+        let viewerOwned = providerPair.messages.filter { $0.kind == "text" && $0.senderName != "Deleted user" }
+        #expect(!viewerOwned.isEmpty)
+        for message in viewerOwned {
+            #expect(message.mine, "the only non-deleted text row in the pair fixture is the viewer's own message")
+            #expect(message.senderShownAs == .real && message.senderProfile == .provider(slug: "alex-rivera"), "viewer-owned payload is preserved as the server sent it")
+            #expect(ChatProfileTap.action(message, threadKind: "pair", loaded: scope, current: scope, actionable: true) == .inert)
+            #expect(ChatProfileTap.accessibilityLabel(message, threadKind: "pair", loaded: scope, current: scope, actionable: true) == nil)
+            #expect(ChatProfileTap.face(message, threadKind: "pair", loaded: scope, current: scope) == .none)
+        }
     }
 
     @Test func aliasUnknownOrMissingShownAsAndABlankLabelNeverMakeAnActionOrARealPhoto() throws {
