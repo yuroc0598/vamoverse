@@ -1827,6 +1827,20 @@ export function windowText(hours: number): string {
 
 export const cardWithFee = (cents: number, fee: number) => (fee ? `${formatMoney(cents + fee)} (${formatMoney(cents)} + ${formatMoney(fee)} card fee)` : formatMoney(cents))
 
+export const LEDGER_COPY = {
+  toPay: 'To pay',
+  waitingForPayment: 'Waiting for payment',
+  iSent: 'I sent {amount} · waiting for {person}',
+  sentWaiting: 'Sent by {method} · waiting for me',
+  received: 'Received',
+  paid: 'Paid',
+  paidByCard: 'Paid by card',
+  paidAtCourt: 'Paid at court',
+  paidBy: 'Paid by {method}',
+  refundReceived: 'Refund received',
+  refundSent: 'Refund sent',
+} as const
+
 export const MONEY_PAGE_COPY = {
   title: 'Money',
   waitingFor: 'Waiting for {coach}',

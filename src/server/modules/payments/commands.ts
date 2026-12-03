@@ -1,5 +1,6 @@
 import { answerClaimCheck } from './claim-checks'
 import { familyReceipts } from './family-receipts'
+import { moneyLedger } from './ledger'
 import { familyToPay } from './to-pay'
 import { z } from 'zod'
 import { command } from '../../commands/define'
@@ -142,6 +143,14 @@ export const paymentCommands = {
     run: async ({ actor, db }) => {
       return familyToPay(db, actor.userId)
     },
+  }),
+
+  'money.ledger': command({
+    summary: 'Your money as one list, from your side: what you pay (minus) and what you get paid (plus). Pending = to pay, sent and waiting, or card failed; Completed = paid, received and refunded, grouped by month in your time zone, newest first. A several-player order is one row. `before` (YYYY-MM) gives the next older months.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ timezone: z.string().max(64).nullish(), before: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).nullish() }),
+    run: ({ actor, db }, input) => moneyLedger(db, actor, input),
   }),
 
   'payments.mine': command({

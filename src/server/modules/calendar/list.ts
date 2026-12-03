@@ -175,7 +175,7 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
   return { today, chips: who.chips, items, empty: items.length ? null : await emptyState(db, actor), nextDate: await nextDate(db, actor, end, rangeTz) }
 }
 
-async function fallbackZone(db: Db, actor: Actor): Promise<string | null> {
+export async function fallbackZone(db: Db, actor: Actor): Promise<string | null> {
   const row = await maybeOne<{ saved: string | null; coach: string | null; nearest: string | null }>(db,
     `SELECT (SELECT timezone FROM users WHERE id = $1) AS saved,
        (SELECT timezone FROM providers WHERE id = $2) AS coach,
