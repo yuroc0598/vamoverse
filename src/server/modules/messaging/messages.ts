@@ -36,6 +36,8 @@ export interface Message { id: string; kind: 'text' | 'system'; body: string; cr
 
 interface Person { playerId: string; name: string }
 
+export interface ThreadPeer { label: string; photoUrl: string | null; shownAs: 'real'; profile: ProfileTarget | null }
+
 export interface ThreadView {
   id: string
   kind: ThreadKind
@@ -53,6 +55,7 @@ export interface ThreadView {
   bookThemIn: { players: Person[] } | null
   canBlock: boolean
   iBlocked: boolean
+  peer: ThreadPeer | null
 }
 
 export interface Convo {
@@ -375,8 +378,9 @@ export async function readThread(db: Db, actor: Actor, conversationId: string): 
   const extra = (await maybeOne<{ directName: string | null; past: boolean }>(db,
     `SELECT du.display_name AS "directName", ${PAST_SQL} AS past FROM conversations c LEFT JOIN users du ON du.id = c.direct_user_id WHERE c.id = $1`, [conversationId]))!
   const coach = actor.userId === convo.providerUserId
-  const other = direct ? await maybeOne<{ name: string; username: string }>(db, `SELECT display_name AS name, username FROM users WHERE id = $1`,
+  const other = direct ? await maybeOne<{ id: string; name: string; username: string; photoUrl: string | null }>(db, `SELECT id, display_name AS name, username, avatar_url AS "photoUrl" FROM users WHERE id = $1`,
     [convo.kind === 'pair' ? otherOf(convo, actor.userId) : coach ? convo.directUserId : convo.providerUserId]) : null
+  const peerProfile = other && other.id !== actor.userId ? (await profileTargets(db, actor.userId, [{ userId: other.id, shownAs: 'real' }])).get(other.id) ?? null : null
   const blocks = direct ? await blockState(db, convo, actor.userId) : null
   const blocked = Boolean(blocks && (blocks.mine || blocks.theirs))
   return {
@@ -391,6 +395,7 @@ export async function readThread(db: Db, actor: Actor, conversationId: string): 
       bookThemIn: coach && !blocked ? await bookThemIn(db, convo) : null,
       canBlock: Boolean(blocks && (coach || !blocks.theirs)),
       iBlocked: Boolean(blocks?.mine),
+      peer: other && other.id !== actor.userId ? { label: other.name, photoUrl: other.photoUrl, shownAs: 'real', profile: peerProfile } : null,
     },
     messages,
   }
