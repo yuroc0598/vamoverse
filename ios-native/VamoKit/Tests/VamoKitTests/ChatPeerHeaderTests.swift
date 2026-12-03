@@ -88,6 +88,34 @@ struct ChatPeerHeaderTests {
         }
     }
 
+    @Test func aDeletedPeerHasAGeneratedInertFaceWithNoPhotoNoActionAndNoAccessibilityLabelOnEveryRecordedPath() throws {
+        let files = ["messages.read.coach.peer-deleted-client-direct.json", "messages.read.coach.peer-deleted-provider-pair.json"]
+        for file in files {
+            let read = try conversation(file)
+            let deleted = read.thread
+            let name = "Deleted user"
+            #expect(deleted.title == name && deleted.peer == ChatPeer(label: name, photoUrl: nil, shownAs: .real, profile: nil), "\(file)")
+            #expect(face(deleted) == .generated(name: name), "\(file)")
+            #expect(ChatPeerHeader.shows(deleted, loaded: scope, current: scope), "\(file)")
+            #expect(action(deleted) == .inert && !ChatPeerHeader.isTappable(deleted, loaded: scope, current: scope, actionable: true), "\(file)")
+            #expect(ChatPeerHeader.accessibilityLabel(deleted, loaded: scope, current: scope, actionable: true) == nil, "\(file)")
+            #expect(ChatPeerHeader.accessibilityLabel(deleted, loaded: scope, current: scope, actionable: false) == nil, "\(file)")
+            if case .photo = face(deleted) { Issue.record("\(file) must not render a photo") }
+            let withPhotoSupplied = Conversation.Thread(id: deleted.id, title: deleted.title, kind: deleted.kind, peer: ChatPeer(label: name, photoUrl: "/api/photos/stale", shownAs: .real, profile: nil))
+            #expect(face(withPhotoSupplied) == .photo(name: name, url: "/api/photos/stale"), "\(file) a photo the server did supply is the server's call, never an action")
+            #expect(action(withPhotoSupplied) == .inert && ChatPeerHeader.accessibilityLabel(withPhotoSupplied, loaded: scope, current: scope, actionable: true) == nil, "\(file)")
+            for message in read.messages where message.kind == "text" && message.senderName == name {
+                #expect(message.senderProfile == nil && message.senderPhotoUrl == nil, "\(file)")
+                #expect(ChatProfileTap.action(message, threadKind: deleted.kind, loaded: scope, current: scope, actionable: true) == .inert, "\(file)")
+                #expect(ChatProfileTap.accessibilityLabel(message, threadKind: deleted.kind, loaded: scope, current: scope, actionable: true) == nil, "\(file)")
+                #expect(ChatProfileTap.face(message, threadKind: deleted.kind, loaded: scope, current: scope) == .generated(name: name), "\(file)")
+            }
+        }
+        let providerPair = try conversation("messages.read.coach.peer-deleted-provider-pair.json")
+        let live = providerPair.messages.filter { $0.kind == "text" && $0.senderName != "Deleted user" }
+        #expect(!live.isEmpty && live.allSatisfy { $0.senderShownAs == .real && $0.senderProfile == .provider(slug: "alex-rivera") })
+    }
+
     @Test func aliasUnknownOrMissingShownAsAndABlankLabelNeverMakeAnActionOrARealPhoto() throws {
         for shown in [ChatShownAs.alias, nil] as [ChatShownAs?] {
             let peer = provider(photo: "/api/photos/p", shownAs: shown)
