@@ -3,20 +3,36 @@ export interface SurfaceLife {
   invalidate: () => void
 }
 
+export interface BoundaryLife extends SurfaceLife {
+  boundary: string | null
+}
+
 export interface BoundaryRegistry {
-  commit: (boundary: string | null) => void
-  isCurrent: (boundary: string | null) => boolean
+  register: (life: BoundaryLife) => void
+  generation: () => number
   current: () => string | null | undefined
+  isLive: (life: BoundaryLife) => boolean
 }
 
 export function createBoundaryRegistry(): BoundaryRegistry {
-  let committed: string | null | undefined
+  let boundary: string | null | undefined
+  let generation = 0
+  const captures = new WeakMap<BoundaryLife, number>()
   return {
-    commit(boundary) {
-      committed = boundary
+    register(life) {
+      if (captures.has(life)) return
+      if (boundary === undefined || boundary !== life.boundary) {
+        boundary = life.boundary
+        generation += 1
+      }
+      captures.set(life, generation)
     },
-    isCurrent: (boundary) => committed === undefined || committed === boundary,
-    current: () => committed,
+    generation: () => generation,
+    current: () => boundary,
+    isLive(life) {
+      const taken = captures.get(life)
+      return taken === undefined || taken === generation
+    },
   }
 }
 
@@ -24,16 +40,18 @@ export const tabBoundary = createBoundaryRegistry()
 
 export const ALWAYS_LIVE: SurfaceLife = { live: () => true, invalidate: () => undefined }
 
-export function createSurfaceLife(onInvalid: () => void, boundary: string | null = null, registry: BoundaryRegistry = tabBoundary): SurfaceLife {
+export function createSurfaceLife(onInvalid: () => void, boundary: string | null = null, registry: BoundaryRegistry = tabBoundary): BoundaryLife {
   let alive = true
-  return {
-    live: () => alive && registry.isCurrent(boundary),
+  const life: BoundaryLife = {
+    boundary,
+    live: () => alive && registry.isLive(life),
     invalidate() {
       if (!alive) return
       alive = false
       onInvalid()
     },
   }
+  return life
 }
 
 export async function runWhileLive<T>(live: () => boolean, work: () => Promise<T>, then: { onSuccess: (value: T) => void; onError: (error: unknown) => void; onSettled?: () => void }): Promise<void> {

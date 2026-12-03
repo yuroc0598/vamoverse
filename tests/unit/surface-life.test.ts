@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+import { readFileSync } from 'fs'
+import { join } from 'path'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { ALWAYS_LIVE, createBoundaryRegistry, createSurfaceLife, runWhileLive, tabBoundary } from '@/lib/surface-life'
@@ -31,7 +33,7 @@ describe('createSurfaceLife', () => {
 
   it('has no teardown that flips it: unmounting is not invalidation', () => {
     const life = createSurfaceLife(() => undefined)
-    expect(Object.keys(life).sort()).toEqual(['invalidate', 'live'])
+    expect(Object.keys(life).sort()).toEqual(['boundary', 'invalidate', 'live'])
     expect(life.live()).toBe(true)
   })
 
@@ -149,110 +151,230 @@ describe('runWhileLive: late completions', () => {
   })
 })
 
-describe('a different authenticated boundary committing in the same tab', () => {
-  const surface = (registry: ReturnType<typeof createBoundaryRegistry>, boundary: string | null) => createSurfaceLife(() => undefined, boundary, registry)
+const A = 'bnd_AAAAAAAAAAAAAAAAAAAA'
+const B = 'bnd_BBBBBBBBBBBBBBBBBBBB'
 
-  it('suppresses pending UI callbacks from the old boundary once a surface with another marker commits (success, error and settle)', async () => {
-    const registry = createBoundaryRegistry()
-    const oldSurface = surface(registry, 'bnd_AAAAAAAAAAAAAAAAAAAA')
-    registry.commit('bnd_AAAAAAAAAAAAAAAAAAAA')
-    for (const outcome of ['success', 'error'] as const) {
-      const work = deferred<{ sent: number }>()
-      const then = handlers()
-      const run = runWhileLive(oldSurface.live, () => work.promise, then)
-      registry.commit('bnd_BBBBBBBBBBBBBBBBBBBB')
-      if (outcome === 'success') work.resolve({ sent: 1 }); else work.reject(new Error('OLD error about Maya'))
-      await run
-      expect(then.onSuccess).not.toHaveBeenCalled()
-      expect(then.onError).not.toHaveBeenCalled()
-      expect(then.onSettled).not.toHaveBeenCalled()
-      registry.commit('bnd_AAAAAAAAAAAAAAAAAAAA')
-    }
-  })
+function world() {
+  const registry = createBoundaryRegistry()
+  const surface = (boundary: string | null) => createSurfaceLife(() => undefined, boundary, registry)
+  const commit = (life: ReturnType<typeof surface>) => registry.register(life)
+  return { registry, surface, commit }
+}
 
-  it('the new surface (the committed boundary) is live and its own completions run', async () => {
-    const registry = createBoundaryRegistry()
-    surface(registry, 'bnd_AAAAAAAAAAAAAAAAAAAA')
-    registry.commit('bnd_AAAAAAAAAAAAAAAAAAAA')
-    const next = surface(registry, 'bnd_BBBBBBBBBBBBBBBBBBBB')
-    registry.commit('bnd_BBBBBBBBBBBBBBBBBBBB')
-    const then = handlers()
-    await runWhileLive(next.live, () => Promise.resolve('ok'), then)
-    expect(then.onSuccess).toHaveBeenCalledWith('ok')
-    expect(then.onSettled).toHaveBeenCalledTimes(1)
-  })
+async function pending<T>(live: () => boolean) {
+  const work = deferred<T>()
+  const then = handlers()
+  const run = runWhileLive(live, () => work.promise, then)
+  return { work, then, run }
+}
 
-  it('a surface is not suppressed before any replacement commits: creating or rendering a surface registers nothing', () => {
-    const registry = createBoundaryRegistry()
-    const first = surface(registry, 'bnd_AAAAAAAAAAAAAAAAAAAA')
-    surface(registry, 'bnd_BBBBBBBBBBBBBBBBBBBB')
-    expect(registry.current()).toBeUndefined()
+describe('registration: a surface commits its boundary in the layout effect (modelled by register)', () => {
+  it('creating or rendering surfaces registers nothing, retires nothing, and an unregistered surface is live', () => {
+    const w = world()
+    const first = w.surface(A)
+    w.surface(B)
+    expect(w.registry.current()).toBeUndefined()
+    expect(w.registry.generation()).toBe(0)
     expect(first.live()).toBe(true)
   })
 
-  it('same-marker navigation keeps pending callbacks live (a committed surface with the same boundary changes nothing)', async () => {
-    const registry = createBoundaryRegistry()
-    const first = surface(registry, 'bnd_AAAAAAAAAAAAAAAAAAAA')
-    registry.commit('bnd_AAAAAAAAAAAAAAAAAAAA')
-    const work = deferred<number>()
-    const then = handlers()
-    const run = runWhileLive(first.live, () => work.promise, then)
-    surface(registry, 'bnd_AAAAAAAAAAAAAAAAAAAA')
-    registry.commit('bnd_AAAAAAAAAAAAAAAAAAAA')
-    work.resolve(3)
-    await run
-    expect(then.onSuccess).toHaveBeenCalledWith(3)
+  it('RETIRES the old surface immediately when a different-boundary surface registers: a completion that resolves right after is dropped (success, error and settle)', async () => {
+    for (const outcome of ['success', 'error'] as const) {
+      const w = world()
+      const old = w.surface(A)
+      w.commit(old)
+      const p = await pending<{ sent: number }>(old.live)
+      const next = w.surface(B)
+      w.commit(next)
+      expect(old.live()).toBe(false)
+      if (outcome === 'success') p.work.resolve({ sent: 1 }); else p.work.reject(new Error('OLD error about Maya'))
+      await p.run
+      expect(p.then.onSuccess).not.toHaveBeenCalled()
+      expect(p.then.onError).not.toHaveBeenCalled()
+      expect(p.then.onSettled).not.toHaveBeenCalled()
+      expect(next.live()).toBe(true)
+    }
   })
 
-  it('navigating away with no replacement thread leaves callbacks live: nothing is cleared on ordinary unmount', async () => {
-    const registry = createBoundaryRegistry()
-    const first = surface(registry, 'bnd_AAAAAAAAAAAAAAAAAAAA')
-    registry.commit('bnd_AAAAAAAAAAAAAAAAAAAA')
-    const work = deferred<number>()
-    const then = handlers()
-    const run = runWhileLive(first.live, () => work.promise, then)
-    expect(Object.keys(registry).sort()).toEqual(['commit', 'current', 'isCurrent'])
-    work.resolve(9)
-    await run
-    expect(registry.current()).toBe('bnd_AAAAAAAAAAAAAAAAAAAA')
-    expect(then.onSuccess).toHaveBeenCalledWith(9)
+  it('the replacement surface\'s own completions run', async () => {
+    const w = world()
+    w.commit(w.surface(A))
+    const next = w.surface(B)
+    w.commit(next)
+    const p = await pending<string>(next.live)
+    p.work.resolve('ok')
+    await p.run
+    expect(p.then.onSuccess).toHaveBeenCalledWith('ok')
+    expect(p.then.onSettled).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('A -> B -> A: a returning boundary never revives an older surface', () => {
+  it('the first A stays retired after A returns; a request from the first A is dropped and one from the second A runs', async () => {
+    const w = world()
+    const firstA = w.surface(A)
+    w.commit(firstA)
+    const fromFirst = await pending<number>(firstA.live)
+    const b = w.surface(B)
+    w.commit(b)
+    expect(firstA.live()).toBe(false)
+    const secondA = w.surface(A)
+    w.commit(secondA)
+    expect(firstA.live()).toBe(false)
+    expect(b.live()).toBe(false)
+    expect(secondA.live()).toBe(true)
+    const fromSecond = await pending<number>(secondA.live)
+    fromFirst.work.resolve(1)
+    fromSecond.work.resolve(2)
+    await Promise.all([fromFirst.run, fromSecond.run])
+    expect(fromFirst.then.onSuccess).not.toHaveBeenCalled()
+    expect(fromSecond.then.onSuccess).toHaveBeenCalledWith(2)
   })
 
-  it('explicit invalidation still wins even when the boundary is current', () => {
-    const registry = createBoundaryRegistry()
-    const life = surface(registry, 'bnd_AAAAAAAAAAAAAAAAAAAA')
-    registry.commit('bnd_AAAAAAAAAAAAAAAAAAAA')
-    life.invalidate()
-    expect(life.live()).toBe(false)
+  it('the generation advances once per different-boundary commit and is captured once per life', () => {
+    const w = world()
+    const a1 = w.surface(A); w.commit(a1)
+    expect(w.registry.generation()).toBe(1)
+    const b = w.surface(B); w.commit(b)
+    expect(w.registry.generation()).toBe(2)
+    const a2 = w.surface(A); w.commit(a2)
+    expect(w.registry.generation()).toBe(3)
+    expect([a1.live(), b.live(), a2.live()]).toEqual([false, false, true])
+  })
+})
+
+describe('effect replay (StrictMode, Fast Refresh, a revealed hidden route) is idempotent', () => {
+  it('re-registering the CURRENT surface changes nothing', () => {
+    const w = world()
+    const a = w.surface(A)
+    w.commit(a); w.commit(a); w.commit(a)
+    expect(w.registry.generation()).toBe(1)
+    expect(w.registry.current()).toBe(A)
+    expect(a.live()).toBe(true)
   })
 
-  it('treats a missing marker as a boundary value of its own: null then a marker (or the reverse) supersedes, null then null does not', () => {
-    const registry = createBoundaryRegistry()
-    const nul = surface(registry, null)
-    registry.commit(null)
-    expect(nul.live()).toBe(true)
-    registry.commit(null)
-    expect(nul.live()).toBe(true)
-    registry.commit('bnd_AAAAAAAAAAAAAAAAAAAA')
-    expect(nul.live()).toBe(false)
+  it('re-registering an OLD surface can neither re-adopt a newer generation nor move the registry back', () => {
+    const w = world()
+    const a = w.surface(A); w.commit(a)
+    const b = w.surface(B); w.commit(b)
+    w.commit(a)
+    expect(a.live()).toBe(false)
+    expect(b.live()).toBe(true)
+    expect(w.registry.current()).toBe(B)
+    expect(w.registry.generation()).toBe(2)
   })
 
-  it('InviteTo outside a thread surface (the default context) is never suppressed, whatever the tab has committed', () => {
-    const before = tabBoundary.current()
-    tabBoundary.commit('bnd_AAAAAAAAAAAAAAAAAAAA')
-    tabBoundary.commit('bnd_BBBBBBBBBBBBBBBBBBBB')
+  it('a replay of the current surface after an old-surface replay still leaves exactly the current surface live', () => {
+    const w = world()
+    const a = w.surface(A); w.commit(a)
+    const b = w.surface(B); w.commit(b)
+    w.commit(a); w.commit(b); w.commit(a)
+    expect([a.live(), b.live()]).toEqual([false, true])
+  })
+})
+
+describe('same-marker and normal navigation keep pending feedback', () => {
+  it('a second surface with the SAME boundary (another thread, same session) retires nobody: the first surface\'s pending completion still runs', async () => {
+    const w = world()
+    const first = w.surface(A); w.commit(first)
+    const p = await pending<number>(first.live)
+    const second = w.surface(A); w.commit(second)
+    expect(w.registry.generation()).toBe(1)
+    p.work.resolve(3)
+    await p.run
+    expect(p.then.onSuccess).toHaveBeenCalledWith(3)
+    expect(first.live()).toBe(true)
+    expect(second.live()).toBe(true)
+  })
+
+  it('A -> B -> B: the second B does not retire the first B', () => {
+    const w = world()
+    w.commit(w.surface(A))
+    const b1 = w.surface(B); w.commit(b1)
+    const b2 = w.surface(B); w.commit(b2)
+    expect([b1.live(), b2.live()]).toEqual([true, true])
+  })
+
+  it('navigating away with no replacement thread leaves callbacks live: nothing registers, nothing is cleared, and there is no unregister API', async () => {
+    const w = world()
+    const first = w.surface(A); w.commit(first)
+    const p = await pending<number>(first.live)
+    expect(Object.keys(w.registry).sort()).toEqual(['current', 'generation', 'isLive', 'register'])
+    p.work.resolve(9)
+    await p.run
+    expect(p.then.onSuccess).toHaveBeenCalledWith(9)
+    expect(w.registry.current()).toBe(A)
+  })
+
+  it('the first registration ever retires nobody and sets the boundary', () => {
+    const w = world()
+    const a = w.surface(A)
+    w.commit(a)
+    expect(w.registry.current()).toBe(A)
+    expect(a.live()).toBe(true)
+  })
+})
+
+describe('null (app-kind) boundaries, explicit invalidation, and the default context', () => {
+  it('null versus a marker is a different boundary, null versus null is the same', () => {
+    const w = world()
+    const n1 = w.surface(null); w.commit(n1)
+    const n2 = w.surface(null); w.commit(n2)
+    expect([n1.live(), n2.live()]).toEqual([true, true])
+    const a = w.surface(A); w.commit(a)
+    expect([n1.live(), n2.live(), a.live()]).toEqual([false, false, true])
+  })
+
+  it('explicit invalidation still wins on the current surface', () => {
+    const w = world()
+    const a = w.surface(A); w.commit(a)
+    a.invalidate()
+    expect(a.live()).toBe(false)
+  })
+
+  it('a stale surface can suppress feedback the user would still want (documented trade-off): once retired it stays retired even if its own session returns', async () => {
+    const w = world()
+    const first = w.surface(A); w.commit(first)
+    const p = await pending<number>(first.live)
+    w.commit(w.surface(B))
+    w.commit(w.surface(A))
+    p.work.resolve(5)
+    await p.run
+    expect(p.then.onSuccess).not.toHaveBeenCalled()
+  })
+
+  it('InviteTo outside a thread surface (the default context) is never suppressed, whatever the tab has registered', () => {
+    tabBoundary.register(createSurfaceLife(() => undefined, A))
+    tabBoundary.register(createSurfaceLife(() => undefined, B))
     expect(ALWAYS_LIVE.live()).toBe(true)
     let seen: boolean | null = null
     const Probe = () => { seen = useThreadSurface().live(); return null }
     renderToStaticMarkup(React.createElement(Probe))
     expect(seen).toBe(true)
-    tabBoundary.commit(before ?? null)
+  })
+})
+
+describe('source anchors for the layout-effect registration', () => {
+  const source = (path: string) => readFileSync(join(process.cwd(), path), 'utf8')
+
+  it('ThreadSurface registers its life in useLayoutEffect keyed on the life, with no cleanup, and has no passive useEffect', () => {
+    const text = source('src/components/chat/thread-surface.tsx')
+    expect(text).toMatch(/useLayoutEffect\(\(\) => \{ tabBoundary\.register\(life\) \}, \[life\]\)/)
+    expect(text).not.toMatch(/useEffect/)
+    expect(text).not.toMatch(/return \(\) =>/)
   })
 
-  it('server rendering a ThreadSurface (no effects run) does not register its boundary', () => {
-    const before = tabBoundary.current()
+  it('the registry is only written from register(): the thread page and the call sites never touch it', () => {
+    for (const path of ['src/app/(app)/messages/[id]/page.tsx', 'src/app/(app)/messages/[id]/conversation.tsx', 'src/components/chat/invite-to.tsx']) {
+      expect(source(path)).not.toMatch(/tabBoundary/)
+    }
+    expect(source('src/lib/surface-life.ts')).not.toMatch(/useEffect|useLayoutEffect|window|document/)
+  })
+
+  it('server rendering a ThreadSurface registers nothing (layout effects do not run on the server)', () => {
+    const before = [tabBoundary.current(), tabBoundary.generation()]
     const Surface = ThreadSurface as unknown as React.ComponentType<{ chatBoundary: string | null; header: null; children?: React.ReactNode }>
     renderToStaticMarkup(React.createElement(Surface, { chatBoundary: 'bnd_SSRSSRSSRSSRSSRSSRSS', header: null }, null))
-    expect(tabBoundary.current()).toBe(before)
+    expect([tabBoundary.current(), tabBoundary.generation()]).toEqual(before)
   })
 })
