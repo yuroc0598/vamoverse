@@ -1176,6 +1176,23 @@ final class Journeys: XCTestCase {
     }
 
     @MainActor
+    func test38b_FindRowsCarryTypeLinesAndStillOpen() {
+        let app = launch(as: "maya@demo.vamoverse.app", open: "/find")
+        let row = slowlyScrolledTo(app.buttons["session.row.\(env("VAMO_SESSION_ID"))"], in: app)
+        XCTAssertTrue(row.waitForExistence(timeout: 30), "the seeded session row in Find")
+        let rowLabel = row.label
+        let frozen = ["Private lesson · 1 player", "Paid hitting · 1 player", "Group lesson"]
+        XCTAssertTrue(frozen.contains { rowLabel.contains($0) }, "this row's own label carries the frozen type line: \(rowLabel)")
+        XCTAssertFalse(rowLabel.contains("weekly"), "no inferred recurrence")
+        row.tap()
+        let when = app.staticTexts["session.when"]
+        XCTAssertTrue(when.waitForExistence(timeout: 20), "the tapped row opens its session page")
+        let whenLabel = when.label
+        let titles = app.staticTexts.allElementsBoundByIndex.map(\.label).filter { $0.count > 3 && $0 != whenLabel && rowLabel.contains($0) }
+        XCTAssertFalse(titles.isEmpty, "the session page shows the title that was on the tapped row: \(rowLabel)")
+    }
+
+    @MainActor
     func test39_CoachSetsUpVenmoAndZelle() {
         let app = launch(as: "sam@demo.vamoverse.app", open: "/settings/getting-paid")
         XCTAssertTrue(app.navigationBars["How you get paid"].waitForExistence(timeout: 20), "the link opens the existing How you get paid editor")

@@ -35,18 +35,19 @@ struct FindScreen: View {
                 }
                 if !events.isEmpty {
                     Section(Labels.shared.find("events")) {
-                        ForEach(events) { event in NavigationLink(value: AppLink.event(id: event.id)) { EventRow(event: event) } }
+                        ForEach(events) { event in NavigationLink(value: AppLink.event(id: event.id)) { EventRow(event: event, typeLine: FindTypeLine.event(kind: event.kind, dayCount: event.dayCount)) } }
                     }
                 }
                 if !sessions.isEmpty {
                     Section("Open group lessons this week and next") {
-                        ForEach(sessions) { s in NavigationLink(value: AppLink.session(id: s.id)) { SessionRow(session: s) }.accessibilityIdentifier("session.row.\(s.id)") }
+                        ForEach(sessions) { s in NavigationLink(value: AppLink.session(id: s.id)) { SessionRow(session: s, typeLine: FindTypeLine.session(kind: s.kind, capacity: s.capacity)) }.accessibilityIdentifier("session.row.\(s.id)") }
                     }
                 }
             } else {
                 ProgressView().frame(maxWidth: .infinity)
             }
         }
+        .listStyle(.plain)
         .navigationTitle(Labels.shared.find("title"))
         .navigationBarTitleDisplayMode(.inline)
         .task(id: type) { await load() }

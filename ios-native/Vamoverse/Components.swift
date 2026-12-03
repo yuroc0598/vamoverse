@@ -185,6 +185,7 @@ struct StatusBadge: View {
 struct SessionRow<Aside: View>: View {
     let session: SessionView
     var showPrice = true
+    var typeLine: String? = nil
     @ViewBuilder var aside: () -> Aside
 
     var body: some View {
@@ -193,6 +194,9 @@ struct SessionRow<Aside: View>: View {
                 Text(VamoFormat.sessionRange(start: session.startsAt, end: session.endsAt, timeZone: session.timezone))
                     .font(.subheadline).foregroundStyle(.secondary)
                 Text(session.title).font(.headline).strikethrough(session.isCancelled)
+                if let typeLine {
+                    Text(typeLine).font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityIdentifier("find.typeLine")
+                }
                 Text(details).font(.caption).foregroundStyle(.secondary)
                 if let who = session.whoText { Text(who).font(.caption) }
             }
@@ -204,7 +208,7 @@ struct SessionRow<Aside: View>: View {
     }
 
     private var details: String {
-        [Labels.shared.offeringKind(session.kind) == session.title ? nil : Labels.shared.offeringKind(session.kind),
+        [typeLine != nil || Labels.shared.offeringKind(session.kind) == session.title ? nil : Labels.shared.offeringKind(session.kind),
          VamoFormat.levelLabel(system: session.levelSystem, min: session.levelMin, max: session.levelMax),
          session.locationName,
          showPrice ? VamoFormat.priceLabel(cents: session.priceCents, methods: session.methods) : nil]
@@ -213,8 +217,8 @@ struct SessionRow<Aside: View>: View {
 }
 
 extension SessionRow where Aside == StatusBadge {
-    init(session: SessionView, showPrice: Bool = true) {
-        self.init(session: session, showPrice: showPrice) {
+    init(session: SessionView, showPrice: Bool = true, typeLine: String? = nil) {
+        self.init(session: session, showPrice: showPrice, typeLine: typeLine) {
             let invitedOnly = (session.invitedCount ?? 0) > 0 && (session.invitedCount ?? 0) >= session.seatsTaken
             let tag = Labels.shared.rosterStatus("invited")
             let mine = session.mine.flatMap(SessionRow.mineBadge)
