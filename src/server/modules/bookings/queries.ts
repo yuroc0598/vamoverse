@@ -26,7 +26,7 @@ import { bookingHowToPay } from './sent'
 import { outsideMethods, paidFixes, type OutsideMethod, type PaidFix } from '../payments/paid-fix'
 import { bookedTexts, inviteTexts, seriesCancelTexts, type CancelAll, type InvitePicker, type SeriesWaiting } from './invite-texts'
 import { heldFor, type HeldNotice } from '../payments/holds'
-import { orderStatusFor, payerStatuses, type OrderStatus } from '../payments/order-status'
+import { orderStatusFor, PAYER_SQL, payerStatuses, type OrderStatus } from '../payments/order-status'
 import { bookingTags, focusView, LIVE_BOOKING_SQL, sessionFocus, type EditableFocus, type FocusView } from '../progress/progress'
 
 export type BookingAccess = 'owner' | 'provider'
@@ -200,11 +200,11 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
   }
 }
 
-export interface MyBooking extends Booking { session: SessionView; priceText: string | null; inviteGroup: { text: string; count: number; actionLabel: string } | null; orderStatus: OrderStatus | null }
+export interface MyBooking extends Booking { session: SessionView; priceText: string | null; inviteGroup: { text: string; count: number; actionLabel: string } | null; orderStatus: OrderStatus | null; canShowPayerCardStatus: boolean }
 
 export async function listMyBookings(db: Db, userId: string, scope: 'upcoming' | 'past'): Promise<MyBooking[]> {
-  const rows = await db.query<Booking & { shownMethod: Booking['payMethod'] }>(
-    `SELECT ${BOOKING_COLUMNS}, ${shownMethodSql('b')} AS "shownMethod" FROM bookings b
+  const rows = await db.query<Booking & { shownMethod: Booking['payMethod']; canShowPayerCardStatus: boolean }>(
+    `SELECT ${BOOKING_COLUMNS}, ${shownMethodSql('b')} AS "shownMethod", ${PAYER_SQL('b', 'p', '$1')} AS "canShowPayerCardStatus" FROM bookings b
      LEFT JOIN players p ON p.id = b.player_id JOIN sessions s ON s.id = b.session_id
      WHERE (b.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1)
        AND ${scope === 'upcoming' ? `s.ends_at > now() AND b.status = ANY($2)` : `(s.ends_at <= now() OR NOT (b.status = ANY($2)))`}

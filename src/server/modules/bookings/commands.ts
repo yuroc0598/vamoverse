@@ -160,7 +160,7 @@ export const bookingCommands = {
   }),
 
   'bookings.mine': command({
-    summary: 'Your bookings (and your juniors’): upcoming or past. Each row carries orderStatus: your own payer-side status, the same value bookings.get returns for that booking (null does not mean nothing is owed; see bookings.get).',
+    summary: 'Your bookings (and your juniors’): upcoming or past. Each row carries orderStatus: your own payer-side status, the same value bookings.get returns for that booking (null does not mean nothing is owed; see bookings.get). canShowPayerCardStatus is true only when you booked it or you are the player’s current guardian; it is permission to show payment wording on that row, not proof that you paid or that it is settled, and it stays false on rows you only appear in as the player.',
     access: 'user',
     mutates: false,
     input: z.object({ scope: z.enum(['upcoming', 'past']).default('upcoming') }),

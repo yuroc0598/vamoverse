@@ -39,6 +39,8 @@ interface PendingRaw {
   providerName: string; payerName: string; isKid: boolean; player: string; title: string; startsAt: Date | null; timezone: string; firstDay: string | null; lastDay: string | null
 }
 
+export const PAYER_SQL = (row: string, player: string, viewer: string) => `(${row}.booked_by_user_id = ${viewer} OR COALESCE(${player}.guardian_user_id = ${viewer}, false))`
+
 export type StatusViewer = Pick<Actor, 'userId' | 'providerId'>
 
 export interface StatusScope { bookingIds?: string[]; registrationIds?: string[] }
@@ -48,7 +50,7 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope):
   const registrationIds = scope ? scope.registrationIds ?? [] : null
   const bookings = await db.query<PendingRaw>(
     `SELECT b.id, b.order_id AS "orderId",
-       ((b.booked_by_user_id = $1 OR pl.guardian_user_id = $1) AND ((${OWED_SQL} AND ${PLAYER_OWES_SQL}) OR (b.status = 'held' AND b.hold_expires_at > now()))) AS "asPayer",
+       (${PAYER_SQL('b', 'pl', '$1')} AND ((${OWED_SQL} AND ${PLAYER_OWES_SQL}) OR (b.status = 'held' AND b.hold_expires_at > now()))) AS "asPayer",
        (b.provider_id = $2 AND ${COACH_OWED_SQL}) AS "asProvider",
        b.status, b.payment_status AS "paymentStatus", b.pay_method AS "payMethod", b.card_timing AS "cardTiming",
        ${OWED_AMOUNT_SQL} AS base, b.price_cents AS price, b.fee_share_cents AS "feeShare", b.sent_at AS "sentAt", b.sent_cents AS "sentCents", b.sent_method AS "sentMethod",
@@ -57,12 +59,12 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope):
        s.starts_at AS "startsAt", o.timezone, NULL::text AS "firstDay", NULL::text AS "lastDay"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
        JOIN providers pr ON pr.id = b.provider_id JOIN users pu ON pu.id = pr.user_id JOIN users ub ON ub.id = b.booked_by_user_id LEFT JOIN players pl ON pl.id = b.player_id
-     WHERE (b.booked_by_user_id = $1 OR pl.guardian_user_id = $1 OR b.provider_id = $2)
+     WHERE (${PAYER_SQL('b', 'pl', '$1')} OR b.provider_id = $2)
        AND ((${OWED_SQL}) OR (b.status = 'held' AND b.hold_expires_at > now()))
        AND ($3::text[] IS NULL OR b.id = ANY($3) OR b.order_id IN (SELECT x.order_id FROM bookings x WHERE x.id = ANY($3) AND x.order_id IS NOT NULL))`, [actor.userId, actor.providerId ?? null, bookingIds])
   const registrations = await db.query<PendingRaw>(
     `SELECT r.id, r.order_id AS "orderId",
-       ((r.booked_by_user_id = $1 OR pl.guardian_user_id = $1) AND (${REG_OWED_SQL} OR (r.status = 'held' AND r.hold_expires_at > now()))) AS "asPayer",
+       (${PAYER_SQL('r', 'pl', '$1')} AND (${REG_OWED_SQL} OR (r.status = 'held' AND r.hold_expires_at > now()))) AS "asPayer",
        (r.provider_id = $2 AND ${REG_OWED_SQL}) AS "asProvider",
        r.status, r.payment_status AS "paymentStatus", r.pay_method AS "payMethod", NULL::text AS "cardTiming",
        COALESCE(r.balance_due_cents, r.price_cents) AS base, r.price_cents AS price, r.fee_share_cents AS "feeShare", r.sent_at AS "sentAt", r.sent_cents AS "sentCents", r.sent_method AS "sentMethod",
@@ -72,7 +74,7 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope):
        (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(o.day_ids)) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(o.day_ids)) AS "lastDay"
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id
        JOIN providers pr ON pr.id = r.provider_id JOIN users pu ON pu.id = pr.user_id JOIN users ub ON ub.id = r.booked_by_user_id LEFT JOIN players pl ON pl.id = r.player_id
-     WHERE (r.booked_by_user_id = $1 OR pl.guardian_user_id = $1 OR r.provider_id = $2)
+     WHERE (${PAYER_SQL('r', 'pl', '$1')} OR r.provider_id = $2)
        AND (${REG_OWED_SQL} OR (r.status = 'held' AND r.hold_expires_at > now()))
        AND ($3::text[] IS NULL OR r.id = ANY($3) OR r.order_id IN (SELECT x.order_id FROM event_registrations x WHERE x.id = ANY($3) AND x.order_id IS NOT NULL))`, [actor.userId, actor.providerId ?? null, registrationIds])
   const members: PendingMember[] = []
