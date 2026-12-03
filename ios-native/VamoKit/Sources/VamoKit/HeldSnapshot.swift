@@ -46,19 +46,31 @@ public struct HeldSnapshot<Value: Sendable>: Sendable {
         return true
     }
 
-    public mutating func complete(_ ticket: Int, with fresh: Value, startedFor viewer: String?, current: String?) -> Value? {
-        finish(ticket, with: fresh, for: current)
-        guard let current, current == viewer else { return nil }
+    public func owns(_ ticket: Int, startedFor viewer: String?, current: String?) -> Bool {
+        ticket == started && ticket > floor && viewer != nil && viewer == current && viewer == startedFor
+    }
+
+    public mutating func complete(_ ticket: Int, with fresh: Value, startedFor viewer: String?, current: String?, alive: Bool = true) -> Value? {
+        if alive { finish(ticket, with: fresh, for: current) }
+        guard alive, let current, current == viewer else { return nil }
         return visible(for: current)
     }
 }
 
 public enum SaveEffects {
-    public static func mayComplete(startedFor viewer: String?, current: String?) -> Bool {
+    public static func ownsSession(startedFor viewer: String?, current: String?) -> Bool {
         viewer != nil && viewer == current
     }
 
-    public static func mayAnnounce(startedFor viewer: String?, current: String?, visible: Bool) -> Bool {
-        visible && viewer != nil && viewer == current
+    public static func mayComplete(startedFor viewer: String?, current: String?) -> Bool {
+        ownsSession(startedFor: viewer, current: current)
+    }
+
+    public static func mayHandle(startedFor viewer: String?, current: String?, visible: Bool) -> Bool {
+        ownsSession(startedFor: viewer, current: current) && visible
+    }
+
+    public static func mayToast(startedFor viewer: String?, current: String?, visible: Bool) -> Bool {
+        ownsSession(startedFor: viewer, current: current) && visible
     }
 }

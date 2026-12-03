@@ -43,10 +43,10 @@ final class MeSnapshotStore {
         let ticket = held.begin(for: viewer)
         let fresh: MeScreen.Data
         do throws(APIError) { fresh = try await MeScreen.load(session) } catch {
-            if Task.isCancelled { throw .superseded }
+            guard !Task.isCancelled, held.owns(ticket, startedFor: viewer, current: session.account?.userId) else { throw .superseded }
             throw error
         }
-        guard let shown = held.complete(ticket, with: fresh, startedFor: viewer, current: session.account?.userId) else { throw .superseded }
+        guard let shown = held.complete(ticket, with: fresh, startedFor: viewer, current: session.account?.userId, alive: !Task.isCancelled) else { throw .superseded }
         return shown
     }
 
@@ -375,22 +375,22 @@ private struct FindVisibilityRow: View {
 
     private func pick(_ value: FindVisibility) {
         let viewer = session.account?.userId
-        guard choice.begin(value) else { return }
+        guard let token = choice.begin(value) else { return }
         Task {
             var failure: APIError?
             do throws(APIError) { _ = try await session.api.run(.accountPatch, AccountPatchInput(findVisibility: value)) } catch { failure = error }
             let current = session.account?.userId
-            guard SaveEffects.mayComplete(startedFor: viewer, current: current) else { return }
-            let announce = SaveEffects.mayAnnounce(startedFor: viewer, current: current, visible: visible)
+            guard SaveEffects.mayComplete(startedFor: viewer, current: current) else {
+                choice.discard(token)
+                return
+            }
             if let failure {
-                choice.finish(success: false)
-                if announce {
-                    session.handle(failure)
-                    toasts.error(failure)
-                }
-            } else if let done = choice.finish(success: true) {
+                choice.finish(token, success: false)
+                if SaveEffects.mayHandle(startedFor: viewer, current: current, visible: visible) { session.handle(failure) }
+                if SaveEffects.mayToast(startedFor: viewer, current: current, visible: visible) { toasts.error(failure) }
+            } else if let done = choice.finish(token, success: true) {
                 confirmed(done, viewer)
-                if announce { toasts.success(done.savedText) }
+                if SaveEffects.mayToast(startedFor: viewer, current: current, visible: visible) { toasts.success(done.savedText) }
             }
         }
     }
