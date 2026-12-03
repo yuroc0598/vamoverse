@@ -87,8 +87,11 @@ private struct BookingContent: View {
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .refreshable { await reload() }
-        .checkoutSession($checkout) { _ in
+        .checkoutReturn($checkout, expecting: booking.id) { _ in
             Task { await refetchAfterCheckout() }
+        }
+        .task {
+            if navigator.takeCheckoutReturn(bookingId: booking.id) { await refetchAfterCheckout() }
         }
         .sheet(isPresented: $addingToCalendar) {
             CalendarSheet(title: "\(detail.session.title) · \(detail.session.providerName)", start: detail.session.startsAt, end: detail.session.endsAt,

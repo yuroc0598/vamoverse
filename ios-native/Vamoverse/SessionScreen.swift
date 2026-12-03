@@ -70,6 +70,10 @@ private struct BookPanel: View {
     @State private var requestId = UUID().uuidString
     @State private var started = false
 
+    private var expectedBookingId: String? {
+        if case .booking(let id, _)? = afterCheckout { id } else { nil }
+    }
+
     private var visitor: Bool { session.account == nil }
     private var full: Bool { page.session.isFull }
     private var payOptions: [PayOption] { page.session.payOptions ?? [] }
@@ -151,8 +155,8 @@ private struct BookPanel: View {
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { addingLevel = nil } } }
             }
         }
-        .checkoutSession($checkout) { _ in
-            if let link = afterCheckout { navigator.open(link, isProvider: session.account?.isProvider ?? false) }
+        .checkoutReturn($checkout, expecting: expectedBookingId) { outcome in
+            if outcome != .refused, let link = afterCheckout { navigator.open(link, isProvider: session.account?.isProvider ?? false) }
             afterCheckout = nil
             Task { await reload() }
         }

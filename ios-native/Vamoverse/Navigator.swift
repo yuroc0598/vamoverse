@@ -59,6 +59,11 @@ final class Navigator {
     var coachNav: CoachNav?
     var sheet: AppLink?
     var sheetPath: [AppLink] = []
+    @ObservationIgnored let checkouts = CheckoutRunner()
+    @ObservationIgnored private var returnedBookings: Set<String> = []
+
+    func noteCheckoutReturn(bookingId: String) { returnedBookings.insert(bookingId) }
+    func takeCheckoutReturn(bookingId: String) -> Bool { returnedBookings.remove(bookingId) != nil }
 
     func present(_ link: AppLink) {
         sheetPath = []

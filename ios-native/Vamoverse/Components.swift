@@ -315,22 +315,47 @@ struct HostedPage: Identifiable, Equatable {
 }
 
 extension View {
-    func checkoutSession(_ page: Binding<HostedPage?>, onClose: @escaping (URL?) -> Void) -> some View {
-        modifier(CheckoutSession(page: page, onClose: onClose))
+    func checkoutSession(_ page: Binding<HostedPage?>, expecting bookingId: String? = nil, onClose: @escaping (URL?) -> Void) -> some View {
+        modifier(CheckoutSession(page: page, expecting: bookingId, onClose: { outcome in
+            if case .returned(let url) = outcome { onClose(url) } else { onClose(nil) }
+        }, onOutcome: nil))
+    }
+
+    func checkoutReturn(_ page: Binding<HostedPage?>, expecting bookingId: String?, onOutcome: @escaping (CheckoutOutcome) -> Void) -> some View {
+        modifier(CheckoutSession(page: page, expecting: bookingId, onClose: { _ in }, onOutcome: onOutcome))
     }
 }
 
 private struct CheckoutSession: ViewModifier {
     @Binding var page: HostedPage?
-    let onClose: (URL?) -> Void
+    let expecting: String?
+    let onClose: (CheckoutOutcome) -> Void
+    let onOutcome: ((CheckoutOutcome) -> Void)?
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
+    @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
 
     func body(content: Content) -> some View {
-        content.task(id: page?.id) {
-            guard let url = page?.url else { return }
-            let returned = try? await webAuthenticationSession.authenticate(using: url, callbackURLScheme: "vamoverse", preferredBrowserSession: .ephemeral)
-            page = nil
-            onClose(returned)
+        content.onChange(of: page?.id, initial: true) { _, id in
+            guard let current = page, current.id == id else { return }
+            if navigator.checkouts.hasFinished(current.id) { page = nil; return }
+            let web = webAuthenticationSession
+            let viewer = sessionScope(session)
+            let active = expecting.flatMap { bookingId in viewer.map { ActiveCheckout(bookingId: bookingId, viewerKey: $0) } }
+            let sessionStore = session
+            let navigator = navigator
+            let close = onOutcome ?? onClose
+            let binding = $page
+            navigator.checkouts.begin(current, expected: active, viewer: { sessionScope(sessionStore) }, authenticate: { url in
+                try? await web.authenticate(using: url, callbackURLScheme: "vamoverse", preferredBrowserSession: .ephemeral)
+            }, finish: { outcome in
+                binding.wrappedValue = nil
+                if case .returned = outcome, let bookingId = expecting {
+                    navigator.noteCheckoutReturn(bookingId: bookingId)
+                    sessionStore.dataChanged()
+                }
+                close(outcome)
+            })
         }
     }
 }

@@ -1,0 +1,43 @@
+import SwiftUI
+import VamoKit
+
+typealias CheckoutOutcome = CheckoutTracker.Result
+
+@MainActor
+final class CheckoutRunner {
+    private struct Run {
+        let viewer: @MainActor () -> String?
+        let finish: @MainActor (CheckoutOutcome) -> Void
+        var task: Task<Void, Never>?
+    }
+
+    private var tracker = CheckoutTracker()
+    private var runs: [UUID: Run] = [:]
+
+    func hasFinished(_ id: UUID) -> Bool { tracker.hasFinished(id) }
+
+    func begin(_ page: HostedPage, expected: ActiveCheckout?, viewer: @escaping @MainActor () -> String?,
+               authenticate: @escaping @MainActor (URL) async -> URL?, finish: @escaping @MainActor (CheckoutOutcome) -> Void) {
+        guard tracker.begin(page.id, expected: expected) else { return }
+        let id = page.id
+        let url = page.url
+        runs[id] = Run(viewer: viewer, finish: finish, task: nil)
+        runs[id]?.task = Task { @MainActor [weak self] in
+            let returned = await authenticate(url)
+            self?.complete(id, url: returned)
+        }
+    }
+
+    func deliver(_ url: URL, viewer: String?) -> Bool {
+        guard let id = tracker.match(url, viewer: viewer) else { return false }
+        runs[id]?.task?.cancel()
+        complete(id, url: url)
+        return true
+    }
+
+    private func complete(_ id: UUID, url: URL?) {
+        guard let run = runs[id], let outcome = tracker.complete(id, url: url, viewer: run.viewer()) else { return }
+        runs[id] = nil
+        run.finish(outcome)
+    }
+}
