@@ -326,12 +326,13 @@ async function profileTargets(db: Db, viewerUserId: string, subjects: { userId: 
   for (const subject of subjects) out.set(subject.userId, null)
   const real = [...new Set(subjects.filter((x) => x.shownAs === 'real').map((x) => x.userId))]
   if (!real.length) return out
-  const providers = await db.query<{ userId: string; slug: string }>(`SELECT user_id AS "userId", slug FROM providers WHERE user_id = ANY($1::text[])`, [real])
+  const providers = await db.query<{ userId: string; slug: string }>(`SELECT p.user_id AS "userId", p.slug FROM providers p JOIN users u ON u.id = p.user_id WHERE p.user_id = ANY($1::text[]) AND u.deleted_at IS NULL`, [real])
   const viewerProvider = await maybeOne<{ id: string }>(db, `SELECT id FROM providers WHERE user_id = $1`, [viewerUserId])
   const people = viewerProvider
     ? await db.query<{ userId: string; playerId: string }>(
       `SELECT DISTINCT ON (p.user_id) p.user_id AS "userId", p.id AS "playerId" FROM players p JOIN clients c ON c.player_id = p.id
-       WHERE c.provider_id = $1 AND c.status = 'active' AND p.removed_at IS NULL AND p.guardian_user_id IS NULL AND p.user_id = ANY($2::text[]) ORDER BY p.user_id, p.id`, [viewerProvider.id, real])
+       WHERE c.provider_id = $1 AND c.status = 'active' AND p.removed_at IS NULL AND p.guardian_user_id IS NULL AND p.user_id = ANY($2::text[])
+         AND NOT EXISTS (SELECT 1 FROM users du WHERE du.id = p.user_id AND du.deleted_at IS NOT NULL) ORDER BY p.user_id, p.id`, [viewerProvider.id, real])
     : []
   for (const userId of real) {
     const provider = providers.find((x) => x.userId === userId)

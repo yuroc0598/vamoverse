@@ -225,7 +225,7 @@ export async function deleteAccount(db: Db, actor: Actor): Promise<void> {
     await t.query(`UPDATE players SET display_name = 'Deleted player', birth_date = NULL, gender = NULL, utr_singles = NULL, utr_doubles = NULL,
                      ntrp = NULL, wtn = NULL, utr_profile_id = NULL WHERE user_id = $1`, [actor.userId])
     await t.query(`UPDATE users SET display_name = 'Deleted user', username = 'deleted_' || substr(md5(id), 1, 12), email = 'deleted+' || id || '@invalid', phone = NULL, phone_verified_at = NULL, avatar_url = NULL, password_hash = NULL,
-                     notify_email = false, notify_sms = false, notify_push = false, stripe_customer_id = NULL WHERE id = $1`, [actor.userId])
+                     notify_email = false, notify_sms = false, notify_push = false, stripe_customer_id = NULL, deleted_at = COALESCE(deleted_at, now()) WHERE id = $1`, [actor.userId])
     await revokeUserSessions(t, actor.userId)
   })
 }
