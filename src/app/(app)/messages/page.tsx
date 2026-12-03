@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { ChatList } from '@/components/chat/chat-list'
 import { buttonVariants } from '@/components/ui/button'
-import { CHAT_LIST_COPY, INVITE_PAGE_COPY, ME_TABS_COPY } from '@/lib/format'
+import { CHAT_LIST_COPY, ME_TABS_COPY } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { requireOnboarded } from '@/server/auth/guards'
@@ -17,7 +17,6 @@ export default async function MessagesPage() {
       <div className="flex items-center justify-between gap-3">
         <h1 className="px-1 text-3xl font-bold">{ME_TABS_COPY.chat}</h1>
         <div className="flex items-center gap-1">
-          {actor.providerId && <Link href="/invite" className={headerButton} data-log="chat.invite">{INVITE_PAGE_COPY.title}</Link>}
           <Link href="/messages/new" className={headerButton} data-log="chat.new">{CHAT_LIST_COPY.new}</Link>
         </div>
       </div>
