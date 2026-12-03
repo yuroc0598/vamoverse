@@ -5,7 +5,8 @@ import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 
-export default async function MessagesPage() {
+export default async function MessagesPage({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
+  const { view } = await searchParams
   const actor = await requireOnboarded()
   const run = runAs(actor)
   const [threads, requests, timeZone] = await Promise.all([run('messages.threads', {}), run('connections.requests', {}), viewerTimeZone()])
@@ -15,7 +16,7 @@ export default async function MessagesPage() {
         <h1 className="px-1 text-3xl font-bold">{ME_TABS_COPY.chat}</h1>
         <NewMenu />
       </div>
-      <ChatList threads={threads} requests={requests} timeZone={timeZone} />
+      <ChatList threads={threads} requests={requests} timeZone={timeZone} view={view === 'requests' ? 'requests' : 'chat'} />
     </div>
   )
 }
