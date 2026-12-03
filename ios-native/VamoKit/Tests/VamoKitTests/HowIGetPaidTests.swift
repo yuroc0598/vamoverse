@@ -30,7 +30,8 @@ struct HowIGetPaidTests {
         let rows = HowIGetPaid.rows(try paid())
         #expect(rows.map(\.title) == ["Venmo", "Zelle", "Card", "Cash at court"])
         #expect(rows.map(\.summary) == ["@alex-rivera", "alex@example.test", "Payouts connected", "On"])
-        #expect(rows.allSatisfy(\.on))
+        let allOn = rows.allSatisfy { $0.on }
+        #expect(allOn)
     }
 
     @Test func offMethodsKeepTheServersWordingAndNeverInventAnything() throws {
