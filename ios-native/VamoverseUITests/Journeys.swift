@@ -1097,11 +1097,16 @@ final class Journeys: XCTestCase {
         let money = app.buttons["me.money"]
         XCTAssertTrue(money.waitForExistence(timeout: 15) || scrolledTo(money, in: app).exists, "Money in Me")
         scrolledTo(money, in: app).tap()
-        let part = app.segmentedControls["money.part"]
-        XCTAssertTrue(part.waitForExistence(timeout: 20), "You get paid and How you get paid on one Money screen")
-        part.buttons["How you get paid"].tap()
-        XCTAssertTrue(scrolledTo(app.buttons["Card payments"], in: app).waitForExistence(timeout: 20), "How you get paid in Money")
-        part.buttons["You get paid"].tap()
+        let entry = app.buttons["money.howIGetPaid"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 20), "the How I get paid row on Money")
+        XCTAssertFalse(app.segmentedControls["money.part"].buttons["How you get paid"].exists, "no legacy How you get paid segment")
+        entry.tap()
+        XCTAssertTrue(app.navigationBars["How I get paid"].waitForExistence(timeout: 15), "the How I get paid summary")
+        scrolledTo(app.buttons["getpaid.edit"], in: app).tap()
+        XCTAssertTrue(scrolledTo(app.buttons["Card payments"], in: app).waitForExistence(timeout: 20), "the existing editor behind Edit payment methods")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["How I get paid"].waitForExistence(timeout: 15), "back on the summary")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.descendants(matching: .any)["money.period"].waitForExistence(timeout: 20), "back to You get paid")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.descendants(matching: .any)["me.header"].waitForExistence(timeout: 15), "the name and @username at the top")
@@ -1173,9 +1178,8 @@ final class Journeys: XCTestCase {
     @MainActor
     func test39_CoachSetsUpVenmoAndZelle() {
         let app = launch(as: "sam@demo.vamoverse.app", open: "/settings/getting-paid")
-        let how = app.segmentedControls["money.part"].buttons["How you get paid"]
-        XCTAssertTrue(how.waitForExistence(timeout: 20), "How you get paid in Money")
-        XCTAssertTrue(how.isSelected, "the link opens How you get paid")
+        XCTAssertTrue(app.navigationBars["How you get paid"].waitForExistence(timeout: 20), "the link opens the existing How you get paid editor")
+        XCTAssertFalse(app.segmentedControls["money.part"].exists, "no Money selector around the editor")
         let handle = app.textFields["Venmo username"]
         XCTAssertTrue(handle.waitForExistence(timeout: 10), "the Venmo username field")
         focus(handle, in: app)
@@ -1746,8 +1750,7 @@ final class Journeys: XCTestCase {
         app.navigationBars.buttons["BackButton"].firstMatch.tap()
         XCTAssertTrue(app.buttons["setup.option.Venmo"].waitForExistence(timeout: 15), "back on the checklist")
         app.buttons["setup.option.Venmo"].tap()
-        let how = app.segmentedControls["money.part"].buttons["How you get paid"]
-        XCTAssertTrue(how.waitForExistence(timeout: 15) && how.isSelected, "Venmo opens How you get paid in Money")
+        XCTAssertTrue(app.navigationBars["How you get paid"].waitForExistence(timeout: 15), "Venmo opens the existing How you get paid editor")
         app.navigationBars.buttons["BackButton"].firstMatch.tap()
         XCTAssertTrue(app.buttons["setup.close"].waitForExistence(timeout: 15), "back on the checklist")
         app.buttons["setup.close"].tap()

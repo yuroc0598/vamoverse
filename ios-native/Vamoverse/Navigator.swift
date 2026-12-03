@@ -168,7 +168,7 @@ struct LinkDestination: View {
         case .business(let welcome): BusinessScreen(account: account, welcome: welcome)
         case .payments: if account.isProvider { MoneyScreen(part: .pay) } else { MoneyScreen(isProvider: false) }
         case .payouts(let returned): PayoutsScreen(returned: returned)
-        case .gettingPaid: MoneyScreen(part: .how)
+        case .gettingPaid: GettingPaidScreen()
         case .schedule, .coachCalendar: CoachCalendarScreen()
         case .calendarWeek(let start): CalendarWeekScreen(start: start)
         case .lessons: LessonsScreen(kind: "lessons")

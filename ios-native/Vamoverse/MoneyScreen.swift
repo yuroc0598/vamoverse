@@ -2,12 +2,11 @@ import SwiftUI
 import VamoKit
 
 enum MoneyPart: String, CaseIterable, Hashable {
-    case getPaid, how, pay
+    case getPaid, pay
 
     var title: String {
         switch self {
         case .getPaid: Labels.shared.moneyPage("youGetPaid", fallback: "You get paid")
-        case .how: Labels.shared.moneyPage("howYouGetPaid", fallback: "How you get paid")
         case .pay: Labels.shared.moneyPage("youPay", fallback: "You pay")
         }
     }
@@ -31,22 +30,23 @@ struct MoneyScreen: View {
         Group {
             switch part {
             case .getPaid: YouGetPaidList(month: month)
-            case .how: GettingPaidList()
             case .pay: YouPayList()
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if isProvider {
                 VStack(spacing: 0) {
-                HowIGetPaidEntry()
-                Picker("Money", selection: $part) {
-                    ForEach(MoneyPart.allCases.filter { $0 != .pay || pays }, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-                .background(.bar)
-                .accessibilityIdentifier("money.part")
+                    HowIGetPaidEntry()
+                    if MoneyNav.showsPicker(isProvider: isProvider, pays: pays) {
+                        Picker("Money", selection: $part) {
+                            ForEach(MoneyPart.allCases, id: \.self) { Text($0.title).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        .padding(.horizontal)
+                        .padding(.vertical, 8)
+                        .background(.bar)
+                        .accessibilityIdentifier("money.part")
+                    }
                 }
             }
         }
