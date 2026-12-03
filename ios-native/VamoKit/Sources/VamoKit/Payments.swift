@@ -81,6 +81,26 @@ public enum HowIGetPaid {
         case payouts
     }
 
+    public static func entryVisible(liveIsProvider: Bool?) -> Bool { liveIsProvider == true }
+
+    public static func isDenied(_ error: APIError) -> Bool { error.status == 403 || error.code == "forbidden" }
+
+    public static func shouldHandle(_ error: APIError) -> Bool { !isDenied(error) }
+
+    public enum Presentation: Sendable, Equatable {
+        case hidden
+        case loading
+        case loaded(GetPaid)
+        case failed(APIError)
+    }
+
+    public static func presentation(liveIsProvider: Bool?, value: GetPaid?, failure: APIError?) -> Presentation {
+        guard entryVisible(liveIsProvider: liveIsProvider) else { return .hidden }
+        if let value { return .loaded(value) }
+        if let failure { return .failed(failure) }
+        return .loading
+    }
+
     public static let editMethodsTitle = "Edit payment methods"
     public static let sharedEditMethods: Set<PayMethod> = ["venmo", "zelle"]
 

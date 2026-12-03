@@ -10,9 +10,13 @@ func sessionScope(_ session: SessionStore) -> String? {
 final class PaidSummaryStore {
     private(set) var read = ScopedRead<GetPaid>()
 
-    func visible(for scope: String?) -> GetPaid? { read.visible(for: scope) }
+    func presentation(_ session: SessionStore) -> HowIGetPaid.Presentation {
+        let scope = sessionScope(session)
+        return HowIGetPaid.presentation(liveIsProvider: session.account?.isProvider, value: read.visible(for: scope), failure: read.visibleFailure(for: scope))
+    }
 
     func refresh(_ session: SessionStore) async {
+        guard HowIGetPaid.entryVisible(liveIsProvider: session.account?.isProvider) else { return }
         let scope = sessionScope(session)
         let ticket = read.begin(for: scope)
         do throws(APIError) {
@@ -21,7 +25,8 @@ final class PaidSummaryStore {
             read.finish(ticket, with: fresh, startedFor: scope, current: sessionScope(session))
         } catch {
             guard !Task.isCancelled, read.owns(ticket, startedFor: scope, current: sessionScope(session)) else { return }
-            session.handle(error)
+            read.fail(ticket, with: error, startedFor: scope, current: sessionScope(session))
+            if HowIGetPaid.shouldHandle(error) { session.handle(error) }
         }
     }
 }
@@ -31,28 +36,33 @@ struct HowIGetPaidEntry: View {
     @State private var store = PaidSummaryStore()
 
     var body: some View {
-        NavigationLink { HowIGetPaidScreen(store: store) } label: {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("How I get paid").foregroundStyle(.primary)
-                    if let subtitle = HowIGetPaid.subtitle(store.visible(for: sessionScope(session))) {
-                        Text(subtitle).font(.caption).foregroundStyle(.secondary)
+        Group {
+            if HowIGetPaid.entryVisible(liveIsProvider: session.account?.isProvider) {
+                NavigationLink { HowIGetPaidScreen(store: store) } label: {
+                    HStack(spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("How I get paid").foregroundStyle(.primary)
+                            if case .loaded(let paid) = store.presentation(session), let subtitle = HowIGetPaid.subtitle(paid) {
+                                Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
                     }
+                    .frame(minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                .buttonStyle(.plain)
+                .padding(.horizontal)
+                .padding(.top, 4)
+                .background(.bar)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("money.howIGetPaid")
             }
-            .frame(minHeight: 44, alignment: .leading)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .padding(.horizontal)
-        .padding(.top, 4)
-        .background(.bar)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("money.howIGetPaid")
         .onAppear { Task { await store.refresh(session) } }
         .onChange(of: session.dataVersion) { _, _ in Task { await store.refresh(session) } }
+        .onChange(of: session.account?.isProvider) { _, _ in Task { await store.refresh(session) } }
     }
 }
 
@@ -62,7 +72,20 @@ struct HowIGetPaidScreen: View {
 
     var body: some View {
         Group {
-            if let paid = store.visible(for: sessionScope(session)) {
+            switch store.presentation(session) {
+            case .hidden:
+                ContentUnavailableView("Something went wrong", systemImage: "exclamationmark.triangle")
+            case .loading:
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .failed(let error):
+                ContentUnavailableView {
+                    Label(error.code == "network" ? "Can’t reach Vamoverse" : "Something went wrong", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(error.message)
+                } actions: {
+                    Button("Try again") { Task { await store.refresh(session) } }.buttonStyle(.borderedProminent)
+                }
+            case .loaded(let paid):
                 let rows = HowIGetPaid.rows(paid)
                 List {
                     Section { ForEach(rows) { HowIGetPaidRowView(row: $0) } }
@@ -74,8 +97,6 @@ struct HowIGetPaidScreen: View {
                     }
                 }
                 .refreshable { await store.refresh(session) }
-            } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .onAppear { Task { await store.refresh(session) } }

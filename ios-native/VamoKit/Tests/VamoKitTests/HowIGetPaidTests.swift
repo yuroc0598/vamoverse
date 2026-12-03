@@ -45,14 +45,16 @@ struct HowIGetPaidTests {
         #expect(with[2].qr == nil && with[3].qr == nil)
         let without = HowIGetPaid.rows(try paid())
         #expect(without.allSatisfy { $0.qr == nil })
-        #expect(HowIGetPaid.rows(try paid(zelle: nil, zelleQr: "x"))[1].summary == "QR code only")
+        let m1 = try paid(zelle: nil, zelleQr: "x")
+        #expect(HowIGetPaid.rows(m1)[1].summary == "QR code only")
     }
 
     @Test func theSetupStampIsNotEligibilityAndNeverChangesTheRows() throws {
         let stamped = HowIGetPaid.rows(try paid(ready: true))
         let unstamped = HowIGetPaid.rows(try paid(ready: false))
         #expect(stamped == unstamped)
-        #expect(try paid(ready: false).ready == false)
+        let m2 = try paid(ready: false)
+        #expect(m2.ready == false)
     }
 
     @Test func aMethodTheServerAddsLaterStillDecodesAndIsTitledPlainly() throws {
@@ -61,18 +63,23 @@ struct HowIGetPaidTests {
     }
 
     @Test func theSubtitleListsOnlyEnabledMethodsInOrderWithCashShortened() throws {
-        #expect(HowIGetPaid.subtitle(try paid()) == "Venmo · Zelle · Card · Cash")
-        #expect(HowIGetPaid.subtitle(try paid(venmo: nil, cash: false, card: false)) == "Zelle")
-        #expect(HowIGetPaid.subtitle(try paid(venmo: nil, zelle: nil, cash: true, card: false)) == "Cash")
+        let m3 = try paid()
+        #expect(HowIGetPaid.subtitle(m3) == "Venmo · Zelle · Card · Cash")
+        let m4 = try paid(venmo: nil, cash: false, card: false)
+        #expect(HowIGetPaid.subtitle(m4) == "Zelle")
+        let m5 = try paid(venmo: nil, zelle: nil, cash: true, card: false)
+        #expect(HowIGetPaid.subtitle(m5) == "Cash")
     }
 
     @Test func noMethodsOnlyAppearsForAConfirmedEmptyResult() throws {
         #expect(HowIGetPaid.subtitle(nil) == nil)
-        #expect(HowIGetPaid.subtitle(try paid(venmo: nil, zelle: nil, cash: false, card: false)) == "No methods")
+        let m6 = try paid(venmo: nil, zelle: nil, cash: false, card: false)
+        #expect(HowIGetPaid.subtitle(m6) == "No methods")
     }
 
     @Test func detailRowsKeepCashAtCourtWhileTheSubtitleSaysCash() throws {
-        #expect(HowIGetPaid.rows(try paid()).map(\.title).last == "Cash at court")
+        let m7 = try paid()
+        #expect(HowIGetPaid.rows(m7).map(\.title).last == "Cash at court")
         #expect(HowIGetPaid.subtitleTitle(for: "cash") == "Cash")
         #expect(HowIGetPaid.title(for: "cash") == "Cash at court")
     }
@@ -89,6 +96,43 @@ struct HowIGetPaidTests {
 
     @Test func aPayerShapedAnswerWithoutTheProviderFieldsDoesNotDecode() {
         let json = #"{"venmoHandle":"x","venmoQr":null,"zelleQr":null,"zelleContact":null,"methodChoices":[]}"#
-        #expect((try? VamoJSON.decoder().decode(GetPaid.self, from: Data(json.utf8))) == nil)
+        let decoded = try? VamoJSON.decoder().decode(GetPaid.self, from: Data(json.utf8))
+        #expect(decoded == nil)
+    }
+
+    @Test func theEntryAndTheReadFollowTheLiveSessionNotAConstructorDefault() {
+        #expect(HowIGetPaid.entryVisible(liveIsProvider: true))
+        #expect(HowIGetPaid.entryVisible(liveIsProvider: false) == false)
+        #expect(HowIGetPaid.entryVisible(liveIsProvider: nil) == false)
+    }
+
+    @Test func aNonProviderOrSignedOutSessionPresentsNothingEvenWithAStaleResult() throws {
+        let value = try paid()
+        for live in [false, nil] as [Bool?] {
+            #expect(HowIGetPaid.presentation(liveIsProvider: live, value: value, failure: nil) == .hidden)
+            #expect(HowIGetPaid.presentation(liveIsProvider: live, value: nil, failure: APIError(code: "network", message: "offline", status: 0)) == .hidden)
+        }
+    }
+
+    @Test func aFirstLoadFailureIsAFailedStateNeverASpinnerOrNoMethods() throws {
+        let error = APIError(code: "network", message: "offline", status: 0)
+        #expect(HowIGetPaid.presentation(liveIsProvider: true, value: nil, failure: nil) == .loading)
+        #expect(HowIGetPaid.presentation(liveIsProvider: true, value: nil, failure: error) == .failed(error))
+        #expect(HowIGetPaid.subtitle(nil) == nil)
+    }
+
+    @Test func aValidResultStaysVisibleWhenARefreshFails() throws {
+        let value = try paid()
+        let error = APIError(code: "network", message: "offline", status: 0)
+        #expect(HowIGetPaid.presentation(liveIsProvider: true, value: value, failure: error) == .loaded(value))
+    }
+
+    @Test func aDeniedReadIsRecognisedAndNeverHandledAsASignOut() {
+        let denied = APIError(code: "forbidden", message: "Not available.", status: 403)
+        #expect(HowIGetPaid.isDenied(denied) && HowIGetPaid.shouldHandle(denied) == false)
+        #expect(HowIGetPaid.isDenied(APIError(code: "x", message: "m", status: 403)))
+        let network = APIError(code: "network", message: "offline", status: 0)
+        #expect(HowIGetPaid.isDenied(network) == false && HowIGetPaid.shouldHandle(network))
+        #expect(HowIGetPaid.shouldHandle(APIError(code: "unauthorized", message: "Please sign in.", status: 401)))
     }
 }
