@@ -144,17 +144,27 @@ describe('coverage of the existing Money view by ledger rows and actions (separa
     expect(verdicts.filter((v) => v.cls.startsWith('MISSING'))).toEqual([])
   })
 
-  it('CUTOVER GATE as data: it stays closed on this world (pendingIncomplete true and uncovered legacy categories exist) and opens on a clean world', async () => {
+  it('CUTOVER GATE as data: closed on the rich world, closed on a world whose only item is a whole order (an order-wide Got it is broader than the legacy per-member action, so covered_by_order is not parity), open on a clean world', async () => {
     const { coach, dave } = await richWorld()
     const gate = async (who: Actor, verdicts: Verdict[]) => {
       const l = await as(who)('money.ledger', { timezone: 'America/Los_Angeles', before: null })
-      const blockers = verdicts.filter((v) => v.cls === 'flagged_incomplete' || v.cls.startsWith('uncovered') || v.cls.startsWith('MISSING'))
+      const blockers = verdicts.filter((v) => v.cls === 'flagged_incomplete' || v.cls === 'covered_by_order' || v.cls.startsWith('uncovered') || v.cls.startsWith('MISSING'))
       return { open: l.pendingIncomplete === false && blockers.length === 0, pendingIncomplete: l.pendingIncomplete, blockers: blockers.length }
     }
     const closedProvider = await gate(coach, await providerVerdicts(coach))
     const closedPayer = await gate(dave, await payerVerdicts(dave))
     expect(closedProvider.open).toBe(false)
     expect(closedPayer.open).toBe(false)
+    await resetDb()
+    const orderOnly = await world()
+    const orderSession = await orderOnly.lesson({ kind: 'group', capacity: 4, priceCents: 4000, startTime: '11:00' })
+    await as(orderOnly.dave)('bookings.create', { sessionId: orderSession, playerIds: [orderOnly.noah, orderOnly.leo], method: 'venmo', requestId: 'req-cov-order-only' })
+    await startSession(orderSession)
+    const orderVerdicts = await providerVerdicts(orderOnly.coach)
+    expect(orderVerdicts.map((v) => v.cls)).toEqual(['covered_by_order', 'covered_by_order'])
+    const lo = await as(orderOnly.coach)('money.ledger', { timezone: 'America/Los_Angeles', before: null })
+    expect(lo.pendingIncomplete).toBe(false)
+    expect(await gate(orderOnly.coach, orderVerdicts)).toEqual({ open: false, pendingIncomplete: false, blockers: 2 })
     await resetDb()
     const clean = await world()
     const sessionId = await clean.lesson({ startTime: '06:00' })
