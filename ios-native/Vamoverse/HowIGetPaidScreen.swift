@@ -1,6 +1,11 @@
 import SwiftUI
 import VamoKit
 
+@MainActor
+func sessionScope(_ session: SessionStore) -> String? {
+    session.account.map { SessionScope.key(userId: $0.userId, generation: session.signInGeneration) }
+}
+
 @MainActor @Observable
 final class PaidSummaryStore {
     private(set) var read = ScopedRead<GetPaid>()
@@ -8,13 +13,14 @@ final class PaidSummaryStore {
     func visible(for scope: String?) -> GetPaid? { read.visible(for: scope) }
 
     func refresh(_ session: SessionStore) async {
-        let scope = session.account?.userId
+        let scope = sessionScope(session)
         let ticket = read.begin(for: scope)
         do throws(APIError) {
             let fresh = try await session.api.run(.payHowGet)
-            read.finish(ticket, with: fresh, startedFor: scope, current: session.account?.userId)
+            guard !Task.isCancelled else { return }
+            read.finish(ticket, with: fresh, startedFor: scope, current: sessionScope(session))
         } catch {
-            guard !Task.isCancelled, read.owns(ticket, startedFor: scope, current: session.account?.userId) else { return }
+            guard !Task.isCancelled, read.owns(ticket, startedFor: scope, current: sessionScope(session)) else { return }
             session.handle(error)
         }
     }
@@ -29,7 +35,7 @@ struct HowIGetPaidEntry: View {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("How I get paid").foregroundStyle(.primary)
-                    if let subtitle = HowIGetPaid.subtitle(store.visible(for: session.account?.userId)) {
+                    if let subtitle = HowIGetPaid.subtitle(store.visible(for: sessionScope(session))) {
                         Text(subtitle).font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -56,7 +62,7 @@ struct HowIGetPaidScreen: View {
 
     var body: some View {
         Group {
-            if let paid = store.visible(for: session.account?.userId) {
+            if let paid = store.visible(for: sessionScope(session)) {
                 let rows = HowIGetPaid.rows(paid)
                 List {
                     Section { ForEach(rows) { HowIGetPaidRowView(row: $0) } }

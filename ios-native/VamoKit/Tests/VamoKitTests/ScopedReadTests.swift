@@ -52,4 +52,47 @@ struct ScopedReadTests {
         _ = read.begin(for: "usr_1")
         #expect(read.owns(older, startedFor: "usr_1", current: "usr_1") == false)
     }
+
+    @Test func theScopeChangesWithTheProviderAndWithEachSignIn() {
+        let first = SessionScope.key(userId: "usr_1", generation: 3)
+        #expect(first == SessionScope.key(userId: "usr_1", generation: 3))
+        #expect(first != SessionScope.key(userId: "usr_1", generation: 4))
+        #expect(first != SessionScope.key(userId: "usr_2", generation: 3))
+    }
+
+    @Test func dataFromBeforeASameProviderReSignInIsNeitherShownNorAccepted() {
+        let before = SessionScope.key(userId: "usr_1", generation: 3)
+        let after = SessionScope.key(userId: "usr_1", generation: 4)
+        var read = ScopedRead<Int>()
+        let first = read.begin(for: before)
+        read.finish(first, with: 1, startedFor: before, current: before)
+        #expect(read.visible(for: before) == 1)
+        #expect(read.visible(for: after) == nil)
+        let late = read.begin(for: before)
+        #expect(read.finish(late, with: 2, startedFor: before, current: after) == false)
+        #expect(read.visible(for: after) == nil)
+    }
+
+    @Test func anErrorFromBeforeAReSignInOrFromAnotherProviderIsNeverDelivered() {
+        let before = SessionScope.key(userId: "usr_1", generation: 3)
+        let after = SessionScope.key(userId: "usr_1", generation: 4)
+        var read = ScopedRead<Int>()
+        let ticket = read.begin(for: before)
+        #expect(read.owns(ticket, startedFor: before, current: after) == false)
+        #expect(read.owns(ticket, startedFor: before, current: SessionScope.key(userId: "usr_2", generation: 3)) == false)
+        #expect(read.owns(ticket, startedFor: before, current: nil) == false)
+        #expect(read.owns(ticket, startedFor: before, current: before))
+    }
+
+    @Test func aReadStartedAfterTheReSignInOwnsItself() {
+        let before = SessionScope.key(userId: "usr_1", generation: 3)
+        let after = SessionScope.key(userId: "usr_1", generation: 4)
+        var read = ScopedRead<Int>()
+        let first = read.begin(for: before)
+        read.finish(first, with: 1, startedFor: before, current: before)
+        let next = read.begin(for: after)
+        #expect(read.visible(for: before) == nil)
+        #expect(read.finish(next, with: 5, startedFor: after, current: after))
+        #expect(read.visible(for: after) == 5)
+    }
 }
