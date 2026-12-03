@@ -42,6 +42,7 @@ struct FixtureTests {
         "messages.read": { _ = try decode($0, as: Conversation.self) },
         "messages.search": { _ = try decode($0, as: ChatSearchResult.self) },
         "connections.requests": { _ = try decode($0, as: ConnectionRequests.self) },
+        "messages.contacts": { _ = try decode($0, as: ChatContacts.self) },
         "connections.accept": { _ = try decode($0, as: ConnectionAccepted.self) },
         "connections.decline": { _ = try decode($0, as: ConnectionDeclined.self) },
         "connections.block": { _ = try decode($0, as: ConnectionBlocked.self) },

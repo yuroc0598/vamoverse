@@ -83,9 +83,11 @@ public struct StartThreadInput: Encodable, Sendable {
     public let offeringId: String?
     public let eventId: String?
     public let registrationId: String?
-    public init(providerId: String? = nil, playerId: String? = nil, offeringId: String? = nil, eventId: String? = nil, registrationId: String? = nil) {
+    public let userId: String?
+    public init(providerId: String? = nil, playerId: String? = nil, offeringId: String? = nil, eventId: String? = nil, registrationId: String? = nil,
+                userId: String? = nil) {
         self.providerId = providerId; self.playerId = playerId; self.offeringId = offeringId
-        self.eventId = eventId; self.registrationId = registrationId
+        self.eventId = eventId; self.registrationId = registrationId; self.userId = userId
     }
 }
 

@@ -35,29 +35,6 @@ struct ChatListTests {
         #expect(parent.people.first?.start?.providerId != nil)
     }
 
-    @Test func groupsFilterKeepsOnlyGroupKindsAndPastGroupsLandInPast() {
-        let all = [thread("a"), thread("g1", kind: "offering", title: "Tue Clinic", subtitle: "Tue 4 PM · 8 kids"), thread("g2", kind: "event", title: "Camp", past: true),
-                   thread("p", kind: "pair", title: "Sam"), thread("x", kind: "group", title: "Saturday drills")]
-        let everything = ChatList.sections(all, filter: .all)
-        #expect(everything.live.map(\.id) == ["a", "g1", "p", "x"] && everything.past.map(\.id) == ["g2"])
-        let groups = ChatList.sections(all, filter: .groups)
-        #expect(groups.live.map(\.id) == ["g1", "x"] && groups.past.map(\.id) == ["g2"])
-        #expect(ChatList.sections(all, filter: .requests).isEmpty)
-    }
-
-    @Test func theRequestsChipExistsOnlyWhenThereAreRequestsAndShowsTheCount() {
-        #expect(ChatList.filters(requestCount: 0).map(\.label) == ["All", "Groups"])
-        #expect(ChatList.filters(requestCount: 3).map(\.label) == ["All", "Groups", "Requests (3)"])
-        #expect(ChatList.filters(requestCount: 3).map(\.filter) == [.all, .groups, .requests])
-    }
-
-    @Test func aGroupRowShowsItsLiveFactAndAOneToOneShowsTheLastMessage() {
-        #expect(ChatList.subtitle(thread(kind: "offering", subtitle: "Tue/Thu 4 PM · 8 kids", last: "ignored")) == "Tue/Thu 4 PM · 8 kids")
-        #expect(ChatList.subtitle(thread(kind: "event", subtitle: nil)) == "")
-        #expect(ChatList.subtitle(thread(last: "See you Thursday")) == "See you Thursday")
-        #expect(ChatList.subtitle(thread(last: nil)) == "No messages yet")
-    }
-
     @Test func swipeRightTogglesReadAndSwipeLeftFollowsTheServer() {
         #expect(ChatList.rightSwipe(thread(unread: 2)) == .read && ChatList.rightSwipe(thread(unread: 2))?.label == "Read")
         #expect(ChatList.rightSwipe(thread(unread: 0)) == .unread && ChatList.rightSwipe(thread(unread: 0))?.label == "Unread")
@@ -94,16 +71,14 @@ struct ChatListTests {
         #expect(ChatList.leftSwipe(thread(kind: "offering", swipeLeft: "mute")) == .mute)
         #expect(ChatList.leftSwipe(thread(kind: "direct", swipeLeft: "mute")) == nil)                      // mute only exists for groups
         #expect(ChatList.leftSwipe(thread(kind: "pair", swipeLeft: "unmute")) == nil)
-        let all = ChatList.sections([odd, thread("g", kind: "offering")], filter: .groups)
-        #expect(all.live.map(\.id) == ["g"])
     }
 
     @Test func anUnknownKindShowsNeitherSwipeActionNorAPreview() {
         let odd = thread(kind: "channel", title: "New thing", subtitle: "private fact", last: "Another family's words", unread: 3, swipeLeft: "delete")
         #expect(ChatList.rightSwipe(odd) == nil && ChatList.leftSwipe(odd) == nil)
-        #expect(ChatList.subtitle(odd) == "")
+        #expect(ChatList.preview(odd) == "")
         #expect(ChatList.rightSwipe(thread(kind: "pair", unread: 1)) == .read && ChatList.rightSwipe(thread(kind: "event", unread: 0)) == .unread)
-        #expect(ChatList.subtitle(thread(kind: "pair", last: "See you")) == "See you")
+        #expect(ChatList.preview(thread(kind: "pair", last: "See you")) == "See you")
     }
 
     @Test func aFailedQuietRefreshKeepsTheReconciledResultsForTheSameQuery() {
@@ -140,7 +115,7 @@ struct ChatListTests {
         let search = #"{"threads":[{"id":"c1","kind":"direct","title":"Dave Kim","username":"davekim","photoUrl":null,"subtitle":null,"providerId":"pr1","mode":null,"muted":false,"past":false,"lastMessageAt":null,"lastMessage":null,"unread":0,"swipeLeft":"delete"}],"people":[{"name":"Alex Rivera","username":"alexrivera","playerId":null,"target":{"providerId":"pr1"}},{"name":"Maya Chen","username":"mayachen","playerId":"ply_1","target":{"playerId":"ply_1"}},{"name":"Other","username":"other","playerId":null,"target":{"userId":"usr_1"}}]}"#
         let result = try FixtureTests.decode(Data(#"{"data":\#(search)}"#.utf8), as: ChatSearchResult.self)
         #expect(result.threads.map(\.id) == ["c1"] && result.people.count == 3)
-        #expect(result.people[0].start?.providerId == "pr1" && result.people[1].start?.playerId == "ply_1" && result.people[2].start == nil)
+        #expect(result.people[0].start?.providerId == "pr1" && result.people[1].start?.playerId == "ply_1" && result.people[2].start?.userId == "usr_1")
         let requests = #"{"incoming":[{"requestId":"r1","person":{"userId":"u1","name":"Priya Shah","username":"priya","photoUrl":null,"roleLabel":"Player","city":"Fremont"},"note":"Want to hit?","sentAt":"2026-12-02T18:00:00.000Z"}],"outgoing":[{"requestId":"r2","person":{"userId":"u2","name":"Sam Okafor","username":"sam","photoUrl":null,"roleLabel":"Hitting partner","city":null},"sentAt":"2026-12-02T17:00:00.000Z"}]}"#
         let parsed = try FixtureTests.decode(Data(#"{"data":\#(requests)}"#.utf8), as: ConnectionRequests.self)
         #expect(parsed.incoming.first?.note == "Want to hit?" && parsed.incoming.first?.person.roleLabel == "Player" && parsed.outgoing.first?.person.city == nil)
@@ -178,5 +153,44 @@ struct ChatListTests {
         let unmuted = ChatSearchGate.apply(ChatSearchGate.apply(rows, after: .muted("g", true)), after: .muted("g", false)).threads.first { $0.id == "g" }
         #expect(unmuted?.muted == false && ChatList.leftSwipe(unmuted!) == .mute)
         #expect(ChatSearchGate.apply(rows, after: .hidden("missing")).threads.count == 3)
+    }
+
+    @Test func sectionsSplitLiveFromPastAndKeepServerOrder() {
+        let all = [thread("a"), thread("g1", kind: "offering", title: "Tue Clinic"), thread("g2", kind: "event", title: "Camp", past: true), thread("p", kind: "pair", title: "Sam")]
+        let sections = ChatList.sections(all)
+        #expect(sections.live.map(\.id) == ["a", "g1", "p"] && sections.past.map(\.id) == ["g2"] && !sections.isEmpty)
+        #expect(ChatList.sections([]).isEmpty)
+    }
+
+    @Test func everyRowShowsItsLastMessageAndAnEmptyOneSaysSo() {
+        #expect(ChatList.preview(thread(kind: "offering", subtitle: "Tue/Thu 4 PM · 8 kids", last: "Bring water")) == "Bring water")
+        #expect(ChatList.preview(thread(kind: "event", subtitle: "Dec 21–23", last: nil)) == "No messages yet")
+        #expect(ChatList.preview(thread(kind: "direct", last: "See you Thursday")) == "See you Thursday")
+    }
+
+    @Test func emptyStatesAndTheRequestsTitleFollowTheTour() {
+        #expect(ChatList.emptyText(searching: false) == "No chats yet." && ChatList.emptyText(searching: true) == "No matches.")
+        #expect(ChatList.requestsTitle(count: 0) == "Requests (0)" && ChatList.requestsTitle(count: 3) == "Requests (3)")
+        #expect(ChatList.requestsTitle(count: nil) == "Requests")
+        #expect(NewMessage.emptyText == "No connections yet.")
+    }
+
+    @Test func outgoingRequestsShowAsRequestedWithAPlainWaiting() throws {
+        let sent = try FixtureTests.decode(try #require(FixtureTests.fixtures.first { $0.file == "connections.requests.parent.sent.json" }).data, as: ConnectionRequests.self)
+        let rows = ChatList.requested(sent)
+        #expect(rows.count == 1 && rows[0].name == "Sam Okafor" && ChatList.requestedHeader == "Requested" && ChatList.waiting == "Waiting")
+        #expect(ChatList.requested(nil).isEmpty)
+        let empty = try FixtureTests.decode(try #require(FixtureTests.fixtures.first { $0.file == "connections.requests.player.after.json" }).data, as: ConnectionRequests.self)
+        #expect(ChatList.requested(empty).isEmpty)
+    }
+
+    @Test func unreadBadgeCapsAtNinetyNineAndAMutedChatShowsOnlyADot() {
+        #expect(ChatList.unreadBadge(thread(unread: 3)) == "3" && ChatList.unreadBadge(thread(unread: 100)) == "99+" && ChatList.unreadBadge(thread(unread: 0)) == nil)
+        #expect(ChatList.unreadBadge(thread(unread: 5, muted: true)) == nil && ChatList.showsUnreadDot(thread(unread: 5, muted: true)))
+        #expect(!ChatList.showsUnreadDot(thread(unread: 5)) && !ChatList.showsUnreadDot(thread(unread: 0, muted: true)))
+    }
+
+    @Test func thePlusMenuOffersNewMessage() {
+        #expect(ChatPlusItem.items() == [.newMessage] && ChatPlusItem.newMessage.label == "New message")
     }
 }

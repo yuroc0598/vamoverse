@@ -1,11 +1,5 @@
 import Foundation
 
-public enum ChatFilter: String, Sendable, CaseIterable, Equatable {
-    case all
-    case groups
-    case requests
-}
-
 public struct ChatSections: Sendable, Equatable {
     public let live: [MessageThread]
     public let past: [MessageThread]
@@ -37,27 +31,38 @@ public enum ChatList {
     public static func isGroup(_ kind: String) -> Bool { groupKinds.contains(kind) }
     public static func isKnownKind(_ kind: String) -> Bool { groupKinds.contains(kind) || oneToOneKinds.contains(kind) }
 
-    public static func filters(requestCount: Int) -> [(filter: ChatFilter, label: String)] {
-        var chips: [(ChatFilter, String)] = [(.all, "All"), (.groups, "Groups")]
-        if requestCount > 0 { chips.append((.requests, "Requests (\(requestCount))")) }
-        return chips
+    public static func sections(_ threads: [MessageThread]) -> ChatSections {
+        ChatSections(live: threads.filter { !$0.past }, past: threads.filter(\.past))
     }
 
-    public static func sections(_ threads: [MessageThread], filter: ChatFilter) -> ChatSections {
-        let shown: [MessageThread]
-        switch filter {
-        case .all: shown = threads
-        case .groups: shown = threads.filter { isGroup($0.kind) }
-        case .requests: shown = []
-        }
-        return ChatSections(live: shown.filter { !$0.past }, past: shown.filter(\.past))
-    }
-
-    public static func subtitle(_ thread: MessageThread) -> String {
+    public static func preview(_ thread: MessageThread) -> String {
         guard isKnownKind(thread.kind) else { return "" }
-        if isGroup(thread.kind) { return thread.subtitle ?? "" }
         return thread.lastMessage ?? "No messages yet"
     }
+
+    public static func emptyText(searching: Bool) -> String { searching ? "No matches." : "No chats yet." }
+
+    public static func requestsTitle(count: Int?) -> String { count.map { "Requests (\($0))" } ?? "Requests" }
+
+    public static let requestedHeader = "Requested"
+    public static let waiting = "Waiting"
+
+    public struct RequestedRow: Sendable, Equatable, Identifiable {
+        public let id: String
+        public let name: String
+        public let photoUrl: String?
+    }
+
+    public static func requested(_ requests: ConnectionRequests?) -> [RequestedRow] {
+        (requests?.outgoing ?? []).map { RequestedRow(id: $0.requestId, name: $0.person.name, photoUrl: $0.person.photoUrl) }
+    }
+
+    public static func unreadBadge(_ thread: MessageThread) -> String? {
+        guard thread.unread > 0, !thread.muted else { return nil }
+        return thread.unread > 99 ? "99+" : String(thread.unread)
+    }
+
+    public static func showsUnreadDot(_ thread: MessageThread) -> Bool { thread.unread > 0 && thread.muted }
 
     public static func rightSwipe(_ thread: MessageThread) -> ChatSwipe? {
         guard isKnownKind(thread.kind) else { return nil }
@@ -111,23 +116,28 @@ public struct ChatSearchInput: Encodable, Sendable {
     public init(q: String) { self.q = q }
 }
 
-public struct FoundPerson: Decodable, Sendable, Equatable, Identifiable {
-    public struct Target: Decodable, Sendable, Equatable {
-        public let providerId: String?
-        public let playerId: String?
-        public let userId: String?
+public struct ChatTarget: Decodable, Sendable, Equatable {
+    public let providerId: String?
+    public let playerId: String?
+    public let userId: String?
+
+    public var start: StartThreadInput? {
+        if let providerId { return StartThreadInput(providerId: providerId) }
+        if let playerId { return StartThreadInput(playerId: playerId) }
+        if let userId { return StartThreadInput(userId: userId) }
+        return nil
     }
+}
+
+public struct FoundPerson: Decodable, Sendable, Equatable, Identifiable {
+    public typealias Target = ChatTarget
     public let name: String
     public let username: String
     public let playerId: String?
     public let target: Target
     public var id: String { username }
 
-    public var start: StartThreadInput? {
-        if let providerId = target.providerId { return StartThreadInput(providerId: providerId) }
-        if let playerId = target.playerId { return StartThreadInput(playerId: playerId) }
-        return nil
-    }
+    public var start: StartThreadInput? { target.start }
 }
 
 public struct ChatSearchResult: Decodable, Sendable, Equatable {
@@ -234,3 +244,36 @@ extension MessageThread {
                       swipeLeft: swipeLeft ?? self.swipeLeft)
     }
 }
+
+public struct ChatContact: Decodable, Sendable, Equatable, Identifiable {
+    public let label: String
+    public let username: String
+    public let target: ChatTarget
+    public var id: String { username }
+    public var start: StartThreadInput? { target.start }
+}
+
+public struct ChatContacts: Decodable, Sendable, Equatable {
+    public let coaches: [ChatContact]
+    public let students: [ChatContact]
+    public let others: [ChatContact]
+}
+
+public enum NewMessage {
+    public static let emptyText = "No connections yet."
+
+    public static func entries(_ contacts: ChatContacts) -> [ChatContact] {
+        var seen = Set<String>()
+        return (contacts.coaches + contacts.students + contacts.others).filter { $0.start != nil && seen.insert($0.username).inserted }
+    }
+}
+
+public enum ChatPlusItem: Sendable, Equatable {
+    case newMessage
+
+    public var label: String { "New message" }
+
+    public static func items() -> [ChatPlusItem] { [.newMessage] }
+}
+
+extension Command where Input == NoInput, Output == ChatContacts { public static var messagesContacts: Self { .init("messages.contacts") } }

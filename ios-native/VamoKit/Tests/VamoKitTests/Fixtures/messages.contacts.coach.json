@@ -1,0 +1,50 @@
+{
+  "data": {
+    "coaches": [],
+    "students": [
+      {
+        "label": "Dave Kim · Leo Kim, Mia Kim, Noah Kim",
+        "username": "davekim",
+        "target": {
+          "playerId": "ply_1af8a5b7d6ac4e568db66e2543e5c39c"
+        }
+      },
+      {
+        "label": "Ken Ito · Kai Ito, Ren Ito",
+        "username": "kenito",
+        "target": {
+          "playerId": "ply_687d4f9d658c454da03acdecea2f02e4"
+        }
+      },
+      {
+        "label": "Maya Chen",
+        "username": "mayachen",
+        "target": {
+          "playerId": "ply_c2b3231f15104e10b790dfc631f852fc"
+        }
+      },
+      {
+        "label": "Olivia Martinez",
+        "username": "oliviamartinez",
+        "target": {
+          "playerId": "ply_44d68fc57d4d4866944f118b38cf752d"
+        }
+      },
+      {
+        "label": "Sam Okafor",
+        "username": "samokafor",
+        "target": {
+          "playerId": "ply_ab7aadb5324b45eab02e2650014e7227"
+        }
+      },
+      {
+        "label": "Sarah Patel · Sarah Patel, Ava Patel, Ravi Patel",
+        "username": "sarahpatel",
+        "target": {
+          "playerId": "ply_6c5852222b3245049169ffb0c96a174d"
+        }
+      }
+    ],
+    "others": []
+  }
+}

@@ -5,17 +5,16 @@ struct MessagesScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @Environment(Navigator.self) private var navigator
-    @State private var filter: ChatFilter = .all
     @State private var query = ""
     @State private var search: SearchState = .idle
     @State private var searchGate = ChatSearchGate()
     @State private var deleting: MessageThread?
+    @State private var showRequests = false
+    @State private var showNewMessage = false
 
     struct Data: Sendable {
         let threads: [MessageThread]
         let requests: ConnectionRequests?
-        let coaches: [MyCoach]
-        let offerings: [Offering]
     }
 
     enum SearchState: Equatable {
@@ -31,26 +30,18 @@ struct MessagesScreen: View {
     var body: some View {
         Loaded(load: load) { data, reload in
             List {
-                Section { chips(requestCount: data.requests?.incoming.count ?? 0) }
-                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
-                    .listRowBackground(Color.clear)
-                if data.requests == nil {
-                    Text("Requests didn’t load. Pull to refresh.").font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("chat.requestsFailed")
-                }
+                requestsRow(data.requests)
                 if !trimmed.isEmpty {
                     searchSections
-                } else if filter == .requests {
-                    requestSections(data.requests)
                 } else {
-                    threadSections(ChatList.sections(data.threads, filter: filter))
-                    if filter == .all { startSections(data) }
+                    threadSections(ChatList.sections(data.threads))
                 }
+                requestedSection(ChatList.requested(data.requests))
             }
-            .listStyle(.insetGrouped)
+            .listStyle(.plain)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
             .task(id: trimmed) { await runSearch() }
             .onChange(of: session.dataVersion) { _, _ in if !trimmed.isEmpty { Task { await runSearch(quiet: true) } } }
-            .onChange(of: data.requests?.incoming.count ?? 0) { _, count in if count == 0 && filter == .requests { filter = .all } }
             .alert(deleting.map(ChatList.deleteTitle) ?? "", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { thread in
                 Button("Delete", role: .destructive) { Task { await hide(thread) } }
                 Button("Back", role: .cancel) {}
@@ -60,28 +51,47 @@ struct MessagesScreen: View {
             .refreshable { await reload() }
         }
         .navigationTitle("Chat")
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { plusMenu } }
+        .navigationDestination(isPresented: $showRequests) { RequestsListScreen() }
+        .navigationDestination(isPresented: $showNewMessage) { NewMessageScreen { threadId in open(threadId, closing: $showNewMessage) } }
     }
 
-    private func chips(requestCount: Int) -> some View {
-        HStack(spacing: 8) {
-            ForEach(ChatList.filters(requestCount: requestCount), id: \.filter) { chip in
-                Button { filter = chip.filter } label: {
-                    Text(chip.label).font(.subheadline.weight(.medium)).padding(.horizontal, 14).frame(minHeight: 44)
-                        .background(filter == chip.filter ? Color.accentColor : Color(.secondarySystemFill), in: Capsule())
-                        .foregroundStyle(filter == chip.filter ? Color.white : Color.primary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(filter == chip.filter ? .isSelected : [])
-                .accessibilityIdentifier("chat.filter.\(chip.filter.rawValue)")
+    private var plusMenu: some View {
+        Menu {
+            ForEach(ChatPlusItem.items(), id: \.label) { item in
+                Button { showNewMessage = true } label: { Label(item.label, systemImage: "bubble.left") }
             }
-            Spacer(minLength: 0)
+        } label: {
+            Image(systemName: "plus").frame(minWidth: 44, minHeight: 44)
         }
+        .accessibilityLabel("Add")
+        .accessibilityIdentifier("chat.plus")
+    }
+
+    private func requestsRow(_ requests: ConnectionRequests?) -> some View {
+        Button { showRequests = true } label: {
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle().fill(Color.accentColor.opacity(0.15))
+                    Image(systemName: "person.2.fill").foregroundStyle(Color.accentColor)
+                }
+                .frame(width: 44, height: 44)
+                .accessibilityHidden(true)
+                Text(ChatList.requestsTitle(count: requests.map { $0.incoming.count })).fontWeight(.medium).foregroundStyle(.primary)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("chat.requests")
     }
 
     @ViewBuilder private func threadSections(_ sections: ChatSections) -> some View {
         if sections.isEmpty {
-            Text(filter == .groups ? "No groups yet." : "No chats yet.").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 24)
-                .accessibilityIdentifier("chat.empty")
+            Text(ChatList.emptyText(searching: false)).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 24)
+                .listRowSeparator(.hidden).accessibilityIdentifier("chat.empty")
         }
         if !sections.live.isEmpty {
             Section { ForEach(sections.live) { threadRow($0) } }
@@ -91,24 +101,45 @@ struct MessagesScreen: View {
         }
     }
 
-    private func threadRow(_ thread: MessageThread) -> some View {
-        return NavigationLink(value: AppLink.conversation(id: thread.id)) {
-            HStack(alignment: .center, spacing: 12) {
-                ChatAvatar(thread: thread)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 4) {
-                        Text(thread.title).fontWeight(thread.unread > 0 ? .bold : .medium).lineLimit(1)
-                        if thread.muted { Image(systemName: "bell.slash.fill").font(.caption).foregroundStyle(.secondary).accessibilityLabel("Muted") }
+    @ViewBuilder private func requestedSection(_ rows: [ChatList.RequestedRow]) -> some View {
+        if !rows.isEmpty {
+            Section(ChatList.requestedHeader) {
+                ForEach(rows) { row in
+                    HStack(spacing: 12) {
+                        Avatar(name: row.name, photoUrl: row.photoUrl, size: 44)
+                        Text(row.name).fontWeight(.medium).lineLimit(1)
+                        Spacer(minLength: 0)
+                        Text(ChatList.waiting).font(.subheadline).foregroundStyle(.secondary)
                     }
-                    Text(ChatList.subtitle(thread)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    .frame(minHeight: 44)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("chat.requested.\(row.id)")
+                }
+            }
+        }
+    }
+
+    private func threadRow(_ thread: MessageThread) -> some View {
+        NavigationLink(value: AppLink.conversation(id: thread.id)) {
+            HStack(alignment: .center, spacing: 12) {
+                ZStack(alignment: .topTrailing) {
+                    ChatAvatar(thread: thread)
+                    if let badge = ChatList.unreadBadge(thread) {
+                        Text(badge).font(.caption2.bold()).foregroundStyle(.white)
+                            .padding(.horizontal, 6).padding(.vertical, 2).background(Color.accentColor, in: Capsule()).offset(x: 6, y: -4)
+                            .accessibilityLabel("\(thread.unread) unread")
+                    } else if ChatList.showsUnreadDot(thread) {
+                        Circle().fill(Color.accentColor).frame(width: 10, height: 10).offset(x: 3, y: -2).accessibilityLabel("Unread")
+                    }
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(thread.title).fontWeight(thread.unread > 0 ? .bold : .medium).lineLimit(1)
+                    Text(ChatList.preview(thread)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 4) {
                     if let at = thread.lastMessageAt { Text(VamoFormat.dateTime(at, timeZone: defaultTimeZone)).font(.caption).foregroundStyle(.secondary) }
-                    if thread.unread > 0 {
-                        Text("\(thread.unread)").font(.caption2.bold()).foregroundStyle(.white)
-                            .padding(.horizontal, 7).padding(.vertical, 2).background(Color.accentColor, in: Capsule())
-                    }
+                    if thread.muted { Image(systemName: "bell.slash.fill").font(.caption).foregroundStyle(.secondary).accessibilityLabel("Muted") }
                 }
             }
             .frame(minHeight: 44)
@@ -139,7 +170,8 @@ struct MessagesScreen: View {
             .accessibilityIdentifier("chat.searchFailed")
         case .done(let result):
             if result.threads.isEmpty && result.people.isEmpty {
-                Text("Nothing found.").foregroundStyle(.secondary).frame(maxWidth: .infinity).accessibilityIdentifier("chat.searchEmpty")
+                Text(ChatList.emptyText(searching: true)).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 24)
+                    .listRowSeparator(.hidden).accessibilityIdentifier("chat.searchEmpty")
             }
             if !result.threads.isEmpty { Section { ForEach(result.threads) { threadRow($0) } } }
             if !result.people.isEmpty {
@@ -164,67 +196,10 @@ struct MessagesScreen: View {
         }
     }
 
-    @ViewBuilder private func requestSections(_ requests: ConnectionRequests?) -> some View {
-        if let requests {
-            if requests.incoming.isEmpty && requests.outgoing.isEmpty {
-                Text("No requests.").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 24).accessibilityIdentifier("chat.requestsEmpty")
-            }
-            if !requests.incoming.isEmpty {
-                Section("Requests") {
-                    ForEach(requests.incoming) { request in
-                        HStack(spacing: 12) {
-                            Avatar(name: request.person.name, photoUrl: request.person.photoUrl, size: 44)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(request.person.name).fontWeight(.medium)
-                                Text([request.person.roleLabel, request.person.city].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
-                                if let note = request.note, !note.isEmpty { Text(note).font(.subheadline).lineLimit(3) }
-                            }
-                        }
-                        .frame(minHeight: 44)
-                        .accessibilityIdentifier("chat.request.\(request.requestId)")
-                    }
-                }
-            }
-            if !requests.outgoing.isEmpty {
-                Section("Sent") {
-                    ForEach(requests.outgoing) { request in
-                        HStack(spacing: 12) {
-                            Avatar(name: request.person.name, photoUrl: request.person.photoUrl, size: 44)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(request.person.name).fontWeight(.medium)
-                                Text("Waiting").font(.subheadline).foregroundStyle(.secondary)
-                            }
-                        }
-                        .frame(minHeight: 44)
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private func startSections(_ data: Data) -> some View {
-        if !data.offerings.isEmpty {
-            Section("Message a whole series") {
-                ForEach(data.offerings) { offering in
-                    Button { Task { await start(StartThreadInput(offeringId: offering.id)) } } label: { Label(offering.label ?? offering.title, systemImage: "message") }
-                }
-            }
-        }
-        if !data.coaches.isEmpty {
-            Section("Message a coach") {
-                ForEach(data.coaches) { coach in
-                    Button { Task { await start(StartThreadInput(providerId: coach.providerId)) } } label: { Label(coach.name, systemImage: "message") }
-                }
-            }
-        }
-    }
-
     private func load() async throws(APIError) -> Data {
         let threads = try await session.api.run(.messagesThreads)
         let requests = try? await session.api.run(.connectionsRequests)
-        let coaches = try await session.api.run(.coachesMine)
-        let offerings = isProvider ? try await session.api.run(.offeringsList) : []
-        return Data(threads: threads, requests: requests, coaches: coaches, offerings: offerings)
+        return Data(threads: threads, requests: requests)
     }
 
     private func runSearch(quiet: Bool = false) async {
@@ -284,12 +259,92 @@ struct MessagesScreen: View {
 
     private func start(_ person: FoundPerson) async {
         guard let target = person.start else { return }
-        await start(target)
-    }
-
-    private func start(_ target: StartThreadInput) async {
         if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, target) }) {
             navigator.open(.conversation(id: started.threadId), isProvider: isProvider)
+        }
+    }
+
+    private func open(_ threadId: String, closing flag: Binding<Bool>) {
+        flag.wrappedValue = false
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            navigator.open(.conversation(id: threadId), isProvider: isProvider)
+        }
+    }
+}
+
+struct RequestsListScreen: View {
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.connectionsRequests) }) { requests, reload in
+            List {
+                if requests.incoming.isEmpty {
+                    Text("No requests.").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 24)
+                        .listRowSeparator(.hidden).accessibilityIdentifier("requests.empty")
+                }
+                ForEach(requests.incoming) { request in
+                    HStack(alignment: .top, spacing: 12) {
+                        Avatar(name: request.person.name, photoUrl: request.person.photoUrl, size: 44)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(request.person.name).fontWeight(.medium)
+                            Text(RequestsList.detail(request.person)).font(.subheadline).foregroundStyle(.secondary)
+                            if let note = request.note, !note.isEmpty { Text(note).font(.subheadline).lineLimit(2) }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(minHeight: 44)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("requests.row.\(request.requestId)")
+                }
+            }
+            .listStyle(.plain)
+            .refreshable { await reload() }
+        }
+        .navigationTitle("Requests")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct NewMessageScreen: View {
+    let opened: (String) -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+
+    var body: some View {
+        Loaded(load: { () async throws(APIError) in NewMessage.entries(try await session.api.run(.messagesContacts)) }) { entries, reload in
+            List {
+                if entries.isEmpty {
+                    Text(NewMessage.emptyText).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 24)
+                        .listRowSeparator(.hidden).accessibilityIdentifier("newmessage.empty")
+                }
+                ForEach(entries) { contact in
+                    Button { Task { await start(contact) } } label: {
+                        HStack(spacing: 12) {
+                            Avatar(name: contact.label, photoUrl: nil, size: 44)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(contact.label).fontWeight(.medium).foregroundStyle(.primary).lineLimit(2)
+                                Text("@\(contact.username)").font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("newmessage.row.\(contact.username)")
+                }
+            }
+            .listStyle(.plain)
+            .refreshable { await reload() }
+        }
+        .navigationTitle("New message")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func start(_ contact: ChatContact) async {
+        guard let target = contact.start else { return }
+        if let started = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesStart, target) }) {
+            opened(started.threadId)
         }
     }
 }

@@ -1,0 +1,15 @@
+{
+  "data": {
+    "coaches": [
+      {
+        "label": "Alex Rivera",
+        "username": "alexrivera",
+        "target": {
+          "providerId": "pro_99d740944e86460fa42f4806f529f3e7"
+        }
+      }
+    ],
+    "students": [],
+    "others": []
+  }
+}
