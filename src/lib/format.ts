@@ -492,6 +492,52 @@ export function upcomingText(c: { lessons: number; camps: number; tournaments: n
   return parts.length ? parts.join(' · ') : STUDENT_COPY.nothingBooked
 }
 
+export const CHAT_UPDATE_KINDS = [
+  'booking_confirmed', 'booking_moved', 'booking_cancelled', 'invite', 'payment_remind', 'payment_sent',
+  'lesson_moved', 'court_changed', 'lesson_cancelled', 'camp_day_cancelled', 'camp_day_plan',
+] as const
+export type ChatUpdateKind = (typeof CHAT_UPDATE_KINDS)[number]
+export type ChatUpdateActor = 'coach' | 'family' | 'system'
+
+export interface ChatUpdateLine { text: string; self?: string }
+
+export interface ChatUpdateCopy {
+  scope: 'direct' | 'group'
+  title: string
+  actors: readonly ChatUpdateActor[]
+  required: readonly string[]
+  optional?: Readonly<Record<string, string>>
+  coach: ChatUpdateLine | null
+  others: ChatUpdateLine | null
+}
+
+export const CHAT_UPDATE_COPY: Record<ChatUpdateKind, ChatUpdateCopy> = {
+  booking_confirmed: { scope: 'direct', title: 'Booking confirmed', actors: ['coach', 'family', 'system'], required: ['family', 'item', 'coach', 'when'],
+    coach: { text: '{family} booked {item} for {when}.' }, others: { text: '{item} with {coach} is booked for {when}.', self: 'I booked {item} with {coach} for {when}.' } },
+  booking_moved: { scope: 'direct', title: 'Lesson moved', actors: ['coach'], required: ['item', 'coach', 'from', 'to', 'day'],
+    coach: { text: 'I moved {item} from {from} to {to} on {day}.', self: 'I moved {item} from {from} to {to} on {day}.' }, others: { text: '{coach} moved {item} from {from} to {to} on {day}. Can I make it?' } },
+  booking_cancelled: { scope: 'direct', title: 'Lesson cancelled', actors: ['coach'], required: ['item', 'coach', 'when'],
+    coach: { text: 'I cancelled {item} on {when}.' }, others: { text: '{coach} cancelled {item} on {when}.' } },
+  invite: { scope: 'direct', title: 'Invite', actors: ['coach'], required: ['family', 'item', 'coach'],
+    coach: { text: 'I invited {family} to {item}.' }, others: { text: '{coach} invited me to {item}.' } },
+  payment_remind: { scope: 'direct', title: 'Payment', actors: ['coach'], required: ['family', 'item', 'coach', 'amount'],
+    coach: { text: 'I reminded {family} to pay {amount} for {item}.' }, others: { text: '{coach} reminded me to pay {amount} for {item}.' } },
+  payment_sent: { scope: 'direct', title: 'Payment', actors: ['family'], required: ['family', 'item', 'amount', 'method'],
+    coach: { text: '{family} says they sent {amount} by {method} for {item}. Did I get it?' }, others: null },
+  lesson_moved: { scope: 'group', title: 'Lesson moved', actors: ['coach'], required: ['coach', 'title', 'day', 'from', 'to'],
+    coach: { text: 'I moved {day}’s {title} from {from} to {to}.' }, others: { text: '{coach} moved {day}’s {title} from {from} to {to}.' } },
+  court_changed: { scope: 'group', title: 'Court changed', actors: ['coach'], required: ['coach', 'title', 'day', 'court', 'place'],
+    coach: { text: 'I moved {day}’s {title} to {court} at {place}.' }, others: { text: '{coach} moved {day}’s {title} to {court} at {place}.' } },
+  lesson_cancelled: { scope: 'group', title: 'Lesson cancelled', actors: ['coach'], required: ['coach', 'title', 'day'], optional: { reason: '' },
+    coach: { text: 'I cancelled {day}’s {title}{reason}.' }, others: { text: '{coach} cancelled {day}’s {title}{reason}.' } },
+  camp_day_cancelled: { scope: 'group', title: 'Camp cancelled', actors: ['coach'], required: ['coach', 'title', 'day'], optional: { reason: '' },
+    coach: { text: 'I cancelled {day}’s {title}{reason}.' }, others: { text: '{coach} cancelled {day}’s {title}{reason}.' } },
+  camp_day_plan: { scope: 'group', title: 'Day plan', actors: ['coach'], required: ['coach', 'title', 'day', 'plan'],
+    coach: { text: 'I posted {day}’s plan: {plan}' }, others: { text: '{coach} posted {day}’s plan: {plan}' } },
+}
+
+export const CHAT_UPDATE_GROUP_FORBIDDEN = ['kid', 'family', 'amount', 'method', 'item'] as const
+
 export const MESSAGE_COPY = {
   removedStudent: 'You can message {coach} again once you book with them.',
   removedByCoach: '{name} isn’t on your client list anymore.',

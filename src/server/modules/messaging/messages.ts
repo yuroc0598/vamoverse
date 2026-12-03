@@ -6,9 +6,10 @@ import type { Actor } from '../users/accounts'
 import { eitherBlocked, isBlocked, requireNotBlocked } from '../clients/blocks'
 import { canSee } from '../discovery/players'
 import { isConnected, notConnected } from '../connections/connections'
-import { CONNECT_COPY, MESSAGE_COPY } from '@/lib/format'
+import { CONNECT_COPY, MESSAGE_COPY, type ChatUpdateKind } from '@/lib/format'
 import { assignAliases } from './aliases'
 import { groupSubtitles } from './subtitles'
+import { UPDATE_VISIBLE_SQL } from './visibility'
 
 type ThreadKind = 'direct' | 'offering' | 'event' | 'group' | 'pair'
 const oneToOne = (kind: ThreadKind) => kind === 'direct' || kind === 'pair'
@@ -31,7 +32,7 @@ export interface Thread {
   swipeLeft: 'delete' | 'mute' | 'unmute'
 }
 
-export interface Message { id: string; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null }
+export interface Message { id: string; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: null } | null }
 
 interface Person { playerId: string; name: string }
 
@@ -81,7 +82,7 @@ const PAST_SQL = `CASE c.kind
     WHEN 'event' THEN (SELECT e.status IN ('cancelled', 'completed') OR COALESCE((SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id) < now(), false) FROM events e WHERE e.id = c.event_id)
     ELSE false END`
 const SHOWN_SQL = `(cm.hidden_at IS NULL OR (c.kind NOT IN ('direct', 'pair') AND NOT ${PAST_SQL})
-  OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.created_at > cm.hidden_at))`
+  OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND m.created_at > cm.hidden_at AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))`
 const HOST_SQL = (user: string) => `(${user} = pr.user_id OR (c.kind = 'event' AND EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = c.event_id AND h.user_id = ${user} AND h.status = 'accepted')))`
 
 function qualifyingSql(kind: ThreadKind): string | null {
@@ -251,20 +252,21 @@ export async function listThreads(db: Db, actor: Actor): Promise<Thread[]> {
   for (const t of synced) await syncMembers(db, t.id, t.kind)
   const rows = await db.query<Omit<Thread, 'title' | 'username' | 'photoUrl' | 'subtitle' | 'swipeLeft'> & { title: string; providerUserId: string | null; coachName: string | null; directName: string | null; otherName: string | null;
     coachUsername: string | null; directUsername: string | null; otherUsername: string | null; coachPhoto: string | null; directPhoto: string | null; otherPhoto: string | null }>(
-    `SELECT c.id, c.kind, c.provider_id AS "providerId", c.title, c.mode, c.last_message_at AS "lastMessageAt",
+    `SELECT c.id, c.kind, c.provider_id AS "providerId", c.title, c.mode,
+       GREATEST(c.last_message_at, (SELECT max(m.created_at) FROM messages m WHERE m.conversation_id = c.id AND m.kind = 'update' AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')})) AS "lastMessageAt",
        pu.display_name AS "coachName", du.display_name AS "directName", pr.user_id AS "providerUserId", ou.display_name AS "otherName",
        pu.username AS "coachUsername", du.username AS "directUsername", ou.username AS "otherUsername",
        pu.avatar_url AS "coachPhoto", du.avatar_url AS "directPhoto", ou.avatar_url AS "otherPhoto",
        cm.muted_at IS NOT NULL AS muted, ${PAST_SQL} AS past,
-       (SELECT body FROM messages m WHERE m.conversation_id = c.id ORDER BY created_at DESC LIMIT 1) AS "lastMessage",
-       GREATEST((SELECT count(*) FROM messages m WHERE m.conversation_id = c.id AND m.kind = 'text' AND m.sender_user_id <> $1
+       (SELECT CASE WHEN m.kind = 'update' THEN m.title ELSE m.body END FROM messages m WHERE m.conversation_id = c.id AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')} ORDER BY created_at DESC LIMIT 1) AS "lastMessage",
+       GREATEST((SELECT count(*) FROM messages m WHERE m.conversation_id = c.id AND ((m.kind = 'text' AND m.sender_user_id <> $1) OR (m.kind = 'update' AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))
           AND m.created_at > COALESCE(cm.last_read_at, 'epoch'))::int, CASE WHEN cm.marked_unread THEN 1 ELSE 0 END) AS unread
      FROM conversation_members cm JOIN conversations c ON c.id = cm.conversation_id
      LEFT JOIN providers pr ON pr.id = c.provider_id LEFT JOIN users pu ON pu.id = pr.user_id LEFT JOIN users du ON du.id = c.direct_user_id
      LEFT JOIN users ou ON c.kind = 'pair' AND ou.id = CASE WHEN c.pair_user_a = $1 THEN c.pair_user_b ELSE c.pair_user_a END
-     WHERE cm.user_id = $1 AND cm.left_at IS NULL AND (c.kind NOT IN ('direct', 'pair') OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id))
+     WHERE cm.user_id = $1 AND cm.left_at IS NULL AND (c.kind NOT IN ('direct', 'pair') OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))
        AND ${SHOWN_SQL}
-     ORDER BY c.last_message_at DESC NULLS LAST, c.created_at DESC`, [actor.userId])
+     ORDER BY "lastMessageAt" DESC NULLS LAST, c.created_at DESC`, [actor.userId])
   const subtitles = await groupSubtitles(db, rows.map((r) => r.id))
   return rows.map(({ providerUserId, coachName, directName, otherName, coachUsername, directUsername, otherUsername, coachPhoto, directPhoto, otherPhoto, ...r }): Thread => ({
     ...r, title: r.kind === 'pair' ? otherName ?? '' : r.kind !== 'direct' ? r.title : actor.userId === providerUserId ? directName ?? r.title : coachName ?? '',
@@ -276,9 +278,11 @@ export async function listThreads(db: Db, actor: Actor): Promise<Thread[]> {
 
 export async function unreadCount(db: Db, userId: string): Promise<number> {
   return (await maybeOne<{ n: number }>(db,
-    `SELECT COALESCE(sum(GREATEST((SELECT count(*) FROM messages m WHERE m.conversation_id = cm.conversation_id AND m.kind = 'text' AND m.sender_user_id <> $1
+    `SELECT COALESCE(sum(GREATEST((SELECT count(*) FROM messages m WHERE m.conversation_id = cm.conversation_id AND ((m.kind = 'text' AND m.sender_user_id <> $1)
+         OR (m.kind = 'update' AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))
          AND m.created_at > COALESCE(cm.last_read_at, 'epoch'))::int, CASE WHEN cm.marked_unread THEN 1 ELSE 0 END)), 0)::int AS n
-     FROM conversation_members cm WHERE cm.user_id = $1 AND cm.left_at IS NULL AND cm.muted_at IS NULL`, [userId]))!.n
+     FROM conversation_members cm JOIN conversations c ON c.id = cm.conversation_id LEFT JOIN providers pr ON pr.id = c.provider_id
+     WHERE cm.user_id = $1 AND cm.left_at IS NULL AND cm.muted_at IS NULL`, [userId]))!.n
 }
 
 async function sourcePlayers(db: Db, convo: Convo, userId: string): Promise<Person[]> {
@@ -319,21 +323,22 @@ export async function readThread(db: Db, actor: Actor, conversationId: string): 
   const convo = await requireMember(db, actor, conversationId)
   const direct = oneToOne(convo.kind)
   const viewerHost = await isHost(db, convo, actor.userId)
-  const rows = await db.query<{ id: string; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; host: boolean; showName: boolean; alias: string | null; name: string | null; username: string | null; photoUrl: string | null; systemKind: 'booked' | 'joined' | null }>(
+  const rows = await db.query<{ id: string; kind: 'text' | 'system' | 'update'; body: string; createdAt: Date; mine: boolean; host: boolean; showName: boolean; alias: string | null; name: string | null; username: string | null; photoUrl: string | null; systemKind: 'booked' | 'joined' | null; updateKind: ChatUpdateKind | null; updateTitle: string | null }>(
     `SELECT * FROM (SELECT m.id, m.kind, m.body, m.created_at AS "createdAt", COALESCE(m.sender_user_id = $2, false) AS mine,
        COALESCE(${HOST_SQL('m.sender_user_id')}, false) AS host, COALESCE(sm.show_name, false) AS "showName", sm.alias, u.display_name AS name, u.username,
-       u.avatar_url AS "photoUrl", m.system_kind AS "systemKind"
+       u.avatar_url AS "photoUrl", m.system_kind AS "systemKind", m.update_kind AS "updateKind", m.title AS "updateTitle"
        FROM messages m JOIN conversations c ON c.id = m.conversation_id LEFT JOIN providers pr ON pr.id = c.provider_id
        LEFT JOIN users u ON u.id = m.sender_user_id LEFT JOIN conversation_members sm ON sm.conversation_id = m.conversation_id AND sm.user_id = m.sender_user_id
-       WHERE m.conversation_id = $1 ORDER BY m.created_at DESC LIMIT 200) recent ORDER BY "createdAt"`, [conversationId, actor.userId])
+       WHERE m.conversation_id = $1 AND ${UPDATE_VISIBLE_SQL('m', '$2', 'c', 'pr')} ORDER BY m.created_at DESC LIMIT 200) recent ORDER BY "createdAt"`, [conversationId, actor.userId])
   const messages: Message[] = rows.map((r) => {
     const shown = { ...r, name: r.name ?? '' }
     return {
-      id: r.id, kind: r.kind, body: r.body, createdAt: r.createdAt, mine: r.mine, fromCoach: r.host,
-      senderName: r.kind === 'system' ? '' : direct ? shown.name : memberLabel(viewerHost, shown),
-      senderUsername: r.kind === 'system' ? null : direct ? r.username : memberUsername(viewerHost, shown),
-      senderPhotoUrl: r.kind === 'system' ? null : direct ? r.photoUrl : memberPhoto(viewerHost, shown),
+      id: r.id, kind: r.kind === 'text' ? 'text' : 'system', body: r.body, createdAt: r.createdAt, mine: r.mine, fromCoach: r.host,
+      senderName: r.kind !== 'text' ? '' : direct ? shown.name : memberLabel(viewerHost, shown),
+      senderUsername: r.kind !== 'text' ? null : direct ? r.username : memberUsername(viewerHost, shown),
+      senderPhotoUrl: r.kind !== 'text' ? null : direct ? r.photoUrl : memberPhoto(viewerHost, shown),
       system: r.systemKind ? { kind: r.systemKind } : null,
+      update: r.kind === 'update' && r.updateKind && r.updateTitle ? { kind: r.updateKind, title: r.updateTitle, action: null } : null,
     }
   })
   await db.query(`UPDATE conversation_members SET last_read_at = now(), marked_unread = false WHERE conversation_id = $1 AND user_id = $2`, [conversationId, actor.userId])
@@ -394,7 +399,7 @@ export async function sendMessage(db: Db, actor: Actor, conversationId: string, 
         link, dedupeKey: `msg:${id}:${r.userId}`, ...(emailed ? { email: false as const } : {}),
       })
     }
-    return { id, kind: 'text' as const, body, createdAt: new Date(), mine: true, fromCoach: host, senderName: actor.displayName, senderUsername: actor.username, senderPhotoUrl: me.photoUrl, system: null }
+    return { id, kind: 'text' as const, body, createdAt: new Date(), mine: true, fromCoach: host, senderName: actor.displayName, senderUsername: actor.username, senderPhotoUrl: me.photoUrl, system: null, update: null }
   })
 }
 

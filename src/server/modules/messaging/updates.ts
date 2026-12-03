@@ -1,0 +1,103 @@
+import { CHAT_UPDATE_COPY, CHAT_UPDATE_GROUP_FORBIDDEN, type ChatUpdateActor, type ChatUpdateKind } from '@/lib/format'
+import { maybeOne, type Db } from '../../db'
+import { newId } from '../../ids'
+
+export type UpdateAudience = 'coach' | 'others'
+export type UpdateSubject = { type: 'booking' | 'session' | 'registration' | 'event_day' | 'order' | 'invite'; id: string }
+
+export type UpdateTarget = { direct: { providerId: string; familyUserId: string } } | { conversationId: string }
+
+export interface PostUpdateInput {
+  kind: ChatUpdateKind
+  eventKey: string
+  actor: ChatUpdateActor
+  target: UpdateTarget
+  params: Record<string, string>
+  subject: UpdateSubject
+}
+
+export type UpdateSkip = 'no_thread' | 'blocked' | 'no_member'
+
+export interface PostUpdateResult { posted: UpdateAudience[]; skipped: UpdateSkip | null }
+
+const EVENT_KEY = /^[a-z_]+:[A-Za-z0-9_.-]{1,100}:[A-Za-z0-9_.-]{1,60}$/
+
+function fill(template: string, params: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (_, key: string) => params[key] ?? '')
+}
+
+export function renderUpdate(kind: ChatUpdateKind, actor: ChatUpdateActor, params: Record<string, string>): { title: string; coach: string | null; others: string | null } {
+  const def = CHAT_UPDATE_COPY[kind]
+  if (!def.actors.includes(actor)) throw new Error(`update ${kind} cannot be posted by ${actor}`)
+  const missing = def.required.filter((key) => !params[key]?.trim())
+  if (missing.length) throw new Error(`update ${kind} needs ${missing.join(', ')}`)
+  const allowed = new Set([...def.required, ...Object.keys(def.optional ?? {})])
+  const extra = Object.keys(params).filter((key) => !allowed.has(key))
+  if (extra.length) throw new Error(`update ${kind} does not take ${extra.join(', ')}`)
+  if (def.scope === 'group') {
+    const banned = CHAT_UPDATE_GROUP_FORBIDDEN.filter((key) => key in params)
+    if (banned.length) throw new Error(`group update ${kind} cannot carry ${banned.join(', ')}`)
+    if (Object.values(params).some((value) => value.includes('$'))) throw new Error(`group update ${kind} cannot carry money`)
+  }
+  const filled = { ...(def.optional ?? {}), ...params }
+  const line = (audience: UpdateAudience) => {
+    const copy = def[audience]
+    if (!copy) return null
+    const mine = (audience === 'coach' && actor === 'coach') || (audience === 'others' && actor === 'family')
+    return fill(mine && copy.self ? copy.self : copy.text, filled)
+  }
+  return { title: def.title, coach: line('coach'), others: line('others') }
+}
+
+interface Thread { id: string; providerUserId: string; kind: 'direct' | 'offering' | 'event' | 'group' | 'pair' }
+
+async function resolveThread(t: Db, target: UpdateTarget): Promise<{ thread: Thread | null; recipientUsers: Record<UpdateAudience, string | null>; blocked: boolean }> {
+  if ('direct' in target) {
+    const row = await maybeOne<{ id: string; providerUserId: string }>(t,
+      `SELECT c.id, pr.user_id AS "providerUserId" FROM conversations c JOIN providers pr ON pr.id = c.provider_id
+       WHERE c.kind = 'direct' AND c.provider_id = $1 AND c.direct_user_id = $2`, [target.direct.providerId, target.direct.familyUserId])
+    if (!row) return { thread: null, recipientUsers: { coach: null, others: null }, blocked: false }
+    const blocked = Boolean(await maybeOne(t,
+      `SELECT 1 FROM provider_blocks WHERE provider_id = $1 AND user_id = $2
+       UNION ALL SELECT 1 FROM user_blocks WHERE (blocker_user_id = $3 AND blocked_user_id = $2) OR (blocker_user_id = $2 AND blocked_user_id = $3)`,
+      [target.direct.providerId, target.direct.familyUserId, row.providerUserId]))
+    return { thread: { id: row.id, providerUserId: row.providerUserId, kind: 'direct' }, recipientUsers: { coach: row.providerUserId, others: target.direct.familyUserId }, blocked }
+  }
+  const row = await maybeOne<{ id: string; providerUserId: string | null; kind: Thread['kind'] | 'pair' }>(t,
+    `SELECT c.id, pr.user_id AS "providerUserId", c.kind FROM conversations c LEFT JOIN providers pr ON pr.id = c.provider_id WHERE c.id = $1`, [target.conversationId])
+  return { thread: row ? { id: row.id, providerUserId: row.providerUserId ?? '', kind: row.kind } : null, recipientUsers: { coach: null, others: null }, blocked: false }
+}
+
+async function memberExists(t: Db, conversationId: string, audience: UpdateAudience, userId: string | null): Promise<boolean> {
+  if (userId) {
+    return Boolean(await maybeOne(t, `SELECT 1 FROM conversation_members WHERE conversation_id = $1 AND user_id = $2 AND left_at IS NULL`, [conversationId, userId]))
+  }
+  return Boolean(await maybeOne(t,
+    `SELECT 1 FROM conversation_members cm JOIN conversations c ON c.id = cm.conversation_id JOIN providers pr ON pr.id = c.provider_id
+     WHERE cm.conversation_id = $1 AND cm.left_at IS NULL AND (cm.user_id = pr.user_id) = ($2 = 'coach') LIMIT 1`, [conversationId, audience]))
+}
+
+export async function postUpdate(t: Db, input: PostUpdateInput): Promise<PostUpdateResult> {
+  const def = CHAT_UPDATE_COPY[input.kind]
+  if (!EVENT_KEY.test(input.eventKey) || !input.eventKey.startsWith(`${input.kind}:`)) throw new Error(`update ${input.kind} needs an eventKey of the form ${input.kind}:subject:transition`)
+  const wantsDirect = 'direct' in input.target
+  if ((def.scope === 'direct') !== wantsDirect) throw new Error(`update ${input.kind} cannot target a ${wantsDirect ? 'direct' : 'group'} thread`)
+  const copy = renderUpdate(input.kind, input.actor, input.params)
+  const { thread, recipientUsers, blocked } = await resolveThread(t, input.target)
+  if (!thread) return { posted: [], skipped: 'no_thread' }
+  if (def.scope === 'direct' ? thread.kind !== 'direct' : !['offering', 'event', 'group'].includes(thread.kind)) throw new Error(`update ${input.kind} cannot target a ${thread.kind} thread`)
+  if (blocked) return { posted: [], skipped: 'blocked' }
+  const posted: UpdateAudience[] = []
+  for (const audience of ['coach', 'others'] as const) {
+    const body = copy[audience]
+    const recipient = recipientUsers[audience]
+    if (!body || !(await memberExists(t, thread.id, audience, recipient))) continue
+    const inserted = await t.query<{ id: string }>(
+      `INSERT INTO messages (id, conversation_id, body, kind, update_kind, audience, recipient_user_id, event_key, title, subject_type, subject_id)
+       VALUES ($1, $2, $3, 'update', $4, $5, $6, $7, $8, $9, $10)
+       ON CONFLICT (conversation_id, event_key, audience, COALESCE(recipient_user_id, '')) WHERE kind = 'update' DO NOTHING RETURNING id`,
+      [newId('msg'), thread.id, body, input.kind, audience, recipient, input.eventKey, copy.title, input.subject.type, input.subject.id])
+    if (inserted.length) posted.push(audience)
+  }
+  return { posted, skipped: posted.length ? null : 'no_member' }
+}
