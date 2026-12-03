@@ -162,8 +162,8 @@ describe('the typed writer', () => {
     }
     const sample: Record<ChatUpdateKind, Record<string, string>> = {
       lesson_moved: { coach: 'Alex', title: 'Clinic', day: 'Wed', from: '3 PM', to: '4 PM' }, court_changed: { coach: 'Alex', title: 'Clinic', day: 'Wed', court: 'Court 2', place: 'Fremont' },
-      lesson_cancelled: { coach: 'Alex', title: 'Clinic', day: 'Wed', reason: ' because of rain' }, camp_day_cancelled: { coach: 'Alex', title: 'Camp', day: 'Tue' },
-      camp_day_plan: { coach: 'Alex', title: 'Camp', day: 'Wed', plan: 'serves and point play' },
+      lesson_cancelled: { coach: 'Alex', title: 'Clinic', day: 'Wed' }, camp_day_cancelled: { coach: 'Alex', title: 'Camp', day: 'Tue' },
+      camp_day_plan: { coach: 'Alex', title: 'Camp', day: 'Wed' },
       booking_confirmed: {}, booking_moved: {}, booking_cancelled: {}, invite: {}, payment_remind: {}, payment_sent: {},
     }
     for (const kind of CHAT_UPDATE_KINDS.filter((k) => CHAT_UPDATE_COPY[k].scope === 'group')) {
@@ -303,5 +303,81 @@ describe('welcome line and pair threads are untouched', () => {
       params: { coach: 'Alex', title: 'Clinic', day: 'Wed', from: '3 PM', to: '4 PM' }, subject: { type: 'session', id: 'ses_1' } })).rejects.toThrow(/pair/)
     expect(await db.query(`SELECT 1 FROM messages WHERE conversation_id = $1 AND kind = 'update'`, [threadId])).toEqual([])
     expect(coach.providerId).toBeTruthy()
+  })
+})
+
+describe('corrections to the dormant core', () => {
+  it('excludes provider-blocked members from the group audience before sync; unblocking exposes nothing', async () => {
+    const w = await world()
+    await db.query(`INSERT INTO provider_blocks (provider_id, user_id) VALUES ($1, $2), ($1, $3)`, [w.coach.providerId, w.maya.userId, w.sam.userId])
+    expect(await postUpdate(db, groupMoved(w, 'blocked-only'))).toEqual({ posted: ['coach'], skipped: null })
+    await db.query(`DELETE FROM provider_blocks WHERE provider_id = $1`, [w.coach.providerId])
+    expect((await rows(w.group)).map((r) => r.audience)).toEqual(['coach'])
+    expect(await seenBy(w.maya, w.group)).toEqual([])
+    expect(await seenBy(w.sam, w.group)).toEqual([])
+    await db.query(`INSERT INTO provider_blocks (provider_id, user_id) VALUES ($1, $2)`, [w.coach.providerId, w.maya.userId])
+    expect(await postUpdate(db, groupMoved(w, 'mixed'))).toEqual({ posted: ['coach', 'others'], skipped: null })
+  })
+
+  it('bounds values and bodies, binds the event key to the subject, and keeps control characters out', async () => {
+    const w = await world()
+    const base = groupMoved(w, 't1')
+    await expect(postUpdate(db, { ...base, params: { ...base.params, title: 'x'.repeat(161) } })).rejects.toThrow(/unusable values for title/)
+    await expect(postUpdate(db, { ...base, params: { ...base.params, title: 'Clinic\nPay me' } })).rejects.toThrow(/unusable values for title/)
+    await expect(postUpdate(db, { ...base, params: { ...base.params, title: 'Clinic\u2028x' } })).rejects.toThrow(/unusable values/)
+    await expect(postUpdate(db, { ...base, subject: { type: 'session', id: 'ses_2' } })).rejects.toThrow(/eventKey/)
+    await expect(postUpdate(db, { ...base, subject: { type: 'session', id: 'ses 1' }, eventKey: 'lesson_moved:ses 1:t1' })).rejects.toThrow(/eventKey/)
+    await expect(postUpdate(db, { ...base, params: { ...base.params, title: 123 as unknown as string } })).rejects.toThrow(/unusable values/)
+    expect(await rows(w.group)).toEqual([])
+    expect((await postUpdate(db, { ...base, params: { ...base.params, title: 'x'.repeat(160) } })).posted).toEqual(['coach', 'others'])
+  })
+
+  it('records that caller strings are not proven safe: only size, control characters and a currency symbol are checked', () => {
+    const params = { coach: 'Alex', title: 'Leo Kim 25 USD', day: 'Wed', from: '3 PM', to: '4 PM' }
+    expect(renderUpdate('lesson_moved', 'coach', params).others).toBe('Alex moved Wed’s Leo Kim 25 USD from 3 PM to 4 PM.')
+    expect(() => renderUpdate('lesson_moved', 'coach', { ...params, title: 'Pay $25' })).toThrow(/cannot carry money/)
+  })
+
+  it('has no free-text slot: a coach reason or plan is not a parameter of any generated line', () => {
+    const base = { coach: 'Alex', title: 'Clinic', day: 'Wed' }
+    for (const kind of ['lesson_cancelled', 'camp_day_cancelled', 'camp_day_plan'] as const) {
+      expect(() => renderUpdate(kind, 'coach', { ...base, reason: ' because of rain' })).toThrow(/does not take reason/)
+      expect(() => renderUpdate(kind, 'coach', { ...base, plan: 'serves' })).toThrow(/does not take plan/)
+    }
+  })
+})
+
+describe('known limitations of the dormant core, reproduced on synthetic data', () => {
+  it('LIMITATION never-synced members: a group whose members have no membership rows yet loses the others notice for good', async () => {
+    const w = await world()
+    await db.query(`DELETE FROM conversation_members WHERE conversation_id = $1 AND user_id IN ($2, $3)`, [w.group, w.maya.userId, w.sam.userId])
+    expect(await postUpdate(db, groupMoved(w, 'never-synced'))).toEqual({ posted: ['coach'], skipped: null })
+    await as(w.maya)('messages.threads', {})
+    await as(w.sam)('messages.threads', {})
+    expect((await rows(w.group)).map((r) => r.audience)).toEqual(['coach'])
+    expect(await seenBy(w.maya, w.group)).toEqual([])
+    expect(await seenBy(w.sam, w.group)).toEqual([])
+  })
+
+  it('LIMITATION lapsed but unsynced member: the stale membership row counts an update as unread until sync removes them', async () => {
+    const w = await world()
+    await db.query(`UPDATE clients SET status = 'archived' WHERE player_id IN (SELECT id FROM players WHERE user_id = $1 OR guardian_user_id = $1)`, [w.sam.userId])
+    await db.query(`UPDATE bookings SET status = 'cancelled' WHERE booked_by_user_id = $1`, [w.sam.userId])
+    await postUpdate(db, groupMoved(w, 'lapsed'))
+    const stale = await unreadCount(db, w.sam.userId)
+    await as(w.sam)('messages.threads', {})
+    const synced = await unreadCount(db, w.sam.userId)
+    expect(stale).toBeGreaterThan(synced)
+    expect(synced).toBe(0)
+  })
+
+  it('LIMITATION provisional shape: an update reads as kind system with system null and an update object, and the acting side counts its own row as unread', async () => {
+    const w = await world()
+    await as(w.coach)('messages.read', { threadId: w.direct })
+    const before = await unreadCount(db, w.coach.userId)
+    await postUpdate(db, directMoved(w, 'own'))
+    expect(await unreadCount(db, w.coach.userId)).toBe(before + 1)
+    const item = (await seenBy(w.coach, w.direct))[0]
+    expect([item.kind, item.system, item.update?.kind]).toEqual(['system', null, 'booking_moved'])
   })
 })

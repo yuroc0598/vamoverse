@@ -528,12 +528,12 @@ export const CHAT_UPDATE_COPY: Record<ChatUpdateKind, ChatUpdateCopy> = {
     coach: { text: 'I moved {day}’s {title} from {from} to {to}.' }, others: { text: '{coach} moved {day}’s {title} from {from} to {to}.' } },
   court_changed: { scope: 'group', title: 'Court changed', actors: ['coach'], required: ['coach', 'title', 'day', 'court', 'place'],
     coach: { text: 'I moved {day}’s {title} to {court} at {place}.' }, others: { text: '{coach} moved {day}’s {title} to {court} at {place}.' } },
-  lesson_cancelled: { scope: 'group', title: 'Lesson cancelled', actors: ['coach'], required: ['coach', 'title', 'day'], optional: { reason: '' },
-    coach: { text: 'I cancelled {day}’s {title}{reason}.' }, others: { text: '{coach} cancelled {day}’s {title}{reason}.' } },
-  camp_day_cancelled: { scope: 'group', title: 'Camp cancelled', actors: ['coach'], required: ['coach', 'title', 'day'], optional: { reason: '' },
-    coach: { text: 'I cancelled {day}’s {title}{reason}.' }, others: { text: '{coach} cancelled {day}’s {title}{reason}.' } },
-  camp_day_plan: { scope: 'group', title: 'Day plan', actors: ['coach'], required: ['coach', 'title', 'day', 'plan'],
-    coach: { text: 'I posted {day}’s plan: {plan}' }, others: { text: '{coach} posted {day}’s plan: {plan}' } },
+  lesson_cancelled: { scope: 'group', title: 'Lesson cancelled', actors: ['coach'], required: ['coach', 'title', 'day'],
+    coach: { text: 'I cancelled {day}’s {title}.' }, others: { text: '{coach} cancelled {day}’s {title}.' } },
+  camp_day_cancelled: { scope: 'group', title: 'Camp cancelled', actors: ['coach'], required: ['coach', 'title', 'day'],
+    coach: { text: 'I cancelled {day}’s {title}.' }, others: { text: '{coach} cancelled {day}’s {title}.' } },
+  camp_day_plan: { scope: 'group', title: 'Day plan', actors: ['coach'], required: ['coach', 'title', 'day'],
+    coach: { text: 'I posted {day}’s plan.' }, others: { text: '{coach} posted {day}’s plan.' } },
 }
 
 export const CHAT_UPDATE_GROUP_FORBIDDEN = ['kid', 'family', 'amount', 'method', 'item'] as const

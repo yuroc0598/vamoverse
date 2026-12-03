@@ -20,7 +20,11 @@ export type UpdateSkip = 'no_thread' | 'blocked' | 'no_member'
 
 export interface PostUpdateResult { posted: UpdateAudience[]; skipped: UpdateSkip | null }
 
-const EVENT_KEY = /^[a-z_]+:[A-Za-z0-9_.-]{1,100}:[A-Za-z0-9_.-]{1,60}$/
+const EVENT_KEY = /^([a-z_]+):([A-Za-z0-9_.-]{1,100}):([A-Za-z0-9_.-]{1,60})$/
+const SUBJECT_ID = /^[A-Za-z0-9_.-]{1,100}$/
+const CONTROL = /[\u0000-\u001f\u007f\u2028\u2029]/
+export const UPDATE_VALUE_MAX = 160
+export const UPDATE_BODY_MAX = 600
 
 function fill(template: string, params: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (_, key: string) => params[key] ?? '')
@@ -29,6 +33,8 @@ function fill(template: string, params: Record<string, string>): string {
 export function renderUpdate(kind: ChatUpdateKind, actor: ChatUpdateActor, params: Record<string, string>): { title: string; coach: string | null; others: string | null } {
   const def = CHAT_UPDATE_COPY[kind]
   if (!def.actors.includes(actor)) throw new Error(`update ${kind} cannot be posted by ${actor}`)
+  const tooLong = Object.entries(params).filter(([, value]) => typeof value !== 'string' || value.length > UPDATE_VALUE_MAX || CONTROL.test(value))
+  if (tooLong.length) throw new Error(`update ${kind} has unusable values for ${tooLong.map(([key]) => key).join(', ')}`)
   const missing = def.required.filter((key) => !params[key]?.trim())
   if (missing.length) throw new Error(`update ${kind} needs ${missing.join(', ')}`)
   const allowed = new Set([...def.required, ...Object.keys(def.optional ?? {})])
@@ -46,7 +52,9 @@ export function renderUpdate(kind: ChatUpdateKind, actor: ChatUpdateActor, param
     const mine = (audience === 'coach' && actor === 'coach') || (audience === 'others' && actor === 'family')
     return fill(mine && copy.self ? copy.self : copy.text, filled)
   }
-  return { title: def.title, coach: line('coach'), others: line('others') }
+  const out = { title: def.title, coach: line('coach'), others: line('others') }
+  if ([out.coach, out.others].some((text) => text !== null && (text.length < 1 || text.length > UPDATE_BODY_MAX))) throw new Error(`update ${kind} renders outside the allowed length`)
+  return out
 }
 
 interface Thread { id: string; providerUserId: string; kind: 'direct' | 'offering' | 'event' | 'group' | 'pair' }
@@ -74,12 +82,14 @@ async function memberExists(t: Db, conversationId: string, audience: UpdateAudie
   }
   return Boolean(await maybeOne(t,
     `SELECT 1 FROM conversation_members cm JOIN conversations c ON c.id = cm.conversation_id JOIN providers pr ON pr.id = c.provider_id
-     WHERE cm.conversation_id = $1 AND cm.left_at IS NULL AND (cm.user_id = pr.user_id) = ($2 = 'coach') LIMIT 1`, [conversationId, audience]))
+     WHERE cm.conversation_id = $1 AND cm.left_at IS NULL AND (cm.user_id = pr.user_id) = ($2 = 'coach')
+       AND (cm.user_id = pr.user_id OR NOT EXISTS (SELECT 1 FROM provider_blocks vb WHERE vb.provider_id = c.provider_id AND vb.user_id = cm.user_id)) LIMIT 1`, [conversationId, audience]))
 }
 
 export async function postUpdate(t: Db, input: PostUpdateInput): Promise<PostUpdateResult> {
   const def = CHAT_UPDATE_COPY[input.kind]
-  if (!EVENT_KEY.test(input.eventKey) || !input.eventKey.startsWith(`${input.kind}:`)) throw new Error(`update ${input.kind} needs an eventKey of the form ${input.kind}:subject:transition`)
+  const key = EVENT_KEY.exec(input.eventKey)
+  if (!key || key[1] !== input.kind || key[2] !== input.subject.id || !SUBJECT_ID.test(input.subject.id)) throw new Error(`update ${input.kind} needs an eventKey of the form ${input.kind}:<subject id>:<transition id>`)
   const wantsDirect = 'direct' in input.target
   if ((def.scope === 'direct') !== wantsDirect) throw new Error(`update ${input.kind} cannot target a ${wantsDirect ? 'direct' : 'group'} thread`)
   const copy = renderUpdate(input.kind, input.actor, input.params)
