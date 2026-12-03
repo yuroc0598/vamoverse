@@ -75,12 +75,15 @@ export async function moveTargets(db: Db, booking: Booking, session: SessionView
 export async function moveToTime(t: Db, bookingId: string, sessionId: string): Promise<{ booking: Booking; message: string }> {
   const first = await requireBooking(t, bookingId)
   await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [first.providerId])
-  if (first.sessionId === sessionId) return { booking: first, message: PICK_TIME_COPY.alreadyThere }
-  const [a, b] = [first.sessionId, sessionId].sort()
+  const current = await requireBooking(t, bookingId)
+  if (current.sessionId === sessionId) return { booking: current, message: PICK_TIME_COPY.alreadyThere }
+  if (current.sessionId !== first.sessionId) throw fail.conflict(PICK_TIME_COPY.gone, { reason: 'time_unavailable' })
+  const [a, b] = [current.sessionId, sessionId].sort()
   const locked = new Map([[a, await lockSession(t, a)], [b, await lockSession(t, b)]])
   const booking = await requireBooking(t, bookingId, { forUpdate: true })
-  const from = locked.get(booking.sessionId)!
-  const to = locked.get(sessionId)!
+  const from = locked.get(booking.sessionId)
+  const to = locked.get(sessionId)
+  if (!from || !to) throw fail.conflict(PICK_TIME_COPY.gone, { reason: 'time_unavailable' })
   if (booking.status !== 'confirmed') throw fail.conflict(PICK_TIME_COPY.notBooked, { reason: 'not_booked' })
   if (tooLate(booking, from)) throw fail.conflict(PICK_TIME_COPY.tooLate.replace('{coach}', firstName(from.providerName)), { reason: 'past_deadline' })
   const player = booking.playerId ? await getPlayer(t, booking.playerId) : null
