@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'fs'
+import path from 'path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { addDays, daysFromToday } from '@/lib/time'
@@ -11,12 +13,13 @@ beforeEach(resetDb)
 const y = new Date().getUTCFullYear()
 
 type Class =
-  | 'same' | 'removed_by_design' | 'replaced_by_order_command'
+  | 'same' | 'removed_by_approval' | 'replaced_by_order_command'
   | 'gap_member_action_on_order' | 'gap_order_scope_broader' | 'gap_before_pay_window' | 'gap_unmappable_order' | 'gap_pay_later_or_held' | 'gap_guardian_order'
-  | 'not_a_payment'
-const PASSES: Class[] = ['same', 'removed_by_design']
+  | 'gap_not_yet' | 'gap_claim_answer' | 'gap_refund_sent' | 'gap_fix_paid' | 'gap_undo_after_got_it' | 'gap_confirmation_differs'
+const APPROVED_REMOVALS: string[] = []
+const PASSES: Class[] = ['same', 'removed_by_approval']
 
-interface Legacy { who: 'provider' | 'payer'; item: string; action: 'gotIt' | 'remind' | 'notYet' | 'pay' | 'iPaid'; command: string; input: Record<string, string>; method?: string | null; methods?: string[]; confirm?: string | null; claimed?: boolean; before?: boolean }
+interface Legacy { who: 'provider' | 'payer'; item: string; action: 'gotIt' | 'remind' | 'notYet' | 'pay' | 'iPaid' | 'claimAnswer' | 'refundSent' | 'fixPaid' | 'undo' | 'waiting'; command: string; input: Record<string, string>; method?: string | null; methods?: string[]; confirm?: string | null; claimed?: boolean; before?: boolean }
 interface Verdict { legacy: Legacy; cls: Class | string }
 
 async function world() {
@@ -90,6 +93,12 @@ async function richWorld() {
   const eve = await makeUser('Eve Kim')
   await db.query(`UPDATE bookings SET booked_by_user_id = $2 WHERE order_id = $1`, [g.order!.id, eve.userId])
   await db.query(`UPDATE orders SET payer_user_id = $2 WHERE id = $1`, [g.order!.id, eve.userId])
+  const paidLesson = await lesson({ startTime: '18:00', methods: ['cash'] })
+  const paid = await as(dave)('bookings.create', { sessionId: paidLesson, playerIds: [eli], method: 'cash' })
+  await startSession(paidLesson)
+  await as(w.coach)('bookings.markPaid', { bookingId: paid.booking.id, method: 'cash' })
+  await db.query(`INSERT INTO refunds_due (id, provider_id, booking_id, amount_cents, method, reason) VALUES ('rfd_cov_1', $1, $2, 4500, 'venmo', 'Lesson cancelled')`, [w.coach.providerId, claimed.booking.id])
+  await db.query(`INSERT INTO claim_checks (id, provider_id, booking_id, claim_cents, method, claimed_at, reason) VALUES ('clc_cov_1', $1, $2, 9000, 'venmo', now() - interval '3 days', 'closed')`, [w.coach.providerId, claimed.booking.id])
   return { ...w, guardianOrderId: g.order!.id, eve }
 }
 
@@ -100,26 +109,46 @@ const asKind = (input: Record<string, string>): { kind: 'booking' | 'registratio
 async function providerLegacy(coach: Actor): Promise<Legacy[]> {
   const summary = await as(coach)('money.summary', { days: 30 })
   const out: Legacy[] = []
+  type OwedRow = { actions: { markPaid: boolean; notReceived: boolean }; markPaidMethod: string | null; markPaidConfirm: string; canRemind: boolean; sentClaim: unknown }
   const rows = [
-    ...summary.owed.map((o) => ({ ns: 'bookings', key: 'bookingId', id: o.bookingId, o: o as never as { actions: { markPaid: boolean; notReceived: boolean }; markPaidMethod: string | null; markPaidConfirm: string; canRemind: boolean; sentClaim: unknown } })),
-    ...summary.owedEvents.map((o) => ({ ns: 'events', key: 'registrationId', id: o.registrationId, o: o as never as { actions: { markPaid: boolean; notReceived: boolean }; markPaidMethod: string | null; markPaidConfirm: string; canRemind: boolean; sentClaim: unknown } })),
+    ...summary.owed.map((o) => ({ ns: 'bookings', key: 'bookingId', id: o.bookingId, o: o as never as OwedRow })),
+    ...summary.owedEvents.map((o) => ({ ns: 'events', key: 'registrationId', id: o.registrationId, o: o as never as OwedRow })),
   ]
   for (const r of rows) {
     const item = `${r.ns} ${r.id}`
     const input = { [r.key]: r.id }
-    if (r.o.actions.markPaid) out.push({ who: 'provider', item, action: 'gotIt', command: `${r.ns}.markPaid`, input, method: r.o.markPaidMethod, confirm: r.o.sentClaim ? null : r.o.markPaidConfirm, claimed: Boolean(r.o.sentClaim) })
-    if (r.o.canRemind) out.push({ who: 'provider', item, action: 'remind', command: 'money.remind', input })
+    if (r.o.actions.markPaid) {
+      out.push({ who: 'provider', item, action: 'gotIt', command: `${r.ns}.markPaid`, input, method: r.o.markPaidMethod, confirm: r.o.markPaidConfirm, claimed: Boolean(r.o.sentClaim) })
+      out.push({ who: 'provider', item, action: 'undo', command: `${r.ns}.unmarkPaid`, input })
+    }
+    if (r.o.canRemind && !r.o.sentClaim) out.push({ who: 'provider', item, action: 'remind', command: 'money.remind', input })
     if (r.o.actions.notReceived) out.push({ who: 'provider', item, action: 'notYet', command: `${r.ns}.notReceived`, input })
   }
   for (const c of summary.claims?.rows ?? []) {
     const ns = c.orderId ? 'orders' : c.bookingId ? 'bookings' : 'events'
     const input: Record<string, string> = c.orderId ? { orderId: c.orderId } : c.bookingId ? { bookingId: c.bookingId } : { registrationId: c.registrationId! }
     const item = `claim ${Object.values(input)[0]}`
-    out.push({ who: 'provider', item, action: 'gotIt', command: `${ns}.markPaid`, input, method: c.markPaidMethod, confirm: null, claimed: true })
+    out.push({ who: 'provider', item, action: 'gotIt', command: `${ns}.markPaid`, input, method: c.markPaidMethod, confirm: c.markPaidConfirm, claimed: true })
+    if (ns !== 'orders') out.push({ who: 'provider', item, action: 'undo', command: `${ns}.unmarkPaid`, input })
     out.push({ who: 'provider', item, action: 'notYet', command: `${ns}.notReceived`, input })
   }
   for (const u of summary.comingUp?.rows ?? []) {
     if (u.actions.markPaid) out.push({ who: 'provider', item: `coming up ${u.bookingId}`, action: 'gotIt', command: 'bookings.markPaid', input: { bookingId: u.bookingId }, method: u.markPaidMethod, confirm: u.markPaidConfirm, before: true })
+  }
+  for (const c of summary.claimChecks?.rows ?? []) {
+    out.push({ who: 'provider', item: `claim check ${c.id}`, action: 'claimAnswer', command: 'money.claimAnswer', input: { checkId: c.id, got: 'true' } })
+    out.push({ who: 'provider', item: `claim check ${c.id}`, action: 'claimAnswer', command: 'money.claimAnswer', input: { checkId: c.id, got: 'false' } })
+  }
+  for (const r of summary.toRefund) {
+    const ns = r.bookingId ? 'bookings' : 'events'
+    out.push({ who: 'provider', item: `refund ${r.bookingId ?? r.registrationId}`, action: 'refundSent', command: `${ns}.refundSent`, input: r.bookingId ? { bookingId: r.bookingId } : { registrationId: r.registrationId! } })
+  }
+  for (const r of summary.rows) {
+    if (!r.fix) continue
+    const target = r.fix.target as Record<string, string>
+    const ns = target.bookingId ? 'bookings' : 'events'
+    out.push({ who: 'provider', item: `receipt ${Object.values(target)[0]}`, action: 'fixPaid', command: `${ns}.changePaid`, input: target })
+    out.push({ who: 'provider', item: `receipt ${Object.values(target)[0]}`, action: 'fixPaid', command: `${ns}.markNotPaid`, input: target })
   }
   return out
 }
@@ -128,16 +157,22 @@ async function payerLegacy(dave: Actor): Promise<Legacy[]> {
   const toPay = await as(dave)('payments.toPay', {})
   const out: Legacy[] = []
   for (const item of toPay?.items ?? []) {
-    if (item.waiting) continue
     const detail = item.bookingId
       ? await as(dave)('bookings.get', { bookingId: item.bookingId })
       : await as(dave)('events.registration', { registrationId: item.registrationId! })
     const ns = item.bookingId ? 'bookings' : 'events'
     const input: Record<string, string> = item.bookingId ? { bookingId: item.bookingId } : { registrationId: item.registrationId! }
     const label = `toPay ${Object.values(input)[0]}${item.orderId ? ' (order)' : ''}`
-    if (detail.canPayBalance) out.push({ who: 'payer', item: label, action: 'pay', command: `${ns}.payBalance`, input })
     const how = detail.howToPay
-    if (how?.canMarkSent) out.push({ who: 'payer', item: label, action: 'iPaid', command: `${ns}.markSent`, input, methods: [how.venmo ? 'venmo' : null, how.zelle ? 'zelle' : null].filter((m): m is string => Boolean(m)) })
+    const pay = Boolean(detail.canPayBalance)
+    const sent = Boolean(how?.canMarkSent)
+    if (item.waiting) {
+      expect(pay || sent).toBe(false)
+      out.push({ who: 'payer', item: `${label} (waiting)`, action: 'waiting', command: 'none', input })
+      continue
+    }
+    if (pay) out.push({ who: 'payer', item: label, action: 'pay', command: `${ns}.payBalance`, input })
+    if (sent) out.push({ who: 'payer', item: label, action: 'iPaid', command: `${ns}.markSent`, input, methods: [how!.venmo ? 'venmo' : null, how!.zelle ? 'zelle' : null].filter((m): m is string => Boolean(m)) })
   }
   return out
 }
@@ -146,25 +181,37 @@ async function classify(legacy: Legacy, viewer: Actor): Promise<Verdict> {
   const l = await as(viewer)('money.ledger', { timezone: 'America/Los_Angeles', before: null })
   const side = legacy.who === 'provider' ? 'receive' : 'pay'
   const rows = l.pending.filter((r) => r.side === side)
-  if (legacy.action === 'notYet') return { legacy, cls: 'removed_by_design' }
+  if (legacy.action === 'notYet') return { legacy, cls: APPROVED_REMOVALS.includes(legacy.command) ? 'removed_by_approval' : 'gap_not_yet' }
+  if (legacy.action === 'claimAnswer') return { legacy, cls: 'gap_claim_answer' }
+  if (legacy.action === 'refundSent') return { legacy, cls: 'gap_refund_sent' }
+  if (legacy.action === 'fixPaid') return { legacy, cls: 'gap_fix_paid' }
   const target = asKind(legacy.input)
   const orderId = legacy.input.orderId ?? (target ? await orderOf(target.kind, target.id) : null)
+  const own = target ? rows.find((r) => r.kind === target.kind && r.ref === target.id) : undefined
+  const orderRow = orderId ? rows.find((r) => r.kind === 'order' && r.ref === orderId) : undefined
+  if (legacy.action === 'undo') {
+    const same = rows.some((r) => r.actions.some((a) => a.key === 'gotIt' && a.command === legacy.command.replace('unmarkPaid', 'markPaid') && JSON.stringify(a.input) === JSON.stringify(legacy.input)))
+    return { legacy, cls: same ? 'same' : 'gap_undo_after_got_it' }
+  }
+  if (legacy.action === 'waiting') {
+    const row = orderRow ?? own
+    if (row) return { legacy, cls: row.actions.some((a) => a.key === 'pay' || a.key === 'iPaid') ? (`MISSING waiting row offers a payer action ${legacy.item}` as Class) : 'same' }
+    return { legacy, cls: l.pendingIncomplete ? 'gap_unmappable_order' : (`MISSING no row for waiting item ${legacy.item}` as Class) }
+  }
   const exact = rows.flatMap((r) => r.actions.map((a) => ({ r, a }))).find(({ a }) => a.command === legacy.command && JSON.stringify(a.input) === JSON.stringify(legacy.input))
   if (exact) {
     const { a } = exact
     if (legacy.action === 'gotIt') {
       const methodOk = a.defaultMethod === (legacy.method ?? null) && (legacy.method === null || (a.methods ?? []).includes(legacy.method!))
-      const confirmOk = legacy.claimed ? true : (a.confirm ?? null) === (legacy.confirm ?? null)
-      return { legacy, cls: methodOk && confirmOk ? 'same' : (`MISSING semantics ${legacy.item}` as Class) }
+      if (!methodOk) return { legacy, cls: `MISSING method semantics ${legacy.item}` }
+      return { legacy, cls: (a.confirm ?? null) === (legacy.confirm ?? null) ? 'same' : 'gap_confirmation_differs' }
     }
     if (legacy.action === 'iPaid') return { legacy, cls: JSON.stringify([...(a.methods ?? [])].sort()) === JSON.stringify([...(legacy.methods ?? [])].sort()) ? 'same' : (`MISSING methods ${legacy.item}` as Class) }
     return { legacy, cls: 'same' }
   }
   if (legacy.before) return { legacy, cls: 'gap_before_pay_window' }
-  const own = target ? rows.find((r) => r.kind === target.kind && r.ref === target.id) : undefined
-  const orderRow = orderId ? rows.find((r) => r.kind === 'order' && r.ref === orderId) : undefined
   if (orderRow) {
-    const wanted = legacy.action === 'pay' ? 'pay' : legacy.action === 'iPaid' ? 'iPaid' : legacy.action
+    const wanted = legacy.action
     const order = orderRow.actions.find((a) => a.key === wanted)
     if (order) return { legacy, cls: legacy.who === 'payer' ? 'replaced_by_order_command' : 'gap_order_scope_broader' }
     if (legacy.who === 'payer') return { legacy, cls: 'gap_guardian_order' }
@@ -186,70 +233,100 @@ const gate = async (viewer: Actor, v: Verdict[]) => {
   return { open: l.pendingIncomplete === false && blockers.length === 0, pendingIncomplete: l.pendingIncomplete, blockers: blockers.length }
 }
 
-describe('coverage of the existing Money view: each legacy action is compared by command, target, method and confirmation (separate proof, not the cutover)', () => {
-  it('provider side on the rich world: nothing is silently missing and every gap is named', async () => {
+const names = (v: Verdict[]) => Object.keys(tally(v))
+
+describe('coverage of the existing Money view: every legacy action is compared by command, target, method and confirmation, and anything unmatched is a named gap (separate proof, not the cutover)', () => {
+  it('the legacy inventory is the Money screen itself: its action commands, Remind hidden on claimed rows, and waive/admit only on the rosters', () => {
+    const dir = path.join(process.cwd(), 'src/app/(app)/money')
+    const files = readdirSync(dir).filter((f) => f.endsWith('.tsx')).map((f) => readFileSync(path.join(dir, f), 'utf8'))
+    const used = new Set(files.flatMap((src) => [...src.matchAll(/useCommand\('([a-zA-Z.]+)'/g)].map((m) => m[1])))
+    expect([...used].sort()).toEqual([
+      'bookings.changePaid', 'bookings.markNotPaid', 'bookings.markPaid', 'bookings.notReceived', 'bookings.refundSent', 'bookings.unmarkPaid',
+      'events.changePaid', 'events.markNotPaid', 'events.markPaid', 'events.notReceived', 'events.refundSent', 'events.unmarkPaid',
+      'money.claimAnswer', 'money.remind', 'orders.markPaid', 'orders.notReceived',
+    ])
+    const getPaid = readFileSync(path.join(dir, 'get-paid.tsx'), 'utf8')
+    expect(getPaid.match(/\{!o\.sentClaim && <RemindButton/g)).toHaveLength(2)
+    expect(files.join('\n')).not.toMatch(/waive|admit/i)
+  })
+
+  it('a Got it response carries its own undo, so the same command keeps the undo; orders have none', async () => {
+    const { coach, dave, kids, lesson } = await world()
+    const sessionId = await lesson({ startTime: '06:00' })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [kids[0]], method: 'venmo' })
+    await startSession(sessionId)
+    const done = await as(coach)('bookings.markPaid', { bookingId: booked.booking.id, method: 'venmo' })
+    expect(done.undoUntil).toBeTruthy()
+    expect(done.undoLabel).toBeTruthy()
+  })
+
+  it('provider side on the rich world: every legacy action is matched or named, and none is silently dropped', async () => {
     const { coach } = await richWorld()
     const verdicts = await Promise.all((await providerLegacy(coach)).map((a) => classify(a, coach)))
     console.log('COVERAGE provider', JSON.stringify(tally(verdicts)))
     expect(missing(verdicts)).toEqual([])
-    const t = tally(verdicts)
-    expect(t.same).toBeGreaterThan(0)
-    expect(t.removed_by_design).toBeGreaterThan(0)
-    expect(t.gap_member_action_on_order).toBeGreaterThan(0)
-    expect(t.gap_before_pay_window).toBeGreaterThan(0)
-    expect(t.gap_unmappable_order).toBeGreaterThan(0)
+    expect(names(verdicts).sort()).toEqual([
+      'gap_before_pay_window', 'gap_claim_answer', 'gap_confirmation_differs', 'gap_fix_paid', 'gap_member_action_on_order', 'gap_not_yet',
+      'gap_refund_sent', 'gap_undo_after_got_it', 'gap_unmappable_order', 'same',
+    ])
     expect(await gate(coach, verdicts)).toMatchObject({ open: false, pendingIncomplete: true })
   })
 
-  it('payer side on the rich world: same actions, order commands that replace member commands, and the named gaps (guardian-only, pay-later, held, unmappable)', async () => {
+  it('payer side on the rich world: waiting items are classified, order commands replace member commands, and the named gaps appear', async () => {
     const { dave } = await richWorld()
     const verdicts = await Promise.all((await payerLegacy(dave)).map((a) => classify(a, dave)))
     console.log('COVERAGE payer', JSON.stringify(tally(verdicts)))
     expect(missing(verdicts)).toEqual([])
-    const t = tally(verdicts)
-    expect(t.same).toBeGreaterThan(0)
-    expect(t.replaced_by_order_command).toBeGreaterThan(0)
-    expect(t.gap_pay_later_or_held).toBeGreaterThan(0)
+    expect(verdicts.filter((v) => v.legacy.action === 'waiting').length).toBeGreaterThan(0)
+    expect(verdicts.filter((v) => v.legacy.action === 'waiting').every((v) => v.cls === 'same' || v.cls === 'gap_unmappable_order')).toBe(true)
+    expect(names(verdicts).sort()).toEqual(['gap_guardian_order', 'gap_pay_later_or_held', 'gap_unmappable_order', 'replaced_by_order_command', 'same'])
     expect(await gate(dave, verdicts)).toMatchObject({ open: false })
   })
 
   it('guardian-only order: the family who did not book sees the legacy actions and the ledger offers none, which is a named gap, not coverage', async () => {
     const { dave, guardianOrderId } = await richWorld()
     const verdicts = await Promise.all((await payerLegacy(dave)).map((a) => classify(a, dave)))
-    const guardian = verdicts.filter((v) => v.legacy.item.includes('(order)') && v.cls === 'gap_guardian_order')
-    expect(guardian.length).toBeGreaterThan(0)
+    expect(verdicts.filter((v) => v.legacy.item.includes('(order)') && v.cls === 'gap_guardian_order').length).toBeGreaterThan(0)
     const rows = (await as(dave)('money.ledger', { timezone: 'America/Los_Angeles', before: null })).pending
     expect(rows.find((r) => r.kind === 'order' && r.ref === guardianOrderId)?.actions).toEqual([])
   })
 
-  it('CUTOVER GATE as data: closed for an order-only world (order commands replace member commands, bulk Got it is held), open only when every legacy action is the same or removed by design', async () => {
+  it('CUTOVER GATE as data: the approved-removal list is empty so Not yet blocks; closed for an order-only world and a claimed lesson; open only when every legacy action is the same', async () => {
+    expect(APPROVED_REMOVALS).toEqual([])
     const orderOnly = await world()
     const session = await orderOnly.lesson({ kind: 'group', capacity: 4, priceCents: 4000, startTime: '11:00' })
     await as(orderOnly.dave)('bookings.create', { sessionId: session, playerIds: [orderOnly.kids[0], orderOnly.kids[1]], method: 'venmo', requestId: 'req-cov-order-only' })
     await startSession(session)
     const providerOrder = await Promise.all((await providerLegacy(orderOnly.coach)).map((a) => classify(a, orderOnly.coach)))
-    expect(tally(providerOrder)).toEqual({ gap_member_action_on_order: 4 })
+    expect(tally(providerOrder)).toEqual({ gap_member_action_on_order: 4, gap_undo_after_got_it: 2 })
     const payerOrder = await Promise.all((await payerLegacy(orderOnly.dave)).map((a) => classify(a, orderOnly.dave)))
     expect(tally(payerOrder)).toEqual({ replaced_by_order_command: 1 })
     expect((await gate(orderOnly.coach, providerOrder)).open).toBe(false)
     expect((await gate(orderOnly.dave, payerOrder)).open).toBe(false)
+
+    await resetDb()
+    const claimedWorld = await world()
+    const claimedLesson = await claimedWorld.lesson({ startTime: '07:00' })
+    const claimed = await as(claimedWorld.dave)('bookings.create', { sessionId: claimedLesson, playerIds: [claimedWorld.kids[1]], method: 'venmo' })
+    await startSession(claimedLesson)
+    await as(claimedWorld.dave)('bookings.markSent', { bookingId: claimed.booking.id, method: 'venmo' })
+    const claimedProvider = await Promise.all((await providerLegacy(claimedWorld.coach)).map((a) => classify(a, claimedWorld.coach)))
+    expect(tally(claimedProvider)).toEqual({ gap_confirmation_differs: 1, gap_not_yet: 1, same: 1 })
+    const claimedPayer = await Promise.all((await payerLegacy(claimedWorld.dave)).map((a) => classify(a, claimedWorld.dave)))
+    expect(tally(claimedPayer)).toEqual({ same: 1 })
+    expect((await gate(claimedWorld.coach, claimedProvider)).open).toBe(false)
+
     await resetDb()
     const clean = await world()
     const one = await clean.lesson({ startTime: '06:00' })
-    const booked = await as(clean.dave)('bookings.create', { sessionId: one, playerIds: [clean.kids[0]], method: 'venmo' })
+    await as(clean.dave)('bookings.create', { sessionId: one, playerIds: [clean.kids[0]], method: 'venmo' })
     await startSession(one)
-    const claimedLesson = await clean.lesson({ startTime: '07:00' })
-    const claimed = await as(clean.dave)('bookings.create', { sessionId: claimedLesson, playerIds: [clean.kids[1]], method: 'venmo' })
-    await startSession(claimedLesson)
-    await as(clean.dave)('bookings.markSent', { bookingId: claimed.booking.id, method: 'venmo' })
     const cleanProvider = await Promise.all((await providerLegacy(clean.coach)).map((a) => classify(a, clean.coach)))
     expect(missing(cleanProvider)).toEqual([])
-    expect(cleanProvider.every((v) => PASSES.includes(v.cls as Class))).toBe(true)
-    expect(cleanProvider.some((v) => v.cls === 'removed_by_design')).toBe(true)
+    expect(tally(cleanProvider)).toEqual({ same: 3 })
     const cleanPayer = await Promise.all((await payerLegacy(clean.dave)).map((a) => classify(a, clean.dave)))
     expect(cleanPayer.every((v) => PASSES.includes(v.cls as Class))).toBe(true)
     expect(await gate(clean.coach, cleanProvider)).toEqual({ open: true, pendingIncomplete: false, blockers: 0 })
     expect(await gate(clean.dave, cleanPayer)).toEqual({ open: true, pendingIncomplete: false, blockers: 0 })
-    expect(booked.booking.id).toBeTruthy()
   })
 })
