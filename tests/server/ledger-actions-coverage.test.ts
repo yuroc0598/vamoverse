@@ -230,17 +230,47 @@ const missing = (v: Verdict[]) => v.filter((x) => x.cls.startsWith('MISSING')).m
 const gate = async (viewer: Actor, v: Verdict[]) => {
   const l = await as(viewer)('money.ledger', { timezone: 'America/Los_Angeles', before: null })
   const blockers = v.filter((x) => !PASSES.includes(x.cls as Class))
-  return { open: l.pendingIncomplete === false && blockers.length === 0, pendingIncomplete: l.pendingIncomplete, blockers: blockers.length }
+  return { fixtureOpen: l.pendingIncomplete === false && blockers.length === 0, pendingIncomplete: l.pendingIncomplete, blockers: blockers.length }
 }
 
 
-type CommandClass = 'compared' | 'read' | 'static_gap' | 'outside_pending'
+type CommandClass = 'dynamic_comparison' | 'read' | 'static_gap' | 'outside_pending'
+
+const STATIC_GAP_COMMANDS = [
+  'bookings.changeMethod', 'bookings.changePaid', 'bookings.checkout', 'bookings.markNotPaid', 'bookings.refundSent', 'checkout.letGo',
+  'events.changePaid', 'events.checkout', 'events.markNotPaid', 'events.refundSent', 'money.claimAnswer',
+]
+const PARITY_EVIDENCE: Record<string, string> = {}
+const APPROVED_STATIC: Record<string, string> = {}
+
+const ROSTER_SURFACES: Record<string, string[]> = {
+  'app/(app)/sessions/[id]/session-manage.tsx': ['bookings.admit', 'bookings.waiveFee'],
+  'app/(app)/events/[id]/signups.tsx': ['events.admit', 'events.waive'],
+}
+
+const IMPORT_SCANNER_LIMITS = [
+  'follows only static `from` specifiers (import and export-from), never import() or require(): a file that uses either fails the test',
+  'resolves only the @/ alias and relative specifiers; package imports are not followed',
+  'follows only components/, app/(app)/money, app/(public)/b/ and app/(app)/r/: lib/, server/ and every other app route are not scanned',
+  'does not follow links (href or router.push) to other pages, so a destination page reached by navigation is not inventoried here',
+  'recognises useCommand, call and run with a literal first argument and runAs(...)(literal); anything else is flagged as non-literal',
+]
+
+function cutoverVerdict(fixtureOpen: boolean, verdicts: Verdict[]): { open: boolean; reasons: string[] } {
+  const reasons: string[] = []
+  const staticGaps = Object.entries(COMMAND_CLASS).filter(([, c]) => c === 'static_gap').map(([k]) => k)
+  if (staticGaps.length) reasons.push(`static gaps: ${staticGaps.length}`)
+  const unapproved = verdicts.filter((v) => !PASSES.includes(v.cls as Class))
+  if (unapproved.length) reasons.push(`unapproved legacy gaps: ${unapproved.length}`)
+  if (!fixtureOpen) reasons.push('fixture gate closed')
+  return { open: reasons.length === 0, reasons }
+}
 const COMMAND_CLASS: Record<string, CommandClass> = {
-  'bookings.markPaid': 'compared', 'events.markPaid': 'compared', 'orders.markPaid': 'compared',
-  'bookings.notReceived': 'compared', 'events.notReceived': 'compared', 'orders.notReceived': 'compared',
-  'bookings.unmarkPaid': 'compared', 'events.unmarkPaid': 'compared', 'money.remind': 'compared',
-  'bookings.markSent': 'compared', 'events.markSent': 'compared', 'orders.markSent': 'compared',
-  'bookings.payBalance': 'compared', 'events.payBalance': 'compared',
+  'bookings.markPaid': 'dynamic_comparison', 'events.markPaid': 'dynamic_comparison', 'orders.markPaid': 'dynamic_comparison',
+  'bookings.notReceived': 'dynamic_comparison', 'events.notReceived': 'dynamic_comparison', 'orders.notReceived': 'dynamic_comparison',
+  'bookings.unmarkPaid': 'dynamic_comparison', 'events.unmarkPaid': 'dynamic_comparison', 'money.remind': 'dynamic_comparison',
+  'bookings.markSent': 'dynamic_comparison', 'events.markSent': 'dynamic_comparison', 'orders.markSent': 'dynamic_comparison',
+  'bookings.payBalance': 'dynamic_comparison', 'events.payBalance': 'dynamic_comparison',
   'money.claimAnswer': 'static_gap', 'bookings.refundSent': 'static_gap', 'events.refundSent': 'static_gap',
   'bookings.changePaid': 'static_gap', 'events.changePaid': 'static_gap', 'bookings.markNotPaid': 'static_gap', 'events.markNotPaid': 'static_gap',
   'bookings.checkout': 'static_gap', 'events.checkout': 'static_gap', 'checkout.letGo': 'static_gap', 'bookings.changeMethod': 'static_gap',
@@ -285,13 +315,13 @@ export function scanSource(src: string): { literal: string[]; nonLiteral: string
   const literal = new Set<string>()
   for (const m of src.matchAll(/(?<![.\w])(?:useCommand|call|run|command)\(\s*'([a-zA-Z0-9_.]+)'/g)) literal.add(m[1])
   for (const m of src.matchAll(/runAs\([^)]*\)\(\s*'([a-zA-Z0-9_.]+)'/g)) literal.add(m[1])
-  const nonLiteral = [...src.matchAll(/(?<![.\w])(?:useCommand|call|run)\(\s*(?!')[^)\n]*\)/g)]
-    .filter((m) => !/(?:function)\s*$/.test(src.slice(Math.max(0, m.index - 12), m.index)) && !m[0].startsWith('run()'))
-    .map((m) => m[0])
+  const nonLiteral = [...src.matchAll(/(?<![.\w])(?:useCommand|call|run)\(\s*(?!['\s)])[^)]*\)/g)]
+    .filter((m) => !/(?:function)\s*$/.test(src.slice(Math.max(0, m.index - 12), m.index)))
+    .map((m) => m[0].replace(/\s+/g, ' '))
   return { literal: [...literal].sort(), nonLiteral }
 }
 
-function discoverSources(): { file: string; literal: string[]; nonLiteral: string[] }[] {
+function discoverSources(): { file: string; literal: string[]; nonLiteral: string[]; dynamicImport: boolean }[] {
   const root = path.join(process.cwd(), 'src')
   const entries = ['app/(app)/money', 'app/(public)/b/[id]', 'app/(app)/r/[id]']
   const files = new Set<string>()
@@ -312,7 +342,10 @@ function discoverSources(): { file: string; literal: string[]; nonLiteral: strin
       if (target && (target.startsWith('components/') || target.startsWith('app/(app)/money') || target.startsWith('app/(public)/b/') || target.startsWith('app/(app)/r/'))) queue.push(target)
     }
   }
-  return [...files].sort().map((file) => ({ file, ...scanSource(readFileSync(path.join(root, file), 'utf8')) }))
+  return [...files].sort().map((file) => {
+    const src = readFileSync(path.join(root, file), 'utf8')
+    return { file, ...scanSource(src), dynamicImport: /(?<![.\w])(?:import|require)\(/.test(src) }
+  })
 }
 
 const names = (v: Verdict[]) => Object.keys(tally(v))
@@ -326,6 +359,9 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect([...discovered].sort()).toEqual(Object.keys(COMMAND_CLASS).sort())
     for (const f of found) for (const snippet of f.nonLiteral) expect(MANUAL_DISPATCH[`${f.file}: ${snippet}`], `${f.file}: ${snippet} needs a manual classification`).toBeTruthy()
     expect(Object.keys(MANUAL_DISPATCH).sort()).toEqual(found.flatMap((f) => f.nonLiteral.map((n) => `${f.file}: ${n}`)).sort())
+    expect(found.filter((f) => f.dynamicImport).map((f) => f.file)).toEqual([])
+    expect(found.some((f) => f.file in ROSTER_SURFACES)).toBe(false)
+    expect(IMPORT_SCANNER_LIMITS).toHaveLength(5)
   })
 
   it('the scanner itself flags what it cannot pin: a variable command, a template command and a bare run with a variable, while ignoring method calls and definitions', () => {
@@ -334,17 +370,33 @@ describe('coverage of the existing Money view: every legacy action is compared b
       'await run(cmd, {})', 'await remind.run(target)', 'async function run(got: boolean) {}', "const e = await run('money.summary', {})",
     ].join('\n')
     expect(scanSource(synthetic)).toEqual({ literal: ['bookings.markPaid', 'money.monthCsv', 'money.summary'], nonLiteral: ['useCommand(name)', 'call(`${ns}.markPaid`, input)', 'run(cmd, {})'] })
+    const multiline = ['const m = await call(', '  `${ns}.markPaid`,', '  input,', ')', 'const n = useCommand(', '  name,', ')', "const o = await call(", "  'money.monthCsv',", '  {},', ')', 'const p = run(', ')'].join('\n')
+    expect(scanSource(multiline)).toEqual({ literal: ['money.monthCsv'], nonLiteral: ['call( `${ns}.markPaid`, input, )', 'useCommand( name, )'] })
+    expect(IMPORT_SCANNER_LIMITS.join(' ')).toMatch(/import\(\) or require\(\)/)
   })
 
-  it('commands with no ledger equivalent stay blockers for the real cutover whatever a fixture gate says, and the CSV export and non-Money actions are classified, not skipped', () => {
+  it('the static-gap inventory is pinned: reclassifying a command needs recorded parity evidence or a named approval, not a label change; the CSV export and non-Money actions are classified', () => {
     const staticGaps = Object.entries(COMMAND_CLASS).filter(([, c]) => c === 'static_gap').map(([k]) => k).sort()
-    expect(staticGaps).toEqual([
-      'bookings.changeMethod', 'bookings.changePaid', 'bookings.checkout', 'bookings.markNotPaid', 'bookings.refundSent', 'checkout.letGo',
-      'events.changePaid', 'events.checkout', 'events.markNotPaid', 'events.refundSent', 'money.claimAnswer',
-    ])
+    for (const command of STATIC_GAP_COMMANDS) {
+      const stillGap = COMMAND_CLASS[command] === 'static_gap'
+      const evidenced = COMMAND_CLASS[command] === 'dynamic_comparison' && Boolean(PARITY_EVIDENCE[command])
+      const approved = Boolean(APPROVED_STATIC[command])
+      expect(stillGap || evidenced || approved, `${command} left the static gaps without parity evidence or an approval`).toBe(true)
+    }
+    expect(staticGaps).toEqual([...STATIC_GAP_COMMANDS].sort())
+    expect(PARITY_EVIDENCE).toEqual({})
+    expect(APPROVED_STATIC).toEqual({})
     expect(COMMAND_CLASS['money.monthCsv']).toBe('outside_pending')
     expect(OUTSIDE_PENDING['money.monthCsv']).toMatch(/CSV/)
     for (const [command, kind] of Object.entries(COMMAND_CLASS)) if (kind === 'outside_pending') expect(OUTSIDE_PENDING[command], command).toBeTruthy()
+  })
+
+  it('coach roster surfaces (admit, waive and their session and camp rosters) are unchanged existing destinations and are not covered by this Money inventory', () => {
+    const root = path.join(process.cwd(), 'src')
+    for (const [file, commands] of Object.entries(ROSTER_SURFACES)) {
+      expect(scanSource(readFileSync(path.join(root, file), 'utf8')).literal, file).toEqual(expect.arrayContaining(commands))
+    }
+    expect(discoverSources().map((f) => f.file).filter((f) => f in ROSTER_SURFACES)).toEqual([])
   })
 
   it('the legacy UI hides Remind on claimed rows (the API still allows it), and waive and admit are roster actions, absent from the Money screen', () => {
@@ -374,7 +426,7 @@ describe('coverage of the existing Money view: every legacy action is compared b
       'gap_before_pay_window', 'gap_claim_answer', 'gap_confirmation_differs', 'gap_fix_paid', 'gap_member_action_on_order', 'gap_not_yet',
       'gap_refund_sent', 'gap_undo_after_got_it', 'gap_unmappable_order', 'same',
     ])
-    expect(await gate(coach, verdicts)).toMatchObject({ open: false, pendingIncomplete: true })
+    expect(await gate(coach, verdicts)).toMatchObject({ fixtureOpen: false, pendingIncomplete: true })
   })
 
   it('payer side on the rich world: waiting items are classified, order commands replace member commands, and the named gaps appear', async () => {
@@ -385,7 +437,7 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect(verdicts.filter((v) => v.legacy.action === 'waiting').length).toBeGreaterThan(0)
     expect(verdicts.filter((v) => v.legacy.action === 'waiting').every((v) => v.cls === 'same' || v.cls === 'gap_unmappable_order')).toBe(true)
     expect(names(verdicts).sort()).toEqual(['gap_guardian_order', 'gap_pay_later_or_held', 'gap_unmappable_order', 'replaced_by_order_command', 'same'])
-    expect(await gate(dave, verdicts)).toMatchObject({ open: false })
+    expect(await gate(dave, verdicts)).toMatchObject({ fixtureOpen: false })
   })
 
   it('guardian-only order: the family who did not book sees the legacy actions and the ledger offers none, which is a named gap, not coverage', async () => {
@@ -396,7 +448,7 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect(rows.find((r) => r.kind === 'order' && r.ref === guardianOrderId)?.actions).toEqual([])
   })
 
-  it('CUTOVER GATE as data: the approved-removal list is empty so Not yet blocks; closed for an order-only world and a claimed lesson; open only when every legacy action is the same', async () => {
+  it('CUTOVER GATE as data: the approved-removal list is empty so Not yet blocks; the fixture gate is closed for an order-only world and a claimed lesson and opens only on a clean fixture, while the overall test-only cutover verdict stays closed because static gaps remain', async () => {
     expect(APPROVED_REMOVALS).toEqual([])
     const orderOnly = await world()
     const session = await orderOnly.lesson({ kind: 'group', capacity: 4, priceCents: 4000, startTime: '11:00' })
@@ -406,8 +458,9 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect(tally(providerOrder)).toEqual({ gap_member_action_on_order: 4, gap_undo_after_got_it: 2 })
     const payerOrder = await Promise.all((await payerLegacy(orderOnly.dave)).map((a) => classify(a, orderOnly.dave)))
     expect(tally(payerOrder)).toEqual({ replaced_by_order_command: 1 })
-    expect((await gate(orderOnly.coach, providerOrder)).open).toBe(false)
-    expect((await gate(orderOnly.dave, payerOrder)).open).toBe(false)
+    expect((await gate(orderOnly.coach, providerOrder)).fixtureOpen).toBe(false)
+    expect((await gate(orderOnly.dave, payerOrder)).fixtureOpen).toBe(false)
+    expect(cutoverVerdict(false, providerOrder)).toMatchObject({ open: false })
 
     await resetDb()
     const claimedWorld = await world()
@@ -419,7 +472,7 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect(tally(claimedProvider)).toEqual({ gap_confirmation_differs: 1, gap_not_yet: 1, same: 1 })
     const claimedPayer = await Promise.all((await payerLegacy(claimedWorld.dave)).map((a) => classify(a, claimedWorld.dave)))
     expect(tally(claimedPayer)).toEqual({ same: 1 })
-    expect((await gate(claimedWorld.coach, claimedProvider)).open).toBe(false)
+    expect((await gate(claimedWorld.coach, claimedProvider)).fixtureOpen).toBe(false)
 
     await resetDb()
     const clean = await world()
@@ -431,7 +484,10 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect(tally(cleanProvider)).toEqual({ same: 3 })
     const cleanPayer = await Promise.all((await payerLegacy(clean.dave)).map((a) => classify(a, clean.dave)))
     expect(cleanPayer.every((v) => PASSES.includes(v.cls as Class))).toBe(true)
-    expect(await gate(clean.coach, cleanProvider)).toEqual({ open: true, pendingIncomplete: false, blockers: 0 })
-    expect(await gate(clean.dave, cleanPayer)).toEqual({ open: true, pendingIncomplete: false, blockers: 0 })
+    expect(await gate(clean.coach, cleanProvider)).toEqual({ fixtureOpen: true, pendingIncomplete: false, blockers: 0 })
+    expect(await gate(clean.dave, cleanPayer)).toEqual({ fixtureOpen: true, pendingIncomplete: false, blockers: 0 })
+    const overall = cutoverVerdict(true, [...cleanProvider, ...cleanPayer])
+    expect(overall.open).toBe(false)
+    expect(overall.reasons).toEqual([`static gaps: ${STATIC_GAP_COMMANDS.length}`])
   })
 })
