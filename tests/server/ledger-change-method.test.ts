@@ -128,7 +128,7 @@ describe('change method is offered exactly where the existing player-side detail
     await expect(db.query(`UPDATE offerings SET pay_methods = ARRAY['venmo'] WHERE id = (SELECT offering_id FROM sessions WHERE id = $1)`, [sessionId])).rejects.toThrow(/offerings_pay_methods_price_check/)
   })
 
-  it('FINDING: an offered booking is not in Pending, the legacy detail still shows Change method for it, and the real command refuses it (status), so the ledger correctly offers nothing; the legacy display is broader than the command', async () => {
+  it('an offered booking has no Change method in the detail any more (same status eligibility as the command), the command still refuses it, and the ledger offers nothing', async () => {
     const { dave, noah, lesson, dropVenmo } = await world()
     const sessionId = await lesson()
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noah], method: 'venmo' })
@@ -136,10 +136,39 @@ describe('change method is offered exactly where the existing player-side detail
     await db.query(`UPDATE bookings SET status = 'offered', offer_expires_at = now() + interval '1 hour' WHERE id = $1`, [booked.booking.id])
     await dropVenmo(sessionId)
     expect((await pending(dave)).flatMap((r) => r.actions).some((x) => x.key === 'changeMethod')).toBe(false)
-    const detail = await as(dave)('bookings.get', { bookingId: booked.booking.id })
-    expect(detail.changeMethod).not.toBeNull()
+    expect((await as(dave)('bookings.get', { bookingId: booked.booking.id })).changeMethod).toBeNull()
     const before = await snapshot()
     await expect(as(dave)('bookings.changeMethod', { bookingId: booked.booking.id, method: 'cash' })).rejects.toMatchObject({ message: 'This is already paid.' })
     expect(await snapshot()).toBe(before)
+  })
+
+  it('every status the command accepts keeps the affordance in the detail and the command accepts it; the statuses it refuses (offered, held, invited, cancelled, expired) show none', async () => {
+    const { dave, noah, leo, lesson, dropVenmo } = await world()
+    const accepted = ['confirmed', 'attended', 'no_show', 'late_cancelled']
+    const refused = ['offered', 'invited', 'cancelled', 'expired']
+    const ids: Record<string, string> = {}
+    let slot = 8
+    for (const status of [...accepted, ...refused]) {
+      const sessionId = await lesson({ startTime: `${String(slot++).padStart(2, '0')}:00`, startDate: daysFromToday(3 + slot) })
+      const booked = await as(dave)('bookings.create', { sessionId, playerIds: [slot % 2 ? noah : leo], method: 'venmo' })
+      await db.query(`UPDATE bookings SET status = $2 WHERE id = $1`, [booked.booking.id, status])
+      await dropVenmo(sessionId)
+      ids[status] = booked.booking.id
+    }
+    for (const status of accepted) {
+      const detail = await as(dave)('bookings.get', { bookingId: ids[status] })
+      expect(detail.changeMethod, status).not.toBeNull()
+      expect(detail.changeMethod!.options.map((o) => o.method).filter((m) => m !== 'card').sort(), status).toEqual(['cash', 'zelle'])
+    }
+    for (const status of refused) expect((await as(dave)('bookings.get', { bookingId: ids[status] })).changeMethod, status).toBeNull()
+    for (const status of accepted) {
+      const done = await as(dave)('bookings.changeMethod', { bookingId: ids[status], method: 'cash' })
+      expect(done.booking.payMethod, status).toBe('cash')
+    }
+    for (const status of refused) {
+      const before = await snapshot()
+      await expect(as(dave)('bookings.changeMethod', { bookingId: ids[status], method: 'cash' }), status).rejects.toBeTruthy()
+      expect(await snapshot(), status).toBe(before)
+    }
   })
 })

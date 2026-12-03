@@ -15,7 +15,7 @@ const y = new Date().getUTCFullYear()
 type Class =
   | 'same' | 'removed_by_approval' | 'replaced_by_order_command'
   | 'gap_member_action_on_order' | 'gap_order_scope_broader' | 'gap_before_pay_window' | 'gap_unmappable_order' | 'gap_pay_later_or_held' | 'gap_guardian_order'
-  | 'gap_legacy_shows_refused' | 'gap_legacy_display_not_pending' | 'gap_order_method_change' | 'gap_not_yet' | 'gap_claim_answer' | 'gap_refund_sent' | 'gap_fix_paid' | 'gap_undo_after_got_it' | 'gap_confirmation_differs'
+  | 'gap_legacy_shows_refused' | 'gap_order_method_change' | 'gap_not_yet' | 'gap_claim_answer' | 'gap_refund_sent' | 'gap_fix_paid' | 'gap_undo_after_got_it' | 'gap_confirmation_differs'
 const APPROVED_REMOVALS: string[] = []
 const PASSES: Class[] = ['same', 'removed_by_approval']
 
@@ -257,7 +257,6 @@ async function classify(legacy: Legacy, viewer: Actor): Promise<Verdict> {
     return { legacy, cls: 'same' }
   }
   if (legacy.before) return { legacy, cls: 'gap_before_pay_window' }
-  if (legacy.detailOnly) return { legacy, cls: 'gap_legacy_display_not_pending' }
   if (legacy.held && orderRow) return { legacy, cls: 'gap_pay_later_or_held' }
   if (legacy.action === 'changeMethod' && orderRow) return { legacy, cls: 'gap_order_method_change' }
   if (legacy.action === 'letGo' && legacy.booker === false) return { legacy, cls: 'gap_legacy_shows_refused' }
@@ -298,7 +297,7 @@ const PARITY_EVIDENCE: Record<string, string> = {
   'events.changePaid': 'Completed outside receipt of exactly one registration, the existing paidFixes rules; run from its descriptor (ledger-fix-paid); an order paid in one go stays the named gap gap_fix_paid',
   'bookings.markNotPaid': 'Completed outside receipt of exactly one booking with the existing not-paid confirmation, run from its descriptor (ledger-fix-paid); an order paid in one go stays the named gap gap_fix_paid',
   'events.markNotPaid': 'Completed outside receipt of exactly one registration with the existing not-paid confirmation, run from its descriptor (ledger-fix-paid); an order paid in one go stays the named gap gap_fix_paid',
-  'bookings.changeMethod': 'OWED-NOW rows only (an outside way is owed by the payer as soon as it is booked, so future confirmed bookings are included): standalone booking, the existing player-side predicate (way chosen is no longer taken, due or failed, no claim) and the session’s direct ways, run from its descriptor (ledger-change-method); the legacy detail is broader: an offered booking shows it although the command refuses (gap_legacy_display_not_pending), an order member stays gap_order_method_change; the projection’s positive-amount check never decides alone (a free offering has no accepted ways)',
+  'bookings.changeMethod': 'OWED-NOW rows only (an outside way is owed by the payer as soon as it is booked, so future confirmed bookings are included): standalone booking, the existing player-side predicate (way chosen is no longer taken, due or failed, no claim) and the session’s direct ways, run from its descriptor (ledger-change-method); the detail now uses the command’s booking-status eligibility (an offered booking shows none; every accepted status keeps it), an order member stays gap_order_method_change; a legacy detail action on a booking the ledger has no row for would now be reported as unclassified, not named; the projection’s positive-amount check never decides alone (a free offering has no accepted ways)',
   'checkout.letGo': 'standalone held row, booker only (the real command refuses a guardian who did not book, which legacy still shows as gap_legacy_shows_refused); held orders stay the named gap gap_pay_later_or_held',
 }
 const APPROVED_STATIC: Record<string, string> = {}
@@ -317,7 +316,6 @@ const GAP_CLASS_REASONS: Record<string, string> = {
   gap_pay_later_or_held: 'a held or pay-later order has no exact order command: a member id resolves to the whole order or releases every held sibling',
   gap_guardian_order: 'the guardian who did not book is shown the legacy order actions but the order commands require the booker',
   gap_legacy_shows_refused: 'legacy shows release to a guardian who did not book although the real command refuses them',
-  gap_legacy_display_not_pending: 'the legacy detail shows an action on a booking that is not in Pending (an offered booking: the real command refuses it); the projection has no row to carry it',
   gap_order_method_change: 'no order-level change of the one way to pay; the member command would split the order',
   gap_not_yet: 'Not yet has no approved removal and no equivalent descriptor',
   gap_claim_answer: 'claim checks need a row shape and destination',
@@ -329,7 +327,7 @@ const GAP_CLASS_REASONS: Record<string, string> = {
 
 const GAP_CLASSES = [
   'gap_member_action_on_order', 'gap_order_scope_broader', 'gap_before_pay_window', 'gap_unmappable_order', 'gap_pay_later_or_held', 'gap_guardian_order',
-  'gap_legacy_shows_refused', 'gap_legacy_display_not_pending', 'gap_order_method_change', 'gap_not_yet', 'gap_claim_answer', 'gap_refund_sent', 'gap_fix_paid',
+  'gap_legacy_shows_refused', 'gap_order_method_change', 'gap_not_yet', 'gap_claim_answer', 'gap_refund_sent', 'gap_fix_paid',
   'gap_undo_after_got_it', 'gap_confirmation_differs',
 ] as const satisfies readonly Class[]
 
@@ -489,6 +487,15 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect(Object.keys(GAP_CLASS_REASONS).sort()).toEqual([...GAP_CLASSES].sort())
   })
 
+  it('the offered-booking display gap is retired with evidence: the rich world has an offered booking whose way was dropped, the legacy detail produces no Change method for it, and nothing is left unclassified', async () => {
+    const { dave } = await richWorld()
+    const legacy = await payerLegacy(dave)
+    expect(legacy.some((a) => a.detailOnly)).toBe(false)
+    const offered = await db.query<{ id: string }>(`SELECT id FROM bookings WHERE status = 'offered'`)
+    expect(offered).toHaveLength(1)
+    expect((await as(dave)('bookings.get', { bookingId: offered[0].id })).changeMethod).toBeNull()
+  })
+
   it('a future confirmed booking whose way the coach dropped: the payer’s Change method is the same in the ledger and the legacy detail (owed now, not a before-window gap), while the coach’s legacy before-window Got it is the real before-window gap', async () => {
     const { coach, dave, kids, lesson } = await world()
     const sessionId = await lesson({ methods: ['venmo', 'cash'] })
@@ -547,7 +554,7 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect(missing(verdicts)).toEqual([])
     expect(verdicts.filter((v) => v.legacy.action === 'waiting').length).toBeGreaterThan(0)
     expect(verdicts.filter((v) => v.legacy.action === 'waiting').every((v) => v.cls === 'same' || v.cls === 'gap_unmappable_order')).toBe(true)
-    expect(names(verdicts).sort()).toEqual(['gap_guardian_order', 'gap_legacy_display_not_pending', 'gap_order_method_change', 'gap_pay_later_or_held', 'gap_unmappable_order', 'replaced_by_order_command', 'same'])
+    expect(names(verdicts).sort()).toEqual(['gap_guardian_order', 'gap_order_method_change', 'gap_pay_later_or_held', 'gap_unmappable_order', 'replaced_by_order_command', 'same'])
     for (const cls of names(verdicts)) if (cls.startsWith('gap_')) expect(GAP_CLASS_REASONS[cls], cls).toBeTruthy()
     expect(await gate(dave, verdicts)).toMatchObject({ fixtureOpen: false })
   })

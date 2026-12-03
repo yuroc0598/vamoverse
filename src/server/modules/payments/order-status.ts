@@ -194,6 +194,7 @@ function confinedTo(group: PendingMember[], whole: boolean, orderLive: number): 
 
 function methodChangeOptions(lead: PendingMember, whole: boolean): OutsideMethod[] {
   if (whole || lead.orderId || lead.kind !== 'booking' || lead.state === 'sent' || !lead.method || lead.method === 'card') return []
+  if (!['confirmed', 'attended', 'no_show', 'late_cancelled'].includes(lead.bookingStatus)) return []
   if (lead.accepted.includes(lead.method) || !['due', 'failed'].includes(lead.paymentStatus) || lead.baseCents <= 0) return []
   return outsideMethods(lead.accepted)
 }

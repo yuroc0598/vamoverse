@@ -192,7 +192,7 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
     confirmAll, invite, ...booked, ...cancels, priceText, shareText: access === 'provider' ? null : await shareTextFor(db, booking, session!),
     suggestedMethod: invite ? invite.preferredMethod : null,
     claimState: access === 'provider' ? null : await claimStateFor(db, { bookingId: booking.id }),
-    changeMethod: access !== 'provider' && booking.payMethod && booking.payMethod !== 'card' && !session!.methods.includes(booking.payMethod) && ['due', 'failed'].includes(booking.paymentStatus) && !owed?.sentAt
+    changeMethod: access !== 'provider' && ['confirmed', 'attended', 'no_show', 'late_cancelled'].includes(booking.status) && booking.payMethod && booking.payMethod !== 'card' && !session!.methods.includes(booking.payMethod) && ['due', 'failed'].includes(booking.paymentStatus) && !owed?.sentAt
       ? { title: BOOKING_COPY.howWillYouPay, options: payOptionsFor(payable(session!)) } : null,
     calendarUrl: ['confirmed', 'held', 'offered', 'invited'].includes(booking.status) && new Date(session!.endsAt).getTime() > Date.now() ? `/api/bookings/${booking.id}/calendar${token ? `?t=${encodeURIComponent(token)}` : ''}` : null,
     cancelConfirm: open && access !== 'provider' ? BOOKING_COPY.cancelOne.replace('{whose}', playerIsBooker ? 'your' : `${booking.playerName.trim().split(/\s+/)[0]}’s`).replace('{noun}', OFFERING_NOUNS[session!.kind])
