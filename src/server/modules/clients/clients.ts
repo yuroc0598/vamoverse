@@ -39,6 +39,7 @@ export interface Client {
   upcomingText: string
   whoText: string
   lastSessionAt: Date | null
+  nextSessionAt: Date | null
   owedCents: number
 }
 
@@ -64,6 +65,13 @@ export async function listClients(db: Db, providerId: string, opts: { search?: s
            AND (SELECT max(d.ends_at) FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled') > now())::int AS "upcomingTournaments",
        (SELECT max(s.starts_at) FROM bookings b JOIN sessions s ON s.id = b.session_id
          WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND b.status = 'attended') AS "lastSessionAt",
+       (SELECT min(at) FROM (
+         SELECT s.starts_at AS at FROM bookings b JOIN sessions s ON s.id = b.session_id
+           WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND b.status = 'confirmed' AND s.status = 'scheduled' AND s.starts_at > now()
+         UNION ALL
+         SELECT d.starts_at FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options eo ON eo.id = r.option_id JOIN event_days d ON d.id = ANY(eo.day_ids)
+           WHERE r.player_id = p.id AND r.provider_id = c.provider_id AND r.status = 'confirmed' AND e.kind = 'camp' AND e.status = 'published'
+             AND d.status = 'scheduled' AND d.starts_at > now()) x) AS "nextSessionAt",
        (SELECT COALESCE(sum(${unclaimedSql('b', OWED_AMOUNT_SQL, PLAYER_OWES_SQL)}), 0) FROM bookings b JOIN sessions s ON s.id = b.session_id
          WHERE b.player_id = p.id AND b.provider_id = c.provider_id AND ${COACH_OWED_SQL})::int
        + (SELECT COALESCE(sum(${unclaimedSql('r', 'COALESCE(r.balance_due_cents, r.price_cents)')}), 0) FROM event_registrations r
