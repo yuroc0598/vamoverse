@@ -91,6 +91,11 @@ async function richWorld() {
   await as(dave)('bookings.create', { sessionId: heldLesson, playerIds: [noah], method: 'card' })
   const heldCamp = await camp('Camp held', ['card', 'venmo'])
   await as(dave)('events.register', { eventId: heldCamp.eventId, photoConsent: true, method: 'card', requestId: 'req-cov-held-camp', entries: [{ playerId: ava, optionId: heldCamp.optionId }] })
+  const paidOrderSession = await lesson({ kind: 'group', capacity: 4, priceCents: 4000, startTime: '21:00' })
+  const paidOrder = await as(dave)('bookings.create', { sessionId: paidOrderSession, playerIds: [leo, ava], method: 'venmo', requestId: 'req-cov-paid-order' })
+  await startSession(paidOrderSession)
+  await as(dave)('orders.markSent', { orderId: paidOrder.order!.id, method: 'venmo' })
+  await as(w.coach)('orders.markPaid', { orderId: paidOrder.order!.id, method: 'venmo' })
   const goneLesson = await lesson({ startTime: '19:00', methods: ['venmo'] })
   await as(dave)('bookings.create', { sessionId: goneLesson, playerIds: [eli], method: 'venmo' })
   await startSession(goneLesson)
@@ -158,8 +163,9 @@ async function providerLegacy(coach: Actor): Promise<Legacy[]> {
     if (!r.fix) continue
     const target = r.fix.target as Record<string, string>
     const ns = target.bookingId ? 'bookings' : 'events'
-    out.push({ who: 'provider', item: `receipt ${Object.values(target)[0]}`, action: 'fixPaid', command: `${ns}.changePaid`, input: target })
-    out.push({ who: 'provider', item: `receipt ${Object.values(target)[0]}`, action: 'fixPaid', command: `${ns}.markNotPaid`, input: target })
+    const others = r.fix.methods.filter((m) => m !== r.fix!.current)
+    if (others.length) out.push({ who: 'provider', item: `receipt ${Object.values(target)[0]}`, action: 'fixPaid', command: `${ns}.changePaid`, input: target, methods: others })
+    out.push({ who: 'provider', item: `receipt ${Object.values(target)[0]}`, action: 'fixPaid', command: `${ns}.markNotPaid`, input: target, confirm: r.fix.notPaidConfirm })
   }
   return out
 }
@@ -205,7 +211,13 @@ async function classify(legacy: Legacy, viewer: Actor): Promise<Verdict> {
   if (legacy.action === 'notYet') return { legacy, cls: APPROVED_REMOVALS.includes(legacy.command) ? 'removed_by_approval' : 'gap_not_yet' }
   if (legacy.action === 'claimAnswer') return { legacy, cls: 'gap_claim_answer' }
   if (legacy.action === 'refundSent') return { legacy, cls: 'gap_refund_sent' }
-  if (legacy.action === 'fixPaid') return { legacy, cls: 'gap_fix_paid' }
+  if (legacy.action === 'fixPaid') {
+    const rowsDone = l.completed.flatMap((m) => m.rows).filter((r) => r.side === 'receive')
+    const found = rowsDone.flatMap((r) => r.actions).find((a) => a.command === legacy.command && JSON.stringify(a.input) === JSON.stringify(legacy.input))
+    if (!found) return { legacy, cls: 'gap_fix_paid' }
+    if (legacy.methods) return { legacy, cls: JSON.stringify([...(found.methods ?? [])].sort()) === JSON.stringify([...legacy.methods].sort()) ? 'same' : (`MISSING fix methods ${legacy.item}` as Class) }
+    return { legacy, cls: (found.confirm ?? null) === (legacy.confirm ?? null) ? 'same' : 'gap_confirmation_differs' }
+  }
   const target = asKind(legacy.input)
   const orderId = legacy.input.orderId ?? (target ? await orderOf(target.kind, target.id) : null)
   const own = target ? rows.find((r) => r.kind === target.kind && r.ref === target.id) : undefined
@@ -267,6 +279,10 @@ const STATIC_GAP_COMMANDS = [
 const PARITY_EVIDENCE: Record<string, string> = {
   'bookings.checkout': 'standalone held booking: exact command and target offered to the booker or guardian and run from its descriptor (ledger-held-actions); held orders stay the named gap gap_pay_later_or_held',
   'events.checkout': 'standalone held registration: exact command and target offered to the booker or guardian and run from its descriptor (ledger-held-actions); held orders stay the named gap gap_pay_later_or_held',
+  'bookings.changePaid': 'Completed outside receipt of exactly one booking, the existing paidFixes rules, the other ways only; run from its descriptor (ledger-fix-paid); an order paid in one go stays the named gap gap_fix_paid',
+  'events.changePaid': 'Completed outside receipt of exactly one registration, the existing paidFixes rules; run from its descriptor (ledger-fix-paid); an order paid in one go stays the named gap gap_fix_paid',
+  'bookings.markNotPaid': 'Completed outside receipt of exactly one booking with the existing not-paid confirmation, run from its descriptor (ledger-fix-paid); an order paid in one go stays the named gap gap_fix_paid',
+  'events.markNotPaid': 'Completed outside receipt of exactly one registration with the existing not-paid confirmation, run from its descriptor (ledger-fix-paid); an order paid in one go stays the named gap gap_fix_paid',
   'bookings.changeMethod': 'standalone booking only, the existing player-side predicate (way chosen is no longer taken, due or failed, no claim) and the session’s direct ways; run from its descriptor (ledger-change-method); an order member stays the named gap gap_order_method_change',
   'checkout.letGo': 'standalone held row, booker only (the real command refuses a guardian who did not book, which legacy still shows as gap_legacy_shows_refused); held orders stay the named gap gap_pay_later_or_held',
 }
@@ -301,7 +317,7 @@ const COMMAND_CLASS: Record<string, CommandClass> = {
   'bookings.markSent': 'dynamic_comparison', 'events.markSent': 'dynamic_comparison', 'orders.markSent': 'dynamic_comparison',
   'bookings.payBalance': 'dynamic_comparison', 'events.payBalance': 'dynamic_comparison',
   'money.claimAnswer': 'static_gap', 'bookings.refundSent': 'static_gap', 'events.refundSent': 'static_gap',
-  'bookings.changePaid': 'static_gap', 'events.changePaid': 'static_gap', 'bookings.markNotPaid': 'static_gap', 'events.markNotPaid': 'static_gap',
+  'bookings.changePaid': 'dynamic_comparison', 'events.changePaid': 'dynamic_comparison', 'bookings.markNotPaid': 'dynamic_comparison', 'events.markNotPaid': 'dynamic_comparison',
   'bookings.checkout': 'dynamic_comparison', 'events.checkout': 'dynamic_comparison', 'checkout.letGo': 'dynamic_comparison', 'bookings.changeMethod': 'dynamic_comparison',
   'credits.sold': 'read', 'money.month': 'read', 'money.summary': 'read', 'provider.settings': 'read', 'payHow.get': 'read',
   'payments.mine': 'read', 'payments.toPay': 'read', 'events.registration': 'read', 'bookings.get': 'read', 'bookings.moveTargets': 'read',
@@ -413,7 +429,7 @@ describe('coverage of the existing Money view: every legacy action is compared b
       expect(stillGap || evidenced || approved, `${command} left the static gaps without parity evidence or an approval`).toBe(true)
     }
     expect(staticGaps).toEqual(STATIC_GAP_COMMANDS.filter((c) => !PARITY_EVIDENCE[c] && !APPROVED_STATIC[c]).sort())
-    expect(Object.keys(PARITY_EVIDENCE).sort()).toEqual(['bookings.changeMethod', 'bookings.checkout', 'checkout.letGo', 'events.checkout'])
+    expect(Object.keys(PARITY_EVIDENCE).sort()).toEqual(['bookings.changeMethod', 'bookings.changePaid', 'bookings.checkout', 'bookings.markNotPaid', 'checkout.letGo', 'events.changePaid', 'events.checkout', 'events.markNotPaid'])
     expect(APPROVED_STATIC).toEqual({})
     expect(COMMAND_CLASS['money.monthCsv']).toBe('outside_pending')
     expect(OUTSIDE_PENDING['money.monthCsv']).toMatch(/CSV/)

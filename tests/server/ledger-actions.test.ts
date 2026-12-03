@@ -296,7 +296,7 @@ describe('the offered commands really are confined to the row they name (fake da
 })
 
 describe('completed rows and later pages carry no actions', () => {
-  it('a settled row has an empty action list and no destination', async () => {
+  it('a settled row has no destination; only the coach’s paid-outside receipt of one booking carries the fix actions, and the payer’s rows carry none', async () => {
     const { coach, dave, noah, lesson } = await world()
     const sessionId = await lesson()
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noah], method: 'venmo' })
@@ -305,8 +305,11 @@ describe('completed rows and later pages carry no actions', () => {
     for (const who of [dave, coach]) {
       const rows = (await ledger(who)).completed.flatMap((m) => m.rows)
       expect(rows.length).toBeGreaterThan(0)
-      for (const r of rows) expect(r).toMatchObject({ actions: [], destination: null })
+      for (const r of rows) expect(r.destination).toBeNull()
     }
+    for (const r of (await ledger(dave)).completed.flatMap((m) => m.rows)) expect(r.actions).toEqual([])
+    const mine = (await ledger(coach)).completed.flatMap((m) => m.rows)
+    expect(mine.flatMap((r) => r.actions.map((a) => a.key))).toEqual(['markNotPaid'])
   })
 })
 

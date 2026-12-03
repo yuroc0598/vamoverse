@@ -9,6 +9,7 @@ import { fallbackZone, validTimeZone } from '../calendar/list'
 import { playersText } from './orders'
 import { pendingGroups, type StatusAction, type StatusDestination, type StatusGroup } from './order-status'
 import { regDaysSql } from '../events/coverage'
+import { paidFixes, type PaidFix } from './paid-fix'
 
 export type LedgerState = 'due' | 'sent' | 'failed' | 'paid' | 'refunded'
 
@@ -45,6 +46,27 @@ const first = (name: string | null | undefined) => (name ?? '').trim().split(/\s
 const signed = (cents: number) => `${cents < 0 ? '−' : '+'}${formatMoney(Math.abs(cents))}`
 const method = (m: string | null | undefined): PayMethod | null => (m === 'card' || m === 'venmo' || m === 'zelle' || m === 'cash' ? m : null)
 const methodLabel = (m: string) => PAY_METHOD_LABELS[m as PayMethod] ?? m
+
+function fixActions(fix: PaidFix): StatusAction[] {
+  const booking = 'bookingId' in fix.target
+  const input: Record<string, string> = { ...fix.target }
+  const ns = booking ? 'bookings' : 'events'
+  const others = fix.methods.filter((m) => m !== fix.current)
+  const out: StatusAction[] = []
+  if (others.length) out.push({ key: 'changePaid', command: `${ns}.changePaid`, input, methods: others })
+  out.push({ key: 'markNotPaid', command: `${ns}.markNotPaid`, input, confirm: fix.notPaidConfirm })
+  return out
+}
+
+async function withPaidFixes(db: Db, rows: LedgerRow[]): Promise<void> {
+  const single = rows.filter((r) => r.id.startsWith('outside:') && r.side === 'receive' && (r.kind === 'booking' || r.kind === 'registration'))
+  if (!single.length) return
+  const fixes = await paidFixes(db, { bookingIds: single.filter((r) => r.kind === 'booking').map((r) => r.ref), registrationIds: single.filter((r) => r.kind === 'registration').map((r) => r.ref) })
+  for (const row of single) {
+    const fix = fixes.get(row.ref)
+    if (fix) row.actions = fixActions(fix)
+  }
+}
 
 function pendingRow(group: StatusGroup): LedgerRow {
   const { status, members } = group
@@ -191,6 +213,7 @@ export async function moneyLedger(db: Db, actor: Actor, input: { timezone?: stri
     ...completedRows(pay.slice(0, cap), 'pay', actor), ...completedRows(outside.slice(0, cap), 'outside', actor),
     ...completedRows(refund.slice(0, cap), 'refund', actor), ...completedRows(direct.slice(0, cap), 'directRefund', actor),
   ]
+  await withPaidFixes(db, rows)
   const byMonth = new Map<string, LedgerRow[]>()
   for (const r of rows) {
     const month = zonedParts(r.at, timezone).date.slice(0, 7)

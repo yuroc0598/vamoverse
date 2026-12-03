@@ -156,7 +156,7 @@ export interface OrderStatus {
 }
 
 export interface StatusAction {
-  key: 'pay' | 'iPaid' | 'gotIt' | 'remind' | 'checkout' | 'letGo' | 'changeMethod'
+  key: 'pay' | 'iPaid' | 'gotIt' | 'remind' | 'checkout' | 'letGo' | 'changeMethod' | 'changePaid' | 'markNotPaid'
   command: string
   input: Record<string, string>
   methods?: string[]
