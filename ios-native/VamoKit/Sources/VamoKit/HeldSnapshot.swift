@@ -45,4 +45,20 @@ public struct HeldSnapshot<Value: Sendable>: Sendable {
         floor = started
         return true
     }
+
+    public mutating func complete(_ ticket: Int, with fresh: Value, startedFor viewer: String?, current: String?) -> Value? {
+        finish(ticket, with: fresh, for: current)
+        guard let current, current == viewer else { return nil }
+        return visible(for: current)
+    }
+}
+
+public enum SaveEffects {
+    public static func mayComplete(startedFor viewer: String?, current: String?) -> Bool {
+        viewer != nil && viewer == current
+    }
+
+    public static func mayAnnounce(startedFor viewer: String?, current: String?, visible: Bool) -> Bool {
+        visible && viewer != nil && viewer == current
+    }
 }

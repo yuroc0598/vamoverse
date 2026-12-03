@@ -93,4 +93,70 @@ struct HeldSnapshotTests {
         #expect(held.visible(for: "usr_1")?.findVisibility == .connections)
         #expect(choice.shown == .connections)
     }
+
+    @Test func aRejectedReadReturnsTheHeldValueNeverItsOwnPayload() {
+        var held = HeldSnapshot(scope: "usr_1", value: 0)
+        let older = held.begin(for: "usr_1")
+        let newer = held.begin(for: "usr_1")
+        #expect(held.complete(newer, with: 2, startedFor: "usr_1", current: "usr_1") == 2)
+        #expect(held.complete(older, with: 1, startedFor: "usr_1", current: "usr_1") == 2)
+    }
+
+    @Test func aReadThatStartedBeforeAConfirmedSaveReturnsTheSavedValue() {
+        var held = HeldSnapshot(scope: "usr_1", value: 1)
+        let ticket = held.begin(for: "usr_1")
+        #expect(held.writeThrough(for: "usr_1") { $0 = 5 })
+        #expect(held.complete(ticket, with: 1, startedFor: "usr_1", current: "usr_1") == 5)
+    }
+
+    @Test func aRejectedReadWithNothingHeldHasNothingToReturn() {
+        var held = HeldSnapshot<Int>()
+        let first = held.begin(for: "usr_1")
+        _ = held.begin(for: "usr_1")
+        #expect(held.complete(first, with: 9, startedFor: "usr_1", current: "usr_1") == nil)
+        #expect(held.visible(for: "usr_1") == nil)
+    }
+
+    @Test func aReadFinishingAfterTheViewerChangedReturnsNothing() {
+        var held = HeldSnapshot(scope: "usr_1", value: 1)
+        let ticket = held.begin(for: "usr_1")
+        #expect(held.complete(ticket, with: 2, startedFor: "usr_1", current: "usr_2") == nil)
+        #expect(held.complete(ticket, with: 2, startedFor: "usr_1", current: nil) == nil)
+        #expect(held.visible(for: "usr_1") == 1)
+    }
+
+    @Test func anAppliedReadReturnsItsOwnPayload() {
+        var held = HeldSnapshot(scope: "usr_1", value: 1)
+        let ticket = held.begin(for: "usr_1")
+        #expect(held.complete(ticket, with: 2, startedFor: "usr_1", current: "usr_1") == 2)
+    }
+
+    @Test func aSaveResultMayOnlyAnnounceInItsOwnVisibleViewForItsOwnViewer() {
+        #expect(SaveEffects.mayAnnounce(startedFor: "usr_1", current: "usr_1", visible: true))
+        #expect(SaveEffects.mayAnnounce(startedFor: "usr_1", current: "usr_1", visible: false) == false)
+        #expect(SaveEffects.mayAnnounce(startedFor: "usr_1", current: "usr_2", visible: true) == false)
+        #expect(SaveEffects.mayAnnounce(startedFor: "usr_1", current: nil, visible: true) == false)
+        #expect(SaveEffects.mayAnnounce(startedFor: nil, current: nil, visible: true) == false)
+    }
+
+    @Test func aLateSaveResultAfterTheViewerChangedMayNotCompleteAtAll() {
+        #expect(SaveEffects.mayComplete(startedFor: "usr_1", current: "usr_1"))
+        #expect(SaveEffects.mayComplete(startedFor: "usr_1", current: "usr_2") == false)
+        #expect(SaveEffects.mayComplete(startedFor: "usr_1", current: nil) == false)
+        #expect(SaveEffects.mayComplete(startedFor: nil, current: nil) == false)
+    }
+
+    @Test func aLateSaveSuccessOrFailureAfterAViewerChangeWritesAndAnnouncesNothing() {
+        var held = HeldSnapshot(scope: "usr_2", value: 7)
+        let lateSuccessWrites = SaveEffects.mayComplete(startedFor: "usr_1", current: "usr_2") && held.writeThrough(for: "usr_1") { $0 = 9 }
+        #expect(lateSuccessWrites == false)
+        #expect(held.visible(for: "usr_2") == 7)
+        #expect(SaveEffects.mayAnnounce(startedFor: "usr_1", current: "usr_2", visible: true) == false)
+    }
+
+    @Test func theSupersededErrorIsDistinctFromARealFailure() {
+        #expect(APIError.superseded.isSuperseded)
+        #expect(APIError(code: "network", message: "offline", status: 0).isSuperseded == false)
+        #expect(APIError.superseded.isUnauthorized == false)
+    }
 }

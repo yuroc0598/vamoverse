@@ -51,6 +51,7 @@ struct Loaded<T: Sendable, Content: View>: View {
             value = try await load()
             error = nil
         } catch {
+            if error.isSuperseded { return }
             session.handle(error)
             if value == nil { self.error = error }
         }

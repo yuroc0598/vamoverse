@@ -17,8 +17,8 @@ struct MeScreen: View {
     var body: some View {
         Loaded(load: { () async throws(APIError) in
             try await store.load(session)
-        }) { data, reload in
-            MeContent(account: session.account ?? account, data: data, store: store, reload: reload)
+        }) { _, reload in
+            MeContent(account: session.account ?? account, store: store, reload: reload)
         }
         .navigationTitle("Me")
     }
@@ -41,9 +41,13 @@ final class MeSnapshotStore {
     func load(_ session: SessionStore) async throws(APIError) -> MeScreen.Data {
         let viewer = session.account?.userId
         let ticket = held.begin(for: viewer)
-        let fresh = try await MeScreen.load(session)
-        held.finish(ticket, with: fresh, for: session.account?.userId)
-        return held.visible(for: viewer) ?? fresh
+        let fresh: MeScreen.Data
+        do throws(APIError) { fresh = try await MeScreen.load(session) } catch {
+            if Task.isCancelled { throw .superseded }
+            throw error
+        }
+        guard let shown = held.complete(ticket, with: fresh, startedFor: viewer, current: session.account?.userId) else { throw .superseded }
+        return shown
     }
 
     func refresh(_ session: SessionStore) async {
@@ -56,6 +60,21 @@ final class MeSnapshotStore {
 }
 
 private struct MeContent: View {
+    let account: Account
+    let store: MeSnapshotStore
+    let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        if let data = store.visible(for: session.account?.userId) {
+            MeList(account: account, data: data, store: store, reload: reload)
+        } else {
+            Color.clear
+        }
+    }
+}
+
+private struct MeList: View {
     let account: Account
     let data: MeScreen.Data
     let store: MeSnapshotStore
@@ -319,6 +338,7 @@ private struct FindVisibilityRow: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
     @State private var choice: OptimisticChoice<FindVisibility>
+    @State private var visible = true
 
     init(current: FindVisibility, confirmed: @escaping (FindVisibility, String?) -> Void) {
         self.current = current
@@ -349,16 +369,28 @@ private struct FindVisibilityRow: View {
         .accessibilityValue(shown.label)
         .accessibilityIdentifier("me.findVisibility")
         .onChange(of: current) { _, value in choice.sync(value) }
+        .onAppear { visible = true }
+        .onDisappear { visible = false }
     }
 
     private func pick(_ value: FindVisibility) {
         let viewer = session.account?.userId
         guard choice.begin(value) else { return }
         Task {
-            let saved = await perform(session, toasts, refresh: false, { () async throws(APIError) in try await session.api.run(.accountPatch, AccountPatchInput(findVisibility: value)) }) != nil
-            if let done = choice.finish(success: saved) {
+            var failure: APIError?
+            do throws(APIError) { _ = try await session.api.run(.accountPatch, AccountPatchInput(findVisibility: value)) } catch { failure = error }
+            let current = session.account?.userId
+            guard SaveEffects.mayComplete(startedFor: viewer, current: current) else { return }
+            let announce = SaveEffects.mayAnnounce(startedFor: viewer, current: current, visible: visible)
+            if let failure {
+                choice.finish(success: false)
+                if announce {
+                    session.handle(failure)
+                    toasts.error(failure)
+                }
+            } else if let done = choice.finish(success: true) {
                 confirmed(done, viewer)
-                toasts.success(done.savedText)
+                if announce { toasts.success(done.savedText) }
             }
         }
     }

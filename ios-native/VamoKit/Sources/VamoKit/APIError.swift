@@ -17,6 +17,10 @@ public struct APIError: Error, Sendable, Equatable, LocalizedError {
 
     public var isUnauthorized: Bool { status == 401 }
 
+    public static let superseded = APIError(code: "superseded", message: "That refresh was replaced by a newer one.", status: 0)
+
+    public var isSuperseded: Bool { code == "superseded" }
+
     public var reason: String? { detail("reason") }
 
     public var plainMessage: String {
