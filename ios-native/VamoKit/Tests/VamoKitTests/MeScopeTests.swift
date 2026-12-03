@@ -24,7 +24,8 @@ struct MeScopeTests {
         var held = HeldSnapshot(scope: before, value: 1)
         let ticket = held.begin(for: before)
         #expect(held.owns(ticket, startedFor: before, current: after) == false)
-        #expect(held.complete(ticket, with: 2, startedFor: before, current: after) == nil)
+        let m1 = held.complete(ticket, with: 2, startedFor: before, current: after)
+        #expect(m1 == nil)
         #expect(held.visible(for: after) == nil)
     }
 
@@ -34,7 +35,8 @@ struct MeScopeTests {
         var held = HeldSnapshot(scope: before, value: 1)
         let ticket = held.begin(for: after)
         #expect(held.owns(ticket, startedFor: after, current: after))
-        #expect(held.complete(ticket, with: 9, startedFor: after, current: after) == 9)
+        let m2 = held.complete(ticket, with: 9, startedFor: after, current: after)
+        #expect(m2 == 9)
         #expect(held.visible(for: before) == nil)
     }
 
@@ -45,7 +47,8 @@ struct MeScopeTests {
         #expect(SaveEffects.mayComplete(startedFor: before, current: after) == false)
         #expect(SaveEffects.mayHandle(startedFor: before, current: after, visible: true) == false)
         #expect(SaveEffects.mayToast(startedFor: before, current: after, visible: true) == false)
-        #expect(held.writeThrough(for: before) { $0 = 9 } == false)
+        let m3 = held.writeThrough(for: before) { $0 = 9 }
+        #expect(m3 == false)
         #expect(held.visible(for: after) == 7)
     }
 
@@ -56,13 +59,16 @@ struct MeScopeTests {
         }
         #expect(SaveEffects.maySend(startedFor: tapped, current: tapped))
         var choice = OptimisticChoice(confirmed: FindVisibility.everyone)
-        let token = try #require(choice.begin(.none))
+        let m4 = choice.begin(.none)
+        let token = try #require(m4)
         choice.discard(token)
         #expect(choice.isSaving == false && choice.shown == .everyone && choice.confirmed == .everyone)
-        let next = try #require(choice.begin(.connections))
+        let m5 = choice.begin(.connections)
+        let next = try #require(m5)
         choice.discard(token)
         #expect(choice.isSaving && choice.shown == .connections)
-        #expect(choice.finish(next, success: true) == .connections)
+        let m6 = choice.finish(next, success: true)
+        #expect(m6 == .connections)
     }
 
     @Test func aSaveNeverStartedForANilViewerIsNeverSent() {

@@ -11,7 +11,8 @@ struct HeldSnapshotTests {
     @Test func aFailedRefreshKeepsTheOpenSnapshotVisible() {
         var held = HeldSnapshot(scope: "usr_1", value: 1)
         let ticket = held.begin(for: "usr_1")
-        #expect(held.finish(ticket, with: nil, for: "usr_1") == false)
+        let m1 = held.finish(ticket, with: nil, for: "usr_1")
+        #expect(m1 == false)
         #expect(held.visible(for: "usr_1") == 1)
     }
 
@@ -19,8 +20,10 @@ struct HeldSnapshotTests {
         var held = HeldSnapshot(scope: "usr_1", value: 0)
         let older = held.begin(for: "usr_1")
         let newer = held.begin(for: "usr_1")
-        #expect(held.finish(newer, with: 2, for: "usr_1"))
-        #expect(held.finish(older, with: 1, for: "usr_1") == false)
+        let m2 = held.finish(newer, with: 2, for: "usr_1")
+        #expect(m2)
+        let m3 = held.finish(older, with: 1, for: "usr_1")
+        #expect(m3 == false)
         #expect(held.visible(for: "usr_1") == 2)
     }
 
@@ -28,37 +31,47 @@ struct HeldSnapshotTests {
         var held = HeldSnapshot(scope: "usr_1", value: 0)
         let older = held.begin(for: "usr_1")
         let newer = held.begin(for: "usr_1")
-        #expect(held.finish(older, with: 1, for: "usr_1") == false)
+        let m4 = held.finish(older, with: 1, for: "usr_1")
+        #expect(m4 == false)
         #expect(held.visible(for: "usr_1") == 0)
-        #expect(held.finish(newer, with: 2, for: "usr_1"))
+        let m5 = held.finish(newer, with: 2, for: "usr_1")
+        #expect(m5)
         #expect(held.visible(for: "usr_1") == 2)
     }
 
     @Test func aReadThatStartedBeforeAConfirmedSaveCannotUndoIt() {
         var held = HeldSnapshot(scope: "usr_1", value: 1)
         let beforeSave = held.begin(for: "usr_1")
-        #expect(held.writeThrough(for: "usr_1") { $0 = 5 })
-        #expect(held.finish(beforeSave, with: 1, for: "usr_1") == false)
+        let m6 = held.writeThrough(for: "usr_1") { $0 = 5 }
+        #expect(m6)
+        let m7 = held.finish(beforeSave, with: 1, for: "usr_1")
+        #expect(m7 == false)
         #expect(held.visible(for: "usr_1") == 5)
         let afterSave = held.begin(for: "usr_1")
-        #expect(held.finish(afterSave, with: 6, for: "usr_1"))
+        let m8 = held.finish(afterSave, with: 6, for: "usr_1")
+        #expect(m8)
         #expect(held.visible(for: "usr_1") == 6)
     }
 
     @Test func aSaveWithoutAMatchingSnapshotWritesNothing() {
         var empty = HeldSnapshot<Int>()
-        #expect(empty.writeThrough(for: "usr_1") { $0 = 5 } == false)
+        let m9 = empty.writeThrough(for: "usr_1") { $0 = 5 }
+        #expect(m9 == false)
         var held = HeldSnapshot(scope: "usr_1", value: 1)
-        #expect(held.writeThrough(for: "usr_2") { $0 = 5 } == false)
-        #expect(held.writeThrough(for: nil) { $0 = 5 } == false)
+        let m10 = held.writeThrough(for: "usr_2") { $0 = 5 }
+        #expect(m10 == false)
+        let m11 = held.writeThrough(for: nil) { $0 = 5 }
+        #expect(m11 == false)
         #expect(held.visible(for: "usr_1") == 1)
     }
 
     @Test func aRefreshThatLandsAfterTheViewerChangedIsDropped() {
         var held = HeldSnapshot(scope: "usr_1", value: 1)
         let ticket = held.begin(for: "usr_1")
-        #expect(held.finish(ticket, with: 2, for: "usr_2") == false)
-        #expect(held.finish(ticket, with: 2, for: nil) == false)
+        let m12 = held.finish(ticket, with: 2, for: "usr_2")
+        #expect(m12 == false)
+        let m13 = held.finish(ticket, with: 2, for: nil)
+        #expect(m13 == false)
         #expect(held.visible(for: "usr_1") == 1)
     }
 
@@ -77,7 +90,8 @@ struct HeldSnapshotTests {
 
     @Test func reopeningOfflineShowsTheSavedWhoCanFindMeValue() throws {
         var held = HeldSnapshot(scope: "usr_1", value: try details("everyone"))
-        #expect(held.writeThrough(for: "usr_1") { $0 = $0.replacing(findVisibility: .none) })
+        let m14 = held.writeThrough(for: "usr_1") { $0 = $0.replacing(findVisibility: .none) }
+        #expect(m14)
         let offline = held.begin(for: "usr_1")
         held.finish(offline, with: nil, for: "usr_1")
         let reopened = try #require(held.visible(for: "usr_1"))
@@ -88,7 +102,8 @@ struct HeldSnapshotTests {
     @Test func aFailedSaveLeavesTheHeldSnapshotUntouched() throws {
         var held = HeldSnapshot(scope: "usr_1", value: try details("connections"))
         var choice = OptimisticChoice(confirmed: FindVisibility.connections)
-        let token = try #require(choice.begin(.none))
+        let m15 = choice.begin(.none)
+        let token = try #require(m15)
         if let saved = choice.finish(token, success: false) { held.writeThrough(for: "usr_1") { $0 = $0.replacing(findVisibility: saved) } }
         #expect(held.visible(for: "usr_1")?.findVisibility == .connections)
         #expect(choice.shown == .connections)
@@ -98,37 +113,45 @@ struct HeldSnapshotTests {
         var held = HeldSnapshot(scope: "usr_1", value: 0)
         let older = held.begin(for: "usr_1")
         let newer = held.begin(for: "usr_1")
-        #expect(held.complete(newer, with: 2, startedFor: "usr_1", current: "usr_1") == 2)
-        #expect(held.complete(older, with: 1, startedFor: "usr_1", current: "usr_1") == 2)
+        let m16 = held.complete(newer, with: 2, startedFor: "usr_1", current: "usr_1")
+        #expect(m16 == 2)
+        let m17 = held.complete(older, with: 1, startedFor: "usr_1", current: "usr_1")
+        #expect(m17 == 2)
     }
 
     @Test func aReadThatStartedBeforeAConfirmedSaveReturnsTheSavedValue() {
         var held = HeldSnapshot(scope: "usr_1", value: 1)
         let ticket = held.begin(for: "usr_1")
-        #expect(held.writeThrough(for: "usr_1") { $0 = 5 })
-        #expect(held.complete(ticket, with: 1, startedFor: "usr_1", current: "usr_1") == 5)
+        let m18 = held.writeThrough(for: "usr_1") { $0 = 5 }
+        #expect(m18)
+        let m19 = held.complete(ticket, with: 1, startedFor: "usr_1", current: "usr_1")
+        #expect(m19 == 5)
     }
 
     @Test func aRejectedReadWithNothingHeldHasNothingToReturn() {
         var held = HeldSnapshot<Int>()
         let first = held.begin(for: "usr_1")
         _ = held.begin(for: "usr_1")
-        #expect(held.complete(first, with: 9, startedFor: "usr_1", current: "usr_1") == nil)
+        let m20 = held.complete(first, with: 9, startedFor: "usr_1", current: "usr_1")
+        #expect(m20 == nil)
         #expect(held.visible(for: "usr_1") == nil)
     }
 
     @Test func aReadFinishingAfterTheViewerChangedReturnsNothing() {
         var held = HeldSnapshot(scope: "usr_1", value: 1)
         let ticket = held.begin(for: "usr_1")
-        #expect(held.complete(ticket, with: 2, startedFor: "usr_1", current: "usr_2") == nil)
-        #expect(held.complete(ticket, with: 2, startedFor: "usr_1", current: nil) == nil)
+        let m21 = held.complete(ticket, with: 2, startedFor: "usr_1", current: "usr_2")
+        #expect(m21 == nil)
+        let m22 = held.complete(ticket, with: 2, startedFor: "usr_1", current: nil)
+        #expect(m22 == nil)
         #expect(held.visible(for: "usr_1") == 1)
     }
 
     @Test func anAppliedReadReturnsItsOwnPayload() {
         var held = HeldSnapshot(scope: "usr_1", value: 1)
         let ticket = held.begin(for: "usr_1")
-        #expect(held.complete(ticket, with: 2, startedFor: "usr_1", current: "usr_1") == 2)
+        let m23 = held.complete(ticket, with: 2, startedFor: "usr_1", current: "usr_1")
+        #expect(m23 == 2)
     }
 
     @Test func aSaveResultMayOnlyHandleAndToastInItsOwnVisibleRowForItsOwnViewer() {
@@ -151,7 +174,10 @@ struct HeldSnapshotTests {
 
     @Test func aLateSaveSuccessOrFailureAfterAViewerChangeWritesAndAnnouncesNothing() {
         var held = HeldSnapshot(scope: "usr_2", value: 7)
-        let lateSuccessWrites = SaveEffects.mayComplete(startedFor: "usr_1", current: "usr_2") && held.writeThrough(for: "usr_1") { $0 = 9 }
+        var lateSuccessWrites = false
+        if SaveEffects.mayComplete(startedFor: "usr_1", current: "usr_2") {
+            lateSuccessWrites = held.writeThrough(for: "usr_1") { $0 = 9 }
+        }
         #expect(lateSuccessWrites == false)
         #expect(held.visible(for: "usr_2") == 7)
         #expect(SaveEffects.mayHandle(startedFor: "usr_1", current: "usr_2", visible: true) == false)
@@ -183,7 +209,8 @@ struct HeldSnapshotTests {
     @Test func aReadThatFailsAfterAConfirmedSaveStartedAfterItIsNotCurrent() {
         var held = HeldSnapshot(scope: "usr_1", value: 1)
         let ticket = held.begin(for: "usr_1")
-        #expect(held.writeThrough(for: "usr_1") { $0 = 5 })
+        let m24 = held.writeThrough(for: "usr_1") { $0 = 5 }
+        #expect(m24)
         #expect(held.owns(ticket, startedFor: "usr_1", current: "usr_1") == false)
         #expect(held.visible(for: "usr_1") == 5)
     }
@@ -198,9 +225,11 @@ struct HeldSnapshotTests {
     @Test func aCancelledSuccessCommitsNothingAndLeavesTheNextReadFree() {
         var held = HeldSnapshot(scope: "usr_1", value: 1)
         let cancelled = held.begin(for: "usr_1")
-        #expect(held.complete(cancelled, with: 2, startedFor: "usr_1", current: "usr_1", alive: false) == nil)
+        let m25 = held.complete(cancelled, with: 2, startedFor: "usr_1", current: "usr_1", alive: false)
+        #expect(m25 == nil)
         #expect(held.visible(for: "usr_1") == 1)
         let next = held.begin(for: "usr_1")
-        #expect(held.complete(next, with: 3, startedFor: "usr_1", current: "usr_1", alive: true) == 3)
+        let m26 = held.complete(next, with: 3, startedFor: "usr_1", current: "usr_1", alive: true)
+        #expect(m26 == 3)
     }
 }
