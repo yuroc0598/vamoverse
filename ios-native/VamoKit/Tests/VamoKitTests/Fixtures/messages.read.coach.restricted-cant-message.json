@@ -1,0 +1,70 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_de7850019eeb40fb9cbee962be4b84a3",
+      "kind": "direct",
+      "mode": null,
+      "muted": false,
+      "blocked": true,
+      "coach": true,
+      "past": false,
+      "title": "Maya Chen",
+      "username": "mayachen",
+      "subtitle": null,
+      "cantSend": "You can’t message Maya Chen.",
+      "replyPrivately": null,
+      "people": [
+        {
+          "playerId": "ply_b96234bcfde6490196a74292239cccbb",
+          "name": "Maya Chen"
+        }
+      ],
+      "bookThemIn": null,
+      "canBlock": true,
+      "iBlocked": false
+    },
+    "messages": [
+      {
+        "id": "msg_63991bffd5a043628b1782b1f558da7d",
+        "kind": "system",
+        "body": "Maya joined through Alex’s link",
+        "createdAt": "2026-12-03T12:20:30.704Z",
+        "mine": false,
+        "fromCoach": false,
+        "senderName": "",
+        "senderUsername": null,
+        "senderPhotoUrl": null,
+        "system": {
+          "kind": "joined"
+        },
+        "update": null
+      },
+      {
+        "id": "msg_a1879fa9054940f482793079314b9cf0",
+        "kind": "text",
+        "body": "Hi Alex! Could we work on my second serve at the clinic this week?",
+        "createdAt": "2026-12-03T12:20:30.902Z",
+        "mine": false,
+        "fromCoach": false,
+        "senderName": "Maya Chen",
+        "senderUsername": "mayachen",
+        "senderPhotoUrl": null,
+        "system": null,
+        "update": null
+      },
+      {
+        "id": "msg_f64dabb84fdf4d2386dea19a3ff945bb",
+        "kind": "text",
+        "body": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
+        "createdAt": "2026-12-03T12:20:30.909Z",
+        "mine": true,
+        "fromCoach": true,
+        "senderName": "Alex Rivera",
+        "senderUsername": "alexrivera",
+        "senderPhotoUrl": null,
+        "system": null,
+        "update": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_eb6e74aeeded4b8abf2dfafea3d05445",
+      "kind": "group",
+      "mode": "chat",
+      "muted": false,
+      "blocked": false,
+      "coach": true,
+      "past": false,
+      "title": "Saturday hitters",
+      "username": null,
+      "subtitle": "1 player",
+      "cantSend": null,
+      "replyPrivately": null,
+      "people": [],
+      "bookThemIn": null,
+      "canBlock": false,
+      "iBlocked": false
+    },
+    "messages": []
+  }
+}

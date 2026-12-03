@@ -1,0 +1,87 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_3568450569654a16bf0fb79f271df06f",
+      "kind": "direct",
+      "mode": null,
+      "muted": false,
+      "blocked": false,
+      "coach": true,
+      "past": false,
+      "title": "Dave Kim",
+      "username": "davekim",
+      "subtitle": null,
+      "cantSend": null,
+      "replyPrivately": null,
+      "people": [
+        {
+          "playerId": "ply_77a7ffdfe8014edba5f1ed15bd96e0ff",
+          "name": "Leo Kim"
+        },
+        {
+          "playerId": "ply_f465aff59d6c41ac9d75189919a94e93",
+          "name": "Mia Kim"
+        },
+        {
+          "playerId": "ply_5ac52daa7e6049799dfa182b7859c083",
+          "name": "Noah Kim"
+        }
+      ],
+      "bookThemIn": {
+        "players": [
+          {
+            "playerId": "ply_77a7ffdfe8014edba5f1ed15bd96e0ff",
+            "name": "Leo Kim"
+          },
+          {
+            "playerId": "ply_f465aff59d6c41ac9d75189919a94e93",
+            "name": "Mia Kim"
+          },
+          {
+            "playerId": "ply_5ac52daa7e6049799dfa182b7859c083",
+            "name": "Noah Kim"
+          }
+        ]
+      },
+      "canBlock": true,
+      "iBlocked": false
+    },
+    "messages": [
+      {
+        "id": "msg_dab4fbd6de434223adda90fbf1714145",
+        "kind": "system",
+        "body": "Noah booked a private lesson with Alex · Fri Dec 4, 2 AM",
+        "createdAt": "2026-12-03T13:30:19.966Z",
+        "mine": false,
+        "fromCoach": false,
+        "senderName": "",
+        "senderUsername": null,
+        "senderPhotoUrl": null,
+        "system": {
+          "kind": "booked"
+        },
+        "update": null,
+        "senderShownAs": null,
+        "senderProfile": null
+      },
+      {
+        "id": "msg_7c4cd23aa9f0489ba97a0faabaae10f1",
+        "kind": "text",
+        "body": "Leo can bring his own racquet on Friday for the tournament.",
+        "createdAt": "2026-12-03T13:30:20.387Z",
+        "mine": true,
+        "fromCoach": true,
+        "senderName": "Alex Rivera",
+        "senderUsername": "alexrivera",
+        "senderPhotoUrl": null,
+        "system": null,
+        "update": null,
+        "senderShownAs": "real",
+        "senderProfile": {
+          "type": "provider",
+          "slug": "alex-rivera"
+        }
+      }
+    ]
+  }
+}

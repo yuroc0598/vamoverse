@@ -18,7 +18,7 @@ final class SessionStore {
     private(set) var resettingPassword = false
     private(set) var unread = 0
     private(set) var dataVersion = 0
-    @ObservationIgnored private(set) var signInGeneration = 0
+    private(set) var signInGeneration = 0
 
     func dataChanged() { dataVersion += 1 }
     private(set) var assistantEnabled = false

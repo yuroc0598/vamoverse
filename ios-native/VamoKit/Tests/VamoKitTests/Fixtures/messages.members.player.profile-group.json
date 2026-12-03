@@ -1,0 +1,68 @@
+{
+  "data": {
+    "members": [
+      {
+        "label": "Alex Rivera",
+        "username": "alexrivera",
+        "photoUrl": null,
+        "me": false,
+        "coach": true,
+        "shownAs": "real",
+        "profile": {
+          "type": "provider",
+          "slug": "alex-rivera"
+        }
+      },
+      {
+        "label": "Mellow Pony",
+        "username": null,
+        "photoUrl": null,
+        "me": false,
+        "coach": false,
+        "shownAs": "alias",
+        "profile": null
+      },
+      {
+        "label": "Rapid Lotus",
+        "username": null,
+        "photoUrl": null,
+        "me": false,
+        "coach": false,
+        "shownAs": "alias",
+        "profile": null
+      },
+      {
+        "label": "Maya Chen",
+        "username": "mayachen",
+        "photoUrl": null,
+        "me": true,
+        "coach": false,
+        "shownAs": "real",
+        "profile": null
+      },
+      {
+        "label": "Glowing Nuthatch",
+        "username": null,
+        "photoUrl": null,
+        "me": false,
+        "coach": false,
+        "shownAs": "alias",
+        "profile": null
+      },
+      {
+        "label": "Quick Llama",
+        "username": null,
+        "photoUrl": null,
+        "me": false,
+        "coach": false,
+        "shownAs": "alias",
+        "profile": null
+      }
+    ],
+    "muted": false,
+    "showName": false,
+    "showNameParentWarning": false,
+    "canLeave": false,
+    "leaveReason": "You can leave once you’re not booked in it."
+  }
+}

@@ -1,0 +1,70 @@
+import Foundation
+
+public enum ChatProfileTap {
+    public enum Action: Sendable, Equatable {
+        case aliasCard(name: String)
+        case provider(slug: String)
+        case inert
+    }
+
+    public enum Face: Sendable, Equatable {
+        case none
+        case generated(name: String)
+        case photo(name: String, url: String)
+    }
+
+    public static func isSafeSlug(_ slug: String) -> Bool {
+        let scalars = Array(slug.unicodeScalars)
+        guard (3...40).contains(scalars.count), let first = scalars.first else { return false }
+        func lowerAlphanumeric(_ scalar: Unicode.Scalar) -> Bool { (scalar >= "a" && scalar <= "z") || (scalar >= "0" && scalar <= "9") }
+        return lowerAlphanumeric(first) && scalars.allSatisfy { lowerAlphanumeric($0) || $0 == "-" }
+    }
+
+    public static func showsAvatar(_ message: ChatMessage, threadKind: String) -> Bool {
+        ChatList.isGroup(threadKind) && !message.mine && message.kind == "text"
+    }
+
+    public static func face(_ message: ChatMessage, threadKind: String, loaded: GroupContext?, current: GroupContext) -> Face {
+        guard let loaded, loaded.accepts(current), showsAvatar(message, threadKind: threadKind) else { return .none }
+        let name = message.senderName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard message.senderShownAs == .real, let url = message.senderPhotoUrl, !url.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return .generated(name: name)
+        }
+        return .photo(name: name, url: url)
+    }
+
+    public static func action(_ message: ChatMessage, threadKind: String, loaded: GroupContext?, current: GroupContext, actionable: Bool) -> Action {
+        guard actionable, let loaded, loaded.accepts(current), showsAvatar(message, threadKind: threadKind), let shownAs = message.senderShownAs else { return .inert }
+        switch shownAs {
+        case .alias:
+            let name = message.senderName.trimmingCharacters(in: .whitespacesAndNewlines)
+            return name.isEmpty ? .inert : .aliasCard(name: name)
+        case .real:
+            guard case .provider(let slug)? = message.senderProfile, isSafeSlug(slug) else { return .inert }
+            return .provider(slug: slug)
+        }
+    }
+
+    public static func isTappable(_ message: ChatMessage, threadKind: String, loaded: GroupContext?, current: GroupContext, actionable: Bool) -> Bool {
+        action(message, threadKind: threadKind, loaded: loaded, current: current, actionable: actionable) != .inert
+    }
+}
+
+public enum ChatRead {
+    public static func denies(_ error: APIError) -> Bool {
+        (error.status == 404 && error.code == "not_found") || (error.status == 403 && error.code == "forbidden")
+    }
+
+    public static func visible(loaded: GroupContext?, current: GroupContext) -> Bool {
+        guard let loaded else { return false }
+        return loaded.accepts(current)
+    }
+
+    public static func clearsOnDenial(_ error: APIError, _ start: GroupReadStart, current: GroupContext, cancelled: Bool, gate: LatestReadGate) -> Bool {
+        denies(error) && GroupReadGate.mayApplyData(start, current: current, cancelled: cancelled, gate: gate)
+    }
+
+    public static func clearsStale(_ start: GroupReadStart, current: GroupContext, cancelled: Bool, gate: LatestReadGate) -> Bool {
+        gate.isNewest(start.sequence) && !cancelled && !start.context.accepts(current)
+    }
+}

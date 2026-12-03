@@ -1,0 +1,30 @@
+{
+  "data": {
+    "members": [
+      {
+        "label": "Alex Rivera",
+        "username": "alexrivera",
+        "photoUrl": null,
+        "me": true,
+        "coach": true
+      },
+      {
+        "label": "Maya Chen",
+        "username": "mayachen",
+        "photoUrl": null,
+        "me": false,
+        "coach": false,
+        "players": [
+          {
+            "playerId": "ply_35b6ecdbfe8944bbb26c04ec8c927231",
+            "name": "Maya Chen"
+          }
+        ]
+      }
+    ],
+    "muted": false,
+    "showName": false,
+    "canLeave": false,
+    "leaveReason": null
+  }
+}

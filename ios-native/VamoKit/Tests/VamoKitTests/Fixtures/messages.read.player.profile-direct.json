@@ -1,0 +1,74 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_1d260322086b4b6586d500a90a6dd6d8",
+      "kind": "direct",
+      "mode": null,
+      "muted": false,
+      "blocked": false,
+      "coach": false,
+      "past": false,
+      "title": "Alex Rivera",
+      "username": "alexrivera",
+      "subtitle": null,
+      "cantSend": null,
+      "replyPrivately": null,
+      "people": [],
+      "bookThemIn": null,
+      "canBlock": true,
+      "iBlocked": false
+    },
+    "messages": [
+      {
+        "id": "msg_5635971e76d1443db74457efc01b4a0a",
+        "kind": "system",
+        "body": "Maya joined through Alex’s link",
+        "createdAt": "2026-12-03T13:30:20.022Z",
+        "mine": false,
+        "fromCoach": false,
+        "senderName": "",
+        "senderUsername": null,
+        "senderPhotoUrl": null,
+        "system": {
+          "kind": "joined"
+        },
+        "update": null,
+        "senderShownAs": null,
+        "senderProfile": null
+      },
+      {
+        "id": "msg_8bc3c5c53ee842f095736c91c65a9fc4",
+        "kind": "text",
+        "body": "Hi Alex! Could we work on my second serve at the clinic this week?",
+        "createdAt": "2026-12-03T13:30:20.222Z",
+        "mine": true,
+        "fromCoach": false,
+        "senderName": "Maya Chen",
+        "senderUsername": "mayachen",
+        "senderPhotoUrl": null,
+        "system": null,
+        "update": null,
+        "senderShownAs": "real",
+        "senderProfile": null
+      },
+      {
+        "id": "msg_aa3991178d9149c58f1cc8fc04bf30f7",
+        "kind": "text",
+        "body": "Absolutely. Bring a basket of balls and we’ll start with the toss.",
+        "createdAt": "2026-12-03T13:30:20.229Z",
+        "mine": false,
+        "fromCoach": true,
+        "senderName": "Alex Rivera",
+        "senderUsername": "alexrivera",
+        "senderPhotoUrl": null,
+        "system": null,
+        "update": null,
+        "senderShownAs": "real",
+        "senderProfile": {
+          "type": "provider",
+          "slug": "alex-rivera"
+        }
+      }
+    ]
+  }
+}

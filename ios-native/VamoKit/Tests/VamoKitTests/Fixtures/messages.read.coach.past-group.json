@@ -1,0 +1,23 @@
+{
+  "data": {
+    "thread": {
+      "id": "cnv_135d074e7d3d4bad996a19ca0eb71f62",
+      "kind": "offering",
+      "mode": "announcement",
+      "muted": false,
+      "blocked": false,
+      "coach": true,
+      "past": true,
+      "title": "Fall Junior Clinic",
+      "username": null,
+      "subtitle": "Thu 9 AM · 0 kids",
+      "cantSend": null,
+      "replyPrivately": null,
+      "people": [],
+      "bookThemIn": null,
+      "canBlock": false,
+      "iBlocked": false
+    },
+    "messages": []
+  }
+}
