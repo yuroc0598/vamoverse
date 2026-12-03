@@ -12,11 +12,19 @@ import { remindRegistration } from '../events/signups'
 import { MONTH_PATTERN, moneyMonth, moneyMonthCsv } from './month'
 import { defaultPaymentMethod } from './core'
 import { effectivePlan, PLANS } from './plans'
-import { MAX_QR_BASE64, removeQr, updatePayHow, uploadQr } from './payhow'
+import { getPaid, MAX_QR_BASE64, removeQr, updatePayHow, uploadQr } from './payhow'
 
 const qrKind = z.enum(['venmo', 'zelle'])
 
 export const paymentCommands = {
+  'payHow.get': command({
+    summary: 'How you get paid, in one place: Venmo, Zelle, Card payouts and Cash, each with whether it is on and a one-line summary (your own settings only), plus whether pay setup is done. The edit commands and the Pay sheet use the same stored settings.',
+    access: 'provider',
+    mutates: false,
+    input: z.object({}),
+    run: ({ actor, db }) => getPaid(db, actor.providerId),
+  }),
+
   'payHow.update': command({
     summary: 'Set how players pay you outside the app: your Venmo username, and the email or mobile your Zelle uses (null clears).',
     access: 'provider',

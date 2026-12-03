@@ -1,12 +1,13 @@
-import { ERROR_REASONS, nameList, PAY_HOW_COPY } from '@/lib/format'
+import { ERROR_REASONS, GET_PAID_COPY, nameList, PAY_HOW_COPY } from '@/lib/format'
 import jsQR from 'jsqr'
 import sharp, { type Metadata } from 'sharp'
-import { maybeOne, type Db } from '../../db'
+import type { Db } from '../../db'
 import { canDrawQr } from '../../qr-svg'
 import { fail } from '../../errors'
 import { normalizePhone } from '../users/accounts'
 import { PAY_METHODS, type CardTiming, type PayMethod, type OfferingCardTiming } from '@/lib/pay-methods'
 import { processingFeeCents } from '@/lib/fees'
+import { loadPayMethodSource, type PayMethodSource } from './pay-source'
 
 export type QrKind = 'venmo' | 'zelle'
 
@@ -26,14 +27,10 @@ export interface PayHow {
   methodChoices: MethodChoice[]
 }
 
-interface PayHowRow { venmoHandle: string | null; venmoQr: string | null; zelleQr: string | null; zelleContact: string | null; chargesEnabled: boolean; hasAccount: boolean; takesCash: boolean }
+type PayHowRow = Pick<PayMethodSource, 'venmoHandle' | 'venmoQr' | 'zelleQr' | 'zelleContact' | 'chargesEnabled' | 'hasAccount' | 'takesCash'>
 
 async function row(db: Db, providerId: string): Promise<PayHowRow> {
-  const r = await maybeOne<PayHowRow>(db,
-    `SELECT venmo_handle AS "venmoHandle", venmo_qr AS "venmoQr", zelle_qr AS "zelleQr", zelle_contact AS "zelleContact",
-       charges_enabled AS "chargesEnabled", stripe_account_id IS NOT NULL AS "hasAccount", takes_cash AS "takesCash" FROM providers WHERE id = $1`, [providerId])
-  if (!r) throw fail.notFound('Coach')
-  return r
+  return loadPayMethodSource(db, providerId)
 }
 
 const METHOD_SETUP_MESSAGES = {
@@ -59,6 +56,24 @@ function methodChoicesFor(r: Pick<PayHowRow, 'venmoHandle' | 'zelleQr' | 'zelleC
 export async function getPayHow(db: Db, providerId: string): Promise<PayHow> {
   const r = await row(db, providerId)
   return { venmoHandle: r.venmoHandle, venmoQr: r.venmoQr, zelleQr: r.zelleQr, zelleContact: r.zelleContact, takesCash: r.takesCash, methodChoices: methodChoicesFor(r) }
+}
+
+export interface GetPaidMethod { method: 'venmo' | 'zelle' | 'card' | 'cash'; on: boolean; summary: string; hasQr: boolean; reason: MethodChoice['reason'] }
+
+export interface GetPaid extends PayHow { methods: GetPaidMethod[]; ready: boolean }
+
+export async function getPaid(db: Db, providerId: string): Promise<GetPaid> {
+  const source = await loadPayMethodSource(db, providerId)
+  const choices = methodChoicesFor(source)
+  const reasonOf = (m: PayMethod) => choices.find((c) => c.value === m)?.reason ?? null
+  const cardOn = source.chargesEnabled && source.hasAccount
+  const methods: GetPaidMethod[] = [
+    { method: 'venmo', on: Boolean(source.venmoHandle), summary: source.venmoHandle ? `@${source.venmoHandle}` : GET_PAID_COPY.notSet, hasQr: Boolean(source.venmoQr), reason: reasonOf('venmo') },
+    { method: 'zelle', on: Boolean(source.zelleContact || source.zelleQr), summary: source.zelleContact ?? (source.zelleQr ? GET_PAID_COPY.qrOnly : GET_PAID_COPY.notSet), hasQr: Boolean(source.zelleQr), reason: reasonOf('zelle') },
+    { method: 'card', on: cardOn, summary: cardOn ? GET_PAID_COPY.payoutsConnected : GET_PAID_COPY.payoutsNotConnected, hasQr: false, reason: reasonOf('card') },
+    { method: 'cash', on: source.takesCash, summary: source.takesCash ? GET_PAID_COPY.on : GET_PAID_COPY.off, hasQr: false, reason: reasonOf('cash') },
+  ]
+  return { venmoHandle: source.venmoHandle, venmoQr: source.venmoQr, zelleQr: source.zelleQr, zelleContact: source.zelleContact, takesCash: source.takesCash, methodChoices: choices, methods, ready: source.paySetUp }
 }
 
 function normalizeVenmoHandle(raw: string): string {

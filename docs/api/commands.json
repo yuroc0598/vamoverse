@@ -8043,6 +8043,17 @@
       }
     },
     {
+      "name": "payHow.get",
+      "access": "provider",
+      "mutates": false,
+      "summary": "How you get paid, in one place: Venmo, Zelle, Card payouts and Cash, each with whether it is on and a one-line summary (your own settings only), plus whether pay setup is done. The edit commands and the Pay sheet use the same stored settings.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
       "name": "payHow.removeQr",
       "access": "provider",
       "mutates": true,

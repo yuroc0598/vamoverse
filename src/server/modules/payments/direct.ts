@@ -4,6 +4,7 @@ import { processingFeeCents } from '@/lib/fees'
 import { formatDateTime } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
 import { fail } from '../../errors'
+import { loadPayMethodSource } from './pay-source'
 
 export interface SentClaim { method: SentMethod; at: Date; amountCents: number; backCents: number }
 
@@ -88,11 +89,8 @@ export function askBackText(payeeName: string, cents: number, method: string | n
 export interface Payee { userId: string; name: string; venmoHandle: string | null; venmoQr: string | null; zelleQr: string | null; zelleContact: string | null }
 
 export async function getPayee(db: Db, providerId: string): Promise<Payee> {
-  const p = await maybeOne<Payee>(db,
-    `SELECT u.id AS "userId", u.display_name AS name, pr.venmo_handle AS "venmoHandle", pr.venmo_qr AS "venmoQr", pr.zelle_qr AS "zelleQr", pr.zelle_contact AS "zelleContact"
-     FROM providers pr JOIN users u ON u.id = pr.user_id WHERE pr.id = $1`, [providerId])
-  if (!p) throw fail.notFound('Coach')
-  return p
+  const { userId, name, venmoHandle, venmoQr, zelleQr, zelleContact } = await loadPayMethodSource(db, providerId)
+  return { userId, name, venmoHandle, venmoQr, zelleQr, zelleContact }
 }
 
 function directMethods(payee: Payee, accepted: readonly PayMethod[]): DirectMethod[] {

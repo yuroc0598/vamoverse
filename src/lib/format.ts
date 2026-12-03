@@ -1842,6 +1842,15 @@ export const LEDGER_COPY = {
   refundSent: 'Refund sent',
 } as const
 
+export const GET_PAID_COPY = {
+  notSet: 'Not set',
+  qrOnly: 'QR code only',
+  payoutsConnected: 'Payouts connected',
+  payoutsNotConnected: 'Payouts not connected',
+  on: 'On',
+  off: 'Off',
+} as const
+
 export const MONEY_PAGE_COPY = {
   title: 'Money',
   waitingFor: 'Waiting for {coach}',
