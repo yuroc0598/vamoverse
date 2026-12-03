@@ -30,56 +30,141 @@ private struct MeContent: View {
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @State private var editingName = false
+    @State private var showingShare = false
 
-    private var profileRow: MePage.Row? { data.page.groups.first { $0.key == "you" }?.rows.first { $0.key == "profile" } }
+    private var layout: MeLayout { MeLayout(data.page) }
+    private var profileRow: MePage.Row? { layout.profile }
+    private var settingsHeading: String { data.page.groups.first { $0.key == "settings" }.map { $0.heading ?? $0.title } ?? "Settings" }
 
     var body: some View {
         List {
-            Section {
-                HStack(spacing: 14) {
-                    PhotoButton(playerId: nil, name: data.details.displayName, photoUrl: data.details.photoUrl, size: 64, saved: reload)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Button { editingName = true } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(data.details.displayName).font(.title3.weight(.semibold)).foregroundStyle(.primary)
-                                Text("@\(data.details.username)").font(.subheadline).foregroundStyle(.secondary)
-                            }
-                            .frame(minHeight: 44, alignment: .leading)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityHint("Edit name and username")
-                        .accessibilityIdentifier("me.name")
-                        if let profileRow, let detail = profileRow.detail, let path = profileRow.path {
-                            NavigationLink(value: AppLink.parse(path)) {
-                                Text(detail).font(.subheadline).foregroundStyle(Color.accentColor).tapTarget()
-                            }
-                            .accessibilityIdentifier("me.profile")
-                        }
-                    }
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("me.header")
-            }
-            ForEach(data.page.groups) { group in
-                let rows = group.rows.filter { $0.key != "profile" }
-                if !rows.isEmpty || group.key == "settings" {
-                    Section(group.title) {
-                        if group.key == "settings" { FindVisibilityRow(current: data.details.findVisibility) }
-                        ForEach(rows) { row in MeRow(row: row, kidPhoto: row.key.hasPrefix("kid:") ? row.photoUrl ?? "" : nil) }
-                    }
+            Section { header }
+            ForEach(layout.blocks) { block in
+                sectioned(block.heading) {
+                    ForEach(block.rows) { row in MeRow(row: row, kidPhoto: row.key.hasPrefix("kid:") ? row.photoUrl ?? "" : nil) }
                 }
             }
-            Section {
-                Link(destination: session.api.baseURL.appending(path: "terms")) { Text("Terms").tapTarget(alignment: .center) }
-                Link(destination: session.api.baseURL.appending(path: "privacy")) { Text("Privacy").tapTarget(alignment: .center) }
+            Section(settingsHeading) {
+                FindVisibilityRow(current: data.details.findVisibility)
+                ForEach(layout.settings) { row in MeRow(row: row) }
+                NavigationLink { HelpScreen() } label: { Text("Help & support").frame(minHeight: 44, alignment: .leading) }
+                    .accessibilityIdentifier("me.help")
+                NavigationLink { LegalScreen() } label: { Text("Terms & privacy").frame(minHeight: 44, alignment: .leading) }
+                    .accessibilityIdentifier("me.legal")
+                if let signOut = layout.signOut { MeRow(row: signOut) }
+                if let delete = layout.delete { MeRow(row: delete) }
             }
         }
         .refreshable { await reload() }
         .sheet(isPresented: $editingName) {
             NameSheet(details: data.details) { await reload() }
         }
+        .navigationDestination(isPresented: $showingShare) {
+            if let share = layout.share { MeShareScreen(share: share) }
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 14) {
+            PhotoButton(playerId: nil, name: data.details.displayName, photoUrl: data.details.photoUrl, size: 64, saved: reload)
+            VStack(alignment: .leading, spacing: 4) {
+                Button { editingName = true } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(data.details.displayName).font(.title3.weight(.semibold)).foregroundStyle(.primary)
+                        Text("@\(data.details.username)").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .frame(minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityHint("Edit name and username")
+                .accessibilityIdentifier("me.name")
+                if let profileRow, let detail = profileRow.detail, let path = profileRow.path {
+                    NavigationLink(value: AppLink.parse(path)) {
+                        Text(detail).font(.subheadline).foregroundStyle(Color.accentColor).tapTarget()
+                    }
+                    .accessibilityIdentifier("me.profile")
+                }
+            }
+            if layout.share != nil {
+                Spacer(minLength: 0)
+                Button { showingShare = true } label: {
+                    Image(systemName: "qrcode").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Share my page")
+                .accessibilityIdentifier("me.share")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("me.header")
+    }
+
+    @ViewBuilder
+    private func sectioned<Content: View>(_ heading: String?, @ViewBuilder content: () -> Content) -> some View {
+        if let heading { Section(heading) { content() } } else { Section { content() } }
+    }
+}
+
+struct MeShareScreen: View {
+    let share: MePage.Row.Share
+    @Environment(Toasts.self) private var toasts
+
+    var body: some View {
+        List {
+            Section {
+                VStack(spacing: 14) {
+                    QRCodeView(text: share.url, label: "QR code for my page").frame(width: 200, height: 200)
+                    Text(share.url).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).textSelection(.enabled)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+            }
+            Section {
+                Button("Copy link") {
+                    UIPasteboard.general.string = share.url
+                    toasts.success("Link copied.")
+                }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("me.share.copy")
+                if let url = URL(string: share.url) {
+                    ShareLink(item: url, message: Text(share.text)) { Text("Share").frame(minHeight: 44, alignment: .leading) }
+                        .accessibilityIdentifier("me.share.send")
+                }
+            }
+        }
+        .navigationTitle("Share my page")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct HelpScreen: View {
+    var body: some View {
+        List {
+            ForEach(MeLayout.helpCenter, id: \.title) { entry in
+                Section(entry.title) { Text(entry.text).font(.subheadline) }
+            }
+        }
+        .navigationTitle("Help & support")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct LegalScreen: View {
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        List {
+            ForEach(MeLayout.legalURLs(base: session.api.baseURL), id: \.title) { entry in
+                Section(entry.title) {
+                    Link(destination: entry.url) { Text("Read \(entry.title.lowercased())").tapTarget() }
+                        .accessibilityIdentifier("legal.\(entry.title.lowercased())")
+                }
+            }
+        }
+        .navigationTitle("Terms & privacy")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -99,7 +184,7 @@ private struct MeRow: View {
             NavigationLink(value: AppLink.provider(slug: slug)) { label }
                 .accessibilityIdentifier("me.\(row.key)")
         } else if let path = row.path {
-            NavigationLink(value: AppLink.parse(path)) { label }
+            NavigationLink(value: AppLink.parse(path)) { label.foregroundStyle(row.key == "delete" ? Color.red : Color.primary) }
                 .accessibilityIdentifier("me.\(row.key)")
         } else {
             label

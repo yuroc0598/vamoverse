@@ -1,0 +1,86 @@
+import Foundation
+import Testing
+@testable import VamoKit
+
+struct MeLayoutTests {
+    private func page(_ json: String) throws -> MePage { try VamoJSON.decoder().decode(MePage.self, from: Data(json.utf8)) }
+
+    private func row(_ key: String, _ title: String, path: String? = nil, action: String? = nil, share: String? = nil) -> String {
+        let shareJSON = share.map { #","share":{"url":"\#($0)","text":"Book me: \#($0)"}"# } ?? ""
+        let pathJSON = path.map { #""\#($0)""# } ?? "null"
+        let actionJSON = action.map { #""\#($0)""# } ?? "null"
+        return #"{"key":"\#(key)","title":"\#(title)","detail":null,"path":\#(pathJSON),"action":\#(actionJSON)\#(shareJSON)}"#
+    }
+
+    private func group(_ key: String, _ title: String, heading: String?? = .none, _ rows: [String]) -> String {
+        let headingJSON: String
+        switch heading {
+        case .none: headingJSON = ""
+        case .some(.none): headingJSON = #","heading":null"#
+        case .some(.some(let h)): headingJSON = #","heading":"\#(h)""#
+        }
+        return #"{"key":"\#(key)","title":"\#(title)"\#(headingJSON),"rows":[\#(rows.joined(separator: ","))]}"#
+    }
+
+    private func make(_ groups: [String]) throws -> MeLayout { MeLayout(try page(#"{"groups":[\#(groups.joined(separator: ","))]}"#)) }
+
+    @Test func decodesOldAndNewServerShapes() throws {
+        let old = try page(#"{"groups":[\#(group("you", "You", [row("profile", "Dave")]))]}"#)
+        #expect(old.groups[0].heading == nil)
+        let new = try page(#"{"groups":[\#(group("family", "Family", heading: "Family", [row("addChild", "Add child")]))]}"#)
+        #expect(new.groups[0].heading == "Family")
+        let none = try page(#"{"groups":[\#(group("money", "Money", heading: .some(nil), [row("money", "Money")]))]}"#)
+        #expect(none.groups[0].heading == nil)
+    }
+
+    @Test func playerShowsNoHeadingsExceptSettingsAndMovesStartCoachingIntoSettings() throws {
+        let layout = try make([
+            group("you", "You", [row("profile", "Sam", path: "/settings/account#profile")]),
+            group("money", "Money", [row("money", "Money", path: "/money")]),
+            group("coaching", "Coaching", [row("start", "Start coaching", path: "/settings/business?welcome=1")]),
+            group("settings", "Settings", [row("notifications", "Notifications", path: "/settings/account#notifications"), row("signOut", "Sign out", action: "signOut"), row("delete", "Delete account", path: "/settings/account#delete")]),
+        ])
+        #expect(layout.blocks.map(\.key) == ["money"])
+        #expect(layout.blocks.allSatisfy { $0.heading == nil })
+        #expect(layout.settings.map(\.key) == ["start", "notifications"])
+        #expect(layout.signOut?.key == "signOut")
+        #expect(layout.delete?.key == "delete")
+        #expect(layout.profile?.key == "profile")
+        #expect(layout.share == nil)
+    }
+
+    @Test func familyKeepsItsHeadingAndAddChildLivesOnlyThere() throws {
+        let layout = try make([
+            group("you", "You", [row("profile", "Dave")]),
+            group("family", "Family", [row("kid:ply_1", "Mia", path: "/settings/family#ply_1"), row("addChild", "Add child", path: "/settings/family#add")]),
+            group("settings", "Settings", [row("notifications", "Notifications")]),
+        ])
+        #expect(layout.blocks.map(\.heading) == ["Family"])
+        #expect(layout.blocks[0].rows.map(\.key) == ["kid:ply_1", "addChild"])
+        #expect(layout.settings.contains { $0.key == "addChild" } == false)
+    }
+
+    @Test func providerShareBecomesTheQrAndLeavesTheList() throws {
+        let layout = try make([
+            group("you", "You", [row("profile", "Alex"), row("publicPage", "Public page", path: "/me/public"), row("share", "Share", action: "share", share: "https://example.test/p/alex")]),
+            group("coaching", "Coaching", [row("lessons", "Lessons", path: "/lessons"), row("students", "Students · 3", path: "/students")]),
+        ])
+        #expect(layout.share?.url == "https://example.test/p/alex")
+        #expect(layout.blocks.flatMap { $0.rows.map(\.key) } == ["publicPage", "lessons", "students"])
+    }
+
+    @Test func settingsEndWithSignOutThenDeleteWhateverTheServerOrder() throws {
+        let layout = try make([
+            group("settings", "Settings", [row("delete", "Delete account"), row("signOut", "Sign out", action: "signOut"), row("calendarSync", "Calendar sync")]),
+        ])
+        #expect(layout.settings.map(\.key) == ["calendarSync"])
+        #expect(layout.signOut != nil && layout.delete != nil)
+    }
+
+    @Test func helpAndLegalContentMatchTheTour() {
+        #expect(MeLayout.helpCenter.map(\.title) == ["Bookings", "Payments"])
+        let urls = MeLayout.legalURLs(base: URL(string: "http://127.0.0.1:3000")!)
+        #expect(urls.map(\.title) == ["Terms", "Privacy"])
+        #expect(urls.map { $0.url.absoluteString } == ["http://127.0.0.1:3000/terms", "http://127.0.0.1:3000/privacy"])
+    }
+}
