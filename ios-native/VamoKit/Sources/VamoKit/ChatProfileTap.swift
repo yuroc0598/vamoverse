@@ -21,7 +21,7 @@ public enum ChatProfileTap {
     }
 
     public static func showsAvatar(_ message: ChatMessage, threadKind: String) -> Bool {
-        ChatList.isGroup(threadKind) && !message.mine && message.kind == "text"
+        (ChatList.isGroup(threadKind) || ChatList.oneToOneKinds.contains(threadKind)) && !message.mine && message.kind == "text"
     }
 
     public static func face(_ message: ChatMessage, threadKind: String, loaded: GroupContext?, current: GroupContext) -> Face {
@@ -37,6 +37,7 @@ public enum ChatProfileTap {
         guard actionable, let loaded, loaded.accepts(current), showsAvatar(message, threadKind: threadKind), let shownAs = message.senderShownAs else { return .inert }
         switch shownAs {
         case .alias:
+            guard ChatList.isGroup(threadKind) else { return .inert }
             let name = message.senderName.trimmingCharacters(in: .whitespacesAndNewlines)
             return name.isEmpty ? .inert : .aliasCard(name: name)
         case .real:

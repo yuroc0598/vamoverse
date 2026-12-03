@@ -158,12 +158,15 @@ struct ChatReadOutcomeTests {
         #expect(GroupReadGate.mayReportError(after, current: started, cancelled: false, gate: gate, mute: mute))
     }
 
-    @Test func restrictedOneToOneKeepsItsServerFooterAndGetsNoAvatarsWhileGroupsKeepTheirComposer() throws {
+    @Test func restrictedOneToOneKeepsItsServerFooterAndItsAvatarsFollowTheSameRulesAsAnyOneToOneWhileGroupsKeepTheirComposer() throws {
         for file in ["messages.read.player.restricted-you-blocked.json", "messages.read.player.restricted-coach-blocked.json", "messages.read.coach.restricted-you-blocked.json", "messages.read.coach.restricted-cant-message.json"] {
             let read = try messages(file)
             guard case .restricted(let text) = DirectChat.footer(read.thread) else { Issue.record("\(file) should be restricted"); continue }
             #expect(!text.isEmpty)
-            #expect(read.messages.allSatisfy { !ChatProfileTap.showsAvatar($0, threadKind: read.thread.kind) }, "\(file)")
+            let scope = GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 1)
+            let incoming = read.messages.filter { ChatProfileTap.showsAvatar($0, threadKind: read.thread.kind) }
+            #expect(incoming.allSatisfy { !$0.mine && $0.kind == "text" }, "\(file)")
+            #expect(read.messages.allSatisfy { ChatProfileTap.action($0, threadKind: read.thread.kind, loaded: scope, current: scope, actionable: true) == .inert }, "\(file)")
         }
         let group = try messages("messages.read.coach.group.json")
         #expect(DirectChat.footer(group.thread) == .composer)

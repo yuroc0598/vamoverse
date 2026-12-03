@@ -59,20 +59,80 @@ struct ChatProfileTapTests {
         }
     }
 
-    @Test func oneToOneAndPairAndUnknownThreadKindsAreInertEvenForAnAuthorizedProviderOrAlias() throws {
-        for kind in ["direct", "pair", "mystery", ""] {
+    @Test func inOneToOneAndPairThreadsOnlyARealSupportedProviderTargetOpensTheProfileAndUnknownKindsStayInert() throws {
+        for kind in ["direct", "pair"] {
+            #expect(act(message(), kind: kind) == .provider(slug: "alex-rivera"), "\(kind)")
+            #expect(ChatProfileTap.isTappable(message(), threadKind: kind, loaded: scope, current: scope, actionable: true))
+            #expect(ChatProfileTap.face(message(photo: "/api/photos/a"), threadKind: kind, loaded: scope, current: scope) == .photo(name: "Alex Rivera", url: "/api/photos/a"))
+            #expect(ChatProfileTap.face(message(photo: nil), threadKind: kind, loaded: scope, current: scope) == .generated(name: "Alex Rivera"))
+            #expect(act(message(name: "Maya Chen", profile: .person(playerId: "ply_1")), kind: kind) == .inert)
+            #expect(act(message(profile: nil), kind: kind) == .inert)
+            #expect(act(message(shownAs: nil, profile: .provider(slug: "alex-rivera")), kind: kind) == .inert)
+            #expect(act(message(profile: .provider(slug: "../crew")), kind: kind) == .inert)
+            #expect(act(message(profile: .provider(slug: "Alex-Rivera")), kind: kind) == .inert)
+            #expect(act(message(mine: true), kind: kind) == .inert)
+            for rowKind in ["system", "update", nil, "future"] as [String?] {
+                #expect(act(message(kind: rowKind), kind: kind) == .inert)
+                #expect(ChatProfileTap.face(message(kind: rowKind, photo: "/p"), threadKind: kind, loaded: scope, current: scope) == .none)
+            }
+        }
+        for kind in ["mystery", ""] {
             #expect(act(message(), kind: kind) == .inert, "\(kind)")
             #expect(act(message(shownAs: .alias, profile: nil), kind: kind) == .inert, "\(kind)")
-            #expect(ChatProfileTap.face(message(), threadKind: kind, loaded: scope, current: scope) == .none)
+            #expect(ChatProfileTap.face(message(photo: "/p"), threadKind: kind, loaded: scope, current: scope) == .none)
         }
-        let direct = try messages("messages.read.player.profile-direct.json")
-        let fromCoach = try #require(direct.first { !$0.mine && $0.kind == "text" })
-        #expect(fromCoach.senderProfile == .provider(slug: "alex-rivera"))
+    }
+
+    @Test func noAliasCardOrAliasPhotoExistsInOneToOneEvenIfTheServerWereToSendAnAlias() {
         for kind in ["direct", "pair"] {
-            for fixture in ["player", "parent", "coach"] {
-                let rows = try messages("messages.read.\(fixture).profile-direct.json")
-                #expect(rows.allSatisfy { act($0, kind: kind) == .inert && ChatProfileTap.face($0, threadKind: kind, loaded: scope, current: scope) == .none })
+            let alias = message(name: "Breezy Jackrabbit", photo: "/api/photos/x", shownAs: .alias, profile: nil)
+            let aliasWithTarget = message(name: "Breezy Jackrabbit", photo: "/api/photos/x", shownAs: .alias, profile: .provider(slug: "alex-rivera"))
+            #expect(act(alias, kind: kind) == .inert && act(aliasWithTarget, kind: kind) == .inert)
+            #expect(ChatProfileTap.face(alias, threadKind: kind, loaded: scope, current: scope) == .generated(name: "Breezy Jackrabbit"))
+            #expect(ChatProfileTap.face(aliasWithTarget, threadKind: kind, loaded: scope, current: scope) == .generated(name: "Breezy Jackrabbit"))
+        }
+        #expect(act(message(shownAs: .alias, profile: nil), kind: "offering") == .aliasCard(name: "Alex Rivera"))
+    }
+
+    @Test func theRecordedOneToOneFixturesGetTheProfileTapOnlyOnTheRealProviderMessageAndNothingElse() throws {
+        let player = try messages("messages.read.player.profile-direct.json")
+        let incoming = try #require(player.first { !$0.mine && $0.kind == "text" })
+        #expect(act(incoming, kind: "direct") == .provider(slug: "alex-rivera"))
+        #expect(ChatProfileTap.face(incoming, threadKind: "direct", loaded: scope, current: scope) == .generated(name: "Alex Rivera"))
+        let parent = try messages("messages.read.parent.profile-direct.json")
+        let parentIncoming = try #require(parent.first { !$0.mine && $0.kind == "text" })
+        #expect(act(parentIncoming, kind: "direct") == .provider(slug: "alex-rivera"))
+        for fixture in ["player", "parent", "coach"] {
+            let rows = try messages("messages.read.\(fixture).profile-direct.json")
+            for row in rows where row.mine || row.kind != "text" {
+                #expect(act(row, kind: "direct") == .inert, "\(fixture)")
+                #expect(ChatProfileTap.face(row, threadKind: "direct", loaded: scope, current: scope) == .none)
             }
+            let actionable = rows.filter { act($0, kind: "direct") != .inert }
+            #expect(actionable.allSatisfy { !$0.mine && $0.kind == "text" && $0.senderShownAs == .real && $0.senderProfile == .provider(slug: "alex-rivera") }, "\(fixture)")
+        }
+        let coachView = try messages("messages.read.coach.profile-direct.json")
+        #expect(coachView.allSatisfy { act($0, kind: "direct") == .inert })
+    }
+
+    @Test func aCoachViewingAClientSeesARealPersonTargetThatStaysInertAndTheClientsPhotoStillRenders() {
+        let client = message(name: "Maya Chen", photo: "/api/photos/m", shownAs: .real, profile: .person(playerId: "ply_1"))
+        for kind in ["direct", "pair"] {
+            #expect(act(client, kind: kind) == .inert)
+            #expect(ChatProfileTap.face(client, threadKind: kind, loaded: scope, current: scope) == .photo(name: "Maya Chen", url: "/api/photos/m"))
+        }
+    }
+
+    @Test func oneToOneAvatarsFollowTheConfirmedScopeAndTheLastReadStateLikeGroupOnes() {
+        let later = GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 5)
+        let unconfirmed = GroupContext.live(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 5, confirmedGeneration: 4)
+        for kind in ["direct", "pair"] {
+            for current in [later, unconfirmed, GroupContext(userId: "usr_other", threadId: "cnv_1", signInGeneration: 4), GroupContext(userId: "usr_maya", threadId: "cnv_2", signInGeneration: 4)] {
+                #expect(act(message(), kind: kind, current: current) == .inert)
+                #expect(ChatProfileTap.face(message(photo: "/p"), threadKind: kind, loaded: scope, current: current) == .none)
+            }
+            #expect(act(message(), kind: kind, actionable: false) == .inert)
+            #expect(act(message(), kind: kind, loaded: .some(nil)) == .inert)
         }
     }
 
@@ -172,13 +232,15 @@ struct ChatProfileTapTests {
         #expect(!described.contains("usr_") && !described.contains("ply_") && !described.contains("@"))
     }
 
-    @Test func anAvatarIsShownOnlyForIncomingGroupTextMessagesIncludingConsecutiveOnes() {
+    @Test func anAvatarIsShownOnlyForIncomingTextMessagesOfKnownThreadKindsIncludingConsecutiveOnes() {
         let incoming = message()
-        for kind in ["offering", "event", "group"] { #expect(ChatProfileTap.showsAvatar(incoming, threadKind: kind), "\(kind)") }
-        for kind in ["direct", "pair", "mystery", ""] { #expect(!ChatProfileTap.showsAvatar(incoming, threadKind: kind), "\(kind)") }
-        #expect(!ChatProfileTap.showsAvatar(message(mine: true), threadKind: group))
-        for kind in ["system", "update", nil, "future"] as [String?] { #expect(!ChatProfileTap.showsAvatar(message(kind: kind), threadKind: group)) }
+        for kind in ["offering", "event", "group", "direct", "pair"] { #expect(ChatProfileTap.showsAvatar(incoming, threadKind: kind), "\(kind)") }
+        for kind in ["mystery", ""] { #expect(!ChatProfileTap.showsAvatar(incoming, threadKind: kind), "\(kind)") }
+        for kind in ["offering", "direct"] {
+            #expect(!ChatProfileTap.showsAvatar(message(mine: true), threadKind: kind))
+            for rowKind in ["system", "update", nil, "future"] as [String?] { #expect(!ChatProfileTap.showsAvatar(message(kind: rowKind), threadKind: kind)) }
+        }
         let consecutive = [message(), message(name: "Alex Rivera"), message(name: "Breezy Jackrabbit", shownAs: .alias, profile: nil)]
-        #expect(consecutive.allSatisfy { ChatProfileTap.showsAvatar($0, threadKind: group) })
+        #expect(consecutive.allSatisfy { ChatProfileTap.showsAvatar($0, threadKind: group) && ChatProfileTap.showsAvatar($0, threadKind: "direct") })
     }
 }
