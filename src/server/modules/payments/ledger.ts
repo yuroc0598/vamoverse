@@ -30,6 +30,7 @@ export interface LedgerRow {
 export interface MoneyLedger {
   timezone: string
   pendingCount: number
+  pendingIncomplete: boolean
   pending: LedgerRow[]
   completed: { month: string; monthText: string; rows: LedgerRow[] }[]
   nextBefore: string | null
@@ -63,10 +64,6 @@ export async function pendingWithInventory(db: Db, actor: Actor): Promise<Pendin
   const { groups, omitted } = await pendingGroups(db, actor)
   const rows = groups.map(pendingRow).sort((a, b) => b.at.getTime() - a.at.getTime() || a.id.localeCompare(b.id))
   return { rows, omitted }
-}
-
-async function pendingRows(db: Db, actor: Actor): Promise<LedgerRow[]> {
-  return (await pendingWithInventory(db, actor)).rows
 }
 
 interface MoneyEvent {
@@ -179,10 +176,11 @@ export async function moneyLedger(db: Db, actor: Actor, input: { timezone?: stri
   const timezone = validTimeZone(input.timezone) ?? (await fallbackZone(db, actor)) ?? 'UTC'
   const upperMonth = input.before ?? null
   const upper = upperMonth ? zonedToUtc(`${upperMonth}-01`, '00:00', timezone) : new Date(Date.now() + 2 * 86_400_000)
-  const [pay, refund, outside, direct, pending] = await Promise.all([
+  const [pay, refund, outside, direct, pendingResult] = await Promise.all([
     cardPayments(db, actor, upper, cap), cardRefunds(db, actor, upper, cap), outsideReceipts(db, actor, upper, cap), directRefundsSent(db, actor, upper, cap),
-    upperMonth ? Promise.resolve<LedgerRow[]>([]) : pendingRows(db, actor),
+    upperMonth ? Promise.resolve<PendingResult>({ rows: [], omitted: 0 }) : pendingWithInventory(db, actor),
   ])
+  const pending = pendingResult.rows
   const truncated = [pay, refund, outside, direct].filter((list) => list.length > cap)
   const boundary = truncated.length ? Math.max(...truncated.map((list) => Math.min(...list.map((e) => new Date(e.at).getTime())))) : null
   const rows = [
@@ -203,5 +201,5 @@ export async function moneyLedger(db: Db, actor: Actor, input: { timezone?: stri
     rows: (byMonth.get(month) ?? []).sort((a, b) => b.at.getTime() - a.at.getTime() || a.id.localeCompare(b.id)),
   }))
   const more = months.length > shown.length || boundary !== null
-  return { timezone, pendingCount: pending.length, pending, completed, nextBefore: more && shown.length ? shown[shown.length - 1] : null }
+  return { timezone, pendingCount: pending.length, pendingIncomplete: pendingResult.omitted > 0, pending, completed, nextBefore: more && shown.length ? shown[shown.length - 1] : null }
 }

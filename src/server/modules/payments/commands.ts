@@ -154,7 +154,7 @@ export const paymentCommands = {
   }),
 
   'money.ledger': command({
-    summary: 'Your money as one list, from your side: what you pay (minus) and what you get paid (plus). Pending = to pay, sent and waiting, or card failed; Completed = paid, received and refunded, grouped by month in your time zone, newest first. A several-player order is one row. `before` (YYYY-MM) gives the next older months.',
+    summary: 'Your money as one list, from your side: what you pay (minus) and what you get paid (plus). Pending = to pay, sent and waiting, or card failed; Completed = paid, received and refunded, grouped by month in your time zone, newest first. A several-player order is one row. Pending, pendingCount and pendingIncomplete come with the first page only (no `before`). pendingIncomplete is true when some pending payment could not be shown as a row (for example a mixed or partly settled order), so an empty or short Pending is then not proof that nothing is owed; it never says which. Completed pages hold whole months only: nextBefore is the oldest month shown and goes back in as `before` for the next older months; a single month too large to show whole fails with unavailable and reason ledger_month_too_large instead of being cut.',
     access: 'user',
     mutates: false,
     input: z.object({ timezone: z.string().max(64).nullish(), before: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).nullish() }),

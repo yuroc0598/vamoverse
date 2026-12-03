@@ -170,6 +170,7 @@ describe('orders the list cannot map are left out, not shown as independent reco
     await as(dave)('bookings.markSent', { bookingId: booked.bookings[0].id, method: 'venmo' })
     expect((await ledger(dave)).pending).toEqual([])
     expect((await ledger(coach)).pending).toEqual([])
+    expect([(await ledger(dave)).pendingIncomplete, (await ledger(coach)).pendingIncomplete]).toEqual([true, true])
     expect((await pendingWithInventory(db, dave)).omitted).toBe(2)
     expect((await pendingWithInventory(db, coach)).omitted).toBe(2)
   })
@@ -178,6 +179,7 @@ describe('orders the list cannot map are left out, not shown as independent reco
     const { coach, dave, booked } = await venmoOrder()
     await as(coach)('bookings.markPaid', { bookingId: booked.bookings[0].id, method: 'venmo' })
     expect((await ledger(dave)).pending).toEqual([])
+    expect((await ledger(dave)).pendingIncomplete).toBe(true)
     expect((await pendingWithInventory(db, dave)).omitted).toBe(1)
     expect(completedRows(await ledger(dave))).toEqual([expect.objectContaining({ state: 'paid', amountCents: -4000 })])
   })
@@ -186,6 +188,7 @@ describe('orders the list cannot map are left out, not shown as independent reco
     const { dave, booked } = await venmoOrder()
     await db.query(`UPDATE bookings SET pay_method = 'cash' WHERE id = $1`, [booked.bookings[0].id])
     expect((await ledger(dave)).pending).toEqual([])
+    expect((await ledger(dave)).pendingIncomplete).toBe(true)
     expect((await pendingWithInventory(db, dave)).omitted).toBe(2)
   })
 
@@ -198,6 +201,34 @@ describe('orders the list cannot map are left out, not shown as independent reco
     await db.query(`UPDATE bookings SET card_timing = 'at_booking' WHERE id = $1`, [booked.bookings[0].id])
     expect((await ledger(f.dave)).pending).toEqual([])
     expect((await pendingWithInventory(db, f.dave)).omitted).toBe(2)
+  })
+})
+
+describe('pendingIncomplete tells an incomplete Pending from a genuinely empty one', () => {
+  it('is false for a family with nothing owed and for ordinary rows, true once any pending order could not be shown, and the shown rows stay', async () => {
+    const { dave, mia, leo, lesson } = await family()
+    expect(await ledger(dave)).toMatchObject({ pending: [], pendingCount: 0, pendingIncomplete: false })
+    const { sessionIds: [single] } = await lesson('Private lesson', { kind: 'private', capacity: 1 })
+    await as(dave)('bookings.create', { sessionId: single, playerIds: [mia], method: 'venmo' })
+    expect(await ledger(dave)).toMatchObject({ pendingCount: 1, pendingIncomplete: false })
+    const { sessionIds: [clinic] } = await lesson('Junior Clinic', { audience: 'juniors', priceCents: 4000, startTime: '07:00' })
+    const order = await as(dave)('bookings.create', { sessionId: clinic, playerIds: [mia, leo], method: 'venmo', requestId: 'req-ledger-incomplete-1' })
+    await as(dave)('bookings.markSent', { bookingId: order.bookings[0].id, method: 'venmo' })
+    const mixed = await ledger(dave)
+    expect(mixed.pendingIncomplete).toBe(true)
+    expect(mixed.pending).toEqual([expect.objectContaining({ ref: expect.any(String), kind: 'booking', amountCents: -9000 })])
+    expect(mixed.pendingCount).toBe(1)
+  })
+
+  it('pay-later per-kid rows are complete, and later pages carry no pending and no incomplete flag', async () => {
+    const f = await family()
+    const { sessionIds: [sessionId] } = await f.lesson('Junior Clinic', { audience: 'juniors', priceCents: 4000, methods: ['card'], cardTiming: 'after_session' })
+    const booked = await as(f.dave)('bookings.create', { sessionId, playerIds: [f.mia, f.leo], method: 'card', requestId: 'req-ledger-incomplete-2' })
+    await db.query(`UPDATE bookings SET status = 'attended', payment_status = 'failed', charge_failed_at = now() WHERE order_id = $1`, [booked.order!.id])
+    expect(await ledger(f.dave)).toMatchObject({ pendingCount: 2, pendingIncomplete: false })
+    await db.query(`UPDATE bookings SET card_timing = 'at_booking' WHERE id = $1`, [booked.bookings[0].id])
+    expect((await ledger(f.dave)).pendingIncomplete).toBe(true)
+    expect(await ledger(f.dave, 'America/Los_Angeles', '2026-01')).toMatchObject({ pending: [], pendingCount: 0, pendingIncomplete: false })
   })
 })
 
@@ -263,6 +294,7 @@ describe('paging never skips or silently cuts a month', () => {
     for (let guard = 0; guard < 6; guard++) {
       const page = await moneyLedger(db, dave, { timezone: 'UTC', before }, { eventCap: 4 })
       pages.push(page.completed.map((m) => ({ month: m.month, ids: m.rows.map((r) => r.id) })))
+      expect(page.pendingIncomplete).toBe(false)
       if (!page.nextBefore) break
       before = page.nextBefore
     }
