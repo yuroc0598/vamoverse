@@ -4,10 +4,11 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { AvatarTap } from '@/components/chat/avatar-tap'
 import { Button } from '@/components/ui/button'
-import { call, useCommand } from '@/lib/client/api'
+import { useThreadSurface } from '@/components/chat/thread-surface'
+import { call } from '@/lib/client/api'
 import { MESSAGE_COPY, THREAD_COPY as C } from '@/lib/format'
 import { resolveTap, tapPhoto } from '@/lib/photo-tap'
-import { startThreadPolling } from '@/lib/thread-poll'
+import { isSessionChanged, startThreadPolling, type ThreadPollHandle } from '@/lib/thread-poll'
 import { cn } from '@/lib/utils'
 
 export interface Item { id: string; kind: 'text' | 'system'; senderName: string; senderPhotoUrl: string | null; body: string; createdAt: string; mine: boolean; fromCoach: boolean; senderShownAs: unknown; senderProfile: unknown }
@@ -18,28 +19,59 @@ const toItem = (m: Omit<Item, 'createdAt'> & { createdAt: Date | string }): Item
   senderShownAs: m.senderShownAs, senderProfile: m.senderProfile,
 })
 
-export function Conversation({ threadId, initial, initialDraft = '', group, cantSend, replyPrivately }: {
-  threadId: string; initial: Item[]; initialDraft?: string; group: boolean; cantSend: string | null; replyPrivately: { providerId: string; coach: string } | null
+export function Conversation({ threadId, chatBoundary, initial, initialDraft = '', group, cantSend, replyPrivately }: {
+  threadId: string; chatBoundary: string | null; initial: Item[]; initialDraft?: string; group: boolean; cantSend: string | null; replyPrivately: { providerId: string; coach: string } | null
 }) {
   const router = useRouter()
   const [messages, setMessages] = useState(initial)
   const [draft, setDraft] = useState(initialDraft)
   const [denied, setDenied] = useState(false)
-  const send = useCommand('messages.send')
+  const [sending, setSending] = useState(false)
+  const surface = useThreadSurface()
+  const poll = useRef<ThreadPollHandle | null>(null)
   const bottom = useRef<HTMLDivElement>(null)
 
-  useEffect(() => startThreadPolling({
-    threadId,
-    intervalMs: POLL_MS,
-    read: (id) => call('messages.read', { threadId: id }),
-    isHidden: () => document.hidden,
-    onMessages: (latest) => setMessages(latest.map(toItem)),
-    onDenied: () => {
-      setMessages([])
-      setDenied(true)
-      router.refresh()
-    },
-  }), [threadId, router])
+  useEffect(() => {
+    const handle = startThreadPolling({
+      threadId,
+      chatBoundary,
+      intervalMs: POLL_MS,
+      read: (id, boundary) => call('messages.read', { threadId: id, chatBoundary: boundary }),
+      isHidden: () => document.hidden,
+      onMessages: (latest) => setMessages(latest.map(toItem)),
+      onDenied: () => {
+        setMessages([])
+        setDenied(true)
+        router.refresh()
+      },
+      onSessionChanged: () => surface.invalidate(),
+    })
+    poll.current = handle
+    return () => {
+      handle.stop()
+      if (poll.current === handle) poll.current = null
+    }
+  }, [threadId, chatBoundary, router, surface])
+
+  async function submit() {
+    const body = draft.trim()
+    const handle = poll.current
+    if (!body || !handle) return
+    const current = () => poll.current === handle && handle.live()
+    setSending(true)
+    try {
+      const sent = await call('messages.send', { threadId, body, chatBoundary })
+      if (!current()) return
+      setDraft('')
+      setMessages((list) => [...list, toItem(sent)])
+    } catch (error) {
+      if (isSessionChanged(error)) return handle.invalidate()
+      if (!current()) return
+      toast.error(error instanceof Error ? error.message : 'Something went wrong.')
+    } finally {
+      setSending(false)
+    }
+  }
 
   useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }) }, [messages.length])
 
@@ -79,20 +111,15 @@ export function Conversation({ threadId, initial, initialDraft = '', group, cant
           <Button variant="outline" onClick={replyToCoach} data-log="chat.replyPrivately">{C.replyPrivately.replace('{coach}', replyPrivately.coach)}</Button>
         </div>
       ) : (
-        <form className="mt-3 flex gap-2 pb-3" onSubmit={async (e) => {
+        <form className="mt-3 flex gap-2 pb-3" onSubmit={(e) => {
           e.preventDefault()
-          const body = draft.trim()
-          if (!body) return
-          const sent = await send.run({ threadId, body })
-          if (!sent) return
-          setDraft('')
-          setMessages((list) => [...list, toItem(sent)])
+          void submit()
         }}>
           <label htmlFor="composer" className="sr-only">{C.message}</label>
           <textarea id="composer" rows={1} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={C.message}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }}
             className="min-h-11 flex-1 resize-none rounded-xl border px-4 py-2.5 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500" />
-          <Button disabled={send.pending || !draft.trim()} data-log="chat.send">{C.send}</Button>
+          <Button disabled={sending || !draft.trim()} data-log="chat.send">{C.send}</Button>
         </form>
       )}
     </>

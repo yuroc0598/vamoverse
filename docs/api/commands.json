@@ -5976,7 +5976,8 @@
         "properties": {
           "threadId": {
             "type": "string"
-          }
+          },
+          "chatBoundary": {}
         },
         "required": [
           "threadId"
@@ -6041,7 +6042,8 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 4000
-          }
+          },
+          "chatBoundary": {}
         },
         "required": [
           "threadId",

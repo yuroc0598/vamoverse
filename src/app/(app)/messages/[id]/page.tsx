@@ -11,10 +11,15 @@ import { orNotFound, requireOnboarded } from '@/server/auth/guards'
 import { inviteTargets } from '@/server/chat-targets'
 import type { ProviderActor } from '@/server/commands/define'
 import { runAs } from '@/server/commands/run'
+import { ThreadSurface } from '@/components/chat/thread-surface'
+import { chatBoundaryOf } from '@/server/auth/chat-boundary'
+import { resolveAuth } from '@/server/auth/session'
 import { Conversation } from './conversation'
 
 export default async function ThreadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ draft?: string }> }) {
   const actor = await requireOnboarded()
+  const auth = await resolveAuth()
+  const chatBoundary = auth?.kind === 'web' ? chatBoundaryOf(auth.authSessionKey) : null
   const run = runAs(actor)
   const [{ id }, { draft }] = await Promise.all([params, searchParams])
   const { thread, messages } = await orNotFound(run('messages.read', { threadId: id }))
@@ -27,8 +32,8 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
     ? `/offerings/new?${new URLSearchParams({ for: book.players[0].playerId, ...(book.date ? { date: book.date } : {}), ...(book.startTime ? { time: book.startTime } : {}) })}`
     : null
   const coachName = thread.replyPrivately ? messages.find((m) => m.fromCoach)?.senderName ?? thread.title : null
-  return (
-    <div className="mx-auto flex h-[calc(100dvh-13rem-env(safe-area-inset-bottom))] max-w-2xl flex-col md:h-[calc(100dvh-8rem)]">
+  const header = (
+    <>
       {group ? (
         <div className="mb-3 flex items-center gap-2">
           <Link href="/messages" aria-label={ME_TABS_COPY.chat} data-log="thread.back" className="flex h-11 w-9 shrink-0 items-center justify-center text-clay-600 hover:text-clay-700">
@@ -57,9 +62,15 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
           </div>
         </>
       )}
-      <Conversation key={thread.id} threadId={thread.id} group={group} initialDraft={draft?.slice(0, 2000) ?? ''}
-        cantSend={thread.cantSend} replyPrivately={thread.replyPrivately && coachName ? { providerId: thread.replyPrivately.providerId, coach: coachName.split(' ')[0] } : null}
-        initial={messages.map((m) => ({ id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: new Date(m.createdAt).toISOString(), mine: m.mine, fromCoach: m.fromCoach, senderShownAs: m.senderShownAs, senderProfile: m.senderProfile }))} />
+    </>
+  )
+  return (
+    <div className="mx-auto flex h-[calc(100dvh-13rem-env(safe-area-inset-bottom))] max-w-2xl flex-col md:h-[calc(100dvh-8rem)]">
+      <ThreadSurface key={`${thread.id}:${chatBoundary ?? ''}`} header={header}>
+        <Conversation threadId={thread.id} chatBoundary={chatBoundary} group={group} initialDraft={draft?.slice(0, 2000) ?? ''}
+          cantSend={thread.cantSend} replyPrivately={thread.replyPrivately && coachName ? { providerId: thread.replyPrivately.providerId, coach: coachName.split(' ')[0] } : null}
+          initial={messages.map((m) => ({ id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: new Date(m.createdAt).toISOString(), mine: m.mine, fromCoach: m.fromCoach, senderShownAs: m.senderShownAs, senderProfile: m.senderProfile }))} />
+      </ThreadSurface>
     </div>
   )
 }

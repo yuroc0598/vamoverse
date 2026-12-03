@@ -6,6 +6,7 @@ import type { Actor } from '../modules/users/accounts'
 import type { CommandDef } from './define'
 import { commands, type CommandInput, type CommandName, type CommandOutput } from './registry'
 import { releaseExpiredHolds } from '../modules/bookings/sweep'
+import { chatBoundaryMatches } from '../auth/chat-boundary'
 import { recordCommandFailed, recordCommandOk, safelyForget, safelyWhoToForget } from '../activity/record'
 
 export interface RunContext {
@@ -18,6 +19,9 @@ export interface RunContext {
   sessionId?: string | null
   actionId?: string | null
   appVersion?: string | null
+  authKind?: 'web' | 'app' | null
+  authVia?: 'cookie' | 'bearer' | null
+  authSessionKey?: string | null
 }
 
 export function getCommand(name: string): CommandDef | null {
@@ -57,6 +61,14 @@ function authorize(def: CommandDef, actor: Actor | null): void {
   if (access === 'admin' && !actor.isAdmin) throw fail.forbidden()
 }
 
+function guardChatBoundary(def: CommandDef, input: unknown, context: RunContext): void {
+  if (def.chatBoundary !== 'web-session' || context.authKind !== 'web') return
+  const given = input && typeof input === 'object' ? (input as { chatBoundary?: unknown }).chatBoundary : undefined
+  if (!context.authSessionKey || !chatBoundaryMatches(context.authSessionKey, given)) {
+    throw fail.unauthorized(ERROR_REASONS.session_expired, { reason: 'session_changed' })
+  }
+}
+
 z.config({ customError: () => ERROR_REASONS.invalid_input })
 
 export async function runCommand(name: string, input: unknown, context: RunContext): Promise<unknown> {
@@ -79,6 +91,7 @@ async function execute(name: string, input: unknown, context: RunContext): Promi
   const actor = duringReset(name, def, context.actor)
   authorize(def, actor)
   context = { ...context, actor }
+  guardChatBoundary(def, input, context)
   const parsed = def.input.safeParse(input ?? {})
   if (!parsed.success) {
     const issue = parsed.error.issues[0]

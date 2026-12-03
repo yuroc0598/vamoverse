@@ -1,5 +1,5 @@
 import { NextResponse, after, type NextRequest } from 'next/server'
-import { bearerToken, currentActor } from '@/server/auth/session'
+import { bearerToken, resolveAuth } from '@/server/auth/session'
 import { ERROR_REASONS } from '@/lib/format'
 import { getCommand, runCommand } from '@/server/commands/run'
 import { deliverPending } from '@/server/modules/notifications/dispatcher'
@@ -29,7 +29,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ nam
     const bearer = bearerToken(req.headers.get('authorization'))
     const cookie = bearer === undefined ? req.cookies.get(webCookieName())?.value : undefined
     if (cookie) requireSameSite(req, { json: true })
-    const actor = await currentActor()
+    const auth = await resolveAuth()
+    const actor = auth?.actor ?? null
     if (actor) noteDevRequest(actor.userId)
     if (!actor && bearer && !SIGN_IN_COMMANDS.has(name)) throw fail.unauthorized(ERROR_REASONS.session_expired, { reason: 'session_expired' })
     await enforceRateLimit(db, `cmd:${actor?.userId ?? meta.ip ?? 'anon'}`, 240, 60)
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ nam
     })
     const browser = isBrowser(req)
     ran = true
-    const result = await runCommand(name, body, { actor, token: bearer || cookie || null, client: browser ? 'web' : 'app', ...meta, ...trace })
+    const result = await runCommand(name, body, { actor, token: bearer || cookie || null, client: browser ? 'web' : 'app', authKind: auth?.kind ?? null, authVia: auth?.via ?? null, authSessionKey: auth?.authSessionKey ?? null, ...meta, ...trace })
     if (getCommand(name)?.mutates) after(() => deliverPending(db).catch(() => undefined))
     const session = sessionOf(name, result)
     if (session && browser) {
