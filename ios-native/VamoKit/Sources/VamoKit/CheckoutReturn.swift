@@ -8,6 +8,11 @@ public struct ActiveCheckout: Equatable, Sendable {
         self.bookingId = bookingId
         self.viewerKey = viewerKey
     }
+
+    public static func bind(bookingId: String, capturedViewer: String?, currentViewer: String?) -> ActiveCheckout? {
+        guard let capturedViewer, capturedViewer == currentViewer else { return nil }
+        return ActiveCheckout(bookingId: bookingId, viewerKey: capturedViewer)
+    }
 }
 
 public enum CheckoutReturn {
@@ -51,10 +56,17 @@ public struct CheckoutTracker: Sendable {
 
     public func hasFinished(_ id: UUID) -> Bool { finished.contains(id) }
 
-    public mutating func begin(_ id: UUID, expected active: ActiveCheckout) -> Bool {
-        guard started.insert(id).inserted else { return false }
+    public enum Begin: Equatable, Sendable {
+        case started
+        case duplicate
+        case refused
+    }
+
+    public mutating func begin(_ id: UUID, expected active: ActiveCheckout, currentViewer: String?) -> Begin {
+        guard currentViewer == active.viewerKey else { return .refused }
+        guard started.insert(id).inserted else { return .duplicate }
         expected[id] = active
-        return true
+        return .started
     }
 
     public func match(_ url: URL) -> UUID? {
@@ -81,6 +93,10 @@ public enum PaidReadback {
     }
 
     public static func input(bookingId: String) -> BookingInput { BookingInput(bookingId: bookingId) }
+
+    public static func renderInput(bookingId: String, token: String?, afterAcceptedReturn: Bool) -> BookingInput {
+        afterAcceptedReturn ? BookingInput(bookingId: bookingId) : BookingInput(bookingId: bookingId, token: token)
+    }
 
     public static func state(access: String, status: String, paymentStatus: String, tone: String) -> State {
         if access == "owner" && status == "confirmed" && paymentStatus == "paid" { return .confirmedPaid }

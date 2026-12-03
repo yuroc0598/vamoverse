@@ -5,9 +5,13 @@ struct BookingScreen: View {
     let bookingId: String
     let token: String?
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.bookingsGet, BookingInput(bookingId: bookingId, token: token)) }) { detail, reload in
+        Loaded(load: { () async throws(APIError) in
+            let afterReturn = navigator.readsTokenless(bookingId: bookingId, viewer: sessionScope(session))
+            return try await session.api.run(.bookingsGet, PaidReadback.renderInput(bookingId: bookingId, token: token, afterAcceptedReturn: afterReturn))
+        }) { detail, reload in
             BookingContent(detail: detail, token: token, reload: reload)
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -89,6 +93,7 @@ private struct BookingContent: View {
         .refreshable { await reload() }
         .bookingCheckout($checkout) { outcome in
             guard !outcome.isIgnored else { return }
+            _ = navigator.takeCheckoutReturn(bookingId: booking.id, viewer: sessionScope(session))
             Task { await refetchAfterCheckout() }
         }
         .task {
@@ -283,8 +288,9 @@ private struct BookingContent: View {
     }
 
     private func pay() async {
+        let captured = sessionScope(session)
         if let link = await run({ () async throws(APIError) in try await session.api.run(.bookingsCheckout, BookingInput(bookingId: booking.id, token: token)) }) {
-            checkout = HostedPage.booking(url: link.checkoutUrl, bookingId: booking.id, session: session, toasts: toasts)
+            checkout = HostedPage.booking(url: link.checkoutUrl, bookingId: booking.id, capturedViewer: captured, session: session)
         }
     }
 
@@ -302,16 +308,18 @@ private struct BookingContent: View {
     }
 
     private func payBalance() async {
+        let captured = sessionScope(session)
         if let link = await run({ () async throws(APIError) in try await session.api.run(.bookingsPayBalance, BookingInput(bookingId: booking.id, token: token)) }) {
-            checkout = HostedPage.booking(url: link.checkoutUrl, bookingId: booking.id, session: session, toasts: toasts)
+            checkout = HostedPage.booking(url: link.checkoutUrl, bookingId: booking.id, capturedViewer: captured, session: session)
         }
     }
 
     private func accept(allInSeries: Bool) async {
+        let captured = sessionScope(session)
         guard let result = await run({ () async throws(APIError) in
             try await session.api.run(.bookingsAcceptInvite, AcceptInviteInput(bookingId: booking.id, token: token, allInSeries: allInSeries, method: chosen?.method))
         }) else { await reload(); return }
-        if let url = result.checkoutUrl { checkout = HostedPage.booking(url: url, bookingId: booking.id, session: session, toasts: toasts) } else { await reload() }
+        if let url = result.checkoutUrl { checkout = HostedPage.booking(url: url, bookingId: booking.id, capturedViewer: captured, session: session) } else { await reload() }
     }
 
     private func changeMethod() async {

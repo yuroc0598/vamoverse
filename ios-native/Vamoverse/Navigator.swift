@@ -62,7 +62,17 @@ final class Navigator {
     @ObservationIgnored let checkouts = CheckoutRunner()
     @ObservationIgnored private var returnedBookings: Set<String> = []
 
-    func noteCheckoutReturn(bookingId: String, viewer: String) { returnedBookings.insert("\(viewer)|\(bookingId)") }
+    @ObservationIgnored private var verifiedReads: Set<String> = []
+
+    func noteCheckoutReturn(bookingId: String, viewer: String) {
+        returnedBookings.insert("\(viewer)|\(bookingId)")
+        verifiedReads.insert("\(viewer)|\(bookingId)")
+    }
+
+    func readsTokenless(bookingId: String, viewer: String?) -> Bool {
+        guard let viewer else { return false }
+        return verifiedReads.contains("\(viewer)|\(bookingId)")
+    }
     func takeCheckoutReturn(bookingId: String, viewer: String?) -> Bool {
         guard let viewer else { return false }
         return returnedBookings.remove("\(viewer)|\(bookingId)") != nil

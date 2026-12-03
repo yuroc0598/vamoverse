@@ -315,12 +315,9 @@ struct HostedPage: Identifiable, Equatable {
     var bound: ActiveCheckout? = nil
 
     @MainActor
-    static func booking(url: URL, bookingId: String, session: SessionStore, toasts: Toasts) -> HostedPage? {
-        guard let viewer = sessionScope(session) else {
-            toasts.error(APIError(code: "unauthorized", message: "Sign in again to continue.", status: 401))
-            return nil
-        }
-        return HostedPage(url: url, bound: ActiveCheckout(bookingId: bookingId, viewerKey: viewer))
+    static func booking(url: URL, bookingId: String, capturedViewer: String?, session: SessionStore) -> HostedPage? {
+        guard let bound = ActiveCheckout.bind(bookingId: bookingId, capturedViewer: capturedViewer, currentViewer: sessionScope(session)) else { return nil }
+        return HostedPage(url: url, bound: bound)
     }
 }
 
@@ -367,7 +364,7 @@ private struct BookingCheckoutSession: ViewModifier {
             let navigator = navigator
             let close = onOutcome
             let binding = $page
-            navigator.checkouts.begin(current, expected: bound, viewer: { sessionScope(sessionStore) }, authenticate: { url in
+            let began = navigator.checkouts.begin(current, expected: bound, currentViewer: sessionScope(sessionStore), viewer: { sessionScope(sessionStore) }, authenticate: { url in
                 try? await web.authenticate(using: url, callbackURLScheme: "vamoverse", preferredBrowserSession: .ephemeral)
             }, finish: { outcome in
                 binding.wrappedValue = nil
@@ -377,6 +374,10 @@ private struct BookingCheckoutSession: ViewModifier {
                 }
                 close(outcome)
             })
+            if began == .refused {
+                binding.wrappedValue = nil
+                close(.refused)
+            }
         }
     }
 }

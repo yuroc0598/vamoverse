@@ -70,15 +70,15 @@ struct CheckoutReturnTests {
 
     private func started() -> CheckoutTracker {
         var tracker = CheckoutTracker()
-        _ = tracker.begin(page, expected: active)
+        _ = tracker.begin(page, expected: active, currentViewer: viewer)
         return tracker
     }
 
     @Test func aCheckoutCanOnlyBeStartedOnce() {
         var tracker = CheckoutTracker()
-        let first = tracker.begin(page, expected: active)
-        let again = tracker.begin(page, expected: active)
-        #expect(first && !again)
+        let first = tracker.begin(page, expected: active, currentViewer: viewer)
+        let again = tracker.begin(page, expected: active, currentViewer: viewer)
+        #expect(first == .started && again == .duplicate)
     }
 
     @Test func anAcceptedReturnIsHandledOnceAndALaterCopyIsIgnored() {
@@ -214,5 +214,68 @@ struct CheckoutReturnTests {
         let object = (try JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         #expect(object["bookingId"] as? String == "bkg_abc123")
         #expect(object["token"] == nil)
+    }
+
+    @Test func aCheckoutIsBoundOnlyToTheViewerCapturedBeforeTheRequestWasSent() {
+        let same = ActiveCheckout.bind(bookingId: "bkg_abc123", capturedViewer: "usr_1#4", currentViewer: "usr_1#4")
+        let other = ActiveCheckout.bind(bookingId: "bkg_abc123", capturedViewer: "usr_1#4", currentViewer: "usr_2#1")
+        let generation = ActiveCheckout.bind(bookingId: "bkg_abc123", capturedViewer: "usr_1#4", currentViewer: "usr_1#5")
+        #expect(same == ActiveCheckout(bookingId: "bkg_abc123", viewerKey: "usr_1#4"))
+        #expect(other == nil && generation == nil)
+    }
+
+    @Test func aLateResponseForASignedOutOrUnconfirmedViewerIsNeverBound() {
+        let signedOutNow = ActiveCheckout.bind(bookingId: "bkg_abc123", capturedViewer: "usr_1#4", currentViewer: nil)
+        let signedOutThen = ActiveCheckout.bind(bookingId: "bkg_abc123", capturedViewer: nil, currentViewer: "usr_1#4")
+        let neither = ActiveCheckout.bind(bookingId: "bkg_abc123", capturedViewer: nil, currentViewer: nil)
+        #expect(signedOutNow == nil && signedOutThen == nil && neither == nil)
+    }
+
+    @Test func theRunnerRefusesToStartWhenTheViewerChangedAfterBindingAndNothingIsRecorded() {
+        var tracker = CheckoutTracker()
+        let refused = tracker.begin(page, expected: active, currentViewer: "usr_2#1")
+        let signedOut = tracker.begin(page, expected: active, currentViewer: nil)
+        let later = tracker.match(url)
+        #expect(refused == .refused && signedOut == .refused)
+        #expect(later == nil && !tracker.hasFinished(page))
+    }
+
+    @Test func aRefusedStartDoesNotConsumeTheCheckoutIdSoItCanNeverBeRoutedAsAFreshResult() {
+        var tracker = CheckoutTracker()
+        _ = tracker.begin(page, expected: active, currentViewer: "usr_2#1")
+        let completion = tracker.complete(page, url: url, viewer: viewer)
+        #expect(completion == nil)
+    }
+
+    @Test func afterAnAcceptedReturnTheRenderReadCarriesNoSignedLink() throws {
+        let after = PaidReadback.renderInput(bookingId: "bkg_abc123", token: "sig", afterAcceptedReturn: true)
+        let before = PaidReadback.renderInput(bookingId: "bkg_abc123", token: "sig", afterAcceptedReturn: false)
+        let afterData = try JSONEncoder().encode(after)
+        let beforeData = try JSONEncoder().encode(before)
+        let afterObject = (try JSONSerialization.jsonObject(with: afterData)) as? [String: Any] ?? [:]
+        let beforeObject = (try JSONSerialization.jsonObject(with: beforeData)) as? [String: Any] ?? [:]
+        #expect(afterObject["bookingId"] as? String == "bkg_abc123")
+        #expect(afterObject["token"] == nil)
+        #expect(beforeObject["token"] as? String == "sig")
+    }
+
+    @Test func aRenderReadWithoutAnyTokenStaysTokenlessEitherWay() throws {
+        let after = PaidReadback.renderInput(bookingId: "bkg_abc123", token: nil, afterAcceptedReturn: true)
+        let before = PaidReadback.renderInput(bookingId: "bkg_abc123", token: nil, afterAcceptedReturn: false)
+        let afterData = try JSONEncoder().encode(after)
+        let beforeData = try JSONEncoder().encode(before)
+        let afterObject = (try JSONSerialization.jsonObject(with: afterData)) as? [String: Any] ?? [:]
+        let beforeObject = (try JSONSerialization.jsonObject(with: beforeData)) as? [String: Any] ?? [:]
+        #expect(afterObject["token"] == nil && beforeObject["token"] == nil)
+    }
+
+    @Test func anOrdinaryBookingLinkIsOnlyHeldWhileThatBookingsCheckoutIsOpen() {
+        var tracker = started()
+        let whileOpen = tracker.match(url)
+        let otherBooking = tracker.match(URL(string: "vamoverse://b/bkg_other?t=sig")!)
+        _ = tracker.complete(page, url: nil, viewer: viewer)
+        let afterFinish = tracker.match(url)
+        #expect(whileOpen == page)
+        #expect(otherBooking == nil && afterFinish == nil)
     }
 }
