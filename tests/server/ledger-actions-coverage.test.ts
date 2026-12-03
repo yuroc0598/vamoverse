@@ -288,6 +288,29 @@ const PARITY_EVIDENCE: Record<string, string> = {
 }
 const APPROVED_STATIC: Record<string, string> = {}
 
+const STATIC_GAP_DECISIONS: Record<string, string> = {
+  'bookings.refundSent': 'needs a row shape for money the coach owes back (kind, side, sign, destination): refunds due are not Pending rows today',
+  'events.refundSent': 'needs a row shape for money the coach owes back (kind, side, sign, destination): refunds due are not Pending rows today',
+  'money.claimAnswer': 'claim checks are questions about a cancelled lesson or sign-up that is not in Pending: needs a row or attachment shape and a destination',
+}
+
+const GAP_CLASS_REASONS: Record<string, string> = {
+  gap_member_action_on_order: 'legacy member actions on an order; a bulk Got it or Remind for an unpaid order has no approved confirmation or command',
+  gap_order_scope_broader: 'an order command that acts on more than the legacy member action',
+  gap_before_pay_window: 'legacy Got it before the pay window opens has no Pending row',
+  gap_unmappable_order: 'members of an order the eligible read cannot map; pendingIncomplete keeps its meaning',
+  gap_pay_later_or_held: 'a held or pay-later order has no exact order command: a member id resolves to the whole order or releases every held sibling',
+  gap_guardian_order: 'the guardian who did not book is shown the legacy order actions but the order commands require the booker',
+  gap_legacy_shows_refused: 'legacy shows release to a guardian who did not book although the real command refuses them',
+  gap_order_method_change: 'no order-level change of the one way to pay; the member command would split the order',
+  gap_not_yet: 'Not yet has no approved removal and no equivalent descriptor',
+  gap_claim_answer: 'claim checks need a row shape and destination',
+  gap_refund_sent: 'refunds due need a row shape and destination',
+  gap_fix_paid: 'an order paid in one go has per-member legacy fixes and one aggregated row',
+  gap_undo_after_got_it: 'undo travels with the same markPaid response only where the ledger offers the identical command',
+  gap_confirmation_differs: 'the legacy claim and owed cards carry a confirmation text where the projection has none',
+}
+
 const ROSTER_SURFACES: Record<string, string[]> = {
   'app/(app)/sessions/[id]/session-manage.tsx': ['bookings.admit', 'bookings.waiveFee'],
   'app/(app)/events/[id]/signups.tsx': ['events.admit', 'events.waive'],
@@ -436,6 +459,13 @@ describe('coverage of the existing Money view: every legacy action is compared b
     for (const [command, kind] of Object.entries(COMMAND_CLASS)) if (kind === 'outside_pending') expect(OUTSIDE_PENDING[command], command).toBeTruthy()
   })
 
+  it('every remaining static gap and every gap class carries a recorded reason, so an unexplained gap or a silently dropped one fails', () => {
+    const remaining = Object.entries(COMMAND_CLASS).filter(([, c]) => c === 'static_gap').map(([k]) => k).sort()
+    expect(remaining).toEqual(Object.keys(STATIC_GAP_DECISIONS).sort())
+    for (const [command, reason] of Object.entries(STATIC_GAP_DECISIONS)) expect(reason.length, command).toBeGreaterThan(30)
+    for (const reason of Object.values(GAP_CLASS_REASONS)) expect(reason.length).toBeGreaterThan(30)
+  })
+
   it('coach roster surfaces (admit, waive and their session and camp rosters) are unchanged existing destinations and are not covered by this Money inventory', () => {
     const root = path.join(process.cwd(), 'src')
     for (const [file, commands] of Object.entries(ROSTER_SURFACES)) {
@@ -471,6 +501,7 @@ describe('coverage of the existing Money view: every legacy action is compared b
       'gap_before_pay_window', 'gap_claim_answer', 'gap_confirmation_differs', 'gap_fix_paid', 'gap_member_action_on_order', 'gap_not_yet',
       'gap_refund_sent', 'gap_undo_after_got_it', 'gap_unmappable_order', 'same',
     ])
+    for (const cls of names(verdicts)) if (cls.startsWith('gap_')) expect(GAP_CLASS_REASONS[cls], cls).toBeTruthy()
     expect(await gate(coach, verdicts)).toMatchObject({ fixtureOpen: false, pendingIncomplete: true })
   })
 
@@ -482,6 +513,7 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect(verdicts.filter((v) => v.legacy.action === 'waiting').length).toBeGreaterThan(0)
     expect(verdicts.filter((v) => v.legacy.action === 'waiting').every((v) => v.cls === 'same' || v.cls === 'gap_unmappable_order')).toBe(true)
     expect(names(verdicts).sort()).toEqual(['gap_guardian_order', 'gap_order_method_change', 'gap_pay_later_or_held', 'gap_unmappable_order', 'replaced_by_order_command', 'same'])
+    for (const cls of names(verdicts)) if (cls.startsWith('gap_')) expect(GAP_CLASS_REASONS[cls], cls).toBeTruthy()
     expect(await gate(dave, verdicts)).toMatchObject({ fixtureOpen: false })
   })
 
