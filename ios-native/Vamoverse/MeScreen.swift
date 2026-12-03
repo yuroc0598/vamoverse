@@ -32,6 +32,11 @@ struct MeScreen: View {
     }
 }
 
+@MainActor
+func meScope(_ session: SessionStore) -> String? {
+    session.account.map { MeScope.key(userId: $0.userId, generation: session.signInGeneration) }
+}
+
 @MainActor @Observable
 final class MeSnapshotStore {
     private(set) var held = HeldSnapshot<MeScreen.Data>()
@@ -39,14 +44,14 @@ final class MeSnapshotStore {
     func visible(for viewer: String?) -> MeScreen.Data? { held.visible(for: viewer) }
 
     func load(_ session: SessionStore) async throws(APIError) -> MeScreen.Data {
-        let viewer = session.account?.userId
+        let viewer = meScope(session)
         let ticket = held.begin(for: viewer)
         let fresh: MeScreen.Data
         do throws(APIError) { fresh = try await MeScreen.load(session) } catch {
-            guard !Task.isCancelled, held.owns(ticket, startedFor: viewer, current: session.account?.userId) else { throw .superseded }
+            guard !Task.isCancelled, held.owns(ticket, startedFor: viewer, current: meScope(session)) else { throw .superseded }
             throw error
         }
-        guard let shown = held.complete(ticket, with: fresh, startedFor: viewer, current: session.account?.userId, alive: !Task.isCancelled) else { throw .superseded }
+        guard let shown = held.complete(ticket, with: fresh, startedFor: viewer, current: meScope(session), alive: !Task.isCancelled) else { throw .superseded }
         return shown
     }
 
@@ -66,7 +71,7 @@ private struct MeContent: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        if let data = store.visible(for: session.account?.userId) {
+        if let data = store.visible(for: meScope(session)) {
             MeList(account: account, data: data, store: store, reload: reload)
         } else {
             Color.clear
@@ -189,7 +194,7 @@ struct SettingsScreen: View {
 
     var body: some View {
         Group {
-            if let data = store.visible(for: session.account?.userId) {
+            if let data = store.visible(for: meScope(session)) {
                 SettingsContent(data: data, store: store, reload: { await store.refresh(session) })
             } else {
                 Color.clear
@@ -374,12 +379,12 @@ private struct FindVisibilityRow: View {
     }
 
     private func pick(_ value: FindVisibility) {
-        let viewer = session.account?.userId
+        let viewer = meScope(session)
         guard let token = choice.begin(value) else { return }
         Task {
             var failure: APIError?
             do throws(APIError) { _ = try await session.api.run(.accountPatch, AccountPatchInput(findVisibility: value)) } catch { failure = error }
-            let current = session.account?.userId
+            let current = meScope(session)
             guard SaveEffects.mayComplete(startedFor: viewer, current: current) else {
                 choice.discard(token)
                 return
