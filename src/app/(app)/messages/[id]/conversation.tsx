@@ -2,17 +2,20 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { Avatar } from '@/components/avatar'
+import { AvatarTap } from '@/components/chat/avatar-tap'
 import { Button } from '@/components/ui/button'
 import { call, useCommand } from '@/lib/client/api'
 import { MESSAGE_COPY, THREAD_COPY as C } from '@/lib/format'
+import { resolveTap, tapPhoto } from '@/lib/photo-tap'
+import { startThreadPolling } from '@/lib/thread-poll'
 import { cn } from '@/lib/utils'
 
-export interface Item { id: string; kind: 'text' | 'system'; senderName: string; senderPhotoUrl: string | null; body: string; createdAt: string; mine: boolean; fromCoach: boolean }
+export interface Item { id: string; kind: 'text' | 'system'; senderName: string; senderPhotoUrl: string | null; body: string; createdAt: string; mine: boolean; fromCoach: boolean; senderShownAs: unknown; senderProfile: unknown }
 
 const POLL_MS = 5000
 const toItem = (m: Omit<Item, 'createdAt'> & { createdAt: Date | string }): Item => ({
   id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: new Date(m.createdAt).toISOString(), mine: m.mine, fromCoach: m.fromCoach,
+  senderShownAs: m.senderShownAs, senderProfile: m.senderProfile,
 })
 
 export function Conversation({ threadId, initial, initialDraft = '', group, cantSend, replyPrivately }: {
@@ -21,17 +24,22 @@ export function Conversation({ threadId, initial, initialDraft = '', group, cant
   const router = useRouter()
   const [messages, setMessages] = useState(initial)
   const [draft, setDraft] = useState(initialDraft)
+  const [denied, setDenied] = useState(false)
   const send = useCommand('messages.send')
   const bottom = useRef<HTMLDivElement>(null)
 
-  useEffect(() => {
-    const timer = setInterval(async () => {
-      if (document.hidden) return
-      const { messages: latest } = await call('messages.read', { threadId }).catch(() => ({ messages: null }))
-      if (latest) setMessages(latest.map(toItem))
-    }, POLL_MS)
-    return () => clearInterval(timer)
-  }, [threadId])
+  useEffect(() => startThreadPolling({
+    threadId,
+    intervalMs: POLL_MS,
+    read: (id) => call('messages.read', { threadId: id }),
+    isHidden: () => document.hidden,
+    onMessages: (latest) => setMessages(latest.map(toItem)),
+    onDenied: () => {
+      setMessages([])
+      setDenied(true)
+      router.refresh()
+    },
+  }), [threadId, router])
 
   useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }) }, [messages.length])
 
@@ -45,6 +53,7 @@ export function Conversation({ threadId, initial, initialDraft = '', group, cant
     }
   }
 
+  if (denied) return null
   return (
     <>
       <ol className="flex-1 space-y-3 overflow-y-auto rounded-2xl border bg-white p-4" aria-live="polite">
@@ -53,7 +62,7 @@ export function Conversation({ threadId, initial, initialDraft = '', group, cant
           <li key={m.id} className="text-center text-xs text-muted-foreground">{m.body}</li>
         ) : (
           <li key={m.id} className={cn('flex items-end gap-2', m.mine ? 'justify-end' : 'justify-start')}>
-            {group && !m.mine && <Avatar name={m.senderName} photoUrl={m.senderPhotoUrl} size={28} />}
+            {group && !m.mine && <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />}
             <span className={cn('flex max-w-[80%] flex-col', m.mine ? 'items-end' : 'items-start')}>
               {group && !m.mine && <span className="text-xs text-muted-foreground">{m.senderName}</span>}
               <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.mine ? 'bg-clay-500 text-white' : 'bg-gray-100')}>{m.body}</span>

@@ -1,8 +1,10 @@
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { Avatar } from '@/components/avatar'
+import { AvatarTap } from '@/components/chat/avatar-tap'
 import { BackLink } from '@/components/back-to-me'
 import { THREAD_INFO_COPY as C } from '@/lib/format'
+import { resolveTap, tapPhoto } from '@/lib/photo-tap'
 import { orNotFound, requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { ThreadSettings } from './thread-settings'
@@ -40,9 +42,23 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
                 </span>
               </>
             )
+            const text = (
+              <span className="min-w-0 flex-1">
+                <span className="block break-words text-sm font-medium">{m.label}{m.me ? ` · ${C.you}` : m.coach ? ` · ${C.coach}` : ''}</span>
+                {m.username && <span className="block break-words text-xs text-muted-foreground">@{m.username}</span>}
+              </span>
+            )
+            const tap = resolveTap({ shownAs: m.shownAs, profile: m.profile, mine: m.me, name: m.label, from: `/messages/${thread.id}/info` })
             return (
               <li key={`${m.label}:${m.username ?? ''}`} className="px-4 py-2">
-                {self
+                {group ? (
+                  <div className="flex min-h-11 items-center gap-2">
+                    <AvatarTap action={tap} name={m.label} photoUrl={tapPhoto(m.shownAs, m.photoUrl)} size={40} />
+                    {self
+                      ? <Link href={`/people/${self.playerId}?from=${back}`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3" data-log="chatInfo.person">{text}<ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /></Link>
+                      : <div className="flex min-h-11 min-w-0 flex-1 items-center">{text}</div>}
+                  </div>
+                ) : self
                   ? <Link href={`/people/${self.playerId}?from=${back}`} className="flex min-h-11 items-center gap-3" data-log="chatInfo.person">{head}<ChevronRight className="h-4 w-4 text-muted-foreground" aria-hidden /></Link>
                   : <div className="flex min-h-11 items-center gap-3">{head}</div>}
                 {kids.length > 0 && (
