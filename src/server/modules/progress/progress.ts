@@ -4,6 +4,7 @@ import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { PROGRESS_COPY, SKILLS, type Skill } from '@/lib/format'
 import { DEFAULT_TIME_ZONE, formatDateTime } from '@/lib/time'
+import { regDaysSql } from '../events/coverage'
 
 export const skillList = z.array(z.enum(SKILLS)).max(SKILLS.length).transform((v) => SKILLS.filter((s) => v.includes(s)))
 
@@ -127,7 +128,7 @@ const COUNTS_SQL = `WITH lessons AS (
     UNION SELECT l.unit, f.skill FROM lessons l JOIN offering_focus f ON f.offering_id = l.offering_id WHERE NOT l.own
     UNION SELECT l.unit, t.skill FROM lessons l JOIN booking_skill_tags t ON t.booking_id = l.booking_id
     UNION SELECT d.id, f.skill FROM event_registrations r JOIN event_options o ON o.id = r.option_id
-      JOIN event_days d ON d.id = ANY(o.day_ids) JOIN events e ON e.id = d.event_id JOIN event_day_focus f ON f.event_day_id = d.id
+      JOIN event_days d ON d.id = ANY(${regDaysSql('r', 'o')}) JOIN events e ON e.id = d.event_id JOIN event_day_focus f ON f.event_day_id = d.id
       WHERE r.player_id = $1 AND r.status = 'confirmed' AND e.kind = 'camp' AND d.status = 'scheduled' AND d.ends_at <= now()
         AND NOT EXISTS (SELECT 1 FROM event_attendance a WHERE a.registration_id = r.id AND a.event_day_id = d.id AND a.status = 'absent')
   ) SELECT skill, count(*)::int AS n FROM worked GROUP BY skill`

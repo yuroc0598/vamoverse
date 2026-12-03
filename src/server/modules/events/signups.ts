@@ -25,6 +25,7 @@ import { remindedText, remindedTodayError, whoText } from '../bookings/owed'
 import { startsDayWord } from '../notifications/reminders'
 import { REGISTRATION_STATUS_LABELS, eventDateRange } from '@/lib/events-format'
 import { listDays, publicHosts, REGISTRATION_COLUMNS, REGISTRATION_FROM, toEventView, type EventDayView, type EventView, type RegistrationView } from './views'
+import { regDaysSql } from './coverage'
 
 const MANUAL_GAP_MS = 24 * 3_600_000
 
@@ -195,7 +196,7 @@ export async function attendanceFor(db: Db, event: EventRow, dayId: string): Pro
     `SELECT r.id AS "registrationId", r.player_name AS "playerName", p.guardian_user_id IS NOT NULL AS junior, NOT r.photo_consent AS "noPhotos", a.status
      FROM event_registrations r JOIN event_options o ON o.id = r.option_id LEFT JOIN players p ON p.id = r.player_id
      LEFT JOIN event_attendance a ON a.registration_id = r.id AND a.event_day_id = $2
-     WHERE r.event_id = $1 AND $2 = ANY(o.day_ids) AND r.status = 'confirmed' ORDER BY r.player_name`, [event.id, dayId])
+     WHERE r.event_id = $1 AND $2 = ANY(${regDaysSql('r', 'o')}) AND r.status = 'confirmed' ORDER BY r.player_name`, [event.id, dayId])
   return { day, rows, timezone: event.timezone }
 }
 

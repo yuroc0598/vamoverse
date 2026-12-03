@@ -8,6 +8,7 @@ import type { Actor } from '../users/accounts'
 import { canRemind, COACH_OWED_SQL, MANUAL_GAP_MS, OWED_AMOUNT_SQL, OWED_SQL, payWindowOpen, PLAYER_OWES_SQL } from '../bookings/owed'
 import { markPaidWaysFor } from './paid-fix'
 import { REG_OWED_SQL } from '../events/events'
+import { regDaysSql } from '../events/coverage'
 
 const first = (name: string | null | undefined) => (name ?? '').trim().split(/\s+/)[0] || ''
 const method = (m: string | null | undefined): PayMethod | null => (m === 'card' || m === 'venmo' || m === 'zelle' || m === 'cash' ? m : null)
@@ -94,7 +95,7 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope):
        (SELECT COALESCE(sum(x.amount_cents + x.processing_fee_cents), 0)::int FROM payments x WHERE x.registration_id = r.id AND x.status = 'pending' AND x.purpose <> 'card_setup') AS "heldCents",
        pu.display_name AS "providerName", ub.display_name AS "payerName", (pl.guardian_user_id IS NOT NULL) AS "isKid", r.player_name AS player, e.title || ' · ' || o.label AS title,
        NULL::timestamptz AS "startsAt", e.timezone,
-       (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(o.day_ids)) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(o.day_ids)) AS "lastDay",
+       (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')})) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')})) AS "lastDay",
        NULL::text AS "sessionId", e.id AS "eventId", NULL::timestamptz AS "endsAt", NULL::int AS "cancelWindowHours", pr.timezone AS "providerZone", e.title AS "eventTitle", COALESCE((SELECT od.payer_user_id = $1 FROM orders od WHERE od.id = r.order_id), false) AS "orderPayer",
        (pr.charges_enabled AND pr.stripe_account_id IS NOT NULL AND 'card' = ANY(e.pay_methods)) AS "cardOk",
        ARRAY_REMOVE(ARRAY[CASE WHEN 'venmo' = ANY(e.pay_methods) AND ep.venmo_handle IS NOT NULL THEN 'venmo' END, CASE WHEN 'zelle' = ANY(e.pay_methods) AND (ep.zelle_contact IS NOT NULL OR ep.zelle_qr IS NOT NULL) THEN 'zelle' END], NULL) AS "sentWays",

@@ -16,6 +16,7 @@ import { listOwedRegistrations } from '../events/signups'
 import { unclaimed, sentClaimOf } from '../payments/direct'
 import { providerTimeZone } from '../providers/profile'
 import { startOn, usualStart } from '../schedule/offerings'
+import { regDaysSql } from '../events/coverage'
 
 export interface CalendarItem {
   id: string
@@ -142,7 +143,7 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
   }>(
     `SELECT d.id, e.id AS "eventId", e.kind, e.title, d.starts_at AS "startsAt", d.ends_at AS "endsAt",
        (d.status = 'cancelled' OR e.status = 'cancelled') AS cancelled, COALESCE(c.name, e.location_name) AS place, e.capacity,
-       (SELECT count(*) FROM event_registrations r JOIN event_options o ON o.id = r.option_id WHERE r.event_id = e.id AND d.id = ANY(o.day_ids) AND r.status = 'confirmed')::int AS "signedUp",
+       (SELECT count(*) FROM event_registrations r JOIN event_options o ON o.id = r.option_id WHERE r.event_id = e.id AND d.id = ANY(${regDaysSql('r', 'o')}) AND r.status = 'confirmed')::int AS "signedUp",
        (SELECT count(*) FROM event_days d2 WHERE d2.event_id = e.id AND d2.status = 'scheduled' AND d2.starts_at <= d.starts_at)::int AS "dayNumber",
        (SELECT count(*) FROM event_days d2 WHERE d2.event_id = e.id AND d2.status = 'scheduled')::int AS "dayCount"
      FROM event_days d JOIN events e ON e.id = d.event_id
@@ -174,7 +175,7 @@ export async function loadEntries(db: Db, providerId: string, userId: string, fr
      UNION ALL
      SELECT r.id || ':' || d.id, 'signup', e.title, (SELECT hu.display_name FROM event_hosts h JOIN users hu ON hu.id = h.user_id WHERE h.event_id = e.id AND h.role = 'creator' LIMIT 1),
        r.player_name, d.starts_at, d.ends_at, (d.status = 'cancelled' OR e.status = 'cancelled'), COALESCE(c.name, e.location_name)
-     FROM event_registrations r JOIN event_options o ON o.id = r.option_id JOIN event_days d ON d.id = ANY(o.day_ids) JOIN events e ON e.id = r.event_id
+     FROM event_registrations r JOIN event_options o ON o.id = r.option_id JOIN event_days d ON d.id = ANY(${regDaysSql('r', 'o')}) JOIN events e ON e.id = r.event_id
      LEFT JOIN players p ON p.id = r.player_id LEFT JOIN courts c ON c.id = e.court_id
      WHERE (r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND r.status = 'confirmed'
        AND NOT EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = e.id AND h.user_id = $1 AND h.status = 'accepted')

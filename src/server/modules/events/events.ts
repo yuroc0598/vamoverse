@@ -10,6 +10,7 @@ import { checkMethods } from '../payments/payhow'
 import { getCourt } from '../providers/courts'
 import { requireProvider, type ProviderSettings } from '../providers/profile'
 import { refuseMatchPlan, saveDayPlans, skillList } from '../progress/progress'
+import { regDaysSql } from './coverage'
 
 export type EventKind = 'camp' | 'match'
 export type PricingMode = 'options' | 'full' | 'per_day'
@@ -317,8 +318,8 @@ export async function createEvent(db: Db, providerId: string, userId: string, gi
 
 interface SeatLoad { busiest: number; groups: Map<string, number | null> }
 
-const BUSIEST_SQL = `SELECT COALESCE(max(n), 0)::int AS n FROM (SELECT count(*) AS n FROM event_days d JOIN event_options o ON d.id = ANY(o.day_ids)
-  JOIN event_registrations r ON r.option_id = o.id AND r.status IN ${REG_SEAT_SQL} WHERE d.event_id = $1 AND d.status = 'scheduled' GROUP BY d.id) t`
+const BUSIEST_SQL = `SELECT COALESCE(max(n), 0)::int AS n FROM (SELECT count(*) AS n FROM event_days d JOIN event_options o ON o.event_id = d.event_id
+  JOIN event_registrations r ON r.option_id = o.id AND d.id = ANY(${regDaysSql('r', 'o')}) AND r.status IN ${REG_SEAT_SQL} WHERE d.event_id = $1 AND d.status = 'scheduled' GROUP BY d.id) t`
 
 async function busiestDay(db: Db, eventId: string): Promise<number> {
   return (await maybeOne<{ n: number }>(db, BUSIEST_SQL, [eventId]))?.n ?? 0

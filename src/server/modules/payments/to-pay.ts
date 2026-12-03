@@ -9,6 +9,7 @@ import { bookingPath } from '../bookings/links'
 import { registrationPath } from '../events/links'
 import { REG_OWED_SQL } from '../events/events'
 import { unclaimedSql } from './direct'
+import { regDaysSql } from '../events/coverage'
 
 interface ToPayItem {
   orderId: string | null
@@ -74,9 +75,9 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
      WHERE (b.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND (${OWED_SQL}) AND ${PLAYER_OWES_SQL} ORDER BY s.starts_at`, [userId])
   const camps = await db.query<{ id: string; orderId: string | null; playerName: string; title: string; label: string; dates: string[]; amountCents: number; method: string | null; status: string; coach: string; firstAt: Date | null; dueAt: Date | null; timezone: string; claimCents: number | null; sentMethod: string | null; notArrived: boolean; acceptedMethods: string[]; self: boolean }>(
     `SELECT r.id, r.order_id AS "orderId", r.player_name AS "playerName", e.title, o.label, e.timezone,
-       (SELECT min(d.starts_at) FROM event_days d WHERE d.id = ANY(o.day_ids) AND d.status = 'scheduled') AS "firstAt",
-       (SELECT min(d.starts_at) FROM event_days d WHERE d.id = ANY(o.day_ids) AND d.status = 'scheduled') - make_interval(days => e.refund_full_days_before) AS "dueAt",
-       ARRAY(SELECT d.date::text FROM event_days d WHERE d.id = ANY(o.day_ids) AND d.status = 'scheduled' ORDER BY d.date) AS dates,
+       (SELECT min(d.starts_at) FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')}) AND d.status = 'scheduled') AS "firstAt",
+       (SELECT min(d.starts_at) FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')}) AND d.status = 'scheduled') - make_interval(days => e.refund_full_days_before) AS "dueAt",
+       ARRAY(SELECT d.date::text FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')}) AND d.status = 'scheduled' ORDER BY d.date) AS dates,
        ${unclaimedSql('r', 'COALESCE(r.balance_due_cents, r.price_cents)')} AS "amountCents", CASE WHEN r.sent_at IS NOT NULL THEN r.sent_cents END AS "claimCents", r.sent_method AS "sentMethod", (r.sent_at IS NULL AND r.not_received_at IS NOT NULL) AS "notArrived", e.pay_methods AS "acceptedMethods", r.pay_method AS method, r.payment_status AS status, u.display_name AS coach, (p.user_id = $1 OR r.player_id IS NULL) AS self
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id
      JOIN providers pr ON pr.id = e.creator_provider_id JOIN users u ON u.id = pr.user_id LEFT JOIN players p ON p.id = r.player_id
@@ -87,7 +88,7 @@ export async function familyToPay(db: Db, userId: string): Promise<ToPay | null>
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id LEFT JOIN players p ON p.id = b.player_id
      WHERE (b.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND b.status = 'held' AND b.hold_expires_at > now()
      UNION ALL
-     SELECT NULL, r.id, r.order_id, r.player_name, e.title || ' · ' || o.label, NULL, ARRAY(SELECT d.date::text FROM event_days d WHERE d.id = ANY(o.day_ids) AND d.status = 'scheduled' ORDER BY d.date), o.label, e.timezone, r.hold_expires_at,
+     SELECT NULL, r.id, r.order_id, r.player_name, e.title || ' · ' || o.label, NULL, ARRAY(SELECT d.date::text FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')}) AND d.status = 'scheduled' ORDER BY d.date), o.label, e.timezone, r.hold_expires_at,
        (SELECT COALESCE(sum(x.amount_cents + x.processing_fee_cents), 0)::int FROM payments x WHERE x.registration_id = r.id AND x.status = 'pending' AND x.purpose <> 'card_setup'), r.order_position, (p.user_id = $1 OR r.player_id IS NULL)
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id LEFT JOIN players p ON p.id = r.player_id
      WHERE (r.booked_by_user_id = $1 OR p.guardian_user_id = $1) AND r.status = 'held' AND r.hold_expires_at > now()

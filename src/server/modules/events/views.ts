@@ -13,6 +13,7 @@ import {
   REG_OPEN_SQL, REG_SEAT_SQL, eventSpan, getEventRow, refundRuleLabel, type EventKind, type EventLevelLimit,
   type EventRow, type EventStatus, type HostRole,
 } from './events'
+import { regDaysSql } from './coverage'
 
 export interface EventPermissions {
   canViewSignups: boolean; canEditEvent: boolean; canEditWaiver: boolean; canPublish: boolean; canCancel: boolean; canDelete: boolean
@@ -99,7 +100,7 @@ export async function listDays(db: Db, eventId: string): Promise<EventDayView[]>
        (d.status = 'scheduled' AND d.starts_at > now()) AS "canCancel",
        ARRAY(SELECT skill FROM event_day_focus f WHERE f.event_day_id = d.id ORDER BY ${SKILL_ORDER_SQL}) AS skills,
        (SELECT count(*) FROM event_registrations r JOIN event_options o ON o.id = r.option_id
-         WHERE o.event_id = d.event_id AND d.id = ANY(o.day_ids) AND r.status IN ${REG_SEAT_SQL})::int AS "seatsTaken"
+         WHERE o.event_id = d.event_id AND d.id = ANY(${regDaysSql('r', 'o')}) AND r.status IN ${REG_SEAT_SQL})::int AS "seatsTaken"
      FROM event_days d WHERE d.event_id = $1 ORDER BY d.date`, [eventId])
 }
 

@@ -8,6 +8,7 @@ import type { Actor } from '../users/accounts'
 import { fallbackZone, validTimeZone } from '../calendar/list'
 import { playersText } from './orders'
 import { pendingGroups, type StatusAction, type StatusDestination, type StatusGroup } from './order-status'
+import { regDaysSql } from '../events/coverage'
 
 export type LedgerState = 'due' | 'sent' | 'failed' | 'paid' | 'refunded'
 
@@ -85,7 +86,7 @@ const PAYMENT_COLUMNS = `
   COALESCE(p.order_id, p.checkout_lead_id, p.id) AS key, p.provider_id AS "providerId", p.payer_user_id AS "payerId", pu.display_name AS "providerName", u.display_name AS "payerName",
   COALESCE(b.player_name, er.player_name) AS player, COALESCE(o.title, ev.title || ' · ' || eo.label, pk.name) AS title, p.order_id AS "orderId", p.booking_id AS "bookingId",
   p.registration_id AS "registrationId", p.package_purchase_id AS "purchaseId", s.starts_at AS "startsAt", COALESCE(o.timezone, ev.timezone) AS timezone,
-  (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(eo.day_ids)) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(eo.day_ids)) AS "lastDay"`
+  (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "lastDay"`
 
 async function cardPayments(db: Db, actor: Actor, before: Date, cap: number): Promise<MoneyEvent[]> {
   return db.query<MoneyEvent>(
@@ -111,7 +112,7 @@ const DIRECT_COLUMNS = (alias: string) => `
   COALESCE(b.order_id, er.order_id, ${alias}.id) AS key, ${alias}.provider_id AS "providerId", u.id AS "payerId", pu.display_name AS "providerName", u.display_name AS "payerName",
   COALESCE(b.player_name, er.player_name) AS player, COALESCE(o.title, ev.title || ' · ' || eo.label) AS title, COALESCE(b.order_id, er.order_id) AS "orderId", ${alias}.booking_id AS "bookingId",
   ${alias}.registration_id AS "registrationId", NULL::text AS "purchaseId", s.starts_at AS "startsAt", COALESCE(o.timezone, ev.timezone) AS timezone,
-  (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(eo.day_ids)) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(eo.day_ids)) AS "lastDay"`
+  (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "lastDay"`
 
 async function outsideReceipts(db: Db, actor: Actor, before: Date, cap: number): Promise<MoneyEvent[]> {
   return db.query<MoneyEvent>(

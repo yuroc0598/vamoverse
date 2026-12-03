@@ -5,6 +5,7 @@ import { bookingUrl } from '../bookings/links'
 import { registrationUrl } from '../events/links'
 import { consume } from '../../ratelimit'
 import { icsText } from '../notifications/ics'
+import { regDaysSql } from '../events/coverage'
 
 export interface CalendarFeed { httpsUrl: string; webcalUrl: string; googleUrl: string; createdAt: Date }
 
@@ -66,7 +67,7 @@ export async function feedItems(db: Db, userId: string): Promise<Item[]> {
   const hosting = await db.query<{ id: string; eventId: string; title: string; startsAt: Date; endsAt: Date; cancelled: boolean; location: string | null; signedUp: number }>(
     `SELECT d.id, e.id AS "eventId", e.title, d.starts_at AS "startsAt", d.ends_at AS "endsAt", (d.status = 'cancelled' OR e.status = 'cancelled') AS cancelled,
        COALESCE(c.name, e.location_name) AS location,
-       (SELECT count(*) FROM event_registrations r JOIN event_options o ON o.id = r.option_id WHERE r.event_id = e.id AND d.id = ANY(o.day_ids) AND r.status = 'confirmed')::int AS "signedUp"
+       (SELECT count(*) FROM event_registrations r JOIN event_options o ON o.id = r.option_id WHERE r.event_id = e.id AND d.id = ANY(${regDaysSql('r', 'o')}) AND r.status = 'confirmed')::int AS "signedUp"
      FROM event_days d JOIN events e ON e.id = d.event_id JOIN event_hosts h ON h.event_id = e.id AND h.user_id = $1 AND h.status = 'accepted'
      LEFT JOIN courts c ON c.id = e.court_id
      WHERE e.status IN ('published','completed','cancelled') AND d.starts_at ${WINDOW}
@@ -90,7 +91,7 @@ export async function feedItems(db: Db, userId: string): Promise<Item[]> {
   const signedUp = await db.query<{ id: string; dayId: string; title: string; player: string; startsAt: Date; endsAt: Date; cancelled: boolean; location: string | null }>(
     `SELECT r.id, d.id AS "dayId", e.title, r.player_name AS player, d.starts_at AS "startsAt", d.ends_at AS "endsAt",
        (d.status = 'cancelled' OR e.status = 'cancelled' OR r.status <> 'confirmed') AS cancelled, COALESCE(c.name, e.location_name) AS location
-     FROM event_registrations r JOIN event_options o ON o.id = r.option_id JOIN event_days d ON d.id = ANY(o.day_ids) JOIN events e ON e.id = r.event_id
+     FROM event_registrations r JOIN event_options o ON o.id = r.option_id JOIN event_days d ON d.id = ANY(${regDaysSql('r', 'o')}) JOIN events e ON e.id = r.event_id
      LEFT JOIN players p ON p.id = r.player_id LEFT JOIN courts c ON c.id = e.court_id
      WHERE (r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND d.starts_at ${WINDOW}
        AND r.status IN ('confirmed','cancelled','withdrawn')

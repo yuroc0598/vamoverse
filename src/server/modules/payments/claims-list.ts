@@ -5,6 +5,7 @@ import type { Db } from '../../db'
 import { whoText } from '../bookings/owed'
 import { outsideMethods, type OutsideMethod } from './paid-fix'
 import { playersText } from './orders'
+import { regDaysSql } from '../events/coverage'
 
 export interface ClaimRow {
   orderId: string | null
@@ -36,7 +37,7 @@ export async function openClaims(db: Db, providerId: string): Promise<{ title: s
        AND b.status IN ('confirmed','attended','late_cancelled','no_show') ORDER BY s.starts_at`, [providerId])
   const camps = await db.query<{ orderId: string | null; sentAt: Date; id: string; eventId: string; playerName: string; payerName: string | null; title: string; label: string; startDate: string | null; endDate: string | null; cents: number; method: 'venmo' | 'zelle'; methods: string[] }>(
     `SELECT r.order_id AS "orderId", r.sent_at AS "sentAt", r.id, r.event_id AS "eventId", r.player_name AS "playerName", CASE WHEN pl.guardian_user_id IS NOT NULL THEN u.display_name END AS "payerName",
-       e.title, o.label, (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(o.day_ids)) AS "startDate", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(o.day_ids)) AS "endDate",
+       e.title, o.label, (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')})) AS "startDate", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')})) AS "endDate",
        COALESCE(r.sent_cents, r.price_cents) AS cents, r.sent_method AS method, e.pay_methods AS methods
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id
      JOIN users u ON u.id = r.booked_by_user_id LEFT JOIN players pl ON pl.id = r.player_id

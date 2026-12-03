@@ -6,6 +6,7 @@ import type { Actor } from '../users/accounts'
 import { shownMethodSql } from '../payments/direct'
 import { groupStatusOf, pendingGroups } from '../payments/order-status'
 import { loadEntries, timeRangeText } from './coach'
+import { regDaysSql } from '../events/coverage'
 
 export type ItemKind = keyof typeof CALENDAR_NOUNS
 type Whose = { key: string; label: string; color: number }
@@ -134,7 +135,7 @@ export async function calendarList(db: Db, actor: Actor, input: { from: string; 
        (SELECT count(*) FROM event_days d2 WHERE d2.event_id = e.id AND d2.status = 'scheduled' AND d2.starts_at <= d.starts_at)::int AS "dayNumber",
        (SELECT count(*) FROM event_days d2 WHERE d2.event_id = e.id AND d2.status = 'scheduled')::int AS "dayCount",
        (SELECT hu.display_name FROM event_hosts h JOIN users hu ON hu.id = h.user_id WHERE h.event_id = e.id AND h.role = 'creator' LIMIT 1) AS coach
-     FROM event_registrations r JOIN event_options o ON o.id = r.option_id JOIN event_days d ON d.id = ANY(o.day_ids) JOIN events e ON e.id = r.event_id
+     FROM event_registrations r JOIN event_options o ON o.id = r.option_id JOIN event_days d ON d.id = ANY(${regDaysSql('r', 'o')}) JOIN events e ON e.id = r.event_id
      LEFT JOIN players p ON p.id = r.player_id LEFT JOIN courts c ON c.id = e.court_id
      WHERE (r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND r.status IN ('held','confirmed','waitlisted','offered')
        AND NOT EXISTS (SELECT 1 FROM event_hosts h WHERE h.event_id = e.id AND h.user_id = $1 AND h.status = 'accepted')
@@ -214,7 +215,7 @@ async function nextDate(db: Db, actor: Actor, after: Date, tz: string): Promise<
        UNION ALL SELECT min(d.starts_at) FROM event_days d JOIN event_hosts h ON h.event_id = d.event_id AND h.user_id = $1 AND h.status = 'accepted' WHERE d.status = 'scheduled' AND d.starts_at >= $3
        UNION ALL SELECT min(s.starts_at) FROM bookings b JOIN sessions s ON s.id = b.session_id LEFT JOIN players p ON p.id = b.player_id
          WHERE (b.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND b.status IN ('confirmed','invited','requested','waitlisted','offered','held') AND s.starts_at >= $3
-       UNION ALL SELECT min(d.starts_at) FROM event_registrations r JOIN event_options o ON o.id = r.option_id JOIN event_days d ON d.id = ANY(o.day_ids) LEFT JOIN players p ON p.id = r.player_id
+       UNION ALL SELECT min(d.starts_at) FROM event_registrations r JOIN event_options o ON o.id = r.option_id JOIN event_days d ON d.id = ANY(${regDaysSql('r', 'o')}) LEFT JOIN players p ON p.id = r.player_id
          WHERE (r.booked_by_user_id = $1 OR p.user_id = $1 OR p.guardian_user_id = $1) AND r.status IN ('held','confirmed','waitlisted','offered') AND d.status = 'scheduled' AND d.starts_at >= $3
      ) x`, [actor.userId, actor.providerId, after])
   return row?.at ? zonedParts(new Date(row.at), tz).date : null
