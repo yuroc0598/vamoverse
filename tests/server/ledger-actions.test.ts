@@ -1,0 +1,286 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import { db } from '@/server/db'
+import { addDays, daysFromToday } from '@/lib/time'
+import { resetDb } from '../helpers/db'
+import { connectPayouts, makeProvider, makeSeries, makeUser, startSession, verifySafety } from '../helpers/factories'
+import { as } from '../helpers/run'
+import type { Actor } from '@/server/modules/users/accounts'
+
+beforeEach(resetDb)
+
+const y = new Date().getUTCFullYear()
+const TABLES = ['bookings', 'event_registrations', 'orders', 'payments', 'outside_receipts', 'refunds_due', 'claim_checks', 'notifications', 'payment_reminders']
+const businessSnapshot = async () => JSON.stringify(await Promise.all(TABLES.map((t) => db.query(`SELECT * FROM ${t} ORDER BY ${t}::text`))))
+const ledger = (who: Actor, before: string | null = null) => as(who)('money.ledger', { timezone: 'America/Los_Angeles', before })
+const pending = async (who: Actor) => (await ledger(who)).pending
+
+async function world() {
+  const coach = await makeProvider('Alex Rivera')
+  await connectPayouts(coach)
+  await verifySafety(coach)
+  await as(coach)('payHow.update', { venmoHandle: 'alex-tennis', zelleContact: 'alex@example.com', takesCash: true })
+  const dave = await makeUser('Dave Kim')
+  const kid = async (name: string) => (await as(dave)('family.addJunior', { displayName: name, birthDate: `${y - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+  const [noah, leo] = [await kid('Noah Kim'), await kid('Leo Kim')]
+  const lesson = async (over: Record<string, unknown> = {}) => (await makeSeries(coach, {
+    title: 'Private lesson', kind: 'private', capacity: 1, audience: 'all', methods: ['venmo'], priceCents: 9000, startDate: daysFromToday(4), startTime: '09:00', repeatWeekdays: null, ...over,
+  })).sessionIds[0]
+  const camp = async (methods: string[] = ['venmo']) => {
+    const startDate = daysFromToday(10)
+    const made = await as(coach)('events.create', {
+      title: 'Winter Junior Camp', audience: 'juniors', methods, capacity: 10, ageMin: 8, ageMax: 14,
+      schedule: { startDate, endDate: addDays(startDate, 2), startTime: '09:00', endTime: '12:00' }, refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'All three days', priceCents: 24000 }],
+    } as never)
+    await as(coach)('events.publish', { eventId: made.event.id })
+    const optionId = (await as(coach)('events.get', { eventId: made.event.id })).options[0].id
+    return { eventId: made.event.id, optionId }
+  }
+  return { coach, dave, noah, leo, lesson, camp }
+}
+
+const keys = (actions: { key: string }[]) => actions.map((a) => a.key)
+
+describe('pending rows carry only the actions their existing commands allow, with their exact scope', () => {
+  it('standalone Venmo lesson owed: payer gets I paid on that booking; coach gets Got it and Remind on that booking; pages are the lesson pages', async () => {
+    const { coach, dave, noah, lesson } = await world()
+    const sessionId = await lesson()
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noah], method: 'venmo' })
+    await startSession(sessionId)
+    const [mine] = await pending(dave)
+    expect(mine).toMatchObject({ kind: 'booking', ref: booked.booking.id, side: 'pay', destination: { kind: 'lesson', path: `/b/${booked.booking.id}` } })
+    expect(mine.actions).toEqual([{ key: 'iPaid', command: 'bookings.markSent', input: { bookingId: booked.booking.id }, methods: ['venmo'] }])
+    const [theirs] = await pending(coach)
+    expect(theirs).toMatchObject({ kind: 'booking', ref: booked.booking.id, side: 'receive', destination: { kind: 'lesson', path: `/sessions/${sessionId}` } })
+    expect(theirs.actions).toEqual([
+      { key: 'gotIt', command: 'bookings.markPaid', input: { bookingId: booked.booking.id }, methods: ['venmo'], defaultMethod: 'venmo', confirm: expect.stringContaining('Noah') },
+      { key: 'remind', command: 'money.remind', input: { bookingId: booked.booking.id } },
+    ])
+  })
+
+  it('after “I paid”: the payer has no action (no second claim, no Pay), the coach keeps Got it without a confirm and has no Remind', async () => {
+    const { coach, dave, noah, lesson } = await world()
+    const sessionId = await lesson()
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noah], method: 'venmo' })
+    await startSession(sessionId)
+    await as(dave)('bookings.markSent', { bookingId: booked.booking.id, method: 'venmo' })
+    const [mine] = await pending(dave)
+    expect(mine).toMatchObject({ state: 'sent', actions: [], destination: { path: `/b/${booked.booking.id}` } })
+    const [theirs] = await pending(coach)
+    expect(keys(theirs.actions)).toEqual(['gotIt'])
+    expect(theirs.actions[0]).toMatchObject({ defaultMethod: 'venmo', confirm: null })
+  })
+
+  it('cash lesson: no I paid for the payer (nothing to send), Got it with cash and Remind for the coach', async () => {
+    const { coach, dave, noah, lesson } = await world()
+    const sessionId = await lesson({ methods: ['cash'] })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noah], method: 'cash' })
+    await startSession(sessionId)
+    expect((await pending(dave))[0].actions).toEqual([])
+    const [theirs] = await pending(coach)
+    expect(theirs.actions[0]).toMatchObject({ key: 'gotIt', command: 'bookings.markPaid', input: { bookingId: booked.booking.id }, methods: ['cash'], defaultMethod: 'cash' })
+    expect(keys(theirs.actions)).toEqual(['gotIt', 'remind'])
+  })
+
+  it('declined card with Venmo also accepted: the payer gets Pay (the booking’s own balance) and I paid; the coach gets Got it and Remind', async () => {
+    const { coach, dave, noah, lesson } = await world()
+    const sessionId = await lesson({ methods: ['card', 'venmo'], cardTiming: 'at_booking' })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noah], method: 'card' })
+    await db.query(`UPDATE bookings SET status = 'confirmed', payment_status = 'failed', hold_expires_at = NULL, charge_failed_at = now() WHERE id = $1`, [booked.booking.id])
+    await startSession(sessionId)
+    const [mine] = await pending(dave)
+    expect(mine).toMatchObject({ state: 'failed' })
+    expect(mine.actions).toEqual([
+      { key: 'pay', command: 'bookings.payBalance', input: { bookingId: booked.booking.id } },
+      { key: 'iPaid', command: 'bookings.markSent', input: { bookingId: booked.booking.id }, methods: ['venmo'] },
+    ])
+    const [theirs] = await pending(coach)
+    expect(keys(theirs.actions)).toEqual(['gotIt', 'remind'])
+    expect(theirs.actions[0].methods).toEqual(['venmo'])
+  })
+
+  it('Remind goes away inside the 24 hour window and comes back after it', async () => {
+    const { coach, dave, noah, lesson } = await world()
+    const sessionId = await lesson()
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noah], method: 'venmo' })
+    await startSession(sessionId)
+    await as(coach)('money.remind', { bookingId: booked.booking.id })
+    expect(keys((await pending(coach))[0].actions)).toEqual(['gotIt'])
+    await db.query(`UPDATE payment_reminders SET sent_at = sent_at - interval '25 hours' WHERE booking_id = $1`, [booked.booking.id])
+    expect(keys((await pending(coach))[0].actions)).toEqual(['gotIt', 'remind'])
+  })
+})
+
+describe('method choices come from what the payee actually takes for that booking', () => {
+  it('Venmo and Zelle both accepted and set up: both are offered; Zelle only accepted but not set up: not offered', async () => {
+    const { dave, noah, lesson, coach } = await world()
+    const both = await lesson({ methods: ['venmo', 'zelle'] })
+    await as(dave)('bookings.create', { sessionId: both, playerIds: [noah], method: 'venmo' })
+    await startSession(both)
+    expect((await pending(dave))[0].actions[0]).toMatchObject({ key: 'iPaid', methods: ['venmo', 'zelle'] })
+    await db.query(`UPDATE providers SET zelle_contact = NULL, zelle_qr = NULL WHERE id = $1`, [coach.providerId])
+    expect((await pending(dave))[0].actions[0]).toMatchObject({ key: 'iPaid', methods: ['venmo'] })
+  })
+})
+
+describe('whole orders: one row, the exact order command, payer or manager authority, no member action, no child link', () => {
+  async function twoKidOrder() {
+    const w = await world()
+    const sessionId = await w.lesson({ kind: 'group', capacity: 4, priceCents: 4000 })
+    const booked = await as(w.dave)('bookings.create', { sessionId, playerIds: [w.noah, w.leo], method: 'venmo', requestId: 'req-ledger-actions-1' })
+    await startSession(sessionId)
+    return { ...w, sessionId, booked, orderId: booked.order!.id }
+  }
+
+  it('lesson order: payer I paid on the order, coach Got it on the order, no Remind anywhere, no destination on either side', async () => {
+    const { coach, dave, orderId } = await twoKidOrder()
+    const mine = await pending(dave)
+    expect(mine).toHaveLength(1)
+    expect(mine[0]).toMatchObject({ kind: 'order', ref: orderId, destination: null })
+    expect(mine[0].actions).toEqual([{ key: 'iPaid', command: 'orders.markSent', input: { orderId }, methods: ['venmo'] }])
+    const theirs = await pending(coach)
+    expect(theirs).toHaveLength(1)
+    expect(theirs[0]).toMatchObject({ kind: 'order', ref: orderId, destination: null })
+    expect(theirs[0].actions).toEqual([{ key: 'gotIt', command: 'orders.markPaid', input: { orderId }, methods: ['venmo'], defaultMethod: 'venmo', confirm: null }])
+  })
+
+  it('a guardian who did not book the order sees the row but gets no order action (orders.* belongs to the booker); the booker keeps it', async () => {
+    const { dave, orderId, booked } = await twoKidOrder()
+    const eve = await makeUser('Eve Kim')
+    await db.query(`UPDATE bookings SET booked_by_user_id = $2 WHERE order_id = $1`, [orderId, eve.userId])
+    await db.query(`UPDATE orders SET payer_user_id = $2 WHERE id = $1`, [orderId, eve.userId])
+    const guardian = await pending(dave)
+    expect(guardian).toHaveLength(1)
+    expect(guardian[0]).toMatchObject({ kind: 'order', ref: orderId, actions: [], destination: null })
+    expect(keys((await pending(eve))[0].actions)).toEqual(['iPaid'])
+    expect(booked.bookings).toHaveLength(2)
+  })
+
+  it('after the order claim, the payer has nothing to press and the coach has Got it on the same order', async () => {
+    const { coach, dave, orderId } = await twoKidOrder()
+    await as(dave)('orders.markSent', { orderId, method: 'venmo' })
+    expect((await pending(dave))[0]).toMatchObject({ state: 'sent', actions: [] })
+    expect((await pending(coach))[0].actions).toEqual([expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId } })])
+  })
+
+  it('a partly claimed order maps to no row and no action: the existing view stays the source (pendingIncomplete true)', async () => {
+    const { coach, dave, booked } = await twoKidOrder()
+    await as(dave)('bookings.markSent', { bookingId: booked.bookings[0].id, method: 'venmo' })
+    for (const who of [dave, coach]) {
+      const l = await ledger(who)
+      expect(l.pending).toEqual([])
+      expect(l.pendingIncomplete).toBe(true)
+    }
+  })
+
+  it('pay-later (card after the lesson) per-kid rows of an order carry no action and no destination: member commands would widen to the order', async () => {
+    const w = await world()
+    const sessionId = await w.lesson({ kind: 'group', capacity: 4, priceCents: 4000, methods: ['card'], cardTiming: 'after_session' })
+    const booked = await as(w.dave)('bookings.create', { sessionId, playerIds: [w.noah, w.leo], method: 'card', requestId: 'req-ledger-actions-2' })
+    await db.query(`UPDATE bookings SET status = 'attended', payment_status = 'failed', charge_failed_at = now() WHERE order_id = $1`, [booked.order!.id])
+    const rows = await pending(w.dave)
+    expect(rows).toHaveLength(2)
+    for (const r of rows) expect(r).toMatchObject({ kind: 'booking', actions: [], destination: null })
+  })
+
+  it('a held checkout (order or single) has no action and no destination', async () => {
+    const w = await world()
+    const sessionId = await w.lesson({ kind: 'group', capacity: 4, priceCents: 4000, methods: ['card'], cardTiming: 'at_booking' })
+    await as(w.dave)('bookings.create', { sessionId, playerIds: [w.noah, w.leo], method: 'card', requestId: 'req-ledger-actions-3' })
+    const rows = await pending(w.dave)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ kind: 'order', actions: [], destination: null })
+    const single = await w.lesson({ kind: 'private', capacity: 1, priceCents: 9000, methods: ['card'], cardTiming: 'at_booking', startDate: daysFromToday(6) })
+    await as(w.dave)('bookings.create', { sessionId: single, playerIds: [w.noah], method: 'card' })
+    const held = (await pending(w.dave)).find((r) => r.kind === 'booking')!
+    expect(held).toMatchObject({ actions: [], destination: null })
+  })
+})
+
+describe('camps', () => {
+  it('single camp registration: payer I paid on that registration with its page, coach Got it and Remind with the event page', async () => {
+    const { coach, dave, noah, camp } = await world()
+    const c = await camp()
+    const signed = await as(dave)('events.register', { eventId: c.eventId, photoConsent: true, method: 'venmo', requestId: 'req-ledger-camp-1', entries: [{ playerId: noah, optionId: c.optionId }] })
+    const registrationId = signed.registrations[0].id
+    const [mine] = await pending(dave)
+    expect(mine).toMatchObject({ kind: 'registration', ref: registrationId, destination: { kind: 'event', path: `/r/${registrationId}` } })
+    expect(mine.actions).toEqual([{ key: 'iPaid', command: 'events.markSent', input: { registrationId }, methods: ['venmo'] }])
+    const [theirs] = await pending(coach)
+    expect(theirs).toMatchObject({ kind: 'registration', ref: registrationId, destination: { kind: 'event', path: `/events/${c.eventId}` } })
+    expect(theirs.actions).toEqual([
+      { key: 'gotIt', command: 'events.markPaid', input: { registrationId }, methods: ['venmo'], defaultMethod: 'venmo', confirm: expect.stringContaining('Noah') },
+      { key: 'remind', command: 'money.remind', input: { registrationId } },
+    ])
+  })
+
+  it('two-kid camp order: one row each side, order commands only, no Remind, no destination', async () => {
+    const { coach, dave, noah, leo, camp } = await world()
+    const c = await camp()
+    const signed = await as(dave)('events.register', { eventId: c.eventId, photoConsent: true, method: 'venmo', requestId: 'req-ledger-camp-2', entries: [{ playerId: noah, optionId: c.optionId }, { playerId: leo, optionId: c.optionId }] })
+    const orderId = signed.order!.id
+    const [mine] = await pending(dave)
+    expect(mine).toMatchObject({ kind: 'order', ref: orderId, destination: null })
+    expect(mine.actions).toEqual([expect.objectContaining({ key: 'iPaid', command: 'orders.markSent', input: { orderId } })])
+    const [theirs] = await pending(coach)
+    expect(theirs).toMatchObject({ kind: 'order', ref: orderId, destination: null })
+    expect(theirs.actions).toEqual([expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId }, confirm: null })])
+  })
+})
+
+describe('the offered commands really are confined to the row they name (fake data, run once each)', () => {
+  it('bookings.markSent from a single row claims that booking only; bookings.markPaid settles that booking only', async () => {
+    const { coach, dave, noah, leo, lesson } = await world()
+    const [a, b] = [await lesson({ startTime: '08:00' }), await lesson({ startTime: '10:00' })]
+    const first = await as(dave)('bookings.create', { sessionId: a, playerIds: [noah], method: 'venmo' })
+    const second = await as(dave)('bookings.create', { sessionId: b, playerIds: [leo], method: 'venmo' })
+    await startSession(a)
+    await startSession(b)
+    const action = (await pending(dave)).find((r) => r.ref === first.booking.id)!.actions.find((x) => x.key === 'iPaid')!
+    await as(dave)(action.command as 'bookings.markSent', { ...(action.input as { bookingId: string }), method: action.methods![0] as 'venmo' })
+    const claims = await db.query<{ id: string; sent: boolean }>(`SELECT id, sent_at IS NOT NULL AS sent FROM bookings ORDER BY id`)
+    expect(Object.fromEntries(claims.map((c) => [c.id, c.sent]))).toEqual({ [first.booking.id]: true, [second.booking.id]: false })
+    const got = (await pending(coach)).find((r) => r.ref === first.booking.id)!.actions.find((x) => x.key === 'gotIt')!
+    await as(coach)(got.command as 'bookings.markPaid', { ...(got.input as { bookingId: string }), method: got.defaultMethod as 'venmo' })
+    const states = await db.query<{ id: string; payment_status: string }>(`SELECT id, payment_status FROM bookings`)
+    expect(Object.fromEntries(states.map((s) => [s.id, s.payment_status]))).toEqual({ [first.booking.id]: 'paid_external', [second.booking.id]: 'due' })
+  })
+
+  it('orders.markSent and orders.markPaid from the order row move every member together', async () => {
+    const { coach, dave, noah, leo, lesson } = await world()
+    const sessionId = await lesson({ kind: 'group', capacity: 4, priceCents: 4000 })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noah, leo], method: 'venmo', requestId: 'req-ledger-actions-4' })
+    await startSession(sessionId)
+    const send = (await pending(dave))[0].actions.find((a) => a.key === 'iPaid')!
+    await as(dave)(send.command as 'orders.markSent', { orderId: booked.order!.id, method: send.methods![0] as 'venmo' })
+    expect((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM bookings WHERE order_id = $1 AND sent_at IS NOT NULL`, [booked.order!.id]))[0].n).toBe(2)
+    const got = (await pending(coach))[0].actions.find((a) => a.key === 'gotIt')!
+    await as(coach)(got.command as 'orders.markPaid', { orderId: booked.order!.id, method: got.defaultMethod as 'venmo' })
+    expect((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM bookings WHERE order_id = $1 AND payment_status = 'paid_external'`, [booked.order!.id]))[0].n).toBe(2)
+  })
+
+  it('reading the ledger writes nothing', async () => {
+    const { coach, dave, noah, lesson } = await world()
+    const sessionId = await lesson()
+    await as(dave)('bookings.create', { sessionId, playerIds: [noah], method: 'venmo' })
+    await startSession(sessionId)
+    const before = await businessSnapshot()
+    await ledger(dave)
+    await ledger(coach)
+    expect(await businessSnapshot()).toBe(before)
+  })
+})
+
+describe('completed rows and later pages carry no actions', () => {
+  it('a settled row has an empty action list and no destination', async () => {
+    const { coach, dave, noah, lesson } = await world()
+    const sessionId = await lesson()
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noah], method: 'venmo' })
+    await startSession(sessionId)
+    await as(coach)('bookings.markPaid', { bookingId: booked.booking.id, method: 'venmo' })
+    for (const who of [dave, coach]) {
+      const rows = (await ledger(who)).completed.flatMap((m) => m.rows)
+      expect(rows.length).toBeGreaterThan(0)
+      for (const r of rows) expect(r).toMatchObject({ actions: [], destination: null })
+    }
+  })
+})

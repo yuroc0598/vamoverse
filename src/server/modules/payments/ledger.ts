@@ -7,7 +7,7 @@ import { AppError } from '../../errors'
 import type { Actor } from '../users/accounts'
 import { fallbackZone, validTimeZone } from '../calendar/list'
 import { playersText } from './orders'
-import { pendingGroups, type StatusGroup } from './order-status'
+import { pendingGroups, type StatusAction, type StatusDestination, type StatusGroup } from './order-status'
 
 export type LedgerState = 'due' | 'sent' | 'failed' | 'paid' | 'refunded'
 
@@ -25,6 +25,8 @@ export interface LedgerRow {
   state: LedgerState
   label: string
   method: PayMethod | null
+  actions: StatusAction[]
+  destination: StatusDestination | null
 }
 
 export interface MoneyLedger {
@@ -55,6 +57,7 @@ function pendingRow(group: StatusGroup): LedgerRow {
     id: whole ? `pending:order:${status.ref}:${lead.role}` : `pending:${lead.kind}:${lead.id}:${lead.role}`,
     kind: status.scope, ref: status.ref, side: status.side,
     amountCents, amountText: signed(amountCents), person: status.person, title, whenText: lead.whenText, at: lead.at, state: status.state, label: status.label, method: status.method,
+    actions: group.actions, destination: group.destination,
   }
 }
 
@@ -164,7 +167,7 @@ function completedRows(events: MoneyEvent[], kind: Kind, actor: Actor): LedgerRo
       }
       out.push({
         id: `${kind}:${refKind}:${key}:${side}`, kind: refKind, ref, side, amountCents: cents, amountText: signed(cents),
-        person: first(payer ? lead.providerName : lead.payerName), title, whenText, at: new Date(lead.at), state, label, method: m,
+        person: first(payer ? lead.providerName : lead.payerName), title, whenText, at: new Date(lead.at), state, label, method: m, actions: [], destination: null,
       })
     }
   }
