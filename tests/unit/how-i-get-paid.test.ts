@@ -28,6 +28,17 @@ describe('How I get paid rows', () => {
   })
 })
 
+describe('unknown methods', () => {
+  it('are left out: no row, no empty label, no controls, and not in the subtitle', () => {
+    const extra = { method: 'crypto', on: true, summary: 'x', hasQr: true } as unknown as PaidMethod
+    const source = src([...all(), extra])
+    expect(paidRows(source).map((r) => r.id)).toEqual(['venmo', 'zelle', 'card', 'cash'])
+    expect(paidRows(source).every((r) => r.title.length > 0)).toBe(true)
+    expect(paidSubtitle(source, 'No methods')).toBe('Venmo · Zelle · Card · Cash')
+    expect(paidSubtitle(src([extra]), 'No methods')).toBe('No methods')
+  })
+})
+
 describe('How I get paid entry subtitle', () => {
   it('lists the methods that are on, in order, with Cash short', () => {
     expect(paidSubtitle(src(all()), 'No methods')).toBe('Venmo · Zelle · Card · Cash')

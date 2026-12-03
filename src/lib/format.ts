@@ -1868,6 +1868,12 @@ export const GET_PAID_COPY = {
   off: 'Off',
 } as const
 
+export const HOW_I_GET_PAID_COPY = {
+  title: 'How I get paid',
+  none: 'No methods',
+  back: 'Money',
+} as const
+
 export const MONEY_PAGE_COPY = {
   title: 'Money',
   waitingFor: 'Waiting for {coach}',

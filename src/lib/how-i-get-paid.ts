@@ -7,8 +7,10 @@ export const PAID_TITLES = { venmo: 'Venmo', zelle: 'Zelle', card: 'Card', cash:
 const SUBTITLE_TITLES = { venmo: 'Venmo', zelle: 'Zelle', card: 'Card', cash: 'Cash' } as const
 export const SHARED_EDIT_METHODS: readonly PaidMethod['method'][] = ['venmo', 'zelle']
 
+const supported = (m: { method: string }): m is PaidMethod => m.method in PAID_TITLES
+
 export function paidRows(paid: PaidSource): PaidRow[] {
-  return paid.methods.map((m) => {
+  return paid.methods.filter(supported).map((m) => {
     const raw = m.method === 'venmo' ? paid.venmoQr : m.method === 'zelle' ? paid.zelleQr : null
     return { id: m.method, title: PAID_TITLES[m.method], summary: m.summary, on: m.on, qr: m.hasQr && raw ? raw : null }
   })
@@ -16,7 +18,7 @@ export function paidRows(paid: PaidSource): PaidRow[] {
 
 export function paidSubtitle(paid: Pick<PaidSource, 'methods'> | null, none: string): string | null {
   if (!paid) return null
-  const on = paid.methods.filter((m) => m.on).map((m) => SUBTITLE_TITLES[m.method])
+  const on = paid.methods.filter(supported).filter((m) => m.on).map((m) => SUBTITLE_TITLES[m.method])
   return on.length ? on.join(' · ') : none
 }
 

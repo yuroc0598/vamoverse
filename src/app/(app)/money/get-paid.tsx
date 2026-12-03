@@ -58,7 +58,7 @@ export async function YouGetPaid({ actor, month, title }: { actor: ProviderActor
       <MonthControls months={months} selected={selected} />
       {money.notPaidTodo && <a href="#not-paid" className="block rounded-xl bg-amber-50 p-4 text-sm font-medium hover:bg-amber-100">{money.notPaidTodo} →</a>}
       {!settings.chargesEnabled && (
-        <Link href="#card" className="block rounded-xl bg-amber-50 p-4 text-sm hover:bg-amber-100">{MONEY_NOTICE} →</Link>
+        <Link href="/money/how-i-get-paid#card" className="block rounded-xl bg-amber-50 p-4 text-sm hover:bg-amber-100">{MONEY_NOTICE} →</Link>
       )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {tiles.map(([label, cents]) => (
