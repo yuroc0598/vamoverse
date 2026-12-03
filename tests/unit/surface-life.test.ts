@@ -315,6 +315,89 @@ describe('same-marker and normal navigation keep pending feedback', () => {
   })
 })
 
+describe('late first registration of an older boundary', () => {
+  it('an older boundary that registers for the first time AFTER a newer one retires the newer lives, becomes current, and a later replay of either cannot move or re-adopt the registry', async () => {
+    const w = world()
+    const older = w.surface(A)
+    const newer = w.surface(B)
+    w.commit(newer)
+    expect(newer.live()).toBe(true)
+    expect(w.registry.current()).toBe(B)
+    expect(w.registry.generation()).toBe(1)
+    const fromNewer = await pending<number>(newer.live)
+    w.commit(older)
+    expect(w.registry.current()).toBe(A)
+    expect(w.registry.generation()).toBe(2)
+    expect(newer.live()).toBe(false)
+    expect(older.live()).toBe(true)
+    w.commit(newer)
+    w.commit(older)
+    w.commit(newer)
+    expect(w.registry.current()).toBe(A)
+    expect(w.registry.generation()).toBe(2)
+    expect([newer.live(), older.live()]).toEqual([false, true])
+    fromNewer.work.resolve(1)
+    await fromNewer.run
+    expect(fromNewer.then.onSuccess).not.toHaveBeenCalled()
+  })
+
+  it('a surface that never registers stays live and is retired by nothing: late registration only affects registered lives', () => {
+    const w = world()
+    const ghost = w.surface(A)
+    const b = w.surface(B)
+    w.commit(b)
+    w.commit(w.surface(A))
+    expect(ghost.live()).toBe(true)
+    expect(b.live()).toBe(false)
+  })
+
+  it('three boundaries registering out of creation order retire exactly the lives registered before the latest different-boundary commit', () => {
+    const w = world()
+    const a = w.surface(A)
+    const b = w.surface(B)
+    const c = w.surface('bnd_CCCCCCCCCCCCCCCCCCCC')
+    w.commit(c)
+    w.commit(a)
+    w.commit(b)
+    expect([a.live(), b.live(), c.live()]).toEqual([false, true, false])
+    expect(w.registry.generation()).toBe(3)
+    expect(w.registry.current()).toBe(B)
+  })
+})
+
+describe('recreation under the same boundary retires nothing', () => {
+  it('a surface recreated (remounted) under the SAME boundary leaves the earlier surface live, even after the earlier one was unmounted without any unregister', async () => {
+    const w = world()
+    const first = w.surface(A)
+    w.commit(first)
+    const p = await pending<number>(first.live)
+    const recreated = w.surface(A)
+    w.commit(recreated)
+    expect(w.registry.generation()).toBe(1)
+    expect([first.live(), recreated.live()]).toEqual([true, true])
+    p.work.resolve(4)
+    await p.run
+    expect(p.then.onSuccess).toHaveBeenCalledWith(4)
+  })
+
+  it('recreation under the same boundary after other boundaries does not retire the current surface, only the older ones the different boundary already retired', () => {
+    const w = world()
+    const a1 = w.surface(A); w.commit(a1)
+    const b1 = w.surface(B); w.commit(b1)
+    const b2 = w.surface(B); w.commit(b2)
+    const b3 = w.surface(B); w.commit(b3)
+    expect(w.registry.generation()).toBe(2)
+    expect([a1.live(), b1.live(), b2.live(), b3.live()]).toEqual([false, true, true, true])
+  })
+
+  it('recreating the same surface many times keeps the generation constant', () => {
+    const w = world()
+    for (let i = 0; i < 25; i++) w.commit(w.surface(A))
+    expect(w.registry.generation()).toBe(1)
+    expect(w.registry.current()).toBe(A)
+  })
+})
+
 describe('null (app-kind) boundaries, explicit invalidation, and the default context', () => {
   it('null versus a marker is a different boundary, null versus null is the same', () => {
     const w = world()
@@ -369,6 +452,12 @@ describe('source anchors for the layout-effect registration', () => {
       expect(source(path)).not.toMatch(/tabBoundary/)
     }
     expect(source('src/lib/surface-life.ts')).not.toMatch(/useEffect|useLayoutEffect|window|document/)
+  })
+
+  it('current() and generation() are test-only: no source file other than the registry itself calls them', () => {
+    const files = ['src/app/(app)/messages/[id]/page.tsx', 'src/app/(app)/messages/[id]/conversation.tsx', 'src/components/chat/invite-to.tsx', 'src/components/chat/thread-surface.tsx', 'src/components/chat/avatar-tap.tsx', 'src/lib/thread-poll.ts']
+    for (const path of files) expect(source(path), path).not.toMatch(/\.(current|generation)\(\)/)
+    expect(source('src/components/chat/thread-surface.tsx')).toMatch(/tabBoundary\.register\(life\)/)
   })
 
   it('server rendering a ThreadSurface registers nothing (layout effects do not run on the server)', () => {
