@@ -22,7 +22,7 @@ export const messagingCommands = {
   }),
 
   'messages.read': command({
-    summary: 'Messages in one conversation (marks it read). A 1:1 starts with one grey line saying how it began (first booking or joining through the coach’s link); nothing else is posted automatically. In groups other families show under a made-up two-word name with a plain avatar unless they chose to show their name and photo in that group; the coach sees real names. Also the group’s live subtitle and what you can do here: why you can’t send, where a private reply goes, the family’s players and Book.',
+    summary: 'Messages in one conversation (marks it read). A 1:1 starts with one grey line saying how it began (first booking or joining through the coach’s link); nothing else is posted automatically. In groups other families show under a made-up two-word name with a plain avatar unless they chose to show their name and photo in that group; the coach sees real names. Also the group’s live subtitle and what you can do here: why you can’t send, where a private reply goes, the family’s players and Book. Each text message also says shownAs (real if the sender’s real name is shown to you, alias if they show under a made-up name) and senderProfile (where the sender’s real profile can be opened by you, or null). System lines and updates have no sender, so both are null. senderProfile is {type: provider, slug} for a coach’s public page, or {type: person, playerId} when you are a coach and the sender’s own adult profile is an active, not removed, person on your client list (the existing coach-only person page, web only for now; the iPhone app leaves it inactive and must not substitute another page); in every other case, including aliases, parents of kids and members you have no page for, it is null and no other identifier is given. A child is never a target.',
     access: 'user',
     mutates: false,
     input: threadInput,
@@ -30,7 +30,7 @@ export const messagingCommands = {
   }),
 
   'messages.send': command({
-    summary: 'Send a message in a conversation.',
+    summary: 'Send a message in a conversation. The reply’s senderShownAs is always real and senderProfile is always null; read the conversation again (messages.read) to get a profile target.',
     access: 'user',
     mutates: true,
     input: z.object({ threadId: z.string(), body: z.string().trim().min(1).max(4000) }),
@@ -71,7 +71,7 @@ export const messagingCommands = {
   }),
 
   'messages.members': command({
-    summary: 'Who is in a conversation (other families show under their made-up group name unless they chose to show their name and photo; the coach sees real names and each family’s players), whether you muted it, whether you show your name in this group, whether you can leave it (not while you’re booked in that group), and showNameParentWarning: true only when your place in this group comes from your child’s booking, sign-up or being added by the coach (so the app can ask before you show your name and photo), and false when you are only here for yourself, are the coach, or are in a 1:1.',
+    summary: 'Who is in a conversation (other families show under their made-up group name unless they chose to show their name and photo; the coach sees real names and each family’s players), whether you muted it, whether you show your name in this group, whether you can leave it (not while you’re booked in that group), and showNameParentWarning: true only when your place in this group comes from your child’s booking, sign-up or being added by the coach (so the app can ask before you show your name and photo), and false when you are only here for yourself, are the coach, or are in a 1:1. Each member also says shownAs (real or alias) and profile, with the same meaning and rules as senderProfile in messages.read: {type: provider, slug}, or {type: person, playerId} for a coach’s own active client, or null (aliases, parents of kids, members you have no page for); a child is never a target.',
     access: 'user',
     mutates: false,
     input: threadInput,
