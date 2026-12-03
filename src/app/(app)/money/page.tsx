@@ -19,7 +19,7 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
   return (
     <div className="mx-auto max-w-3xl space-y-8">
       <BackToMe />
-      <LegacyHowForward />
+      {getsPaid && <LegacyHowForward />}
       <PageHeader title={MONEY_PAGE_COPY.title} />
       {getsPaid && <HowIGetPaidRow actor={actor as ProviderActor} />}
       {pays && <YouPay data={pay} timeZone={timeZone} title={titled ? MONEY_PAGE_COPY.youPay : null} />}

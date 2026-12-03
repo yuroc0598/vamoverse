@@ -1,18 +1,14 @@
 "use client"
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-
-const LEGACY = new Set(['#how', '#card', '#venmo', '#zelle', '#cash'])
-const TARGET = '/money/how-i-get-paid'
+import { legacyHowTarget } from '@/lib/how-i-get-paid-forward'
 
 export function LegacyHowForward() {
   const router = useRouter()
   useEffect(() => {
     const forward = () => {
-      const hash = window.location.hash
-      if (!LEGACY.has(hash)) return
-      const returned = new URLSearchParams(window.location.search).get('returned')
-      router.replace(`${TARGET}${returned ? `?returned=${encodeURIComponent(returned)}` : ''}${hash}`)
+      const target = legacyHowTarget(window.location.search, window.location.hash)
+      if (target) router.replace(target)
     }
     forward()
     window.addEventListener('hashchange', forward)

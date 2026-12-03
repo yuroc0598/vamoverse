@@ -6,6 +6,7 @@ import { paidRows } from '@/lib/how-i-get-paid'
 import { requireProviderPage } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { qrSvg } from '@/server/qr-svg'
+import { loadHowIGetPaid } from './load'
 import { CashSwitch, PayHowForm, QrUpload } from '../../settings/getting-paid/pay-how-forms'
 import { PayoutsButton } from '../../settings/payouts/payouts-forms'
 
@@ -17,10 +18,7 @@ export default async function HowIGetPaidPage({ searchParams }: { searchParams: 
   const actor = await requireProviderPage()
   const { returned } = await searchParams
   const run = runAs(actor)
-  const [settings, paid] = await Promise.all([
-    returned ? run('provider.settings', {}).then(async (s) => ({ ...s, ...(await run('payouts.refresh', {})) })) : run('provider.settings', {}),
-    run('payHow.get', {}),
-  ])
+  const { settings, paid } = await loadHowIGetPaid(run, Boolean(returned))
   const rows = paidRows(paid)
   const qr = { venmo: await qrSvg(rows.find((r) => r.id === 'venmo')?.qr), zelle: await qrSvg(rows.find((r) => r.id === 'zelle')?.qr) }
   const cardState = settings.chargesEnabled ? (settings.payoutsEnabled ? MONEY_PAGE_COPY.cardOn : MONEY_PAGE_COPY.cardBankMissing) : settings.stripeAccountId ? MONEY_PAGE_COPY.cardUnfinished : MONEY_PAGE_COPY.cardOff
