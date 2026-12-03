@@ -157,6 +157,7 @@ public struct Client: Decodable, Sendable, Equatable, Identifiable {
     public let notes: String?
     public let upcoming: Int
     public let lastSessionAt: Date?
+    public let nextSessionAt: Date?
     public let owedCents: Int
     public var id: String { playerId }
 }

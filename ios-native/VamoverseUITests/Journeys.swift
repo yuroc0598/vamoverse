@@ -2120,7 +2120,8 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(students.label.hasPrefix("Students · "), "Students · N: \(students.label)")
         students.tap()
         XCTAssertTrue(app.navigationBars["Students"].waitForExistence(timeout: 15), "the Students page")
-        XCTAssertTrue(app.staticTexts["Current"].waitForExistence(timeout: 15), "current students")
+        XCTAssertTrue(app.buttons["student.Maya Chen"].waitForExistence(timeout: 15), "students in one list")
+        XCTAssertFalse(app.staticTexts["Current"].exists || app.staticTexts["Past"].exists, "no Current or Past sections")
         XCTAssertFalse(app.buttons["crew.import.save"].exists || app.staticTexts["Not joined yet"].exists, "invites live on the Invite page")
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5) || { app.swipeDown(); return search.waitForExistence(timeout: 5) }(), "search")
