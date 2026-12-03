@@ -149,14 +149,60 @@ struct CheckoutReturnTests {
         #expect(!returned.isIgnored && !closed.isIgnored && refused.isIgnored)
     }
 
-    @Test func everyActualCloseOfTheSameViewersCheckoutRefreshesTheBookingExceptAConfirmedCancellation() {
+    @Test func everyActualCloseOfTheSameViewersCheckoutRefreshesTheBookingAndOnlyARefusedOneDoesNot() {
         let returned = CheckoutTracker.Result.returned(url)
         let noCallback = CheckoutTracker.Result.closed(.noCallback)
         let unmatched = CheckoutTracker.Result.closed(.unmatched)
         let cancelled = CheckoutTracker.Result.closed(.cancelled)
         let refused = CheckoutTracker.Result.refused
-        #expect(returned.refreshesBooking && noCallback.refreshesBooking && unmatched.refreshesBooking)
-        #expect(!cancelled.refreshesBooking && !refused.refreshesBooking)
+        #expect(returned.refreshesBooking && noCallback.refreshesBooking)
+        #expect(unmatched.refreshesBooking && cancelled.refreshesBooking)
+        #expect(!refused.refreshesBooking && refused.isIgnored)
+    }
+
+    @Test func everyEndKindForTheSameViewerGetsTheSameRefreshAndNeverAChangedViewer() {
+        let ends: [CheckoutEnd] = [
+            .cancelled, .failed,
+            .url(URL(string: "vamoverse://b/bkg_abc123?t=sig&paid=1")!),
+            .url(URL(string: "vamoverse://b/bkg_abc123?t=sig")!),
+            .url(URL(string: "vamoverse://b/bkg_abc123")!),
+            .url(URL(string: "vamoverse://s/ses_1")!),
+            .url(URL(string: "vamoverse://b/bkg_other?t=x")!),
+            .url(URL(string: "https://evil.example/b/bkg_abc123")!),
+        ]
+        var sameViewer: [Bool] = []
+        var otherViewer: [Bool] = []
+        var signedOut: [Bool] = []
+        for end in ends {
+            var same = started()
+            var other = started()
+            var out = started()
+            sameViewer.append(same.complete(page, end: end, viewer: viewer)?.refreshesBooking == true)
+            otherViewer.append(other.complete(page, end: end, viewer: "usr_2#1") == .refused)
+            signedOut.append(out.complete(page, end: end, viewer: nil) == .refused)
+        }
+        #expect(sameViewer == Array(repeating: true, count: ends.count))
+        #expect(otherViewer == Array(repeating: true, count: ends.count))
+        #expect(signedOut == Array(repeating: true, count: ends.count))
+    }
+
+    @Test func eachEndKindFinishesTheCheckoutExactlyOnceSoALateSecondEndOrALinkIsInert() {
+        let ends: [CheckoutEnd] = [.cancelled, .failed, .url(url), .url(URL(string: "vamoverse://s/ses_1")!), .url(URL(string: "vamoverse://b/bkg_other")!)]
+        var firstResults: [Bool] = []
+        var secondResults: [Bool] = []
+        var matchAfter: [Bool] = []
+        var restart: [Bool] = []
+        for end in ends {
+            var tracker = started()
+            firstResults.append(tracker.complete(page, end: end, viewer: viewer) != nil)
+            secondResults.append(tracker.complete(page, end: .cancelled, viewer: viewer) == nil)
+            matchAfter.append(tracker.match(url) == nil)
+            restart.append(tracker.begin(page, expected: active, currentViewer: viewer) == .duplicate)
+        }
+        #expect(firstResults == Array(repeating: true, count: ends.count))
+        #expect(secondResults == Array(repeating: true, count: ends.count))
+        #expect(matchAfter == Array(repeating: true, count: ends.count))
+        #expect(restart == Array(repeating: true, count: ends.count))
     }
 
     @Test func aPlatformConfirmedCancellationClosesAsCancelledAndNeverAsAReturn() {
@@ -175,19 +221,39 @@ struct CheckoutReturnTests {
         #expect(nilResult == .closed(.noCallback))
     }
 
-    @Test func theServersCancelRouteForASessionClosesAsCancelledButOnlyForTheOneSegmentAppLink() {
-        var cancel = started()
+    @Test func aSessionRouteCallbackIsNeverTreatedAsACancellation() {
+        var session = started()
         var nested = started()
         var foreign = started()
-        var bookingShaped = started()
-        let cancelResult = cancel.complete(page, url: URL(string: "vamoverse://s/ses_1")!, viewer: viewer)
+        var otherBooking = started()
+        let sessionResult = session.complete(page, url: URL(string: "vamoverse://s/ses_1")!, viewer: viewer)
         let nestedResult = nested.complete(page, url: URL(string: "vamoverse://s/ses_1/extra")!, viewer: viewer)
         let foreignResult = foreign.complete(page, url: URL(string: "https://evil.example/s/ses_1")!, viewer: viewer)
-        let otherBooking = bookingShaped.complete(page, url: URL(string: "vamoverse://b/bkg_other?t=x")!, viewer: viewer)
-        #expect(cancelResult == .closed(.cancelled))
-        #expect(nestedResult == .closed(.unmatched))
-        #expect(foreignResult == .closed(.unmatched))
-        #expect(otherBooking == .closed(.unmatched))
+        let otherResult = otherBooking.complete(page, url: URL(string: "vamoverse://b/bkg_other?t=x")!, viewer: viewer)
+        #expect(sessionResult == .closed(.unmatched) && nestedResult == .closed(.unmatched))
+        #expect(foreignResult == .closed(.unmatched) && otherResult == .closed(.unmatched))
+        #expect(sessionResult?.refreshesBooking == true)
+    }
+
+    @Test func aBalanceCancelShapedLinkForTheBoundBookingIsAnAmbiguousReturnThatOnlyWarrantsAnAuthenticatedRead() {
+        var tracker = started()
+        let cancelShaped = URL(string: "vamoverse://b/bkg_abc123?t=sig")!
+        let result = tracker.complete(page, url: cancelShaped, viewer: viewer)
+        let evidence = CheckoutReturn.evaluate(cancelShaped, active: ActiveCheckout(bookingId: "bkg_abc123", viewerKey: viewer), viewerKey: viewer, consumed: false)
+        #expect(result == .returned(cancelShaped))
+        #expect(evidence == .accepted)
+        #expect(result?.refreshesBooking == true)
+    }
+
+    @Test func onlyThePlatformsOwnCancelledLoginEverClosesAsACancellation() {
+        var platform = started()
+        var failed = started()
+        var returned = started()
+        let platformResult = platform.complete(page, end: .cancelled, viewer: viewer)
+        let failedResult = failed.complete(page, end: .failed, viewer: viewer)
+        let returnedResult = returned.complete(page, end: .url(url), viewer: viewer)
+        #expect(platformResult == .closed(.cancelled) && platformResult?.refreshesBooking == true)
+        #expect(failedResult != .closed(.cancelled) && returnedResult != .closed(.cancelled))
     }
 
     @Test func aCallbackWithTheWrongRouteStillClosesAsAnUnmatchedCloseThatRefreshesTheBoundBooking() {
@@ -209,14 +275,6 @@ struct CheckoutReturnTests {
         #expect(cancelledResult == .refused && failedResult == .refused)
         #expect(unmatchedResult == .refused && matchingResult == .refused)
         #expect(cancelledResult?.refreshesBooking == false && matchingResult?.refreshesBooking == false)
-    }
-
-    @Test func aBookingReturnIsOnlyEverTheBoundBookingsOneSegmentAppLink() {
-        let session = CheckoutReturn.isSessionRoute(URL(string: "vamoverse://s/ses_1")!)
-        let booking = CheckoutReturn.isSessionRoute(URL(string: "vamoverse://b/bkg_abc123")!)
-        let empty = CheckoutReturn.isSessionRoute(URL(string: "vamoverse://s/")!)
-        let otherScheme = CheckoutReturn.isSessionRoute(URL(string: "http://s/ses_1")!)
-        #expect(session && !booking && !empty && !otherScheme)
     }
 
     @Test func anAppLinkMatchesOnlyTheInFlightCheckoutForThatBooking() {

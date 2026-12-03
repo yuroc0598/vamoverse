@@ -31,12 +31,6 @@ public enum CheckoutReturn {
         return parts[0]
     }
 
-    public static func isSessionRoute(_ url: URL) -> Bool {
-        guard url.scheme == "vamoverse", url.host == "s" else { return false }
-        let parts = url.path.split(separator: "/")
-        return parts.count == 1 && !parts[0].isEmpty
-    }
-
     public static func evaluate(_ url: URL?, active: ActiveCheckout, viewerKey: String, consumed: Bool) -> Verdict {
         guard let url, let id = bookingId(in: url) else { return .notAReturn }
         if consumed { return .duplicate }
@@ -65,13 +59,7 @@ public struct CheckoutTracker: Sendable {
 
         public var isIgnored: Bool { self == .refused }
 
-        public var refreshesBooking: Bool {
-            switch self {
-            case .returned: return true
-            case .closed(let reason): return reason != .cancelled
-            case .refused: return false
-            }
-        }
+        public var refreshesBooking: Bool { !isIgnored }
     }
 
     private var expected: [UUID: ActiveCheckout] = [:]
@@ -113,7 +101,7 @@ public struct CheckoutTracker: Sendable {
         case .failed: return .closed(.noCallback)
         case .url(let url):
             if CheckoutReturn.evaluate(url, active: active, viewerKey: active.viewerKey, consumed: false) == .accepted { return .returned(url) }
-            return .closed(CheckoutReturn.isSessionRoute(url) ? .cancelled : .unmatched)
+            return .closed(.unmatched)
         }
     }
 }
