@@ -15,11 +15,11 @@ const y = new Date().getUTCFullYear()
 type Class =
   | 'same' | 'removed_by_approval' | 'replaced_by_order_command'
   | 'gap_member_action_on_order' | 'gap_order_scope_broader' | 'gap_before_pay_window' | 'gap_unmappable_order' | 'gap_pay_later_or_held' | 'gap_guardian_order'
-  | 'gap_legacy_shows_refused' | 'gap_order_method_change' | 'gap_not_yet' | 'gap_claim_answer' | 'gap_refund_sent' | 'gap_fix_paid' | 'gap_undo_after_got_it' | 'gap_confirmation_differs'
+  | 'gap_legacy_shows_refused' | 'gap_legacy_display_not_pending' | 'gap_order_method_change' | 'gap_not_yet' | 'gap_claim_answer' | 'gap_refund_sent' | 'gap_fix_paid' | 'gap_undo_after_got_it' | 'gap_confirmation_differs'
 const APPROVED_REMOVALS: string[] = []
 const PASSES: Class[] = ['same', 'removed_by_approval']
 
-interface Legacy { who: 'provider' | 'payer'; item: string; action: 'gotIt' | 'remind' | 'notYet' | 'pay' | 'iPaid' | 'claimAnswer' | 'refundSent' | 'fixPaid' | 'undo' | 'waiting' | 'checkout' | 'letGo' | 'changeMethod'; command: string; input: Record<string, string>; method?: string | null; methods?: string[]; confirm?: string | null; claimed?: boolean; before?: boolean; held?: boolean; booker?: boolean }
+interface Legacy { who: 'provider' | 'payer'; item: string; action: 'gotIt' | 'remind' | 'notYet' | 'pay' | 'iPaid' | 'claimAnswer' | 'refundSent' | 'fixPaid' | 'undo' | 'waiting' | 'checkout' | 'letGo' | 'changeMethod'; command: string; input: Record<string, string>; method?: string | null; methods?: string[]; confirm?: string | null; claimed?: boolean; before?: boolean; held?: boolean; booker?: boolean; detailOnly?: boolean }
 interface Verdict { legacy: Legacy; cls: Class | string }
 
 async function world() {
@@ -103,6 +103,11 @@ async function richWorld() {
   await as(dave)('bookings.create', { sessionId: goneOrder, playerIds: [ivy, max], method: 'venmo', requestId: 'req-cov-gone-order' })
   await startSession(goneOrder)
   await db.query(`UPDATE offerings SET pay_methods = ARRAY['cash','zelle'] WHERE id IN (SELECT offering_id FROM sessions WHERE id = ANY($1))`, [[goneLesson, goneOrder]])
+  const offeredLesson = await lesson({ startTime: '22:00', methods: ['venmo'] })
+  const offered = await as(dave)('bookings.create', { sessionId: offeredLesson, playerIds: [sue], method: 'venmo' })
+  await startSession(offeredLesson)
+  await db.query(`UPDATE bookings SET status = 'offered', offer_expires_at = now() + interval '1 hour' WHERE id = $1`, [offered.booking.id])
+  await db.query(`UPDATE offerings SET pay_methods = ARRAY['cash','zelle'] WHERE id = (SELECT offering_id FROM sessions WHERE id = $1)`, [offeredLesson])
   const guardianOrder = await lesson({ kind: 'group', capacity: 4, priceCents: 4000, startTime: '17:00' })
   const g = await as(dave)('bookings.create', { sessionId: guardianOrder, playerIds: [zed, ivy], method: 'venmo', requestId: 'req-cov-guardian' })
   await startSession(guardianOrder)
@@ -201,6 +206,15 @@ async function payerLegacy(dave: Actor): Promise<Legacy[]> {
     if (change) out.push({ who: 'payer', item: label, action: 'changeMethod', command: 'bookings.changeMethod', input, methods: change.options.map((o) => o.method).filter((m) => m !== 'card') })
     if (sent) out.push({ who: 'payer', item: label, action: 'iPaid', command: `${ns}.markSent`, input, methods: [how!.venmo ? 'venmo' : null, how!.zelle ? 'zelle' : null].filter((m): m is string => Boolean(m)) })
   }
+  const listed = new Set((toPay?.items ?? []).flatMap((i) => (i.bookingId ? [i.bookingId] : [])))
+  const listedOrders = new Set((toPay?.items ?? []).flatMap((i) => (i.orderId ? [i.orderId] : [])))
+  const mine = await db.query<{ id: string; orderId: string | null }>(`SELECT id, order_id AS "orderId" FROM bookings WHERE booked_by_user_id = $1 OR player_id IN (SELECT id FROM players WHERE guardian_user_id = $1) ORDER BY id`, [viewerId])
+  for (const b of mine) {
+    if (listed.has(b.id) || (b.orderId && listedOrders.has(b.orderId))) continue
+    const detail = await as(dave)('bookings.get', { bookingId: b.id })
+    const change = (detail as { changeMethod?: { options: { method: string }[] } | null }).changeMethod
+    if (change) out.push({ who: 'payer', item: `detail ${b.id}`, action: 'changeMethod', command: 'bookings.changeMethod', input: { bookingId: b.id }, methods: change.options.map((o) => o.method).filter((m) => m !== 'card'), detailOnly: true })
+  }
   return out
 }
 
@@ -243,6 +257,7 @@ async function classify(legacy: Legacy, viewer: Actor): Promise<Verdict> {
     return { legacy, cls: 'same' }
   }
   if (legacy.before) return { legacy, cls: 'gap_before_pay_window' }
+  if (legacy.detailOnly) return { legacy, cls: 'gap_legacy_display_not_pending' }
   if (legacy.held && orderRow) return { legacy, cls: 'gap_pay_later_or_held' }
   if (legacy.action === 'changeMethod' && orderRow) return { legacy, cls: 'gap_order_method_change' }
   if (legacy.action === 'letGo' && legacy.booker === false) return { legacy, cls: 'gap_legacy_shows_refused' }
@@ -283,7 +298,7 @@ const PARITY_EVIDENCE: Record<string, string> = {
   'events.changePaid': 'Completed outside receipt of exactly one registration, the existing paidFixes rules; run from its descriptor (ledger-fix-paid); an order paid in one go stays the named gap gap_fix_paid',
   'bookings.markNotPaid': 'Completed outside receipt of exactly one booking with the existing not-paid confirmation, run from its descriptor (ledger-fix-paid); an order paid in one go stays the named gap gap_fix_paid',
   'events.markNotPaid': 'Completed outside receipt of exactly one registration with the existing not-paid confirmation, run from its descriptor (ledger-fix-paid); an order paid in one go stays the named gap gap_fix_paid',
-  'bookings.changeMethod': 'standalone booking only, the existing player-side predicate (way chosen is no longer taken, due or failed, no claim) and the session’s direct ways; run from its descriptor (ledger-change-method); an order member stays the named gap gap_order_method_change',
+  'bookings.changeMethod': 'OWED-NOW rows only (an outside way is owed by the payer as soon as it is booked, so future confirmed bookings are included): standalone booking, the existing player-side predicate (way chosen is no longer taken, due or failed, no claim) and the session’s direct ways, run from its descriptor (ledger-change-method); the legacy detail is broader: an offered booking shows it although the command refuses (gap_legacy_display_not_pending), an order member stays gap_order_method_change; the projection’s positive-amount check never decides alone (a free offering has no accepted ways)',
   'checkout.letGo': 'standalone held row, booker only (the real command refuses a guardian who did not book, which legacy still shows as gap_legacy_shows_refused); held orders stay the named gap gap_pay_later_or_held',
 }
 const APPROVED_STATIC: Record<string, string> = {}
@@ -302,6 +317,7 @@ const GAP_CLASS_REASONS: Record<string, string> = {
   gap_pay_later_or_held: 'a held or pay-later order has no exact order command: a member id resolves to the whole order or releases every held sibling',
   gap_guardian_order: 'the guardian who did not book is shown the legacy order actions but the order commands require the booker',
   gap_legacy_shows_refused: 'legacy shows release to a guardian who did not book although the real command refuses them',
+  gap_legacy_display_not_pending: 'the legacy detail shows an action on a booking that is not in Pending (an offered booking: the real command refuses it); the projection has no row to carry it',
   gap_order_method_change: 'no order-level change of the one way to pay; the member command would split the order',
   gap_not_yet: 'Not yet has no approved removal and no equivalent descriptor',
   gap_claim_answer: 'claim checks need a row shape and destination',
@@ -310,6 +326,12 @@ const GAP_CLASS_REASONS: Record<string, string> = {
   gap_undo_after_got_it: 'undo travels with the same markPaid response only where the ledger offers the identical command',
   gap_confirmation_differs: 'the legacy claim and owed cards carry a confirmation text where the projection has none',
 }
+
+const GAP_CLASSES = [
+  'gap_member_action_on_order', 'gap_order_scope_broader', 'gap_before_pay_window', 'gap_unmappable_order', 'gap_pay_later_or_held', 'gap_guardian_order',
+  'gap_legacy_shows_refused', 'gap_legacy_display_not_pending', 'gap_order_method_change', 'gap_not_yet', 'gap_claim_answer', 'gap_refund_sent', 'gap_fix_paid',
+  'gap_undo_after_got_it', 'gap_confirmation_differs',
+] as const satisfies readonly Class[]
 
 const ROSTER_SURFACES: Record<string, string[]> = {
   'app/(app)/sessions/[id]/session-manage.tsx': ['bookings.admit', 'bookings.waiveFee'],
@@ -464,6 +486,19 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect(remaining).toEqual(Object.keys(STATIC_GAP_DECISIONS).sort())
     for (const [command, reason] of Object.entries(STATIC_GAP_DECISIONS)) expect(reason.length, command).toBeGreaterThan(30)
     for (const reason of Object.values(GAP_CLASS_REASONS)) expect(reason.length).toBeGreaterThan(30)
+    expect(Object.keys(GAP_CLASS_REASONS).sort()).toEqual([...GAP_CLASSES].sort())
+  })
+
+  it('a future confirmed booking whose way the coach dropped: the payer’s Change method is the same in the ledger and the legacy detail (owed now, not a before-window gap), while the coach’s legacy before-window Got it is the real before-window gap', async () => {
+    const { coach, dave, kids, lesson } = await world()
+    const sessionId = await lesson({ methods: ['venmo', 'cash'] })
+    await as(dave)('bookings.create', { sessionId, playerIds: [kids[0]], method: 'venmo' })
+    await db.query(`UPDATE offerings SET pay_methods = ARRAY['cash','zelle'] WHERE id = (SELECT offering_id FROM sessions WHERE id = $1)`, [sessionId])
+    const verdicts = await Promise.all((await payerLegacy(dave)).filter((a) => a.action === 'changeMethod').map((a) => classify(a, dave)))
+    expect(verdicts.map((v) => v.cls)).toEqual(['same'])
+    const coachLegacy = await providerLegacy(coach)
+    expect(coachLegacy.map((a) => `${a.action}:${a.before}`)).toEqual(['gotIt:true'])
+    expect((await classify(coachLegacy[0], coach)).cls).toBe('gap_before_pay_window')
   })
 
   it('coach roster surfaces (admit, waive and their session and camp rosters) are unchanged existing destinations and are not covered by this Money inventory', () => {
@@ -512,7 +547,7 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect(missing(verdicts)).toEqual([])
     expect(verdicts.filter((v) => v.legacy.action === 'waiting').length).toBeGreaterThan(0)
     expect(verdicts.filter((v) => v.legacy.action === 'waiting').every((v) => v.cls === 'same' || v.cls === 'gap_unmappable_order')).toBe(true)
-    expect(names(verdicts).sort()).toEqual(['gap_guardian_order', 'gap_order_method_change', 'gap_pay_later_or_held', 'gap_unmappable_order', 'replaced_by_order_command', 'same'])
+    expect(names(verdicts).sort()).toEqual(['gap_guardian_order', 'gap_legacy_display_not_pending', 'gap_order_method_change', 'gap_pay_later_or_held', 'gap_unmappable_order', 'replaced_by_order_command', 'same'])
     for (const cls of names(verdicts)) if (cls.startsWith('gap_')) expect(GAP_CLASS_REASONS[cls], cls).toBeTruthy()
     expect(await gate(dave, verdicts)).toMatchObject({ fixtureOpen: false })
   })
