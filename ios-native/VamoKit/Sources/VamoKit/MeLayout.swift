@@ -15,23 +15,27 @@ public struct MeLayout: Sendable, Equatable {
     public let signOut: MePage.Row?
     public let delete: MePage.Row?
 
+    public static func isSignOut(_ row: MePage.Row) -> Bool { row.action == "signOut" }
+    public static func isDelete(_ row: MePage.Row) -> Bool { row.key == "delete" }
+
     public init(_ page: MePage) {
         let all = page.groups.flatMap(\.rows)
         profile = all.first { $0.key == "profile" }
         share = all.first { $0.action == "share" }?.share
+        signOut = all.first(where: Self.isSignOut)
+        delete = all.first(where: Self.isDelete)
         let start = all.first { $0.key == "start" }
+        let leavesBlocks: (MePage.Row) -> Bool = { !Self.isSignOut($0) && !Self.isDelete($0) }
         var blocks: [Block] = []
         for group in page.groups where group.key != "settings" {
-            let rows = group.rows.filter { $0.key != "profile" && $0.action != "share" && $0.key != "start" }
+            let rows = group.rows.filter { leavesBlocks($0) && $0.key != "profile" && $0.action != "share" && $0.key != "start" }
             if rows.isEmpty { continue }
             let heading = group.heading ?? (group.key == "family" ? group.title : nil)
             blocks.append(Block(key: group.key, heading: heading, rows: rows))
         }
         self.blocks = blocks
         let settingsRows = page.groups.first { $0.key == "settings" }?.rows ?? []
-        signOut = settingsRows.first { $0.action == "signOut" }
-        delete = settingsRows.first { $0.key == "delete" }
-        settings = (start.map { [$0] } ?? []) + settingsRows.filter { $0.action != "signOut" && $0.key != "delete" }
+        settings = (start.map { [$0] } ?? []) + settingsRows.filter { leavesBlocks($0) && $0.key != "start" }
     }
 
     public static let helpCenter: [(title: String, text: String)] = [

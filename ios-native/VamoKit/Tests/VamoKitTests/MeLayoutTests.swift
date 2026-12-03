@@ -71,10 +71,47 @@ struct MeLayoutTests {
 
     @Test func settingsEndWithSignOutThenDeleteWhateverTheServerOrder() throws {
         let layout = try make([
-            group("settings", "Settings", [row("delete", "Delete account"), row("signOut", "Sign out", action: "signOut"), row("calendarSync", "Calendar sync")]),
+            group("settings", "Settings", [row("delete", "Delete account", path: "/settings/account#delete"), row("signOut", "Sign out", action: "signOut"), row("calendarSync", "Calendar sync")]),
         ])
         #expect(layout.settings.map(\.key) == ["calendarSync"])
-        #expect(layout.signOut != nil && layout.delete != nil)
+        #expect(layout.signOut?.key == "signOut" && layout.signOut?.action == "signOut")
+        #expect(layout.delete?.key == "delete" && layout.delete?.path == "/settings/account#delete")
+    }
+
+    @Test func signOutAndDeleteAreLiftedOutOfAnyGroup() throws {
+        let layout = try make([
+            group("you", "You", [row("profile", "Dave"), row("signOut", "Sign out", action: "signOut")]),
+            group("family", "Family", heading: "Family", [row("kid:ply_1", "Mia"), row("delete", "Delete account", path: "/settings/account#delete")]),
+            group("coaching", "Coaching", [row("delete", "Delete account", path: "/elsewhere")]),
+            group("settings", "Settings", [row("notifications", "Notifications")]),
+        ])
+        #expect(layout.blocks.map(\.key) == ["family"])
+        #expect(layout.blocks[0].rows.map(\.key) == ["kid:ply_1"])
+        #expect(layout.settings.map(\.key) == ["notifications"])
+        #expect(layout.signOut?.action == "signOut")
+        #expect(layout.delete?.path == "/settings/account#delete")
+    }
+
+    @Test func duplicatesRenderOnceAndTheFirstServerRowWins() throws {
+        let layout = try make([
+            group("settings", "Settings", [row("signOut", "Sign out", action: "signOut"), row("signOut", "Sign out again", action: "signOut"), row("delete", "Delete account", path: "/a"), row("delete", "Delete account", path: "/b"), row("calendarSync", "Calendar sync")]),
+        ])
+        #expect(layout.signOut?.title == "Sign out")
+        #expect(layout.delete?.path == "/a")
+        #expect(layout.settings.map(\.key) == ["calendarSync"])
+        let all = layout.blocks.flatMap(\.rows) + layout.settings
+        #expect(all.contains { MeLayout.isSignOut($0) || MeLayout.isDelete($0) } == false)
+    }
+
+    @Test func missingRowsAreNeverSynthesized() throws {
+        let noSignOut = try make([group("settings", "Settings", [row("delete", "Delete account", path: "/settings/account#delete"), row("calendarSync", "Calendar sync")])])
+        #expect(noSignOut.signOut == nil)
+        #expect(noSignOut.delete?.key == "delete")
+        let neither = try make([group("settings", "Settings", [row("calendarSync", "Calendar sync")])])
+        #expect(neither.signOut == nil && neither.delete == nil)
+        #expect(neither.settings.map(\.key) == ["calendarSync"])
+        let empty = try make([])
+        #expect(empty.signOut == nil && empty.delete == nil && empty.blocks.isEmpty && empty.settings.isEmpty)
     }
 
     @Test func helpAndLegalContentMatchTheTour() {
