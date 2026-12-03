@@ -128,9 +128,10 @@ public struct MyBooking: Decodable, Sendable, Equatable, Identifiable {
     public let priceText: String?
     public let inviteGroup: InviteGroup?
     public let session: SessionView
+    public let canShowPayerCardStatus: Bool?
     public var id: String { booking.id }
 
-    private enum Keys: String, CodingKey { case session, priceText, inviteGroup }
+    private enum Keys: String, CodingKey { case session, priceText, inviteGroup, canShowPayerCardStatus }
 
     public init(from decoder: Decoder) throws {
         booking = try Booking(from: decoder)
@@ -138,6 +139,7 @@ public struct MyBooking: Decodable, Sendable, Equatable, Identifiable {
         session = try c.decode(SessionView.self, forKey: .session)
         priceText = try c.decodeIfPresent(String.self, forKey: .priceText)
         inviteGroup = try c.decodeIfPresent(InviteGroup.self, forKey: .inviteGroup)
+        canShowPayerCardStatus = (try? c.decodeIfPresent(Bool.self, forKey: .canShowPayerCardStatus)) ?? nil
     }
 }
 

@@ -12,8 +12,8 @@ public enum BookingPayLine {
         case unchanged
     }
 
-    public static func kind(_ item: MyBooking, viewerPays: Bool?, now: Date) -> Kind {
-        guard viewerPays == true else { return .unchanged }
+    public static func kind(_ item: MyBooking, now: Date) -> Kind {
+        guard item.canShowPayerCardStatus == true else { return .unchanged }
         let booking = item.booking
         guard booking.payMethod == "card", let text = item.priceText, text.hasSuffix(cardSuffix), booking.priceCents > 0 else { return .unchanged }
         switch (booking.paymentStatus, booking.cardTiming, booking.status) {
@@ -26,10 +26,10 @@ public enum BookingPayLine {
         }
     }
 
-    public static func text(_ item: MyBooking, viewerPays: Bool?, now: Date) -> String? {
+    public static func text(_ item: MyBooking, now: Date) -> String? {
         guard let original = item.priceText else { return nil }
         let amount = String(original.dropLast(cardSuffix.count))
-        switch kind(item, viewerPays: viewerPays, now: now) {
+        switch kind(item, now: now) {
         case .deferredCard: return "\(amount) · \(deferredCard)"
         case .paidByCard: return "\(amount) · \(paidByCard)"
         case .unchanged: return original
