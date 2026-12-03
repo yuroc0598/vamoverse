@@ -184,6 +184,7 @@ public enum BookingReadGate {
 }
 
 public struct CheckoutReturnState: Sendable {
+    public private(set) var current: ReadScope = .signedOut
     private var pending: Set<String> = []
     private var refreshes: [String: Set<Int>] = [:]
     private var epochs: [String: Int] = [:]
@@ -193,34 +194,34 @@ public struct CheckoutReturnState: Sendable {
 
     private func key(_ bookingId: String, _ viewer: String) -> String { "\(viewer)|\(bookingId)" }
 
-    public mutating func prune(keeping viewer: String?) {
-        guard let viewer else {
-            pending = []
-            refreshes = [:]
-            epochs = [:]
-            return
-        }
-        let prefix = "\(viewer)|"
-        pending = pending.filter { $0.hasPrefix(prefix) }
-        refreshes = refreshes.filter { $0.key.hasPrefix(prefix) }
-        epochs = epochs.filter { $0.key.hasPrefix(prefix) }
+    private func owns(_ viewer: String?) -> String? {
+        guard let viewer, current.viewer == viewer else { return nil }
+        return viewer
     }
 
-    public mutating func noteReturn(bookingId: String, viewer: String) {
-        prune(keeping: viewer)
+    public mutating func transition(to scope: ReadScope) {
+        guard scope != current else { return }
+        current = scope
+        pending = []
+        refreshes = [:]
+        epochs = [:]
+    }
+
+    @discardableResult
+    public mutating func noteReturn(bookingId: String, viewer: String) -> Bool {
+        guard let viewer = owns(viewer) else { return false }
         pending.insert(key(bookingId, viewer))
         epochs[key(bookingId, viewer), default: 0] += 1
+        return true
     }
 
     public mutating func takePending(bookingId: String, viewer: String?) -> Bool {
-        prune(keeping: viewer)
-        guard let viewer else { return false }
+        guard let viewer = owns(viewer) else { return false }
         return pending.remove(key(bookingId, viewer)) != nil
     }
 
     public mutating func beginRefresh(bookingId: String, viewer: String?) -> Int? {
-        prune(keeping: viewer)
-        guard let viewer else { return nil }
+        guard let viewer = owns(viewer) else { return nil }
         nextToken += 1
         refreshes[key(bookingId, viewer), default: []].insert(nextToken)
         return nextToken
@@ -236,13 +237,13 @@ public struct CheckoutReturnState: Sendable {
     }
 
     public func readsTokenless(bookingId: String, viewer: String?) -> Bool {
-        guard let viewer else { return false }
+        guard let viewer = owns(viewer) else { return false }
         let k = key(bookingId, viewer)
         return pending.contains(k) || !(refreshes[k] ?? []).isEmpty
     }
 
     public func epoch(bookingId: String, viewer: String?) -> Int {
-        guard let viewer else { return 0 }
+        guard let viewer = owns(viewer) else { return 0 }
         return epochs[key(bookingId, viewer)] ?? 0
     }
 }

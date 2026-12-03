@@ -423,76 +423,247 @@ struct CheckoutReturnTests {
         #expect(first.code == "unauthorized" && second.code == "network")
     }
 
-    @Test func tokenlessReadsLastForThePendingReturnAndTheRefreshAndNoLonger() {
+    private func state(at scope: ReadScope) -> CheckoutReturnState {
         var state = CheckoutReturnState()
-        let beforeAnything = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_1#4")
-        state.noteReturn(bookingId: "bkg_1", viewer: "usr_1#4")
-        let pending = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_1#4")
-        let taken = state.takePending(bookingId: "bkg_1", viewer: "usr_1#4")
-        let afterTake = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_1#4")
-        let token = state.beginRefresh(bookingId: "bkg_1", viewer: "usr_1#4")
-        let during = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_1#4")
+        state.transition(to: scope)
+        return state
+    }
+
+    private let viewerA = "usr_1#4"
+    private let viewerB = "usr_2#5"
+
+    @Test func tokenlessReadsLastForThePendingReturnAndTheRefreshAndNoLonger() {
+        var state = state(at: scopeA)
+        let beforeAnything = state.readsTokenless(bookingId: "bkg_1", viewer: viewerA)
+        let noted = state.noteReturn(bookingId: "bkg_1", viewer: viewerA)
+        let pending = state.readsTokenless(bookingId: "bkg_1", viewer: viewerA)
+        let taken = state.takePending(bookingId: "bkg_1", viewer: viewerA)
+        let afterTake = state.readsTokenless(bookingId: "bkg_1", viewer: viewerA)
+        let token = state.beginRefresh(bookingId: "bkg_1", viewer: viewerA)
+        let during = state.readsTokenless(bookingId: "bkg_1", viewer: viewerA)
         state.endRefresh(token)
-        let after = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_1#4")
-        #expect(!beforeAnything && pending && taken && !afterTake && token != nil && during && !after)
+        let after = state.readsTokenless(bookingId: "bkg_1", viewer: viewerA)
+        #expect(!beforeAnything && noted && pending && taken && !afterTake && token != nil && during && !after)
     }
 
     @Test func anOldRefreshCompletingNeverInvalidatesANewerOverlappingRefresh() {
-        var state = CheckoutReturnState()
-        let first = state.beginRefresh(bookingId: "bkg_1", viewer: "usr_1#4")
-        let second = state.beginRefresh(bookingId: "bkg_1", viewer: "usr_1#4")
+        var state = state(at: scopeA)
+        let first = state.beginRefresh(bookingId: "bkg_1", viewer: viewerA)
+        let second = state.beginRefresh(bookingId: "bkg_1", viewer: viewerA)
         state.endRefresh(first)
-        let whileSecondRuns = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_1#4")
+        let whileSecondRuns = state.readsTokenless(bookingId: "bkg_1", viewer: viewerA)
         state.endRefresh(second)
-        let whenBothDone = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_1#4")
+        let whenBothDone = state.readsTokenless(bookingId: "bkg_1", viewer: viewerA)
         #expect(first != second && whileSecondRuns && !whenBothDone)
     }
 
     @Test func endingTheSameRefreshTwiceOrANilTokenChangesNothing() {
-        var state = CheckoutReturnState()
-        let first = state.beginRefresh(bookingId: "bkg_1", viewer: "usr_1#4")
-        let second = state.beginRefresh(bookingId: "bkg_1", viewer: "usr_1#4")
+        var state = state(at: scopeA)
+        let first = state.beginRefresh(bookingId: "bkg_1", viewer: viewerA)
+        let second = state.beginRefresh(bookingId: "bkg_1", viewer: viewerA)
         state.endRefresh(first)
         state.endRefresh(first)
         state.endRefresh(nil)
-        let stillOwned = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_1#4")
+        let stillOwned = state.readsTokenless(bookingId: "bkg_1", viewer: viewerA)
         state.endRefresh(second)
-        let afterBoth = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_1#4")
+        let afterBoth = state.readsTokenless(bookingId: "bkg_1", viewer: viewerA)
         #expect(stillOwned && !afterBoth)
     }
 
-    @Test func aViewerChangeClearsPendingStateAndRefreshOwnershipOfTheOldViewer() {
-        var state = CheckoutReturnState()
-        state.noteReturn(bookingId: "bkg_1", viewer: "usr_1#4")
-        let oldRefresh = state.beginRefresh(bookingId: "bkg_1", viewer: "usr_1#4")
-        let newViewerRefresh = state.beginRefresh(bookingId: "bkg_1", viewer: "usr_2#5")
-        let oldPendingNow = state.takePending(bookingId: "bkg_1", viewer: "usr_1#4")
-        let oldReadsNow = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_1#4")
-        let oldEpochNow = state.epoch(bookingId: "bkg_1", viewer: "usr_1#4")
+    @Test func anExplicitTransitionToAnotherConfirmedViewerClearsTheOldViewersStateAndTheNewViewerOwnsItsOwn() {
+        var state = state(at: scopeA)
+        state.noteReturn(bookingId: "bkg_1", viewer: viewerA)
+        let oldRefresh = state.beginRefresh(bookingId: "bkg_1", viewer: viewerA)
+        state.transition(to: scopeB)
+        let newViewerRefresh = state.beginRefresh(bookingId: "bkg_1", viewer: viewerB)
+        let oldPending = state.takePending(bookingId: "bkg_1", viewer: viewerA)
+        let oldReads = state.readsTokenless(bookingId: "bkg_1", viewer: viewerA)
+        let oldEpoch = state.epoch(bookingId: "bkg_1", viewer: viewerA)
         state.endRefresh(oldRefresh)
-        let newStillOwned = state.readsTokenless(bookingId: "bkg_1", viewer: "usr_2#5")
-        #expect(newViewerRefresh != nil && !oldPendingNow && !oldReadsNow && oldEpochNow == 0)
+        let newStillOwned = state.readsTokenless(bookingId: "bkg_1", viewer: viewerB)
+        #expect(newViewerRefresh != nil && !oldPending && !oldReads && oldEpoch == 0)
         #expect(newStillOwned)
     }
 
-    @Test func signedOutOrUnconfirmedCallersCannotAcquireOrConsumeAnything() {
+    @Test func aStaleNoteReturnIsRejectedAndNeverClearsTheCurrentViewersState() {
+        var state = state(at: scopeB)
+        state.noteReturn(bookingId: "bkg_1", viewer: viewerB)
+        let refresh = state.beginRefresh(bookingId: "bkg_1", viewer: viewerB)
+        let epochBefore = state.epoch(bookingId: "bkg_1", viewer: viewerB)
+        let stale = state.noteReturn(bookingId: "bkg_1", viewer: viewerA)
+        let epochAfter = state.epoch(bookingId: "bkg_1", viewer: viewerB)
+        let refreshStillOwned = state.readsTokenless(bookingId: "bkg_1", viewer: viewerB)
+        let pendingStillThere = state.takePending(bookingId: "bkg_1", viewer: viewerB)
+        let staleEpoch = state.epoch(bookingId: "bkg_1", viewer: viewerA)
+        #expect(!stale && refresh != nil)
+        #expect(epochBefore == 1 && epochAfter == 1 && staleEpoch == 0)
+        #expect(refreshStillOwned && pendingStillThere && state.current == scopeB)
+    }
+
+    @Test func aStaleTakePendingIsRejectedAndNeverClearsTheCurrentViewersState() {
+        var state = state(at: scopeB)
+        state.noteReturn(bookingId: "bkg_1", viewer: viewerB)
+        let refresh = state.beginRefresh(bookingId: "bkg_1", viewer: viewerB)
+        let stale = state.takePending(bookingId: "bkg_1", viewer: viewerA)
+        let staleNil = state.takePending(bookingId: "bkg_1", viewer: nil)
+        let refreshStillOwned = state.readsTokenless(bookingId: "bkg_1", viewer: viewerB)
+        let epoch = state.epoch(bookingId: "bkg_1", viewer: viewerB)
+        let pendingStillThere = state.takePending(bookingId: "bkg_1", viewer: viewerB)
+        #expect(!stale && !staleNil && refresh != nil)
+        #expect(refreshStillOwned && epoch == 1 && pendingStillThere && state.current == scopeB)
+    }
+
+    @Test func aStaleBeginRefreshIsRejectedAndNeverClearsTheCurrentViewersState() {
+        var state = state(at: scopeB)
+        state.noteReturn(bookingId: "bkg_1", viewer: viewerB)
+        let current = state.beginRefresh(bookingId: "bkg_1", viewer: viewerB)
+        let stale = state.beginRefresh(bookingId: "bkg_1", viewer: viewerA)
+        let staleNil = state.beginRefresh(bookingId: "bkg_1", viewer: nil)
+        let stillOwned = state.readsTokenless(bookingId: "bkg_1", viewer: viewerB)
+        let epoch = state.epoch(bookingId: "bkg_1", viewer: viewerB)
+        let pendingStillThere = state.takePending(bookingId: "bkg_1", viewer: viewerB)
+        #expect(stale == nil && staleNil == nil && current != nil)
+        #expect(stillOwned && epoch == 1 && pendingStillThere && state.current == scopeB)
+    }
+
+    @Test func anOldTokenReleaseIsInertAfterATransitionAndNeverEndsTheNewViewersRefresh() {
+        var state = state(at: scopeA)
+        let oldToken = state.beginRefresh(bookingId: "bkg_1", viewer: viewerA)
+        state.transition(to: scopeB)
+        let newToken = state.beginRefresh(bookingId: "bkg_1", viewer: viewerB)
+        state.endRefresh(oldToken)
+        state.endRefresh(oldToken)
+        let stillOwned = state.readsTokenless(bookingId: "bkg_1", viewer: viewerB)
+        state.endRefresh(newToken)
+        let released = state.readsTokenless(bookingId: "bkg_1", viewer: viewerB)
+        #expect(oldToken != newToken && stillOwned && !released)
+    }
+
+    @Test func aSignOutTransitionClearsEverythingAndEveryOldCallerIsRejected() {
+        var state = state(at: scopeA)
+        state.noteReturn(bookingId: "bkg_1", viewer: viewerA)
+        let token = state.beginRefresh(bookingId: "bkg_1", viewer: viewerA)
+        state.transition(to: .signedOut)
+        let take = state.takePending(bookingId: "bkg_1", viewer: viewerA)
+        let note = state.noteReturn(bookingId: "bkg_1", viewer: viewerA)
+        let begin = state.beginRefresh(bookingId: "bkg_1", viewer: viewerA)
+        let reads = state.readsTokenless(bookingId: "bkg_1", viewer: viewerA)
+        let epoch = state.epoch(bookingId: "bkg_1", viewer: viewerA)
+        state.endRefresh(token)
+        #expect(!take && !note && begin == nil && !reads && epoch == 0 && state.current == .signedOut)
+    }
+
+    @Test func anUnconfirmedTransitionClearsEverythingAndNoViewerOwnsAnythingUntilItConfirms() {
+        var state = state(at: scopeA)
+        state.noteReturn(bookingId: "bkg_1", viewer: viewerA)
+        state.transition(to: .unconfirmed(generation: 5))
+        let oldNote = state.noteReturn(bookingId: "bkg_1", viewer: viewerA)
+        let oldBegin = state.beginRefresh(bookingId: "bkg_1", viewer: viewerA)
+        let oldReads = state.readsTokenless(bookingId: "bkg_1", viewer: viewerA)
+        state.transition(to: scopeB)
+        let oldTakeAfterConfirm = state.takePending(bookingId: "bkg_1", viewer: viewerA)
+        let newNote = state.noteReturn(bookingId: "bkg_1", viewer: viewerB)
+        #expect(!oldNote && oldBegin == nil && !oldReads && !oldTakeAfterConfirm && newNote)
+    }
+
+    @Test func repeatingTheSameTransitionKeepsTheCurrentViewersState() {
+        var state = state(at: scopeA)
+        state.noteReturn(bookingId: "bkg_1", viewer: viewerA)
+        let token = state.beginRefresh(bookingId: "bkg_1", viewer: viewerA)
+        state.transition(to: scopeA)
+        let reads = state.readsTokenless(bookingId: "bkg_1", viewer: viewerA)
+        let epoch = state.epoch(bookingId: "bkg_1", viewer: viewerA)
+        state.endRefresh(token)
+        #expect(reads && epoch == 1)
+    }
+
+    @Test func aFreshStateAcceptsNothingUntilItIsTransitionedToAConfirmedViewer() {
         var state = CheckoutReturnState()
-        state.noteReturn(bookingId: "bkg_1", viewer: "usr_1#4")
-        let acquire = state.beginRefresh(bookingId: "bkg_1", viewer: nil)
-        let take = state.takePending(bookingId: "bkg_1", viewer: nil)
-        let reads = state.readsTokenless(bookingId: "bkg_1", viewer: nil)
-        let afterWipe = state.takePending(bookingId: "bkg_1", viewer: "usr_1#4")
-        #expect(acquire == nil && !take && !reads && !afterWipe)
+        let note = state.noteReturn(bookingId: "bkg_1", viewer: viewerA)
+        let begin = state.beginRefresh(bookingId: "bkg_1", viewer: viewerA)
+        let take = state.takePending(bookingId: "bkg_1", viewer: viewerA)
+        #expect(!note && begin == nil && !take && state.current == .signedOut)
+    }
+
+    @Test func tokensStayUniqueAcrossResetsSoALateEndNeverClearsANewerOwnerEvenWhenTheSameViewerReturns() {
+        var state = state(at: scopeA)
+        let firstStint = state.beginRefresh(bookingId: "bkg_1", viewer: viewerA)
+        state.transition(to: scopeB)
+        state.transition(to: scopeA)
+        let secondStint = state.beginRefresh(bookingId: "bkg_1", viewer: viewerA)
+        state.endRefresh(firstStint)
+        let secondStillOwned = state.readsTokenless(bookingId: "bkg_1", viewer: viewerA)
+        state.endRefresh(secondStint)
+        let released = state.readsTokenless(bookingId: "bkg_1", viewer: viewerA)
+        #expect(firstStint != nil && secondStint != nil && firstStint != secondStint)
+        #expect(secondStillOwned && !released)
+    }
+
+    @Test func comingBackToAnEarlierViewerNeverRestoresItsOldPendingReturnOrEpoch() {
+        var state = state(at: scopeA)
+        state.noteReturn(bookingId: "bkg_1", viewer: viewerA)
+        state.transition(to: scopeB)
+        state.transition(to: scopeA)
+        let pending = state.takePending(bookingId: "bkg_1", viewer: viewerA)
+        let epoch = state.epoch(bookingId: "bkg_1", viewer: viewerA)
+        #expect(!pending && epoch == 0)
+    }
+
+    @Test func staleCallsBeforeTheTransitionAreOrdinaryAndStaleCallsAfterItAreInertWithTheNewStateIntact() {
+        var state = state(at: scopeA)
+        let before = state.noteReturn(bookingId: "bkg_1", viewer: viewerA)
+        let oldToken = state.beginRefresh(bookingId: "bkg_1", viewer: viewerA)
+        state.transition(to: scopeB)
+        let newNote = state.noteReturn(bookingId: "bkg_1", viewer: viewerB)
+        let newToken = state.beginRefresh(bookingId: "bkg_1", viewer: viewerB)
+        let staleNote = state.noteReturn(bookingId: "bkg_1", viewer: viewerA)
+        let staleBegin = state.beginRefresh(bookingId: "bkg_1", viewer: viewerA)
+        let staleTake = state.takePending(bookingId: "bkg_1", viewer: viewerA)
+        state.endRefresh(oldToken)
+        let newReads = state.readsTokenless(bookingId: "bkg_1", viewer: viewerB)
+        let newEpoch = state.epoch(bookingId: "bkg_1", viewer: viewerB)
+        let newPending = state.takePending(bookingId: "bkg_1", viewer: viewerB)
+        state.endRefresh(newToken)
+        #expect(before && oldToken != nil && newNote && newToken != nil)
+        #expect(!staleNote && staleBegin == nil && !staleTake)
+        #expect(newReads && newEpoch == 1 && newPending && state.current == scopeB)
+    }
+
+    @Test func theNewViewersCallsFirstThenTheOldViewersLateCallsLeaveTheNewStateIntact() {
+        var state = state(at: scopeA)
+        state.transition(to: scopeB)
+        let newNote = state.noteReturn(bookingId: "bkg_1", viewer: viewerB)
+        let newToken = state.beginRefresh(bookingId: "bkg_1", viewer: viewerB)
+        let lateOldNote = state.noteReturn(bookingId: "bkg_1", viewer: viewerA)
+        let lateOldTake = state.takePending(bookingId: "bkg_1", viewer: viewerA)
+        let lateOldBegin = state.beginRefresh(bookingId: "bkg_1", viewer: viewerA)
+        state.endRefresh(nil)
+        let reads = state.readsTokenless(bookingId: "bkg_1", viewer: viewerB)
+        let epoch = state.epoch(bookingId: "bkg_1", viewer: viewerB)
+        #expect(newNote && newToken != nil && !lateOldNote && !lateOldTake && lateOldBegin == nil)
+        #expect(reads && epoch == 1)
+    }
+
+    @Test func anOldTokenReleasedAfterAResetToSignedOutIsInertAndASignedInViewerAfterwardsIsUnaffected() {
+        var state = state(at: scopeA)
+        let oldToken = state.beginRefresh(bookingId: "bkg_1", viewer: viewerA)
+        state.transition(to: .signedOut)
+        state.endRefresh(oldToken)
+        state.transition(to: scopeB)
+        let newToken = state.beginRefresh(bookingId: "bkg_1", viewer: viewerB)
+        state.endRefresh(oldToken)
+        let stillOwned = state.readsTokenless(bookingId: "bkg_1", viewer: viewerB)
+        #expect(oldToken != newToken && stillOwned)
     }
 
     @Test func theReturnEpochCountsAcceptedReturnsPerViewerAndBooking() {
-        var state = CheckoutReturnState()
-        let zero = state.epoch(bookingId: "bkg_1", viewer: "usr_1#4")
-        state.noteReturn(bookingId: "bkg_1", viewer: "usr_1#4")
-        let one = state.epoch(bookingId: "bkg_1", viewer: "usr_1#4")
-        state.noteReturn(bookingId: "bkg_1", viewer: "usr_1#4")
-        let two = state.epoch(bookingId: "bkg_1", viewer: "usr_1#4")
-        let otherBooking = state.epoch(bookingId: "bkg_2", viewer: "usr_1#4")
+        var state = state(at: scopeA)
+        let zero = state.epoch(bookingId: "bkg_1", viewer: viewerA)
+        state.noteReturn(bookingId: "bkg_1", viewer: viewerA)
+        let one = state.epoch(bookingId: "bkg_1", viewer: viewerA)
+        state.noteReturn(bookingId: "bkg_1", viewer: viewerA)
+        let two = state.epoch(bookingId: "bkg_1", viewer: viewerA)
+        let otherBooking = state.epoch(bookingId: "bkg_2", viewer: viewerA)
         #expect(zero == 0 && one == 1 && two == 2 && otherBooking == 0)
     }
 

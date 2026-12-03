@@ -21,6 +21,7 @@ struct VamoverseApp: App {
                     ActivitySetup.start()
                     appDelegate.session = session
                     appDelegate.navigator = navigator
+                    navigator.checkoutScopeProvider = { [session] in checkoutReadScope(session) }
                     if let link = AppConfig.openLinkOnLaunch { navigator.pending = AppLink.parse(link) }
                 }
                 .tint(.accentColor)

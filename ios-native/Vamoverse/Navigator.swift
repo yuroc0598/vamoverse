@@ -61,13 +61,19 @@ final class Navigator {
     var sheetPath: [AppLink] = []
     @ObservationIgnored let checkouts = CheckoutRunner()
     @ObservationIgnored private var returnState = CheckoutReturnState()
+    @ObservationIgnored var checkoutScopeProvider: (@MainActor () -> ReadScope)?
 
-    func noteCheckoutReturn(bookingId: String, viewer: String) { returnState.noteReturn(bookingId: bookingId, viewer: viewer) }
-    func takeCheckoutReturn(bookingId: String, viewer: String?) -> Bool { returnState.takePending(bookingId: bookingId, viewer: viewer) }
-    func beginReturnRefresh(bookingId: String, viewer: String?) -> Int? { returnState.beginRefresh(bookingId: bookingId, viewer: viewer) }
+    private func synced() {
+        if let provider = checkoutScopeProvider { returnState.transition(to: provider()) }
+    }
+
+    @discardableResult
+    func noteCheckoutReturn(bookingId: String, viewer: String) -> Bool { synced(); return returnState.noteReturn(bookingId: bookingId, viewer: viewer) }
+    func takeCheckoutReturn(bookingId: String, viewer: String?) -> Bool { synced(); return returnState.takePending(bookingId: bookingId, viewer: viewer) }
+    func beginReturnRefresh(bookingId: String, viewer: String?) -> Int? { synced(); return returnState.beginRefresh(bookingId: bookingId, viewer: viewer) }
     func endReturnRefresh(_ token: Int?) { returnState.endRefresh(token) }
-    func readsTokenless(bookingId: String, viewer: String?) -> Bool { returnState.readsTokenless(bookingId: bookingId, viewer: viewer) }
-    func returnEpoch(bookingId: String, viewer: String?) -> Int { returnState.epoch(bookingId: bookingId, viewer: viewer) }
+    func readsTokenless(bookingId: String, viewer: String?) -> Bool { synced(); return returnState.readsTokenless(bookingId: bookingId, viewer: viewer) }
+    func returnEpoch(bookingId: String, viewer: String?) -> Int { synced(); return returnState.epoch(bookingId: bookingId, viewer: viewer) }
 
     func present(_ link: AppLink) {
         sheetPath = []
