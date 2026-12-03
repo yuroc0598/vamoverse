@@ -379,3 +379,21 @@ describe('telemetry', () => {
     expect(lines.some((l) => l.includes('session_changed') || l.includes('unauthorized'))).toBe(true)
   })
 })
+
+describe('the Reply privately invariant (pinned, no behavior change)', () => {
+  it('replyPrivately is set only for a non-host viewer of an announcement-mode group, and for exactly that viewer cantSend is the announcement text, so the UI (which renders cantSend before replyPrivately) never offers the button', async () => {
+    const { as } = await import('../helpers/run')
+    const w = await world()
+    await as(w.coach)('messages.setMode', { threadId: w.threadId, mode: 'announcement' })
+    const parent = await as(w.dave)('messages.read', { threadId: w.threadId })
+    expect(parent.thread.replyPrivately).toMatchObject({ providerId: w.coach.providerId })
+    expect(parent.thread.cantSend).toBe('Only Alex Rivera can post here. Your reply goes to them privately.')
+    const host = await as(w.coach)('messages.read', { threadId: w.threadId })
+    expect(host.thread.replyPrivately).toBeNull()
+    expect(host.thread.cantSend).toBeNull()
+    await as(w.coach)('messages.setMode', { threadId: w.threadId, mode: 'chat' })
+    const open = await as(w.dave)('messages.read', { threadId: w.threadId })
+    expect(open.thread.replyPrivately).toBeNull()
+    expect(open.thread.cantSend).toBeNull()
+  })
+})

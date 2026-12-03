@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import * as React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { ALWAYS_LIVE, createSurfaceLife, runWhileLive } from '@/lib/surface-life'
+import { ALWAYS_LIVE, createBoundaryRegistry, createSurfaceLife, runWhileLive, tabBoundary } from '@/lib/surface-life'
 import { ThreadSurface, useThreadSurface } from '@/components/chat/thread-surface'
 
 interface Deferred<T> { promise: Promise<T>; resolve: (v: T) => void; reject: (e: unknown) => void }
@@ -146,5 +146,113 @@ describe('runWhileLive: late completions', () => {
     work.resolve(7)
     await run
     expect(then.onSuccess).toHaveBeenCalledWith(7)
+  })
+})
+
+describe('a different authenticated boundary committing in the same tab', () => {
+  const surface = (registry: ReturnType<typeof createBoundaryRegistry>, boundary: string | null) => createSurfaceLife(() => undefined, boundary, registry)
+
+  it('suppresses pending UI callbacks from the old boundary once a surface with another marker commits (success, error and settle)', async () => {
+    const registry = createBoundaryRegistry()
+    const oldSurface = surface(registry, 'bnd_AAAAAAAAAAAAAAAAAAAA')
+    registry.commit('bnd_AAAAAAAAAAAAAAAAAAAA')
+    for (const outcome of ['success', 'error'] as const) {
+      const work = deferred<{ sent: number }>()
+      const then = handlers()
+      const run = runWhileLive(oldSurface.live, () => work.promise, then)
+      registry.commit('bnd_BBBBBBBBBBBBBBBBBBBB')
+      if (outcome === 'success') work.resolve({ sent: 1 }); else work.reject(new Error('OLD error about Maya'))
+      await run
+      expect(then.onSuccess).not.toHaveBeenCalled()
+      expect(then.onError).not.toHaveBeenCalled()
+      expect(then.onSettled).not.toHaveBeenCalled()
+      registry.commit('bnd_AAAAAAAAAAAAAAAAAAAA')
+    }
+  })
+
+  it('the new surface (the committed boundary) is live and its own completions run', async () => {
+    const registry = createBoundaryRegistry()
+    surface(registry, 'bnd_AAAAAAAAAAAAAAAAAAAA')
+    registry.commit('bnd_AAAAAAAAAAAAAAAAAAAA')
+    const next = surface(registry, 'bnd_BBBBBBBBBBBBBBBBBBBB')
+    registry.commit('bnd_BBBBBBBBBBBBBBBBBBBB')
+    const then = handlers()
+    await runWhileLive(next.live, () => Promise.resolve('ok'), then)
+    expect(then.onSuccess).toHaveBeenCalledWith('ok')
+    expect(then.onSettled).toHaveBeenCalledTimes(1)
+  })
+
+  it('a surface is not suppressed before any replacement commits: creating or rendering a surface registers nothing', () => {
+    const registry = createBoundaryRegistry()
+    const first = surface(registry, 'bnd_AAAAAAAAAAAAAAAAAAAA')
+    surface(registry, 'bnd_BBBBBBBBBBBBBBBBBBBB')
+    expect(registry.current()).toBeUndefined()
+    expect(first.live()).toBe(true)
+  })
+
+  it('same-marker navigation keeps pending callbacks live (a committed surface with the same boundary changes nothing)', async () => {
+    const registry = createBoundaryRegistry()
+    const first = surface(registry, 'bnd_AAAAAAAAAAAAAAAAAAAA')
+    registry.commit('bnd_AAAAAAAAAAAAAAAAAAAA')
+    const work = deferred<number>()
+    const then = handlers()
+    const run = runWhileLive(first.live, () => work.promise, then)
+    surface(registry, 'bnd_AAAAAAAAAAAAAAAAAAAA')
+    registry.commit('bnd_AAAAAAAAAAAAAAAAAAAA')
+    work.resolve(3)
+    await run
+    expect(then.onSuccess).toHaveBeenCalledWith(3)
+  })
+
+  it('navigating away with no replacement thread leaves callbacks live: nothing is cleared on ordinary unmount', async () => {
+    const registry = createBoundaryRegistry()
+    const first = surface(registry, 'bnd_AAAAAAAAAAAAAAAAAAAA')
+    registry.commit('bnd_AAAAAAAAAAAAAAAAAAAA')
+    const work = deferred<number>()
+    const then = handlers()
+    const run = runWhileLive(first.live, () => work.promise, then)
+    expect(Object.keys(registry).sort()).toEqual(['commit', 'current', 'isCurrent'])
+    work.resolve(9)
+    await run
+    expect(registry.current()).toBe('bnd_AAAAAAAAAAAAAAAAAAAA')
+    expect(then.onSuccess).toHaveBeenCalledWith(9)
+  })
+
+  it('explicit invalidation still wins even when the boundary is current', () => {
+    const registry = createBoundaryRegistry()
+    const life = surface(registry, 'bnd_AAAAAAAAAAAAAAAAAAAA')
+    registry.commit('bnd_AAAAAAAAAAAAAAAAAAAA')
+    life.invalidate()
+    expect(life.live()).toBe(false)
+  })
+
+  it('treats a missing marker as a boundary value of its own: null then a marker (or the reverse) supersedes, null then null does not', () => {
+    const registry = createBoundaryRegistry()
+    const nul = surface(registry, null)
+    registry.commit(null)
+    expect(nul.live()).toBe(true)
+    registry.commit(null)
+    expect(nul.live()).toBe(true)
+    registry.commit('bnd_AAAAAAAAAAAAAAAAAAAA')
+    expect(nul.live()).toBe(false)
+  })
+
+  it('InviteTo outside a thread surface (the default context) is never suppressed, whatever the tab has committed', () => {
+    const before = tabBoundary.current()
+    tabBoundary.commit('bnd_AAAAAAAAAAAAAAAAAAAA')
+    tabBoundary.commit('bnd_BBBBBBBBBBBBBBBBBBBB')
+    expect(ALWAYS_LIVE.live()).toBe(true)
+    let seen: boolean | null = null
+    const Probe = () => { seen = useThreadSurface().live(); return null }
+    renderToStaticMarkup(React.createElement(Probe))
+    expect(seen).toBe(true)
+    tabBoundary.commit(before ?? null)
+  })
+
+  it('server rendering a ThreadSurface (no effects run) does not register its boundary', () => {
+    const before = tabBoundary.current()
+    const Surface = ThreadSurface as unknown as React.ComponentType<{ chatBoundary: string | null; header: null; children?: React.ReactNode }>
+    renderToStaticMarkup(React.createElement(Surface, { chatBoundary: 'bnd_SSRSSRSSRSSRSSRSSRSS', header: null }, null))
+    expect(tabBoundary.current()).toBe(before)
   })
 })

@@ -3,12 +3,31 @@ export interface SurfaceLife {
   invalidate: () => void
 }
 
+export interface BoundaryRegistry {
+  commit: (boundary: string | null) => void
+  isCurrent: (boundary: string | null) => boolean
+  current: () => string | null | undefined
+}
+
+export function createBoundaryRegistry(): BoundaryRegistry {
+  let committed: string | null | undefined
+  return {
+    commit(boundary) {
+      committed = boundary
+    },
+    isCurrent: (boundary) => committed === undefined || committed === boundary,
+    current: () => committed,
+  }
+}
+
+export const tabBoundary = createBoundaryRegistry()
+
 export const ALWAYS_LIVE: SurfaceLife = { live: () => true, invalidate: () => undefined }
 
-export function createSurfaceLife(onInvalid: () => void): SurfaceLife {
+export function createSurfaceLife(onInvalid: () => void, boundary: string | null = null, registry: BoundaryRegistry = tabBoundary): SurfaceLife {
   let alive = true
   return {
-    live: () => alive,
+    live: () => alive && registry.isCurrent(boundary),
     invalidate() {
       if (!alive) return
       alive = false
