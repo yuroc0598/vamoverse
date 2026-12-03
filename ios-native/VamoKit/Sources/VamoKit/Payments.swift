@@ -66,10 +66,27 @@ public enum HowIGetPaid {
         }
     }
 
-    public static func enabledSummary(_ paid: GetPaid) -> String {
-        let enabled = paid.methods.filter(\.on).map { title(for: $0.method) }
+    public static func subtitleTitle(for method: PayMethod) -> String {
+        method == "cash" ? "Cash" : title(for: method)
+    }
+
+    public static func subtitle(_ paid: GetPaid?) -> String? {
+        guard let paid else { return nil }
+        let enabled = paid.methods.filter(\.on).map { subtitleTitle(for: $0.method) }
         return enabled.isEmpty ? "No methods" : enabled.joined(separator: " · ")
     }
+
+    public enum Link: Sendable, Equatable {
+        case none
+        case payouts
+    }
+
+    public static let editMethodsTitle = "Edit payment methods"
+    public static let sharedEditMethods: Set<PayMethod> = ["venmo", "zelle"]
+
+    public static func link(for method: PayMethod) -> Link { method == "card" ? .payouts : .none }
+
+    public static func showsSharedEdit(_ rows: [HowIGetPaidRow]) -> Bool { rows.contains { sharedEditMethods.contains($0.id) } }
 }
 
 extension Command where Input == NoInput, Output == GetPaid {

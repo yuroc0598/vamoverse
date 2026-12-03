@@ -37,6 +37,8 @@ struct MoneyScreen: View {
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if isProvider {
+                VStack(spacing: 0) {
+                HowIGetPaidEntry()
                 Picker("Money", selection: $part) {
                     ForEach(MoneyPart.allCases.filter { $0 != .pay || pays }, id: \.self) { Text($0.title).tag($0) }
                 }
@@ -45,6 +47,7 @@ struct MoneyScreen: View {
                 .padding(.vertical, 8)
                 .background(.bar)
                 .accessibilityIdentifier("money.part")
+                }
             }
         }
         .task {

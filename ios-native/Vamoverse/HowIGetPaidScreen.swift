@@ -1,15 +1,79 @@
 import SwiftUI
 import VamoKit
 
+@MainActor @Observable
+final class PaidSummaryStore {
+    private(set) var read = ScopedRead<GetPaid>()
+
+    func visible(for scope: String?) -> GetPaid? { read.visible(for: scope) }
+
+    func refresh(_ session: SessionStore) async {
+        let scope = session.account?.userId
+        let ticket = read.begin(for: scope)
+        do throws(APIError) {
+            let fresh = try await session.api.run(.payHowGet)
+            read.finish(ticket, with: fresh, startedFor: scope, current: session.account?.userId)
+        } catch {
+            guard !Task.isCancelled, read.owns(ticket, startedFor: scope, current: session.account?.userId) else { return }
+            session.handle(error)
+        }
+    }
+}
+
+struct HowIGetPaidEntry: View {
+    @Environment(SessionStore.self) private var session
+    @State private var store = PaidSummaryStore()
+
+    var body: some View {
+        NavigationLink { HowIGetPaidScreen(store: store) } label: {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("How I get paid").foregroundStyle(.primary)
+                    if let subtitle = HowIGetPaid.subtitle(store.visible(for: session.account?.userId)) {
+                        Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+            }
+            .frame(minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal)
+        .padding(.top, 4)
+        .background(.bar)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("money.howIGetPaid")
+        .onAppear { Task { await store.refresh(session) } }
+        .onChange(of: session.dataVersion) { _, _ in Task { await store.refresh(session) } }
+    }
+}
+
 struct HowIGetPaidScreen: View {
+    let store: PaidSummaryStore
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in try await session.api.run(.payHowGet) }) { paid, _ in
-            List {
-                Section { ForEach(HowIGetPaid.rows(paid)) { HowIGetPaidRowView(row: $0) } }
+        Group {
+            if let paid = store.visible(for: session.account?.userId) {
+                let rows = HowIGetPaid.rows(paid)
+                List {
+                    Section { ForEach(rows) { HowIGetPaidRowView(row: $0) } }
+                    if HowIGetPaid.showsSharedEdit(rows) {
+                        Section {
+                            NavigationLink { GettingPaidScreen() } label: { Text(HowIGetPaid.editMethodsTitle).frame(minHeight: 44, alignment: .leading) }
+                                .accessibilityIdentifier("getpaid.edit")
+                        }
+                    }
+                }
+                .refreshable { await store.refresh(session) }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        .onAppear { Task { await store.refresh(session) } }
+        .onChange(of: session.dataVersion) { _, _ in Task { await store.refresh(session) } }
         .navigationTitle("How I get paid")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -19,6 +83,15 @@ private struct HowIGetPaidRowView: View {
     let row: HowIGetPaidRow
 
     var body: some View {
+        switch HowIGetPaid.link(for: row.id) {
+        case .payouts:
+            NavigationLink(value: AppLink.payouts(returned: false)) { content }.accessibilityIdentifier("getpaid.\(row.id)")
+        case .none:
+            content.accessibilityIdentifier("getpaid.\(row.id)")
+        }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(row.title).fontWeight(.medium)
             Text(row.summary).font(.subheadline).foregroundStyle(.secondary)
@@ -28,6 +101,5 @@ private struct HowIGetPaidRowView: View {
         }
         .frame(minHeight: 44, alignment: .leading)
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("getpaid.\(row.id)")
     }
 }

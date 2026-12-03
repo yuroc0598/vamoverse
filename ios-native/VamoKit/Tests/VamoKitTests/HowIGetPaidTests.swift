@@ -60,10 +60,31 @@ struct HowIGetPaidTests {
         #expect(rows.count == 5 && rows[4].title == "Check" && rows[4].summary == "Off" && rows[4].qr == nil)
     }
 
-    @Test func theMeMoneyLineListsOnlyTheEnabledMethods() throws {
-        #expect(HowIGetPaid.enabledSummary(try paid()) == "Venmo · Zelle · Card · Cash at court")
-        #expect(HowIGetPaid.enabledSummary(try paid(venmo: nil, zelle: nil, cash: false, card: false)) == "No methods")
-        #expect(HowIGetPaid.enabledSummary(try paid(venmo: nil, cash: false, card: false)) == "Zelle")
+    @Test func theSubtitleListsOnlyEnabledMethodsInOrderWithCashShortened() throws {
+        #expect(HowIGetPaid.subtitle(try paid()) == "Venmo · Zelle · Card · Cash")
+        #expect(HowIGetPaid.subtitle(try paid(venmo: nil, cash: false, card: false)) == "Zelle")
+        #expect(HowIGetPaid.subtitle(try paid(venmo: nil, zelle: nil, cash: true, card: false)) == "Cash")
+    }
+
+    @Test func noMethodsOnlyAppearsForAConfirmedEmptyResult() throws {
+        #expect(HowIGetPaid.subtitle(nil) == nil)
+        #expect(HowIGetPaid.subtitle(try paid(venmo: nil, zelle: nil, cash: false, card: false)) == "No methods")
+    }
+
+    @Test func detailRowsKeepCashAtCourtWhileTheSubtitleSaysCash() throws {
+        #expect(HowIGetPaid.rows(try paid()).map(\.title).last == "Cash at court")
+        #expect(HowIGetPaid.subtitleTitle(for: "cash") == "Cash")
+        #expect(HowIGetPaid.title(for: "cash") == "Cash at court")
+    }
+
+    @Test func onlyCardLinksToPayoutsAndVenmoZelleShareOneEditLink() throws {
+        let rows = HowIGetPaid.rows(try paid())
+        #expect(rows.map { HowIGetPaid.link(for: $0.id) } == [.none, .none, .payouts, .none])
+        #expect(HowIGetPaid.showsSharedEdit(rows))
+        #expect(HowIGetPaid.editMethodsTitle == "Edit payment methods")
+        let onlyCardCash = rows.filter { ["card", "cash"].contains($0.id) }
+        #expect(HowIGetPaid.showsSharedEdit(onlyCardCash) == false)
+        #expect(HowIGetPaid.link(for: "check") == .none)
     }
 
     @Test func aPayerShapedAnswerWithoutTheProviderFieldsDoesNotDecode() {
