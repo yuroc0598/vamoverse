@@ -383,7 +383,7 @@ export const eventCommands = {
   }),
 
   'events.registration': command({
-    summary: 'One sign-up: the event, the days it covers, payment, what cancelling would cost.',
+    summary: 'One sign-up: the event, the days it covers, payment, what cancelling would cost. orderStatus is the status of a pending payment for the eligible payer (the booker or the player’s guardian) or the provider, or null. It carries ref (the order id when scope is order, otherwise the booking or registration id), scope (order, booking or registration), side (pay for the payer, receive for the provider), state (due, sent or failed), held (true while a card checkout is still held; the state is then due), method, amountCents, person and label. For scope order the amount is the whole order; for scope booking or registration it is that one booking or registration, which is also how a fully pay-later order (card after the lesson) is reported, one status per booking. null does not mean nothing is owed: it is also null when the order is paid, mixed or partly settled or partly claimed, for the provider of a booking before its pay window opens (a registration’s provider has no such wait), and for anyone who is not that booker, guardian or provider, such as a co-host. Use the existing payment fields for those. It never decides what can be done: Pay, I paid, held and every other action are still gated by the existing payment fields.',
     access: 'user',
     mutates: false,
     input: z.object({ registrationId: z.string(), token: z.string().max(64).nullish() }),
