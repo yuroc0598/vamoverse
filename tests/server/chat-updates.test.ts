@@ -8,6 +8,7 @@ import { oneToOneThread, unreadCount } from '@/server/modules/messaging/messages
 import { postUpdate, renderUpdate, type PostUpdateInput } from '@/server/modules/messaging/updates'
 import { UPDATE_VISIBLE_SQL } from '@/server/modules/messaging/visibility'
 import { resetDb } from '../helpers/db'
+import { mentionsName } from '../helpers/mentions'
 import { makeProvider, makeSeries, makeUser } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { Actor } from '@/server/modules/users/accounts'
@@ -181,7 +182,8 @@ describe('viewer-safe reads', () => {
     const threads = await as(w.maya)('messages.threads', {})
     expect(threads.find((t) => t.id === w.direct)).toMatchObject({ lastMessage: 'Lesson moved', unread: 2 })
     expect(threads.find((t) => t.id === w.group)).toMatchObject({ lastMessage: 'Lesson moved', unread: 2 })
-    expect(JSON.stringify(threads)).not.toMatch(/Leo|Can I make it|PM/)
+    expect(mentionsName(JSON.stringify(threads), 'Leo')).toBe(false)
+    expect(JSON.stringify(threads)).not.toMatch(/Can I make it|PM/)
     expect((await seenBy(w.coach, w.direct)).map((m) => m.body)).toEqual(['I moved Leo’s private lesson from 5 PM to 6 PM on Thu, Dec 3.'])
     const mayaSees = await seenBy(w.maya, w.direct)
     expect(mayaSees.map((m) => m.body)).toEqual(['Alex moved Leo’s private lesson from 5 PM to 6 PM on Thu, Dec 3. Can I make it?'])

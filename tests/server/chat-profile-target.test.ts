@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
+import { mentionsName } from '../helpers/mentions'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { Actor } from '@/server/modules/users/accounts'
@@ -72,14 +73,18 @@ describe('shownAs and profile target in group chat', () => {
 
   it('leaks nothing about aliased members or children: no name, username, user id or player id in the response, for a member, an opted-in member, the parent and another provider', async () => {
     const w = await world()
-    const hidden = [w.olive.displayName, w.olive.userId, w.olive.playerId!, w.dana.userId, 'Leo', w.kid.id]
+    const hiddenNames = [w.olive.displayName, 'Leo Cruz', 'Leo']
+    const hiddenIds = [w.olive.userId, w.olive.playerId!, w.dana.userId, w.kid.id]
     for (const viewer of [w.maya, w.sam, w.dana]) {
       const read = JSON.stringify(await as(viewer)('messages.read', { threadId: w.threadId }))
       const members = JSON.stringify(await as(viewer)('messages.members', { threadId: w.threadId }))
-      for (const needle of hidden) {
-        if (viewer === w.dana && (needle === w.dana.userId || needle === 'Leo' || needle === w.kid.id)) continue
-        expect(read).not.toContain(needle)
-        expect(members).not.toContain(needle)
+      for (const text of [read, members]) {
+        expect(mentionsName(text, w.olive.displayName)).toBe(false)
+        for (const id of hiddenIds) {
+          if (viewer === w.dana && (id === w.dana.userId || id === w.kid.id)) continue
+          expect(text).not.toContain(id)
+        }
+        if (viewer !== w.dana) for (const name of hiddenNames) expect(mentionsName(text, name)).toBe(false)
       }
     }
     const patRead = JSON.stringify(await as(w.patCoach)('messages.read', { threadId: w.threadId }))
@@ -136,6 +141,45 @@ describe('profile targets match the destination ACL', () => {
     await expect(as(w.coach)('people.get', { playerId: w.kid.id })).resolves.toBeDefined()
     const all = JSON.stringify({ read: await texts(w.coach, w), members: (await as(w.coach)('messages.members', { threadId: w.threadId })).members.map((m) => ({ profile: m.profile })) })
     expect(all).not.toContain(w.kid.id)
+  })
+})
+
+describe('the identity check itself', () => {
+  it('detects the child’s full name, standalone first name and exact id, and accepts a generated alias such as Gleaming Leopard', () => {
+    const kidId = 'plr_abc123'
+    const injected = [`{"label":"Leo Cruz"}`, `{"label":"Leo"}`, `{"senderName":"Cruz, Leo."}`, `{"profile":{"type":"person","playerId":"${kidId}"}}`]
+    for (const text of injected.slice(0, 3)) expect(mentionsName(text, 'Leo')).toBe(true)
+    expect(mentionsName(injected[0], 'Leo Cruz')).toBe(true)
+    expect(injected[3]).toContain(kidId)
+    for (const alias of ['Gleaming Leopard', 'Leopards', 'Nimble Leopard 2', 'XLeo']) expect(mentionsName(`{"label":"${alias}"}`, 'Leo')).toBe(false)
+    expect(mentionsName('{"label":"Gleaming Leopard","senderProfile":null}', 'Leo')).toBe(false)
+  })
+})
+
+describe('the identity check against real responses with a forced alias', () => {
+  it('accepts a deterministic Leopard alias and rejects an injected child name', async () => {
+    const w = await world()
+    const setAlias = (alias: string, noun: string) => db.query(`UPDATE conversation_members SET alias = $3, alias_noun = $4 WHERE conversation_id = $1 AND user_id = $2`, [w.threadId, w.olive.userId, alias, noun])
+    const view = async () => {
+      const read = JSON.stringify(await as(w.maya)('messages.read', { threadId: w.threadId }))
+      const members = JSON.stringify(await as(w.maya)('messages.members', { threadId: w.threadId }))
+      return { read, members }
+    }
+    await setAlias('Gleaming Leopard', 'Leopard')
+    const ok = await view()
+    expect(ok.read).toContain('Gleaming Leopard')
+    expect(ok.members).toContain('Gleaming Leopard')
+    for (const text of [ok.read, ok.members]) {
+      expect(mentionsName(text, 'Leo')).toBe(false)
+      expect(mentionsName(text, 'Leo Cruz')).toBe(false)
+      expect(text).not.toContain(w.kid.id)
+    }
+    await setAlias('Leo Cruz', 'Cruz')
+    const injected = await view()
+    for (const text of [injected.read, injected.members]) {
+      expect(mentionsName(text, 'Leo Cruz')).toBe(true)
+      expect(mentionsName(text, 'Leo')).toBe(true)
+    }
   })
 })
 
