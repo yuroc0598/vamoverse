@@ -1,8 +1,8 @@
-export interface SettingsRow { key: string; title: string; path: string | null; action: 'share' | 'signOut' | null }
+export type FindLevel = 'everyone' | 'connections' | 'none'
 
 export type SettingsItem =
   | { kind: 'link'; key: string; title: string; href: string; danger?: boolean }
-  | { kind: 'findMe' }
+  | { kind: 'findMe'; value: FindLevel }
   | { kind: 'signOut'; title: string }
 
 export interface SettingsSection { key: 'account' | 'general' | 'legal'; title: string | null; items: SettingsItem[] }
@@ -13,48 +13,66 @@ export interface SettingsLabels {
   profile: string
   password: string
   general: string
+  notifications: string
+  calendarSync: string
+  addChild: string
+  startCoaching: string
   terms: string
   privacy: string
+  signOut: string
+  deleteAccount: string
 }
 
+export interface SettingsOptional {
+  addChild: boolean | null
+  startCoaching: boolean | null
+  findVisibility: FindLevel | null
+}
+
+export const ADD_CHILD = '/settings/family#add'
+export const START_COACHING = '/settings/business?welcome=1'
+export const NOTIFICATIONS = '/settings/account#notifications'
+export const CALENDAR_SYNC = '/settings/calendar'
 export const ACCOUNT_PROFILE = '/settings/account#account'
 export const ACCOUNT_PASSWORD = '/settings/account#password'
+export const ACCOUNT_DELETE = '/settings/account#delete'
 export const TERMS = '/terms'
 export const PRIVACY = '/privacy'
 
-const byKey = (rows: SettingsRow[], key: string) => rows.find((r) => r.key === key)
-const link = (row: SettingsRow | undefined, title?: string): SettingsItem | null => (row?.path ? { kind: 'link', key: row.key, title: title ?? row.title, href: row.path } : null)
-const present = (items: (SettingsItem | null)[]): SettingsItem[] => items.filter((i): i is SettingsItem => i !== null)
+const link = (key: string, title: string, href: string): SettingsItem => ({ kind: 'link', key, title, href })
 
-export function settingsLayout(rows: SettingsRow[], coachingRows: SettingsRow[], labels: SettingsLabels): SettingsLayout {
-  const account = present([
-    { kind: 'link', key: 'profile', title: labels.profile, href: ACCOUNT_PROFILE },
-    { kind: 'link', key: 'password', title: labels.password, href: ACCOUNT_PASSWORD },
-    link(byKey(rows, 'addChild')),
-  ])
-  const general = present([
-    link(byKey(coachingRows, 'start')),
-    link(byKey(rows, 'notifications')),
-    { kind: 'findMe' },
-    link(byKey(rows, 'calendarSync')),
-  ])
-  const legal = present([
-    { kind: 'link', key: 'terms', title: labels.terms, href: TERMS },
-    { kind: 'link', key: 'privacy', title: labels.privacy, href: PRIVACY },
-  ])
-  const signOut = byKey(rows, 'signOut')
-  const del = byKey(rows, 'delete')
-  const bottom = present([
-    signOut ? { kind: 'signOut', title: signOut.title } : null,
-    del?.path ? { kind: 'link', key: 'delete', title: del.title, href: del.path, danger: true } : null,
-  ])
-  return { sections: [
-    { key: 'account', title: labels.account, items: account },
-    { key: 'general', title: labels.general, items: general },
-    { key: 'legal', title: null, items: legal },
-  ], bottom }
+export function settingsLayout(optional: SettingsOptional, labels: SettingsLabels): SettingsLayout {
+  const account: SettingsItem[] = [link('profile', labels.profile, ACCOUNT_PROFILE), link('password', labels.password, ACCOUNT_PASSWORD)]
+  if (optional.addChild === true) account.push(link('addChild', labels.addChild, ADD_CHILD))
+  const general: SettingsItem[] = []
+  if (optional.startCoaching === true) general.push(link('start', labels.startCoaching, START_COACHING))
+  general.push(link('notifications', labels.notifications, NOTIFICATIONS))
+  if (optional.findVisibility) general.push({ kind: 'findMe', value: optional.findVisibility })
+  general.push(link('calendarSync', labels.calendarSync, CALENDAR_SYNC))
+  return {
+    sections: [
+      { key: 'account', title: labels.account, items: account },
+      { key: 'general', title: labels.general, items: general },
+      { key: 'legal', title: null, items: [link('terms', labels.terms, TERMS), link('privacy', labels.privacy, PRIVACY)] },
+    ],
+    bottom: [{ kind: 'signOut', title: labels.signOut }, { kind: 'link', key: 'delete', title: labels.deleteAccount, href: ACCOUNT_DELETE, danger: true }],
+  }
 }
 
+interface MeGroups { groups: { key: string; rows: { key: string }[] }[] }
+interface AccountRead { findVisibility: FindLevel }
+
+export async function settingsOptional(reads: { me: () => Promise<MeGroups>; account: () => Promise<AccountRead> }): Promise<SettingsOptional> {
+  const [me, account] = await Promise.allSettled([reads.me(), reads.account()])
+  const rows = (key: string) => (me.status === 'fulfilled' ? me.value.groups.find((g) => g.key === key)?.rows ?? [] : null)
+  const settingsRows = rows('settings')
+  const coachingRows = rows('coaching')
+  return {
+    addChild: settingsRows ? settingsRows.some((r) => r.key === 'addChild') : null,
+    startCoaching: coachingRows ? coachingRows.some((r) => r.key === 'start') : null,
+    findVisibility: account.status === 'fulfilled' ? account.value.findVisibility : null,
+  }
+}
 
 export function meGroupRows<T extends { key: string }>(groupKey: string, rows: T[]): T[] {
   if (groupKey === 'settings') return []

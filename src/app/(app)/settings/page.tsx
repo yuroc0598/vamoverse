@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
-import { SETTINGS_PAGE_COPY as C } from '@/lib/format'
-import { settingsLayout, type SettingsItem } from '@/lib/settings-layout'
+import { ME_COPY, SETTINGS_PAGE_COPY as C } from '@/lib/format'
+import { settingsLayout, settingsOptional, type SettingsItem } from '@/lib/settings-layout'
 import { cn } from '@/lib/utils'
 import { requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -13,12 +13,14 @@ const rowClass = 'flex w-full items-center justify-between gap-3 px-4 py-3 text-
 export default async function SettingsPage() {
   const actor = await requireOnboarded()
   const run = runAs(actor)
-  const [{ groups }, account] = await Promise.all([run('me.get', {}), run('account.get', {})])
-  const rows = groups.find((g) => g.key === 'settings')?.rows ?? []
-  const coaching = groups.find((g) => g.key === 'coaching')?.rows ?? []
-  const layout = settingsLayout(rows, coaching, { account: C.account, profile: C.profile, password: C.password, general: C.general, terms: C.terms, privacy: C.privacy })
+  const optional = await settingsOptional({ me: () => run('me.get', {}), account: () => run('account.get', {}) })
+  const layout = settingsLayout(optional, {
+    account: C.account, profile: C.profile, password: C.password, general: C.general, terms: C.terms, privacy: C.privacy,
+    notifications: ME_COPY.notifications, calendarSync: ME_COPY.calendarSync, addChild: ME_COPY.addChild, startCoaching: ME_COPY.startCoaching,
+    signOut: ME_COPY.signOut, deleteAccount: ME_COPY.deleteAccount,
+  })
   const render = (item: SettingsItem) => {
-    if (item.kind === 'findMe') return <FindMeRow value={account.findVisibility} />
+    if (item.kind === 'findMe') return <FindMeRow value={item.value} />
     if (item.kind === 'signOut') return <SignOutButton label={item.title} />
     return (
       <Link href={item.href} className={rowClass}>
