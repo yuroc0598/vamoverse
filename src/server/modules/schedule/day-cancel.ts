@@ -5,7 +5,7 @@ import { fail } from '../../errors'
 import { addEffects, cancelSession, noEffects, type Effects } from '../bookings/engine'
 import { OPEN_STATUSES } from '../bookings/status'
 import { requireEventRow } from '../events/events'
-import { cancelEventDay } from '../events/registrations'
+import { cancelEventDay, refuseSelectedDayCancellation } from '../events/registrations'
 import { providerTimeZone } from '../providers/profile'
 import { regDaysSql } from '../events/coverage'
 
@@ -54,6 +54,7 @@ export async function cancelDay(t: Db, providerId: string, userId: string, date:
   if (!sessions.length && !days.length) throw fail.badRequest(DAY_CANCEL_COPY.nothing, { reason: 'nothing_to_cancel' })
   const sessionIds = sessions.map((s) => s.id)
   const dayIds = days.map((d) => d.id)
+  await refuseSelectedDayCancellation(t, dayIds)
   const people = await t.query<{ key: string; payer: string; name: string; bookingId: string | null; registrationId: string | null; sessionId: string | null; dayIds: string[] | null }>(
     `SELECT key, payer, name, "bookingId", "registrationId", "sessionId", "dayIds" FROM (
        SELECT COALESCE(b.player_id, b.id) AS key, b.booked_by_user_id AS payer, b.player_name AS name, b.id AS "bookingId", NULL AS "registrationId", b.session_id AS "sessionId", NULL::text[] AS "dayIds", s.starts_at AS at, b.created_at AS made

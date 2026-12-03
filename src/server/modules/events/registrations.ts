@@ -537,11 +537,21 @@ function refundsLine(refundedCents: number, direct: DirectRefund[]): string {
   return [card, outside].filter(Boolean).join(' ') || 'Nobody gets money back.'
 }
 
+export const SELECTED_DAYS_CANCEL_BLOCKED = 'This camp has sign-ups for chosen days, so a single day can’t be cancelled yet.'
+
+export async function refuseSelectedDayCancellation(t: Db, dayIds: string[]): Promise<void> {
+  if (!dayIds.length) return
+  const chosen = await maybeOne(t,
+    `SELECT 1 FROM event_registrations r WHERE r.day_ids IS NOT NULL AND r.day_ids && $1::text[] AND r.status IN ${REG_SEAT_SQL} LIMIT 1`, [dayIds])
+  if (chosen) throw fail.conflict(SELECTED_DAYS_CANCEL_BLOCKED, { reason: 'selected_days_cancel_blocked' })
+}
+
 export async function cancelEventDay(t: Db, event: EventRow, dayId: string, reason: string | null): Promise<{ notified: number; refundedCents: number; owedReducedCents: number; directRefunds: DirectRefund[]; refundsLine: string; effects: Effects }> {
   const day = await maybeOne<{ startsAt: Date; status: string; date: string }>(t, `SELECT starts_at AS "startsAt", status, date::text AS date FROM event_days WHERE id = $1 AND event_id = $2 FOR UPDATE`, [dayId, event.id])
   if (!day) throw fail.notFound('Day')
   if (day.status !== 'scheduled') throw fail.conflict('That day is already cancelled.', { reason: 'day_cancelled' })
   if (new Date(day.startsAt).getTime() <= Date.now()) throw fail.conflict('That day has already started.', { reason: 'started' })
+  await refuseSelectedDayCancellation(t, [dayId])
   await t.query(`UPDATE event_days SET status = 'cancelled', cancel_reason = $2 WHERE id = $1`, [dayId, reason])
   const regs = await t.query<RegistrationRow>(
     `SELECT ${ROW_COLUMNS} FROM event_registrations r JOIN event_options o ON o.id = r.option_id

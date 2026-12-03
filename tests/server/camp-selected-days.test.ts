@@ -65,10 +65,8 @@ describe('every day-dependent read follows the registration’s own day list whe
     expect(await roster(1)).toEqual([regId])
     expect(await roster(2)).toEqual([regId])
 
-    const told = async (i: number) => (await as(coach)('events.cancelDayPreview', { eventId, dayId: dayIds[i] })).notified
-    expect(await told(0)).toBe(0)
-    expect(await told(1)).toBe(1)
-    expect(await told(2)).toBe(1)
+    expect((await as(coach)('events.cancelDayPreview', { eventId, dayId: dayIds[0] })).notified).toBe(0)
+    for (const i of [1, 2]) await expect(as(coach)('events.cancelDayPreview', { eventId, dayId: dayIds[i] })).rejects.toMatchObject({ details: { reason: 'selected_days_cancel_blocked' } })
   })
 
   it('Money, claims and the student page show the chosen first and last day', async () => {
