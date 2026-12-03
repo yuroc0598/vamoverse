@@ -15,8 +15,9 @@ export interface Hidden { names: string[]; ids: string[] }
 
 export function identityLeaks(value: unknown, hidden: Hidden, allowedAliases: string[] = [], key = ''): string[] {
   if (typeof value === 'string') {
-    if ((ALIAS_DISPLAY_FIELDS as readonly string[]).includes(key) && allowedAliases.includes(value)) return []
-    return [...mentionsAny(value, hidden.names), ...hidden.ids.filter((id) => value.toLowerCase().includes(id.toLowerCase()))]
+    const idLeaks = hidden.ids.filter((id) => value.toLowerCase().includes(id.toLowerCase()))
+    if ((ALIAS_DISPLAY_FIELDS as readonly string[]).includes(key) && allowedAliases.includes(value)) return idLeaks
+    return [...mentionsAny(value, hidden.names), ...idLeaks]
   }
   if (Array.isArray(value)) return value.flatMap((item) => identityLeaks(item, hidden, allowedAliases, key))
   if (value && typeof value === 'object') {

@@ -29,9 +29,15 @@ async function world() {
   for (const [who, text] of [[coach, 'Welcome'], [maya, 'Hi from Maya'], [sam, 'Hi from Sam'], [olive, 'Hi from Olive'], [dana, 'Hi from Dana'], [patCoach, 'Hi from Pat']] as const) {
     await as(who)('messages.send', { threadId, body: text })
   }
+  await as(maya)('messages.members', { threadId })
+  const aliases = { maya: ['Swift Heron', 'Heron'], olive: ['Quiet Otter', 'Otter'], dana: ['Brisk Falcon', 'Falcon'], patCoach: ['Gentle Yak', 'Yak'], sam: ['Mellow Stork', 'Stork'] } as const
+  await db.query(`UPDATE conversation_members SET alias_noun = 'tmp-' || user_id WHERE conversation_id = $1`, [threadId])
+  for (const [who, [alias, noun]] of [[maya, aliases.maya], [olive, aliases.olive], [dana, aliases.dana], [patCoach, aliases.patCoach], [sam, aliases.sam]] as const) {
+    await db.query(`UPDATE conversation_members SET alias = $3, alias_noun = $4 WHERE conversation_id = $1 AND user_id = $2`, [threadId, who.userId, alias, noun])
+  }
   const slug = (await db.query<{ slug: string }>(`SELECT slug FROM providers WHERE user_id = $1`, [coach.userId]))[0].slug
   const patSlug = (await db.query<{ slug: string }>(`SELECT slug FROM providers WHERE user_id = $1`, [patCoach.userId]))[0].slug
-  return { coach, maya, sam, olive, dana, kid, patCoach, threadId, slug, patSlug }
+  return { coach, maya, sam, olive, dana, kid, patCoach, threadId, slug, patSlug, fixtureAliases: Object.values(aliases).map(([alias]) => alias as string) }
 }
 
 type W = Awaited<ReturnType<typeof world>>
@@ -71,25 +77,44 @@ describe('shownAs and profile target in group chat', () => {
     expect(members.find((m) => m.label === 'Alex Rivera')).toMatchObject({ shownAs: 'real', coach: true, profile: { type: 'provider', slug: w.slug } })
   })
 
+  const surfacesFor = async (w: W, viewer: Actor) => JSON.parse(JSON.stringify({
+    read: await as(viewer)('messages.read', { threadId: w.threadId }),
+    members: await as(viewer)('messages.members', { threadId: w.threadId }),
+    threads: await as(viewer)('messages.threads', {}),
+  })) as Record<string, unknown>
+  const hiddenFor = (w: W, viewer: Actor) => ({
+    names: [w.olive.displayName, w.olive.username, ...(viewer === w.dana ? [] : ['Leo Cruz', 'Leo'])],
+    ids: [w.olive.userId, w.olive.playerId!, ...(viewer === w.dana ? [] : [w.dana.userId, w.kid.id])],
+  })
+  const leaksFor = async (w: W, viewer: Actor, allowed: string[]) => {
+    const surfaces = await surfacesFor(w, viewer)
+    return Object.fromEntries(Object.entries(surfaces).map(([surface, value]) => [surface, identityLeaks(value, hiddenFor(w, viewer), allowed)]))
+  }
+
   it('leaks nothing about aliased members or children: no name, username, user id or player id in the response, for a member, an opted-in member, the parent and another provider', async () => {
     const w = await world()
-    const hiddenFor = (viewer: Actor): { names: string[]; ids: string[] } => ({
-      names: [w.olive.displayName, w.olive.username, ...(viewer === w.dana ? [] : ['Leo Cruz', 'Leo'])],
-      ids: [w.olive.userId, w.olive.playerId!, ...(viewer === w.dana ? [] : [w.dana.userId, w.kid.id])],
-    })
+    const pinned = (await as(w.maya)('messages.members', { threadId: w.threadId })).members
+    expect(pinned.filter((m) => m.shownAs === 'alias').map((m) => m.label).sort()).toEqual(['Brisk Falcon', 'Gentle Yak', 'Quiet Otter'])
+    expect(pinned.filter((m) => m.shownAs === 'real').map((m) => m.label).sort()).toEqual(['Alex Rivera', 'Maya Chen', 'Sam Okafor'])
     for (const viewer of [w.maya, w.sam, w.dana]) {
-      const surfaces = {
-        read: await as(viewer)('messages.read', { threadId: w.threadId }),
-        members: await as(viewer)('messages.members', { threadId: w.threadId }),
-        threads: await as(viewer)('messages.threads', {}),
-      }
-      const aliases = (surfaces.members.members as { label: string; shownAs: string }[]).filter((m) => m.shownAs === 'alias').map((m) => m.label)
-      for (const [surface, value] of Object.entries(surfaces)) {
-        expect({ surface, leaks: identityLeaks(JSON.parse(JSON.stringify(value)), hiddenFor(viewer), aliases) }).toEqual({ surface, leaks: [] })
-      }
+      expect(await leaksFor(w, viewer, w.fixtureAliases)).toEqual({ read: [], members: [], threads: [] })
     }
-    const patSurfaces = [await as(w.patCoach)('messages.read', { threadId: w.threadId }), await as(w.patCoach)('messages.members', { threadId: w.threadId }), await as(w.patCoach)('messages.threads', {})]
-    for (const value of patSurfaces) expect(identityLeaks(JSON.parse(JSON.stringify(value)), { names: ['Leo Cruz', 'Leo', w.olive.displayName, w.olive.username], ids: [w.olive.userId, w.olive.playerId!, w.kid.id, w.dana.userId] }, [])).toEqual([])
+    const patSurfaces = await surfacesFor(w, w.patCoach)
+    for (const value of Object.values(patSurfaces)) expect(identityLeaks(value, { names: ['Leo Cruz', 'Leo', w.olive.displayName, w.olive.username], ids: [w.olive.userId, w.olive.playerId!, w.kid.id, w.dana.userId] }, w.fixtureAliases)).toEqual([])
+  })
+
+  it('the broad assertion fails for a real name marked as an alias and for a hidden id inside an otherwise allowlisted label, because the allowlist is fixture-owned', async () => {
+    const w = await world()
+    const setAlias = (alias: string) => db.query(`UPDATE conversation_members SET alias = $3 WHERE conversation_id = $1 AND user_id = $2`, [w.threadId, w.olive.userId, alias])
+    await setAlias('Leo Cruz')
+    const injectedName = await leaksFor(w, w.maya, w.fixtureAliases)
+    expect(injectedName.members.length + injectedName.read.length).toBeGreaterThan(0)
+    const smuggled = `Quiet Otter ${w.kid.id}`
+    await setAlias(smuggled)
+    const injectedId = await leaksFor(w, w.maya, [...w.fixtureAliases, smuggled])
+    expect(injectedId.members.length + injectedId.read.length).toBeGreaterThan(0)
+    await setAlias('Quiet Otter')
+    expect(await leaksFor(w, w.maya, w.fixtureAliases)).toEqual({ read: [], members: [], threads: [] })
   })
 
   it('a parent sees the same as a regular member: aliases for others, no kid target, no route for opted-in members', async () => {
@@ -165,6 +190,13 @@ describe('the identity check itself', () => {
     expect(identityLeaks({ title: 'x plr_abc123 y' }, hidden, []).length).toBeGreaterThan(0)
   })
 
+  it('checks ids before any alias exemption', () => {
+    const id = 'plr_abc123'
+    expect(identityLeaks({ label: `Quiet Otter ${id}` }, hidden, [`Quiet Otter ${id}`]).length).toBeGreaterThan(0)
+    expect(identityLeaks({ senderName: `Quiet Otter ${id.toUpperCase()}` }, hidden, [`Quiet Otter ${id.toUpperCase()}`]).length).toBeGreaterThan(0)
+    expect(identityLeaks({ label: 'Quiet Otter' }, hidden, ['Quiet Otter'])).toEqual([])
+  })
+
   it('does not mask alias text elsewhere: an injected child name next to an allowed alias, in a body, a preview or a different field, is still caught', () => {
     expect(identityLeaks({ body: 'Gleaming Leopard says Leo Cruz' }, hidden, ['Gleaming Leopard']).length).toBeGreaterThan(0)
     expect(identityLeaks({ lastMessage: 'Leo Cruz' }, hidden, ['Gleaming Leopard', 'Leo Cruz']).length).toBeGreaterThan(0)
@@ -176,7 +208,7 @@ describe('the identity check itself', () => {
 describe('the identity check against real responses with a forced alias', () => {
   it('accepts a deterministic Leopard alias in its display field and rejects an injected child name or target', async () => {
     const w = await world()
-    const setAlias = (alias: string, noun: string) => db.query(`UPDATE conversation_members SET alias = $3, alias_noun = $4 WHERE conversation_id = $1 AND user_id = $2`, [w.threadId, w.olive.userId, alias, noun])
+    const setAlias = (alias: string, noun: string) => db.query(`UPDATE conversation_members SET alias = $3, alias_noun = $4 WHERE conversation_id = $1 AND user_id = $2`, [w.threadId, w.olive.userId, alias, `forced-${noun}`])
     const view = async () => JSON.parse(JSON.stringify({
       read: await as(w.maya)('messages.read', { threadId: w.threadId }),
       members: await as(w.maya)('messages.members', { threadId: w.threadId }),
