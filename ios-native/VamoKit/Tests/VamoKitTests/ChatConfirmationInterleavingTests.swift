@@ -29,82 +29,122 @@ struct ChatConfirmationInterleavingTests {
         #expect(harness.currentContext().userId == nil && harness.beginRead() == nil && harness.conversation == nil)
     }
 
-    @Test func aReloadStartedBeforeABumpCannotConfirmItsOldAccountForTheNewerGeneration() throws {
+    @Test func aStaleReloadResultCannotPublishAnAccountOrConfirmTheNewerGenerationAndTheNewFlowOpensIt() throws {
         let (session, harness) = session(user: "usr_maya")
         let stale = try opened(harness)
         let reloadGeneration = session.accountReadStarted()
         session.bumpGeneration()
-        session.assignAccount("usr_maya", startedAt: reloadGeneration)
+        session.reloadSucceeded(user: "usr_maya", startedAt: reloadGeneration)
         #expect(session.accountUserId == "usr_maya" && session.confirmedGeneration == 0 && session.signInGeneration == 1)
         closed(harness)
         harness.complete(stale, success: try conversation("messages.read.player.profile-group.json"))
         closed(harness)
 
-        let newFlow = session.accountReadStarted()
-        #expect(newFlow == 1)
-        session.assignAccount("usr_dave", startedAt: newFlow)
+        session.reloadSucceeded(user: "usr_dave", startedAt: session.accountReadStarted())
         #expect(harness.currentContext() == GroupContext(userId: "usr_dave", threadId: "cnv_1", signInGeneration: 1))
         let fresh = try #require(harness.beginRead())
         harness.complete(fresh, success: try conversation("messages.read.parent.profile-group.json"))
         #expect(harness.render().visible && harness.loadedContext == GroupContext(userId: "usr_dave", threadId: "cnv_1", signInGeneration: 1))
     }
 
-    @Test func aStaleReloadFinishingAfterTheNewFlowConfirmedClosesTheChatAgainAndOnlyANewConfirmationReopensIt() throws {
+    @Test func aStaleReloadResultFinishingAfterTheNewFlowConfirmedChangesNothingAndTheNewSessionStaysOpen() throws {
+        let (session, harness) = session(user: "usr_maya")
+        _ = try opened(harness)
+        let oldReload = session.accountReadStarted()
+        session.bumpGeneration()
+        session.reloadSucceeded(user: "usr_dave", startedAt: session.accountReadStarted())
+        _ = try opened(harness, "messages.read.parent.profile-group.json")
+        let before = harness.render()
+
+        session.reloadSucceeded(user: "usr_maya", startedAt: oldReload)
+        #expect(session.accountUserId == "usr_dave" && session.confirmedGeneration == 1 && session.signInGeneration == 1)
+        #expect(harness.render() == before && harness.render().visible)
+        session.refreshSucceeded(user: "usr_dave", startedAt: oldReload)
+        #expect(session.confirmedGeneration == 1 && harness.render() == before)
+    }
+
+    @Test func aStaleFailureCannotAlterTheNewerSessionWhileACurrentUnauthorizedAnswerStillSignsOutAndATransientOneStaysClosed() throws {
         let (session, harness) = session(user: "usr_maya")
         _ = try opened(harness)
         let oldReload = session.accountReadStarted()
         session.bumpGeneration()
         let newReload = session.accountReadStarted()
-        session.assignAccount("usr_dave", startedAt: newReload)
+        session.reloadSucceeded(user: "usr_dave", startedAt: newReload)
         _ = try opened(harness, "messages.read.parent.profile-group.json")
 
-        session.assignAccount("usr_maya", startedAt: oldReload)
-        #expect(session.accountUserId == "usr_maya" && session.confirmedGeneration == 0)
+        session.reloadFailed(startedAt: oldReload, unauthorized: true)
+        session.reloadFailed(startedAt: oldReload, unauthorized: false)
+        #expect(session.accountUserId == "usr_dave" && session.signInGeneration == 1 && session.confirmedGeneration == 1)
+        #expect(harness.render().visible)
+
+        session.reloadFailed(startedAt: newReload, unauthorized: false)
+        #expect(session.accountUserId == "usr_dave" && session.signInGeneration == 1 && harness.render().visible)
+
+        session.reloadFailed(startedAt: newReload, unauthorized: true)
+        #expect(session.accountUserId == nil && session.signInGeneration == 2)
         closed(harness)
-
-        session.assignAccount("usr_dave", startedAt: session.accountReadStarted())
-        #expect(harness.currentContext() == GroupContext(userId: "usr_dave", threadId: "cnv_1", signInGeneration: 1))
-        _ = try opened(harness, "messages.read.parent.profile-group.json")
     }
 
-    @Test func aRefreshAccountStartedBeforeASameUserBumpCannotConfirmTheNewerGenerationEither() throws {
+    @Test func aFailedReloadStaysClosedAndOnlyASuccessfulCurrentRefreshOfTheSameUnchangedAccountConfirmsIt() throws {
         let (session, harness) = session(user: "usr_maya")
-        _ = try opened(harness)
-        let refreshGeneration = session.accountReadStarted()
+        let stale = try opened(harness)
         session.bumpGeneration()
-        session.assignAccount("usr_maya", startedAt: refreshGeneration)
+        let signInReload = session.accountReadStarted()
+        session.reloadFailed(startedAt: signInReload, unauthorized: false)
+        #expect(session.accountUserId == "usr_maya" && session.confirmedGeneration == 0 && session.signInGeneration == 1)
+        for _ in 1...3 {
+            closed(harness)
+            harness.complete(stale, success: try conversation("messages.read.player.profile-group.json"))
+        }
+
+        session.refreshSucceeded(user: "usr_other", startedAt: signInReload)
+        #expect(session.confirmedGeneration == 0)
         closed(harness)
-        session.assignAccount("usr_maya", startedAt: session.accountReadStarted())
-        _ = try opened(harness, "messages.read.parent.profile-group.json")
-        #expect(harness.loadedContext == GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 1))
+        session.refreshSucceeded(user: "usr_maya", startedAt: 0)
+        #expect(session.confirmedGeneration == 0)
+        closed(harness)
+
+        session.refreshSucceeded(user: "usr_maya", startedAt: signInReload)
+        #expect(session.accountUserId == "usr_maya" && session.confirmedGeneration == 1)
+        #expect(harness.currentContext() == GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 1))
+        harness.complete(stale, success: try conversation("messages.read.player.profile-group.json"))
+        #expect(harness.render() == Rendered())
+        let fresh = try #require(harness.beginRead())
+        harness.complete(fresh, success: try conversation("messages.read.parent.profile-group.json"))
+        #expect(harness.render().visible && harness.loadedContext == GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 1))
     }
 
-    @Test func aReloadStartedBeforeASignOutCannotResurrectAConfirmedChat() throws {
+    @Test func aReloadStartedBeforeASignOutCannotResurrectTheSessionOrConfirmAnything() throws {
         let (session, harness) = session(user: "usr_maya")
         _ = try opened(harness)
         let reloadGeneration = session.accountReadStarted()
-        session.bumpGeneration()
-        session.assignAccount(nil)
+        session.signOut()
+        #expect(session.accountUserId == nil && session.signInGeneration == 1)
         closed(harness)
-        session.assignAccount("usr_maya", startedAt: reloadGeneration)
-        #expect(session.accountUserId == "usr_maya")
+        session.reloadSucceeded(user: "usr_maya", startedAt: reloadGeneration)
+        session.reloadFailed(startedAt: reloadGeneration, unauthorized: true)
+        #expect(session.accountUserId == nil && session.signInGeneration == 1 && session.confirmedGeneration == 0)
         closed(harness)
+
         session.bumpGeneration()
-        session.assignAccount("usr_maya", startedAt: session.accountReadStarted())
-        _ = try opened(harness, "messages.read.parent.profile-group.json")
+        session.reloadSucceeded(user: "usr_maya", startedAt: session.accountReadStarted())
+        let fresh = try #require(harness.beginRead())
+        harness.complete(fresh, success: try conversation("messages.read.parent.profile-group.json"))
+        #expect(harness.render().visible && harness.loadedContext == GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 2))
     }
 
-    @Test func theDevSignInOrderingBumpThenCaptureThenConfirmIsConfirmedAndAnEarlierCaptureIsNot() throws {
+    @Test func aDevSignInWhoseResponseIsOvertakenByALaterBumpIsStaleAndOnlyTheCurrentOneConfirms() throws {
         let (session, harness) = session(user: "usr_maya")
         _ = try opened(harness)
-        let earlier = session.accountReadStarted()
         session.bumpGeneration()
         let captured = session.accountReadStarted()
-        #expect(earlier == 0 && captured == 1)
-        session.assignAccount("usr_dave", startedAt: captured)
-        #expect(harness.currentContext().userId == "usr_dave")
-        session.assignAccount("usr_dave", startedAt: earlier)
+        session.bumpGeneration()
+        session.reloadSucceeded(user: "usr_dave", startedAt: captured)
+        #expect(session.accountUserId == "usr_maya" && session.confirmedGeneration == 0)
         closed(harness)
+        session.reloadSucceeded(user: "usr_dave", startedAt: session.accountReadStarted())
+        #expect(harness.currentContext() == GroupContext(userId: "usr_dave", threadId: "cnv_1", signInGeneration: 2))
+        _ = try opened(harness, "messages.read.parent.profile-group.json")
     }
 
     @Test func aMuteTapOrDispatchInTheGapSendsNothingAndAStaleViewCannotDispatchAfterAReconfirmation() throws {
@@ -112,6 +152,7 @@ struct ChatConfirmationInterleavingTests {
         _ = try opened(harness)
         let confirmedBefore = harness.currentContext()
         var machine = MuteMachine()
+        let muteEpoch = harness.muteState.epoch
         _ = machine.tap(true, context: confirmedBefore)
         session.bumpGeneration()
         let gap = harness.currentContext()
@@ -126,7 +167,7 @@ struct ChatConfirmationInterleavingTests {
 
         var staleMachine = MuteMachine()
         _ = staleMachine.tap(true, context: confirmedBefore)
-        session.assignAccount("usr_maya", startedAt: session.accountReadStarted())
+        session.refreshSucceeded(user: "usr_maya", startedAt: session.accountReadStarted())
         let reconfirmed = harness.currentContext()
         #expect(reconfirmed == GroupContext(userId: "usr_maya", threadId: "cnv_1", signInGeneration: 1))
         let staleAfter = staleMachine.dispatch(id: 1, current: reconfirmed, cancelled: false)
@@ -136,5 +177,6 @@ struct ChatConfirmationInterleavingTests {
         _ = fresh.tap(true, context: reconfirmed)
         let ticket = fresh.dispatch(id: 1, current: reconfirmed, cancelled: false)
         #expect(ticket?.id == 1 && ticket?.context == reconfirmed)
+        #expect(harness.muteState.epoch == muteEpoch)
     }
 }

@@ -18,6 +18,31 @@ import Testing
         accountUserId = user
         confirmedGeneration = generation ?? signInGeneration
     }
+
+    func signOut() {
+        signInGeneration += 1
+        accountUserId = nil
+    }
+
+    func reloadSucceeded(user: String?, startedAt generation: Int) {
+        guard generation == signInGeneration else { return }
+        if let user {
+            accountUserId = user
+            confirmedGeneration = generation
+        } else {
+            signOut()
+        }
+    }
+
+    func reloadFailed(startedAt generation: Int, unauthorized: Bool) {
+        guard generation == signInGeneration else { return }
+        if unauthorized { signOut() }
+    }
+
+    func refreshSucceeded(user: String, startedAt generation: Int) {
+        guard generation == signInGeneration, let current = accountUserId, user == current else { return }
+        confirmedGeneration = generation
+    }
 }
 
 @Observable final class IgnoredGenerationSessionHarness {
@@ -34,6 +59,31 @@ import Testing
     func assignAccount(_ user: String?, startedAt generation: Int? = nil) {
         accountUserId = user
         confirmedGeneration = generation ?? signInGeneration
+    }
+
+    func signOut() {
+        signInGeneration += 1
+        accountUserId = nil
+    }
+
+    func reloadSucceeded(user: String?, startedAt generation: Int) {
+        guard generation == signInGeneration else { return }
+        if let user {
+            accountUserId = user
+            confirmedGeneration = generation
+        } else {
+            signOut()
+        }
+    }
+
+    func reloadFailed(startedAt generation: Int, unauthorized: Bool) {
+        guard generation == signInGeneration else { return }
+        if unauthorized { signOut() }
+    }
+
+    func refreshSucceeded(user: String, startedAt generation: Int) {
+        guard generation == signInGeneration, let current = accountUserId, user == current else { return }
+        confirmedGeneration = generation
     }
 }
 
@@ -376,27 +426,32 @@ struct ChatPresentationBoundaryTests {
         #expect(store.contains("private func enter(_ account: Account, generation: Int) {"))
         #expect(store.contains("phase = .signedIn(account)\n        confirmedGeneration = generation\n"))
         #expect(!store.contains("confirmedGeneration = signInGeneration"))
-        #expect(store.components(separatedBy: "confirmedGeneration = ").count - 1 == 2)
+        #expect(store.components(separatedBy: "confirmedGeneration = ").count - 1 == 3)
         #expect(store.components(separatedBy: "phase = .signedIn(").count - 1 == 1)
         #expect(store.components(separatedBy: "enter(").count - 1 == 4)
-        for (function, call) in [("func reload() async {", "enter(account, generation: generation)"), ("func refreshAccount() async {", "enter(fresh, generation: generation)")] {
+        #expect(store.components(separatedBy: "guard generation == signInGeneration else { return }").count - 1 == 3)
+        func body(_ function: String) throws -> String {
             let start = try #require(store.range(of: function))
             let tail = String(store[start.upperBound...])
             let end = try #require(tail.range(of: "\n    }\n"))
-            let body = String(tail[..<end.lowerBound])
-            let capture = try #require(body.range(of: "let generation = signInGeneration"))
-            let network = try #require(body.range(of: "api.run(.accountMe)"))
-            let enterCall = try #require(body.range(of: call))
-            #expect(capture.lowerBound < network.lowerBound && network.lowerBound < enterCall.lowerBound, "\(function)")
+            return String(tail[..<end.lowerBound])
         }
-        let devStart = try #require(store.range(of: "func devSignIn(email: String) async throws(APIError) {"))
-        let devTail = String(store[devStart.upperBound...])
-        let devBody = String(devTail[..<(try #require(devTail.range(of: "\n    }\n")).lowerBound)])
-        let bump = try #require(devBody.range(of: "signInGeneration += 1"))
-        let devCapture = try #require(devBody.range(of: "let generation = signInGeneration"))
-        let devNetwork = try #require(devBody.range(of: "api.run(.accountMe)"))
-        let devEnter = try #require(devBody.range(of: "enter(account, generation: generation)"))
-        #expect(bump.lowerBound < devCapture.lowerBound && devCapture.lowerBound < devNetwork.lowerBound && devNetwork.lowerBound < devEnter.lowerBound)
+        func inOrder(_ text: String, _ needles: [String]) throws {
+            var cursor = text.startIndex
+            for needle in needles {
+                let found = try #require(text.range(of: needle, range: cursor..<text.endIndex), "missing or out of order: \(needle)")
+                cursor = found.upperBound
+            }
+        }
+        try inOrder(try body("func reload() async {"), [
+            "let generation = signInGeneration", "let fetched = try await api.run(.accountMe)", "guard generation == signInGeneration else { return }",
+            "enter(account, generation: generation)", "} catch {", "guard generation == signInGeneration else { return }", "signOut(notice: error.message)"])
+        try inOrder(try body("func refreshAccount() async {"), [
+            "let generation = signInGeneration", "api.run(.accountMe)", "generation == signInGeneration, fresh.userId == current.userId",
+            "if fresh != current { enter(fresh, generation: generation) } else { confirmedGeneration = generation }"])
+        try inOrder(try body("func devSignIn(email: String) async throws(APIError) {"), [
+            "signInGeneration += 1", "let generation = signInGeneration", "let fetched = try await api.run(.accountMe)", "guard generation == signInGeneration else { return }",
+            "tokens.clear()", "enter(account, generation: generation)"])
         let contextStart = try #require(screen.range(of: "private func currentContext() -> GroupContext {"))
         let contextBody = String(screen[contextStart.upperBound...].prefix(260))
         #expect(contextBody.contains("GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)"))

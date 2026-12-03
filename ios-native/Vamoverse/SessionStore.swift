@@ -71,13 +71,16 @@ final class SessionStore {
     func reload() async {
         let generation = signInGeneration
         do {
-            if let account = try await api.run(.accountMe) {
+            let fetched = try await api.run(.accountMe)
+            guard generation == signInGeneration else { return }
+            if let account = fetched {
                 enter(account, generation: generation)
                 await afterSignIn()
             } else {
                 signOut()
             }
         } catch {
+            guard generation == signInGeneration else { return }
             if error.reason == "identity_conflict" || error.isUnauthorized { signOut(notice: error.message); return }
             if case .signedIn = phase { return }
             phase = .unavailable(error)
@@ -92,8 +95,8 @@ final class SessionStore {
 
     func refreshAccount() async {
         let generation = signInGeneration
-        guard case .signedIn(let current) = phase, let fresh = try? await api.run(.accountMe), fresh.userId == current.userId, fresh != current else { return }
-        enter(fresh, generation: generation)
+        guard case .signedIn(let current) = phase, let fresh = try? await api.run(.accountMe), generation == signInGeneration, fresh.userId == current.userId else { return }
+        if fresh != current { enter(fresh, generation: generation) } else { confirmedGeneration = generation }
     }
 
     private(set) var wantsPhoneStep = false
@@ -125,7 +128,9 @@ final class SessionStore {
         signInGeneration += 1
         let generation = signInGeneration
         tokens.save(signedIn)
-        guard let account = try await api.run(.accountMe) else {
+        let fetched = try await api.run(.accountMe)
+        guard generation == signInGeneration else { return }
+        guard let account = fetched else {
             tokens.clear()
             throw APIError(code: "unauthorized", message: "Please sign in.", status: 401)
         }
