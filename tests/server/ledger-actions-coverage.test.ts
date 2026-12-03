@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'fs'
+import { existsSync, readdirSync, readFileSync } from 'fs'
 import path from 'path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
@@ -233,20 +233,125 @@ const gate = async (viewer: Actor, v: Verdict[]) => {
   return { open: l.pendingIncomplete === false && blockers.length === 0, pendingIncomplete: l.pendingIncomplete, blockers: blockers.length }
 }
 
+
+type CommandClass = 'compared' | 'read' | 'static_gap' | 'outside_pending'
+const COMMAND_CLASS: Record<string, CommandClass> = {
+  'bookings.markPaid': 'compared', 'events.markPaid': 'compared', 'orders.markPaid': 'compared',
+  'bookings.notReceived': 'compared', 'events.notReceived': 'compared', 'orders.notReceived': 'compared',
+  'bookings.unmarkPaid': 'compared', 'events.unmarkPaid': 'compared', 'money.remind': 'compared',
+  'bookings.markSent': 'compared', 'events.markSent': 'compared', 'orders.markSent': 'compared',
+  'bookings.payBalance': 'compared', 'events.payBalance': 'compared',
+  'money.claimAnswer': 'static_gap', 'bookings.refundSent': 'static_gap', 'events.refundSent': 'static_gap',
+  'bookings.changePaid': 'static_gap', 'events.changePaid': 'static_gap', 'bookings.markNotPaid': 'static_gap', 'events.markNotPaid': 'static_gap',
+  'bookings.checkout': 'static_gap', 'events.checkout': 'static_gap', 'checkout.letGo': 'static_gap', 'bookings.changeMethod': 'static_gap',
+  'credits.sold': 'read', 'money.month': 'read', 'money.summary': 'read', 'provider.settings': 'read', 'payHow.get': 'read',
+  'payments.mine': 'read', 'payments.toPay': 'read', 'events.registration': 'read', 'bookings.get': 'read', 'bookings.moveTargets': 'read',
+  'money.monthCsv': 'outside_pending', 'payouts.refresh': 'outside_pending', 'bookings.cancel': 'outside_pending', 'events.cancelRegistration': 'outside_pending',
+  'bookings.acceptInvite': 'outside_pending', 'bookings.declineInvite': 'outside_pending', 'bookings.move': 'outside_pending', 'bookings.moveAnswer': 'outside_pending',
+  'messages.start': 'outside_pending',
+}
+const OUTSIDE_PENDING: Record<string, string> = {
+  'money.monthCsv': 'CSV export of a Completed month on the Money screen: a separate cutover item, not a Pending row action',
+  'payouts.refresh': 'payout setup status refresh on How I get paid',
+  'bookings.cancel': 'cancel a lesson from the detail page', 'events.cancelRegistration': 'cancel a camp registration from the detail page',
+  'bookings.acceptInvite': 'accept an invited lesson', 'bookings.declineInvite': 'decline an invited lesson',
+  'bookings.move': 'reschedule a lesson', 'bookings.moveAnswer': 'answer a coach reschedule', 'messages.start': 'message the coach',
+}
+const MANUAL_DISPATCH: Record<string, string> = {
+  'app/(app)/money/remind-button.tsx: run(true)': 'local ClaimAnswerButtons helper, always money.claimAnswer with got=true',
+  'app/(app)/money/remind-button.tsx: run(false)': 'local ClaimAnswerButtons helper, always money.claimAnswer with got=false',
+}
+const PINNED_SOURCES: Record<string, { literal: string[]; nonLiteral: string[] }> = {
+  'app/(app)/money/get-paid.tsx': { literal: ['credits.sold', 'money.month', 'money.summary', 'provider.settings'], nonLiteral: [] },
+  'app/(app)/money/how-i-get-paid-row.tsx': { literal: ['payHow.get'], nonLiteral: [] },
+  'app/(app)/money/how-i-get-paid/load.ts': { literal: ['payHow.get', 'payouts.refresh', 'provider.settings'], nonLiteral: [] },
+  'app/(app)/money/month-controls.tsx': { literal: ['money.monthCsv'], nonLiteral: [] },
+  'app/(app)/money/remind-button.tsx': {
+    literal: ['bookings.changePaid', 'bookings.markNotPaid', 'bookings.markPaid', 'bookings.notReceived', 'bookings.refundSent', 'bookings.unmarkPaid', 'events.changePaid', 'events.markNotPaid', 'events.markPaid', 'events.notReceived', 'events.refundSent', 'events.unmarkPaid', 'money.claimAnswer', 'money.remind', 'orders.markPaid', 'orders.notReceived'],
+    nonLiteral: ['run(true)', 'run(false)'],
+  },
+  'app/(app)/money/you-pay.tsx': { literal: ['payments.mine', 'payments.toPay'], nonLiteral: [] },
+  'app/(app)/r/[id]/page.tsx': { literal: ['events.registration'], nonLiteral: [] },
+  'app/(app)/r/[id]/registration-actions.tsx': { literal: ['events.cancelRegistration', 'events.checkout', 'events.payBalance'], nonLiteral: [] },
+  'app/(public)/b/[id]/booking-actions.tsx': { literal: ['bookings.acceptInvite', 'bookings.cancel', 'bookings.changeMethod', 'bookings.checkout', 'bookings.declineInvite', 'bookings.payBalance'], nonLiteral: [] },
+  'app/(public)/b/[id]/cant-make-it.tsx': { literal: ['bookings.cancel', 'bookings.move', 'bookings.moveAnswer', 'bookings.moveTargets', 'messages.start'], nonLiteral: [] },
+  'app/(public)/b/[id]/page.tsx': { literal: ['bookings.get'], nonLiteral: [] },
+  'components/hold-notice.tsx': { literal: ['bookings.checkout', 'checkout.letGo', 'events.checkout'], nonLiteral: [] },
+  'components/how-to-pay.tsx': { literal: ['bookings.markSent', 'events.markSent', 'orders.markSent'], nonLiteral: [] },
+  'components/start-thread-button.tsx': { literal: ['messages.start'], nonLiteral: [] },
+}
+
+export function scanSource(src: string): { literal: string[]; nonLiteral: string[] } {
+  const literal = new Set<string>()
+  for (const m of src.matchAll(/(?<![.\w])(?:useCommand|call|run|command)\(\s*'([a-zA-Z0-9_.]+)'/g)) literal.add(m[1])
+  for (const m of src.matchAll(/runAs\([^)]*\)\(\s*'([a-zA-Z0-9_.]+)'/g)) literal.add(m[1])
+  const nonLiteral = [...src.matchAll(/(?<![.\w])(?:useCommand|call|run)\(\s*(?!')[^)\n]*\)/g)]
+    .filter((m) => !/(?:function)\s*$/.test(src.slice(Math.max(0, m.index - 12), m.index)) && !m[0].startsWith('run()'))
+    .map((m) => m[0])
+  return { literal: [...literal].sort(), nonLiteral }
+}
+
+function discoverSources(): { file: string; literal: string[]; nonLiteral: string[] }[] {
+  const root = path.join(process.cwd(), 'src')
+  const entries = ['app/(app)/money', 'app/(public)/b/[id]', 'app/(app)/r/[id]']
+  const files = new Set<string>()
+  const queue: string[] = entries.flatMap((dir) => readdirSync(path.join(root, dir)).filter((f) => /\.tsx?$/.test(f)).map((f) => path.join(dir, f)))
+  for (const dir of ['app/(app)/money/how-i-get-paid']) queue.push(...readdirSync(path.join(root, dir)).filter((f) => /\.tsx?$/.test(f)).map((f) => path.join(dir, f)))
+  const resolve = (from: string, spec: string): string | null => {
+    const base = spec.startsWith('@/') ? path.join(root, spec.slice(2)) : spec.startsWith('.') ? path.join(root, path.dirname(from), spec) : null
+    if (!base) return null
+    for (const ext of ['.tsx', '.ts', '/index.tsx', '/index.ts']) if (existsSync(base + ext)) return path.relative(root, base + ext)
+    return null
+  }
+  while (queue.length) {
+    const file = queue.pop()!
+    if (files.has(file)) continue
+    files.add(file)
+    for (const m of readFileSync(path.join(root, file), 'utf8').matchAll(/from '([^']+)'/g)) {
+      const target = resolve(file, m[1])
+      if (target && (target.startsWith('components/') || target.startsWith('app/(app)/money') || target.startsWith('app/(public)/b/') || target.startsWith('app/(app)/r/'))) queue.push(target)
+    }
+  }
+  return [...files].sort().map((file) => ({ file, ...scanSource(readFileSync(path.join(root, file), 'utf8')) }))
+}
+
 const names = (v: Verdict[]) => Object.keys(tally(v))
 
 describe('coverage of the existing Money view: every legacy action is compared by command, target, method and confirmation, and anything unmatched is a named gap (separate proof, not the cutover)', () => {
-  it('the legacy inventory is the Money screen itself: its action commands, Remind hidden on claimed rows, and waive/admit only on the rosters', () => {
-    const dir = path.join(process.cwd(), 'src/app/(app)/money')
-    const files = readdirSync(dir).filter((f) => f.endsWith('.tsx')).map((f) => readFileSync(path.join(dir, f), 'utf8'))
-    const used = new Set(files.flatMap((src) => [...src.matchAll(/useCommand\('([a-zA-Z.]+)'/g)].map((m) => m[1])))
-    expect([...used].sort()).toEqual([
-      'bookings.changePaid', 'bookings.markNotPaid', 'bookings.markPaid', 'bookings.notReceived', 'bookings.refundSent', 'bookings.unmarkPaid',
-      'events.changePaid', 'events.markNotPaid', 'events.markPaid', 'events.notReceived', 'events.refundSent', 'events.unmarkPaid',
-      'money.claimAnswer', 'money.remind', 'orders.markPaid', 'orders.notReceived',
+  it('the legacy action sources are discovered from the Money screen and the You pay detail pages, each file pins its literal commands, and non-literal dispatch is flagged for manual classification', () => {
+    const found = discoverSources()
+    const bySource = Object.fromEntries(found.map((f) => [f.file, { literal: f.literal, nonLiteral: f.nonLiteral }]).filter(([, v]) => (v as { literal: string[] }).literal.length || (v as { nonLiteral: string[] }).nonLiteral.length))
+    expect(bySource).toEqual(PINNED_SOURCES)
+    const discovered = new Set(found.flatMap((f) => f.literal))
+    expect([...discovered].sort()).toEqual(Object.keys(COMMAND_CLASS).sort())
+    for (const f of found) for (const snippet of f.nonLiteral) expect(MANUAL_DISPATCH[`${f.file}: ${snippet}`], `${f.file}: ${snippet} needs a manual classification`).toBeTruthy()
+    expect(Object.keys(MANUAL_DISPATCH).sort()).toEqual(found.flatMap((f) => f.nonLiteral.map((n) => `${f.file}: ${n}`)).sort())
+  })
+
+  it('the scanner itself flags what it cannot pin: a variable command, a template command and a bare run with a variable, while ignoring method calls and definitions', () => {
+    const synthetic = [
+      "const a = useCommand('bookings.markPaid')", 'const b = useCommand(name)', 'const c = await call(`${ns}.markPaid`, input)', "const d = await call('money.monthCsv', {})",
+      'await run(cmd, {})', 'await remind.run(target)', 'async function run(got: boolean) {}', "const e = await run('money.summary', {})",
+    ].join('\n')
+    expect(scanSource(synthetic)).toEqual({ literal: ['bookings.markPaid', 'money.monthCsv', 'money.summary'], nonLiteral: ['useCommand(name)', 'call(`${ns}.markPaid`, input)', 'run(cmd, {})'] })
+  })
+
+  it('commands with no ledger equivalent stay blockers for the real cutover whatever a fixture gate says, and the CSV export and non-Money actions are classified, not skipped', () => {
+    const staticGaps = Object.entries(COMMAND_CLASS).filter(([, c]) => c === 'static_gap').map(([k]) => k).sort()
+    expect(staticGaps).toEqual([
+      'bookings.changeMethod', 'bookings.changePaid', 'bookings.checkout', 'bookings.markNotPaid', 'bookings.refundSent', 'checkout.letGo',
+      'events.changePaid', 'events.checkout', 'events.markNotPaid', 'events.refundSent', 'money.claimAnswer',
     ])
+    expect(COMMAND_CLASS['money.monthCsv']).toBe('outside_pending')
+    expect(OUTSIDE_PENDING['money.monthCsv']).toMatch(/CSV/)
+    for (const [command, kind] of Object.entries(COMMAND_CLASS)) if (kind === 'outside_pending') expect(OUTSIDE_PENDING[command], command).toBeTruthy()
+  })
+
+  it('the legacy UI hides Remind on claimed rows (the API still allows it), and waive and admit are roster actions, absent from the Money screen', () => {
+    const dir = path.join(process.cwd(), 'src/app/(app)/money')
     const getPaid = readFileSync(path.join(dir, 'get-paid.tsx'), 'utf8')
     expect(getPaid.match(/\{!o\.sentClaim && <RemindButton/g)).toHaveLength(2)
+    const files = readdirSync(dir).filter((f) => f.endsWith('.tsx')).map((f) => readFileSync(path.join(dir, f), 'utf8'))
     expect(files.join('\n')).not.toMatch(/waive|admit/i)
   })
 
