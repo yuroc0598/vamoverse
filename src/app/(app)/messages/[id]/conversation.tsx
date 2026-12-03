@@ -8,6 +8,7 @@ import { useThreadSurface } from '@/components/chat/thread-surface'
 import { call } from '@/lib/client/api'
 import { MESSAGE_COPY, THREAD_COPY as C } from '@/lib/format'
 import { resolveTap, tapPhoto } from '@/lib/photo-tap'
+import { runWhileLive } from '@/lib/surface-life'
 import { isSessionChanged, startThreadPolling, type ThreadPollHandle } from '@/lib/thread-poll'
 import { cn } from '@/lib/utils'
 
@@ -77,12 +78,10 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
 
   async function replyToCoach() {
     if (!replyPrivately) return
-    try {
-      const { threadId: direct } = await call('messages.start', { providerId: replyPrivately.providerId })
-      router.push(`/messages/${direct}`)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Something went wrong.')
-    }
+    await runWhileLive(surface.live, () => call('messages.start', { providerId: replyPrivately.providerId }), {
+      onSuccess: ({ threadId: direct }) => router.push(`/messages/${direct}`),
+      onError: (error) => toast.error(error instanceof Error ? error.message : 'Something went wrong.'),
+    })
   }
 
   if (denied) return null

@@ -2,9 +2,11 @@
 import { useCallback, useState } from 'react'
 import { toast } from 'sonner'
 import { Sheet } from '@/components/sheet'
+import { useThreadSurface } from '@/components/chat/thread-surface'
 import { Button } from '@/components/ui/button'
 import { call } from '@/lib/client/api'
 import { INVITE_TO_SHEET_COPY as C } from '@/lib/format'
+import { runWhileLive } from '@/lib/surface-life'
 import { cn } from '@/lib/utils'
 
 export interface InviteTarget { key: string; title: string; detail: string; target: { offeringId: string } | { eventId: string } }
@@ -14,21 +16,21 @@ export function InviteToButton({ playerIds, targets, className }: { playerIds: s
   const [picked, setPicked] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const close = useCallback(() => setOpen(false), [])
+  const surface = useThreadSurface()
 
   async function send() {
     const t = targets.find((x) => x.key === picked)
     if (!t) return
     setPending(true)
-    try {
-      const r = await call('invites.send', { playerIds, ...t.target })
-      if (r.sent) toast.success(r.sent === 1 ? C.sentOne : C.sentMany.replace('{n}', String(r.sent)))
-      for (const s of r.skipped) toast(C.skipped.replace('{name}', s.name).replace('{reason}', s.reason))
-      setOpen(false)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Something went wrong.')
-    } finally {
-      setPending(false)
-    }
+    await runWhileLive(surface.live, () => call('invites.send', { playerIds, ...t.target }), {
+      onSuccess: (r) => {
+        if (r.sent) toast.success(r.sent === 1 ? C.sentOne : C.sentMany.replace('{n}', String(r.sent)))
+        for (const s of r.skipped) toast(C.skipped.replace('{name}', s.name).replace('{reason}', s.reason))
+        setOpen(false)
+      },
+      onError: (error) => toast.error(error instanceof Error ? error.message : 'Something went wrong.'),
+      onSettled: () => setPending(false),
+    })
   }
 
   return (
