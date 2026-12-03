@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { Avatar } from '@/components/avatar'
 import { SwipeRow, type RowAction } from '@/components/chat/swipe-row'
@@ -16,13 +16,13 @@ import type { CommandOutput } from '@/server/commands/registry'
 type Thread = CommandOutput<'messages.threads'>[number]
 type Requests = CommandOutput<'connections.requests'>
 type Found = CommandOutput<'messages.search'>
-type Filter = 'all' | 'groups' | 'requests'
+type View = 'chat' | 'requests'
 
 const isGroup = (t: Thread) => t.kind !== 'direct' && t.kind !== 'pair'
 
 export function ChatList({ threads, requests, timeZone }: { threads: Thread[]; requests: Requests; timeZone: string }) {
   const router = useRouter()
-  const [filter, setFilter] = useState<Filter>('all')
+  const [view, setView] = useState<View>('chat')
   const [q, setQ] = useState('')
   const [found, setFound] = useState<Found | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -99,13 +99,10 @@ export function ChatList({ threads, requests, timeZone }: { threads: Thread[]; r
     </li>
   ))
 
-  const current = threads.filter((t) => !t.past && (filter !== 'groups' || isGroup(t)))
-  const past = threads.filter((t) => t.past && (filter !== 'groups' || isGroup(t)))
+  const current = threads.filter((t) => !t.past)
+  const past = threads.filter((t) => t.past)
   const hasRequests = requests.incoming.length > 0 || requests.outgoing.length > 0
-  const chips: { key: Filter; label: string }[] = [
-    { key: 'all', label: C.all }, { key: 'groups', label: C.groups },
-    ...(hasRequests ? [{ key: 'requests' as const, label: requests.incoming.length ? C.requestsCount.replace('{n}', String(requests.incoming.length)) : C.requests }] : []),
-  ]
+  const shownView: View = view === 'requests' && hasRequests ? 'requests' : 'chat'
 
   return (
     <div className="space-y-4">
@@ -116,11 +113,11 @@ export function ChatList({ threads, requests, timeZone }: { threads: Thread[]; r
       </div>
       {found ? (
         <>
-          {found.threads.length > 0 && <ul className="divide-y overflow-hidden rounded-2xl border bg-white">{found.threads.map(threadRow)}</ul>}
+          {found.threads.length > 0 && <ul className="divide-y">{found.threads.map(threadRow)}</ul>}
           {found.people.length > 0 && (
             <section aria-label={C.people}>
               <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{C.people}</h2>
-              <ul className="divide-y overflow-hidden rounded-2xl border bg-white">
+              <ul className="divide-y">
                 {found.people.map((p) => (
                   <li key={`${p.name}:${p.username ?? ''}:${p.playerId ?? ''}`}>
                     <button type="button" data-log="chat.startFromSearch" disabled={busy !== null}
@@ -138,22 +135,29 @@ export function ChatList({ threads, requests, timeZone }: { threads: Thread[]; r
         </>
       ) : (
         <>
-          <div className="flex gap-2" role="tablist">
-            {chips.map((c) => (
-              <button key={c.key} type="button" role="tab" aria-selected={filter === c.key} onClick={() => setFilter(c.key)} data-log={`chat.filter.${c.key}`}
-                className={cn('h-11 rounded-full border px-4 text-sm font-medium', filter === c.key ? 'border-gray-900 bg-gray-900 text-white' : 'bg-white')}>{c.label}</button>
-            ))}
-          </div>
-          {filter !== 'groups' && requests.incoming.length > 0 && (
+          {shownView === 'chat' && hasRequests && (
+            <button type="button" onClick={() => setView('requests')} data-log="chat.requestsRow"
+              className="flex min-h-14 w-full items-center gap-3 rounded-xl px-1 py-2 text-left hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500">
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-clay-50 text-clay-500"><Users className="h-5 w-5" aria-hidden /></span>
+              <span className="min-w-0 flex-1 text-sm font-semibold">{requests.incoming.length ? C.requestsRow.replace('{n}', String(requests.incoming.length)) : C.requests}</span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+            </button>
+          )}
+          {shownView === 'requests' && (
+            <button type="button" onClick={() => setView('chat')} data-log="chat.requestsBack" className="-my-1 -ml-1 flex min-h-11 w-fit items-center gap-0.5 pr-3 text-sm font-medium text-clay-600 hover:underline">
+              <ChevronLeft className="h-4 w-4" aria-hidden /> {C.back}
+            </button>
+          )}
+          {shownView === 'requests' && requests.incoming.length > 0 && (
             <section aria-label={C.requests}>
               <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{C.requests}</h2>
-              <ul className="divide-y overflow-hidden rounded-2xl border bg-white">{requestRows}</ul>
+              <ul className="divide-y">{requestRows}</ul>
             </section>
           )}
-          {filter === 'requests' && requests.outgoing.length > 0 && (
+          {shownView === 'requests' && requests.outgoing.length > 0 && (
             <section aria-label={C.sent}>
               <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{C.sent}</h2>
-              <ul className="divide-y overflow-hidden rounded-2xl border bg-white">
+              <ul className="divide-y">
                 {requests.outgoing.map((r) => (
                   <li key={r.requestId} className="flex items-center gap-3 px-4 py-3">
                     <Avatar name={r.person.name} photoUrl={r.person.photoUrl} size={44} />
@@ -164,14 +168,14 @@ export function ChatList({ threads, requests, timeZone }: { threads: Thread[]; r
               </ul>
             </section>
           )}
-          {filter !== 'requests' && (
+          {shownView === 'chat' && (
             current.length || past.length ? (
               <>
-                {current.length > 0 && <ul aria-label={filter === 'groups' ? C.groups : C.all} className="divide-y overflow-hidden rounded-2xl border bg-white">{current.map(threadRow)}</ul>}
+                {current.length > 0 && <ul aria-label={C.all} className="divide-y">{current.map(threadRow)}</ul>}
                 {past.length > 0 && (
                   <section aria-label={C.past}>
                     <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{C.past}</h2>
-                    <ul className="divide-y overflow-hidden rounded-2xl border bg-white">{past.map(threadRow)}</ul>
+                    <ul className="divide-y">{past.map(threadRow)}</ul>
                   </section>
                 )}
               </>

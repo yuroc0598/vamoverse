@@ -244,6 +244,10 @@ export const PHOTO_SHEET_COPY = {
 
 export const CHAT_LIST_COPY = {
   new: 'New',
+  newMenu: 'New',
+  newMessage: 'New message',
+  back: 'Chat',
+  requestsRow: 'Requests ({n})',
   search: 'Search',
   all: 'All',
   groups: 'Groups',
