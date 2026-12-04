@@ -166,7 +166,7 @@ public struct CalendarDaySession: Sendable, Equatable {
         return coverage.isComplete && layout.busyKnown
     }
 
-    public func layout() -> DayGridLayout? {
+    func layout() -> DayGridLayout? {
         guard let scope, let timeZoneId, let shown = items.displayValue else { return nil }
         return DayGridLayout.make(date: scope.date, timeZoneId: timeZoneId, items: shown, blocks: busy.displayValue)
     }

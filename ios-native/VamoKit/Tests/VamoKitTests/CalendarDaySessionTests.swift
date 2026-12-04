@@ -118,15 +118,27 @@ struct CalendarDaySessionTests {
     }
 
     @Test(.enabled(if: ProcessInfo.processInfo.environment["VK_APP_SOURCES"] != nil))
-    func noScreenReadsTheFoundationSoNothingChangesOnScreenAndTheCurrentCalendarStaysRouted() throws {
+    func theFoundationIsReferencedOnlyByTheFlaggedGridScreenAndTheOneMountIsBehindTheDefaultOffFlag() throws {
         let root = try #require(ProcessInfo.processInfo.environment["VK_APP_SOURCES"])
         let names = try FileManager.default.contentsOfDirectory(atPath: root).filter { $0.hasSuffix(".swift") }
         #expect(!names.isEmpty)
-        for name in names {
+        let allowed: Set<String> = ["CalendarDayGrid.swift"]
+        for name in names where !allowed.contains(name) {
             let source = try String(contentsOfFile: root + "/" + name, encoding: .utf8)
-            for forbidden in ["DayGridLayout", "GridSelection", "CalendarDaySession", "CalendarScope", "AnchoredMenu", "GridFocus", "GridCopy"] {
+            for forbidden in ["DayGridLayout", "GridSelection", "CalendarDaySession", "CalendarScope", "AnchoredMenu", "GridFocus", "GridCopy", "AvailabilityRead", "CalendarDayModel"] {
                 #expect(!source.contains(forbidden), "\(name) \(forbidden)")
             }
+        }
+        let coach = try String(contentsOfFile: root + "/CoachCalendar.swift", encoding: .utf8)
+        let mounts = coach.components(separatedBy: "CalendarDayGridScreen(").count - 1
+        #expect(mounts <= 1)
+        if mounts == 1 {
+            let lines = coach.components(separatedBy: "\n")
+            let index = try #require(lines.firstIndex { $0.contains("CalendarDayGridScreen(") })
+            let guardLine = lines[..<index].last { $0.contains("if ") || $0.contains("else if") } ?? ""
+            #expect(guardLine.contains("CalendarGridFlag.enabled"))
+            let grid = try String(contentsOfFile: root + "/CalendarDayGrid.swift", encoding: .utf8)
+            #expect(grid.contains("static var enabled: Bool { UserDefaults.standard.bool(forKey: key) }"))
         }
     }
 
