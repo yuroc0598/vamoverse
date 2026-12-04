@@ -226,7 +226,10 @@ struct TodayAndTomorrow: View {
                     .accessibilityIdentifier("calendar.seeWeek")
                 }
             }
-            .refreshable { await reload() }
+            .refreshable {
+                session.clearLetIn()
+                await reload()
+            }
         }
         .id(today)
     }
@@ -294,6 +297,7 @@ struct CalendarWeeksList: View {
             }
         }
         .refreshable {
+            session.clearLetIn()
             weeks = []
             await later()
             await loadTodo()

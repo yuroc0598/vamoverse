@@ -45,6 +45,22 @@ final class SessionStore {
 
     private(set) var setupRequired = 0
 
+    private(set) var letIn = LetInFeedback()
+    private(set) var letInPositions: [String: Int] = [:]
+
+    @discardableResult
+    func recordLetIn(rowKey: String, position: Int, output: JSONValue?) -> LetInOutcome {
+        let result = letIn.record(rowKey: rowKey, output: output)
+        if result.confirmation != nil { letInPositions[rowKey] = max(0, position) }
+        return result
+    }
+
+    func clearLetIn() {
+        guard !letIn.lines.isEmpty || !letInPositions.isEmpty else { return }
+        letIn.clear()
+        letInPositions = [:]
+    }
+
     fileprivate func refused(_ error: APIError) {
         guard error.reason == "setup_required", let account, (account.next ?? "done") == "done", account.onboarded, !choosingPassword else { return }
         setupRequired += 1
@@ -88,7 +104,10 @@ final class SessionStore {
     }
 
     private func enter(_ account: Account, generation: Int) {
-        if case .signedIn(let previous) = phase, previous.userId != account.userId { PhotoCache.shared.clear() }
+        if case .signedIn(let previous) = phase, previous.userId != account.userId {
+            PhotoCache.shared.clear()
+            clearLetIn()
+        }
         phase = .signedIn(account)
         confirmedGeneration = generation
     }
@@ -173,6 +192,7 @@ final class SessionStore {
     func signOut() {
         signInGeneration += 1
         PhotoCache.shared.clear()
+        clearLetIn()
         if let token = tokens.read() {
             let device = account != nil ? UserDefaults.standard.string(forKey: Self.deviceTokenKey) : nil
             let refreshToken = tokens.readRefreshToken()

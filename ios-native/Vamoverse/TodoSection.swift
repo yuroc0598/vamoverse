@@ -4,20 +4,60 @@ import VamoKit
 struct TodoSection: View {
     let list: TodoList
     let reload: @MainActor () async -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
+
+    private var slots: [TodoRowSlot] {
+        let present = Set(list.cards.map(\.id))
+        var heldPositions: [String: Int] = [:]
+        for key in session.letIn.lines.keys where !present.contains(key) { heldPositions[key] = session.letInPositions[key] ?? 0 }
+        return TodoHeldRows.order(cardIds: list.cards.map(\.id), held: heldPositions)
+    }
+
+    private var navigationSignature: String {
+        "\(navigator.selected.rawValue)|\(navigator.paths[navigator.selected]?.count ?? 0)|\(navigator.sheet == nil ? 0 : 1)"
+    }
 
     var body: some View {
-        if !list.cards.isEmpty {
+        let rows = slots
+        if !rows.isEmpty {
             Section {
-                ForEach(list.cards) { card in TodoCardRow(card: card, reload: reload) }
+                ForEach(rows) { slot in
+                    switch slot {
+                    case .card(let id, let index):
+                        if let line = session.letIn.confirmation(for: id) {
+                            LetInConfirmedRow(line: line)
+                        } else if let card = list.cards.first(where: { $0.id == id }) {
+                            TodoCardRow(card: card, position: index, reload: reload)
+                        }
+                    case .held(let id):
+                        if let line = session.letIn.confirmation(for: id) { LetInConfirmedRow(line: line) }
+                    }
+                }
             } header: {
                 Text(list.cards.isEmpty ? "To do" : "To do · \(list.cards.count)")
             }
+            .onChange(of: navigationSignature) { _, _ in session.clearLetIn() }
         }
+    }
+}
+
+private struct LetInConfirmedRow: View {
+    let line: String
+
+    var body: some View {
+        Text(line)
+            .font(.subheadline)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("todo.letIn.confirmed")
     }
 }
 
 private struct TodoCardRow: View {
     let card: TodoList.Card
+    let position: Int
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -75,14 +115,23 @@ private struct TodoCardRow: View {
         Task { await run(action) }
     }
 
+    private static let letInCommand = "bookings.approve"
+
     private func run(_ action: TodoList.Action) async {
         guard let name = action.command else { return }
         busy = true
         defer { busy = false }
         let input = action.input ?? .object([:])
-        if let output = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(Command<JSONValue, JSONValue>(name), input) }) {
+        let isLetIn = name == Self.letInCommand
+        if let output = await perform(session, toasts, refresh: !isLetIn, { () async throws(APIError) in try await session.api.run(Command<JSONValue, JSONValue>(name), input) }) {
             confirming = nil
-            if case .object(let fields) = output, case .string(let message)? = fields["message"], !message.isEmpty { toasts.success(message) }
+            if isLetIn {
+                let result = session.recordLetIn(rowKey: card.id, position: position, output: output)
+                if let line = result.confirmation { AccessibilityNotification.Announcement(line).post() }
+                session.dataChanged()
+            } else if case .object(let fields) = output, case .string(let message)? = fields["message"], !message.isEmpty {
+                toasts.success(message)
+            }
             await reload()
         }
     }

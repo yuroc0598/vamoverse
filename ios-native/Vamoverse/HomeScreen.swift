@@ -99,7 +99,10 @@ struct HomeScreen: View {
                     }
                 }
             }
-            .refreshable { await reload() }
+            .refreshable {
+                session.clearLetIn()
+                await reload()
+            }
         }
         .navigationTitle("Calendar")
     }
