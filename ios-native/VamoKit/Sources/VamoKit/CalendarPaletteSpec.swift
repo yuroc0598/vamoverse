@@ -13,6 +13,8 @@ public enum CalendarPaletteSpec {
     public static let unread = 0xD52836
     public static let fieldBorder = 0xD4D4D8
     public static let composerIdleBorder = 0x8F8F96
+    public static let findFieldBorder = 0xD5D5D9
+    public static let findIdleBorder = 0x8F8F96
 
     private static func linear(_ channel: Double) -> Double {
         let value = channel / 255
