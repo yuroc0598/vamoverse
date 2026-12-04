@@ -52,9 +52,9 @@ export async function resolveMentions(db: Db, conversationId: string, providerId
   return [...new Set((await resolveMentionRefs(db, conversationId, providerId, senderUserId, refs)).values())]
 }
 
-export function checkMentionSpans(body: string, refs: string[] | undefined, spans: unknown[] | undefined): MentionSpanInput[] {
+export function checkMentionSpans(body: string, refs: string[] | undefined, spans: unknown): MentionSpanInput[] {
   if (spans === undefined) return []
-  if (spans.length > MENTION_SPANS_MAX) throw invalidMention()
+  if (!Array.isArray(spans) || spans.length > MENTION_SPANS_MAX) throw invalidMention()
   const checked: MentionSpanInput[] = []
   let previousEnd = 0
   for (const span of spans) {

@@ -45,7 +45,7 @@ export const messagingCommands = {
     access: 'user',
     mutates: true,
     chatBoundary: 'web-session',
-    input: z.object({ threadId: z.string(), body: z.string().trim().min(1).max(4000), mentions: z.array(z.string()).max(MENTIONS_MAX).optional(), mentionSpans: z.array(z.unknown()).optional(), chatBoundary: boundary }),
+    input: z.object({ threadId: z.string(), body: z.string().trim().min(1).max(4000), mentions: z.array(z.string()).max(MENTIONS_MAX).optional(), mentionSpans: z.unknown().optional(), chatBoundary: boundary }),
     run: ({ actor, db }, { threadId, body, mentions, mentionSpans }) => sendMessage(db, actor, threadId, body, mentions, mentionSpans),
   }),
 

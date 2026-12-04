@@ -6720,10 +6720,7 @@
               "type": "string"
             }
           },
-          "mentionSpans": {
-            "type": "array",
-            "items": {}
-          },
+          "mentionSpans": {},
           "chatBoundary": {}
         },
         "required": [

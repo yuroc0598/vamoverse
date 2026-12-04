@@ -432,14 +432,14 @@ function preview(body: string): string {
   return body.length > 160 ? `${body.slice(0, 157)}…` : body
 }
 
-export async function sendMessage(db: Db, actor: Actor, conversationId: string, body: string, mentions?: string[], mentionSpans?: unknown[]): Promise<Message> {
+export async function sendMessage(db: Db, actor: Actor, conversationId: string, body: string, mentions?: string[], mentionSpans?: unknown): Promise<Message> {
   const convo = await requireMember(db, actor, conversationId)
   const blocker = await sendBlocker(db, actor, convo)
   if (blocker) throw fail.forbidden(blocker)
   const id = newId('msg')
   return tx(async (t) => {
     if (oneToOne(convo.kind) && mentions?.length) throw invalidMention()
-    if (oneToOne(convo.kind) && mentionSpans?.length) throw invalidMention()
+    if (oneToOne(convo.kind) && mentionSpans !== undefined && !(Array.isArray(mentionSpans) && mentionSpans.length === 0)) throw invalidMention()
     const targets = await resolveMentionRefs(t, conversationId, convo.providerId, actor.userId, mentions)
     const mentioned = [...new Set(targets.values())]
     const spans = checkMentionSpans(body, mentions, mentionSpans)

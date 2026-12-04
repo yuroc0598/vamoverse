@@ -22,7 +22,7 @@ async function world() {
   const ref = (from: Actor, to: Actor) => mentionRef(threadId, from.userId, to.userId)
   const read = async (who: Actor) => (await as(who)('messages.read', { threadId })).messages
   const seen = async (who: Actor, id: string) => (await read(who)).find((m) => m.id === id)!
-  const send = (who: Actor, body: string, mentions?: string[], mentionSpans?: unknown[]) => as(who)('messages.send', { threadId, body, ...(mentions ? { mentions } : {}), ...(mentionSpans ? { mentionSpans } : {}) })
+  const send = (who: Actor, body: string, mentions?: string[], mentionSpans?: unknown) => as(who)('messages.send', { threadId, body, ...(mentions ? { mentions } : {}), ...(mentionSpans !== undefined ? { mentionSpans } : {}) })
   return { coach, maya, sam, olive, dana, threadId, ref, read, seen, send }
 }
 
@@ -128,7 +128,7 @@ describe('refused mention spans', () => {
     const other = { ref: olive, start: 12, end: 19 }
     const before = await messageCount(w.threadId)
     const noticesBefore = (await db.query(`SELECT 1 FROM notifications`)).length
-    const cases: [string[] | undefined, unknown[]][] = [
+    const cases: [string[] | undefined, unknown][] = [
       [[maya], [{ ...good, ref: olive }]],
       [[maya, olive], [good]],
       [[maya], [good, other]],
@@ -149,6 +149,12 @@ describe('refused mention spans', () => {
       [[maya], ['x']],
       [[maya], [[good]]],
       [[maya], Array(51).fill(good)],
+      [[maya], null],
+      [[maya], {}],
+      [[maya], 'x'],
+      [[maya], 7],
+      [[maya], { length: 1, 0: good }],
+      [undefined, { ref: maya, start: 2, end: 9 }],
       [[maya], [{ ...good, ref: w.ref(w.olive, w.maya) }]],
       [[maya], [{ ref: mentionRef(w.threadId, w.sam.userId, w.sam.userId), start: 2, end: 9 }]],
     ]
@@ -169,6 +175,7 @@ describe('refused mention spans', () => {
     const ref = mentionRef(direct, w.coach.userId, w.maya.userId)
     await expect(as(w.coach)('messages.send', { threadId: direct, body: '@member', mentions: [ref], mentionSpans: [{ ref, start: 0, end: 7 }] })).rejects.toMatchObject(invalid)
     await expect(as(w.coach)('messages.send', { threadId: direct, body: '@member', mentionSpans: [{ ref, start: 0, end: 7 }] })).rejects.toMatchObject(invalid)
+    for (const bad of [null, {}, 'x']) await expect(as(w.coach)('messages.send', { threadId: direct, body: '@member', mentionSpans: bad })).rejects.toMatchObject(invalid)
     const sent = await as(w.coach)('messages.send', { threadId: direct, body: '@member', mentionSpans: [] })
     expect(sent).not.toHaveProperty('mentionSpans')
     const r = w.ref(w.sam, w.maya)
