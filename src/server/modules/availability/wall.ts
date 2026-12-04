@@ -3,7 +3,7 @@ import { addDays, zonedParts } from '@/lib/time'
 const MINUTE = 60_000
 const WINDOW = 36 * 3_600_000
 
-export const offsetAt = (instantMs: number, zone: string) => zonedParts(new Date(instantMs), zone).utcMsOfWallClock - instantMs
+const offsetAt = (instantMs: number, zone: string) => zonedParts(new Date(instantMs), zone).utcMsOfWallClock - instantMs
 
 export function wallToInstant(date: string, time: string, zone: string): Date {
   const [y, m, d] = date.split('-').map(Number)

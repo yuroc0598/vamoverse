@@ -103,7 +103,7 @@ function subtract(spans: Interval[], cut: Interval): Interval[] {
 
 const iso = (ms: number) => new Date(ms).toISOString()
 
-export function courtFor(row: { courtId: string | null; courtExplicit: boolean }, courts: Court[]): CourtResolution {
+function courtFor(row: { courtId: string | null; courtExplicit: boolean }, courts: Court[]): CourtResolution {
   if (row.courtId || row.courtExplicit) {
     const found = row.courtId ? courts.find((c) => c.id === row.courtId) : undefined
     return found ? { intent: 'explicit', state: 'resolved', id: found.id, name: found.name } : { intent: 'explicit', state: 'unavailable', id: null, name: null }
