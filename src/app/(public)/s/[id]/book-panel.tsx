@@ -22,17 +22,19 @@ interface Props {
   payOptions: PayOption[]
   suggestedMethod: PayMethod | null
   noun: string
+  perLesson: boolean
 }
 
 type Quote = { playersText: string; lines: { label: string; amountText: string }[]; feeText: string | null; totalText: string }
 
-export function BookPanel({ sessionId, signedIn, family, picked, credits, full, payOptions, suggestedMethod, noun }: Props) {
+export function BookPanel({ sessionId, signedIn, family, picked, credits, full, payOptions, suggestedMethod, noun, perLesson }: Props) {
   const here = useHere()
   const router = useRouter()
   const book = useCommand('bookings.create')
   const open = family.filter((p) => !p.blocked)
-  const start = picked.filter((id) => open.some((p) => p.id === id))
-  const [playerIds, setPlayerIds] = useState<string[]>(start.length ? start : family.length === 1 && open.length === 1 ? [open[0].id] : [])
+  const start = [...new Set(picked.filter((id) => open.some((p) => p.id === id)))]
+  const initial = perLesson && start.length > 1 ? [] : start
+  const [playerIds, setPlayerIds] = useState<string[]>(initial.length ? initial : family.length === 1 && open.length === 1 ? [open[0].id] : [])
   const [useCredit, setUseCredit] = useState(true)
   const suggested = payOptions.find((o) => o.method === suggestedMethod)?.method ?? null
   const [method, setMethod] = useState<PayMethod | null>(payOptions.length === 1 ? payOptions[0].method : suggested)
@@ -81,8 +83,14 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
               <legend className="text-sm font-medium">Who’s playing?</legend>
               {family.map((p) => (
                 <div key={p.id} className={p.blocked ? 'text-muted-foreground' : undefined}>
-                  <CheckboxField label={p.junior ? p.name : `${p.name} (me)`} checked={playerIds.includes(p.id)}
-                    disabled={Boolean(p.blocked) || (full && !playerIds.includes(p.id) && playerIds.length > 0)} onChange={(e) => toggle(p.id, e.target.checked)} />
+                  {perLesson ? (
+                    <label className="flex items-start gap-3 text-sm">
+                      <input type="radio" name="lesson-player" value={p.id} checked={playerIds.includes(p.id)} disabled={Boolean(p.blocked)}
+                        onChange={() => setPlayerIds([p.id])} className="mt-1 h-4 w-4 accent-clay-500" />
+                      {p.junior ? p.name : `${p.name} (me)`}
+                    </label>
+                  ) : <CheckboxField label={p.junior ? p.name : `${p.name} (me)`} checked={playerIds.includes(p.id)}
+                    disabled={Boolean(p.blocked) || (full && !playerIds.includes(p.id) && playerIds.length > 0)} onChange={(e) => toggle(p.id, e.target.checked)} />}
                   {(p.blocked ?? p.note) && <p className="ml-7 text-xs text-muted-foreground">{p.blocked ?? p.note}</p>}
                 </div>
               ))}
