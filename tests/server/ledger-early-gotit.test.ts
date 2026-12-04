@@ -128,7 +128,7 @@ describe('the coach early-payment Got it: a ledger-only row for a standalone fut
     expect(await pending(coach)).toEqual([])
   })
 
-  it('a booking with a claim is left to the existing views (named residual) and a booking already paid has no early row', async () => {
+  it('a standalone booking with a payer claim is one early row in the claimed state with Got it alone, and a booking already paid has no early row', async () => {
     const { coach, dave, noah, leo, lesson } = await world()
     const claimed = await lesson({ startTime: '08:00' })
     const paid = await lesson({ startTime: '11:00' })
@@ -136,7 +136,9 @@ describe('the coach early-payment Got it: a ledger-only row for a standalone fut
     const p = await as(dave)('bookings.create', { sessionId: paid, playerIds: [leo], method: 'cash' })
     await as(dave)('bookings.markSent', { bookingId: c.booking.id, method: 'venmo' })
     await as(coach)('bookings.markPaid', { bookingId: p.booking.id, method: 'cash' })
-    expect((await pending(coach)).map((r) => r.ref)).toEqual([])
+    const rows = await pending(coach)
+    expect(rows).toEqual([expect.objectContaining({ kind: 'booking', ref: c.booking.id, side: 'receive', state: 'sent', amountCents: 9000 })])
+    expect(rows[0].actions.map((a) => a.key)).toEqual(['gotIt'])
   })
 
   it('reading writes nothing, and the coach’s own ledger never shows another coach’s bookings', async () => {
