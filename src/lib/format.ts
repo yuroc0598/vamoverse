@@ -517,6 +517,10 @@ export const FIND_CARD_COPY = {
   paidHitting: 'Paid hitting',
   what: { private: 'Private', semi_private: 'Semi-private', group: 'Group', hitting: 'Paid hitting', camp: 'Camp', tournament: 'Tournament' },
   free: 'Free',
+  types: {
+    tournament: 'Tournament', camp: 'Camp · {days}', campPlain: 'Camp', hitting: 'Paid hitting · 1 player', private: 'Private lesson · 1 player',
+    group: 'Group lesson{weekly} · {size}', weekly: ' · weekly', two: '2 players', upTo: 'up to {n} players', days: '{n} day|{n} days',
+  },
 } as const
 
 export const INVITE_TO_COPY = {
