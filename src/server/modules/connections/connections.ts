@@ -66,6 +66,13 @@ export async function connectionStates(db: Db, userId: string, others: string[])
   return states
 }
 
+async function openRequestBetween(db: Db, from: string, to: string): Promise<{ id: string; mine: boolean } | null> {
+  return maybeOne(db, `SELECT id, from_user_id = $1 AS mine FROM connection_requests
+     WHERE ((from_user_id = $1 AND to_user_id = $2 AND status IN ('pending', 'declined')) OR (from_user_id = $2 AND to_user_id = $1 AND status = 'pending'))
+       AND ${LIVE('')}
+     ORDER BY created_at DESC LIMIT 1`, [from, to])
+}
+
 export async function requestConnection(db: Db, actor: Actor, userId: string, note: string | null): Promise<{ requestId: string; state: 'sent' }> {
   if (!actor.phoneVerified) throw fail.forbidden(CONNECT_COPY.verifyPhone, { reason: 'phone_not_verified' })
   if (userId === actor.userId) throw fail.badRequest(CONNECT_COPY.self)
@@ -73,25 +80,35 @@ export async function requestConnection(db: Db, actor: Actor, userId: string, no
   if (!target) throw fail.notFound('Person')
   if (await isConnected(db, actor.userId, userId)) throw fail.conflict(CONNECT_COPY.already.replace('{name}', target.name), { reason: 'connected' })
   if (!(await canSee(db, actor, userId))) throw fail.notFound('Person')
-  const open = await maybeOne<{ id: string; mine: boolean }>(db,
-    `SELECT id, from_user_id = $1 AS mine FROM connection_requests
-     WHERE ((from_user_id = $1 AND to_user_id = $2 AND status IN ('pending', 'declined')) OR (from_user_id = $2 AND to_user_id = $1 AND status = 'pending'))
-       AND ${LIVE('')}
-     ORDER BY created_at DESC LIMIT 1`, [actor.userId, userId])
-  if (open && !open.mine) throw fail.conflict(CONNECT_COPY.theyAsked.replace('{name}', target.name), { reason: 'they_asked' })
+  const alreadyAsked = () => fail.conflict(CONNECT_COPY.theyAsked.replace('{name}', target.name), { reason: 'they_asked' })
+  const open = await openRequestBetween(db, actor.userId, userId)
+  if (open && !open.mine) throw alreadyAsked()
   if (open) return { requestId: open.id, state: 'sent' }
-  await enforceRateLimit(db, `connections.request:${actor.userId}`, 20, 86_400)
+  await enforceConnectionRequestLimit(db, actor.userId)
+  const id = await tx((t) => insertConnectionRequest(t, actor, userId, note))
+  if (id) return { requestId: id, state: 'sent' }
+  const raced = await openRequestBetween(db, actor.userId, userId)
+  if (raced && !raced.mine) throw alreadyAsked()
+  if (raced) return { requestId: raced.id, state: 'sent' }
+  throw fail.conflict(CONNECT_COPY.already.replace('{name}', target.name), { reason: 'connected' })
+}
+
+export function enforceConnectionRequestLimit(db: Db, userId: string): Promise<void> {
+  return enforceRateLimit(db, `connections.request:${userId}`, 20, 86_400)
+}
+
+export async function insertConnectionRequest(t: Db, actor: Actor, userId: string, note: string | null): Promise<string | null> {
   const id = newId('crq')
-  await tx(async (t) => {
-    await t.query(`UPDATE connection_requests SET status = 'expired', decided_at = now()
-      WHERE status = 'pending' AND NOT ${LIVE('')} AND LEAST(from_user_id, to_user_id) = $1 AND GREATEST(from_user_id, to_user_id) = $2`, ordered(actor.userId, userId))
-    await t.query(`INSERT INTO connection_requests (id, from_user_id, to_user_id, note) VALUES ($1, $2, $3, $4)`, [id, actor.userId, userId, note])
-    await enqueue(t, {
-      userId, kind: 'connection.request', title: CONNECT_COPY.requestTitle.replace('{name}', actor.displayName),
-      body: note ?? CONNECT_COPY.requestBody, link: '/messages?filter=requests', dedupeKey: `connection.request:${id}`,
-    })
+  await t.query(`UPDATE connection_requests SET status = 'expired', decided_at = now()
+    WHERE status = 'pending' AND NOT ${LIVE('')} AND LEAST(from_user_id, to_user_id) = $1 AND GREATEST(from_user_id, to_user_id) = $2`, ordered(actor.userId, userId))
+  const inserted = await maybeOne(t, `INSERT INTO connection_requests (id, from_user_id, to_user_id, note) VALUES ($1, $2, $3, $4)
+    ON CONFLICT DO NOTHING RETURNING id`, [id, actor.userId, userId, note])
+  if (!inserted) return null
+  await enqueue(t, {
+    userId, kind: 'connection.request', title: CONNECT_COPY.requestTitle.replace('{name}', actor.displayName),
+    body: note ?? CONNECT_COPY.requestBody, link: '/messages?filter=requests', dedupeKey: `connection.request:${id}`,
   })
-  return { requestId: id, state: 'sent' }
+  return id
 }
 
 async function incoming(db: Db, actor: Actor, requestId: string): Promise<{ id: string; fromUserId: string; fromName: string }> {
