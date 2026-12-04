@@ -102,7 +102,7 @@ struct ChatVisualWiringTests {
         #expect(!look.lowercased().contains("mosaic") && !look.contains("photoUrl") && !look.contains("URL(") && !look.contains("session."))
         #expect(!inbox.lowercased().contains("mosaic"))
         let thread = Self.section(of: inbox, from: "private func bubble(_ message: ChatMessage, threadKind: String) -> some View {", to: "@ViewBuilder\n    private func avatar(")
-        #expect(thread.contains(".chatBubbleLook(mine: message.mine)") && thread.contains("Text(message.body)") && thread.contains("if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(ChatMutedStyle()) }"))
+        #expect(thread.contains(".chatBubbleLook(mine: message.mine)") && thread.contains("Text(message.displayText)") && thread.contains("if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(ChatMutedStyle()) }"))
         #expect(thread.contains("alignment: message.mine ? .trailing : .leading"))
     }
 }

@@ -9,7 +9,8 @@ import { isConnected, notConnected } from '../connections/connections'
 import { CHAT_UPDATE_ACTIONS, CONNECT_COPY, MESSAGE_COPY, type ChatUpdateKind } from '@/lib/format'
 import { assignAliases } from './aliases'
 import { groupSubtitles } from './subtitles'
-import { mentionableUsers, mentionRef, invalidMention, resolveMentions } from './mentions'
+import { mentionSpansFor, type MentionSpan } from './mention-labels'
+import { checkMentionSpans, mentionableUsers, mentionRef, invalidMention, resolveMentionRefs } from './mentions'
 import { UPDATE_VISIBLE_SQL } from './visibility'
 import { ARRIVAL_ELIGIBLE_SQL, MUTED_SQL, MUTE_CHOICE_SQL, MUTE_INTERVALS, MUTE_UNTIL_SQL, NOTIFY_TIER_SQL, plainSendPushes, type MuteChoice, type MuteFor, type NotifyTier } from './notify-tier'
 
@@ -37,7 +38,7 @@ export interface Thread {
   swipeLeft: 'delete' | 'mute' | 'unmute'
 }
 
-export interface Message { id: string; mentionsMe: boolean; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: { label: string; path: string } | null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
+export interface Message { id: string; mentionsMe: boolean; mentionSpans?: MentionSpan[]; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: { label: string; path: string } | null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
 
 interface Person { playerId: string; name: string }
 
@@ -372,10 +373,11 @@ export async function presentMessages(db: Db, actor: Actor, convo: Convo, rows: 
   const viewerHost = await isHost(db, convo, actor.userId)
   const shownAsFor = (r: (typeof rows)[number]): ShownAs => (direct ? 'real' : shownAsOf(viewerHost, { ...r, name: r.name ?? '' }))
   const targets = await profileTargets(db, actor.userId, rows.filter((r) => r.kind === 'text' && r.senderUserId).map((r) => ({ userId: r.senderUserId!, shownAs: shownAsFor(r) })))
+  const spans = direct ? new Map<string, MentionSpan[]>() : await mentionSpansFor(db, convo.id, actor.userId, viewerHost, rows.filter((r) => r.kind === 'text').map((r) => ({ key: r.id, messageId: r.id, body: r.body })))
   return rows.map((r) => {
     const shown = { ...r, name: r.name ?? '' }
     return {
-      id: r.id, mentionsMe: r.mentionsMe, kind: r.kind === 'text' ? 'text' : 'system', body: r.body, createdAt: r.createdAt, mine: r.mine, fromCoach: r.host,
+      id: r.id, mentionsMe: r.mentionsMe, ...(spans.has(r.id) ? { mentionSpans: spans.get(r.id) } : {}), kind: r.kind === 'text' ? 'text' : 'system', body: r.body, createdAt: r.createdAt, mine: r.mine, fromCoach: r.host,
       senderName: r.kind !== 'text' ? '' : direct ? shown.name : memberLabel(viewerHost, shown),
       senderUsername: r.kind !== 'text' ? null : direct ? r.username : memberUsername(viewerHost, shown),
       senderPhotoUrl: r.kind !== 'text' ? null : direct ? r.photoUrl : memberPhoto(viewerHost, shown),
@@ -430,16 +432,23 @@ function preview(body: string): string {
   return body.length > 160 ? `${body.slice(0, 157)}…` : body
 }
 
-export async function sendMessage(db: Db, actor: Actor, conversationId: string, body: string, mentions?: string[]): Promise<Message> {
+export async function sendMessage(db: Db, actor: Actor, conversationId: string, body: string, mentions?: string[], mentionSpans?: unknown): Promise<Message> {
   const convo = await requireMember(db, actor, conversationId)
   const blocker = await sendBlocker(db, actor, convo)
   if (blocker) throw fail.forbidden(blocker)
   const id = newId('msg')
   return tx(async (t) => {
     if (oneToOne(convo.kind) && mentions?.length) throw invalidMention()
-    const mentioned = await resolveMentions(t, conversationId, convo.providerId, actor.userId, mentions)
+    if (oneToOne(convo.kind) && mentionSpans !== undefined && !(Array.isArray(mentionSpans) && mentionSpans.length === 0)) throw invalidMention()
+    const targets = await resolveMentionRefs(t, conversationId, convo.providerId, actor.userId, mentions)
+    const mentioned = [...new Set(targets.values())]
+    const spans = checkMentionSpans(body, mentions, mentionSpans)
     await t.query(`INSERT INTO messages (id, conversation_id, sender_user_id, body) VALUES ($1, $2, $3, $4)`, [id, conversationId, actor.userId, body])
     for (const userId of mentioned) await t.query(`INSERT INTO chat_message_mentions (message_id, conversation_id, mentioned_user_id) VALUES ($1, $2, $3)`, [id, conversationId, userId])
+    for (const [ordinal, span] of spans.entries()) {
+      await t.query(`INSERT INTO chat_message_mention_spans (message_id, ordinal, conversation_id, mentioned_user_id, start_offset, end_offset) VALUES ($1, $2, $3, $4, $5, $6)`,
+        [id, ordinal, conversationId, targets.get(span.ref)!, span.start, span.end])
+    }
     await t.query(`UPDATE conversations SET last_message_at = now() WHERE id = $1`, [conversationId])
     await t.query(`UPDATE conversation_members SET last_read_at = now() WHERE conversation_id = $1 AND user_id = $2`, [conversationId, actor.userId])
     const host = await isHost(t, convo, actor.userId)
@@ -463,7 +472,8 @@ export async function sendMessage(db: Db, actor: Actor, conversationId: string, 
         link, dedupeKey: `msg:${id}:${r.userId}`, ...(emailed ? { email: false as const } : {}), ...(plainSendPushes(r.tier, mentionedSet.has(r.userId)) ? {} : { push: false as const }),
       })
     }
-    return { id, mentionsMe: false, kind: 'text' as const, body, createdAt: new Date(), mine: true, fromCoach: host, senderName: actor.displayName, senderUsername: actor.username, senderPhotoUrl: me.photoUrl, system: null, update: null, senderShownAs: 'real' as const, senderProfile: null }
+    const sent = (await mentionSpansFor(t, conversationId, actor.userId, host, [{ key: id, messageId: id, body }])).get(id)
+    return { id, mentionsMe: false, ...(sent ? { mentionSpans: sent } : {}), kind: 'text' as const, body, createdAt: new Date(), mine: true, fromCoach: host, senderName: actor.displayName, senderUsername: actor.username, senderPhotoUrl: me.photoUrl, system: null, update: null, senderShownAs: 'real' as const, senderProfile: null }
   })
 }
 

@@ -90,6 +90,47 @@ public struct MentionDraft: Equatable, Sendable {
         return NSRange(location: NSMaxRange(range) + 1, length: 0)
     }
 
+    public struct Outgoing: Equatable, Sendable {
+        public let body: String
+        public let refs: [String]
+        public let spans: [MentionSpanInput]
+    }
+
+    private static let outgoingTrim = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}"))
+
+    public func outgoing() -> Outgoing {
+        let units = Array(text.utf16)
+        let token = Array(MentionText.storedToken.utf16)
+        var composed: [UInt16] = []
+        var placed: [(ref: String, start: Int)] = []
+        var cursor = 0
+        for selection in selections {
+            guard selection.range.location >= cursor, NSMaxRange(selection.range) <= units.count else { continue }
+            composed += units[cursor..<selection.range.location]
+            placed.append((selection.ref, composed.count))
+            composed += token
+            cursor = NSMaxRange(selection.range)
+        }
+        composed += units[cursor...]
+        let full = String(decoding: composed, as: UTF16.self)
+        let allowed = Self.outgoingTrim
+        let trimmed = full.trimmingCharacters(in: allowed)
+        let leading = full.unicodeScalars.prefix { allowed.contains($0) }.reduce(0) { $0 + String($1).utf16.count }
+        let body = trimmed as NSString
+        let trimmedUnits = Array(trimmed.utf16)
+        let consistent = full.utf16.count == composed.count && leading + trimmedUnits.count <= composed.count
+            && Array(composed[leading..<(leading + trimmedUnits.count)]) == trimmedUnits
+        let mapped: [MentionSpanInput?] = placed.map { item in
+            let range = NSRange(location: item.start - leading, length: token.count)
+            guard !item.ref.isEmpty, range.location >= 0, NSMaxRange(range) <= body.length, MentionText.aligned(range, in: body),
+                  body.substring(with: range) == MentionText.storedToken else { return nil }
+            return MentionSpanInput(ref: item.ref, start: range.location, end: NSMaxRange(range))
+        }
+        let complete = consistent && placed.count == selections.count && !mapped.contains(where: { $0 == nil })
+        let spans = complete ? mapped.compactMap { $0 } : []
+        return Outgoing(body: trimmed, refs: refs, spans: spans)
+    }
+
     public func body(replacingSelectionsWith token: String) -> String {
         var result = text
         for selection in selections.reversed() {

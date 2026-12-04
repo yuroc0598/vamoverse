@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { Pin } from 'lucide-react'
 import { Avatar } from '@/components/avatar'
+import { MentionText } from '@/components/chat/mention-text'
 import { Sheet } from '@/components/sheet'
 import { Button } from '@/components/ui/button'
 import { GROUP_DETAILS_COPY as C } from '@/lib/format'
@@ -22,7 +23,7 @@ export function PinBar({ timeZone }: { timeZone: string }) {
         className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-3 text-left text-sm">
         <Pin className="h-4 w-4 shrink-0 text-clay-500" aria-hidden />
         <Avatar name={pin.author.label} photoUrl={pin.author.photoUrl} size={28} />
-        <span className="min-w-0 flex-1 truncate">{pin.text}</span>
+        <span className="min-w-0 flex-1 truncate"><MentionText text={pin.text} spans={pin.mentionSpans} /></span>
       </button>
       {items.length > 1 && (
         <button type="button" aria-label={C.nextPin} onClick={() => setIndex(nextPinIndex(at, items.length))} data-log="chat.pin.next"
@@ -35,7 +36,7 @@ export function PinBar({ timeZone }: { timeZone: string }) {
               <Avatar name={pin.author.label} photoUrl={pin.author.photoUrl} size={32} />
               <b className="text-sm">{pin.author.label}</b>
             </div>
-            <p className="whitespace-pre-wrap text-sm">{pin.text}</p>
+            <p className="whitespace-pre-wrap text-sm"><MentionText text={pin.text} spans={pin.mentionSpans} /></p>
             <small className="mt-2 block text-xs text-muted-foreground">{formatDateTime(pin.sentAt, timeZone)}</small>
           </div>
           <Button variant="secondary" className="w-full" onClick={() => setOpen(false)}>{C.backToChat}</Button>
