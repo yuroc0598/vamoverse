@@ -97,21 +97,16 @@ export function FixPaidButton({ fix, onDone }: { fix: PaidFix; onDone?: () => vo
   )
 }
 
-export function ClaimAnswerButtons({ checkId, yesLabel, noLabel, reload }: { checkId: string; yesLabel: string; noLabel: string; reload?: () => Promise<void> }) {
+export function ClaimAnswerButtons({ checkId, yesLabel, reload }: { checkId: string; yesLabel: string; reload?: () => Promise<void> }) {
   const router = useRouter()
   const answer = useCommand('money.claimAnswer')
-  const run = async (got: boolean) => {
-    const done = await answer.run({ checkId, got })
+  const gotIt = async () => {
+    const done = await answer.run({ checkId, got: true })
     if (done) {
       toast.success(done.message)
       if (reload) await reload()
       else router.refresh()
     }
   }
-  return (
-    <span className="flex gap-2">
-      <Button size="sm" variant="outline" disabled={answer.pending} onClick={() => run(true)}>{yesLabel}</Button>
-      <Button size="sm" variant="ghost" disabled={answer.pending} onClick={() => run(false)}>{noLabel}</Button>
-    </span>
-  )
+  return <Button size="sm" variant="outline" disabled={answer.pending} onClick={gotIt}>{yesLabel}</Button>
 }
