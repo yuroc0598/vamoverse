@@ -39,4 +39,19 @@ describe('Native Settings source contract', () => {
     expect(me).toContain('session.signOut()')
     expect(me).toContain('row.key == "delete" ? Color.red : Color.primary')
   })
+
+  it('hides the current visibility value on the Who can find me row but keeps the chooser, its selected mark and the saved state', () => {
+    const row = me.slice(me.indexOf('private struct FindVisibilityRow'))
+    expect(row).not.toContain('Text(shown.label)')
+    expect(row).toContain('if option == shown { Label(option.label, systemImage: "checkmark") } else { Text(option.label) }')
+    expect(row).toContain('ForEach(FindVisibility.allCases, id: \\.self) { option in')
+    expect(row).toContain('.accessibilityValue(shown.label)')
+    expect(row).toContain('.accessibilityIdentifier("me.findVisibility")')
+    expect(row).toContain('.disabled(choice.isSaving)')
+  })
+
+  it('still lists Add child in Settings, since a no-child adult has no other Family entry', () => {
+    const body = me.slice(me.indexOf('private struct SettingsContent'), me.indexOf('private struct SettingsLink'))
+    expect(body).toContain('ForEach(settings.top) { row in MeRow(row: row) }')
+  })
 })
