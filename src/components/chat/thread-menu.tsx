@@ -1,16 +1,18 @@
 "use client"
 import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Info, MoreHorizontal, Settings } from 'lucide-react'
+import { Info, MoreHorizontal, Search, Settings } from 'lucide-react'
+import { CHAT_SEARCH_COPY as S } from '@/lib/chat-search'
 import { THREAD_COPY as C } from '@/lib/format'
 
-export function ThreadMenu({ detailsHref, settingsHref }: { detailsHref: string; settingsHref: string }) {
+export function ThreadMenu({ searchHref, detailsHref, settingsHref }: { searchHref: string; detailsHref?: string; settingsHref: string }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const panel = useId()
   const items = [
-    { href: detailsHref, label: C.details, log: 'thread.details', Icon: Info },
+    { href: searchHref, label: S.menu, log: 'thread.search', Icon: Search },
+    ...(detailsHref ? [{ href: detailsHref, label: C.details, log: 'thread.details', Icon: Info }] : []),
     { href: settingsHref, label: C.settings, log: 'thread.settings', Icon: Settings },
   ]
 

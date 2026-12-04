@@ -652,6 +652,7 @@ struct ConversationScreen: View {
     @State private var menuOpen = false
     @State private var showSettings = false
     @State private var showDetails = false
+    @State private var showSearch = false
     @State private var pins: GroupRecordPage<PinRecord>?
     @State private var pinsFor: GroupContext?
     @State private var canPin = false
@@ -707,6 +708,10 @@ struct ConversationScreen: View {
                                     .accessibilityLabel("Chat menu").accessibilityIdentifier("group.menu")
                                     .popover(isPresented: $menuOpen) {
                                         VStack(spacing: 0) {
+                                            Button { menuOpen = false; showSearch = true } label: {
+                                                Text(ChatSearchCopy.menu).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                            }
+                                            .accessibilityIdentifier("group.menu.search")
                                             Button { menuOpen = false; showDetails = true } label: {
                                                 Text(GroupDetailsCopy.details).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                                             }
@@ -728,7 +733,7 @@ struct ConversationScreen: View {
                         ToolbarItem(placement: .topBarLeading) { peerAvatar(conversation.thread) }
                     }
                     if DirectChat.isOneToOne(conversation.thread), DirectChat.hasMuteRow(conversation.thread, muted: muteState.value) {
-                        ToolbarItem(placement: .topBarTrailing) { DirectMenuButton { showSettings = true } }
+                        ToolbarItem(placement: .topBarTrailing) { DirectMenuButton(openSearch: { showSearch = true }) { showSettings = true } }
                     }
                 }
             } else if let failed {
@@ -752,6 +757,11 @@ struct ConversationScreen: View {
                     pins = page
                     pinsFor = currentContext()
                 }
+            }
+        }
+        .navigationDestination(isPresented: $showSearch) {
+            if conversation != nil, ChatRead.visible(loaded: loadedContext, current: currentContext()) {
+                ChatSearchScreen(threadId: threadId, context: { currentContext() }, backToChat: { showSearch = false })
             }
         }
         .navigationDestination(isPresented: $showSettings) {
@@ -924,6 +934,7 @@ struct ConversationScreen: View {
         menuOpen = false
         showSettings = false
         showDetails = false
+        showSearch = false
         pins = nil
         pinsFor = nil
         canPin = false
@@ -1139,6 +1150,7 @@ private struct NotificationsScreen: View {
 }
 
 private struct DirectMenuButton: View {
+    let openSearch: () -> Void
     let openSettings: () -> Void
     @State private var open = false
 
@@ -1146,10 +1158,16 @@ private struct DirectMenuButton: View {
         Button { open = true } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle()) }
             .accessibilityLabel("More").accessibilityIdentifier("direct.menu")
             .popover(isPresented: $open) {
-                Button { open = false; openSettings() } label: {
-                    Text(GroupChatCopy.settings).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                VStack(spacing: 0) {
+                    Button { open = false; openSearch() } label: {
+                        Text(ChatSearchCopy.menu).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("direct.menu.search")
+                    Button { open = false; openSettings() } label: {
+                        Text(GroupChatCopy.settings).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .accessibilityIdentifier("direct.menu.settings")
                 }
-                .accessibilityIdentifier("direct.menu.settings")
                 .padding(.horizontal, 16).frame(minWidth: 220)
                 .presentationCompactAdaptation(.popover)
             }

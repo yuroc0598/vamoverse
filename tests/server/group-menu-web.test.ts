@@ -62,27 +62,30 @@ const settings = pageOf(SettingsPage)
 const notifications = pageOf(NotificationsPage)
 const announce = pageOf(AnnouncePage)
 
-const menuHrefs = (html: string) => [...html.matchAll(/<a [^>]*data-log="(thread\.(?:details|settings))"[^>]*>/g)].map((m) => [m[1], m[0].match(/href="([^"]+)"/)![1]])
+const menuHrefs = (html: string) => [...html.matchAll(/<a [^>]*data-log="(thread\.(?:search|details|settings))"[^>]*>/g)].map((m) => [m[1], m[0].match(/href="([^"]+)"/)![1]])
 
 describe('group chat More menu: separate Details and Settings entries', () => {
-  it('lists Details then Settings with their own destinations, and no Search while no thread-scoped search exists', async () => {
+  it('lists Search, Details then Settings with their own destinations', async () => {
     const w = await world()
     for (const who of [w.maya, w.coach]) {
       const html = await thread(who.userId, w.threadId)
-      expect(menuHrefs(html)).toEqual([['thread.details', `/messages/${w.threadId}/info`], ['thread.settings', `/messages/${w.threadId}/settings`]])
+      expect(menuHrefs(html)).toEqual([['thread.search', `/messages/${w.threadId}/search`], ['thread.details', `/messages/${w.threadId}/info`], ['thread.settings', `/messages/${w.threadId}/settings`]])
       const panel = html.slice(html.indexOf('data-log="thread.more"'))
+      expect(panel).toMatch(/>Search<\/a>/)
+      expect(panel.indexOf('>Search<')).toBeLessThan(panel.indexOf('>Details<'))
       expect(panel).toMatch(/>Details<\/a>/)
       expect(panel).toMatch(/>Settings<\/a>/)
-      expect(panel).not.toMatch(/Search/)
       expect(panel).not.toMatch(/>(Leave|Archive|Report)</)
     }
   })
 
-  it('a 1:1 thread has no More menu and its title still opens the existing Info page', async () => {
+  it('a 1:1 thread has a More menu with Search then Settings only, and its title still opens the existing Info page', async () => {
     const w = await world()
     const html = await thread(w.maya.userId, w.direct)
-    expect(html).not.toContain('data-log="thread.more"')
+    expect(html).toContain('data-log="thread.more"')
+    expect(menuHrefs(html)).toEqual([['thread.search', `/messages/${w.direct}/search`], ['thread.settings', `/messages/${w.direct}/info`]])
     expect(html).not.toContain('data-log="thread.details"')
+    expect(html.slice(html.indexOf('data-log="thread.more"'))).not.toMatch(/>(Leave|Archive|Report|Block)</)
     expect(html).toMatch(new RegExp(`<a [^>]*data-log="chat.info"[^>]*href="/messages/${w.direct}/info"`))
   })
 })
