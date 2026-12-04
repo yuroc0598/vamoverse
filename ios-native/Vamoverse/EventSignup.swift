@@ -587,15 +587,6 @@ private struct SignupRow: View {
                 await act(Labels.shared.pay("refundSentButton")) { () async throws(APIError) in _ = try await api.run(.eventsRefundSent, RegistrationIdInput(registrationId: id)) }
             })
         }
-        if row.actions.notReceived {
-            list.append(RowAction(id: "notReceived", label: row.notReceivedLabel ?? Labels.shared.pay("notReceivedButton"),
-                                  confirm: .init(title: Labels.shared.pay("notReceivedConfirm", ["player": row.playerName]), yes: row.notReceivedLabel ?? Labels.shared.pay("notReceivedButton"))) {
-                if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.eventsNotReceived, RegistrationIdInput(registrationId: id)) }) {
-                    if let message = result.message { toasts.success(message) }
-                    await reload()
-                }
-            })
-        }
         if row.actions.markPaid {
             list.append(.markPaid(row.markPaidConfirm ?? "Mark \(row.playerName) paid?", label: row.markPaidLabel, methods: row.markPaidMethods, preferred: row.markPaidMethod) { method in
                 if let result = await perform(session, toasts, { () async throws(APIError) in try await api.run(.eventsMarkPaid, MarkPaidInput(registrationId: id, method: method)) }) {
@@ -610,7 +601,7 @@ private struct SignupRow: View {
                 await reload()
             })
         }
-        if row.owedCents > 0 && row.sentClaim == nil && (row.actions.remind || row.remindedText != nil) {
+        if row.owedCents > 0 && (row.actions.remind || row.remindedText != nil) {
             list.append(RowAction(id: "signup.remind", label: row.actions.remind ? Labels.shared.paymentReminderCopy("sendReminder") : row.remindedText ?? "",
                                   disabled: !row.actions.remind) {
                 await act("Reminder sent") { () async throws(APIError) in _ = try await api.run(.moneyRemind, RemindInput(registrationId: id)) }
