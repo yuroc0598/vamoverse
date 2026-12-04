@@ -975,7 +975,7 @@
       "name": "bookings.acceptInvite",
       "access": "user",
       "mutates": true,
-      "summary": "Accept a coach’s invitation (optionally every invite in that series), choosing how you’ll pay (`method`) when the session offers several. Uses a credit or saved card when available; otherwise returns a payment link.",
+      "summary": "Accept a coach’s invitation (optionally every invite in that series), choosing how you’ll pay (`method`) when the session offers several. Uses a saved card when available; otherwise returns a payment link for card.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1247,7 +1247,7 @@
       "name": "bookings.create",
       "access": "public",
       "mutates": true,
-      "summary": "Book for yourself or juniors you manage. Multiple children in the same group can share a payment and card fee; each private lesson or paid-hitting booking is paid separately. Use orders.quote to check eligibility, approvals and waitlist choices. `repeat: { untilDate }` books the selected weekly dates. `method` is one of the session’s payOptions, and requestId makes retries safe. Card can return a checkout link; checkoutBookingIds identifies any independently held bookings.",
+      "summary": "Book for yourself or juniors you manage. Multiple children in the same group can share a payment and card fee; each private lesson or paid-hitting booking is paid separately. Use orders.quote to check eligibility, approvals and waitlist choices. `repeat: { untilDate }` books the selected weekly dates. Use `useCredit: true` without a method only for one eligible prepaid private lesson; otherwise `method` is one of the session’s payOptions. requestId makes retries safe. Card can return a checkout link; checkoutBookingIds identifies any independently held bookings.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1264,7 +1264,7 @@
             }
           },
           "useCredit": {
-            "default": true,
+            "default": false,
             "type": "boolean"
           },
           "method": {
@@ -1740,6 +1740,35 @@
         "properties": {
           "bookingId": {
             "type": "string"
+          }
+        },
+        "required": [
+          "bookingId"
+        ]
+      }
+    },
+    {
+      "name": "bookings.usePrepaid",
+      "access": "user",
+      "mutates": true,
+      "summary": "Use one matching prepaid lesson for one unpaid private booking.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -8640,8 +8669,19 @@
               }
             ]
           },
+          "durationMinutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 15,
+                "maximum": 480
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "kinds": {
-            "minItems": 1,
             "type": "array",
             "items": {
               "type": "string",

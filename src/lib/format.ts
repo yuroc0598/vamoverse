@@ -76,7 +76,7 @@ export const ROSTER_STATUS_LABELS: Record<string, { label: string; variant: Stat
 }
 
 export const ROSTER_PAYMENT_LABELS: Record<string, string> = {
-  due: 'Not paid', charging: 'Charging card', failed: 'Card didn’t go through', disputed: 'Disputed with their bank', paid: 'Paid', paid_external: 'Paid', credit: 'Paid with a package', refunded: 'Refunded', waived: 'No charge', none: '',
+  due: 'Not paid', charging: 'Charging card', failed: 'Card didn’t go through', disputed: 'Disputed with their bank', paid: 'Paid', paid_external: 'Paid', credit: 'Prepaid', refunded: 'Refunded', waived: 'No charge', none: '',
 }
 
 export function paymentLabel(paymentStatus: string, payMethod: string | null): string {
@@ -1755,7 +1755,7 @@ export const BOOKING_COPY = {
   inviteDoneSpan: 'Confirmed · {span}',
   inviteWithdrawn: '{coach} withdrew this invitation.',
   cancelOne: 'Cancel {whose} {noun} on {date}? {money}',
-  packagePaid: 'Package',
+  packagePaid: 'Prepaid',
   signInToBook: 'Sign in to book. New here? It takes a minute with your mobile number.',
   signInButton: 'Sign in to book',
   signedOutNote: 'You’ll make an account next.',

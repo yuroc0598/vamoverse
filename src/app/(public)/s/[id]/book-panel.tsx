@@ -15,7 +15,7 @@ import { PayOptionPicker, feeText } from '@/components/pay-option-picker'
 interface Props {
   sessionId: string
   signedIn: boolean
-  family: { id: string; name: string; junior: boolean; needsRatingOrTier: boolean; blocked: string | null; note: string | null }[]
+  family: { id: string; name: string; junior: boolean; needsRatingOrTier: boolean; needsApproval: boolean; blocked: string | null; note: string | null }[]
   picked: string[]
   credits: number
   full: boolean
@@ -35,15 +35,18 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
   const start = [...new Set(picked.filter((id) => open.some((p) => p.id === id)))]
   const initial = perLesson && start.length > 1 ? [] : start
   const [playerIds, setPlayerIds] = useState<string[]>(initial.length ? initial : family.length === 1 && open.length === 1 ? [open[0].id] : [])
-  const [useCredit, setUseCredit] = useState(true)
+  const [prepaidChoice, setPrepaidChoice] = useState<boolean | null>(null)
   const suggested = payOptions.find((o) => o.method === suggestedMethod)?.method ?? null
   const [method, setMethod] = useState<PayMethod | null>(payOptions.length === 1 ? payOptions[0].method : suggested)
   const [requestId] = useState(() => crypto.randomUUID())
   const [quote, setQuote] = useState<Quote | null>(null)
   const several = playerIds.length > 1
-  const creditPays = !several && credits > 0 && useCredit && !full
+  const selected = family.find((p) => p.id === playerIds[0])
+  const prepaidAvailable = playerIds.length === 1 && credits > 0 && !full && selected != null && !selected.blocked && !selected.needsRatingOrTier && !selected.needsApproval
+  const useCredit = prepaidChoice ?? prepaidAvailable
+  const creditPays = prepaidAvailable && useCredit
   const chosen = payOptions.find((o) => o.method === method)
-  const label = !playerIds.length ? PAY_COPY.pickWho : full ? 'Join the waitlist' : creditPays ? 'Use your package' : chosen?.method === 'card' && chosen.cardTiming === 'at_booking' ? 'Book and pay' : chosen?.method === 'card' ? 'Book (pay after)' : 'Book'
+  const label = !playerIds.length ? PAY_COPY.pickWho : full ? 'Join the waitlist' : creditPays ? 'Book' : chosen?.method === 'card' && chosen.cardTiming === 'at_booking' ? 'Book and pay' : chosen?.method === 'card' ? 'Book (pay after)' : 'Book'
   const missingLevel = family.filter((p) => playerIds.includes(p.id) && p.needsRatingOrTier)
 
   useEffect(() => {
@@ -62,10 +65,15 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
-    if (busy) return
+    if (busy || leavingRef.current || (useCredit && !creditPays)) return
     setLeaving(true)
-    const result = await book.run({ sessionId, playerIds, useCredit: !several && useCredit, method: creditPays ? null : method, requestId })
-    if (!result) return setLeaving(false)
+    if (creditPays) setPrepaidChoice(true)
+    const result = await book.run({ sessionId, playerIds, useCredit: creditPays, ...(creditPays ? {} : { method }), requestId })
+    if (!result) {
+      setLeaving(false)
+      if (creditPays) router.refresh()
+      return
+    }
     if (result.checkoutUrl) window.location.assign(result.checkoutUrl)
     else router.push(result.manageUrl)
   }
@@ -102,9 +110,9 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
               <Link className="underline" href={familyHref(here, p.id)}>Add it</Link>
             </p>
           ))}
-          {!several && credits > 0 && <CheckboxField label={`Use your package (${credits} left)`} checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} />}
-          {!creditPays && <PayOptionPicker name="pay-method" options={payOptions} value={method} onChange={setMethod} hideFee={several} first={suggested} />}
-          {!creditPays && !several && payOptions.length === 1 && <p className="text-xs text-muted-foreground">{feeText(payOptions[0])}</p>}
+          <PayOptionPicker name="pay-method" options={payOptions} value={useCredit ? null : method} onChange={(next) => { setPrepaidChoice(false); setMethod(next) }} hideFee={several} first={suggested}
+            prepaid={prepaidAvailable ? { left: credits, selected: useCredit, onSelect: () => setPrepaidChoice(true) } : undefined} showSingle={useCredit} />
+          {!useCredit && !prepaidAvailable && !several && payOptions.length === 1 && <p className="text-xs text-muted-foreground">{feeText(payOptions[0])}</p>}
           {several && quote && (
             <div className="space-y-1 rounded-xl bg-gray-50 p-3 text-sm">
               {quote.lines.map((l) => <div key={l.label} className="flex justify-between"><span>{l.label}</span><span>{l.amountText}</span></div>)}
@@ -118,7 +126,7 @@ export function BookPanel({ sessionId, signedIn, family, picked, credits, full, 
       )}
       {signedIn ? (
         <>
-          <Button className="w-full" disabled={busy || !playerIds.length || missingLevel.length > 0 || (!creditPays && payOptions.length > 1 && !method)}>{busy ? 'Booking…' : label}</Button>
+          <Button className="w-full" disabled={busy || !playerIds.length || missingLevel.length > 0 || (useCredit && !creditPays) || (!creditPays && payOptions.length > 1 && !method)}>{busy ? 'Booking…' : label}</Button>
           <p className="text-center text-xs text-muted-foreground">{FAMILY_LINK_COPY.addingChild} <Link className="underline" href={familyHref(here, 'add')}>{FAMILY_LINK_COPY.addInFamily}</Link></p>
         </>
       ) : (

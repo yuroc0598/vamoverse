@@ -138,7 +138,7 @@ public struct BookingPaymentLines: Equatable, Sendable {
         BookingPaymentLines(
             paid: VamoFormat.paidLine(paidCents: paidCents, refundedCents: refundedCents),
             external: paymentStatus == "paid_external" ? Labels.shared.paymentLabel(paymentStatus, method: payMethod) : nil,
-            credit: paymentStatus == "credit" ? "Paid with your package." : nil)
+            credit: paymentStatus == "credit" ? PrepaidLesson.tag : nil)
     }
 
     public static func make(_ detail: BookingDetail) -> BookingPaymentLines {
