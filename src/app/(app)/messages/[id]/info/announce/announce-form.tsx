@@ -6,7 +6,11 @@ import { Button } from '@/components/ui/button'
 import { call } from '@/lib/client/api'
 import { GROUP_DETAILS_COPY as G } from '@/lib/format'
 
-export function AnnounceForm({ threadId }: { threadId: string }) {
+export function announceInput(threadId: string, body: string, chatBoundary: string | null) {
+  return { threadId, body, chatBoundary }
+}
+
+export function AnnounceForm({ threadId, chatBoundary }: { threadId: string; chatBoundary: string | null }) {
   const router = useRouter()
   const [text, setText] = useState('')
   const [pending, setPending] = useState(false)
@@ -17,7 +21,7 @@ export function AnnounceForm({ threadId }: { threadId: string }) {
     if (pending) return
     setPending(true)
     try {
-      await call('messages.announce', { threadId, body })
+      await call('messages.announce', announceInput(threadId, body, chatBoundary))
       toast.success(G.announced)
       router.push(`/messages/${threadId}/info`)
       router.refresh()
