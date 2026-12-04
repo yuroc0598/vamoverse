@@ -228,13 +228,16 @@ struct DayGridCanvas: View {
 
 struct CalendarDayGridScreen: View {
     @State var date: String
-    var makeAvailable: ((GridTarget, DayModelLayout) -> Void)?
     var blockTime: ((GridTarget, DayModelLayout) -> Void)?
 
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
     @State private var model = CalendarModel()
     @State private var role: AvailabilityRole?
     @State private var selection = GridSelection()
+    @State private var form: CalendarForm?
+    @State private var write = CalendarWriteSession()
+    @State private var sheetMode: AvailabilitySheetMode = .summary
     @AccessibilityFocusState private var focusedTarget: GridTarget?
     @AccessibilityFocusState private var menuFocused: Bool
 
@@ -255,9 +258,16 @@ struct CalendarDayGridScreen: View {
         .onChange(of: scope) { _, current in
             selection.scopeChanged(current: current)
             model.scopeChanged(current: current)
+            if selection.stage == .none { clearSheetState() }
         }
         .sheet(isPresented: sheetBinding) {
-            if let target = selection.target { AvailableSummarySheet(target: target, layout: renderedLayout) }
+            if let target = effectiveTarget() {
+                AvailabilitySheet(mode: sheetMode, target: target, layout: renderedLayout, form: $form,
+                                  edit: { openEdit(target) }, remove: { choice in Task { await removeTarget(target, choice: choice) } },
+                                  save: { Task { await submit() } }, routeToOffer: routeToWhatIOffer, done: { closeSheet() })
+                    .presentationDetents([.medium, .large])
+                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+            }
         }
     }
 
@@ -287,6 +297,10 @@ struct CalendarDayGridScreen: View {
         createEnabled(layout) ? DayGridMetrics(layout: layout.layout).emptySlots(entries: layout.layout.entries, now: Date()) : []
     }
 
+    private func targeting(_ layout: DayModelLayout) -> CalendarForm.Targeting? {
+        layout.revision.map { CalendarForm.Targeting(revision: $0, role: layout.role, scope: scope) }
+    }
+
     @ViewBuilder
     private var content: some View {
         switch model.renderDay(date) {
@@ -295,8 +309,7 @@ struct CalendarDayGridScreen: View {
                 DayGridCanvas(model: layout, gutter: gutter, item: { model.item(id: $0) }, candidates: candidates(layout), tappableAvailable: changeEnabled(layout),
                               highlighted: selection.highlighted, menuTarget: selection.stage == .menu ? selection.target : nil, menuActions: menuActions(layout),
                               focusedTarget: $focusedTarget, menuFocused: $menuFocused,
-                              onSlotTap: { target in _ = selection.openMenu(on: target, scope: scope, current: scope) },
-                              onAvailableTap: { target in _ = selection.openSheet(on: target, scope: scope, current: scope) },
+                              onSlotTap: { slotTapped($0, layout) }, onAvailableTap: { availableTapped($0, layout) },
                               onDismissMenu: { selection.dismissMenu(current: scope) })
             } else {
                 fallbackList
@@ -315,11 +328,8 @@ struct CalendarDayGridScreen: View {
 
     private func menuActions(_ layout: DayModelLayout) -> [DayGridMenuAction] {
         var actions: [DayGridMenuAction] = []
-        if createEnabled(layout), let makeAvailable {
-            actions.append(DayGridMenuAction(id: "make", title: "Make available") {
-                guard let target = selection.target else { return }
-                if selection.menuAction(current: scope) { makeAvailable(target, layout) }
-            })
+        if createEnabled(layout) {
+            actions.append(DayGridMenuAction(id: "make", title: "Make available") { openMake(layout) })
         }
         if createEnabled(layout), let blockTime {
             actions.append(DayGridMenuAction(id: "block", title: "Block this time") {
@@ -331,13 +341,102 @@ struct CalendarDayGridScreen: View {
         return actions
     }
 
+    private func slotTapped(_ target: GridTarget, _ layout: DayModelLayout) {
+        if let current = form, current.kind == .make, current.phase == .staleNeedsReselect {
+            guard let fresh = targeting(layout) else { return }
+            _ = form?.reselect(targeting: fresh, target: nil)
+            return
+        }
+        _ = selection.openMenu(on: target, scope: scope, current: scope)
+    }
+
+    private func availableTapped(_ target: GridTarget, _ layout: DayModelLayout) {
+        if let current = form, current.kind != .make, current.phase == .staleNeedsReselect {
+            guard let fresh = targeting(layout), let entry = layout.layout.entries.first(where: { $0.fragment?.fragmentId == target.id }),
+                  let next = CalendarForm.target(of: entry) else { return }
+            _ = form?.reselect(targeting: fresh, target: next)
+            return
+        }
+        guard selection.openSheet(on: target, scope: scope, current: scope) else { return }
+        form = nil
+        sheetMode = .summary
+    }
+
+    private func openMake(_ layout: DayModelLayout) {
+        guard let target = selection.target, let fresh = targeting(layout), selection.menuAction(current: scope) else { return }
+        let end = AvailabilityInstantChoices.defaultEnd(start: target.start, minutes: layout.minimum.minutes, dayEnd: layout.layout.dayEnd)
+        form = CalendarForm.make(date: date, start: target.start, end: end, targeting: fresh)
+        sheetMode = .make
+    }
+
+    private func openEdit(_ target: GridTarget) {
+        guard let layout = renderedLayout, let fresh = targeting(layout), let entry = layout.layout.entries.first(where: { $0.fragment?.fragmentId == target.id }) else { return }
+        form = CalendarForm.edit(date: date, entry: entry, targeting: fresh)
+        sheetMode = form == nil ? .summary : .edit
+    }
+
+    private func removeTarget(_ target: GridTarget, choice: CalendarForm.RepeatChoice?) async {
+        guard let layout = renderedLayout, let fresh = targeting(layout), let entry = layout.layout.entries.first(where: { $0.fragment?.fragmentId == target.id }),
+              var removal = CalendarForm.remove(date: date, entry: entry, targeting: fresh) else { return }
+        if let choice { _ = removal.setRepeat(choice) }
+        form = removal
+        sheetMode = .summary
+        await submit()
+    }
+
+    private func effectiveTarget() -> GridTarget? {
+        if let current = form, current.kind != .make, let reselected = current.target {
+            return GridTarget(kind: .available, id: reselected.fragmentId, start: reselected.visible.startsAt, end: reselected.visible.endsAt)
+        }
+        return selection.target
+    }
+
+    private func routeToWhatIOffer() {
+        closeSheet()
+        navigator.open(AppLink.parse("/me/prices"), isProvider: true)
+    }
+
+    private func submit() async {
+        guard var working = form, let begun = write.begin(form: &working, model: model, scope: scope) else { return }
+        form = working
+        let result: Result<AvailabilityWriteResult, APIError>
+        switch begun.request {
+        case .add(let input): result = await attempt { () async throws(APIError) in try await session.api.run(.availabilityAdd, input) }
+        case .edit(let input): result = await attempt { () async throws(APIError) in try await session.api.run(.availabilityEdit, input) }
+        case .remove(let input): result = await attempt { () async throws(APIError) in try await session.api.run(.availabilityRemove, input) }
+        }
+        var updated = form ?? working
+        let outcome = write.finish(begun.ticket, result: result, current: scope, cancelled: Task.isCancelled, form: &updated, model: &model)
+        if form != nil { form = updated }
+        switch outcome {
+        case .applied:
+            await fetch(scope, role: role)
+            closeSheet()
+        case .refused:
+            await fetch(scope, role: role)
+        case .failed(let error):
+            session.handle(error)
+        case .dropped:
+            break
+        }
+    }
+
     private var sheetBinding: Binding<Bool> {
-        Binding(
-            get: { selection.stage == .sheet },
-            set: { shown in
-                guard !shown, let closed = selection.finalClose(current: scope) else { return }
-                focusedTarget = GridFocus.restoreTarget(original: closed, visible: visibleTargets())
-            })
+        Binding(get: { selection.stage == .sheet }, set: { shown in if !shown { closeSheet() } })
+    }
+
+    private func clearSheetState() {
+        form = nil
+        sheetMode = .summary
+    }
+
+    private func closeSheet() {
+        guard let closed = selection.finalClose(current: scope) else {
+            if selection.stage == .none { clearSheetState() }
+            return
+        }
+        clearSheetState()
+        focusedTarget = GridFocus.restoreTarget(original: closed, visible: visibleTargets())
     }
 
     private func visibleTargets() -> [GridTarget] {
@@ -375,33 +474,5 @@ struct CalendarDayGridScreen: View {
             role = .private
             await fetch(started, role: .private)
         }
-    }
-}
-
-struct AvailableSummarySheet: View {
-    let target: GridTarget
-    let layout: DayModelLayout?
-
-    @Environment(\.dismiss) private var dismiss
-
-    private var entry: GridEntry? { layout?.layout.entries.first { $0.fragment?.fragmentId == target.id } }
-
-    var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: 12) {
-                if let entry, let layout {
-                    Text(GridTimeText.range(of: entry, timeZoneId: layout.timezone)).font(.headline)
-                    if entry.fragment?.recurrence == .weekly { Text("Every week").foregroundStyle(.secondary) }
-                    if let court = entry.fragment?.courtName { Text(court).foregroundStyle(.secondary) }
-                }
-                Spacer()
-            }
-            .padding()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .navigationTitle(GridCopy.available)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-        }
-        .accessibilityIdentifier("calendar.availableSheet")
     }
 }

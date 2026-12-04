@@ -35,17 +35,24 @@ struct GridTimeTextTests {
         #expect(GridTimeText.spoken(of: busy, timeZoneId: zone) == "Busy, 10:00 AM – 12:00 PM")
     }
 
-    @Test func aSlotLabelCarriesTheOffsetOnlyForTheRepeatedHour() {
+    @Test func aSlotLabelCarriesAnOffsetOnEachEndpointThatIsInTheRepeatedHourAndOnNoOther() {
         let first = GridTimeText.slot(instant("2027-11-07T08:00:00Z"), instant("2027-11-07T09:00:00Z"), timeZoneId: zone)
         let second = GridTimeText.slot(instant("2027-11-07T09:00:00Z"), instant("2027-11-07T10:00:00Z"), timeZoneId: zone)
+        let insideFirst = GridTimeText.slot(instant("2027-11-07T08:00:00Z"), instant("2027-11-07T08:30:00Z"), timeZoneId: zone)
         let ordinary = GridTimeText.slot(instant("2027-11-07T11:00:00Z"), instant("2027-11-07T12:00:00Z"), timeZoneId: zone)
-        #expect(first.contains("GMT\u{2212}7") && !first.contains("GMT\u{2212}8"))
-        #expect(second.contains("GMT\u{2212}8"))
-        #expect(!ordinary.contains("GMT"))
+        #expect(first == "1:00 AM GMT\u{2212}7 \u{2013} 1:00 AM GMT\u{2212}8")
+        #expect(second == "1:00 AM GMT\u{2212}8 \u{2013} 2:00 AM")
+        #expect(insideFirst == "1:00 AM GMT\u{2212}7 \u{2013} 1:30 AM GMT\u{2212}7")
+        #expect(ordinary == "3:00 AM \u{2013} 4:00 AM")
+    }
+
+    private func foldDay() throws -> DayGridLayout {
+        let early = GridBusyBlock(id: "early", startsAt: instant("2027-11-07T07:30:00Z"), endsAt: instant("2027-11-07T11:00:00Z"), timeText: "", weekly: false, repeatText: nil)
+        return try #require(DayGridLayout.make(date: "2027-11-07", timeZoneId: zone, items: [], blocks: [early]))
     }
 
     @Test func aFallBackGutterLabelsBothOccurrencesOfTheRepeatedHourAndNothingElse() throws {
-        let day = try #require(DayGridLayout.make(date: "2027-11-07", timeZoneId: zone, items: [], blocks: []))
+        let day = try foldDay()
         let labels = try #require(GutterLabels.labels(for: day.rows, timeZoneId: zone))
         let withOffsets = day.rows.filter { (labels[$0.offsetMinutes] ?? "").contains("GMT") }
         let repeatedRows = day.rows.filter(\.repeatedWallHour)
@@ -71,7 +78,7 @@ struct GridTimeTextTests {
     }
 
     @Test func aGutterWhoseRepeatedRowsDoNotPairUpIsRefusedSoTheScreenFallsBackToTheList() throws {
-        let day = try #require(DayGridLayout.make(date: "2027-11-07", timeZoneId: zone, items: [], blocks: []))
+        let day = try foldDay()
         let withoutFirst = day.rows.filter { !$0.repeatedWallHour }
         let unknownZone = GutterLabels.labels(for: day.rows, timeZoneId: "Not/AZone")
         let broken = GutterLabels.labels(for: withoutFirst, timeZoneId: zone)
