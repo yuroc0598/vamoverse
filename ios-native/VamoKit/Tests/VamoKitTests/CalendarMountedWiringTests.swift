@@ -27,21 +27,42 @@ struct CalendarMountedWiringTests {
         #expect(present || !required)
     }
 
-    @Test(.enabled(if: CalendarMountedWiringTests.appSources != nil)) func theMountedDayIsDefaultOffAndReadsOnlyThroughTheModelWithAListFallback() {
+    @Test(.enabled(if: CalendarMountedWiringTests.appSources != nil)) func theMountedGridIsDefaultOffMountedOnceAndReadsOnlyThroughTheModelWithListFallbacks() {
         let screen = Self.source("CalendarDayGrid.swift")
         let coach = Self.source("CoachCalendar.swift")
         let flagDefaultOff = screen.contains("static var enabled: Bool { UserDefaults.standard.bool(forKey: key) }")
-        let routedOnlyWhenOn = coach.contains("} else if CalendarGridFlag.enabled {\n                CalendarDayGridScreen(date: today)")
-        let otherRoutesKept = coach.contains("CalendarWeeksList(today: today, setup: $setup)") && coach.contains("TodayAndTomorrow(today: today, setup: $setup)")
-        let usesModelRender = screen.contains("switch model.renderDay(date) {") && screen.contains("case .useList:\n            fallbackList")
+        let mountedBehindTheFlag = coach.contains("if CalendarGridFlag.enabled {\n                CalendarDayGridScreen(date: view == \"week\" ? CalendarDates.startOfWeek(today) : today, view: view == \"week\" ? .week : .day)")
+        let oneMount = coach.components(separatedBy: "CalendarDayGridScreen(").count - 1 == 1
+        let otherRoutesKept = coach.contains("} else if view == \"week\" {\n                CalendarWeeksList(today: today, setup: $setup)") && coach.contains("TodayAndTomorrow(today: today, setup: $setup)")
+        let dayThroughModel = screen.contains("switch model.renderDay(date) {") && screen.contains("case .useList:\n            fallbackList")
+        let weekThroughModel = screen.contains("switch model.renderWeek() {") && screen.contains("case .useList:\n            weekFallbackList")
         let gutterRefusalFallsBack = screen.contains("GutterLabels.labels(for: layout.layout.rows, timeZoneId: layout.timezone)") && screen.contains("} else {\n                fallbackList")
-        let noUncheckedLayout = !screen.contains("DayGridLayout.make(") && !screen.contains("DayGridLayout.build(") && !screen.contains("CalendarDaySession")
+        let noUncheckedLayout = !screen.contains("DayGridLayout.make(") && !screen.contains("DayGridLayout.build(") && !screen.contains("CalendarDaySession") && !screen.contains("WeekGridLayout.make(")
         #expect(flagDefaultOff)
-        #expect(routedOnlyWhenOn)
+        #expect(mountedBehindTheFlag)
+        #expect(oneMount)
         #expect(otherRoutesKept)
-        #expect(usesModelRender)
+        #expect(dayThroughModel)
+        #expect(weekThroughModel)
         #expect(gutterRefusalFallsBack)
         #expect(noUncheckedLayout)
+    }
+
+    @Test(.enabled(if: CalendarMountedWiringTests.appSources != nil)) func theWeekIsDrawnFromTheModelWithOneSharedGutterAndSidewaysScroll() {
+        let screen = Self.source("CalendarDayGrid.swift")
+        let week = Self.section(of: screen, from: "struct WeekGridCanvas: View {", to: "struct CalendarDayGridScreen: View {")
+        let sharedGutterOutsideTheHorizontalScroll = week.contains("gutterColumn\n                    ScrollView(.horizontal, showsIndicators: true) {")
+        let oneColumnPerModelColumn = week.contains("ForEach(week.columns) { column in columnView(column) }")
+        let gutterFromModel = week.contains("ForEach(week.gutter, id: \\.wallMinute) { row in")
+        let slotsFromModel = week.contains("if slot.free, slot.instants.count == 1, let start = slot.instants.first {")
+        let controlsFromModel = week.contains("let canCreate = column.day.controls.create == .enabled") && week.contains("let canChange = column.day.controls.edit == .enabled || column.day.controls.remove == .enabled")
+        let sharedEntryView = week.contains("GridEntryView(entry: weekEntry.entry")
+        #expect(sharedGutterOutsideTheHorizontalScroll)
+        #expect(oneColumnPerModelColumn)
+        #expect(gutterFromModel)
+        #expect(slotsFromModel)
+        #expect(controlsFromModel)
+        #expect(sharedEntryView)
     }
 
     @Test(.enabled(if: CalendarMountedWiringTests.appSources != nil)) func everyWriteGoesThroughTheWriteSessionOnceAndARefusalOnlyRereadsNeverRetriesOrRetargets() {
@@ -51,10 +72,10 @@ struct CalendarMountedWiringTests {
         let finishesThroughSession = submit.contains("write.finish(begun.ticket, result: result, current: scope, cancelled: Task.isCancelled, form: &updated, model: &model)")
         let addEditRemove = submit.contains(".availabilityAdd") && submit.contains(".availabilityEdit") && submit.contains(".availabilityRemove")
         let singleSend = submit.components(separatedBy: "session.api.run(.availability").count - 1 == 3
-        let refusedRereads = submit.contains("case .refused:\\n            await fetch(scope, role: role)") || submit.contains("case .refused:\n            await fetch(scope, role: role)")
+        let refusedRereads = submit.contains("case .refused:\n            await fetch(scope, role: role)")
         let noRetry = !submit.contains("await submit()") && !submit.contains("while ")
         let noRetargetOnRefusal = !submit.contains("reselect(")
-        let reselectOnlyFromTaps = screen.components(separatedBy: "reselect(targeting:").count - 1 == 2
+        let reselectOnlyFromAnExplicitAvailableTap = screen.components(separatedBy: "reselect(targeting:").count - 1 == 1
         #expect(beginsThroughSession)
         #expect(finishesThroughSession)
         #expect(addEditRemove)
@@ -62,32 +83,49 @@ struct CalendarMountedWiringTests {
         #expect(refusedRereads)
         #expect(noRetry)
         #expect(noRetargetOnRefusal)
-        #expect(reselectOnlyFromTaps)
+        #expect(reselectOnlyFromAnExplicitAvailableTap)
     }
 
-    @Test(.enabled(if: CalendarMountedWiringTests.appSources != nil)) func theSheetKeepsTheDraftOnRefusalAndTheStaleStateNeedsAnExplicitTapOnTheRightKind() {
+    @Test(.enabled(if: CalendarMountedWiringTests.appSources != nil)) func aStaleAddIsRefreshedByTheModelAndNeverNeedsAReselectionWhileEditAndRemoveNeedAnExplicitAvailableTap() {
         let screen = Self.source("CalendarDayGrid.swift")
         let slot = Self.section(of: screen, from: "private func slotTapped(", to: "private func availableTapped(")
-        let available = Self.section(of: screen, from: "private func availableTapped(", to: "private func openMake(")
-        let slotNeedsMakeAndStale = slot.contains("current.kind == .make, current.phase == .staleNeedsReselect") && slot.contains("form?.reselect(targeting: fresh, target: nil)")
+        let available = Self.section(of: screen, from: "private func availableTapped(", to: "private func openMake()")
+        let refresh = Self.section(of: screen, from: "private func refreshDraft() {", to: "private func submit() async {")
+        let slotNeverReselects = !slot.contains("reselect") && slot.contains("selection.openMenu(on: target, scope: scope, current: scope)")
         let availableNeedsEditOrRemoveAndStale = available.contains("current.kind != .make, current.phase == .staleNeedsReselect") && available.contains("CalendarForm.target(of: entry)")
-        let sheetFollowsTheReselectedBlock = screen.contains("if let target = effectiveTarget() {") && Self.section(of: screen, from: "private func effectiveTarget() -> GridTarget? {", to: "private func routeToWhatIOffer()").contains("current.kind != .make, let reselected = current.target")
-        let refusalNeverClearsTheForm = !Self.section(of: screen, from: "private func submit() async {", to: "private var sheetBinding").contains("form = nil")
-        let closesOnlyOnApplied = Self.section(of: screen, from: "case .applied:", to: "case .refused:").contains("closeSheet()")
-        let sheetBackgroundInteractive = screen.contains(".presentationBackgroundInteraction(.enabled(upThrough: .medium))")
-        let reselectKeepsTheBlocksReachable = screen.contains(".presentationDetents(awaitingReselect ? [.medium] : [.medium, .large], selection: $sheetDetent)")
-            && screen.contains("current.kind != .make && current.phase == .staleNeedsReselect")
-            && screen.contains(".onChange(of: awaitingReselect) { _, waiting in\n            if waiting { sheetDetent = .medium }\n        }")
-        #expect(slotNeedsMakeAndStale)
+        let refreshIsModelOwnedAndAddOnly = refresh.contains("guard var working = form, working.kind == .make else { return }") && refresh.contains("working.refresh(layout: layout(for: working.date), scope: scope)")
+        let refreshAfterEveryRereadAndEdit = screen.contains("        refreshDraft()\n    }\n\n    private func load() async {") && screen.contains(".onChange(of: form?.start) { _, _ in refreshDraft() }") && screen.contains(".onChange(of: form?.end) { _, _ in refreshDraft() }")
+        let neverSubmitsFromRefresh = !refresh.contains("submit")
+        let makeUsesTheModelDefault = screen.contains("form = CalendarForm.make(date: day, startingAt: target.start, layout: layout, targeting: fresh)")
+        #expect(slotNeverReselects)
         #expect(availableNeedsEditOrRemoveAndStale)
+        #expect(refreshIsModelOwnedAndAddOnly)
+        #expect(refreshAfterEveryRereadAndEdit)
+        #expect(neverSubmitsFromRefresh)
+        #expect(makeUsesTheModelDefault)
+    }
+
+    @Test(.enabled(if: CalendarMountedWiringTests.appSources != nil)) func theSheetKeepsTheDraftAndTheHeldRemoveFormIsReusedAfterAReselectWhileTheBlocksStayReachable() {
+        let screen = Self.source("CalendarDayGrid.swift")
+        let submit = Self.section(of: screen, from: "private func submit() async {", to: "private var sheetBinding")
+        let removal = Self.section(of: screen, from: "private func removeReady(", to: "private func routeToWhatIOffer()")
+        let reuse = removal.contains("held.kind == .remove, held.phase == .editing") && removal.contains("held.saveBlock(controls: layout.controls) == nil") && removal.contains("if choice == nil, removeReady(target) {\n            await submit()\n            return\n        }")
+        let sheetFollowsTheReselectedBlock = screen.contains("if let target = effectiveTarget() {") && Self.section(of: screen, from: "private func effectiveTarget() -> GridTarget? {", to: "private func refreshDraft()").contains("current.kind != .make, let reselected = current.target")
+        let refusalNeverClearsTheForm = !submit.contains("form = nil")
+        let closesOnlyOnApplied = Self.section(of: screen, from: "case .applied:", to: "case .refused:").contains("closeSheet()")
+        let backgroundInteractive = screen.contains(".presentationBackgroundInteraction(.enabled(upThrough: .medium))")
+        let blocksReachable = screen.contains(".presentationDetents(awaitingReselect ? [.medium] : [.medium, .large], selection: $sheetDetent)")
+            && screen.contains("return current.kind != .make && current.phase == .staleNeedsReselect")
+            && screen.contains(".onChange(of: awaitingReselect) { _, waiting in\n            if waiting { sheetDetent = .medium }\n        }")
+        #expect(reuse)
         #expect(sheetFollowsTheReselectedBlock)
         #expect(refusalNeverClearsTheForm)
         #expect(closesOnlyOnApplied)
-        #expect(sheetBackgroundInteractive)
-        #expect(reselectKeepsTheBlocksReachable)
+        #expect(backgroundInteractive)
+        #expect(blocksReachable)
     }
 
-    @Test(.enabled(if: CalendarMountedWiringTests.appSources != nil)) func theFormShowsOnlyServerTextAndNoWriteControlWhenTheModelHidesIt() {
+    @Test(.enabled(if: CalendarMountedWiringTests.appSources != nil)) func theFormShowsOnlyServerTextAndNoWriteControlWhenTheModelHidesItAndTheRepeatChoiceIsSpokenBeforeSave() {
         let sheet = Self.source("CalendarAvailabilitySheet.swift")
         let screen = Self.source("CalendarDayGrid.swift")
         let inlineIsServerMessage = sheet.contains("form.errors[.start]?.message") && sheet.contains("form.errors[.end]?.message") && sheet.contains("form.errors[.court]?.message") && sheet.contains("form.errors[.recurrence]?.message")
@@ -96,11 +134,15 @@ struct CalendarMountedWiringTests {
         let editRemoveGated = sheet.contains("if layout.controls.edit == .enabled {") && sheet.contains("if layout.controls.remove == .enabled {")
         let makeGated = screen.contains("if createEnabled(layout) {\n            actions.append(DayGridMenuAction(id: \"make\"")
         let routesToOfferViaSetupStep = screen.contains("AppLink.parse(\"/me/prices\")")
+        let repeatSelectionSpoken = sheet.contains(".accessibilityValue(form.repeatChoice == .once ? \"Once\" : \"Every week\")") && sheet.contains(".pickerStyle(.segmented)")
+        let removeUsesHeldFormOnlyWhenReady = sheet.contains("if removeReady || entry?.fragment?.recurrence != .weekly { remove(nil) } else { confirmingRemove = true }")
         #expect(inlineIsServerMessage)
         #expect(formLevelIsServerMessage)
         #expect(saveGatedByModel)
         #expect(editRemoveGated)
         #expect(makeGated)
         #expect(routesToOfferViaSetupStep)
+        #expect(repeatSelectionSpoken)
+        #expect(removeUsesHeldFormOnlyWhenReady)
     }
 }

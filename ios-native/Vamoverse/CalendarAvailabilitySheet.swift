@@ -87,6 +87,7 @@ struct AvailabilityFormView: View {
                             }
                         }
                         .pickerStyle(.segmented)
+                        .accessibilityValue(form.repeatChoice == .once ? "Once" : "Every week")
                         .accessibilityHint(form.errors[.recurrence]?.message ?? "")
                         .accessibilityIdentifier("calendar.form.repeat")
                         if let message = form.errors[.recurrence]?.message {
@@ -117,6 +118,7 @@ struct AvailabilitySheet: View {
     let target: GridTarget
     let layout: DayModelLayout?
     @Binding var form: CalendarForm?
+    let removeReady: Bool
     let edit: () -> Void
     let remove: (CalendarForm.RepeatChoice?) -> Void
     let save: () -> Void
@@ -177,7 +179,7 @@ struct AvailabilitySheet: View {
             }
             if layout.controls.remove == .enabled {
                 Button("Remove", role: .destructive) {
-                    if entry?.fragment?.recurrence == .weekly { confirmingRemove = true } else { remove(nil) }
+                    if removeReady || entry?.fragment?.recurrence != .weekly { remove(nil) } else { confirmingRemove = true }
                 }
                 .buttonStyle(.bordered).frame(maxWidth: .infinity).accessibilityIdentifier("calendar.availableRemove")
             }
