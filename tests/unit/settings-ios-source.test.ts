@@ -17,7 +17,7 @@ describe('Native Settings source contract', () => {
 
   it('gives Help and Terms & privacy an icon, and leaves the legal and Contact us screens as they were', () => {
     expect(me).toContain('HubLabel(title: "Help & support", symbol: "questionmark.circle")')
-    expect(me).toContain('HubLabel(title: "Terms & privacy", symbol: "doc.text")')
+    expect(me).toContain('HubLabel(title: "Terms & privacy", symbol: "lock")')
     expect(me).toContain('HubLabel(title: "Who can find me", symbol: "eye")')
     expect(me).toContain('ForEach(MeLayout.legalURLs(base: session.api.baseURL), id: \\.title)')
     expect(me).toContain('ContactUsPlaceholder.title')

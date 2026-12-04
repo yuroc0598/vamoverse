@@ -271,7 +271,7 @@ private struct SettingsContent: View {
             Section("Help") {
                 NavigationLink { HelpScreen() } label: { HubLabel(title: "Help & support", symbol: "questionmark.circle") }
                     .accessibilityIdentifier("me.help")
-                NavigationLink { LegalScreen() } label: { HubLabel(title: "Terms & privacy", symbol: "doc.text") }
+                NavigationLink { LegalScreen() } label: { HubLabel(title: "Terms & privacy", symbol: "lock") }
                     .accessibilityIdentifier("me.legal")
             }
             if let signOut = settings.signOut {
