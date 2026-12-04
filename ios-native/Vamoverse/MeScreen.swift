@@ -92,18 +92,22 @@ private struct MeList: View {
     private var canShareAdultQR: Bool { account.adultConfirmed && !account.isProvider && layout.share == nil }
 
     private var layout: MeLayout { MeLayout(data.page) }
-    private var profileRow: MePage.Row? { layout.profile }
 
     var body: some View {
         List {
             Section { header }
             ForEach(layout.blocks) { block in
-                sectioned(block.heading) {
-                    ForEach(block.rows) { row in MeRow(row: row, kidPhoto: row.key.hasPrefix("kid:") ? row.photoUrl ?? "" : nil) }
+                Section {
+                    if block.key == "family" {
+                        NavigationLink(value: AppLink.family(welcome: false)) { HubLabel(title: "Family", symbol: "person.3") }
+                            .accessibilityIdentifier("me.family")
+                    } else {
+                        ForEach(block.rows) { row in MeRow(row: row, hub: true) }
+                    }
                 }
             }
             Section {
-                NavigationLink { SettingsScreen(store: store) } label: { Text("Settings").frame(minHeight: 44, alignment: .leading) }
+                NavigationLink { SettingsScreen(store: store) } label: { HubLabel(title: "Settings", symbol: "gearshape") }
                     .accessibilityIdentifier("me.settings")
             }
         }
@@ -136,12 +140,6 @@ private struct MeList: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityHint("Edit name and username")
                 .accessibilityIdentifier("me.name")
-                if let profileRow, let detail = profileRow.detail, let path = profileRow.path {
-                    NavigationLink(value: AppLink.parse(path)) {
-                        Text(detail).font(.subheadline).foregroundStyle(Color.accentColor).tapTarget()
-                    }
-                    .accessibilityIdentifier("me.profile")
-                }
             }
             if layout.share != nil || canShareAdultQR {
                 Spacer(minLength: 0)
@@ -248,9 +246,9 @@ private struct SettingsContent: View {
                 }
             }
             Section("Help") {
-                NavigationLink { HelpScreen() } label: { Text("Help & support").frame(minHeight: 44, alignment: .leading) }
+                NavigationLink { HelpScreen() } label: { HubLabel(title: "Help & support", symbol: "questionmark.circle") }
                     .accessibilityIdentifier("me.help")
-                NavigationLink { LegalScreen() } label: { Text("Terms & privacy").frame(minHeight: 44, alignment: .leading) }
+                NavigationLink { LegalScreen() } label: { HubLabel(title: "Terms & privacy", symbol: "doc.text") }
                     .accessibilityIdentifier("me.legal")
             }
             if settings.signOut != nil || settings.delete != nil {
@@ -269,7 +267,7 @@ private struct SettingsLink: View {
     let entry: SettingsEntry
 
     var body: some View {
-        NavigationLink(value: AppLink.parse(entry.path)) { Text(entry.title).frame(minHeight: 44, alignment: .leading) }
+        NavigationLink(value: AppLink.parse(entry.path)) { HubLabel(title: entry.title, symbol: HubSymbol.symbol(forSettings: entry.id)) }
             .accessibilityIdentifier(entry.id)
     }
 }
@@ -326,6 +324,7 @@ struct LegalScreen: View {
 private struct MeRow: View {
     let row: MePage.Row
     var kidPhoto: String? = nil
+    var hub = false
     @Environment(SessionStore.self) private var session
 
     var body: some View {
@@ -346,7 +345,16 @@ private struct MeRow: View {
         }
     }
 
+    @ViewBuilder
     private var label: some View {
+        if hub, let symbol = HubSymbol.symbol(forRow: row.key) {
+            HubLabel(title: row.title, symbol: symbol)
+        } else {
+            plainLabel
+        }
+    }
+
+    private var plainLabel: some View {
         HStack(spacing: 12) {
             if let kidPhoto { Avatar(name: row.title, photoUrl: kidPhoto.isEmpty ? nil : kidPhoto, size: 36) }
             VStack(alignment: .leading, spacing: 2) {
@@ -400,7 +408,7 @@ private struct FindVisibilityRow: View {
             }
         } label: {
             HStack {
-                Text("Who can find me").foregroundStyle(.primary)
+                HubLabel(title: "Who can find me", symbol: "eye").foregroundStyle(.primary)
                 Spacer()
                 Text(shown.label).foregroundStyle(.secondary)
                 Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.secondary)
