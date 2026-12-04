@@ -17,6 +17,7 @@ import { bookingOrderCheckoutUrl, placeBookingOrder } from './orders'
 import { SEAT_SQL } from './status'
 import { requireCanTakeBookings } from '../providers/setup'
 import { isPerLesson } from './payment-scope'
+import { repeatCardBookings } from './repeat-card'
 
 export type KidStatus = 'ok' | 'ineligible' | 'full' | 'needsOk' | 'booked'
 
@@ -150,7 +151,7 @@ type Ask = { text: string; label: string; playerIds: string[]; waitlistPlayerIds
 
 export async function quoteAsk(db: Db, session: SessionView, players: Player[], repeat: SessionView[] | null): Promise<{
   players: { playerId: string; name: string; status: KidStatus; reason: string | null; lessons: number }[]
-  ask: Ask | null; notes: string[]; lessons: number; repeatText: string | null
+  ask: Ask | null; notes: string[]; lessons: number; repeatText: string | null; pricesByPlayer: Map<string, number[]>
 }> {
   const targets = repeat?.length ? repeat : [session]
   const perDate = await Promise.all(targets.map((s) => familyFits(db, s, players)))
@@ -197,10 +198,14 @@ export async function quoteAsk(db: Db, session: SessionView, players: Player[], 
     const when = dates.map((d) => formatDateTime(d.startsAt, d.timezone, { weekday: undefined, hour: undefined, minute: undefined })).join(', ')
     return [ORDER_COPY.alreadyOn.replace('{name}', first(p.displayName)).replace('{dates}', when)]
   })
-  const okDates = (p: Player) => fitsOf(p).filter((f) => f.status === 'ok').length
+  const pricesByPlayer = new Map(rows.map((f) => {
+    const fits = fitsOf(f.player)
+    return [f.player.id, f.status === 'ineligible' || f.status === 'needsOk'
+      ? [] : targets.filter((_, i) => fits[i].status === 'ok').map((s) => s.priceCents)]
+  }))
   return {
-    players: rows.map((f) => ({ playerId: f.player.id, name: f.player.displayName, status: f.status, reason: f.reason, lessons: f.status === 'ineligible' || f.status === 'needsOk' ? 0 : okDates(f.player) })),
-    ask, notes, lessons: targets.length, repeatText: repeat?.length ? repeatLabel(repeat) : null,
+    players: rows.map((f) => ({ playerId: f.player.id, name: f.player.displayName, status: f.status, reason: f.reason, lessons: pricesByPlayer.get(f.player.id)!.length })),
+    ask, notes, lessons: targets.length, repeatText: repeat?.length ? repeatLabel(repeat) : null, pricesByPlayer,
   }
 }
 
@@ -236,17 +241,25 @@ export async function bookFamily(db: Db, actor: Actor, input: {
     }
     let checkoutBookingId: string | null = null
     const perLesson = isPerLesson(lead)
-    if (!perLesson && input.untilDate && input.method === 'card') {
+    if (input.untilDate && input.method === 'card') {
+      const held = all.booked.filter((b) => b.status === 'held')
       const pending = await t.query<{ id: string; bookingId: string }>(
         `SELECT p.id, p.booking_id AS "bookingId" FROM payments p JOIN bookings b ON b.id = p.booking_id JOIN sessions s ON s.id = b.session_id
          WHERE p.booking_id = ANY($1::text[]) AND p.status = 'pending' AND p.purpose = 'card_setup' ORDER BY s.starts_at`, [all.booked.map((b) => b.id)])
+      if (perLesson && held.length) {
+        const cohort = pending[0] ? (await repeatCardBookings(t, pending[0].bookingId)).filter((b) => b.status === 'held') : []
+        const ids = new Set(cohort.map((b) => b.id))
+        if (ids.size !== held.length || held.some((b) => !ids.has(b.id))) {
+          throw fail.conflict('Finish the booking already on hold before booking these lessons together.', { reason: 'existing_lesson_hold' })
+        }
+      }
       if (pending.length) {
         checkoutBookingId = pending[0].bookingId
         await t.query(`UPDATE payments SET accept_series = true WHERE id = $1`, [pending[0].id])
         await t.query(`UPDATE payments SET status = 'canceled', updated_at = now() WHERE id = ANY($1::text[])`, [pending.slice(1).map((p) => p.id)])
       }
     }
-    const checkoutBookingIds = perLesson ? all.booked.filter((b) => b.status === 'held').map((b) => b.id) : []
+    const checkoutBookingIds = perLesson ? checkoutBookingId ? [checkoutBookingId] : all.booked.filter((b) => b.status === 'held').map((b) => b.id) : []
     return { all, sessions: sessions.length, lead, checkoutBookingId, checkoutBookingIds }
   })
   const { all, lead } = result
