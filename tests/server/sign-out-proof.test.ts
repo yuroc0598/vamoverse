@@ -279,3 +279,84 @@ describe('no credential leakage', () => {
     expect(JSON.stringify({ message: err.message, details: err.details })).not.toContain(secret)
   })
 })
+
+describe('issuance cannot be mixed up between sessions or overlapping registrations', () => {
+  it('a registration that replaces the row between the write and the mint is never what the proof removes', async () => {
+    const maya = await makeUser('Maya')
+    const s = await appSession(maya.userId)
+    hooks.wrap = (t) => {
+      let raced = false
+      return {
+        query: (async (text: string, params?: unknown[]) => {
+          if (!raced && /pg_advisory_xact_lock/.test(text)) {
+            raced = true
+            await t.query(`UPDATE devices SET registration = 'overlapping-registration', registration_session = 'ses_other' WHERE token = $1`, [T1])
+          }
+          return t.query(text, params as never)
+        }) as Db['query'],
+      }
+    }
+    const proof = await register(s)
+    hooks.wrap = null
+    const [bound] = await db.query<{ r: string | null }>(`SELECT device_registration AS r FROM sign_out_proofs WHERE id = $1`, [proof.proof.split('-')[0]])
+    expect(bound.r).toBeTruthy()
+    expect(bound.r).not.toBe('overlapping-registration')
+    expect(await anon('auth.signOutWithProof', { proof: proof.proof })).toEqual({ ok: true })
+    expect(await devices()).toEqual([{ token: T1, user_id: maya.userId, registration: 'overlapping-registration' }])
+    expect(await alive(s.session.token)).toBe(false)
+  })
+
+  it('a session never binds a device another session of the same user registered, but binds its own', async () => {
+    const maya = await makeUser('Maya')
+    const first = await appSession(maya.userId)
+    const second = await appSession(maya.userId)
+    await register(first)
+    const [{ registration }] = await devices()
+    const crossed = (await second.run('auth.signOutProof', { deviceToken: T1 })).signOutProof
+    expect((await db.query<{ r: string | null }>(`SELECT device_registration AS r FROM sign_out_proofs WHERE id = $1`, [crossed.proof.split('-')[0]]))[0].r).toBeNull()
+    expect(await anon('auth.signOutWithProof', { proof: crossed.proof })).toEqual({ ok: true })
+    expect(await devices()).toEqual([{ token: T1, user_id: maya.userId, registration }])
+    expect(await alive(second.session.token)).toBe(false)
+    const own = (await first.run('auth.signOutProof', { deviceToken: T1 })).signOutProof
+    expect((await db.query<{ r: string | null }>(`SELECT device_registration AS r FROM sign_out_proofs WHERE id = $1`, [own.proof.split('-')[0]]))[0].r).toBe(registration)
+  })
+
+  it('the registration remembers which session wrote it, and a later registration by another session replaces it', async () => {
+    const maya = await makeUser('Maya')
+    const first = await appSession(maya.userId)
+    const second = await appSession(maya.userId)
+    await register(first)
+    expect((await db.query<{ s: string }>(`SELECT registration_session AS s FROM devices`))[0].s).toBe(first.sessionId)
+    await register(second)
+    expect((await db.query<{ s: string }>(`SELECT registration_session AS s FROM devices`))[0].s).toBe(second.sessionId)
+  })
+})
+
+describe('an old immediate sign-out cannot unlink a newer same-user registration', () => {
+  it('the legacy request with a device token only unlinks a registration its own session wrote', async () => {
+    const maya = await makeUser('Maya')
+    const old = await appSession(maya.userId)
+    const fresh = await appSession(maya.userId)
+    await register(old)
+    await register(fresh)
+    const before = await devices()
+    await anon('auth.signOut', { token: old.session.refreshToken, deviceToken: T1 })
+    expect(await alive(old.session.token)).toBe(false)
+    expect(await alive(fresh.session.token)).toBe(true)
+    expect(await devices()).toEqual(before)
+    await anon('auth.signOut', { token: fresh.session.refreshToken, deviceToken: T1 })
+    expect(await devices()).toEqual([])
+  })
+
+  it('a session-only legacy request never touches a device, and a row from before sessions were recorded is still removed', async () => {
+    const maya = await makeUser('Maya')
+    const s = await appSession(maya.userId)
+    await register(s)
+    await anon('auth.signOut', { token: s.session.refreshToken })
+    expect(await devices()).toHaveLength(1)
+    const again = await appSession(maya.userId)
+    await db.query(`UPDATE devices SET registration_session = NULL, registration = NULL`)
+    await anon('auth.signOut', { token: again.session.refreshToken, deviceToken: T1 })
+    expect(await devices()).toEqual([])
+  })
+})

@@ -467,7 +467,7 @@
       "name": "auth.signOut",
       "access": "public",
       "mutates": true,
-      "summary": "Sign out of this device. Send the refresh token (or the access token) and, to stop push notifications on this device, its APNs token: the session and only that device token of the same account are removed together.",
+      "summary": "Sign out of this device. Send the refresh token (or the access token) and, to stop push notifications on this device, its APNs token: the session and only that device token of the same account are removed together, and only when this session (or an older build, before sessions were recorded) registered it.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -501,7 +501,7 @@
       "name": "auth.signOutProof",
       "access": "user",
       "mutates": true,
-      "summary": "Get a one-purpose sign-out proof for this app session (null for a web session). It can only be sent to auth.signOutWithProof, which signs out exactly this session and unlinks the exact registration of deviceToken as it is now; it is not a login, refresh or bearer credential. The session keeps its latest few proofs; an older one can still sign the session out but can never remove a newer registration.",
+      "summary": "Get a one-purpose sign-out proof for this app session (null for a web session). It can only be sent to auth.signOutWithProof, which signs out exactly this session and unlinks only the registration this same session wrote for deviceToken, if any (a device another session registered is never bound); it is not a login, refresh or bearer credential. The session keeps its latest few proofs; an older one can still sign the session out but can never remove a newer registration.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -2673,7 +2673,7 @@
       "name": "devices.register",
       "access": "user",
       "mutates": true,
-      "summary": "Receive push notifications on this device (the native app sends its APNs token after you allow notifications). The reply carries signOutProof, a one-purpose proof for this app session and this exact registration (null for a web session): see auth.signOutWithProof.",
+      "summary": "Receive push notifications on this device (the native app sends its APNs token after you allow notifications). The reply carries signOutProof, a one-purpose proof for this app session and the exact registration this call wrote (null for a web session): see auth.signOutWithProof.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

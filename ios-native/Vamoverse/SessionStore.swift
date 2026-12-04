@@ -263,16 +263,28 @@ final class SessionStore {
         let device = account != nil ? UserDefaults.standard.string(forKey: Self.deviceTokenKey) : nil
         let proofStore = proofs
         let retired = proofStore.update { $0.retire(now: Date()) }
+        let proof = retired.flatMap { $0.expiresAt > Date() ? $0.proof : nil }
+        let sessionOnly = tokens.read().map { SignOutRequest.input(refreshToken: tokens.readRefreshToken(), accessToken: $0, deviceToken: nil) }
         var awaitsSignOut = false
-        if let token = tokens.read() {
-            let input = SignOutRequest.input(refreshToken: tokens.readRefreshToken(), accessToken: token, deviceToken: device)
+        if proof != nil || sessionOnly != nil {
             let baseURL = api.baseURL
             let waits = device != nil
             awaitsSignOut = waits
             Task {
                 let request = Task.detached { () async -> Bool in
-                    let delivered = (try? await APIClient(baseURL: baseURL, token: { nil }).run(.authSignOut, input)) != nil
-                    if delivered, let retired { proofStore.update { $0.settle(retired.proof) } }
+                    let client = APIClient(baseURL: baseURL, token: { nil })
+                    let finished = await SignOutDelivery.run(
+                        proof: proof,
+                        sendProof: { (proof: String) async -> APIError? in
+                            do throws(APIError) {
+                                _ = try await client.run(.authSignOutWithProof, SignOutWithProofInput(proof: proof))
+                                return nil
+                            } catch {
+                                return error
+                            }
+                        },
+                        sendSessionOnly: { if let sessionOnly { _ = try? await client.run(.authSignOut, sessionOnly) } })
+                    if finished, let retired { proofStore.update { $0.settle(retired.proof) } }
                     return true
                 }
                 if waits {

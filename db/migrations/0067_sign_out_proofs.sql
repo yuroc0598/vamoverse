@@ -1,4 +1,5 @@
 ALTER TABLE devices ADD COLUMN registration text;
+ALTER TABLE devices ADD COLUMN registration_session text;
 
 CREATE TABLE sign_out_proofs (
   id                   text PRIMARY KEY,

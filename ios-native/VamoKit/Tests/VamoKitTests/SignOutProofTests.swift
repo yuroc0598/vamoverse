@@ -158,8 +158,54 @@ struct SignOutProofTests {
         var retiredBeforeTheLocalClear = false
         if let retireAt, let clearAt { retiredBeforeTheLocalClear = retireAt < clearAt }
         #expect(retiredBeforeTheLocalClear)
-        #expect(signOut.contains("phase = .signedOut") && !signOut.contains("flushSignOutProofs") && !signOut.contains("authSignOutWithProof"))
+        #expect(signOut.contains("phase = .signedOut") && !signOut.contains("flushSignOutProofs") && signOut.contains("SignOutDelivery.run("))
         #expect(store.contains("Task { await flushSignOutProofs() }"))
+    }
+
+    private actor Sent {
+        var proofs: [String] = []
+        var sessionOnly = 0
+        func sentProof(_ proof: String) { proofs.append(proof) }
+        func sentSessionOnly() { sessionOnly += 1 }
+    }
+
+    private func deliver(proof: String?, answer: APIError?) async -> (finished: Bool, proofs: [String], sessionOnly: Int) {
+        let sent = Sent()
+        let finished = await SignOutDelivery.run(
+            proof: proof,
+            sendProof: { await sent.sentProof($0); return answer },
+            sendSessionOnly: { await sent.sentSessionOnly() })
+        return (finished, await sent.proofs, await sent.sessionOnly)
+    }
+
+    @Test func aDeliveredProofIsTheOnlyRequestAndSettlesIt() async {
+        let result = await deliver(proof: proofA, answer: nil)
+        #expect(result.finished)
+        #expect(result.proofs == [proofA])
+        #expect(result.sessionOnly == 0)
+    }
+
+    @Test func anOfflineOrFailingProofIsKeptForTheRetryAndNeverFallsBackToTheOldCredential() async {
+        for answer in [APIError(code: "network", message: "offline", status: 0), APIError(code: "internal", message: "x", status: 503)] {
+            let result = await deliver(proof: proofA, answer: answer)
+            #expect(!result.finished)
+            #expect(result.proofs == [proofA])
+            #expect(result.sessionOnly == 0)
+        }
+    }
+
+    @Test func aProofTheServerRefusesForGoodIsDroppedAndTheSessionIsStillRevokedWithoutADevice() async {
+        let result = await deliver(proof: proofA, answer: APIError(code: "bad_request", message: "no", status: 400))
+        #expect(result.finished)
+        #expect(result.proofs == [proofA])
+        #expect(result.sessionOnly == 1)
+    }
+
+    @Test func withNoProofTheBestEffortRevokeIsSessionOnlyAndNothingIsKept() async {
+        let result = await deliver(proof: nil, answer: nil)
+        #expect(!result.finished)
+        #expect(result.proofs.isEmpty)
+        #expect(result.sessionOnly == 1)
     }
 
     private static func source(_ name: String) -> String {

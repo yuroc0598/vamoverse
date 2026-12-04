@@ -85,6 +85,22 @@ public enum SignOutDisposition: Equatable, Sendable {
     case drop
 }
 
+public enum SignOutDelivery {
+    public static func run(proof: String?, sendProof: @Sendable (String) async -> APIError?, sendSessionOnly: @Sendable () async -> Void) async -> Bool {
+        guard let proof else {
+            await sendSessionOnly()
+            return false
+        }
+        switch SignOutProofPolicy.disposition(await sendProof(proof)) {
+        case .done: return true
+        case .retry: return false
+        case .drop:
+            await sendSessionOnly()
+            return true
+        }
+    }
+}
+
 public enum SignOutProofPolicy {
     public static func disposition(_ error: APIError?) -> SignOutDisposition {
         guard let error else { return .done }

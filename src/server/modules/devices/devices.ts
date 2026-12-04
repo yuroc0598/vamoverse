@@ -12,11 +12,21 @@ export const registerInput = z.object({
 
 export interface Device { token: string; environment: 'sandbox' | 'production' }
 
-export async function registerDevice(db: Db, userId: string, input: z.output<typeof registerInput>): Promise<void> {
-  await db.query(
-    `INSERT INTO devices (id, user_id, token, environment, registration) VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, environment = EXCLUDED.environment, last_seen_at = now(), registration = EXCLUDED.registration`,
-    [newId('dev'), userId, input.token, input.environment, randomBytes(16).toString('hex')])
+export async function registerDevice(db: Db, userId: string, input: z.output<typeof registerInput>, sessionId: string | null = null): Promise<string> {
+  const [row] = await db.query<{ registration: string }>(
+    `INSERT INTO devices (id, user_id, token, environment, registration, registration_session) VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, environment = EXCLUDED.environment, last_seen_at = now(),
+       registration = EXCLUDED.registration, registration_session = EXCLUDED.registration_session
+     RETURNING registration`,
+    [newId('dev'), userId, input.token, input.environment, randomBytes(16).toString('hex'), sessionId])
+  return row.registration
+}
+
+export async function registrationOf(db: Db, userId: string, token: string, sessionId: string | null | undefined): Promise<string | null> {
+  if (!sessionId) return null
+  const [row] = await db.query<{ registration: string | null }>(
+    `SELECT registration FROM devices WHERE token = $1 AND user_id = $2 AND registration_session = $3`, [token, userId, sessionId])
+  return row?.registration ?? null
 }
 
 export async function unregisterDevice(db: Db, userId: string, token: string): Promise<boolean> {

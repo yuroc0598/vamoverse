@@ -113,7 +113,9 @@ export async function revokeSession(db: Db, token: string, deviceToken: string |
     const session = await presentedSession(t, token)
     if (!session) return
     if (!session.revoked) await t.query(`UPDATE auth_sessions SET revoked_at = now() WHERE id = $1`, [session.id])
-    if (deviceToken) await t.query(`DELETE FROM devices WHERE token = $1 AND user_id = $2`, [deviceToken, session.userId])
+    if (deviceToken) {
+      await t.query(`DELETE FROM devices WHERE token = $1 AND user_id = $2 AND (registration_session = $3 OR registration_session IS NULL)`, [deviceToken, session.userId, session.id])
+    }
   })
 }
 

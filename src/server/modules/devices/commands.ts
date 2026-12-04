@@ -5,15 +5,15 @@ import { deviceToken, registerDevice, registerInput, unregisterDevice } from './
 
 export const deviceCommands = {
   'devices.register': command({
-    summary: 'Receive push notifications on this device (the native app sends its APNs token after you allow notifications). The reply carries signOutProof, a one-purpose proof for this app session and this exact registration (null for a web session): see auth.signOutWithProof.',
+    summary: 'Receive push notifications on this device (the native app sends its APNs token after you allow notifications). The reply carries signOutProof, a one-purpose proof for this app session and the exact registration this call wrote (null for a web session): see auth.signOutWithProof.',
     access: 'user',
     verifiedPhone: 'exempt',
     mutates: true,
     assistant: false,
     input: registerInput,
     run: async ({ actor, db, authKind, authSessionKey }, input) => {
-      await registerDevice(db, actor.userId, input)
-      return { registered: true, signOutProof: await mintSignOutProof(db, { sessionId: authSessionKey, userId: actor.userId, authKind, deviceToken: input.token }) }
+      const registration = await registerDevice(db, actor.userId, input, authSessionKey ?? null)
+      return { registered: true, signOutProof: await mintSignOutProof(db, { sessionId: authSessionKey, userId: actor.userId, authKind, registration }) }
     },
   }),
 

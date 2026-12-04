@@ -18,7 +18,7 @@ function sameHash(a: string, b: string): boolean {
 
 const invalid = () => fail.badRequest('This sign-out link can’t be used.', { reason: INVALID_SIGN_OUT_PROOF })
 
-export async function mintSignOutProof(db: Db, input: { sessionId: string | null | undefined; userId: string; authKind: 'web' | 'app' | null | undefined; deviceToken: string | null }): Promise<SignOutProof | null> {
+export async function mintSignOutProof(db: Db, input: { sessionId: string | null | undefined; userId: string; authKind: 'web' | 'app' | null | undefined; registration: string | null }): Promise<SignOutProof | null> {
   if (input.authKind !== 'app' || !input.sessionId) return null
   const sessionId = input.sessionId
   return tx(async (t) => {
@@ -27,15 +27,12 @@ export async function mintSignOutProof(db: Db, input: { sessionId: string | null
       `SELECT refresh_expires_at AS "refreshExpiresAt" FROM auth_sessions WHERE id = $1 AND user_id = $2 AND kind = 'app' AND revoked_at IS NULL AND refresh_expires_at > now()`,
       [sessionId, input.userId])
     if (!session) return null
-    const registration = input.deviceToken
-      ? (await maybeOne<{ registration: string | null }>(t, `SELECT registration FROM devices WHERE token = $1 AND user_id = $2`, [input.deviceToken, input.userId]))?.registration ?? null
-      : null
     const expiresAt = new Date(Math.min(Date.now() + PROOF_SECONDS * 1000, new Date(session.refreshExpiresAt).getTime()))
     const id = newId('sop')
     const secret = randomBytes(32).toString('hex')
     await t.query(
       `INSERT INTO sign_out_proofs (id, session_id, user_id, secret_hash, device_registration, expires_at) VALUES ($1, $2, $3, $4, $5, $6)`,
-      [id, sessionId, input.userId, hashOf(secret), registration, expiresAt])
+      [id, sessionId, input.userId, hashOf(secret), input.registration, expiresAt])
     await t.query(
       `DELETE FROM sign_out_proofs WHERE session_id = $1 AND id NOT IN (SELECT id FROM sign_out_proofs WHERE session_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2)`,
       [sessionId, KEPT_PER_SESSION])
