@@ -156,27 +156,42 @@ struct CoachAddMenu: View {
 }
 
 struct CoachCalendarScreen: View {
-    @AppStorage(CoachPrefs.calendarView) private var view = "day"
+    @AppStorage(CoachPrefs.calendarView) private var stored = "day"
+    @State private var choice = CalendarChipChoice()
+    @State private var dayDate: String?
     @Environment(Navigator.self) private var navigator
 
     private var today: String { navigator.coachNav?.today ?? CalendarDates.phoneToday }
 
+    private var tab: CalendarViewTab { CalendarViewTab(stored: stored) }
+
+    private var gridIdentity: String { tab == .week ? "week" : "day:\(dayDate ?? today)" }
+
+    private var selection: Binding<CalendarViewTab> {
+        Binding(get: { tab }, set: { chosen in
+            stored = chosen.rawValue
+            dayDate = nil
+            if !chosen.honorsChips { choice.reset() }
+        })
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             CalendarTodoHost()
-            CalendarDayGridScreen(date: view == "week" ? CalendarDates.startOfWeek(today) : today, view: view == "week" ? .week : .day)
-                .id(view)
-        }
-        .safeAreaInset(edge: .top) {
-            Picker("View", selection: $view) {
-                Text(Labels.shared.coachCalendar("todayAndTomorrow")).tag("day")
-                Text(Labels.shared.coachCalendar("byWeek")).tag("week")
+            CalendarViewSwitch(selection: selection)
+            switch tab {
+            case .list:
+                CoachAgendaHost(mode: .list, choice: $choice, onDate: { _ in })
+            case .month:
+                CoachAgendaHost(mode: .month, choice: $choice, onDate: { date in
+                    dayDate = date
+                    choice.reset()
+                    stored = CalendarViewTab.day.rawValue
+                })
+            case .day, .week:
+                CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(today) : (dayDate ?? today), view: tab == .week ? .week : .day)
+                    .id(gridIdentity)
             }
-            .pickerStyle(.segmented)
-            .padding(.horizontal)
-            .padding(.vertical, 6)
-            .background(.bar)
-            .accessibilityIdentifier("calendar.view")
         }
         .navigationTitle(navigator.coachNav?.tabs.first { $0.key == "calendar" }?.label ?? "Calendar")
         .navigationBarTitleDisplayMode(.inline)

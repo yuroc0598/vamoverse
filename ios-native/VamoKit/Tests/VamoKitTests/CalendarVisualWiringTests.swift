@@ -48,7 +48,7 @@ struct CalendarVisualWiringTests {
             #expect(!text.contains("preferredColorScheme") && !text.contains("overrideUserInterfaceStyle") && !text.contains("UIUserInterfaceStyle"), "\(name)")
         }
         let uses = Self.allSources().filter { $0.name != "CalendarPalette.swift" && $0.text.contains("CalendarPalette.") }.map(\.name)
-        #expect(uses.allSatisfy { ["ChatLook.swift", "FindLook.swift", "MeLook.swift", "MoneyLedgerScreen.swift"].contains($0) })
+        #expect(uses.allSatisfy { ["ChatLook.swift", "FindLook.swift", "MeLook.swift", "MoneyLedgerScreen.swift", "CalendarAgendaLook.swift", "CalendarAgendaViews.swift"].contains($0) })
     }
 
     private static func section(of text: String, from start: String, to end: String) -> String {
@@ -70,7 +70,7 @@ struct CalendarVisualWiringTests {
         }
         let root = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         #expect(!root.contains(".tint(") && !root.contains("CalendarPalette") && !root.contains("calendarListStyle") && !root.contains("calendarRowBackground") && !root.contains("calendarHeaderCase"))
-        #expect(coach.contains("CalendarDayGridScreen(date: view == \"week\"") && !coach.contains("CalendarGridFlag"))
+        #expect(coach.contains("CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(today) : (dayDate ?? today), view: tab == .week ? .week : .day)") && !coach.contains("CalendarGridFlag"))
     }
 
     @Test(.enabled(if: CalendarVisualWiringTests.appSources != nil)) func headersAreNormalCaseTodayUsesTheTintAndNoStringIdentifierOrActionChanged() {
@@ -82,17 +82,17 @@ struct CalendarVisualWiringTests {
         #expect(coach.contains(".calendarRowBackground(isToday: day.isToday, legacyTodayWash: true)"))
         #expect(!coach.contains("Color.accentColor") && !coach.contains(".opacity(0.08)"))
         #expect(coach.components(separatedBy: ".textCase(nil)").count - 1 == 2)
-        for identifier in ["calendar.cancelDay.", "week.previous", "week.next", "week.title", "calendar.view"] {
+        for identifier in ["calendar.cancelDay.", "week.previous", "week.next", "week.title"] {
             #expect(coach.contains("\"\(identifier)"), "\(identifier)")
         }
         for identifier in ["todo.\\(card.kind)", "todo.confirm", "todo.confirm.yes", "todo.confirm.back", "todo.\\(card.kind).\\(action.key)"] {
             #expect(todo.contains("\"\(identifier)\""), "\(identifier)")
         }
-        for label in ["Labels.shared.coachCalendar(\"todayAndTomorrow\")", "Labels.shared.coachCalendar(\"byWeek\")", "Labels.shared.coachCalendar(\"free\")", ".navigationBarTitleDisplayMode(.inline)"] {
+        for label in ["CalendarViewSwitch(selection: selection)", "Labels.shared.coachCalendar(\"free\")", ".navigationBarTitleDisplayMode(.inline)"] {
             #expect(coach.contains(label), "\(label)")
         }
         #expect(todo.contains("toasts.success(message)"))
-        #expect(todo.contains("Button(confirm.confirmLabel) { Task { await run(action) } }") && todo.contains(".controlSize(.large)"))
+        #expect(todo.contains("Button(confirm.confirmLabel) { Task { await run(action) } }") && todo.contains(".buttonStyle(TodoActionStyle(primary: true))") && !todo.contains(".controlSize("))
     }
 
     @Test(.enabled(if: CalendarVisualWiringTests.appSources != nil)) func theTodoRowsKeepTheirSemanticColorsAndTapTargetsAndOnlyTheNeutralTextUsesTheTokens() {

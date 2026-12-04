@@ -5,6 +5,7 @@ export const CALENDAR_KIND_LABELS: Record<CalendarKind, string> = {
 }
 
 export const COACH_CALENDAR_COPY = {
+  courts: 'Courts',
   cancelledBy: '{name} cancelled',
   cancelledLateBy: '{name} cancelled late',
   cancelledLate: 'Cancelled late',
@@ -46,6 +47,8 @@ export const CALENDAR_LIST_COPY = {
   teach: 'I teach',
   paidHitting: 'Paid hitting',
   nothingToday: 'Nothing today.',
+  nothingOnDay: 'Nothing on this day.',
+  nothingThisWeek: 'Nothing this week.',
   play: 'I play',
   me: 'Me',
   paid: 'Paid',
