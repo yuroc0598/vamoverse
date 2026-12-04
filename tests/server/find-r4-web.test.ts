@@ -11,7 +11,7 @@ import { seed } from '../../scripts/seed-data'
 import { resetDb } from '../helpers/db'
 import { as } from '../helpers/run'
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => '/find' }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }) }))
 
 const byPhone = async (phone: string): Promise<Actor> => {
   const [u] = await db.query<{ id: string }>(`SELECT id FROM users WHERE phone = $1`, [phone])
@@ -38,7 +38,7 @@ beforeAll(async () => {
 
 describe('the Find shell', () => {
   it('a signed-out visitor sees one Sessions page: the search field, What, For, When and Price, with no tabs and no Level', () => {
-    const m = renderToStaticMarkup(createElement(FindScreen, { signedIn: false }))
+    const m = renderToStaticMarkup(createElement(FindScreen, { signedIn: false, boundary: 'guest' }))
     expect(m).toContain('>Find<')
     expect(m).toContain('placeholder="Coach, club or area"')
     expect(m).toContain('role="search"')
@@ -51,7 +51,7 @@ describe('the Find shell', () => {
   })
 
   it('a signed-in visitor gets the Sessions | Players tabs, and the For and Level rows wait until the family is known', () => {
-    const m = renderToStaticMarkup(createElement(FindScreen, { signedIn: true }))
+    const m = renderToStaticMarkup(createElement(FindScreen, { signedIn: true, boundary: 'opaque-digest' }))
     expect(m).toContain('role="tablist"')
     expect(m).toMatch(/role="tab"[^>]*aria-selected="true"[^>]*>Sessions</)
     expect(m).toMatch(/role="tab"[^>]*aria-selected="false"[^>]*>Players</)
@@ -211,20 +211,32 @@ describe('Players on the real players.search', () => {
 
 describe('source pins: nothing about a person or a query goes into an address', () => {
   const screen = readFileSync('src/components/find/find-screen.tsx', 'utf8')
+  const session = readFileSync('src/lib/find-session.ts', 'utf8')
   const page = readFileSync('src/app/(public)/find/page.tsx', 'utf8')
   it('the page takes no search parameters and the screen never touches the address bar', () => {
     expect(page).not.toMatch(/searchParams|URLSearchParams|useSearchParams/)
-    expect(screen).not.toMatch(/useRouter|usePathname|useSearchParams|history\.|location\.|URLSearchParams|router\./)
+    expect(screen).not.toMatch(/usePathname|useSearchParams|history\.|location\.|URLSearchParams|router\.(push|replace|back|forward|prefetch)/)
+    expect(screen.match(/router\.[a-z]+/g)).toEqual(['router.refresh'])
     expect(page).toContain("dynamic = 'force-dynamic'")
+  })
+
+  it('the client state is rebuilt on a new boundary and the route is refreshed when the tab returns', () => {
+    expect(screen).toContain('<FindWorkspace key={boundary} signedIn={signedIn} />')
+    expect(screen).toContain("window.addEventListener('pageshow', onShow)")
+    expect(screen).toContain("document.addEventListener('visibilitychange', onVisible)")
+    expect(screen).toContain('next.dispose()')
+    expect(page).toContain('findBoundaryOf(auth.authSessionKey)')
+    expect(page).not.toMatch(/chatBoundaryOf|cookies\(|authSessionKey\}|token/)
   })
 
   it('results are fenced and the children come from family.list, never from the server component', () => {
     expect(screen).toContain("call('family.list', {})")
-    expect(screen).toContain("if (fence.current(token)) setSessions({ status: 'ready', data })")
-    expect(screen).toContain("if (fence.current(token)) setSessions({ status: 'failed' })")
-    expect(screen).toContain("if (fence.current(token)) setPlayers({ status: 'ready', data })")
-    expect(screen).toContain("if (fence.current(token)) setPlayers({ status: 'failed' })")
-    expect(screen.match(/fence\.cancel\(\)/g)).toHaveLength(2)
+    expect(session).toContain('const live = () => !disposed && fences[side].current(token)')
+    expect(session).toContain('const live = () => !disposed && fences.family.current(token)')
+    expect(session.match(/if \(live\(\)\)/g)).toHaveLength(4)
+    expect(session).toContain('if (!live()) return')
+    expect(session).toContain('if (live() && state.family')
+    expect(session).toContain('disposed = true')
     expect(page).not.toMatch(/family\.list|children/)
   })
 })

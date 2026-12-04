@@ -1,24 +1,22 @@
 "use client"
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useRouter } from 'next/navigation'
 import { call } from '@/lib/client/api'
 import {
-  createFence, dayLabel, DAY_OPTIONS, EMPTY_PLAYER_FILTERS, EMPTY_SESSION_FILTERS, FIND_R4_COPY as C, firstName, isGuardian, nearHeading, PLAYER_AREAS, PLAYER_LEVELS, PLAYER_ROLES,
-  playersInput, PRICE_OPTIONS, priceLabel, reconcileChild, sessionsInput, showsLevel, timeLabel, TIME_OPTIONS, WHAT_OPTIONS,
-  type Child, type FindSide, type PlayerFilters, type SessionFilters, type Viewer,
+  dayLabel, DAY_OPTIONS, FIND_R4_COPY as C, isGuardian, nearHeading, PLAYER_AREAS, PLAYER_LEVELS, PLAYER_ROLES,
+  PRICE_OPTIONS, priceLabel, showsLevel, timeLabel, TIME_OPTIONS, WHAT_OPTIONS,
+  type SessionFilters, type Viewer,
 } from '@/lib/find-r4'
-import type { CommandOutput } from '@/server/commands/registry'
+import { createFindSession, initialFindState, type FindApi, type FindSession, type Load, type SessionsData } from '@/lib/find-session'
 import { Chip, FilterRow, FindTabs, PANEL_ID, PickChip, PlayerRows, SessionRows, tabLabelledBy } from './find-parts'
 
-type Load<T> = { status: 'loading'; data: T | null } | { status: 'ready'; data: T } | { status: 'failed' }
-
-type SessionsData = CommandOutput<'find.search'>
-type PlayersData = CommandOutput<'players.search'>
-
-const SEARCH_DELAY = 220
-
-function sameChildren(a: readonly Child[], b: readonly Child[]): boolean {
-  return a.length === b.length && a.every((c, i) => c.id === b[i].id && c.name === b[i].name)
+const browserApi: FindApi = {
+  familyList: () => call('family.list', {}),
+  findSearch: (input) => call('find.search', input),
+  playersSearch: (input) => call('players.search', input),
 }
+
+const REFRESH_GAP = 1500
 
 function SearchField({ id, label, value, onChange, onEnter }: { id: string; label: string; value: string; onChange: (value: string) => void; onEnter: () => void }) {
   return (
@@ -49,72 +47,56 @@ function Results<T>({ load, empty, retry, rows, count }: { load: Load<T>; empty:
   )
 }
 
-export function FindScreen({ signedIn }: { signedIn: boolean }) {
-  const [side, setSide] = useState<FindSide>('sessions')
-  const [family, setFamily] = useState<'loading' | 'ready' | 'failed'>(signedIn ? 'loading' : 'ready')
-  const [children, setChildren] = useState<Child[]>([])
-  const [sf, setSf] = useState<SessionFilters>(EMPTY_SESSION_FILTERS)
-  const [pf, setPf] = useState<PlayerFilters>(EMPTY_PLAYER_FILTERS)
-  const [sessions, setSessions] = useState<Load<SessionsData>>({ status: 'loading', data: null })
-  const [players, setPlayers] = useState<Load<PlayersData>>({ status: 'loading', data: null })
-  const [nonce, setNonce] = useState(0)
-  const sessionFence = useRef(createFence())
-  const playerFence = useRef(createFence())
-  const lastSessionQ = useRef('')
-  const lastPlayerQ = useRef('')
-  const viewer: Viewer = useMemo(() => ({ signedIn, children }), [signedIn, children])
 
+export function FindScreen({ signedIn, boundary }: { signedIn: boolean; boundary: string }) {
+  const router = useRouter()
+  const lastRefresh = useRef(0)
   useEffect(() => {
-    if (!signedIn) return
-    let live = true
-    const load = () => {
-      call('family.list', {}).then((rows) => {
-        if (!live) return
-        const kids = rows.filter((r) => r.guardianUserId).map((r) => ({ id: r.id, name: firstName(r.displayName) }))
-        setChildren((prev) => (sameChildren(prev, kids) ? prev : kids))
-        setSf((f) => reconcileChild(f, kids))
-        setFamily('ready')
-      }).catch(() => { if (live) setFamily((f) => (f === 'ready' ? f : 'failed')) })
+    const refresh = () => {
+      const now = Date.now()
+      if (now - lastRefresh.current < REFRESH_GAP) return
+      lastRefresh.current = now
+      router.refresh()
     }
-    load()
-    window.addEventListener('focus', load)
-    return () => { live = false; window.removeEventListener('focus', load) }
-  }, [signedIn, nonce])
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted) refresh() }
+    const onVisible = () => { if (document.visibilityState === 'visible') refresh() }
+    window.addEventListener('pageshow', onShow)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.removeEventListener('pageshow', onShow)
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [router])
+  return <FindWorkspace key={boundary} signedIn={signedIn} />
+}
 
-  const sessionsKey = JSON.stringify(sessionsInput(sf, viewer))
+const noopSubscribe = () => () => {}
+
+function FindWorkspace({ signedIn }: { signedIn: boolean }) {
+  const [session, setSession] = useState<FindSession | null>(null)
   useEffect(() => {
-    if (side !== 'sessions' || family !== 'ready') return
-    const fence = sessionFence.current
-    const token = fence.next()
-    const delay = sf.q === lastSessionQ.current ? 0 : SEARCH_DELAY
-    lastSessionQ.current = sf.q
-    setSessions((s) => ({ status: 'loading', data: s.status === 'failed' ? null : s.data }))
-    const wait = setTimeout(() => {
-      call('find.search', JSON.parse(sessionsKey)).then((data) => { if (fence.current(token)) setSessions({ status: 'ready', data }) })
-        .catch(() => { if (fence.current(token)) setSessions({ status: 'failed' }) })
-    }, delay)
-    return () => { clearTimeout(wait); fence.cancel() }
-  }, [sessionsKey, side, family, nonce]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const playersKey = JSON.stringify(playersInput(pf))
-  useEffect(() => {
-    if (side !== 'players' || !signedIn) return
-    const fence = playerFence.current
-    const token = fence.next()
-    const delay = pf.q === lastPlayerQ.current ? 0 : SEARCH_DELAY
-    lastPlayerQ.current = pf.q
-    setPlayers((s) => ({ status: 'loading', data: s.status === 'failed' ? null : s.data }))
-    const wait = setTimeout(() => {
-      call('players.search', JSON.parse(playersKey)).then((data) => { if (fence.current(token)) setPlayers({ status: 'ready', data }) })
-        .catch(() => { if (fence.current(token)) setPlayers({ status: 'failed' }) })
-    }, delay)
-    return () => { clearTimeout(wait); fence.cancel() }
-  }, [playersKey, side, signedIn, nonce]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const retry = () => setNonce((n) => n + 1)
+    const next = createFindSession({ signedIn, api: browserApi })
+    setSession(next)
+    next.start()
+    const onFocus = () => next.refreshFamily()
+    window.addEventListener('focus', onFocus)
+    return () => {
+      window.removeEventListener('focus', onFocus)
+      next.dispose()
+    }
+  }, [signedIn])
+  const initial = useMemo(() => initialFindState(signedIn), [signedIn])
+  const getSnapshot = useCallback(() => (session ? session.getState() : initial), [session, initial])
+  const subscribe = useMemo(() => (session ? session.subscribe : noopSubscribe), [session])
+  const state = useSyncExternalStore(subscribe, getSnapshot, () => initial)
+  const { side, family, children, sf, pf, sessions, players } = state
+  const viewer: Viewer = useMemo(() => ({ signedIn, children }), [signedIn, children])
   const guardian = signedIn && isGuardian(viewer)
-  const setS = (patch: Partial<SessionFilters>) => setSf((f) => ({ ...f, ...patch }))
-  const setP = (patch: Partial<PlayerFilters>) => setPf((f) => ({ ...f, ...patch }))
+  const setS = (patch: Partial<SessionFilters>) => session?.patchSessions(patch)
+  const setP = (patch: Partial<typeof pf>) => session?.patchPlayers(patch)
+  const retry = () => session?.retry()
   const childName = children.find((c) => c.id === sf.childId)?.name ?? ''
 
   const sessionFilters = (
@@ -183,16 +165,16 @@ export function FindScreen({ signedIn }: { signedIn: boolean }) {
   return (
     <div className="space-y-4">
       <h1 className="text-[clamp(1.5rem,3.4vw,2.15rem)] font-[760] leading-[1.12] tracking-[-0.045em]">{C.title}</h1>
-      {signedIn && <FindTabs side={side} onSide={setSide} />}
+      {signedIn && <FindTabs side={side} onSide={(next) => session?.setSide(next)} />}
       <div role={signedIn ? 'tabpanel' : undefined} id={signedIn ? PANEL_ID : undefined} aria-labelledby={signedIn ? tabLabelledBy(side) : undefined} className="space-y-4">
         {side === 'sessions' ? (
           <>
-            <SearchField id="find-sessions-q" label={C.sessionsSearch} value={sf.q} onChange={(q) => setS({ q })} onEnter={() => { lastSessionQ.current = sf.q; retry() }} />
+            <SearchField id="find-sessions-q" label={C.sessionsSearch} value={sf.q} onChange={(q) => setS({ q })} onEnter={() => session?.submit()} />
             {sf.q.trim() ? <>{sessionList}{sessionFilters}</> : <>{sessionFilters}{sessionList}</>}
           </>
         ) : (
           <>
-            <SearchField id="find-players-q" label={C.playersSearch} value={pf.q} onChange={(q) => setP({ q })} onEnter={() => { lastPlayerQ.current = pf.q; retry() }} />
+            <SearchField id="find-players-q" label={C.playersSearch} value={pf.q} onChange={(q) => setP({ q })} onEnter={() => session?.submit()} />
             {pf.q.trim() ? <>{playerList}{playerFilters}</> : <>{playerFilters}{playerList}</>}
           </>
         )}
