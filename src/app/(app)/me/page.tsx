@@ -1,4 +1,5 @@
-import { CalendarDays, GraduationCap, Settings, Users, UsersRound, Wallet } from 'lucide-react'
+import { GraduationCap, Settings, Users, UsersRound, Wallet } from 'lucide-react'
+import { RacketIcon } from '@/components/racket-icon'
 import { ME_COPY, ME_TABS_COPY } from '@/lib/format'
 import { meGroupRows } from '@/lib/settings-layout'
 import { HubBlock, HubItem, HubRow } from '@/components/hub-rows'
@@ -10,7 +11,7 @@ import { appUrl } from '@/server/config'
 import { qrSvg } from '@/server/qr-svg'
 import { MeProfile } from './me-profile'
 
-const COACHING_ICONS: Record<string, typeof Users> = { lessons: CalendarDays, hitting: GraduationCap, students: Users }
+const COACHING_ICONS: Record<string, React.ComponentType<{ className?: string }>> = { lessons: RacketIcon, hitting: GraduationCap, students: Users }
 const MAIN_ROWS = ['lessons', 'hitting', 'students']
 
 export default async function MePage() {
