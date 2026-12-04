@@ -373,6 +373,14 @@ export async function seed(): Promise<boolean> {
     startDate: prepaidSlot.date, startTime: prepaidSlot.time, durationMinutes: prepaidMinutes, allowOverlap: true,
   })
 
+  for (const [days, title] of [[8, 'Private lesson'], [10, 'Private lesson']] as const) {
+    const slot = await openAt(alex.providerId, days, '17:00', 60)
+    await coach('offerings.create', { holidays: 'keep',
+      kind: 'private', title, capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'at_booking', audience: 'juniors', courtId: court.id,
+      startDate: slot.date, startTime: slot.time, durationMinutes: 60, allowOverlap: true,
+    })
+  }
+
   return true
 }
 
