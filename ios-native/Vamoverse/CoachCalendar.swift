@@ -211,16 +211,17 @@ struct TodayAndTomorrow: View {
                 ForEach(data.days) { day in
                     Section {
                         if day.items.isEmpty {
-                            Text(day.emptyText).foregroundStyle(.secondary).accessibilityIdentifier("calendar.empty")
+                            Text(day.emptyText).foregroundStyle(CalendarMutedStyle()).accessibilityIdentifier("calendar.empty")
                         }
                         ForEach(day.items) { item in CalendarItemRow(item: item) }
                     } header: {
                         HStack {
-                            Text(day.title).foregroundStyle(day.isToday ? Color.accentColor : .secondary)
+                            Text(day.title).foregroundStyle(CalendarDayTitleStyle(isToday: day.isToday)).calendarHeaderCase()
                             Spacer()
                             if !day.items.isEmpty, day.date >= data.today { CancelDayLink(date: day.date) }
                         }
                     }
+                    .calendarRowBackground(isToday: day.isToday)
                 }
                 Section {
                     NavigationLink(value: AppLink.calendarWeek(start: CalendarDates.startOfWeek(data.today))) {
@@ -229,6 +230,7 @@ struct TodayAndTomorrow: View {
                     .accessibilityIdentifier("calendar.seeWeek")
                 }
             }
+            .calendarListStyle()
             .refreshable {
                 session.clearLetIn()
                 await reload()
@@ -263,8 +265,10 @@ struct CalendarWeeksList: View {
             ForEach(weeks) { week in
                 NavigationLink(value: AppLink.calendarWeek(start: week.start)) { WeekCard(week: week) }
                     .onAppear { if week == weeks.last { Task { await later() } } }
+                    .calendarRowBackground()
             }
         }
+        .calendarListStyle()
         .overlay {
             if weeks.isEmpty {
                 if let error {
@@ -363,12 +367,12 @@ struct WeekCard: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(week.title).font(.headline)
             if let emptyText = week.emptyText {
-                Text(emptyText).font(.subheadline).foregroundStyle(.secondary)
+                Text(emptyText).font(.subheadline).foregroundStyle(CalendarMutedStyle())
             }
             if Features.courtHours, let hours = week.hours { Text(hours).font(.subheadline.weight(.medium)) }
             if let notBooked = week.notBooked { Text(notBooked).font(.subheadline).foregroundStyle(.orange) }
-            if let counts = week.counts { Text(counts).font(.subheadline).foregroundStyle(.secondary) }
-            if let events = week.events { Text(events).font(.subheadline).foregroundStyle(.secondary) }
+            if let counts = week.counts { Text(counts).font(.subheadline).foregroundStyle(CalendarMutedStyle()) }
+            if let events = week.events { Text(events).font(.subheadline).foregroundStyle(CalendarMutedStyle()) }
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
@@ -391,20 +395,21 @@ struct CalendarWeekScreen: View {
                 ForEach(data.days) { day in
                     Section {
                         if day.items.isEmpty {
-                            Text(Labels.shared.coachCalendar("free")).foregroundStyle(.secondary)
+                            Text(Labels.shared.coachCalendar("free")).foregroundStyle(CalendarMutedStyle())
                         }
                         ForEach(day.items) { item in CalendarItemRow(item: item) }
                     } header: {
                         HStack {
-                            Text(day.title).foregroundStyle(day.isToday ? Color.accentColor : .secondary).fontWeight(day.isToday ? .bold : .regular)
+                            Text(day.title).foregroundStyle(CalendarDayTitleStyle(isToday: day.isToday)).fontWeight(day.isToday ? .bold : .regular).calendarHeaderCase()
                             Spacer()
                             if !day.items.isEmpty, day.date >= data.today { CancelDayLink(date: day.date) }
                             if day.canAdd == true, let start = day.addStart { CoachAddMenu(date: start.date, time: start.time).textCase(nil) }
                         }
                     }
-                    .listRowBackground(day.isToday ? Color.accentColor.opacity(0.08) : nil)
+                    .calendarRowBackground(isToday: day.isToday, legacyTodayWash: true)
                 }
             }
+            .calendarListStyle()
             .refreshable { await reload() }
             .safeAreaInset(edge: .top) {
                 HStack {

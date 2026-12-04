@@ -41,6 +41,7 @@ struct MessagesScreen: View {
                 requestedSection(ChatList.requested(data.requests))
             }
             .listStyle(.plain)
+            .chatListStyle()
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
             .onAppear { openHandoff() }
             .task(id: trimmed) { await runSearch() }
@@ -89,10 +90,7 @@ struct MessagesScreen: View {
     private func requestsRow(_ requests: ConnectionRequests?) -> some View {
         Button { beginRequests() } label: {
             HStack(spacing: 12) {
-                ZStack {
-                    Circle().fill(Color.accentColor.opacity(0.15))
-                    Image(systemName: "person.2.fill").foregroundStyle(Color.accentColor)
-                }
+                ChatRequestThumb()
                 .frame(width: 44, height: 44)
                 .accessibilityHidden(true)
                 Text(ChatList.requestsTitle(count: requests.map { $0.incoming.count })).fontWeight(.medium).foregroundStyle(.primary)
@@ -141,23 +139,23 @@ struct MessagesScreen: View {
         NavigationLink(value: AppLink.conversation(id: thread.id)) {
             HStack(alignment: .center, spacing: 12) {
                 ZStack(alignment: .topTrailing) {
-                    ChatAvatar(thread: thread)
+                    ChatRowAvatar(thread: thread)
                     if let badge = ChatList.unreadBadge(thread) {
                         Text(badge).font(.caption2.bold()).foregroundStyle(.white)
-                            .padding(.horizontal, 6).padding(.vertical, 2).background(Color.accentColor, in: Capsule()).offset(x: 6, y: -4)
+                            .padding(.horizontal, 6).padding(.vertical, 2).chatBadgeLook().offset(x: 6, y: -4)
                             .accessibilityLabel("\(thread.unread) unread")
                     } else if ChatList.showsUnreadDot(thread) {
-                        Circle().fill(Color.accentColor).frame(width: 10, height: 10).offset(x: 3, y: -2).accessibilityLabel("Unread")
+                        ChatUnreadDot().frame(width: 10, height: 10).offset(x: 3, y: -2).accessibilityLabel("Unread")
                     }
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(thread.title).fontWeight(thread.unread > 0 ? .bold : .medium).lineLimit(1)
-                    Text(ChatList.preview(thread)).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    Text(thread.title).chatNameWeight(unread: thread.unread).lineLimit(1)
+                    Text(ChatList.preview(thread)).font(.subheadline).foregroundStyle(ChatMutedStyle()).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 4) {
-                    if let at = thread.lastMessageAt { Text(VamoFormat.dateTime(at, timeZone: defaultTimeZone)).font(.caption).foregroundStyle(.secondary) }
-                    if thread.muted { Image(systemName: "bell.slash.fill").font(.caption).foregroundStyle(.secondary).accessibilityLabel("Muted") }
+                    if let at = thread.lastMessageAt { Text(VamoFormat.dateTime(at, timeZone: defaultTimeZone)).font(.caption).foregroundStyle(ChatMutedStyle()) }
+                    if thread.muted { Image(systemName: "bell.slash.fill").font(.caption).foregroundStyle(ChatMutedStyle()).accessibilityLabel("Muted") }
                 }
             }
             .frame(minHeight: 44)
@@ -591,17 +589,18 @@ struct NewMessageScreen: View {
 struct ChatAvatar: View {
     let thread: MessageThread
     var size: CGFloat = 44
+    var corner: CGFloat? = nil
 
     var body: some View {
         if ChatList.usesGeneratedAvatar(thread) {
             ZStack {
-                Circle().fill(Color(hue: ChatList.avatarHue(thread.id), saturation: 0.3, brightness: 0.92))
+                AvatarClipShape(corner: corner).fill(Color(hue: ChatList.avatarHue(thread.id), saturation: 0.3, brightness: 0.92))
                 Text(ChatList.initials(thread.title)).font(.system(size: size * 0.36, weight: .semibold)).foregroundStyle(Color(hue: ChatList.avatarHue(thread.id), saturation: 0.6, brightness: 0.45))
             }
             .frame(width: size, height: size)
             .accessibilityHidden(true)
         } else {
-            Avatar(name: thread.title, photoUrl: thread.photoUrl, size: size)
+            Avatar(name: thread.title, photoUrl: thread.photoUrl, size: size, corner: corner)
         }
     }
 }
@@ -664,6 +663,7 @@ struct ConversationScreen: View {
                             }
                             .padding()
                         }
+                        .chatThreadBackground()
                         .onAppear { proxy.scrollTo("bottom") }
                         .onChange(of: conversation.messages.count) { _, _ in withAnimation { proxy.scrollTo("bottom") } }
                     }
@@ -744,11 +744,10 @@ struct ConversationScreen: View {
         HStack(alignment: .top, spacing: 4) {
             if ChatProfileTap.showsAvatar(message, threadKind: threadKind) { avatar(message, threadKind: threadKind) }
             VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
-                if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(.secondary) }
+                if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(ChatMutedStyle()) }
                 Text(message.body)
                     .padding(.horizontal, 12).padding(.vertical, 8)
-                    .foregroundStyle(message.mine ? Color.white : Color.primary)
-                    .background(message.mine ? Color.accentColor : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+                    .chatBubbleLook(mine: message.mine)
             }
         }
         .frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)
@@ -1068,7 +1067,7 @@ private struct MessageComposer: View, Equatable {
         HStack(alignment: .bottom, spacing: 8) {
             MultilineField(label: "Message", placeholder: "Message", text: $draft, lines: 1...5, doneBar: false, identifier: "conversation.composer", focusRequest: focusRequest)
                 .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(RoundedRectangle(cornerRadius: 18).strokeBorder(.quaternary))
+                .chatFieldLook()
             Button {
                 endEditingThen {
                     send()
@@ -1076,10 +1075,11 @@ private struct MessageComposer: View, Equatable {
                 }
             } label: { Image(systemName: "arrow.up.circle.fill").font(.title) }
                 .disabled(sending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .chatSendTint()
                 .accessibilityLabel("Send")
         }
         .padding(.horizontal).padding(.vertical, 8)
-        .background(.bar)
+        .chatComposerBarLook()
     }
 
     private func send() {
