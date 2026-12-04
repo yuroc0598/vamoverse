@@ -2173,7 +2173,7 @@ final class Journeys: XCTestCase {
         openSettings(app)
         let start = app.buttons["me.start"]
         XCTAssertTrue(start.waitForExistence(timeout: 15), "Start coaching in Settings for a player")
-        XCTAssertTrue(app.buttons["me.addChild"].exists || scrolledTo(app.buttons["me.addChild"], in: app).exists, "the existing first-child path")
+        XCTAssertFalse(app.buttons["me.addChild"].exists, "Add child is not a Settings row")
         for title in ["Account", "General", "Help"] {
             XCTAssertTrue(app.staticTexts[title].exists || scrolledTo(app.staticTexts[title], in: app).exists, "\(title) section")
         }

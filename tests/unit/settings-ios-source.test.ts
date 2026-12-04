@@ -39,4 +39,32 @@ describe('Native Settings source contract', () => {
     expect(me).toContain('session.signOut()')
     expect(me).toContain('row.key == "delete" ? Color.red : Color.primary')
   })
+
+  it('hides the current visibility value on the Who can find me row but keeps the chooser, its selected mark and the saved state', () => {
+    const row = me.slice(me.indexOf('private struct FindVisibilityRow'))
+    expect(row).not.toContain('Text(shown.label)')
+    expect(row).toContain('if option == shown { Label(option.label, systemImage: "checkmark") } else { Text(option.label) }')
+    expect(row).toContain('ForEach(FindVisibility.allCases, id: \\.self) { option in')
+    expect(row).toContain('.accessibilityValue(shown.label)')
+    expect(row).toContain('.accessibilityIdentifier("me.findVisibility")')
+    expect(row).toContain('.disabled(choice.isSaving)')
+  })
+
+  it('leaves Add child out of the Settings list, keeping Start coaching and every other server row', () => {
+    const body = me.slice(me.indexOf('private struct SettingsContent'), me.indexOf('private struct SettingsLink'))
+    expect(body).toContain('private var topRows: [MePage.Row] { settings.top.filter { $0.key != "addChild" } }')
+    expect(body).toContain('if !topRows.isEmpty {')
+    expect(body).toContain('ForEach(topRows) { row in MeRow(row: row) }')
+    expect(body).not.toContain('ForEach(settings.top)')
+  })
+
+  it('offers Add a child in Settings → Profile only to a confirmed adult whose family has no junior, through the same Family Add destination', () => {
+    const settings = readFileSync('ios-native/Vamoverse/SettingsScreens.swift', 'utf8')
+    const account = settings.slice(settings.indexOf('struct AccountScreen'), settings.indexOf('private struct SignInDetailsSection'))
+    expect(account).toContain('hasChildren: family.contains { $0.isJunior }')
+    expect(account).toContain('if account.adultConfirmed && !data.hasChildren {')
+    expect(account).toContain('NavigationLink(value: AppLink.parse("/settings/family#add")) { HubLabel(title: "Add a child", symbol: "person.badge.plus") }')
+    expect(account).toContain('.accessibilityIdentifier("profile.addChild")')
+    expect(account).not.toMatch(/AppLink\.family\([^)]*kid:/)
+  })
 })

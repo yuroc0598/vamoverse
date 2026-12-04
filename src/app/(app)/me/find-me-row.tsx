@@ -39,7 +39,7 @@ export function FindMeRow({ value }: { value: Level }) {
       <button type="button" onClick={() => setOpen(true)} className={HUB_ROW}>
         <Eye className={HUB_ICON} aria-hidden />
         <span className="min-w-0 flex-1">{PLAYERS_COPY.findVisibility}</span>
-        <span className="shrink-0 text-[13px] font-normal text-[#66676c]">{PLAYERS_COPY.visibility[current]}</span>
+        <span className="sr-only">{PLAYERS_COPY.visibility[current]}</span>
         <ChevronRight className="h-4 w-4 shrink-0 text-[#a8a9ae]" aria-hidden />
       </button>
       <Sheet title={PLAYERS_COPY.findVisibility} open={open} onClose={close}>
