@@ -651,6 +651,11 @@ struct ConversationScreen: View {
     @State private var readGate = LatestReadGate()
     @State private var menuOpen = false
     @State private var showSettings = false
+    @State private var showDetails = false
+    @State private var pins: GroupRecordPage<PinRecord>?
+    @State private var pinsFor: GroupContext?
+    @State private var canPin = false
+    @State private var pinIndex = 0
     @State private var loadedContext: GroupContext?
     @State private var readSucceeded = true
     @State private var aliasCard: AliasCard?
@@ -663,6 +668,9 @@ struct ConversationScreen: View {
         return Group {
             if let conversation, visible {
                 VStack(spacing: 0) {
+                    if GroupChat.isGroup(conversation.thread), let pins, pinsFor?.accepts(currentContext()) == true {
+                        PinBarView(pins: pins, index: $pinIndex)
+                    }
                     ScrollViewReader { proxy in
                         ScrollView {
                             LazyVStack(spacing: 8) {
@@ -698,10 +706,16 @@ struct ConversationScreen: View {
                                 Button { menuOpen = true } label: { Image(systemName: "ellipsis").frame(width: 44, height: 44).contentShape(Rectangle()) }
                                     .accessibilityLabel("Chat menu").accessibilityIdentifier("group.menu")
                                     .popover(isPresented: $menuOpen) {
-                                        Button { menuOpen = false; showSettings = true } label: {
-                                            Text(GroupChatCopy.settings).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                        VStack(spacing: 0) {
+                                            Button { menuOpen = false; showDetails = true } label: {
+                                                Text(GroupDetailsCopy.details).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                            }
+                                            .accessibilityIdentifier("group.menu.details")
+                                            Button { menuOpen = false; showSettings = true } label: {
+                                                Text(GroupChatCopy.settings).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                            }
+                                            .accessibilityIdentifier("group.menu.settings")
                                         }
-                                        .accessibilityIdentifier("group.menu.settings")
                                         .padding(.horizontal, 16).frame(minWidth: 220)
                                         .presentationCompactAdaptation(.popover)
                                     }
@@ -732,6 +746,14 @@ struct ConversationScreen: View {
                 Color.clear.onAppear { aliasCard = nil }
             }
         }
+        .navigationDestination(isPresented: $showDetails) {
+            if let conversation, GroupChat.isGroup(conversation.thread), ChatRead.visible(loaded: loadedContext, current: currentContext()) {
+                GroupDetailsScreen(threadId: threadId, context: { currentContext() }) { page in
+                    pins = page
+                    pinsFor = currentContext()
+                }
+            }
+        }
         .navigationDestination(isPresented: $showSettings) {
             if let conversation, ChatRead.visible(loaded: loadedContext, current: currentContext()) {
                 if DirectChat.isOneToOne(conversation.thread) {
@@ -747,6 +769,55 @@ struct ConversationScreen: View {
                 try? await Task.sleep(for: .seconds(5))
             }
         }
+        .task(id: loadedContext) { await loadPins() }
+        .onChange(of: session.dataVersion) { _, _ in Task { await loadPins() } }
+    }
+
+    @ViewBuilder
+    private func pinMenu(_ message: ChatMessage) -> some View {
+        if canPin, let pins, pinsFor?.accepts(currentContext()) == true, GroupRecords.pinnable(kind: message.kind, body: message.body) {
+            if let pinId = GroupRecords.pinId(for: message.id, in: pins) {
+                Button(GroupDetailsCopy.unpin) { Task { await unpin(pinId) } }
+            } else {
+                Button(GroupDetailsCopy.pin) { Task { await pin(message.id) } }
+            }
+        }
+    }
+
+    private func loadPins() async {
+        guard let conversation, GroupChat.isGroup(conversation.thread) else { return }
+        let started = currentContext()
+        guard started.userId != nil else { return }
+        do {
+            let details = try await session.api.run(.messagesGroupDetails, ThreadIdInput(threadId: threadId))
+            guard !Task.isCancelled, started.accepts(currentContext()) else { return }
+            pins = details.pins
+            pinsFor = started
+            canPin = GroupRecords.canPin(details)
+        } catch {
+            guard !Task.isCancelled, started.accepts(currentContext()) else { return }
+            session.handle(error)
+        }
+    }
+
+    private func pin(_ messageId: String) async {
+        let started = currentContext()
+        guard let change = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesPin, PinInput(threadId: threadId, messageId: messageId)) }) else { return }
+        guard started.accepts(currentContext()) else { return }
+        pins = change.pins
+        pinsFor = started
+        pinIndex = 0
+        toasts.success(GroupDetailsCopy.pinned)
+    }
+
+    private func unpin(_ pinId: String) async {
+        let started = currentContext()
+        guard let change = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesUnpin, UnpinInput(threadId: threadId, pinId: pinId)) }) else { return }
+        guard started.accepts(currentContext()) else { return }
+        pins = change.pins
+        pinsFor = started
+        pinIndex = 0
+        toasts.success(GroupDetailsCopy.unpinned)
     }
 
     private func bubble(_ message: ChatMessage, threadKind: String) -> some View {
@@ -757,6 +828,7 @@ struct ConversationScreen: View {
                 Text(message.body)
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .chatBubbleLook(mine: message.mine)
+                    .contextMenu { pinMenu(message) }
             }
         }
         .frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)
@@ -851,6 +923,11 @@ struct ConversationScreen: View {
         focusedAvatar = nil
         menuOpen = false
         showSettings = false
+        showDetails = false
+        pins = nil
+        pinsFor = nil
+        canPin = false
+        pinIndex = 0
         notifyState.reset()
     }
 

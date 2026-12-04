@@ -1,0 +1,234 @@
+import Foundation
+
+public struct GroupRecordAuthor: Decodable, Sendable, Equatable {
+    public let label: String
+    public let photoUrl: String?
+    public let coach: Bool
+    public let shownAs: String
+}
+
+public struct GroupJump: Decodable, Sendable, Equatable {
+    public let messageId: String
+}
+
+public struct PinRecord: Decodable, Sendable, Equatable, Identifiable {
+    public let id: String
+    public let kind: String
+    public let label: String
+    public let text: String
+    public let sentAt: Date
+    public let author: GroupRecordAuthor
+    public let jump: GroupJump?
+}
+
+public struct AnnouncementRecord: Decodable, Sendable, Equatable, Identifiable {
+    public let id: String
+    public let label: String
+    public let text: String
+    public let sentAt: Date
+    public let author: GroupRecordAuthor
+    public let pinned: Bool
+    public let jump: GroupJump?
+}
+
+public struct GroupRecordPage<Item: Decodable & Sendable & Equatable & Identifiable>: Decodable, Sendable, Equatable {
+    public let items: [Item]
+    public let next: String?
+
+    public init(items: [Item], next: String?) {
+        self.items = items
+        self.next = next
+    }
+
+    public func appending(_ page: GroupRecordPage<Item>) -> GroupRecordPage<Item> {
+        var seen = Set(items.map(\.id))
+        var merged = items
+        for item in page.items where seen.insert(item.id).inserted { merged.append(item) }
+        return GroupRecordPage(items: merged, next: page.next)
+    }
+}
+
+public struct GroupDetailsPlace: Decodable, Sendable, Equatable {
+    public let name: String
+    public let note: String?
+}
+
+public struct GroupDetailsMember: Decodable, Sendable, Equatable {
+    public let label: String
+    public let photoUrl: String?
+    public let me: Bool
+    public let coach: Bool
+    public let shownAs: String
+}
+
+public struct GroupDetailsCan: Decodable, Sendable, Equatable {
+    public let edit: Bool
+    public let announce: Bool
+    public let pin: Bool
+}
+
+public struct GroupDetails: Decodable, Sendable, Equatable {
+    public let threadId: String
+    public let kind: String
+    public let title: String
+    public let ended: Bool
+    public let time: String?
+    public let place: GroupDetailsPlace?
+    public let description: String?
+    public let plan: String?
+    public let pins: GroupRecordPage<PinRecord>
+    public let announcements: GroupRecordPage<AnnouncementRecord>
+    public let members: [GroupDetailsMember]
+    public let memberCount: Int
+    public let membersTruncated: Bool
+    public let can: GroupDetailsCan
+}
+
+public struct PinChange: Decodable, Sendable, Equatable {
+    public let unchanged: Bool
+    public let pinId: String?
+    public let announcementId: String?
+    public let messageId: String?
+    public let pins: GroupRecordPage<PinRecord>
+
+    public init(unchanged: Bool, pinId: String?, announcementId: String?, messageId: String?, pins: GroupRecordPage<PinRecord>) {
+        self.unchanged = unchanged
+        self.pinId = pinId
+        self.announcementId = announcementId
+        self.messageId = messageId
+        self.pins = pins
+    }
+}
+
+public struct AnchoredWindow: Decodable, Sendable, Equatable {
+    public let anchorId: String
+    public let messages: [ChatMessage]
+    public let hasOlder: Bool
+    public let hasNewer: Bool
+
+    public var anchorIndex: Int? { messages.firstIndex { $0.id == anchorId } }
+}
+
+public struct AnnounceInput: Encodable, Sendable {
+    public let threadId: String
+    public let body: String
+    public init(threadId: String, body: String) { self.threadId = threadId; self.body = body }
+}
+
+public struct PinInput: Encodable, Sendable {
+    public let threadId: String
+    public let messageId: String
+    public init(threadId: String, messageId: String) { self.threadId = threadId; self.messageId = messageId }
+}
+
+public struct UnpinInput: Encodable, Sendable {
+    public let threadId: String
+    public let pinId: String
+    public init(threadId: String, pinId: String) { self.threadId = threadId; self.pinId = pinId }
+}
+
+public struct GroupPinsInput: Encodable, Sendable {
+    public let threadId: String
+    public let which = "pins"
+    public let after: String?
+    public let limit: Int?
+    public init(threadId: String, after: String? = nil, limit: Int? = nil) { self.threadId = threadId; self.after = after; self.limit = limit }
+}
+
+public struct GroupAnnouncementsInput: Encodable, Sendable {
+    public let threadId: String
+    public let which = "announcements"
+    public let after: String?
+    public let limit: Int?
+    public init(threadId: String, after: String? = nil, limit: Int? = nil) { self.threadId = threadId; self.after = after; self.limit = limit }
+}
+
+public struct ReadAroundInput: Encodable, Sendable {
+    public let threadId: String
+    public let messageId: String
+    public let before: Int?
+    public let after: Int?
+    public init(threadId: String, messageId: String, before: Int? = nil, after: Int? = nil) {
+        self.threadId = threadId; self.messageId = messageId; self.before = before; self.after = after
+    }
+}
+
+extension Command where Input == ThreadIdInput, Output == GroupDetails { public static var messagesGroupDetails: Self { .init("messages.groupDetails") } }
+extension Command where Input == AnnounceInput, Output == PinChange { public static var messagesAnnounce: Self { .init("messages.announce") } }
+extension Command where Input == PinInput, Output == PinChange { public static var messagesPin: Self { .init("messages.pin") } }
+extension Command where Input == UnpinInput, Output == PinChange { public static var messagesUnpin: Self { .init("messages.unpin") } }
+extension Command where Input == GroupPinsInput, Output == GroupRecordPage<PinRecord> { public static var messagesGroupPins: Self { .init("messages.groupRecords") } }
+extension Command where Input == GroupAnnouncementsInput, Output == GroupRecordPage<AnnouncementRecord> { public static var messagesGroupAnnouncements: Self { .init("messages.groupRecords") } }
+extension Command where Input == ReadAroundInput, Output == AnchoredWindow { public static var messagesReadAround: Self { .init("messages.readAround") } }
+
+public enum GroupAnnounceCopy {
+    public static let helper = "Posts and pins the announcement in Chat."
+    public static let success = "Announced and pinned."
+}
+
+public enum GroupDetailsCopy {
+    public static let details = "Details"
+    public static let time = "Time"
+    public static let place = "Place"
+    public static let plan = "Plan"
+    public static let description = "Description"
+    public static let noDescription = "No description"
+    public static let announcements = "Announcements"
+    public static let noAnnouncements = "No announcements yet."
+    public static let announce = "Announce"
+    public static let announcementPlaceholder = "Announcement"
+    public static let messageLabel = "Message"
+    public static let writeFirst = "Write an announcement first."
+    public static let pinnedMessage = "Pinned message"
+    public static let backToChat = "Back to chat"
+    public static let pin = "Pin"
+    public static let unpin = "Unpin"
+    public static let pinned = "Pinned."
+    public static let unpinned = "Unpinned."
+    public static let pinnedMark = "📌 Pinned"
+    public static let pinIcon = "📌"
+
+    public static func nextPin(index: Int, count: Int) -> String { "\(index + 1) of \(count) ›" }
+
+    public static func announcementLine(when: String, pinned: Bool) -> String { pinned ? "\(when) · \(pinnedMark)" : when }
+}
+
+public struct PinBarState: Sendable, Equatable {
+    public let pin: PinRecord
+    public let more: Bool
+}
+
+public enum GroupRecords {
+    public static func canAnnounce(_ details: GroupDetails) -> Bool { details.can.announce }
+
+    public static func canPin(_ details: GroupDetails) -> Bool { details.can.pin }
+
+    public static func jumpTarget(_ jump: GroupJump?) -> String? {
+        guard let id = jump?.messageId, !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return id
+    }
+
+    public static func pinBar(_ pins: GroupRecordPage<PinRecord>) -> PinBarState? {
+        guard let first = pins.items.first else { return nil }
+        return PinBarState(pin: first, more: pins.items.count > 1 || pins.next != nil)
+    }
+
+    public static func pinnable(kind: String?, body: String) -> Bool {
+        (kind == nil || kind == "text") && !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    public static func pinId(for messageId: String, in pins: GroupRecordPage<PinRecord>) -> String? {
+        pins.items.first { $0.jump?.messageId == messageId }?.id
+    }
+
+    public static func nextIndex(after index: Int, count: Int) -> Int { count <= 0 ? 0 : (index + 1) % count }
+
+    public static func clampedIndex(_ index: Int, count: Int) -> Int { count <= 0 ? 0 : min(max(index, 0), count - 1) }
+
+    public static func outcomeUnknown(_ error: APIError) -> Bool { error.mayHaveCommitted }
+
+    public static func announceBody(_ draft: String) -> String? {
+        let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        return body.isEmpty || body.count > 4000 ? nil : body
+    }
+}
