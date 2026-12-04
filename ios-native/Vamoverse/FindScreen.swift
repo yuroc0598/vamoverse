@@ -1,114 +1,503 @@
 import SwiftUI
 import VamoKit
 
-private enum FindField { case area, query }
+private enum FindSide: Hashable { case sessions, players }
+
+private enum FindField { case sessions, players }
+
+private enum FindRunKey: Equatable {
+    case waiting
+    case sessions(String, FindFilters, FindViewer, ReadScope)
+    case players(String, PlayersFilters, ReadScope)
+
+    var queryText: String {
+        switch self {
+        case .waiting: ""
+        case .sessions(let text, _, _, _), .players(let text, _, _): text.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+    }
+}
 
 struct FindScreen: View {
     @Environment(SessionStore.self) private var session
-    @Environment(Toasts.self) private var toasts
-    @State private var type = "any"
-    @State private var area = ""
-    @State private var query = ""
-    @State private var providers: [ProviderCard]?
-    @State private var sessions: [SessionView] = []
-    @State private var events: [EventCard] = []
-    @FocusState private var focusedField: FindField?
+    @State private var side = FindSide.sessions
+    @State private var sessionsQuery = ""
+    @State private var filters = FindFilters()
+    @State private var playersQuery = ""
+    @State private var playersFilters = PlayersFilters()
+    @State private var family = FindLoad<[Player]>()
+    @State private var sessionsLoad = FindLoad<FindSearchResult>()
+    @State private var playersLoad = FindLoad<PlayersSearchResult>()
+    @State private var lastQuery = ""
+    @FocusState private var focused: FindField?
 
-    private static let types = [("any", "All"), ("hitting", Labels.shared.find("hitting")), ("coaching", Labels.shared.find("coaching"))]
+    private var signedIn: Bool { session.account != nil }
+
+    private enum ViewerState {
+        case pending
+        case failed(String)
+        case ready(FindViewer)
+    }
+
+    private var viewerState: ViewerState {
+        guard signedIn else { return .ready(FindViewer(children: [])) }
+        switch family.phase {
+        case .loading: return .pending
+        case .failed(let message): return .failed(message)
+        case .loaded(let players): return .ready(FindViewer(family: players))
+        }
+    }
+
+    private var runKey: FindRunKey {
+        let scope = checkoutReadScope(session)
+        switch (side, viewerState) {
+        case (.players, _): return .players(playersQuery, playersFilters, scope)
+        case (.sessions, .ready(let viewer)): return .sessions(sessionsQuery, filters, viewer, scope)
+        case (.sessions, _): return .waiting
+        }
+    }
 
     var body: some View {
         List {
-            Section {
-                TextField("City or courts (e.g. Fremont)", text: $area).textContentType(.addressCity).submitLabel(.search).onSubmit(search).focused($focusedField, equals: .area).findFieldLook(focused: focusedField == .area)
-                TextField("Name or keyword", text: $query).submitLabel(.search).onSubmit(search).focused($focusedField, equals: .query).findFieldLook(focused: focusedField == .query)
-                Button("Search", action: search)
-                Picker("Type", selection: $type) { ForEach(Self.types, id: \.0) { Text($0.1).tag($0.0) } }
-                    .pickerStyle(.segmented)
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
+            if signedIn {
+                FindSideSwitch(side: $side)
+                    .findHeaderRow()
             }
-            if let providers {
-                Section {
-                    if providers.isEmpty {
-                        ContentUnavailableView("No one matches yet", systemImage: "magnifyingglass", description: Text("Try a nearby city or clear the filters."))
-                    }
-                    ForEach(providers) { provider in
-                        NavigationLink(value: AppLink.provider(slug: provider.slug)) { ProviderCardRow(provider: provider, type: type).findRowLook() }
-                    }
-                }
-                if !events.isEmpty {
-                    Section(Labels.shared.find("events")) {
-                        ForEach(events) { event in NavigationLink(value: AppLink.event(id: event.id)) { EventRow(event: event, typeLine: FindTypeLine.event(kind: event.kind, dayCount: event.dayCount)).findRowLook() } }
-                    }
-                }
-                if !sessions.isEmpty {
-                    Section("Open group lessons this week and next") {
-                        ForEach(sessions) { s in NavigationLink(value: AppLink.session(id: s.id)) { SessionRow(session: s, typeLine: FindTypeLine.session(kind: s.kind, capacity: s.capacity)).findRowLook() }.accessibilityIdentifier("session.row.\(s.id)") }
-                    }
-                }
-            } else {
-                ProgressView().frame(maxWidth: .infinity)
+            switch side {
+            case .sessions: sessionsContent
+            case .players: playersContent
             }
         }
         .listStyle(.plain)
         .findListStyle()
-        .navigationTitle(Labels.shared.find("title"))
-        .navigationBarTitleDisplayMode(.inline)
-        .task(id: type) { await load() }
-        .refreshable { await load() }
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle("Find")
+        .navigationBarTitleDisplayMode(.large)
+        .onChange(of: side) { _, _ in focused = nil }
+        .task(id: checkoutReadScope(session)) { await loadFamily() }
+        .task(id: runKey) { await run(runKey) }
+        .refreshable { await fetch(runKey) }
     }
 
-    private func search() { Task { await load() } }
-
-    private func load() async {
-        let input = FindInput(type: type, area: area.isEmpty ? nil : area, query: query.isEmpty ? nil : query)
-        let found = await perform(session, toasts) { () async throws(APIError) -> ([ProviderCard], [SessionView]) in
-            let providers = try await session.api.run(.findProviders, input)
-            let sessions = type == "hitting" ? [] : try await session.api.run(.findSessions, input)
-            return (providers, sessions)
+    @ViewBuilder private var sessionsContent: some View {
+        TextField("Coach, club or area", text: $sessionsQuery)
+            .submitLabel(.search)
+            .onSubmit { focused = nil }
+            .focused($focused, equals: .sessions)
+            .findFieldLook(focused: focused == .sessions)
+            .accessibilityIdentifier("find.search")
+            .findHeaderRow()
+        let typing = !sessionsQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if typing {
+            sessionResults
+            sessionFilters
+        } else {
+            sessionFilters
+            sessionResults
         }
-        if let found { (providers, sessions) = found }
-        events = type == "hitting" ? [] : ((try? await session.api.run(.findEvents, FindEventsInput(area: input.area, query: input.query))) ?? [])
+    }
+
+    @ViewBuilder private var sessionFilters: some View {
+        if case .ready(let viewer) = viewerState {
+            FindFilterRow(label: "What") {
+                ForEach(FindWhat.allCases, id: \.self) { what in
+                    FindChip(title: what.label, selected: filters.what == what, identifier: "find.what.\(what.label)") { filters.what = what }
+                }
+            }
+            .findHeaderRow()
+            FindFilterRow(label: "For") {
+                if viewer.isGuardian {
+                    ForEach(viewer.children) { child in
+                        FindChip(title: child.firstName, selected: filters.childId == child.id, identifier: "find.for.\(child.firstName)") { filters.toggleChild(child.id) }
+                    }
+                } else {
+                    ForEach(FindAudience.allCases, id: \.self) { audience in
+                        FindChip(title: audience.label, selected: filters.audience == audience, identifier: "find.for.\(audience.label)") { filters.toggleAudience(audience) }
+                    }
+                }
+            }
+            .findHeaderRow()
+            if signedIn, let levelLabel = filters.levelLabel(viewer) {
+                FindFilterRow(label: "Level") {
+                    FindChip(title: levelLabel, selected: !filters.anyLevel, identifier: "find.level.mine") { filters.anyLevel = false }
+                    FindChip(title: "Any", selected: filters.anyLevel, identifier: "find.level.any") { filters.anyLevel = true }
+                }
+                .findHeaderRow()
+            }
+            FindFilterRow(label: "When") {
+                FindMenuChip(title: filters.day?.label ?? FindPrice.anyDayLabel, active: filters.day != nil, name: "Day", identifier: "find.day") {
+                    Button(FindPrice.anyDayLabel) { filters.day = nil }
+                    ForEach(FindDay.allCases, id: \.self) { day in
+                        Button { filters.day = day } label: { if filters.day == day { Label(day.label, systemImage: "checkmark") } else { Text(day.label) } }
+                    }
+                }
+                FindMenuChip(title: filters.time?.label ?? FindPrice.anyTimeLabel, active: filters.time != nil, name: "Time", identifier: "find.time") {
+                    Button(FindPrice.anyTimeLabel) { filters.time = nil }
+                    ForEach(FindTime.allCases, id: \.self) { time in
+                        Button { filters.time = time } label: { if filters.time == time { Label(time.label, systemImage: "checkmark") } else { Text(time.label) } }
+                    }
+                }
+            }
+            .findHeaderRow()
+            FindFilterRow(label: "Price") {
+                FindMenuChip(title: filters.maxPrice.map(FindPrice.label) ?? FindPrice.anyLabel, active: filters.maxPrice != nil, name: "Price", identifier: "find.price") {
+                    Button(FindPrice.anyLabel) { filters.maxPrice = nil }
+                    ForEach(FindPrice.options, id: \.self) { price in
+                        Button { filters.maxPrice = price } label: { if filters.maxPrice == price { Label(FindPrice.label(price), systemImage: "checkmark") } else { Text(FindPrice.label(price)) } }
+                    }
+                }
+            }
+            .findHeaderRow()
+        }
+    }
+
+    @ViewBuilder private var sessionResults: some View {
+        switch viewerState {
+        case .pending:
+            FindStateRow.loading
+        case .failed(let message):
+            FindStateRow.failed(message) { Task { await loadFamily() } }
+        case .ready:
+            switch sessionsLoad.phase {
+            case .loading:
+                FindStateRow.loading
+            case .failed(let message):
+                FindStateRow.failed(message) { Task { await fetch(runKey) } }
+            case .loaded(let result):
+                if result.isEmpty {
+                    FindStateRow.empty("Nothing matches. Try fewer filters.", identifier: "find.empty")
+                } else {
+                    if filters.what.showsPeople {
+                        ForEach(result.people) { person in
+                            FindNavigationRow(route: FindRoute.person(person)) { FindPersonRow(person: person) }
+                                .accessibilityIdentifier("find.person.\(person.providerId)")
+                        }
+                    }
+                    ForEach(result.sessions) { card in
+                        FindNavigationRow(route: FindRoute.session(card)) { FindSessionRow(card: card) }
+                            .accessibilityIdentifier("find.session.\(card.id)")
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var playersContent: some View {
+        TextField("Name or @username", text: $playersQuery)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .submitLabel(.search)
+            .onSubmit { focused = nil }
+            .focused($focused, equals: .players)
+            .findFieldLook(focused: focused == .players)
+            .accessibilityIdentifier("find.players.search")
+            .findHeaderRow()
+        let typing = !playersQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if typing {
+            playersResults
+            playersFilterRows
+        } else {
+            playersFilterRows
+            playersResults
+        }
+    }
+
+    @ViewBuilder private var playersFilterRows: some View {
+        FindFilterRow(label: "Role") {
+            ForEach(PlayersRole.allCases, id: \.self) { role in
+                FindChip(title: role.label, selected: playersFilters.role == role, identifier: "find.players.role.\(role.label)") { playersFilters.role = role }
+            }
+        }
+        .findHeaderRow()
+        FindFilterRow(label: "Level") {
+            ForEach(PlayersLevel.allCases, id: \.self) { level in
+                FindChip(title: level.label, selected: playersFilters.level == level, identifier: "find.players.level.\(level.label)") { playersFilters.level = level }
+            }
+        }
+        .findHeaderRow()
+        FindFilterRow(label: "Area") {
+            ForEach(PlayersArea.allCases, id: \.self) { place in
+                FindChip(title: place.label, selected: playersFilters.area == place, identifier: "find.players.area.\(place.label)") { playersFilters.area = place }
+            }
+        }
+        .findHeaderRow()
+    }
+
+    @ViewBuilder private var playersResults: some View {
+        switch playersLoad.phase {
+        case .loading:
+            FindStateRow.loading
+        case .failed(let message):
+            FindStateRow.failed(message) { Task { await fetch(runKey) } }
+        case .loaded(let result):
+            if result.results.isEmpty {
+                FindStateRow.empty("No one found.", identifier: "find.players.empty")
+            } else {
+                if let near = PlayersText.nearHeader(result, query: playersQuery, filters: playersFilters) {
+                    Text(near).font(.footnote.weight(.semibold)).foregroundStyle(CalendarMutedStyle()).findHeaderRow()
+                }
+                ForEach(result.results) { player in
+                    FindNavigationRow(route: PlayersText.route(player)) { FindPlayerRow(player: player) }
+                        .accessibilityIdentifier("find.players.row.\(player.id)")
+                }
+            }
+        }
+    }
+
+    private func run(_ key: FindRunKey) async {
+        let text = key.queryText
+        if text != lastQuery {
+            lastQuery = text
+            if !text.isEmpty {
+                try? await Task.sleep(for: .milliseconds(300))
+                if Task.isCancelled { return }
+            }
+        }
+        await fetch(key)
+    }
+
+    private func fetch(_ key: FindRunKey) async {
+        switch key {
+        case .waiting: return
+        case .sessions(let text, let selected, let viewer, _): await fetchSessions(text, selected, viewer)
+        case .players(let text, let selected, _): await fetchPlayers(text, selected)
+        }
+    }
+
+    private func fetchSessions(_ text: String, _ selected: FindFilters, _ viewer: FindViewer) async {
+        let ticket = sessionsLoad.begin(scope: checkoutReadScope(session))
+        let input = selected.input(query: text, viewer: viewer)
+        do throws(APIError) {
+            let result = try await session.api.run(.findSearch, input)
+            sessionsLoad.accept(result, ticket: ticket, current: checkoutReadScope(session))
+        } catch {
+            if Task.isCancelled { return }
+            session.handle(error)
+            sessionsLoad.fail(error.message, ticket: ticket, current: checkoutReadScope(session))
+        }
+    }
+
+    private func fetchPlayers(_ text: String, _ selected: PlayersFilters) async {
+        let ticket = playersLoad.begin(scope: checkoutReadScope(session))
+        let input = selected.input(query: text)
+        do throws(APIError) {
+            let result = try await session.api.run(.playersSearch, input)
+            playersLoad.accept(result, ticket: ticket, current: checkoutReadScope(session))
+        } catch {
+            if Task.isCancelled { return }
+            session.handle(error)
+            playersLoad.fail(error.message, ticket: ticket, current: checkoutReadScope(session))
+        }
+    }
+
+    private func loadFamily() async {
+        guard signedIn else { return }
+        let ticket = family.begin(scope: checkoutReadScope(session))
+        do throws(APIError) {
+            let players = try await session.api.run(.familyList, NoInput())
+            family.accept(players, ticket: ticket, current: checkoutReadScope(session))
+        } catch {
+            if Task.isCancelled { return }
+            session.handle(error)
+            family.fail(error.message, ticket: ticket, current: checkoutReadScope(session))
+        }
     }
 }
 
-private struct ProviderCardRow: View {
-    let provider: ProviderCard
-    let type: String
+private extension View {
+    func findHeaderRow() -> some View { listRowSeparator(.hidden) }
+}
+
+private struct FindSideSwitch: View {
+    @Binding var side: FindSide
 
     var body: some View {
-        AdaptiveStack {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 4) {
-                    Text(provider.name).font(.headline)
-                    if provider.safetyVerified {
-                        Image(systemName: "checkmark.shield.fill").foregroundStyle(.green).accessibilityLabel("Safety check completed")
-                    }
+        HStack(spacing: 0) {
+            FindSideTab(title: "Sessions", selected: side == .sessions, identifier: "find.side.sessions") { side = .sessions }
+            FindSideTab(title: "Players", selected: side == .players, identifier: "find.side.players") { side = .players }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Find")
+        .accessibilityIdentifier("find.side")
+    }
+}
+
+private struct FindSideTab: View {
+    let title: String
+    let selected: Bool
+    let identifier: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { Text(title).findSideTabLook(selected: selected) }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier(identifier)
+    }
+}
+
+private struct FindChip: View {
+    let title: String
+    let selected: Bool
+    let identifier: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { Text(title).findChipLook(selected: selected) }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier(identifier)
+    }
+}
+
+private struct FindMenuChip<Items: View>: View {
+    let title: String
+    let active: Bool
+    let name: String
+    let identifier: String
+    @ViewBuilder var items: () -> Items
+
+    var body: some View {
+        Menu { items() } label: { Text(title).findChipLook(selected: active) }
+            .accessibilityLabel("\(name), \(title)")
+            .accessibilityIdentifier(identifier)
+    }
+}
+
+private struct FindFilterRow<Content: View>: View {
+    let label: String
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text(label)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(CalendarMutedStyle())
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(minWidth: 44, minHeight: FindLook.chipTarget, alignment: .leading)
+            FindFlow { content() }
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
+@MainActor
+private enum FindStateRow {
+    static var loading: some View {
+        ProgressView()
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 24)
+            .accessibilityLabel("Loading")
+            .accessibilityIdentifier("find.loading")
+            .findHeaderRow()
+    }
+
+    static func failed(_ message: String, retry: @escaping () -> Void) -> some View {
+        VStack(spacing: 8) {
+            Text(message).font(.subheadline).multilineTextAlignment(.center)
+            Button("Try again", action: retry).buttonStyle(.bordered)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 16)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("find.error")
+        .findHeaderRow()
+    }
+
+    static func empty(_ text: String, identifier: String) -> some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(CalendarMutedStyle())
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 12)
+            .accessibilityIdentifier(identifier)
+            .findHeaderRow()
+    }
+}
+
+private struct FindNavigationRow<Content: View>: View {
+    let route: AppLink?
+    @ViewBuilder var content: () -> Content
+    @Environment(Navigator.self) private var navigator
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        Group {
+            if let route {
+                Button { navigator.open(route, isProvider: session.account?.isProvider ?? false) } label: { content().findRowLook().contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+            } else {
+                content().findRowLook()
+            }
+        }
+        .listRowInsets(EdgeInsets(top: 0, leading: FindLook.rowInset, bottom: 0, trailing: FindLook.rowInset))
+        .alignmentGuide(.listRowSeparatorLeading) { _ in FindLook.separatorInset }
+    }
+}
+
+private struct FindRowBody: View {
+    let name: String
+    let photoUrl: String?
+    let title: String
+    let tag: String?
+    let lines: [(String, Bool)]
+
+    var body: some View {
+        HStack(alignment: .top, spacing: FindLook.photoGap) {
+            Avatar(name: name, photoUrl: photoUrl, size: FindLook.photo, corner: FindLook.photoCorner).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(title).font(.headline)
+                    if let tag { Text(tag).findTagLook() }
                 }
-                Text(roles).font(.subheadline).foregroundStyle(CalendarMutedStyle())
-                if let headline = provider.headline { Text(headline).font(.subheadline) }
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    Text(line.0)
+                        .font(line.1 ? .caption.weight(.semibold) : .caption)
+                        .foregroundStyle(CalendarMutedStyle())
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: 3) {
-                if let rate { Text("\(VamoFormat.money(rate))/hr").font(.subheadline.weight(.medium)) }
-                Text(provider.nextOpening.map { "Next opening \(VamoFormat.dateTime($0, timeZone: defaultTimeZone))" } ?? "No openings soon")
-                    .font(.caption).foregroundStyle(CalendarMutedStyle()).multilineTextAlignment(.trailing)
-            }
         }
         .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct FindSessionRow: View {
+    let card: FindSessionCard
+
+    var body: some View {
+        FindRowBody(name: card.providerName, photoUrl: card.providerPhotoUrl, title: card.title, tag: card.kidsOnly ? "Kids only" : nil, lines: lines)
     }
 
-    private var rate: Int? { type == "hitting" ? provider.rateHittingCents : provider.ratePrivateCents ?? provider.rateHittingCents }
+    private var lines: [(String, Bool)] {
+        var out: [(String, Bool)] = []
+        if let type = FindCardText.typeLine(card) { out.append((type, true)) }
+        out.append((FindCardText.whenLine(card), false))
+        out.append((FindCardText.detailLine(card), false))
+        if let needsOk = card.needsOk { out.append((needsOk, false)) }
+        return out
+    }
+}
 
-    private var roles: String {
-        var line = [provider.offersCoaching ? "Coach" : nil, provider.offersHitting ? "Hitting partner" : nil].compactMap { $0 }.joined(separator: " · ")
-        if let area = provider.homeArea { line += " · \(area)" }
-        if provider.offersHitting, let level = VamoFormat.levelSummary(ratings: provider.ratings.map { Array($0.prefix(1)) }, tier: provider.tier)
-            ?? provider.ownUtr.map({ "UTR \(rating($0))" }) ?? provider.ownNtrp.map({ "NTRP \(rating($0))" }) {
-            line += " · plays \(level)"
-        }
-        return line
+private struct FindPersonRow: View {
+    let person: FindPersonCard
+
+    var body: some View {
+        FindRowBody(name: person.name, photoUrl: person.photoUrl, title: person.name, tag: nil, lines: lines)
     }
 
-    private func rating(_ value: Double) -> String { value == value.rounded() ? String(Int(value)) : String(value) }
+    private var lines: [(String, Bool)] {
+        var out: [(String, Bool)] = [(FindCardText.personTypeLine(person), true)]
+        if let detail = FindCardText.personDetailLine(person) { out.append((detail, false)) }
+        return out
+    }
+}
+
+private struct FindPlayerRow: View {
+    let player: FindPlayerResult
+
+    var body: some View {
+        FindRowBody(name: player.name, photoUrl: player.photoUrl, title: player.name, tag: nil, lines: [(PlayersText.subtitle(player), false)])
+    }
 }

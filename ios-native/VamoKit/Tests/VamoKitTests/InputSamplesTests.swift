@@ -242,6 +242,13 @@ struct InputSamplesTests {
         Sample(.assistantResolve, AssistantResolveInput(actionId: "act_1", decision: "confirm")),
         Sample(.assistantReset, NoInput()),
         Sample(.assistantHistory, NoInput()),
+        Sample(.findSearch, FindSearchInput()),
+        Sample(.findSearch, FindSearchInput(what: ["group", "semi_private"], forPlayer: .player("ply_1"), matchLevel: true, days: [0], times: ["evening"], q: "Fremont", maxPriceCents: 9000)),
+        Sample(.findSearch, FindSearchInput(forPlayer: .browse, matchLevel: false)),
+        Sample(.findSearch, FindSearchInput(audience: "kids")),
+        Sample(.playersSearch, PlayersSearchInput(query: "")),
+        Sample(.playersSearch, PlayersSearchInput(query: "", nearMiles: 20)),
+        Sample(.playersSearch, PlayersSearchInput(query: "@dave", adultOnly: true, role: "hitter", level: "high", area: "San Jose")),
     ]
 
     @Test func everySampleEncodes() throws {
