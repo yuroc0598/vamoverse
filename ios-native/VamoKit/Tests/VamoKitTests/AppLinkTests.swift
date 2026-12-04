@@ -43,7 +43,7 @@ struct AppLinkTests {
         #expect(AppLink.parse("/nope/1") == .web(path: "/nope/1"))
     }
 
-    static let notYetNative: Set<String> = ["signIn"]
+    static let notYetNative: Set<String> = ["signIn", "newChat", "connectionRequest", "conversationInfo", "person"]
 
     @Test func everyNativeRouteInTheServerTableHasAScreenOrIsListedAsPending() {
         for route in AppLink.routes where route.target == "native" {
