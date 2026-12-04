@@ -91,7 +91,7 @@ struct ChatSearchScreen: View {
         submitted = q
         phase = .loading
         do {
-            let page = try await session.api.run(.messagesSearchThread, ChatSearchInput(threadId: threadId, q: q))
+            let page = try await session.api.run(.messagesSearchThread, ChatThreadSearchInput(threadId: threadId, q: q))
             guard gate.isNewest(sequence), started.accepts(context()) else { return }
             loadedFor = started
             phase = .results(hits: page.items, next: page.next, more: .idle)
@@ -109,7 +109,7 @@ struct ChatSearchScreen: View {
         let sequence = gate.begin()
         phase = .results(hits: hits, next: cursor, more: .loading)
         do {
-            let page = try await session.api.run(.messagesSearchThread, ChatSearchInput(threadId: threadId, q: submitted, after: cursor))
+            let page = try await session.api.run(.messagesSearchThread, ChatThreadSearchInput(threadId: threadId, q: submitted, after: cursor))
             guard gate.isNewest(sequence), started.accepts(context()) else { return }
             phase = .results(hits: ChatSearch.appended(hits, page), next: page.next, more: .idle)
         } catch {

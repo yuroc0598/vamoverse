@@ -45,7 +45,7 @@ public struct ChatSearchPage: Decodable, Sendable, Equatable {
     }
 }
 
-public struct ChatSearchInput: Encodable, Sendable {
+public struct ChatThreadSearchInput: Encodable, Sendable {
     public let threadId: String
     public let q: String
     public let after: String?
@@ -73,7 +73,7 @@ public struct OpenSearchHitInput: Encodable, Sendable {
     }
 }
 
-extension Command where Input == ChatSearchInput, Output == ChatSearchPage { public static var messagesSearchThread: Self { .init("messages.searchThread") } }
+extension Command where Input == ChatThreadSearchInput, Output == ChatSearchPage { public static var messagesSearchThread: Self { .init("messages.searchThread") } }
 extension Command where Input == OpenSearchHitInput, Output == AnchoredWindow { public static var messagesOpenSearchHit: Self { .init("messages.openSearchHit") } }
 
 public enum ChatSearchCopy {

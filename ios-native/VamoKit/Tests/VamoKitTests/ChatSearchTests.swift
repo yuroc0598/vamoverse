@@ -30,13 +30,13 @@ struct ChatSearchTests {
         func object<T: Encodable>(_ value: T) throws -> [String: Any] {
             try #require(try JSONSerialization.jsonObject(with: VamoJSON.encoder().encode(value)) as? [String: Any])
         }
-        let first = try object(ChatSearchInput(threadId: "cnv_1", q: "red"))
+        let first = try object(ChatThreadSearchInput(threadId: "cnv_1", q: "red"))
         #expect(Set(first.keys) == ["threadId", "q"] && first["q"] as? String == "red")
-        let more = try object(ChatSearchInput(threadId: "cnv_1", q: "red", after: "c", limit: 20))
+        let more = try object(ChatThreadSearchInput(threadId: "cnv_1", q: "red", after: "c", limit: 20))
         #expect(Set(more.keys) == ["threadId", "q", "after", "limit"])
         let openInput = try object(OpenSearchHitInput(threadId: "cnv_1", messageId: "msg_9"))
         #expect(Set(openInput.keys) == ["threadId", "messageId"])
-        let search: Command<ChatSearchInput, ChatSearchPage> = .messagesSearchThread
+        let search: Command<ChatThreadSearchInput, ChatSearchPage> = .messagesSearchThread
         let open: Command<OpenSearchHitInput, AnchoredWindow> = .messagesOpenSearchHit
         #expect(search.name == "messages.searchThread" && open.name == "messages.openSearchHit")
     }
