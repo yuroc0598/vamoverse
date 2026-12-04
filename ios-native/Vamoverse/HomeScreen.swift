@@ -13,54 +13,48 @@ struct HomeScreen: View {
         let hosting: HostingList?
         let signups: [MyRegistration]
         let todo: TodoList?
+        let agenda: CalendarListResult
+        let zone: String
     }
+
+    @State private var choice = CalendarChipChoice()
 
     var body: some View {
         Loaded(load: load) { data, reload in
             List {
                 if let todo = data.todo { TodoSection(list: todo, reload: reload) }
-                Section("Your bookings") {
-                    if data.bookings.isEmpty {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Nothing booked yet").font(.headline)
-                            Text("Find a coach, a group lesson, or a paid hitting partner.").foregroundStyle(.secondary)
-                            Button { navigator.open(.find, isProvider: account.isProvider) } label: { Text("Find lessons").frame(minHeight: 44) }.buttonStyle(.borderedProminent)
-                        }
-                        .padding(.vertical, 6)
-                    }
-                    ForEach(data.bookings) { item in
-                        NavigationLink(value: AppLink.booking(id: item.booking.id, token: nil)) {
-                            if let group = item.inviteGroup {
-                                HStack {
-                                    Text(group.text).font(.subheadline)
-                                    Spacer()
-                                    if let action = group.actionLabel { StatusBadge(text: action, variant: "warning") }
-                                }
-                                .accessibilityIdentifier("home.inviteGroup")
-                            } else {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    SessionRow(session: item.session, showPrice: item.priceText == nil) {
-                                        StatusBadge(text: badge(item.booking), variant: item.booking.status == "confirmed" ? "success" : "warning")
+                let scope = CalendarAgendaScope(data.agenda, viewer: checkoutScope(session) ?? "")
+                let selected = choice.selected(in: scope)
+                AgendaChipBar(scope: scope, choice: $choice).listRowSeparator(.hidden).listRowBackground(Color.clear)
+                AgendaSections(scope: scope, selected: selected, zone: data.zone, notes: notes(data))
+                let shown = CalendarAgenda.shownLinks(items: scope.items, today: scope.today)
+                let outsideInvites = data.bookings.filter { $0.inviteGroup != nil && !shown.bookings.contains($0.booking.id) }
+                if !outsideInvites.isEmpty {
+                    Section("Your bookings") {
+                        ForEach(outsideInvites) { item in
+                            NavigationLink(value: AppLink.booking(id: item.booking.id, token: nil)) {
+                                if let group = item.inviteGroup {
+                                    HStack {
+                                        Text(group.text).font(.subheadline)
+                                        Spacer()
+                                        if let action = group.actionLabel { StatusBadge(text: action, variant: "warning") }
                                     }
-                                    if let price = BookingPayLine.text(item, now: Date()) { Text(price).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("home.booking.payLine") }
+                                    .accessibilityIdentifier("home.inviteGroup")
                                 }
                             }
+                            .accessibilityIdentifier("home.booking")
                         }
-                        .accessibilityIdentifier("home.booking")
                     }
                 }
-                if !data.signups.isEmpty {
+                let outsideSignups = data.signups.filter { $0.nextMatch != nil && !shown.registrations.contains($0.registration.id) }
+                if !outsideSignups.isEmpty {
                     Section("Camps and tournaments") {
-                        ForEach(data.signups) { item in
+                        ForEach(outsideSignups) { item in
                             NavigationLink(value: AppLink.registration(id: item.registration.id, token: nil)) {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(item.event.title).fontWeight(.medium)
-                                    Text([item.registration.playerName, item.groupLine ?? [item.registration.optionLabel, EventText.dateRange(item.event.startDate, item.event.endDate)].compactMap { $0 }.joined(separator: " · ")].compactMap { $0 }.joined(separator: " · "))
-                                        .font(.caption).foregroundStyle(.secondary)
-                                    if let status = item.statusText { Text(status).font(.caption) }
                                     if let next = item.nextMatch {
-                                        Text("Next match: \(next.roundLabel)" + (next.startsAt.map { " · \(VamoFormat.dateTime($0, timeZone: item.event.timezone))" } ?? "")
-                                             + (next.courtLabel.map { " · \($0)" } ?? ""))
+                                        Text(CalendarAgenda.nextMatchLine(round: next.roundLabel, startsAt: next.startsAt, court: next.courtLabel, zone: item.event.timezone))
                                             .font(.caption.weight(.medium))
                                     }
                                 }
@@ -108,18 +102,33 @@ struct HomeScreen: View {
         .navigationTitle("Calendar")
     }
 
-    private func badge(_ booking: Booking) -> String {
-        (booking.playerName == account.displayName ? "" : "\(booking.playerName) · ") + Labels.shared.bookingStatus(booking.status)
+    private func notes(_ data: Data) -> [String: [String]] {
+        var invites: [String: [String]] = [:]
+        for item in data.bookings {
+            guard let group = item.inviteGroup else { continue }
+            invites[item.booking.id] = [group.text] + (group.actionLabel.map { [$0] } ?? [])
+        }
+        var matches: [String: String] = [:]
+        for item in data.signups {
+            guard let next = item.nextMatch else { continue }
+            matches[item.registration.id] = CalendarAgenda.nextMatchLine(round: next.roundLabel, startsAt: next.startsAt, court: next.courtLabel, zone: item.event.timezone)
+        }
+        return CalendarAgenda.notes(items: data.agenda.items, nextMatches: matches, invites: invites)
     }
 
     private func load() async throws(APIError) -> Data {
+        let zone = TimeZone.current.identifier
+        guard let today = CalendarAgenda.today(zone: zone), let input = CalendarAgenda.agendaInput(today: today, zone: zone) else {
+            throw APIError(code: "client", message: "Can’t read this device’s time zone.", status: 0)
+        }
+        async let agenda = session.api.run(.calendarList, input)
         async let bookings = session.api.run(.bookingsMine, BookingsMineInput())
         async let credits = session.api.run(.creditsMine)
         async let coaches = session.api.run(.coachesMine)
         let hosting = try? await session.api.run(.eventsHosting, HostingInput())
         let signups = (try? await session.api.run(.eventsMine, MineInput())) ?? []
         let todo = try? await session.api.run(.todoList)
-        do { return try await Data(bookings: bookings, credits: credits, coaches: coaches, hosting: hosting, signups: signups, todo: todo) } catch let error as APIError { throw error } catch { throw APIError(code: "internal", message: "Something went wrong.", status: 0) }
+        do { return try await Data(bookings: bookings, credits: credits, coaches: coaches, hosting: hosting, signups: signups, todo: todo, agenda: agenda, zone: zone) } catch let error as APIError { throw error } catch { throw APIError(code: "internal", message: "Something went wrong.", status: 0) }
     }
 }
 

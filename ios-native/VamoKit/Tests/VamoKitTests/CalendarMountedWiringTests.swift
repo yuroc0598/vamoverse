@@ -31,7 +31,7 @@ struct CalendarMountedWiringTests {
         let screen = Self.source("CalendarDayGrid.swift")
         let coach = Self.source("CoachCalendar.swift")
         let noFlag = !screen.contains("CalendarGridFlag") && !screen.contains("VamoCalendarGrid") && !coach.contains("CalendarGridFlag")
-        let mountedUnconditionally = coach.contains("VStack(spacing: 0) {\n            CalendarTodoHost()\n            CalendarDayGridScreen(date: view == \"week\" ? CalendarDates.startOfWeek(today) : today, view: view == \"week\" ? .week : .day)")
+        let mountedUnconditionally = coach.contains("VStack(spacing: 0) {\n            CalendarTodoHost()\n            CalendarViewSwitch(selection: selection)") && coach.contains("case .day, .week:\n                CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(today) : (dayDate ?? today), view: tab == .week ? .week : .day)")
         let oneMount = coach.components(separatedBy: "CalendarDayGridScreen(").count - 1 == 1
         let legacyListsGone = !coach.contains("TodayAndTomorrow") && !coach.contains("CalendarWeeksList") && !coach.contains("WeekCard")
         let dayThroughModel = screen.contains("switch model.renderDay(date) {") && screen.contains("case .useList:\n            fallbackList")
