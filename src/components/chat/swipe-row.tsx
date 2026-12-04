@@ -32,7 +32,7 @@ export function SwipeRow({ left, right, children }: { left: RowAction | null; ri
   const actionClass = (a: RowAction) => cn('flex h-full w-[88px] items-center justify-center text-sm font-semibold text-white', a.tone === 'danger' ? 'bg-red-600' : 'bg-gray-700')
 
   return (
-    <li className="relative overflow-hidden after:pointer-events-none after:absolute after:bottom-0 after:left-[84px] after:right-0 after:z-10 after:h-px after:bg-border last:after:hidden">
+    <li className="relative overflow-hidden after:pointer-events-none after:absolute after:bottom-0 after:left-[74px] after:right-0 after:z-10 after:h-px after:bg-[#ededee] last:after:hidden">
       {left && <button type="button" tabIndex={open === 'left' ? 0 : -1} aria-hidden={open !== 'left'} className={cn(actionClass(left), 'absolute inset-y-0 left-0 bg-court-500')} onClick={() => act(left)}>{left.label}</button>}
       {right && <button type="button" tabIndex={open === 'right' ? 0 : -1} aria-hidden={open !== 'right'} className={cn(actionClass(right), 'absolute inset-y-0 right-0')} onClick={() => act(right)}>{right.label}</button>}
       <div className="relative flex items-stretch bg-white transition-transform duration-150" style={{ transform: `translateX(${dx}px)` }}

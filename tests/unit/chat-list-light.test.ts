@@ -18,10 +18,12 @@ const html = (threads: unknown[], view: 'chat' | 'requests' = 'chat', req: unkno
   renderToStaticMarkup(createElement(ChatList, { threads: threads as never, requests: req as never, timeZone: 'America/Los_Angeles', view }))
 
 describe('Chat list: r4 light rows', () => {
-  it('rows are flat 74px links with a 56px rounded-square thumbnail, no chevron, one-line title and preview', () => {
+  it('rows are flat 69px links with a 48px rounded-square thumbnail, no chevron, one-line title and preview', () => {
     const m = html([thread()])
-    expect(m).toMatch(/<a [^>]*min-h-\[74px\][^>]*href="\/messages\/cnv_1"/)
-    expect(m).toContain('width:56px;height:56px;border-radius:9px')
+    expect(m).toMatch(/<a [^>]*min-h-\[69px\][^>]*gap-\[11px\][^>]*px-3\.5 py-2\.5[^>]*href="\/messages\/cnv_1"/)
+    expect(m).toContain('width:48px;height:48px;border-radius:7px')
+    expect(m).toContain('text-[15px] leading-[1.35]')
+    expect(m).toContain('text-[13px] leading-[1.45]')
     expect(m).not.toContain('rounded-full')
     expect(m).not.toContain('lucide-chevron-right')
     expect(m).toContain('Dave Kim')
@@ -33,13 +35,14 @@ describe('Chat list: r4 light rows', () => {
     const from = m.indexOf('<span class="relative shrink-0">')
     const wrap = m.slice(from, m.indexOf('<span class="min-w-0 flex-1">', from))
     expect(wrap).toContain('bg-alert')
-    expect(wrap).toContain('absolute -right-1.5 -top-1.5')
+    expect(wrap).toContain('absolute -right-1.5 -top-[5px]')
     expect(wrap).toContain('>3</span>')
-    expect(wrap.indexOf('width:56px')).toBeLessThan(wrap.indexOf('>3</span>'))
+    expect(wrap.indexOf('width:48px')).toBeLessThan(wrap.indexOf('>3</span>'))
     expect(m).toContain('font-[760]')
     const read = html([thread({ unread: 0 })])
     expect(read).not.toContain('bg-alert')
-    expect(read).toContain('font-[680]')
+    expect(read).toMatch(/block truncate text-\[15px\] leading-\[1\.35\] font-semibold/)
+    expect(read).not.toContain('font-[760]')
     expect(m.match(/>3</g)).toHaveLength(1)
   })
 
@@ -50,7 +53,7 @@ describe('Chat list: r4 light rows', () => {
     expect(group).toContain('>JC<')
     const direct = html([thread({ photoUrl: PHOTO })])
     expect(direct).toContain('<img')
-    expect(direct).toContain('border-radius:9px')
+    expect(direct).toContain('border-radius:7px')
   })
 
   it('the time is a quiet tabular value on the right and a row without a last message shows none', () => {
@@ -66,13 +69,41 @@ describe('Chat list: r4 light rows', () => {
     expect(html([thread({ swipeLeft: 'delete' })])).toContain('Delete')
   })
 
-  it('the search is a grey band with a 44px white input; the Requests entry is a flat row without a chevron', () => {
+  it('the search is a 53px grey band with a search icon and an inset white input; the Requests entry is a flat 57px row without a chevron', () => {
     const m = html([thread()])
-    expect(m).toContain('role="search" class="border-b bg-muted px-4 py-1.5"')
-    expect(m).toMatch(/id="chat-search"[^>]*h-11[^>]*bg-white/)
+    expect(m).toContain('role="search" class="flex h-[53px] items-center gap-2 bg-[#f0f0f1] px-3.5 py-2 text-[#67686d]"')
+    expect(m).toContain('lucide-search')
+    expect(m).toMatch(/id="chat-search"[^>]*min-w-0 flex-1 rounded-\[7px\] border-0 bg-white px-2\.5 py-\[7px\] text-base/)
+    expect(m).not.toMatch(/id="chat-search"[^>]*h-11/)
     expect(m).toContain('href="/messages?view=requests"')
-    expect(m).toContain('bg-[#f3e6dd]')
+    expect(m).toMatch(/min-h-\[57px\][^>]*after:left-\[74px\]/)
+    expect(m).toMatch(/mr-\[9px\] flex h-\[39px\] w-\[39px\][^>]*rounded-\[7px\] bg-\[#f3e6dd\]/)
     expect(m).not.toContain('lucide-chevron-right')
+    expect(m).not.toContain('space-y-3')
+  })
+
+  it('the hairline under each row starts after the thumbnail, at 74px, in the quiet divider colour', () => {
+    const m = html([thread()])
+    expect(m).toContain('after:left-[74px]')
+    expect(m).toContain('after:bg-[#ededee]')
+    expect(m).not.toContain('after:left-[84px]')
+  })
+
+  it('the Requests view has no search band and no in-list back link (the page header carries Back)', () => {
+    const person = { requestId: 'rq_1', note: null, person: { name: 'Sam Okafor', username: 'sam', roleLabel: 'Player', photoUrl: null } }
+    const req = html([thread()], 'requests', { incoming: [person], outgoing: [] })
+    expect(req).not.toContain('role="search"')
+    expect(req).not.toContain('chat.requestsBack')
+    expect(req).not.toContain('lucide-chevron-left')
+    expect(req).toContain('Sam Okafor')
+  })
+
+  it('the Requests page header is a Back chevron with the title Requests, and the Chat header keeps the title and the New menu', async () => {
+    const { readFileSync } = await import('fs')
+    const page = readFileSync('src/app/(app)/messages/page.tsx', 'utf8')
+    expect(page).toMatch(/view === 'requests' \? \(\s*<div className="flex items-center gap-2">\s*<Link href="\/messages" aria-label=\{CHAT_LIST_COPY\.back\} data-log="chat\.requestsBack"/)
+    expect(page).toContain('{CHAT_LIST_COPY.requests}</h1>')
+    expect(page).toMatch(/\) : \(\s*<div className="flex items-center justify-between gap-3">\s*<h1[^>]*>\{ME_TABS_COPY\.chat\}<\/h1>\s*<NewMenu \/>/)
   })
 
   it('section labels are grey bands: People, Requests, Sent and the past list', () => {
