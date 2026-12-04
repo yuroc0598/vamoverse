@@ -58,12 +58,18 @@ describe('Native Settings source contract', () => {
     expect(row).toContain('.disabled(choice.isSaving)')
   })
 
-  it('leaves Add child out of the Settings list, keeping Start coaching and every other server row', () => {
+  it('leaves Add child out of the Settings list, shows Start coaching as the first General row like Web, and keeps every other server row', () => {
     const body = me.slice(me.indexOf('private struct SettingsContent'), me.indexOf('private struct SettingsLink'))
-    expect(body).toContain('private var topRows: [MePage.Row] { settings.top.filter { $0.key != "addChild" } }')
+    expect(body).toContain('private var topRows: [MePage.Row] { settings.top.filter { $0.key != "addChild" && $0.key != "start" } }')
+    expect(body).toContain('private var startRow: MePage.Row? { settings.top.first { $0.key == "start" } }')
     expect(body).toContain('if !topRows.isEmpty {')
     expect(body).toContain('ForEach(topRows) { row in MeRow(row: row) }')
     expect(body).not.toContain('ForEach(settings.top)')
+    const general = body.slice(body.indexOf('Section("General")'), body.indexOf('Section("Help")'))
+    expect(general.indexOf('if let startRow { MeRow(row: startRow, hub: true) }')).toBeGreaterThan(-1)
+    expect(general.indexOf('if let startRow')).toBeLessThan(general.indexOf('ForEach(Array(settings.general.enumerated())'))
+    expect(body.indexOf('Section("General")')).toBeLessThan(body.indexOf('MeRow(row: signOut, centered: true)'))
+    expect(look).toContain('case "start": "paperplane"')
   })
 
   it('offers Add a child in Settings → Profile only to a confirmed adult whose family has no junior, through the same Family Add destination', () => {

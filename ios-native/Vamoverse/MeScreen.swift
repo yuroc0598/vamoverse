@@ -250,7 +250,8 @@ private struct SettingsContent: View {
     let reload: @MainActor () async -> Void
 
     private var settings: SettingsLayout { MeLayout(data.page).settings }
-    private var topRows: [MePage.Row] { settings.top.filter { $0.key != "addChild" } }
+    private var topRows: [MePage.Row] { settings.top.filter { $0.key != "addChild" && $0.key != "start" } }
+    private var startRow: MePage.Row? { settings.top.first { $0.key == "start" } }
 
     var body: some View {
         List {
@@ -261,6 +262,7 @@ private struct SettingsContent: View {
                 Section("Account") { ForEach(settings.account) { entry in SettingsLink(entry: entry) } }
             }
             Section("General") {
+                if let startRow { MeRow(row: startRow, hub: true) }
                 ForEach(Array(settings.general.enumerated()), id: \.offset) { _, item in
                     switch item {
                     case .link(let entry): SettingsLink(entry: entry)
