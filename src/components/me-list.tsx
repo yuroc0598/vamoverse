@@ -2,10 +2,10 @@ import Link from 'next/link'
 import { ChevronRight } from 'lucide-react'
 import { Avatar } from '@/components/avatar'
 
-export function ListSection({ title, children }: { title: string; children: React.ReactNode }) {
+export function ListSection({ title, children, hideTitle = false }: { title: string; children: React.ReactNode; hideTitle?: boolean }) {
   return (
     <section aria-label={title}>
-      <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{title}</h2>
+      <h2 className={hideTitle ? 'sr-only' : 'mb-2 px-1 text-sm font-semibold text-muted-foreground'}>{title}</h2>
       <ul className="divide-y overflow-hidden rounded-2xl border bg-white">{children}</ul>
     </section>
   )

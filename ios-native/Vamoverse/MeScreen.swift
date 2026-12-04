@@ -93,16 +93,28 @@ private struct MeList: View {
 
     private var layout: MeLayout { MeLayout(data.page) }
 
+    private static let leftOffRoot: Set<String> = ["publicPage", "packages", "prices", "cancelRules"]
+
+    private var providerSlug: String? {
+        guard account.isProvider,
+              let path = layout.blocks.flatMap(\.rows).first(where: { $0.key == "publicPage" })?.path,
+              case .provider(let slug, _) = AppLink.parse(path) else { return nil }
+        return slug
+    }
+
     var body: some View {
         List {
             Section { header }
             ForEach(layout.blocks) { block in
-                Section {
-                    if block.key == "family" {
-                        NavigationLink(value: AppLink.family(welcome: false)) { HubLabel(title: "Family", symbol: "person.3") }
-                            .accessibilityIdentifier("me.family")
-                    } else {
-                        ForEach(block.rows) { row in MeRow(row: row, hub: true) }
+                let rows = block.rows.filter { !Self.leftOffRoot.contains($0.key) }
+                if block.key == "family" || !rows.isEmpty {
+                    Section {
+                        if block.key == "family" {
+                            NavigationLink(value: AppLink.family(welcome: false)) { HubLabel(title: "Family", symbol: "person.3") }
+                                .accessibilityIdentifier("me.family")
+                        } else {
+                            ForEach(rows) { row in MeRow(row: row, hub: true) }
+                        }
                     }
                 }
             }
@@ -128,18 +140,19 @@ private struct MeList: View {
         HStack(spacing: 14) {
             MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, saved: reload)
             VStack(alignment: .leading, spacing: 4) {
-                Button { editingName = true } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(data.details.displayName).meNameFont().foregroundStyle(CalendarInkStyle())
-                        Text("@\(data.details.username)").font(.subheadline).foregroundStyle(CalendarMutedStyle())
-                    }
-                    .frame(minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
+                if let slug = providerSlug {
+                    NavigationLink(value: AppLink.provider(slug: slug)) { nameBlock }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityHint("Open my public page")
+                        .accessibilityIdentifier("me.name")
+                } else {
+                    Button { editingName = true } label: { nameBlock }
+                        .buttonStyle(.plain)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityHint("Edit name and username")
+                        .accessibilityIdentifier("me.name")
                 }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .combine)
-                .accessibilityHint("Edit name and username")
-                .accessibilityIdentifier("me.name")
             }
             if layout.share != nil || canShareAdultQR {
                 Spacer(minLength: 0)
@@ -160,6 +173,15 @@ private struct MeList: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("me.header")
+    }
+
+    private var nameBlock: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(data.details.displayName).meNameFont().foregroundStyle(CalendarInkStyle())
+            Text("@\(data.details.username)").font(.subheadline).foregroundStyle(CalendarMutedStyle())
+        }
+        .frame(minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
     }
 
     private var qrGlyph: some View {

@@ -2195,9 +2195,8 @@ final class Journeys: XCTestCase {
         let app = launch(as: "alex@demo.vamoverse.app")
         openMe(app)
         XCTAssertTrue(app.buttons["me.name"].label.contains("@alexrivera"), "the coach's @username")
-        for key in ["lessons", "packages", "prices", "cancelRules"] {
-            XCTAssertTrue(scrolledTo(app.buttons["me.\(key)"], in: app).exists, "\(key) in Me")
-        }
+        XCTAssertTrue(scrolledTo(app.buttons["me.lessons"], in: app).exists, "lessons in Me")
+        for gone in ["me.publicPage", "me.packages", "me.prices", "me.cancelRules"] { XCTAssertFalse(app.buttons[gone].exists, "\(gone) is not on the Me root") }
         for gone in ["me.bio", "me.places", "me.certifications", "me.offer"] { XCTAssertFalse(app.buttons[gone].exists, "\(gone) moved out of Me") }
         let students = scrolledTo(app.buttons["me.students"], in: app)
         XCTAssertTrue(students.label.hasPrefix("Students · "), "Students · N: \(students.label)")
@@ -2217,8 +2216,8 @@ final class Journeys: XCTestCase {
 
         app.tabBars.buttons["Me"].tap()
         app.tabBars.buttons["Me"].tap()
-        let page = scrolledTo(app.buttons["me.publicPage"], in: app)
-        XCTAssertTrue(page.exists, "Public page in Me")
+        let page = scrolledTo(app.buttons["me.name"], in: app)
+        XCTAssertTrue(page.exists, "the header opens the public page")
         page.tap()
         let edit = app.buttons["public.edit"]
         XCTAssertTrue(edit.waitForExistence(timeout: 20), "Edit on the public page")
@@ -2301,7 +2300,6 @@ final class Journeys: XCTestCase {
         app.buttons["price.save"].tap()
         waitFor(app.buttons["toast"], named: "the saved message", "label == %@", "Saved. New bookings use this.")
         XCTAssertTrue(amount.waitForNonExistence(timeout: 10), "the sheet closes")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
 
         scrolledTo(app.buttons["me.prices"], in: app).tap()
         XCTAssertTrue(app.navigationBars["Prices"].waitForExistence(timeout: 15), "a short Prices page")
