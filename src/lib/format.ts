@@ -442,6 +442,10 @@ export const SESSION_MINE_COPY = {
   requested: 'Waiting for the coach’s OK',
 } as const
 
+export const SESSION_CHILD_COPY = {
+  booked: '{name} booked',
+} as const
+
 export const EVENT_MINE_COPY = {
   signedUp: 'You’re signed up',
   waitlisted: 'You’re on the waitlist',

@@ -11,6 +11,7 @@ import { orNotFound, currentVisitor } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { ShareButton } from '@/components/share-button'
 import { StartThreadButton } from '@/components/start-thread-button'
+import { childBookedLabel } from '@/lib/session-child'
 import { JoinCrewButton, PackageList } from './provider-actions'
 
 type Visitor = Awaited<ReturnType<typeof currentVisitor>>
@@ -25,7 +26,9 @@ async function viewer(actor: Visitor, providerId: string) {
 type Mine = keyof typeof SESSION_MINE_COPY
 function mineBadge(s: object) {
   const mine = 'mine' in s ? (s.mine as Mine | null) : null
-  return mine ? <Badge variant={mine === 'booked' ? 'success' : 'muted'}>{SESSION_MINE_COPY[mine]}</Badge> : undefined
+  if (!mine) return undefined
+  const child = mine === 'booked' && 'mineChild' in s ? childBookedLabel(s.mineChild) : null
+  return <Badge variant={mine === 'booked' ? 'success' : 'muted'}>{child ?? SESSION_MINE_COPY[mine]}</Badge>
 }
 
 type EventMine = keyof typeof EVENT_MINE_COPY

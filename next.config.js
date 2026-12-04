@@ -20,6 +20,7 @@ const nextConfig = {
   },
   async headers() {
     return [
+      { source: '/p/:slug', headers: [{ key: 'Cache-Control', value: 'private, no-store' }] },
       {
         source: '/(.*)',
         headers: [

@@ -23,7 +23,7 @@ import { bookedIn, changeText, movePreview } from './move-preview'
 import { cancelDay, dayCancelDoneText } from './day-cancel'
 import { addDateBack, applyOfferingUpdate, createOffering, listOfferings, offeringInput, offeringUpdateInput, requireOwnOffering, seriesGaps, updateOffering } from './offerings'
 import { inviteText, seriesStatuses, emptyInviteDates, sessionWho } from './series-status'
-import { listOfferingSessions, listProviderSessions, listPublicSessions, managedSession, mySessionStates, sessionUpdateInput, updateSession } from './sessions'
+import { listOfferingSessions, listProviderSessions, listPublicSessions, managedSession, mineChildNames, mySessionStates, sessionUpdateInput, updateSession } from './sessions'
 import { focusView, offeringFocus } from '../progress/progress'
 import { holdForPhone, inviteToLessons, playerWithPhone, textInvite } from './phone-invites'
 import { normalizePhone } from '../users/accounts'
@@ -365,7 +365,8 @@ export const scheduleCommands = {
       const { openTimes, canTakeBookings } = await setupFlow(db, provider.id)
       const listed = (await listPublicSessions(db, provider.id)).filter((s) => canTakeBookings || s.priceCents === 0)
       const states = actor ? await mySessionStates(db, actor.userId, listed.map((s) => s.id)) : null
-      const sessions = states ? listed.map((s) => ({ ...s, mine: states.get(s.id) ?? null })) : listed
+      const children = actor ? await mineChildNames(db, actor.userId, listed.map((s) => s.id)) : null
+      const sessions = states ? listed.map((s) => ({ ...s, mine: states.get(s.id) ?? null, mineChild: children?.get(s.id) ?? null })) : listed
       const cards = canTakeBookings ? await eventCards(db, provider.id) : []
       const eventStates = actor ? await myEventStates(db, actor.userId, cards.map((e) => e.id)) : null
       const events = eventStates ? cards.map((e) => ({ ...e, mine: eventStates.get(e.id) ?? null })) : cards

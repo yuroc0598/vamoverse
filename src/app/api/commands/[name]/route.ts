@@ -5,7 +5,7 @@ import { getCommand, runCommand } from '@/server/commands/run'
 import { deliverPending } from '@/server/modules/notifications/dispatcher'
 import { db } from '@/server/db'
 import { fail } from '@/server/errors'
-import { errorResponse, isSameOrigin, requestMeta, requireSameSite } from '@/server/http'
+import { errorResponse, isSameOrigin, markPrivate, requestMeta, requireSameSite } from '@/server/http'
 import { enforceRateLimit } from '@/server/ratelimit'
 import { noteDevRequest } from '@/server/dev-requests'
 import { dropWebSession, isBrowser, keepWebSession, sessionOf, webCookieName } from '@/server/auth/web-session'
@@ -14,6 +14,7 @@ import { recordCommandFailed } from '@/server/activity/record'
 
 export const maxDuration = 300
 
+const PRIVATE_WHEN_SIGNED_IN = new Set(['schedule.public'])
 const SIGN_IN_COMMANDS = new Set(['auth.start', 'auth.sendCode', 'auth.verifyCode', 'auth.signIn', 'auth.refresh', 'auth.signOut'])
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ name: string }> }) {
@@ -48,6 +49,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ nam
       return response
     }
     const response = NextResponse.json({ data: result ?? null })
+    if (actor && PRIVATE_WHEN_SIGNED_IN.has(name)) markPrivate(response.headers, ['Authorization', 'Cookie'])
     if (name === 'auth.signOut' && browser) dropWebSession(response)
     return response
   } catch (error) {

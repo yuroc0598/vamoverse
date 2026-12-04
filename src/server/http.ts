@@ -54,3 +54,14 @@ export function requireDevRequest(req: NextRequest): void {
   const keyOk = key ? sent.length === Buffer.byteLength(key) && timingSafeEqual(sent, Buffer.from(key)) : fromThisMachine(req)
   if (!devToolsEnabled() || !isSameOrigin(req) || !keyOk) throw fail.notFound('Page')
 }
+
+export function markPrivate(headers: Headers, vary: string[]): void {
+  const have = (headers.get('Cache-Control') ?? '').split(',').map((d) => d.trim()).filter(Boolean)
+  const lower = new Set(have.map((d) => d.toLowerCase().split('=')[0]))
+  for (const directive of ['private', 'no-store']) if (!lower.has(directive)) have.push(directive)
+  headers.set('Cache-Control', have.join(', '))
+  const varies = (headers.get('Vary') ?? '').split(',').map((v) => v.trim()).filter(Boolean)
+  const seen = new Set(varies.map((v) => v.toLowerCase()))
+  for (const name of vary) if (!seen.has(name.toLowerCase())) varies.push(name)
+  headers.set('Vary', varies.join(', '))
+}
