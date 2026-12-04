@@ -28,18 +28,31 @@ struct MoneyScreen: View {
         _pays = State(initialValue: part == .pay)
     }
 
+    private var isLedger: Bool {
+        #if DEBUG
+        month == nil && host != .payments && UserDefaults.standard.bool(forKey: "VamoMoneyLedgerPreview")
+        #else
+        false
+        #endif
+    }
+
     var body: some View {
         Group {
-            switch part {
-            case .getPaid: YouGetPaidList(month: month)
-            case .pay: YouPayList()
+            if isLedger {
+                MoneyLedgerScreen()
+                    .id(session.signInGeneration)
+            } else {
+                switch part {
+                case .getPaid: YouGetPaidList(month: month == "" ? nil : month)
+                case .pay: YouPayList()
+                }
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if isProvider {
                 VStack(spacing: 0) {
                     HowIGetPaidEntry(host: host)
-                    if MoneyNav.showsPicker(isProvider: isProvider, pays: pays) {
+                    if !isLedger && MoneyNav.showsPicker(isProvider: isProvider, pays: pays) {
                         Picker("Money", selection: $part) {
                             ForEach(MoneyPart.allCases, id: \.self) { Text($0.title).tag($0) }
                         }
@@ -53,7 +66,7 @@ struct MoneyScreen: View {
             }
         }
         .task {
-            guard isProvider, !pays else { return }
+            guard !isLedger, isProvider, !pays else { return }
             async let mine = try? session.api.run(.paymentsMine)
             async let toPay = try? session.api.run(.paymentsToPay)
             let (m, t) = await (mine, toPay)
@@ -253,7 +266,7 @@ struct MoneyTile: View {
     }
 }
 
-private struct ClaimCheckRow: View {
+struct ClaimCheckRow: View {
     let row: MoneySummary.ClaimChecks.Row
     let reload: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session

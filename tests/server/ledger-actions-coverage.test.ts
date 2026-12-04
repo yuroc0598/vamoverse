@@ -373,7 +373,7 @@ const COMMAND_CLASS: Record<string, CommandClass> = {
   'money.claimAnswer': 'static_gap', 'bookings.refundSent': 'dynamic_comparison', 'events.refundSent': 'dynamic_comparison',
   'bookings.changePaid': 'dynamic_comparison', 'events.changePaid': 'dynamic_comparison', 'bookings.markNotPaid': 'dynamic_comparison', 'events.markNotPaid': 'dynamic_comparison',
   'bookings.checkout': 'dynamic_comparison', 'events.checkout': 'dynamic_comparison', 'checkout.letGo': 'dynamic_comparison', 'bookings.changeMethod': 'dynamic_comparison',
-  'credits.sold': 'read', 'money.month': 'read', 'money.summary': 'read', 'provider.settings': 'read', 'payHow.get': 'read',
+  'credits.sold': 'read', 'money.ledger': 'read', 'money.month': 'read', 'money.summary': 'read', 'provider.settings': 'read', 'payHow.get': 'read',
   'payments.mine': 'read', 'payments.toPay': 'read', 'events.registration': 'read', 'bookings.get': 'read', 'bookings.moveTargets': 'read',
   'money.monthCsv': 'outside_pending', 'payouts.refresh': 'outside_pending', 'bookings.cancel': 'outside_pending', 'events.cancelRegistration': 'outside_pending',
   'bookings.acceptInvite': 'outside_pending', 'bookings.declineInvite': 'outside_pending', 'bookings.move': 'outside_pending', 'bookings.moveAnswer': 'outside_pending',
@@ -387,6 +387,9 @@ const OUTSIDE_PENDING: Record<string, string> = {
   'bookings.move': 'reschedule a lesson', 'bookings.moveAnswer': 'answer a coach reschedule', 'messages.start': 'message the coach',
 }
 const MANUAL_DISPATCH: Record<string, string> = {
+  'app/(app)/money/money-ledger-row.tsx: call(request.command, request.input as never)': 'An existing command and authorized input from the row descriptor, checked by ledgerActionRequest before dispatch',
+  'app/(app)/money/money-ledger-row.tsx: run(asking, event.currentTarget.dataset.method)': 'The selected row descriptor and a method chosen from that descriptor',
+  'app/(app)/money/money-ledger-row.tsx: run(action)': 'The row descriptor for a visible action with no extra confirmation or method selection',
   'app/(app)/money/remind-button.tsx: run(true)': 'local ClaimAnswerButtons helper, always money.claimAnswer with got=true',
   'app/(app)/money/remind-button.tsx: run(false)': 'local ClaimAnswerButtons helper, always money.claimAnswer with got=false',
 }
@@ -394,6 +397,8 @@ const PINNED_SOURCES: Record<string, { literal: string[]; nonLiteral: string[] }
   'app/(app)/money/get-paid.tsx': { literal: ['credits.sold', 'money.month', 'money.summary', 'provider.settings'], nonLiteral: [] },
   'app/(app)/money/how-i-get-paid-row.tsx': { literal: ['payHow.get'], nonLiteral: [] },
   'app/(app)/money/how-i-get-paid/load.ts': { literal: ['payHow.get', 'payouts.refresh', 'provider.settings'], nonLiteral: [] },
+  'app/(app)/money/money-ledger-row.tsx': { literal: [], nonLiteral: ['call(request.command, request.input as never)', 'run(asking, event.currentTarget.dataset.method)', 'run(action)'] },
+  'app/(app)/money/money-ledger-screen.tsx': { literal: ['money.ledger', 'money.summary'], nonLiteral: [] },
   'app/(app)/money/month-controls.tsx': { literal: ['money.monthCsv'], nonLiteral: [] },
   'app/(app)/money/remind-button.tsx': {
     literal: ['bookings.changePaid', 'bookings.markNotPaid', 'bookings.markPaid', 'bookings.notReceived', 'bookings.refundSent', 'bookings.unmarkPaid', 'events.changePaid', 'events.markNotPaid', 'events.markPaid', 'events.notReceived', 'events.refundSent', 'events.unmarkPaid', 'money.claimAnswer', 'money.remind', 'orders.markPaid', 'orders.notReceived'],
