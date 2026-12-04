@@ -1,0 +1,203 @@
+import SwiftUI
+import VamoKit
+
+struct ChatSearchScreen: View {
+    let threadId: String
+    let context: @MainActor () -> GroupContext
+    let backToChat: () -> Void
+    @Environment(SessionStore.self) private var session
+    @State private var draft = ""
+    @State private var phase: ChatSearchPhase = .idle
+    @State private var submitted = ""
+    @State private var gate = LatestReadGate()
+    @State private var loadedFor: GroupContext?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        List {
+            Section {
+                TextField(ChatSearchCopy.placeholder, text: $draft)
+                    .focused($focused)
+                    .submitLabel(.search)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .frame(minHeight: 44)
+                    .onSubmit { Task { await search() } }
+                    .accessibilityIdentifier("chatsearch.field")
+                Button(ChatSearchCopy.submit) { focused = false; Task { await search() } }
+                    .frame(minHeight: 44)
+                    .disabled(ChatSearch.query(draft) == nil || phase == .loading)
+                    .accessibilityIdentifier("chatsearch.submit")
+            }
+            content
+        }
+        .navigationTitle(ChatSearchCopy.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: context()) { _, _ in clearIfStale() }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        switch phase {
+        case .idle:
+            Section { Text(ChatSearchCopy.idle).foregroundStyle(.secondary).accessibilityIdentifier("chatsearch.idle") }
+        case .loading:
+            Section { HStack(spacing: 8) { ProgressView(); Text(ChatSearchCopy.searching).foregroundStyle(.secondary) }.accessibilityIdentifier("chatsearch.loading") }
+        case .failed:
+            Section {
+                Text(ChatSearchCopy.failed).accessibilityIdentifier("chatsearch.failed")
+                Button(ChatSearchCopy.tryAgain) { Task { await search() } }.frame(minHeight: 44)
+            }
+        case .unavailable:
+            Section {
+                Text(ChatSearchCopy.unavailable).accessibilityIdentifier("chatsearch.unavailable")
+                Button(ChatSearchCopy.backToChat) { backToChat() }.frame(minHeight: 44).accessibilityIdentifier("chatsearch.back")
+            }
+        case .results(let hits, let next, let more):
+            if hits.isEmpty {
+                Section { Text(ChatSearchCopy.none).foregroundStyle(.secondary).accessibilityIdentifier("chatsearch.none") }
+            } else {
+                Section {
+                    ForEach(hits) { hit in
+                        NavigationLink {
+                            SearchHitWindowScreen(threadId: threadId, messageId: hit.messageId, context: context, backToChat: backToChat)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(hit.text).fixedSize(horizontal: false, vertical: true)
+                                Text(ChatSearchCopy.line(for: hit, when: VamoFormat.dateTime(hit.sentAt, timeZone: defaultTimeZone))).font(.caption).foregroundStyle(.secondary)
+                            }
+                            .frame(minHeight: 44, alignment: .leading)
+                            .accessibilityElement(children: .combine)
+                        }
+                        .accessibilityIdentifier("chatsearch.hit")
+                    }
+                    if more == .failed { Text(ChatSearchCopy.moreFailed).foregroundStyle(.secondary).accessibilityIdentifier("chatsearch.moreFailed") }
+                    if next != nil {
+                        Button(more == .failed ? ChatSearchCopy.tryAgain : ChatSearchCopy.more) { Task { await loadMore() } }
+                            .frame(minHeight: 44)
+                            .disabled(more == .loading)
+                            .accessibilityIdentifier("chatsearch.more")
+                    }
+                }
+            }
+        }
+    }
+
+    private func search() async {
+        guard let q = ChatSearch.query(draft) else { return }
+        let started = context()
+        guard started.userId != nil else { return }
+        let sequence = gate.begin()
+        submitted = q
+        phase = .loading
+        do {
+            let page = try await session.api.run(.messagesSearchThread, ChatSearchInput(threadId: threadId, q: q))
+            guard gate.isNewest(sequence), started.accepts(context()) else { return }
+            loadedFor = started
+            phase = .results(hits: page.items, next: page.next, more: .idle)
+        } catch {
+            guard gate.isNewest(sequence), started.accepts(context()) else { return }
+            session.handle(error)
+            phase = ChatSearch.failure(error)
+        }
+    }
+
+    private func loadMore() async {
+        guard case .results(let hits, let cursor?, let state) = phase, state != .loading else { return }
+        let started = context()
+        guard started.userId != nil else { return }
+        let sequence = gate.begin()
+        phase = .results(hits: hits, next: cursor, more: .loading)
+        do {
+            let page = try await session.api.run(.messagesSearchThread, ChatSearchInput(threadId: threadId, q: submitted, after: cursor))
+            guard gate.isNewest(sequence), started.accepts(context()) else { return }
+            phase = .results(hits: ChatSearch.appended(hits, page), next: page.next, more: .idle)
+        } catch {
+            guard gate.isNewest(sequence), started.accepts(context()) else { return }
+            session.handle(error)
+            phase = ChatSearch.moreFailed(hits: hits, next: cursor, error: error)
+        }
+    }
+
+    private func clearIfStale() {
+        guard let loaded = loadedFor, !loaded.accepts(context()) else { return }
+        phase = .idle
+        draft = ""
+        submitted = ""
+        loadedFor = nil
+    }
+}
+
+struct SearchHitWindowScreen: View {
+    let threadId: String
+    let messageId: String
+    let context: @MainActor () -> GroupContext
+    let backToChat: () -> Void
+    @Environment(SessionStore.self) private var session
+    @State private var window: AnchoredWindow?
+    @State private var loadedFor: GroupContext?
+    @State private var failed: APIError?
+
+    var body: some View {
+        Group {
+            if let window, loadedFor?.accepts(context()) == true {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 8) {
+                            ForEach(window.messages) { message in
+                                bubble(message, anchor: message.id == window.anchorId).id(message.id)
+                            }
+                        }
+                        .padding()
+                    }
+                    .onAppear { proxy.scrollTo(window.anchorId, anchor: .center) }
+                }
+            } else if let failed {
+                VStack(spacing: 12) {
+                    if failed.status == 404 || failed.status == 403 {
+                        ContentUnavailableView(ChatSearchCopy.hitUnavailable, systemImage: "exclamationmark.triangle")
+                    } else {
+                        ContentUnavailableView("Something went wrong", systemImage: "exclamationmark.triangle", description: Text(failed.message))
+                    }
+                    Button(ChatSearchCopy.backToChat) { backToChat() }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("chatsearch.hit.back")
+                }
+            } else {
+                ProgressView()
+            }
+        }
+        .navigationTitle(ChatSearchCopy.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: context()) { await load() }
+    }
+
+    private func bubble(_ message: ChatMessage, anchor: Bool) -> some View {
+        VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
+            if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(.secondary) }
+            Text(message.body)
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(message.mine ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(anchor ? Color.accentColor : Color.clear, lineWidth: 2))
+        }
+        .frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(anchor ? "searchhit.anchor" : "searchhit.message")
+    }
+
+    private func load() async {
+        let started = context()
+        guard started.userId != nil else { return }
+        do {
+            let fresh = try await session.api.run(.messagesOpenSearchHit, OpenSearchHitInput(threadId: threadId, messageId: messageId))
+            guard !Task.isCancelled, started.accepts(context()) else { return }
+            window = fresh
+            loadedFor = started
+            failed = nil
+        } catch {
+            guard !Task.isCancelled, started.accepts(context()) else { return }
+            session.handle(error)
+            if window == nil { failed = error }
+        }
+    }
+}
