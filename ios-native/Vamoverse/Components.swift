@@ -602,10 +602,14 @@ struct RowActionBar: View {
     @ViewBuilder
     private var buttons: some View {
         ForEach(Array(shown.prefix(2))) { action in
-            switch action.emphasis {
-            case .primary: barButton(action).buttonStyle(.borderedProminent).tint(.primary)
-            case .secondary: barButton(action).buttonStyle(AccentOutlineButtonStyle())
-            case .standard: barButton(action)
+            if action.role != nil {
+                barButton(action)
+            } else {
+                switch action.emphasis {
+                case .primary: barButton(action).buttonStyle(AppActionStyle(role: .primary))
+                case .secondary: barButton(action).buttonStyle(AppActionStyle(role: .secondary))
+                case .standard: barButton(action)
+                }
             }
         }
         if shown.count > 2 {
@@ -642,17 +646,35 @@ struct RowActionBar: View {
     }
 }
 
-struct AccentOutlineButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
+struct AppActionStyle: ButtonStyle {
+    enum Role { case primary, secondary }
+
+    static let cornerRadius: CGFloat = 8
+    static let minimumSize: CGFloat = 44
+    static let navy = Color(hex: 0x111827)
+
+    let role: Role
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
+        let light = scheme == .light
+        let accent: Color = light ? CalendarPalette.accent : Color.accentColor
+        let fill: Color = light ? Self.navy : Color.primary
+        let onFill: Color = light ? Color.white : Color(.systemBackground)
+        let face: Color = light ? Color.white : Color.clear
+        let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
         configuration.label
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(role == .primary ? onFill : accent)
             .padding(.horizontal, 14)
-            .frame(minHeight: 44)
-            .foregroundStyle(Color.accentColor)
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.accentColor, lineWidth: 1))
-            .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
-            .contentShape(Rectangle())
+            .frame(minWidth: Self.minimumSize, minHeight: Self.minimumSize)
+            .background(role == .primary ? fill : face, in: shape)
+            .overlay {
+                if role == .secondary { shape.strokeBorder(accent, lineWidth: 1) }
+            }
+            .opacity(configuration.isPressed ? 0.7 : (enabled ? 1 : 0.5))
+            .contentShape(shape)
     }
 }
 

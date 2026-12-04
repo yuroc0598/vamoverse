@@ -46,8 +46,8 @@ describe('Money action emphasis is Money-only and matches Web', () => {
 
   it('the shared row action defaults to quiet and only the Money row opts in', () => {
     expect(components).toContain('var emphasis = Emphasis.standard')
-    expect(components).toContain('case .primary: barButton(action).buttonStyle(.borderedProminent).tint(.primary)')
-    expect(components).toContain('case .secondary: barButton(action).buttonStyle(AccentOutlineButtonStyle())')
+    expect(components).toContain('case .primary: barButton(action).buttonStyle(AppActionStyle(role: .primary))')
+    expect(components).toContain('case .secondary: barButton(action).buttonStyle(AppActionStyle(role: .secondary))')
     const users = ['MoneyLedgerRowView.swift', 'HowIGetPaidScreen.swift', 'CalendarTodoHost.swift', 'TodoSection.swift', 'InboxScreens.swift', 'PaymentViews.swift'].filter((file) => swift(file).includes('emphasis:'))
     expect(users).toEqual(['MoneyLedgerRowView.swift'])
   })
@@ -123,5 +123,59 @@ describe('Money iOS already shows initials until a photo decodes and keeps the t
     const debits = [...fixture.matchAll(/"amountText":\s*"([^"]+)"/g)].map((m) => m[1]).filter((t) => t.startsWith('\u2212'))
     expect(debits.length).toBeGreaterThan(0)
     for (const text of debits) expect(text.codePointAt(0)).toBe(0x2212)
+  })
+})
+
+describe('Money iOS app action style source contract', () => {
+  const components = readFileSync('ios-native/Vamoverse/Components.swift', 'utf8')
+  const style = components.slice(components.indexOf('struct AppActionStyle'), components.indexOf('struct KeypadField'))
+  const bar = components.slice(components.indexOf('struct RowActionBar'), components.indexOf('struct AppActionStyle'))
+
+  it('draws an 8 pt continuous rounded rectangle at 44 pt minimum height and width', () => {
+    expect(style).toContain('static let cornerRadius: CGFloat = 8')
+    expect(style).toContain('static let minimumSize: CGFloat = 44')
+    expect(style).toContain('RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)')
+    expect(style).toContain('.frame(minWidth: Self.minimumSize, minHeight: Self.minimumSize)')
+    expect(style).not.toMatch(/\.frame\([^)]*\bheight:/)
+    expect(style).toContain('.contentShape(shape)')
+  })
+
+  it('uses white on navy #111827 for the primary and a 1 pt accent outline on a clear background for the secondary', () => {
+    expect(style).toContain('static let navy = Color(hex: 0x111827)')
+    expect(style).toContain('light ? Self.navy : Color.primary')
+    expect(style).toContain('light ? Color.white : Color(.systemBackground)')
+    expect(style).toContain('let face: Color = light ? Color.white : Color.clear')
+    expect(style).toContain('.background(role == .primary ? fill : face, in: shape)')
+    expect(style).toContain('if role == .secondary { shape.strokeBorder(accent, lineWidth: 1) }')
+    expect(style).toContain('CalendarPalette.accent')
+  })
+
+  it('keeps the pressed and disabled looks, and never reads or recolors a button role', () => {
+    expect(style).toContain('.opacity(configuration.isPressed ? 0.7 : (enabled ? 1 : 0.5))')
+    expect(style).not.toContain('configuration.role')
+    expect(style).not.toContain('Color.red')
+  })
+
+  it('sends any action that has a ButtonRole through the plain bar presentation, so destructive and cancel actions never get the new style', () => {
+    expect(bar).toContain('if action.role != nil {\n                barButton(action)\n            } else {\n                switch action.emphasis {')
+    expect(bar.indexOf('if action.role != nil')).toBeLessThan(bar.indexOf('AppActionStyle(role: .primary)'))
+    expect(bar).toContain('Button(action.label, role: action.role) { start(action) }')
+    expect(bar).toContain('.buttonStyle(.bordered)')
+  })
+
+  it('applies only to the bar’s primary and secondary emphasis, leaving standard, menu, alerts and inline confirmation as they were', () => {
+    expect(bar).toContain('case .standard: barButton(action)')
+    expect(bar).toContain('Button(confirm.yes, role: confirm.role) { inline = nil; run(action) }')
+    expect(bar).toContain('.buttonStyle(.borderedProminent)')
+    expect(bar).toContain('.buttonStyle(.bordered)')
+    expect(bar).toContain('Text("More").lineLimit(1).fixedSize()')
+    expect(components).not.toContain('AccentOutlineButtonStyle')
+  })
+
+  it('leaves the To do and Chat request style untouched', () => {
+    const agenda = readFileSync('ios-native/Vamoverse/CalendarAgendaLook.swift', 'utf8')
+    expect(agenda).toContain('struct TodoActionStyle: ButtonStyle')
+    expect(agenda).toContain('RoundedRectangle(cornerRadius: 10)')
+    expect(readFileSync('ios-native/Vamoverse/TodoSection.swift', 'utf8')).toContain('.buttonStyle(TodoActionStyle(primary: action.style == "primary"))')
   })
 })
