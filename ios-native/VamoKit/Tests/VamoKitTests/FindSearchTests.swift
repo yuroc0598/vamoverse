@@ -220,6 +220,12 @@ struct FindSearchTests {
     @Test func playersSearchIsAlwaysAdultOnlyAndSendsEachFilterExactly() throws {
         let plain = try Self.object(PlayersFilters().input(query: "  sam  "))
         #expect(plain["query"] as? String == "sam" && plain["adultOnly"] as? Bool == true && Set(plain.keys) == ["query", "adultOnly"])
+        let bareInput = try Self.object(PlayersFilters().input(query: "  "))
+        #expect(bareInput["nearMiles"] as? Double == 20 && bareInput["query"] as? String == "" && Set(bareInput.keys) == ["query", "adultOnly", "nearMiles"])
+        var onlyRole = PlayersFilters()
+        onlyRole.role = .coach
+        #expect(try Self.object(onlyRole.input(query: ""))["nearMiles"] == nil)
+        #expect(PlayersFilters().isBareDefault(query: "") && PlayersFilters().isBareDefault(query: "x") == false && onlyRole.isBareDefault(query: "") == false)
         var filters = PlayersFilters()
         filters.role = .hitter
         filters.level = .high
@@ -235,7 +241,7 @@ struct FindSearchTests {
 
     @Test func playersResultsDecodeWithoutAnyChildFieldAndOnlyProvidersAreTappable() throws {
         let result = try Self.decode(PlayersSearchResult.self, """
-        {"phone":null,"nearApplied":true,"results":[
+        {"phone":null,"nearApplied":true,"nearCity":"Fremont","results":[
           {"userId":"usr_1","playerId":"pl_1","providerId":"prv_1","slug":"alex-rivera","name":"Alex Rivera","username":"alex","photoUrl":null,"role":"both",
            "roleLabel":"Coach · Paid hitting","city":"Fremont","ratingText":"NTRP 4.5","connection":null,"kids":[{"playerId":"pl_k","name":"Kid Name","age":9}]},
           {"userId":"usr_2","playerId":"pl_2","providerId":null,"slug":null,"name":"Maya Chen","username":"maya","photoUrl":null,"role":"player",
@@ -245,16 +251,30 @@ struct FindSearchTests {
         #expect(PlayersText.subtitle(result.results[0]) == "Fremont · NTRP 4.5 · Coach · Paid hitting")
         #expect(PlayersText.subtitle(result.results[1]) == "NTRP 3.5 · Player")
         #expect(PlayersText.route(result.results[0]) == .provider(slug: "alex-rivera") && PlayersText.route(result.results[1]) == nil)
-        #expect(PlayersText.showsNearHeader(result, query: "") && PlayersText.showsNearHeader(result, query: "al") == false)
+        let bare = PlayersFilters()
+        var filtered = PlayersFilters()
+        filtered.area = .fremont
+        #expect(PlayersText.nearHeader(result, query: "", filters: bare) == "Near Fremont" && PlayersText.nearHeader(result, query: "  ", filters: bare) == "Near Fremont")
+        #expect(PlayersText.nearHeader(result, query: "al", filters: bare) == nil && PlayersText.nearHeader(result, query: "", filters: filtered) == nil)
         let flat = try Self.decode(PlayersSearchResult.self, #"{"phone":null,"results":[]}"#)
-        #expect(flat.nearApplied == nil && PlayersText.showsNearHeader(flat, query: "") == false)
+        #expect(flat.nearApplied == nil && flat.nearCity == nil && PlayersText.nearHeader(flat, query: "", filters: PlayersFilters()) == nil)
+        let noCity = try Self.decode(PlayersSearchResult.self, """
+        {"nearApplied":true,"nearCity":"  ","results":[{"userId":"usr_5","playerId":null,"providerId":"prv_5","slug":"sam","name":"Sam","username":"sam","photoUrl":null,"role":"hitter","roleLabel":"Paid hitting","city":null,"ratingText":null}]}
+        """)
+        #expect(PlayersText.nearHeader(noCity, query: "", filters: PlayersFilters()) == nil)
+        let nullCity = try Self.decode(PlayersSearchResult.self, """
+        {"nearApplied":true,"nearCity":null,"results":[{"userId":"usr_5","playerId":null,"providerId":"prv_5","slug":"sam","name":"Sam","username":"sam","photoUrl":null,"role":"hitter","roleLabel":"Paid hitting","city":null,"ratingText":null}]}
+        """)
+        #expect(PlayersText.nearHeader(nullCity, query: "", filters: PlayersFilters()) == nil)
+        let empty = try Self.decode(PlayersSearchResult.self, #"{"nearApplied":true,"nearCity":"Fremont","results":[]}"#)
+        #expect(PlayersText.nearHeader(empty, query: "", filters: PlayersFilters()) == nil)
         let stale = try Self.decode(PlayersSearchResult.self, """
         {"results":[{"userId":"usr_3","playerId":"pl_3","providerId":"prv_3","slug":"retired-coach","name":"Pat Lee","username":"pat","photoUrl":null,"role":"player",
-                     "roleLabel":"Player","city":"Oakland","ratingText":null}],"nearApplied":false}
+                     "roleLabel":"Player","city":"Oakland","ratingText":null}],"nearApplied":false,"nearCity":"Oakland"}
         """)
         #expect(PlayersText.route(stale.results[0]) == nil)
-        #expect(PlayersText.showsNearHeader(stale, query: "") == false)
+        #expect(PlayersText.nearHeader(stale, query: "", filters: PlayersFilters()) == nil)
         let unmarked = try Self.decode(PlayersSearchResult.self, #"{"results":[{"userId":"usr_4","playerId":null,"providerId":"prv_4","slug":"sam","name":"Sam","username":"sam","photoUrl":null,"role":"hitter","roleLabel":"Paid hitting","city":null,"ratingText":null}]}"#)
-        #expect(PlayersText.showsNearHeader(unmarked, query: "") == false && PlayersText.route(unmarked.results[0]) == .provider(slug: "sam"))
+        #expect(PlayersText.nearHeader(unmarked, query: "", filters: PlayersFilters()) == nil && PlayersText.route(unmarked.results[0]) == .provider(slug: "sam"))
     }
 }

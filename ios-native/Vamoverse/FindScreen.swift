@@ -77,7 +77,7 @@ struct FindScreen: View {
         .findListStyle()
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Find")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
         .task(id: checkoutReadScope(session)) { await loadFamily() }
         .task(id: runKey) { await run(runKey) }
         .refreshable { await fetch(runKey) }
@@ -237,8 +237,8 @@ struct FindScreen: View {
             if result.results.isEmpty {
                 FindStateRow.empty("No one found.", identifier: "find.players.empty")
             } else {
-                if PlayersText.showsNearHeader(result, query: playersQuery) {
-                    Text("Near you").font(.footnote.weight(.semibold)).foregroundStyle(CalendarMutedStyle()).findHeaderRow()
+                if let near = PlayersText.nearHeader(result, query: playersQuery, filters: playersFilters) {
+                    Text(near).font(.footnote.weight(.semibold)).foregroundStyle(CalendarMutedStyle()).findHeaderRow()
                 }
                 ForEach(result.results) { player in
                     FindNavigationRow(route: PlayersText.route(player)) { FindPlayerRow(player: player) }
@@ -402,6 +402,7 @@ private struct FindNavigationRow<Content: View>: View {
                 content().findRowLook()
             }
         }
+        .listRowInsets(EdgeInsets(top: 0, leading: FindLook.rowInset, bottom: 0, trailing: FindLook.rowInset))
         .alignmentGuide(.listRowSeparatorLeading) { _ in FindLook.separatorInset }
     }
 }
@@ -414,7 +415,7 @@ private struct FindRowBody: View {
     let lines: [(String, Bool)]
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: FindLook.photoGap) {
             Avatar(name: name, photoUrl: photoUrl, size: FindLook.photo, corner: FindLook.photoCorner).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {

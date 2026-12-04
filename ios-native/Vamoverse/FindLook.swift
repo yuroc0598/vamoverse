@@ -8,13 +8,18 @@ enum FindLook {
     static let fieldHeight: CGFloat = 44
     static let fieldInset: CGFloat = 10
     static let idleBorder = Color(hex: CalendarPaletteSpec.findIdleBorder)
+    static let chipBorder = Color(hex: CalendarPaletteSpec.findChipBorder)
+    static let tagFill = Color(hex: CalendarPaletteSpec.findKidsTagFill)
+    static let tagInk = Color(hex: CalendarPaletteSpec.findKidsTagInk)
     static let photo: CGFloat = 42
     static let photoCorner: CGFloat = 8
-    static let chipRadius: CGFloat = 16
+    static let chipRadius: CGFloat = 8
     static let chipInsetX: CGFloat = 9
     static let chipInsetY: CGFloat = 6
     static let chipTarget: CGFloat = 44
-    static let separatorInset: CGFloat = 70
+    static let rowInset: CGFloat = 16
+    static let photoGap: CGFloat = 12
+    static var separatorInset: CGFloat { rowInset + photo + photoGap }
 }
 
 struct FindListStyle: ViewModifier {
@@ -64,13 +69,13 @@ struct FindChipLook: ViewModifier {
     func body(content: Content) -> some View {
         let light = scheme == .light
         content
-            .font(.footnote.weight(.medium))
+            .font(.footnote.weight(selected ? .bold : .semibold))
             .lineLimit(1)
-            .foregroundStyle(light ? (selected ? Color.white : CalendarPalette.ink) : (selected ? Color(.systemBackground) : Color.primary))
+            .foregroundStyle(light ? (selected ? CalendarPalette.accent : CalendarPalette.ink) : (selected ? Color.accentColor : Color.primary))
             .padding(.horizontal, FindLook.chipInsetX)
             .padding(.vertical, FindLook.chipInsetY)
-            .background(light ? (selected ? CalendarPalette.ink : CalendarPalette.surface) : (selected ? Color.primary : Color.clear), in: RoundedRectangle(cornerRadius: FindLook.chipRadius))
-            .overlay(RoundedRectangle(cornerRadius: FindLook.chipRadius).strokeBorder(light ? (selected ? CalendarPalette.ink : CalendarPalette.line) : Color.secondary.opacity(0.4), lineWidth: 1))
+            .background(light ? (selected ? CalendarPalette.tint : CalendarPalette.surface) : (selected ? Color.accentColor.opacity(0.15) : Color.clear), in: RoundedRectangle(cornerRadius: FindLook.chipRadius))
+            .overlay(RoundedRectangle(cornerRadius: FindLook.chipRadius).strokeBorder(light ? (selected ? CalendarPalette.accent : FindLook.chipBorder) : (selected ? Color.accentColor : Color.secondary.opacity(0.4)), lineWidth: 1))
             .frame(minHeight: FindLook.chipTarget)
             .contentShape(Rectangle())
     }
@@ -82,10 +87,10 @@ struct FindTagLook: ViewModifier {
     func body(content: Content) -> some View {
         content
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(scheme == .light ? CalendarPalette.ink : Color.primary)
+            .foregroundStyle(scheme == .light ? FindLook.tagInk : Color.primary)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(scheme == .light ? CalendarPalette.quiet : Color.secondary.opacity(0.2), in: RoundedRectangle(cornerRadius: 4))
+            .background(scheme == .light ? FindLook.tagFill : Color.secondary.opacity(0.2), in: RoundedRectangle(cornerRadius: 4))
     }
 }
 

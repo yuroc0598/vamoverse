@@ -68,15 +68,28 @@ struct FindVisualWiringTests {
         #expect(!Self.source("Components.swift").contains("findRowLook") && !Self.source("EventScreens.swift").contains("findRowLook"))
     }
 
+    @Test func theFrozenAfterChipAndKidsTagColorsMeetTextContrastAndKeepTheirOwnTokens() {
+        #expect(S.findChipBorder == 0xD5D5D9 && S.findKidsTagFill == 0xEFE1FB && S.findKidsTagInk == 0x581C87)
+        #expect(S.findChipBorder == S.findFieldBorder && S.findChipBorder != S.findIdleBorder)
+        #expect(S.contrast(S.ink, S.surface) >= 4.5 && S.contrast(S.accent, S.tint) >= 4.5 && S.contrast(S.findKidsTagInk, S.findKidsTagFill) >= 4.5)
+    }
+
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func theChipAndTagStylesApplyInLightOnlyAndEachDarkBranchIsAStockValue() {
         let look = Self.source("FindLook.swift")
-        #expect(look.contains(".foregroundStyle(light ? (selected ? Color.white : CalendarPalette.ink) : (selected ? Color(.systemBackground) : Color.primary))"))
-        #expect(look.contains("light ? (selected ? CalendarPalette.ink : CalendarPalette.surface) : (selected ? Color.primary : Color.clear)"))
-        #expect(look.contains("strokeBorder(light ? (selected ? CalendarPalette.ink : CalendarPalette.line) : Color.secondary.opacity(0.4), lineWidth: 1)"))
+        #expect(look.contains(".font(.footnote.weight(selected ? .bold : .semibold))"))
+        #expect(look.contains(".foregroundStyle(light ? (selected ? CalendarPalette.accent : CalendarPalette.ink) : (selected ? Color.accentColor : Color.primary))"))
+        #expect(look.contains("light ? (selected ? CalendarPalette.tint : CalendarPalette.surface) : (selected ? Color.accentColor.opacity(0.15) : Color.clear)"))
+        #expect(look.contains("strokeBorder(light ? (selected ? CalendarPalette.accent : FindLook.chipBorder) : (selected ? Color.accentColor : Color.secondary.opacity(0.4)), lineWidth: 1)"))
+        #expect(!look.contains("CalendarPalette.ink : CalendarPalette.surface") && !look.contains("Color.white"))
         #expect(look.contains(".frame(minHeight: FindLook.chipTarget)") && look.contains("static let chipTarget: CGFloat = 44"))
-        #expect(look.contains("static let photo: CGFloat = 42") && look.contains("static let photoCorner: CGFloat = 8") && look.contains("static let chipRadius: CGFloat = 16"))
-        #expect(look.contains(".foregroundStyle(scheme == .light ? CalendarPalette.ink : Color.primary)") && look.contains("scheme == .light ? CalendarPalette.quiet : Color.secondary.opacity(0.2)"))
+        #expect(look.contains("static let photo: CGFloat = 42") && look.contains("static let photoCorner: CGFloat = 8") && look.contains("static let chipRadius: CGFloat = 8"))
+        #expect(look.contains("static let chipBorder = Color(hex: CalendarPaletteSpec.findChipBorder)") && look.contains("static let tagFill = Color(hex: CalendarPaletteSpec.findKidsTagFill)") && look.contains("static let tagInk = Color(hex: CalendarPaletteSpec.findKidsTagInk)"))
+        #expect(look.contains(".foregroundStyle(scheme == .light ? FindLook.tagInk : Color.primary)") && look.contains("scheme == .light ? FindLook.tagFill : Color.secondary.opacity(0.2)"))
+        #expect(look.contains("static let rowInset: CGFloat = 16") && look.contains("static let photoGap: CGFloat = 12") && look.contains("static var separatorInset: CGFloat { rowInset + photo + photoGap }"))
         #expect(!look.contains("query") && !look.contains("area") && !look.contains("text.isEmpty"))
+        for (name, text) in Self.allSources() where name != "FindLook.swift" {
+            for token in ["findKidsTag", "findChipBorder", "tagFill", "tagInk"] { #expect(!text.contains(token), "\(name) \(token)") }
+        }
     }
 
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func theScreenCallsOnlyTheTypedSearchCommandsAndNoLegacyFindCalls() {
@@ -91,7 +104,7 @@ struct FindVisualWiringTests {
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func theApprovedCopyAndFilterRowsAreExactAndNothingElseIsInvented() {
         let find = Self.source("FindScreen.swift")
         for token in ["TextField(\"Coach, club or area\", text: $sessionsQuery)", "TextField(\"Name or @username\", text: $playersQuery)", "\"Nothing matches. Try fewer filters.\"", "\"No one found.\"",
-                      ".navigationTitle(\"Find\")", "Text(\"Sessions\").tag(FindSide.sessions)", "Text(\"Players\").tag(FindSide.players)", "Text(\"Near you\")", "\"Kids only\"",
+                      ".navigationTitle(\"Find\")", "Text(\"Sessions\").tag(FindSide.sessions)", "Text(\"Players\").tag(FindSide.players)", "PlayersText.nearHeader(result, query: playersQuery, filters: playersFilters)", ".navigationBarTitleDisplayMode(.large)", "\"Kids only\"",
                       "FindFilterRow(label: \"What\")", "FindFilterRow(label: \"For\")", "FindFilterRow(label: \"Level\")", "FindFilterRow(label: \"When\")", "FindFilterRow(label: \"Price\")",
                       "FindFilterRow(label: \"Role\")", "FindFilterRow(label: \"Area\")", "FindChip(title: \"Any\", selected: filters.anyLevel", "FindPrice.anyDayLabel", "FindPrice.anyTimeLabel", "FindPrice.anyLabel"] {
             #expect(find.contains(token), "\(token)")
@@ -122,6 +135,8 @@ struct FindVisualWiringTests {
         }
         #expect(find.components(separatedBy: "Avatar(").count - 1 == 1 && !find.contains("sessionId") && !find.contains("eventId") && !find.contains("providerSlug"))
         #expect(find.contains(".alignmentGuide(.listRowSeparatorLeading) { _ in FindLook.separatorInset }") && find.contains("FindLook.chipTarget"))
+        #expect(find.contains(".listRowInsets(EdgeInsets(top: 0, leading: FindLook.rowInset, bottom: 0, trailing: FindLook.rowInset))") && find.contains("HStack(alignment: .top, spacing: FindLook.photoGap)"))
+        #expect(!find.contains("Near you") && !find.contains(".inline"))
     }
 
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func chipsAreSelectableAndAnnouncedAndEveryControlHasAnIdentifier() {

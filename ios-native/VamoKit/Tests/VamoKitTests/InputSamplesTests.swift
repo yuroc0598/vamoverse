@@ -247,6 +247,7 @@ struct InputSamplesTests {
         Sample(.findSearch, FindSearchInput(forPlayer: .browse, matchLevel: false)),
         Sample(.findSearch, FindSearchInput(audience: "kids")),
         Sample(.playersSearch, PlayersSearchInput(query: "")),
+        Sample(.playersSearch, PlayersSearchInput(query: "", nearMiles: 20)),
         Sample(.playersSearch, PlayersSearchInput(query: "@dave", adultOnly: true, role: "hitter", level: "high", area: "San Jose")),
     ]
 

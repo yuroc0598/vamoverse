@@ -68,13 +68,15 @@ public struct PlayersSearchInput: Encodable, Sendable, Equatable {
     public let role: String?
     public let level: String?
     public let area: String?
+    public let nearMiles: Double?
 
-    public init(query: String, adultOnly: Bool = true, role: String? = nil, level: String? = nil, area: String? = nil) {
+    public init(query: String, adultOnly: Bool = true, role: String? = nil, level: String? = nil, area: String? = nil, nearMiles: Double? = nil) {
         self.query = query
         self.adultOnly = adultOnly
         self.role = role
         self.level = level
         self.area = area
+        self.nearMiles = nearMiles
     }
 }
 
@@ -87,8 +89,11 @@ public struct PlayersFilters: Equatable, Sendable {
 
     public var hasFilters: Bool { role != .all || level != .any || area != .any }
 
+    public func isBareDefault(query: String) -> Bool { !hasFilters && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
     public func input(query: String) -> PlayersSearchInput {
-        PlayersSearchInput(query: query.trimmingCharacters(in: .whitespacesAndNewlines), adultOnly: true, role: role.apiValue, level: level.apiValue, area: area.apiValue)
+        PlayersSearchInput(query: query.trimmingCharacters(in: .whitespacesAndNewlines), adultOnly: true, role: role.apiValue, level: level.apiValue, area: area.apiValue,
+                           nearMiles: isBareDefault(query: query) ? PlayersText.nearRadiusMiles : nil)
     }
 }
 
@@ -128,13 +133,15 @@ public struct FindPlayerResult: Decodable, Sendable, Equatable, Identifiable {
 public struct PlayersSearchResult: Decodable, Sendable, Equatable {
     public let results: [FindPlayerResult]
     public let nearApplied: Bool?
+    public let nearCity: String?
 
-    private enum Keys: String, CodingKey { case results, nearApplied }
+    private enum Keys: String, CodingKey { case results, nearApplied, nearCity }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
         results = try c.decode([FindPlayerResult].self, forKey: .results)
         nearApplied = (try? c.decodeIfPresent(Bool.self, forKey: .nearApplied)) ?? nil
+        nearCity = (try? c.decodeIfPresent(String.self, forKey: .nearCity)) ?? nil
     }
 }
 
@@ -152,7 +159,11 @@ public enum PlayersText {
         return .provider(slug: slug)
     }
 
-    public static func showsNearHeader(_ result: PlayersSearchResult, query: String) -> Bool {
-        result.nearApplied == true && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !result.results.isEmpty
+    public static let nearRadiusMiles = 20.0
+
+    public static func nearHeader(_ result: PlayersSearchResult, query: String, filters: PlayersFilters) -> String? {
+        guard result.nearApplied == true, !result.results.isEmpty, filters.isBareDefault(query: query),
+              let city = result.nearCity?.trimmingCharacters(in: .whitespacesAndNewlines), !city.isEmpty else { return nil }
+        return "Near \(city)"
     }
 }
