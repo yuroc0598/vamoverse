@@ -63,7 +63,7 @@ struct CalendarTodoHostTests {
         let scopeChangeClearsAndReloadsThroughTheSamePath = host.contains(".onChange(of: scope) { _, current in\n                    gate.scopeChanged(current: current)\n                    Task { await load() }\n                }")
         let listComesOnlyFromTheGate = host.contains("guard let todo = gate.value(for: scope) else { return nil }") && host.contains("if let todo = visible {") && !host.contains("= gate.value,") && !host.contains("gate.value else") && !host.contains("@State private var todo")
         let clearsOnlyInsideTheExplicitRefresh = Self.count(of: "session.clearLetIn()", in: host) == 1 && refresh.contains("session.clearLetIn()\n                    await load()")
-        let backgroundReloadsNeverClear = !loadBody.contains("clearLetIn") && !Self.section(of: body, from: ".task { await load() }", to: "\n    }\n").contains("clearLetIn")
+        let backgroundReloadsNeverClear = !loadBody.contains("clearLetIn") && !Self.section(of: body, from: ".task { await load() }", to: "if let todo = visible").contains("clearLetIn")
         let noDirectAssignmentAfterTheAwait = !host.contains("todo = fresh") && !host.contains("= try? await session.api.run(.todoList), fresh")
         let shownOnlyWithCardsOrAHeldLine = host.contains("return !todo.cards.isEmpty || !session.letIn.lines.isEmpty")
         let boundedHeight = host.contains("private static let tallest: CGFloat = 280") && host.contains(".frame(height: contentHeight > 0 ? min(contentHeight, Self.tallest) : Self.tallest)")
