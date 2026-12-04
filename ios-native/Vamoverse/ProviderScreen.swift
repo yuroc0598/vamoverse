@@ -39,7 +39,7 @@ struct ProviderScreen: View {
                 }
                 ForEach(VamoFormat.groupByDay(data.schedule.sessions), id: \.day) { group in
                     Section(group.day) {
-                        ForEach(group.sessions) { s in NavigationLink(value: AppLink.session(id: s.id)) { SessionRow(session: s) }.accessibilityIdentifier("session.row.\(s.id)") }
+                        ForEach(group.sessions) { s in NavigationLink(value: AppLink.session(id: s.id)) { SessionRow(session: s, guardianBooked: s.guardianPillText) }.accessibilityIdentifier("session.row.\(s.id)") }
                     }
                 }
             }

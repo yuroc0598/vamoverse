@@ -217,12 +217,12 @@ struct SessionRow<Aside: View>: View {
 }
 
 extension SessionRow where Aside == StatusBadge {
-    init(session: SessionView, showPrice: Bool = true, typeLine: String? = nil) {
+    init(session: SessionView, showPrice: Bool = true, typeLine: String? = nil, guardianBooked: String? = nil) {
         self.init(session: session, showPrice: showPrice, typeLine: typeLine) {
             let invitedOnly = (session.invitedCount ?? 0) > 0 && (session.invitedCount ?? 0) >= session.seatsTaken
             let tag = Labels.shared.rosterStatus("invited")
             let mine = session.mine.flatMap(SessionRow.mineBadge)
-            return StatusBadge(text: mine?.text ?? session.statusLabel ?? (invitedOnly ? tag.label : VamoFormat.seatsLabel(taken: session.seatsTaken, capacity: session.capacity, waitlist: session.waitlistCount)),
+            return StatusBadge(text: guardianBooked ?? mine?.text ?? session.statusLabel ?? (invitedOnly ? tag.label : VamoFormat.seatsLabel(taken: session.seatsTaken, capacity: session.capacity, waitlist: session.waitlistCount)),
                                variant: mine?.variant ?? (invitedOnly ? tag.variant : session.isFull ? "muted" : "success"))
         }
     }
