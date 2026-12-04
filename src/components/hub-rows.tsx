@@ -1,5 +1,4 @@
 import Link from 'next/link'
-import type { LucideIcon } from 'lucide-react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -14,7 +13,7 @@ export function HubItem({ children }: { children: React.ReactNode }) {
   return <li>{children}</li>
 }
 
-export function HubRow({ href, icon: Icon, title, trailing, chevron = false, danger = false, dataLog }: { href: string; icon?: LucideIcon; title: string; trailing?: React.ReactNode; chevron?: boolean; danger?: boolean; dataLog?: string }) {
+export function HubRow({ href, icon: Icon, title, trailing, chevron = false, danger = false, dataLog }: { href: string; icon?: React.ComponentType<{ className?: string }>; title: string; trailing?: React.ReactNode; chevron?: boolean; danger?: boolean; dataLog?: string }) {
   return (
     <Link href={href} data-log={dataLog} className={cn(HUB_ROW, danger && 'justify-center text-[#a3172a]')}>
       {Icon && <Icon className={HUB_ICON} aria-hidden />}

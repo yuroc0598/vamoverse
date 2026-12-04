@@ -34,14 +34,16 @@ async function html(userId: string): Promise<string> {
 }
 
 describe('Me: r4 light profile band and flat groups', () => {
-  it('a larger rounded-square portrait in a white profile band, a heavier name, the same camera and edit controls', async () => {
+  it('a larger rounded-square portrait in a white profile band, a heavier name, and no camera badge or edit control on the Me portrait', async () => {
     const coach = await makeProvider('Alex Rivera')
     const m = await html(coach.userId)
     expect(m).toContain('min-h-[92px]')
     expect(m).toContain('width:72px;height:72px;border-radius:12px')
     expect(m).toContain('font-[740]')
     expect(m).toContain('Alex Rivera')
-    expect(m).toMatch(/aria-label="[^"]+"[^>]*data-log="me\.photo"|data-log="me\.photo"/)
+    expect(m).not.toContain('data-log="me.photo"')
+    expect(m).not.toContain('lucide-camera')
+    expect(m).not.toContain('aria-label="Your photo"')
     expect(m).toContain('data-log="me.publicPage"')
     expect(m).toContain('aria-label="Open my public page"')
     expect(m).not.toContain('data-log="me.editName"')
@@ -50,6 +52,20 @@ describe('Me: r4 light profile band and flat groups', () => {
     expect(player).toContain('data-log="me.editName"')
     expect(player).not.toContain('me.publicPage')
     expect(player).not.toContain('/me/public')
+    expect(player).not.toContain('lucide-camera')
+  })
+
+  it('photo editing is reachable at Settings → Profile → Photo, and Lessons carries the racket, not the calendar icon', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    expect(await html(coach.userId)).toContain('lucide-racket')
+    expect(await html(coach.userId)).not.toContain('lucide-calendar-days')
+    const s = await createSession(db, coach.userId, 'web')
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const { default: ProfilePage } = await import('@/app/(app)/settings/profile/page')
+    const profile = renderToStaticMarkup((await ProfilePage()) as ReactElement)
+    expect(profile).toContain('>Photo<')
+    expect(profile).toContain('data-log="me.photo"')
+    expect(profile).toContain('lucide-camera')
   })
 
   it('groups are flat white icon-led blocks with quiet hairline dividers, rows are 53px, and no decorative chevron or detail line remains', async () => {
@@ -70,7 +86,7 @@ describe('Me: r4 light profile band and flat groups', () => {
     expect(m).not.toContain('>Prices<')
     expect(m).not.toContain('>Cancel rules<')
     expect(m).toContain('>Settings<')
-    expect((m.match(/<svg/g) ?? []).length).toBeGreaterThanOrEqual(6)
+    expect((m.match(/<svg/g) ?? []).length).toBeGreaterThanOrEqual(5)
   })
 
   it('each role gets its own Me root and nothing extrapolated: coach, paid hitter, player, parent', async () => {
