@@ -46,9 +46,9 @@ describe('the adult Find target and bounded profile read', () => {
     await show(dave)
     await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: '2014-03-03', guardianConsent: true, level: { tier: 'green_ball' } })
     const profile = await as(w.viewer)('players.profile', { userId: w.pat.userId })
-    expect(Object.keys(profile).sort()).toEqual(['can', 'city', 'connection', 'name', 'photoUrl', 'playerId', 'ratingText', 'role', 'roleLabel', 'target', 'userId', 'username'])
-    expect(profile).toMatchObject({ userId: w.pat.userId, name: 'Pat Player', role: 'player', roleLabel: 'Player', city: 'Fremont', ratingText: expect.any(String), connection: null, can: { add: true, message: false, book: false } })
-    expect(Object.keys(profile.can).sort()).toEqual(['add', 'book', 'message'])
+    expect(Object.keys(profile).sort()).toEqual(['city', 'connection', 'name', 'photoUrl', 'ratingText', 'role', 'roleLabel', 'target', 'userId', 'username'])
+    expect(profile).toMatchObject({ userId: w.pat.userId, name: 'Pat Player', role: 'player', roleLabel: 'Player', city: 'Fremont', ratingText: expect.any(String), connection: null })
+    expect(JSON.stringify(profile)).not.toContain(w.pat.playerId)
     const parent = await as(await makeProvider('Coach Viewer'))('players.profile', { userId: dave.userId })
     const text = JSON.stringify(parent)
     expect(text).not.toMatch(/Mia|kids|birth|2014|email|phone|@example\.com|guardian/i)
@@ -56,18 +56,17 @@ describe('the adult Find target and bounded profile read', () => {
     expect(mine).not.toMatch(/@example\.com|\+1415/)
   })
 
-  it('reports the real connection state and what can be done next, for a player and for a coach viewer', async () => {
+  it('reports the real connection state, to the viewer only, and no player id or action flags', async () => {
     const w = await world()
-    expect((await as(w.viewer)('players.profile', { userId: w.pat.userId })).can).toEqual({ add: true, message: false, book: false })
+    expect((await as(w.viewer)('players.profile', { userId: w.pat.userId })).connection).toBeNull()
     await as(w.viewer)('connections.request', { userId: w.pat.userId })
-    expect(await as(w.viewer)('players.profile', { userId: w.pat.userId })).toMatchObject({ connection: 'sent', can: { add: false, message: false, book: false } })
-    expect(await as(w.pat)('players.profile', { userId: w.viewer.userId })).toMatchObject({ connection: 'received', can: { add: false, message: false, book: false } })
+    expect((await as(w.viewer)('players.profile', { userId: w.pat.userId })).connection).toBe('sent')
+    expect((await as(w.pat)('players.profile', { userId: w.viewer.userId })).connection).toBe('received')
     await connect(w.alex, w.pat)
     const asCoach = await as(w.alex)('players.profile', { userId: w.pat.userId })
-    expect(asCoach).toMatchObject({ connection: 'connected', playerId: w.pat.playerId, can: { add: false, message: true, book: true } })
-    await connect(w.viewer, await (async () => { const o = await makeUser('Olive Other'); await show(o); return o })())
-    const olive = (await as(w.viewer)('players.search', { query: 'Olive' })).results[0]
-    expect(await as(w.viewer)('players.profile', { userId: olive.userId })).toMatchObject({ connection: 'connected', can: { add: false, message: true, book: false } })
+    expect(asCoach.connection).toBe('connected')
+    expect(Object.keys(asCoach)).not.toContain('playerId')
+    expect(Object.keys(asCoach)).not.toContain('can')
   })
 
   it('refuses with not_found for self, an unknown id, a kid, a deleted account and someone who never finished setup', async () => {
@@ -118,6 +117,20 @@ describe('the adult Find target and bounded profile read', () => {
     expect((await as(w.alex)('players.profile', { userId: quiet.userId })).name).toBe('Quiet Adult')
     expect((await as(w.viewer)('players.search', { query: 'Quiet' })).results).toEqual([])
     expect((await as(w.alex)('players.search', { query: 'Quiet' })).results.map((r) => r.name)).toEqual(['Quiet Adult'])
+  })
+
+  it('requires adult confirmation on the new paths: an onboarded account without it is not an adult-only result and not a profile, while legacy search is unchanged', async () => {
+    const w = await world()
+    const odd = await makeUser('Odd Unconfirmed')
+    await show(odd)
+    await as(w.viewer)('players.profile', { userId: odd.userId })
+    await db.query(`UPDATE users SET adult_confirmed_at = NULL WHERE id = $1`, [odd.userId])
+    await notFound(w.viewer, odd.userId)
+    await notFound(w.alex, odd.userId)
+    expect((await as(w.viewer)('players.search', { query: 'Odd', adultOnly: true })).results).toEqual([])
+    expect((await as(w.alex)('players.search', { query: 'Odd', adultOnly: true })).results).toEqual([])
+    expect((await as(w.viewer)('players.search', { query: 'Odd' })).results.map((r) => r.name)).toEqual(['Odd Unconfirmed'])
+    expect((await as(w.viewer)('players.search', { query: '', adultOnly: true })).results.map((r) => r.userId)).not.toContain(odd.userId)
   })
 
   it('answers private and no-store when signed in, like the other Find reads', () => {

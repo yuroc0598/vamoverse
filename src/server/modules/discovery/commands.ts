@@ -23,7 +23,7 @@ export const discoveryCommands = {
   }),
 
   'players.profile': command({
-    summary: 'The adult profile a Find → Players row opens (the target kind adult; providers keep their own /p page): name, @username, photo, role, city, rating text, your connection state (connected, sent, received or none) and what you can do next (add, message, book). Bounded: no kids, family, contact details or notes. Rechecked on every open: the person must still be an adult you can see (not deleted, not blocked either way, their Who can find me setting, and the same adults a non-coach can find), otherwise it is not found. Reads only; 120 a minute.',
+    summary: 'The adult profile a Find → Players row opens (the target kind adult; providers keep their own /p page): name, @username, photo, role, city, rating text, your connection state (connected, sent, received or none) and your connection state. Display fields only: no player id, kids, family, contact details or notes. Rechecked on every open: the person must still be an adult you can see (not deleted, not blocked either way, their Who can find me setting, and the same adults a non-coach can find), otherwise it is not found. Reads only; 120 a minute.',
     access: 'user',
     mutates: false,
     input: z.object({ userId: z.string().min(1).max(80) }),
