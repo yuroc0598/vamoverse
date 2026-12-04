@@ -60,13 +60,8 @@ struct FindScreen: View {
     var body: some View {
         List {
             if signedIn {
-                Picker("Find", selection: $side) {
-                    Text("Sessions").tag(FindSide.sessions)
-                    Text("Players").tag(FindSide.players)
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("find.side")
-                .findHeaderRow()
+                FindSideSwitch(side: $side)
+                    .findHeaderRow()
             }
             switch side {
             case .sessions: sessionsContent
@@ -78,6 +73,7 @@ struct FindScreen: View {
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Find")
         .navigationBarTitleDisplayMode(.large)
+        .onChange(of: side) { _, _ in focused = nil }
         .task(id: checkoutReadScope(session)) { await loadFamily() }
         .task(id: runKey) { await run(runKey) }
         .refreshable { await fetch(runKey) }
@@ -312,6 +308,34 @@ private extension View {
     func findHeaderRow() -> some View { listRowSeparator(.hidden) }
 }
 
+private struct FindSideSwitch: View {
+    @Binding var side: FindSide
+
+    var body: some View {
+        HStack(spacing: 0) {
+            FindSideTab(title: "Sessions", selected: side == .sessions, identifier: "find.side.sessions") { side = .sessions }
+            FindSideTab(title: "Players", selected: side == .players, identifier: "find.side.players") { side = .players }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Find")
+        .accessibilityIdentifier("find.side")
+    }
+}
+
+private struct FindSideTab: View {
+    let title: String
+    let selected: Bool
+    let identifier: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { Text(title).findSideTabLook(selected: selected) }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .accessibilityIdentifier(identifier)
+    }
+}
+
 private struct FindChip: View {
     let title: String
     let selected: Bool
@@ -357,6 +381,7 @@ private struct FindFilterRow<Content: View>: View {
     }
 }
 
+@MainActor
 private enum FindStateRow {
     static var loading: some View {
         ProgressView()
@@ -393,11 +418,14 @@ private enum FindStateRow {
 private struct FindNavigationRow<Content: View>: View {
     let route: AppLink?
     @ViewBuilder var content: () -> Content
+    @Environment(Navigator.self) private var navigator
+    @Environment(SessionStore.self) private var session
 
     var body: some View {
         Group {
             if let route {
-                NavigationLink(value: route) { content().findRowLook() }
+                Button { navigator.open(route, isProvider: session.account?.isProvider ?? false) } label: { content().findRowLook().contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
             } else {
                 content().findRowLook()
             }

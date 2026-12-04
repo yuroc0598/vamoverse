@@ -17,6 +17,7 @@ enum FindLook {
     static let chipInsetX: CGFloat = 9
     static let chipInsetY: CGFloat = 6
     static let chipTarget: CGFloat = 44
+    static let sideUnderline: CGFloat = 2
     static let rowInset: CGFloat = 16
     static let photoGap: CGFloat = 12
     static var separatorInset: CGFloat { rowInset + photo + photoGap }
@@ -81,6 +82,25 @@ struct FindChipLook: ViewModifier {
     }
 }
 
+struct FindSideTabLook: ViewModifier {
+    let selected: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let light = scheme == .light
+        content
+            .font(.footnote.weight(selected ? .bold : .semibold))
+            .foregroundStyle(light ? (selected ? CalendarPalette.accent : CalendarPalette.muted) : (selected ? Color.accentColor : Color.secondary))
+            .frame(maxWidth: .infinity, minHeight: FindLook.chipTarget)
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(selected ? (light ? CalendarPalette.accent : Color.accentColor) : Color.clear)
+                    .frame(height: FindLook.sideUnderline)
+            }
+            .contentShape(Rectangle())
+    }
+}
+
 struct FindTagLook: ViewModifier {
     @Environment(\.colorScheme) private var scheme
 
@@ -133,4 +153,5 @@ struct FindFlow: Layout {
 extension View {
     func findChipLook(selected: Bool) -> some View { modifier(FindChipLook(selected: selected)) }
     func findTagLook() -> some View { modifier(FindTagLook()) }
+    func findSideTabLook(selected: Bool) -> some View { modifier(FindSideTabLook(selected: selected)) }
 }

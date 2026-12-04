@@ -58,7 +58,7 @@ struct FindVisualWiringTests {
 
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func theStyleTouchesOnlyTheFindScreenAndSharedRowsKeepTheirOwnSources() {
         for (name, text) in Self.allSources() where !["FindLook.swift", "FindScreen.swift"].contains(name) {
-            for token in ["findListStyle", "findFieldLook", "findRowLook", "FindLook", "findChipLook", "findTagLook", "FindFlow"] { #expect(!text.contains(token), "\(name) \(token)") }
+            for token in ["findListStyle", "findFieldLook", "findRowLook", "FindLook", "findChipLook", "findTagLook", "FindFlow", "findSideTabLook", "FindSideTabLook"] { #expect(!text.contains(token), "\(name) \(token)") }
         }
         let find = Self.source("FindScreen.swift")
         #expect(find.components(separatedBy: ".findFieldLook(focused:").count - 1 == 2)
@@ -86,6 +86,9 @@ struct FindVisualWiringTests {
         #expect(look.contains("static let chipBorder = Color(hex: CalendarPaletteSpec.findChipBorder)") && look.contains("static let tagFill = Color(hex: CalendarPaletteSpec.findKidsTagFill)") && look.contains("static let tagInk = Color(hex: CalendarPaletteSpec.findKidsTagInk)"))
         #expect(look.contains(".foregroundStyle(scheme == .light ? FindLook.tagInk : Color.primary)") && look.contains("scheme == .light ? FindLook.tagFill : Color.secondary.opacity(0.2)"))
         #expect(look.contains("static let rowInset: CGFloat = 16") && look.contains("static let photoGap: CGFloat = 12") && look.contains("static var separatorInset: CGFloat { rowInset + photo + photoGap }"))
+        #expect(look.contains(".foregroundStyle(light ? (selected ? CalendarPalette.accent : CalendarPalette.muted) : (selected ? Color.accentColor : Color.secondary))"))
+        #expect(look.contains(".fill(selected ? (light ? CalendarPalette.accent : Color.accentColor) : Color.clear)") && look.contains("static let sideUnderline: CGFloat = 2"))
+        #expect(look.contains(".frame(maxWidth: .infinity, minHeight: FindLook.chipTarget)") && look.contains(".font(.footnote.weight(selected ? .bold : .semibold))"))
         #expect(!look.contains("query") && !look.contains("area") && !look.contains("text.isEmpty"))
         for (name, text) in Self.allSources() where name != "FindLook.swift" {
             for token in ["findKidsTag", "findChipBorder", "tagFill", "tagInk"] { #expect(!text.contains(token), "\(name) \(token)") }
@@ -104,7 +107,7 @@ struct FindVisualWiringTests {
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func theApprovedCopyAndFilterRowsAreExactAndNothingElseIsInvented() {
         let find = Self.source("FindScreen.swift")
         for token in ["TextField(\"Coach, club or area\", text: $sessionsQuery)", "TextField(\"Name or @username\", text: $playersQuery)", "\"Nothing matches. Try fewer filters.\"", "\"No one found.\"",
-                      ".navigationTitle(\"Find\")", "Text(\"Sessions\").tag(FindSide.sessions)", "Text(\"Players\").tag(FindSide.players)", "PlayersText.nearHeader(result, query: playersQuery, filters: playersFilters)", ".navigationBarTitleDisplayMode(.large)", "\"Kids only\"",
+                      ".navigationTitle(\"Find\")", "FindSideTab(title: \"Sessions\", selected: side == .sessions, identifier: \"find.side.sessions\")", "FindSideTab(title: \"Players\", selected: side == .players, identifier: \"find.side.players\")", "PlayersText.nearHeader(result, query: playersQuery, filters: playersFilters)", ".navigationBarTitleDisplayMode(.large)", "\"Kids only\"",
                       "FindFilterRow(label: \"What\")", "FindFilterRow(label: \"For\")", "FindFilterRow(label: \"Level\")", "FindFilterRow(label: \"When\")", "FindFilterRow(label: \"Price\")",
                       "FindFilterRow(label: \"Role\")", "FindFilterRow(label: \"Area\")", "FindChip(title: \"Any\", selected: filters.anyLevel", "FindPrice.anyDayLabel", "FindPrice.anyTimeLabel", "FindPrice.anyLabel"] {
             #expect(find.contains(token), "\(token)")
@@ -122,6 +125,7 @@ struct FindVisualWiringTests {
         }
         #expect(find.contains("if typing {\n            sessionResults\n            sessionFilters\n        } else {\n            sessionFilters\n            sessionResults\n        }"))
         #expect(find.contains("if typing {\n            playersResults\n            playersFilterRows\n        } else {\n            playersFilterRows\n            playersResults\n        }"))
+        #expect(find.contains("@MainActor\nprivate enum FindStateRow {") && find.components(separatedBy: "private enum FindStateRow").count - 1 == 1)
         #expect(find.contains("guard signedIn else { return }") && find.contains("case .loaded(let players): return .ready(FindViewer(family: players))"))
         #expect(!find.contains("try? await session.api") && !find.contains("?? []"))
     }
@@ -130,18 +134,22 @@ struct FindVisualWiringTests {
         let find = Self.source("FindScreen.swift")
         for token in ["Avatar(name: name, photoUrl: photoUrl, size: FindLook.photo, corner: FindLook.photoCorner).accessibilityHidden(true)", "photoUrl: card.providerPhotoUrl", "photoUrl: person.photoUrl", "photoUrl: player.photoUrl",
                       "FindCardText.typeLine(card)", "FindCardText.whenLine(card)", "FindCardText.detailLine(card)", "FindCardText.personTypeLine(person)", "FindCardText.personDetailLine(person)", "PlayersText.subtitle(player)",
-                      "FindRoute.session(card)", "FindRoute.person(person)", "PlayersText.route(player)", "NavigationLink(value: route)"] {
+                      "FindRoute.session(card)", "FindRoute.person(person)", "PlayersText.route(player)",
+                      "Button { navigator.open(route, isProvider: session.account?.isProvider ?? false) } label: { content().findRowLook().contentShape(Rectangle()) }", "@Environment(Navigator.self) private var navigator"] {
             #expect(find.contains(token), "\(token)")
         }
         #expect(find.components(separatedBy: "Avatar(").count - 1 == 1 && !find.contains("sessionId") && !find.contains("eventId") && !find.contains("providerSlug"))
         #expect(find.contains(".alignmentGuide(.listRowSeparatorLeading) { _ in FindLook.separatorInset }") && find.contains("FindLook.chipTarget"))
         #expect(find.contains(".listRowInsets(EdgeInsets(top: 0, leading: FindLook.rowInset, bottom: 0, trailing: FindLook.rowInset))") && find.contains("HStack(alignment: .top, spacing: FindLook.photoGap)"))
-        #expect(!find.contains("Near you") && !find.contains(".inline"))
+        #expect(!find.contains("Near you") && !find.contains(".inline") && !find.contains("NavigationLink") && !find.contains("Picker("))
+        #expect(find.components(separatedBy: ".buttonStyle(.plain)").count - 1 == 3 && find.components(separatedBy: "navigator.open(").count - 1 == 1)
     }
 
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func chipsAreSelectableAndAnnouncedAndEveryControlHasAnIdentifier() {
         let find = Self.source("FindScreen.swift")
-        for token in [".accessibilityAddTraits(selected ? .isSelected : [])", ".accessibilityLabel(\"\\(name), \\(title)\")", ".accessibilityIdentifier(\"find.side\")", ".accessibilityIdentifier(\"find.search\")",
+        #expect(find.components(separatedBy: ".accessibilityAddTraits(selected ? .isSelected : [])").count - 1 == 2)
+        #expect(find.components(separatedBy: ".accessibilityIdentifier(identifier)").count - 1 == 4)
+        for token in [".accessibilityAddTraits(selected ? .isSelected : [])", ".accessibilityLabel(\"\\(name), \\(title)\")", ".accessibilityIdentifier(\"find.side\")", ".accessibilityLabel(\"Find\")", ".accessibilityElement(children: .contain)", "identifier: \"find.side.sessions\"", "identifier: \"find.side.players\"", ".onChange(of: side) { _, _ in focused = nil }", ".accessibilityIdentifier(\"find.search\")",
                       ".accessibilityIdentifier(\"find.players.search\")", "\"find.what.\\(what.label)\"", "\"find.level.mine\"", "\"find.level.any\"", "identifier: \"find.day\"", "identifier: \"find.time\"", "identifier: \"find.price\"",
                       "\"find.loading\"", "\"find.error\"", "identifier: \"find.empty\"", "identifier: \"find.players.empty\"", ".scrollDismissesKeyboard(.interactively)", ".textInputAutocapitalization(.never)"] {
             #expect(find.contains(token), "\(token)")
