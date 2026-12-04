@@ -569,6 +569,7 @@ export const MESSAGE_COPY = {
   from: 'Message from {name}',
   cantLeave: 'You can’t leave this chat.',
   cantHide: 'You can mute this group instead.',
+  deletedAccount: 'Deleted account',
   requestNotPending: 'That request has already been answered.',
   requestNotHitting: 'Only a paid hitting request can be messaged from here.',
   noReachableAdult: 'There is no adult to message for this request.',

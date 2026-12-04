@@ -106,6 +106,7 @@ export const COMMAND_EVENTS: Partial<Record<CommandName, EventSpec>> = {
   'messages.unblock': { event: 'chat.unblocked' },
   'messages.report': { event: 'chat.reported' },
   'messages.mute': { event: 'chat.muted', keep: ['muted'] },
+  'messages.notify': { event: 'chat.notify_set', keep: ['tier', 'mute'] },
   'messages.hide': { event: 'chat.hidden' },
   'messages.leave': { event: 'chat.left' },
   'messages.markUnread': { event: 'chat.marked', keep: ['unread'] },

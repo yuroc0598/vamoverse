@@ -2,7 +2,10 @@ import { z } from 'zod'
 import { command } from '../../commands/define'
 import { fail } from '../../errors'
 import { block, blockUser, unblock, unblockUser } from '../clients/blocks'
-import { eventThread, groupThread, leaveThread, listMembers, listThreads, offeringThread, userBlockTarget, readThread, requireCoachThread, sendMessage, setMode, setMuted, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider, startWithUser } from './messages'
+import { groupDetails, groupRecords } from './group-details'
+import { announce, pinMessage, unpin } from './group-actions'
+import { readAround } from './anchored-read'
+import { eventThread, groupThread, leaveThread, listMembers, listThreads, offeringThread, userBlockTarget, readThread, requireCoachThread, sendMessage, setMode, setMuted, setNotify, setShowName, setUnread, hideThread, startForRegistration, startWithClient, startWithProvider, startWithUser } from './messages'
 import { maybeOne, tx } from '../../db'
 import { runEffects } from '../payments/settlement'
 import { reportThread } from './reports'
@@ -38,7 +41,7 @@ export const messagingCommands = {
   }),
 
   'messages.send': command({
-    summary: 'Send a message in a conversation. The reply’s senderShownAs is always real and senderProfile is always null; read the conversation again (messages.read) to get a profile target.',
+    summary: 'Send a message in a conversation. The reply’s senderShownAs is always real and senderProfile is always null; read the conversation again (messages.read) to get a profile target. To mention people in a group, pass mentions: the opaque mention values from messages.members for the members you picked; a value that is stale, belongs to another chat, or is not for a member you can mention is refused with mention_invalid and nothing is sent. Typed @text never mentions anyone.',
     access: 'user',
     mutates: true,
     chatBoundary: 'web-session',
@@ -85,7 +88,7 @@ export const messagingCommands = {
   }),
 
   'messages.members': command({
-    summary: 'Who is in a conversation (other families show under their made-up group name unless they chose to show their name and photo; the coach sees real names and each family’s players), whether you muted it, whether you show your name in this group, whether you can leave it (not while you’re booked in that group), and showNameParentWarning: true only when your place in this group comes from your child’s booking, sign-up or being added by the coach (so the app can ask before you show your name and photo), and false when you are only here for yourself, are the coach, or are in a 1:1. Each member also says shownAs (real or alias) and profile, with the same meaning and rules as senderProfile in messages.read: {type: provider, slug}, or {type: person, playerId} for a coach’s own active client, or null (aliases, parents of kids, members you have no page for); a child is never a target.',
+    summary: 'Who is in a conversation (other families show under their made-up group name unless they chose to show their name and photo; the coach sees real names and each family’s players), whether you muted it, whether you show your name in this group, whether you can leave it (not while you’re booked in that group), and showNameParentWarning: true only when your place in this group comes from your child’s booking, sign-up or being added by the coach (so the app can ask before you show your name and photo), and false when you are only here for yourself, are the coach, or are in a 1:1. Each member also says shownAs (real or alias) and profile, with the same meaning and rules as senderProfile in messages.read: {type: provider, slug}, or {type: person, playerId} for a coach’s own active client, or null (aliases, parents of kids, members you have no page for); a child is never a target. In a group, each member you can mention carries mention (an opaque value for this chat and you; null for yourself, anyone you cannot mention, and 1:1 chats).',
     access: 'user',
     mutates: false,
     input: threadInput.extend({ mentionPicker: z.literal(true).optional(), chatBoundary: boundary }),
@@ -106,6 +109,65 @@ export const messagingCommands = {
       await setMuted(db, actor, threadId, muted)
       return { muted }
     },
+  }),
+
+  'messages.groupDetails': command({
+    summary: 'Group details for one group chat you are in: title, time, place, description and plan (each null when there is no source; the coach’s own description and plan if set, else the published lesson or event description), the first page of pinned items and of announcements (more through messages.groupRecords), the members (name or made-up name, photo, whether it is you or the coach, shownAs and profile as in messages.members, at most 100 with membersTruncated and an exact memberCount; no children and no handles), whether the group has ended, and what you can do (can.edit is false until the reviewed edit ships; can.announce and can.pin are true for the coach only). Photos are not available yet (unavailable lists them). 1:1 chats are refused.',
+    access: 'user',
+    mutates: false,
+    input: threadInput,
+    run: ({ actor, db }, { threadId }) => groupDetails(db, actor, threadId),
+  }),
+
+  'messages.readAround': command({
+    summary: 'A bounded window of one group chat around a message you can see, for jumping to it from Details → Announcements or a pin (newest-200 reads cannot reach old messages). Returns anchorId, the messages oldest first (before and after default 25, at most 100 each) in the same shape as messages.read, and hasOlder and hasNewer. It does not mark the chat read and sends nothing. A message that is not in this chat, is not visible to you, or is not a text message is not found; 1:1 chats are refused.',
+    access: 'user',
+    mutates: false,
+    chatBoundary: 'web-session',
+    input: z.object({ threadId: z.string(), messageId: z.string(), before: z.number().int().min(0).max(100).optional(), after: z.number().int().min(0).max(100).optional(), chatBoundary: boundary }),
+    run: ({ actor, db }, { threadId, messageId, before, after }) => readAround(db, actor, threadId, messageId, before, after),
+  }),
+
+  'messages.announce': command({
+    summary: 'Coach: announce to a group chat. One step posts the message, pins it at the top and sends a push to every member who is not muted and counts it in their Chat badge, whatever their notification setting (All, Only @mentions or Updates only). Never email or text, and a member with an active timed or Always mute gets no alert and no badge count but can still read the announcement and its pin. Ended groups refuse. Returns the new announcement, pin and message ids and the first page of pins.',
+    access: 'user',
+    mutates: true,
+    chatBoundary: 'web-session',
+    input: z.object({ threadId: z.string(), body: z.string().trim().min(1).max(4000), chatBoundary: boundary }),
+    run: ({ actor, db }, { threadId, body }) => announce(db, actor, threadId, body),
+  }),
+
+  'messages.pin': command({
+    summary: 'Coach: pin a message of a group chat (any text message, including a member’s). The newest pin shows first and nobody is notified. Pinning a message that is already pinned changes nothing. Returns the first page of pins.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ threadId: z.string(), messageId: z.string() }),
+    run: ({ actor, db }, { threadId, messageId }) => pinMessage(db, actor, threadId, messageId),
+  }),
+
+  'messages.unpin': command({
+    summary: 'Coach: remove a pin from a group chat by its pin id. A pin that is already gone changes nothing. Returns the first page of pins.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ threadId: z.string(), pinId: z.string() }),
+    run: ({ actor, db }, { threadId, pinId }) => unpin(db, actor, threadId, pinId),
+  }),
+
+  'messages.groupRecords': command({
+    summary: 'One page of a group chat’s pinned items (which: pins, newest pinned first) or announcements (which: announcements, newest first) for a group you are in. Each record has its text, time and author as you are allowed to see them (a deleted account shows as Deleted account) and jump: the id of its source message in this chat when you can load that message (use messages.readAround to open it), otherwise null. after is the cursor from the previous page; limit is at most 50.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ threadId: z.string(), which: z.enum(['pins', 'announcements']), after: z.string().max(120).nullish(), limit: z.number().int().min(1).max(50).optional() }),
+    run: ({ actor, db }, { threadId, which, after, limit }) => groupRecords(db, actor, threadId, which, after, limit),
+  }),
+
+  'messages.notify': command({
+    summary: 'A group’s notification setting for you: pick `tier` All, Only @mentions or Updates only, or `mute` for 1h, 8h, 1w or always. A tier decides push and the Chat badge for ordinary messages: All counts everything; Only @mentions counts a message that mentions you and announcements; Updates only counts typed updates and announcements and never a plain message. Email and text handling is unchanged. A mute (timed or always) silences push, email, text and the badge and wins over any tier; it ends by itself and then you are back on All. Picking a tier or unmuting ends a mute.',
+    access: 'user',
+    mutates: true,
+    input: z.object({ threadId: z.string(), tier: z.enum(['all', 'mentions', 'updates']).optional(), mute: z.enum(['1h', '8h', '1w', 'always']).optional() })
+      .refine((v) => Boolean(v.tier) !== Boolean(v.mute), 'Send either tier or mute.'),
+    run: async ({ actor, db }, { threadId, tier, mute }) => setNotify(db, actor, threadId, tier ? { tier } : { mute: mute! }),
   }),
 
   'messages.markUnread': command({
