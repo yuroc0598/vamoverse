@@ -44,6 +44,8 @@ export const MONEY_NOTICE = 'Set up card payments to take cards and sell package
 export const CALENDAR_LIST_COPY = {
   all: 'All',
   teach: 'I teach',
+  paidHitting: 'Paid hitting',
+  nothingToday: 'Nothing today.',
   play: 'I play',
   me: 'Me',
   paid: 'Paid',

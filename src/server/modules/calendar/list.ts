@@ -62,7 +62,10 @@ async function whoseLookup(db: Db, actor: Actor): Promise<{ teach: Whose | null;
     `SELECT 1 FROM bookings b LEFT JOIN players p ON p.id = b.player_id JOIN providers pr ON pr.id = b.provider_id
      WHERE (p.user_id = $1 OR (b.player_id IS NULL AND b.booked_by_user_id = $1)) AND pr.user_id <> $1
      UNION ALL SELECT 1 FROM event_registrations r JOIN players p ON p.id = r.player_id WHERE p.user_id = $1 LIMIT 1`, [actor.userId])
-  const teach = actor.providerId ? { key: 'teach', label: C.teach, color: 0 } : null
+  const hittingOnly = actor.providerId
+    ? await maybeOne(db, `SELECT 1 FROM providers WHERE id = $1 AND offers_hitting AND NOT offers_coaching`, [actor.providerId])
+    : null
+  const teach = actor.providerId ? { key: 'teach', label: hittingOnly ? C.paidHitting : C.teach, color: 0 } : null
   const me = { key: 'me', label: C.me, color: 1 }
   const kidMap = new Map(kids.map((k, i) => [k.id, { key: k.id, label: firstName(k.name), color: 2 + i }]))
   const kinds = [teach, plays ? { ...me, label: C.play } : null, ...kidMap.values()].filter((w): w is Whose => Boolean(w))

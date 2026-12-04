@@ -1,0 +1,215 @@
+import { describe, expect, it } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { CalendarContent } from '@/components/calendar-list/calendar-content'
+import { agendaTitle, buildAgenda, isDashed, whoseColor } from '@/lib/calendar-agenda'
+import { monthEnd, monthModel, monthStart, nextMonth, prevMonth } from '@/lib/calendar-month'
+import { inScope, scopeOf as scopeOfList, selectedKey, type CalendarScope, type ScopeItem } from '@/lib/calendar-scope'
+import { calendarScopeMarker } from '@/server/auth/calendar-scope'
+import type { calendarList, ListItem } from '@/server/modules/calendar/list'
+
+type CalendarListRead = Awaited<ReturnType<typeof calendarList>>
+
+const TODAY = '2026-12-04'
+const NY = 'America/New_York'
+const MIA_ID = 'ply_mia_secret_id'
+const LEO_ID = 'ply_leo_secret_id'
+
+const who = { teach: { key: 'teach', label: 'I teach', color: 0 }, me: { key: 'me', label: 'I play', color: 1 }, mia: { key: MIA_ID, label: 'Mia', color: 2 }, leo: { key: LEO_ID, label: 'Leo', color: 3 } }
+
+let n = 0
+const listItem = (date: string, over: Partial<ListItem> = {}): ListItem => ({
+  id: `i${++n}`, kind: 'lesson', startsAt: new Date(`${date}T22:00:00Z`), endsAt: new Date(`${date}T23:00:00Z`), timezone: NY, zoneNote: null, date, timeText: '5:00 – 6:00 PM',
+  title: 'Private lesson', place: 'Fremont Tennis Center', who: 'Alex Rivera', whose: who.me, pay: null, notPaid: null, status: null, alerts: [], clash: null, path: `/b/${n}`,
+  link: { sessionId: null, eventId: null, dayId: null, bookingId: `b${n}`, registrationId: null }, ...over,
+}) as ListItem
+
+const read = (items: ListItem[], chips: unknown[] = [], over: Record<string, unknown> = {}) => ({ today: TODAY, chips, items, empty: null, nextDate: null, ...over }) as CalendarListRead
+const MARK = 'marker-a'
+const scopeOf = (r: CalendarListRead, marker = MARK) => scopeOfList(r, marker)
+const ALL = { key: 'all', label: 'All', color: null }
+const twoKids = () => read(
+  [listItem('2026-12-06', { title: 'Mia Clinic', whose: who.mia, who: 'Mia · Alex Rivera' }), listItem('2026-12-06', { title: 'Leo Clinic', whose: who.leo, who: 'Leo · Alex Rivera' }), listItem('2026-12-07', { title: 'Own Lesson', whose: who.me })],
+  [ALL, { ...who.me, label: 'I play' }, who.mia, who.leo],
+)
+const scopeItem = (date: string, over: Partial<ScopeItem> = {}): ScopeItem => scopeOf(read([listItem(date)])).items[0] && { ...scopeOf(read([listItem(date)])).items[0], ...over }
+
+describe('agenda titles', () => {
+  it('names today and tomorrow and gives every other day its short date', () => {
+    expect(agendaTitle('2026-12-04', TODAY)).toBe('Today · Fri, Dec 4')
+    expect(agendaTitle('2026-12-05', TODAY)).toBe('Tomorrow · Sat, Dec 5')
+    expect(agendaTitle('2026-12-09', TODAY)).toBe('Wed, Dec 9')
+  })
+})
+
+describe('agenda model', () => {
+  it('always shows today, skips empty days and lists the next 21 days in order', () => {
+    const days = buildAgenda([scopeItem('2026-12-06'), scopeItem('2026-12-06'), scopeItem('2026-12-09')], TODAY)
+    expect(days.map((d) => [d.date, d.items.length, d.emptyToday])).toEqual([['2026-12-04', 0, true], ['2026-12-06', 2, false], ['2026-12-09', 1, false]])
+  })
+
+  it('keeps cancelled items inside the 21 days but drops them from the later list, and caps the later list at four', () => {
+    const cancelled = scopeItem('2026-12-05', { status: { key: 'cancelled', label: 'Cancelled' } })
+    const later = ['2026-12-30', '2026-12-31', '2027-01-02', '2027-01-03', '2027-01-04'].map((d) => scopeItem(d))
+    const farCancelled = scopeItem('2027-01-05', { status: { key: 'cancelled', label: 'Cancelled' } })
+    const days = buildAgenda([cancelled, ...later, farCancelled], TODAY)
+    expect(days[1].items).toEqual([cancelled])
+    expect(days.slice(2).map((d) => d.date)).toEqual(['2026-12-30', '2026-12-31', '2027-01-02', '2027-01-03'])
+    expect(days.flatMap((d) => d.items)).not.toContain(farCancelled)
+  })
+
+  it('maps the four whose colours the way the approved layout does and cycles extra children', () => {
+    expect(whoseColor(0).fill).toContain('#dcefe3')
+    expect(whoseColor(1).fill).toContain('#dbe8fb')
+    expect(whoseColor(2).fill).toContain('#efe1fb')
+    expect(whoseColor(3).fill).toContain('#fdecc8')
+    expect(whoseColor(4)).toEqual(whoseColor(2))
+    expect(whoseColor(5)).toEqual(whoseColor(3))
+  })
+
+  it('draws invites, requests, waitlist, offers and holds dashed, and nothing else', () => {
+    for (const key of ['invited', 'requested', 'waitlisted', 'offered', 'held']) expect(isDashed(scopeItem(TODAY, { status: { key, label: key } }))).toBe(true)
+    expect(isDashed(scopeItem(TODAY, { status: { key: 'cancelled', label: 'Cancelled' } }))).toBe(false)
+    expect(isDashed(scopeItem(TODAY))).toBe(false)
+  })
+})
+
+describe('the viewer-scoped filter keeps children out of the URL and out of the props', () => {
+  it('replaces every managed-child key with an opaque local one, in the chips and on the items, and carries no identifier', () => {
+    const scope = scopeOf(twoKids())
+    expect(scope.chips.map((c) => [c.key, c.label])).toEqual([['all', 'All'], ['me', 'I play'], ['kid0', 'Mia'], ['kid1', 'Leo']])
+    expect(scope.items.map((i) => [i.title, i.whose.key])).toEqual([['Mia Clinic', 'kid0'], ['Leo Clinic', 'kid1'], ['Own Lesson', 'me']])
+    expect(JSON.stringify(scope)).not.toContain(MIA_ID)
+    expect(JSON.stringify(scope)).not.toContain(LEO_ID)
+    expect(scope.signature).not.toContain(MIA_ID)
+  })
+
+  it('filters exactly one child, the other child, or everyone, and never To do', () => {
+    const scope = scopeOf(twoKids())
+    expect(inScope(scope.items, 'all').map((i) => i.title)).toEqual(['Mia Clinic', 'Leo Clinic', 'Own Lesson'])
+    expect(inScope(scope.items, 'kid0').map((i) => i.title)).toEqual(['Mia Clinic'])
+    expect(inScope(scope.items, 'kid1').map((i) => i.title)).toEqual(['Leo Clinic'])
+    expect(inScope(scope.items, 'me').map((i) => i.title)).toEqual(['Own Lesson'])
+  })
+
+  it('ignores a chosen key that is not one of the current chips, so a stale choice never filters another family', () => {
+    const scope = scopeOf(twoKids())
+    expect(selectedKey(scope.chips, 'kid1')).toBe('kid1')
+    expect(selectedKey(scope.chips, 'kid7')).toBe('all')
+    expect(selectedKey(scope.chips, 'all')).toBe('all')
+    expect(selectedKey(scope.chips, null)).toBe('all')
+    expect(selectedKey([], 'kid0')).toBe('all')
+    const oneChild = scopeOf(read([listItem('2026-12-06', { whose: who.mia })], [ALL, who.mia, who.me]))
+    expect(oneChild.signature).not.toBe(scope.signature)
+  })
+
+  it('maps a sole child’s key even though the server sends no chips for a single scope, so no raw identifier reaches the client', () => {
+    const only = read([listItem('2026-12-06', { title: 'Mia Clinic', whose: who.mia })], [])
+    const scope = scopeOf(only)
+    expect(scope.chips).toEqual([])
+    expect(scope.items.map((i) => i.whose.key)).toEqual(['kid0'])
+    expect(JSON.stringify(scope)).not.toContain(MIA_ID)
+    const mixed = scopeOf(read([listItem('2026-12-06', { whose: who.mia }), listItem('2026-12-07', { whose: who.leo }), listItem('2026-12-08', { whose: who.teach })], [ALL]))
+    expect(mixed.items.map((i) => i.whose.key)).toEqual(['kid0', 'kid1', 'teach'])
+    expect(JSON.stringify(mixed)).not.toContain(MIA_ID)
+    expect(JSON.stringify(mixed)).not.toContain(LEO_ID)
+  })
+
+  it('derives the reset marker from the viewer session and the exact managed scope, never from a name, and keeps it only for the same session and scope', () => {
+    const chips = [{ key: MIA_ID, label: 'Mia' }, { key: LEO_ID, label: 'Leo' }]
+    const same = calendarScopeMarker('aus_session_1', 'usr_dave', chips)
+    expect(calendarScopeMarker('aus_session_1', 'usr_dave', [...chips].reverse())).toBe(same)
+    expect(calendarScopeMarker('aus_session_2', 'usr_dave', chips)).not.toBe(same)
+    expect(calendarScopeMarker('aus_session_1', 'usr_other', chips)).not.toBe(same)
+    expect(calendarScopeMarker('aus_session_1', 'usr_dave', [{ key: 'ply_replaced', label: 'Mia' }, chips[1]])).not.toBe(same)
+    expect(calendarScopeMarker('aus_session_1', 'usr_dave', [chips[0]])).not.toBe(same)
+    expect(same).toMatch(/^[A-Za-z0-9_-]{22}$/)
+    for (const secret of [MIA_ID, LEO_ID, 'Mia', 'Leo', 'usr_dave', 'aus_session_1']) expect(same).not.toContain(secret)
+  })
+
+  it('gives the client a different reset signature for a replacement of the same shape, and the same one while the scope is unchanged', () => {
+    const mine = twoKids()
+    const a = scopeOf(mine, calendarScopeMarker('s1', 'u1', mine.chips))
+    expect(scopeOf(mine, calendarScopeMarker('s1', 'u1', mine.chips)).signature).toBe(a.signature)
+    expect(scopeOf(mine, calendarScopeMarker('s2', 'u1', mine.chips)).signature).not.toBe(a.signature)
+    const renamedRoster = read(mine.items, [ALL, { ...who.me }, { ...who.mia, key: 'ply_new_mia' }, who.leo])
+    expect(scopeOf(renamedRoster, calendarScopeMarker('s1', 'u1', renamedRoster.chips)).signature).not.toBe(a.signature)
+    expect(a.signature).not.toContain(MIA_ID)
+  })
+
+  it('sends no chips unless there is more than one kind, and keeps the teach, me and all keys readable', () => {
+    expect(scopeOf(read([listItem('2026-12-06')], [ALL])).chips).toEqual([])
+    expect(scopeOf(read([listItem('2026-12-06')])).chips).toEqual([])
+    const coach = scopeOf(read([listItem('2026-12-06', { whose: who.teach })], [ALL, who.teach, who.me]))
+    expect(coach.chips.map((c) => c.key)).toEqual(['all', 'teach', 'me'])
+  })
+})
+
+describe('month model', () => {
+  it('finds the month edges, the leading blanks and the neighbouring months across a year end', () => {
+    expect([monthStart('2026-12-17'), monthEnd('2026-12-17')]).toEqual(['2026-12-01', '2026-12-31'])
+    expect(monthEnd('2028-02-10')).toBe('2028-02-29')
+    expect(monthEnd('2027-02-10')).toBe('2027-02-28')
+    expect([prevMonth('2027-01-15'), nextMonth('2026-12-17')]).toEqual(['2026-12-01', '2027-01-01'])
+    const model = monthModel('2026-12-17', TODAY, [])
+    expect(model.title).toBe('December 2026')
+    expect(model.weeks.every((w) => w.length === 7)).toBe(true)
+    expect(model.weeks[0].slice(0, 3)).toEqual([null, null, expect.objectContaining({ date: '2026-12-01', day: 1 })])
+    expect(model.weeks.flat().filter(Boolean)).toHaveLength(31)
+    expect(model.weeks.flat().find((c) => c?.date === TODAY)?.isToday).toBe(true)
+  })
+
+  it('marks a day only from authorized dated items, one mark per colour, at most three, and never from cancelled ones', () => {
+    const items = [
+      scopeItem('2026-12-09', { whose: { key: 'teach', label: 'I teach', color: 0 } }), scopeItem('2026-12-09', { whose: { key: 'me', label: 'I play', color: 1 } }),
+      scopeItem('2026-12-09', { whose: { key: 'kid0', label: 'Mia', color: 2 } }), scopeItem('2026-12-09', { whose: { key: 'kid1', label: 'Leo', color: 3 } }),
+      scopeItem('2026-12-10', { status: { key: 'cancelled', label: 'Cancelled' } }), scopeItem('2026-12-11'), scopeItem('2026-12-11'),
+    ]
+    const cells = monthModel('2026-12-01', TODAY, items).weeks.flat().filter(Boolean)
+    const at = (d: string) => cells.find((c) => c?.date === d)!
+    expect(at('2026-12-09')).toMatchObject({ marks: [0, 1, 2], items: 4 })
+    expect(at('2026-12-10')).toMatchObject({ marks: [], items: 0 })
+    expect(at('2026-12-11')).toMatchObject({ marks: [1], items: 2 })
+    expect(at('2026-12-12')).toMatchObject({ marks: [], items: 0 })
+  })
+})
+
+describe('rendering', () => {
+  const scopeOfRead = (r: CalendarListRead): CalendarScope => scopeOf(r)
+
+  it('renders the agenda sections and rows with their status, pay tag, clash and dashed styling, and Nothing today', () => {
+    const rows = read([
+      listItem('2026-12-06', { title: 'Adult Clinic', pay: { key: 'not_paid', label: 'Not paid' }, clash: 'Clashes with your group lesson at 8 PM', status: { key: 'waitlisted', label: 'Waitlist' } }),
+      listItem('2026-12-06', { title: 'Junior Clinic', whose: who.mia, who: 'Mia · Alex Rivera', zoneNote: 'Pacific Time' }),
+    ])
+    const html = renderToStaticMarkup(createElement(CalendarContent, { scope: scopeOfRead(rows), mode: 'list', zone: NY, date: TODAY }))
+    for (const text of ['Today · Fri, Dec 4', 'Nothing today.', 'Sun, Dec 6', 'Adult Clinic', 'Not paid', 'Fremont Tennis Center · Alex Rivera', 'Waitlist', 'Clashes with your group lesson at 8 PM', 'Mia · Alex Rivera', 'Pacific Time', 'border-dashed', '5 PM', '6 PM', 'href="/b/']) expect(html).toContain(text)
+    expect(html).not.toContain(MIA_ID)
+  })
+
+  it('says what to do when there is nothing at all, with the server’s link', () => {
+    const html = renderToStaticMarkup(createElement(CalendarContent, { scope: scopeOfRead(read([], [], { empty: { text: 'Nothing booked yet.', action: { label: 'Find a coach', path: '/find' } } })), mode: 'list', zone: NY, date: TODAY }))
+    expect(html).toContain('Nothing booked yet.')
+    expect(html).toContain('href="/find"')
+    expect(html).not.toContain('Today ·')
+  })
+
+  it('draws the chips as pressed-state buttons with no link, no identifier and everyone chosen first', () => {
+    const html = renderToStaticMarkup(createElement(CalendarContent, { scope: scopeOfRead(twoKids()), mode: 'list', zone: NY, date: TODAY }))
+    expect(html).toContain('role="group"')
+    for (const label of ['All', 'I play', 'Mia', 'Leo']) expect(html).toContain(`>${label}</button>`)
+    expect(html.match(/<button type="button" aria-pressed="(true|false)"/g)).toHaveLength(4)
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1)
+    expect(html).not.toContain('who=')
+    expect(html).not.toContain(MIA_ID)
+    expect(html).not.toContain(LEO_ID)
+    expect(html).not.toMatch(/<a[^>]*>(All|Mia|Leo|I play)</)
+  })
+
+  it('renders the month grid with day links to the Day view, today marked, dots, and month links that carry only a view and a date', () => {
+    const html = renderToStaticMarkup(createElement(CalendarContent, { scope: scopeOfRead(twoKids()), mode: 'month', zone: NY, date: '2026-12-01' }))
+    for (const text of ['December 2026', 'href="/calendar?view=day&amp;date=2026-12-06"', 'data-date="2026-12-04"', 'bg-clay-50', 'bg-[#581c87]', 'href="/calendar?view=month&amp;date=2027-01-01"', 'href="/calendar?view=month&amp;date=2026-11-01"', 'href="/calendar?view=month&amp;date=2026-12-04"']) expect(html).toContain(text)
+    expect(html).not.toContain('who=')
+    expect(html).not.toContain(MIA_ID)
+  })
+})
