@@ -5,7 +5,7 @@ export type SettingsItem =
   | { kind: 'findMe'; value: FindLevel }
   | { kind: 'signOut'; title: string }
 
-export interface SettingsSection { key: 'account' | 'general' | 'legal'; title: string | null; items: SettingsItem[] }
+export interface SettingsSection { key: 'account' | 'general' | 'help'; title: string | null; items: SettingsItem[] }
 export interface SettingsLayout { sections: SettingsSection[]; bottom: SettingsItem[] }
 
 export interface SettingsLabels {
@@ -17,8 +17,8 @@ export interface SettingsLabels {
   calendarSync: string
   addChild: string
   startCoaching: string
-  terms: string
-  privacy: string
+  termsPrivacy: string
+  helpHeading: string
   help: string
   signOut: string
   deleteAccount: string
@@ -34,12 +34,11 @@ const ADD_CHILD = '/settings/family#add'
 const START_COACHING = '/settings/business?welcome=1'
 const NOTIFICATIONS = '/settings/account#notifications'
 const CALENDAR_SYNC = '/settings/calendar'
-const ACCOUNT_PROFILE = '/settings/account#account'
+const ACCOUNT_PROFILE = '/settings/profile'
 const ACCOUNT_PASSWORD = '/settings/account#password'
 const ACCOUNT_DELETE = '/settings/account#delete'
 const HELP = '/help'
-const TERMS = '/terms'
-const PRIVACY = '/privacy'
+const LEGAL = '/settings/legal'
 
 const link = (key: string, title: string, href: string): SettingsItem => ({ kind: 'link', key, title, href })
 
@@ -55,7 +54,7 @@ export function settingsLayout(optional: SettingsOptional, labels: SettingsLabel
     sections: [
       { key: 'account', title: labels.account, items: account },
       { key: 'general', title: labels.general, items: general },
-      { key: 'legal', title: null, items: [link('help', labels.help, HELP), link('terms', labels.terms, TERMS), link('privacy', labels.privacy, PRIVACY)] },
+      { key: 'help', title: labels.helpHeading, items: [link('help', labels.help, HELP), link('legal', labels.termsPrivacy, LEGAL)] },
     ],
     bottom: [{ kind: 'signOut', title: labels.signOut }, { kind: 'link', key: 'delete', title: labels.deleteAccount, href: ACCOUNT_DELETE, danger: true }],
   }

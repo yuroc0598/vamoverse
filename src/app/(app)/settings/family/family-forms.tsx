@@ -10,6 +10,7 @@ import { LevelFields, emptyLevel, levelPayload } from '@/components/level-fields
 import { KID_COPY, ONBOARDING_COPY, REMOVE_KID_COPY } from '@/lib/format'
 import { withPlayers } from '@/lib/navigation'
 import { ask } from '@/lib/client/ask'
+import { R4_PRIMARY } from '@/components/r4-buttons'
 
 const EMPTY = { displayName: '', birthDate: '', gender: '', consent: false }
 
@@ -43,7 +44,7 @@ export function AddJuniorForm({ next = null }: { next?: string | null }) {
         <CheckboxField required checked={form.consent} onChange={(e) => setForm({ ...form, consent: e.target.checked })}
           label={ONBOARDING_COPY.kidConsent.replace('{name}', form.displayName.trim().split(/\s+/)[0] || ONBOARDING_COPY.thisChild)} />
       </div>
-      <Button disabled={add.pending}>{add.pending ? 'Adding…' : 'Add junior'}</Button>
+      <Button className={R4_PRIMARY} disabled={add.pending}>{add.pending ? 'Adding…' : 'Add junior'}</Button>
     </form>
   )
 }

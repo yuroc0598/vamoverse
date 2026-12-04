@@ -3,7 +3,7 @@ import { meGroupRows, settingsLayout, settingsOptional, type FindLevel, type Set
 
 const labels = {
   account: 'Account', profile: 'Profile', password: 'Password & security', general: 'General', notifications: 'Notifications', calendarSync: 'Calendar sync',
-  addChild: 'Add child', startCoaching: 'Start coaching', terms: 'Terms', privacy: 'Privacy', help: 'Help & support', signOut: 'Sign out', deleteAccount: 'Delete account',
+  addChild: 'Add child', startCoaching: 'Start coaching', termsPrivacy: 'Terms & privacy', helpHeading: 'Help', help: 'Help & support', signOut: 'Sign out', deleteAccount: 'Delete account',
 }
 const row = (key: string) => ({ key })
 const keys = (items: { kind: string; key?: string }[]) => items.map((i) => (i.kind === 'link' ? i.key : i.kind))
@@ -14,13 +14,13 @@ const boom = (what: string) => async (): Promise<never> => { throw new Error(`${
 const hrefs = (l: ReturnType<typeof settingsLayout>) => [...l.sections.flatMap((s) => s.items), ...l.bottom].filter((i) => i.kind === 'link').map((i) => (i as { href: string }).href)
 
 describe('settings landing', () => {
-  it('maps the existing destinations into Account, General and legal sections', () => {
+  it('maps the existing destinations into Account, General and Help sections', () => {
     const layout = settingsLayout(opt(), labels)
-    expect(layout.sections.map((s) => [s.key, s.title])).toEqual([['account', 'Account'], ['general', 'General'], ['legal', null]])
+    expect(layout.sections.map((s) => [s.key, s.title])).toEqual([['account', 'Account'], ['general', 'General'], ['help', 'Help']])
     expect(keys(layout.sections[0].items)).toEqual(['profile', 'password'])
     expect(keys(layout.sections[1].items)).toEqual(['notifications', 'findMe', 'calendarSync'])
-    expect(keys(layout.sections[2].items)).toEqual(['help', 'terms', 'privacy'])
-    expect(hrefs(layout)).toEqual(['/settings/account#account', '/settings/account#password', '/settings/account#notifications', '/settings/calendar', '/help', '/terms', '/privacy', '/settings/account#delete'])
+    expect(keys(layout.sections[2].items)).toEqual(['help', 'legal'])
+    expect(hrefs(layout)).toEqual(['/settings/profile', '/settings/account#password', '/settings/account#notifications', '/settings/calendar', '/help', '/settings/legal', '/settings/account#delete'])
   })
 
   it('keeps the first-child entry for a household with no children and Start coaching only for non-providers', () => {
@@ -48,7 +48,7 @@ describe('settings when an optional read fails', () => {
     const layout = settingsLayout(opt({ addChild: null, startCoaching: null, findVisibility: null }), labels)
     expect(keys(layout.sections[0].items)).toEqual(['profile', 'password'])
     expect(keys(layout.sections[1].items)).toEqual(['notifications', 'calendarSync'])
-    expect(keys(layout.sections[2].items)).toEqual(['help', 'terms', 'privacy'])
+    expect(keys(layout.sections[2].items)).toEqual(['help', 'legal'])
     expect(keys(layout.bottom)).toEqual(['signOut', 'delete'])
     expect(hrefs(layout)).toContain('/settings/account#delete')
   })
