@@ -20,15 +20,18 @@ function walk(dir: string): string[] {
 }
 const text = (file: string) => readFileSync(file, 'utf8')
 
-describe('only the ledger enables early rows (bounded source assertions)', () => {
-  it('early: true appears in one place, EARLY_COACH_SQL only where it is defined and consumed, COACH_OWED_SQL is unchanged, and every pendingGroups caller is pinned', () => {
+describe('the Money projection is isolated from other readers (bounded source assertions)', () => {
+  it('only Money and its exact-order reminder reuse early eligibility; the other pendingGroups callers stay unchanged', () => {
     const files = walk('src')
-    expect(files.filter((f) => /\{\s*early:\s*true\s*\}/.test(text(f))).sort()).toEqual(['src/server/modules/payments/ledger.ts'])
+    expect(files.filter((f) => /\{\s*early:\s*true\s*\}/.test(text(f))).sort()).toEqual([
+      'src/server/modules/payments/ledger.ts', 'src/server/modules/payments/order-reminder.ts',
+    ])
     expect(files.filter((f) => /opts\.early\s*===\s*true/.test(text(f))).sort()).toEqual(['src/server/modules/payments/order-status.ts'])
     expect(files.filter((f) => text(f).includes('EARLY_COACH_SQL')).sort()).toEqual(['src/server/modules/bookings/owed.ts', 'src/server/modules/payments/order-status.ts'])
     expect(text('src/server/modules/bookings/owed.ts')).toContain('export const COACH_OWED_SQL = `(${OWED_SQL}) AND ${PAY_OPEN_SQL}`')
     const callers = files.filter((f) => /\bpendingGroups\(/.test(text(f)) && f !== 'src/server/modules/payments/order-status.ts').sort()
-    expect(callers).toEqual(['src/server/modules/calendar/list.ts', 'src/server/modules/payments/ledger.ts'])
+    expect(callers).toEqual(['src/server/modules/calendar/list.ts', 'src/server/modules/payments/ledger.ts', 'src/server/modules/payments/order-reminder.ts'])
+    expect(text('src/server/modules/payments/order-reminder.ts')).toContain('pendingGroups(t, actor, scope, { early: true })')
     expect(text('src/server/modules/calendar/list.ts')).not.toMatch(/early/i)
     const internal = text('src/server/modules/payments/order-status.ts').match(/pendingGroups\([^)]*\)/g) ?? []
     expect(internal.filter((c) => !c.startsWith('pendingGroups(db: Db')).filter((c) => c.includes('early'))).toEqual([])

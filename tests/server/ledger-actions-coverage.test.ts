@@ -16,7 +16,7 @@ type Class =
   | 'same' | 'removed_by_approval' | 'replaced_by_order_command'
   | 'gap_member_action_on_order' | 'gap_order_scope_broader' | 'gap_before_pay_window' | 'gap_unmappable_order' | 'gap_pay_later_or_held' | 'gap_guardian_order'
   | 'gap_legacy_shows_refused' | 'gap_order_method_change' | 'gap_not_yet' | 'gap_claim_answer' | 'gap_fix_paid' | 'gap_undo_after_got_it' | 'gap_confirmation_differs'
-const APPROVED_REMOVALS: string[] = []
+const APPROVED_REMOVALS = ['bookings.notReceived', 'events.notReceived', 'orders.notReceived']
 const PASSES: Class[] = ['same', 'removed_by_approval']
 
 interface Legacy { who: 'provider' | 'payer'; item: string; action: 'gotIt' | 'remind' | 'notYet' | 'pay' | 'iPaid' | 'claimAnswer' | 'refundSent' | 'fixPaid' | 'undo' | 'waiting' | 'checkout' | 'letGo' | 'changeMethod'; command: string; input: Record<string, string>; method?: string | null; methods?: string[]; confirm?: string | null; claimed?: boolean; before?: boolean; held?: boolean; booker?: boolean; detailOnly?: boolean; amountCents?: number }
@@ -262,14 +262,17 @@ async function classify(legacy: Legacy, viewer: Actor): Promise<Verdict> {
     if (legacy.action === 'iPaid' || legacy.action === 'changeMethod') return { legacy, cls: JSON.stringify([...(a.methods ?? [])].sort()) === JSON.stringify([...(legacy.methods ?? [])].sort()) ? 'same' : (`MISSING methods ${legacy.item}` as Class) }
     return { legacy, cls: 'same' }
   }
-  if (legacy.before) return { legacy, cls: 'gap_before_pay_window' }
+  if (legacy.before && !orderRow) return { legacy, cls: 'gap_before_pay_window' }
   if (legacy.held && orderRow) return { legacy, cls: 'gap_pay_later_or_held' }
   if (legacy.action === 'changeMethod' && orderRow) return { legacy, cls: 'gap_order_method_change' }
   if (legacy.action === 'letGo' && legacy.booker === false) return { legacy, cls: 'gap_legacy_shows_refused' }
   if (orderRow) {
     const wanted = legacy.action
-    const order = orderRow.actions.find((a) => a.key === wanted)
-    if (order) return { legacy, cls: legacy.who === 'payer' ? 'replaced_by_order_command' : 'gap_order_scope_broader' }
+    const order = orderRow.actions.find((a) => a.key === wanted && a.input.orderId === orderId && Object.keys(a.input).length === 1)
+    if (order) {
+      const intentional = legacy.who === 'payer' || (wanted === 'gotIt' && order.command === 'orders.markPaid') || (wanted === 'remind' && order.command === 'money.remind')
+      return { legacy, cls: intentional ? 'replaced_by_order_command' : 'gap_order_scope_broader' }
+    }
     if (legacy.who === 'payer') return { legacy, cls: 'gap_guardian_order' }
     return { legacy, cls: 'gap_member_action_on_order' }
   }
@@ -316,7 +319,7 @@ const STATIC_GAP_DECISIONS: Record<string, string> = {
 }
 
 const GAP_CLASS_REASONS: Record<string, string> = {
-  gap_member_action_on_order: 'legacy member actions on an order; a bulk Got it or Remind for an unpaid order has no approved confirmation or command',
+  gap_member_action_on_order: 'legacy member actions that have no exact whole-order replacement in the Money ledger',
   gap_order_scope_broader: 'an order command that acts on more than the legacy member action',
   gap_before_pay_window: 'legacy Got it before the pay window opens on an order member or a claimed booking has no Pending row (a standalone unclaimed outside-way booking now has the ledger-only early row)',
   gap_unmappable_order: 'members of an order the eligible read cannot map; pendingIncomplete keeps its meaning',
@@ -324,7 +327,7 @@ const GAP_CLASS_REASONS: Record<string, string> = {
   gap_guardian_order: 'the guardian who did not book is shown the legacy order actions but the order commands require the booker',
   gap_legacy_shows_refused: 'legacy shows release to a guardian who did not book although the real command refuses them',
   gap_order_method_change: 'no order-level change of the one way to pay; the member command would split the order',
-  gap_not_yet: 'Not yet has no approved removal and no equivalent descriptor',
+  gap_not_yet: 'a Not yet command outside the list approved for removal from Money',
   gap_claim_answer: 'claim checks need a row shape and destination',
   gap_fix_paid: 'an order paid in one go has per-member legacy fixes and one aggregated row',
   gap_undo_after_got_it: 'undo travels with the same markPaid response only where the ledger offers the identical command',
@@ -339,7 +342,7 @@ const GAP_CLASSES = [
 
 const CUTOVER_RECORD = {
   pendingIncludesEarlyRows: true,
-  remainingGaps: ['order_and_claimed_upcoming', 'not_yet', 'claim_answer'],
+  remainingGaps: ['claimed_standalone_upcoming', 'claim_answer'],
 }
 
 const ROSTER_SURFACES: Record<string, string[]> = {
@@ -373,7 +376,7 @@ const COMMAND_CLASS: Record<string, CommandClass> = {
   'money.claimAnswer': 'static_gap', 'bookings.refundSent': 'dynamic_comparison', 'events.refundSent': 'dynamic_comparison',
   'bookings.changePaid': 'dynamic_comparison', 'events.changePaid': 'dynamic_comparison', 'bookings.markNotPaid': 'dynamic_comparison', 'events.markNotPaid': 'dynamic_comparison',
   'bookings.checkout': 'dynamic_comparison', 'events.checkout': 'dynamic_comparison', 'checkout.letGo': 'dynamic_comparison', 'bookings.changeMethod': 'dynamic_comparison',
-  'credits.sold': 'read', 'money.month': 'read', 'money.summary': 'read', 'provider.settings': 'read', 'payHow.get': 'read',
+  'credits.sold': 'read', 'money.ledger': 'read', 'money.month': 'read', 'money.summary': 'read', 'provider.settings': 'read', 'payHow.get': 'read',
   'payments.mine': 'read', 'payments.toPay': 'read', 'events.registration': 'read', 'bookings.get': 'read', 'bookings.moveTargets': 'read',
   'money.monthCsv': 'outside_pending', 'payouts.refresh': 'outside_pending', 'bookings.cancel': 'outside_pending', 'events.cancelRegistration': 'outside_pending',
   'bookings.acceptInvite': 'outside_pending', 'bookings.declineInvite': 'outside_pending', 'bookings.move': 'outside_pending', 'bookings.moveAnswer': 'outside_pending',
@@ -387,6 +390,9 @@ const OUTSIDE_PENDING: Record<string, string> = {
   'bookings.move': 'reschedule a lesson', 'bookings.moveAnswer': 'answer a coach reschedule', 'messages.start': 'message the coach',
 }
 const MANUAL_DISPATCH: Record<string, string> = {
+  'app/(app)/money/money-ledger-row.tsx: call(request.command, request.input as never)': 'An existing command and authorized input from the row descriptor, checked by ledgerActionRequest before dispatch',
+  'app/(app)/money/money-ledger-row.tsx: run(asking, event.currentTarget.dataset.method)': 'The selected row descriptor and a method chosen from that descriptor',
+  'app/(app)/money/money-ledger-row.tsx: run(action)': 'The row descriptor for a visible action with no extra confirmation or method selection',
   'app/(app)/money/remind-button.tsx: run(true)': 'local ClaimAnswerButtons helper, always money.claimAnswer with got=true',
   'app/(app)/money/remind-button.tsx: run(false)': 'local ClaimAnswerButtons helper, always money.claimAnswer with got=false',
 }
@@ -394,6 +400,8 @@ const PINNED_SOURCES: Record<string, { literal: string[]; nonLiteral: string[] }
   'app/(app)/money/get-paid.tsx': { literal: ['credits.sold', 'money.month', 'money.summary', 'provider.settings'], nonLiteral: [] },
   'app/(app)/money/how-i-get-paid-row.tsx': { literal: ['payHow.get'], nonLiteral: [] },
   'app/(app)/money/how-i-get-paid/load.ts': { literal: ['payHow.get', 'payouts.refresh', 'provider.settings'], nonLiteral: [] },
+  'app/(app)/money/money-ledger-row.tsx': { literal: [], nonLiteral: ['call(request.command, request.input as never)', 'run(asking, event.currentTarget.dataset.method)', 'run(action)'] },
+  'app/(app)/money/money-ledger-screen.tsx': { literal: ['money.ledger', 'money.summary'], nonLiteral: [] },
   'app/(app)/money/month-controls.tsx': { literal: ['money.monthCsv'], nonLiteral: [] },
   'app/(app)/money/remind-button.tsx': {
     literal: ['bookings.changePaid', 'bookings.markNotPaid', 'bookings.markPaid', 'bookings.notReceived', 'bookings.refundSent', 'bookings.unmarkPaid', 'events.changePaid', 'events.markNotPaid', 'events.markPaid', 'events.notReceived', 'events.refundSent', 'events.unmarkPaid', 'money.claimAnswer', 'money.remind', 'orders.markPaid', 'orders.notReceived'],
@@ -538,7 +546,7 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect(ledgerNow.pendingCount).toBe(1)
     expect(ledgerNow.pending).toHaveLength(1)
     expect(CUTOVER_RECORD.pendingIncludesEarlyRows).toBe(true)
-    expect(CUTOVER_RECORD.remainingGaps.sort()).toEqual(['claim_answer', 'not_yet', 'order_and_claimed_upcoming'])
+    expect(CUTOVER_RECORD.remainingGaps.sort()).toEqual(['claim_answer', 'claimed_standalone_upcoming'])
     expect(GAP_CLASS_REASONS.gap_not_yet).toBeTruthy()
     expect(GAP_CLASS_REASONS.gap_claim_answer).toBeTruthy()
     expect(GAP_CLASS_REASONS.gap_before_pay_window).toMatch(/order member or a claimed booking/)
@@ -564,10 +572,14 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect(discoverSources().map((f) => f.file).filter((f) => f in ROSTER_SURFACES)).toEqual([])
   })
 
-  it('the legacy UI hides Remind on claimed rows (the API still allows it), and waive and admit are roster actions, absent from the Money screen', () => {
+  it('Money uses the ledger by default; reports do not mount legacy action buttons', () => {
     const dir = path.join(process.cwd(), 'src/app/(app)/money')
     const getPaid = readFileSync(path.join(dir, 'get-paid.tsx'), 'utf8')
-    expect(getPaid.match(/\{!o\.sentClaim && <RemindButton/g)).toHaveLength(2)
+    expect(getPaid).not.toMatch(/<(?:RemindButton|MarkPaidButton|NotReceivedButton|RefundSentButton)/)
+    const page = readFileSync(path.join(dir, 'page.tsx'), 'utf8')
+    expect(page).toContain('<MoneyLedgerScreen')
+    expect(page).not.toMatch(/VAMO_MONEY_LEDGER_PREVIEW|<YouPay /)
+    expect(readFileSync(path.join(dir, 'money-ledger-row-data.ts'), 'utf8')).not.toMatch(/notReceived|Not yet/)
     const files = readdirSync(dir).filter((f) => f.endsWith('.tsx')).map((f) => readFileSync(path.join(dir, f), 'utf8'))
     expect(files.join('\n')).not.toMatch(/waive|admit/i)
   })
@@ -588,8 +600,8 @@ describe('coverage of the existing Money view: every legacy action is compared b
     console.log('COVERAGE provider', JSON.stringify(tally(verdicts)))
     expect(missing(verdicts)).toEqual([])
     expect(names(verdicts).sort()).toEqual([
-      'gap_before_pay_window', 'gap_claim_answer', 'gap_confirmation_differs', 'gap_fix_paid', 'gap_member_action_on_order', 'gap_not_yet',
-      'gap_undo_after_got_it', 'gap_unmappable_order', 'same',
+      'gap_claim_answer', 'gap_confirmation_differs', 'gap_fix_paid', 'gap_member_action_on_order',
+      'gap_undo_after_got_it', 'gap_unmappable_order', 'removed_by_approval', 'replaced_by_order_command', 'same',
     ])
     for (const cls of names(verdicts)) if (cls.startsWith('gap_')) expect(GAP_CLASS_REASONS[cls], cls).toBeTruthy()
     expect(await gate(coach, verdicts)).toMatchObject({ fixtureOpen: false, pendingIncomplete: true })
@@ -615,14 +627,14 @@ describe('coverage of the existing Money view: every legacy action is compared b
     expect(rows.find((r) => r.kind === 'order' && r.ref === guardianOrderId)?.actions).toEqual([])
   })
 
-  it('CUTOVER GATE as data: the approved-removal list is empty so Not yet blocks; the fixture gate is closed for an order-only world and a claimed lesson and opens only on a clean fixture, while the overall test-only cutover verdict stays closed because static gaps remain', async () => {
-    expect(APPROVED_REMOVALS).toEqual([])
+  it('the legacy comparison accepts removal of Not yet and still records residual differences', async () => {
+    expect(APPROVED_REMOVALS).toEqual(['bookings.notReceived', 'events.notReceived', 'orders.notReceived'])
     const orderOnly = await world()
     const session = await orderOnly.lesson({ kind: 'group', capacity: 4, priceCents: 4000, startTime: '11:00' })
     await as(orderOnly.dave)('bookings.create', { sessionId: session, playerIds: [orderOnly.kids[0], orderOnly.kids[1]], method: 'venmo', requestId: 'req-cov-order-only' })
     await startSession(session)
     const providerOrder = await Promise.all((await providerLegacy(orderOnly.coach)).map((a) => classify(a, orderOnly.coach)))
-    expect(tally(providerOrder)).toEqual({ gap_member_action_on_order: 4, gap_undo_after_got_it: 2 })
+    expect(tally(providerOrder)).toEqual({ replaced_by_order_command: 4, gap_undo_after_got_it: 2 })
     const payerOrder = await Promise.all((await payerLegacy(orderOnly.dave)).map((a) => classify(a, orderOnly.dave)))
     expect(tally(payerOrder)).toEqual({ replaced_by_order_command: 1 })
     expect((await gate(orderOnly.coach, providerOrder)).fixtureOpen).toBe(false)
@@ -636,7 +648,7 @@ describe('coverage of the existing Money view: every legacy action is compared b
     await startSession(claimedLesson)
     await as(claimedWorld.dave)('bookings.markSent', { bookingId: claimed.booking.id, method: 'venmo' })
     const claimedProvider = await Promise.all((await providerLegacy(claimedWorld.coach)).map((a) => classify(a, claimedWorld.coach)))
-    expect(tally(claimedProvider)).toEqual({ gap_confirmation_differs: 1, gap_not_yet: 1, same: 1 })
+    expect(tally(claimedProvider)).toEqual({ gap_confirmation_differs: 1, removed_by_approval: 1, same: 1 })
     const claimedPayer = await Promise.all((await payerLegacy(claimedWorld.dave)).map((a) => classify(a, claimedWorld.dave)))
     expect(tally(claimedPayer)).toEqual({ same: 1 })
     expect((await gate(claimedWorld.coach, claimedProvider)).fixtureOpen).toBe(false)

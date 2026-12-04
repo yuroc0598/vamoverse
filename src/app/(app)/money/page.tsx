@@ -1,29 +1,35 @@
+import Link from 'next/link'
 import { PageHeader } from '@/components/page'
 import { BackToMe } from '@/components/back-to-me'
-import { MONEY_PAGE_COPY } from '@/lib/format'
+import { MONEY_LINE_LABELS, MONEY_PAGE_COPY } from '@/lib/format'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { requireOnboarded } from '@/server/auth/guards'
 import type { ProviderActor } from '@/server/commands/define'
-import { runAs } from '@/server/commands/run'
 import { YouGetPaid } from './get-paid'
 import { HowIGetPaidRow } from './how-i-get-paid-row'
 import { LegacyHowForward } from './legacy-how-forward'
-import { YouPay, youPayData } from './you-pay'
+import { MoneyLedgerScreen } from './money-ledger-screen'
 
 export default async function MoneyPage({ searchParams }: { searchParams: Promise<{ month?: string; returned?: string }> }) {
   const actor = await requireOnboarded()
-  const [{ month }, pay, timeZone] = await Promise.all([searchParams, youPayData(runAs(actor)), viewerTimeZone()])
-  const getsPaid = Boolean(actor.providerId)
-  const pays = !getsPaid || Boolean(pay.toPay) || pay.payments.length > 0 || Boolean(pay.card)
-  const titled = getsPaid
+  const [{ month }, timeZone] = await Promise.all([searchParams, viewerTimeZone()])
+  const isProvider = Boolean(actor.providerId)
+  const report = isProvider && month !== undefined
   return (
     <div className="mx-auto max-w-3xl space-y-8">
-      <BackToMe />
-      {getsPaid && <LegacyHowForward />}
+      {report ? <Link href="/money" className="text-sm font-medium text-primary">{MONEY_PAGE_COPY.title}</Link> : <BackToMe />}
+      {isProvider && <LegacyHowForward />}
       <PageHeader title={MONEY_PAGE_COPY.title} />
-      {getsPaid && <HowIGetPaidRow actor={actor as ProviderActor} />}
-      {pays && <YouPay data={pay} timeZone={timeZone} title={titled ? MONEY_PAGE_COPY.youPay : null} />}
-      {getsPaid && <YouGetPaid actor={actor as ProviderActor} month={month} title={titled ? MONEY_PAGE_COPY.youGetPaid : null} />}
+      {isProvider && <HowIGetPaidRow actor={actor as ProviderActor} />}
+      {report ? <YouGetPaid actor={actor as ProviderActor} month={month || undefined} title={MONEY_PAGE_COPY.youGetPaid} /> : (
+        <>
+          <MoneyLedgerScreen key={`${actor.userId}:${actor.providerId ?? ''}:${timeZone}`} timeZone={timeZone} isProvider={isProvider} />
+          <div className="flex gap-4 px-4 text-sm font-medium text-primary">
+            {isProvider && <Link href="/money?month=">{MONEY_LINE_LABELS.last30Days}</Link>}
+            <Link href="/settings/payments">Receipts</Link>
+          </div>
+        </>
+      )}
     </div>
   )
 }

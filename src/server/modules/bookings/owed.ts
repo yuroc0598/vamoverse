@@ -27,7 +27,7 @@ const PAY_OPEN_SQL = `(${payDeadlineSql(WINDOW_SQL)} <= now() OR b.payment_statu
 
 export const COACH_OWED_SQL = `(${OWED_SQL}) AND ${PAY_OPEN_SQL}`
 
-export const EARLY_COACH_SQL = `((${OWED_SQL}) AND NOT ${PAY_OPEN_SQL} AND b.pay_method IN ('venmo','zelle','cash') AND b.order_id IS NULL AND b.sent_at IS NULL)`
+export const EARLY_COACH_SQL = `((${OWED_SQL}) AND NOT ${PAY_OPEN_SQL} AND b.pay_method IN ('venmo','zelle','cash') AND (b.order_id IS NOT NULL OR b.sent_at IS NULL))`
 
 export const UPCOMING_UNPAID_SQL = `(((${OWED_SQL}) AND NOT ${PAY_OPEN_SQL})
   OR (b.payment_status = 'due' AND b.status = 'confirmed' AND b.card_timing = 'day_before' AND s.starts_at > now())
