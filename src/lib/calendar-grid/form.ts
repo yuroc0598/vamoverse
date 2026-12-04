@@ -121,8 +121,6 @@ export function resolvedCourtId(draft: Draft, courts: { id: string; name: string
   return courts[0]?.id ?? null
 }
 
-export const isSecondFoldWall = (frame: DayFrame, wall: string): boolean => candidates(frame, wall).length > 1
-
 export interface BlockDraft {
   date: string
   startWall: string

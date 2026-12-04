@@ -83,13 +83,6 @@ export function gridItems(frame: DayFrame, items: ItemLike[], hrefOf: (item: Ite
   })
 }
 
-export function gridBusy(frame: DayFrame, blocks: BlockLike[]): GridItem[] {
-  return blocks.flatMap((block) => {
-    const p = place(frame, block.startsAt, block.endsAt)
-    return p.kind === 'inside' ? [toBusy(frame, block, p)] : []
-  })
-}
-
 export type Availability =
   | { state: 'unknown' }
   | { state: 'empty' }
