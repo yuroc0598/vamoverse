@@ -466,6 +466,7 @@ public struct LessonItem: Decodable, Sendable, Equatable, Identifiable {
     public let cancelText: String
     public let seriesText: String?
     public let statusLabel: String?
+    public let factLines: [String]?
     public var isEvent: Bool { type == "event" }
 }
 

@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { BackToMe } from '@/components/back-to-me'
+import { CompactHeader } from '@/components/hub-rows'
 import { ListRow, ListSection } from '@/components/me-list'
 import { buttonVariants } from '@/components/ui/button'
 import { ME_COPY, ME_LISTS_COPY, ME_WHEN_WHERE_COPY } from '@/lib/format'
@@ -13,7 +13,7 @@ type Item = CommandOutput<'offerings.all'>['current'][number]
 const SHEET_KINDS = new Set(['private', 'semi_private', 'hitting'])
 
 function Row({ item, cancelWindowHours }: { item: Item; cancelWindowHours: number }) {
-  const lines = [item.summary, item.cancelText, item.statusLabel]
+  const lines = item.type === 'offering' ? [...item.factLines, item.cancelText, item.statusLabel] : [item.summary, item.cancelText, item.statusLabel]
   if (item.type === 'offering' && SHEET_KINDS.has(item.kind)) return <PriceSheetRow offeringId={item.id} title={item.title} lines={lines} cancelWindowHours={cancelWindowHours} />
   return <ListRow href={item.type === 'event' ? `/events/${item.id}` : `/offerings/${item.id}`} title={item.title} lines={lines} />
 }
@@ -24,8 +24,7 @@ export async function OfferingsListPage({ actor, kind }: { actor: ProviderActor;
   const hitting = kind === 'hitting'
   return (
     <div className="mx-auto max-w-2xl space-y-5">
-      <BackToMe />
-      <h1 className="px-1 text-2xl font-bold">{hitting ? ME_COPY.hitting : ME_COPY.lessons}</h1>
+      <CompactHeader href="/me" back={ME_LISTS_COPY.back} title={hitting ? ME_COPY.hitting : ME_COPY.lessons} />
       <ListSection title={ME_WHEN_WHERE_COPY.title}>
         <ListRow href="/calendar" title={ME_WHEN_WHERE_COPY.calendar} lines={[ME_WHEN_WHERE_COPY.calendarHint]} />
       </ListSection>
