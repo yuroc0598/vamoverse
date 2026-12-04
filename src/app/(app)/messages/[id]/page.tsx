@@ -19,17 +19,21 @@ import type { PinPage } from '@/lib/group-pins'
 import { chatBoundaryOf } from '@/server/auth/chat-boundary'
 import { resolveAuth } from '@/server/auth/session'
 import { Conversation } from './conversation'
+import { HitUnavailable } from './hit-unavailable'
 
-export default async function ThreadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ draft?: string; around?: string }> }) {
+export default async function ThreadPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ draft?: string; around?: string; hit?: string }> }) {
   const actor = await requireOnboarded()
   const auth = await resolveAuth()
   const chatBoundary = auth?.kind === 'web' ? chatBoundaryOf(auth.authSessionKey) : null
   const run = runAs(actor)
-  const [{ id }, { draft, around }] = await Promise.all([params, searchParams])
-  const jumped = around ? await run('messages.readAround', { threadId: id, messageId: around }).catch(() => null) : null
+  const [{ id }, { draft, around, hit }] = await Promise.all([params, searchParams])
+  const jumped = hit
+    ? await run('messages.openSearchHit', { threadId: id, messageId: hit }).catch(() => null)
+    : around ? await run('messages.readAround', { threadId: id, messageId: around }).catch(() => null) : null
+  if (hit && !jumped) return <HitUnavailable threadId={id} />
   const { thread, messages } = jumped ? { thread: jumped.thread, messages: jumped.messages } : await orNotFound(run('messages.read', { threadId: id }))
   const group = thread.kind !== 'direct' && thread.kind !== 'pair'
-  const details = group ? await run('messages.groupDetails', { threadId: id }).catch(() => null) : null
+  const details = group && !hit ? await run('messages.groupDetails', { threadId: id }).catch(() => null) : null
   const pinPage: PinPage | null = details ? { items: details.pins.items.map((p) => ({ ...p, sentAt: new Date(p.sentAt).toISOString() })) as PinPage['items'], next: details.pins.next } : null
   const zone = await viewerTimeZone()
   const coachTools = thread.bookThemIn && actor.providerId
@@ -52,7 +56,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
             {thread.subtitle && <p className="truncate text-xs text-muted-foreground">{thread.subtitle}</p>}
           </div>
           {coachTools && <InviteToButton playerIds={thread.people.map((p) => p.playerId)} targets={targets} />}
-          <ThreadMenu detailsHref={`/messages/${thread.id}/info`} settingsHref={`/messages/${thread.id}/settings`} />
+          <ThreadMenu searchHref={`/messages/${thread.id}/search`} detailsHref={`/messages/${thread.id}/info`} settingsHref={`/messages/${thread.id}/settings`} />
         </div>
       ) : (
         <>
@@ -67,6 +71,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
             </Link>
             {bookHref && <Link href={bookHref} className={cn(buttonVariants({ size: 'sm' }), 'flex')} data-log="chat.book">{CHAT_LABELS.bookThemIn}</Link>}
             {coachTools && <InviteToButton playerIds={thread.people.map((p) => p.playerId)} targets={targets} />}
+            <ThreadMenu searchHref={`/messages/${thread.id}/search`} settingsHref={`/messages/${thread.id}/info`} />
           </div>
         </>
       )}
