@@ -92,7 +92,7 @@ public enum AppLink: Hashable, Sendable {
                 if p.hasPrefix(":") { params[String(p.dropFirst())] = s.removingPercentEncoding ?? s; return true }
                 return p == s
             }) else { continue }
-            if route.screen == "settingsFamily", let fragment = components.fragment, fragment.hasPrefix("ply_") {
+            if route.screen == "settingsFamily", let fragment = components.fragment, fragment.hasPrefix("ply_") || fragment == "add" {
                 return .family(welcome: query["welcome"] != nil, kid: fragment)
             }
             if route.screen == "settingsBusiness", let fragment = components.fragment {
