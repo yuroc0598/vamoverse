@@ -350,6 +350,7 @@ private struct MeRow: View {
     var centered = false
     var hub = false
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
 
     var body: some View {
         if row.action == "signOut" {
@@ -363,8 +364,13 @@ private struct MeRow: View {
         } else if row.key == "publicPage", let path = row.path, case .provider(let slug, _) = AppLink.parse(path) {
             NavigationLink(value: AppLink.provider(slug: slug)) { label }
                 .accessibilityIdentifier("me.\(row.key)")
+        } else if row.key == "delete", let path = row.path {
+            Button(role: .destructive) { navigator.open(AppLink.parse(path), isProvider: session.account?.isProvider ?? false) } label: {
+                Text(row.title).frame(maxWidth: .infinity, minHeight: 44, alignment: .center)
+            }
+            .accessibilityIdentifier("me.delete")
         } else if let path = row.path {
-            NavigationLink(value: AppLink.parse(path)) { label.foregroundStyle(row.key == "delete" ? Color.red : Color.primary) }
+            NavigationLink(value: AppLink.parse(path)) { label.foregroundStyle(Color.primary) }
                 .accessibilityIdentifier("me.\(row.key)")
         } else {
             label

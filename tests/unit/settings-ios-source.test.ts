@@ -35,9 +35,17 @@ describe('Native Settings source contract', () => {
     expect(me).toContain('.accessibilityIdentifier("me.\\(row.key)")')
   })
 
-  it('does not change what Sign out does or where Delete account goes', () => {
+  it('does not change what Sign out does or where Delete account goes, and shows Delete account as a centered destructive button without a disclosure chevron', () => {
     expect(me).toContain('session.signOut()')
-    expect(me).toContain('row.key == "delete" ? Color.red : Color.primary')
+    const row = me.slice(me.indexOf('private struct MeRow'), me.indexOf('extension FindVisibility'))
+    expect(row).toContain('} else if row.key == "delete", let path = row.path {')
+    expect(row).toContain('Button(role: .destructive) { navigator.open(AppLink.parse(path), isProvider: session.account?.isProvider ?? false) } label: {')
+    expect(row).toContain('Text(row.title).frame(maxWidth: .infinity, minHeight: 44, alignment: .center)')
+    expect(row).toContain('.accessibilityIdentifier("me.delete")')
+    expect(row).toContain('@Environment(Navigator.self) private var navigator')
+    const deleteBranch = row.slice(row.indexOf('row.key == "delete"'), row.indexOf('} else if let path = row.path {'))
+    expect(deleteBranch).not.toContain('NavigationLink')
+    expect(row).toContain('NavigationLink(value: AppLink.parse(path)) { label.foregroundStyle(Color.primary) }')
   })
 
   it('hides the current visibility value on the Who can find me row but keeps the chooser, its selected mark and the saved state', () => {
