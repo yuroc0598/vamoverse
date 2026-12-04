@@ -19,6 +19,7 @@ public struct Account: Codable, Sendable, Equatable {
     public let hasPassword: Bool?
     public let resettingPassword: Bool?
     public let tabs: [TabItem]?
+    public let iconCount: Int?
 
     public var mustVerifyPhone: Bool { phoneVerified == false }
     public var mustSetLevel: Bool { needsRatingOrTier == true }

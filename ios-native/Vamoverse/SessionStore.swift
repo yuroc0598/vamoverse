@@ -110,12 +110,29 @@ final class SessionStore {
         }
         phase = .signedIn(account)
         confirmedGeneration = generation
+        syncIconBadge(generation: generation)
+    }
+
+    private var iconBadgeChain: Task<Void, Never>?
+
+    private func setIconBadge(_ count: Int) {
+        let previous = iconBadgeChain
+        iconBadgeChain = Task {
+            await previous?.value
+            try? await UNUserNotificationCenter.current().setBadgeCount(count)
+        }
+    }
+
+    private func syncIconBadge(generation: Int) {
+        guard generation == signInGeneration, let account, let count = AppIconBadge.count(iconCount: account.iconCount) else { return }
+        setIconBadge(count)
     }
 
     func refreshAccount() async {
         let generation = signInGeneration
         guard case .signedIn(let current) = phase, let fresh = try? await api.run(.accountMe), generation == signInGeneration, fresh.userId == current.userId else { return }
         if fresh != current { enter(fresh, generation: generation) } else { confirmedGeneration = generation }
+        syncIconBadge(generation: generation)
     }
 
     private(set) var wantsPhoneStep = false
@@ -174,7 +191,6 @@ final class SessionStore {
     func refreshUnread() async {
         guard account != nil, let page = try? await api.run(.notificationsList, NotificationsInput(limit: 1)) else { return }
         unread = page.unread
-        try? await UNUserNotificationCenter.current().setBadgeCount(page.unread)
     }
 
     private static let deviceTokenKey = "VamoDeviceToken"
@@ -189,24 +205,42 @@ final class SessionStore {
         _ = try? await api.run(.devicesRegister, RegisterDeviceInput(token: token, environment: AppConfig.apnsEnvironment))
     }
 
+    private static let unregisterSeconds = 3.0
+
+    nonisolated private static func freshBearer(token: String, refreshToken: String?, expiresAt: Date?, baseURL: URL) async -> String {
+        if let refreshToken, let expiresAt, expiresAt.timeIntervalSinceNow < 60,
+           let fresh = try? await APIClient(baseURL: baseURL, token: { nil }).run(.authRefresh, AuthRefreshInput(refreshToken: refreshToken)) {
+            return fresh.session.token
+        }
+        return token
+    }
+
     func signOut() {
         signInGeneration += 1
+        let generation = signInGeneration
         PhotoCache.shared.clear()
         clearLetIn()
+        let device = account != nil ? UserDefaults.standard.string(forKey: Self.deviceTokenKey) : nil
+        var awaitsUnregister = false
         if let token = tokens.read() {
-            let device = account != nil ? UserDefaults.standard.string(forKey: Self.deviceTokenKey) : nil
             let refreshToken = tokens.readRefreshToken()
             let expiresAt = tokens.readExpiresAt()
             let baseURL = api.baseURL
+            awaitsUnregister = device != nil
             Task {
                 var bearer = token
-                if let refreshToken, let expiresAt, expiresAt.timeIntervalSinceNow < 60,
-                   let fresh = try? await APIClient(baseURL: baseURL, token: { nil }).run(.authRefresh, AuthRefreshInput(refreshToken: refreshToken)) {
-                    bearer = fresh.session.token
+                if let device {
+                    let unregistered = await Deadline.race(seconds: Self.unregisterSeconds) { () async -> String in
+                        await SignOutUnregister.run(
+                            refresh: { await Self.freshBearer(token: token, refreshToken: refreshToken, expiresAt: expiresAt, baseURL: baseURL) },
+                            unregister: { fresh in _ = try? await APIClient(baseURL: baseURL, token: { [fresh] in fresh }).run(.devicesUnregister, DeviceTokenInput(token: device)) })
+                    }
+                    bearer = unregistered ?? token
+                    if generation == signInGeneration { setIconBadge(0) }
+                } else {
+                    bearer = await Self.freshBearer(token: token, refreshToken: refreshToken, expiresAt: expiresAt, baseURL: baseURL)
                 }
-                let client = APIClient(baseURL: baseURL, token: { [bearer] in bearer })
-                if let device { _ = try? await client.run(.devicesUnregister, DeviceTokenInput(token: device)) }
-                _ = try? await client.run(.authSignOut, AuthSignOutInput(token: bearer))
+                _ = try? await APIClient(baseURL: baseURL, token: { [bearer] in bearer }).run(.authSignOut, AuthSignOutInput(token: bearer))
             }
         }
         tokens.clear()
@@ -214,7 +248,7 @@ final class SessionStore {
         unread = 0
         assistantEnabled = false
         phase = .signedOut
-        Task { try? await UNUserNotificationCenter.current().setBadgeCount(0) }
+        if !awaitsUnregister { setIconBadge(0) }
     }
 
     func passwordSaved() async {

@@ -129,7 +129,8 @@ async function coachCards(db: Db, providerId: string): Promise<TodoCard[]> {
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN users u ON u.id = b.booked_by_user_id
      WHERE b.provider_id = $1 AND b.status = 'waitlisted' AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at, b.waitlisted_at, b.created_at`, [providerId])
   for (const w of waiting) {
-    const session = (await getSession(db, w.sessionId))!
+    const session = await getSession(db, w.sessionId)
+    if (!session) continue
     const { admitConfirm } = admitTexts(w, session)
     cards.push({ id: `waiting:${w.id}`, kind: 'waiting', badge: true, path: `/sessions/${w.sessionId}`,
       text: T.waiting.replace('{name}', w.playerName).replace('{title}', session.title).replace('{when}', when(session.startsAt, session.timezone)),
