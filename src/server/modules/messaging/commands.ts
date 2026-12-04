@@ -165,7 +165,7 @@ export const messagingCommands = {
     run: async ({ actor, db }, { threadId }) => {
       const other = await userBlockTarget(db, actor, threadId)
       if (other) {
-        await blockUser(db, actor.userId, other)
+        await tx((t) => blockUser(t, actor.userId, other))
         return { blocked: true }
       }
       const convo = await requireCoachThread(db, actor, threadId)
