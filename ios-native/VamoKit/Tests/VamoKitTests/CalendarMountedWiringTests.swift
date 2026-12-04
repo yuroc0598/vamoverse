@@ -75,12 +75,16 @@ struct CalendarMountedWiringTests {
         let refusalNeverClearsTheForm = !Self.section(of: screen, from: "private func submit() async {", to: "private var sheetBinding").contains("form = nil")
         let closesOnlyOnApplied = Self.section(of: screen, from: "case .applied:", to: "case .refused:").contains("closeSheet()")
         let sheetBackgroundInteractive = screen.contains(".presentationBackgroundInteraction(.enabled(upThrough: .medium))")
+        let reselectKeepsTheBlocksReachable = screen.contains(".presentationDetents(awaitingReselect ? [.medium] : [.medium, .large], selection: $sheetDetent)")
+            && screen.contains("current.kind != .make && current.phase == .staleNeedsReselect")
+            && screen.contains(".onChange(of: awaitingReselect) { _, waiting in\n            if waiting { sheetDetent = .medium }\n        }")
         #expect(slotNeedsMakeAndStale)
         #expect(availableNeedsEditOrRemoveAndStale)
         #expect(sheetFollowsTheReselectedBlock)
         #expect(refusalNeverClearsTheForm)
         #expect(closesOnlyOnApplied)
         #expect(sheetBackgroundInteractive)
+        #expect(reselectKeepsTheBlocksReachable)
     }
 
     @Test(.enabled(if: CalendarMountedWiringTests.appSources != nil)) func theFormShowsOnlyServerTextAndNoWriteControlWhenTheModelHidesIt() {

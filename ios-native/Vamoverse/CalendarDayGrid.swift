@@ -238,6 +238,7 @@ struct CalendarDayGridScreen: View {
     @State private var form: CalendarForm?
     @State private var write = CalendarWriteSession()
     @State private var sheetMode: AvailabilitySheetMode = .summary
+    @State private var sheetDetent: PresentationDetent = .medium
     @AccessibilityFocusState private var focusedTarget: GridTarget?
     @AccessibilityFocusState private var menuFocused: Bool
 
@@ -255,6 +256,9 @@ struct CalendarDayGridScreen: View {
             content
         }
         .task(id: scope) { await load() }
+        .onChange(of: awaitingReselect) { _, waiting in
+            if waiting { sheetDetent = .medium }
+        }
         .onChange(of: scope) { _, current in
             selection.scopeChanged(current: current)
             model.scopeChanged(current: current)
@@ -265,7 +269,7 @@ struct CalendarDayGridScreen: View {
                 AvailabilitySheet(mode: sheetMode, target: target, layout: renderedLayout, form: $form,
                                   edit: { openEdit(target) }, remove: { choice in Task { await removeTarget(target, choice: choice) } },
                                   save: { Task { await submit() } }, routeToOffer: routeToWhatIOffer, done: { closeSheet() })
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents(awaitingReselect ? [.medium] : [.medium, .large], selection: $sheetDetent)
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
             }
         }
@@ -382,6 +386,11 @@ struct CalendarDayGridScreen: View {
         form = removal
         sheetMode = .summary
         await submit()
+    }
+
+    private var awaitingReselect: Bool {
+        guard let current = form else { return false }
+        return current.kind != .make && current.phase == .staleNeedsReselect
     }
 
     private func effectiveTarget() -> GridTarget? {
