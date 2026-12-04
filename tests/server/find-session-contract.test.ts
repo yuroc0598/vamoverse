@@ -163,6 +163,23 @@ describe('find.search sessions: the typed card contract', () => {
     expect(ids(await as(viewer)('find.search', {}))).toEqual([])
   })
 
+  it('never manufactures a bookable card from a provider’s rates or weekly hours: only a real published occurrence becomes a session card', async () => {
+    const alex = await makeProvider('Alex Rivera', { coaching: true, hitting: true })
+    await db.query(`UPDATE providers SET listed = true WHERE id = $1`, [alex.providerId])
+    await as(alex)('provider.update', { ratePrivateCents: 9000, rateHittingCents: 6000, privateMinutes: 60, hittingMinutes: 60 })
+    const court = await as(alex)('courts.save', { name: 'Home court' })
+    await as(alex)('hours.set', { hours: [{ weekday: 2, startTime: '09:00', endTime: '12:00', courtId: court.id }, { weekday: 4, startTime: '09:00', endTime: '12:00', courtId: court.id }] })
+    const maya = await makeUser('Maya Chen')
+    const before = await as(maya)('find.search', {})
+    expect(before.sessions).toEqual([])
+    expect(await as(maya)('find.search', { what: ['private', 'hitting'] })).toMatchObject({ sessions: [] })
+    await makeSeries(alex, { kind: 'private', title: 'Real private', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: day(3), repeatWeekdays: null })
+    const after = await as(maya)('find.search', {})
+    expect(after.sessions.map((s) => [s.title, s.lessonKind, s.amountCents, s.target.kind])).toEqual([['Real private', 'private', 9000, 'session']])
+    const real = (await db.query<{ id: string }>(`SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE o.title = 'Real private'`))[0].id
+    expect(after.sessions[0].sessionId).toBe(real)
+  })
+
   it('marks the signed-in find.search and players.search responses private, no-store in the command route', () => {
     const route = readFileSync('src/app/api/commands/[name]/route.ts', 'utf8')
     const set = /const PRIVATE_WHEN_SIGNED_IN = new Set\(\[([^\]]*)\]\)/.exec(route)![1]

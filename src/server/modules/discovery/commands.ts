@@ -3,7 +3,7 @@ import { command } from '../../commands/define'
 import { profileSlug } from '../../schemas'
 import { findPage, findSearch, findSearchInput } from './find'
 import { findInput, findProviders, findSessions } from './discovery'
-import { searchPlayers } from './players'
+import { playerProfile, searchPlayers } from './players'
 
 export const discoveryCommands = {
   'players.search': command({
@@ -20,6 +20,14 @@ export const discoveryCommands = {
       limit: z.number().int().min(1).max(50).optional(),
     }),
     run: ({ actor, db }, { query, ...options }) => searchPlayers(db, actor, query, options),
+  }),
+
+  'players.profile': command({
+    summary: 'The adult profile a Find → Players row opens (the target kind adult; providers keep their own /p page): name, @username, photo, role, city, rating text, your connection state (connected, sent, received or none) and your connection state. Display fields only: no player id, kids, family, contact details or notes. Rechecked on every open: the person must still be an adult you can see (not deleted, not blocked either way, their Who can find me setting, and the same adults a non-coach can find), otherwise it is not found. Reads only; 120 a minute.',
+    access: 'user',
+    mutates: false,
+    input: z.object({ userId: z.string().min(1).max(80) }),
+    run: ({ actor, db }, { userId }) => playerProfile(db, actor, userId),
   }),
 
   'find.search': command({
