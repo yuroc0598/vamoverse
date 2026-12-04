@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { daysFromToday } from '@/lib/time'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeSeries, makeUser, startSession, verifySafety } from '../helpers/factories'
+import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, startSession, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 import { occurrenceDate } from '@/server/modules/payments/ledger'
 import type { Actor } from '@/server/modules/users/accounts'
@@ -218,5 +218,40 @@ describe('ledger rows carry the activity name and the counterparty photo', () =>
     expect(occurrenceDate(none, paid, 'America/Los_Angeles')).toBe('Fri, Dec 4')
     expect(occurrenceDate(none, paid, 'UTC')).toBe('Sat, Dec 5')
     expect(occurrenceDate(none, paid, 'Asia/Tokyo')).toBe('Sat, Dec 5')
+  })
+
+  it('every Pending row of an adult payer carries a real photo path the Avatar will render, with initials as the only other outcome', async () => {
+    const { coach, avatar } = await world()
+    const open = (await makeSeries(coach, { title: 'Fremont Open', kind: 'group', capacity: 8, audience: 'all', methods: ['cash'], priceCents: 3000, startDate: daysFromToday(5), startTime: '10:00', repeatWeekdays: null })).sessionIds[0]
+    const names = ['Maya Chen', 'Ken Ito', 'Sam Lee', 'Sarah Park', 'Dave Kim']
+    const people = await Promise.all(names.map((name) => makeUser(name)))
+    for (const [i, person] of people.entries()) {
+      await as(person)('bookings.create', { sessionId: open, method: 'cash' })
+      await db.query(`UPDATE users SET avatar_url = $2 WHERE id = $1`, [person.userId, `/api/photos/pho_${String(i).repeat(32).slice(0, 32).replace(/[^0-9a-f]/g, 'a')}`])
+    }
+    await startSession(open)
+    await avatar(coach.userId, 'alex')
+    const rows = (await ledger(coach)).pending
+    expect(rows.map((r) => r.person).sort()).toEqual(['Dave', 'Ken', 'Maya', 'Sam', 'Sarah'])
+    for (const row of rows) {
+      expect(row.what).toBe('Fremont Open')
+      expect(row.photoUrl).toMatch(/^\/api\/photos\/pho_[0-9a-f]{32}$/)
+    }
+    expect(new Set(rows.map((r) => r.photoUrl)).size).toBe(5)
+  })
+
+  it('the coach’s completed card-refund row is a debit written with U+2212 in the payload itself', async () => {
+    const { coach } = await world()
+    const maya = await makeUser('Sarah Park')
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Open doubles', kind: 'private', capacity: 1, audience: 'all', methods: ['card'], cardTiming: 'at_booking', priceCents: 4000, startDate: daysFromToday(5), startTime: '09:00', repeatWeekdays: null })
+    const booked = await as(maya)('bookings.create', { sessionId, method: 'card' })
+    await payCheckout(booked.checkoutUrl)
+    await as(coach)('bookings.cancel', { bookingId: booked.booking.id })
+    const refund = (await ledger(coach)).completed.flatMap((m) => m.rows).find((r) => r.state === 'refunded')!
+    expect(refund).toMatchObject({ side: 'receive', person: 'Sarah', method: 'card', label: 'Refunded' })
+    expect([...refund.amountText].map((c) => c.codePointAt(0))).toEqual([0x2212, 0x24, 0x34, 0x30])
+    expect(refund.amountText).not.toContain('-')
+    const payer = (await ledger(maya)).completed.flatMap((m) => m.rows).find((r) => r.state === 'refunded')!
+    expect(payer.amountText.startsWith('+')).toBe(true)
   })
 })

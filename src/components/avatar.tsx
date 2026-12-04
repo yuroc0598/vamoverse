@@ -4,9 +4,13 @@ import Image from 'next/image'
 import { photoSrc } from '@/lib/photo-src'
 import { cn } from '@/lib/utils'
 
+export function initialsOf(name: string): string {
+  return name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? '').join('')
+}
+
 export function Avatar({ name, photoUrl, size = 40, className, shape = 'round' }: { name: string; photoUrl?: string | null; size?: number; className?: string; shape?: 'round' | 'square' }) {
   const [failed, setFailed] = useState<string | null>(null)
-  const initials = name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() ?? '').join('')
+  const initials = initialsOf(name)
   const square = shape === 'square'
   const style = { width: size, height: size, ...(square ? { borderRadius: size >= 64 ? 12 : size >= 56 ? 9 : 7 } : {}) }
   const round = square ? '' : 'rounded-full'
