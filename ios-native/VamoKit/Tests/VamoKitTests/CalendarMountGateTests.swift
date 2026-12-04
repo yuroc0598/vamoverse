@@ -4,16 +4,20 @@ import Testing
 
 struct CalendarMountGateTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["VK_APP_SOURCES"] != nil))
-    func theFoundationIsReferencedOnlyByTheFlaggedGridScreenAndTheOneMountIsBehindTheDefaultOffFlag() throws {
+    func theFoundationIsReferencedOnlyByTheFlaggedGridScreenAndItsSheetAndTheOneMountIsBehindTheDefaultOffFlag() throws {
         let root = try #require(ProcessInfo.processInfo.environment["VK_APP_SOURCES"])
         let names = try FileManager.default.contentsOfDirectory(atPath: root).filter { $0.hasSuffix(".swift") }
         #expect(!names.isEmpty)
-        let allowed: Set<String> = ["CalendarDayGrid.swift"]
+        let allowed: Set<String> = ["CalendarDayGrid.swift", "CalendarAvailabilitySheet.swift"]
         for name in names where !allowed.contains(name) {
             let source = try String(contentsOfFile: root + "/" + name, encoding: .utf8)
             for forbidden in ["DayGridLayout", "GridSelection", "CalendarDaySession", "CalendarScope", "AnchoredMenu", "GridFocus", "GridCopy", "AvailabilityRead", "CalendarDayModel"] {
                 #expect(!source.contains(forbidden), "\(name) \(forbidden)")
             }
+        }
+        for name in names where name != "CalendarAvailabilitySheet.swift" && name != "CalendarDayGrid.swift" {
+            let source = try String(contentsOfFile: root + "/" + name, encoding: .utf8)
+            #expect(!source.contains("CalendarAvailabilitySheet"), "\(name)")
         }
         let coach = try String(contentsOfFile: root + "/CoachCalendar.swift", encoding: .utf8)
         let mounts = coach.components(separatedBy: "CalendarDayGridScreen(").count - 1

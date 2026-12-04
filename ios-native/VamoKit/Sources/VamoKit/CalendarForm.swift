@@ -1,5 +1,9 @@
 import Foundation
 
+public enum CalendarFormCopy {
+    public static let selectAgain = "Your calendar changed. Select the available time again."
+}
+
 public enum CalendarWriteRequest: Sendable, Equatable {
     case add(AvailabilityAddInput)
     case edit(AvailabilityEditInput)
@@ -21,9 +25,26 @@ public struct CalendarForm: Sendable, Equatable {
         case endMissing
         case courtNeedsChoice
         case repeatNotAvailable
+        case refreshPending
+        case draftNoLongerFits
         case submitting
         case needsReselect
         case done
+    }
+
+    public enum RefreshOutcome: Sendable, Equatable { case notStale, adopted, waiting, draftNoLongerFits }
+
+    public struct ReselectionChoice: Sendable, Equatable, Identifiable {
+        public let entry: GridEntry
+        public let target: Target
+        public var id: String { target.fragmentId }
+    }
+
+    public enum Reselection: Sendable, Equatable {
+        case notNeeded
+        case waiting
+        case noEligibleTarget
+        case choices([ReselectionChoice])
     }
 
     public struct Target: Sendable, Equatable {
@@ -61,6 +82,8 @@ public struct CalendarForm: Sendable, Equatable {
     public private(set) var errors: [CalendarRefusal.Field: FieldError] = [:]
     public private(set) var formError: String?
     public private(set) var routeToOffer = false
+    public private(set) var revisionStale = false
+    public private(set) var draftFits = true
     public private(set) var phase: Phase = .editing
 
     private init(kind: Kind, date: String, target: Target?, targeting: Targeting, start: Date?, end: Date?, court: CourtDraft, repeatChoice: RepeatChoice) {
@@ -121,6 +144,7 @@ public struct CalendarForm: Sendable, Equatable {
         case .staleNeedsReselect: return .needsReselect
         case .editing: break
         }
+        if revisionStale { return draftFits ? .refreshPending : .draftNoLongerFits }
         let control: ControlAvailability = switch kind { case .make: controls.create; case .edit: controls.edit; case .remove: controls.remove }
         if case .hidden(let block) = control { return .controlHidden(block) }
         if kind != .remove {
@@ -174,8 +198,19 @@ public struct CalendarForm: Sendable, Equatable {
             formError = refusal.message
             phase = .editing
         case .staleNeedsReselect:
-            formError = refusal.message
-            phase = .staleNeedsReselect
+            switch (kind, refusal.reason) {
+            case (.edit, .staleRevision), (.edit, .staleFragment), (.remove, .staleRevision), (.remove, .staleFragment):
+                formError = CalendarFormCopy.selectAgain
+                phase = .staleNeedsReselect
+            case (.make, _):
+                formError = refusal.message
+                revisionStale = true
+                draftFits = true
+                phase = .editing
+            default:
+                formError = refusal.message
+                phase = .staleNeedsReselect
+            }
         case .setupPrerequisite:
             formError = refusal.message
             routeToOffer = true
@@ -191,6 +226,45 @@ public struct CalendarForm: Sendable, Equatable {
     }
 
     public mutating func succeeded() { phase = .done }
+
+    @discardableResult
+    public mutating func refresh(layout: DayModelLayout?, scope: CalendarScope) -> RefreshOutcome {
+        guard kind == .make, revisionStale, phase == .editing else { return .notStale }
+        guard let layout, !layout.isStale, let revision = layout.revision, layout.role == targeting.role, layout.day.date == date,
+              targeting.scope.accepts(scope), scope.accepts(targeting.scope) else { return .waiting }
+        guard let start, let end, start < end, start >= layout.day.frame.start, end <= layout.day.frame.end,
+              !layout.layout.entries.contains(where: { $0.start < end && start < $0.end }) else {
+            draftFits = false
+            return .draftNoLongerFits
+        }
+        targeting = Targeting(revision: revision, role: targeting.role, scope: targeting.scope)
+        revisionStale = false
+        draftFits = true
+        return .adopted
+    }
+
+    public func reselection(layout: DayModelLayout?, scope: CalendarScope) -> Reselection {
+        guard kind != .make, phase == .staleNeedsReselect else { return .notNeeded }
+        guard let layout, !layout.isStale, layout.revision != nil, layout.role == targeting.role, layout.day.date == date,
+              targeting.scope.accepts(scope), scope.accepts(targeting.scope) else { return .waiting }
+        let choices = layout.layout.entries.filter { $0.kind == .available }.sorted { ($0.start, $0.end, $0.id) < ($1.start, $1.end, $1.id) }.compactMap { entry -> ReselectionChoice? in
+            guard let target = Self.target(of: entry) else { return nil }
+            return ReselectionChoice(entry: entry, target: target)
+        }
+        return choices.isEmpty ? .noEligibleTarget : .choices(choices)
+    }
+
+    @discardableResult
+    public mutating func reselect(_ choice: ReselectionChoice, layout: DayModelLayout?, scope: CalendarScope) -> Bool {
+        guard case .choices(let offered) = reselection(layout: layout, scope: scope), offered.contains(choice), let layout, let revision = layout.revision else { return false }
+        return reselect(targeting: Targeting(revision: revision, role: targeting.role, scope: targeting.scope), target: choice.target)
+    }
+
+    public static func make(date: String, startingAt start: Date, layout: DayModelLayout, targeting: Targeting) -> CalendarForm {
+        let minutes = layout.minimum.minutes ?? 0
+        let end: Date? = minutes > 0 ? min(start.addingTimeInterval(TimeInterval(minutes * 60)), layout.day.frame.end) : nil
+        return make(date: date, start: start, end: end, targeting: targeting)
+    }
 
     public mutating func abandonSubmit() { if phase == .submitting { phase = .editing } }
 

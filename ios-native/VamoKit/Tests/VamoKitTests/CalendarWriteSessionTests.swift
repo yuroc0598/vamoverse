@@ -223,7 +223,7 @@ struct CalendarWriteSessionTests {
         #expect(failure.message == "No connection" && form.formError == "No connection" && model == before && form.start == P.at(date, 13))
     }
 
-    @Test func aRefusalForAnUnknownDayRefreshesItAndRoutesToReselectNotToAnEmptyDay() throws {
+    @Test func anAddRefusedForAnUnknownDayKeepsTheSheetBlockedAndTheDayOnTheListNeverAnEmptyGrid() throws {
         var model = try model()
         var form = makeForm()
         var session = CalendarWriteSession()
@@ -233,7 +233,7 @@ struct CalendarWriteSessionTests {
         let refused = try error(reason: "day_unknown", field: "none", status: 409, revision: 8, days: [unknownDay], extra: ["unknownBecause": "rules_overlap"])
         let outcome = session.finish(begun.ticket, result: .failure(refused), current: scope, cancelled: false, form: &form, model: &model)
         guard case .refused(let refusal) = outcome else { Issue.record("expected refused"); return }
-        #expect(refusal.reason == .dayUnknown(.rulesOverlap) && form.phase == .staleNeedsReselect)
+        #expect(refusal.reason == .dayUnknown(.rulesOverlap) && form.phase == .editing && form.revisionStale && form.saveBlock(controls: CalendarControls(create: .enabled, edit: .enabled, remove: .enabled)) == .refreshPending)
         guard case .useList(let reason) = model.renderDay(date) else { Issue.record("an unknown day must fall back to the list"); return }
         #expect(reason == .availabilityUnknown(.rulesOverlap))
     }
