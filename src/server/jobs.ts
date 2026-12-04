@@ -5,7 +5,7 @@ import { enqueueEventStartingReminders, enqueueRegistrationReminders } from './m
 import { chargeDayBefore, completeSessions, expireHolds, remindMoved, remindUnconfirmedInvites } from './modules/bookings/engine'
 import { deliverPending } from './modules/notifications/dispatcher'
 import { enqueueReminders } from './modules/notifications/reminders'
-import { runEffects, runPaymentJobs } from './modules/payments/settlement'
+import { recoverStaleCheckouts, runEffects, runPaymentJobs } from './modules/payments/settlement'
 import { extendAllSessions } from './modules/schedule/offerings'
 import { enqueueCertificationReminders } from './modules/providers/certifications'
 import { enqueuePaymentReminders } from './modules/bookings/owed'
@@ -40,6 +40,7 @@ export const JOBS: Record<'frequent' | 'hourly', Job> = {
     prunedSessions: await isolatedStep('hourly', 'pruneSessions', () => pruneSessions(db)),
     prunedActivity: await isolatedStep('hourly', 'pruneActivity', () => pruneActivity(db)),
     certificationReminders: await isolatedStep('hourly', 'certificationReminders', () => enqueueCertificationReminders(db)),
+    staleCheckouts: await isolatedStep('hourly', 'recoverStaleCheckouts', () => recoverStaleCheckouts(db)),
     paymentReminders: await isolatedStep('hourly', 'paymentReminders', () => enqueuePaymentReminders(db)),
     inviteReminders: await isolatedStep('hourly', 'inviteReminders', () => remindUnconfirmedInvites(db)),
     moveReminders: await isolatedStep('hourly', 'moveReminders', () => remindMoved(db)),
