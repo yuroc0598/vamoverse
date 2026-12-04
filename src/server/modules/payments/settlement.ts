@@ -1,7 +1,8 @@
 import { logger } from '@/lib/logger'
 import { formatMoney } from '@/lib/format'
 import { maybeOne, tx, type Db } from '../../db'
-import { lockSession, onBookingOrderPaid, onBookingPaid, onChargeResult, type Effects } from '../bookings/engine'
+import { chargeDayBefore, lockSession, onBookingOrderPaid, onBookingPaid, onChargeResult, type Effects } from '../bookings/engine'
+import { forEachIsolated } from '../../isolate'
 import { enqueue } from '../notifications/outbox'
 import { activatePurchase } from '../packages/packages'
 import { onRegistrationOrderPaid, onRegistrationPaid } from '../events/registrations'
@@ -17,6 +18,14 @@ export async function runEffects(db: Db, effects: Effects): Promise<void> {
     if (effects.charges.length) await processCharges(db, effects.charges)
   } catch (error) {
     logger.error('payments.effects_failed', { error, effects })
+  }
+  if (effects.dayBeforeBookingIds?.length) {
+    try {
+      const { charges } = await chargeDayBefore(db, [...new Set(effects.dayBeforeBookingIds)])
+      await forEachIsolated(charges, 'payments.weekly_charge_failed', (id) => id, async (id) => { await processCharges(db, [id]) })
+    } catch (error) {
+      logger.error('payments.weekly_charges_failed', { error })
+    }
   }
   if (effects.checkouts?.length) await expireCheckouts(effects.checkouts)
 }

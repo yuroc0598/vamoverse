@@ -63,12 +63,13 @@ export const BOOKING_COLUMNS = `b.id, b.session_id AS "sessionId", b.offering_id
   b.hold_expires_at AS "holdExpiresAt", b.offer_expires_at AS "offerExpiresAt", b.waitlisted_at AS "waitlistedAt", b.created_at AS "createdAt", b.moved_by_coach AS "movedByCoach",
   b.order_id AS "orderId", b.fee_share_cents AS "feeShareCents"`
 
-export interface Effects { refunds: string[]; charges: string[]; checkouts?: string[] }
+export interface Effects { refunds: string[]; charges: string[]; checkouts?: string[]; dayBeforeBookingIds?: string[] }
 export const noEffects = (): Effects => ({ refunds: [], charges: [] })
 export const addEffects = (into: Effects, more: Effects) => {
   into.refunds.push(...more.refunds)
   into.charges.push(...more.charges)
   if (more.checkouts?.length) into.checkouts = [...(into.checkouts ?? []), ...more.checkouts]
+  if (more.dayBeforeBookingIds?.length) into.dayBeforeBookingIds = [...(into.dayBeforeBookingIds ?? []), ...more.dayBeforeBookingIds]
   return into
 }
 
@@ -1153,10 +1154,7 @@ async function confirmRepeat(t: Db, booking: Booking, session: SessionView, paym
   }
   const bookingIds = perLesson ? confirmedIds : [booking.id, ...siblings.map((x) => x.id)]
   await postSystemMessage(t, { kind: 'booked', bookingIds })
-  if (!perLesson) return chargeDayBefore(t, bookingIds)
-  const effects = noEffects()
-  for (const id of bookingIds) addEffects(effects, await queueDayBefore(t, id))
-  return effects
+  return { ...noEffects(), dayBeforeBookingIds: bookingIds }
 }
 
 export async function onBookingPaid(t: Db, payment: Payment, kind: 'paid' | 'card_saved', quiet = false): Promise<Effects> {
