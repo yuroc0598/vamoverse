@@ -12,7 +12,7 @@ import { AppError } from '@/server/errors'
 import { runAs } from '@/server/commands/run'
 import { HowToPayCard } from '@/components/how-to-pay'
 import { qrSvg } from '@/server/qr-svg'
-import { BookingActions, PayByCardButton, ChangeMethod } from './booking-actions'
+import { BookingActions, PayByCardButton, ChangeMethod, BookingPaymentChoices } from './booking-actions'
 import { MoveAskCard } from './cant-make-it'
 import { HoldNotice } from '@/components/hold-notice'
 
@@ -90,16 +90,17 @@ export default async function BookingPage({ params, searchParams }: { params: Pr
         {detail.refundDirect && <p className="mt-4 text-sm font-medium">{PAY_COPY.claimAskBack.replace('{coach}', detail.refundDirect.payeeName).replace('{amount}', formatMoney(detail.refundDirect.amountCents))}</p>}
         {detail.refundSent && <p className="mt-4 text-sm text-muted-foreground">{detail.refundSent.text}</p>}
         {detail.claimState && <div className="mt-4 space-y-2 text-sm"><p className="font-medium">{detail.claimState.text}</p>{detail.claimState.messageLabel && <StartThreadButton target={{ providerId: detail.claimState.providerId }} label={detail.claimState.messageLabel} />}</div>}
-        {booking.paymentStatus === 'credit' && <p className="mt-4 text-sm text-muted-foreground">Paid with your package.</p>}
       </section>
-      {howToPay && detail.howToPay?.method && howToPay}
-      {detail.changeMethod && <ChangeMethod bookingId={booking.id} token={token ?? null} title={detail.changeMethod.title} options={detail.changeMethod.options} />}
-      <BookingActions bookingId={booking.id} token={token ?? null} status={booking.status} card={collectionOf(booking)}
-        cancelSummary={detail.cancelTerms?.summary ?? null} cancelRule={detail.cancelTerms?.rule ?? null} canCancel={Boolean(detail.cancelTerms) && detail.access !== 'provider'}
-        payByCard={detail.howToPay?.method ? null : detail.payByCard} confirmAll={detail.confirmAll} invite={detail.invite} seriesWaiting={detail.seriesWaiting} cancelLabel={detail.cancelLabel} cancelAll={detail.cancelAll} cancelConfirm={detail.cancelConfirm} calendarUrl={detail.calendarUrl} held={Boolean(detail.hold)} afterPay={howToPay && !detail.howToPay?.method ? howToPay : null} />
-      {detail.balanceDueCents > 0 && !detail.canPayBalance && !howToPay && detail.access !== 'provider' && (
-        <p className="text-center text-sm text-muted-foreground">{formatMoney(detail.balanceDueCents)} left to pay {session.providerName}. Please pay them by cash, Venmo or Zelle.</p>
-      )}
+      <BookingPaymentChoices key={`${booking.id}:${detail.prepaidLessonsLeft}`} bookingId={booking.id} token={token ?? null} prepaidLessonsLeft={detail.prepaidLessonsLeft}>
+        {howToPay && detail.howToPay?.method && howToPay}
+        {detail.changeMethod && <ChangeMethod bookingId={booking.id} token={token ?? null} title={detail.changeMethod.title} options={detail.changeMethod.options} />}
+        <BookingActions bookingId={booking.id} token={token ?? null} status={booking.status} card={collectionOf(booking)}
+          cancelSummary={detail.cancelTerms?.summary ?? null} cancelRule={detail.cancelTerms?.rule ?? null} canCancel={Boolean(detail.cancelTerms) && detail.access !== 'provider'}
+          payByCard={detail.howToPay?.method ? null : detail.payByCard} confirmAll={detail.confirmAll} invite={detail.invite} seriesWaiting={detail.seriesWaiting} cancelLabel={detail.cancelLabel} cancelAll={detail.cancelAll} cancelConfirm={detail.cancelConfirm} calendarUrl={detail.calendarUrl} held={Boolean(detail.hold)} afterPay={howToPay && !detail.howToPay?.method ? howToPay : null} />
+        {detail.balanceDueCents > 0 && !detail.canPayBalance && !howToPay && detail.access !== 'provider' && (
+          <p className="text-center text-sm text-muted-foreground">{formatMoney(detail.balanceDueCents)} left to pay {session.providerName}. Please pay them by cash, Venmo or Zelle.</p>
+        )}
+      </BookingPaymentChoices>
     </div>
   )
 }

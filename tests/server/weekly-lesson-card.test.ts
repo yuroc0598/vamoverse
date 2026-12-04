@@ -5,6 +5,7 @@ import { weekdayOf } from '@/lib/time'
 import { chargeDayBefore, requireBooking } from '@/server/modules/bookings/engine'
 import { cardSetupText } from '@/server/modules/bookings/checkout'
 import { requireSession } from '@/server/modules/schedule/sessions'
+import { activatePurchase, createPurchase } from '@/server/modules/packages/packages'
 import { runEffects } from '@/server/modules/payments/settlement'
 import { simulate } from '@/server/modules/payments/simulator'
 import { resetDb } from '../helpers/db'
@@ -21,9 +22,10 @@ async function weekly(kind: 'private' | 'hitting' = 'private') {
   const endDate = inDays(18)
   const { sessionIds } = await makeSeries(coach, {
     kind, capacity: 1, startDate, endDate, repeatWeekdays: [weekdayOf(startDate)], methods: ['card'], cardTiming: 'at_booking', priceCents: 4000,
+    acceptsCredits: kind === 'private', durationMinutes: 60,
   })
   const input = { sessionId: sessionIds[0], playerIds: [payer.playerId!], method: 'card' as const, useCredit: false, repeat: { untilDate: endDate }, requestId: 'weekly-lesson-card' }
-  return { payer, sessionIds, input }
+  return { coach, payer, sessionIds, input }
 }
 
 it.each(['private', 'hitting'] as const)('uses one retriable card setup, then charges each %s lesson and fee separately', async (kind) => {
@@ -58,6 +60,39 @@ it.each(['private', 'hitting'] as const)('uses one retriable card setup, then ch
   const collected = await charges()
   expect(collected).toHaveLength(3)
   expect(collected).toEqual(expect.arrayContaining(ids.map((id, index) => ({ booking_id: id, amount_cents: prices[index], processing_fee_cents: processingFeeCents(prices[index]), status: 'succeeded', order_id: null }))))
+})
+
+it('keeps a matching prepaid pack out of weekly Card setup and applies it to only one unpaid lesson', async () => {
+  const { coach, payer, sessionIds, input } = await weekly()
+  const pack = await as(coach)('packages.save', { name: 'One private lesson', credits: 1, durationMinutes: 60, priceCents: 4000, kinds: ['private'] })
+  await activatePurchase(db, await createPurchase(db, pack, payer.userId))
+  expect((await as(payer)('sessions.view', { sessionId: sessionIds[0] })).credits).toBe(1)
+  await expect(as(payer)('bookings.create', { ...input, method: undefined, useCredit: true })).rejects.toMatchObject({ details: { reason: 'prepaid_not_eligible' } })
+  await expect(as(payer)('bookings.create', { ...input, useCredit: true })).rejects.toMatchObject({ details: { reason: 'prepaid_with_method' } })
+  expect(await db.query('SELECT id FROM bookings WHERE booked_by_user_id = $1', [payer.userId])).toEqual([])
+
+  const weeklyBooking = await as(payer)('bookings.create', input)
+  const ids = weeklyBooking.bookings.map((booking) => booking.id)
+  const [lead, ...siblings] = ids
+  expect(ids).toHaveLength(3)
+  expect(weeklyBooking.checkoutBookingIds).toEqual([lead])
+  expect(await db.query(`SELECT booking_id, purpose FROM payments WHERE booking_id = ANY($1::text[]) AND status = 'pending'`, [ids]))
+    .toEqual([{ booking_id: lead, purpose: 'card_setup' }])
+  expect((await as(payer)('credits.mine', {}))[0].creditsUsed).toBe(0)
+  expect((await as(payer)('bookings.get', { bookingId: lead })).prepaidLessonsLeft).toBe(0)
+  await payCheckout(weeklyBooking.checkoutUrl)
+  expect((await as(payer)('bookings.get', { bookingId: lead })).prepaidLessonsLeft).toBe(1)
+  const applied = await as(payer)('bookings.usePrepaid', { bookingId: lead })
+  expect(applied.booking).toMatchObject({ paymentStatus: 'credit', payMethod: null, cardTiming: null })
+  await as(payer)('bookings.usePrepaid', { bookingId: lead })
+  expect((await as(payer)('credits.mine', {}))[0].creditsUsed).toBe(1)
+
+  for (const [index, sessionId] of sessionIds.entries()) await moveSessionSoon(sessionId, 2 + index)
+  await runEffects(db, await chargeDayBefore(db, ids))
+  const charges = await db.query(`SELECT booking_id, status, amount_cents, order_id FROM payments WHERE booking_id = ANY($1::text[]) AND purpose = 'booking'`, [ids])
+  expect(charges).toHaveLength(2)
+  expect(charges).toEqual(expect.arrayContaining(siblings.map((id) => ({ booking_id: id, status: 'succeeded', amount_cents: 4000, order_id: null }))))
+  expect((await as(payer)('bookings.get', { bookingId: lead })).booking.paymentStatus).toBe('credit')
 })
 
 it('charges only the imminent lesson when a weekly card is saved inside that lesson’s charge window', async () => {

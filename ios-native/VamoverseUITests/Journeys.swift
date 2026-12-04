@@ -923,7 +923,7 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(scrolledTo(credit, in: app).waitForExistence(timeout: 20), "the use-a-credit switch")
         XCTAssertTrue(credit.label.contains("10 left"), "credits left: \(credit.label)")
         bookAndFinish(app)
-        XCTAssertTrue(app.staticTexts["Paid with your package."].waitForExistence(timeout: 10), "paid with a credit")
+        XCTAssertTrue(app.staticTexts["Prepaid"].waitForExistence(timeout: 10), "paid with a prepaid lesson")
     }
 
     @MainActor

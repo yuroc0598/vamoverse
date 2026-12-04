@@ -444,6 +444,7 @@ public struct OwnPackage: Decodable, Sendable, Equatable, Identifiable {
     public let credits: Int
     public let priceCents: Int
     public let validDays: Int?
+    public let durationMinutes: Int?
     public let kinds: [String]
     public let active: Bool
 }

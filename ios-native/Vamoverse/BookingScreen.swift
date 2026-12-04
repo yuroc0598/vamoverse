@@ -80,7 +80,7 @@ private struct BookingContent: View {
                     NavigationLink(value: AppLink.provider(slug: detail.session.providerSlug)) { Text(detail.session.providerName).font(.subheadline).tapTarget() }
                     Text(detail.session.title).font(.title3.bold())
                     SessionDetails(session: detail.session, showSeats: false)
-                    if let price = detail.priceText { Text(price).font(.subheadline.weight(.medium)).accessibilityIdentifier("booking.price") }
+                    if let price = detail.priceText, booking.paymentStatus != "credit" { Text(price).font(.subheadline.weight(.medium)).accessibilityIdentifier("booking.price") }
                     let lines = BookingPaymentLines.make(detail)
                     if let paid = lines.paid {
                         Text(paid).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("booking.payment")
@@ -157,6 +157,11 @@ private struct BookingContent: View {
                         Button(label) { Task { await message(claim.providerId) } }.buttonStyle(.bordered)
                     }
                 }
+            }
+            if let left = PrepaidLesson.offered(left: detail.prepaidLessonsLeft), status != "invited", booking.paymentStatus != "charging" {
+                Button { Task { await usePrepaid() } } label: { Text(PrepaidLesson.optionLabel(left: left)).frame(maxWidth: .infinity) }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("booking.usePrepaid")
             }
             if let change = detail.changeMethod, !change.options.isEmpty {
                 Card {
@@ -305,6 +310,13 @@ private struct BookingContent: View {
         busy = true
         defer { busy = false }
         return await perform(session, toasts, action)
+    }
+
+    private func usePrepaid() async {
+        let captured = checkoutScope(session)
+        let outcome = await run({ () async throws(APIError) in try await session.api.run(.bookingsUsePrepaid, BookingInput(bookingId: booking.id, token: token)) })
+        guard captured != nil, checkoutScope(session) == captured else { return }
+        if outcome == nil { await reload() } else { session.dataChanged() }
     }
 
     private func pay() async {

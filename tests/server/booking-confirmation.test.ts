@@ -480,10 +480,13 @@ describe('caching and exposure: per-viewer, signed-in only, never in a link-only
     expect(JSON.parse(booker.text).data.confirmationTitle).toBeNull()
   })
 
-  it('source: the detail is built only for bookings.get and the post-payment return, the page keeps no static or shared caching, and nothing public reads the field', async () => {
+  it('source: booking details stay on signed-in reads and payment returns, with no static or shared cache or public projection', async () => {
     const { readFileSync } = await import('fs')
     const commands = readFileSync('src/server/modules/bookings/commands.ts', 'utf8')
-    expect(commands.match(/getBookingDetail\(db, actor/g)).toHaveLength(2)
+    expect(commands.match(/getBookingDetail\(db, actor/g)).toHaveLength(3)
+    const prepaid = commands.slice(commands.indexOf("'bookings.usePrepaid': command"), commands.indexOf("'bookings.checkout': command"))
+    expect(prepaid).toContain("access: 'user'")
+    expect(prepaid).toContain('usePrepaidOnBooking(t, bookingId, actor.userId)')
     const page = readFileSync('src/app/(public)/b/[id]/page.tsx', 'utf8')
     expect(page).not.toMatch(/use cache|export const (dynamic|revalidate|fetchCache)|unstable_cache|generateStaticParams/)
     expect(page).toContain('requireSignedIn()')

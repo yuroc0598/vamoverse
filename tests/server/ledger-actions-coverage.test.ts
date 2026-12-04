@@ -3,8 +3,9 @@ import path from 'path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { addDays, daysFromToday } from '@/lib/time'
+import { ledgerRowHref } from '@/lib/ledger-link'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeSeries, makeUser, startSession, verifySafety } from '../helpers/factories'
+import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, startSession, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { Actor } from '@/server/modules/users/accounts'
 
@@ -297,7 +298,7 @@ const gate = async (viewer: Actor, v: Verdict[]) => {
 type CommandClass = 'dynamic_comparison' | 'read' | 'static_gap' | 'outside_pending'
 
 const STATIC_GAP_COMMANDS = [
-  'bookings.changeMethod', 'bookings.changePaid', 'bookings.checkout', 'bookings.markNotPaid', 'bookings.refundSent', 'checkout.letGo',
+  'bookings.changeMethod', 'bookings.changePaid', 'bookings.checkout', 'bookings.markNotPaid', 'bookings.refundSent', 'bookings.usePrepaid', 'checkout.letGo',
   'events.changePaid', 'events.checkout', 'events.markNotPaid', 'events.refundSent', 'money.claimAnswer',
 ]
 const PARITY_EVIDENCE: Record<string, string> = {
@@ -315,6 +316,7 @@ const PARITY_EVIDENCE: Record<string, string> = {
 const APPROVED_STATIC: Record<string, string> = {}
 
 const STATIC_GAP_DECISIONS: Record<string, string> = {
+  'bookings.usePrepaid': 'Money has no prepaid redemption action. The eligible booker can open the existing authorized booking detail at /b/[id] and use one matching prepaid private lesson there.',
   'money.claimAnswer': 'claim checks are questions about a cancelled lesson or sign-up that is not in Pending: needs a row or attachment shape and a destination',
 }
 
@@ -373,7 +375,8 @@ const COMMAND_CLASS: Record<string, CommandClass> = {
   'bookings.unmarkPaid': 'dynamic_comparison', 'events.unmarkPaid': 'dynamic_comparison', 'money.remind': 'dynamic_comparison',
   'bookings.markSent': 'dynamic_comparison', 'events.markSent': 'dynamic_comparison', 'orders.markSent': 'dynamic_comparison',
   'bookings.payBalance': 'dynamic_comparison', 'events.payBalance': 'dynamic_comparison',
-  'money.claimAnswer': 'static_gap', 'bookings.refundSent': 'dynamic_comparison', 'events.refundSent': 'dynamic_comparison',
+  'bookings.usePrepaid': 'static_gap', 'money.claimAnswer': 'static_gap',
+  'bookings.refundSent': 'dynamic_comparison', 'events.refundSent': 'dynamic_comparison',
   'bookings.changePaid': 'dynamic_comparison', 'events.changePaid': 'dynamic_comparison', 'bookings.markNotPaid': 'dynamic_comparison', 'events.markNotPaid': 'dynamic_comparison',
   'bookings.checkout': 'dynamic_comparison', 'events.checkout': 'dynamic_comparison', 'checkout.letGo': 'dynamic_comparison', 'bookings.changeMethod': 'dynamic_comparison',
   'credits.sold': 'read', 'money.ledger': 'read', 'money.month': 'read', 'money.summary': 'read', 'provider.settings': 'read', 'payHow.get': 'read',
@@ -410,7 +413,7 @@ const PINNED_SOURCES: Record<string, { literal: string[]; nonLiteral: string[] }
   'app/(app)/money/you-pay.tsx': { literal: ['payments.mine', 'payments.toPay'], nonLiteral: [] },
   'app/(app)/r/[id]/page.tsx': { literal: ['events.registration'], nonLiteral: [] },
   'app/(app)/r/[id]/registration-actions.tsx': { literal: ['events.cancelRegistration', 'events.checkout', 'events.payBalance'], nonLiteral: [] },
-  'app/(public)/b/[id]/booking-actions.tsx': { literal: ['bookings.acceptInvite', 'bookings.cancel', 'bookings.changeMethod', 'bookings.checkout', 'bookings.declineInvite', 'bookings.payBalance'], nonLiteral: [] },
+  'app/(public)/b/[id]/booking-actions.tsx': { literal: ['bookings.acceptInvite', 'bookings.cancel', 'bookings.changeMethod', 'bookings.checkout', 'bookings.declineInvite', 'bookings.payBalance', 'bookings.usePrepaid'], nonLiteral: [] },
   'app/(public)/b/[id]/cant-make-it.tsx': { literal: ['bookings.cancel', 'bookings.move', 'bookings.moveAnswer', 'bookings.moveTargets', 'messages.start'], nonLiteral: [] },
   'app/(public)/b/[id]/page.tsx': { literal: ['bookings.get'], nonLiteral: [] },
   'components/hold-notice.tsx': { literal: ['bookings.checkout', 'checkout.letGo', 'events.checkout'], nonLiteral: [] },
@@ -504,6 +507,20 @@ describe('coverage of the existing Money view: every legacy action is compared b
     for (const [command, reason] of Object.entries(STATIC_GAP_DECISIONS)) expect(reason.length, command).toBeGreaterThan(30)
     for (const reason of Object.values(GAP_CLASS_REASONS)) expect(reason.length).toBeGreaterThan(30)
     expect(Object.keys(GAP_CLASS_REASONS).sort()).toEqual([...GAP_CLASSES].sort())
+  })
+
+  it('prepaid redemption has no ledger action and stays on the authorized booking detail', async () => {
+    const { coach, dave, kids, lesson } = await world()
+    const pack = await as(coach)('packages.save', { name: 'One private lesson', credits: 1, priceCents: 9000, durationMinutes: 60, kinds: ['private'] })
+    await payCheckout((await as(dave)('packages.buy', { packageId: pack.id })).checkoutUrl)
+    const sessionId = await lesson({ acceptsCredits: true, durationMinutes: 60 })
+    const { booking } = await as(dave)('bookings.create', { sessionId, playerIds: [kids[0]], method: 'venmo' })
+    const { pending, completed } = await as(dave)('money.ledger', { timezone: 'America/Los_Angeles', before: null })
+    const row = pending.find((r) => r.kind === 'booking' && r.ref === booking.id)
+    expect(row && ledgerRowHref(row)).toBe(`/b/${booking.id}`)
+    expect([...pending, ...completed.flatMap((month) => month.rows)].flatMap((r) => r.actions.map((a) => a.command))).not.toContain('bookings.usePrepaid')
+    expect((await as(dave)('bookings.get', { bookingId: booking.id })).prepaidLessonsLeft).toBe(1)
+    expect((await as(coach)('bookings.get', { bookingId: booking.id })).prepaidLessonsLeft).toBe(0)
   })
 
   it('the offered-booking display gap is retired with evidence: the rich world has an offered booking whose way was dropped, the legacy detail produces no Change method for it, and nothing is left unclassified', async () => {

@@ -67,7 +67,7 @@ export async function repeatSessions(t: Db, session: SessionView, untilDate: str
 interface FamilyResult { booked: Booking[]; waitlisted: Booking[]; requested: Booking[]; orderIds: string[]; paymentIds: string[] }
 
 async function placeFamily(t: Db, input: {
-  session: SessionView; book: Player[]; waitlist: Player[]; request: Player[]; bookedByUserId: string; method: PayMethod | null; useCredit: boolean; requestId: string; dayBefore: boolean; autoWaitlist: boolean
+  session: SessionView; book: Player[]; waitlist: Player[]; request: Player[]; bookedByUserId: string; method: PayMethod | null; requestId: string; dayBefore: boolean; autoWaitlist: boolean
 }): Promise<FamilyResult> {
   const session = input.dayBefore && input.method === 'card' ? { ...input.session, cardTiming: 'day_before' as const } : input.session
   const fits = await familyFits(t, session, input.book)
@@ -95,7 +95,7 @@ async function placeFamily(t: Db, input: {
     placed.bookings.forEach(sort)
   } else {
     for (const player of ok) {
-      const placed = await placeBooking(t, { session, player, bookedByUserId: input.bookedByUserId, useCredit: input.useCredit && ok.length === 1, method: input.method })
+      const placed = await placeBooking(t, { session, player, bookedByUserId: input.bookedByUserId, useCredit: false, method: input.method })
       if (placed.paymentId) result.paymentIds.push(placed.paymentId)
       sort(placed.booking)
     }
@@ -112,7 +112,7 @@ async function placeFamily(t: Db, input: {
   ]
   for (const player of rest) {
     try {
-      const placed = await placeBooking(t, { session, player, bookedByUserId: input.bookedByUserId, useCredit: input.useCredit, method: input.method })
+      const placed = await placeBooking(t, { session, player, bookedByUserId: input.bookedByUserId, useCredit: false, method: input.method })
       if (placed.paymentId) result.paymentIds.push(placed.paymentId)
       sort(placed.booking)
     } catch (error) {
@@ -220,7 +220,7 @@ interface FamilyBooked {
 }
 
 export async function bookFamily(db: Db, actor: Actor, input: {
-  sessionId: string; players: Player[]; waitlist: Player[]; request: Player[]; method: PayMethod | null; useCredit: boolean; requestId: string; untilDate: string | null
+  sessionId: string; players: Player[]; waitlist: Player[]; request: Player[]; method: PayMethod | null; requestId: string; untilDate: string | null
   canSee: (t: Db, session: SessionView) => Promise<void>
 }): Promise<FamilyBooked> {
   const result = await tx(async (t) => {
@@ -233,7 +233,7 @@ export async function bookFamily(db: Db, actor: Actor, input: {
     for (const s of sessions) {
       const session = s.id === lead.id ? lead : await lockSession(t, s.id)
       const r = await placeFamily(t, {
-        session, book: input.players, waitlist: input.waitlist, request: input.request, bookedByUserId: actor.userId, method: input.method, useCredit: input.useCredit,
+        session, book: input.players, waitlist: input.waitlist, request: input.request, bookedByUserId: actor.userId, method: input.method,
         requestId: input.requestId, dayBefore: Boolean(input.untilDate), autoWaitlist: false,
       })
       all.booked.push(...r.booked); all.waitlisted.push(...r.waitlisted); all.requested.push(...r.requested)
