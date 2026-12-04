@@ -276,7 +276,7 @@ public struct AvailabilityInput: Encodable, Sendable, Equatable {
 
 extension Command where Input == AvailabilityInput, Output == AvailabilityRead { public static var availabilityDays: Self { .init("availability.days") } }
 
-struct WireInstantField: Decodable {
+struct WireInstantField: Decodable, Sendable {
     let instant: StrictInstant
 
     init(from decoder: Decoder) throws {
@@ -288,7 +288,7 @@ struct WireInstantField: Decodable {
     }
 }
 
-struct WireOffsetField: Decodable {
+struct WireOffsetField: Decodable, Sendable {
     let seconds: Int
 
     init(from decoder: Decoder) throws {

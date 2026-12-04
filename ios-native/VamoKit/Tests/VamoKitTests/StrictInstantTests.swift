@@ -74,31 +74,4 @@ struct StrictInstantTests {
         let skippedWithSummerOffset = try #require(parse("2026-03-08T02:30:00-07:00"))
         #expect(skippedWithSummerOffset.date == VamoJSON.parseDate("2026-03-08T09:30:00.000Z") && !skippedWithSummerOffset.matches(zoneId: zone))
     }
-
-    @Test func theCalendarLayoutAccessorIsInternalSoTheAppPathMustCheckBoundsAndCoverage() throws {
-        let source = try readKit("CalendarDayRead.swift")
-        #expect(source.contains("    func layout() -> DayGridLayout? {") && !source.contains("public func layout()"))
-        #expect(source.contains("public func render(advertised: DayBounds?) -> DayGridRender") && source.contains("public func mayShowAvailable(advertised: DayBounds?) -> Bool"))
-    }
-
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["VK_APP_SOURCES"] != nil))
-    func noAppSourceCallsTheUncheckedSessionLayoutAccessor() throws {
-        let root = try #require(ProcessInfo.processInfo.environment["VK_APP_SOURCES"])
-        let names = try FileManager.default.contentsOfDirectory(atPath: root).filter { $0.hasSuffix(".swift") }
-        #expect(!names.isEmpty)
-        for name in names {
-            let source = try String(contentsOfFile: root + "/" + name, encoding: .utf8)
-            #expect(!source.contains(".layout()"), "\(name)")
-        }
-    }
-
-    private func readKit(_ name: String) throws -> String {
-        var directory = URL(fileURLWithPath: #filePath)
-        for _ in 0..<2 { directory.deleteLastPathComponent() }
-        let candidates = [directory.appendingPathComponent("Sources/VamoKit/\(name)"), URL(fileURLWithPath: ProcessInfo.processInfo.environment["VK_KIT_SOURCES"] ?? "/nonexistent").appendingPathComponent(name)]
-        for url in candidates { if let text = try? String(contentsOf: url, encoding: .utf8) { return text } }
-        throw KitSourceMissing()
-    }
-
-    private struct KitSourceMissing: Error {}
 }

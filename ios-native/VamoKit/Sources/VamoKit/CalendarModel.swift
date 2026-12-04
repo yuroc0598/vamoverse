@@ -67,6 +67,7 @@ public struct CalendarModel: Sendable, Equatable {
     public private(set) var dates: [String] = []
     public private(set) var availability: CalendarLayerState<AvailabilityRead> = .loading
     public private(set) var calendar: CalendarLayerState<CalendarDays> = .loading
+    public private(set) var needsReconcile = false
     private var counter = 0
     private var newest = 0
 
@@ -102,6 +103,7 @@ public struct CalendarModel: Sendable, Equatable {
     public mutating func applyAvailability(_ read: AvailabilityRead, ticket: Ticket, current: CalendarScope, cancelled: Bool) -> Bool {
         guard live(ticket, current: current, cancelled: cancelled) else { return false }
         availability = .known(read)
+        needsReconcile = false
         return true
     }
 
@@ -131,7 +133,26 @@ public struct CalendarModel: Sendable, Equatable {
         self = CalendarModel()
     }
 
-    public var isStale: Bool { availability.isStale || calendar.isStale }
+    public var isStale: Bool { availability.isStale || calendar.isStale || needsReconcile }
+
+    @discardableResult
+    public mutating func mergeWrite(revision: Int64?, days: [AvailabilityDayState]) -> Bool {
+        guard let read = availability.displayValue, let revision else { return false }
+        var merged = read.days
+        var replaced = 0
+        for state in days {
+            guard let date = state.date, let index = merged.firstIndex(where: { $0.date == date }) else { continue }
+            merged[index] = state
+            replaced += 1
+        }
+        availability = .known(AvailabilityRead(timezone: read.timezone, asOf: read.asOf, revision: revision, role: read.role, prerequisite: read.prerequisite, minimum: read.minimum, gapMinutes: read.gapMinutes,
+                                               courts: read.courts, capabilities: read.capabilities, days: merged))
+        needsReconcile = true
+        return replaced > 0
+    }
+
+    public var providerTimezone: String? { availability.displayValue?.timezone }
+    public var revision: Int64? { availability.displayValue?.revision }
 
     public func item(id: String) -> CalendarItem? {
         calendar.displayValue?.days.lazy.flatMap(\.items).first { $0.id == id }

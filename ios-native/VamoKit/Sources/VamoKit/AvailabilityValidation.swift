@@ -7,7 +7,7 @@ struct WireSpanFields {
     let endOffset: Int?
 }
 
-struct WireFragment: Decodable {
+struct WireFragment: Decodable, Sendable {
     let fragmentId: String
     let startsAt: WireInstantField
     let endsAt: WireInstantField
@@ -19,7 +19,7 @@ struct WireFragment: Decodable {
     let bookable: Bool
 }
 
-struct WireSource: Decodable {
+struct WireSource: Decodable, Sendable {
     let startsAt: WireInstantField
     let endsAt: WireInstantField
     let startTime: String
@@ -28,14 +28,14 @@ struct WireSource: Decodable {
     let endOffset: WireOffsetField?
 }
 
-struct WireCourt: Decodable {
+struct WireCourt: Decodable, Sendable {
     let intent: String
     let state: String
     let id: String?
     let name: String?
 }
 
-struct WireOccurrence: Decodable {
+struct WireOccurrence: Decodable, Sendable {
     let key: String
     let ruleRef: String?
     let recurrence: String
@@ -45,7 +45,7 @@ struct WireOccurrence: Decodable {
     let fragments: [WireFragment]
 }
 
-struct WireBusy: Decodable {
+struct WireBusy: Decodable, Sendable {
     let id: String
     let weekly: Bool
     let startsAt: WireInstantField
@@ -56,7 +56,7 @@ struct WireBusy: Decodable {
     let endOffset: WireOffsetField?
 }
 
-struct WireOccupied: Decodable {
+struct WireOccupied: Decodable, Sendable {
     let startsAt: WireInstantField
     let endsAt: WireInstantField
     let startsBeforeDay: Bool
@@ -65,7 +65,7 @@ struct WireOccupied: Decodable {
     let endOffset: WireOffsetField?
 }
 
-struct WireDay {
+struct WireDay: Sendable {
     let date: String
     let weekday: Int
     let past: Bool
@@ -79,7 +79,7 @@ struct WireDay {
     let occupied: [WireOccupied]
 }
 
-enum WireDayOutcome: Decodable {
+enum WireDayOutcome: Decodable, Sendable {
     case day(WireDay)
     case unreadable(date: String?)
 
