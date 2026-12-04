@@ -47,6 +47,15 @@ describe('the first-child entry lives in Settings → Profile, only for adults w
     }
   })
 
+  it('an adult who has not confirmed adulthood is not offered Add a child, even with no children', async () => {
+    const player = await makeUser('Maya Chen')
+    expect(await html(player.userId, ProfilePage)).toContain('>Add a child<')
+    await db.query(`UPDATE users SET adult_confirmed_at = NULL WHERE id = $1`, [player.userId])
+    const profile = await html(player.userId, ProfilePage)
+    expect(profile).not.toContain('/settings/family#add')
+    expect(profile).not.toContain('Add a child')
+  })
+
   it('a parent with a child sees no Add a child link in Settings or Profile', async () => {
     const dave = await makeUser('Dave Kim')
     await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } as never)

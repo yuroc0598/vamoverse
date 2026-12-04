@@ -18,7 +18,7 @@ struct AccountScreen: View {
         }, reloadsOnDataChange: false) { data, reload in
             Form {
                 AccountSection(account: account, details: data.details, reload: reload)
-                if !data.hasChildren {
+                if account.adultConfirmed && !data.hasChildren {
                     Section {
                         NavigationLink(value: AppLink.parse("/settings/family#add")) { HubLabel(title: "Add a child", symbol: "person.badge.plus") }
                             .accessibilityIdentifier("profile.addChild")
