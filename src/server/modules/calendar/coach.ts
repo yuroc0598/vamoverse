@@ -5,7 +5,7 @@ import { getEventRow } from '../events/events'
 import { listOptions, toEventCard } from '../events/views'
 import { seriesStatuses } from '../schedule/series-status'
 import { clockText, daysText } from '../schedule/series-notice'
-import { CANCEL_RULE_COPY, FIND_CARD_COPY, formatMoney, OFFERING_FACT_COPY, WEEKDAY_LABELS, type OfferingKind } from '@/lib/format'
+import { CANCEL_RULE_COPY, FIND_CARD_COPY, formatMoney, KIND_LABELS, OFFERING_FACT_COPY, WEEKDAY_LABELS, type OfferingKind } from '@/lib/format'
 import { addDays, formatDateTime, formatTime, todayIn, weekdayOf, zonedParts, zonedToUtc } from '@/lib/time'
 import { CALENDAR_KIND_LABELS, COACH_ADD_LABELS, COACH_CALENDAR_COPY, COACH_MENU_LABELS, COACH_TAB_LABELS, MONEY_NOTICE, type CalendarKind } from '@/lib/calendar-format'
 import { maybeOne, type Db } from '../../db'
@@ -42,6 +42,15 @@ interface Entry { date: string; counted: boolean; pending: boolean; eventId: str
 const MAX_DAYS = 42
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+export function compactRange(startTime: string, durationMinutes: number): string {
+  const [h, m] = startTime.split(':').map(Number)
+  const end = (h * 60 + m + durationMinutes) % 1440
+  const part = (minutes: number) => `${Math.floor(minutes / 60) % 12 || 12}${minutes % 60 ? `:${String(minutes % 60).padStart(2, '0')}` : ''}`
+  const meridiem = (minutes: number) => (minutes < 720 ? 'AM' : 'PM')
+  const start = h * 60 + m
+  return meridiem(start) === meridiem(end) ? `${part(start)}–${part(end)} ${meridiem(end)}` : `${part(start)} ${meridiem(start)}–${part(end)} ${meridiem(end)}`
+}
 
 export function timeRangeText(startsAt: Date, endsAt: Date, timeZone: string): string {
   const a = formatTime(startsAt, timeZone).replace(/\u202f/g, ' ')
@@ -315,7 +324,7 @@ function seriesText(o: { repeatWeekdays: number[] | null; startTime: string; eve
 
 interface OfferingFacts { capacity: number; durationMinutes: number; priceCents: number | null; perPlayer: boolean; audience: 'adults' | 'juniors' | 'all'; recurring: boolean }
 
-interface OfferingCard { id: string; title: string; kind: OfferingKind; kindLabel: string; summary: string; priceText: string; cancelText: string; seriesText: string | null; statusLabel: string | null; facts: OfferingFacts; factLines: string[] }
+interface OfferingCard { id: string; title: string; displayTitle: string; kind: OfferingKind; kindLabel: string; summary: string; priceText: string; cancelText: string; seriesText: string | null; statusLabel: string | null; facts: OfferingFacts; factLines: string[]; cancelLine: string }
 
 type OfferingRow = { id: string; title: string; kind: OfferingKind; capacity: number; audience: 'adults' | 'juniors' | 'all'; startDate: string; startTime: string; durationMinutes: number; repeatWeekdays: number[] | null; priceCents: number; methods: string[]; everyWeeks: number; weeksLeft: number; endDate: string | null; students: string | null }
 
@@ -344,16 +353,21 @@ async function offeringCards(db: Db, rows: OfferingRow[], timeZone: string, prov
     const free = price === 'Free'
     const perPlayer = !free && o.capacity > 1
     const facts: OfferingFacts = { capacity: o.capacity, durationMinutes: o.durationMinutes, priceCents: free ? null : o.priceCents, perPlayer, audience: o.audience, recurring }
-    const factLines = [
-      [o.audience === 'juniors' ? OFFERING_FACT_COPY.juniors : null, o.capacity === 1 ? OFFERING_FACT_COPY.onePlayer : OFFERING_FACT_COPY.upTo.replace('{n}', String(o.capacity)), OFFERING_FACT_COPY.minutes.replace('{n}', String(o.durationMinutes)), free ? price : perPlayer ? OFFERING_FACT_COPY.perPlayer.replace('{price}', price) : price].filter(Boolean).join(' · '),
-      series,
-    ].filter((line): line is string => Boolean(line))
-    return { id: o.id, title: o.title, kind: o.kind, kindLabel: CALENDAR_KIND_LABELS[kind], summary: `${when} · ${timeRangeText(startsAt, endsAt, timeZone)} · ${price}`, priceText: price, cancelText, seriesText: series, statusLabel: statuses.get(o.id) ?? null, facts, factLines }
+    const priceLine = perPlayer ? OFFERING_FACT_COPY.perPlayer.replace('{price}', price) : price
+    const single = o.kind === 'private' || o.kind === 'hitting'
+    const cadence = o.everyWeeks === 1 ? OFFERING_FACT_COPY.weekly : o.everyWeeks === 2 ? OFFERING_FACT_COPY.everyOtherWeek : OFFERING_FACT_COPY.everyNWeeks.replace('{n}', String(o.everyWeeks))
+    const groupSize = o.capacity === 2 ? OFFERING_FACT_COPY.twoPlayers : OFFERING_FACT_COPY.upTo.replace('{n}', String(o.capacity))
+    const factLines = [single
+      ? [OFFERING_FACT_COPY.minutes.replace('{n}', String(o.durationMinutes)), priceLine]
+      : [OFFERING_FACT_COPY.groupLesson, o.audience === 'juniors' ? OFFERING_FACT_COPY.juniors : null, recurring ? cadence : null, groupSize, recurring ? `${o.repeatWeekdays!.map((d) => WEEKDAY_LABELS[d]).join('/')} ${compactRange(o.startTime, o.durationMinutes)}` : null, priceLine],
+    ].map((parts) => parts.filter(Boolean).join(' · '))
+    const displayTitle = o.kind === 'private' && o.title.trim() === KIND_LABELS.private ? OFFERING_FACT_COPY.private : o.title
+    return { id: o.id, title: o.title, displayTitle, kind: o.kind, kindLabel: CALENDAR_KIND_LABELS[kind], summary: `${when} · ${timeRangeText(startsAt, endsAt, timeZone)} · ${price}`, priceText: price, cancelText, seriesText: series, statusLabel: statuses.get(o.id) ?? null, facts, factLines, cancelLine: cancelText.replace(/\.$/, '') }
   })
 }
 
 type LessonItem = (OfferingCard & { type: 'offering' }) | (EventItem & { type: 'event' })
-interface EventItem { id: string; kind: 'camp' | 'match'; kindLabel: string; title: string; summary: string; priceText: string; cancelText: string; statusLabel: string | null }
+interface EventItem { id: string; kind: 'camp' | 'match'; kindLabel: string; title: string; summary: string; priceText: string; cancelText: string; cancelLine: string; statusLabel: string | null }
 
 async function hostedEvents(db: Db, userId: string): Promise<{ item: EventItem; past: boolean; at: string }[]> {
   const rows = await db.query<{ id: string; past: boolean; first: string | null; last: string | null }>(
@@ -378,7 +392,7 @@ async function hostedEvents(db: Db, userId: string): Promise<{ item: EventItem; 
       past: r.past, at: r.first ?? '',
       item: {
         id: e.id, kind: e.kind, kindLabel: CALENDAR_KIND_LABELS[e.kind === 'camp' ? 'camp' : 'tournament'], title: e.title,
-        summary: [when, priceText].filter(Boolean).join(' · '), priceText, cancelText,
+        summary: [when, priceText].filter(Boolean).join(' · '), priceText, cancelText, cancelLine: cancelText.replace(/\.$/, ''),
         statusLabel: e.status === 'published' ? null : EVENT_STATUS_LABELS[e.status],
       },
     })

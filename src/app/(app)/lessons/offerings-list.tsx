@@ -13,9 +13,10 @@ type Item = CommandOutput<'offerings.all'>['current'][number]
 const SHEET_KINDS = new Set(['private', 'semi_private', 'hitting'])
 
 function Row({ item, cancelWindowHours }: { item: Item; cancelWindowHours: number }) {
-  const lines = item.type === 'offering' ? [...item.factLines, item.cancelText, item.statusLabel] : [item.summary, item.cancelText, item.statusLabel]
-  if (item.type === 'offering' && SHEET_KINDS.has(item.kind)) return <PriceSheetRow offeringId={item.id} title={item.title} lines={lines} cancelWindowHours={cancelWindowHours} />
-  return <ListRow href={item.type === 'event' ? `/events/${item.id}` : `/offerings/${item.id}`} title={item.title} lines={lines} />
+  const lines = item.type === 'offering' ? [...item.factLines, item.cancelLine, item.statusLabel] : [item.summary, item.cancelLine, item.statusLabel]
+  const title = item.type === 'offering' ? item.displayTitle : item.title
+  if (item.type === 'offering' && SHEET_KINDS.has(item.kind)) return <PriceSheetRow offeringId={item.id} title={title} lines={lines} cancelWindowHours={cancelWindowHours} />
+  return <ListRow href={item.type === 'event' ? `/events/${item.id}` : `/offerings/${item.id}`} title={title} lines={lines} bold />
 }
 
 export async function OfferingsListPage({ actor, kind }: { actor: ProviderActor; kind: 'lessons' | 'hitting' }) {

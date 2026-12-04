@@ -58,7 +58,7 @@ export function PriceSheetRow({ offeringId, title, lines, cancelWindowHours }: P
     <li>
       <button type="button" onClick={start} data-log="lessons.openPrice" className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-gray-50">
         <span className="min-w-0">
-          <span className="block text-sm font-medium">{title}</span>
+          <span className="block text-sm font-bold">{title}</span>
           {lines.filter(Boolean).map((l, i) => <span key={i} className="block truncate text-xs text-muted-foreground">{l}</span>)}
         </span>
         <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />

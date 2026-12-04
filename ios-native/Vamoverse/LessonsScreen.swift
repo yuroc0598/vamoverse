@@ -94,7 +94,7 @@ struct LessonsScreen: View {
     private func rowLabel(_ item: LessonItem) -> some View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack {
-                    Text(item.title).fontWeight(.medium)
+                    Text(item.shownTitle).fontWeight(.bold)
                     Spacer()
                     if let status = item.statusLabel { StatusBadge(text: status, variant: "muted") }
                 }
@@ -106,7 +106,7 @@ struct LessonsScreen: View {
                     Text(item.summary).font(.subheadline).foregroundStyle(.secondary)
                     if let series = item.seriesText { Text(series).font(.caption).foregroundStyle(.secondary) }
                 }
-                Text(item.cancelText).font(.caption).foregroundStyle(.secondary)
+                Text(item.shownCancel).font(.caption).foregroundStyle(.secondary)
             }
     }
 }
@@ -134,7 +134,7 @@ struct LessonPriceSheet: View {
                     navigator.open(.offering(id: item.id), isProvider: true)
                 }
             }
-            .navigationTitle(item.title)
+            .navigationTitle(item.shownTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.accessibilityIdentifier("price.cancel") } }
         }
