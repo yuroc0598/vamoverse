@@ -92,7 +92,7 @@ public struct PlayersFilters: Equatable, Sendable {
     public func isBareDefault(query: String) -> Bool { !hasFilters && query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     public func input(query: String) -> PlayersSearchInput {
-        PlayersSearchInput(query: query.trimmingCharacters(in: .whitespacesAndNewlines), adultOnly: true, role: role.apiValue, level: level.apiValue, area: area.apiValue,
+        PlayersSearchInput(query: String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(FindSearchInput.maxQueryLength)), adultOnly: true, role: role.apiValue, level: level.apiValue, area: area.apiValue,
                            nearMiles: isBareDefault(query: query) ? PlayersText.nearRadiusMiles : nil)
     }
 }

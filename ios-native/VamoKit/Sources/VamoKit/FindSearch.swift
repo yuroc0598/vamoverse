@@ -108,6 +108,8 @@ public struct FindSearchInput: Encodable, Sendable, Equatable {
     public let maxPriceCents: Int?
     public let audience: String?
 
+    public static let maxQueryLength = 80
+
     private enum Keys: String, CodingKey { case what, forPlayerId, matchLevel, days, times, q, maxPriceCents, audience }
 
     public init(what: [String]? = nil, forPlayer: FindForPlayer = .selfFit, matchLevel: Bool = true, days: [Int]? = nil, times: [String]? = nil,
@@ -177,7 +179,7 @@ public struct FindFilters: Equatable, Sendable {
     public var hasFilters: Bool { what != .all || childId != nil || audience != nil || anyLevel || day != nil || time != nil || maxPrice != nil }
 
     public func input(query: String, viewer: FindViewer) -> FindSearchInput {
-        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(FindSearchInput.maxQueryLength))
         let forPlayer: FindForPlayer
         if viewer.isGuardian { forPlayer = activeChild(viewer).map { .player($0.id) } ?? .browse } else { forPlayer = .selfFit }
         return FindSearchInput(what: what.apiValues, forPlayer: forPlayer, matchLevel: matchesLevel(viewer), days: day.map { [$0.rawValue] },

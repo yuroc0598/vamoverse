@@ -33,6 +33,13 @@ struct FindSearchTests {
         #expect(FindWhat.allCases.map(\.apiValues) == [nil, ["private"], ["hitting"], ["group", "semi_private"], ["camp"], ["tournament"]])
     }
 
+    @Test func aSearchLongerThanTheServersEightyCharacterLimitIsCutNotRejected() {
+        let long = String(repeating: "a", count: 90)
+        #expect(FindFilters().input(query: "  \(long)  ", viewer: Self.adult).q?.count == 80)
+        #expect(PlayersFilters().input(query: long).query.count == 80)
+        #expect(FindFilters().input(query: String(repeating: "b", count: 80), viewer: Self.adult).q?.count == 80 && FindSearchInput.maxQueryLength == 80)
+    }
+
     @Test func personCardsShowOnlyForAllPrivateAndPaidHitting() {
         #expect(FindWhat.allCases.map(\.showsPeople) == [true, true, true, false, false, false])
     }
