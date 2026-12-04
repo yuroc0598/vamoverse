@@ -147,8 +147,6 @@ struct MoneyLedgerScreen: View {
     }
 }
 
-/// The r4 Completed | Pending selector: two flat 44pt tabs, muted until chosen, then the accent with a 2pt underline
-/// over a hairline. Same choices, same order and same selection state as the stock segmented picker it replaces.
 struct MoneySegmentBar: View {
     @Binding var selection: MoneyLedgerSegment
     @Environment(\.colorScheme) private var scheme
