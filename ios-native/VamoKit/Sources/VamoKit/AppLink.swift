@@ -16,6 +16,7 @@ public enum AppLink: Hashable, Sendable {
     case home
     case find
     case provider(slug: String, invite: String? = nil)
+    case player(userId: String)
     case qrConnect(code: AdultQRCode?)
     case session(id: String)
     case booking(id: String, token: String?)
@@ -112,6 +113,7 @@ public enum AppLink: Hashable, Sendable {
         switch screen {
         case "home", "today": return .home
         case "find": return .find
+        case "player": return params["userId"].flatMap { FindSafe.isID($0) ? .player(userId: $0) : nil }
         case "provider": return params["slug"].map { .provider(slug: $0, invite: query["invite"].flatMap { $0.isEmpty ? nil : $0 }) }
         case "session": return params["id"].map { .session(id: $0) }
         case "booking": return params["id"].map { .booking(id: $0, token: query["t"].flatMap { $0.isEmpty ? nil : $0 }) }
@@ -163,6 +165,7 @@ public enum AppLink: Hashable, Sendable {
         case .home: "/today"
         case .find: "/find"
         case .provider(let slug, let invite): "/p/\(slug)" + (invite.map { "?invite=\($0)" } ?? "")
+        case .player(let userId): "/players/\(userId)"
         case .qrConnect(let code): code?.path ?? "/q"
         case .session(let id): "/s/\(id)"
         case .booking(let id, let token): "/b/\(id)" + (token.map { "?t=\($0)" } ?? "")

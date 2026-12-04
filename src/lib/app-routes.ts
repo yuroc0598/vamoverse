@@ -47,6 +47,7 @@ export const APP_ROUTES: AppRoute[] = [
   native('/messages/:id/info', 'conversationInfo'),
   native('/messages/:id', 'conversation'),
   native('/people/:playerId', 'person', { query: ['from'] }),
+  native('/players/:userId', 'player'),
   native('/notifications', 'notifications'),
   native('/me', 'settings'),
   native('/settings', 'settings'),
@@ -66,7 +67,7 @@ export const APP_ROUTES: AppRoute[] = [
   safari('/terms'),
 ]
 
-export const WEB_ONLY_PAGES = ['/dev/simulate', '/pay/return', '/money/how-i-get-paid', '/help', '/help/contact', '/settings/legal', '/settings/profile', '/messages/:id/settings', '/messages/:id/search', '/messages/:id/info/announce', '/messages/:id/info/notifications', '/players/:userId']
+export const WEB_ONLY_PAGES = ['/dev/simulate', '/pay/return', '/money/how-i-get-paid', '/help', '/help/contact', '/settings/legal', '/settings/profile', '/messages/:id/settings', '/messages/:id/search', '/messages/:id/info/announce', '/messages/:id/info/notifications']
 
 export interface RouteMatch { route: AppRoute; params: Record<string, string>; query: Record<string, string> }
 

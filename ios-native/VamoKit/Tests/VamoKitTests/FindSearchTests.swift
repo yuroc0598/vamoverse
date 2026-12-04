@@ -246,18 +246,20 @@ struct FindSearchTests {
         #expect(PlayersFilters().hasFilters == false && filters.hasFilters)
     }
 
-    @Test func playersResultsDecodeWithoutAnyChildFieldAndOnlyProvidersAreTappable() throws {
+    @Test func playersResultsDecodeWithoutAnyChildFieldAndOpenOnlyTheirExplicitTargets() throws {
         let result = try Self.decode(PlayersSearchResult.self, """
         {"phone":null,"nearApplied":true,"nearCity":"Fremont","results":[
           {"userId":"usr_1","playerId":"pl_1","providerId":"prv_1","slug":"alex-rivera","name":"Alex Rivera","username":"alex","photoUrl":null,"role":"both",
-           "roleLabel":"Coach · Paid hitting","city":"Fremont","ratingText":"NTRP 4.5","connection":null,"kids":[{"playerId":"pl_k","name":"Kid Name","age":9}]},
+           "roleLabel":"Coach · Paid hitting","city":"Fremont","ratingText":"NTRP 4.5","connection":null,"kids":[{"playerId":"pl_k","name":"Kid Name","age":9}],
+           "target":{"kind":"provider","slug":"alex-rivera","userId":"usr_1","href":"/p/alex-rivera"}},
           {"userId":"usr_2","playerId":"pl_2","providerId":null,"slug":null,"name":"Maya Chen","username":"maya","photoUrl":null,"role":"player",
-           "roleLabel":"Player","city":null,"ratingText":"NTRP 3.5","connection":"connected","kids":[]}]}
+           "roleLabel":"Player","city":null,"ratingText":"NTRP 3.5","connection":"connected","kids":[],
+           "target":{"kind":"adult","slug":null,"userId":"usr_2","href":"/players/usr_2"}}]}
         """)
         #expect(result.results.map(\.name) == ["Alex Rivera", "Maya Chen"] && result.nearApplied == true)
-        #expect(PlayersText.subtitle(result.results[0]) == "Fremont · NTRP 4.5 · Coach · Paid hitting")
-        #expect(PlayersText.subtitle(result.results[1]) == "NTRP 3.5 · Player")
-        #expect(PlayersText.route(result.results[0]) == .provider(slug: "alex-rivera") && PlayersText.route(result.results[1]) == nil)
+        #expect(PlayersText.subtitle(result.results[0]) == "Coach · Paid hitting · NTRP 4.5 · Fremont · @alex")
+        #expect(PlayersText.subtitle(result.results[1]) == "Player · NTRP 3.5 · @maya")
+        #expect(PlayersText.route(result.results[0]) == .provider(slug: "alex-rivera") && PlayersText.route(result.results[1]) == .player(userId: "usr_2"))
         let bare = PlayersFilters()
         var filtered = PlayersFilters()
         filtered.area = .fremont
@@ -281,7 +283,7 @@ struct FindSearchTests {
         """)
         #expect(PlayersText.route(stale.results[0]) == nil)
         #expect(PlayersText.nearHeader(stale, query: "", filters: PlayersFilters()) == nil)
-        let unmarked = try Self.decode(PlayersSearchResult.self, #"{"results":[{"userId":"usr_4","playerId":null,"providerId":"prv_4","slug":"sam","name":"Sam","username":"sam","photoUrl":null,"role":"hitter","roleLabel":"Paid hitting","city":null,"ratingText":null}]}"#)
+        let unmarked = try Self.decode(PlayersSearchResult.self, #"{"results":[{"userId":"usr_4","playerId":null,"providerId":"prv_4","slug":"sam","name":"Sam","username":"sam","photoUrl":null,"role":"hitter","roleLabel":"Paid hitting","city":null,"ratingText":null,"target":{"kind":"provider","slug":"sam","userId":"usr_4","href":"/p/sam"}}]}"#)
         #expect(PlayersText.nearHeader(unmarked, query: "", filters: PlayersFilters()) == nil && PlayersText.route(unmarked.results[0]) == .provider(slug: "sam"))
     }
 }
