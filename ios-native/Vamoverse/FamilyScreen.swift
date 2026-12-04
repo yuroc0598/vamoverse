@@ -242,11 +242,11 @@ private struct AddJuniorSection: View {
             defer { adding = false }
             let input = AddJuniorInput(displayName: name, birthDate: calendarDate(birthDate), gender: gender.isEmpty ? nil : gender,
                                        level: level.input.isEmpty ? nil : level.input, guardianConsent: consent)
-            if let added = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.familyAddJunior, input) }) {
+            if let newJunior = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.familyAddJunior, input) }) {
                 toasts.success("Junior added")
                 name = ""; gender = ""; consent = false; level = LevelDraft()
                 if navigator.resume?.backAfterAddingChild == true {
-                    navigator.resume?.playerIds.append(added.id)
+                    navigator.resume?.playerIds.append(newJunior.id)
                     navigator.resume?.backAfterAddingChild = false
                     navigator.pop()
                     return

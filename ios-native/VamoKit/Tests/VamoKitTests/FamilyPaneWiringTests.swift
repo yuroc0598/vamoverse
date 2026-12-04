@@ -47,7 +47,7 @@ struct FamilyPaneWiringTests {
     @Test(.enabled(if: FamilyPaneWiringTests.appSources != nil)) func theAddChildResumeStillOpensTheFormAndReturnsToTheCaller() {
         let family = Self.source("FamilyScreen.swift")
         #expect(family.contains("startsOnAdd: welcome || navigator.resume?.backAfterAddingChild == true"))
-        for token in ["if navigator.resume?.backAfterAddingChild == true {", "navigator.resume?.playerIds.append(added.id)", "navigator.resume?.backAfterAddingChild = false", "navigator.pop()"] {
+        for token in ["if navigator.resume?.backAfterAddingChild == true {", "navigator.resume?.playerIds.append(newJunior.id)", "navigator.resume?.backAfterAddingChild = false", "navigator.pop()"] {
             #expect(family.contains(token), "\(token)")
         }
         #expect(family.contains(".onDisappear { if navigator.resume?.backAfterAddingChild == true { navigator.resume = nil } }"))
