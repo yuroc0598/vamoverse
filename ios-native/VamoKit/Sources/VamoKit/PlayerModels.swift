@@ -297,6 +297,7 @@ public struct CreditPackage: Decodable, Sendable, Equatable, Identifiable {
     public let processingFeeCents: Int
     public let totalCents: Int
     public let validDays: Int?
+    public let durationMinutes: Int?
     public let kinds: [String]
 }
 

@@ -562,14 +562,15 @@ public struct PackageInput: Encodable, Sendable {
     public let credits: Int
     public let priceCents: Int
     public let validDays: Int?
+    public let durationMinutes: Int
     public let kinds: [String]
     public let active: Bool?
 
-    public init(id: String? = nil, name: String, credits: Int, priceCents: Int, validDays: Int?, kinds: [String], active: Bool? = nil) {
-        self.id = id; self.name = name; self.credits = credits; self.priceCents = priceCents; self.validDays = validDays; self.kinds = kinds; self.active = active
+    public init(id: String? = nil, name: String, credits: Int, priceCents: Int, validDays: Int?, durationMinutes: Int, kinds: [String], active: Bool? = nil) {
+        self.id = id; self.name = name; self.credits = credits; self.priceCents = priceCents; self.validDays = validDays; self.durationMinutes = durationMinutes; self.kinds = kinds; self.active = active
     }
 
-    private enum Keys: String, CodingKey { case id, name, credits, priceCents, validDays, kinds, active }
+    private enum Keys: String, CodingKey { case id, name, credits, priceCents, validDays, durationMinutes, kinds, active }
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: Keys.self)
         try c.encodeIfPresent(id, forKey: .id)
@@ -577,6 +578,7 @@ public struct PackageInput: Encodable, Sendable {
         try c.encode(credits, forKey: .credits)
         try c.encode(priceCents, forKey: .priceCents)
         try c.encode(validDays, forKey: .validDays)
+        try c.encode(durationMinutes, forKey: .durationMinutes)
         try c.encode(kinds, forKey: .kinds)
         try c.encodeIfPresent(active, forKey: .active)
     }
