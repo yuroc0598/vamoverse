@@ -25,6 +25,13 @@ function Card({ card, onConfirmed }: { card: TodoCard; onConfirmed: (line: strin
     inFlight.current = true
     setPending(true)
     try {
+      if (action.key === 'message' && action.command === 'messages.start') {
+        const bookingId = action.input?.bookingId
+        if (typeof bookingId !== 'string' || card.id !== `request:${bookingId}` || Object.keys(action.input ?? {}).length !== 1) return
+        const { threadId } = await call('messages.start', { bookingId })
+        if (item.current?.isConnected && threadId) router.push(`/messages/${encodeURIComponent(threadId)}`)
+        return
+      }
       const result = await call(action.command as CommandName, (action.input ?? {}) as never) as { message?: unknown } | null
       if (CONFIRMING_COMMANDS.has(action.command)) {
         const line = confirmedLineOf(result)

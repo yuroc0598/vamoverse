@@ -88,7 +88,7 @@ export async function lockSession(t: Db, sessionId: string): Promise<SessionView
   return requireSession(t, sessionId)
 }
 
-async function lockBooking(t: Db, bookingId: string, providerId?: string): Promise<{ session: SessionView; booking: Booking }> {
+export async function lockBooking(t: Db, bookingId: string, providerId?: string): Promise<{ session: SessionView; booking: Booking }> {
   const first = await requireBooking(t, bookingId)
   if (providerId && first.providerId !== providerId) throw fail.notFound('Booking')
   await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [first.providerId])

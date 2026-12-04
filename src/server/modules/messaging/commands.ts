@@ -10,6 +10,7 @@ import { bookDraft } from './book-draft'
 import { listContacts, searchChat } from './contacts'
 import { MESSAGE_COPY } from '@/lib/format'
 import { chatBoundaryOf } from '../../auth/chat-boundary'
+import { startForBooking } from '../bookings/request-chat'
 
 const threadInput = z.object({ threadId: z.string() })
 const boundary = z.unknown().optional()
@@ -45,14 +46,19 @@ export const messagingCommands = {
   }),
 
   'messages.start': command({
-    summary: 'Open a conversation. A coach: with a family on your client list (playerId), a lesson group (offeringId), a camp or tournament (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId) or a person (userId) you’re connected with. A 1:1 needs a connection (booking, joining through an invite, or an accepted request); otherwise it’s refused with reason not_connected.',
+    summary: 'Open a conversation. A coach: with a family on your client list (playerId), a lesson group (offeringId), a camp or tournament (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId) or a person (userId) you’re connected with. A 1:1 needs a connection (booking, joining through an invite, or an accepted request); otherwise it’s refused with reason not_connected. A coach can also open the 1:1 with the adult behind a pending paid-hitting request (bookingId): the adult who booked, never the child. It only opens or creates the chat; it sends nothing, answers nothing and fills in no text.',
     access: 'user',
     mutates: true,
-    input: z.object({
-      playerId: z.string().optional(), offeringId: z.string().optional(), providerId: z.string().optional(), eventId: z.string().optional(),
-      registrationId: z.string().optional(), groupId: z.string().optional(), userId: z.string().optional(),
-    }).refine((v) => [v.playerId, v.offeringId, v.providerId, v.eventId, v.registrationId, v.groupId, v.userId].filter(Boolean).length === 1, 'Choose who to message'),
+    input: z.union([
+      z.strictObject({ bookingId: z.string().min(1).max(128) }),
+      z.object({
+        bookingId: z.never().optional(),
+        playerId: z.string().optional(), offeringId: z.string().optional(), providerId: z.string().optional(), eventId: z.string().optional(),
+        registrationId: z.string().optional(), groupId: z.string().optional(), userId: z.string().optional(),
+      }).refine((v) => [v.playerId, v.offeringId, v.providerId, v.eventId, v.registrationId, v.groupId, v.userId].filter(Boolean).length === 1, 'Choose who to message'),
+    ]),
     run: async ({ actor, db }, input) => {
+      if (input.bookingId !== undefined) return { threadId: await startForBooking(actor, input.bookingId) }
       if (input.userId) return { threadId: await startWithUser(db, actor, input.userId) }
       if (input.providerId) return { threadId: await startWithProvider(db, actor, input.providerId) }
       if (input.registrationId) return { threadId: await startForRegistration(db, actor, input.registrationId) }

@@ -6553,33 +6553,54 @@
       "name": "messages.start",
       "access": "user",
       "mutates": true,
-      "summary": "Open a conversation. A coach: with a family on your client list (playerId), a lesson group (offeringId), a camp or tournament (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId) or a person (userId) you’re connected with. A 1:1 needs a connection (booking, joining through an invite, or an accepted request); otherwise it’s refused with reason not_connected.",
+      "summary": "Open a conversation. A coach: with a family on your client list (playerId), a lesson group (offeringId), a camp or tournament (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId) or a person (userId) you’re connected with. A 1:1 needs a connection (booking, joining through an invite, or an accepted request); otherwise it’s refused with reason not_connected. A coach can also open the 1:1 with the adult behind a pending paid-hitting request (bookingId): the adult who booked, never the child. It only opens or creates the chat; it sends nothing, answers nothing and fills in no text.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "playerId": {
-            "type": "string"
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "bookingId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "bookingId"
+            ],
+            "additionalProperties": false
           },
-          "offeringId": {
-            "type": "string"
-          },
-          "providerId": {
-            "type": "string"
-          },
-          "eventId": {
-            "type": "string"
-          },
-          "registrationId": {
-            "type": "string"
-          },
-          "groupId": {
-            "type": "string"
-          },
-          "userId": {
-            "type": "string"
+          {
+            "type": "object",
+            "properties": {
+              "bookingId": {
+                "not": {}
+              },
+              "playerId": {
+                "type": "string"
+              },
+              "offeringId": {
+                "type": "string"
+              },
+              "providerId": {
+                "type": "string"
+              },
+              "eventId": {
+                "type": "string"
+              },
+              "registrationId": {
+                "type": "string"
+              },
+              "groupId": {
+                "type": "string"
+              },
+              "userId": {
+                "type": "string"
+              }
+            }
           }
-        }
+        ]
       }
     },
     {
