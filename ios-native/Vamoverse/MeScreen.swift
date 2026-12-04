@@ -104,6 +104,7 @@ private struct MeList: View {
                     .accessibilityIdentifier("me.settings")
             }
         }
+        .meListStyle()
         .refreshable { await reload() }
         .sheet(isPresented: $editingName) {
             NameSheet(details: data.details) { await reload() }
@@ -115,12 +116,12 @@ private struct MeList: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            PhotoButton(playerId: nil, name: data.details.displayName, photoUrl: data.details.photoUrl, size: 64, saved: reload)
+            MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, saved: reload)
             VStack(alignment: .leading, spacing: 4) {
                 Button { editingName = true } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(data.details.displayName).font(.title3.weight(.semibold)).foregroundStyle(.primary)
-                        Text("@\(data.details.username)").font(.subheadline).foregroundStyle(.secondary)
+                        Text(data.details.displayName).meNameFont().foregroundStyle(CalendarInkStyle())
+                        Text("@\(data.details.username)").font(.subheadline).foregroundStyle(CalendarMutedStyle())
                     }
                     .frame(minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
@@ -142,6 +143,7 @@ private struct MeList: View {
                     Image(systemName: "qrcode").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
+                .meQRLook()
                 .accessibilityLabel("Share my page")
                 .accessibilityIdentifier("me.share")
             }
@@ -242,6 +244,7 @@ private struct SettingsContent: View {
                 }
             }
         }
+        .meListStyle()
         .refreshable { await reload() }
     }
 }
@@ -491,6 +494,8 @@ struct PhotoButton: View {
     let name: String
     let photoUrl: String?
     var size: CGFloat = 64
+    var corner: CGFloat? = nil
+    var outline: Color? = nil
     let saved: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -505,7 +510,8 @@ struct PhotoButton: View {
 
     var body: some View {
         Button { choosing = true } label: {
-            Avatar(name: name, photoUrl: photoUrl, size: size)
+            Avatar(name: name, photoUrl: photoUrl, size: size, corner: corner)
+                .overlay { if let outline { AvatarClipShape(corner: corner).stroke(outline, lineWidth: 1) } }
                 .overlay { if busy { ProgressView() } }
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: "camera.fill")
@@ -517,7 +523,7 @@ struct PhotoButton: View {
                         .accessibilityHidden(true)
                 }
                 .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Circle())
+                .contentShape(AvatarClipShape(corner: corner))
         }
         .buttonStyle(.plain)
         .disabled(busy)

@@ -72,8 +72,10 @@ struct ChatVisualWiringTests {
         }
         let me = Self.source("MeScreen.swift")
         #expect(me.contains("var size: CGFloat = 40\n    var corner: CGFloat? = nil") && me.contains(".clipShape(AvatarClipShape(corner: corner))") && me.contains("AvatarClipShape(corner: corner).fill(Color.accentColor.opacity(0.15))"))
-        #expect(me.components(separatedBy: "corner:").count - 1 == 3)
-        #expect(!me.contains("Avatar(name:") || !me.components(separatedBy: "Avatar(name:").dropFirst().contains { $0.prefix(160).contains("corner:") })
+        #expect(me.components(separatedBy: "corner:").count - 1 == 7)
+        for (name, text) in Self.allSources() where !["ChatLook.swift", "InboxScreens.swift", "MeScreen.swift", "MeLook.swift"].contains(name) {
+            #expect(!text.contains("corner:"), "\(name)")
+        }
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.contains("var size: CGFloat = 44\n    var corner: CGFloat? = nil"))
         #expect(inbox.components(separatedBy: "corner: corner").count - 1 == 2)
