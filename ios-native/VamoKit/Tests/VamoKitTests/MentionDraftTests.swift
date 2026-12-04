@@ -6,7 +6,8 @@ struct MentionDraftTests {
     @Test func selectionIsExplicitEvenWithDuplicateLabelsAndPlainLookalikes() throws {
         var draft = MentionDraft(text: "@Sam.Lee hi @Sa")
         let query = try #require(draft.query(at: draft.text.utf16.count))
-        let caret = try #require(draft.select(ref: "opaque_b", label: "Sam Lee", query: query, caret: draft.text.utf16.count))
+        let chosen = draft.select(ref: "opaque_b", label: "Sam Lee", query: query, caret: draft.text.utf16.count)
+        let caret = try #require(chosen)
         #expect(draft.text == "@Sam.Lee hi @Sam.Lee ")
         #expect(draft.refs == ["opaque_b"])
         #expect(draft.query(at: caret.location) == nil)
@@ -36,6 +37,26 @@ struct MentionDraftTests {
         #expect(draft.body(replacingSelectionsWith: "@member") == "🙂 🎾 @member")
         draft.edit(range: NSRange(location: 0, length: 0), replacement: "?", result: "🙂 🎾 @José !")
         #expect(draft.refs.isEmpty)
+        #expect(draft.unverified)
+        draft.edit(range: NSRange(location: 0, length: draft.text.utf16.count), replacement: "Hi", result: "Hi")
+        #expect(!draft.unverified)
+    }
+
+    @Test func pickerDecodesOpaqueRowsAndTheRequestKeepsMentionsOptional() throws {
+        let data = Data(#"{"members":[{"label":"Sam Lee","mention":"opaque-a","photoUrl":null}]}"#.utf8)
+        let picker = try JSONDecoder().decode(GroupMembership.self, from: data)
+        #expect(picker.members.first?.mention == "opaque-a")
+        #expect(picker.members.first?.label == "Sam Lee")
+        #expect(picker.members.first?.photoUrl == nil)
+        let plain = try JSONEncoder().encode(SendMessageInput(threadId: "thread", body: "@Sam.Lee"))
+        let selected = try JSONEncoder().encode(SendMessageInput(threadId: "thread", body: "@member", mentions: ["opaque-a"]))
+        let query = try JSONEncoder().encode(ThreadIdInput(threadId: "thread", mentionPicker: true))
+        let p = try #require(JSONSerialization.jsonObject(with: plain) as? [String: Any])
+        let s = try #require(JSONSerialization.jsonObject(with: selected) as? [String: Any])
+        let q = try #require(JSONSerialization.jsonObject(with: query) as? [String: Any])
+        #expect(p["mentions"] == nil)
+        #expect(s["mentions"] as? [String] == ["opaque-a"])
+        #expect(q["mentionPicker"] as? Bool == true)
     }
 
     @Test func twoOccurrencesKeepOneRefUntilBothAreGone() throws {

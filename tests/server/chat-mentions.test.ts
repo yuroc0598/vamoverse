@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addDays, todayIn, weekdayOf } from '@/lib/time'
+import { flushActivity } from '@/server/activity/sink'
 import { db } from '@/server/db'
 import { mentionRef } from '@/server/modules/messaging/mentions'
 import * as channels from '@/server/modules/notifications/channels'
@@ -61,6 +62,26 @@ describe('messages.members: mention references', () => {
     expect(seenBySam).not.toBe(seenByOlive)
     const other = await groupOf(w.coach, 'Other clinic', [w.sam, w.maya], '09:00')
     expect((await w.refs(w.sam, other)).find((r) => r.label === 'Alex Rivera')!.ref).not.toBe(seenBySam)
+  })
+
+  it('rechecks provider blocks in both directions when neither side owns the group', async () => {
+    const host = await makeProvider('Alex Rivera')
+    await verifySafety(host)
+    const coachMember = await makeProvider('Drew Lane')
+    await as(coachMember)('account.setLevel', { playsTennis: true, level: { tier: 'intermediate' } })
+    const player = await makeUser('Maya Chen')
+    const threadId = await groupOf(host, 'Clinic', [coachMember, player])
+    const a = mentionRef(threadId, coachMember.userId, player.userId)
+    const b = mentionRef(threadId, player.userId, coachMember.userId)
+    const picker = (who: Actor) => as(who)('messages.members', { threadId, mentionPicker: true })
+    expect((await picker(coachMember)).members.map((m) => m.mention)).toContain(a)
+    expect((await picker(player)).members.map((m) => m.mention)).toContain(b)
+    await db.query('INSERT INTO provider_blocks (provider_id, user_id) VALUES ($1, $2)', [coachMember.providerId, player.userId])
+    expect((await picker(coachMember)).members.map((m) => m.mention)).not.toContain(a)
+    expect((await picker(player)).members.map((m) => m.mention)).not.toContain(b)
+    await expect(as(coachMember)('messages.send', { threadId, body: 'Hi @member', mentions: [a] })).rejects.toMatchObject(invalid)
+    await expect(as(player)('messages.send', { threadId, body: 'Hi @member', mentions: [b] })).rejects.toMatchObject(invalid)
+    expect(await mentionRows()).toEqual([])
   })
 
   it('omits left, mutually blocked and deleted accounts from the picker even with membership rows', async () => {
@@ -160,8 +181,21 @@ describe('invalid mention references', () => {
   it('keeps refs out of the activity log and rejects an oversized list', async () => {
     const w = await world()
     const ref = mentionRef(w.threadId, w.sam.userId, w.maya.userId)
-    await expect(as(w.sam)('messages.send', { threadId: w.threadId, body: 'x', mentions: Array(21).fill(ref) })).rejects.toMatchObject({ code: 'bad_request' })
-    await as(w.sam)('messages.send', { threadId: w.threadId, body: 'ok', mentions: [ref] })
-    expect(JSON.stringify(await db.query(`SELECT * FROM activity_log`))).not.toContain(ref)
+    const forged = 'A'.repeat(22)
+    vi.stubEnv('LOG_SINK', 'table')
+    try {
+      await expect(as(w.sam)('messages.send', { threadId: w.threadId, body: 'x', mentions: Array(21).fill(ref) })).rejects.toMatchObject({ code: 'bad_request' })
+      await expect(as(w.sam)('messages.send', { threadId: w.threadId, body: 'x', mentions: [forged] })).rejects.toMatchObject(invalid)
+      await as(w.sam)('messages.send', { threadId: w.threadId, body: 'ok', mentions: [ref] })
+      await flushActivity()
+      const logs = await db.query<{ ok: boolean; props: unknown }>(`SELECT ok, props FROM activity_log WHERE name = 'messages.send' ORDER BY ok`)
+      expect(logs.map((log) => log.ok)).toEqual([false, false, true])
+      const serialized = JSON.stringify(logs)
+      expect(serialized).not.toContain(ref)
+      expect(serialized).not.toContain(forged)
+      expect(serialized).not.toContain(w.maya.userId)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })
