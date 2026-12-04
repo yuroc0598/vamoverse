@@ -34,9 +34,15 @@ export interface Thread {
   past: boolean
   lastMessageAt: Date | null
   lastMessage: string | null
+  lastMessageMine: boolean
+  photoTiles: ThreadPhotoTile[]
   unread: number
   swipeLeft: 'delete' | 'mute' | 'unmute'
 }
+
+export interface ThreadPhotoTile { photoUrl: string | null }
+
+export const THREAD_TILE_CAP = 4
 
 export interface Message { id: string; mentionsMe: boolean; mentionSpans?: MentionSpan[]; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: { label: string; path: string } | null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
 
@@ -254,6 +260,35 @@ async function ensureGroupThreads(db: Db, userId: string): Promise<void> {
   }
 }
 
+async function groupPhotoTiles(db: Db, viewerUserId: string, rows: { id: string; viewerHost: boolean }[]): Promise<Map<string, ThreadPhotoTile[]>> {
+  const out = new Map<string, ThreadPhotoTile[]>()
+  if (!rows.length) return out
+  const hostOf = new Map(rows.map((r) => [r.id, r.viewerHost]))
+  const members = await db.query<{ conversationId: string; host: boolean; showName: boolean; photoUrl: string | null }>(
+    `SELECT m.conversation_id AS "conversationId", ${HOST_SQL('u.id')} AS host, m.show_name AS "showName", u.avatar_url AS "photoUrl"
+     FROM conversation_members m JOIN users u ON u.id = m.user_id AND u.deleted_at IS NULL
+       JOIN conversations c ON c.id = m.conversation_id LEFT JOIN providers pr ON pr.id = c.provider_id
+     WHERE m.conversation_id = ANY($1::text[]) AND m.left_at IS NULL AND m.user_id <> $2
+       AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id = $2 AND b.blocked_user_id = u.id) OR (b.blocker_user_id = u.id AND b.blocked_user_id = $2))
+       AND NOT EXISTS (SELECT 1 FROM provider_blocks vb WHERE vb.provider_id = c.provider_id AND vb.user_id = u.id)
+     ORDER BY m.conversation_id, ${HOST_SQL('u.id')} DESC, m.joined_at, u.id`, [rows.map((r) => r.id), viewerUserId])
+  for (const m of members) {
+    const tiles = out.get(m.conversationId) ?? []
+    if (tiles.length >= THREAD_TILE_CAP) continue
+    tiles.push({ photoUrl: memberPhoto(hostOf.get(m.conversationId) ?? false, { mine: false, host: m.host, showName: m.showName, alias: null, name: '', photoUrl: m.photoUrl }) })
+    out.set(m.conversationId, tiles)
+  }
+  return out
+}
+
+async function hiddenPeers(db: Db, viewerUserId: string, peerIds: string[]): Promise<Set<string>> {
+  if (!peerIds.length) return new Set()
+  const rows = await db.query<{ id: string }>(
+    `SELECT u.id FROM users u WHERE u.id = ANY($1::text[]) AND (u.deleted_at IS NOT NULL
+       OR EXISTS (SELECT 1 FROM user_blocks b WHERE (b.blocker_user_id = $2 AND b.blocked_user_id = u.id) OR (b.blocker_user_id = u.id AND b.blocked_user_id = $2)))`, [peerIds, viewerUserId])
+  return new Set(rows.map((r) => r.id))
+}
+
 export async function listThreads(db: Db, actor: Actor): Promise<Thread[]> {
   await ensureGroupThreads(db, actor.userId)
   const synced = await db.query<{ id: string; kind: ThreadKind }>(
@@ -264,28 +299,33 @@ export async function listThreads(db: Db, actor: Actor): Promise<Thread[]> {
        OR (c.kind = 'group' AND (pr.user_id = $1 OR EXISTS (SELECT 1 FROM student_group_members gm JOIN players p ON p.id = gm.player_id
          WHERE gm.group_id = c.group_id AND (p.user_id = $1 OR p.guardian_user_id = $1))))`, [actor.userId])
   for (const t of synced) await syncMembers(db, t.id, t.kind)
-  const rows = await db.query<Omit<Thread, 'title' | 'username' | 'photoUrl' | 'subtitle' | 'swipeLeft'> & { title: string; providerUserId: string | null; coachName: string | null; directName: string | null; otherName: string | null;
+  const rows = await db.query<Omit<Thread, 'title' | 'username' | 'photoUrl' | 'subtitle' | 'swipeLeft' | 'photoTiles'> & { viewerHost: boolean; peerId: string | null; title: string; providerUserId: string | null; coachName: string | null; directName: string | null; otherName: string | null;
     coachUsername: string | null; directUsername: string | null; otherUsername: string | null; coachPhoto: string | null; directPhoto: string | null; otherPhoto: string | null }>(
     `SELECT c.id, c.kind, c.provider_id AS "providerId", c.title, c.mode,
-       GREATEST(c.last_message_at, (SELECT max(m.created_at) FROM messages m WHERE m.conversation_id = c.id AND m.kind = 'update' AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')})) AS "lastMessageAt",
+       lm.at AS "lastMessageAt", lm.text AS "lastMessage", COALESCE(lm.mine, false) AS "lastMessageMine", ${HOST_SQL('cm.user_id')} AS "viewerHost",
+       CASE c.kind WHEN 'pair' THEN ou.id WHEN 'direct' THEN CASE WHEN $1 = pr.user_id THEN du.id ELSE pu.id END END AS "peerId",
        pu.display_name AS "coachName", du.display_name AS "directName", pr.user_id AS "providerUserId", ou.display_name AS "otherName",
        pu.username AS "coachUsername", du.username AS "directUsername", ou.username AS "otherUsername",
        pu.avatar_url AS "coachPhoto", du.avatar_url AS "directPhoto", ou.avatar_url AS "otherPhoto",
        ${MUTED_SQL('cm')} AS muted, ${NOTIFY_TIER_SQL('cm')} AS "notifyTier", ${MUTE_UNTIL_SQL('cm')} AS "muteUntil", ${MUTE_CHOICE_SQL('cm')} AS "muteChoice", ${PAST_SQL} AS past,
-       (SELECT CASE WHEN m.kind = 'update' THEN m.title ELSE m.body END FROM messages m WHERE m.conversation_id = c.id AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')} ORDER BY created_at DESC LIMIT 1) AS "lastMessage",
        GREATEST((SELECT count(*) FROM messages m WHERE m.conversation_id = c.id AND ((m.kind = 'text' AND m.sender_user_id <> $1) OR (m.kind = 'update' AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))
           AND ${ARRIVAL_ELIGIBLE_SQL('m', 'cm')} AND m.created_at > COALESCE(cm.last_read_at, 'epoch'))::int, CASE WHEN cm.marked_unread THEN 1 ELSE 0 END) AS unread
      FROM conversation_members cm JOIN conversations c ON c.id = cm.conversation_id
      LEFT JOIN providers pr ON pr.id = c.provider_id LEFT JOIN users pu ON pu.id = pr.user_id LEFT JOIN users du ON du.id = c.direct_user_id
      LEFT JOIN users ou ON c.kind = 'pair' AND ou.id = CASE WHEN c.pair_user_a = $1 THEN c.pair_user_b ELSE c.pair_user_a END
+     LEFT JOIN LATERAL (SELECT CASE WHEN m.kind = 'update' THEN m.title ELSE m.body END AS text, m.created_at AS at, (m.kind = 'text' AND m.sender_user_id = $1) AS mine
+       FROM messages m WHERE m.conversation_id = c.id AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')} ORDER BY m.created_at DESC, m.id DESC LIMIT 1) lm ON true
      WHERE cm.user_id = $1 AND cm.left_at IS NULL AND (c.kind NOT IN ('direct', 'pair') OR EXISTS (SELECT 1 FROM messages m WHERE m.conversation_id = c.id AND ${UPDATE_VISIBLE_SQL('m', 'cm.user_id', 'c', 'pr')}))
        AND ${SHOWN_SQL}
-     ORDER BY "lastMessageAt" DESC NULLS LAST, c.created_at DESC`, [actor.userId])
+     ORDER BY lm.at DESC NULLS LAST, c.created_at DESC, c.id`, [actor.userId])
   const subtitles = await groupSubtitles(db, rows.map((r) => r.id))
-  return rows.map(({ providerUserId, coachName, directName, otherName, coachUsername, directUsername, otherUsername, coachPhoto, directPhoto, otherPhoto, ...r }): Thread => ({
+  const tiles = await groupPhotoTiles(db, actor.userId, rows.filter((r) => !oneToOne(r.kind)).map((r) => ({ id: r.id, viewerHost: r.viewerHost })))
+  const hidden = await hiddenPeers(db, actor.userId, rows.flatMap((r) => (r.peerId ? [r.peerId] : [])))
+  return rows.map(({ viewerHost: _viewerHost, peerId, providerUserId, coachName, directName, otherName, coachUsername, directUsername, otherUsername, coachPhoto, directPhoto, otherPhoto, ...r }): Thread => ({
     ...r, title: r.kind === 'pair' ? otherName ?? '' : r.kind !== 'direct' ? r.title : actor.userId === providerUserId ? directName ?? r.title : coachName ?? '',
     username: r.kind === 'pair' ? otherUsername : r.kind !== 'direct' ? null : actor.userId === providerUserId ? directUsername : coachUsername,
-    photoUrl: r.kind === 'pair' ? otherPhoto : r.kind !== 'direct' ? null : actor.userId === providerUserId ? directPhoto : coachPhoto,
+    photoUrl: peerId && hidden.has(peerId) ? null : r.kind === 'pair' ? otherPhoto : r.kind !== 'direct' ? null : actor.userId === providerUserId ? directPhoto : coachPhoto,
+    photoTiles: tiles.get(r.id) ?? [],
     subtitle: subtitles.get(r.id) ?? null, swipeLeft: oneToOne(r.kind) || r.past ? 'delete' : r.muted ? 'unmute' : 'mute',
   }))
 }

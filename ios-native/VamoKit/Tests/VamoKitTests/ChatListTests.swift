@@ -184,10 +184,31 @@ struct ChatListTests {
         #expect(ChatList.requested(empty).isEmpty)
     }
 
-    @Test func unreadBadgeCapsAtNinetyNineAndAMutedChatShowsOnlyADot() {
+    @Test func unreadBadgeCapsAtNinetyNineAndAMutedChatKeepsItsCount() {
         #expect(ChatList.unreadBadge(thread(unread: 3)) == "3" && ChatList.unreadBadge(thread(unread: 100)) == "99+" && ChatList.unreadBadge(thread(unread: 0)) == nil)
-        #expect(ChatList.unreadBadge(thread(unread: 5, muted: true)) == nil && ChatList.showsUnreadDot(thread(unread: 5, muted: true)))
-        #expect(!ChatList.showsUnreadDot(thread(unread: 5)) && !ChatList.showsUnreadDot(thread(unread: 0, muted: true)))
+        #expect(ChatList.unreadBadge(thread(unread: 5, muted: true)) == "5" && ChatList.unreadBadge(thread(unread: 0, muted: true)) == nil)
+    }
+
+    @Test func thePreviewIsTheLatestMessageWithOneMeMarkerOnlyForTheViewersOwnTextAndNeverTheSubtitle() {
+        let other = MessageThread(id: "g", kind: "offering", title: "Clinic", subtitle: "Tue/Thu 4 PM · 6 kids", lastMessage: "Bring water", lastMessageMine: false)
+        let mine = MessageThread(id: "g", kind: "offering", title: "Clinic", subtitle: "Tue/Thu 4 PM · 6 kids", lastMessage: "See you there", lastMessageMine: true)
+        let none = MessageThread(id: "g", kind: "offering", title: "Clinic", subtitle: "Tue/Thu 4 PM · 6 kids", lastMessage: nil)
+        #expect(ChatList.preview(other) == "Bring water")
+        #expect(ChatList.preview(mine) == "Me: See you there" && ChatList.mePrefix == "Me: ")
+        #expect(ChatList.preview(none) == "No messages yet")
+        #expect(ChatList.preview(MessageThread(id: "d", kind: "direct", title: "Dave", lastMessage: "Hi", lastMessageMine: true)) == "Me: Hi")
+    }
+
+    @Test func theThreadWireCarriesTheMineMarkerAndTheCappedPhotoTilesAndOlderPayloadsStillDecode() throws {
+        let json = """
+        {"data":[{"id":"g1","kind":"offering","title":"Clinic","muted":true,"past":false,"lastMessage":"Hi","lastMessageMine":true,"unread":2,
+          "photoTiles":[{"photoUrl":"/api/photos/pho_00000000000000000000000000000001"},{"photoUrl":null}]},
+         {"id":"d1","kind":"direct","title":"Dave","muted":false,"past":false,"unread":0}]}
+        """
+        let threads = try FixtureTests.decode(Data(json.utf8), as: [MessageThread].self)
+        #expect(threads[0].lastMessageMine && threads[0].photoTiles == [ThreadPhotoTile(photoUrl: "/api/photos/pho_00000000000000000000000000000001"), ThreadPhotoTile(photoUrl: nil)])
+        #expect(!threads[1].lastMessageMine && threads[1].photoTiles.isEmpty)
+        #expect(threads[0].with(unread: 0).photoTiles.count == 2 && threads[0].with(muted: false).lastMessageMine)
     }
 
     @Test func thePlusMenuOffersNewMessage() {

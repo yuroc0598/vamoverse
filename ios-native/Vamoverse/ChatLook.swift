@@ -5,9 +5,18 @@ import VamoKit
 typealias ChatMutedStyle = CalendarMutedStyle
 
 enum ChatLook {
-    static let rowAvatarSize: CGFloat = 56
-    static let rowAvatarCorner: CGFloat = 9
+    static let rowAvatarSize: CGFloat = 48
+    static let rowAvatarCorner: CGFloat = 7
     static let requestCorner: CGFloat = 7
+    static let requestThumbSize: CGFloat = 39
+    static let requestTextGap: CGFloat = 9
+    static let rowSpacing: CGFloat = 11
+    static let rowInsetVertical: CGFloat = 10
+    static let rowInsetHorizontal: CGFloat = 14
+    static let separatorLeading: CGFloat = 74
+    static let titleSize: CGFloat = 15
+    static let previewSize: CGFloat = 13
+    static let timeSize: CGFloat = 11
     static let unread = Color(hex: CalendarPaletteSpec.unread)
     static let composerIdleBorder = Color(hex: CalendarPaletteSpec.composerIdleBorder)
     static let composerFieldIdentifier = "conversation.composer"
@@ -42,15 +51,6 @@ struct ChatRequestThumb: View {
     }
 }
 
-struct ChatUnreadDot: View {
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        Circle().fill(scheme == .light ? ChatLook.unread : Color.accentColor)
-            .overlay(Circle().strokeBorder(scheme == .light ? Color.white : Color.clear, lineWidth: 1))
-    }
-}
-
 struct ChatBadgeLook: ViewModifier {
     @Environment(\.colorScheme) private var scheme
 
@@ -67,6 +67,69 @@ struct ChatNameWeight: ViewModifier {
 
     func body(content: Content) -> some View {
         content.fontWeight(unread > 0 ? .bold : (scheme == .light ? .semibold : .medium))
+    }
+}
+
+struct ChatRowTitleFont: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = ChatLook.titleSize
+
+    func body(content: Content) -> some View {
+        if scheme == .light { content.font(.system(size: size)) } else { content }
+    }
+}
+
+struct ChatRowPreviewFont: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .subheadline) private var size: CGFloat = ChatLook.previewSize
+
+    func body(content: Content) -> some View {
+        content.font(scheme == .light ? Font.system(size: size) : Font.subheadline)
+    }
+}
+
+struct ChatRequestTitle: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = ChatLook.titleSize
+
+    func body(content: Content) -> some View {
+        if scheme == .light { content.font(.system(size: size, weight: .semibold)) } else { content.fontWeight(.medium) }
+    }
+}
+
+struct ChatRowTime: View {
+    let at: Date
+    @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .caption) private var size: CGFloat = ChatLook.timeSize
+
+    var body: some View {
+        if scheme == .light {
+            Text(VamoFormat.chatTime(at, timeZone: defaultTimeZone)).font(.system(size: size)).foregroundStyle(ChatMutedStyle()).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+        } else {
+            Text(VamoFormat.dateTime(at, timeZone: defaultTimeZone)).font(.caption).foregroundStyle(ChatMutedStyle())
+        }
+    }
+}
+
+struct ChatRowMetrics: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        if scheme == .light {
+            content
+                .listRowInsets(EdgeInsets(top: ChatLook.rowInsetVertical, leading: ChatLook.rowInsetHorizontal, bottom: ChatLook.rowInsetVertical, trailing: ChatLook.rowInsetHorizontal))
+                .alignmentGuide(.listRowSeparatorLeading) { _ in ChatLook.separatorLeading }
+        } else {
+            content
+        }
+    }
+}
+
+struct ChatRowIndicator: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        if scheme == .light, #available(iOS 18.0, *) { content.navigationLinkIndicatorVisibility(.hidden) } else { content }
     }
 }
 
@@ -145,6 +208,11 @@ extension View {
     func chatBadgeLook() -> some View { modifier(ChatBadgeLook()) }
     func chatNameWeight(unread: Int) -> some View { modifier(ChatNameWeight(unread: unread)) }
     func chatListStyle() -> some View { modifier(ChatListStyle()) }
+    func chatRowTitleFont() -> some View { modifier(ChatRowTitleFont()) }
+    func chatRowPreviewFont() -> some View { modifier(ChatRowPreviewFont()) }
+    func chatRequestTitle() -> some View { modifier(ChatRequestTitle()) }
+    func chatRowMetrics() -> some View { modifier(ChatRowMetrics()) }
+    func chatRowIndicator() -> some View { modifier(ChatRowIndicator()) }
     func chatThreadBackground() -> some View { modifier(ChatThreadBackground()) }
     func chatBubbleLook(mine: Bool) -> some View { modifier(ChatBubbleLook(mine: mine)) }
     func chatFieldLook() -> some View { modifier(ChatFieldLook()) }

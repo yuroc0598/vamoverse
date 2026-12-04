@@ -13,6 +13,7 @@ struct MessagesScreen: View {
     @State private var requests: RequestsModel?
     @State private var handoff = RequestsHandoff()
     @State private var showNewMessage = false
+    @Environment(\.colorScheme) private var scheme
 
     struct Data: Sendable {
         let threads: [MessageThread]
@@ -91,19 +92,23 @@ struct MessagesScreen: View {
 
     private func requestsRow(_ requests: ConnectionRequests?) -> some View {
         Button { beginRequests() } label: {
-            HStack(spacing: 12) {
+            HStack(spacing: scheme == .light ? ChatLook.rowSpacing : 12) {
                 ChatRequestThumb()
-                .frame(width: 44, height: 44)
+                .frame(width: scheme == .light ? ChatLook.requestThumbSize : 44, height: scheme == .light ? ChatLook.requestThumbSize : 44)
+                .padding(.trailing, scheme == .light ? ChatLook.requestTextGap : 0)
                 .accessibilityHidden(true)
-                Text(ChatList.requestsTitle(count: requests.map { $0.incoming.count })).fontWeight(.medium).foregroundStyle(.primary)
+                Text(ChatList.requestsTitle(count: requests.map { $0.incoming.count })).chatRequestTitle().foregroundStyle(.primary)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                if scheme != .light {
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                }
             }
-            .frame(minHeight: 44)
+            .frame(minHeight: scheme == .light ? ChatLook.requestThumbSize : 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("chat.requests")
+        .chatRowMetrics()
     }
 
     @ViewBuilder private func threadSections(_ sections: ChatSections) -> some View {
@@ -139,30 +144,30 @@ struct MessagesScreen: View {
 
     private func threadRow(_ thread: MessageThread) -> some View {
         NavigationLink(value: AppLink.conversation(id: thread.id)) {
-            HStack(alignment: .center, spacing: 12) {
+            HStack(alignment: .center, spacing: scheme == .light ? ChatLook.rowSpacing : 12) {
                 ZStack(alignment: .topTrailing) {
-                    ChatRowAvatar(thread: thread)
+                    ChatThreadThumb(thread: thread)
                     if let badge = ChatList.unreadBadge(thread) {
                         Text(badge).font(.caption2.bold()).foregroundStyle(.white)
                             .padding(.horizontal, 6).padding(.vertical, 2).chatBadgeLook().offset(x: 6, y: -4)
                             .accessibilityLabel("\(thread.unread) unread")
-                    } else if ChatList.showsUnreadDot(thread) {
-                        ChatUnreadDot().frame(width: 10, height: 10).offset(x: 3, y: -2).accessibilityLabel("Unread")
                     }
                 }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(thread.title).chatNameWeight(unread: thread.unread).lineLimit(1)
-                    Text(ChatList.preview(thread)).font(.subheadline).foregroundStyle(ChatMutedStyle()).lineLimit(1)
+                    Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).lineLimit(1)
+                    Text(ChatList.preview(thread)).chatRowPreviewFont().foregroundStyle(ChatMutedStyle()).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 4) {
-                    if let at = thread.lastMessageAt { Text(VamoFormat.dateTime(at, timeZone: defaultTimeZone)).font(.caption).foregroundStyle(ChatMutedStyle()) }
+                    if let at = thread.lastMessageAt { ChatRowTime(at: at) }
                     if thread.muted { Image(systemName: "bell.slash.fill").font(.caption).foregroundStyle(ChatMutedStyle()).accessibilityLabel("Muted") }
                 }
             }
             .frame(minHeight: 44)
         }
         .accessibilityIdentifier("chat.row.\(thread.id)")
+        .chatRowIndicator()
+        .chatRowMetrics()
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             if let right = ChatList.rightSwipe(thread) {
                 Button(right.label) { Task { await apply(right, to: thread) } }.tint(.blue).accessibilityIdentifier("chat.swipe.\(right.label.lowercased())")
