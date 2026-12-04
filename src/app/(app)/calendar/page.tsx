@@ -8,9 +8,12 @@ import { TODO_TITLE } from '@/lib/format'
 import { CancelDay } from '@/components/cancel-day'
 import { AddMenu, CalendarCard, Segments, calendarItemHref } from '@/components/calendar-card'
 import { CalendarGrid } from '@/components/calendar-grid/calendar-grid'
+import { CalendarContent } from '@/components/calendar-list/calendar-content'
 import { gridFrom, writesEnabled, type SourceDay } from '@/lib/calendar-grid/read'
 import { PageHeader } from '@/components/page'
 import { PlayerBookings } from '@/components/player-bookings'
+import { AGENDA_SPAN } from '@/lib/calendar-agenda'
+import { scopeOf } from '@/lib/calendar-scope'
 import { COACH_CALENDAR_COPY } from '@/lib/calendar-format'
 import { CALENDAR_VIEW_COOKIE, CALENDAR_VIEW_LABELS, WEEK_START, calendarHref, calendarState, inCalendarRange, type CalendarState, type CalendarView } from '@/lib/calendar-view'
 import { addDays, todayIn } from '@/lib/time'
@@ -24,7 +27,7 @@ import { weekStartOf } from '@/server/modules/calendar/coach'
 import { RememberView } from './remember-view'
 
 const PLAYER_VIEWS: readonly CalendarView[] = ['list']
-const COACH_VIEWS: readonly CalendarView[] = ['day', 'week']
+const COACH_VIEWS: readonly CalendarView[] = ['list', 'day', 'week']
 
 type Params = { view?: string; date?: string; who?: string }
 
@@ -33,13 +36,19 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const params = await searchParams
   const saved = (await cookies()).get(CALENDAR_VIEW_COOKIE)?.value
   if (actor.providerId) return <CoachCalendar params={params} saved={saved} />
-  const state = calendarState(params, { today: todayIn(await viewerTimeZone()), saved, fallback: 'list', available: PLAYER_VIEWS })
+  const zone = await viewerTimeZone()
+  const today = todayIn(zone)
+  const state = calendarState(params, { today, saved, fallback: 'list', available: PLAYER_VIEWS })
+  const run = runAs(actor)
+  const [todo, list] = await Promise.all([run('todo.list', {}), run('calendar.list', { from: today, to: addDays(today, AGENDA_SPAN - 1), timezone: zone })])
+  const scope = scopeOf(list)
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <RememberView view={state.view} />
       <PageHeader light title="Calendar" />
-      <TodoStrip title={TODO_TITLE} cards={(await runAs(actor)('todo.list', {})).cards} />
-      <PlayerBookings actor={actor} />
+      <TodoStrip title={TODO_TITLE} cards={todo.cards} />
+      <CalendarContent key={scope.signature} scope={scope} zone={zone} />
+      <PlayerBookings actor={actor} extrasOnly />
     </div>
   )
 }
@@ -50,6 +59,26 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   const [nav, setup, todo, requestHeaders] = await Promise.all([run('coach.nav', {}), run('coach.setup', {}), run('todo.list', {}), headers()])
   const fallback = userAgent({ headers: requestHeaders }).device.type === 'mobile' ? 'day' : 'week'
   const state = calendarState(params, { today: nav.today, saved, fallback, available: COACH_VIEWS })
+  const tabs = (dayInView: string) => (
+    <Segments light options={COACH_VIEWS.map((v) => ({ href: calendarHref({ ...state, view: v, date: v === 'day' ? dayInView : state.date }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
+  )
+  if (state.view === 'list') {
+    const zone = await viewerTimeZone()
+    const today = todayIn(zone)
+    const scope = scopeOf(await run('calendar.list', { from: today, to: addDays(today, AGENDA_SPAN - 1), timezone: zone }))
+    return (
+      <div className="mx-auto max-w-3xl space-y-6">
+        <RememberView view={state.view} />
+        <PageHeader light title="Calendar" actions={<>
+          {tabs(state.date)}
+          <AddMenu items={nav.add} />
+        </>} />
+        {setup && <CoachSetupCard setup={setup} />}
+        <TodoStrip title={TODO_TITLE} cards={todo.cards} />
+        <CalendarContent key={scope.signature} scope={scope} zone={zone} />
+      </div>
+    )
+  }
   const week = state.view === 'week'
   const from = week ? weekStartOf(state.date, WEEK_START) : state.date
   const { days, title } = await run('calendar.days', { from, to: week ? addDays(from, 6) : from })
@@ -86,7 +115,7 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
     <div className="mx-auto max-w-3xl space-y-6">
       <RememberView view={state.view} />
       <PageHeader light title="Calendar" actions={<>
-        <Segments light options={COACH_VIEWS.map((v) => ({ href: calendarHref({ ...state, view: v, date: v === 'day' ? dayInView : state.date }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
+        {tabs(dayInView)}
         <AddMenu items={nav.add} />
       </>} />
       {setup && <CoachSetupCard setup={setup} />}

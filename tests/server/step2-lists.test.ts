@@ -46,6 +46,26 @@ describe('calendar.list', () => {
     expect(list.empty).toBeNull()
   })
 
+  it('labels the teach chip Paid hitting only for a hitting-only provider and keeps its key, colour and items', async () => {
+    const alex = await makeProvider('Alex Rivera')
+    await connectPayouts(alex)
+    await verifySafety(alex)
+    const sam = await makeProvider('Sam Okafor', { coaching: false, hitting: true })
+    await verifySafety(sam)
+    await db.query(`UPDATE players SET tier = 'intermediate' WHERE id = $1`, [sam.playerId])
+    const alexSession = await makeSeries(alex, { title: 'Adult Clinic', capacity: 4, methods: ['cash'], priceCents: 3000, startDate: daysFromToday(3), startTime: '17:00', repeatWeekdays: null })
+    const samSession = await makeSeries(sam, { kind: 'hitting', title: 'Paid hitting', capacity: 1, methods: ['cash'], priceCents: 6000, startDate: daysFromToday(4), startTime: '09:00', repeatWeekdays: null })
+    await as(sam)('bookings.create', { sessionId: alexSession.sessionIds[0], method: 'cash' })
+    const from = todayIn(NY)
+    const samList = await as(sam)('calendar.list', { from, to: addDays(from, 13), timezone: NY })
+    expect(samList.chips).toEqual([{ key: 'all', label: 'All', color: null }, { key: 'teach', label: 'Paid hitting', color: 0 }, { key: 'me', label: 'I play', color: 1 }])
+    expect(samList.items.find((i) => i.path === `/sessions/${samSession.sessionIds[0]}`)).toMatchObject({ whose: { key: 'teach', label: 'Paid hitting', color: 0 } })
+    await db.query(`UPDATE players SET tier = 'intermediate' WHERE id = $1`, [alex.playerId])
+    await as(alex)('bookings.create', { sessionId: samSession.sessionIds[0], method: 'cash' })
+    const alexList = await as(alex)('calendar.list', { from, to: addDays(from, 13), timezone: NY })
+    expect(alexList.chips).toEqual([{ key: 'all', label: 'All', color: null }, { key: 'teach', label: 'I teach', color: 0 }, { key: 'me', label: 'I play', color: 1 }])
+  })
+
   it('includes invites and requests, with a status line', async () => {
     const r = await busyParentCoach()
     const { sessionIds: [privateId] } = await makeSeries(r.alex, { kind: 'private', title: 'Private lesson', capacity: 1, methods: ['cash'], priceCents: 9000, startDate: daysFromToday(8), startTime: '10:00', repeatWeekdays: null })

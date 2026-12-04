@@ -49,7 +49,7 @@ export function journeys({ ui, db }: Ctx): Step[] {
         await ui.run(`setv(document.querySelector('input[type=tel]'), '(415) 555-0103'); return tap('Continue')`)
         await ui.waitFor('the password field', `return !!document.querySelector('input[type=password]')`)
         await ui.run(`window.__e2eLeaving = location.href; setv(document.querySelector('input[type=password]'), 'vamoverse-dev'); return tap('Sign in')`)
-        await ui.waitFor('the player home', `return location.pathname === '/calendar' && text().includes('Your bookings')`)
+        await ui.waitFor('the player home', `return location.pathname === '/calendar' && text().includes('Today ·')`)
       },
     },
     {
@@ -228,7 +228,7 @@ export function journeys({ ui, db }: Ctx): Step[] {
         const bookingId = created.data?.booking?.id
         check(bookingId && created.data?.offering, `Could not invite Leo: ${created.error?.message ?? JSON.stringify(created)}`)
         await ui.signInAs('dave@demo.vamoverse.app')
-        await ui.waitFor('the parent home', `return location.pathname === '/calendar' && text().includes('Your bookings')`)
+        await ui.waitFor('the parent home', `return location.pathname === '/calendar' && text().includes('Today ·')`)
         await ui.goto(`/b/${bookingId}`)
         await ui.waitFor('the pay choices', `return text().includes('How will you pay?') && $$('label').some((l) => norm(l.innerText).startsWith('Venmo'))`)
         await ui.run(`$$('label').find((l) => norm(l.innerText).startsWith('Venmo')).querySelector('input').click(); return true`)
