@@ -1,5 +1,5 @@
 import { appUrl } from '../../config'
-import type { CheckoutRequest, ChargeResult, OffSessionCharge, Processor, ProcessorEvent } from './processor'
+import type { CheckoutLookup, CheckoutRequest, ChargeResult, OffSessionCharge, Processor, ProcessorEvent } from './processor'
 
 export class DevProcessor implements Processor {
   readonly name = 'dev' as const
@@ -25,6 +25,10 @@ export class DevProcessor implements Processor {
   }
 
   async expireCheckout(_sessionId: string) {}
+
+  async lookupCheckout(_sessionId: string, _paymentId: string): Promise<CheckoutLookup> {
+    return { state: 'open' }
+  }
 
   async chargeOffSession(req: OffSessionCharge): Promise<ChargeResult> {
     if (req.paymentMethodId.endsWith('0002')) return { ok: false, message: 'Your card was declined.' }

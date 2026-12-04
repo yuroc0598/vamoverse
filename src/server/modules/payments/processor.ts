@@ -30,6 +30,12 @@ export type ChargeResult = { ok: true; paymentIntentId: string } | { ok: false; 
 
 export interface CardDetails { id: string; brand: string | null; last4: string | null }
 
+export type CheckoutLookup =
+  | { state: 'open' }
+  | { state: 'expired' }
+  | { state: 'completed'; paymentIntentId: string | null; card: CardDetails | null }
+  | { state: 'unknown' }
+
 export type ProcessorEvent =
   | { type: 'checkout.completed'; paymentId: string; paymentIntentId: string | null; card: CardDetails | null }
   | { type: 'checkout.expired'; paymentId: string }
@@ -48,6 +54,7 @@ export interface Processor {
   accountStatus(accountId: string): Promise<{ chargesEnabled: boolean; payoutsEnabled: boolean }>
   createCheckout(req: CheckoutRequest): Promise<{ id: string; url: string }>
   expireCheckout(sessionId: string): Promise<void>
+  lookupCheckout(sessionId: string, paymentId: string): Promise<CheckoutLookup>
   chargeOffSession(req: OffSessionCharge): Promise<ChargeResult>
   refund(paymentIntentId: string, refundedTotalCents: number, paymentId: string): Promise<void>
   reverseTransfer(paymentIntentId: string, reversedTotalCents: number, paymentId: string): Promise<void>

@@ -1,7 +1,7 @@
 import { FEE_COPY } from '@/lib/format'
 import Stripe from 'stripe'
 import { returnUrl } from '../../return-url'
-import type { CardDetails, CheckoutRequest, ChargeResult, OffSessionCharge, Processor, ProcessorEvent } from './processor'
+import type { CardDetails, CheckoutLookup, CheckoutRequest, ChargeResult, OffSessionCharge, Processor, ProcessorEvent } from './processor'
 
 function required(name: string): string {
   const value = process.env[name]
@@ -52,6 +52,29 @@ export class StripeProcessor implements Processor {
   async expireCheckout(sessionId: string) {
     const session = await this.stripe.checkout.sessions.retrieve(sessionId)
     if (session.status === 'open') await this.stripe.checkout.sessions.expire(sessionId)
+  }
+
+  async lookupCheckout(sessionId: string, paymentId: string): Promise<CheckoutLookup> {
+    try {
+      const session = await this.stripe.checkout.sessions.retrieve(sessionId)
+      if (session.id !== sessionId || session.metadata?.payment_id !== paymentId) return { state: 'unknown' }
+      if (session.status === 'open') return { state: 'open' }
+      if (session.status === 'expired') return session.payment_status === 'paid' ? { state: 'unknown' } : { state: 'expired' }
+      if (session.status !== 'complete') return { state: 'unknown' }
+      if (session.mode === 'setup') {
+        const setupIntent = typeof session.setup_intent === 'string' ? await this.stripe.setupIntents.retrieve(session.setup_intent) : session.setup_intent
+        return { state: 'completed', paymentIntentId: null, card: await this.card(setupIntent?.payment_method) }
+      }
+      if (session.payment_status === 'unpaid') return { state: 'open' }
+      if (session.payment_status !== 'paid') return { state: 'unknown' }
+      const intentId = typeof session.payment_intent === 'string' ? session.payment_intent : session.payment_intent?.id ?? null
+      if (!intentId) return { state: 'unknown' }
+      const intent = await this.stripe.paymentIntents.retrieve(intentId)
+      if (intent.status !== 'succeeded') return { state: 'unknown' }
+      return { state: 'completed', paymentIntentId: intentId, card: await this.card(intent.payment_method) }
+    } catch {
+      return { state: 'unknown' }
+    }
   }
 
   async createCheckout(req: CheckoutRequest) {
