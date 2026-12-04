@@ -163,6 +163,81 @@ describe('a signed-in session', () => {
   })
 })
 
+describe('a session that comes back from a profile', () => {
+  type Restore = NonNullable<Parameters<typeof createFindSession>[0]['restore']>
+  const restore: Restore = {
+    side: 'sessions',
+    sf: { q: 'fremont', what: 'camp', day: 6, time: null, max: null, anyLevel: false, audience: null, childId: 'ply_noah' },
+    pf: { q: '@sam', role: 'hitter', level: null, area: null },
+  }
+  const build = (signedIn: boolean, r: Restore | null) => {
+    const calls = { family: [] as ReturnType<typeof deferred<FamilyRows>>[], find: [] as { input: unknown; d: ReturnType<typeof deferred<SessionsData>> }[], players: [] as { input: unknown; d: ReturnType<typeof deferred<PlayersData>> }[] }
+    const api: FindApi = {
+      familyList: () => { const d = deferred<FamilyRows>(); calls.family.push(d); return d.promise },
+      findSearch: (input) => { const d = deferred<SessionsData>(); calls.find.push({ input, d }); return d.promise },
+      playersSearch: (input) => { const d = deferred<PlayersData>(); calls.players.push({ input, d }); return d.promise },
+    }
+    const time = clock()
+    return { calls, time, session: createFindSession({ signedIn, api, schedule: time.schedule, restore: r }) }
+  }
+
+  it('starts with the same query and filters and searches at once, without waiting out the typing pause', () => {
+    const h = build(false, { ...restore, sf: { ...restore.sf, childId: null } })
+    expect(h.session.getState().sf).toMatchObject({ q: 'fremont', what: 'camp', day: 6 })
+    h.session.start()
+    h.time.advance(0)
+    expect(h.calls.find).toHaveLength(1)
+    expect(h.calls.find[0].input).toEqual({ matchLevel: false, what: ['camp'], q: 'fremont', days: [6] })
+  })
+
+  it('a guardian’s child is kept when the family still has them and dropped when it does not', async () => {
+    const kept = build(true, restore)
+    kept.session.start()
+    kept.calls.family[0].resolve(family('Noah'))
+    await flush()
+    kept.time.advance(0)
+    expect(kept.session.getState().sf.childId).toBe('ply_noah')
+    expect(kept.calls.find.at(-1)!.input).toMatchObject({ forPlayerId: 'ply_noah' })
+
+    const gone = build(true, restore)
+    gone.session.start()
+    gone.calls.family[0].resolve(family('Ava'))
+    await flush()
+    gone.time.advance(0)
+    expect(gone.session.getState().sf.childId).toBeNull()
+    expect(gone.calls.find.at(-1)!.input).toMatchObject({ forPlayerId: null })
+  })
+
+  it('a guardian who chose Noah, Any level and Camps gets that exact search back after the real event page', async () => {
+    const dave: Restore = { ...restore, sf: { ...restore.sf, q: '', day: null, what: 'camp', anyLevel: true, childId: 'ply_noah' } }
+    const h = build(true, dave)
+    h.session.start()
+    h.calls.family[0].resolve(family('Noah', 'Leo'))
+    await flush()
+    h.time.advance(0)
+    expect(h.session.getState().sf).toMatchObject({ what: 'camp', anyLevel: true, childId: 'ply_noah' })
+    expect(h.calls.find).toHaveLength(1)
+    expect(h.calls.find[0].input).toEqual({ matchLevel: false, what: ['camp'], forPlayerId: 'ply_noah' })
+  })
+
+  it('comes back on Players with the same name and role and searches them at once', async () => {
+    const h = build(true, { ...restore, side: 'players' })
+    h.session.start()
+    h.calls.family[0].resolve(family())
+    await flush()
+    h.time.advance(0)
+    expect(h.session.getState().side).toBe('players')
+    expect(h.calls.players[0].input).toEqual({ query: '@sam', adultOnly: true, role: 'hitter' })
+    expect(h.calls.find).toHaveLength(0)
+  })
+
+  it('shows loading, never the previous viewer’s results, until its own answer', () => {
+    const h = build(false, restore)
+    expect(h.session.getState().sessions).toEqual({ status: 'loading', data: null })
+    expect(h.session.getState().players).toEqual({ status: 'loading', data: null })
+  })
+})
+
 describe('a session boundary: nothing crosses from one viewer to the next', () => {
   it('signed-in A to signed-in B: A’s late answers, family and pick never reach B', async () => {
     const a = harness(true)

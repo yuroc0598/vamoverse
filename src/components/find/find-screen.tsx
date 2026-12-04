@@ -7,6 +7,7 @@ import {
   PRICE_OPTIONS, priceLabel, showsLevel, timeLabel, TIME_OPTIONS, WHAT_OPTIONS,
   type SessionFilters, type Viewer,
 } from '@/lib/find-r4'
+import { clearFind, holdFind, peekFind, restoreSnapshot, type FindSnapshot } from '@/lib/find-memory'
 import { createFindSession, initialFindState, type FindApi, type FindSession, type Load, type SessionsData } from '@/lib/find-session'
 import { Chip, FilterRow, FindTabs, PANEL_ID, PickChip, PlayerRows, SessionRows, tabLabelledBy } from './find-parts'
 
@@ -69,15 +70,18 @@ export function FindScreen({ signedIn, boundary }: { signedIn: boolean; boundary
       document.removeEventListener('visibilitychange', onVisible)
     }
   }, [router])
-  return <FindWorkspace key={boundary} signedIn={signedIn} />
+  return <FindWorkspace key={boundary} signedIn={signedIn} boundary={boundary} />
 }
 
 const noopSubscribe = () => () => {}
 
-function FindWorkspace({ signedIn }: { signedIn: boolean }) {
+function FindWorkspace({ signedIn, boundary }: { signedIn: boolean; boundary: string }) {
+  const [restore] = useState<FindSnapshot | null>(() => restoreSnapshot(peekFind(boundary), { signedIn }))
   const [session, setSession] = useState<FindSession | null>(null)
+  const scrolled = useRef(false)
   useEffect(() => {
-    const next = createFindSession({ signedIn, api: browserApi })
+    clearFind()
+    const next = createFindSession({ signedIn, api: browserApi, restore })
     setSession(next)
     next.start()
     const onFocus = () => next.refreshFamily()
@@ -86,8 +90,8 @@ function FindWorkspace({ signedIn }: { signedIn: boolean }) {
       window.removeEventListener('focus', onFocus)
       next.dispose()
     }
-  }, [signedIn])
-  const initial = useMemo(() => initialFindState(signedIn), [signedIn])
+  }, [signedIn, restore])
+  const initial = useMemo(() => initialFindState(signedIn, restore), [signedIn, restore])
   const getSnapshot = useCallback(() => (session ? session.getState() : initial), [session, initial])
   const subscribe = useMemo(() => (session ? session.subscribe : noopSubscribe), [session])
   const state = useSyncExternalStore(subscribe, getSnapshot, () => initial)
@@ -97,6 +101,13 @@ function FindWorkspace({ signedIn }: { signedIn: boolean }) {
   const setS = (patch: Partial<SessionFilters>) => session?.patchSessions(patch)
   const setP = (patch: Partial<typeof pf>) => session?.patchPlayers(patch)
   const retry = () => session?.retry()
+  const ready = (side === 'sessions' ? sessions : players).status === 'ready'
+  useEffect(() => {
+    if (!ready || scrolled.current || !restore) return
+    scrolled.current = true
+    if (restore.scrollY > 0) window.scrollTo(0, restore.scrollY)
+  }, [ready, restore])
+  const leave = () => holdFind(boundary, { side, sf, pf, scrollY: window.scrollY })
   const childName = children.find((c) => c.id === sf.childId)?.name ?? ''
 
   const sessionFilters = (
@@ -152,13 +163,13 @@ function FindWorkspace({ signedIn }: { signedIn: boolean }) {
 
   const sessionLoad: Load<SessionsData> = family === 'failed' ? { status: 'failed' } : family === 'loading' ? { status: 'loading', data: null } : sessions
   const sessionList = (
-    <Results load={sessionLoad} empty={C.sessionsEmpty} retry={retry} count={(d) => d.sessions.length} rows={(d) => <SessionRows cards={d.sessions} />} />
+    <Results load={sessionLoad} empty={C.sessionsEmpty} retry={retry} count={(d) => d.sessions.length} rows={(d) => <SessionRows cards={d.sessions} onLeave={leave} />} />
   )
   const near = players.status !== 'failed' && players.data ? nearHeading(players.data) : null
   const playerList = (
     <>
       {near && players.status === 'ready' && <h2 className="px-1 pb-1 pt-2 text-sm font-semibold text-muted-foreground">{near}</h2>}
-      <Results load={players} empty={C.playersEmpty} retry={retry} count={(d) => d.results.length} rows={(d) => <PlayerRows players={d.results} />} />
+      <Results load={players} empty={C.playersEmpty} retry={retry} count={(d) => d.results.length} rows={(d) => <PlayerRows players={d.results} onLeave={leave} />} />
     </>
   )
 
