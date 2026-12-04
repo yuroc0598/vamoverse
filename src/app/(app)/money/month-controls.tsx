@@ -10,7 +10,7 @@ export function MonthControls({ months, selected }: { months: string[]; selected
   return (
     <div className="flex flex-wrap items-center gap-2">
       <select aria-label="Period" className="h-10 rounded-xl border bg-white px-3 text-base sm:text-sm" value={selected ?? ''}
-        onChange={(e) => router.push(e.target.value ? `/money?month=${e.target.value}` : '/money')}>
+        onChange={(e) => router.push(`/money?month=${e.target.value}`)}>
         <option value="">{MONEY_LINE_LABELS.last30Days}</option>
         {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
       </select>

@@ -627,12 +627,8 @@ struct YouPayList: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in (try await session.api.run(.paymentsMine), try? await session.api.run(.paymentsToPay)) }) { loaded, reload in
-            let (data, toPay) = loaded
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.paymentsMine) }) { data, reload in
             List {
-                if let toPay, !toPay.items.isEmpty {
-                    ToPaySections(toPay: toPay)
-                }
                 Section {
                     Text(data.card.map { "\($0.brand ?? "Card") •••• \($0.last4)" } ?? "No card saved yet. You’ll add one the first time you book a lesson that’s paid after it happens.")
                         .font(.subheadline)

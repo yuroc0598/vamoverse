@@ -137,7 +137,7 @@ export const orderCommands = {
     summary: 'Mark several players paid at once, when the family paid the total outside the app (one “Yes, got it”).',
     access: 'user',
     mutates: true,
-    input: z.object({ orderId: z.string(), method: z.enum(['cash', 'venmo', 'zelle']).nullish() }),
+    input: z.strictObject({ orderId: z.string(), method: z.enum(['cash', 'venmo', 'zelle']).nullish() }),
     run: async ({ actor, db }, { orderId, method }) => {
       const order = await requireOrderManager(db, actor, orderId)
       await tx(async (t) => {

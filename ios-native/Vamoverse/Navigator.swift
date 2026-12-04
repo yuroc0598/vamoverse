@@ -190,7 +190,7 @@ struct LinkDestination: View {
         case .account: AccountScreen(account: account)
         case .family(let welcome, let kid): FamilyScreen(welcome: welcome, kid: kid)
         case .business(let welcome): BusinessScreen(account: account, welcome: welcome)
-        case .payments: if account.isProvider { MoneyScreen(part: .pay, host: .payments) } else { MoneyScreen(isProvider: false) }
+        case .payments: MoneyScreen(isProvider: account.isProvider, host: .payments)
         case .payouts(let returned): PayoutsScreen(returned: returned)
         case .gettingPaid: GettingPaidScreen()
         case .howIGetPaid(let host): HowIGetPaidScreen(host: host)
