@@ -85,7 +85,11 @@ export async function requestConnection(db: Db, actor: Actor, userId: string, no
   if (open && !open.mine) throw alreadyAsked()
   if (open) return { requestId: open.id, state: 'sent' }
   await enforceConnectionRequestLimit(db, actor.userId)
-  const id = await tx((t) => insertConnectionRequest(t, actor, userId, note))
+  const id = await tx(async (t) => {
+    await lockBlockPair(t, actor.userId, userId)
+    if (!(await canSee(t, actor, userId))) throw fail.notFound('Person')
+    return insertConnectionRequest(t, actor, userId, note)
+  })
   if (id) return { requestId: id, state: 'sent' }
   const raced = await openRequestBetween(db, actor.userId, userId)
   if (raced && !raced.mine) throw alreadyAsked()
