@@ -202,6 +202,31 @@ describe('source pins: server-only derivation, never accepted back, never a URL 
     expect(page).not.toMatch(/href=\{[^}]*payScope|data-[a-z-]*=\{payScope|searchParams.*payScope/)
   })
 
+  it('the pay-card purpose label is distinct from, and not a prefix of, every other LINK_SECRET HMAC input in the source', async () => {
+    const { readFileSync, readdirSync, statSync } = await import('fs')
+    const { join } = await import('path')
+    const uses: { file: string; arg: string }[] = []
+    const walk = (dir: string) => {
+      for (const n of readdirSync(dir)) {
+        const p = join(dir, n)
+        if (statSync(p).isDirectory()) walk(p)
+        else if (/\.(ts|tsx)$/.test(n)) {
+          for (const m of readFileSync(p, 'utf8').matchAll(/secret\('LINK_SECRET'\)\)\.update\((.*?)\)\.digest/g)) uses.push({ file: p, arg: m[1] })
+        }
+      }
+    }
+    walk('src')
+    expect(uses.map((u) => u.file).sort()).toEqual([
+      'src/server/auth/chat-boundary.ts', 'src/server/auth/pay-scope.ts', 'src/server/modules/bookings/links.ts', 'src/server/modules/events/links.ts',
+    ])
+    const inputs = ['booking:X', 'registration:X', 'chat-session:v1:X', JSON.stringify(['pay-card', 1, 'k', 'u', 'b'])]
+    for (const a of inputs) for (const b of inputs) if (a !== b) {
+      expect(a.startsWith(b.slice(0, Math.min(b.length, 8)))).toBe(false)
+    }
+    expect(uses.find((u) => u.file.endsWith('pay-scope.ts'))!.arg).toContain("'pay-card'")
+    expect(inputs[3].startsWith('["pay-card",1,')).toBe(true)
+  })
+
   it('in-place rotation: rotateSession updates the same row, so the stable internal id is unchanged by renewal', async () => {
     const { readFileSync } = await import('fs')
     const src = readFileSync('src/server/auth/sessions.ts', 'utf8')

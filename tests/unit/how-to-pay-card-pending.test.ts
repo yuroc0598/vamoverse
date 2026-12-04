@@ -36,7 +36,7 @@ vi.mock('react', async (load) => ({
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: ui.refresh, push: vi.fn(), replace: vi.fn() }) }))
 vi.mock('sonner', () => ({ toast: { error: ui.toastError, success: ui.toastSuccess } }))
 
-const { HowToPayCard, CARD_PENDING_REASON, cardScope } = await import('@/components/how-to-pay')
+const { HowToPayCard, CARD_PENDING_REASON, cardScope, refusalApplies } = await import('@/components/how-to-pay')
 const { useCommand } = await import('@/lib/client/api')
 const { PAY_COPY } = await import('@/lib/format')
 
@@ -98,6 +98,18 @@ function deferred() {
   return {
     refuse: (reason = 'card_checkout_pending', status = 409, code = 'conflict') => resolve(new Response(JSON.stringify({ error: { message: 'Server says no.', code, details: { reason } } }), { status })),
     succeed: () => resolve(new Response(JSON.stringify({ data: { ok: true } }), { status: 200 })),
+  }
+}
+
+function queued() {
+  const resolvers: ((response: Response) => void)[] = []
+  vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) => {
+    ui.posts.push({ url: String(url), body: JSON.parse(String(init?.body)) })
+    return new Promise<Response>((done) => { resolvers.push(done) })
+  }))
+  return {
+    refuse: (i: number, reason = 'card_checkout_pending', status = 409, code = 'conflict') => resolvers[i](new Response(JSON.stringify({ error: { message: 'Server says no.', code, details: { reason } } }), { status })),
+    succeed: (i: number) => resolvers[i](new Response(JSON.stringify({ data: { ok: true } }), { status: 200 })),
   }
 }
 
@@ -624,4 +636,204 @@ describe('the opaque viewer marker: a replaced session invalidates, a missing or
       expect(JSON.stringify(ui.posts)).not.toContain(MARKER)
     })
   }
+})
+
+
+describe('per-request binding: a refusal belongs to the request that dispatched it, and booking activation is guarded synchronously', () => {
+  const EMPTY = '<p role="status"></p>'
+  const A = { bookingId: 'bkg_A' }
+  const Bt = { bookingId: 'bkg_B' }
+  const targets: [string, (t: { bookingId: string }) => Target][] = [
+    ['direct booking', (t) => t],
+    ['booking order', (t) => ({ ...t, orderId: `ord_${t.bookingId}` })],
+  ]
+  const busyRef = () => hooks.refs.filter(Boolean).find((r) => r.current === true)!
+
+  for (const [label, target] of targets) {
+    it(`${label}: two activations in the same tick dispatch exactly once and show one line`, async () => {
+      const q = queued()
+      const click1 = paidButton(render(props(target(A)))).props.onClick!
+      const first = click1()
+      const second = click1()
+      expect(ui.posts).toHaveLength(1)
+      q.refuse(0)
+      await Promise.all([first, second])
+      expect(lines(render(props(target(A))))).toHaveLength(1)
+      expect(ui.toastError).not.toHaveBeenCalled()
+      expect(ui.refresh).not.toHaveBeenCalled()
+    })
+
+    it(`${label}: handlers captured from two different renders share the guard, so a stale closure cannot dispatch a second request`, async () => {
+      const q = queued()
+      const h1 = paidButton(render(props(target(A)))).props.onClick!
+      const h2 = paidButton(render(clone(props(target(A))))).props.onClick!
+      const first = h1()
+      const second = h2()
+      expect(ui.posts).toHaveLength(1)
+      q.succeed(0)
+      await Promise.all([first, second])
+      expect(ui.refresh).toHaveBeenCalledTimes(1)
+    })
+
+    for (const [outcome, settle] of [
+      ['a matching refusal', (q: ReturnType<typeof queued>) => q.refuse(0)],
+      ['a success', (q: ReturnType<typeof queued>) => q.succeed(0)],
+      ['a non-matching error', (q: ReturnType<typeof queued>) => q.refuse(0, 'claim_pending')],
+      ['a 500', (q: ReturnType<typeof queued>) => q.refuse(0, 'card_checkout_pending', 500, 'server_error')],
+    ] as const) {
+      it(`${label}: the guard is released after ${outcome}, so the next activation dispatches`, async () => {
+        const q = queued()
+        const p = props(target(A))
+        const first = paidButton(render(p)).props.onClick!()
+        settle(q)
+        await first
+        const second = paidButton(render(p)).props.onClick!()
+        expect(ui.posts).toHaveLength(2)
+        q.succeed(1)
+        await second
+      })
+    }
+
+    it(`${label}: A pending, scope changes, B is blocked in the card, A refuses late: nothing is attributed to B, then B dispatches and owns its own refusal`, async () => {
+      const q = queued()
+      const inflightA = paidButton(render(props(target(A)))).props.onClick!()
+      const treeB = render(props(target(Bt)))
+      expect(paidButton(treeB).props.disabled).toBe(true)
+      await paidButton(treeB).props.onClick!()
+      expect(ui.posts).toHaveLength(1)
+      expect(ui.posts[0].body).toMatchObject({ [('orderId' in target(A)) ? 'orderId' : 'bookingId']: ('orderId' in target(A)) ? 'ord_bkg_A' : 'bkg_A' })
+      q.refuse(0)
+      await inflightA
+      expect(regions(render(props(target(Bt))))).toEqual([EMPTY])
+      expect(ui.toastError).not.toHaveBeenCalled()
+      expect(ui.refresh).not.toHaveBeenCalled()
+      const inflightB = paidButton(render(props(target(Bt)))).props.onClick!()
+      expect(ui.posts).toHaveLength(2)
+      q.refuse(1)
+      await inflightB
+      expect(lines(render(props(target(Bt))))).toHaveLength(1)
+      expect(regions(render(props(target(A))))).toEqual([EMPTY])
+    })
+
+    it(`${label}: even with the guard bypassed, A's late refusal is rejected by its own captured generation and scope and B keeps its own`, async () => {
+      const q = queued()
+      const inflightA = paidButton(render(props(target(A)))).props.onClick!()
+      render(props(target(Bt)))
+      busyRef().current = false
+      const inflightB = paidButton(render(props(target(Bt)))).props.onClick!()
+      expect(ui.posts).toHaveLength(2)
+      q.refuse(0)
+      await inflightA
+      expect(regions(render(props(target(Bt))))).toEqual([EMPTY])
+      expect(ui.toastError).not.toHaveBeenCalled()
+      q.refuse(1)
+      await inflightB
+      expect(lines(render(props(target(Bt))))).toHaveLength(1)
+    })
+
+    it(`${label}: with the guard bypassed, B refusing FIRST and A refusing late leaves exactly B's single line`, async () => {
+      const q = queued()
+      const inflightA = paidButton(render(props(target(A)))).props.onClick!()
+      render(props(target(Bt)))
+      busyRef().current = false
+      const inflightB = paidButton(render(props(target(Bt)))).props.onClick!()
+      q.refuse(1)
+      await inflightB
+      expect(lines(render(props(target(Bt))))).toHaveLength(1)
+      q.refuse(0)
+      await inflightA
+      expect(lines(render(props(target(Bt))))).toHaveLength(1)
+      expect(markup(render(props(target(Bt)))).match(/My card payment is still processing\./g)).toHaveLength(1)
+      expect(ui.toastError).not.toHaveBeenCalled()
+    })
+
+    it(`${label}: a second dispatch in the same scope (guard bypassed) invalidates the first attempt's callback`, async () => {
+      const q = queued()
+      const p = props(target(A))
+      const first = paidButton(render(p)).props.onClick!()
+      busyRef().current = false
+      const second = paidButton(render(p)).props.onClick!()
+      expect(ui.posts).toHaveLength(2)
+      q.refuse(0)
+      await first
+      expect(regions(render(p))).toEqual([EMPTY])
+      q.refuse(1)
+      await second
+      expect(lines(render(p))).toHaveLength(1)
+    })
+  }
+
+  it('registration and Camp cards keep their unguarded default: two activations in the same tick still dispatch twice, with no quiet path', async () => {
+    for (const target of [{ registrationId: 'reg_1' }, { registrationId: 'reg_1', orderId: 'ord_1' }] as const) {
+      ui.posts.length = 0
+      const q = queued()
+      const click1 = paidButton(render(props(target))).props.onClick!
+      const first = click1()
+      const second = click1()
+      expect(ui.posts).toHaveLength(2)
+      q.succeed(0)
+      q.succeed(1)
+      await Promise.all([first, second])
+      expect(markup(render(props(target)))).not.toContain('role="status"')
+    }
+  })
+
+  it('refusalApplies requires both the same generation and the same scope', () => {
+    const base = { generation: 3, scope: 's' }
+    expect(refusalApplies(base, { generation: 3, scope: 's' })).toBe(true)
+    expect(refusalApplies(base, { generation: 4, scope: 's' })).toBe(false)
+    expect(refusalApplies(base, { generation: 3, scope: 't' })).toBe(false)
+    expect(refusalApplies(base, { generation: 4, scope: 't' })).toBe(false)
+    expect(refusalApplies(base, { generation: 2, scope: 's' })).toBe(false)
+  })
+
+  it('source: the guard is taken before the first await, released in a finally, only for booking targets, and the callback is per call', async () => {
+    const { readFileSync } = await import('fs')
+    const card = readFileSync('src/components/how-to-pay.tsx', 'utf8')
+    const markSent = card.slice(card.indexOf('const markSent = async'), card.indexOf('const available: DirectMethod[]'))
+    expect(markSent.indexOf('busy.current = true')).toBeGreaterThan(-1)
+    expect(markSent.indexOf('busy.current = true')).toBeLessThan(markSent.indexOf('await'))
+    expect(markSent).toMatch(/finally \{\s*if \(target\.bookingId\) busy\.current = false/)
+    expect(markSent.match(/\{ onRefused \}/g)).toHaveLength(2)
+    expect(markSent).toContain('refusalApplies(dispatched, { generation: generation.current, scope: current.current })')
+    expect(card).not.toContain('initiated')
+    expect(card).not.toMatch(/onRefused: refused/)
+  })
+})
+
+describe('useCommand: a per-call refusal handler takes precedence and defaults are unchanged', () => {
+  const body = { bookingId: 'b', token: null, method: 'venmo' } as never
+  const exact = { message: 'no', code: 'conflict', details: { reason: 'card_checkout_pending' } }
+
+  it('uses the per-call handler, falls back to the option handler, and toasts when neither exists', async () => {
+    const perCall = vi.fn()
+    const option = vi.fn()
+    answer(409, exact)
+    hooks.at = 0
+    const both = useCommand('bookings.markSent', { quiet: { reason: 'card_checkout_pending', status: 409, code: 'conflict', onRefused: option } })
+    await both.run(body, { onRefused: perCall })
+    expect([perCall.mock.calls.length, option.mock.calls.length, ui.toastError.mock.calls.length]).toEqual([1, 0, 0])
+    await both.run(body)
+    expect([perCall.mock.calls.length, option.mock.calls.length, ui.toastError.mock.calls.length]).toEqual([1, 1, 0])
+    const neither = useCommand('bookings.markSent', { quiet: { reason: 'card_checkout_pending', status: 409, code: 'conflict' } })
+    await neither.run(body)
+    expect([perCall.mock.calls.length, option.mock.calls.length, ui.toastError.mock.calls.length]).toEqual([1, 1, 1])
+  })
+
+  it('a per-call handler never fires for a non-matching error or for a command with no quiet option, and plain callers are unchanged', async () => {
+    const perCall = vi.fn()
+    hooks.at = 0
+    const quiet = useCommand('bookings.markSent', { quiet: { reason: 'card_checkout_pending', status: 409, code: 'conflict' } })
+    answer(409, { message: 'no', code: 'conflict', details: { reason: 'something_else' } })
+    await quiet.run(body, { onRefused: perCall })
+    answer(400, exact)
+    await quiet.run(body, { onRefused: perCall })
+    expect(perCall).not.toHaveBeenCalled()
+    expect(ui.toastError).toHaveBeenCalledTimes(2)
+    const plain = useCommand('bookings.markSent')
+    answer(409, exact)
+    await plain.run(body, { onRefused: perCall })
+    expect(perCall).not.toHaveBeenCalled()
+    expect(ui.toastError).toHaveBeenCalledTimes(3)
+  })
 })

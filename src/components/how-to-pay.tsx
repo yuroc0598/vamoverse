@@ -1,5 +1,5 @@
 'use client'
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -65,6 +65,13 @@ export const CARD_PENDING_REASON = 'card_checkout_pending'
 const CARD_PENDING_STATUS = 409
 const CARD_PENDING_CODE = 'conflict'
 
+export interface Dispatch {
+  generation: number
+  scope: string
+}
+
+export const refusalApplies = (dispatched: Dispatch, now: Dispatch): boolean => dispatched.generation === now.generation && dispatched.scope === now.scope
+
 export function cardScope(h: HowToPay, target: Target, marker: string | null): string {
   return JSON.stringify([
     target.bookingId ?? null, target.registrationId ?? null, target.orderId ?? null, marker,
@@ -81,28 +88,38 @@ export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null,
   const scope = cardScope(h, target, marker)
   const [notice, setNotice] = useState<string | null>(null)
   const current = useRef(scope)
-  const initiated = useRef<string | null>(null)
+  const generation = useRef(0)
+  const busy = useRef(false)
   useLayoutEffect(() => {
     current.current = scope
-    initiated.current = null
+    generation.current += 1
     setNotice(null)
   }, [scope])
-  const refused = useCallback(() => {
-    if (initiated.current !== null && initiated.current === current.current) setNotice(initiated.current)
-  }, [])
   const cardPending = notice === scope
-  const quiet = marker ? { reason: CARD_PENDING_REASON, status: CARD_PENDING_STATUS, code: CARD_PENDING_CODE, onRefused: refused } : undefined
+  const quiet = marker ? { reason: CARD_PENDING_REASON, status: CARD_PENDING_STATUS, code: CARD_PENDING_CODE } : undefined
   const markBooking = useCommand('bookings.markSent', { quiet })
   const markEvent = useCommand('events.markSent')
   const markOrder = useCommand('orders.markSent', { quiet })
   const pending = markBooking.pending || markEvent.pending || markOrder.pending
   const markSent = async (method: SentMethod) => {
+    if (target.bookingId) {
+      if (busy.current) return
+      busy.current = true
+    }
+    generation.current += 1
+    const dispatched: Dispatch = { generation: generation.current, scope }
     setNotice(null)
-    initiated.current = scope
-    const done = target.orderId ? await markOrder.run({ orderId: target.orderId, method }) : target.bookingId
-      ? await markBooking.run({ bookingId: target.bookingId, token, method })
-      : await markEvent.run({ registrationId: target.registrationId!, token, method })
-    if (done) router.refresh()
+    const onRefused = marker ? () => {
+      if (refusalApplies(dispatched, { generation: generation.current, scope: current.current })) setNotice(dispatched.scope)
+    } : undefined
+    try {
+      const done = target.orderId ? await markOrder.run({ orderId: target.orderId, method }, { onRefused }) : target.bookingId
+        ? await markBooking.run({ bookingId: target.bookingId, token, method }, { onRefused })
+        : await markEvent.run({ registrationId: target.registrationId!, token, method })
+      if (done) router.refresh()
+    } finally {
+      if (target.bookingId) busy.current = false
+    }
   }
   const available: DirectMethod[] = [...(h.venmo ? ['venmo' as const] : []), ...(h.zelle ? ['zelle' as const] : []), ...(h.cash ? ['cash' as const] : [])]
   const order = h.method ? [h.method, ...available.filter((m) => m !== h.method)] : available
