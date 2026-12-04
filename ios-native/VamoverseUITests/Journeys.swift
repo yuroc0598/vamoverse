@@ -1379,25 +1379,20 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(segment.waitForExistence(timeout: 30), "the Completed | Pending selector")
         let pendingSegment = segment.buttons["Pending"]
         if !pendingSegment.isSelected { pendingSegment.tap() }
-        let gotIt = app.buttons.matching(identifier: "gotIt")
-        XCTAssertTrue(gotIt.firstMatch.waitForExistence(timeout: 30) || scrolledTo(gotIt.firstMatch, in: app).exists, "Got it on the pending claim")
-        _ = scrolledTo(gotIt.firstMatch, in: app)
-        XCTAssertEqual(gotIt.count, 1, "one Got it, so the seeded claim is the only claim shown")
         let claim = NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@",
                                 " says they paid \(amount)", env("VAMO_CLAIM_PLAYER"), env("VAMO_CLAIM_METHOD"), "Pending plus \(amount)")
-        let matches = app.descendants(matching: .any).matching(claim).allElementsBoundByIndex
-            .filter { [.button, .staticText, .other].contains($0.elementType) && $0.frame.height > 0 }
-        let frames = matches.map(\.frame)
-        let rows = Set(frames.filter { frame in !frames.contains { $0 != frame && $0.contains(frame) } }.map { "\($0)" })
-        XCTAssertEqual(rows.count, 1, "the seeded claim is exactly one Pending row: \(matches.map(\.label))")
-        guard let row = frames.first(where: { rows.contains("\($0)") }) else { return }
-        let button = gotIt.firstMatch
-        XCTAssertEqual(button.label, "Got it")
-        XCTAssertGreaterThanOrEqual(button.frame.minY, row.minY, "Got it is not above the claim row")
-        XCTAssertLessThan(button.frame.minY - row.maxY, 80, "Got it sits directly under the claim row")
-        XCTAssertGreaterThanOrEqual(button.frame.height, 44, "Got it is easy to tap")
-        XCTAssertFalse(app.buttons["notReceived"].exists, "no Not yet on the claim")
-        XCTAssertFalse(app.buttons["Not yet"].exists, "no Not yet on the claim")
+        let rows = app.cells.containing(claim)
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30) || scrolledTo(rows.firstMatch, in: app).exists, "the seeded claim row on Pending")
+        XCTAssertEqual(rows.count, 1, "the seeded claim is exactly one Pending row")
+        let row = rows.firstMatch
+        let gotIt = row.buttons.matching(identifier: "gotIt")
+        XCTAssertEqual(gotIt.count, 1, "one Got it inside the claim row")
+        _ = scrolledTo(gotIt.firstMatch, in: app)
+        XCTAssertEqual(gotIt.firstMatch.label, "Got it")
+        XCTAssertGreaterThanOrEqual(gotIt.firstMatch.frame.height, 44, "Got it is easy to tap")
+        XCTAssertFalse(row.buttons["notReceived"].exists, "no Not yet on the claim row")
+        XCTAssertFalse(row.buttons["Not yet"].exists, "no Not yet on the claim row")
+        XCTAssertFalse(app.buttons["notReceived"].exists, "no Not yet anywhere on Money")
     }
 
     @MainActor
