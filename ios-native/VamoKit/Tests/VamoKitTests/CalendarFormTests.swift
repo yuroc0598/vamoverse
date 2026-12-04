@@ -318,4 +318,16 @@ struct CalendarFormTests {
         let pickedRemove = form.reselect(choices[0], layout: current, scope: scope)
         #expect(pickedRemove && form.kind == .remove && form.target?.fragmentId == "frag_a" && form.phase == .editing)
     }
+
+    @Test func theReselectionIsOnlyOfferedForTheFormsOwnRoleAndDate() throws {
+        var hitting = try #require(CalendarForm.edit(date: date, entry: try entry(), targeting: .init(revision: 7, role: .hitting, scope: scope)))
+        _ = hitting.beginSubmit(controls: enabled)
+        hitting.apply(refusal: try refusal("stale_fragment", field: "none", status: 409, revision: 8))
+        let value = try #require(try layout(fragments: [P.fragment("frag_a", P.at(date, 10), P.at(date, 11))]))
+        #expect(hitting.reselection(layout: value, scope: scope) == .waiting)
+        var otherDate = try #require(CalendarForm.edit(date: "2026-12-08", entry: try entry(), targeting: targeting(7)))
+        _ = otherDate.beginSubmit(controls: enabled)
+        otherDate.apply(refusal: try refusal("stale_fragment", field: "none", status: 409, revision: 8))
+        #expect(otherDate.reselection(layout: value, scope: scope) == .waiting)
+    }
 }

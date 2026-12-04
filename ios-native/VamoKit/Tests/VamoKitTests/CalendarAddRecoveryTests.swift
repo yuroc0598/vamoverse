@@ -177,4 +177,24 @@ struct CalendarAddRecoveryTests {
         let bare = CalendarForm.make(date: date, startingAt: P.at(date, 10), layout: try #require(layout(noMinimum)), targeting: targeting)
         #expect(bare.start == P.at(date, 10) && bare.end == nil)
     }
+
+    @Test func aRefreshOnlyAdoptsWhenTheReadIsForTheFormsOwnRoleAndDateAndAStartBeforeTheDayNeverFits() throws {
+        let enabled = CalendarControls(create: .enabled, edit: .enabled, remove: .enabled)
+        let fresh = try model(revision: 8)
+        let value = try #require(layout(fresh))
+        var hittingForm = CalendarForm.make(date: date, start: P.at(date, 13), end: P.at(date, 14), targeting: CalendarForm.Targeting(revision: 7, role: .hitting, scope: scope))
+        _ = hittingForm.beginSubmit(controls: enabled)
+        hittingForm.apply(refusal: try #require(CalendarRefusal(error: APIError(code: "conflict", message: "m", status: 409, details: .object(["reason": .string("stale_revision"), "field": .string("none"), "revision": .number(8)])))))
+        #expect(hittingForm.revisionStale)
+        let wrongRole = hittingForm.refresh(layout: value, scope: scope)
+        #expect(wrongRole == .waiting && hittingForm.revisionStale && hittingForm.targeting.revision == 7)
+        var nextDay = CalendarForm.make(date: "2026-12-08", start: P.at("2026-12-08", 13), end: P.at("2026-12-08", 14), targeting: CalendarForm.Targeting(revision: 7, role: .private, scope: scope))
+        _ = nextDay.beginSubmit(controls: enabled)
+        nextDay.apply(refusal: try #require(CalendarRefusal(error: APIError(code: "conflict", message: "m", status: 409, details: .object(["reason": .string("stale_revision"), "field": .string("none"), "revision": .number(8)])))))
+        let wrongDate = nextDay.refresh(layout: value, scope: scope)
+        #expect(wrongDate == .waiting && nextDay.targeting.revision == 7)
+        var early = try staleAdd(start: P.at("2026-12-06", 23), end: P.at(date, 1))
+        let before = early.refresh(layout: value, scope: scope)
+        #expect(before == .draftNoLongerFits && early.revisionStale)
+    }
 }
