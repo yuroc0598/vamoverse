@@ -84,6 +84,7 @@ enum HubSymbol {
         case "packages": "shippingbox"
         case "prices": "tag"
         case "cancelRules": "nosign"
+        case "start": "paperplane"
         default: nil
         }
     }

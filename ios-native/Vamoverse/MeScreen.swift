@@ -250,7 +250,8 @@ private struct SettingsContent: View {
     let reload: @MainActor () async -> Void
 
     private var settings: SettingsLayout { MeLayout(data.page).settings }
-    private var topRows: [MePage.Row] { settings.top.filter { $0.key != "addChild" } }
+    private var topRows: [MePage.Row] { settings.top.filter { $0.key != "addChild" && $0.key != "start" } }
+    private var startRow: MePage.Row? { settings.top.first { $0.key == "start" } }
 
     var body: some View {
         List {
@@ -261,6 +262,7 @@ private struct SettingsContent: View {
                 Section("Account") { ForEach(settings.account) { entry in SettingsLink(entry: entry) } }
             }
             Section("General") {
+                if let startRow { MeRow(row: startRow, hub: true) }
                 ForEach(Array(settings.general.enumerated()), id: \.offset) { _, item in
                     switch item {
                     case .link(let entry): SettingsLink(entry: entry)
@@ -271,7 +273,7 @@ private struct SettingsContent: View {
             Section("Help") {
                 NavigationLink { HelpScreen() } label: { HubLabel(title: "Help & support", symbol: "questionmark.circle") }
                     .accessibilityIdentifier("me.help")
-                NavigationLink { LegalScreen() } label: { HubLabel(title: "Terms & privacy", symbol: "doc.text") }
+                NavigationLink { LegalScreen() } label: { HubLabel(title: "Terms & privacy", symbol: "lock") }
                     .accessibilityIdentifier("me.legal")
             }
             if let signOut = settings.signOut {
@@ -350,6 +352,7 @@ private struct MeRow: View {
     var centered = false
     var hub = false
     @Environment(SessionStore.self) private var session
+    @Environment(Navigator.self) private var navigator
 
     var body: some View {
         if row.action == "signOut" {
@@ -363,8 +366,13 @@ private struct MeRow: View {
         } else if row.key == "publicPage", let path = row.path, case .provider(let slug, _) = AppLink.parse(path) {
             NavigationLink(value: AppLink.provider(slug: slug)) { label }
                 .accessibilityIdentifier("me.\(row.key)")
+        } else if row.key == "delete", let path = row.path {
+            Button(role: .destructive) { navigator.open(AppLink.parse(path), isProvider: session.account?.isProvider ?? false) } label: {
+                Text(row.title).frame(maxWidth: .infinity, minHeight: 44, alignment: .center)
+            }
+            .accessibilityIdentifier("me.delete")
         } else if let path = row.path {
-            NavigationLink(value: AppLink.parse(path)) { label.foregroundStyle(row.key == "delete" ? Color.red : Color.primary) }
+            NavigationLink(value: AppLink.parse(path)) { label.foregroundStyle(Color.primary) }
                 .accessibilityIdentifier("me.\(row.key)")
         } else {
             label
