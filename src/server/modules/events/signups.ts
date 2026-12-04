@@ -23,6 +23,7 @@ import { claimColumns, sentClaimOf, unclaimed, type ClaimColumns, type HowToPay,
 import { registrationHowToPay } from './sent'
 import { remindedText, remindedTodayError, whoText } from '../bookings/owed'
 import { startsDayWord } from '../notifications/reminders'
+import { postRegistrationReminderLine } from '../messaging/payment-remind'
 import { REGISTRATION_STATUS_LABELS, eventDateRange } from '@/lib/events-format'
 import { listDays, publicHosts, REGISTRATION_COLUMNS, REGISTRATION_FROM, toEventView, type EventDayView, type EventView, type RegistrationView } from './views'
 import { regDaysSql } from './coverage'
@@ -31,13 +32,13 @@ const MANUAL_GAP_MS = 24 * 3_600_000
 
 interface RegistrationActions {
   markPaid: boolean; waive: boolean; remind: boolean; remove: boolean; move: boolean; withdraw: boolean; attendance: boolean; message: boolean
-  pair: boolean; unpair: boolean; notReceived: boolean; refundSent: boolean; admit: boolean
+  pair: boolean; unpair: boolean; refundSent: boolean; admit: boolean
 }
 
 export interface RegistrationRowView {
   registrationId: string; playerId: string | null; playerName: string; junior: boolean; age: number | null; ageText: string | null
   ratings: Rating[]; tier: Tier | null; noPhotos: boolean; bookerName: string
-  optionId: string; optionLabel: string; status: RegistrationView['status']; statusLabel: string; markPaidLabel: string; notReceivedLabel: string; whoText: string; paymentText: string | null; freedText: string | null; paidFix: PaidFix | null; markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null; closed: boolean; payMethod: string | null; paymentStatus: string; refundOptions: RefundOptions | null
+  optionId: string; optionLabel: string; status: RegistrationView['status']; statusLabel: string; markPaidLabel: string; whoText: string; paymentText: string | null; freedText: string | null; paidFix: PaidFix | null; markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null; closed: boolean; payMethod: string | null; paymentStatus: string; refundOptions: RefundOptions | null
   refundDirect: RefundDue | null; refundSent: RefundSent | null
   priceCents: number; owedCents: number; markPaidConfirm: string | null; lastRemindedAt: Date | null; remindedText: string | null; admitLabel: string | null; admitConfirm: string | null; canRemind: boolean; sentClaim: SentClaim | null; photoConsent: boolean
   waiver: { version: number; agreedAt: Date; agreedByName: string } | null
@@ -129,7 +130,7 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
       registrationId: r.registrationId, playerId: r.playerId, playerName: r.playerName, junior: r.junior,
       age: r.birthDate && ageDate ? ageOn(r.birthDate, ageDate) : null,
       ageText: r.birthDate && ageDate ? (event.kind === 'match' ? EVENT_COPY.ageOnDec31.replace('{age}', String(ageOn(r.birthDate, ageDate))) : String(ageOn(r.birthDate, ageDate))) : null, ratings: playerRatings(r), tier: r.tier, noPhotos: !r.photoConsent,
-      bookerName: r.bookerName, optionId: r.optionId, optionLabel: r.optionLabel, status: r.status, markPaidLabel: sentClaim ? MARK_PAID_COPY.gotIt : MARK_PAID_COPY.button, notReceivedLabel: MARK_PAID_COPY.notYet, statusLabel: holds.has(r.registrationId) ? TO_PAY_COPY.heldUntil.replace('{time}', formatTime(holds.get(r.registrationId)!, event.timezone).replace(/\u202f/g, ' ')) : REGISTRATION_STATUS_LABELS[r.status] ?? r.status, whoText: whoText(r.playerName, r.junior ? r.bookerName : null),
+      bookerName: r.bookerName, optionId: r.optionId, optionLabel: r.optionLabel, status: r.status, markPaidLabel: sentClaim ? MARK_PAID_COPY.gotIt : MARK_PAID_COPY.button, statusLabel: holds.has(r.registrationId) ? TO_PAY_COPY.heldUntil.replace('{time}', formatTime(holds.get(r.registrationId)!, event.timezone).replace(/\u202f/g, ' ')) : REGISTRATION_STATUS_LABELS[r.status] ?? r.status, whoText: whoText(r.playerName, r.junior ? r.bookerName : null),
       paymentText: signupPaymentText(r, owed, owed ? unclaimed(r.balanceDueCents ?? r.priceCents, sentClaim) : 0),
       freedText: removable ? freedTexts.get(r.registrationId) ?? null : null,
       paidFix: fixes.get(r.registrationId) ?? null, markPaidMethods: markPaidWaysFor(event.methods, r.paymentStatus === 'failed'), markPaidMethod: markPaidWaysFor(event.methods, r.paymentStatus === 'failed').find((m) => m === (r.sentMethod ?? r.payMethod)) ?? null, closed: CLOSED_STATUSES.includes(r.status), payMethod: r.payMethod,
@@ -137,7 +138,7 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
       paymentStatus: r.paymentStatus, priceCents: r.priceCents, owedCents: owed ? unclaimed(r.balanceDueCents ?? r.priceCents, sentClaim) : 0,
       markPaidConfirm: opts.canManageMoney && owed ? markPaidConfirm(r.playerName, unclaimed(r.balanceDueCents ?? r.priceCents, sentClaim) || (r.balanceDueCents ?? r.priceCents), event.title) : null,
       ...refundViews(r, { playerName: r.bookerName, payeeName: event.creatorName, timeZone: event.timezone }),
-      lastRemindedAt: r.lastRemindedAt, remindedText: remindedText(r.lastRemindedAt, event.timezone), ...admitTexts(r), canRemind: remindable, sentClaim, photoConsent: r.photoConsent,
+      lastRemindedAt: r.lastRemindedAt, remindedText: owed ? remindedText(r.lastRemindedAt, event.timezone) : null, ...admitTexts(r), canRemind: remindable, sentClaim, photoConsent: r.photoConsent,
       waiver: r.waiverVersion !== null ? { version: r.waiverVersion, agreedAt: r.waiverAgreedAt!, agreedByName: r.waiverName ?? '' } : null,
       attendance, waitlistedAt: r.waitlistedAt, createdAt: r.createdAt,
       actions: {
@@ -147,7 +148,6 @@ export async function listRegistrations(db: Db, event: EventRow, opts: { optionI
         attendance: opts.canAttendance && r.status === 'confirmed', message: r.playerId !== null,
         pair: Boolean(opts.canRunDraw) && r.format === 'doubles' && !r.drawMade && !r.partnerRegistrationId && ['held', 'confirmed'].includes(r.status),
         unpair: Boolean(opts.canRunDraw) && !r.drawMade && Boolean(r.partnerRegistrationId),
-        notReceived: opts.canManageMoney && Boolean(sentClaim),
         refundSent: opts.canManageMoney && r.refundOpenCents > 0,
         admit: admittable(r),
       },
@@ -312,7 +312,7 @@ export async function myRegistrations(db: Db, actor: Actor, scope: 'upcoming' | 
   })
 }
 
-export interface OwedRegistration { markPaidLabel: string; notReceivedLabel: string; registrationId: string; eventId: string; playerName: string; whoText: string; markPaidConfirm: string; payMethod: PayMethod | null; methodText: string | null; markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null; eventTitle: string; firstDay: string; amountCents: number; lastRemindedAt: Date | null; remindedText: string | null; remindersSent: number; canRemind: boolean; sentClaim: SentClaim | null; actions: { notReceived: boolean; markPaid: boolean } }
+export interface OwedRegistration { markPaidLabel: string; registrationId: string; eventId: string; playerName: string; whoText: string; markPaidConfirm: string; payMethod: PayMethod | null; methodText: string | null; markPaidMethods: OutsideMethod[]; markPaidMethod: OutsideMethod | null; eventTitle: string; firstDay: string; amountCents: number; lastRemindedAt: Date | null; remindedText: string | null; remindersSent: number; canRemind: boolean; sentClaim: SentClaim | null; actions: { markPaid: boolean } }
 
 export async function listOwedRegistrations(db: Db, providerId: string): Promise<OwedRegistration[]> {
   const rows = await db.query<Omit<OwedRegistration, 'canRemind' | 'sentClaim' | 'actions' | 'remindedText' | 'whoText' | 'markPaidConfirm' | 'methodText' | 'markPaidMethods' | 'markPaidMethod'> & ClaimColumns & { paymentStatus: string; timezone: string; payerName: string | null; methods: string[] }>(
@@ -329,17 +329,17 @@ export async function listOwedRegistrations(db: Db, providerId: string): Promise
     const sentClaim = sentClaimOf(claim)
     return {
       ...r, amountCents: unclaimed(r.amountCents, sentClaim), remindedText: remindedText(r.lastRemindedAt, timezone), whoText: whoText(r.playerName, payerName), markPaidConfirm: markPaidConfirm(r.playerName, unclaimed(r.amountCents, sentClaim) || r.amountCents, r.eventTitle), canRemind: !r.lastRemindedAt || Date.now() - new Date(r.lastRemindedAt).getTime() >= MANUAL_GAP_MS,
-      sentClaim, markPaidLabel: sentClaim ? MARK_PAID_COPY.gotIt : MARK_PAID_COPY.button, notReceivedLabel: MARK_PAID_COPY.notYet, actions: { notReceived: Boolean(sentClaim), markPaid: true }, methodText: r.payMethod ? PAY_METHOD_LABELS[r.payMethod] : null, markPaidMethods: markPaidWaysFor(methods, paymentStatus === 'failed'), markPaidMethod: markPaidWaysFor(methods, paymentStatus === 'failed').find((m) => m === (sentMethod ?? r.payMethod)) ?? null,
+      sentClaim, markPaidLabel: sentClaim ? MARK_PAID_COPY.gotIt : MARK_PAID_COPY.button, actions: { markPaid: true }, methodText: r.payMethod ? PAY_METHOD_LABELS[r.payMethod] : null, markPaidMethods: markPaidWaysFor(methods, paymentStatus === 'failed'), markPaidMethod: markPaidWaysFor(methods, paymentStatus === 'failed').find((m) => m === (sentMethod ?? r.payMethod)) ?? null,
     }
   })
 }
 
-interface OwedForReminder { sentAt: Date | null; registrationId: string; bookedByUserId: string; playerName: string; title: string; firstStartsAt: Date; lastEndsAt: Date; timezone: string; organizer: string; amountCents: number; canPayByCard: boolean; lastRemindedAt: Date | null }
+interface OwedForReminder { sentAt: Date | null; registrationId: string; bookedByUserId: string; playerName: string; title: string; firstStartsAt: Date; lastEndsAt: Date; timezone: string; organizer: string; amountCents: number; canPayByCard: boolean; lastRemindedAt: Date | null; eventKind: string; orderId: string | null }
 
 const LAST_ENDS_SQL = `COALESCE((SELECT max(ends_at) FROM event_days d WHERE d.event_id = e.id AND d.status = 'scheduled'), (SELECT max(ends_at) FROM event_days d WHERE d.event_id = e.id))`
 
 const OWED_REMINDER_SELECT = `
-  SELECT r.id AS "registrationId", r.sent_at AS "sentAt", r.booked_by_user_id AS "bookedByUserId", r.player_name AS "playerName", e.title, e.timezone, u.display_name AS organizer,
+  SELECT r.id AS "registrationId", e.kind AS "eventKind", r.order_id AS "orderId", r.sent_at AS "sentAt", r.booked_by_user_id AS "bookedByUserId", r.player_name AS "playerName", e.title, e.timezone, u.display_name AS organizer,
     (SELECT min(starts_at) FROM event_days d WHERE d.event_id = e.id) AS "firstStartsAt",
     ${LAST_ENDS_SQL} AS "lastEndsAt",
     COALESCE(r.balance_due_cents, r.price_cents) AS "amountCents", (pr.charges_enabled AND pr.stripe_account_id IS NOT NULL AND 'card' = ANY(e.pay_methods)) AS "canPayByCard",
@@ -348,7 +348,7 @@ const OWED_REMINDER_SELECT = `
 
 function reminderText(o: OwedForReminder) {
   const when = formatDateTime(o.firstStartsAt, o.timezone, { hour: undefined, minute: undefined })
-  const how = o.canPayByCard ? `Pay by card here, or pay ${o.organizer} another way.` : `Please pay ${o.organizer}.`
+  const how = o.sentAt ? PAYMENT_REMINDER_COPY.checkPayment.replace('{coach}', o.organizer) : o.canPayByCard ? `Pay by card here, or pay ${o.organizer} another way.` : `Please pay ${o.organizer}.`
   return { title: PAYMENT_REMINDER_COPY.title.replace('{title}', o.title).replace('{date}', formatDateTime(o.firstStartsAt, o.timezone)), body: `${o.playerName} · ${when} · ${formatMoney(o.amountCents)}. ${how}` }
 }
 
@@ -361,6 +361,7 @@ export async function remindRegistration(db: Db, providerId: string, registratio
   const id = newId('prm')
   const [{ sentAt }] = await db.query<{ sentAt: Date }>(`INSERT INTO payment_reminders (id, registration_id, kind, sent_by_user_id) VALUES ($1, $2, 'manual', $3) RETURNING sent_at AS "sentAt"`, [id, registrationId, byUserId])
   await enqueue(db, { userId: o.bookedByUserId, kind: 'payment.reminder', ...reminderText(o), link: registrationPath(registrationId), dedupeKey: `unpaid-manual:${id}` })
+  if (o.eventKind === 'camp' && o.orderId === null) await postRegistrationReminderLine(db, { providerId, payerUserId: o.bookedByUserId, registrationId, reminderId: id, title: o.title, amountCents: o.amountCents })
   return { remindedAt: sentAt, nextAllowedAt: new Date(new Date(sentAt).getTime() + MANUAL_GAP_MS) }
 }
 

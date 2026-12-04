@@ -2,24 +2,17 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { daysFromToday, formatDateTime, weekdayOf } from '@/lib/time'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, startSession, verifySafety, inviteCode } from '../helpers/factories'
+import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, startSession, verifySafety, joinedJunior } from '../helpers/factories'
 import { as } from '../helpers/run'
-import type { ProviderActor } from '@/server/commands/define'
+import type {  } from '@/server/commands/define'
 
 beforeEach(resetDb)
-
-async function family(coach: ProviderActor) {
-  const dave = await makeUser('Dave Kim')
-  const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
-  await as(dave)('clients.join', { code: await inviteCode(coach), playerId: leo.id })
-  return { dave, leo }
-}
 
 async function cardSeries() {
   const coach = await makeProvider('Alex Rivera')
   await connectPayouts(coach)
   await verifySafety(coach)
-  const { dave, leo } = await family(coach)
+  const { dave, leo } = await joinedJunior(coach)
   const created = await as(coach)('offerings.create', {
     kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card'], cardTiming: 'at_booking', startDate: daysFromToday(2), startTime: '19:00', durationMinutes: 60,
     repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: leo.id,
@@ -41,7 +34,7 @@ describe('a coach series that lands on a camp they host', () => {
       refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'Whole camp', priceCents: 20000 }],
     } as never)
     await as(coach)('events.publish', { eventId: camp.event.id })
-    const { leo } = await family(coach)
+    const { leo } = await joinedJunior(coach)
     const input = {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(2), startTime: '10:00', durationMinutes: 60,
       repeatWeekdays: [weekdayOf(start)], holidays: 'keep', endDate: daysFromToday(16), playerId: leo.id,

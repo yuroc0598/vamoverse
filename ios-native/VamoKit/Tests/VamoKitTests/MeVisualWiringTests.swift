@@ -1,0 +1,95 @@
+import Foundation
+import Testing
+@testable import VamoKit
+
+struct MeVisualWiringTests {
+    private typealias S = CalendarPaletteSpec
+
+    private static let appSources: URL? = {
+        var directory = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { directory.deleteLastPathComponent() }
+        let candidate = directory.appendingPathComponent("Vamoverse", isDirectory: true)
+        return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("MeLook.swift").path) ? candidate : nil
+    }()
+
+    private static func source(_ name: String) -> String {
+        guard let root = appSources else { return "" }
+        return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""
+    }
+
+    private static func allSources() -> [(name: String, text: String)] {
+        guard let root = appSources, let names = try? FileManager.default.contentsOfDirectory(atPath: root.path) else { return [] }
+        return names.filter { $0.hasSuffix(".swift") }.sorted().map { ($0, source($0)) }
+    }
+
+    private static func section(of text: String, from start: String, to end: String) -> String {
+        guard let from = text.range(of: start), let to = text.range(of: end, range: from.upperBound..<text.endIndex) else { return "" }
+        return String(text[from.lowerBound..<to.lowerBound])
+    }
+
+    @Test func theMeTokensAreTheFrozenR4ValuesAndTheQRGlyphMeetsAAOnItsTint() {
+        #expect(S.qrBorder == 0xEADBD4)
+        #expect(S.contrast(S.accent, S.tint) >= 4.5)
+        #expect(S.contrast(S.ink, S.surface) >= 4.5 && S.contrast(S.muted, S.surface) >= 4.5 && S.contrast(S.muted, S.quiet) >= 4.5)
+        #expect(S.contrast(S.line, S.surface) < 1.5)
+    }
+
+    @Test func theAppSourceAnchorIsPresentWhenTheVerificationRunRequiresIt() {
+        let required = ProcessInfo.processInfo.environment["VAMO_REQUIRE_APP_SOURCES"] == "1"
+        let present = Self.appSources != nil
+        print("ME VISUAL gate: required=\(required) appSourcesPresent=\(present)")
+        #expect(present || !required)
+    }
+
+    @Test(.enabled(if: MeVisualWiringTests.appSources != nil)) func everyMeStyleAppliesInLightOnlyAndEachDarkBranchIsTheOriginalValue() {
+        let look = Self.source("MeLook.swift")
+        for token in ["static let portraitSize: CGFloat = 72", "static let portraitCorner: CGFloat = 12", "static let qrCorner: CGFloat = 8", "Color(hex: CalendarPaletteSpec.qrBorder)"] {
+            #expect(look.contains(token), "\(token)")
+        }
+        #expect(look.contains("size: scheme == .light ? MeLook.portraitSize : 64,"))
+        #expect(look.contains("corner: scheme == .light ? MeLook.portraitCorner : nil, outline: scheme == .light ? CalendarPalette.line : nil, saved: saved)"))
+        #expect(look.contains("PhotoButton(playerId: nil, name: name, photoUrl: photoUrl,"))
+        let list = Self.section(of: look, from: "struct MeListStyle: ViewModifier {", to: "struct MeNameFont")
+        for token in ["let light = scheme == .light", ".scrollContentBackground(light ? .hidden : .automatic)", ".background(light ? CalendarPalette.quiet : Color.clear)", ".listSectionSpacing(light ? .compact : .default)", ".listRowSeparatorTint(light ? CalendarPalette.line : nil)"] {
+            #expect(list.contains(token), "\(token)")
+        }
+        #expect(!list.contains(".tint("), "the Me list styling must not tint the list, the Settings controls or the name sheet")
+        #expect(look.components(separatedBy: ".tint(").count - 1 == 1)
+        #expect(look.contains("content.font(scheme == .light ? Font.title2.weight(.bold) : Font.title3.weight(.semibold))"))
+        let qr = Self.section(of: look, from: "struct MeQRLook: ViewModifier {", to: "extension View")
+        #expect(qr.contains(".background(light ? CalendarPalette.tint : Color.clear, in: RoundedRectangle(cornerRadius: MeLook.qrCorner))") && qr.contains(".strokeBorder(light ? MeLook.qrBorder : Color.clear, lineWidth: 1)") && qr.contains(".tint(light ? CalendarPalette.accent : nil)"))
+        #expect(!look.contains("photoUrl: data") && !look.contains("URL(") && !look.contains("session.") && !look.contains("AsyncImage"))
+        for (name, text) in Self.allSources() {
+            #expect(!text.contains("preferredColorScheme") && !text.contains("overrideUserInterfaceStyle") && !text.contains("UIUserInterfaceStyle"), "\(name)")
+        }
+    }
+
+    @Test(.enabled(if: MeVisualWiringTests.appSources != nil)) func theStyleTouchesOnlyTheMeAndSettingsListsAndPhotoButtonDefaultsKeepEveryOtherCallerUnchanged() {
+        for (name, text) in Self.allSources() where !["MeLook.swift", "MeScreen.swift"].contains(name) {
+            for token in ["meListStyle", "meNameFont", "meQRLook", "MePortrait", "MeLook"] { #expect(!text.contains(token), "\(name) \(token)") }
+        }
+        let me = Self.source("MeScreen.swift")
+        #expect(me.components(separatedBy: ".meListStyle()").count - 1 == 2)
+        #expect(me.components(separatedBy: ".meQRLook()").count - 1 == 1 && me.components(separatedBy: ".meNameFont()").count - 1 == 1 && me.components(separatedBy: "MePortrait(").count - 1 == 1)
+        #expect(me.contains("    var size: CGFloat = 64\n    var corner: CGFloat? = nil\n    var outline: Color? = nil\n    let saved: @MainActor () async -> Void"))
+        #expect(me.contains("Avatar(name: name, photoUrl: photoUrl, size: size, corner: corner)") && me.contains(".contentShape(AvatarClipShape(corner: corner))"))
+        #expect(me.contains(".overlay { if let outline { AvatarClipShape(corner: corner).stroke(outline, lineWidth: 1) } }"))
+        #expect(Self.source("FamilyScreen.swift").contains("PhotoButton(playerId: junior.id, name: junior.displayName, photoUrl: junior.photoUrl, size: 56, saved: reload)"))
+        for other in ["CalendarDayGrid.swift", "CalendarAvailabilitySheet.swift", "CoachCalendar.swift", "HomeScreen.swift", "InboxScreens.swift", "FindScreen.swift"] {
+            for token in ["MeLook", "meListStyle", "MePortrait"] { #expect(!Self.source(other).contains(token), "\(other) \(token)") }
+        }
+    }
+
+    @Test(.enabled(if: MeVisualWiringTests.appSources != nil)) func actionsIdentifiersHintsAndDataAreUntouchedAndNoPhotoOrPaymentCodeChanged() {
+        let me = Self.source("MeScreen.swift")
+        for token in ["Button { editingName = true } label: {", ".accessibilityHint(\"Edit name and username\")", ".accessibilityIdentifier(\"me.name\")", ".accessibilityIdentifier(\"me.profile\")", ".accessibilityIdentifier(\"me.share\")", ".accessibilityLabel(\"Share my page\")", ".accessibilityIdentifier(\"me.header\")", ".accessibilityIdentifier(\"me.settings\")", "Button { showingShare = true } label: {", "Image(systemName: \"qrcode\").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())", "NavigationLink { SettingsScreen(store: store) } label: { Text(\"Settings\").frame(minHeight: 44, alignment: .leading) }", "Text(detail).font(.subheadline).foregroundStyle(Color.accentColor).tapTarget()", "Text(\"@\\(data.details.username)\")", "data.details.displayName", ".frame(minWidth: 44, minHeight: 44)", ".accessibilityLabel(mine ? \"Your photo\" : \"\\(first)’s photo\")", ".accessibilityIdentifier(mine ? \"photo.mine\" : \"photo.kid\")", "Labels.shared.photoCopy(\"add\", fallback: \"Add photo\")", ".photosPicker(isPresented: $picking, selection: $picked, matching: .images)", "Image(systemName: \"camera.fill\")", ".background(Circle().fill(Color.accentColor))", ".navigationTitle(\"Calendar\")"] where token != ".navigationTitle(\"Calendar\")" {
+            #expect(me.contains(token), "\(token)")
+        }
+        #expect(me.contains("MeRow(row: row, kidPhoto: row.key.hasPrefix(\"kid:\") ? row.photoUrl ?? \"\" : nil)"))
+        #expect(me.contains(".sheet(isPresented: $editingName) {") && me.contains(".navigationDestination(isPresented: $showingShare) {"))
+        #expect(me.contains("Text(\"Sign out\")") || me.contains("settings.signOut") )
+        let header = Self.section(of: me, from: "private var header: some View {", to: "@ViewBuilder\n    private func sectioned")
+        #expect(header.contains("MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, saved: reload)") && !header.contains("Avatar("))
+        #expect(me.contains("Text(data.details.displayName).meNameFont().foregroundStyle(CalendarInkStyle())") && me.contains("Text(\"@\\(data.details.username)\").font(.subheadline).foregroundStyle(CalendarMutedStyle())"))
+    }
+}

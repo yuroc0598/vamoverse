@@ -1,34 +1,55 @@
 "use client"
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { Avatar } from '@/components/avatar'
 import { AvatarTap } from '@/components/chat/avatar-tap'
 import { Button } from '@/components/ui/button'
+import { MentionText } from '@/components/chat/mention-text'
+import { usePins } from '@/components/chat/pins-context'
+import { Sheet } from '@/components/sheet'
 import { useThreadSurface } from '@/components/chat/thread-surface'
-import { call } from '@/lib/client/api'
-import { MESSAGE_COPY, THREAD_COPY as C } from '@/lib/format'
+import { call, CommandError } from '@/lib/client/api'
+import { GROUP_DETAILS_COPY as PIN_COPY, MESSAGE_COPY, THREAD_COPY as C } from '@/lib/format'
+import { pinnable, type PinPage } from '@/lib/group-pins'
+import { activeMention, editBindings, insertMention, matchMembers, mentionPayload, MENTION_MAX, type Binding, type DraftEdit, type Mentionable } from '@/lib/mentions'
 import { resolveTap, tapPhoto } from '@/lib/photo-tap'
 import { runWhileLive } from '@/lib/surface-life'
 import { isSessionChanged, startThreadPolling, type ThreadPollHandle } from '@/lib/thread-poll'
 import { cn } from '@/lib/utils'
 
-export interface Item { id: string; kind: 'text' | 'system'; senderName: string; senderPhotoUrl: string | null; body: string; createdAt: string; mine: boolean; fromCoach: boolean; senderShownAs: unknown; senderProfile: unknown }
+export interface Item { id: string; kind: 'text' | 'system'; senderName: string; senderPhotoUrl: string | null; body: string; createdAt: string; mine: boolean; fromCoach: boolean; senderShownAs: unknown; senderProfile: unknown; updateAction?: { label: string; path: string } | null; mentionSpans?: unknown }
 
 const POLL_MS = 5000
-const toItem = (m: Omit<Item, 'createdAt'> & { createdAt: Date | string }): Item => ({
+const toItem = (m: Omit<Item, 'createdAt' | 'updateAction'> & { createdAt: Date | string; update?: { action: { label: string; path: string } | null } | null }): Item => ({
   id: m.id, kind: m.kind, senderName: m.senderName, senderPhotoUrl: m.senderPhotoUrl, body: m.body, createdAt: new Date(m.createdAt).toISOString(), mine: m.mine, fromCoach: m.fromCoach,
-  senderShownAs: m.senderShownAs, senderProfile: m.senderProfile,
+  senderShownAs: m.senderShownAs, senderProfile: m.senderProfile, updateAction: m.update?.action ?? null, mentionSpans: m.mentionSpans,
 })
 
-export function Conversation({ threadId, chatBoundary, initial, initialDraft = '', group, cantSend, replyPrivately }: {
-  threadId: string; chatBoundary: string | null; initial: Item[]; initialDraft?: string; group: boolean; cantSend: string | null; replyPrivately: { providerId: string; coach: string } | null
+export function Conversation({ threadId, chatBoundary, initial, initialDraft = '', group, cantSend, replyPrivately, jump = null }: {
+  jump?: { anchorId: string } | null; threadId: string; chatBoundary: string | null; initial: Item[]; initialDraft?: string; group: boolean; cantSend: string | null; replyPrivately: { providerId: string; coach: string } | null
 }) {
   const router = useRouter()
   const [messages, setMessages] = useState(initial)
   const [draft, setDraft] = useState(initialDraft)
+  const [bindings, setBindings] = useState<Binding[]>([])
+  const [caret, setCaret] = useState<number | null>(null)
+  const [composing, setComposing] = useState(false)
+  const [pick, setPick] = useState(0)
+  const [dismissed, setDismissed] = useState<number | null>(null)
+  const [mentionInvalid, setMentionInvalid] = useState(false)
+  const [unverified, setUnverified] = useState(false)
+  const composer = useRef<HTMLTextAreaElement>(null)
+  const pendingEdit = useRef<DraftEdit | null>(null)
+  const sendingNow = useRef(false)
   const [denied, setDenied] = useState(false)
   const [sending, setSending] = useState(false)
   const surface = useThreadSurface()
+  const pins = usePins()
+  const [menuFor, setMenuFor] = useState<string | null>(null)
+  const [pinning, setPinning] = useState(false)
+  const hold = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null)
   const poll = useRef<ThreadPollHandle | null>(null)
   const bottom = useRef<HTMLDivElement>(null)
 
@@ -38,7 +59,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
       chatBoundary,
       intervalMs: POLL_MS,
       read: (id, boundary) => call('messages.read', { threadId: id, chatBoundary: boundary }),
-      isHidden: () => document.hidden,
+      isHidden: () => Boolean(jump) || document.hidden,
       onMessages: (latest) => setMessages(latest.map(toItem)),
       onDenied: () => {
         setMessages([])
@@ -52,29 +73,172 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
       handle.stop()
       if (poll.current === handle) poll.current = null
     }
-  }, [threadId, chatBoundary, router, surface])
+  }, [threadId, chatBoundary, router, surface, jump])
 
   async function submit() {
-    const body = draft.trim()
+    const payload = group ? mentionPayload(draft, bindings) : { body: draft.trim() }
     const handle = poll.current
-    if (!body || !handle) return
+    if (!payload.body || !handle || sendingNow.current || composing || (group && unverified)) return
     const current = () => poll.current === handle && handle.live()
+    sendingNow.current = true
     setSending(true)
     try {
-      const sent = await call('messages.send', { threadId, body, chatBoundary })
+      const sent = await call('messages.send', { threadId, ...payload, chatBoundary })
       if (!current()) return
       setDraft('')
+      setBindings([])
+      setDismissed(null)
+      setMentionInvalid(false)
       setMessages((list) => [...list, toItem(sent)])
     } catch (error) {
       if (isSessionChanged(error)) return handle.invalidate()
       if (!current()) return
+      if (error instanceof CommandError && (error.reason === 'mention_invalid' || error.code === 'mention_invalid')) {
+        setMentionInvalid(true)
+        return
+      }
       toast.error(error instanceof Error ? error.message : 'Something went wrong.')
     } finally {
+      sendingNow.current = false
       setSending(false)
     }
   }
 
-  useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }) }, [messages.length])
+  const placed = useRef(false)
+  useEffect(() => {
+    if (jump && !placed.current) {
+      placed.current = true
+      const anchor = document.querySelector<HTMLElement>(`[data-msg="${jump.anchorId}"]`)
+      if (anchor) {
+        anchor.focus({ preventScroll: true })
+        anchor.scrollIntoView({ block: 'center' })
+        return
+      }
+    }
+    bottom.current?.scrollIntoView({ block: 'end' })
+  }, [messages.length, jump])
+
+  const active = group && !composing && !unverified ? activeMention(draft, caret, bindings) : null
+  const pickerOpen = Boolean(active && dismissed !== active.start && !sending && !denied && !cantSend && !replyPrivately)
+  const rosterRequest = useMemo(() => pickerOpen ? { threadId, chatBoundary } : null, [pickerOpen, threadId, chatBoundary])
+  const [loaded, setLoaded] = useState<{ request: typeof rosterRequest; members: Mentionable[] | null } | null>(null)
+  const roster = loaded && loaded.request === rosterRequest ? loaded.members : undefined
+  const matches = active && roster ? matchMembers(roster, active.query) : []
+  const selected = Math.min(pick, matches.length - 1)
+  const optionId = (i: number) => `mention-option-${i}`
+
+  useEffect(() => {
+    if (!rosterRequest) return
+    const handle = poll.current
+    if (!handle) return
+    let pending = true
+    const live = () => pending && poll.current === handle && handle.live()
+    void call('messages.members', { ...rosterRequest, mentionPicker: true }).then(({ members }) => {
+      if (live()) setLoaded({ request: rosterRequest, members: members.flatMap((m) => m.mention ? [{ ref: m.mention, label: m.label, photoUrl: m.photoUrl }] : []) })
+    }, (error: unknown) => {
+      if (!live()) return
+      if (isSessionChanged(error)) handle.invalidate()
+      else setLoaded({ request: rosterRequest, members: null })
+    })
+    return () => { pending = false }
+  }, [rosterRequest])
+
+  useEffect(() => {
+    const field = composer.current
+    if (!group || !field) return
+    const before = (event: InputEvent) => {
+      const edit = { text: field.value, start: field.selectionStart, end: field.selectionEnd, kind: event.inputType }
+      pendingEdit.current = edit
+      if (edit.start !== edit.end && event.data === edit.text.slice(edit.start, edit.end)) {
+        setBindings((now) => editBindings(now, edit, edit.text) ?? now)
+        if (edit.start === 0 && edit.end === edit.text.length && editBindings([], edit, edit.text)) setUnverified(false)
+        setMentionInvalid(false)
+      }
+    }
+    const after = () => {
+      const edit = pendingEdit.current
+      if (edit && field.value === edit.text && edit.start !== edit.end) {
+        pendingEdit.current = null
+        setBindings((now) => editBindings(now, edit, edit.text) ?? now)
+        if (edit.start === 0 && edit.end === edit.text.length && editBindings([], edit, edit.text)) setUnverified(false)
+        setMentionInvalid(false)
+      }
+    }
+    field.addEventListener('beforeinput', before)
+    field.addEventListener('input', after)
+    return () => {
+      field.removeEventListener('beforeinput', before)
+      field.removeEventListener('input', after)
+      pendingEdit.current = null
+    }
+  }, [group, denied, cantSend, replyPrivately])
+
+  function choose(member: Mentionable) {
+    const field = composer.current
+    if (!active || !field || !poll.current?.live() || sendingNow.current || field.value !== draft || !pickerOpen) return
+    if (new Set(bindings.map((b) => b.ref)).size >= MENTION_MAX && !bindings.some((b) => b.ref === member.ref)) {
+      setMentionInvalid(true)
+      return
+    }
+    const next = insertMention(draft, active, member, bindings)
+    pendingEdit.current = null
+    setDraft(next.text)
+    setBindings(next.bindings)
+    setCaret(next.caret)
+    setPick(0)
+    setDismissed(null)
+    setMentionInvalid(false)
+    requestAnimationFrame(() => {
+      if (composer.current !== field || field.value !== next.text) return
+      field.focus()
+      field.setSelectionRange(next.caret, next.caret)
+    })
+  }
+
+  const closeMenu = () => {
+    const id = menuFor
+    setMenuFor(null)
+    if (id) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-cm="${id}"]`)?.focus())
+  }
+
+  async function togglePin(messageId: string) {
+    const pinId = pins.pinIdFor(messageId)
+    setPinning(true)
+    try {
+      const result = pinId ? await call('messages.unpin', { threadId, pinId }) : await call('messages.pin', { threadId, messageId })
+      pins.apply(result.pins as unknown as PinPage)
+      toast.success(pinId ? PIN_COPY.unpinnedDone : PIN_COPY.pinnedDone)
+      closeMenu()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Something went wrong.')
+    } finally {
+      setPinning(false)
+    }
+  }
+
+  const releaseHold = () => {
+    if (hold.current) clearTimeout(hold.current.timer)
+    hold.current = null
+  }
+  const pinHandlers = (id: string) => ({
+    'data-cm': id,
+    tabIndex: 0,
+    onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); setMenuFor(id) },
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.target !== e.currentTarget) return
+      if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); setMenuFor(id) }
+    },
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === 'mouse') return
+      releaseHold()
+      hold.current = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { hold.current = null; setMenuFor(id) }, 500) }
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (hold.current && Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > 8) releaseHold()
+    },
+    onPointerUp: releaseHold,
+    onPointerCancel: releaseHold,
+  })
 
   async function replyToCoach() {
     if (!replyPrivately) return
@@ -90,18 +254,28 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
       <ol className="flex-1 space-y-3 overflow-y-auto rounded-lg border bg-muted p-4" aria-live="polite">
         {messages.length === 0 && <li className="text-center text-sm text-muted-foreground">{C.noMessages}</li>}
         {messages.map((m) => m.kind === 'system' ? (
-          <li key={m.id} className="text-center text-xs text-muted-foreground">{m.body}</li>
+          <li key={m.id} className="text-center text-xs text-muted-foreground">
+            {m.body}
+            {m.updateAction && <> <Link href={m.updateAction.path} className="inline-flex min-h-11 items-center font-semibold text-clay-700 underline">{m.updateAction.label}</Link></>}
+          </li>
         ) : (
-          <li key={m.id} className={cn('flex items-end gap-2', m.mine ? 'justify-end' : 'justify-start')}>
+          <li key={m.id} data-msg={m.id} className={cn('flex items-end gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay-500', jump && m.id === jump.anchorId && 'outline outline-2 outline-clay-500', m.mine ? 'justify-end' : 'justify-start')} {...(pinnable(pins.canPin, m.kind, group) ? pinHandlers(m.id) : jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
             {group && !m.mine && <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />}
             <span className={cn('flex max-w-[80%] flex-col', m.mine ? 'items-end' : 'items-start')}>
               {group && !m.mine && <span className="text-xs text-muted-foreground">{m.senderName}</span>}
-              <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.mine ? 'bg-clay-500 text-white' : 'border bg-white')}>{m.body}</span>
+              <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.mine ? 'bg-clay-500 text-white' : 'border bg-white')}><MentionText text={m.body} spans={m.mentionSpans} mine={m.mine} /></span>
             </span>
           </li>
         ))}
         <div ref={bottom} />
       </ol>
+      <Sheet title={PIN_COPY.messageActions} open={menuFor !== null} onClose={closeMenu}>
+        {menuFor && (
+          <Button variant="outline" className="w-full" disabled={pinning} data-log="chat.pin.toggle" onClick={() => void togglePin(menuFor)}>
+            {pins.pinIdFor(menuFor) ? PIN_COPY.unpin : PIN_COPY.pin}
+          </Button>
+        )}
+      </Sheet>
       {cantSend ? (
         <p className="mt-3 pb-3 text-center text-sm text-muted-foreground">{cantSend}</p>
       ) : replyPrivately ? (
@@ -115,10 +289,71 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
           void submit()
         }}>
           <label htmlFor="composer" className="sr-only">{C.message}</label>
-          <textarea id="composer" rows={1} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={C.message}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }}
+          {group && (pickerOpen || mentionInvalid || unverified) && (
+            <div className="relative -mr-2 w-0">
+              <div className="absolute bottom-full left-0 z-20 mb-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border bg-white shadow-[0_6px_20px_rgba(0,0,0,.16)]">
+                {unverified ? <p role="alert" id="mention-refusal" className="px-4 py-3 text-sm">Replace the draft to remove unverified mentions.</p>
+                  : mentionInvalid && <p role="alert" id="mention-refusal" className="px-4 py-3 text-sm">{MESSAGE_COPY.mentionInvalid}</p>}
+                {pickerOpen && (roster === undefined ? <div className="h-11" aria-busy="true" /> : matches.length === 0
+                  ? <p role="status" className="px-4 py-3 text-sm text-muted-foreground">No matching members.</p>
+                  : (
+                    <ul id="mention-list" role="listbox" aria-label="Members" className="max-h-56 overflow-y-auto py-1">
+                      {matches.map((m, i) => (
+                        <li key={m.ref} id={optionId(i)} role="option" aria-selected={i === selected}>
+                          <button type="button" tabIndex={-1} onPointerDown={(e) => e.preventDefault()} onClick={() => choose(m)}
+                            className={cn('flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm', i === selected ? 'bg-clay-50' : 'hover:bg-gray-50')}>
+                            <Avatar name={m.label} photoUrl={m.photoUrl} size={32} />
+                            <span className="min-w-0 flex-1 truncate">{m.label}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ))}
+              </div>
+            </div>
+          )}
+          <textarea ref={composer} id="composer" rows={1} value={draft} placeholder={C.message} readOnly={group && sending}
+            aria-describedby={mentionInvalid || unverified ? 'mention-refusal' : undefined}
+            {...(pickerOpen && matches.length > 0 ? { 'aria-controls': 'mention-list', 'aria-autocomplete': 'list' as const, 'aria-activedescendant': optionId(selected) } : {})}
+            onChange={(e) => {
+              const field = e.currentTarget
+              const next = field.value
+              const edit = pendingEdit.current
+              pendingEdit.current = null
+              setDraft(next)
+              if (group) {
+                const verified = edit?.text === draft ? editBindings(bindings, edit, next) : null
+                setBindings(verified ?? [])
+                if (!next || (verified && edit?.start === 0 && edit.end === draft.length)) setUnverified(false)
+                else if (!verified && bindings.length) setUnverified(true)
+                setCaret(field.selectionStart === field.selectionEnd ? field.selectionStart : null)
+                setPick(0)
+                setDismissed(null)
+                setMentionInvalid(false)
+              }
+            }}
+            onFocus={(e) => { if (group) setCaret(e.currentTarget.selectionStart === e.currentTarget.selectionEnd ? e.currentTarget.selectionStart : null) }}
+            onSelect={(e) => { if (group) setCaret(e.currentTarget.selectionStart === e.currentTarget.selectionEnd ? e.currentTarget.selectionStart : null) }}
+            onBlur={() => { setCaret(null); pendingEdit.current = null }}
+            onCompositionStart={() => { if (group) setComposing(true) }}
+            onCompositionEnd={() => setComposing(false)}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return
+              if (pickerOpen && active && e.key === 'Escape') { e.preventDefault(); setDismissed(active.start); return }
+              if (pickerOpen && matches.length > 0) {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                  e.preventDefault()
+                  const index = (selected + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length
+                  setPick(index)
+                  document.getElementById(optionId(index))?.scrollIntoView({ block: 'nearest' })
+                  return
+                }
+                if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey) { e.preventDefault(); choose(matches[selected]); return }
+              }
+              if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() }
+            }}
             className="min-h-11 flex-1 resize-none rounded-lg border border-[#d9d9dd] bg-white px-4 py-2.5 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500" />
-          <Button disabled={sending || !draft.trim()} data-log="chat.send">{C.send}</Button>
+          <Button disabled={sending || composing || unverified || !draft.trim()} data-log="chat.send">{C.send}</Button>
         </form>
       )}
     </>

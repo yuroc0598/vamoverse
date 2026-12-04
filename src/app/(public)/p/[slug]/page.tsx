@@ -5,6 +5,8 @@ import { ProviderView } from './provider-view'
 import { BackLink } from '@/components/back-to-me'
 import { backTo, safeFrom } from '@/lib/back'
 
+export const dynamic = 'force-dynamic'
+
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { provider } = await orNotFound(runAs(null)('schedule.public', { slug: (await params).slug }))
   const title = `${provider.displayName} · ${provider.offersCoaching ? 'Tennis coach' : 'Paid hitting partner'}`

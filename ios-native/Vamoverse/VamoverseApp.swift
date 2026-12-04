@@ -80,6 +80,7 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, session.account != nil { Task { await session.reload() } }
+            if phase == .active { Task { await session.flushSignOutProofs() } }
             if phase == .active { Activity.foreground() } else if phase == .background { Activity.background() }
         }
         .onChange(of: activityScreen.key, initial: true) { _, _ in Activity.screen(activityScreen.link, tab: activityScreen.tab) }
@@ -110,12 +111,17 @@ struct RootView: View {
         case .signedIn(let account) where account.mustSetLevel: place = (nil, "levelGate")
         case .signedIn: place = (navigator.currentLink, "\(navigator.selected)")
         }
+        if case .qrConnect? = place.link { return ("qrConnect", nil, "qrConnect") }
         return ("\(place.tab)|\(place.link?.path ?? "")", place.link, place.tab)
     }
 
     private func open(_ url: URL) {
         if navigator.checkouts.deliver(url) { return }
         let link = AppLink.parse(url.absoluteString)
+        if case .qrConnect = link {
+            guard AdultQRLink.accepts(url, baseURL: session.api.baseURL) else { return }
+        }
+        if case .qrConnect? = navigator.resume?.link { navigator.resume = nil }
         navigator.pending = link
     }
 }

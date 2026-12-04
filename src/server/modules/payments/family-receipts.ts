@@ -15,7 +15,7 @@ export async function familyReceipts(db: Db, userId: string): Promise<Receipt[]>
      FROM payments p JOIN providers pr ON pr.id = p.provider_id JOIN users u ON u.id = pr.user_id
      LEFT JOIN bookings b ON b.id = p.booking_id LEFT JOIN offerings o ON o.id = b.offering_id
      LEFT JOIN event_registrations r ON r.id = p.registration_id LEFT JOIN events e ON e.id = r.event_id
-     WHERE p.payer_user_id = $1 AND p.paid_at IS NOT NULL AND p.purpose <> 'card_setup'
+     WHERE p.payer_user_id = $1 AND p.paid_at IS NOT NULL AND p.purpose <> 'card_setup' AND (b.id IS NOT NULL OR r.id IS NOT NULL)
      GROUP BY 1`, [userId])
   const outside = await db.query<Row>(
     `SELECT COALESCE(b.order_id, r.order_id, x.id) AS key, min(x.received_at) AS "paidAt", min(COALESCE(o.title, e.title)) AS title,

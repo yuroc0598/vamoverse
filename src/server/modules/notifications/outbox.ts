@@ -9,11 +9,13 @@ export interface NotificationInput {
   link?: string | null
   dedupeKey?: string | null
   email?: false
+  sms?: false
+  push?: false
 }
 
 export async function enqueue(db: Db, n: NotificationInput): Promise<void> {
   await db.query(
-    `INSERT INTO notifications (id, user_id, kind, title, body, link, dedupe_key, email_status)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (dedupe_key) DO NOTHING`,
-    [newId('ntf'), n.userId, n.kind, n.title, n.body, n.link ?? null, n.dedupeKey ?? null, n.email === false ? 'skipped' : 'pending'])
+    `INSERT INTO notifications (id, user_id, kind, title, body, link, dedupe_key, email_status, sms_status, push_status)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (dedupe_key) DO NOTHING`,
+    [newId('ntf'), n.userId, n.kind, n.title, n.body, n.link ?? null, n.dedupeKey ?? null, n.email === false ? 'skipped' : 'pending', n.sms === false ? 'skipped' : 'pending', n.push === false ? 'skipped' : 'pending'])
 }

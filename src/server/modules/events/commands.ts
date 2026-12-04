@@ -16,7 +16,7 @@ import { optionalText, personName } from '../../schemas'
 import type { Effects } from '../bookings/engine'
 import { runEffects } from '../payments/settlement'
 import { defaultCampWeek, timeZoneText, todayIn } from '@/lib/time'
-import { PAY_COPY, BOOKING_COPY, ERROR_REASONS, MARK_PAID_COPY, MINE_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS   } from '@/lib/format'
+import { BOOKING_COPY, ERROR_REASONS, MARK_PAID_COPY, MINE_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS   } from '@/lib/format'
 import { UNDO_MINUTES } from '../payments/receipts'
 import { listCourts } from '../providers/courts'
 import { requireProvider } from '../providers/profile'
@@ -34,7 +34,7 @@ import {
   requireRegistration, settleOutside, unsettleOutside, changeRegistrationPaidMethod, markRegistrationNotPaid, withdrawRegistration, type DirectRefund,
 } from './registrations'
 import { attendanceFor, listRegistrations, markAttendance, myRegistrations, registrationAccess, registrationDetail, registrationsCsv } from './signups'
-import { markRegistrationSent, registrationNotReceived, registrationRefundSent } from './sent'
+import { markRegistrationSent, registrationRefundSent } from './sent'
 import { inviteHost, leaveEvent, removeHost, respondHost } from './hosts'
 import { eventSchedule, findEvents, hostingEvents, range } from './lists'
 import { nextMatchFor, publicName, requireDivision } from './draws'
@@ -618,30 +618,15 @@ export const eventCommands = {
     },
   }),
 
-  'events.notReceived': command({
-    summary: 'Tell a family their Venmo or Zelle payment hasn’t arrived yet (organizers who handle money). Payment reminders start again.',
-    access: 'user',
-    mutates: true,
-    input: z.object({ registrationId: z.string() }),
-    run: async ({ actor, db }, { registrationId }) => {
-      const reg = await requireRegistration(db, registrationId)
-      await requirePerms(db, actor, reg.eventId, 'canManageMoney')
-      await tx((t) => registrationNotReceived(t, registrationId))
-      await closeCheckouts(db, { registrationId })
-      const player = reg.playerName
-      return { ...(await registrationView(db, registrationId)), message: PAY_COPY.notReceivedDone.replace('{player}', player.trim().split(/\s+/)[0] || player) }
-    },
-  }),
-
   'events.refundSent': command({
-    summary: 'Mark the money you were told to give back directly (Venmo, Zelle or cash) as sent (organizers who handle money). The family is told; repeating it does nothing.',
+    summary: 'Mark a direct refund on a sign-up as sent (organizers who handle money). Optional refundId limits the action to that refund; without it, marks all unsent refunds on the sign-up. The payer is told; repeating it does nothing.',
     access: 'user',
     mutates: true,
-    input: z.object({ registrationId: z.string() }),
-    run: async ({ actor, db }, { registrationId }) => {
+    input: z.object({ registrationId: z.string(), refundId: z.string().min(1).max(100).optional() }),
+    run: async ({ actor, db }, { registrationId, refundId }) => {
       const reg = await requireRegistration(db, registrationId)
       await requirePerms(db, actor, reg.eventId, 'canManageMoney')
-      const sent = await tx((t) => registrationRefundSent(t, registrationId, actor.userId))
+      const sent = await tx((t) => registrationRefundSent(t, registrationId, actor.userId, refundId))
       return { sent }
     },
   }),

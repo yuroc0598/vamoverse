@@ -3,7 +3,10 @@ import { ChevronRight } from 'lucide-react'
 import { Avatar } from '@/components/avatar'
 import { AvatarTap } from '@/components/chat/avatar-tap'
 import { BackLink } from '@/components/back-to-me'
-import { THREAD_INFO_COPY as C } from '@/lib/format'
+import { AnnouncementRow } from '@/components/chat/announcement-row'
+import { GROUP_DETAILS_COPY as G, THREAD_INFO_COPY as C } from '@/lib/format'
+import { choiceOf, stateOf } from '@/lib/group-notify'
+import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { resolveTap, tapPhoto } from '@/lib/photo-tap'
 import { orNotFound, requireOnboarded } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
@@ -15,6 +18,8 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
   const { id } = await params
   const [{ thread }, info] = await Promise.all([orNotFound(run('messages.read', { threadId: id })), run('messages.members', { threadId: id })])
   const group = thread.kind !== 'direct' && thread.kind !== 'pair'
+  const details = group ? await run('messages.groupDetails', { threadId: id }).catch(() => null) : null
+  const zone = await viewerTimeZone()
   const coach = Boolean(actor.providerId) && thread.coach
   const back = encodeURIComponent(`/messages/${thread.id}/info`)
   return (
@@ -27,6 +32,30 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
           {thread.subtitle && <p className="text-sm text-muted-foreground">{thread.subtitle}</p>}
         </div>
       </div>
+      {details && (
+        <>
+          <dl className="space-y-2 rounded-2xl border bg-white p-4 text-sm">
+            {details.time && <div className="flex gap-3"><dt className="w-24 shrink-0 text-muted-foreground">{G.time}</dt><dd className="min-w-0 break-words">{details.time}</dd></div>}
+            {details.place && <div className="flex gap-3"><dt className="w-24 shrink-0 text-muted-foreground">{G.place}</dt><dd className="min-w-0 break-words">{details.place.name}{details.place.note && <span className="block text-xs text-muted-foreground">{details.place.note}</span>}</dd></div>}
+            {details.plan && <div className="flex gap-3"><dt className="w-24 shrink-0 text-muted-foreground">{G.plan}</dt><dd className="min-w-0 whitespace-pre-wrap break-words">{details.plan}</dd></div>}
+            <div className="flex gap-3"><dt className="w-24 shrink-0 text-muted-foreground">{G.description}</dt><dd className="min-w-0 whitespace-pre-wrap break-words">{details.description ?? G.noDescription}</dd></div>
+          </dl>
+          <section aria-label={G.announcements}>
+            <div className="mb-2 flex items-center justify-between gap-2 px-1">
+              <h2 className="text-sm font-semibold text-muted-foreground">{G.announcements}</h2>
+              {details.can.announce && (
+                <Link href={`/messages/${thread.id}/info/announce`} data-log="chatInfo.announce"
+                  className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-clay-600 hover:bg-clay-50">{G.announce}</Link>
+              )}
+            </div>
+            {details.announcements.items.length ? (
+              <ul className="divide-y overflow-hidden rounded-2xl border bg-white">
+                {details.announcements.items.map((a) => <AnnouncementRow key={a.id} threadId={thread.id} item={a} zone={zone} />)}
+              </ul>
+            ) : <p className="rounded-2xl border border-dashed bg-white p-4 text-sm text-muted-foreground">{G.noAnnouncements}</p>}
+          </section>
+        </>
+      )}
       <section aria-label={C.members.replace('{n}', String(info.members.length))}>
         <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{C.members.replace('{n}', String(info.members.length))}</h2>
         <ul className="divide-y overflow-hidden rounded-2xl border bg-white">
@@ -77,8 +106,10 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
           })}
         </ul>
       </section>
-      <ThreadSettings threadId={thread.id} name={thread.title} group={group} coach={coach} muted={info.muted} showName={info.showName} mode={thread.mode}
-        canLeave={info.canLeave} leaveReason={info.leaveReason} canBlock={thread.canBlock} iBlocked={thread.iBlocked} />
+      {!group && (
+        <ThreadSettings threadId={thread.id} name={thread.title} group={group} coach={coach} muted={info.muted} notify={stateOf(info.notifyTier)} muteChoice={choiceOf(info.muteChoice)} showName={info.showName} mode={thread.mode}
+          canLeave={info.canLeave} leaveReason={info.leaveReason} canBlock={thread.canBlock} iBlocked={thread.iBlocked} />
+      )}
     </div>
   )
 }

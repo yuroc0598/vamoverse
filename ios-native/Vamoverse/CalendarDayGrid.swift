@@ -1,17 +1,19 @@
 import SwiftUI
 import VamoKit
 
-enum CalendarGridFlag {
-    static let key = "VamoCalendarGrid"
-    static var enabled: Bool {
-        let defaults = UserDefaults.standard
-        return defaults.object(forKey: key) == nil ? true : defaults.bool(forKey: key)
-    }
-}
-
 private struct GridViewport: Equatable {
     var offset: CGFloat = 0
     var height: CGFloat = 0
+}
+
+private struct GridHorizontalViewport: Equatable {
+    var offset: CGFloat = 0
+    var width: CGFloat = 0
+}
+
+private struct GridHorizontalOffsetKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
 }
 
 private struct GridOffsetKey: PreferenceKey {
@@ -141,6 +143,7 @@ struct GridSlotButton: View {
 struct GridMenuView: View {
     let actions: [DayGridMenuAction]
     let menuFocused: AccessibilityFocusState<Bool>.Binding
+    var width: CGFloat = GridConstants.menuWidth
 
     var body: some View {
         VStack(spacing: 0) {
@@ -157,7 +160,7 @@ struct GridMenuView: View {
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 4)
-        .frame(width: GridConstants.menuWidth)
+        .frame(width: width)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         .shadow(radius: 8, y: 2)
         .accessibilityElement(children: .contain)
@@ -283,6 +286,7 @@ struct WeekGridCanvas: View {
     let onDismissMenu: () -> Void
 
     @State private var viewport = GridViewport()
+    @State private var horizontal = GridHorizontalViewport()
 
     private var gridMinutes: Int { week.windowEndMinute - week.windowStartMinute }
     private var gridHeight: CGFloat { CGFloat(gridMinutes) / 60 * GridConstants.hourHeight }
@@ -306,7 +310,17 @@ struct WeekGridCanvas: View {
                             }
                         }
                         .frame(width: GridConstants.weekColumn * CGFloat(week.columns.count), height: totalHeight, alignment: .topLeading)
+                        .background(GeometryReader { proxy in
+                            Color.clear.preference(key: GridHorizontalOffsetKey.self, value: -proxy.frame(in: .named("weekgrid.hscroll")).minX)
+                        })
                     }
+                    .coordinateSpace(name: "weekgrid.hscroll")
+                    .onPreferenceChange(GridHorizontalOffsetKey.self) { horizontal.offset = $0 }
+                    .background(GeometryReader { proxy in
+                        Color.clear
+                            .onAppear { horizontal.width = proxy.size.width }
+                            .onChange(of: proxy.size.width) { _, width in horizontal.width = width }
+                    })
                 }
                 .frame(height: totalHeight)
                 .background(GeometryReader { proxy in
@@ -393,9 +407,10 @@ struct WeekGridCanvas: View {
             let height = GridConstants.menuRow * Double(menuActions.count) + 8
             let placement = AnchoredMenu.place(slotTop: slotTop, slotBottom: slotTop + Double(GridConstants.hourHeight), menuHeight: height,
                                                visibleTop: viewport.offset, visibleBottom: viewport.offset + viewport.height)
-            let x = min(max(0, GridConstants.weekColumn * CGFloat(columnIndex) + 6), GridConstants.weekColumn * CGFloat(week.columns.count) - GridConstants.menuWidth - 6)
-            GridMenuView(actions: menuActions, menuFocused: menuFocused)
-                .offset(x: x, y: placement.y)
+            let across = AnchoredMenu.placeHorizontally(slotLeft: Double(GridConstants.weekColumn) * Double(columnIndex), menuWidth: Double(GridConstants.menuWidth),
+                                                        visibleLeft: Double(horizontal.offset), visibleRight: Double(horizontal.offset + (horizontal.width > 0 ? horizontal.width : GridConstants.menuWidth + 16)))
+            GridMenuView(actions: menuActions, menuFocused: menuFocused, width: CGFloat(across.width))
+                .offset(x: CGFloat(across.x), y: placement.y)
         }
     }
 }

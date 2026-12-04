@@ -248,12 +248,9 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
   if (venmoOwed) {
     const before = await record('parent', tokens.parent, 'bookings.get', { bookingId: venmoOwed }, '.how-to-pay')
     const sessionId = (before.body.data as { booking?: { sessionId: string } } | undefined)?.booking?.sessionId
-    await record('coach', tokens.coach, 'bookings.notReceived', { bookingId: venmoOwed }, '.error-not-marked-sent')
     await record('parent', tokens.parent, 'bookings.markSent', { bookingId: venmoOwed, method: 'venmo' })
     if (sessionId) await record('coach', tokens.coach, 'sessions.roster', { sessionId }, '.sent-claim')
     await record('coach', tokens.coach, 'money.summary', {}, '.sent-claim')
-    await record('coach', tokens.coach, 'bookings.notReceived', { bookingId: venmoOwed })
-    await record('parent', tokens.parent, 'bookings.get', { bookingId: venmoOwed }, '.not-received')
   }
   const cashOnly = money?.owedEvents.find((o) => o.eventTitle === 'Fremont Open' && o.playerName === 'Leo Kim')?.registrationId
   if (cashOnly) await record('parent', tokens.parent, 'events.registration', { registrationId: cashOnly }, '.cash-only')
@@ -263,8 +260,6 @@ export async function recordFixtures(baseUrl: string, out: string, log: (line: s
     await record('parent', tokens.parent, 'events.markSent', { registrationId: campOwed, method: 'venmo' })
     await record('coach', tokens.coach, 'events.registrations', { eventId: campId }, '.sent-claim')
     await record('coach', tokens.coach, 'money.summary', {}, '.event-claim')
-    await record('coach', tokens.coach, 'events.notReceived', { registrationId: campOwed })
-    await record('parent', tokens.parent, 'events.registration', { registrationId: campOwed }, '.not-received')
     const post = (token: string, name: string, input: Record<string, unknown>) =>
       fetch(`${BASE_URL}/api/commands/${name}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(input) })
     await post(tokens.parent, 'events.markSent', { registrationId: campOwed, method: 'venmo' })

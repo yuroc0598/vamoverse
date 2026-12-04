@@ -3,8 +3,8 @@ import { requireCanReach, requireNotBlocked } from '../clients/blocks'
 import { requireCanTakeBookings } from '../providers/setup'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
-import { formatDateTime } from '@/lib/time'
-import { PAY_COPY, ADMIT_COPY, BOOKING_COPY, CANCEL_RULE_COPY, cancelDoneText, formatMoney, MOVE_COPY, REMOVE_COPY, MARK_PAID_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS, TOLD_COPY    } from '@/lib/format'
+import { formatDateTime, formatTime } from '@/lib/time'
+import { ADMIT_COPY, BOOKING_COPY, CANCEL_RULE_COPY, cancelDoneText, formatMoney, MOVE_COPY, REMOVE_COPY, MARK_PAID_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS, TOLD_COPY    } from '@/lib/format'
 import { UNDO_MINUTES } from '../payments/receipts'
 import { payOptionsFor } from '../payments/payhow'
 import { command } from '../../commands/define'
@@ -17,13 +17,13 @@ import { lessonsNoun } from '../schedule/series-notice'
 import { enqueue } from '../notifications/outbox'
 import type { Actor } from '../users/accounts'
 import { hasLevel, listFamily, requireManagedPlayer, getPlayer, type Player } from '../users/players'
-import { creditBalance } from '../packages/packages'
+import { prepaidBalance, requirePrepaidChoice } from './prepaid'
 import { zonedToUtc, addDays } from '@/lib/time'
 import { addClient, isClientOf, isClientUser } from '../clients/clients'
 import { balanceCheckoutUrl, bookingCheckoutUrl } from './checkout'
 import {
   acceptInvite, admitBooking, answerMove, changeBookingMethod, chargeDayBefore, notifyProvider, changePaidMethod, markNotPaid, approveRequest, cancelBooking, cancelSession, declineInvite, declineInviteSeries, declineRequest, lockSession, markAttendance,
-  markPaidExternally, placeBooking, unmarkPaidExternally, requireBooking, waiveFee, cancelFamilySeries, type Effects,
+  markPaidExternally, placeBooking, unmarkPaidExternally, requireBooking, usePrepaidOnBooking, waiveFee, cancelFamilySeries, type Effects,
 } from './engine'
 import { bookingPath } from './links'
 import { bookingOrderBalanceUrl, bookingOrderCheckoutUrl } from './orders'
@@ -35,7 +35,7 @@ import { closeCheckouts, expireCheckouts } from '../payments/core'
 import { checkEligibility } from './eligibility'
 import { bookingAccess, getBookingDetail, listMyBookings, listRoster } from './queries'
 import { bookFamily } from './family'
-import { bookingNotReceived, bookingRefundSent, markBookingSent } from './sent'
+import { bookingRefundSent, markBookingSent } from './sent'
 import { moveTargets, moveToTime } from './move-time'
 import { focusView, sessionFocus } from '../progress/progress'
 
@@ -102,7 +102,7 @@ export const bookingCommands = {
         suggestedMethod: actor ? await suggestedMethod(db, { userId: actor.userId, providerId: session.providerId }, payOptions.map((o) => o.method)) : null,
         family: actor ? (await listFamily(db, actor)).map((p) => ({ ...p, eligibility: familyEligibility(session, p) })) : [],
         bookings: mine,
-        credits: actor && session.acceptsCredits ? await creditBalance(db, actor.userId, session.providerId, session.kind) : 0,
+        credits: actor ? await prepaidBalance(db, actor.userId, session) : 0,
         isOwner: actor?.providerId === session.providerId,
         bookable: session.status === 'scheduled' && session.offeringStatus === 'active' && new Date(session.startsAt).getTime() > Date.now() && !(await coachBusyAt(db, session.id)),
         busyText: await coachBusyAt(db, session.id) ? BOOKING_COPY.coachBusy.replace('{coach}', session.providerName.trim().split(/\s+/)[0] || session.providerName) : null,
@@ -113,14 +113,14 @@ export const bookingCommands = {
   }),
 
   'bookings.create': command({
-    summary: 'Book a session for yourself and/or juniors you manage. Several players book together: one payment for the total of those actually booked (one card fee), one “I’ve sent it”. Kids in requestPlayerIds are sent to the coach as a request (a kid who needs the coach’s OK but isn’t listed there is refused with needs_approval); kids in waitlistPlayerIds go on the waitlist; an ineligible kid is refused with the reason, so send only the kids the parent confirmed (see orders.quote). `repeat: { untilDate }` books every remaining session of a weekly series up to that date (card is charged the day before each; one card-saving page covers them all). `method` is one of the session’s payOptions (needed when there are several, unless a package credit pays one player). `requestId` makes retries safe. Card returns a checkout link when payment is needed; Venmo, Zelle and cash book right away and are paid to the coach.',
+    summary: 'Book for yourself or juniors you manage. Multiple children in the same group can share a payment and card fee; each private lesson or paid-hitting booking is paid separately. Use orders.quote to check eligibility, approvals and waitlist choices. `repeat: { untilDate }` books the selected weekly dates. Use `useCredit: true` without a method only for one eligible prepaid private lesson; otherwise `method` is one of the session’s payOptions. requestId makes retries safe. Card can return a checkout link; checkoutBookingIds identifies any independently held bookings.',
     access: 'public',
     verifiedPhone: 'required',
     mutates: true,
     input: z.object({
       sessionId: z.string(),
       playerIds: z.array(z.string()).min(1).max(MAX_ORDER_PLAYERS).optional(),
-      useCredit: z.boolean().default(true),
+      useCredit: z.boolean().default(false),
       method: z.enum(PAY_METHODS).nullish(),
       requestId: z.string().min(8).max(64).optional(),
       waitlistPlayerIds: z.array(z.string()).max(MAX_ORDER_PLAYERS).optional(),
@@ -138,21 +138,24 @@ export const bookingCommands = {
       const providerId = target.providerId
       await requireNotBlocked(db, providerId, actor.userId)
       await requireCanTakeBookings(db, providerId, target.priceCents)
+      const useCredit = input.useCredit && target.priceCents > 0
+        && (!input.method || await prepaidBalance(db, actor.userId, target) > 0)
+      if (useCredit) requirePrepaidChoice(target, input.method, players.length === 1 && !waitlist.length && !request.length && !input.repeat)
       if (players.length > 1 || waitlist.length || request.length || input.repeat) {
         return bookFamily(db, actor, {
-          sessionId: input.sessionId, players, waitlist, request, method: input.method ?? null, useCredit: input.useCredit,
+          sessionId: input.sessionId, players, waitlist, request, method: input.method ?? null,
           requestId: input.requestId ?? newId('ord'), untilDate: input.repeat?.untilDate ?? null, canSee: (t, session) => assertCanSee(t, session, actor),
         })
       }
       const placed = await tx(async (t) => {
         const session = await lockSession(t, input.sessionId)
         await assertCanSee(t, session, actor)
-        return placeBooking(t, { session, player: players[0], bookedByUserId: actor.userId, useCredit: input.useCredit, method: input.method })
+        return placeBooking(t, { session, player: players[0], bookedByUserId: actor.userId, useCredit, method: input.method })
       })
       const checkoutUrl = placed.paymentId ? await bookingCheckoutUrl(db, placed.booking.id) : null
       const { status } = placed.booking
       return {
-        order: null, booking: placed.booking, bookings: [placed.booking],
+        order: null, booking: placed.booking, bookings: [placed.booking], checkoutBookingIds: placed.paymentId ? [placed.booking.id] : [],
         waitlisted: status === 'waitlisted' ? [placed.booking] : [], requested: status === 'requested' ? [placed.booking] : [],
         message: placed.message, checkoutUrl, manageUrl: bookingPath(placed.booking.id),
       }
@@ -173,6 +176,21 @@ export const bookingCommands = {
     mutates: false,
     input: z.object({ bookingId: z.string(), token: tokenField }),
     run: ({ actor, db }, { bookingId, token }) => getBookingDetail(db, actor, bookingId, token),
+  }),
+
+  'bookings.usePrepaid': command({
+    summary: 'Use one matching prepaid lesson for one unpaid private booking.',
+    access: 'user',
+    verifiedPhone: 'required',
+    mutates: true,
+    assistant: false,
+    input: z.object({ bookingId: z.string(), token: tokenField }),
+    run: async ({ actor, db }, { bookingId, token }) => {
+      const booking = await requirePlayerSide(db, actor, bookingId, token, 'pay')
+      await requireNotBlocked(db, booking.providerId, actor.userId)
+      await tx((t) => usePrepaidOnBooking(t, bookingId, actor.userId))
+      return getBookingDetail(db, actor, bookingId, token)
+    },
   }),
 
   'bookings.checkout': command({
@@ -256,7 +274,7 @@ export const bookingCommands = {
   }),
 
   'bookings.acceptInvite': command({
-    summary: 'Accept a coach’s invitation (optionally every invite in that series), choosing how you’ll pay (`method`) when the session offers several. Uses a credit or saved card when available; otherwise returns a payment link.',
+    summary: 'Accept a coach’s invitation (optionally every invite in that series), choosing how you’ll pay (`method`) when the session offers several. Uses a saved card when available; otherwise returns a payment link for card.',
     access: 'user',
     mutates: true,
     input: z.object({ bookingId: z.string(), token: tokenField, allInSeries: z.boolean().default(false), method: z.enum(PAY_METHODS).nullish() }),
@@ -389,7 +407,14 @@ export const bookingCommands = {
     run: async ({ actor, db }, { bookingId }) => {
       const booking = await tx((t) => approveRequest(t, actor.providerId, bookingId))
       const payer = (await maybeOne<{ name: string }>(db, `SELECT display_name AS name FROM users WHERE id = $1`, [booking.bookedByUserId]))?.name ?? booking.playerName
-      return { ...booking, message: (booking.status === 'waitlisted' ? ADMIT_COPY.firstInLine : ADMIT_COPY.inTold).replace('{name}', booking.playerName.trim().split(/\s+/)[0]).replace('{payer}', payer) }
+      const session = await requireSession(db, booking.sessionId)
+      const name = booking.playerName.trim().split(/\s+/)[0]
+      const whenText = `${formatDateTime(session.startsAt, session.timezone, { hour: undefined, minute: undefined }).replace(', ', ' ')}, ${formatTime(session.startsAt, session.timezone)}`
+      const outcome = booking.status === 'confirmed' ? 'confirmed' : booking.status === 'waitlisted' ? 'waitlisted' : 'offered'
+      return {
+        ...booking, message: (booking.status === 'waitlisted' ? ADMIT_COPY.firstInLine : ADMIT_COPY.inTold).replace('{name}', name).replace('{payer}', payer),
+        outcome, whenText, confirmedLine: outcome === 'confirmed' ? ADMIT_COPY.inLine.replace(/\{(name|when)\}/g, (_, key: string) => (key === 'name' ? name : whenText)) : null,
+      }
     },
   }),
 
@@ -460,21 +485,10 @@ export const bookingCommands = {
   }),
 
   'bookings.refundSent': command({
-    summary: 'Mark the money you were told to give back directly (Venmo, Zelle or cash) as sent. The player is told; repeating it does nothing.',
+    summary: 'Mark a direct refund on your booking as sent (Venmo, Zelle or cash). Optional refundId limits the action to that refund; without it, marks all unsent refunds on the booking. The payer is told; repeating it does nothing.',
     access: 'provider', mutates: true,
-    input: z.object({ bookingId: z.string() }),
-    run: async ({ actor }, { bookingId }) => ({ sent: await tx((t) => bookingRefundSent(t, actor.providerId, bookingId, actor.userId)) }),
-  }),
-
-  'bookings.notReceived': command({
-    summary: 'Tell a player their Venmo or Zelle payment hasn’t arrived yet. Payment reminders start again.', access: 'provider', mutates: true,
-    input: z.object({ bookingId: z.string() }),
-    run: async ({ actor, db }, { bookingId }) => {
-      const result = await tx((t) => bookingNotReceived(t, actor.providerId, bookingId))
-      await closeCheckouts(db, { bookingId })
-      const player = (await maybeOne<{ name: string }>(db, `SELECT player_name AS name FROM bookings WHERE id = $1`, [bookingId]))?.name ?? ''
-      return { ...result, message: PAY_COPY.notReceivedDone.replace('{player}', player.trim().split(/\s+/)[0] || player) }
-    },
+    input: z.object({ bookingId: z.string(), refundId: z.string().min(1).max(100).optional() }),
+    run: async ({ actor }, { bookingId, refundId }) => ({ sent: await tx((t) => bookingRefundSent(t, actor.providerId, bookingId, actor.userId, refundId)) }),
   }),
 
   'sessions.roster': command({

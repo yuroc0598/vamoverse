@@ -68,9 +68,9 @@ describe('price limits (F3)', () => {
 
   it('caps packages and events at $10,000', async () => {
     const coach = await makeProvider()
-    await expect(as(coach)('packages.save', { name: '10 lessons', credits: 10, priceCents: 1_000_001, validDays: 365, kinds: ['private'], active: true } as never))
+    await expect(as(coach)('packages.save', { name: '10 lessons', credits: 10, priceCents: 1_000_001, validDays: 365, durationMinutes: 60, kinds: ['private'], active: true } as never))
       .rejects.toMatchObject(tooHigh('priceCents', 1_000_000))
-    await expect(as(coach)('packages.save', { name: '10 lessons', credits: 10, priceCents: 1_000_001, validDays: 365, kinds: ['private'], active: true } as never))
+    await expect(as(coach)('packages.save', { name: '10 lessons', credits: 10, priceCents: 1_000_001, validDays: 365, durationMinutes: 60, kinds: ['private'], active: true } as never))
       .rejects.toThrow('That price looks too high. The most is $10,000.')
   })
 })

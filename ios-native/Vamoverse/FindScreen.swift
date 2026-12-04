@@ -1,6 +1,8 @@
 import SwiftUI
 import VamoKit
 
+private enum FindField { case area, query }
+
 struct FindScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -10,14 +12,15 @@ struct FindScreen: View {
     @State private var providers: [ProviderCard]?
     @State private var sessions: [SessionView] = []
     @State private var events: [EventCard] = []
+    @FocusState private var focusedField: FindField?
 
     private static let types = [("any", "All"), ("hitting", Labels.shared.find("hitting")), ("coaching", Labels.shared.find("coaching"))]
 
     var body: some View {
         List {
             Section {
-                TextField("City or courts (e.g. Fremont)", text: $area).textContentType(.addressCity).submitLabel(.search).onSubmit(search)
-                TextField("Name or keyword", text: $query).submitLabel(.search).onSubmit(search)
+                TextField("City or courts (e.g. Fremont)", text: $area).textContentType(.addressCity).submitLabel(.search).onSubmit(search).focused($focusedField, equals: .area).findFieldLook(focused: focusedField == .area)
+                TextField("Name or keyword", text: $query).submitLabel(.search).onSubmit(search).focused($focusedField, equals: .query).findFieldLook(focused: focusedField == .query)
                 Button("Search", action: search)
                 Picker("Type", selection: $type) { ForEach(Self.types, id: \.0) { Text($0.1).tag($0.0) } }
                     .pickerStyle(.segmented)
@@ -30,17 +33,17 @@ struct FindScreen: View {
                         ContentUnavailableView("No one matches yet", systemImage: "magnifyingglass", description: Text("Try a nearby city or clear the filters."))
                     }
                     ForEach(providers) { provider in
-                        NavigationLink(value: AppLink.provider(slug: provider.slug)) { ProviderCardRow(provider: provider, type: type) }
+                        NavigationLink(value: AppLink.provider(slug: provider.slug)) { ProviderCardRow(provider: provider, type: type).findRowLook() }
                     }
                 }
                 if !events.isEmpty {
                     Section(Labels.shared.find("events")) {
-                        ForEach(events) { event in NavigationLink(value: AppLink.event(id: event.id)) { EventRow(event: event, typeLine: FindTypeLine.event(kind: event.kind, dayCount: event.dayCount)) } }
+                        ForEach(events) { event in NavigationLink(value: AppLink.event(id: event.id)) { EventRow(event: event, typeLine: FindTypeLine.event(kind: event.kind, dayCount: event.dayCount)).findRowLook() } }
                     }
                 }
                 if !sessions.isEmpty {
                     Section("Open group lessons this week and next") {
-                        ForEach(sessions) { s in NavigationLink(value: AppLink.session(id: s.id)) { SessionRow(session: s, typeLine: FindTypeLine.session(kind: s.kind, capacity: s.capacity)) }.accessibilityIdentifier("session.row.\(s.id)") }
+                        ForEach(sessions) { s in NavigationLink(value: AppLink.session(id: s.id)) { SessionRow(session: s, typeLine: FindTypeLine.session(kind: s.kind, capacity: s.capacity)).findRowLook() }.accessibilityIdentifier("session.row.\(s.id)") }
                     }
                 }
             } else {
@@ -48,6 +51,7 @@ struct FindScreen: View {
             }
         }
         .listStyle(.plain)
+        .findListStyle()
         .navigationTitle(Labels.shared.find("title"))
         .navigationBarTitleDisplayMode(.inline)
         .task(id: type) { await load() }
@@ -81,14 +85,14 @@ private struct ProviderCardRow: View {
                         Image(systemName: "checkmark.shield.fill").foregroundStyle(.green).accessibilityLabel("Safety check completed")
                     }
                 }
-                Text(roles).font(.subheadline).foregroundStyle(.secondary)
+                Text(roles).font(.subheadline).foregroundStyle(CalendarMutedStyle())
                 if let headline = provider.headline { Text(headline).font(.subheadline) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: 3) {
                 if let rate { Text("\(VamoFormat.money(rate))/hr").font(.subheadline.weight(.medium)) }
                 Text(provider.nextOpening.map { "Next opening \(VamoFormat.dateTime($0, timeZone: defaultTimeZone))" } ?? "No openings soon")
-                    .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                    .font(.caption).foregroundStyle(CalendarMutedStyle()).multilineTextAlignment(.trailing)
             }
         }
         .padding(.vertical, 4)

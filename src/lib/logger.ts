@@ -1,3 +1,5 @@
+import { isQrContinuation, isQrPath } from '@/lib/adult-qr'
+
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
 
 const WEIGHT: Record<LogLevel, number> = { debug: 10, info: 20, warn: 30, error: 40 }
@@ -60,6 +62,14 @@ let installed = false
 export function installGlobalErrorHandlers() {
   if (IS_SERVER || installed) return
   installed = true
-  window.addEventListener('error', (e) => logger.error('window.error', { message: e.message, source: e.filename, line: e.lineno }))
-  window.addEventListener('unhandledrejection', (e) => logger.error('window.unhandled_rejection', { reason: String(e.reason) }))
+  const privateNavigation = () => {
+    const { pathname, searchParams } = new URL(window.location.href)
+    return isQrPath(pathname) || isQrContinuation(pathname, searchParams.get('next'))
+  }
+  window.addEventListener('error', (e) => {
+    if (!privateNavigation()) logger.error('window.error', { message: e.message, source: e.filename, line: e.lineno })
+  })
+  window.addEventListener('unhandledrejection', (e) => {
+    if (!privateNavigation()) logger.error('window.unhandled_rejection', { reason: String(e.reason) })
+  })
 }

@@ -56,12 +56,22 @@ describe('the level gate for existing accounts', () => {
       .filter(([, c]) => c.access !== 'public' && ((c as { verifiedPhone?: string }).verifiedPhone === 'exempt' || (c as { levelGate?: string }).levelGate === 'exempt'))
       .map(([n]) => n).sort()
     expect(exempt).toEqual(['account.delete', 'account.get', 'account.setLevel', 'account.setPassword', 'account.suggestUsername',
-      'devices.register', 'devices.unregister', 'notifications.list', 'notifications.markRead', 'onboarding.complete'])
+      'auth.signOutProof', 'devices.register', 'devices.unregister', 'notifications.list', 'notifications.markRead', 'onboarding.complete', 'qr.connect', 'qr.mine', 'qr.resolve'])
     const old = await oldAccount()
     for (const [name, c] of Object.entries(commands)) {
       if (c.access === 'public' || exempt.includes(name)) continue
       await expect(as(old)(name as never, {} as never), name).rejects.toMatchObject({ details: { reason: 'level_required' } })
     }
+  })
+
+  it('returns neutral QR refusals to a scanner who still needs a level', async () => {
+    const old = await oldAccount()
+    const target = await makeUser('QR Adult')
+    const share = await as(target)('qr.mine', {})
+    if (!share.eligible) throw new Error('Expected an eligible adult QR fixture')
+    await expect(as(old)('qr.resolve', { code: share.code })).resolves.toEqual({ available: false })
+    await expect(as(old)('qr.connect', { code: share.code })).resolves.toEqual({ available: false })
+    expect((await as(target)('connections.requests', {})).incoming).toEqual([])
   })
 
   it('lets someone who never booked as a player say they don’t play; they still coach and book for kids, not for themselves', async () => {

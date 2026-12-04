@@ -53,6 +53,7 @@ public struct SessionView: Codable, Sendable, Equatable, Identifiable, Hashable 
     public let lateCancelFeePct: Int
     public let noShowFeePct: Int
     public let mine: String?
+    public let mineChild: MineChildField?
 
     public var isFull: Bool { seatsTaken >= capacity }
     public var isCancelled: Bool { status == "cancelled" }
@@ -220,6 +221,7 @@ public struct BookingDetail: Decodable, Sendable, Equatable {
     public let access: String
     public let cancelTerms: CancelTerms?
     public let headline: Headline
+    public let prepaidLessonsLeft: Int?
 }
 
 public struct SessionPage: Decodable, Sendable, Equatable {
@@ -296,6 +298,7 @@ public struct CreditPackage: Decodable, Sendable, Equatable, Identifiable {
     public let processingFeeCents: Int
     public let totalCents: Int
     public let validDays: Int?
+    public let durationMinutes: Int?
     public let kinds: [String]
 }
 
@@ -370,10 +373,11 @@ public struct Conversation: Decodable, Sendable, Equatable {
         public let coach: Bool?
         public let cantSend: String?
         public let peer: ChatPeer?
+        public let notify: NotifySetting?
         public var displayTitle: String { kind == "offering" ? "👥 \(title)" : title }
 
-        public init(id: String, title: String, kind: String, subtitle: String? = nil, muted: Bool? = nil, coach: Bool? = nil, cantSend: String? = nil, peer: ChatPeer? = nil) {
-            self.id = id; self.title = title; self.kind = kind; self.subtitle = subtitle; self.muted = muted; self.coach = coach; self.cantSend = cantSend; self.peer = peer
+        public init(id: String, title: String, kind: String, subtitle: String? = nil, muted: Bool? = nil, coach: Bool? = nil, cantSend: String? = nil, peer: ChatPeer? = nil, notify: NotifySetting? = nil) {
+            self.id = id; self.title = title; self.kind = kind; self.subtitle = subtitle; self.muted = muted; self.coach = coach; self.cantSend = cantSend; self.peer = peer; self.notify = notify
         }
 
         private enum Keys: String, CodingKey { case id, title, kind, subtitle, muted, coach, cantSend, peer }
@@ -388,6 +392,7 @@ public struct Conversation: Decodable, Sendable, Equatable {
             coach = (try? c.decodeIfPresent(Bool.self, forKey: .coach)) ?? nil
             cantSend = (try? c.decodeIfPresent(String.self, forKey: .cantSend)) ?? nil
             peer = (try? c.decodeIfPresent(ChatPeer.self, forKey: .peer)) ?? nil
+            notify = try? NotifySetting(from: decoder)
         }
     }
 
@@ -415,14 +420,19 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
     public let senderPhotoUrl: String?
     public let senderShownAs: ChatShownAs?
     public let senderProfile: ChatProfileTarget?
+    public let mentionSpans: [MentionSpan]?
+
+    public var displayText: AttributedString { MentionText.attributed(body: body, spans: mentionSpans) }
+    public var displayString: String { MentionText.plain(body: body, spans: mentionSpans) }
 
     public init(id: String, senderName: String, body: String, createdAt: Date, mine: Bool, kind: String? = nil, senderPhotoUrl: String? = nil,
-                senderShownAs: ChatShownAs? = nil, senderProfile: ChatProfileTarget? = nil) {
+                senderShownAs: ChatShownAs? = nil, senderProfile: ChatProfileTarget? = nil, mentionSpans: [MentionSpan]? = nil) {
         self.id = id; self.senderName = senderName; self.body = body; self.createdAt = createdAt; self.mine = mine; self.kind = kind
         self.senderPhotoUrl = senderPhotoUrl; self.senderShownAs = senderShownAs; self.senderProfile = senderProfile
+        self.mentionSpans = MentionText.isTextKind(kind) ? MentionText.validated(mentionSpans, in: body) : nil
     }
 
-    private enum Keys: String, CodingKey { case id, senderName, body, createdAt, mine, kind, senderPhotoUrl, senderShownAs, senderProfile }
+    private enum Keys: String, CodingKey { case id, senderName, body, createdAt, mine, kind, senderPhotoUrl, senderShownAs, senderProfile, mentionSpans }
 
     private struct Target: Decodable {
         let type: String?
@@ -446,6 +456,8 @@ public struct ChatMessage: Decodable, Sendable, Equatable, Identifiable {
         case ("person", _, let playerId?): senderProfile = .person(playerId: playerId)
         default: senderProfile = nil
         }
+        let spans = (try? c.decodeIfPresent([MentionSpan].self, forKey: .mentionSpans)) ?? nil
+        mentionSpans = MentionText.isTextKind(kind) ? MentionText.validated(spans, in: body) : nil
     }
 }
 
@@ -463,6 +475,7 @@ public struct BookingCreated: Decodable, Sendable, Equatable {
     public let message: String?
     public let checkoutUrl: URL?
     public let manageUrl: String
+    public let checkoutBookingIds: [String]?
 }
 
 public struct InviteAccepted: Decodable, Sendable, Equatable {

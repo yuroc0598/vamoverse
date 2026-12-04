@@ -133,6 +133,7 @@ extension AppLink {
     private static let hiddenParams: Set<String> = ["slug", "token", "code", "t"]
 
     public var activityScreen: (name: String, props: [String: String]) {
+        if case .qrConnect = self { return ("qrConnect", [:]) }
         let pathOnly = String(path.split(separator: "?", maxSplits: 1).first ?? "")
         let segments = pathOnly.split(separator: "/").map(String.init)
         for route in Self.routes {

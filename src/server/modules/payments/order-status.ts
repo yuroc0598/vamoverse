@@ -9,6 +9,7 @@ import { canRemind, COACH_OWED_SQL, EARLY_COACH_SQL, MANUAL_GAP_MS, OWED_AMOUNT_
 import { markPaidWaysFor, outsideMethods, type OutsideMethod } from './paid-fix'
 import { REG_OWED_SQL } from '../events/events'
 import { regDaysSql } from '../events/coverage'
+import { orderPaymentSnapshot, REGISTRATION_OUTSIDE_CENTS_SQL } from './order-payment-snapshot'
 
 const first = (name: string | null | undefined) => (name ?? '').trim().split(/\s+/)[0] || ''
 const method = (m: string | null | undefined): PayMethod | null => (m === 'card' || m === 'venmo' || m === 'zelle' || m === 'cash' ? m : null)
@@ -95,7 +96,8 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope, 
        (r.provider_id = $2 AND ${REG_OWED_SQL}) AS "asProvider",
        false AS "asEarly",
        r.status, r.payment_status AS "paymentStatus", r.pay_method AS "payMethod", NULL::text AS "cardTiming",
-       COALESCE(r.balance_due_cents, r.price_cents) AS base, r.price_cents AS price, r.fee_share_cents AS "feeShare", r.sent_at AS "sentAt", r.sent_cents AS "sentCents", r.sent_method AS "sentMethod",
+       ${early ? `CASE WHEN r.order_id IS NOT NULL AND r.provider_id = $2 THEN ${REGISTRATION_OUTSIDE_CENTS_SQL} ELSE COALESCE(r.balance_due_cents, r.price_cents) END` : 'COALESCE(r.balance_due_cents, r.price_cents)'} AS base,
+       r.price_cents AS price, r.fee_share_cents AS "feeShare", r.sent_at AS "sentAt", r.sent_cents AS "sentCents", r.sent_method AS "sentMethod",
        (SELECT COALESCE(sum(x.amount_cents + x.processing_fee_cents), 0)::int FROM payments x WHERE x.registration_id = r.id AND x.status = 'pending' AND x.purpose <> 'card_setup') AS "heldCents",
        pu.display_name AS "providerName", ub.display_name AS "payerName", (pl.guardian_user_id IS NOT NULL) AS "isKid", r.player_name AS player, e.title || ' · ' || o.label AS title,
        NULL::timestamptz AS "startsAt", e.timezone,
@@ -126,13 +128,13 @@ async function pendingMembers(db: Db, actor: StatusViewer, scope?: StatusScope, 
   return members
 }
 
-async function liveCounts(db: Db, orderIds: string[]): Promise<Map<string, number>> {
+async function orderCounts(db: Db, orderIds: string[]): Promise<Map<string, { live: number; size: number }>> {
   if (!orderIds.length) return new Map()
-  const rows = await db.query<{ orderId: string; n: number }>(
-    `SELECT order_id AS "orderId", count(*)::int AS n FROM (
-       SELECT order_id FROM bookings WHERE order_id = ANY($1) AND status IN ('confirmed','attended','late_cancelled','no_show','held')
-       UNION ALL SELECT order_id FROM event_registrations WHERE order_id = ANY($1) AND status IN ('confirmed','held')) x GROUP BY order_id`, [orderIds])
-  return new Map(rows.map((r) => [r.orderId, r.n]))
+  const rows = await db.query<{ orderId: string; live: number; size: number }>(
+    `SELECT order_id AS "orderId", count(*) FILTER (WHERE live)::int AS live, count(*)::int AS size FROM (
+       SELECT order_id, status IN ('confirmed','attended','late_cancelled','no_show','held') AS live FROM bookings WHERE order_id = ANY($1)
+       UNION ALL SELECT order_id, status IN ('confirmed','held') FROM event_registrations WHERE order_id = ANY($1)) x GROUP BY order_id`, [orderIds])
+  return new Map(rows.map(({ orderId, live, size }) => [orderId, { live, size }]))
 }
 
 const payLater = (m: PendingMember) => m.method === 'card' && (m.cardTiming === 'after_session' || m.cardTiming === 'day_before')
@@ -160,7 +162,7 @@ export interface OrderStatus {
 }
 
 export interface StatusAction {
-  key: 'pay' | 'iPaid' | 'gotIt' | 'remind' | 'checkout' | 'letGo' | 'changeMethod' | 'changePaid' | 'markNotPaid'
+  key: 'pay' | 'iPaid' | 'gotIt' | 'iRefunded' | 'remind' | 'checkout' | 'letGo' | 'changeMethod' | 'changePaid' | 'markNotPaid'
   command: string
   input: Record<string, string>
   methods?: string[]
@@ -212,8 +214,9 @@ function heldActionsOf(group: PendingMember[], whole: boolean): StatusAction[] {
   return out
 }
 
-function actionsOf(group: PendingMember[], whole: boolean, orderLive: number): StatusAction[] {
+function actionsOf(group: PendingMember[], whole: boolean, orderLive: number, money: boolean, shared: boolean, amountCents: number): StatusAction[] {
   const lead = group[0]
+  if (money && !whole && shared) return []
   if (lead.state === 'held') return heldActionsOf(group, whole)
   if (!confinedTo(group, whole, orderLive)) return []
   const target: Record<string, string> = whole ? { orderId: lead.orderId! } : lead.kind === 'booking' ? { bookingId: lead.id } : { registrationId: lead.id }
@@ -230,12 +233,20 @@ function actionsOf(group: PendingMember[], whole: boolean, orderLive: number): S
     return out
   }
   const ways = common(group, (m) => markPaidWaysFor(m.accepted, cardTrouble(m)))
-  if (ways.length && (!whole || lead.state === 'sent')) {
+  if (ways.length && (!whole || lead.state === 'sent' || (money && everyone(group, (m) => m.baseCents > 0)))) {
     const defaultMethod = ways.find((w) => w === (lead.sentMethod ?? lead.method)) ?? null
-    const confirm = whole || lead.state === 'sent' ? null : markPaidConfirm(lead.player, memberCents(lead), lead.kind === 'booking' && lead.startsAt ? lessonWhat(lead.title, lead.startsAt, lead.providerZone) : lead.eventTitle)
-    out.push({ key: 'gotIt', command: `${ns}.markPaid`, input: target, methods: ways, defaultMethod, confirm })
+    const pinned = money && whole
+    const claimedCents = group.reduce((total, member) => total + memberCents(member), 0)
+    const confirm = pinned && (lead.state !== 'sent' || amountCents !== claimedCents)
+      ? `Mark the whole order paid (${formatMoney(amountCents)})?`
+      : lead.state === 'sent' || whole ? null
+        : markPaidConfirm(lead.player, memberCents(lead), lead.kind === 'booking' && lead.startsAt ? lessonWhat(lead.title, lead.startsAt, lead.providerZone) : lead.eventTitle)
+    const input = pinned ? { ...target, ledgerSnapshot: orderPaymentSnapshot(lead.orderId!, amountCents, group.map((m) => m.id)) } : target
+    out.push({ key: 'gotIt', command: `${ns}.markPaid`, input, methods: ways, defaultMethod, confirm })
   }
-  if (!whole && !lead.orderId && !lead.early && lead.state !== 'sent' && canRemindNow(lead)) out.push({ key: 'remind', command: 'money.remind', input: target })
+  if ((whole ? money && everyone(group, (m) => !m.early && m.baseCents > 0 && canRemindNow(m)) : !lead.orderId && !lead.early && canRemindNow(lead))) {
+    out.push({ key: 'remind', command: 'money.remind', input: target })
+  }
   return out
 }
 
@@ -258,12 +269,12 @@ export function orderStatusLabel(i: { side: 'pay' | 'receive'; state: 'due' | 's
   return i.state === 'sent' ? LEDGER_COPY.sentWaiting.replace('{method}', methodLabel(i.method ?? 'venmo')) : LEDGER_COPY.waitingForPayment
 }
 
-function groupStatus(group: PendingMember[], orderId: string | null, orderLive = 0): StatusGroup {
+function groupStatus(group: PendingMember[], orderId: string | null, orderLive = 0, money = false, shared = false): StatusGroup {
   const lead = group[0]
   const pay = lead.role === 'pay'
   const state = lead.state === 'held' ? 'due' : lead.state
-  const whole = orderId !== null && group.length > 1
-  let amountCents = group.reduce((n, m) => n + memberCents(m), 0)
+  const whole = orderId !== null && (money || group.length > 1)
+  let amountCents = group.reduce((n, m) => n + (money && whole && !pay ? m.baseCents : memberCents(m)), 0)
   if (whole && pay && lead.method === 'card' && lead.state !== 'held' && lead.state !== 'sent') {
     const base = group.reduce((n, m) => n + m.baseCents, 0)
     amountCents = base + processingFeeCents(base)
@@ -273,15 +284,16 @@ function groupStatus(group: PendingMember[], orderId: string | null, orderLive =
     ref: whole ? orderId! : lead.id, scope: whole ? 'order' : lead.kind, side: pay ? 'pay' : 'receive', state, held: lead.state === 'held', method: shown, amountCents, person: lead.person,
     label: orderStatusLabel({ side: pay ? 'pay' : 'receive', state, amountCents, person: lead.person, method: lead.state === 'sent' ? lead.sentMethod ?? lead.method : lead.method }),
   }
-  return { status, members: group, orderId: whole ? orderId : null, actions: actionsOf(group, whole, orderLive), destination: destinationOf(group, whole, orderLive) }
+  return { status, members: group, orderId: whole ? orderId : null, actions: actionsOf(group, whole, orderLive, money, shared, amountCents), destination: money && !whole && shared ? null : destinationOf(group, whole, orderLive) }
 }
 
 export interface PendingGroups { groups: StatusGroup[]; omitted: number }
 
 export async function pendingGroups(db: Db, actor: StatusViewer, scope?: StatusScope, opts: { early?: boolean } = {}): Promise<PendingGroups> {
-  const members = await pendingMembers(db, actor, scope, opts.early === true)
+  const money = opts.early === true
+  const members = await pendingMembers(db, actor, scope, money)
   const orderIds = [...new Set(members.flatMap((m) => (m.orderId ? [m.orderId] : [])))]
-  const live = await liveCounts(db, orderIds)
+  const counts = await orderCounts(db, orderIds)
   const byOrder = new Map<string, PendingMember[]>()
   const single: PendingMember[] = []
   for (const m of members) {
@@ -293,12 +305,14 @@ export async function pendingGroups(db: Db, actor: StatusViewer, scope?: StatusS
   let omitted = 0
   for (const [key, group] of byOrder) {
     const orderId = key.split(':')[0]
-    const covers = group.length === live.get(orderId)
+    const { live, size } = counts.get(orderId) ?? { live: 0, size: 0 }
+    const shared = size > 1
+    const covers = group.length === live
     const later = group.filter(payLater).length
     if (covers && later === group.length) {
-      for (const m of group) groups.push(groupStatus([m], null, live.get(orderId) ?? 0))
+      for (const m of group) groups.push(groupStatus([m], null, live, money, shared))
     } else if (covers && later === 0 && group.every((m) => m.state === group[0].state && m.method === group[0].method)) {
-      groups.push(groupStatus(group, group.length > 1 ? orderId : null, live.get(orderId) ?? 0))
+      groups.push(groupStatus(group, group.length > 1 || (money && shared) ? orderId : null, live, money, shared))
     } else omitted += group.length
   }
   return { groups, omitted }

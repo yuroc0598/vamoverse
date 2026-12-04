@@ -29,7 +29,7 @@ export interface Draft {
   target: EditTarget | null
 }
 
-export function wallAt(frame: DayFrame, atMin: number): string {
+function wallAt(frame: DayFrame, atMin: number): string {
   return zonedParts(new Date(frame.startMs + atMin * 60_000), frame.timeZone).time
 }
 
@@ -63,7 +63,7 @@ export function offsetChoices(frame: DayFrame, wall: string): { pass: 1 | 2; lab
 
 export const instantOf = (frame: DayFrame, atMin: number): string => new Date(frame.startMs + atMin * 60_000).toISOString()
 
-export function passAtMin(frame: DayFrame, atMin: number): 1 | 2 | null {
+function passAtMin(frame: DayFrame, atMin: number): 1 | 2 | null {
   const wall = wallAt(frame, atMin)
   const options = candidates(frame, wall)
   if (options.length < 2) return null
@@ -120,8 +120,6 @@ export function resolvedCourtId(draft: Draft, courts: { id: string; name: string
   if (draft.mode === 'edit' && current) return current.state === 'resolved' ? current.id : null
   return courts[0]?.id ?? null
 }
-
-export const isSecondFoldWall = (frame: DayFrame, wall: string): boolean => candidates(frame, wall).length > 1
 
 export interface BlockDraft {
   date: string

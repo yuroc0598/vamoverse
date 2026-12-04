@@ -3,7 +3,7 @@ import { db } from '@/server/db'
 import { daysFromToday } from '@/lib/time'
 import { canDrawQr, qrSvg } from '@/server/qr-svg'
 import { resetDb } from '../helpers/db'
-import { answerClaimChecks, connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, startSession, openPayWindow, openPayWindowKeepFee } from '../helpers/factories'
+import { answerClaimChecks, connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, startSession, openPayWindow, openPayWindowKeepFee, legacyNotReceived } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -45,7 +45,7 @@ describe('an open “I’ve sent it” never lapses (no difference tracking)', (
     const detail = await as(c.maya)('events.registration', { registrationId: c.registrationId })
     expect(detail).toMatchObject({ howToPay: { amountCents: 0, payNow: false, sent: { method: 'venmo', amountCents: 40000, backCents: 10000 }, canMarkSent: false }, balanceDueCents: 0, canPayBalance: false, payByCard: null })
     const [row] = await as(c.coach)('events.registrations', { eventId: c.eventId })
-    expect(row).toMatchObject({ owedCents: 0, sentClaim: { method: 'venmo', amountCents: 40000, backCents: 10000 }, actions: { notReceived: true, markPaid: true } })
+    expect(row).toMatchObject({ owedCents: 0, sentClaim: { method: 'venmo', amountCents: 40000, backCents: 10000 }, actions: { markPaid: true } })
     expect((await notes(c.maya.userId, 'event.day_cancelled'))[0].body).toMatch(/ Coach will check that your \$400 arrived, then send \$100 back\.$/)
     expect(await answerClaimChecks(c.coach)).toBe(1)
     expect(await notes(c.coach.userId, 'payment.claim_lapsed')).toHaveLength(0)
@@ -123,11 +123,11 @@ describe('an open “I’ve sent it” never lapses (no difference tracking)', (
     expect((await as(c.maya)('events.registration', { registrationId: c.registrationId })).refundDirect).toEqual({ amountCents: 40000, method: 'venmo', payeeName: 'Coach Alex', confirm: 'Did you send Maya Chen $400 by Venmo?' })
   })
 
-  it('while the whole amount is claimed there is nothing to pay by card; after Not yet, the card pays it', async () => {
+  it('while the whole amount is claimed there is nothing to pay by card; after the claim is cleared, the card pays it', async () => {
     const d = await camp()
     await as(d.maya)('events.markSent', { registrationId: d.registrationId, method: 'venmo' })
     await expect(as(d.maya)('events.payBalance', { registrationId: d.registrationId })).rejects.toMatchObject({ details: { reason: 'claim_pending' } })
-    expect((await as(d.coach)('events.notReceived', { registrationId: d.registrationId })).message).toBe('We told Maya it hasn’t arrived.')
+    await legacyNotReceived({ registrationId: d.registrationId })
     const { checkoutUrl } = await as(d.maya)('events.payBalance', { registrationId: d.registrationId })
     await payCheckout(checkoutUrl)
     expect(await db.query(`SELECT payment_status AS s FROM event_registrations WHERE id = $1`, [d.registrationId])).toEqual([{ s: 'paid' }])
@@ -345,7 +345,7 @@ describe('Refund sent (to-refund items)', () => {
     const c = await camp()
     await as(c.maya)('events.markSent', { registrationId: c.registrationId, method: 'venmo' })
     await as(c.coach)('events.cancelDay', { eventId: c.eventId, dayId: c.days[3].id, reason: null })
-    await as(c.coach)('events.notReceived', { registrationId: c.registrationId })
+    await legacyNotReceived({ registrationId: c.registrationId })
     const [row] = await as(c.coach)('events.registrations', { eventId: c.eventId })
     expect(row).toMatchObject({ refundDirect: null, owedCents: 30000, sentClaim: null })
     expect((await as(c.coach)('money.summary', {})).toRefund).toEqual([])
@@ -508,34 +508,19 @@ describe('a claim only counts when the coach says it arrived', () => {
     expect(await received(bookingId)).toBe(0)
     expect(await db.query(`SELECT 1 FROM refunds_due WHERE booking_id = $1`, [bookingId])).toHaveLength(0)
     const money = await as(c)('money.summary', {})
-    expect(money.claimChecks!.rows[0]).toMatchObject({ text: expect.stringMatching(/^Did you get Dave’s \$40 by Venmo for the lesson on [A-Z][a-z]{2}, [A-Z][a-z]{2} [0-9]{1,2}\?$/), yesLabel: 'Yes, I got it', noLabel: 'No, it never came' })
+    const ledger = await as(c)('money.ledger', {})
+    expect(ledger.pending.some((row) => row.ref === bookingId || row.actions.some((action) => action.command === 'money.claimAnswer'))).toBe(false)
+    expect(money.claimChecks!.rows[0]).toMatchObject({ bookingId, text: expect.stringMatching(/^Did you get Dave’s \$40 by Venmo for the lesson on [A-Z][a-z]{2}, [A-Z][a-z]{2} [0-9]{1,2}\?$/), yesLabel: 'Yes, I got it' })
     const yes = await as(c)('money.claimAnswer', { checkId: money.claimChecks!.rows[0].id, got: true })
     expect(yes.message).toBe('Recorded. Send Dave $40 back by Venmo; it’s on Money.')
     expect(await received(bookingId)).toBe(4000)
     expect((await as(c)('money.summary', {})).toRefund).toEqual([expect.objectContaining({ bookingId, amountCents: 4000, method: 'venmo' })])
   })
 
-  it('a late cancel answered Yes sends back only what the policy gives back; No owes nothing and tells the family', async () => {
+  it('a late cancel answered Yes sends back only what the policy gives back', async () => {
     const late = await claimedLesson(true)
     await as(late.dave)('bookings.cancel', { bookingId: late.bookingId })
-    await answerClaimChecks(late.c, true)
+    await answerClaimChecks(late.c)
     expect((await as(late.c)('money.summary', {})).toRefund).toEqual([expect.objectContaining({ bookingId: late.bookingId, amountCents: 2000 })])
-    const never = await claimedLesson()
-    await as(never.dave)('bookings.cancel', { bookingId: never.bookingId })
-    await answerClaimChecks(never.c, false)
-    expect(await received(never.bookingId)).toBe(0)
-    expect((await as(never.c)('money.summary', {})).toRefund).toEqual([])
-    const [note] = await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'payment.not_received'`, [never.dave.userId])
-    expect(note.body).toBe('Coach didn’t get your $40, so there’s nothing to send back. If you did send it, message Coach.')
-  })
-
-  it('a no-show answered No leaves the fee to pay', async () => {
-    const { c, sessionId, bookingId } = await claimedLesson()
-    await startSession(sessionId, 2)
-    await as(c)('bookings.attendance', { bookingId, outcome: 'no_show' })
-    expect(await received(bookingId)).toBe(0)
-    await answerClaimChecks(c, false)
-    const [b] = await db.query<{ pay: string; due: number | null }>(`SELECT payment_status AS pay, balance_due_cents AS due FROM bookings WHERE id = $1`, [bookingId])
-    expect(b).toEqual({ pay: 'due', due: 2000 })
   })
 })

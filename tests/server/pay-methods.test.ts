@@ -95,12 +95,12 @@ describe('choosing how to pay (P3)', () => {
 
   it('needs no method when a package credit pays (D5)', async () => {
     const coach = await coachWithEverything()
-    const { sessionIds: [sessionId] } = await makeSeries(coach, { priceCents: 4000, methods: ['card', 'venmo'], acceptsCredits: true, capacity: 4 })
-    const pkg = await as(coach)('packages.save', { name: '5 clinics', credits: 5, priceCents: 18000, kinds: ['group'], active: true })
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { kind: 'private', priceCents: 4000, methods: ['card', 'venmo'], acceptsCredits: true, capacity: 1 })
+    const pkg = await as(coach)('packages.save', { name: '5 private lessons', credits: 5, priceCents: 18000, durationMinutes: 60, kinds: ['private'], active: true })
     const maya = await makeUser('Maya')
     const { checkoutUrl } = await as(maya)('packages.buy', { packageId: pkg.id })
     await payCheckout(checkoutUrl)
-    const booked = await as(maya)('bookings.create', { sessionId })
+    const booked = await as(maya)('bookings.create', { sessionId, useCredit: true })
     expect(booked.booking).toMatchObject({ status: 'confirmed', paymentStatus: 'credit', payMethod: null })
   })
 

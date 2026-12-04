@@ -78,7 +78,7 @@ function unaligned(req: PlanRequest): PlanRefusal | null {
 
 const sameCourt = (a: CourtIntent, b: CourtIntent) => a.explicit === b.explicit && a.courtId === b.courtId
 
-export const choiceIntent = (choice: CourtChoice): CourtIntent => (choice.mode === 'explicit' ? { explicit: true, courtId: choice.courtId } : { explicit: false, courtId: null })
+const choiceIntent = (choice: CourtChoice): CourtIntent => (choice.mode === 'explicit' ? { explicit: true, courtId: choice.courtId } : { explicit: false, courtId: null })
 
 export function planReplace(req: PlanRequest): PlanResult {
   const { zone, date, rule, scope, visible, next } = req

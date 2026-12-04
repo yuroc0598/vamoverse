@@ -50,7 +50,7 @@ describe('devices', () => {
 })
 
 describe('push delivery', () => {
-  it('pushes to each device with the unread count as the badge, once', async () => {
+  it('pushes to each device with the icon count (To do plus unmuted Chat unread) as the badge, once', async () => {
     const push = vi.spyOn(channels, 'sendPush').mockResolvedValue('sent')
     vi.spyOn(channels, 'sendEmail').mockResolvedValue()
     const maya = await makeUser('Maya')
@@ -60,7 +60,7 @@ describe('push delivery', () => {
     await enqueue(db, { userId: maya.userId, kind: 'message.new', title: 'Message', body: 'Hi', link: '/messages/cnv_1' })
     await deliverPending(db)
     expect(push).toHaveBeenCalledTimes(4)
-    expect(push).toHaveBeenCalledWith({ token: tokenA, environment: 'sandbox', title: 'Booked', body: 'Tue 6pm', link: '/b/bkg_1?t=x', badge: 2 })
+    expect(push).toHaveBeenCalledWith({ token: tokenA, environment: 'sandbox', title: 'Booked', body: 'Tue 6pm', link: '/b/bkg_1?t=x', badge: 0 })
     expect((await pushStatus()).map((r) => r.push_status)).toEqual(['sent', 'sent'])
     await db.query(`UPDATE notifications SET next_attempt_at = now()`)
     expect(await deliverPending(db)).toBe(0)

@@ -21,7 +21,6 @@
       "optionLabel": "Open doubles",
       "status": "confirmed",
       "markPaidLabel": "Mark paid",
-      "notReceivedLabel": "Not yet",
       "statusLabel": "Signed up",
       "whoText": "Maya Chen",
       "paymentText": "$30 not paid",
@@ -62,7 +61,6 @@
         "message": true,
         "pair": false,
         "unpair": true,
-        "notReceived": false,
         "refundSent": false,
         "admit": false
       },
@@ -92,7 +90,6 @@
       "optionLabel": "Open doubles",
       "status": "confirmed",
       "markPaidLabel": "Mark paid",
-      "notReceivedLabel": "Not yet",
       "statusLabel": "Signed up",
       "whoText": "Sarah Patel",
       "paymentText": "$30 not paid",
@@ -133,7 +130,6 @@
         "message": true,
         "pair": false,
         "unpair": true,
-        "notReceived": false,
         "refundSent": false,
         "admit": false
       },
@@ -163,7 +159,6 @@
       "optionLabel": "Open doubles",
       "status": "confirmed",
       "markPaidLabel": "Mark paid",
-      "notReceivedLabel": "Not yet",
       "statusLabel": "Signed up",
       "whoText": "Sam Okafor",
       "paymentText": "$30 not paid",
@@ -204,7 +199,6 @@
         "message": true,
         "pair": true,
         "unpair": false,
-        "notReceived": false,
         "refundSent": false,
         "admit": false
       },

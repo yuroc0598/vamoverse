@@ -22,10 +22,15 @@ struct ProviderScreen: View {
         Loaded(load: load) { data, reload in
             let provider = data.schedule.provider
             let isSelf = account?.providerId == provider.id
+            let packs = data.packages.filter { $0.durationMinutes != nil && $0.kinds == ["private"] }
             List {
                 Section { header(provider, joined: data.joined || isSelf, isSelf: isSelf, reload: reload) }
-                if !data.packages.isEmpty && provider.acceptsPayments {
-                    Section("Packages") { ForEach(data.packages) { packageRow($0) } }
+                if !packs.isEmpty && provider.acceptsPayments {
+                    Section("Packages") {
+                        ForEach(packs) { pack in
+                            if let minutes = pack.durationMinutes { packageRow(pack, durationMinutes: minutes) }
+                        }
+                    }
                 }
                 if let events = data.schedule.events, !events.isEmpty {
                     Section("Camps and tournaments") {
@@ -39,7 +44,7 @@ struct ProviderScreen: View {
                 }
                 ForEach(VamoFormat.groupByDay(data.schedule.sessions), id: \.day) { group in
                     Section(group.day) {
-                        ForEach(group.sessions) { s in NavigationLink(value: AppLink.session(id: s.id)) { SessionRow(session: s) }.accessibilityIdentifier("session.row.\(s.id)") }
+                        ForEach(group.sessions) { s in NavigationLink(value: AppLink.session(id: s.id)) { SessionRow(session: s, guardianBooked: s.guardianPillText) }.accessibilityIdentifier("session.row.\(s.id)") }
                     }
                 }
             }
@@ -118,11 +123,11 @@ struct ProviderScreen: View {
         Text(text).font(.subheadline).padding(.horizontal, 10).padding(.vertical, 4).background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8))
     }
 
-    private func packageRow(_ package: CreditPackage) -> some View {
+    private func packageRow(_ package: CreditPackage, durationMinutes: Int) -> some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(package.name).fontWeight(.medium)
-                Text("\(package.credits) credits · \(VamoFormat.money(Int((Double(package.priceCents) / Double(package.credits)).rounded()))) each"
+                Text("\(package.credits) lessons · \(durationMinutes) min each"
                      + (package.validDays.map { " · use within \($0) days" } ?? ""))
                     .font(.caption).foregroundStyle(.secondary)
                 Text("\(VamoFormat.money(package.priceCents)) \(Labels.shared.feeLine(package.processingFeeCents))")

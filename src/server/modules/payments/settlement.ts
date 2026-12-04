@@ -1,14 +1,15 @@
 import { logger } from '@/lib/logger'
 import { formatMoney } from '@/lib/format'
 import { maybeOne, tx, type Db } from '../../db'
-import { lockSession, onBookingOrderPaid, onBookingPaid, onChargeResult, type Effects } from '../bookings/engine'
+import { chargeDayBefore, lockSession, onBookingOrderPaid, onBookingPaid, onChargeResult, type Effects } from '../bookings/engine'
+import { forEachIsolated } from '../../isolate'
 import { enqueue } from '../notifications/outbox'
 import { activatePurchase } from '../packages/packages'
 import { onRegistrationOrderPaid, onRegistrationPaid } from '../events/registrations'
 import { markGuardianVerified } from '../users/guardians'
 import { CLEAR_CLAIM } from './direct'
 import { chargePendingOffSession, executeRefunds, expireCheckouts, getPayment, lockTargetFirst, PAYMENT_COLUMNS, recordRefund, refundLateCharge, saveCard, splitRefundedTotal, type Payment } from './core'
-import type { CardDetails, ProcessorEvent } from './processor'
+import { getProcessor, type CardDetails, type ProcessorEvent } from './processor'
 import { recordCharge, recordProcessorEvent } from '../../activity/payments'
 
 export async function runEffects(db: Db, effects: Effects): Promise<void> {
@@ -17,6 +18,14 @@ export async function runEffects(db: Db, effects: Effects): Promise<void> {
     if (effects.charges.length) await processCharges(db, effects.charges)
   } catch (error) {
     logger.error('payments.effects_failed', { error, effects })
+  }
+  if (effects.dayBeforeBookingIds?.length) {
+    try {
+      const { charges } = await chargeDayBefore(db, [...new Set(effects.dayBeforeBookingIds)])
+      await forEachIsolated(charges, 'payments.weekly_charge_failed', (id) => id, async (id) => { await processCharges(db, [id]) })
+    } catch (error) {
+      logger.error('payments.weekly_charges_failed', { error })
+    }
   }
   if (effects.checkouts?.length) await expireCheckouts(effects.checkouts)
 }
@@ -38,6 +47,35 @@ async function applyChargeOutcome(t: Db, payment: Payment, ok: boolean, message:
 
 export async function runPaymentJobs(db: Db): Promise<{ refunds: number; charges: number }> {
   return { refunds: await executeRefunds(db), charges: await processCharges(db) }
+}
+
+const STALE_CHECKOUT_HOURS = 24
+const STALE_CHECKOUT_BATCH = 100
+
+export async function recoverStaleCheckouts(db: Db): Promise<{ checked: number; expired: number; completed: number; kept: number; failed: number }> {
+  const stale = await db.query<{ leadId: string; sessionId: string }>(
+    `SELECT lead.id AS "leadId", lead.checkout_session_id AS "sessionId"
+     FROM payments p JOIN payments lead ON lead.id = COALESCE(p.checkout_lead_id, p.id)
+     WHERE p.status = 'pending' AND p.mode = 'checkout' AND p.purpose IN ('booking', 'late_cancel_fee', 'no_show_fee')
+       AND p.created_at < now() - make_interval(hours => $1) AND lead.checkout_session_id IS NOT NULL
+     GROUP BY lead.id, lead.checkout_session_id
+     ORDER BY hashtext(lead.id || to_char(date_trunc('hour', now()), 'YYYYMMDDHH24')), lead.id
+     LIMIT $2`, [STALE_CHECKOUT_HOURS, STALE_CHECKOUT_BATCH])
+  const processor = await getProcessor()
+  const tally = { checked: stale.length, expired: 0, completed: 0, kept: 0, failed: 0 }
+  tally.failed = await forEachIsolated(stale, 'payments.recover_checkout_failed', (c) => c.sessionId, async ({ leadId, sessionId }) => {
+    const found = await processor.lookupCheckout(sessionId, leadId)
+    if (found.state === 'expired') {
+      await applyProcessorEvent(db, `recover_checkout:${sessionId}:expired`, { type: 'checkout.expired', paymentId: leadId }, processor.name)
+      tally.expired++
+    } else if (found.state === 'completed') {
+      await applyProcessorEvent(db, `recover_checkout:${sessionId}:completed`, { type: 'checkout.completed', paymentId: leadId, paymentIntentId: found.paymentIntentId, card: found.card }, processor.name)
+      tally.completed++
+    } else {
+      tally.kept++
+    }
+  })
+  return tally
 }
 
 export async function settleCheckout(t: Db, paymentId: string, paymentIntentId: string | null, card: CardDetails | null): Promise<Effects | null> {

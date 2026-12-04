@@ -627,12 +627,8 @@ struct YouPayList: View {
     @Environment(SessionStore.self) private var session
 
     var body: some View {
-        Loaded(load: { () async throws(APIError) in (try await session.api.run(.paymentsMine), try? await session.api.run(.paymentsToPay)) }) { loaded, reload in
-            let (data, toPay) = loaded
+        Loaded(load: { () async throws(APIError) in try await session.api.run(.paymentsMine) }) { data, reload in
             List {
-                if let toPay, !toPay.items.isEmpty {
-                    ToPaySections(toPay: toPay)
-                }
                 Section {
                     Text(data.card.map { "\($0.brand ?? "Card") •••• \($0.last4)" } ?? "No card saved yet. You’ll add one the first time you book a lesson that’s paid after it happens.")
                         .font(.subheadline)
@@ -752,44 +748,52 @@ private struct PackagesSection: View {
     @State private var credits = 10
     @State private var price = ""
     @State private var validDays: Int? = 180
-    @State private var kinds: Set<String> = ["private"]
+    @State private var length = ""
     @State private var saving = false
     @State private var fieldError: FieldError?
+
+    private var durationMinutes: Int? {
+        guard let minutes = Int(length), (15...480).contains(minutes) else { return nil }
+        return minutes
+    }
 
     var body: some View {
         Section {
             ForEach(packages) { p in
                 HStack {
-                    Text("\(p.name) · \(p.credits) credits · \(VamoFormat.money(p.priceCents))\(p.validDays.map { " · \($0) days" } ?? "") · \(p.kinds.map { Labels.shared.offeringKind($0) }.joined(separator: ", "))")
+                    Text("\(p.name) · \(p.credits) lessons · \(VamoFormat.money(p.priceCents))\(p.validDays.map { " · \($0) days" } ?? "")\(p.durationMinutes.map { " · \($0) min each" } ?? "")")
                         .font(.subheadline).strikethrough(!p.active).foregroundStyle(p.active ? .primary : .secondary)
                     Spacer()
-                    Button(p.active ? "Stop selling" : "Sell again") { Task { await toggle(p) } }.buttonStyle(.borderless).font(.subheadline)
+                    if let minutes = p.durationMinutes, p.kinds == ["private"] {
+                        Button(p.active ? "Stop selling" : "Sell again") { Task { await toggle(p, durationMinutes: minutes) } }.buttonStyle(.borderless).font(.subheadline)
+                    } else {
+                        Text("Not for sale").font(.subheadline).foregroundStyle(.secondary)
+                    }
                 }
             }
             if !canSell { Text("Set up card payments to sell packages.").font(.subheadline).foregroundStyle(.secondary) }
             FormField("Name", text: $name, prompt: "10 private lessons")
-            Stepper("Credits: \(credits)", value: $credits, in: 1...100)
+            Stepper("Lessons: \(credits)", value: $credits, in: 1...100)
             LabeledContent("Price") { KeypadField(label: "Price", text: $price) }
             FieldErrorText(error: fieldError, field: "priceCents")
+            FormField("Lesson length (minutes)", text: $length, prompt: "60", keyboard: .numberPad)
+            FieldErrorText(error: fieldError, field: "durationMinutes")
             Picker("Expires", selection: $validDays) {
                 Text("After 3 months").tag(Optional(90))
                 Text("After 6 months").tag(Optional(180))
                 Text("After 1 year").tag(Optional(365))
                 Text("Never").tag(Int?.none)
             }
-            ForEach(["private", "semi_private", "group", "hitting"], id: \.self) { kind in
-                Toggle(Labels.shared.offeringKind(kind), isOn: Binding { kinds.contains(kind) } set: { if $0 { kinds.insert(kind) } else { kinds.remove(kind) } })
-            }
-            Button("Add package", action: add).disabled(!canSell || saving || kinds.isEmpty || name.isEmpty)
+            Button("Add package", action: add).disabled(!canSell || saving || durationMinutes == nil || name.isEmpty)
         } header: {
             Text("Packages")
         } footer: {
-            Text("Sell packages (e.g. 10 private lessons). Packages apply automatically when students book, and a late cancel uses one up.")
+            Text("Sell prepaid packs for private lessons of one length.")
         }
     }
 
-    private func toggle(_ p: OwnPackage) async {
-        let input = PackageInput(id: p.id, name: p.name, credits: p.credits, priceCents: p.priceCents, validDays: p.validDays, kinds: p.kinds, active: !p.active)
+    private func toggle(_ p: OwnPackage, durationMinutes: Int) async {
+        let input = PackageInput(id: p.id, name: p.name, credits: p.credits, priceCents: p.priceCents, validDays: p.validDays, durationMinutes: durationMinutes, kinds: ["private"], active: !p.active)
         if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.packagesSave, input) }) != nil {
             toasts.success("Package saved")
             await reload()
@@ -797,15 +801,16 @@ private struct PackagesSection: View {
     }
 
     private func add() {
+        guard let durationMinutes else { return }
         let cents = Double(price.replacingOccurrences(of: "$", with: "").trimmingCharacters(in: .whitespaces)).map { Int(($0 * 100).rounded()) } ?? 0
-        let input = PackageInput(name: name, credits: credits, priceCents: cents, validDays: validDays, kinds: ["private", "semi_private", "group", "hitting"].filter(kinds.contains))
+        let input = PackageInput(name: name, credits: credits, priceCents: cents, validDays: validDays, durationMinutes: durationMinutes, kinds: ["private"])
         saving = true
         fieldError = nil
         Task {
             defer { saving = false }
             if await perform(session, toasts, onError: { fieldError = FieldError($0) }, { () async throws(APIError) in try await session.api.run(.packagesSave, input) }) != nil {
                 toasts.success("Package saved")
-                name = ""; credits = 10; price = ""; validDays = 180; kinds = ["private"]
+                name = ""; credits = 10; price = ""; validDays = 180; length = ""
                 await reload()
             }
         }

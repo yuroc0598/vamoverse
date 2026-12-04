@@ -25,16 +25,22 @@ final class SessionStore {
     private(set) var assistantEnabled = false
     let api: APIClient
     private let tokens: TokenStore
+    private let proofs: SignOutProofStore
+    private var flushingSignOuts = false
+    private var proofChain: Task<Void, Never>?
 
     init(baseURL: URL = AppConfig.baseURL) {
         let tokens = TokenStore(server: baseURL)
+        let proofs = SignOutProofStore(server: baseURL)
         if AppConfig.resetSessionOnLaunch { tokens.clear() }
         if let junk = AppConfig.seedTokenOnLaunch { tokens.save(junk) }
         if !UserDefaults.standard.bool(forKey: Self.launchedKey) {
             tokens.clear()
+            proofs.update { $0.retire(now: Date()) }
             UserDefaults.standard.set(true, forKey: Self.launchedKey)
         }
         self.tokens = tokens
+        self.proofs = proofs
         let refresher = TokenRefresher(tokens: tokens, baseURL: baseURL)
         PhotoCache.shared.configure(token: { await refresher.current() })
         let relay = RefusalRelay()
@@ -44,6 +50,22 @@ final class SessionStore {
     }
 
     private(set) var setupRequired = 0
+
+    private(set) var letIn = LetInFeedback()
+    private(set) var letInPositions: [String: Int] = [:]
+
+    @discardableResult
+    func recordLetIn(rowKey: String, position: Int, output: JSONValue?) -> LetInOutcome {
+        let result = letIn.record(rowKey: rowKey, output: output)
+        if result.confirmation != nil { letInPositions[rowKey] = max(0, position) }
+        return result
+    }
+
+    func clearLetIn() {
+        guard !letIn.lines.isEmpty || !letInPositions.isEmpty else { return }
+        letIn.clear()
+        letInPositions = [:]
+    }
 
     fileprivate func refused(_ error: APIError) {
         guard error.reason == "setup_required", let account, (account.next ?? "done") == "done", account.onboarded, !choosingPassword else { return }
@@ -60,6 +82,7 @@ final class SessionStore {
     var hasCredentials: Bool { tokens.read() != nil }
 
     func start() async {
+        Task { await flushSignOutProofs() }
         if let email = AppConfig.signInAsOnLaunch, account?.email != email {
             do { try await devSignIn(email: email); return } catch { phase = .unavailable(error); return }
         }
@@ -88,15 +111,35 @@ final class SessionStore {
     }
 
     private func enter(_ account: Account, generation: Int) {
-        if case .signedIn(let previous) = phase, previous.userId != account.userId { PhotoCache.shared.clear() }
+        if case .signedIn(let previous) = phase, previous.userId != account.userId {
+            PhotoCache.shared.clear()
+            clearLetIn()
+        }
         phase = .signedIn(account)
         confirmedGeneration = generation
+        syncIconBadge(generation: generation)
+    }
+
+    private var iconBadgeChain: Task<Void, Never>?
+
+    private func setIconBadge(_ count: Int) {
+        let previous = iconBadgeChain
+        iconBadgeChain = Task {
+            await previous?.value
+            try? await UNUserNotificationCenter.current().setBadgeCount(count)
+        }
+    }
+
+    private func syncIconBadge(generation: Int) {
+        guard generation == signInGeneration, let account, let count = AppIconBadge.count(iconCount: account.iconCount) else { return }
+        setIconBadge(count)
     }
 
     func refreshAccount() async {
         let generation = signInGeneration
         guard case .signedIn(let current) = phase, let fresh = try? await api.run(.accountMe), generation == signInGeneration, fresh.userId == current.userId else { return }
         if fresh != current { enter(fresh, generation: generation) } else { confirmedGeneration = generation }
+        syncIconBadge(generation: generation)
     }
 
     private(set) var wantsPhoneStep = false
@@ -155,7 +198,6 @@ final class SessionStore {
     func refreshUnread() async {
         guard account != nil, let page = try? await api.run(.notificationsList, NotificationsInput(limit: 1)) else { return }
         unread = page.unread
-        try? await UNUserNotificationCenter.current().setBadgeCount(page.unread)
     }
 
     private static let deviceTokenKey = "VamoDeviceToken"
@@ -166,27 +208,100 @@ final class SessionStore {
     }
 
     private func registerPendingDevice() async {
-        guard account != nil, let token = UserDefaults.standard.string(forKey: Self.deviceTokenKey) else { return }
-        _ = try? await api.run(.devicesRegister, RegisterDeviceInput(token: token, environment: AppConfig.apnsEnvironment))
+        let previous = proofChain
+        let work = Task {
+            await previous?.value
+            await registerAndRememberProof()
+        }
+        proofChain = work
+        await work.value
     }
+
+    private func registerAndRememberProof() async {
+        let generation = signInGeneration
+        guard account != nil else { return }
+        guard let token = UserDefaults.standard.string(forKey: Self.deviceTokenKey) else {
+            await mintSignOutProof()
+            return
+        }
+        let registered = try? await api.run(.devicesRegister, RegisterDeviceInput(token: token, environment: AppConfig.apnsEnvironment))
+        if let registered {
+            rememberSignOutProof(registered.signOutProof, generation: generation)
+        } else {
+            await mintSignOutProof()
+        }
+    }
+
+    private func rememberSignOutProof(_ issued: SignOutProofIssued?, generation: Int) {
+        guard let issued, generation == signInGeneration, account != nil else { return }
+        let grant = SignOutGrant(proof: issued.proof, expiresAt: issued.expiresAt, server: api.baseURL.absoluteString)
+        proofs.update { $0.adopt(grant) }
+    }
+
+    private func mintSignOutProof() async {
+        let generation = signInGeneration
+        guard account != nil else { return }
+        let device = UserDefaults.standard.string(forKey: Self.deviceTokenKey)
+        guard let reply = try? await api.run(.authSignOutProof, AuthSignOutProofInput(deviceToken: device)) else { return }
+        rememberSignOutProof(reply.signOutProof, generation: generation)
+    }
+
+    func flushSignOutProofs() async {
+        guard !flushingSignOuts else { return }
+        flushingSignOuts = true
+        defer { flushingSignOuts = false }
+        let baseURL = api.baseURL
+        let now = Date()
+        proofs.update { $0.prune(now: now) }
+        for grant in proofs.read().due(now: now, server: baseURL.absoluteString) {
+            var failure: APIError?
+            do throws(APIError) {
+                _ = try await APIClient(baseURL: baseURL, token: { nil }).run(.authSignOutWithProof, SignOutWithProofInput(proof: grant.proof))
+            } catch {
+                failure = error
+            }
+            if SignOutProofPolicy.disposition(failure) != .retry { proofs.update { $0.settle(grant.proof) } }
+        }
+    }
+
+    private static let signOutBadgeSeconds = 3.0
 
     func signOut() {
         signInGeneration += 1
+        let generation = signInGeneration
         PhotoCache.shared.clear()
-        if let token = tokens.read() {
-            let device = account != nil ? UserDefaults.standard.string(forKey: Self.deviceTokenKey) : nil
-            let refreshToken = tokens.readRefreshToken()
-            let expiresAt = tokens.readExpiresAt()
+        clearLetIn()
+        let device = account != nil ? UserDefaults.standard.string(forKey: Self.deviceTokenKey) : nil
+        let proofStore = proofs
+        let retired = proofStore.update { $0.retire(now: Date()) }
+        let proof = retired.flatMap { $0.expiresAt > Date() ? $0.proof : nil }
+        let sessionOnly = tokens.read().map { SignOutRequest.input(refreshToken: tokens.readRefreshToken(), accessToken: $0, deviceToken: nil) }
+        var awaitsSignOut = false
+        if proof != nil || sessionOnly != nil {
             let baseURL = api.baseURL
+            let waits = device != nil
+            awaitsSignOut = waits
             Task {
-                var bearer = token
-                if let refreshToken, let expiresAt, expiresAt.timeIntervalSinceNow < 60,
-                   let fresh = try? await APIClient(baseURL: baseURL, token: { nil }).run(.authRefresh, AuthRefreshInput(refreshToken: refreshToken)) {
-                    bearer = fresh.session.token
+                let request = Task.detached { () async -> Bool in
+                    let client = APIClient(baseURL: baseURL, token: { nil })
+                    let finished = await SignOutDelivery.run(
+                        proof: proof,
+                        sendProof: { (proof: String) async -> APIError? in
+                            do throws(APIError) {
+                                _ = try await client.run(.authSignOutWithProof, SignOutWithProofInput(proof: proof))
+                                return nil
+                            } catch {
+                                return error
+                            }
+                        },
+                        sendSessionOnly: { if let sessionOnly { _ = try? await client.run(.authSignOut, sessionOnly) } })
+                    if finished, let retired { proofStore.update { $0.settle(retired.proof) } }
+                    return true
                 }
-                let client = APIClient(baseURL: baseURL, token: { [bearer] in bearer })
-                if let device { _ = try? await client.run(.devicesUnregister, DeviceTokenInput(token: device)) }
-                _ = try? await client.run(.authSignOut, AuthSignOutInput(token: bearer))
+                if waits {
+                    _ = await Deadline.race(seconds: Self.signOutBadgeSeconds) { await request.value }
+                    if generation == signInGeneration { setIconBadge(0) }
+                }
             }
         }
         tokens.clear()
@@ -194,7 +309,7 @@ final class SessionStore {
         unread = 0
         assistantEnabled = false
         phase = .signedOut
-        Task { try? await UNUserNotificationCenter.current().setBadgeCount(0) }
+        if !awaitsSignOut { setIconBadge(0) }
     }
 
     func passwordSaved() async {

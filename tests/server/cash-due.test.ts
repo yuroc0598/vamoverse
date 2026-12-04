@@ -3,7 +3,7 @@ import { db } from '@/server/db'
 import { addDays, daysFromToday, formatDateTime } from '@/lib/time'
 import { cashWhen } from '@/server/modules/bookings/owed'
 import { resetDb } from '../helpers/db'
-import { makeProvider, makeSeries, makeUser, startSession } from '../helpers/factories'
+import { makeProvider, makeSeries, makeUser, startSession, legacyNotReceived } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { ProviderActor } from '@/server/commands/define'
 
@@ -117,7 +117,7 @@ describe('after “I sent it”, cards show the way it was sent', () => {
     expect((await as(coach)('money.summary', {})).claims!.rows.find((r) => r.bookingId === booking.id)!.text).toContain('Venmo')
     expect((await as(maya)('bookings.get', { bookingId: booking.id })).booking.payMethod).toBe('cash')
 
-    await as(coach)('bookings.notReceived', { bookingId: booking.id })
+    await legacyNotReceived({ bookingId: booking.id })
     expect((await as(maya)('bookings.get', { bookingId: booking.id })).priceText).toBe('$30 · Cash')
     expect(await chip()).toEqual({ key: 'pay_at_court', label: 'Pay at court' })
   })

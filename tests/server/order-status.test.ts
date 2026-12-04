@@ -53,7 +53,7 @@ describe('a lesson with an open claim reads the same on the lesson detail, Calen
     expect(detail.booking.paymentStatus).toBe('due')
   })
 
-  it('standalone lesson: the provider sees Sent by Venmo on the detail and the Money row, and the payer’s Calendar tag never reaches the provider', async () => {
+  it('standalone lesson: the coach gets Money’s reported-paid wording without changing the detail or showing a payer Calendar tag', async () => {
     const { coach, dave, mia, lesson } = await setup()
     const sessionId = await lesson({ kind: 'private', capacity: 1, priceCents: 9000 })
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia], method: 'venmo' })
@@ -62,7 +62,7 @@ describe('a lesson with an open claim reads the same on the lesson detail, Calen
     const label = 'Sent by Venmo · waiting for me'
     const detail = await as(coach)('bookings.get', { bookingId: booked.booking.id })
     expect(detail.orderStatus).toMatchObject({ scope: 'booking', side: 'receive', state: 'sent', method: 'venmo', amountCents: 9000, label, person: 'Dave' })
-    expect((await ledger(coach)).pending).toEqual([expect.objectContaining({ kind: 'booking', side: 'receive', label, amountCents: 9000 })])
+    expect((await ledger(coach)).pending).toEqual([expect.objectContaining({ kind: 'booking', side: 'receive', state: 'sent', method: 'venmo', label: 'Dave says they paid $90', amountCents: 9000 })])
     const taught = (await calendar(coach, 0)).items
     expect(taught.length).toBeGreaterThan(0)
     expect(taught.every((i) => i.pay === null)).toBe(true)

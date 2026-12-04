@@ -6,6 +6,7 @@ import { db, tx } from '../src/server/db'
 import { newId } from '../src/server/ids'
 import { ensureActor, loadActor, type Actor } from '../src/server/modules/users/accounts'
 import { claimUsername } from '../src/server/modules/users/usernames'
+import { mentionRef } from '../src/server/modules/messaging/mentions'
 import { postSystemMessage } from '../src/server/modules/messaging/system'
 import { simulate } from '../src/server/modules/payments/simulator'
 import { DEV_PASSWORD, devPrepare } from '../src/server/modules/users/auth'
@@ -119,7 +120,7 @@ export async function seed(): Promise<boolean> {
     kind: 'group', title: 'Junior Development (10–14)', capacity: 6, priceCents: 3500, methods: ['venmo', 'zelle', 'cash'], audience: 'juniors', courtId: court.id,
     startDate: inDays(3), startTime: '15:30', durationMinutes: 75, repeatWeekdays: [weekdayOf(inDays(3))],
   })
-  await coach('packages.save', { name: '10 private lessons', credits: 10, priceCents: 80000, validDays: 180, kinds: ['private'] })
+  await coach('packages.save', { name: '10 private lessons', credits: 10, priceCents: 80000, validDays: 180, durationMinutes: 60, kinds: ['private'] })
   await hitter('offerings.create', { holidays: 'keep',
     kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 6000, methods: ['card'],
     startDate: inDays(1), startTime: '07:00', durationMinutes: 60, slotsPerDay: 2, repeatWeekdays: [0, 6, weekdayOf(inDays(1))],
@@ -234,6 +235,11 @@ export async function seed(): Promise<boolean> {
   const { threadId } = await runAs(maya)('messages.start', { providerId: alex.providerId })
   await runAs(maya)('messages.send', { threadId, body: 'Hi Alex! Could we work on my second serve at the clinic this week?' })
   await coach('messages.send', { threadId, body: 'Absolutely. Bring a basket of balls and we’ll start with the toss.' })
+  const clinicThread = await coach('messages.start', { offeringId: clinic.offering.id })
+  const clinicRef = mentionRef(clinicThread.threadId, maya.userId, sarah.userId)
+  const clinicBody = 'Sarah, are you coming to clinic? @member'
+  const clinicAt = clinicBody.indexOf('@member')
+  await runAs(maya)('messages.send', { threadId: clinicThread.threadId, body: clinicBody, mentions: [clinicRef], mentionSpans: [{ ref: clinicRef, start: clinicAt, end: clinicAt + 7 }] })
 
   const campView = await runAs(dave)('events.view', { eventId: camp.event.id })
   const [whole, monWed] = campView.options
@@ -336,6 +342,70 @@ export async function seed(): Promise<boolean> {
     `UPDATE event_days d SET date = v.day, starts_at = (v.day + time '09:00') AT TIME ZONE 'America/Los_Angeles', ends_at = (v.day + time '12:00') AT TIME ZONE 'America/Los_Angeles'
      FROM (SELECT id, DATE '2026-07-13' + (row_number() OVER (ORDER BY date) - 1)::int AS day FROM event_days WHERE event_id = $1) v WHERE d.id = v.id`, [summer.event.id])
   await db.query(`UPDATE events SET status = 'completed' WHERE id = $1`, [summer.event.id])
+
+  const openAt = async (providerId: string, days: number, time: string, minutes: number): Promise<{ date: string; time: string }> => {
+    const date = inDays(days)
+    const [h, m] = time.split(':').map(Number)
+    for (let step = 0; step < 12; step++) {
+      const total = h * 60 + m + step * 30
+      const at = `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+      const starts = zonedToUtc(date, at, DEFAULT_TIME_ZONE)
+      const [taken] = await db.query(`SELECT 1 FROM sessions WHERE provider_id = $1 AND status = 'scheduled' AND starts_at < $3 AND ends_at > $2 LIMIT 1`, [providerId, starts, new Date(starts.getTime() + minutes * 60_000)])
+      if (!taken) return { date, time: at }
+    }
+    throw new Error(`No free ${minutes}-minute slot on day ${days}`)
+  }
+
+  const hittingSlot = await openAt(sam.providerId, 6, '09:30', 60)
+  const hittingRequest = await hitter('offerings.create', { holidays: 'keep',
+    kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 6000, methods: ['card'], audience: 'adults', levelSystem: 'ntrp', levelMin: 4.5, levelMax: 6,
+    startDate: hittingSlot.date, startTime: hittingSlot.time, durationMinutes: 60, allowOverlap: true,
+  })
+  await runAs(olivia)('bookings.create', { sessionId: hittingRequest.sessionId!, method: 'card' })
+
+  const [prepaidPack] = await coach('packages.list', {})
+  const prepaidBuy = await runAs(maya)('packages.buy', { packageId: prepaidPack.id })
+  await simulate(db, 'checkout', checkoutId(prepaidBuy.checkoutUrl)!)
+  const prepaidMinutes = prepaidPack.durationMinutes!
+  const prepaidSlot = await openAt(alex.providerId, 7, '18:00', prepaidMinutes)
+  await coach('offerings.create', { holidays: 'keep',
+    kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'at_booking', acceptsCredits: true, audience: 'adults', courtId: court.id,
+    startDate: prepaidSlot.date, startTime: prepaidSlot.time, durationMinutes: prepaidMinutes, allowOverlap: true,
+  })
+
+  for (const [days, title] of [[8, 'Private lesson'], [10, 'Private lesson']] as const) {
+    const slot = await openAt(alex.providerId, days, '17:00', 60)
+    await coach('offerings.create', { holidays: 'keep',
+      kind: 'private', title, capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'at_booking', audience: 'juniors', courtId: court.id,
+      startDate: slot.date, startTime: slot.time, durationMinutes: 60, allowOverlap: true,
+    })
+  }
+
+  const winterJuniorStart = inDays(14 + ((8 - weekdayOf(inDays(14))) % 7))
+  const winterJunior = await coach('events.create', {
+    kind: 'camp', title: 'Winter Junior Camp', description: 'Three days of serves, returns and match play for ages 8 to 14. Bring water and a snack.',
+    audience: 'juniors', courtId: court.id, methods: ['card', 'venmo'], capacity: 20, ageMin: 8, ageMax: 14,
+    schedule: { startDate: winterJuniorStart, endDate: addDays(winterJuniorStart, 2), weekdays: [1, 2, 3], startTime: '09:00', endTime: '15:00' },
+    refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 },
+    pricing: { mode: 'full', priceCents: 22500 },
+    waiverBody: 'I understand tennis involves physical activity and some risk of injury. I allow my child to take part and agree to follow the coaches’ instructions.',
+  })
+  await coach('events.publish', { eventId: winterJunior.event.id })
+
+  const outsideSlot = await openAt(alex.providerId, 5, '17:00', 60)
+  const outside = await coach('offerings.create', { holidays: 'keep',
+    kind: 'private', title: 'Leo’s private lesson', capacity: 1, priceCents: 9000, methods: ['venmo'], audience: 'juniors', courtId: court.id,
+    startDate: outsideSlot.date, startTime: outsideSlot.time, durationMinutes: 60, allowOverlap: true,
+  })
+  const outsideBooked = await runAs(dave)('bookings.create', { sessionId: outside.sessionId!, playerIds: [leo.id], method: 'venmo' })
+  await runAs(dave)('bookings.markSent', { bookingId: outsideBooked.booking.id, method: 'venmo' })
+  await coach('bookings.markPaid', { bookingId: outsideBooked.booking.id, method: 'venmo' })
+  await coach('sessions.cancel', { sessionId: outside.sessionId! })
+
+  for (const offeringId of [cardio.offering.id, matchPlay.offering.id]) {
+    const groupThread = await coach('messages.start', { offeringId })
+    for (const player of [maya, sarah]) await runAs(player)('messages.setShowName', { threadId: groupThread.threadId, show: true })
+  }
 
   return true
 }

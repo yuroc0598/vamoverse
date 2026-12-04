@@ -23,11 +23,11 @@ export function PackageList({ packages, signedIn, slug }: { packages: Package[];
   const buy = useCommand('packages.buy')
   return (
     <ul className="space-y-2">
-      {packages.map((p) => (
+      {packages.map((p) => p.durationMinutes === null || p.kinds.length !== 1 || p.kinds[0] !== 'private' ? null : (
         <li key={p.id} className="flex items-center justify-between gap-3 rounded-xl border bg-white p-4">
           <div>
             <div className="font-medium">{p.name}</div>
-            <div className="text-xs text-muted-foreground">{p.credits} credits · {formatMoney(Math.round(p.priceCents / p.credits))} each{p.validDays ? ` · use within ${p.validDays} days` : ''}</div>
+            <div className="text-xs text-muted-foreground">{p.credits} lessons · {p.durationMinutes} min each{p.validDays ? ` · use within ${p.validDays} days` : ''}</div>
             <div className="text-xs text-muted-foreground">{formatMoney(p.priceCents)} {FEE_COPY.feeLine.replace('{fee}', formatMoney(p.processingFeeCents))}</div>
           </div>
           <Button size="sm" className="h-11" disabled={buy.pending} onClick={async () => {

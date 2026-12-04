@@ -5,6 +5,7 @@ import { maybeOne, tx, type Db } from '../../db'
 import { AppError, fail } from '../../errors'
 import { enqueue } from '../notifications/outbox'
 import { createCheckoutPayment, expireCheckouts, openCheckout } from '../payments/core'
+import { refuseWhileCheckoutPending } from './pending-checkout'
 import { cancelOrderCheckouts, createOrder, feeShares, findOrder, getOrder, orderHasOpenClaim, orderIsPayLater, playersText, reshareOrder, reuseGroup, type OrderRow } from '../payments/orders'
 import { getPayee, checkSentMethod } from '../payments/direct'
 import { returnUrl } from '../../return-url'
@@ -150,8 +151,8 @@ export async function bookingOrderBalanceUrl(db: Db, order: OrderRow): Promise<s
 }
 
 export async function markBookingOrderSent(t: Db, order: OrderRow, method: SentMethod): Promise<void> {
-  const bookings = await orderBookings(t, order.id)
-  for (const b of bookings) await t.query(`SELECT 1 FROM bookings WHERE id = $1 FOR UPDATE`, [b.id])
+  await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [order.providerId])
+  const { bookings } = await lockBookingOrder(t, order.id)
   const owing: { b: Booking; owed: OwedBooking }[] = []
   for (const b of bookings) {
     const owed = await getOwed(t, b.id)
@@ -161,6 +162,7 @@ export async function markBookingOrderSent(t: Db, order: OrderRow, method: SentM
     if (bookings.some((b) => ['due', 'failed'].includes(b.paymentStatus))) return
     throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
   }
+  await refuseWhileCheckoutPending(t, { bookingIds: bookings.map((b) => b.id), orderId: order.id })
   const payee = await getPayee(t, order.providerId)
   checkSentMethod(payee, owing[0].owed.acceptedMethods, method)
   const [{ at }] = await t.query<{ at: Date }>(`SELECT clock_timestamp() AS at`)
@@ -177,11 +179,13 @@ export async function markBookingOrderSent(t: Db, order: OrderRow, method: SentM
   })
 }
 
-export async function lockBookingOrder(t: Db, orderId: string): Promise<{ order: OrderRow; bookings: Booking[] }> {
+export async function lockBookingOrder(t: Db, orderId: string, opts: { allSessions?: boolean } = {}): Promise<{ order: OrderRow; bookings: Booking[] }> {
   const order = await getOrder(t, orderId)
   if (!order || order.kind !== 'booking') throw fail.notFound('Booking')
+  if (opts.allSessions) await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [order.providerId])
   const bookings = await orderBookings(t, orderId)
-  if (bookings.length) await lockSession(t, bookings[0].sessionId)
+  const sessions = [...new Set((opts.allSessions ? bookings : bookings.slice(0, 1)).map((b) => b.sessionId))].sort()
+  for (const sessionId of sessions) await lockSession(t, sessionId)
   for (const b of bookings) await t.query(`SELECT 1 FROM bookings WHERE id = $1 FOR UPDATE`, [b.id])
   return { order, bookings: await orderBookings(t, orderId) }
 }

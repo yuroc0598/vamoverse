@@ -31,7 +31,7 @@ describe('the seeded accounts read their money as one signed list', () => {
       expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length)
       for (const r of rows) {
         expect(r.amountCents).not.toBe(0)
-        expect(r.side === 'pay' ? r.amountCents < 0 : r.side === 'receive' ? r.amountCents > 0 || r.state === 'refunded' : false).toBe(true)
+        expect(r.side === 'pay' ? r.amountCents < 0 : r.side === 'receive' ? r.amountCents > 0 || r.state === 'refunded' || (r.amountCents < 0 && r.state === 'due' && r.label.startsWith('Refund to ')) : false).toBe(true)
         expect(r.amountText.startsWith(r.amountCents < 0 ? '−' : '+')).toBe(true)
       }
     }

@@ -5,7 +5,7 @@ import type { PayMethod } from '@/lib/pay-methods'
 import { enqueuePaymentReminders, reminderTime } from '@/server/modules/bookings/owed'
 import { enqueueRegistrationReminders } from '@/server/modules/events/signups'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, startSession, openPayWindow } from '../helpers/factories'
+import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, startSession, openPayWindow, legacyNotReceived } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -90,7 +90,7 @@ describe('“I’ve sent it” and “Not received” on bookings (D6)', () => {
     const told = await notes(coach.userId, 'payment.sent')
     expect(told).toEqual([expect.objectContaining({ title: 'Ravi Patel says they paid $60 by Zelle', link: `/sessions/${sessionId}` })])
     const [entry] = await as(coach)('sessions.roster', { sessionId })
-    expect(entry).toMatchObject({ sentClaim: { method: 'zelle', amountCents: 6000 }, actions: { notReceived: true, markPaid: true } })
+    expect(entry).toMatchObject({ sentClaim: { method: 'zelle', amountCents: 6000 }, actions: { markPaid: true } })
     await db.query(`UPDATE sessions SET starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour' WHERE id = $1`, [sessionId])
     const money = await as(coach)('money.summary', {})
     expect(money.owed).toHaveLength(0)
@@ -98,16 +98,11 @@ describe('“I’ve sent it” and “Not received” on bookings (D6)', () => {
     expect(money.owedCents).toBe(0)
     expect(entry.owedCents).toBe(0)
 
-    await expect(as(ravi)('bookings.notReceived', { bookingId })).rejects.toMatchObject({ code: 'forbidden' })
-    await as(coach)('bookings.notReceived', { bookingId })
-    const [back] = await notes(ravi.userId, 'payment.not_received')
-    expect(back.title).toBe('Coach Alex hasn’t received your payment yet')
-    expect(back.link).toMatch(new RegExp(`^/b/${bookingId}`))
+    await legacyNotReceived({ bookingId })
     const after = (await as(ravi)('bookings.get', { bookingId })).howToPay
     expect(after).toMatchObject({ sent: null, canMarkSent: true })
     expect(after?.notReceivedAt).not.toBeNull()
-    expect((await as(coach)('sessions.roster', { sessionId }))[0]).toMatchObject({ sentClaim: null, actions: { notReceived: false } })
-    await expect(as(coach)('bookings.notReceived', { bookingId })).rejects.toMatchObject({ details: { reason: 'not_marked_sent' } })
+    expect((await as(coach)('sessions.roster', { sessionId }))[0]).toMatchObject({ sentClaim: null })
 
     await as(ravi)('bookings.markSent', { bookingId, method: 'venmo' })
     expect((await as(ravi)('bookings.get', { bookingId })).howToPay).toMatchObject({ sent: { method: 'venmo' }, notReceivedAt: null })
@@ -117,14 +112,14 @@ describe('“I’ve sent it” and “Not received” on bookings (D6)', () => {
   })
 
   it('pauses automatic reminders while a claim is open without using them up; after “Not received” the due one goes out', async () => {
-    const { coach, ravi, sessionId, bookingId } = await venmoBooking()
+    const { ravi, sessionId, bookingId } = await venmoBooking()
     await startSession(sessionId, 30)
     const [{ endsAt }] = await db.query<{ endsAt: Date }>(`SELECT ends_at AS "endsAt" FROM sessions WHERE id = $1`, [sessionId])
     const tz = 'America/Los_Angeles'
     await as(ravi)('bookings.markSent', { bookingId, method: 'venmo' })
     expect(await enqueuePaymentReminders(db, new Date(reminderTime(endsAt, tz, 0).getTime() + 60_000))).toBe(0)
     expect(await db.query(`SELECT 1 FROM payment_reminders WHERE booking_id = $1`, [bookingId])).toHaveLength(0)
-    await as(coach)('bookings.notReceived', { bookingId })
+    await legacyNotReceived({ bookingId })
     expect(await enqueuePaymentReminders(db, new Date(reminderTime(endsAt, tz, 0).getTime() + 120_000))).toBe(1)
     expect(await enqueuePaymentReminders(db, new Date(reminderTime(endsAt, tz, 1).getTime() + 60_000))).toBe(1)
     expect(await notes(ravi.userId, 'payment.reminder')).toHaveLength(2)
@@ -157,15 +152,13 @@ describe('“I’ve sent it” on event sign-ups', () => {
     expect(sent.howToPay).toMatchObject({ sent: { method: 'venmo' }, canMarkSent: false })
     expect(await notes(coach.userId, 'payment.sent')).toEqual([expect.objectContaining({ title: 'Maya Chen says they paid $300 by Venmo', link: `/events/${eventId}?tab=signups` })])
     const [row] = await as(coach)('events.registrations', { eventId })
-    expect(row).toMatchObject({ sentClaim: { method: 'venmo', amountCents: 30000 }, actions: { notReceived: true } })
+    expect(row).toMatchObject({ sentClaim: { method: 'venmo', amountCents: 30000 } })
     const money = await as(coach)('money.summary', {})
     expect(money.owedEvents).toEqual([])
     expect(money.claims?.rows).toEqual([expect.objectContaining({ registrationId, text: 'Says they sent $300 by Venmo' })])
 
-    await as(coach)('events.notReceived', { registrationId })
-    expect((await notes(maya.userId, 'payment.not_received'))[0].title).toBe('Coach Alex hasn’t received your payment yet')
+    await legacyNotReceived({ registrationId })
     expect((await as(maya)('events.registration', { registrationId })).howToPay).toMatchObject({ sent: null, canMarkSent: true })
-    await expect(as(coach)('events.notReceived', { registrationId })).rejects.toMatchObject({ details: { reason: 'not_marked_sent' } })
     await as(maya)('events.markSent', { registrationId, method: 'venmo' })
     await as(coach)('events.markPaid', { registrationId })
     expect((await as(maya)('events.registration', { registrationId })).howToPay).toBeNull()

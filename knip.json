@@ -6,7 +6,6 @@
     ]
   },
   "ignore": [
-    "src/components/assistant-panel.tsx",
     "src/app/(app)/events/event-actions.tsx",
     "src/app/(app)/settings/payouts/payouts-forms.tsx"
   ],

@@ -68,13 +68,18 @@ public struct PackageIdInput: Encodable, Sendable {
 
 public struct ThreadIdInput: Encodable, Sendable {
     public let threadId: String
-    public init(threadId: String) { self.threadId = threadId }
+    public let mentionPicker: Bool?
+    public init(threadId: String, mentionPicker: Bool? = nil) { self.threadId = threadId; self.mentionPicker = mentionPicker }
 }
 
 public struct SendMessageInput: Encodable, Sendable {
     public let threadId: String
     public let body: String
-    public init(threadId: String, body: String) { self.threadId = threadId; self.body = body }
+    public let mentions: [String]?
+    public let mentionSpans: [MentionSpanInput]?
+    public init(threadId: String, body: String, mentions: [String]? = nil, mentionSpans: [MentionSpanInput]? = nil) {
+        self.threadId = threadId; self.body = body; self.mentions = mentions; self.mentionSpans = mentionSpans
+    }
 }
 
 public struct StartThreadInput: Encodable, Sendable {

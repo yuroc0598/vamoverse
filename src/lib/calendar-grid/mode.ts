@@ -2,7 +2,7 @@ import { rangeParts, type DayFrame } from './frame'
 import { rangeMode, rectOf, type RangeMode } from './geometry'
 import { assignLanes, visibleRange, type DayModel, type GridItem, type Lane } from './model'
 
-export function laneOf(model: DayModel, item: GridItem): Lane {
+function laneOf(model: DayModel, item: GridItem): Lane {
   const booked = [...model.items, ...model.busy].sort((a, b) => a.startMin - b.startMin || a.id.localeCompare(b.id))
   const { fromMin, toMin } = visibleRange(model.frame, [...booked.filter((i) => !i.cancelled), ...model.availability.spans])
   const lanes = assignLanes(booked.filter((i) => i.endMin > fromMin && i.startMin < toMin))

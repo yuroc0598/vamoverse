@@ -1,0 +1,311 @@
+import SwiftUI
+import VamoKit
+
+struct GroupDetailsScreen: View {
+    let threadId: String
+    let context: @MainActor () -> GroupContext
+    let changed: @MainActor (GroupRecordPage<PinRecord>) -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var details: GroupDetails?
+    @State private var announcements: GroupRecordPage<AnnouncementRecord>?
+    @State private var loadedFor: GroupContext?
+    @State private var failed: APIError?
+    @State private var loadingMore = false
+
+    var body: some View {
+        Group {
+            if let details, let announcements, loadedFor?.accepts(context()) == true {
+                content(details, announcements)
+            } else if let failed {
+                ContentUnavailableView("Something went wrong", systemImage: "exclamationmark.triangle", description: Text(failed.message))
+            } else {
+                ProgressView()
+            }
+        }
+        .navigationTitle(details?.title ?? GroupDetailsCopy.details)
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: context()) { await load() }
+    }
+
+    private func content(_ details: GroupDetails, _ announcements: GroupRecordPage<AnnouncementRecord>) -> some View {
+        List {
+            Section {
+                if let time = details.time { fact(GroupDetailsCopy.time, time) }
+                if let place = details.place { fact(GroupDetailsCopy.place, place.note.map { "\(place.name) · \($0)" } ?? place.name) }
+                if let plan = details.plan { fact(GroupDetailsCopy.plan, plan) }
+                fact(GroupDetailsCopy.description, details.description ?? GroupDetailsCopy.noDescription)
+            }
+            Section {
+                if announcements.items.isEmpty {
+                    Text(GroupDetailsCopy.noAnnouncements).foregroundStyle(.secondary).accessibilityIdentifier("details.noAnnouncements")
+                }
+                ForEach(announcements.items) { record in
+                    row(record)
+                        .onAppear { if record.id == announcements.items.last?.id, announcements.next != nil { Task { await more() } } }
+                }
+            } header: {
+                HStack {
+                    Text(GroupDetailsCopy.announcements)
+                    Spacer()
+                    if GroupRecords.canAnnounce(details) {
+                        NavigationLink(GroupDetailsCopy.announce) { AnnounceScreen(threadId: threadId, context: context) { change in await posted(change) } }
+                            .textCase(nil)
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("details.announce")
+                    }
+                }
+            }
+        }
+        .refreshable { await load() }
+    }
+
+    private func fact(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(value).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func row(_ record: AnnouncementRecord) -> some View {
+        let line = VStack(alignment: .leading, spacing: 2) {
+            Text(record.text).fixedSize(horizontal: false, vertical: true)
+            Text(GroupDetailsCopy.announcementLine(when: VamoFormat.dateTime(record.sentAt, timeZone: defaultTimeZone), pinned: record.pinned))
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(minHeight: 44)
+        if let target = GroupRecords.jumpTarget(record.jump) {
+            NavigationLink { AnchoredMessagesScreen(threadId: threadId, messageId: target, context: context) } label: { line }
+                .accessibilityIdentifier("details.announcement.\(record.id)")
+        } else {
+            line.accessibilityIdentifier("details.announcement.\(record.id)")
+        }
+    }
+
+    private func load() async {
+        let started = context()
+        guard started.userId != nil else { return }
+        do {
+            let fresh = try await session.api.run(.messagesGroupDetails, ThreadIdInput(threadId: threadId))
+            guard !Task.isCancelled, started.accepts(context()) else { return }
+            details = fresh
+            announcements = fresh.announcements
+            loadedFor = started
+            failed = nil
+            changed(fresh.pins)
+        } catch {
+            guard !Task.isCancelled, started.accepts(context()) else { return }
+            session.handle(error)
+            if details == nil { failed = error }
+        }
+    }
+
+    private func more() async {
+        guard !loadingMore, let current = announcements, let cursor = current.next else { return }
+        let started = context()
+        loadingMore = true
+        defer { loadingMore = false }
+        do {
+            let page = try await session.api.run(.messagesGroupAnnouncements, GroupAnnouncementsInput(threadId: threadId, after: cursor))
+            guard !Task.isCancelled, started.accepts(context()), announcements?.next == cursor else { return }
+            announcements = current.appending(page)
+        } catch {
+            guard started.accepts(context()) else { return }
+            session.handle(error)
+        }
+    }
+
+    private func posted(_ change: PinChange) async {
+        changed(change.pins)
+        await load()
+    }
+}
+
+struct AnnounceScreen: View {
+    let threadId: String
+    let context: @MainActor () -> GroupContext
+    let posted: @MainActor (PinChange) async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var draft = ""
+    @State private var busy = false
+
+    var body: some View {
+        Form {
+            Section {
+                MultilineField(label: GroupDetailsCopy.messageLabel, placeholder: GroupDetailsCopy.announcementPlaceholder, text: $draft, lines: 3...8, identifier: "announce.message")
+            } header: {
+                Text(GroupDetailsCopy.messageLabel)
+            }
+            Section {
+                Text(GroupAnnounceCopy.helper).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("announce.helper")
+            }
+            Section {
+                Button(GroupDetailsCopy.announce) { endEditingThen { Task { await send() } } }
+                    .frame(minHeight: 44)
+                    .disabled(busy)
+                    .accessibilityIdentifier("announce.send")
+            }
+        }
+        .navigationTitle(GroupDetailsCopy.announce)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func send() async {
+        guard let body = GroupRecords.announceBody(draft) else {
+            toasts.alert = GroupDetailsCopy.writeFirst
+            return
+        }
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        let started = context()
+        do {
+            let change = try await session.api.run(.messagesAnnounce, AnnounceInput(threadId: threadId, body: body))
+            session.dataChanged()
+            guard started.accepts(context()) else { return }
+            draft = ""
+            toasts.success(GroupAnnounceCopy.success)
+            await posted(change)
+            dismiss()
+        } catch {
+            session.handle(error)
+            toasts.error(error)
+            if GroupRecords.outcomeUnknown(error), started.accepts(context()) {
+                if let fresh = try? await session.api.run(.messagesGroupPins, GroupPinsInput(threadId: threadId)),
+                   started.accepts(context()) {
+                    await posted(PinChange(unchanged: true, pinId: nil, announcementId: nil, messageId: nil, pins: fresh))
+                }
+            }
+        }
+    }
+}
+
+struct PinnedMessageScreen: View {
+    let record: PinRecord
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(record.author.label).font(.subheadline.weight(.semibold))
+                    Text(record.displayText).fixedSize(horizontal: false, vertical: true)
+                    Text(VamoFormat.dateTime(record.sentAt, timeZone: defaultTimeZone)).font(.caption).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("pinned.record")
+            }
+            Section {
+                Button(GroupDetailsCopy.backToChat) { dismiss() }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("pinned.back")
+            }
+        }
+        .navigationTitle(GroupDetailsCopy.pinnedMessage)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct AnchoredMessagesScreen: View {
+    let threadId: String
+    let messageId: String
+    let context: @MainActor () -> GroupContext
+    @Environment(SessionStore.self) private var session
+    @State private var window: AnchoredWindow?
+    @State private var loadedFor: GroupContext?
+    @State private var failed: APIError?
+
+    var body: some View {
+        Group {
+            if let window, loadedFor?.accepts(context()) == true {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 8) {
+                            ForEach(window.messages) { message in
+                                bubble(message, anchor: message.id == window.anchorId).id(message.id)
+                            }
+                        }
+                        .padding()
+                    }
+                    .onAppear { proxy.scrollTo(window.anchorId, anchor: .center) }
+                }
+            } else if let failed {
+                ContentUnavailableView("Something went wrong", systemImage: "exclamationmark.triangle", description: Text(failed.message))
+            } else {
+                ProgressView()
+            }
+        }
+        .navigationTitle(GroupDetailsCopy.announcements)
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: context()) { await load() }
+    }
+
+    private func bubble(_ message: ChatMessage, anchor: Bool) -> some View {
+        VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
+            if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(.secondary) }
+            Text(message.displayText)
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(message.mine ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(anchor ? Color.accentColor : Color.clear, lineWidth: 2))
+        }
+        .frame(maxWidth: .infinity, alignment: message.mine ? .trailing : .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(anchor ? "anchored.anchor" : "anchored.message")
+    }
+
+    private func load() async {
+        let started = context()
+        guard started.userId != nil else { return }
+        do {
+            let fresh = try await session.api.run(.messagesReadAround, ReadAroundInput(threadId: threadId, messageId: messageId))
+            guard !Task.isCancelled, started.accepts(context()) else { return }
+            window = fresh
+            loadedFor = started
+            failed = nil
+        } catch {
+            guard !Task.isCancelled, started.accepts(context()) else { return }
+            session.handle(error)
+            if window == nil { failed = error }
+        }
+    }
+}
+
+struct PinBarView: View {
+    let pins: GroupRecordPage<PinRecord>
+    @Binding var index: Int
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let count = pins.items.count
+        let shown = GroupRecords.clampedIndex(index, count: count)
+        if count > 0 {
+            let pin = pins.items[shown]
+            HStack(spacing: 8) {
+                NavigationLink { PinnedMessageScreen(record: pin) } label: {
+                    HStack(spacing: 8) {
+                        Text(GroupDetailsCopy.pinIcon).accessibilityHidden(true)
+                        Text(pin.displayText).font(.subheadline).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(pin.label): \(pin.displayString)")
+                .accessibilityIdentifier("pinbar.open")
+                if count > 1 {
+                    Button(GroupDetailsCopy.nextPin(index: shown, count: count)) { index = GroupRecords.nextIndex(after: shown, count: count) }
+                        .font(.footnote)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .accessibilityIdentifier("pinbar.next")
+                }
+            }
+            .padding(.horizontal)
+            .background(.bar)
+            .accessibilityIdentifier("pinbar")
+        }
+    }
+}

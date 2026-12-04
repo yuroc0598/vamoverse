@@ -4,7 +4,7 @@ import { newId } from '../../ids'
 import { enforceRateLimit } from '../../ratelimit'
 import type { Actor } from '../users/accounts'
 import { enqueue } from '../notifications/outbox'
-import { blockUser } from '../clients/blocks'
+import { blockUser, eitherBlocked, lockBlockPair } from '../clients/blocks'
 import { canSee } from '../discovery/players'
 import { oneToOneThread } from '../messaging/messages'
 import { CONNECT_COPY, PLAYERS_COPY } from '@/lib/format'
@@ -66,6 +66,13 @@ export async function connectionStates(db: Db, userId: string, others: string[])
   return states
 }
 
+async function openRequestBetween(db: Db, from: string, to: string): Promise<{ id: string; mine: boolean } | null> {
+  return maybeOne(db, `SELECT id, from_user_id = $1 AS mine FROM connection_requests
+     WHERE ((from_user_id = $1 AND to_user_id = $2 AND status IN ('pending', 'declined')) OR (from_user_id = $2 AND to_user_id = $1 AND status = 'pending'))
+       AND ${LIVE('')}
+     ORDER BY created_at DESC LIMIT 1`, [from, to])
+}
+
 export async function requestConnection(db: Db, actor: Actor, userId: string, note: string | null): Promise<{ requestId: string; state: 'sent' }> {
   if (!actor.phoneVerified) throw fail.forbidden(CONNECT_COPY.verifyPhone, { reason: 'phone_not_verified' })
   if (userId === actor.userId) throw fail.badRequest(CONNECT_COPY.self)
@@ -73,38 +80,60 @@ export async function requestConnection(db: Db, actor: Actor, userId: string, no
   if (!target) throw fail.notFound('Person')
   if (await isConnected(db, actor.userId, userId)) throw fail.conflict(CONNECT_COPY.already.replace('{name}', target.name), { reason: 'connected' })
   if (!(await canSee(db, actor, userId))) throw fail.notFound('Person')
-  const open = await maybeOne<{ id: string; mine: boolean }>(db,
-    `SELECT id, from_user_id = $1 AS mine FROM connection_requests
-     WHERE ((from_user_id = $1 AND to_user_id = $2 AND status IN ('pending', 'declined')) OR (from_user_id = $2 AND to_user_id = $1 AND status = 'pending'))
-       AND ${LIVE('')}
-     ORDER BY created_at DESC LIMIT 1`, [actor.userId, userId])
-  if (open && !open.mine) throw fail.conflict(CONNECT_COPY.theyAsked.replace('{name}', target.name), { reason: 'they_asked' })
+  const alreadyAsked = () => fail.conflict(CONNECT_COPY.theyAsked.replace('{name}', target.name), { reason: 'they_asked' })
+  const open = await openRequestBetween(db, actor.userId, userId)
+  if (open && !open.mine) throw alreadyAsked()
   if (open) return { requestId: open.id, state: 'sent' }
-  await enforceRateLimit(db, `connections.request:${actor.userId}`, 20, 86_400)
-  const id = newId('crq')
-  await tx(async (t) => {
-    await t.query(`UPDATE connection_requests SET status = 'expired', decided_at = now()
-      WHERE status = 'pending' AND NOT ${LIVE('')} AND LEAST(from_user_id, to_user_id) = $1 AND GREATEST(from_user_id, to_user_id) = $2`, ordered(actor.userId, userId))
-    await t.query(`INSERT INTO connection_requests (id, from_user_id, to_user_id, note) VALUES ($1, $2, $3, $4)`, [id, actor.userId, userId, note])
-    await enqueue(t, {
-      userId, kind: 'connection.request', title: CONNECT_COPY.requestTitle.replace('{name}', actor.displayName),
-      body: note ?? CONNECT_COPY.requestBody, link: '/messages?filter=requests', dedupeKey: `connection.request:${id}`,
-    })
+  await enforceConnectionRequestLimit(db, actor.userId)
+  const id = await tx(async (t) => {
+    await lockBlockPair(t, actor.userId, userId)
+    if (!(await canSee(t, actor, userId))) throw fail.notFound('Person')
+    return insertConnectionRequest(t, actor, userId, note)
   })
-  return { requestId: id, state: 'sent' }
+  if (id) return { requestId: id, state: 'sent' }
+  const raced = await openRequestBetween(db, actor.userId, userId)
+  if (raced && !raced.mine) throw alreadyAsked()
+  if (raced) return { requestId: raced.id, state: 'sent' }
+  throw fail.conflict(CONNECT_COPY.already.replace('{name}', target.name), { reason: 'connected' })
 }
 
-async function incoming(db: Db, actor: Actor, requestId: string): Promise<{ id: string; fromUserId: string; fromName: string }> {
-  const r = await maybeOne<{ id: string; fromUserId: string; fromName: string }>(db,
+export function enforceConnectionRequestLimit(db: Db, userId: string): Promise<void> {
+  return enforceRateLimit(db, `connections.request:${userId}`, 20, 86_400)
+}
+
+export async function insertConnectionRequest(t: Db, actor: Actor, userId: string, note: string | null): Promise<string | null> {
+  const id = newId('crq')
+  await t.query(`UPDATE connection_requests SET status = 'expired', decided_at = now()
+    WHERE status = 'pending' AND NOT ${LIVE('')} AND LEAST(from_user_id, to_user_id) = $1 AND GREATEST(from_user_id, to_user_id) = $2`, ordered(actor.userId, userId))
+  const inserted = await maybeOne(t, `INSERT INTO connection_requests (id, from_user_id, to_user_id, note) VALUES ($1, $2, $3, $4)
+    ON CONFLICT DO NOTHING RETURNING id`, [id, actor.userId, userId, note])
+  if (!inserted) return null
+  await enqueue(t, {
+    userId, kind: 'connection.request', title: CONNECT_COPY.requestTitle.replace('{name}', actor.displayName),
+    body: note ?? CONNECT_COPY.requestBody, link: '/messages?filter=requests', dedupeKey: `connection.request:${id}`,
+  })
+  return id
+}
+
+async function incoming(t: Db, actor: Actor, requestId: string, options?: { lockPair: true }): Promise<{ id: string; fromUserId: string; fromName: string }> {
+  const where = `r.id = $1 AND r.to_user_id = $2 AND r.status = 'pending' AND ${LIVE('r.')}`
+  const args = [requestId, actor.userId]
+  if (options?.lockPair) {
+    const pending = await maybeOne<{ sender: string }>(t, `SELECT r.from_user_id AS sender FROM connection_requests r WHERE ${where}`, args)
+    if (!pending) throw fail.notFound('Request')
+    await lockBlockPair(t, actor.userId, pending.sender)
+  }
+  const r = await maybeOne<{ id: string; fromUserId: string; fromName: string }>(t,
     `SELECT r.id, r.from_user_id AS "fromUserId", u.display_name AS "fromName" FROM connection_requests r JOIN users u ON u.id = r.from_user_id
-     WHERE r.id = $1 AND r.to_user_id = $2 AND r.status = 'pending' AND ${LIVE('r.')} FOR UPDATE OF r`, [requestId, actor.userId])
+     WHERE ${where} FOR UPDATE OF r`, args)
   if (!r) throw fail.notFound('Request')
   return r
 }
 
 export async function acceptRequest(db: Db, actor: Actor, requestId: string): Promise<{ threadId: string }> {
   return tx(async (t) => {
-    const r = await incoming(t, actor, requestId)
+    const r = await incoming(t, actor, requestId, { lockPair: true })
+    if (await eitherBlocked(t, actor.userId, r.fromUserId)) throw fail.notFound('Request')
     await t.query(`UPDATE connection_requests SET status = 'accepted', decided_at = now() WHERE id = $1`, [r.id])
     await connect(t, actor.userId, r.fromUserId, 'request')
     const threadId = await oneToOneThread(t, actor.userId, r.fromUserId)
@@ -121,20 +150,25 @@ export async function acceptRequest(db: Db, actor: Actor, requestId: string): Pr
   })
 }
 
-export async function declineRequest(db: Db, actor: Actor, requestId: string, then?: (t: Db, fromUserId: string) => Promise<void>): Promise<void> {
+async function markDeclined(t: Db, requestId: string): Promise<void> {
+  await t.query(`UPDATE connection_requests SET status = 'declined', decided_at = now() WHERE id = $1`, [requestId])
+}
+
+export async function declineRequest(db: Db, actor: Actor, requestId: string): Promise<void> {
   await tx(async (t) => {
     const r = await incoming(t, actor, requestId)
-    await t.query(`UPDATE connection_requests SET status = 'declined', decided_at = now() WHERE id = $1`, [r.id])
-    if (then) await then(t, r.fromUserId)
+    await markDeclined(t, r.id)
   })
 }
 
 export async function blockRequest(db: Db, actor: Actor, requestId: string, report: { reason: string | null } | null): Promise<void> {
-  await declineRequest(db, actor, requestId, async (t, from) => {
+  await tx(async (t) => {
+    const r = await incoming(t, actor, requestId, { lockPair: true })
+    await markDeclined(t, r.id)
     if (report) {
-      await t.query(`INSERT INTO message_reports (id, reporter_user_id, reported_user_id, reason) VALUES ($1, $2, $3, $4)`, [newId('rpt'), actor.userId, from, report.reason || null])
+      await t.query(`INSERT INTO message_reports (id, reporter_user_id, reported_user_id, reason) VALUES ($1, $2, $3, $4)`, [newId('rpt'), actor.userId, r.fromUserId, report.reason || null])
     }
-    await blockUser(t, actor.userId, from)
+    await blockUser(t, actor.userId, r.fromUserId)
   })
 }
 

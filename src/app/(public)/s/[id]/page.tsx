@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge'
 import { formatDateTime } from '@/lib/time'
 import { bookingPath } from '@/server/modules/bookings/links'
 import { OPEN_STATUSES, type BookingStatus } from '@/server/modules/bookings/status'
+import { isPerLesson } from '@/server/modules/bookings/payment-scope'
 import { orNotFound, currentVisitor } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
 import { BookPanel } from './book-panel'
@@ -30,7 +31,13 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
   const query = await searchParams
   const { actor, view } = await load(id)
   const { session } = view
-  const active = view.bookings.find((b) => OPEN_STATUSES.includes(b.status as BookingStatus))
+  const openBookings = view.bookings.filter((b) => OPEN_STATUSES.includes(b.status as BookingStatus))
+  const hitting = session.kind === 'hitting'
+  const full = session.seatsTaken >= session.capacity
+  const family = hitting ? view.family.filter((p) => !openBookings.some((b) => b.playerId === p.id)) : view.family
+  const eligible = (p: (typeof family)[number]) => p.eligibility.eligible || p.eligibility.reason === 'rating_or_tier_missing'
+  const showPanel = view.bookable && (!openBookings.length || (hitting && !full && family.some(eligible)))
+  const displayedBookings = hitting ? openBookings : openBookings.slice(0, 1)
   return (
     <div className="space-y-6">
       <section className="rounded-2xl border bg-white p-6">
@@ -52,15 +59,21 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
           <p className="text-center text-sm text-muted-foreground">{ERROR_REASONS.own_session}</p>
           <Link href={withFrom(`/sessions/${session.id}`, `/s/${session.id}`)} className="block rounded-xl border bg-white p-4 text-center font-medium hover:border-clay-500">{`Manage this ${OFFERING_NOUNS[session.kind]}`}</Link>
         </div>
-      ) : active ? (
-        <Link href={withFrom(bookingPath(active.id), `/s/${session.id}`)} className="block rounded-xl border bg-white p-4 text-center font-medium hover:border-clay-500">
-          You have a booking here ({active.status}). View or change it →
-        </Link>
-      ) : view.bookable ? (
-        <BookPanel sessionId={session.id} signedIn={Boolean(actor)} family={view.family.map((p) => ({ id: p.id, name: p.displayName, junior: Boolean(p.guardianUserId), needsRatingOrTier: p.needsRatingOrTier, blocked: p.eligibility.eligible || p.eligibility.reason === 'rating_or_tier_missing' ? null : p.eligibility.message, note: p.eligibility.eligible ? p.eligibility.message : null }))}
-          picked={query.players?.split(',').filter(Boolean) ?? []} noun={OFFERING_NOUNS[session.kind]} credits={view.credits} full={session.seatsTaken >= session.capacity} payOptions={session.payOptions} suggestedMethod={view.suggestedMethod} />
       ) : (
-        <p className="text-center text-sm text-muted-foreground">{view.busyText ?? `This ${OFFERING_NOUNS[session.kind]} is no longer open for booking.`}</p>
+        <>
+          {displayedBookings.map((b) => {
+            const player = hitting ? view.family.find((p) => p.id === b.playerId) : null
+            return <Link key={b.id} href={withFrom(bookingPath(b.id), `/s/${session.id}`)} className="block rounded-xl border bg-white p-4 text-center font-medium hover:border-clay-500">
+              {player?.guardianUserId ? `${player.displayName} has` : 'You have'} a booking here ({b.status}). View or change it →
+            </Link>
+          })}
+          {showPanel ? (
+            <BookPanel key={hitting ? family.map((p) => p.id).join(',') : session.id} sessionId={session.id} signedIn={Boolean(actor)} family={family.map((p) => ({ id: p.id, name: p.displayName, junior: Boolean(p.guardianUserId), needsRatingOrTier: p.needsRatingOrTier, needsApproval: p.eligibility.needsApproval, blocked: eligible(p) ? null : p.eligibility.message, note: p.eligibility.eligible ? p.eligibility.message : null }))}
+              picked={query.players?.split(',').filter(Boolean) ?? []} noun={OFFERING_NOUNS[session.kind]} credits={view.credits} full={full} payOptions={session.payOptions} suggestedMethod={view.suggestedMethod} perLesson={isPerLesson(session)} />
+          ) : !displayedBookings.length && (
+            <p className="text-center text-sm text-muted-foreground">{view.busyText ?? `This ${OFFERING_NOUNS[session.kind]} is no longer open for booking.`}</p>
+          )}
+        </>
       )}
     </div>
   )

@@ -217,12 +217,12 @@ struct SessionRow<Aside: View>: View {
 }
 
 extension SessionRow where Aside == StatusBadge {
-    init(session: SessionView, showPrice: Bool = true, typeLine: String? = nil) {
+    init(session: SessionView, showPrice: Bool = true, typeLine: String? = nil, guardianBooked: String? = nil) {
         self.init(session: session, showPrice: showPrice, typeLine: typeLine) {
             let invitedOnly = (session.invitedCount ?? 0) > 0 && (session.invitedCount ?? 0) >= session.seatsTaken
             let tag = Labels.shared.rosterStatus("invited")
             let mine = session.mine.flatMap(SessionRow.mineBadge)
-            return StatusBadge(text: mine?.text ?? session.statusLabel ?? (invitedOnly ? tag.label : VamoFormat.seatsLabel(taken: session.seatsTaken, capacity: session.capacity, waitlist: session.waitlistCount)),
+            return StatusBadge(text: guardianBooked ?? mine?.text ?? session.statusLabel ?? (invitedOnly ? tag.label : VamoFormat.seatsLabel(taken: session.seatsTaken, capacity: session.capacity, waitlist: session.waitlistCount)),
                                variant: mine?.variant ?? (invitedOnly ? tag.variant : session.isFull ? "muted" : "success"))
         }
     }
@@ -732,6 +732,9 @@ struct MultilineField: UIViewRepresentable {
     var focusRequest = 0
     var capitalization: UITextAutocapitalizationType = .sentences
     var autocorrect = true
+    var requestedSelection: NSRange? = nil
+    var onTextEdit: ((NSRange?, String?, String) -> Void)? = nil
+    var onSelection: ((NSRange?) -> Void)? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
@@ -783,6 +786,8 @@ struct MultilineField: UIViewRepresentable {
         let editable = context.environment.isEnabled
         let coordinator = context.coordinator
         coordinator.wantsEnabled = editable
+        coordinator.onTextEdit = onTextEdit
+        coordinator.onSelection = onSelection
         if view.isEditable != editable {
             if !editable && view.isFirstResponder {
                 DispatchQueue.main.async { [weak view, weak coordinator] in
@@ -794,12 +799,16 @@ struct MultilineField: UIViewRepresentable {
                 view.isEditable = editable
             }
         }
-        if !view.isFirstResponder && view.text != text {
+        if (!view.isFirstResponder || onTextEdit != nil), view.markedTextRange == nil, view.text != text {
+            coordinator.applying = true
             view.text = text
-            context.coordinator.hint?.isHidden = !text.isEmpty
+            if let requestedSelection, coordinator.focusRequest != focusRequest { view.selectedRange = requestedSelection }
+            coordinator.applying = false
+            coordinator.hint?.isHidden = !text.isEmpty
+            view.invalidateIntrinsicContentSize()
         }
-        if context.coordinator.focusRequest != focusRequest {
-            context.coordinator.focusRequest = focusRequest
+        if coordinator.focusRequest != focusRequest {
+            coordinator.focusRequest = focusRequest
             DispatchQueue.main.async { view.becomeFirstResponder() }
         }
     }
@@ -819,16 +828,48 @@ struct MultilineField: UIViewRepresentable {
         var text: Binding<String>
         var hint: UILabel?
         var focusRequest = 0
+        var applying = false
+        var onTextEdit: ((NSRange?, String?, String) -> Void)?
+        var onSelection: ((NSRange?) -> Void)?
+        private var pendingEdit: (range: NSRange, replacement: String)?
         init(text: Binding<String>) { self.text = text }
 
+        func textView(_ view: UITextView, shouldChangeTextIn range: NSRange, replacementText replacement: String) -> Bool {
+            if let onTextEdit, !applying {
+                if let old = view.text, Range(range, in: old) != nil,
+                   (old as NSString).replacingCharacters(in: range, with: replacement).utf16.elementsEqual(old.utf16) {
+                    pendingEdit = nil
+                    onTextEdit(range, replacement, old)
+                } else {
+                    pendingEdit = (range, replacement)
+                }
+            }
+            return true
+        }
+
         func textViewDidChange(_ view: UITextView) {
-            text.wrappedValue = view.text
+            if let onTextEdit {
+                let edit = pendingEdit
+                pendingEdit = nil
+                onTextEdit(edit?.range, edit?.replacement, view.text)
+                textViewDidChangeSelection(view)
+            } else {
+                text.wrappedValue = view.text
+            }
             hint?.isHidden = !view.text.isEmpty
             view.invalidateIntrinsicContentSize()
         }
 
+        func textViewDidChangeSelection(_ view: UITextView) {
+            if !applying { onSelection?(view.isFirstResponder && view.markedTextRange == nil ? view.selectedRange : nil) }
+        }
+
+        func textViewDidBeginEditing(_ view: UITextView) { textViewDidChangeSelection(view) }
+
         func textViewDidEndEditing(_ view: UITextView) {
+            pendingEdit = nil
             if text.wrappedValue != view.text { text.wrappedValue = view.text }
+            onSelection?(nil)
         }
     }
 }

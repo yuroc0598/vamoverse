@@ -1,26 +1,37 @@
 import Foundation
 
+public struct MentionMember: Decodable, Sendable, Equatable {
+    public let mention: String?
+    public let label: String
+    public let photoUrl: String?
+}
+
 public struct GroupMembership: Decodable, Sendable, Equatable {
+    public let members: [MentionMember]
     public let muted: Bool?
     public let showName: Bool?
     public let canLeave: Bool?
     public let leaveReason: String?
     public let showNameParentWarning: Bool?
+    public let notify: NotifySetting?
 
-    public init(muted: Bool? = nil, showName: Bool? = nil, canLeave: Bool? = nil, leaveReason: String? = nil, showNameParentWarning: Bool? = nil) {
+    public init(muted: Bool? = nil, showName: Bool? = nil, canLeave: Bool? = nil, leaveReason: String? = nil, showNameParentWarning: Bool? = nil, notify: NotifySetting? = nil) {
+        self.members = []
         self.muted = muted; self.showName = showName; self.canLeave = canLeave; self.leaveReason = leaveReason
-        self.showNameParentWarning = showNameParentWarning
+        self.showNameParentWarning = showNameParentWarning; self.notify = notify
     }
 
-    private enum Keys: String, CodingKey { case muted, showName, canLeave, leaveReason, showNameParentWarning }
+    private enum Keys: String, CodingKey { case members, muted, showName, canLeave, leaveReason, showNameParentWarning }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
+        members = (try? c.decode([MentionMember].self, forKey: .members)) ?? []
         muted = (try? c.decodeIfPresent(Bool.self, forKey: .muted)) ?? nil
         showName = (try? c.decodeIfPresent(Bool.self, forKey: .showName)) ?? nil
         canLeave = (try? c.decodeIfPresent(Bool.self, forKey: .canLeave)) ?? nil
         leaveReason = (try? c.decodeIfPresent(String.self, forKey: .leaveReason)) ?? nil
         showNameParentWarning = (try? c.decodeIfPresent(Bool.self, forKey: .showNameParentWarning)) ?? nil
+        notify = try? NotifySetting(from: decoder)
     }
 }
 

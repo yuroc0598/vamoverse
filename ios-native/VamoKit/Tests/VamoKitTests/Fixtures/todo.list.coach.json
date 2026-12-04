@@ -20,20 +20,6 @@
             },
             "path": null,
             "confirm": null
-          },
-          {
-            "key": "no",
-            "label": "Not yet",
-            "style": "secondary",
-            "command": "bookings.notReceived",
-            "input": {
-              "bookingId": "bkg_75c6341fa36441d3b2eacfa8db1289eb"
-            },
-            "path": null,
-            "confirm": {
-              "text": "Tell Sarah the money hasn’t arrived?",
-              "confirmLabel": "Not yet"
-            }
           }
         ]
       },

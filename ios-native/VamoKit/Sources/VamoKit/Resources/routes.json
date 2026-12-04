@@ -98,6 +98,12 @@
       ]
     },
     {
+      "pattern": "/q/:code",
+      "screen": "qrConnect",
+      "target": "native",
+      "public": true
+    },
+    {
       "pattern": "/s/:id",
       "screen": "session",
       "target": "native",
@@ -371,6 +377,12 @@
   "webOnly": [
     "/dev/simulate",
     "/pay/return",
-    "/money/how-i-get-paid"
+    "/money/how-i-get-paid",
+    "/help",
+    "/help/contact",
+    "/messages/:id/settings",
+    "/messages/:id/search",
+    "/messages/:id/info/announce",
+    "/messages/:id/info/notifications"
   ]
 }

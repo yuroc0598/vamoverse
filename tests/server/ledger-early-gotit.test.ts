@@ -89,13 +89,29 @@ describe('the coach early-payment Got it: a ledger-only row for a standalone fut
     expect((await ledger(coach)).pendingIncomplete).toBe(false)
   })
 
-  it('an order is never substituted: a two-kid future order gives the coach no early row (the legacy upcoming rows are per member), and the members keep their legacy rows', async () => {
+  it('a shared future order has one exact Got it and no Remind, without changing the legacy upcoming rows', async () => {
     const { coach, dave, noah, leo, lesson } = await world()
     const sessionId = await lesson({ kind: 'group', capacity: 4, priceCents: 4000 })
-    await as(dave)('bookings.create', { sessionId, playerIds: [noah, leo], method: 'venmo', requestId: 'req-early-order-1' })
-    expect(await pending(coach)).toEqual([])
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noah, leo], method: 'venmo', requestId: 'req-early-order-1' })
+    const orderId = booked.order!.id
+    expect((await pending(coach))).toEqual([expect.objectContaining({
+      kind: 'order', ref: orderId, amountCents: 8000, actions: [expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId, ledgerSnapshot: expect.stringMatching(/^[a-f0-9]{64}$/) }, confirm: expect.stringContaining('$80') })],
+    })])
     expect((await ledger(coach)).pendingIncomplete).toBe(false)
     expect(await comingUp(coach)).toHaveLength(2)
+    await expect(as(coach)('money.remind', { orderId })).rejects.toMatchObject({ details: { reason: 'not_started' } })
+    await expect(as(dave)('orders.markPaid', { orderId, method: 'venmo' })).rejects.toMatchObject({ code: 'not_found' })
+    await expect(as(coach)('orders.markPaid', { orderId, bookingId: booked.booking.id, method: 'venmo' } as never)).rejects.toMatchObject({ code: 'bad_request' })
+    const memberId = booked.bookings[0].id
+    await expect(as(coach)('orders.markPaid', { orderId: memberId, method: 'venmo' })).rejects.toMatchObject({ code: 'not_found' })
+    await expect(as(coach)('money.remind', { orderId: memberId })).rejects.toMatchObject({ code: 'not_found' })
+    await as(coach)('orders.markPaid', { orderId, method: 'venmo' })
+    for (const [viewer, amountCents] of [[coach, 8000], [dave, -8000]] as const) {
+      const next = await ledger(viewer)
+      expect(next.pending).toEqual([])
+      expect(next.completed.flatMap((m) => m.rows)).toEqual([expect.objectContaining({ kind: 'order', ref: orderId, state: 'paid', amountCents, actions: [] })])
+    }
+    await expect(as(coach)('orders.markPaid', { orderId, method: 'venmo' })).rejects.toMatchObject({ details: { reason: 'nothing_owed' } })
   })
 
   it('no card timing or charging: a card booking charged the day before and a charging booking have no Got it in the legacy upcoming list and no early row', async () => {
@@ -112,7 +128,7 @@ describe('the coach early-payment Got it: a ledger-only row for a standalone fut
     expect(await pending(coach)).toEqual([])
   })
 
-  it('a booking with a claim is left to the existing views (named residual) and a booking already paid has no early row', async () => {
+  it('a standalone booking with a payer claim is one early row in the claimed state with Got it alone, and a booking already paid has no early row', async () => {
     const { coach, dave, noah, leo, lesson } = await world()
     const claimed = await lesson({ startTime: '08:00' })
     const paid = await lesson({ startTime: '11:00' })
@@ -120,7 +136,9 @@ describe('the coach early-payment Got it: a ledger-only row for a standalone fut
     const p = await as(dave)('bookings.create', { sessionId: paid, playerIds: [leo], method: 'cash' })
     await as(dave)('bookings.markSent', { bookingId: c.booking.id, method: 'venmo' })
     await as(coach)('bookings.markPaid', { bookingId: p.booking.id, method: 'cash' })
-    expect((await pending(coach)).map((r) => r.ref)).toEqual([])
+    const rows = await pending(coach)
+    expect(rows).toEqual([expect.objectContaining({ kind: 'booking', ref: c.booking.id, side: 'receive', state: 'sent', amountCents: 9000 })])
+    expect(rows[0].actions.map((a) => a.key)).toEqual(['gotIt'])
   })
 
   it('reading writes nothing, and the coach’s own ledger never shows another coach’s bookings', async () => {

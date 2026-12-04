@@ -39,8 +39,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        Task { @MainActor in await session?.refreshUnread() }
-        return [.banner, .list, .sound, .badge]
+        Task { @MainActor in
+            await session?.refreshUnread()
+            await session?.refreshAccount()
+        }
+        return [.banner, .list, .sound]
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {

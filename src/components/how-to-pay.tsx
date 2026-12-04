@@ -1,11 +1,12 @@
 'use client'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useCommand } from '@/lib/client/api'
 import { FEE_COPY, INVITE_COPY, PAY_COPY, PAY_METHOD_LABELS, formatMoney } from '@/lib/format'
 import type { DirectMethod, SentMethod } from '@/lib/pay-methods'
+import { validPayScope } from '@/lib/pay-scope'
 import type { HowToPay } from '@/server/modules/payments/direct'
 
 type Target = ({ bookingId: string; registrationId?: never } | { registrationId: string; bookingId?: never }) & { orderId?: string | null }
@@ -60,19 +61,65 @@ function openVenmo(appUrl: string, webUrl: string) {
   window.location.assign(appUrl)
 }
 
-export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null, sentShownAbove = false }: {
-  howToPay: HowToPay; target: Target; token: string | null; qr: { venmo: string | null; zelle: string | null }; otherWays?: React.ReactNode; sentShownAbove?: boolean
+export const CARD_PENDING_REASON = 'card_checkout_pending'
+const CARD_PENDING_STATUS = 409
+const CARD_PENDING_CODE = 'conflict'
+
+export interface Dispatch {
+  generation: number
+  scope: string
+}
+
+export const refusalApplies = (dispatched: Dispatch, now: Dispatch): boolean => dispatched.generation === now.generation && dispatched.scope === now.scope
+
+export function cardScope(h: HowToPay, target: Target, marker: string | null): string {
+  return JSON.stringify([
+    target.bookingId ?? null, target.registrationId ?? null, target.orderId ?? null, marker,
+    h.method, h.payNow, h.canMarkSent, h.sentLabel, h.amountCents, Boolean(h.venmo), Boolean(h.zelle), h.cash,
+    h.sent ? [h.sent.method, h.sent.amountCents, h.sent.at] : null, h.notReceivedAt ?? null,
+  ])
+}
+
+export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null, sentShownAbove = false, payScope = null }: {
+  howToPay: HowToPay; target: Target; token: string | null; qr: { venmo: string | null; zelle: string | null }; otherWays?: React.ReactNode; sentShownAbove?: boolean; payScope?: string | null
 }) {
   const router = useRouter()
-  const markBooking = useCommand('bookings.markSent')
+  const marker = target.bookingId && validPayScope(payScope) ? payScope : null
+  const scope = cardScope(h, target, marker)
+  const [notice, setNotice] = useState<string | null>(null)
+  const current = useRef(scope)
+  const generation = useRef(0)
+  const busy = useRef(false)
+  useLayoutEffect(() => {
+    current.current = scope
+    generation.current += 1
+    setNotice(null)
+  }, [scope])
+  const cardPending = notice === scope
+  const quiet = marker ? { reason: CARD_PENDING_REASON, status: CARD_PENDING_STATUS, code: CARD_PENDING_CODE } : undefined
+  const markBooking = useCommand('bookings.markSent', { quiet })
   const markEvent = useCommand('events.markSent')
-  const markOrder = useCommand('orders.markSent')
+  const markOrder = useCommand('orders.markSent', { quiet })
   const pending = markBooking.pending || markEvent.pending || markOrder.pending
   const markSent = async (method: SentMethod) => {
-    const done = target.orderId ? await markOrder.run({ orderId: target.orderId, method }) : target.bookingId
-      ? await markBooking.run({ bookingId: target.bookingId, token, method })
-      : await markEvent.run({ registrationId: target.registrationId!, token, method })
-    if (done) router.refresh()
+    if (target.bookingId) {
+      if (busy.current) return
+      busy.current = true
+    }
+    generation.current += 1
+    const dispatched: Dispatch = { generation: generation.current, scope }
+    setNotice(null)
+    const onRefused = marker ? () => {
+      if (refusalApplies(dispatched, { generation: generation.current, scope: current.current })) setNotice(dispatched.scope)
+    } : undefined
+    try {
+      const done = target.orderId ? await markOrder.run({ orderId: target.orderId, method }, { onRefused }) : target.bookingId
+        ? await markBooking.run({ bookingId: target.bookingId, token, method }, { onRefused })
+        : await markEvent.run({ registrationId: target.registrationId!, token, method })
+      if (done) router.refresh()
+    } finally {
+      if (target.bookingId) busy.current = false
+    }
   }
   const available: DirectMethod[] = [...(h.venmo ? ['venmo' as const] : []), ...(h.zelle ? ['zelle' as const] : []), ...(h.cash ? ['cash' as const] : [])]
   const order = h.method ? [h.method, ...available.filter((m) => m !== h.method)] : available
@@ -134,6 +181,9 @@ export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null,
             </Button>
           ))}
         </div>
+      )}
+      {h.canMarkSent && sentShown.length > 0 && marker && (
+        <p role="status" className={cardPending ? 'rounded-xl bg-amber-50 p-3 text-sm text-amber-900' : undefined}>{cardPending ? PAY_COPY.cardStillProcessing : null}</p>
       )}
       {(!h.method || others) && otherWays}
       {h.payNow && h.method && !others && (shown.length < order.length || otherWays || sentShown.length < sendable.length) && (

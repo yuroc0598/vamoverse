@@ -9,7 +9,10 @@ import { forEachIsolated } from '../../isolate'
 import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
-import { creditBalance, lockUsableCredit, returnCredit, spendCredit } from '../packages/packages'
+import { returnCredit } from '../packages/packages'
+import { isPerLesson } from './payment-scope'
+import { canUsePrepaidForBooking, prepaidPaymentBlock, requirePrepaidChoice, takePrepaidLesson } from './prepaid'
+import { repeatCardBookings } from './repeat-card'
 import { choosePayMethod, type PayChoice } from '../payments/payhow'
 import { cancelOpenCheckouts, createCheckoutPayment, createOffSessionPayment, defaultPaymentMethod, requestRefund, type Payment } from '../payments/core'
 import { reshareOrder } from '../payments/orders'
@@ -60,12 +63,13 @@ export const BOOKING_COLUMNS = `b.id, b.session_id AS "sessionId", b.offering_id
   b.hold_expires_at AS "holdExpiresAt", b.offer_expires_at AS "offerExpiresAt", b.waitlisted_at AS "waitlistedAt", b.created_at AS "createdAt", b.moved_by_coach AS "movedByCoach",
   b.order_id AS "orderId", b.fee_share_cents AS "feeShareCents"`
 
-export interface Effects { refunds: string[]; charges: string[]; checkouts?: string[] }
+export interface Effects { refunds: string[]; charges: string[]; checkouts?: string[]; dayBeforeBookingIds?: string[] }
 export const noEffects = (): Effects => ({ refunds: [], charges: [] })
 export const addEffects = (into: Effects, more: Effects) => {
   into.refunds.push(...more.refunds)
   into.charges.push(...more.charges)
   if (more.checkouts?.length) into.checkouts = [...(into.checkouts ?? []), ...more.checkouts]
+  if (more.dayBeforeBookingIds?.length) into.dayBeforeBookingIds = [...(into.dayBeforeBookingIds ?? []), ...more.dayBeforeBookingIds]
   return into
 }
 
@@ -88,7 +92,7 @@ export async function lockSession(t: Db, sessionId: string): Promise<SessionView
   return requireSession(t, sessionId)
 }
 
-async function lockBooking(t: Db, bookingId: string, providerId?: string): Promise<{ session: SessionView; booking: Booking }> {
+export async function lockBooking(t: Db, bookingId: string, providerId?: string): Promise<{ session: SessionView; booking: Booking }> {
   const first = await requireBooking(t, bookingId)
   if (providerId && first.providerId !== providerId) throw fail.notFound('Booking')
   await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [first.providerId])
@@ -197,17 +201,10 @@ interface Allocation {
   checkout: 'booking' | 'card_setup' | null
 }
 
-async function decideAllocation(t: Db, session: SessionView, choice: PayChoice, payerUserId: string, useCredit: boolean, holdStatus: 'held' | 'offered' | 'invited'): Promise<Allocation> {
-  const confirmed = (paymentStatus: PaymentStatus, packagePurchaseId: string | null = null): Allocation =>
-    ({ status: 'confirmed', paymentStatus, packagePurchaseId, expiresAt: null, checkout: null })
+async function decideAllocation(t: Db, session: SessionView, choice: PayChoice, payerUserId: string, holdStatus: 'held' | 'offered' | 'invited'): Promise<Allocation> {
+  const confirmed = (paymentStatus: PaymentStatus): Allocation =>
+    ({ status: 'confirmed', paymentStatus, packagePurchaseId: null, expiresAt: null, checkout: null })
   if (session.priceCents <= 0) return confirmed('none')
-  if (session.acceptsCredits && useCredit) {
-    const credit = await lockUsableCredit(t, payerUserId, session.providerId, session.kind)
-    if (credit) {
-      await spendCredit(t, credit)
-      return confirmed('credit', credit)
-    }
-  }
   const collection = collectionOf(choice)
   if (collection === 'none') throw fail.badRequest('Choose how you’ll pay.', { reason: 'method_required' })
   if (collection === 'direct') return confirmed('due')
@@ -240,6 +237,17 @@ async function applyAllocation(t: Db, bookingId: string, session: SessionView, b
 
 export interface PlaceOrder { id: string; feeShareCents: number; position?: number }
 
+export async function usePrepaidOnBooking(t: Db, bookingId: string, payerUserId: string): Promise<void> {
+  const { session, booking } = await lockBooking(t, bookingId)
+  if (booking.bookedByUserId !== payerUserId) throw fail.notFound('Booking')
+  if (booking.paymentStatus === 'credit') return
+  if (!canUsePrepaidForBooking(booking, session)) throw fail.conflict('Prepaid can only be used for one eligible unpaid private lesson.', { reason: 'prepaid_not_eligible' })
+  const blocked = await prepaidPaymentBlock(t, bookingId)
+  if (blocked) throw fail.conflict('There’s already a payment for this lesson in progress.', { reason: blocked })
+  const purchaseId = await takePrepaidLesson(t, payerUserId, session)
+  await t.query(`UPDATE bookings SET payment_status = 'credit', package_purchase_id = $2, pay_method = NULL, card_timing = NULL, updated_at = now() WHERE id = $1`, [bookingId, purchaseId])
+}
+
 function outcomeMessage(status: BookingStatus, session: SessionView, checkout: string | null, choice: PayChoice): string {
   switch (status) {
     case 'confirmed': return `You’re booked for ${session.title}.`
@@ -261,6 +269,9 @@ export async function placeBooking(t: Db, input: {
     `SELECT ${BOOKING_COLUMNS} FROM bookings b WHERE b.session_id = $1 AND b.player_id = $2 AND b.status = ANY($3)`,
     [session.id, player.id, OPEN_STATUSES])
   if (existing) {
+    if (input.useCredit && !input.byProvider && existing.paymentStatus !== 'credit') {
+      throw fail.conflict('This lesson is already booked. Open the booking to see how you can pay.', { reason: 'prepaid_existing_booking' })
+    }
     const pending = await maybeOne<{ id: string }>(t, `SELECT id FROM payments WHERE booking_id = $1 AND status = 'pending' AND mode = 'checkout'`, [existing.id])
     return { booking: existing, paymentId: pending?.id ?? null, message: outcomeMessage(existing.status, session, pending?.id ?? null, choiceOf(existing)) }
   }
@@ -282,6 +293,11 @@ export async function placeBooking(t: Db, input: {
   if (!input.byProvider) await addClient(t, session.providerId, player.id, 'booking')
 
   let paymentId: string | null = null
+  const prepaid = !input.byProvider && input.useCredit
+  if (prepaid) {
+    requirePrepaidChoice(session, input.method, !input.order)
+    if ((eligibility.ok && eligibility.needsApproval) || genders.length >= session.capacity) throw fail.conflict('Prepaid can only be used when a lesson is available to book.', { reason: 'prepaid_not_eligible' })
+  }
   if (eligibility.ok && eligibility.needsApproval && !input.byProvider) {
     await setChoice(t, id, choosePayMethod(payable(session), input.method))
     await notifyProvider(t, session, 'booking.requested', `${player.displayName} asked to join`, `${session.title}, ${when(session)}. ${eligibility.reason}`)
@@ -295,11 +311,12 @@ export async function placeBooking(t: Db, input: {
     let allocation: Allocation
     if (input.byProvider) {
       allocation = { status: 'invited', paymentStatus: session.priceCents <= 0 ? 'none' : 'due', packagePurchaseId: null, expiresAt: inviteExpiry(session), checkout: null }
+    } else if (prepaid) {
+      allocation = { status: 'confirmed', paymentStatus: 'credit', packagePurchaseId: await takePrepaidLesson(t, bookedByUserId, session), expiresAt: null, checkout: null }
     } else {
-      const creditInstead = session.acceptsCredits && input.useCredit && (await creditBalance(t, bookedByUserId, session.providerId, session.kind)) > 0
-      const choice = choosePayMethod(payable(session), input.method, creditInstead)
+      const choice = choosePayMethod(payable(session), input.method)
       await setChoice(t, id, choice)
-      allocation = await decideAllocation(t, session, choice, bookedByUserId, input.useCredit, 'held')
+      allocation = await decideAllocation(t, session, choice, bookedByUserId, 'held')
     }
     paymentId = await applyAllocation(t, id, session, bookedByUserId, allocation, input.order ?? null)
     if (allocation.status === 'confirmed' && !input.order) await postSystemMessage(t, { kind: 'booked', bookingIds: [id] })
@@ -356,7 +373,7 @@ async function tellFamilies(t: Db, session: SessionView, given: { candidate: Boo
 }
 
 async function giveSpot(t: Db, session: SessionView, candidate: Booking, admitted = false, tell = true): Promise<Allocation> {
-  const allocation = await decideAllocation(t, session, choiceOf(candidate), candidate.bookedByUserId, true, 'offered')
+  const allocation = await decideAllocation(t, session, choiceOf(candidate), candidate.bookedByUserId, 'offered')
   await applyAllocation(t, candidate.id, session, candidate.bookedByUserId, allocation)
   if (tell) await tellSpot(t, session, candidate, allocation, admitted)
   return allocation
@@ -768,7 +785,7 @@ export async function approveRequest(t: Db, providerId: string, bookingId: strin
     await t.query(`UPDATE bookings SET status = 'waitlisted', waitlisted_at = clock_timestamp(), updated_at = now() WHERE id = $1`, [booking.id])
     await notifyBooker(t, booking, 'booking.approved', `Approved for ${session.title}`, `${when(session)}. It’s full right now, so you’re first in line on the waitlist.`)
   } else {
-    const allocation = await decideAllocation(t, session, choiceOf(booking), booking.bookedByUserId, true, 'offered')
+    const allocation = await decideAllocation(t, session, choiceOf(booking), booking.bookedByUserId, 'offered')
     await applyAllocation(t, booking.id, session, booking.bookedByUserId, allocation)
     if (allocation.status === 'confirmed') await postSystemMessage(t, { kind: 'booked', bookingIds: [booking.id] })
     const coach = firstName(session.providerName)
@@ -836,19 +853,21 @@ export async function chargeDayBefore(db: Db, bookingIds?: string[]): Promise<Ef
        AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = b.id AND p.purpose = 'booking' AND p.status IN ('pending','succeeded','partially_refunded','refunded'))
      ORDER BY s.starts_at LIMIT 200`, [bookingIds ?? null])
   await forEachIsolated(due, 'bookings.day_before_failed', (r) => r.id, async (r) => {
-    addEffects(effects, await tx(async (t) => {
-      const { booking, session } = await lockBooking(t, r.id)
-      const charges = noEffects()
-      if (booking.status !== 'confirmed' || booking.paymentStatus !== 'due' || booking.cardTiming !== 'day_before') return charges
-      if (new Date(session.startsAt).getTime() - Date.now() > session.cancelWindowHours * 3_600_000 || session.status !== 'scheduled') return charges
-      const open = await maybeOne(t, `SELECT 1 FROM payments WHERE booking_id = $1 AND purpose = 'booking' AND status IN ('pending','succeeded','partially_refunded','refunded') FOR UPDATE`, [booking.id])
-      if (open) return charges
-      if (await maybeOne(t, `SELECT 1 FROM bookings WHERE id = $1 AND sent_at IS NOT NULL`, [booking.id])) return charges
-      const status = await chargeLater(t, booking, session, 'booking', booking.priceCents, charges)
-      await t.query(`UPDATE bookings SET payment_status = $2, updated_at = now() WHERE id = $1`, [booking.id, status === 'due' ? 'charging' : status])
-      return charges
-    }))
+    addEffects(effects, await tx((t) => queueDayBefore(t, r.id)))
   })
+  return effects
+}
+
+async function queueDayBefore(t: Db, bookingId: string): Promise<Effects> {
+  const { booking, session } = await lockBooking(t, bookingId)
+  const effects = noEffects()
+  if (booking.status !== 'confirmed' || booking.paymentStatus !== 'due' || booking.cardTiming !== 'day_before') return effects
+  if (new Date(session.startsAt).getTime() - Date.now() > session.cancelWindowHours * 3_600_000 || new Date(session.endsAt).getTime() <= Date.now() || session.status !== 'scheduled') return effects
+  const open = await maybeOne(t, `SELECT 1 FROM payments WHERE booking_id = $1 AND purpose = 'booking' AND status IN ('pending','succeeded','partially_refunded','refunded') FOR UPDATE`, [booking.id])
+  if (open) return effects
+  if (await maybeOne(t, `SELECT 1 FROM bookings WHERE id = $1 AND sent_at IS NOT NULL`, [booking.id])) return effects
+  const status = await chargeLater(t, booking, session, 'booking', booking.priceCents, effects)
+  await t.query(`UPDATE bookings SET payment_status = $2, updated_at = now() WHERE id = $1`, [booking.id, status === 'due' ? 'charging' : status])
   return effects
 }
 
@@ -857,12 +876,11 @@ export async function acceptInvite(t: Db, bookingId: string, method?: PayMethod 
   if (booking.status !== 'invited') throw fail.conflict('This invite was already answered.')
   if (session.offeringStatus !== 'active') throw fail.conflict(INVITE_COPY.seriesStopped, { reason: 'series_stopped' })
   assertNotStarted(session)
-  const creditInstead = session.acceptsCredits && (await creditBalance(t, booking.bookedByUserId, session.providerId, session.kind)) > 0
-  const picked = choosePayMethod(payable(session), method ?? booking.payMethod, creditInstead)
+  const picked = choosePayMethod(payable(session), method ?? booking.payMethod)
   const choice = picked.payMethod === 'card' && picked.cardTiming !== 'after_session' && await isWeekly(t, booking.offeringId) ? { ...picked, cardTiming: 'day_before' as const } : picked
   await setChoice(t, booking.id, choice)
   if (booking.playerId) await addClient(t, session.providerId, booking.playerId, 'booking')
-  const allocation = await decideAllocation(t, session, choice, booking.bookedByUserId, true, 'invited')
+  const allocation = await decideAllocation(t, session, choice, booking.bookedByUserId, 'invited')
   await applyAllocation(t, booking.id, session, booking.bookedByUserId,
     allocation.status === 'invited' ? { ...allocation, expiresAt: booking.offerExpiresAt ?? inviteExpiry(session) } : allocation)
   if (allocation.status === 'confirmed' && !quiet) {
@@ -1113,16 +1131,20 @@ export async function completeSessions(db: Db): Promise<Effects> {
 }
 
 async function confirmRepeat(t: Db, booking: Booking, session: SessionView, paymentId: string, confirmed: SessionView[]): Promise<Effects> {
-  const siblings = await t.query<{ id: string; status: string; sessionId: string }>(
-    `SELECT b.id, b.status, b.session_id AS "sessionId" FROM bookings b JOIN sessions s ON s.id = b.session_id
-     WHERE b.booked_by_user_id = $1 AND b.offering_id = $2 AND b.id <> $3 AND b.created_at = $4 AND b.status NOT IN ('waitlisted', 'requested', 'offered') ORDER BY s.starts_at`,
-    [booking.bookedByUserId, booking.offeringId, booking.id, booking.createdAt])
+  const perLesson = isPerLesson(session)
+  const siblings = perLesson ? (await repeatCardBookings(t, booking.id)).filter((b) => b.id !== booking.id && !['waitlisted', 'requested', 'offered'].includes(b.status))
+    : await t.query<{ id: string; status: string; sessionId: string }>(
+      `SELECT b.id, b.status, b.session_id AS "sessionId" FROM bookings b JOIN sessions s ON s.id = b.session_id
+       WHERE b.booked_by_user_id = $1 AND b.offering_id = $2 AND b.id <> $3 AND b.created_at = $4 AND b.status NOT IN ('waitlisted', 'requested', 'offered') ORDER BY s.starts_at`,
+      [booking.bookedByUserId, booking.offeringId, booking.id, booking.createdAt])
+  const confirmedIds = [booking.id]
   const skipped: string[] = []
   for (const sibling of siblings) {
     const other = await lockSession(t, sibling.sessionId)
     if (sibling.status === 'held' && other.status === 'scheduled' && new Date(other.startsAt).getTime() > Date.now()) {
       await t.query(`UPDATE bookings SET status = 'confirmed', payment_status = 'due', hold_expires_at = NULL, updated_at = now() WHERE id = $1`, [sibling.id])
       confirmed.push(other)
+      confirmedIds.push(sibling.id)
     } else skipped.push(formatDateTime(other.startsAt, other.timezone, { weekday: undefined, hour: undefined, minute: undefined }))
   }
   if (skipped.length) {
@@ -1130,8 +1152,9 @@ async function confirmRepeat(t: Db, booking: Booking, session: SessionView, paym
     await notifyBooker(t, booking, 'booking.partly_confirmed', `${total - skipped.length} of ${total} lessons confirmed`,
       `${skipped.join(', ')} couldn’t be confirmed; ask ${session.providerName.trim().split(/\s+/)[0]}.`, `booking.partly_confirmed:${paymentId}`)
   }
-  await postSystemMessage(t, { kind: 'booked', bookingIds: [booking.id, ...siblings.map((x) => x.id)] })
-  return chargeDayBefore(t, [booking.id, ...siblings.map((x) => x.id)])
+  const bookingIds = perLesson ? confirmedIds : [booking.id, ...siblings.map((x) => x.id)]
+  await postSystemMessage(t, { kind: 'booked', bookingIds })
+  return { ...noEffects(), dayBeforeBookingIds: bookingIds }
 }
 
 export async function onBookingPaid(t: Db, payment: Payment, kind: 'paid' | 'card_saved', quiet = false): Promise<Effects> {

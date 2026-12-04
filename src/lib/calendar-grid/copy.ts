@@ -33,5 +33,3 @@ export const CALENDAR_DRAFT_COPY = {
 } as const
 
 export const slotLabel = (date: string, time: string): string => `${date} at ${time}: set availability`
-
-export const availableLabel = (date: string, range: string): string => `${CALENDAR_DRAFT_COPY.available} · ${date} · ${range}`

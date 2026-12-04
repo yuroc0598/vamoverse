@@ -101,8 +101,9 @@ struct MainTabs: View {
     }
 
     private func openPendingLinks() {
-        if let link = navigator.pending {
+        if let link = navigator.pending, session.account != nil {
             navigator.pending = nil
+            if case .qrConnect = link { navigator.resume = nil }
             navigator.open(link, isProvider: account.isProvider)
         }
     }

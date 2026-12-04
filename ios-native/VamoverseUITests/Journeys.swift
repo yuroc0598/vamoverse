@@ -923,7 +923,7 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(scrolledTo(credit, in: app).waitForExistence(timeout: 20), "the use-a-credit switch")
         XCTAssertTrue(credit.label.contains("10 left"), "credits left: \(credit.label)")
         bookAndFinish(app)
-        XCTAssertTrue(app.staticTexts["Paid with your package."].waitForExistence(timeout: 10), "paid with a credit")
+        XCTAssertTrue(app.staticTexts["Prepaid"].waitForExistence(timeout: 10), "paid with a prepaid lesson")
     }
 
     @MainActor
@@ -1301,27 +1301,15 @@ final class Journeys: XCTestCase {
     }
 
     @MainActor
-    func test41_CoachSaysNotReceived() {
-        var app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_OWED_SESSION_ID"))")
+    func test41_CoachSeesPaymentClaimOnRoster() {
+        let app = launch(as: "alex@demo.vamoverse.app", open: "/sessions/\(env("VAMO_OWED_SESSION_ID"))")
         let claim = app.staticTexts["roster.sentClaim"]
         XCTAssertTrue(claim.waitForExistence(timeout: 30) || scrolledTo(claim, in: app).exists, "the says they paid line")
         XCTAssertTrue(claim.label.hasPrefix("Says they sent $35 by Venmo · "), claim.label)
-        XCTAssertFalse(app.buttons["roster.remind"].exists, "no reminder while a claim is open")
         let row = app.descendants(matching: .any)["roster.Leo Kim"]
         _ = scrolledTo(row, in: app)
-        rowAction("notReceived", in: row, app: app).tap()
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5), "the confirm")
-        XCTAssertEqual(alert.label, "Tell Leo Kim the money hasn’t arrived?")
-        alert.buttons["Not yet"].tap()
-        waitFor(app.buttons["toast"], named: "the done toast", "label == %@", "We told Leo it hasn’t arrived.")
-        app.terminate()
-
-        app = launch(as: "dave@demo.vamoverse.app", open: "/b/\(env("VAMO_OWED_BOOKING_ID"))")
-        let line = app.staticTexts["howToPay.notReceived"]
-        XCTAssertTrue(line.waitForExistence(timeout: 30), "the not received line")
-        XCTAssertTrue(line.label.hasSuffix("says it hasn’t arrived yet"), line.label)
-        XCTAssertTrue(scrolledTo(app.buttons["howToPay.sent"], in: app).exists, "I’ve sent it is back")
+        XCTAssertTrue(rowAction("Mark paid", in: row, app: app).exists, "Got it on the claim")
+        XCTAssertFalse(app.buttons["notReceived"].exists, "no Not yet on the claim")
     }
 
     @MainActor
@@ -1342,7 +1330,7 @@ final class Journeys: XCTestCase {
         let claim = mia.staticTexts["signup.sentClaim"]
         XCTAssertTrue(claim.exists || scrolledTo(claim, in: app).exists, "the says they paid line on Mia's sign-up")
         XCTAssertTrue(claim.label.hasPrefix("Says they sent ") && claim.label.contains(" by Venmo · "), claim.label)
-        XCTAssertTrue(mia.buttons["notReceived"].exists, "Not yet on Mia's sign-up")
+        XCTAssertFalse(mia.buttons["notReceived"].exists, "no Not yet on Mia's sign-up")
         rowAction("Mark paid", in: mia, app: app).tap()
         let venmo = app.buttons["Venmo"].firstMatch
         XCTAssertTrue(venmo.waitForExistence(timeout: 5), "How did they pay?")
@@ -1384,25 +1372,27 @@ final class Journeys: XCTestCase {
     }
 
     @MainActor
-    func test45_CoachNotReceivedOnMoney() {
+    func test45_CoachSeesPaymentClaimOnMoney() {
+        let amount = env("VAMO_CLAIM_AMOUNT")
         let app = launch(as: "alex@demo.vamoverse.app", open: "/money")
-        let claim = app.staticTexts["money.sentClaim"]
-        XCTAssertTrue(claim.waitForExistence(timeout: 30) || scrolledTo(claim, in: app).exists, "the says they paid line on Money")
-        XCTAssertTrue(claim.label.hasPrefix("Says they sent $35 by Venmo"), claim.label)
-        let toConfirm = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "To confirm")).firstMatch
-        XCTAssertTrue(toConfirm.exists, "the To confirm heading")
-        let notPaid = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Not paid")).firstMatch
-        if notPaid.exists { XCTAssertLessThan(toConfirm.frame.minY, notPaid.frame.minY, "To confirm sits above Not paid") }
-        XCTAssertTrue(app.buttons.matching(identifier: "Mark paid").matching(NSPredicate(format: "label == %@", "Got it")).firstMatch.exists, "Got it on the claim")
-        let notYet = scrolledTo(app.buttons["notReceived"], in: app)
-        XCTAssertEqual(notYet.label, "Not yet")
-        XCTAssertGreaterThanOrEqual(notYet.frame.height, 44, "Not yet is easy to tap")
-        notYet.tap()
-        let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5), "the confirm")
-        XCTAssertEqual(alert.label, "Tell Leo Kim the money hasn’t arrived?")
-        alert.buttons["Not yet"].tap()
-        waitFor(app.buttons["toast"], named: "the done toast", "label == %@", "We told Leo it hasn’t arrived.")
+        let segment = app.segmentedControls["money.segment"]
+        XCTAssertTrue(segment.waitForExistence(timeout: 30), "the Completed | Pending selector")
+        let pendingSegment = segment.buttons["Pending"]
+        if !pendingSegment.isSelected { pendingSegment.tap() }
+        let claim = NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@",
+                                " says they paid \(amount)", env("VAMO_CLAIM_PLAYER"), env("VAMO_CLAIM_METHOD"), "Pending plus \(amount)")
+        let rows = app.cells.containing(claim)
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30) || scrolledTo(rows.firstMatch, in: app).exists, "the seeded claim row on Pending")
+        XCTAssertEqual(rows.count, 1, "the seeded claim is exactly one Pending row")
+        let row = rows.firstMatch
+        let gotIt = row.buttons.matching(identifier: "gotIt")
+        XCTAssertEqual(gotIt.count, 1, "one Got it inside the claim row")
+        _ = scrolledTo(gotIt.firstMatch, in: app)
+        XCTAssertEqual(gotIt.firstMatch.label, "Got it")
+        XCTAssertGreaterThanOrEqual(gotIt.firstMatch.frame.height, 44, "Got it is easy to tap")
+        XCTAssertFalse(row.buttons["notReceived"].exists, "no Not yet on the claim row")
+        XCTAssertFalse(row.buttons["Not yet"].exists, "no Not yet on the claim row")
+        XCTAssertFalse(app.buttons["notReceived"].exists, "no Not yet anywhere on Money")
     }
 
     @MainActor
@@ -2001,19 +1991,18 @@ final class Journeys: XCTestCase {
         let today = app.buttons["Today & tomorrow"]
         XCTAssertTrue(today.waitForExistence(timeout: 30), "the calendar")
         today.tap()
-        let notYet = app.buttons["todo.claim.no"].firstMatch
-        XCTAssertTrue(scrolledTo(notYet, in: app).waitForExistence(timeout: 20), "Not yet on a payment someone says they sent")
-        notYet.tap()
+        let gotIt = app.buttons["todo.claim.yes"].firstMatch
+        XCTAssertTrue(scrolledTo(gotIt, in: app).waitForExistence(timeout: 20), "Got it on a payment someone says they sent")
+        XCTAssertFalse(app.buttons["todo.claim.no"].exists, "no Not yet on the claim")
+        let turnDown = app.buttons["todo.join_request.decline"].firstMatch
+        XCTAssertTrue(scrolledTo(turnDown, in: app).waitForExistence(timeout: 20), "Turn down on the join request in To do")
+        turnDown.tap()
         let confirm = app.descendants(matching: .any)["todo.confirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 10), "the confirm sentence in the card")
-        XCTAssertTrue(confirm.label.hasPrefix("Tell "), "confirm: \(confirm.label)")
+        XCTAssertTrue(confirm.label.hasPrefix("Turn down "), "confirm: \(confirm.label)")
         XCTAssertTrue(app.buttons["todo.confirm.yes"].exists, "the confirm button")
         app.buttons["todo.confirm.back"].tap()
         XCTAssertTrue(confirm.waitForNonExistence(timeout: 10), "Back closes the confirm")
-        notYet.tap()
-        XCTAssertTrue(app.buttons["todo.confirm.yes"].waitForExistence(timeout: 10), "the confirm again")
-        app.buttons["todo.confirm.yes"].tap()
-        waitFor(app.buttons["toast"], named: "the server's Not yet answer", "label BEGINSWITH %@", "We told ")
         let letIn = app.buttons["todo.join_request.approve"].firstMatch
         XCTAssertTrue(scrolledTo(letIn, in: app).waitForExistence(timeout: 30), "Let in on the join request in To do")
         let request = app.buttons["todo.join_request"].firstMatch.label

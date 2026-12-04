@@ -194,7 +194,7 @@ describe('who a lesson can be for', () => {
     await connectWith(coach, dave)
     const made = await create(coach, { forPlayerId: leo.id })
     expect(made.onlyFor).toEqual({ playerId: leo.id, name: 'Leo Kim', text: 'Only Leo Kim can see this lesson', phoneText: null })
-    expect(JSON.stringify(made)).not.toMatch(/2014|birth|green_ball/i)
+    expect(JSON.stringify(made).replace(/\b[a-z]{2,4}_[0-9a-f]{32}\b/g, '')).not.toMatch(/2014|birth|green_ball/i)
     expect(await clientIds(coach)).toEqual([])
     await as(dave)('bookings.acceptInvite', { bookingId: made.booking!.id, method: 'cash' })
     expect(await clientIds(coach)).toEqual([leo.id])

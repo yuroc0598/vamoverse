@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useCommand } from '@/lib/client/api'
-import { MARK_PAID_COPY, PAY_COPY, PAY_METHOD_LABELS, PAYMENT_REMINDER_COPY } from '@/lib/format'
+import { MARK_PAID_COPY, PAY_COPY, PAY_METHOD_LABELS } from '@/lib/format'
 
 import type { PaidFix } from '@/server/modules/payments/paid-fix'
 import { ask } from '@/lib/client/ask'
@@ -12,35 +12,6 @@ import { useKeepInView } from '@/lib/client/keep-in-view'
 
 type Target = { bookingId: string } | { registrationId: string }
 type PaidTarget = Target | { orderId: string }
-
-export function RemindButton({ target, canRemind, remindedText }: { target: Target; canRemind: boolean; remindedText: string | null }) {
-  const router = useRouter()
-  const remind = useCommand('money.remind', { success: 'Reminder sent' })
-  return (
-    <Button size="sm" variant="outline" disabled={!canRemind || remind.pending}
-      onClick={async () => { if (await remind.run(target)) router.refresh() }}>
-      {canRemind ? PAYMENT_REMINDER_COPY.sendReminder : remindedText ?? PAYMENT_REMINDER_COPY.remindedToday}
-    </Button>
-  )
-}
-
-export function NotReceivedButton({ target, playerName, label = PAY_COPY.notReceivedButton }: { target: PaidTarget; playerName: string; label?: string }) {
-  const router = useRouter()
-  const booking = useCommand('bookings.notReceived')
-  const event = useCommand('events.notReceived')
-  const order = useCommand('orders.notReceived')
-  const pending = booking.pending || event.pending || order.pending
-  return (
-    <Button size="sm" variant="outline" disabled={pending} onClick={async () => {
-      if (!await ask(PAY_COPY.notReceivedConfirm.replace('{player}', playerName), label)) return
-      const done: unknown = 'orderId' in target ? await order.run(target) : 'bookingId' in target ? await booking.run(target) : await event.run(target)
-      if (!done) return
-      const message = typeof done === 'object' && done && 'message' in done && typeof done.message === 'string' ? done.message : null
-      if (message) toast.success(message)
-      router.refresh()
-    }}>{label}</Button>
-  )
-}
 
 export function RefundSentButton({ target, confirm }: { target: Target; confirm: string }) {
   const router = useRouter()
@@ -126,17 +97,16 @@ export function FixPaidButton({ fix, onDone }: { fix: PaidFix; onDone?: () => vo
   )
 }
 
-export function ClaimAnswerButtons({ checkId, yesLabel, noLabel }: { checkId: string; yesLabel: string; noLabel: string }) {
+export function ClaimAnswerButtons({ checkId, yesLabel, reload }: { checkId: string; yesLabel: string; reload?: () => Promise<void> }) {
   const router = useRouter()
   const answer = useCommand('money.claimAnswer')
-  const run = async (got: boolean) => {
-    const done = await answer.run({ checkId, got })
-    if (done) { toast.success(done.message); router.refresh() }
+  const gotIt = async () => {
+    const done = await answer.run({ checkId, got: true })
+    if (done) {
+      toast.success(done.message)
+      if (reload) await reload()
+      else router.refresh()
+    }
   }
-  return (
-    <span className="flex gap-2">
-      <Button size="sm" variant="outline" disabled={answer.pending} onClick={() => run(true)}>{yesLabel}</Button>
-      <Button size="sm" variant="ghost" disabled={answer.pending} onClick={() => run(false)}>{noLabel}</Button>
-    </span>
-  )
+  return <Button size="sm" variant="outline" disabled={answer.pending} onClick={gotIt}>{yesLabel}</Button>
 }

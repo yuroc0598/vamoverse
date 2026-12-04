@@ -1,7 +1,9 @@
 import { logger } from '@/lib/logger'
 import { appUrl } from '../../config'
-import { maybeOne, tx, type Db } from '../../db'
+import { tx, type Db } from '../../db'
 import { devicesFor, forgetDevice } from '../devices/devices'
+import { loadActor } from '../users/accounts'
+import { iconCounts } from '../users/tabs'
 import { sendEmail, sendPush, sendSms } from './channels'
 
 const SMS_KINDS = new Set([
@@ -131,7 +133,9 @@ async function deliverPush(db: Db, n: Due): Promise<'sent' | 'skipped'> {
   if (!n.notifyPush) return 'skipped'
   const devices = await devicesFor(db, n.userId)
   if (!devices.length) return 'skipped'
-  const unread = (await maybeOne<{ n: number }>(db, `SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND read_at IS NULL`, [n.userId]))?.n ?? 0
+  const actor = await loadActor(db, n.userId)
+  if (!actor) return 'skipped'
+  const unread = (await iconCounts(db, actor)).total
   let sent = false
   let failure: unknown = null
   for (const device of devices) {

@@ -271,8 +271,12 @@ export async function refreshSession(db: Db, refreshToken: string): Promise<{ se
   return { session: rotated.session }
 }
 
-export async function signOutSession(db: Db, token: string | null): Promise<void> {
-  if (token) await revokeSession(db, token)
+const DEVICE_TOKEN = /^[0-9a-f]{64,200}$/
+
+export async function signOutSession(db: Db, token: string | null, deviceToken: string | null = null): Promise<void> {
+  if (!token) return
+  const device = deviceToken?.trim().toLowerCase() ?? null
+  await revokeSession(db, token, device && DEVICE_TOKEN.test(device) ? device : null)
 }
 
 export async function devSession(db: Db, userId: string, kind: SessionKind, ttlSeconds?: number): Promise<AuthSession> {

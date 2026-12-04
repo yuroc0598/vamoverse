@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { daysFromToday } from '@/lib/time'
 import { resetDb } from '../helpers/db'
-import { makeProvider, makeSeries, makeUser, startSession, answerClaimChecks } from '../helpers/factories'
+import { makeProvider, makeSeries, makeUser, startSession, answerClaimChecks, legacyNotReceived } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { ProviderActor } from '@/server/commands/define'
 
@@ -112,7 +112,7 @@ describe('Not received undoes a claimed receipt', () => {
     await as(leo)('events.markSent', { registrationId: reg.registration.id, method: 'venmo' })
     await as(coach)('events.cancelDay', { eventId: detail.event.id, dayId: view.days[0].id, reason: null })
     expect((await kept(coach)).collected).toBe(0)
-    await as(coach)('events.notReceived', { registrationId: reg.registration.id })
+    await legacyNotReceived({ registrationId: reg.registration.id })
     expect(await kept(coach)).toEqual({ collected: 0, givenBack: 0, kept: 0 })
     expect((await db.query<{ n: number }>(`SELECT COALESCE(sum(amount_cents), 0)::int AS n FROM outside_receipts`))[0].n).toBe(0)
     await as(coach)('events.markPaid', { registrationId: reg.registration.id })

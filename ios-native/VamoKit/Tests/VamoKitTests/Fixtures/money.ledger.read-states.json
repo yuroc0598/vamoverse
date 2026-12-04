@@ -1,0 +1,36 @@
+{
+  "first": {
+    "timezone": "America/Los_Angeles",
+    "pendingCount": 1,
+    "pendingIncomplete": true,
+    "pending": [{
+      "id": "pending:fixture", "kind": "booking", "ref": "fixture-booking", "side": "pay",
+      "amountCents": -3200, "amountText": "−$32", "person": "Fixture Coach", "title": "Lesson",
+      "whenText": "Dec 2", "at": "2026-12-03T01:00:00.000Z", "state": "sent", "label": "Waiting", "method": "cash",
+      "actions": [], "destination": null
+    }],
+    "completed": [{ "month": "2026-11", "monthText": "November 2026", "rows": [{
+      "id": "paid:fixture", "kind": "booking", "ref": "fixture-completed", "side": "pay",
+      "amountCents": -3200, "amountText": "−$32", "person": "Fixture Coach", "title": "Lesson",
+      "whenText": "Nov 28", "at": "2026-12-01T04:00:00.000Z", "state": "paid", "label": "Paid at court", "method": "cash",
+      "actions": [], "destination": null
+    }]}],
+    "nextBefore": "2026-11"
+  },
+  "older": {
+    "timezone": "America/Los_Angeles", "pendingCount": 0, "pendingIncomplete": false, "pending": [],
+    "completed": [{ "month": "2026-10", "monthText": "October 2026", "rows": [{
+      "id": "paid:older", "kind": "booking", "ref": "fixture-older", "side": "receive",
+      "amountCents": 2400, "amountText": "+$24", "person": "Fixture Player", "title": "Lesson",
+      "whenText": "Oct 31", "at": "2026-11-01T00:02:00.000Z", "state": "paid", "label": "Received", "method": "cash",
+      "actions": [], "destination": null
+    }]}],
+    "nextBefore": null
+  },
+  "empty": {
+    "timezone": "America/Los_Angeles", "pendingCount": 0, "pendingIncomplete": false, "pending": [], "completed": [], "nextBefore": null
+  },
+  "incomplete": {
+    "timezone": "America/Los_Angeles", "pendingCount": 0, "pendingIncomplete": true, "pending": [], "completed": [], "nextBefore": null
+  }
+}

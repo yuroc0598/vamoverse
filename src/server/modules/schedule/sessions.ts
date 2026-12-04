@@ -194,6 +194,24 @@ export async function mySessionStates(db: Db, userId: string, sessionIds: string
   return states
 }
 
+export async function mineChildNames(db: Db, userId: string, sessionIds: string[]): Promise<Map<string, { firstName: string }>> {
+  const names = new Map<string, { firstName: string }>()
+  if (!sessionIds.length) return names
+  const rows = await db.query<{ sessionId: string; status: string; name: string | null; guardian: boolean | null; removed: boolean | null }>(
+    `SELECT b.session_id AS "sessionId", b.status, p.display_name AS name, (p.guardian_user_id = $2) AS guardian, (p.removed_at IS NOT NULL) AS removed
+     FROM bookings b LEFT JOIN players p ON p.id = b.player_id
+     WHERE b.session_id = ANY($1::text[]) AND b.status IN ('held','confirmed','invited','waitlisted','offered','requested')
+       AND (b.booked_by_user_id = $2 OR p.user_id = $2 OR p.guardian_user_id = $2)`, [sessionIds, userId])
+  const bySession = new Map<string, typeof rows>()
+  for (const r of rows) bySession.set(r.sessionId, [...(bySession.get(r.sessionId) ?? []), r])
+  for (const [sessionId, own] of bySession) {
+    const only = own.length === 1 ? own[0] : null
+    const firstName = only?.name?.trim().split(/\s+/)[0]
+    if (only && only.status === 'confirmed' && only.guardian === true && only.removed === false && firstName) names.set(sessionId, { firstName })
+  }
+  return names
+}
+
 export const sessionUpdateInput = z.object({
   sessionId: z.string(),
   date: isoDate.optional(),

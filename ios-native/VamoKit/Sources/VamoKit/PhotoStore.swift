@@ -43,9 +43,9 @@ public actor PhotoStore {
         generation += 1
     }
 
-    public func data(for url: URL) async -> Data? {
+    public func data(for url: URL, cache: Bool = true) async -> Data? {
         guard allows(url) else { return nil }
-        if let data = entries[url] { return data }
+        if cache, let data = entries[url] { return data }
         let started = generation
         for attempt in 0..<3 {
             if attempt > 0 { try? await Task.sleep(for: .milliseconds(400 * attempt)) }
@@ -53,12 +53,13 @@ public actor PhotoStore {
             var request = URLRequest(url: url)
             request.cachePolicy = .reloadIgnoringLocalCacheData
             request.httpShouldHandleCookies = false
+            if !cache { request.setValue("no-store", forHTTPHeaderField: "Cache-Control") }
             if let token, let bearer = await token(), !bearer.isEmpty { request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
             guard started == generation else { return nil }
             if let (data, response) = try? await session.data(for: request), let status = (response as? HTTPURLResponse)?.statusCode {
                 if status == 200, !data.isEmpty {
                     guard started == generation else { return nil }
-                    entries[url] = data
+                    if cache { entries[url] = data }
                     return data
                 }
                 if (400..<500).contains(status) || (300..<400).contains(status) { return nil }

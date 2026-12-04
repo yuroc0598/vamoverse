@@ -57,7 +57,7 @@ describe('messages.members showNameParentWarning: membership that comes from a c
     expect(await warning(both, threadId)).toBe(true)
     expect(await warning(coach, threadId)).toBe(false)
     const response = await as(parent)('messages.members', { threadId })
-    expect(Object.keys(response).sort()).toEqual(['canLeave', 'leaveReason', 'members', 'muted', 'showName', 'showNameParentWarning'])
+    expect(Object.keys(response).sort()).toEqual(['canLeave', 'leaveReason', 'members', 'muteChoice', 'muteUntil', 'muted', 'notifyTier', 'showName', 'showNameParentWarning'])
     expect(identityLeaks(JSON.parse(JSON.stringify(response)), { names: ['Leo Cruz', 'Leo', 'Mia Park', 'Mia', 'Jo Lin'], ids: [kid.id, kidElsewhere.id, bothKid.id] }, [])).toEqual([])
     expect(JSON.stringify(response)).not.toMatch(/guardian|birth/i)
   })

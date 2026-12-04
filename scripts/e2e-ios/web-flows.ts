@@ -1,4 +1,4 @@
-import { ACCOUNT_COPY, BACK_COPY, EVENT_MINE_COPY, CHAT_LABELS, CHAT_LIST_COPY, CONNECT_COPY, INVITE_TO_SHEET_COPY, MESSAGE_COPY, PERSON_COPY, REQUEST_COPY, STUDENT_LABELS, THREAD_COPY, PHOTO_SHEET_COPY, SESSION_MINE_COPY, AUTH_COPY, INVITE_COPY, PHONE_INVITE_COPY, PRICE_SHEET_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
+import { ACCOUNT_COPY, BACK_COPY, EVENT_MINE_COPY, CHAT_LABELS, CHAT_LIST_COPY, CONNECT_COPY, INVITE_TO_SHEET_COPY, MESSAGE_COPY, PERSON_COPY, REQUEST_COPY, STUDENT_LABELS, THREAD_COPY, PHOTO_SHEET_COPY, SESSION_MINE_COPY, AUTH_COPY, INVITE_COPY, PHONE_INVITE_COPY, PRICE_SHEET_COPY, INVITE_PAGE_COPY, KID_COPY, ME_EDIT_COPY, ME_LISTS_COPY, ME_TABS_COPY, MY_COACHES_COPY, ONBOARDING_COPY, PLAYERS_COPY, PUBLIC_EDIT_COPY, REMOVE_KID_COPY, USERNAME_COPY, CLAIMS_COPY, MARK_PAID_COPY, EVENT_COPY, CANT_MAKE_IT_COPY, CARD_TIMING_LABELS, COACH_LESSON_COPY, CONFIRM_COPY, FAMILY_LINK_COPY, HOLD_COPY, LESSON_FOR_COPY, LEVEL_FIELDS_COPY, ME_COPY, MINE_COPY, MONEY_PAGE_COPY, MOVE_COPY, PAY_COPY, PAY_METHOD_LABELS, PAYMENT_REMINDER_COPY, TODO_LIST_COPY, TO_PAY_COPY } from '../../src/lib/format'
 import { check, one, type Db, type Step } from './flows'
 import type { Surface } from './surface'
 
@@ -525,45 +525,32 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
       },
     },
     {
-      name: 'Not yet is the one label, and Money shows the server’s toast',
+      name: 'Money claim rows answer with Got it only and never offer Not yet',
       run: async () => {
         await ui.signInAs(ALEX)
         await ui.goto('/money')
-        await ui.waitFor(`a ${PAY_COPY.notReceivedButton} button`, `return $$('button').some((b) => norm(b.innerText) === ${q(PAY_COPY.notReceivedButton)})`)
+        await ui.waitFor('a claim row', `return $$('#claims li').length > 0`)
         check(!(await ui.run<boolean>(`return text().includes('Didn’t get it')`)), 'Money still says Didn’t get it')
+        check(!(await ui.run<boolean>(`return $$('button').some((b) => norm(b.innerText) === ${q(PAY_COPY.notReceivedButton)})`)), `Money still offers ${PAY_COPY.notReceivedButton}`)
         const claimRows = await ui.run<string[][]>(`return $$('#claims li').map((li) => [...li.querySelectorAll('button')].map((b) => norm(b.innerText)))`)
-        check(claimRows.length > 0, 'No claim rows on Money')
         const wrong = claimRows.filter((b) => !b.includes(TODO_LIST_COPY.gotIt) || b.includes(PAY_COPY.markPaidButton))
         check(!wrong.length, `Claim rows without ${TODO_LIST_COPY.gotIt}: ${JSON.stringify(wrong)}`)
-        await ui.run(`e2e.calls.length = 0; $$('button').find((b) => norm(b.innerText) === ${q(PAY_COPY.notReceivedButton)}).click(); return true`)
-        await ui.waitFor('the in-page confirm', `return !!document.querySelector('[role=dialog]')`)
-        const yes = await ui.run<string>(`return norm(document.querySelector('[role=dialog] button').innerText)`)
-        check(yes === PAY_COPY.notReceivedButton, `The confirm button says ${yes}`)
-        await ui.run(`document.querySelector('[role=dialog] button').click(); return true`)
-        const answer = await ui.waitFor<{ status: number; body: string }>('the notReceived result', js(`return exactCall('orders.notReceived') || exactCall('bookings.notReceived') || exactCall('events.notReceived')`))
-        check(answer.status === 200, `notReceived answered ${answer.status} ${answer.body}`)
-        const told = PAY_COPY.notReceivedDone.split('{player}')[0]
-        const toast = await ui.waitFor<string>('the We told toast', `return toasts().find((t) => t.startsWith(${q(told)})) || null`)
-        return `toast: ${toast}`
+        return `${claimRows.length} claim row(s), each with ${TODO_LIST_COPY.gotIt} and no ${PAY_COPY.notReceivedButton}`
       },
     },
     {
-      name: 'Not yet on the lesson roster and camp sign-ups shows the server’s toast',
+      name: 'A claimed lesson roster row and camp sign-up row offer Got it and Remind, never Not yet',
       run: async () => {
-        const notYet = async (path: string, command: string): Promise<string> => {
+        const check_ = async (path: string): Promise<string> => {
           await ui.goto(path)
-          await ui.waitFor(`a ${PAY_COPY.notReceivedButton} button`, `return $$('button').some((b) => norm(b.innerText) === ${q(PAY_COPY.notReceivedButton)})`)
-          check(await ui.run<boolean>(`return $$('button').some((b) => norm(b.innerText) === ${q(MARK_PAID_COPY.gotIt)})`), `No ${MARK_PAID_COPY.gotIt} button next to Not yet on ${path}`)
-          await ui.run(`e2e.calls.length = 0; $$('button').find((b) => norm(b.innerText) === ${q(PAY_COPY.notReceivedButton)}).click(); return true`)
-          await ui.waitFor('the in-page confirm', `return !!document.querySelector('[role=dialog]')`)
-          await ui.run(`document.querySelector('[role=dialog] button').click(); return true`)
-          const answer = await waitCall(ui, command)
-          check(answer.status === 200, `${command} answered ${answer.status} ${answer.body}`)
-          const told = PAY_COPY.notReceivedDone.split('{player}')[0]
-          return ui.waitFor<string>('the We told toast', `return toasts().find((t) => t.startsWith(${q(told)})) || null`)
+          await ui.waitFor(`a ${MARK_PAID_COPY.gotIt} button`, `return $$('button').some((b) => norm(b.innerText) === ${q(MARK_PAID_COPY.gotIt)})`)
+          const labels = await ui.run<string[]>(`return $$('button').map((b) => norm(b.innerText))`)
+          check(!labels.includes(PAY_COPY.notReceivedButton), `${path} still offers ${PAY_COPY.notReceivedButton}`)
+          check(labels.includes(PAYMENT_REMINDER_COPY.sendReminder), `${path} offers no ${PAYMENT_REMINDER_COPY.sendReminder} next to ${MARK_PAID_COPY.gotIt}`)
+          return `${MARK_PAID_COPY.gotIt} and ${PAYMENT_REMINDER_COPY.sendReminder}`
         }
-        const lesson = await one<{ id: string; sessionId: string; booker: string }>(db, `
-          SELECT b.id, b.session_id AS "sessionId", (SELECT x.email FROM users x WHERE x.id = b.booked_by_user_id) AS booker FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id
+        const lesson = await one<{ id: string; sessionId: string }>(db, `
+          SELECT b.id, b.session_id AS "sessionId" FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN providers pr ON pr.id = b.provider_id JOIN users u ON u.id = pr.user_id
           WHERE u.email = $1 AND b.status = 'confirmed' AND b.payment_status = 'due' AND b.pay_method IN ('venmo','zelle') AND b.sent_at IS NULL AND s.starts_at > now()
           ORDER BY s.starts_at LIMIT 1`, [ALEX])
         await db.query(`UPDATE bookings SET sent_method = pay_method, sent_at = now(), sent_cents = price_cents WHERE id = $1`, [lesson.id])
@@ -572,15 +559,9 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
           WHERE u.email = $1 AND r.status = 'confirmed' AND r.payment_status = 'due' AND r.pay_method IN ('venmo','zelle') AND r.sent_at IS NULL ORDER BY r.created_at LIMIT 1`, [ALEX])
         await db.query(`UPDATE event_registrations SET sent_method = pay_method, sent_at = now(), sent_cents = COALESCE(balance_due_cents, price_cents) WHERE id = $1`, [camp.id])
         await ui.signInAs(ALEX)
-        const roster = await notYet(`/sessions/${lesson.sessionId}`, 'bookings.notReceived')
-        const signups = await notYet(`/events/${camp.eventId}?tab=signups`, 'events.notReceived')
-        const note = TO_PAY_COPY.notArrived.replace('{coach}', 'Alex')
-        await ui.signInAs(lesson.booker)
-        await ui.goto('/money')
-        await ui.waitFor(`"${note}" in You pay`, `return $$('#you-pay li').some((li) => norm(li.innerText).includes(${q(note)}))`)
-        await ui.goto('/calendar')
-        await ui.waitFor(`"${note}" on the To do card`, `return $$('main li').some((li) => norm(li.innerText).includes(${q(note)}))`)
-        return `roster: "${roster}"; camp sign-ups: "${signups}"; both had ${MARK_PAID_COPY.gotIt}; ${lesson.booker.split('@')[0]} sees "${note}" in You pay and To do`
+        const roster = await check_(`/sessions/${lesson.sessionId}`)
+        const signups = await check_(`/events/${camp.eventId}?tab=signups`)
+        return `roster: ${roster}; camp sign-ups: ${signups}`
       },
     },
     {
@@ -1163,7 +1144,6 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await checkOn('student page ‹ Students', back(ME_LISTS_COPY.students, '/students'))
         await ui.goto('/messages')
         await checkOn('Chat Invite', `[...document.querySelectorAll('main a')].find((a) => norm(a.innerText) === ${q(INVITE_PAGE_COPY.title)})`)
-        await checkOn('the bell', `document.querySelector('header a[href="/notifications"]')`)
         for (const t of [ME_TABS_COPY.calendar, ME_TABS_COPY.chat, ME_TABS_COPY.find, ME_TABS_COPY.me]) {
           await checkOn(`tab ${t}`, `[...document.querySelectorAll('nav.fixed a')].find((a) => norm(a.innerText).startsWith(${q(t)}))`)
         }

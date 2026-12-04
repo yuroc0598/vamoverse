@@ -57,7 +57,7 @@ describe('pending rows carry only the actions their existing commands allow, wit
     ])
   })
 
-  it('after “I paid”: the payer has no action (no second claim, no Pay), the coach keeps Got it without a confirm and has no Remind', async () => {
+  it('after “I paid”: the payer has no action (no second claim, no Pay), the coach keeps Got it without a confirm and can Remind without clearing the claim', async () => {
     const { coach, dave, noah, lesson } = await world()
     const sessionId = await lesson()
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noah], method: 'venmo' })
@@ -66,8 +66,18 @@ describe('pending rows carry only the actions their existing commands allow, wit
     const [mine] = await pending(dave)
     expect(mine).toMatchObject({ state: 'sent', actions: [], destination: { path: `/b/${booked.booking.id}` } })
     const [theirs] = await pending(coach)
-    expect(keys(theirs.actions)).toEqual(['gotIt'])
+    expect(keys(theirs.actions)).toEqual(['gotIt', 'remind'])
     expect(theirs.actions[0]).toMatchObject({ defaultMethod: 'venmo', confirm: null })
+    expect(theirs.actions[1]).toMatchObject({ command: 'money.remind', input: { bookingId: booked.booking.id } })
+    await as(coach)('money.remind', { bookingId: booked.booking.id })
+    const claim = await db.query<{ sent_at: Date | null; sent_method: string | null; not_received_at: Date | null }>(`SELECT sent_at, sent_method, not_received_at FROM bookings WHERE id = $1`, [booked.booking.id])
+    expect(claim[0].sent_at).toBeInstanceOf(Date)
+    expect(claim[0]).toMatchObject({ sent_method: 'venmo', not_received_at: null })
+    const notice = await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'payment.reminder'`, [dave.userId])
+    expect(notice).toHaveLength(1)
+    expect(notice[0].body).toMatch(/Please check your payment to .+\./)
+    expect(notice[0].body).not.toContain('Please pay')
+    expect(keys((await pending(coach))[0].actions)).toEqual(['gotIt'])
   })
 
   it('cash lesson: no I paid for the payer (nothing to send), Got it with cash and Remind for the coach', async () => {
@@ -123,16 +133,17 @@ describe('method choices come from what the payee actually takes for that bookin
 })
 
 describe('whole orders: one row, the exact order command, payer or manager authority, no member action, no child link', () => {
-  async function twoKidOrder() {
+  async function twoKidOrder(started = true) {
     const w = await world()
     const sessionId = await w.lesson({ kind: 'group', capacity: 4, priceCents: 4000 })
     const booked = await as(w.dave)('bookings.create', { sessionId, playerIds: [w.noah, w.leo], method: 'venmo', requestId: 'req-ledger-actions-1' })
-    await startSession(sessionId)
+    if (started) await startSession(sessionId)
     return { ...w, sessionId, booked, orderId: booked.order!.id }
   }
 
-  it('lesson order: payer I paid on the order; the coach has no bulk Got it before a claim (held: no confirmation text exists) and no Remind; the session page only for the coach, since every member is in that one session', async () => {
+  it('a due shared lesson order offers one exact Got it and one reminder to its coach', async () => {
     const { coach, dave, orderId, sessionId } = await twoKidOrder()
+    const other = await makeProvider('Other coach')
     const mine = await pending(dave)
     expect(mine).toHaveLength(1)
     expect(mine[0]).toMatchObject({ kind: 'order', ref: orderId, destination: null })
@@ -140,7 +151,83 @@ describe('whole orders: one row, the exact order command, payer or manager autho
     const theirs = await pending(coach)
     expect(theirs).toHaveLength(1)
     expect(theirs[0]).toMatchObject({ kind: 'order', ref: orderId, destination: { kind: 'lesson', path: `/sessions/${sessionId}` } })
-    expect(theirs[0].actions).toEqual([])
+    expect(theirs[0].actions).toEqual([
+      expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId, ledgerSnapshot: expect.stringMatching(/^[a-f0-9]{64}$/) } }),
+      { key: 'remind', command: 'money.remind', input: { orderId } },
+    ])
+    expect(await pending(other)).toEqual([])
+    const before = await businessSnapshot()
+    await expect(as(other)('money.remind', { orderId })).rejects.toMatchObject({ code: 'not_found' })
+    await expect(as(other)('orders.markPaid', { orderId, method: 'venmo' })).rejects.toMatchObject({ code: 'not_found' })
+    await expect(as(coach)('money.remind', { orderId, bookingId: 'other' } as never)).rejects.toMatchObject({ code: 'bad_request' })
+    expect(await businessSnapshot()).toBe(before)
+    await as(coach)('money.remind', { orderId })
+    const notices = await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'payment.reminder'`, [dave.userId])
+    expect(notices).toEqual([{ body: 'Noah and Leo · $80.' }])
+    expect((await pending(coach))[0].actions.map((a) => a.key)).toEqual(['gotIt'])
+    await expect(as(coach)('money.remind', { orderId })).rejects.toMatchObject({ details: { reason: 'reminded_today' } })
+  })
+
+  it('rejects a changed total without settling or closing a checkout, then accepts a fresh confirmation', async () => {
+    const { coach, dave, noah, leo, lesson } = await world()
+    const sessionId = await lesson({ kind: 'group', capacity: 4, priceCents: 4000, methods: ['venmo', 'card'] })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noah, leo], method: 'venmo', requestId: 'req-money-stale-amount' })
+    const orderId = booked.order!.id
+    await as(dave)('orders.payByCard', { orderId })
+    const [displayed] = await pending(coach)
+    expect(displayed.amountCents).toBe(8000)
+    expect(keys(displayed.actions)).toEqual(['gotIt'])
+    const old = { orderId, method: 'venmo' as const, ledgerSnapshot: displayed.actions[0].input.ledgerSnapshot }
+    await db.query(`UPDATE bookings SET balance_due_cents = 3300 WHERE id = $1`, [booked.bookings[1].id])
+    const before = await businessSnapshot()
+    expect(await db.query(`SELECT id FROM payments WHERE order_id = $1 AND status = 'pending'`, [orderId])).toHaveLength(2)
+    await expect(as(coach)('orders.markPaid', old)).rejects.toMatchObject({ code: 'conflict', details: { reason: 'order_payment_changed' } })
+    const foreignCoach = await makeProvider('Other coach')
+    await expect(as(dave)('orders.markPaid', old)).rejects.toMatchObject({ code: 'not_found' })
+    await expect(as(foreignCoach)('orders.markPaid', old)).rejects.toMatchObject({ code: 'not_found' })
+    expect(await businessSnapshot()).toBe(before)
+    const [fresh] = await pending(coach)
+    expect(fresh).toMatchObject({ amountCents: 7300, actions: [expect.objectContaining({ confirm: 'Mark the whole order paid ($73)?' })] })
+    expect(fresh.actions[0].input.ledgerSnapshot).not.toBe(old.ledgerSnapshot)
+    await as(coach)('orders.markPaid', { ...old, ledgerSnapshot: fresh.actions[0].input.ledgerSnapshot })
+    expect(await pending(coach)).toEqual([])
+    expect((await ledger(coach)).completed.flatMap((m) => m.rows)).toEqual([expect.objectContaining({ ref: orderId, amountCents: 7300, state: 'paid' })])
+  })
+
+  it('rejects a different owing member set even when the displayed total is unchanged', async () => {
+    const { coach, dave, noah, leo, lesson } = await world()
+    const third = (await as(dave)('family.addJunior', { displayName: 'Third Junior', birthDate: `${y - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    const sessionId = await lesson({ kind: 'group', capacity: 4, priceCents: 4000 })
+    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [noah, leo, third], method: 'venmo', requestId: 'req-money-stale-members' })
+    const orderId = booked.order!.id
+    const [, oldMember, newMember] = booked.bookings
+    await as(coach)('bookings.cancel', { bookingId: newMember.id })
+    const [displayed] = await pending(coach)
+    expect(displayed.amountCents).toBe(8000)
+    const old = { orderId, method: 'venmo' as const, ledgerSnapshot: displayed.actions[0].input.ledgerSnapshot }
+    await as(coach)('bookings.cancel', { bookingId: oldMember.id })
+    await db.query(`UPDATE bookings SET status = 'confirmed', payment_status = 'due' WHERE id = $1`, [newMember.id])
+    const before = await businessSnapshot()
+    const [fresh] = await pending(coach)
+    expect(fresh.amountCents).toBe(displayed.amountCents)
+    expect(fresh.actions[0].input.ledgerSnapshot).not.toBe(old.ledgerSnapshot)
+    await expect(as(coach)('orders.markPaid', old)).rejects.toMatchObject({ code: 'conflict', details: { reason: 'order_payment_changed' } })
+    expect(await businessSnapshot()).toBe(before)
+    await as(coach)('orders.markPaid', { ...old, ledgerSnapshot: fresh.actions[0].input.ledgerSnapshot })
+    expect(await db.query(`SELECT booking_id FROM outside_receipts WHERE booking_id IN ($1, $2)`, [oldMember.id, newMember.id])).toEqual([{ booking_id: newMember.id }])
+  })
+
+  it('cancelling one member does not turn a shared order into a per-member Money action', async () => {
+    const { coach, dave, orderId, booked, sessionId } = await twoKidOrder(false)
+    await as(coach)('bookings.cancel', { bookingId: booked.bookings[0].id })
+    await startSession(sessionId)
+    const rows = await pending(coach)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ kind: 'order', ref: orderId, amountCents: 4000, actions: [
+      expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId, ledgerSnapshot: expect.stringMatching(/^[a-f0-9]{64}$/) } }),
+      { key: 'remind', command: 'money.remind', input: { orderId } },
+    ] })
+    expect((await pending(dave))[0]).toMatchObject({ kind: 'order', ref: orderId, amountCents: -4000 })
   })
 
   it('that session page really holds the whole order for the coach: the roster of the destination lists both members', async () => {
@@ -178,7 +265,16 @@ describe('whole orders: one row, the exact order command, payer or manager autho
     const { coach, dave, orderId } = await twoKidOrder()
     await as(dave)('orders.markSent', { orderId, method: 'venmo' })
     expect((await pending(dave))[0]).toMatchObject({ state: 'sent', actions: [] })
-    expect((await pending(coach))[0].actions).toEqual([expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId } })])
+    expect((await pending(coach))[0].actions).toEqual([
+      expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId, ledgerSnapshot: expect.stringMatching(/^[a-f0-9]{64}$/) } }),
+      expect.objectContaining({ key: 'remind', command: 'money.remind', input: { orderId } }),
+    ])
+    await as(coach)('money.remind', { orderId })
+    const left = await db.query<{ sent_at: Date | null }>(`SELECT sent_at FROM bookings WHERE order_id = $1`, [orderId])
+    expect(left.every((r) => r.sent_at instanceof Date)).toBe(true)
+    const notice = await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'payment.reminder'`, [dave.userId])
+    expect(notice[0].body).toContain('Please check your payment to')
+    expect((await pending(coach))[0].actions.map((a) => a.key)).toEqual(['gotIt'])
   })
 
   it('a partly claimed order maps to no row and no action: the existing view stays the source (pendingIncomplete true)', async () => {
@@ -233,7 +329,26 @@ describe('camps', () => {
     ])
   })
 
-  it('two-kid camp order: payer I paid on the order, coach nothing before a claim; the camp page only for the coach (one event); both registrations are on that page', async () => {
+  it('a camp Money confirmation rechecks the exact registration total before writing receipts', async () => {
+    const { coach, dave, noah, leo, camp } = await world()
+    const c = await camp()
+    const signed = await as(dave)('events.register', { eventId: c.eventId, photoConsent: true, method: 'venmo', requestId: 'req-camp-stale-amount', entries: [{ playerId: noah, optionId: c.optionId }, { playerId: leo, optionId: c.optionId }] })
+    const orderId = signed.order!.id
+    const [shown] = await pending(coach)
+    const original = { orderId, method: 'venmo' as const, ledgerSnapshot: shown.actions[0].input.ledgerSnapshot }
+    expect(shown.amountCents).toBe(48000)
+    await db.query(`UPDATE event_registrations SET balance_due_cents = 21000 WHERE id = $1`, [signed.registrations[1].id])
+    const before = await businessSnapshot()
+    await expect(as(coach)('orders.markPaid', original)).rejects.toMatchObject({ code: 'conflict', details: { reason: 'order_payment_changed' } })
+    expect(await businessSnapshot()).toBe(before)
+    const [fresh] = await pending(coach)
+    expect(fresh.amountCents).toBe(45000)
+    await as(coach)('orders.markPaid', { ...original, ledgerSnapshot: fresh.actions[0].input.ledgerSnapshot })
+    expect(await pending(coach)).toEqual([])
+    expect((await ledger(coach)).completed.flatMap((m) => m.rows)).toEqual([expect.objectContaining({ ref: orderId, amountCents: 45000, state: 'paid' })])
+  })
+
+  it('a due two-player camp order has exact coach actions and only the coach can open the camp from Money', async () => {
     const { coach, dave, noah, leo, camp } = await world()
     const c = await camp()
     const signed = await as(dave)('events.register', { eventId: c.eventId, photoConsent: true, method: 'venmo', requestId: 'req-ledger-camp-2', entries: [{ playerId: noah, optionId: c.optionId }, { playerId: leo, optionId: c.optionId }] })
@@ -243,12 +358,17 @@ describe('camps', () => {
     expect(mine.actions).toEqual([expect.objectContaining({ key: 'iPaid', command: 'orders.markSent', input: { orderId } })])
     const [theirs] = await pending(coach)
     expect(theirs).toMatchObject({ kind: 'order', ref: orderId, destination: { kind: 'event', path: `/events/${c.eventId}` } })
-    expect(theirs.actions).toEqual([])
+    expect(theirs.actions).toEqual([
+      expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId, ledgerSnapshot: expect.stringMatching(/^[a-f0-9]{64}$/) } }),
+      { key: 'remind', command: 'money.remind', input: { orderId } },
+    ])
+    await as(coach)('money.remind', { orderId })
+    expect(await db.query(`SELECT id FROM notifications WHERE user_id = $1 AND kind = 'payment.reminder'`, [dave.userId])).toHaveLength(1)
     const listed = await as(coach)('events.registrations', { eventId: c.eventId })
     expect(JSON.stringify(listed)).toContain(signed.registrations[0].id)
     expect(JSON.stringify(listed)).toContain(signed.registrations[1].id)
     await as(dave)('orders.markSent', { orderId, method: 'venmo' })
-    expect((await pending(coach))[0].actions).toEqual([expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId }, defaultMethod: 'venmo', confirm: null })])
+    expect((await pending(coach))[0].actions).toEqual([expect.objectContaining({ key: 'gotIt', command: 'orders.markPaid', input: { orderId, ledgerSnapshot: expect.stringMatching(/^[a-f0-9]{64}$/) }, defaultMethod: 'venmo', confirm: null })])
   })
 })
 
@@ -279,7 +399,7 @@ describe('the offered commands really are confined to the row they name (fake da
     await as(dave)(send.command as 'orders.markSent', { orderId: booked.order!.id, method: send.methods![0] as 'venmo' })
     expect((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM bookings WHERE order_id = $1 AND sent_at IS NOT NULL`, [booked.order!.id]))[0].n).toBe(2)
     const got = (await pending(coach))[0].actions.find((a) => a.key === 'gotIt')!
-    await as(coach)(got.command as 'orders.markPaid', { orderId: booked.order!.id, method: got.defaultMethod as 'venmo' })
+    await as(coach)(got.command as 'orders.markPaid', { orderId: got.input.orderId, ledgerSnapshot: got.input.ledgerSnapshot, method: got.defaultMethod as 'venmo' })
     expect((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM bookings WHERE order_id = $1 AND payment_status = 'paid_external'`, [booked.order!.id]))[0].n).toBe(2)
   })
 

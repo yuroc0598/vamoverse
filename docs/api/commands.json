@@ -467,7 +467,7 @@
       "name": "auth.signOut",
       "access": "public",
       "mutates": true,
-      "summary": "Sign out of this device.",
+      "summary": "Sign out of this device. Send the refresh token (or the access token) and, to stop push notifications on this device, its APNs token: the session and only that device token of the same account are removed together, and only when this session (or an older build, before sessions were recorded) registered it.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -482,8 +482,61 @@
                 "type": "null"
               }
             ]
+          },
+          "deviceToken": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
+      }
+    },
+    {
+      "name": "auth.signOutProof",
+      "access": "user",
+      "mutates": true,
+      "summary": "Get a one-purpose sign-out proof for this app session (null for a web session). It can only be sent to auth.signOutWithProof, which signs out exactly this session and unlinks only the registration this same session wrote for deviceToken, if any (a device another session registered is never bound); it is not a login, refresh or bearer credential. The session keeps its latest few proofs; an older one can still sign the session out but can never remove a newer registration.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "deviceToken": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64,200}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "auth.signOutWithProof",
+      "access": "public",
+      "mutates": true,
+      "summary": "Finish a sign-out that could not reach the server: send the sign-out proof (no other credential). It signs out the one session it was made for and unlinks only the device registration it was bound to, so a later registration of the same device is never removed. Repeating it is harmless. A proof that is unknown, wrong or expired is refused for good with reason invalid_sign_out_proof.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "proof": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "proof"
+        ]
       }
     },
     {
@@ -975,7 +1028,7 @@
       "name": "bookings.acceptInvite",
       "access": "user",
       "mutates": true,
-      "summary": "Accept a coach’s invitation (optionally every invite in that series), choosing how you’ll pay (`method`) when the session offers several. Uses a credit or saved card when available; otherwise returns a payment link.",
+      "summary": "Accept a coach’s invitation (optionally every invite in that series), choosing how you’ll pay (`method`) when the session offers several. Uses a saved card when available; otherwise returns a payment link for card.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1247,7 +1300,7 @@
       "name": "bookings.create",
       "access": "public",
       "mutates": true,
-      "summary": "Book a session for yourself and/or juniors you manage. Several players book together: one payment for the total of those actually booked (one card fee), one “I’ve sent it”. Kids in requestPlayerIds are sent to the coach as a request (a kid who needs the coach’s OK but isn’t listed there is refused with needs_approval); kids in waitlistPlayerIds go on the waitlist; an ineligible kid is refused with the reason, so send only the kids the parent confirmed (see orders.quote). `repeat: { untilDate }` books every remaining session of a weekly series up to that date (card is charged the day before each; one card-saving page covers them all). `method` is one of the session’s payOptions (needed when there are several, unless a package credit pays one player). `requestId` makes retries safe. Card returns a checkout link when payment is needed; Venmo, Zelle and cash book right away and are paid to the coach.",
+      "summary": "Book for yourself or juniors you manage. Multiple children in the same group can share a payment and card fee; each private lesson or paid-hitting booking is paid separately. Use orders.quote to check eligibility, approvals and waitlist choices. `repeat: { untilDate }` books the selected weekly dates. Use `useCredit: true` without a method only for one eligible prepaid private lesson; otherwise `method` is one of the session’s payOptions. requestId makes retries safe. Card can return a checkout link; checkoutBookingIds identifies any independently held bookings.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1264,7 +1317,7 @@
             }
           },
           "useCredit": {
-            "default": true,
+            "default": false,
             "type": "boolean"
           },
           "method": {
@@ -1613,24 +1666,6 @@
       }
     },
     {
-      "name": "bookings.notReceived",
-      "access": "provider",
-      "mutates": true,
-      "summary": "Tell a player their Venmo or Zelle payment hasn’t arrived yet. Payment reminders start again.",
-      "input": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "bookingId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "bookingId"
-        ]
-      }
-    },
-    {
       "name": "bookings.payBalance",
       "access": "user",
       "mutates": true,
@@ -1663,13 +1698,18 @@
       "name": "bookings.refundSent",
       "access": "provider",
       "mutates": true,
-      "summary": "Mark the money you were told to give back directly (Venmo, Zelle or cash) as sent. The player is told; repeating it does nothing.",
+      "summary": "Mark a direct refund on your booking as sent (Venmo, Zelle or cash). Optional refundId limits the action to that refund; without it, marks all unsent refunds on the booking. The payer is told; repeating it does nothing.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "bookingId": {
             "type": "string"
+          },
+          "refundId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           }
         },
         "required": [
@@ -1735,6 +1775,35 @@
         "properties": {
           "bookingId": {
             "type": "string"
+          }
+        },
+        "required": [
+          "bookingId"
+        ]
+      }
+    },
+    {
+      "name": "bookings.usePrepaid",
+      "access": "user",
+      "mutates": true,
+      "summary": "Use one matching prepaid lesson for one unpaid private booking.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "bookingId": {
+            "type": "string"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -2586,7 +2655,7 @@
       "name": "devices.register",
       "access": "user",
       "mutates": true,
-      "summary": "Receive push notifications on this device (the native app sends its APNs token after you allow notifications).",
+      "summary": "Receive push notifications on this device (the native app sends its APNs token after you allow notifications). The reply carries signOutProof, a one-purpose proof for this app session and the exact registration this call wrote (null for a web session): see auth.signOutWithProof.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -3861,24 +3930,6 @@
       }
     },
     {
-      "name": "events.notReceived",
-      "access": "user",
-      "mutates": true,
-      "summary": "Tell a family their Venmo or Zelle payment hasn’t arrived yet (organizers who handle money). Payment reminders start again.",
-      "input": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "registrationId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "registrationId"
-        ]
-      }
-    },
-    {
       "name": "events.pair",
       "access": "user",
       "mutates": true,
@@ -3951,13 +4002,18 @@
       "name": "events.refundSent",
       "access": "user",
       "mutates": true,
-      "summary": "Mark the money you were told to give back directly (Venmo, Zelle or cash) as sent (organizers who handle money). The family is told; repeating it does nothing.",
+      "summary": "Mark a direct refund on a sign-up as sent (organizers who handle money). Optional refundId limits the action to that refund; without it, marks all unsent refunds on the sign-up. The payer is told; repeating it does nothing.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "registrationId": {
             "type": "string"
+          },
+          "refundId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
           }
         },
         "required": [
@@ -6261,6 +6317,31 @@
       }
     },
     {
+      "name": "messages.announce",
+      "access": "user",
+      "mutates": true,
+      "summary": "Coach: announce to a group chat. One step posts the message, pins it at the top and sends a push to every member who is not muted and counts it in their Chat badge, whatever their notification setting (All, Only @mentions or Updates only). Never email or text, and a member with an active timed or Always mute gets no alert and no badge count but can still read the announcement and its pin. Ended groups refuse. Returns the new announcement, pin and message ids and the first page of pins.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "chatBoundary": {}
+        },
+        "required": [
+          "threadId",
+          "body"
+        ]
+      }
+    },
+    {
       "name": "messages.block",
       "access": "user",
       "mutates": true,
@@ -6305,6 +6386,66 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {}
+      }
+    },
+    {
+      "name": "messages.groupDetails",
+      "access": "user",
+      "mutates": false,
+      "summary": "Group details for one group chat you are in: title, time, place, description and plan (each null when there is no source; the coach’s own description and plan if set, else the published lesson or event description), the first page of pinned items and of announcements (more through messages.groupRecords), the members (name or made-up name, photo, whether it is you or the coach, shownAs and profile as in messages.members, at most 100 with membersTruncated and an exact memberCount; no children and no handles), whether the group has ended, and what you can do (can.edit is false until the reviewed edit ships; can.announce and can.pin are true for the coach only). Photos are not available yet (unavailable lists them). 1:1 chats are refused.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      }
+    },
+    {
+      "name": "messages.groupRecords",
+      "access": "user",
+      "mutates": false,
+      "summary": "One page of a group chat’s pinned items (which: pins, newest pinned first) or announcements (which: announcements, newest first) for a group you are in. Each record has its text, time and author as you are allowed to see them (a deleted account shows as Deleted account) and jump: the id of its source message in this chat when you can load that message (use messages.readAround to open it), otherwise null. after is the cursor from the previous page; limit is at most 50.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "which": {
+            "type": "string",
+            "enum": [
+              "pins",
+              "announcements"
+            ]
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        },
+        "required": [
+          "threadId",
+          "which"
+        ]
       }
     },
     {
@@ -6369,14 +6510,19 @@
       "name": "messages.members",
       "access": "user",
       "mutates": false,
-      "summary": "Who is in a conversation (other families show under their made-up group name unless they chose to show their name and photo; the coach sees real names and each family’s players), whether you muted it, whether you show your name in this group, whether you can leave it (not while you’re booked in that group), and showNameParentWarning: true only when your place in this group comes from your child’s booking, sign-up or being added by the coach (so the app can ask before you show your name and photo), and false when you are only here for yourself, are the coach, or are in a 1:1. Each member also says shownAs (real or alias) and profile, with the same meaning and rules as senderProfile in messages.read: {type: provider, slug}, or {type: person, playerId} for a coach’s own active client, or null (aliases, parents of kids, members you have no page for); a child is never a target.",
+      "summary": "Who is in a conversation (other families show under their made-up group name unless they chose to show their name and photo; the coach sees real names and each family’s players), whether you muted it, whether you show your name in this group, whether you can leave it (not while you’re booked in that group), and showNameParentWarning: true only when your place in this group comes from your child’s booking, sign-up or being added by the coach (so the app can ask before you show your name and photo), and false when you are only here for yourself, are the coach, or are in a 1:1. Each member also says shownAs (real or alias) and profile, with the same meaning and rules as senderProfile in messages.read: {type: provider, slug}, or {type: person, playerId} for a coach’s own active client, or null (aliases, parents of kids, members you have no page for); a child is never a target. In a group, each member you can mention carries mention (an opaque value for this chat and you; null for yourself, anyone you cannot mention, and 1:1 chats).",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
           "threadId": {
             "type": "string"
-          }
+          },
+          "mentionPicker": {
+            "type": "boolean",
+            "const": true
+          },
+          "chatBoundary": {}
         },
         "required": [
           "threadId"
@@ -6406,6 +6552,96 @@
       }
     },
     {
+      "name": "messages.notify",
+      "access": "user",
+      "mutates": true,
+      "summary": "A group’s notification setting for you: pick `tier` All, Only @mentions or Updates only, or `mute` for 1h, 8h, 1w or always. A tier decides push and the Chat badge for ordinary messages: All counts everything; Only @mentions counts a message that mentions you and announcements; Updates only counts typed updates and announcements and never a plain message. Email and text handling is unchanged. A mute (timed or always) silences push, email, text and the badge and wins over any tier; it ends by itself and then you are back on All. Picking a tier or unmuting ends a mute.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "all",
+              "mentions",
+              "updates"
+            ]
+          },
+          "mute": {
+            "type": "string",
+            "enum": [
+              "1h",
+              "8h",
+              "1w",
+              "always"
+            ]
+          }
+        },
+        "required": [
+          "threadId"
+        ]
+      }
+    },
+    {
+      "name": "messages.openSearchHit",
+      "access": "user",
+      "mutates": false,
+      "summary": "Open a bounded window of the conversation around one message returned by messages.searchThread, for the match jump. Works in a group or a 1:1 you may read; it returns anchorId, the thread view and messages oldest first in the same shape as messages.readAround (before and after default 25, at most 100 each) and hasOlder and hasNewer. It reads only: no mark-read, notification or write. A message that is not a visible text message of this conversation, or a conversation you can no longer read, is not found, and never opens a different message. messages.readAround stays group-only for pins and announcements.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "messageId": {
+            "type": "string"
+          },
+          "before": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "after": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "chatBoundary": {}
+        },
+        "required": [
+          "threadId",
+          "messageId"
+        ]
+      }
+    },
+    {
+      "name": "messages.pin",
+      "access": "user",
+      "mutates": true,
+      "summary": "Coach: pin a message of a group chat (any text message, including a member’s). The newest pin shows first and nobody is notified. Pinning a message that is already pinned changes nothing. Returns the first page of pins.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "messageId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId",
+          "messageId"
+        ]
+      }
+    },
+    {
       "name": "messages.read",
       "access": "user",
       "mutates": false,
@@ -6421,6 +6657,39 @@
         },
         "required": [
           "threadId"
+        ]
+      }
+    },
+    {
+      "name": "messages.readAround",
+      "access": "user",
+      "mutates": false,
+      "summary": "A bounded window of one group chat around a message you can see, for jumping to it from Details → Announcements or a pin (newest-200 reads cannot reach old messages). Returns anchorId, the messages oldest first (before and after default 25, at most 100 each) in the same shape as messages.read, and hasOlder and hasNewer. It does not mark the chat read and sends nothing. A message that is not in this chat, is not visible to you, or is not a text message is not found; 1:1 chats are refused.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "messageId": {
+            "type": "string"
+          },
+          "before": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "after": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "chatBoundary": {}
+        },
+        "required": [
+          "threadId",
+          "messageId"
         ]
       }
     },
@@ -6467,10 +6736,51 @@
       }
     },
     {
+      "name": "messages.searchThread",
+      "access": "user",
+      "mutates": false,
+      "summary": "Search the text messages of ONE conversation you are in (a group or a 1:1; not Chat-list search, which is messages.search). Matches stored message text only, case-insensitive; sender names, handles and projected mention labels are not searched. Newest first; each hit has messageId (use it, never the text, with messages.openSearchHit), a text snippet of at most 240 characters (with mentionSpans {start, end, label} for the fully included @member mentions, offsets in the snippet text, label as messages.read shows it to you; absent when none), sentAt and sender {label, shownAs, mine} shown exactly as messages.read shows that sender to you (real name or made-up group name; no photo, handle, profile or id). q is 1 to 80 characters; limit defaults to 20, at most 50; next is the cursor for the next page (after). It reads only: it does not mark the chat read, notify or write anything. A chat you are not in, were removed from or are blocked from reading is not found, and a failed read is an error, never an empty list.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "q": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "chatBoundary": {}
+        },
+        "required": [
+          "threadId",
+          "q"
+        ]
+      }
+    },
+    {
       "name": "messages.send",
       "access": "user",
       "mutates": true,
-      "summary": "Send a message in a conversation. The reply’s senderShownAs is always real and senderProfile is always null; read the conversation again (messages.read) to get a profile target.",
+      "summary": "Send a message in a conversation. The reply’s senderShownAs is always real and senderProfile is always null; read the conversation again (messages.read) to get a profile target. To mention people in a group, pass mentions: the opaque mention values from messages.members for the members you picked; a value that is stale, belongs to another chat, or is not for a member you can mention is refused with mention_invalid and nothing is sent. Typed @text never mentions anyone. Optional mentionSpans says where each picked member sits in the body: a list of {ref, start, end} (ref as in mentions) with 0-based UTF-16 half-open positions in the trimmed body you send, each covering the exact text @member, in order, not overlapping, naming exactly the members in mentions; anything else is refused with mention_invalid and nothing is sent. Without it a mention still notifies but the text shows a neutral @member. The reply and later reads carry optional mentionSpans [{start, end, label}] (label has no @, is how that reader may see that member, or Me for the reader’s own mention); a span with no label this reader may see is left out.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6483,6 +6793,14 @@
             "minLength": 1,
             "maxLength": 4000
           },
+          "mentions": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "mentionSpans": {},
           "chatBoundary": {}
         },
         "required": [
@@ -6543,33 +6861,54 @@
       "name": "messages.start",
       "access": "user",
       "mutates": true,
-      "summary": "Open a conversation. A coach: with a family on your client list (playerId), a lesson group (offeringId), a camp or tournament (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId) or a person (userId) you’re connected with. A 1:1 needs a connection (booking, joining through an invite, or an accepted request); otherwise it’s refused with reason not_connected.",
+      "summary": "Open a conversation. A coach: with a family on your client list (playerId), a lesson group (offeringId), a camp or tournament (eventId), a group you made (groupId), or the family of one sign-up (registrationId). Anyone: with a coach (providerId) or a person (userId) you’re connected with. A 1:1 needs a connection (booking, joining through an invite, or an accepted request); otherwise it’s refused with reason not_connected. A coach can also open the 1:1 with the adult behind a pending paid-hitting request (bookingId): the adult who booked, never the child. It only opens or creates the chat; it sends nothing, answers nothing and fills in no text.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "playerId": {
-            "type": "string"
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "bookingId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              }
+            },
+            "required": [
+              "bookingId"
+            ],
+            "additionalProperties": false
           },
-          "offeringId": {
-            "type": "string"
-          },
-          "providerId": {
-            "type": "string"
-          },
-          "eventId": {
-            "type": "string"
-          },
-          "registrationId": {
-            "type": "string"
-          },
-          "groupId": {
-            "type": "string"
-          },
-          "userId": {
-            "type": "string"
+          {
+            "type": "object",
+            "properties": {
+              "bookingId": {
+                "not": {}
+              },
+              "playerId": {
+                "type": "string"
+              },
+              "offeringId": {
+                "type": "string"
+              },
+              "providerId": {
+                "type": "string"
+              },
+              "eventId": {
+                "type": "string"
+              },
+              "registrationId": {
+                "type": "string"
+              },
+              "groupId": {
+                "type": "string"
+              },
+              "userId": {
+                "type": "string"
+              }
+            }
           }
-        }
+        ]
       }
     },
     {
@@ -6602,10 +6941,32 @@
       }
     },
     {
+      "name": "messages.unpin",
+      "access": "user",
+      "mutates": true,
+      "summary": "Coach: remove a pin from a group chat by its pin id. A pin that is already gone changes nothing. Returns the first page of pins.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "threadId": {
+            "type": "string"
+          },
+          "pinId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "threadId",
+          "pinId"
+        ]
+      }
+    },
+    {
       "name": "money.claimAnswer",
       "access": "provider",
       "mutates": true,
-      "summary": "Answer whether a payment a family said they sent (Venmo/Zelle) actually arrived, for a cancelled lesson or sign-up. Yes records it and sets up any money to send back; No tells the family there is nothing to send back.",
+      "summary": "Confirm that a payment a family said they sent (Venmo/Zelle) arrived, for a cancelled lesson or sign-up (got is always true). It records the payment and sets up any money to send back; there is no negative answer.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6614,7 +6975,8 @@
             "type": "string"
           },
           "got": {
-            "type": "boolean"
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [
@@ -6627,7 +6989,7 @@
       "name": "money.ledger",
       "access": "user",
       "mutates": false,
-      "summary": "Your money as one list, from your side: what you pay (minus) and what you get paid (plus). Pending = to pay, sent and waiting, or card failed; Completed = paid, received and refunded, grouped by month in your time zone, newest first. A several-player order is one row. Pending, pendingCount and pendingIncomplete come with the first page only (no `before`). pendingIncomplete is true when the pending read found a payment it could not show as a row (for example a mixed or partly settled order); it never says which. On the first page false only means that read found no such row; it does not prove nothing is owed. With `before`, Pending is not read: pending is empty and false is a placeholder, not a completeness signal. Completed pages hold whole months only: nextBefore is the oldest month shown and goes back in as `before` for the next older months; a single month too large to show whole fails with unavailable and reason ledger_month_too_large instead of being cut. Each Pending row also carries actions and destination, read-only and taken from the same rules the commands enforce: actions lists only what the viewer may do now, each as an existing command with its exact target (an orderId only for a whole order the viewer pays or manages, otherwise one bookingId or registrationId that the command confines to that row) and, for I paid and Got it, the allowed methods; a whole order carries Got it only after the payer has said they paid (there is no bulk Got it or bulk Remind for an unpaid order), and Remind is only for one standalone booking or sign-up; a single held booking or sign-up carries checkout (the existing Pay command for that booking or sign-up) and, for the person who booked it, release (checkout.letGo); a held order carries neither, because those commands resolve a member to the whole order; a standalone booking whose chosen way the session no longer takes (not paid, no claim sent) carries changeMethod with the direct ways the session still takes, never an order member (the command changes one booking and would split the order’s one way to pay); actions are otherwise empty for payer rows whose claim is already sent, pay-later rows, rows of an order that is not shown whole, and anyone without authority. destination is the lesson or event page of that same row; for a whole order it is only the coach’s lesson or event page when every member is in that one session or camp, and null for the family’s orders, held rows and order members. For the coach only, a standalone booking (no order) with no claim yet, paid outside the app by cash, Venmo or Zelle and whose pay window has not opened, is also listed with Got it alone (never Remind): the same command, ways, default way, amount and confirmation as the existing coming-up row, only on this list. Completed rows have no destination and, for the coach, only a paid-outside receipt of exactly one booking or sign-up carries changePaid (the other ways, as the existing fix) and markNotPaid (with its confirmation); an order paid in one go, a receipt with a refund due, and every payer row carry none. Neither field says anything about pendingIncomplete, and they do not make this list a replacement for the existing Money view until its coverage check passes.",
+      "summary": "Your money as one list, from your side: what you pay (minus) and what you get paid (plus). Pending = to pay, sent and waiting, or card failed; Completed = paid, received and refunded, grouped by month in your time zone, newest first. A several-player order is one row. Pending, pendingCount and pendingIncomplete come with the first page only (no `before`). pendingIncomplete is true when the pending read found a payment it could not show as a row (for example a mixed or partly settled order); it never says which. On the first page false only means that read found no such row; it does not prove nothing is owed. With `before`, Pending is not read: pending is empty and false is a placeholder, not a completeness signal. Completed pages hold whole months only: nextBefore is the oldest month shown and goes back in as `before` for the next older months; a single month too large to show whole fails with unavailable and reason ledger_month_too_large instead of being cut. Each Pending row also carries actions and destination, read-only and taken from the same rules the commands enforce: actions lists only what the viewer may do now, each as an existing command with its exact target (an orderId only for a whole order the viewer pays or manages, otherwise one bookingId or registrationId that the command confines to that row) and, for I paid and Got it, the allowed methods; a shared order carries coach Got it for the exact order even before payment is due, and one order-scoped Remind only while due and not recently reminded, claimed or not; Money never offers Not yet or per-member payment actions on a shared order; a single held booking or sign-up carries checkout (the existing Pay command for that booking or sign-up) and, for the person who booked it, release (checkout.letGo); a held order carries neither, because those commands resolve a member to the whole order; a standalone booking whose chosen way the session no longer takes (not paid, no claim sent) carries changeMethod with the direct ways the session still takes, never an order member (the command changes one booking and would split the order’s one way to pay); actions are otherwise empty for payer rows whose claim is already sent, pay-later rows, rows of an order that is not shown whole, and anyone without authority. destination is the lesson or event page of that same row; for a whole order it is only the coach’s lesson or event page when every member is in that one session or camp, and null for the family’s orders, held rows and order members. For the coach only, a standalone booking (no order) paid outside the app by cash, Venmo or Zelle and whose pay window has not opened is also listed, with or without a payer claim, with Got it alone (never Remind): the same command, ways, default way, amount and confirmation as the existing coming-up row, only on this list. Completed payments have no destination and, for the coach, only a paid-outside receipt of exactly one booking or sign-up carries changePaid (the other ways, as the existing fix) and markNotPaid (with its confirmation); an order paid in one go, a receipt with a refund due, and every payer receipt carry none. An unsent direct refund is Pending for the coach with I refunded for exactly that obligation. Once sent, it is Completed for the coach and Pending for the payer with Got it until acknowledged. Card refunds and historical direct refunds already sent are Completed with no actions. This does not change the meaning of pendingIncomplete.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -6696,13 +7058,45 @@
       }
     },
     {
+      "name": "money.refundGotIt",
+      "access": "user",
+      "mutates": true,
+      "summary": "Acknowledge a direct refund already marked sent to you. Only the payer can acknowledge it; repeating the action is safe.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "refundId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "refundId"
+        ]
+      }
+    },
+    {
       "name": "money.remind",
       "access": "provider",
       "mutates": true,
-      "summary": "Send a payment reminder now to whoever owes for a booking or a camp/match sign-up (at most once a day each).",
+      "summary": "Send one payment reminder for an exact booking, sign-up or whole order, only when payment is due and no recent reminder bars it. When the family already said they sent it, the reminder asks them to check their payment and the claim stays open.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "orderId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "orderId"
+            ],
+            "additionalProperties": false
+          },
           {
             "type": "object",
             "properties": {
@@ -6712,7 +7106,8 @@
             },
             "required": [
               "bookingId"
-            ]
+            ],
+            "additionalProperties": false
           },
           {
             "type": "object",
@@ -6723,7 +7118,8 @@
             },
             "required": [
               "registrationId"
-            ]
+            ],
+            "additionalProperties": false
           }
         ]
       }
@@ -8351,7 +8747,7 @@
       "name": "orders.markPaid",
       "access": "user",
       "mutates": true,
-      "summary": "Mark several players paid at once, when the family paid the total outside the app (one “Yes, got it”).",
+      "summary": "Mark several players paid at once after the family pays outside the app. Money supplies ledgerSnapshot to require the displayed total and exact owing members to match under lock before settling.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -8373,11 +8769,16 @@
                 "type": "null"
               }
             ]
+          },
+          "ledgerSnapshot": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
           }
         },
         "required": [
           "orderId"
-        ]
+        ],
+        "additionalProperties": false
       }
     },
     {
@@ -8407,24 +8808,6 @@
       }
     },
     {
-      "name": "orders.notReceived",
-      "access": "user",
-      "mutates": true,
-      "summary": "Tell a family the Venmo or Zelle total they sent for several players hasn’t arrived (one answer for all of them).",
-      "input": {
-        "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "type": "object",
-        "properties": {
-          "orderId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "orderId"
-        ]
-      }
-    },
-    {
       "name": "orders.payByCard",
       "access": "user",
       "mutates": true,
@@ -8446,7 +8829,7 @@
       "name": "orders.quote",
       "access": "public",
       "mutates": false,
-      "summary": "What several players cost together before booking: one line per player, one card fee on the total (card only), and the total. Use it every time the ticked players or the way to pay change.",
+      "summary": "Quote the selected players and card fees before booking. Same-session group payments share a fee; private lessons and paid hitting calculate fees separately for each lesson.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -8610,8 +8993,19 @@
               }
             ]
           },
+          "durationMinutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 15,
+                "maximum": 480
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "kinds": {
-            "minItems": 1,
             "type": "array",
             "items": {
               "type": "string",
@@ -9276,6 +9670,43 @@
           "listed": {
             "type": "boolean"
           }
+        }
+      }
+    },
+    {
+      "name": "qr.connect",
+      "access": "user",
+      "mutates": true,
+      "summary": "Send a connection request to the adult who shared the QR link.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "code": {}
+        }
+      }
+    },
+    {
+      "name": "qr.mine",
+      "access": "user",
+      "mutates": false,
+      "summary": "Get a private link to share your own adult non-provider profile.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "qr.resolve",
+      "access": "user",
+      "mutates": false,
+      "summary": "Preview an adult QR link without sending a connection request.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "code": {}
         }
       }
     },

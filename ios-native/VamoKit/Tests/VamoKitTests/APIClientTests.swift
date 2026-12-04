@@ -103,6 +103,34 @@ struct APIClientTests {
         }
     }
 
+    @Test func privateQRDoesNotDispatchAfterTheViewerChanges() async throws {
+        StubProtocol.reset { _ in (200, Data(#"{"data":{"state":"sent"}}"#.utf8)) }
+        let code = try #require(AdultQRCode("abc_Synthetic-QR"))
+        await #expect(throws: APIError.superseded) {
+            _ = try await client().runPrivateQR(.adultQRConnect, code) { false }
+        }
+        #expect(StubProtocol.requests.isEmpty)
+    }
+
+    @Test func privateQRPostsTheExactCodeWithoutTracingAndDoesNotReplayTheRequest() async throws {
+        let code = try #require(AdultQRCode("abc_Synthetic-QR"))
+        let tokens = TokenRefreshTests.Tokens(current: "first-viewer", next: "next-viewer")
+        let api = TokenRefreshTests().client(tokens)
+        StubProtocol.reset { _ in (401, Data(#"{"error":{"code":"unauthorized","message":"abc_Synthetic-QR Synthetic Adult","details":{"reason":"private"}}}"#.utf8)) }
+        await #expect(throws: APIError(code: "unauthorized", message: "Something went wrong.", status: 401)) {
+            _ = try await api.runPrivateQR(.adultQRConnect, code) { true }
+        }
+        #expect(StubProtocol.requests.count == 1)
+        let request = try #require(StubProtocol.requests.first)
+        #expect(request.httpMethod == "POST" && request.url?.path() == "/api/commands/qr.connect")
+        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer first-viewer")
+        #expect(request.value(forHTTPHeaderField: "Cache-Control") == "no-store")
+        for header in ["x-vamo-session", "x-vamo-app", "x-vamo-action"] { #expect(request.value(forHTTPHeaderField: header) == nil) }
+        #expect(request.httpBody.map { String(decoding: $0, as: UTF8.self) } == #"{"code":"abc_Synthetic-QR"}"#)
+        let refreshes = await tokens.refreshes
+        #expect(refreshes == 0)
+    }
+
     @Test func devSignInReturnsTheToken() async throws {
         StubProtocol.reset { _ in (200, Data(#"{"data":{"ok":true,"token":"usr_1.123.sig","refreshToken":"usr_1.456.sig","expiresAt":"2026-12-30T09:53:44.514Z"}}"#.utf8)) }
         let session = try await client(token: "ignored").devSignIn(email: "maya@demo.vamoverse.app")

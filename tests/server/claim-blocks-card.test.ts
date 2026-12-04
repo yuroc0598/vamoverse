@@ -2,46 +2,12 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { daysFromToday } from '@/lib/time'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, verifySafety } from '../helpers/factories'
+import { makeSeries, payCheckout } from '../helpers/factories'
+import { campOrder, family, lessonOrder, world } from '../helpers/pay-orders'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
 
-const y = new Date().getUTCFullYear()
-const TABLES = ['bookings', 'event_registrations', 'orders', 'payments', 'payment_refunds', 'outside_receipts', 'refunds_due', 'claim_checks', 'notifications', 'package_purchases']
-
-const world = async () => JSON.stringify(await Promise.all(TABLES.map((t) => db.query(`SELECT * FROM ${t} ORDER BY ${t}::text`))))
-
-async function family() {
-  const coach = await makeProvider('Alex Rivera')
-  await connectPayouts(coach)
-  await verifySafety(coach)
-  await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
-  const dave = await makeUser('Dave Kim')
-  const kid = async (name: string) => (await as(dave)('family.addJunior', { displayName: name, birthDate: `${y - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
-  const [mia, leo] = [await kid('Mia Kim'), await kid('Leo Kim')]
-  return { coach, dave, mia, leo }
-}
-
-async function lessonOrder(method: 'venmo' | 'card' = 'venmo') {
-  const f = await family()
-  const { sessionIds: [sessionId] } = await makeSeries(f.coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['card', 'venmo'], cardTiming: 'at_booking', priceCents: 4000, startDate: daysFromToday(5) })
-  const booked = await as(f.dave)('bookings.create', { sessionId, playerIds: [f.mia, f.leo], method, requestId: `req-claim-${method}` })
-  return { ...f, sessionId, orderId: booked.order!.id, ids: booked.bookings.map((b) => b.id), booked }
-}
-
-async function campOrder() {
-  const f = await family()
-  const made = await as(f.coach)('events.create', {
-    title: 'Winter Junior Camp', audience: 'juniors', methods: ['card', 'venmo'], capacity: 10, ageMin: 8, ageMax: 14,
-    schedule: { startDate: daysFromToday(20), endDate: daysFromToday(22), startTime: '09:00', endTime: '12:00' },
-    refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 }, options: [{ label: 'All three days', priceCents: 24000 }],
-  } as never)
-  await as(f.coach)('events.publish', { eventId: made.event.id })
-  const optionId = (await as(f.coach)('events.get', { eventId: made.event.id })).options[0].id
-  const signed = await as(f.dave)('events.register', { eventId: made.event.id, photoConsent: true, method: 'venmo', requestId: 'req-camp-claim', entries: [{ playerId: f.mia, optionId }, { playerId: f.leo, optionId }] })
-  return { ...f, orderId: signed.order!.id, ids: signed.registrations.map((r) => r.id) }
-}
 
 const claimPending = { code: 'conflict', details: { reason: 'claim_pending' } }
 
@@ -82,6 +48,7 @@ describe('an open claim blocks a new card page for the whole lesson order', () =
     expect(booked.booking.orderId).toBeNull()
     const page = await as(f.dave)('bookings.payBalance', { bookingId: booked.booking.id })
     expect(page.checkoutUrl).toContain('checkout')
+    await db.query(`UPDATE payments SET status = 'canceled' WHERE booking_id = $1 AND status = 'pending' AND mode = 'checkout'`, [booked.booking.id])
     await as(f.dave)('bookings.markSent', { bookingId: booked.booking.id, method: 'venmo' })
     const before = await world()
     await expect(as(f.dave)('bookings.payBalance', { bookingId: booked.booking.id })).rejects.toMatchObject(claimPending)
@@ -154,7 +121,7 @@ describe('existing recovery paths are untouched', () => {
 
   it('a booking paid with a package credit stays out of card pages, and an unrelated cash booking keeps its own page', async () => {
     const f = await family()
-    const pkg = await as(f.coach)('packages.save', { name: '1 private', credits: 1, priceCents: 9000, kinds: ['private'] })
+    const pkg = await as(f.coach)('packages.save', { name: '1 private', credits: 1, priceCents: 9000, durationMinutes: 60, kinds: ['private'] })
     await payCheckout((await as(f.dave)('packages.buy', { packageId: pkg.id })).checkoutUrl)
     const slot = (startTime: string) => makeSeries(f.coach, { title: 'Private', audience: 'all', capacity: 1, kind: 'private', methods: ['card', 'venmo'], cardTiming: 'at_booking', priceCents: 9000, acceptsCredits: true, startDate: daysFromToday(5), startTime })
     const credit = await as(f.dave)('bookings.create', { sessionId: (await slot('09:00')).sessionIds[0], playerIds: [f.dave.playerId!], useCredit: true })
@@ -177,10 +144,14 @@ describe('explicit orderings of a claim and a card page (single connection: logi
     expect(await world()).toBe(before)
   })
 
-  it('page first: a page already returned is outside this guard (no mutual exclusion is claimed); once the claim exists no new page opens', async () => {
+  it('page first: the claim is refused while the page is pending; once the page row is canceled and the claim exists no new page opens', async () => {
     const { dave, orderId, ids } = await lessonOrder()
     const first = await as(dave)('orders.payByCard', { orderId })
     expect(first.checkoutUrl).toContain('checkout')
+    const pageBefore = await world()
+    await expect(as(dave)('orders.markSent', { orderId, method: 'venmo' })).rejects.toMatchObject({ code: 'conflict', details: { reason: 'card_checkout_pending' } })
+    expect(await world()).toBe(pageBefore)
+    await db.query(`UPDATE payments SET status = 'canceled' WHERE order_id = $1 AND status = 'pending' AND mode = 'checkout'`, [orderId])
     await as(dave)('orders.markSent', { orderId, method: 'venmo' })
     expect((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM bookings WHERE order_id = $1 AND sent_at IS NOT NULL`, [orderId]))[0].n).toBe(ids.length)
     const before = await world()

@@ -62,20 +62,34 @@ export async function callConfirmingOverlap<N extends CommandName>(name: N, inpu
   return undefined
 }
 
-export function useCommand<N extends CommandName>(name: N, options: { success?: string } = {}) {
+export interface QuietRefusal {
+  reason: string
+  status?: number
+  code?: string
+  onRefused?: () => void
+}
+
+export function useCommand<N extends CommandName>(name: N, options: { success?: string; quiet?: QuietRefusal } = {}) {
   const [pending, setPending] = useState(false)
-  const run = useCallback(async (input: CommandInput<N>): Promise<CommandOutput<N> | undefined> => {
+  const quietReason = options.quiet?.reason
+  const quietStatus = options.quiet?.status
+  const quietCode = options.quiet?.code
+  const onRefused = options.quiet?.onRefused
+  const run = useCallback(async (input: CommandInput<N>, perCall?: { onRefused?: () => void }): Promise<CommandOutput<N> | undefined> => {
     setPending(true)
     try {
       const result = await call(name, input)
       if (options.success) toast.success(options.success)
       return result
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Something went wrong.')
+      const refused = perCall?.onRefused ?? onRefused
+      if (quietReason && refused && error instanceof CommandError && error.reason === quietReason
+        && (quietStatus === undefined || error.status === quietStatus) && (quietCode === undefined || error.code === quietCode)) refused()
+      else toast.error(error instanceof Error ? error.message : 'Something went wrong.')
       return undefined
     } finally {
       setPending(false)
     }
-  }, [name, options.success])
+  }, [name, options.success, quietReason, quietStatus, quietCode, onRefused])
   return { run, pending }
 }

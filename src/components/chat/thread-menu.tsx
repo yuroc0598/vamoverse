@@ -1,14 +1,20 @@
 "use client"
 import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
-import { MoreHorizontal, Settings } from 'lucide-react'
+import { Info, MoreHorizontal, Search, Settings } from 'lucide-react'
+import { CHAT_SEARCH_COPY as S } from '@/lib/chat-search'
 import { THREAD_COPY as C } from '@/lib/format'
 
-export function ThreadMenu({ settingsHref }: { settingsHref: string }) {
+export function ThreadMenu({ searchHref, detailsHref, settingsHref }: { searchHref: string; detailsHref?: string; settingsHref: string }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const panel = useId()
+  const items = [
+    { href: searchHref, label: S.menu, log: 'thread.search', Icon: Search },
+    ...(detailsHref ? [{ href: detailsHref, label: C.details, log: 'thread.details', Icon: Info }] : []),
+    { href: settingsHref, label: C.settings, log: 'thread.settings', Icon: Settings },
+  ]
 
   useEffect(() => {
     if (!open) return
@@ -33,10 +39,12 @@ export function ThreadMenu({ settingsHref }: { settingsHref: string }) {
         <MoreHorizontal className="h-6 w-6" aria-hidden />
       </button>
       <div id={panel} hidden={!open} className="absolute right-0 top-12 z-30 min-w-48 overflow-hidden rounded-xl bg-gray-900 py-1 text-white shadow-lg">
-        <Link href={settingsHref} data-log="thread.settings" tabIndex={open ? 0 : -1} onClick={() => setOpen(false)}
-          className="flex min-h-11 items-center gap-3 px-4 text-sm hover:bg-gray-800 focus-visible:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white">
-          <Settings className="h-4 w-4" aria-hidden />{C.settings}
-        </Link>
+        {items.map(({ href, label, log, Icon }) => (
+          <Link key={log} href={href} data-log={log} tabIndex={open ? 0 : -1} onClick={() => setOpen(false)}
+            className="flex min-h-11 items-center gap-3 px-4 text-sm hover:bg-gray-800 focus-visible:bg-gray-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white">
+            <Icon className="h-4 w-4" aria-hidden />{label}
+          </Link>
+        ))}
       </div>
     </div>
   )

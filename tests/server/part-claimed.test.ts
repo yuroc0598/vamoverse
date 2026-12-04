@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { processingFeeCents } from '@/lib/fees'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout } from '../helpers/factories'
+import { connectPayouts, makeProvider, makeSeries, makeUser, payCheckout, legacyNotReceived } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -42,8 +42,8 @@ describe('one booking is paid one way: no card while an “I’ve sent it” is 
   })
 
   it('Not yet: the whole amount is owed again and the card pays all of it', async () => {
-    const { coach, maya, bookingId } = await claimed()
-    await as(coach)('bookings.notReceived', { bookingId })
+    const { maya, bookingId } = await claimed()
+    await legacyNotReceived({ bookingId })
     expect((await line(maya, bookingId))!.amountCents).toBe(6000)
     expect((await as(maya)('bookings.get', { bookingId })).payByCard).toEqual({ amountCents: 6000, processingFeeCents: processingFeeCents(6000), totalCents: 6000 + processingFeeCents(6000) })
     const { checkoutUrl } = await as(maya)('bookings.payBalance', { bookingId })
@@ -89,7 +89,7 @@ describe('the same rule for a camp', () => {
     await db.query(`UPDATE event_registrations SET sent_cents = 10000 WHERE id = $1`, [registrationId])
     expect((await as(maya)('payments.toPay', {}))!.items[0]).toMatchObject({ amountCents: 20000, dueText: 'Waiting for Alex to confirm your $100' })
     await expect(as(maya)('events.payBalance', { registrationId })).rejects.toMatchObject({ details: { reason: 'claim_pending' } })
-    await as(coach)('events.notReceived', { registrationId })
+    await legacyNotReceived({ registrationId })
     const { checkoutUrl } = await as(maya)('events.payBalance', { registrationId })
     expect(await db.query(`SELECT amount_cents AS a FROM payments WHERE registration_id = $1 AND status = 'pending'`, [registrationId])).toEqual([{ a: 30000 }])
     await payCheckout(checkoutUrl)
@@ -108,10 +108,25 @@ describe('telling the coach about money closes any card page still open', () => 
     const open = () => db.query(`SELECT 1 FROM payments WHERE booking_id = $1 AND status = 'pending'`, [booking.id])
     await as(maya)('bookings.payBalance', { bookingId: booking.id })
     expect(await open()).toHaveLength(1)
+    await expect(as(maya)('bookings.markSent', { bookingId: booking.id, method: 'venmo' })).rejects.toMatchObject({ code: 'conflict', details: { reason: 'card_checkout_pending' } })
+    expect(await open()).toHaveLength(1)
+    await as(coach)('bookings.markPaid', { bookingId: booking.id, method: 'venmo' })
+    expect(await open()).toEqual([])
+  })
+
+  it('after Not yet a new balance page can open, and Mark paid then closes it', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await connectPayouts(coach)
+    await as(coach)('payHow.update', { venmoHandle: 'alex-rivera-tennis' })
+    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo', 'card'], cardTiming: 'at_booking' })
+    const maya = await makeUser('Maya Chen')
+    const { booking } = await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    const open = () => db.query(`SELECT 1 FROM payments WHERE booking_id = $1 AND status = 'pending'`, [booking.id])
     await as(maya)('bookings.markSent', { bookingId: booking.id, method: 'venmo' })
     expect(await open()).toEqual([])
-    await as(coach)('bookings.notReceived', { bookingId: booking.id })
+    await legacyNotReceived({ bookingId: booking.id })
     await as(maya)('bookings.payBalance', { bookingId: booking.id })
+    expect(await open()).toHaveLength(1)
     await as(coach)('bookings.markPaid', { bookingId: booking.id, method: 'venmo' })
     expect(await open()).toEqual([])
   })
@@ -281,10 +296,9 @@ describe('reviewer round on waiting bills, hold expiry and the no-show notice', 
 
 describe('Not yet puts the bill back everywhere', () => {
   it('after Not yet, the bill is back in To pay and To do, with the same amount', async () => {
-    const { coach, maya, bookingId } = await claimed(null)
+    const { maya, bookingId } = await claimed(null)
     expect((await as(maya)('todo.list', {})).cards.filter((c) => c.kind === 'pay')).toEqual([])
-    const result = await as(coach)('bookings.notReceived', { bookingId })
-    expect(result.message).toBe('We told Maya it hasn’t arrived.')
+    await legacyNotReceived({ bookingId })
     expect(await line(maya, bookingId)).toMatchObject({ amountCents: 6000, waiting: false, howText: 'Pay Alex by Venmo' })
     const card = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.path.includes(bookingId))!
     expect(card.text).toMatch(/^Pay \$60 for Clinic · /)
@@ -307,11 +321,11 @@ describe('Not yet puts the bill back everywhere', () => {
 })
 
 describe('the same words on every row', () => {
-  it('while a claim is open, rows offer Got it / Not yet; after Not yet, both sides say it has not arrived', async () => {
+  it('while a claim is open, rows offer Got it; once it is cleared, both sides say it has not arrived', async () => {
     const { coach, maya, sessionId, bookingId } = await claimed(null)
     const roster = (await as(coach)('sessions.roster', { sessionId })).find((r) => r.bookingId === bookingId)!
-    expect(roster).toMatchObject({ markPaidLabel: 'Got it', notReceivedLabel: 'Not yet' })
-    await as(coach)('bookings.notReceived', { bookingId })
+    expect(roster).toMatchObject({ markPaidLabel: 'Got it' })
+    await legacyNotReceived({ bookingId })
     const after = (await as(coach)('sessions.roster', { sessionId })).find((r) => r.bookingId === bookingId)!
     expect(after.markPaidLabel).toBe('Mark paid')
     expect(after.paymentText).toMatch(/ · Not arrived yet$/)
@@ -322,8 +336,8 @@ describe('the same words on every row', () => {
   })
 
   it('the I’ve sent it button names the way when it is known', async () => {
-    const { coach, maya, bookingId } = await claimed(null)
-    await as(coach)('bookings.notReceived', { bookingId })
+    const { maya, bookingId } = await claimed(null)
+    await legacyNotReceived({ bookingId })
     expect((await as(maya)('bookings.get', { bookingId })).howToPay?.sentLabel).toBe('I’ve sent it by Venmo')
   })
 })
@@ -374,7 +388,7 @@ describe('a waiting payment is not counted as unpaid', () => {
     expect(money.owed.find((o) => o.bookingId === bookingId)).toBeUndefined()
     expect(money.notPaidTodo).toBeNull()
     expect((await as(coach)('coach.nav', {})).tabs.find((t) => t.key === 'money')?.badge ?? null).toBeNull()
-    await as(coach)('bookings.notReceived', { bookingId })
+    await legacyNotReceived({ bookingId })
     expect((await as(coach)('money.summary', {})).notPaidTodo).toBe('1 player hasn’t paid yet · $60')
     expect((await as(coach)('coach.nav', {})).tabs.find((t) => t.key === 'money')?.badge).toBe(1)
   })

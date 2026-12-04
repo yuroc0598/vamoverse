@@ -113,7 +113,7 @@ const detailFields = {
   bring: optionalText(1000),
 }
 
-export const pricingInput = z.discriminatedUnion('mode', [
+const pricingInput = z.discriminatedUnion('mode', [
   z.object({ mode: z.literal('full'), priceCents: price }),
   z.object({ mode: z.literal('per_day'), pricePerDayCents: price }),
 ])
@@ -134,7 +134,7 @@ export type EventInput = z.output<typeof eventInput>
 
 type NormalizedEventInput = Omit<EventInput, 'options'> & { options: z.output<typeof optionInput>[] }
 
-export const PER_DAY_UNAVAILABLE = 'Per-day camp pricing isn’t available yet.'
+const PER_DAY_UNAVAILABLE = 'Per-day camp pricing isn’t available yet.'
 
 export function refuseUnfinishedPricing(event: { pricingMode: PricingMode }): void {
   if (event.pricingMode === 'per_day') throw fail.conflict(PER_DAY_UNAVAILABLE, { reason: 'per_day_unavailable' })
@@ -145,7 +145,7 @@ const pricedOption = (p: PricingInput, id?: string): z.output<typeof optionInput
   earlyPriceCents: null, earlyUntil: null, dates: null, capacity: null, division: null,
 })
 
-export function normalizeEventInput(raw: EventInput): NormalizedEventInput {
+function normalizeEventInput(raw: EventInput): NormalizedEventInput {
   if (raw.options && raw.pricing) throw fail.badRequest('Send either price options or a camp price, not both.', { reason: 'pricing_invalid' })
   if (!raw.options && !raw.pricing) throw fail.badRequest('Set a price or add price options.', { reason: 'pricing_invalid' })
   if (raw.pricing && raw.kind !== 'camp') throw fail.badRequest('A camp price is for camps.', { reason: 'pricing_invalid' })

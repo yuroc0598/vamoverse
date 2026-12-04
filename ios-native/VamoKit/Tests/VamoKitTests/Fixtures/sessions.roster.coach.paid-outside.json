@@ -18,7 +18,6 @@
       "markPaidConfirm": null,
       "paymentText": "Paid · Cash",
       "markPaidLabel": "Mark paid",
-      "notReceivedLabel": "Not yet",
       "whoText": "Leo Kim · parent Dave Kim",
       "noShowConfirm": "Mark Leo Kim as a no-show? Per your policy you keep the full $35, and Dave will be told.",
       "removeConfirm": "Remove Leo Kim? You’ll need to send Dave $35 back in cash. Dave Kim will be told.",
@@ -59,7 +58,6 @@
         "approve": false,
         "decline": false,
         "attendance": true,
-        "notReceived": false,
         "refundSent": false
       }
     }

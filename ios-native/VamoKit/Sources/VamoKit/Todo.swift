@@ -54,4 +54,21 @@ public struct MePage: Decodable, Sendable, Equatable {
 }
 
 extension Command where Input == NoInput, Output == TodoList { public static var todoList: Self { .init("todo.list") } }
+
+public struct RequestChatInput: Encodable, Sendable, Equatable {
+    public let bookingId: String
+
+    public init?(action: TodoList.Action, rowID: String) {
+        guard action.key == "message", action.command == Self.command, case .object(let fields)? = action.input,
+              fields.count == 1, case .string(let bookingId)? = fields["bookingId"],
+              !bookingId.isEmpty, rowID == "request:\(bookingId)" else { return nil }
+        self.bookingId = bookingId
+    }
+
+    public static let command = "messages.start"
+}
+
+extension Command where Input == RequestChatInput, Output == ThreadStarted {
+    public static var messagesStartForBooking: Self { .init(RequestChatInput.command) }
+}
 extension Command where Input == NoInput, Output == MePage { public static var meGet: Self { .init("me.get") } }

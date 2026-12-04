@@ -76,7 +76,7 @@ export const ROSTER_STATUS_LABELS: Record<string, { label: string; variant: Stat
 }
 
 export const ROSTER_PAYMENT_LABELS: Record<string, string> = {
-  due: 'Not paid', charging: 'Charging card', failed: 'Card didn’t go through', disputed: 'Disputed with their bank', paid: 'Paid', paid_external: 'Paid', credit: 'Paid with a package', refunded: 'Refunded', waived: 'No charge', none: '',
+  due: 'Not paid', charging: 'Charging card', failed: 'Card didn’t go through', disputed: 'Disputed with their bank', paid: 'Paid', paid_external: 'Paid', credit: 'Prepaid', refunded: 'Refunded', waived: 'No charge', none: '',
 }
 
 export function paymentLabel(paymentStatus: string, payMethod: string | null): string {
@@ -180,7 +180,6 @@ export const STUDENT_COPY = {
   lessons: '{n} lesson|{n} lessons',
   camps: '{n} camp|{n} camps',
   tournaments: '{n} tournament|{n} tournaments',
-  deleteGroup: '{name} and its chat will be deleted. Everyone in it stays on your client list.',
   comingUpTitle: 'Coming up',
   allPaid: 'All paid',
   came: 'Came',
@@ -238,12 +237,10 @@ export const PHOTO_SHEET_COPY = {
   removeKid: 'Remove {name}’s photo?',
   saved: 'Photo saved.',
   removed: 'Photo removed.',
-  change: 'Change photo',
   saving: 'Saving…',
 } as const
 
 export const CHAT_LIST_COPY = {
-  new: 'New',
   newMenu: 'New',
   newMessage: 'New message',
   back: 'Chat',
@@ -269,8 +266,49 @@ export const CHAT_LIST_COPY = {
   hidden: 'Deleted. It comes back if someone writes.',
 } as const
 
+export const GROUP_NOTIFY_COPY = {
+  title: 'Notifications',
+  all: 'All',
+  mentions: 'Only @mentions',
+  updates: 'Updates only',
+  mute: 'Mute',
+  muted: 'Muted',
+  mutedFor: 'Muted · {duration}',
+  oneHour: '1 hour',
+  eightHours: '8 hours',
+  oneWeek: '1 week',
+  always: 'Always',
+} as const
+
+export const GROUP_DETAILS_COPY = {
+  time: 'Time',
+  place: 'Place',
+  plan: 'Plan',
+  description: 'Description',
+  noDescription: 'No description',
+  announcements: 'Announcements',
+  announce: 'Announce',
+  noAnnouncements: 'No announcements yet.',
+  pinned: 'Pinned',
+  announceMessage: 'Message',
+  announcePlaceholder: 'Announcement',
+  announceHelper: 'Posts and pins the announcement in Chat.',
+  announceBlank: 'Write an announcement first.',
+  announced: 'Announced and pinned.',
+  pinnedMessage: 'Pinned message',
+  backToChat: 'Back to chat',
+  nextPin: 'Next pin',
+  pinOf: '{i} of {n} ›',
+  messageActions: 'Message',
+  pin: 'Pin',
+  unpin: 'Unpin',
+  pinnedDone: 'Pinned.',
+  unpinnedDone: 'Unpinned.',
+} as const
+
 export const THREAD_COPY = {
   more: 'More',
+  details: 'Details',
   settings: 'Settings',
   message: 'Message',
   send: 'Send',
@@ -442,6 +480,10 @@ export const SESSION_MINE_COPY = {
   requested: 'Waiting for the coach’s OK',
 } as const
 
+export const SESSION_CHILD_COPY = {
+  booked: '{name} booked',
+} as const
+
 export const EVENT_MINE_COPY = {
   signedUp: 'You’re signed up',
   waitlisted: 'You’re on the waitlist',
@@ -543,6 +585,10 @@ export const CHAT_UPDATE_COPY: Record<ChatUpdateKind, ChatUpdateCopy> = {
     coach: { text: 'I posted {day}’s plan.' }, others: { text: '{coach} posted {day}’s plan.' } },
 }
 
+export const CHAT_UPDATE_ACTIONS: Partial<Record<ChatUpdateKind, { label: string; path: string }>> = {
+  payment_remind: { label: 'View payment', path: '/money' },
+}
+
 export const CHAT_UPDATE_GROUP_FORBIDDEN = ['kid', 'family', 'amount', 'method', 'item'] as const
 
 export const MESSAGE_COPY = {
@@ -565,6 +611,12 @@ export const MESSAGE_COPY = {
   from: 'Message from {name}',
   cantLeave: 'You can’t leave this chat.',
   cantHide: 'You can mute this group instead.',
+  deletedAccount: 'Deleted account',
+  requestNotPending: 'That request has already been answered.',
+  requestNotHitting: 'Only a paid hitting request can be messaged from here.',
+  noReachableAdult: 'There is no adult to message for this request.',
+  requestBlocked: 'You can’t message this person.',
+  mentionInvalid: 'That person can’t be mentioned.',
   onlyGroups: 'Only group chats can be switched.',
   oneToOneOnly: 'You can do this from a 1:1 chat.',
   sysBooked: '{who} booked {what} with {coach} · {when}',
@@ -697,6 +749,17 @@ export const SETTINGS_PAGE_COPY = {
   general: 'General',
   terms: 'Terms',
   privacy: 'Privacy',
+  help: 'Help & support',
+} as const
+
+export const HELP_COPY = {
+  title: 'Help & support',
+  topics: [
+    { title: 'Bookings', text: 'Find lessons on Calendar. Open a lesson for changes and cancellations.' },
+    { title: 'Payments', text: 'Find money paid and received in Me → Money.' },
+  ],
+  contactTitle: 'Contact us',
+  contactLine: 'Support email is not configured in this draft.',
 } as const
 
 export const ME_TABS_COPY = {
@@ -744,14 +807,14 @@ export const TODO_LIST_COPY = {
   confirm: 'Confirm',
   pay_: 'Pay',
   gotIt: 'Got it',
-  notYet: 'Not yet',
+  remind: 'Remind',
+  message: 'Message',
   letIn: 'Let in',
   allCame: 'All came',
   attendanceButton: 'Attendance',
   open: 'Open',
   declineInvite: 'Decline this invite?',
   declineRequest: 'Turn down {name}?',
-  notYetConfirm: 'Tell {name} the money hasn’t arrived?',
 } as const
 
 export const SERIES_MOVE_COPY = {
@@ -991,6 +1054,7 @@ export const ADMIT_COPY = {
   noticeIn: '{coach} made room for you: you’re in {title}',
   noticeInKid: '{coach} made room for {kid}: {kid} is in {title}',
   inTold: '{name} is in. {payer} was told.',
+  inLine: '{name} is in · {when}',
   letIn: '{coach} let you in.',
   firstInLine: '{name} is first on the waitlist. {payer} was told.',
   payBy: 'Pay {amount} by {when}.',
@@ -1230,7 +1294,6 @@ export const ORDER_COPY = {
   coachSignedUpBody: 'Signed up by {payer}.',
   sentTitle: '{payer} says they sent {amount} by {method} for {players}',
   sentBody: '{title}. Check your {method} and mark it paid.',
-  notReceivedBody: '{title} · {players} · {amount}. Check that it went to {coach}, or pay another way.',
   refundedTitle: 'Refunded: {title}',
   refundedBody: 'The spots were taken before your payment finished, so we refunded you in full.',
   spotsGoneBody: 'The spots were taken before you finished, so nothing was booked.',
@@ -1242,8 +1305,6 @@ export const ORDER_COPY = {
   notEnoughSpots: 'Only {n} spots left, so there isn’t room for everyone you picked.',
   notEnoughSpotsOne: 'Only 1 spot left, so there isn’t room for everyone you picked.',
   noneLeft: 'It’s full, so there isn’t room for everyone you picked.',
-  quoteLine: '{name}',
-  sentTotal: 'You sent {amount} for {players}.',
   and: ' and ',
   notWeekly: 'This one isn’t weekly, so it can’t repeat.',
   noDates: 'There are no lessons left before that date.',
@@ -1282,11 +1343,8 @@ export const CLAIMS_COPY = {
   waitingConfirm: 'You told {coach} you paid. Waiting for {coach} to confirm.',
   title: 'To confirm · {n}',
   says: 'Says they sent {amount} by {method}',
-  notReceived: 'Not yet',
-  onlyIfArrived: 'Only if it arrived',
   claimBack: '{name} says {amount} was sent by {method}. You’ll be asked if it arrived.',
   gotIt: '{coach} got your {amount} by {method} for {what}.',
-  claimCleared: 'Cleared. Nothing to send back.',
   question: 'Did you get {payer}’s {amount} by {method} for {what}?',
   forLesson: '{kid}’s lesson on {date}',
   forOwnLesson: 'the lesson on {date}',
@@ -1319,8 +1377,6 @@ export const TO_PAY_COPY = {
   by: 'Pay {coach} by {method}',
   byCard: 'Pay by card',
   plain: 'Pay {coach}',
-  campSigned: 'Signed up',
-  campNotPaid: '{amount} not paid',
   payBy: 'Pay by {when}',
   wasDue: 'Was due {when}',
   bringCash: 'Bring {amount} cash to the lesson ({when})',
@@ -1343,7 +1399,6 @@ export const PAID_FIX_COPY = {
   notOutside: 'Only a payment you marked paid can be changed here.',
   sentBack: 'You already sent money back for this, so it can’t be changed.',
   goingBack: 'Money is set to go back for this, so it can’t be changed.',
-  howPaid: 'How did they pay?',
 } as const
 
 export const MONEY_FATE_COPY = {
@@ -1373,6 +1428,7 @@ export const PAYMENT_REMINDER_COPY = {
   body: '{player} · {date} · {amount}.',
   payByCard: 'Pay by card here, or pay {coach} another way.',
   payDirectly: 'Please pay {coach}.',
+  checkPayment: 'Please check your payment to {coach}.',
   sendReminder: 'Send reminder',
   remindedToday: 'Reminded today',
   reminded: 'Reminded {when}',
@@ -1569,6 +1625,7 @@ export const PAY_COPY = {
   claimRefundDirect: 'send {amount} back',
   claimAskBack: 'Ask {coach} for {amount} back.',
   sentWaiting: 'Waiting for {coach} to confirm.',
+  cardStillProcessing: 'My card payment is still processing.',
   refundSentButton: 'Sent back',
   refundSentYes: 'Yes, sent',
   paidLine: 'Paid {amount}',
@@ -1712,12 +1769,9 @@ export const HOURS_COPY = {
   endAfterStart: 'The end time has to be after the start.',
   overlap: 'These hours overlap. Change one of them.',
   untilAfterStart: 'Repeat until has to be after the first day.',
-  gap: 'Time between lessons',
-  blockTitle: 'Blocked',
   busy: 'Busy',
   exceptionsAttached: 'These hours have saved one-time changes. Change those first.',
   weekly: 'Every week',
-  blockThis: 'Block this time',
 } as const
 
 export const BOOKING_COPY = {
@@ -1750,7 +1804,7 @@ export const BOOKING_COPY = {
   inviteDoneSpan: 'Confirmed · {span}',
   inviteWithdrawn: '{coach} withdrew this invitation.',
   cancelOne: 'Cancel {whose} {noun} on {date}? {money}',
-  packagePaid: 'Package',
+  packagePaid: 'Prepaid',
   signInToBook: 'Sign in to book. New here? It takes a minute with your mobile number.',
   signInButton: 'Sign in to book',
   signedOutNote: 'You’ll make an account next.',
@@ -1854,12 +1908,15 @@ export const LEDGER_COPY = {
   iSent: 'I paid {amount} · waiting for {person}',
   sentWaiting: 'Sent by {method} · waiting for me',
   received: 'Received',
-  paid: 'Paid',
   paidByCard: 'Paid by card',
   paidAtCourt: 'Paid at court',
   paidBy: 'Paid by {method}',
   refundReceived: 'Refund received',
   refundSent: 'Refund sent',
+  reportedPaid: '{person} says they paid {amount}',
+  refundTo: 'Refund to {person}',
+  refundedBy: '{person} refunded {amount}',
+  refunded: 'Refunded',
 } as const
 
 export const GET_PAID_COPY = {

@@ -87,6 +87,9 @@ private struct MeList: View {
     @Environment(SessionStore.self) private var session
     @State private var editingName = false
     @State private var showingShare = false
+    @State private var showingAdultQR = false
+
+    private var canShareAdultQR: Bool { account.adultConfirmed && !account.isProvider && layout.share == nil }
 
     private var layout: MeLayout { MeLayout(data.page) }
     private var profileRow: MePage.Row? { layout.profile }
@@ -104,6 +107,7 @@ private struct MeList: View {
                     .accessibilityIdentifier("me.settings")
             }
         }
+        .meListStyle()
         .refreshable { await reload() }
         .sheet(isPresented: $editingName) {
             NameSheet(details: data.details) { await reload() }
@@ -111,16 +115,19 @@ private struct MeList: View {
         .navigationDestination(isPresented: $showingShare) {
             if let share = layout.share { MeShareScreen(share: share) }
         }
+        .navigationDestination(isPresented: $showingAdultQR) {
+            if canShareAdultQR { AdultQRShareScreen() }
+        }
     }
 
     private var header: some View {
         HStack(spacing: 14) {
-            PhotoButton(playerId: nil, name: data.details.displayName, photoUrl: data.details.photoUrl, size: 64, saved: reload)
+            MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, saved: reload)
             VStack(alignment: .leading, spacing: 4) {
                 Button { editingName = true } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(data.details.displayName).font(.title3.weight(.semibold)).foregroundStyle(.primary)
-                        Text("@\(data.details.username)").font(.subheadline).foregroundStyle(.secondary)
+                        Text(data.details.displayName).meNameFont().foregroundStyle(CalendarInkStyle())
+                        Text("@\(data.details.username)").font(.subheadline).foregroundStyle(CalendarMutedStyle())
                     }
                     .frame(minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
@@ -136,18 +143,29 @@ private struct MeList: View {
                     .accessibilityIdentifier("me.profile")
                 }
             }
-            if layout.share != nil {
+            if layout.share != nil || canShareAdultQR {
                 Spacer(minLength: 0)
-                Button { showingShare = true } label: {
-                    Image(systemName: "qrcode").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
+                Group {
+                    if layout.share != nil {
+                        Button { showingShare = true } label: { qrGlyph }
+                            .accessibilityLabel("Share my page")
+                            .accessibilityIdentifier("me.share")
+                    } else {
+                        Button { showingAdultQR = true } label: { qrGlyph }
+                            .accessibilityLabel("Share my QR")
+                            .accessibilityIdentifier("me.adultQR")
+                    }
                 }
                 .buttonStyle(.borderless)
-                .accessibilityLabel("Share my page")
-                .accessibilityIdentifier("me.share")
+                .meQRLook()
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("me.header")
+    }
+
+    private var qrGlyph: some View {
+        Image(systemName: "qrcode").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
     }
 
     @ViewBuilder
@@ -242,6 +260,7 @@ private struct SettingsContent: View {
                 }
             }
         }
+        .meListStyle()
         .refreshable { await reload() }
     }
 }
@@ -261,9 +280,29 @@ struct HelpScreen: View {
             ForEach(MeLayout.helpCenter, id: \.title) { entry in
                 Section(entry.title) { Text(entry.text).font(.subheadline) }
             }
+            Section {
+                NavigationLink { ContactUsScreen() } label: { Text(ContactUsPlaceholder.title).frame(minHeight: 44, alignment: .leading) }
+                    .accessibilityIdentifier("help.contactUs")
+            }
         }
         .navigationTitle("Help & support")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct ContactUsScreen: View {
+    var body: some View {
+        List {
+            Section {
+                Text(ContactUsPlaceholder.line)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("contactUs.line")
+            }
+        }
+        .navigationTitle(ContactUsPlaceholder.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("contactUs.screen")
     }
 }
 
@@ -491,6 +530,8 @@ struct PhotoButton: View {
     let name: String
     let photoUrl: String?
     var size: CGFloat = 64
+    var corner: CGFloat? = nil
+    var outline: Color? = nil
     let saved: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -505,7 +546,8 @@ struct PhotoButton: View {
 
     var body: some View {
         Button { choosing = true } label: {
-            Avatar(name: name, photoUrl: photoUrl, size: size)
+            Avatar(name: name, photoUrl: photoUrl, size: size, corner: corner)
+                .overlay { if let outline { AvatarClipShape(corner: corner).stroke(outline, lineWidth: 1) } }
                 .overlay { if busy { ProgressView() } }
                 .overlay(alignment: .bottomTrailing) {
                     Image(systemName: "camera.fill")
@@ -517,7 +559,7 @@ struct PhotoButton: View {
                         .accessibilityHidden(true)
                 }
                 .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Circle())
+                .contentShape(AvatarClipShape(corner: corner))
         }
         .buttonStyle(.plain)
         .disabled(busy)
@@ -577,6 +619,7 @@ struct Avatar: View {
     let name: String
     let photoUrl: String?
     var size: CGFloat = 40
+    var corner: CGFloat? = nil
     @Environment(SessionStore.self) private var session
 
     private var initials: String {
@@ -596,7 +639,7 @@ struct Avatar: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(Circle())
+        .clipShape(AvatarClipShape(corner: corner))
         .accessibilityHidden(true)
         .task(id: AvatarKey(url: url, epoch: PhotoCache.shared.epoch)) {
             loaded = nil
@@ -613,7 +656,7 @@ struct Avatar: View {
 
     private var placeholder: some View {
         ZStack {
-            Circle().fill(Color.accentColor.opacity(0.15))
+            AvatarClipShape(corner: corner).fill(Color.accentColor.opacity(0.15))
             Text(initials).font(.system(size: size * 0.36, weight: .semibold)).foregroundStyle(Color.accentColor)
         }
     }

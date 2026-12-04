@@ -8,6 +8,7 @@ import { eventCommands } from '../modules/events/commands'
 import { drawCommands } from '../modules/events/draw-commands'
 import { calendarCommands } from '../modules/calendar/commands'
 import { messagingCommands } from '../modules/messaging/commands'
+import { threadSearchCommands } from '../modules/messaging/search-commands'
 import { notificationCommands } from '../modules/notifications/commands'
 import { packageCommands } from '../modules/packages/commands'
 import { paymentCommands } from '../modules/payments/commands'
@@ -15,6 +16,7 @@ import { orderCommands } from '../modules/payments/order-commands'
 import { progressCommands } from '../modules/progress/commands'
 import { photoCommands } from '../modules/photos/commands'
 import { connectionCommands } from '../modules/connections/commands'
+import { qrCommands } from '../modules/connections/qr-commands'
 import { availabilityCommands } from '../modules/availability/commands'
 import { providerCommands } from '../modules/providers/commands'
 import { scheduleCommands } from '../modules/schedule/commands'
@@ -33,6 +35,7 @@ export const commands = {
   ...notificationCommands,
   ...deviceCommands,
   ...messagingCommands,
+  ...threadSearchCommands,
   ...discoveryCommands,
   ...eventCommands,
   ...drawCommands,
@@ -41,6 +44,7 @@ export const commands = {
   ...progressCommands,
   ...photoCommands,
   ...connectionCommands,
+  ...qrCommands,
 }
 
 type Commands = typeof commands

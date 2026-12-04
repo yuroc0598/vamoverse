@@ -145,27 +145,6 @@ enum PayText {
     }
 }
 
-struct CardTotalLines: View {
-    let priceCents: Int
-    let processingFeeCents: Int
-    let totalCents: Int
-
-    var body: some View {
-        VStack(spacing: 4) {
-            line(Labels.shared.fee("price"), priceCents)
-            line(Labels.shared.fee("processingFee"), processingFeeCents)
-            line(Labels.shared.fee("total"), totalCents).fontWeight(.semibold)
-        }
-        .font(.subheadline)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("pay.cardTotal")
-    }
-
-    private func line(_ label: String, _ cents: Int) -> some View {
-        HStack { Text(label); Spacer(); Text(VamoFormat.money(cents)) }
-    }
-}
-
 struct PayByCardButton: View {
     let quote: PayByCard
     var id = "booking.payBalance"
@@ -185,72 +164,20 @@ struct PayByCardButton: View {
     }
 }
 
-struct ToPaySections: View {
-    let toPay: ToPay
-
-    private var bills: [ToPay.Item] { toPay.items.filter { $0.waiting != true } }
-    private var waiting: [ToPay.Item] { toPay.items.filter { $0.waiting == true } }
-    private var waitingTitle: String {
-        let coaches = Set(waiting.compactMap(\.coachName))
-        if coaches.count == 1, let coach = coaches.first {
-            return Labels.shared.moneyPage("waitingFor", fallback: "Waiting for {coach}").replacingOccurrences(of: "{coach}", with: coach)
-        }
-        return Labels.shared.moneyPage("waitingSeveral", fallback: "Waiting to confirm")
-    }
-
-    var body: some View {
-        if !bills.isEmpty {
-            Section(toPay.title) {
-                ForEach(bills) { item in
-                    NavigationLink(value: AppLink.parse(item.link)) {
-                        HStack(alignment: .top) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("\(item.playerName) · \(item.title)").fontWeight(.medium)
-                                Text(Self.billLine(item)).font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("toPay.line")
-                            }
-                            Spacer()
-                            Text(item.amountText).fontWeight(.medium)
-                        }
-                        .frame(minHeight: 44)
-                    }
-                    .accessibilityIdentifier("toPay.item")
-                }
-            }
-        }
-        if !waiting.isEmpty {
-            Section(waitingTitle) {
-                ForEach(waiting) { item in
-                    NavigationLink(value: AppLink.parse(item.link)) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("\(item.playerName) · \(item.title)")
-                            Text(item.dueText ?? item.whenText).font(.caption.weight(.medium)).foregroundStyle(.blue).accessibilityIdentifier("toPay.waiting")
-                        }
-                        .frame(minHeight: 44)
-                    }
-                    .accessibilityIdentifier("toPay.waitingItem")
-                }
-            }
-        }
-    }
-
-    static func billLine(_ item: ToPay.Item) -> String {
-        let fee = item.feeKind == "no_show" ? Labels.shared.paymentPurpose("no_show_fee") : item.feeKind == "late_cancel" ? Labels.shared.paymentPurpose("late_cancel_fee") : nil
-        let failed = item.cardFailed == true ? Labels.shared.markPaidCopy("cardFailed", fallback: "Card didn’t go through") : nil
-        return ToPayLine.text(fee: fee, failed: failed, note: item.note, whenText: item.whenText, dueText: item.dueText, howText: item.howText)
-    }
-}
-
 struct HowToPayCard: View {
     let how: HowToPay
     var othersBehindDisclosure = false
     var sentShownAbove = false
     var anotherWay: AnyView? = nil
+    var inlineNotice: String? = nil
     let markSent: (PayMethod) async -> Void
     @Environment(\.openURL) private var openURL
     @Environment(Toasts.self) private var toasts
     @State private var showingVenmoQr = false
     @State private var choosingSentMethod = false
     @State private var busy = false
+    @State private var sentFrom = ClaimNoticeAnchor.primary
+    @State private var othersExpanded = false
 
     private var amount: String { VamoFormat.money(how.amountCents) }
     private var order: [PayMethod] {
@@ -260,8 +187,17 @@ struct HowToPayCard: View {
     }
     private var sendable: [PayMethod] { order.filter { $0 != "cash" } }
 
+    @ViewBuilder
+    private func noticeLine(below id: String) -> some View {
+        if let inlineNotice, ClaimNoticeAnchor.resolve(sentFrom: sentFrom, expanded: othersExpanded) == id {
+            Text(inlineNotice)
+                .font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("howToPay.cardPending")
+        }
+    }
+
     private func sentButton(_ method: PayMethod, id: String) -> some View {
-        Button { send(method) } label: { Text((method == how.method ? how.sentLabel : nil) ?? Labels.shared.pay("sentButton")).frame(maxWidth: .infinity) }
+        Button { send(method, from: id) } label: { Text((method == how.method ? how.sentLabel : nil) ?? Labels.shared.pay("sentButton")).frame(maxWidth: .infinity) }
             .buttonStyle(.bordered)
             .controlSize(.large)
             .disabled(busy)
@@ -278,7 +214,9 @@ struct HowToPayCard: View {
         }
     }
 
-    private var nothingLeft: Bool { sentShownAbove && how.sent != nil && !how.payNow && !(how.canMarkSent && !sendable.isEmpty) && anotherWay == nil }
+    private var showsIPaid: Bool { ClaimControls.cardShowsIPaid(canMarkSent: how.canMarkSent, hasVenmo: how.venmo != nil, hasZelle: how.zelle != nil) }
+
+    private var nothingLeft: Bool { sentShownAbove && how.sent != nil && !how.payNow && !showsIPaid && anotherWay == nil }
 
     var body: some View {
         if !nothingLeft { card }
@@ -309,29 +247,37 @@ struct HowToPayCard: View {
                 methodBlock(method)
             }
             if how.payNow && collapse, let chosen = order.first {
-                if how.canMarkSent && chosen != "cash" { sentButton(chosen, id: "howToPay.sent") }
+                if how.canMarkSent && chosen != "cash" {
+                    sentButton(chosen, id: ClaimNoticeAnchor.primary)
+                    noticeLine(below: ClaimNoticeAnchor.primary)
+                }
                 Divider()
-                DisclosureGroup {
+                DisclosureGroup(isExpanded: $othersExpanded) {
                     ForEach(order.dropFirst(), id: \.self) { method in
                         methodBlock(method).padding(.top, 8)
-                        if how.canMarkSent && method != "cash" { sentButton(method, id: "howToPay.sent.\(method)") }
+                        if how.canMarkSent && method != "cash" {
+                            sentButton(method, id: "\(ClaimNoticeAnchor.optionPrefix)\(method)")
+                            noticeLine(below: "\(ClaimNoticeAnchor.optionPrefix)\(method)")
+                        }
                     }
                     if let anotherWay { anotherWay.padding(.top, 8) }
                 } label: {
                     Text(Labels.shared.inviteCopy("payAnotherWay", fallback: "Pay another way")).frame(minHeight: 44)
                 }
+                noticeLine(below: ClaimNoticeAnchor.disclosure)
             } else if let anotherWay {
                 anotherWay
             }
-            if !(how.payNow && collapse) && how.canMarkSent && !sendable.isEmpty {
+            if !(how.payNow && collapse) && showsIPaid {
                 Divider()
                 Button {
-                    if sendable.count == 1 { send(sendable[0]) } else { choosingSentMethod = true }
+                    if sendable.count == 1 { send(sendable[0], from: ClaimNoticeAnchor.primary) } else { choosingSentMethod = true }
                 } label: { Text((sendable.count == 1 ? how.sentLabel : nil) ?? Labels.shared.pay("sentButton")).frame(maxWidth: .infinity) }
                     .buttonStyle(.bordered)
                     .controlSize(.large)
                     .disabled(busy)
                     .accessibilityIdentifier("howToPay.sent")
+                noticeLine(below: ClaimNoticeAnchor.primary)
             }
         }
         .sheet(isPresented: $showingVenmoQr) {
@@ -339,7 +285,7 @@ struct HowToPayCard: View {
         }
         .confirmationDialog(Labels.shared.pay("sentButton"), isPresented: $choosingSentMethod, titleVisibility: .visible) {
             ForEach(sendable, id: \.self) { method in
-                Button(Labels.shared.payMethod(method)) { send(method) }
+                Button(Labels.shared.payMethod(method)) { send(method, from: ClaimNoticeAnchor.primary) }
             }
         }
     }
@@ -375,36 +321,13 @@ struct HowToPayCard: View {
         }
     }
 
-    private func send(_ method: PayMethod) {
+    private func send(_ method: PayMethod, from id: String) {
+        sentFrom = id
         busy = true
         Task {
             await markSent(method)
             busy = false
         }
-    }
-}
-
-struct RefundSentButton: View {
-    let confirm: String
-    let run: @MainActor () async -> Bool
-    @State private var busy = false
-    @State private var asking = false
-
-    var body: some View {
-        Button(Labels.shared.pay("refundSentButton")) { asking = true }
-            .disabled(busy)
-            .accessibilityIdentifier("refundSent")
-            .alert(confirm, isPresented: $asking) {
-                Button("Cancel", role: .cancel) {}
-                Button(Labels.shared.pay("refundSentYes")) {
-                    guard !busy else { return }
-                    busy = true
-                    Task {
-                        _ = await run()
-                        busy = false
-                    }
-                }
-            }
     }
 }
 
@@ -445,24 +368,6 @@ struct SentClaimLine: View {
                 .font(.caption.weight(.medium)).foregroundStyle(.blue)
                 .accessibilityIdentifier(id)
         }
-    }
-}
-
-struct NotReceivedButton: View {
-    let player: String
-    var label: String? = nil
-    let run: () async -> Void
-    @State private var confirming = false
-
-    var body: some View {
-        Button(label ?? Labels.shared.pay("notReceivedButton")) { confirming = true }
-            .accessibilityIdentifier("notReceived")
-            .alert(Labels.shared.pay("notReceivedConfirm", ["player": player]), isPresented: $confirming) {
-                Button("Cancel", role: .cancel) {}
-                Button(label ?? Labels.shared.pay("notReceivedButton")) {
-                    Task { await run() }
-                }
-            }
     }
 }
 
