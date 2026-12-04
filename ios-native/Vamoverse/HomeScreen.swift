@@ -18,13 +18,25 @@ struct HomeScreen: View {
     }
 
     @State private var choice = CalendarChipChoice()
+    @State private var tab = CalendarViewTab.list
+    @State private var anchor: String?
 
     var body: some View {
         Loaded(load: load) { data, reload in
             List {
                 if let todo = data.todo { TodoSection(list: todo, reload: reload) }
+                Section { CalendarViewSwitch(selection: $tab) }
+                    .listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear)
+                if tab != .list {
+                    Section {
+                        PlayerRangeHost(tab: tab, anchor: anchor ?? CalendarAgenda.today(zone: data.zone) ?? "", choice: $choice,
+                                        onAnchor: { anchor = $0 }, onDay: { anchor = $0; tab = .day })
+                    }
+                    .listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear)
+                }
                 let scope = CalendarAgendaScope(data.agenda, viewer: checkoutScope(session) ?? "")
                 let selected = choice.selected(in: scope)
+                if tab == .list {
                 AgendaChipBar(scope: scope, choice: $choice).listRowSeparator(.hidden).listRowBackground(Color.clear)
                 AgendaSections(scope: scope, selected: selected, zone: data.zone, notes: notes(data))
                 let shown = CalendarAgenda.shownLinks(items: scope.items, today: scope.today)
@@ -91,6 +103,7 @@ struct HomeScreen: View {
                             }
                         }
                     }
+                }
                 }
             }
             .calendarListStyle()
