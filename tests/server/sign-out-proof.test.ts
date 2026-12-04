@@ -360,3 +360,86 @@ describe('an old immediate sign-out cannot unlink a newer same-user registration
     expect(await devices()).toEqual([])
   })
 })
+
+describe('registering cannot resurrect the registration of a session that was signed out first', () => {
+  it('a register authenticated before the revoke but written after it is refused and writes nothing', async () => {
+    const maya = await makeUser('Maya')
+    const s = await appSession(maya.userId)
+    await db.query(`UPDATE auth_sessions SET revoked_at = now() WHERE id = $1`, [s.sessionId])
+    expect(await s.run('devices.register', { token: T1, environment: 'sandbox' }).catch((e) => e)).toMatchObject({ code: 'unauthorized', details: { reason: 'session_expired' } })
+    expect(await devices()).toEqual([])
+    expect(await db.query(`SELECT 1 FROM sign_out_proofs`)).toEqual([])
+  })
+
+  it('an expired session is refused the same way', async () => {
+    const maya = await makeUser('Maya')
+    const s = await appSession(maya.userId)
+    await db.query(`UPDATE auth_sessions SET access_expires_at = now() - interval '1 second' WHERE id = $1`, [s.sessionId])
+    expect(await s.run('devices.register', { token: T1, environment: 'sandbox' }).catch((e) => e)).toMatchObject({ code: 'unauthorized' })
+    expect(await devices()).toEqual([])
+  })
+
+  it('a refused register leaves a registration the session wrote earlier exactly as it was', async () => {
+    const maya = await makeUser('Maya')
+    const s = await appSession(maya.userId)
+    await register(s)
+    const before = await devices()
+    await db.query(`UPDATE auth_sessions SET revoked_at = now() WHERE id = $1`, [s.sessionId])
+    await s.run('devices.register', { token: T1, environment: 'sandbox' }).catch(() => undefined)
+    expect(await devices()).toEqual(before)
+  })
+
+  it('the write happens in one transaction that first share-locks the exact session row, ahead of the device row', async () => {
+    const maya = await makeUser('Maya')
+    const s = await appSession(maya.userId)
+    const log: string[] = []
+    hooks.wrap = (t) => ({ query: (async (text: string, params?: unknown[]) => { log.push(text); return t.query(text, params as never) }) as Db['query'] })
+    await register(s)
+    const lock = log.findIndex((q) => /FROM auth_sessions WHERE id = \$1 AND user_id = \$2 AND revoked_at IS NULL AND access_expires_at > now\(\) FOR SHARE$/.test(q))
+    const write = log.findIndex((q) => /INSERT INTO devices/.test(q))
+    const mintLock = log.findIndex((q) => /pg_advisory_xact_lock/.test(q))
+    expect(lock).toBe(0)
+    expect(write).toBeGreaterThan(lock)
+    expect(mintLock).toBeGreaterThan(write)
+  })
+
+  it('a live session, app or web, still registers; only the app session gets a proof', async () => {
+    const maya = await makeUser('Maya')
+    const app = await appSession(maya.userId)
+    const web = await appSession(maya.userId, 'web')
+    expect((await register(app)).proof).toMatch(/^sop_/)
+    expect((await web.run('devices.register', { token: T2, environment: 'sandbox' })).signOutProof).toBeNull()
+    expect((await devices()).map((d) => d.token)).toEqual([T1, T2].sort())
+  })
+})
+
+describe('a registration whose session is gone is swept by the hourly prune', () => {
+  it('removes rows of revoked or deleted sessions, keeps live, newer-session and pre-session rows', async () => {
+    const maya = await makeUser('Maya')
+    const dana = await makeUser('Dana')
+    const dead = await appSession(maya.userId)
+    const gone = await appSession(maya.userId)
+    const live = await appSession(dana.userId)
+    const tokens = ['c', 'd', 'e', 'f'].map((c) => c.repeat(64))
+    await register(dead, T1)
+    await register(gone, T2)
+    await register(live, tokens[0])
+    await db.query(`INSERT INTO devices (id, user_id, token, environment) VALUES ('dev_legacy', $1, $2, 'sandbox')`, [maya.userId, tokens[1]])
+    await db.query(`UPDATE auth_sessions SET revoked_at = now() WHERE id = $1`, [dead.sessionId])
+    await db.query(`DELETE FROM auth_sessions WHERE id = $1`, [gone.sessionId])
+    await pruneSessions(db)
+    expect((await devices()).map((d) => d.token)).toEqual([tokens[0], tokens[1]].sort())
+  })
+
+  it('a registration that a lost response left behind after sign-out is removed, while the proof alone could not', async () => {
+    const maya = await makeUser('Maya')
+    const s = await appSession(maya.userId)
+    const first = await register(s)
+    await s.run('devices.register', { token: T1, environment: 'sandbox' })
+    expect(await anon('auth.signOutWithProof', { proof: first.proof })).toEqual({ ok: true })
+    expect(await devices()).toHaveLength(1)
+    await pruneSessions(db)
+    expect(await devices()).toEqual([])
+  })
+})
+

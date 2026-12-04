@@ -208,6 +208,23 @@ struct SignOutProofTests {
         #expect(result.sessionOnly == 1)
     }
 
+    @Test(.enabled(if: AppIconBadgeTests.appSources != nil)) func registrationsAndProofMintsRunOneAtATimeInTheOrderTheyWereAskedSoAnOlderAnswerCannotReplaceANewerProof() {
+        let store = Self.source("SessionStore.swift")
+        let entry = Self.section(of: store, from: "    private func registerPendingDevice() async {", to: "    private func registerAndRememberProof() async {")
+        let body = Self.section(of: store, from: "    private func registerAndRememberProof() async {", to: "    private func rememberSignOutProof(")
+        let mint = Self.section(of: store, from: "    private func mintSignOutProof() async {", to: "    func flushSignOutProofs() async {")
+        #expect(!entry.isEmpty && !body.isEmpty && !mint.isEmpty)
+        #expect(entry.contains("let previous = proofChain") && entry.contains("await previous?.value") && entry.contains("proofChain = work") && entry.contains("await work.value"))
+        #expect(!entry.contains(".devicesRegister") && !entry.contains(".authSignOutProof"))
+        #expect(Self.count(of: ".devicesRegister", in: store) == 1 && Self.count(of: ".authSignOutProof", in: store) == 1)
+        #expect(Self.count(of: "mintSignOutProof()", in: store) == 3)
+        #expect(Self.count(of: "registerPendingDevice()", in: store) >= 3)
+        #expect(body.contains("let generation = signInGeneration") && body.contains("rememberSignOutProof(registered.signOutProof, generation: generation)"))
+        #expect(mint.contains("let generation = signInGeneration") && mint.contains("rememberSignOutProof(reply.signOutProof, generation: generation)"))
+    }
+
+    private static func count(of needle: String, in text: String) -> Int { text.components(separatedBy: needle).count - 1 }
+
     private static func source(_ name: String) -> String {
         guard let root = AppIconBadgeTests.appSources else { return "" }
         return (try? String(contentsOf: root.appendingPathComponent(name), encoding: .utf8)) ?? ""

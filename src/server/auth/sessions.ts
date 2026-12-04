@@ -136,5 +136,6 @@ export async function pruneSessions(db: Db): Promise<number> {
        OR (kind = 'app' AND refresh_expires_at < now()) OR (kind = 'web' AND access_expires_at < now()) RETURNING id`)
   await db.query(`DELETE FROM auth_codes WHERE expires_at < now() - interval '1 day'`)
   await pruneSignOutProofs(db)
+  await db.query(`DELETE FROM devices d WHERE d.registration_session IS NOT NULL AND NOT EXISTS (SELECT 1 FROM auth_sessions s WHERE s.id = d.registration_session AND s.revoked_at IS NULL)`)
   return gone.length
 }

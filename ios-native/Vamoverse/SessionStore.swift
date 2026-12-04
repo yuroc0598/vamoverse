@@ -27,6 +27,7 @@ final class SessionStore {
     private let tokens: TokenStore
     private let proofs: SignOutProofStore
     private var flushingSignOuts = false
+    private var proofChain: Task<Void, Never>?
 
     init(baseURL: URL = AppConfig.baseURL) {
         let tokens = TokenStore(server: baseURL)
@@ -207,6 +208,16 @@ final class SessionStore {
     }
 
     private func registerPendingDevice() async {
+        let previous = proofChain
+        let work = Task {
+            await previous?.value
+            await registerAndRememberProof()
+        }
+        proofChain = work
+        await work.value
+    }
+
+    private func registerAndRememberProof() async {
         let generation = signInGeneration
         guard account != nil else { return }
         guard let token = UserDefaults.standard.string(forKey: Self.deviceTokenKey) else {
