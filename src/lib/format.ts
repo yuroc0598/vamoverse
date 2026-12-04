@@ -753,6 +753,8 @@ export const SETTINGS_PAGE_COPY = {
   general: 'General',
   terms: 'Terms',
   privacy: 'Privacy',
+  termsPrivacy: 'Terms & privacy',
+  helpHeading: 'Help',
   help: 'Help & support',
 } as const
 
