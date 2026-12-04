@@ -404,8 +404,6 @@ const MANUAL_DISPATCH: Record<string, string> = {
   'app/(app)/money/money-ledger-row.tsx: call(request.command, request.input as never)': 'An existing command and authorized input from the row descriptor, checked by ledgerActionRequest before dispatch',
   'app/(app)/money/money-ledger-row.tsx: run(asking, event.currentTarget.dataset.method)': 'The selected row descriptor and a method chosen from that descriptor',
   'app/(app)/money/money-ledger-row.tsx: run(action)': 'The row descriptor for a visible action with no extra confirmation or method selection',
-  'app/(app)/money/remind-button.tsx: run(true)': 'local ClaimAnswerButtons helper, always money.claimAnswer with got=true',
-  'app/(app)/money/remind-button.tsx: run(false)': 'local ClaimAnswerButtons helper, always money.claimAnswer with got=false',
 }
 const PINNED_SOURCES: Record<string, { literal: string[]; nonLiteral: string[] }> = {
   'app/(app)/money/get-paid.tsx': { literal: ['credits.sold', 'money.month', 'money.summary', 'provider.settings'], nonLiteral: [] },
@@ -416,7 +414,7 @@ const PINNED_SOURCES: Record<string, { literal: string[]; nonLiteral: string[] }
   'app/(app)/money/month-controls.tsx': { literal: ['money.monthCsv'], nonLiteral: [] },
   'app/(app)/money/remind-button.tsx': {
     literal: ['bookings.changePaid', 'bookings.markNotPaid', 'bookings.markPaid', 'bookings.refundSent', 'bookings.unmarkPaid', 'events.changePaid', 'events.markNotPaid', 'events.markPaid', 'events.refundSent', 'events.unmarkPaid', 'money.claimAnswer', 'orders.markPaid'],
-    nonLiteral: ['run(true)', 'run(false)'],
+    nonLiteral: [],
   },
   'app/(app)/r/[id]/page.tsx': { literal: ['events.registration'], nonLiteral: [] },
   'app/(app)/r/[id]/registration-actions.tsx': { literal: ['events.cancelRegistration', 'events.checkout', 'events.payBalance'], nonLiteral: [] },

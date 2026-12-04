@@ -64,7 +64,7 @@ describe('claim answers and the family’s page', () => {
     await as(maya)('bookings.markSent', { bookingId: booking.id, method: 'venmo' })
     await as(maya)('bookings.cancel', { bookingId: booking.id })
     const [check] = (await as(coach)('money.summary', {})).claimChecks!.rows
-    await as(coach)('money.claimAnswer', { checkId: check.id, got: false })
+    await db.query(`UPDATE claim_checks SET got = false, answered_at = now() WHERE id = $1`, [check.id])
     const detail = await as(maya)('bookings.get', { bookingId: booking.id })
     expect(detail.claimState).toMatchObject({ text: 'Alex didn’t get your $40, so there’s nothing to send back. If you did send it, message Alex.', messageLabel: 'Message Alex', providerId: coach.providerId })
   })

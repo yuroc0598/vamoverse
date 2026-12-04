@@ -29,9 +29,7 @@ struct FixtureTests {
         "bookings.mine": { _ = try decode($0, as: [MyBooking].self) },
         "bookings.get": { _ = try decode($0, as: BookingDetail.self) },
         "bookings.markSent": { _ = try decode($0, as: BookingDetail.self) },
-        "bookings.notReceived": { let answer = try decode($0, as: Answered.self); #expect(answer.message?.isEmpty == false) },
         "events.markSent": { _ = try decode($0, as: RegistrationDetail.self) },
-        "events.notReceived": { let answer = try decode($0, as: Answered.self); #expect(answer.message?.isEmpty == false) },
         "find.providers": { _ = try decode($0, as: [ProviderCard].self) },
         "find.sessions": { _ = try decode($0, as: [SessionView].self) },
         "schedule.public": { _ = try decode($0, as: PublicSchedule.self) },
@@ -426,21 +424,15 @@ struct FixtureTests {
         #expect(try detail("bookings.get.parent.not-received.json", BookingDetail.self).howToPay?.showNotReceived == true)
         #expect(try detail("events.registration.parent.not-received.json", RegistrationDetail.self).howToPay?.showNotReceived == true)
         let roster = try detail("sessions.roster.coach.sent-claim.json", [RosterEntry].self)
-        #expect(roster.contains { $0.sentClaim != nil && $0.actions?.notReceived == true })
+        #expect(roster.contains { $0.sentClaim != nil })
         let signups = try detail("events.registrations.coach.sent-claim.json", [RegistrationRow].self)
-        #expect(signups.contains { $0.sentClaim != nil && $0.actions.notReceived })
+        #expect(signups.contains { $0.sentClaim != nil })
         let money = try detail("money.summary.coach.sent-claim.json", MoneySummary.self)
         #expect(money.claims?.title.hasPrefix("To confirm · ") == true && money.claims?.rows.contains { $0.text.hasPrefix("Says they sent") && $0.markPaidConfirm != nil } == true)
-        let refused = try #require(Self.fixtures.first { $0.file == "bookings.notReceived.coach.error-not-marked-sent.json" })
-        do { let _: JSONValue = try APIClient.decode(refused.data, status: 400, label: "x"); Issue.record("expected an error") } catch {
-            #expect(error.reason == "not_marked_sent")
-        }
         let claim = try #require(roster.compactMap(\.sentClaim).first)
         let text = VamoFormat.sentClaim(claim, timeZone: "America/Los_Angeles")
         #expect(text.hasPrefix("Says they sent \(VamoFormat.money(claim.amountCents)) by \(Labels.shared.payMethod(claim.method)) · ") && !text.contains("{"))
-        #expect(Labels.shared.pay("notReceivedButton") == "Not yet")
         #expect(try detail("bookings.markSent.parent.json", BookingDetail.self).howToPay?.sent?.amountCents == 3500)
-        #expect(money.owed.allSatisfy { $0.actions.notReceived == ($0.sentClaim != nil) })
         let eventClaim = try detail("money.summary.coach.event-claim.json", MoneySummary.self)
         #expect(eventClaim.claims?.rows.contains { $0.registrationId != nil && $0.markPaidConfirm != nil } == true)
         #expect(eventClaim.owedEvents?.contains { row in row.sentClaim.map { $0.amountCents >= row.amountCents } ?? false } != true)
@@ -483,7 +475,7 @@ struct FixtureTests {
         let money = try detail("money.summary.coach.to-refund.json", MoneySummary.self)
         #expect(money.toRefund.allSatisfy { $0.amountCents > 0 && ($0.bookingId != nil) != ($0.registrationId != nil) && $0.confirm.hasPrefix("Did you send ") })
         let check = try #require(try detail("money.summary.coach.claim-check.json", MoneySummary.self).claimChecks?.rows.first)
-        #expect(check.text.hasPrefix("Did you get ") && !check.yesLabel.isEmpty && !check.noLabel.isEmpty && (check.bookingId != nil) != (check.registrationId != nil))
+        #expect(check.text.hasPrefix("Did you get ") && !check.yesLabel.isEmpty && (check.bookingId != nil) != (check.registrationId != nil))
         #expect(VamoFormat.paidLine(paidCents: 38651, refundedCents: 7730) == "Paid $386.51 · $77.30 refunded" && VamoFormat.paidLine(paidCents: 0, refundedCents: 0) == nil)
         #expect(try detail("events.refundSent.coach.json", RefundSentResult.self).sent)
         let family = try detail("events.registration.parent.refund-sent.json", RegistrationDetail.self)

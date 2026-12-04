@@ -76,9 +76,8 @@ export interface MoneySummary {
     markPaidConfirm: string
     markPaidMethods: OutsideMethod[]
     markPaidMethod: OutsideMethod | null
-    actions: { notReceived: boolean; markPaid: boolean }
+    actions: { markPaid: boolean }
     markPaidLabel: string
-    notReceivedLabel: string
     playerId: string | null
     student: boolean
   }[]
@@ -124,8 +123,8 @@ export async function moneySummary(db: Db, providerId: string, days = 30): Promi
       canRemind: canRemind(o), canPayByCard: o.canPayByCard, sentClaim,
       markPaidConfirm: markPaidConfirm(o.playerName, unclaimed(o.amountCents, sentClaim) || o.amountCents, lessonWhat(o.sessionTitle, o.startsAt, timeZone)),
       markPaidMethods: markPaidWaysFor(o.acceptedMethods, cardTrouble(o)), markPaidMethod: markPaidWaysFor(o.acceptedMethods, cardTrouble(o)).find((m) => m === (o.sentMethod ?? o.payMethod)) ?? null,
-      actions: { notReceived: Boolean(sentClaim), markPaid: true },
-      markPaidLabel: sentClaim ? MARK_PAID_COPY.gotIt : MARK_PAID_COPY.button, notReceivedLabel: MARK_PAID_COPY.notYet,
+      actions: { markPaid: true },
+      markPaidLabel: sentClaim ? MARK_PAID_COPY.gotIt : MARK_PAID_COPY.button,
     }
   })
   const upcoming = (await listUpcomingUnpaid(db, providerId)).map((o) => {

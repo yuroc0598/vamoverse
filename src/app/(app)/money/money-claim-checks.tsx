@@ -15,7 +15,7 @@ export function MoneyClaimChecks({ checks, reload }: { checks: MoneyClaimChecksD
         {standalone.map((check) => (
           <li key={check.id} className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
             <span>{check.text}</span>
-            <ClaimAnswerButtons checkId={check.id} yesLabel={check.yesLabel} noLabel={check.noLabel} reload={reload} />
+            <ClaimAnswerButtons checkId={check.id} yesLabel={check.yesLabel} reload={reload} />
           </li>
         ))}
       </ul>

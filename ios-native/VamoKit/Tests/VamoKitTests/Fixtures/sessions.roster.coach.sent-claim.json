@@ -18,7 +18,6 @@
       "markPaidConfirm": "Mark Leo Kim’s $35 for Junior Development (10–14) on Sun, Nov 29 paid? How did they pay?",
       "paymentText": null,
       "markPaidLabel": "Got it",
-      "notReceivedLabel": "Not yet",
       "whoText": "Leo Kim · parent Dave Kim",
       "noShowConfirm": "Mark Leo Kim as a no-show? Per your policy you keep the full $35, and Dave will be told.",
       "removeConfirm": "Remove Leo Kim? Dave Kim says $35 was sent by Venmo. You’ll be asked if it arrived Dave Kim will be told.",
@@ -51,7 +50,6 @@
         "approve": false,
         "decline": false,
         "attendance": true,
-        "notReceived": true,
         "refundSent": false
       }
     }

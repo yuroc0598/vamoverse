@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { CheckboxField, SelectField, TextField } from '@/components/ui/field'
 import { callConfirmingOverlap, useCommand } from '@/lib/client/api'
 import { toast } from 'sonner'
-import { COACH_LESSON_COPY, CONFIRM_COPY, NO_SHOW_FALLBACK, PAY_COPY, PAYMENT_REMINDER_COPY, ROSTER_STATUS_LABELS, SESSION_COPY } from '@/lib/format'
+import { COACH_LESSON_COPY, CONFIRM_COPY, NO_SHOW_FALLBACK, PAYMENT_REMINDER_COPY, ROSTER_STATUS_LABELS, SESSION_COPY } from '@/lib/format'
 import { CancelDay } from '@/components/cancel-day'
 import type { RosterEntry } from '@/server/modules/bookings/queries'
 import { StartThreadButton } from '@/components/start-thread-button'
@@ -26,7 +26,6 @@ export function Roster({ entries, timeZone, noun = 'lesson', hitting = false, st
   const cancel = useCommand('bookings.cancel')
   const waive = useCommand('bookings.waiveFee', { success: 'No charge' })
   const remind = useCommand('money.remind', { success: 'Reminder sent' })
-  const notReceived = useCommand('bookings.notReceived')
   const admit = useCommand('bookings.admit')
   const act = async (promise: Promise<unknown>) => {
     const result = await promise
@@ -68,16 +67,7 @@ export function Roster({ entries, timeZone, noun = 'lesson', hitting = false, st
               {e.actions.admit && e.admitLabel && <Button size="sm" variant="outline" disabled={admit.pending} onClick={async () => { if (await ask(e.admitConfirm ?? e.admitLabel!)) void act(admit.run({ bookingId: e.bookingId })) }}>{e.admitLabel}</Button>}
               {e.actions.markPaid && e.markPaidConfirm && <MarkPaidButton target={{ bookingId: e.bookingId }} confirm={e.markPaidConfirm} methods={e.markPaidMethods} preferred={e.markPaidMethod} label={e.markPaidLabel} />}
               {e.paidFix && <FixPaidButton fix={e.paidFix} />}
-              {e.actions.notReceived && (
-                <Button size="sm" variant="outline" disabled={notReceived.pending} onClick={async () => {
-                  if (!await ask(PAY_COPY.notReceivedConfirm.replace('{player}', e.playerName), e.notReceivedLabel)) return
-                  const r: unknown = await notReceived.run({ bookingId: e.bookingId })
-                  if (!r) return
-                  if (typeof r === 'object' && 'message' in r && typeof r.message === 'string') toast.success(r.message)
-                  router.refresh()
-                }}>{e.notReceivedLabel}</Button>
-              )}
-              {e.owedCents > 0 && !e.sentClaim && (e.actions.remind || e.remindedText) && (
+              {(e.actions.remind || e.remindedText) && (
                 <Button size="sm" variant="outline" disabled={!e.actions.remind || remind.pending} onClick={() => act(remind.run({ bookingId: e.bookingId }))}>
                   {e.actions.remind ? PAYMENT_REMINDER_COPY.sendReminder : e.remindedText ?? PAYMENT_REMINDER_COPY.remindedToday}
                 </Button>
