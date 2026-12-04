@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   cardHref, cardLines, createFence, dayLabel, EMPTY_PLAYER_FILTERS, EMPTY_SESSION_FILTERS, filteringPlayers, nearHeading, playerHref, playerLine, playersInput, priceLabel, reconcileChild,
-  sessionsInput, showsLevel, timeLabel, type FindCard, type Viewer,
+  sessionsInput, showsLevel, timeLabel, type FindCard, type FindPlayer, type Viewer,
 } from '@/lib/find-r4'
 
 const out: Viewer = { signedIn: false, children: [] }
@@ -97,9 +97,15 @@ describe('targets', () => {
     expect(cardHref({ target: { kind: 'event', id: 'evt_abc123' } })).toBe('/e/evt_abc123')
     expect(cardHref({ target: { kind: 'session', id: '../admin' } })).toBeNull()
     expect(cardHref({ target: { kind: 'session', id: 'a b' } })).toBeNull()
-    expect(playerHref({ slug: 'alex-rivera' })).toBe('/p/alex-rivera')
-    expect(playerHref({ slug: null })).toBeNull()
-    expect(playerHref({ slug: '../x' })).toBeNull()
+    const t = (target: Partial<FindPlayer['target']>) => ({ target: { kind: 'adult', slug: null, userId: null, href: '/x', ...target } }) as Pick<FindPlayer, 'target'>
+    expect(playerHref(t({ kind: 'provider', slug: 'alex-rivera', href: '/p/alex-rivera' }))).toBe('/p/alex-rivera')
+    expect(playerHref(t({ kind: 'provider', slug: '../x', href: '/p/../x' }))).toBeNull()
+    expect(playerHref(t({ kind: 'provider', slug: 'alex-rivera', href: '/people/ply_1' }))).toBeNull()
+    expect(playerHref(t({ kind: 'adult', userId: 'usr_abc123', href: '/players/usr_abc123' }))).toBe('/players/usr_abc123')
+    expect(playerHref(t({ kind: 'adult', userId: 'usr_abc123', href: '/people/usr_abc123' }))).toBeNull()
+    expect(playerHref(t({ kind: 'adult', userId: null, href: '/players/null' }))).toBeNull()
+    expect(playerHref(t({ kind: 'adult', userId: 'a b', href: '/players/a b' }))).toBeNull()
+    expect(playerHref(t({ kind: 'other' as never, userId: 'usr_abc123', href: '/players/usr_abc123' }))).toBeNull()
   })
 })
 
@@ -111,10 +117,12 @@ const card = (patch: Partial<FindCard>): FindCard => ({
 }) as FindCard
 
 describe('cardLines', () => {
-  it('a weekly group names its schedule and level, then coach, spots and price', () => {
-    expect(cardLines(card({}))).toEqual({
-      title: 'Evening clinic', type: 'Group lesson · weekly · up to 6 players', facts: 'Thursdays 6–7 PM · NTRP 2.0–3.0', extra: 'Maria Lopez · 4 spots left · $30', needsOk: null, kidsOnly: false,
+  it('a weekly group says weekly in its type and shows the date of this occurrence, then level, coach, spots and price', () => {
+    expect(cardLines(card({ rangeText: 'Thu, Dec 3 · 6–7 PM' }))).toEqual({
+      title: 'Evening clinic', type: 'Group lesson · weekly · up to 6 players', facts: 'Thu, Dec 3 · 6–7 PM · NTRP 2.0–3.0', extra: 'Maria Lopez · 4 spots left · $30', needsOk: null, kidsOnly: false,
     })
+    expect(cardLines(card({})).facts).toBe('Thu, Dec 3, 6:00 PM · NTRP 2.0–3.0')
+    expect(cardLines(card({ rangeText: 'Thu, Dec 3 · 6–7 PM' })).facts).not.toContain('Thursdays')
   })
 
   it('a one-off group uses its date range and has no level when none is set', () => {

@@ -1,5 +1,6 @@
 "use client"
 import Link from 'next/link'
+import { ChevronRight } from 'lucide-react'
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Avatar } from '@/components/avatar'
 import { Sheet } from '@/components/sheet'
@@ -35,7 +36,7 @@ export function FindTabs({ side, onSide }: { side: FindSide; onSide: (side: Find
 
 export function tabLabelledBy(side: FindSide): string { return TAB_ID(side) }
 
-const chipClass = (on: boolean) => cn('min-h-9 rounded-lg border px-3 text-sm font-medium', on ? 'border-clay-500 bg-[#fff1e8] font-semibold text-clay-500' : 'border-[#d5d5d9] bg-white text-foreground')
+const chipClass = (on: boolean) => cn('min-h-11 rounded-lg border px-[9px] py-1.5 text-[12.5px] font-semibold', on ? 'border-clay-500 bg-[#fff2e9] font-bold text-clay-500' : 'border-[#d5d5d9] bg-white text-foreground')
 
 export function Chip({ label, on, onPick }: { label: string; on: boolean; onPick: () => void }) {
   return <button type="button" aria-pressed={on} onClick={onPick} className={chipClass(on)}>{label}</button>
@@ -43,9 +44,9 @@ export function Chip({ label, on, onPick }: { label: string; on: boolean; onPick
 
 export function FilterRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div role="group" aria-label={label} className="flex items-start gap-3">
-      <div className="w-11 shrink-0 pt-2 text-[13px] font-semibold text-muted-foreground" aria-hidden>{label}</div>
-      <div className="flex min-w-0 flex-1 flex-wrap gap-2">{children}</div>
+    <div role="group" aria-label={label} className="flex items-center gap-2.5">
+      <div className="w-10 shrink-0 text-[13px] font-semibold text-muted-foreground" aria-hidden>{label}</div>
+      <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">{children}</div>
     </div>
   )
 }
@@ -114,6 +115,7 @@ export function PlayerRows({ players }: { players: readonly FindPlayer[] }) {
               <div className="truncate font-semibold">{p.name}</div>
               <div className="truncate text-sm text-muted-foreground">{playerLine(p)}</div>
             </div>
+            {href && <ChevronRight className="mt-3 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
           </>
         )
         return (

@@ -383,6 +383,7 @@
     "/messages/:id/settings",
     "/messages/:id/search",
     "/messages/:id/info/announce",
-    "/messages/:id/info/notifications"
+    "/messages/:id/info/notifications",
+    "/players/:userId"
   ]
 }

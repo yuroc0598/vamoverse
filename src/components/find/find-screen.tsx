@@ -36,7 +36,7 @@ function Results<T>({ load, empty, retry, rows, count }: { load: Load<T>; empty:
       {load.status === 'failed' && (
         <div role="alert" className="space-y-2 px-1 py-2">
           <p className="text-sm">{C.failed}</p>
-          <button type="button" onClick={retry} className="min-h-11 rounded-lg border border-[#d5d5d9] bg-white px-4 text-sm font-medium">{C.tryAgain}</button>
+          <button type="button" onClick={retry} className="min-h-11 rounded-lg border border-clay-500 bg-white px-4 text-sm font-semibold text-clay-500">{C.tryAgain}</button>
         </div>
       )}
       {load.status === 'loading' && !data && <p role="status" className="px-1 py-2 text-sm text-muted-foreground">{C.searching}</p>}

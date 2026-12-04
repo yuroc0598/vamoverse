@@ -66,7 +66,7 @@ export const APP_ROUTES: AppRoute[] = [
   safari('/terms'),
 ]
 
-export const WEB_ONLY_PAGES = ['/dev/simulate', '/pay/return', '/money/how-i-get-paid', '/help', '/help/contact', '/messages/:id/settings', '/messages/:id/search', '/messages/:id/info/announce', '/messages/:id/info/notifications']
+export const WEB_ONLY_PAGES = ['/dev/simulate', '/pay/return', '/money/how-i-get-paid', '/help', '/help/contact', '/messages/:id/settings', '/messages/:id/search', '/messages/:id/info/announce', '/messages/:id/info/notifications', '/players/:userId']
 
 export interface RouteMatch { route: AppRoute; params: Record<string, string>; query: Record<string, string> }
 

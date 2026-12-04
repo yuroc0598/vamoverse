@@ -189,23 +189,64 @@ describe('Players on the real players.search', () => {
     expect(players.results.every((r) => r.role === 'player')).toBe(true)
   })
 
-  it('only a provider with a page gets a link, to the existing /p page; a plain player is a row without a link', async () => {
+  it('providers open their /p page and ordinary adults the authorized /players page, each with a trailing chevron and nothing else to tap', async () => {
     const named = await as(maya)('players.search', playersInput({ ...EMPTY_PLAYER_FILTERS, q: 'Alex' }))
     const plain = await as(maya)('players.search', playersInput({ ...EMPTY_PLAYER_FILTERS, role: 'player' }))
-    expect(named.results.some((r) => r.name === 'Alex Rivera' && r.slug)).toBe(true)
+    const alexRow = named.results.find((r) => r.name === 'Alex Rivera')!
+    expect(alexRow.target).toMatchObject({ kind: 'provider', href: '/p/alex-rivera' })
     expect(plain.results.length).toBeGreaterThan(0)
-    expect(plain.results.every((r) => r.slug === null)).toBe(true)
+    expect(plain.results.every((r) => r.target.kind === 'adult' && r.target.href === `/players/${r.userId}`)).toBe(true)
     const linked = renderToStaticMarkup(createElement(PlayerRows, { players: named.results }))
     expect([...linked.matchAll(/href="([^"]+)"/g)].map((m) => m[1])).toContain('/p/alex-rivera')
-    const unlinked = renderToStaticMarkup(createElement(PlayerRows, { players: plain.results }))
-    expect(unlinked).not.toContain('href=')
-    expect(unlinked).toContain(plain.results[0].name)
-    expect(unlinked).not.toContain('Add')
-    expect(unlinked).not.toContain('<button')
+    const adults = renderToStaticMarkup(createElement(PlayerRows, { players: plain.results }))
+    expect([...adults.matchAll(/href="([^"]+)"/g)].map((m) => m[1]).sort()).toEqual(plain.results.map((r) => `/players/${r.userId}`).sort())
+    expect(adults.match(/lucide-chevron-right/g)).toHaveLength(plain.results.length)
+    expect(adults).not.toContain('<button')
+    expect(adults).not.toContain('Add')
+  })
+
+  it('a row whose target does not check out is shown without a link or a chevron', () => {
+    const bad = [{ name: 'Kid Name', userId: 'usr_1', username: 'kid', photoUrl: null, roleLabel: 'Player', ratingText: null, city: null, target: { kind: 'adult', slug: null, userId: 'usr_1', href: '/people/ply_9' } }] as never
+    const html = renderToStaticMarkup(createElement(PlayerRows, { players: bad }))
+    expect(html).not.toContain('href=')
+    expect(html).not.toContain('lucide-chevron-right')
   })
 
   it('a signed-out caller cannot look adults up', async () => {
     await expect(as(null)('players.search', playersInput(EMPTY_PLAYER_FILTERS))).rejects.toBeTruthy()
+  })
+})
+
+describe('frozen r4 geometry and the bottom bar', () => {
+  const parts = readFileSync('src/components/find/find-parts.tsx', 'utf8')
+  const screen = readFileSync('src/components/find/find-screen.tsx', 'utf8')
+  const shell = readFileSync('src/components/layout/AppShell.tsx', 'utf8')
+
+  it('every chip is the compact r4 chip with a 44px target, 8px corners, 12.5px text, the paper-tint selected state and the accent outline', () => {
+    const m = renderToStaticMarkup(createElement(FindScreen, { signedIn: false, boundary: 'guest' }))
+    const chips = [...m.matchAll(/<button[^>]*class="([^"]*min-h-11[^"]*)"[^>]*>(All|Private|Adults|Any day|Any price)</g)]
+    expect(chips.map((c) => c[2]).sort()).toEqual(['Adults', 'All', 'Any day', 'Any price', 'Private'])
+    for (const [, cls] of chips) for (const token of ['min-h-11', 'rounded-lg', 'border', 'px-[9px]', 'py-1.5', 'text-[12.5px]']) expect(cls.split(' ')).toContain(token)
+    for (const [, cls] of chips) expect(cls.split(' ').some((c) => c === 'font-semibold' || c === 'font-bold')).toBe(true)
+    expect(m).toContain('border-clay-500 bg-[#fff2e9]')
+    expect(m).toContain('border-[#d5d5d9] bg-white')
+    expect(m).toMatch(/flex min-w-0 flex-1 flex-wrap gap-1\.5/)
+    expect(m).toMatch(/w-10 shrink-0 text-\[13px\] font-semibold/)
+    expect(m).toContain('h-11 w-full rounded-lg border border-[#d5d5d9] bg-[#fafafa]')
+  })
+
+  it('rows are the 62px flat rows with a 42px rounded-square photo, and Try again is the accent-outlined secondary button', () => {
+    expect(parts).toContain('min-h-[62px]')
+    expect(parts.match(/size=\{42\} shape="square"/g)).toHaveLength(2)
+    expect(screen).toContain('border border-clay-500 bg-white px-4 text-sm font-semibold text-clay-500')
+    expect(screen).not.toMatch(/bg-clay-500 text-white|bg-black|bg-primary/)
+  })
+
+  it('on a phone the page keeps room above the bottom bar so the last row is never covered', () => {
+    expect(shell).toContain('pb-[calc(7rem+env(safe-area-inset-bottom))]')
+    expect(shell).toMatch(/<nav className="fixed inset-x-0 bottom-0 z-20[^"]*md:hidden"/)
+    const layout = readFileSync('src/app/(public)/layout.tsx', 'utf8')
+    expect(layout).toContain('<AppFrame actor={actor}>')
   })
 })
 

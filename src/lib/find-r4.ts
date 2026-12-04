@@ -178,8 +178,13 @@ export function cardHref(card: Pick<FindCard, 'target'>): string | null {
   return kind === 'session' ? `/s/${id}` : kind === 'event' ? `/e/${id}` : null
 }
 
-export function playerHref(player: Pick<FindPlayer, 'slug'>): string | null {
-  return player.slug && /^[a-z0-9][a-z0-9-]{0,79}$/.test(player.slug) ? `/p/${player.slug}` : null
+const SAFE_SLUG = /^[a-z0-9][a-z0-9-]{0,79}$/
+
+export function playerHref(player: Pick<FindPlayer, 'target'>): string | null {
+  const { kind, slug, userId, href } = player.target
+  if (kind === 'provider') return slug && SAFE_SLUG.test(slug) && href === `/p/${slug}` ? href : null
+  if (kind === 'adult') return userId && SAFE_ID.test(userId) && href === `/players/${userId}` ? href : null
+  return null
 }
 
 export interface CardLines { title: string; type: string; facts: string; extra: string | null; needsOk: string | null; kidsOnly: boolean }
@@ -188,8 +193,7 @@ const join = (parts: (string | null | undefined | false)[]): string => parts.fil
 
 export function cardLines(card: FindCard): CardLines {
   const slot = card.lessonKind === 'private' || card.lessonKind === 'hitting'
-  const occurrence = card.rangeText || card.whenText
-  const when = !slot && card.weekly && card.recurrence ? card.recurrence : occurrence
+  const when = card.rangeText || card.whenText
   const full = card.availability === 'waitlist'
   if (slot) {
     return {
