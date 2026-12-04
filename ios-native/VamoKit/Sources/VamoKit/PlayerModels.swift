@@ -221,6 +221,7 @@ public struct BookingDetail: Decodable, Sendable, Equatable {
     public let access: String
     public let cancelTerms: CancelTerms?
     public let headline: Headline
+    public let prepaidLessonsLeft: Int?
 }
 
 public struct SessionPage: Decodable, Sendable, Equatable {
@@ -465,6 +466,7 @@ public struct BookingCreated: Decodable, Sendable, Equatable {
     public let message: String?
     public let checkoutUrl: URL?
     public let manageUrl: String
+    public let checkoutBookingIds: [String]?
 }
 
 public struct InviteAccepted: Decodable, Sendable, Equatable {

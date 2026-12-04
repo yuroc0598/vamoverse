@@ -214,6 +214,11 @@ private struct BookingContent: View {
                 Text("Charging your card…")
                     .font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity).accessibilityIdentifier("booking.charging")
             }
+            if let left = PrepaidLesson.offered(left: detail.prepaidLessonsLeft), status != "invited", booking.paymentStatus != "charging" {
+                Button { Task { await usePrepaid() } } label: { Text(PrepaidLesson.optionLabel(left: left)).frame(maxWidth: .infinity) }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("booking.usePrepaid")
+            }
             if needsPayment && status != "invited" && booking.paymentStatus != "charging" {
                 Button { Task { await pay() } } label: { Text(booking.payMethod == "card" && booking.cardTiming != "after_session" ? "Pay to confirm" : "Save a card to confirm").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent)
@@ -305,6 +310,13 @@ private struct BookingContent: View {
         busy = true
         defer { busy = false }
         return await perform(session, toasts, action)
+    }
+
+    private func usePrepaid() async {
+        let captured = checkoutScope(session)
+        let outcome = await run({ () async throws(APIError) in try await session.api.run(.bookingsUsePrepaid, BookingInput(bookingId: booking.id, token: token)) })
+        guard captured != nil, checkoutScope(session) == captured else { return }
+        if outcome == nil { await reload() } else { session.dataChanged() }
     }
 
     private func pay() async {

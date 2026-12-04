@@ -60,7 +60,7 @@ private struct BookPanel: View {
     @Environment(Navigator.self) private var navigator
     @Environment(\.visitorSignUp) private var visitorSignUp
     @State private var playerIds: [String] = []
-    @State private var useCredit = true
+    @State private var prepaid = true
     @State private var pending = false
     @State private var checkout: HostedPage?
     @State private var afterCheckout: AppLink?
@@ -73,7 +73,8 @@ private struct BookPanel: View {
     private var visitor: Bool { session.account == nil }
     private var full: Bool { page.session.isFull }
     private var payOptions: [PayOption] { page.session.payOptions ?? [] }
-    private var creditPays: Bool { page.credits > 0 && useCredit && !full && playerIds.count <= 1 }
+    private var prepaidAvailable: Bool { PrepaidLesson.available(credits: page.credits, playerCount: playerIds.count, full: full) }
+    private var creditPays: Bool { PrepaidLesson.pays(available: prepaidAvailable, chosen: prepaid) }
     private var chosen: PayOption? { payOptions.count == 1 ? payOptions[0] : payOptions.first { $0.method == method } }
     private var needsChoice: Bool { !creditPays && payOptions.count > 1 && chosen == nil }
     private var selected: [Player] { page.family.filter { playerIds.contains($0.id) } }
@@ -84,7 +85,7 @@ private struct BookPanel: View {
     private var label: String {
         if !visitor && playerIds.isEmpty { return Labels.shared.payCopy("pickWho", fallback: "Pick who’s playing") }
         if full { return "Join the waitlist" }
-        if creditPays { return "Use your package" }
+        if creditPays { return "Book" }
         if chosen?.method == "card" { return chosen?.cardTiming == "at_booking" ? "Book and pay" : "Book (pay after)" }
         return "Book"
     }
@@ -119,12 +120,17 @@ private struct BookPanel: View {
                     Text(message).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
-            if page.credits > 0 && playerIds.count <= 1 {
-                Toggle("Use your package (\(page.credits) left)", isOn: $useCredit)
-            }
-            if !creditPays && payOptions.count > 1 {
+            if prepaidAvailable || (!creditPays && payOptions.count > 1) {
                 Text("How I’ll pay").font(.subheadline.weight(.medium))
-                PayOptionPicker(options: payOptions, selection: Binding { method ?? "" } set: { method = $0 }, showsFee: false)
+                if prepaidAvailable {
+                    PrepaidOptionRow(left: page.credits, selected: creditPays) { prepaid = true }
+                }
+                if !payOptions.isEmpty && (payOptions.count > 1 || prepaidAvailable) {
+                    PayOptionPicker(options: payOptions, selection: Binding { creditPays ? "" : (chosen?.method ?? "") } set: { picked in
+                        method = picked
+                        prepaid = false
+                    }, showsFee: false)
+                }
             }
             if !creditPays && !full { QuoteLines(quote: quote) }
             if visitor, let note = page.signedOutNote {
@@ -206,7 +212,7 @@ private struct BookPanel: View {
         let captured = checkoutScope(session)
         Task {
             defer { pending = false }
-            let input = CreateBookingInput(sessionId: page.session.id, playerIds: playerIds, useCredit: useCredit && playerIds.count <= 1,
+            let input = CreateBookingInput(sessionId: page.session.id, playerIds: playerIds, useCredit: creditPays,
                                            method: creditPays ? nil : chosen?.method, requestId: requestId)
             let result: BookingCreated
             do throws(APIError) {
@@ -236,5 +242,28 @@ private struct BookPanel: View {
                 await reload()
             }
         }
+    }
+}
+
+private struct PrepaidOptionRow: View {
+    let left: Int
+    let selected: Bool
+    let choose: () -> Void
+
+    var body: some View {
+        Button(action: choose) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                    .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                    .accessibilityHidden(true)
+                Text(PrepaidLesson.optionLabel(left: left)).foregroundStyle(.primary)
+                Spacer()
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("pay.option.prepaid")
     }
 }
