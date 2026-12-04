@@ -198,12 +198,9 @@ struct CalendarFormTests {
         var make = CalendarForm.make(date: date, start: P.at(date, 10), end: P.at(date, 11), targeting: targeting(7))
         _ = make.beginSubmit(controls: enabled)
         make.apply(refusal: try refusal("stale_revision", field: "none", status: 409, revision: 8))
-        #expect(make.phase == .editing && make.revisionStale && make.formError == "words for stale_revision" && make.saveBlock(controls: enabled) == nil && make.targeting.revision == 7)
+        #expect(make.phase == .editing && make.revisionStale && make.formError == "words for stale_revision" && make.targeting.revision == 7)
         #expect(make.start == P.at(date, 10) && make.end == P.at(date, 11) && make.court == .defaultCourt)
-        let adopted = make.adoptRevision(8)
-        #expect(adopted && !make.revisionStale && make.targeting.revision == 8 && make.formError == nil && make.start == P.at(date, 10))
-        let again = make.adoptRevision(9)
-        #expect(again == false && make.targeting.revision == 8)
+        #expect(make.saveBlock(controls: enabled) == .refreshPending)
     }
 
     @Test func aReselectedOneTimeBlockDoesNotSilentlyChangeAnEveryWeekChoice() throws {
@@ -241,7 +238,84 @@ struct CalendarFormTests {
         var make = CalendarForm.make(date: date, start: P.at(date, 10), end: P.at(date, 11), targeting: targeting())
         _ = make.beginSubmit(controls: enabled)
         make.apply(refusal: try refusal("day_unknown", field: "none", status: 409, revision: 8))
-        #expect(make.formError == "words for day_unknown" && make.phase == .staleNeedsReselect && !make.revisionStale)
+        #expect(make.formError == "words for day_unknown" && make.phase == .editing && make.revisionStale && make.saveBlock(controls: enabled) == .refreshPending)
         #expect(CalendarFormCopy.selectAgain == selectAgain)
+    }
+
+    private func layout(fragments: [P.JSON], busy: [P.JSON] = [], revision: Int = 8, role: String = "private", calendarFails: Bool = false) throws -> DayModelLayout? {
+        let f = P.frame(date)
+        _ = f
+        var day = P.day(date, occurrences: fragments.isEmpty ? [] : [P.occurrence("r:avr_1@\(date)", ruleRef: "r:avr_1", source: (P.at(date, 8), P.at(date, 20)), fragments: fragments)], busy: busy)
+        day["writable"] = true
+        let read = try P.decode(P.read(days: [day]) { json in
+            json["revision"] = revision
+            json["role"] = role
+            json["capabilities"] = ["create": ["allowed": true, "blockedBy": [String]()], "edit": ["allowed": true, "blockedBy": [String]()], "remove": ["allowed": true, "blockedBy": [String]()]] as P.JSON
+        })
+        var model = CalendarModel()
+        let maybe = model.begin(scope: scope, role: .private)
+        let ticket = try #require(maybe)
+        model.applyAvailability(read, ticket: ticket, current: scope, cancelled: false)
+        model.applyCalendar(try D.days(date, items: [], blocks: nil), ticket: ticket, current: scope, cancelled: false)
+        if calendarFails {
+            let next = model.begin(scope: scope, role: .private)
+            let second = try #require(next)
+            model.failCalendar(APIError(code: "offline", message: "offline", status: 0), ticket: second, current: scope, cancelled: false)
+        }
+        guard case .layout(let value) = model.renderDay(date) else { return nil }
+        return value
+    }
+
+    private func staleEdit(kind: CalendarForm.Kind = .edit) throws -> CalendarForm {
+        var form = kind == .edit ? try #require(CalendarForm.edit(date: date, entry: try entry(), targeting: targeting(7))) : try #require(CalendarForm.remove(date: date, entry: try entry(), targeting: targeting(7)))
+        if kind == .edit { form.setEnd(P.at(date, 11, 30)) }
+        _ = form.beginSubmit(controls: enabled)
+        form.apply(refusal: try refusal("stale_fragment", field: "none", status: 409, revision: 8))
+        return form
+    }
+
+    @Test func theInSheetReselectionOffersOnlyEligibleAvailableSpansOnTheSameDateFromTheSameFreshReadAndNeverPreselects() throws {
+        let f = P.frame(date)
+        var form = try staleEdit()
+        let value = try #require(try layout(fragments: [P.fragment("frag_b", P.at(date, 14), P.at(date, 15)), P.fragment("frag_a", P.at(date, 10), P.at(date, 11))], busy: [P.busy("blk", P.at(date, 12), P.at(date, 13), day: f)]))
+        guard case .choices(let choices) = form.reselection(layout: value, scope: scope) else { Issue.record("expected choices"); return }
+        #expect(choices.map(\.target.fragmentId) == ["frag_a", "frag_b"] && choices.allSatisfy { $0.entry.kind == .available && $0.target.occurrenceKey == "r:avr_1@\(date)" })
+        #expect(choices.map(\.target.visible) == [UTCSpan(startsAt: P.at(date, 10), endsAt: P.at(date, 11)), UTCSpan(startsAt: P.at(date, 14), endsAt: P.at(date, 15))])
+        #expect(form.phase == .staleNeedsReselect && form.target?.fragmentId == "frag_a" && form.targeting.revision == 7 && form.end == P.at(date, 11, 30))
+        let blockedSave = form.beginSubmit(controls: enabled)
+        #expect(blockedSave == nil)
+        let picked = form.reselect(choices[1], layout: value, scope: scope)
+        #expect(picked && form.phase == .editing && form.target?.fragmentId == "frag_b" && form.target?.visible == choices[1].target.visible && form.targeting.revision == 8 && form.start == P.at(date, 10) && form.end == P.at(date, 11, 30) && form.formError == nil)
+        guard case .edit(let edit)? = form.beginSubmit(controls: enabled) else { Issue.record("expected edit on explicit save"); return }
+        #expect(edit.revision == 8 && edit.visible == choices[1].target.visible && edit.next == UTCSpan(startsAt: P.at(date, 10), endsAt: P.at(date, 11, 30)))
+    }
+
+    @Test func theReselectionDistinguishesNoEligibleTargetWaitingAndNotNeededAndRefusesAChoiceThatIsNotInThatRead() throws {
+        var form = try staleEdit(kind: .remove)
+        let empty = try #require(try layout(fragments: []))
+        #expect(form.reselection(layout: empty, scope: scope) == .noEligibleTarget)
+        #expect(form.reselection(layout: nil, scope: scope) == .waiting)
+        let stale = try #require(try layout(fragments: [P.fragment("frag_a", P.at(date, 10), P.at(date, 11))], calendarFails: true))
+        #expect(stale.isStale && form.reselection(layout: stale, scope: scope) == .waiting)
+        let hitting = try layout(fragments: [P.fragment("frag_a", P.at(date, 10), P.at(date, 11))], role: "hitting")
+        #expect(hitting == nil || form.reselection(layout: hitting, scope: scope) == .waiting)
+        let moved = CalendarScope(userId: "usr_alex", signInGeneration: 3, providerKey: "prov_1", date: "2026-12-08", view: .day)
+        let current = try #require(try layout(fragments: [P.fragment("frag_a", P.at(date, 10), P.at(date, 11))]))
+        #expect(form.reselection(layout: current, scope: moved) == .waiting)
+        guard case .choices(let choices) = form.reselection(layout: current, scope: scope) else { Issue.record("expected choices"); return }
+        let other = try #require(try layout(fragments: [P.fragment("frag_z", P.at(date, 16), P.at(date, 17))]))
+        let foreign = form.reselect(choices[0], layout: other, scope: scope)
+        #expect(foreign == false && form.phase == .staleNeedsReselect)
+        let withoutLayout = form.reselect(choices[0], layout: nil, scope: scope)
+        #expect(withoutLayout == false)
+        var editing = CalendarForm.make(date: date, start: P.at(date, 10), end: P.at(date, 11), targeting: targeting())
+        #expect(editing.reselection(layout: current, scope: scope) == .notNeeded)
+        var fresh = try #require(CalendarForm.edit(date: date, entry: try entry(), targeting: targeting()))
+        #expect(fresh.reselection(layout: current, scope: scope) == .notNeeded)
+        let ignored = fresh.reselect(choices[0], layout: current, scope: scope)
+        #expect(ignored == false && fresh.targeting.revision == 7)
+        _ = editing.beginSubmit(controls: enabled)
+        let pickedRemove = form.reselect(choices[0], layout: current, scope: scope)
+        #expect(pickedRemove && form.kind == .remove && form.target?.fragmentId == "frag_a" && form.phase == .editing)
     }
 }
