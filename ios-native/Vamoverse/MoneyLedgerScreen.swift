@@ -38,7 +38,7 @@ struct MoneyLedgerScreen: View {
                     }
                 } else {
                     ForEach(snapshot.completed) { month in
-                        Section(month.monthText) {
+                        Section {
                             ForEach(month.rows) { row in
                                 MoneyLedgerRowView(row: row, isPending: false, reload: refresh)
                             }

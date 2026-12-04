@@ -48,7 +48,7 @@ describe('ledger rows carry the activity name and the counterparty photo', () =>
     expect((await ledger(maya)).pending[0].photoUrl).toBe('/uploads/alex.png')
   })
 
-  it('the provider sees the payer’s own photo only for an active adult client', async () => {
+  it('the provider sees the row’s own adult payer photo, with no roster requirement', async () => {
     const { coach, lesson, avatar } = await world()
     const maya = await makeUser('Maya Chen')
     const sessionId = await lesson()
@@ -57,10 +57,10 @@ describe('ledger rows carry the activity name and the counterparty photo', () =>
     await avatar(maya.userId, 'maya')
     expect((await ledger(coach)).pending[0].photoUrl).toBe('/uploads/maya.png')
     await db.query(`UPDATE clients SET status = 'archived' WHERE provider_id = $1`, [coach.providerId])
-    expect((await ledger(coach)).pending[0].photoUrl).toBeNull()
+    expect((await ledger(coach)).pending[0].photoUrl).toBe('/uploads/maya.png')
   })
 
-  it('a parent who is not themself an active client has no photo shown for a junior’s booking, and the child’s photo is never used', async () => {
+  it('a parent paying for a junior’s booking shows the parent’s own adult photo, never the child’s, even when the parent is not a roster student', async () => {
     const { coach, lesson, avatar } = await world()
     const dave = await makeUser('Dave Kim')
     const noah = (await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${y - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
@@ -69,9 +69,52 @@ describe('ledger rows carry the activity name and the counterparty photo', () =>
     await startSession(sessionId)
     await avatar(dave.userId, 'dave')
     await db.query(`UPDATE players SET avatar_url = '/api/photos/noah' WHERE id = $1`, [noah])
+    const clientPlayers = await db.query<{ user_id: string | null }>(`SELECT p.user_id FROM clients c JOIN players p ON p.id = c.player_id WHERE c.provider_id = $1`, [coach.providerId])
+    expect(clientPlayers.some((p) => p.user_id === dave.userId)).toBe(false)
     const [row] = (await ledger(coach)).pending
-    expect(row).toMatchObject({ side: 'receive', person: 'Dave' })
-    expect(row.photoUrl).toBeNull()
+    expect(row).toMatchObject({ side: 'receive', person: 'Dave', photoUrl: '/uploads/dave.png' })
+    expect(JSON.stringify(row)).not.toContain('noah')
+  })
+
+  it('another provider and an unrelated user get no row and so no photo from it', async () => {
+    const { lesson, avatar } = await world()
+    const maya = await makeUser('Maya Chen')
+    const sessionId = await lesson()
+    await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    await startSession(sessionId)
+    await avatar(maya.userId, 'maya')
+    const otherCoach = await makeProvider('Sam Lee')
+    const stranger = await makeUser('Zed Stone')
+    for (const who of [otherCoach, stranger]) {
+      const result = await ledger(who)
+      expect(result.pending).toEqual([])
+      expect(result.completed).toEqual([])
+    }
+  })
+
+  it('names one actual occurrence date per row, never a range', async () => {
+    const { coach, lesson } = await world()
+    const maya = await makeUser('Maya Chen')
+    const sessionId = await lesson(4)
+    await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    await startSession(sessionId)
+    const [row] = (await ledger(coach)).pending
+    expect(row.dateText).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/)
+    expect(row.dateText).not.toMatch(/[–-]/)
+  })
+
+  it('writes every debit with the true minus sign U+2212, in both the pending and the completed ledger', async () => {
+    const { coach, lesson } = await world()
+    const maya = await makeUser('Maya Chen')
+    const sessionId = await lesson()
+    const booked = await as(maya)('bookings.create', { sessionId, method: 'venmo' })
+    await startSession(sessionId)
+    const [pendingDebit] = (await ledger(maya)).pending
+    expect(pendingDebit.amountText.charCodeAt(0)).toBe(0x2212)
+    await as(coach)('bookings.markPaid', { bookingId: booked.booking.id, method: 'venmo' })
+    const completed = (await ledger(maya)).completed.flatMap((m) => m.rows).filter((r) => r.side === 'pay')
+    expect(completed.length).toBeGreaterThan(0)
+    for (const row of completed) expect(row.amountText.charCodeAt(0)).toBe(0x2212)
   })
 
   it('completed rows keep the same activity name and photos after the coach confirms', async () => {

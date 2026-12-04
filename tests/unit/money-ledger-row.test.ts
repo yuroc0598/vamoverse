@@ -1,12 +1,13 @@
+import { readFileSync } from 'fs'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { MoneyLedgerRowView } from '@/app/(app)/money/money-ledger-row'
-import { ledgerActionIsPrimary, ledgerActionRequest, type MoneyRowData } from '@/app/(app)/money/money-ledger-row-data'
+import { compactLedgerLabel, ledgerActionIsPrimary, ledgerActionRequest, type MoneyRowData } from '@/app/(app)/money/money-ledger-row-data'
 
 const row: MoneyRowData = {
   id: 'booking:1', kind: 'booking', ref: '1', side: 'pay', amountCents: -3575, amountText: '−$35.75',
-  person: 'Alex', what: 'Open doubles', photoUrl: null, title: 'Open doubles · Leo', whenText: 'Dec 5', at: '2026-12-05T22:00:00Z',
+  person: 'Alex', what: 'Open doubles', photoUrl: null, title: 'Open doubles · Leo', whenText: 'Fri, Dec 5', dateText: 'Dec 5', at: '2026-12-05T22:00:00Z',
   state: 'sent', label: 'I paid $35.75 · waiting for Alex', method: 'venmo', remindedText: null, actions: [], destination: null,
 }
 
@@ -76,5 +77,33 @@ describe('Money ledger row', () => {
     expect(both).toMatch(/border-clay-500 bg-white text-clay-500[^>]*>Remind/)
     expect(both).not.toContain('bg-clay-500 text-white')
     expect(both.match(/min-h-11/g)?.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('says Waiting instead of Waiting for payment and Refunded instead of a named refund, and leaves every other status alone', () => {
+    expect(compactLedgerLabel('Waiting for payment')).toBe('Waiting')
+    expect(compactLedgerLabel('Refunded to Dave')).toBe('Refunded')
+    expect(compactLedgerLabel('Received')).toBe('Received')
+    expect(compactLedgerLabel('I paid $35.75 · waiting for Alex')).toBe('I paid $35.75 · waiting for Alex')
+  })
+
+  it('writes the second line as one date, the optional method and the short status on one truncated line', () => {
+    const html = render({ label: 'Waiting for payment', dateText: 'Dec 15', whenText: 'Dec 15–17', method: null }, true)
+    expect(html).toContain('>Dec 15 · Waiting<')
+    expect(html).not.toContain('Dec 15–17')
+    expect(html).toMatch(/block truncate text-xs[^>]*>Dec 15 · Waiting</)
+  })
+
+  it('renders a debit with the true minus sign U+2212, never a hyphen', () => {
+    const html = render({}, true)
+    expect(html).toContain('\u2212$35.75')
+    expect(html).not.toContain('-$35.75')
+    expect(html).toContain('Pending minus $35.75')
+  })
+
+  it('keeps the Completed month groups for paging and screen readers but draws no visible month heading', () => {
+    const screen = readFileSync('src/app/(app)/money/money-ledger-screen.tsx', 'utf8')
+    expect(screen).toContain('<h2 className="sr-only">{month.monthText}</h2>')
+    expect(screen).not.toContain('px-4 pt-2 text-sm font-semibold text-muted-foreground')
+    expect(screen).toContain('completed.map((month) => (')
   })
 })

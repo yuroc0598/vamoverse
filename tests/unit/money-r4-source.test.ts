@@ -78,4 +78,15 @@ describe('Money iOS row and footer source contract', () => {
     expect(money).toContain('struct YouGetPaidList')
     expect(money).toContain('YouPayList()')
   })
+
+  it('writes line two from the one occurrence date, the optional method and the short status, without month headings', () => {
+    expect(model).toContain('public let dateText: String?')
+    expect(rowView).toContain('row.dateText.flatMap { $0.isEmpty ? nil : $0 } ?? row.whenText')
+    expect(rowView).toContain('compactLabel(row.label)')
+    expect(rowView).toContain('if label == "Waiting for payment" { return "Waiting" }')
+    expect(rowView).toContain('Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)')
+    expect(screen).not.toContain('Section(month.monthText)')
+    expect(screen).toContain('ForEach(snapshot.completed) { month in')
+  })
 })
+

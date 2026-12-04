@@ -18,7 +18,7 @@ struct MoneyLedgerRowView: View {
     }
 
     private var detail: String {
-        [row.whenText, row.method.map(methodLabel) ?? "", row.label].filter { !$0.isEmpty }.joined(separator: " · ")
+        [row.dateText.flatMap { $0.isEmpty ? nil : $0 } ?? row.whenText, row.method.map(methodLabel) ?? "", compactLabel(row.label)].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     var body: some View {
@@ -66,7 +66,7 @@ struct MoneyLedgerRowView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(heading).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
                 if !detail.isEmpty {
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                    Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -101,6 +101,11 @@ struct MoneyLedgerRowView: View {
         case "−", "-": "Pending minus \(row.amountText.dropFirst())"
         default: "Pending \(row.amountText)"
         }
+    }
+
+    private func compactLabel(_ label: String) -> String {
+        if label == "Waiting for payment" { return "Waiting" }
+        return label.hasPrefix("Refunded to ") ? "Refunded" : label
     }
 
     private func methodLabel(_ method: String) -> String {

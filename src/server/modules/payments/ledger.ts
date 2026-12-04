@@ -26,6 +26,7 @@ export interface LedgerRow {
   photoUrl: string | null
   title: string
   whenText: string
+  dateText: string
   at: Date
   state: LedgerState
   label: string
@@ -46,6 +47,13 @@ export interface MoneyLedger {
 
 const MONTHS_PER_PAGE = 6
 const counterpart = new WeakMap<LedgerRow, string>()
+
+const DAY_ONLY: Intl.DateTimeFormatOptions = { weekday: undefined, hour: undefined, minute: undefined }
+function occurrenceDate(e: { startsAt: Date | null; timezone: string | null; firstDay: string | null }, fallback: Date, zone: string): string {
+  if (e.startsAt && e.timezone) return formatDateTime(e.startsAt, e.timezone, DAY_ONLY)
+  if (e.firstDay) return eventDateRange(e.firstDay, e.firstDay)
+  return formatDateTime(fallback, zone, DAY_ONLY)
+}
 const EVENT_CAP = 2000
 const first = (name: string | null | undefined) => (name ?? '').trim().split(/\s+/)[0] || ''
 const signed = (cents: number) => `${cents < 0 ? '−' : '+'}${formatMoney(Math.abs(cents))}`
@@ -101,7 +109,7 @@ function pendingRow(group: StatusGroup): LedgerRow {
   const row: LedgerRow = {
     id: whole ? `pending:order:${status.ref}:${lead.role}` : `pending:${lead.kind}:${lead.id}:${lead.role}`,
     kind: status.scope, ref: status.ref, side: status.side,
-    amountCents, amountText: signed(amountCents), person: status.person, what, photoUrl: null, title, whenText: lead.whenText, at: lead.at, state: status.state, label, method: status.method,
+    amountCents, amountText: signed(amountCents), person: status.person, what, photoUrl: null, title, whenText: lead.whenText, dateText: occurrenceDate(lead, lead.at, lead.providerZone), at: lead.at, state: status.state, label, method: status.method,
     remindedText: null,
     actions: group.actions, destination: group.destination,
   }
@@ -220,7 +228,7 @@ function directRefundRows(events: DirectRefundEvent[], actor: Actor): LedgerRow[
         : (e.sessionId ? `/sessions/${e.sessionId}` : e.eventId ? `/events/${e.eventId}` : null)
       const built: LedgerRow = {
         id: `directRefund:${e.rowId}:${side}`, kind, ref, side, amountCents, amountText: signed(amountCents),
-        person, what: e.what ?? '', photoUrl: null, title, whenText, at: new Date(e.sentAt ?? e.createdAt), state, label, method: m, remindedText: null, actions,
+        person, what: e.what ?? '', photoUrl: null, title, whenText, dateText: occurrenceDate(e, new Date(e.sentAt ?? e.createdAt), e.timezone ?? 'UTC'), at: new Date(e.sentAt ?? e.createdAt), state, label, method: m, remindedText: null, actions,
         destination: path ? { kind: kind === 'booking' ? 'lesson' : 'event', path } : null,
       }
       counterpart.set(built, (payer ? e.providerUserId : e.payerId) ?? '')
@@ -287,7 +295,7 @@ function completedRows(events: MoneyEvent[], kind: Kind, actor: Actor): LedgerRo
       }
       const built: LedgerRow = {
         id: `${kind}:${refKind}:${key}:${side}`, kind: refKind, ref, side, amountCents: cents, amountText: signed(cents),
-        person: first(payer ? lead.providerName : lead.payerName), what: lead.what ?? '', photoUrl: null, title, whenText, at: new Date(lead.at), state, label, method: m, remindedText: null, actions: [], destination: null,
+        person: first(payer ? lead.providerName : lead.payerName), what: lead.what ?? '', photoUrl: null, title, whenText, dateText: occurrenceDate(lead, new Date(lead.at), lead.timezone ?? 'UTC'), at: new Date(lead.at), state, label, method: m, remindedText: null, actions: [], destination: null,
       }
       counterpart.set(built, (payer ? lead.providerUserId : lead.payerId) ?? '')
       out.push(built)
@@ -306,9 +314,7 @@ async function withPhotos(db: Db, actor: Actor, rows: LedgerRow[]): Promise<void
   const [provider, payer] = await Promise.all([
     providers.length ? db.query<{ id: string; photoUrl: string | null }>(`SELECT u.id, u.avatar_url AS "photoUrl" FROM users u JOIN providers pr ON pr.user_id = u.id WHERE u.id = ANY($1::text[]) AND ${PHOTO_USER_OK('$2')}`, [providers, actor.userId]) : [],
     payers.length ? db.query<{ id: string; photoUrl: string | null }>(
-      `SELECT u.id, u.avatar_url AS "photoUrl" FROM users u WHERE u.id = ANY($1::text[]) AND ${PHOTO_USER_OK('$3')} AND EXISTS (
-         SELECT 1 FROM clients c JOIN players p ON p.id = c.player_id
-         WHERE c.provider_id = $2 AND c.status = 'active' AND p.user_id = u.id AND p.guardian_user_id IS NULL AND p.removed_at IS NULL)`, [payers, actor.providerId, actor.userId]) : [],
+      `SELECT u.id, u.avatar_url AS "photoUrl" FROM users u WHERE u.id = ANY($1::text[]) AND ${PHOTO_USER_OK('$2')}`, [payers, actor.userId]) : [],
   ])
   const pool = { pay: new Map(provider.map((r) => [r.id, r.photoUrl])), receive: new Map(payer.map((r) => [r.id, r.photoUrl])) }
   for (const row of rows) row.photoUrl = pool[row.side].get(counterpart.get(row) ?? '') ?? null
