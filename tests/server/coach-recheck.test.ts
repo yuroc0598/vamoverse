@@ -2,20 +2,13 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
 import { daysFromToday, formatDateTime, weekdayOf, zonedParts, zonedToUtc } from '@/lib/time'
 import { resetDb } from '../helpers/db'
-import { answerClaimChecks, makePaidSeries, makeProvider, makeSeries, makeUser, payCheckout, startSession, verifySafety, openPayWindow, inviteCode } from '../helpers/factories'
+import { answerClaimChecks, makePaidSeries, makeProvider, makeSeries, makeUser, payCheckout, startSession, verifySafety, openPayWindow, joinedJunior } from '../helpers/factories'
 import { as } from '../helpers/run'
 import type { ProviderActor } from '@/server/commands/define'
 
 beforeEach(resetDb)
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-
-async function juniorStudent(coach: ProviderActor) {
-  const dave = await makeUser('Dave Kim')
-  const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
-  await as(dave)('clients.join', { code: await inviteCode(coach), playerId: leo.id })
-  return { dave, leo }
-}
 
 async function studentSeries(coach: ProviderActor, playerId: string, title = 'Private lesson') {
   return as(coach)('offerings.create', {
@@ -30,7 +23,7 @@ describe('stopping a series offers to cancel the booked lessons in one go', () =
   it('cancels every booked lesson with one family message and the money line, and says who was told', async () => {
     const coach = await makeProvider()
     await verifySafety(coach)
-    const { dave, leo } = await juniorStudent(coach)
+    const { dave, leo } = await joinedJunior(coach)
     const created = await studentSeries(coach, leo.id)
     const n = created.booked
     expect(created.message).toBe(`Published. Dave Kim was invited to all ${n} lessons.`)
@@ -57,7 +50,7 @@ describe('stopping a series offers to cancel the booked lessons in one go', () =
   it('stops and keeps only confirmed lessons, always withdrawing invitations, and a series with nothing booked just stops', async () => {
     const coach = await makeProvider()
     await verifySafety(coach)
-    const { dave, leo } = await juniorStudent(coach)
+    const { dave, leo } = await joinedJunior(coach)
     const created = await studentSeries(coach, leo.id)
     await as(dave)('bookings.acceptInvite', { bookingId: created.booking!.id, method: 'cash' })
     const kept = await as(coach)('offerings.archive', { offeringId: created.offering.id, cancelBooked: false })
@@ -71,7 +64,7 @@ describe('stopping a series offers to cancel the booked lessons in one go', () =
   it('shows a student series as not confirmed, then how many are confirmed, and lists every date', async () => {
     const coach = await makeProvider()
     await verifySafety(coach)
-    const { dave, leo } = await juniorStudent(coach)
+    const { dave, leo } = await joinedJunior(coach)
     const created = await studentSeries(coach, leo.id)
     const view = await as(coach)('offerings.get', { offeringId: created.offering.id })
     expect(view).toMatchObject({ statusText: 'Leo Kim · not confirmed', inviteText: 'Invitation sent to Dave Kim · not confirmed yet', upcomingTitle: `${created.booked} lessons` })
@@ -209,7 +202,7 @@ describe('Mark paid can be undone for 10 minutes', () => {
   it('offers Mark paid on a confirmed pay-later lesson before it starts, naming the lesson', async () => {
     const coach = await makeProvider()
     await verifySafety(coach)
-    const { dave, leo } = await juniorStudent(coach)
+    const { dave, leo } = await joinedJunior(coach)
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60, playerId: leo.id, allowOverlap: true,
     } as never)
@@ -224,7 +217,7 @@ describe('student page', () => {
   it('Mark paid doesn’t change what’s upcoming, and paid items show under Paid', async () => {
     const coach = await makeProvider()
     await verifySafety(coach)
-    const { dave, leo } = await juniorStudent(coach)
+    const { dave, leo } = await joinedJunior(coach)
     const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Development', audience: 'juniors', methods: ['cash'], priceCents: 3500 })
     const { booking } = await as(dave)('bookings.create', { sessionId, playerIds: [leo.id], method: 'cash' })
     const before = (await as(coach)('clients.list', {}))[0]
@@ -263,7 +256,7 @@ describe('attendance', () => {
     await verifySafety(coach)
     await as(coach)('provider.update', { noShowFeePct: 100 })
     const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Development', audience: 'all', methods: ['cash'], priceCents: 3500 })
-    const { dave, leo } = await juniorStudent(coach)
+    const { dave, leo } = await joinedJunior(coach)
     const maya = await makeUser('Maya Chen')
     await as(dave)('bookings.create', { sessionId, playerIds: [leo.id], method: 'cash' })
     const { booking } = await as(maya)('bookings.create', { sessionId, method: 'cash' })
@@ -404,7 +397,7 @@ describe('review fixes', () => {
   it('stopping a series also cancels future dates that only have declined or gone bookings, and the calendar hides them', async () => {
     const coach = await makeProvider()
     await verifySafety(coach)
-    const { dave, leo } = await juniorStudent(coach)
+    const { dave, leo } = await joinedJunior(coach)
     const created = await studentSeries(coach, leo.id)
     const [first] = await db.query<{ id: string; sessionId: string; startsAt: Date }>(
       `SELECT b.id, b.session_id AS "sessionId", s.starts_at AS "startsAt" FROM bookings b JOIN sessions s ON s.id = b.session_id WHERE b.offering_id = $1 ORDER BY s.starts_at LIMIT 1`, [created.offering.id])
@@ -701,7 +694,7 @@ describe('website coach recheck fixes', () => {
     await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
     await verifySafety(coach)
     const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Clinic', audience: 'all', capacity: 4, methods: ['cash', 'venmo'], priceCents: 4000 })
-    const { dave, leo } = await juniorStudent(coach)
+    const { dave, leo } = await joinedJunior(coach)
     const maya = await makeUser('Maya Chen')
     const paid = await as(dave)('bookings.create', { sessionId, playerIds: [leo.id], method: 'venmo' })
     await as(coach)('bookings.markPaid', { bookingId: paid.booking.id, method: 'venmo' })
@@ -716,7 +709,7 @@ describe('website coach recheck fixes', () => {
   it('a student who cancelled every date leaves them marked, and the coach can remove the empty dates', async () => {
     const coach = await makeProvider()
     await verifySafety(coach)
-    const { dave, leo } = await juniorStudent(coach)
+    const { dave, leo } = await joinedJunior(coach)
     const created = await studentSeries(coach, leo.id)
     await as(dave)('bookings.acceptInvite', { bookingId: created.booking!.id, allInSeries: true, method: 'cash' })
     await as(dave)('bookings.cancel', { bookingId: created.booking!.id, allInSeries: true })
@@ -749,7 +742,7 @@ describe('website coach recheck fixes', () => {
     const coach = await makeProvider()
     await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
     await verifySafety(coach)
-    const { dave, leo } = await juniorStudent(coach)
+    const { dave, leo } = await joinedJunior(coach)
     const created = await as(coach)('offerings.create', {
       kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash', 'venmo'], startDate: daysFromToday(2), startTime: '17:00', durationMinutes: 60,
       repeatWeekdays: [weekdayOf(daysFromToday(2))], holidays: 'keep', playerId: leo.id, allowOverlap: true,
@@ -763,7 +756,7 @@ describe('website coach recheck fixes', () => {
     const coach = await makeProvider()
     await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
     await verifySafety(coach)
-    const { dave, leo } = await juniorStudent(coach)
+    const { dave, leo } = await joinedJunior(coach)
     const { sessionIds: [past, future] } = await makeSeries(coach, { title: 'Junior Development', audience: 'juniors', methods: ['venmo'], priceCents: 3500, repeatWeekdays: [weekdayOf(daysFromToday(2))], endDate: daysFromToday(9) })
     await as(dave)('bookings.create', { sessionId: past, playerIds: [leo.id], method: 'venmo' })
     await as(dave)('bookings.create', { sessionId: future, playerIds: [leo.id], method: 'venmo' })
@@ -814,7 +807,7 @@ describe('round 6 C', () => {
     await as(coach)('sessions.cancel', { sessionId, reason: null })
     expect((await as(coach)('sessions.get', { sessionId })).seatsText).toBe('Cancelled')
     await verifySafety(coach)
-    const { dave, leo } = await juniorStudent(coach)
+    const { dave, leo } = await joinedJunior(coach)
     const created = await studentSeries(coach, leo.id)
     await as(dave)('bookings.acceptInvite', { bookingId: created.booking!.id, allInSeries: true, method: 'cash' })
     const [invite] = await db.query<{ body: string }>(`SELECT body FROM notifications WHERE user_id = $1 AND kind = 'booking.invited'`, [dave.userId])
@@ -850,7 +843,7 @@ describe('website recheck round 2', () => {
     const month = zonedParts(new Date(), 'America/Los_Angeles').date.slice(0, 7)
     const m = await as(coach)('money.month', { month } as never)
     expect(m.monthText.endsWith(' · 4 paid by cash, Venmo or Zelle: $160')).toBe(true)
-    const { dave, leo } = await juniorStudent(coach)
+    const { dave, leo } = await joinedJunior(coach)
     const leoBooking = await as(dave)('bookings.create', { sessionId: sessionIds[1], playerIds: [leo.id], method: 'venmo' })
     await as(coach)('bookings.markPaid', { bookingId: leoBooking.booking.id, method: 'venmo' })
     await as(coach)('bookings.cancel', { bookingId: leoBooking.booking.id })

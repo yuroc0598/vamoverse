@@ -117,3 +117,10 @@ export async function inviteCode(provider: ProviderActor): Promise<string> {
   const [row] = await db.query<{ code: string }>(`SELECT invite_code AS code FROM providers WHERE id = $1`, [provider.providerId])
   return row.code
 }
+
+export async function joinedJunior(coach: ProviderActor) {
+  const dave = await makeUser('Dave Kim')
+  const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
+  await as(dave)('clients.join', { code: await inviteCode(coach), playerId: leo.id })
+  return { dave, leo }
+}
