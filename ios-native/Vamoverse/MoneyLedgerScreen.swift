@@ -58,6 +58,7 @@ struct MoneyLedgerScreen: View {
                 NavigationLink("Receipts", value: AppLink.payments)
             }
         }
+        .listStyle(.plain)
         .safeAreaInset(edge: .top, spacing: 0) {
             Picker("Money", selection: Binding(get: { selection }, set: { segmentChosen = true; selection = $0 })) {
                 ForEach([MoneyLedgerSegment.completed, .pending], id: \.self) { Text($0.title).tag($0) }

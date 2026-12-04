@@ -9,7 +9,7 @@ export async function HowIGetPaidRow({ actor }: { actor: ProviderActor }) {
   const paid = await runAs(actor)('payHow.get', {}).catch(() => null)
   const subtitle = paidSubtitle(paid, H.none)
   return (
-    <Link href="/money/how-i-get-paid" data-log="money.howIGetPaid" className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border bg-white px-4 py-3 hover:bg-gray-50">
+    <Link href="/money/how-i-get-paid" data-log="money.howIGetPaid" className="flex min-h-[55px] items-center justify-between gap-3 border-b px-1 py-2 hover:bg-gray-50">
       <span className="min-w-0">
         <span className="block text-sm font-semibold">{H.title}</span>
         {subtitle && <span className="block truncate text-xs text-muted-foreground">{subtitle}</span>}
