@@ -5,9 +5,12 @@ import { toast } from 'sonner'
 import { Avatar } from '@/components/avatar'
 import { AvatarTap } from '@/components/chat/avatar-tap'
 import { Button } from '@/components/ui/button'
+import { usePins } from '@/components/chat/pins-context'
+import { Sheet } from '@/components/sheet'
 import { useThreadSurface } from '@/components/chat/thread-surface'
 import { call, CommandError } from '@/lib/client/api'
-import { MESSAGE_COPY, THREAD_COPY as C } from '@/lib/format'
+import { GROUP_DETAILS_COPY as PIN_COPY, MESSAGE_COPY, THREAD_COPY as C } from '@/lib/format'
+import { pinnable, type PinPage } from '@/lib/group-pins'
 import { activeMention, editBindings, insertMention, matchMembers, mentionPayload, MENTION_MAX, type Binding, type DraftEdit, type Mentionable } from '@/lib/mentions'
 import { resolveTap, tapPhoto } from '@/lib/photo-tap'
 import { runWhileLive } from '@/lib/surface-life'
@@ -22,8 +25,8 @@ const toItem = (m: Omit<Item, 'createdAt'> & { createdAt: Date | string }): Item
   senderShownAs: m.senderShownAs, senderProfile: m.senderProfile,
 })
 
-export function Conversation({ threadId, chatBoundary, initial, initialDraft = '', group, cantSend, replyPrivately }: {
-  threadId: string; chatBoundary: string | null; initial: Item[]; initialDraft?: string; group: boolean; cantSend: string | null; replyPrivately: { providerId: string; coach: string } | null
+export function Conversation({ threadId, chatBoundary, initial, initialDraft = '', group, cantSend, replyPrivately, jump = null }: {
+  jump?: { anchorId: string } | null; threadId: string; chatBoundary: string | null; initial: Item[]; initialDraft?: string; group: boolean; cantSend: string | null; replyPrivately: { providerId: string; coach: string } | null
 }) {
   const router = useRouter()
   const [messages, setMessages] = useState(initial)
@@ -41,6 +44,10 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
   const [denied, setDenied] = useState(false)
   const [sending, setSending] = useState(false)
   const surface = useThreadSurface()
+  const pins = usePins()
+  const [menuFor, setMenuFor] = useState<string | null>(null)
+  const [pinning, setPinning] = useState(false)
+  const hold = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null)
   const poll = useRef<ThreadPollHandle | null>(null)
   const bottom = useRef<HTMLDivElement>(null)
 
@@ -50,7 +57,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
       chatBoundary,
       intervalMs: POLL_MS,
       read: (id, boundary) => call('messages.read', { threadId: id, chatBoundary: boundary }),
-      isHidden: () => document.hidden,
+      isHidden: () => Boolean(jump) || document.hidden,
       onMessages: (latest) => setMessages(latest.map(toItem)),
       onDenied: () => {
         setMessages([])
@@ -64,7 +71,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
       handle.stop()
       if (poll.current === handle) poll.current = null
     }
-  }, [threadId, chatBoundary, router, surface])
+  }, [threadId, chatBoundary, router, surface, jump])
 
   async function submit() {
     const payload = group ? mentionPayload(draft, bindings) : { body: draft.trim() }
@@ -95,7 +102,19 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
     }
   }
 
-  useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }) }, [messages.length])
+  const placed = useRef(false)
+  useEffect(() => {
+    if (jump && !placed.current) {
+      placed.current = true
+      const anchor = document.querySelector<HTMLElement>(`[data-msg="${jump.anchorId}"]`)
+      if (anchor) {
+        anchor.focus({ preventScroll: true })
+        anchor.scrollIntoView({ block: 'center' })
+        return
+      }
+    }
+    bottom.current?.scrollIntoView({ block: 'end' })
+  }, [messages.length, jump])
 
   const active = group && !composing && !unverified ? activeMention(draft, caret, bindings) : null
   const pickerOpen = Boolean(active && dismissed !== active.start && !sending && !denied && !cantSend && !replyPrivately)
@@ -174,6 +193,51 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
     })
   }
 
+  const closeMenu = () => {
+    const id = menuFor
+    setMenuFor(null)
+    if (id) requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-cm="${id}"]`)?.focus())
+  }
+
+  async function togglePin(messageId: string) {
+    const pinId = pins.pinIdFor(messageId)
+    setPinning(true)
+    try {
+      const result = pinId ? await call('messages.unpin', { threadId, pinId }) : await call('messages.pin', { threadId, messageId })
+      pins.apply(result.pins as unknown as PinPage)
+      toast.success(pinId ? PIN_COPY.unpinnedDone : PIN_COPY.pinnedDone)
+      closeMenu()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Something went wrong.')
+    } finally {
+      setPinning(false)
+    }
+  }
+
+  const releaseHold = () => {
+    if (hold.current) clearTimeout(hold.current.timer)
+    hold.current = null
+  }
+  const pinHandlers = (id: string) => ({
+    'data-cm': id,
+    tabIndex: 0,
+    onContextMenu: (e: React.MouseEvent) => { e.preventDefault(); setMenuFor(id) },
+    onKeyDown: (e: React.KeyboardEvent) => {
+      if (e.target !== e.currentTarget) return
+      if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); setMenuFor(id) }
+    },
+    onPointerDown: (e: React.PointerEvent) => {
+      if (e.pointerType === 'mouse') return
+      releaseHold()
+      hold.current = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { hold.current = null; setMenuFor(id) }, 500) }
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (hold.current && Math.hypot(e.clientX - hold.current.x, e.clientY - hold.current.y) > 8) releaseHold()
+    },
+    onPointerUp: releaseHold,
+    onPointerCancel: releaseHold,
+  })
+
   async function replyToCoach() {
     if (!replyPrivately) return
     await runWhileLive(surface.live, () => call('messages.start', { providerId: replyPrivately.providerId }), {
@@ -190,7 +254,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
         {messages.map((m) => m.kind === 'system' ? (
           <li key={m.id} className="text-center text-xs text-muted-foreground">{m.body}</li>
         ) : (
-          <li key={m.id} className={cn('flex items-end gap-2', m.mine ? 'justify-end' : 'justify-start')}>
+          <li key={m.id} data-msg={m.id} className={cn('flex items-end gap-2 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-clay-500', jump && m.id === jump.anchorId && 'outline outline-2 outline-clay-500', m.mine ? 'justify-end' : 'justify-start')} {...(pinnable(pins.canPin, m.kind, group) ? pinHandlers(m.id) : jump && m.id === jump.anchorId ? { tabIndex: -1 } : {})}>
             {group && !m.mine && <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />}
             <span className={cn('flex max-w-[80%] flex-col', m.mine ? 'items-end' : 'items-start')}>
               {group && !m.mine && <span className="text-xs text-muted-foreground">{m.senderName}</span>}
@@ -200,6 +264,13 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
         ))}
         <div ref={bottom} />
       </ol>
+      <Sheet title={PIN_COPY.messageActions} open={menuFor !== null} onClose={closeMenu}>
+        {menuFor && (
+          <Button variant="outline" className="w-full" disabled={pinning} data-log="chat.pin.toggle" onClick={() => void togglePin(menuFor)}>
+            {pins.pinIdFor(menuFor) ? PIN_COPY.unpin : PIN_COPY.pin}
+          </Button>
+        )}
+      </Sheet>
       {cantSend ? (
         <p className="mt-3 pb-3 text-center text-sm text-muted-foreground">{cantSend}</p>
       ) : replyPrivately ? (

@@ -269,6 +269,32 @@ export const CHAT_LIST_COPY = {
   hidden: 'Deleted. It comes back if someone writes.',
 } as const
 
+export const GROUP_DETAILS_COPY = {
+  time: 'Time',
+  place: 'Place',
+  plan: 'Plan',
+  description: 'Description',
+  noDescription: 'No description',
+  announcements: 'Announcements',
+  announce: 'Announce',
+  noAnnouncements: 'No announcements yet.',
+  pinned: 'Pinned',
+  announceMessage: 'Message',
+  announcePlaceholder: 'Announcement',
+  announceHelper: 'Posts and pins the announcement in Chat.',
+  announceBlank: 'Write an announcement first.',
+  announced: 'Announced and pinned.',
+  pinnedMessage: 'Pinned message',
+  backToChat: 'Back to chat',
+  nextPin: 'Next pin',
+  pinOf: '{i} of {n} ›',
+  messageActions: 'Message',
+  pin: 'Pin',
+  unpin: 'Unpin',
+  pinnedDone: 'Pinned.',
+  unpinnedDone: 'Unpinned.',
+} as const
+
 export const THREAD_COPY = {
   more: 'More',
   settings: 'Settings',

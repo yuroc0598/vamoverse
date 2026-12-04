@@ -48,7 +48,7 @@ describe('native router table', () => {
       const segments = relative(appDir, p).split('/').slice(0, -1).filter((s) => !/^\(.*\)$/.test(s))
       return `/${segments.map((s) => s.replace(/^\[(.+)\]$/, ':$1')).join('/')}`
     })
-    const known = new Set([...APP_ROUTES.map((r) => normalize(r.pattern)), ...WEB_ONLY_PAGES])
+    const known = new Set([...APP_ROUTES.map((r) => normalize(r.pattern)), ...WEB_ONLY_PAGES.map(normalize)])
     const missing = pages.filter((p) => !known.has(normalize(p)))
     expect(missing, 'add these pages to src/lib/app-routes.ts').toEqual([])
     expect(pages.length).toBeGreaterThan(25)
