@@ -903,7 +903,9 @@ export const nativeJourneys: NativeStep[] = [
       await db.query(`UPDATE event_registrations SET sent_method = NULL, sent_at = NULL, sent_cents = NULL`)
       await db.query(`UPDATE bookings SET sent_method = 'venmo', sent_at = now() - interval '1 hour', sent_cents = price_cents, not_received_at = NULL WHERE id = $1`, [owed.bookingId])
       shared.owedLesson = owed
-      return {}
+      const claim = await one<{ cents: number; player: string }>(db, `SELECT price_cents AS cents, player_name AS player FROM bookings WHERE id = $1`, [owed.bookingId])
+      check(claim.cents > 0 && claim.cents < 100000 && claim.cents % 100 === 0, `The claim amount ${claim.cents} is not whole dollars below $1,000`)
+      return { VAMO_CLAIM_AMOUNT: `$${claim.cents / 100}`, VAMO_CLAIM_PLAYER: claim.player.split(' ')[0], VAMO_CLAIM_METHOD: 'Venmo' }
     },
     check: async (db, shared) => {
       const row = await one<{ method: string | null; notReceived: Date | null }>(db, `SELECT sent_method AS method, not_received_at AS "notReceived" FROM bookings WHERE id = $1`, [shared.owedLesson!.bookingId])

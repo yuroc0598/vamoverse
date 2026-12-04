@@ -1373,16 +1373,31 @@ final class Journeys: XCTestCase {
 
     @MainActor
     func test45_CoachSeesPaymentClaimOnMoney() {
+        let amount = env("VAMO_CLAIM_AMOUNT")
         let app = launch(as: "alex@demo.vamoverse.app", open: "/money")
-        let claim = app.staticTexts["money.sentClaim"]
-        XCTAssertTrue(claim.waitForExistence(timeout: 30) || scrolledTo(claim, in: app).exists, "the says they paid line on Money")
-        XCTAssertTrue(claim.label.hasPrefix("Says they sent $35 by Venmo"), claim.label)
-        let toConfirm = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "To confirm")).firstMatch
-        XCTAssertTrue(toConfirm.exists, "the To confirm heading")
-        let notPaid = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Not paid")).firstMatch
-        if notPaid.exists { XCTAssertLessThan(toConfirm.frame.minY, notPaid.frame.minY, "To confirm sits above Not paid") }
-        XCTAssertTrue(app.buttons.matching(identifier: "Mark paid").matching(NSPredicate(format: "label == %@", "Got it")).firstMatch.exists, "Got it on the claim")
+        let segment = app.segmentedControls["money.segment"]
+        XCTAssertTrue(segment.waitForExistence(timeout: 30), "the Completed | Pending selector")
+        let pendingSegment = segment.buttons["Pending"]
+        if !pendingSegment.isSelected { pendingSegment.tap() }
+        let gotIt = app.buttons.matching(identifier: "gotIt")
+        XCTAssertTrue(gotIt.firstMatch.waitForExistence(timeout: 30) || scrolledTo(gotIt.firstMatch, in: app).exists, "Got it on the pending claim")
+        _ = scrolledTo(gotIt.firstMatch, in: app)
+        XCTAssertEqual(gotIt.count, 1, "one Got it, so the seeded claim is the only claim shown")
+        let claim = NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@",
+                                " says they paid \(amount)", env("VAMO_CLAIM_PLAYER"), env("VAMO_CLAIM_METHOD"), "Pending plus \(amount)")
+        let matches = app.descendants(matching: .any).matching(claim).allElementsBoundByIndex
+            .filter { [.button, .staticText, .other].contains($0.elementType) && $0.frame.height > 0 }
+        let frames = matches.map(\.frame)
+        let rows = Set(frames.filter { frame in !frames.contains { $0 != frame && $0.contains(frame) } }.map { "\($0)" })
+        XCTAssertEqual(rows.count, 1, "the seeded claim is exactly one Pending row: \(matches.map(\.label))")
+        guard let row = frames.first(where: { rows.contains("\($0)") }) else { return }
+        let button = gotIt.firstMatch
+        XCTAssertEqual(button.label, "Got it")
+        XCTAssertGreaterThanOrEqual(button.frame.minY, row.minY, "Got it is not above the claim row")
+        XCTAssertLessThan(button.frame.minY - row.maxY, 80, "Got it sits directly under the claim row")
+        XCTAssertGreaterThanOrEqual(button.frame.height, 44, "Got it is easy to tap")
         XCTAssertFalse(app.buttons["notReceived"].exists, "no Not yet on the claim")
+        XCTAssertFalse(app.buttons["Not yet"].exists, "no Not yet on the claim")
     }
 
     @MainActor
