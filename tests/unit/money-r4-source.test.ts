@@ -89,4 +89,3 @@ describe('Money iOS row and footer source contract', () => {
     expect(screen).toContain('ForEach(snapshot.completed) { month in')
   })
 })
-

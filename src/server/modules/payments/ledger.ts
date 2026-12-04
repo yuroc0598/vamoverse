@@ -48,11 +48,15 @@ export interface MoneyLedger {
 const MONTHS_PER_PAGE = 6
 const counterpart = new WeakMap<LedgerRow, string>()
 
-const DAY_ONLY: Intl.DateTimeFormatOptions = { weekday: undefined, hour: undefined, minute: undefined }
-function occurrenceDate(e: { startsAt: Date | null; timezone: string | null; firstDay: string | null }, fallback: Date, zone: string): string {
-  if (e.startsAt && e.timezone) return formatDateTime(e.startsAt, e.timezone, DAY_ONLY)
-  if (e.firstDay) return eventDateRange(e.firstDay, e.firstDay)
-  return formatDateTime(fallback, zone, DAY_ONLY)
+const NO_TIME: Intl.DateTimeFormatOptions = { hour: undefined, minute: undefined }
+function calendarDay(day: string): string {
+  const [y, m, d] = day.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' })
+}
+export function occurrenceDate(e: { startsAt: Date | null; timezone: string | null; firstDay: string | null }, fallback: Date, zone: string): string {
+  if (e.startsAt && e.timezone) return formatDateTime(e.startsAt, e.timezone, NO_TIME)
+  if (e.firstDay) return calendarDay(e.firstDay)
+  return formatDateTime(fallback, zone, NO_TIME)
 }
 const EVENT_CAP = 2000
 const first = (name: string | null | undefined) => (name ?? '').trim().split(/\s+/)[0] || ''
@@ -207,7 +211,7 @@ async function directRefundEvents(db: Db, actor: Actor, before: Date, cap: numbe
     [actor.userId, actor.providerId ?? null, before, includePending])
 }
 
-function directRefundRows(events: DirectRefundEvent[], actor: Actor): LedgerRow[] {
+function directRefundRows(events: DirectRefundEvent[], actor: Actor, zone: string): LedgerRow[] {
   return events.flatMap((e) => {
     const kind = e.bookingId ? 'booking' : 'registration'
     const ref = e.bookingId ?? e.registrationId!
@@ -228,7 +232,7 @@ function directRefundRows(events: DirectRefundEvent[], actor: Actor): LedgerRow[
         : (e.sessionId ? `/sessions/${e.sessionId}` : e.eventId ? `/events/${e.eventId}` : null)
       const built: LedgerRow = {
         id: `directRefund:${e.rowId}:${side}`, kind, ref, side, amountCents, amountText: signed(amountCents),
-        person, what: e.what ?? '', photoUrl: null, title, whenText, dateText: occurrenceDate(e, new Date(e.sentAt ?? e.createdAt), e.timezone ?? 'UTC'), at: new Date(e.sentAt ?? e.createdAt), state, label, method: m, remindedText: null, actions,
+        person, what: e.what ?? '', photoUrl: null, title, whenText, dateText: occurrenceDate(e, new Date(e.sentAt ?? e.createdAt), zone), at: new Date(e.sentAt ?? e.createdAt), state, label, method: m, remindedText: null, actions,
         destination: path ? { kind: kind === 'booking' ? 'lesson' : 'event', path } : null,
       }
       counterpart.set(built, (payer ? e.providerUserId : e.payerId) ?? '')
@@ -256,7 +260,7 @@ const eventWhenText = (e: MoneyEvent) => e.startsAt && e.timezone
 
 type Kind = 'pay' | 'outside' | 'refund' | 'directRefund'
 
-function completedRows(events: MoneyEvent[], kind: Kind, actor: Actor): LedgerRow[] {
+function completedRows(events: MoneyEvent[], kind: Kind, actor: Actor, zone: string): LedgerRow[] {
   const groups = new Map<string, MoneyEvent[]>()
   for (const e of events) {
     const key = kind === 'refund' || kind === 'directRefund' ? `${e.key}:${new Date(e.at).toISOString()}` : e.key
@@ -295,7 +299,7 @@ function completedRows(events: MoneyEvent[], kind: Kind, actor: Actor): LedgerRo
       }
       const built: LedgerRow = {
         id: `${kind}:${refKind}:${key}:${side}`, kind: refKind, ref, side, amountCents: cents, amountText: signed(cents),
-        person: first(payer ? lead.providerName : lead.payerName), what: lead.what ?? '', photoUrl: null, title, whenText, dateText: occurrenceDate(lead, new Date(lead.at), lead.timezone ?? 'UTC'), at: new Date(lead.at), state, label, method: m, remindedText: null, actions: [], destination: null,
+        person: first(payer ? lead.providerName : lead.payerName), what: lead.what ?? '', photoUrl: null, title, whenText, dateText: occurrenceDate(lead, new Date(lead.at), zone), at: new Date(lead.at), state, label, method: m, remindedText: null, actions: [], destination: null,
       }
       counterpart.set(built, (payer ? lead.providerUserId : lead.payerId) ?? '')
       out.push(built)
@@ -330,16 +334,16 @@ export async function moneyLedger(db: Db, actor: Actor, input: { timezone?: stri
     upperMonth ? Promise.resolve<PendingResult>({ rows: [], omitted: 0 }) : pendingWithInventory(db, actor),
   ])
   await withCampReminders(db, pendingResult.rows)
-  const pending = [...pendingResult.rows, ...directRefundRows(direct.filter((e) => e.pending), actor)]
+  const pending = [...pendingResult.rows, ...directRefundRows(direct.filter((e) => e.pending), actor, timezone)]
     .sort((a, b) => b.at.getTime() - a.at.getTime() || a.id.localeCompare(b.id))
   const directCompleted = direct.filter((e) => !e.pending)
   const truncated = [pay, refund, outside, directCompleted].filter((list) => list.length > cap)
   const boundary = truncated.length ? Math.max(...truncated.map((list) => Math.min(...list.map((e) => new Date(e.at).getTime())))) : null
   const directPage = directCompleted.slice(0, cap)
   const rows = [
-    ...completedRows(pay.slice(0, cap), 'pay', actor), ...completedRows(outside.slice(0, cap), 'outside', actor),
-    ...completedRows(refund.slice(0, cap), 'refund', actor), ...completedRows(directPage.filter((e) => !e.ackRequired), 'directRefund', actor),
-    ...directRefundRows(directPage.filter((e) => e.ackRequired), actor),
+    ...completedRows(pay.slice(0, cap), 'pay', actor, timezone), ...completedRows(outside.slice(0, cap), 'outside', actor, timezone),
+    ...completedRows(refund.slice(0, cap), 'refund', actor, timezone), ...completedRows(directPage.filter((e) => !e.ackRequired), 'directRefund', actor, timezone),
+    ...directRefundRows(directPage.filter((e) => e.ackRequired), actor, timezone),
   ]
   await withPaidFixes(db, rows)
   await withPhotos(db, actor, [...pending, ...rows])

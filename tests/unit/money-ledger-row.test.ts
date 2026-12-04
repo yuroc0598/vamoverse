@@ -7,7 +7,7 @@ import { compactLedgerLabel, ledgerActionIsPrimary, ledgerActionRequest, type Mo
 
 const row: MoneyRowData = {
   id: 'booking:1', kind: 'booking', ref: '1', side: 'pay', amountCents: -3575, amountText: '−$35.75',
-  person: 'Alex', what: 'Open doubles', photoUrl: null, title: 'Open doubles · Leo', whenText: 'Fri, Dec 5', dateText: 'Dec 5', at: '2026-12-05T22:00:00Z',
+  person: 'Alex', what: 'Open doubles', photoUrl: null, title: 'Open doubles · Leo', whenText: 'Fri, Dec 5', dateText: 'Fri, Dec 5', at: '2026-12-05T22:00:00Z',
   state: 'sent', label: 'I paid $35.75 · waiting for Alex', method: 'venmo', remindedText: null, actions: [], destination: null,
 }
 
@@ -21,7 +21,7 @@ describe('Money ledger row', () => {
     expect(html).toContain('border-dashed')
     expect(html).toContain('Pending minus $35.75')
     expect(html).toContain('−$35.75')
-    expect(html).toContain('Dec 5 · Venmo · I paid $35.75 · waiting for Alex')
+    expect(html).toContain('Fri, Dec 5 · Venmo · I paid $35.75 · waiting for Alex')
     expect(html).not.toMatch(/<button|<a\s/)
   })
 
@@ -87,10 +87,10 @@ describe('Money ledger row', () => {
   })
 
   it('writes the second line as one date, the optional method and the short status on one truncated line', () => {
-    const html = render({ label: 'Waiting for payment', dateText: 'Dec 15', whenText: 'Dec 15–17', method: null }, true)
-    expect(html).toContain('>Dec 15 · Waiting<')
+    const html = render({ label: 'Waiting for payment', dateText: 'Tue, Dec 15', whenText: 'Dec 15–17', method: null }, true)
+    expect(html).toContain('>Tue, Dec 15 · Waiting<')
     expect(html).not.toContain('Dec 15–17')
-    expect(html).toMatch(/block truncate text-xs[^>]*>Dec 15 · Waiting</)
+    expect(html).toMatch(/block truncate text-xs[^>]*>Tue, Dec 15 · Waiting</)
   })
 
   it('renders a debit with the true minus sign U+2212, never a hyphen', () => {

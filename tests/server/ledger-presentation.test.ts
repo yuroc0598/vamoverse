@@ -4,6 +4,7 @@ import { daysFromToday } from '@/lib/time'
 import { resetDb } from '../helpers/db'
 import { connectPayouts, makeProvider, makeSeries, makeUser, startSession, verifySafety } from '../helpers/factories'
 import { as } from '../helpers/run'
+import { occurrenceDate } from '@/server/modules/payments/ledger'
 import type { Actor } from '@/server/modules/users/accounts'
 
 beforeEach(resetDb)
@@ -99,7 +100,7 @@ describe('ledger rows carry the activity name and the counterparty photo', () =>
     await as(maya)('bookings.create', { sessionId, method: 'venmo' })
     await startSession(sessionId)
     const [row] = (await ledger(coach)).pending
-    expect(row.dateText).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/)
+    expect(row.dateText).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
     expect(row.dateText).not.toMatch(/[–-]/)
   })
 
@@ -202,4 +203,21 @@ describe('ledger rows carry the activity name and the counterparty photo', () =>
     expect(JSON.stringify(rows)).not.toContain('noah.png')
     expect(JSON.stringify(rows)).not.toContain('/api/photos/noah')
   })
+
+  it('writes the occurrence as weekday, month and day, with a date-only first day that no zone can shift', () => {
+    const none = { startsAt: null, timezone: null, firstDay: null }
+    expect(occurrenceDate({ ...none, firstDay: '2026-12-21' }, new Date('2026-01-01T00:00:00Z'), 'America/Los_Angeles')).toBe('Mon, Dec 21')
+    expect(occurrenceDate({ ...none, firstDay: '2026-12-21' }, new Date('2026-01-01T00:00:00Z'), 'Pacific/Kiritimati')).toBe('Mon, Dec 21')
+    expect(occurrenceDate({ startsAt: new Date('2026-12-05T04:00:00Z'), timezone: 'America/Los_Angeles', firstDay: null }, new Date(0), 'UTC')).toBe('Fri, Dec 4')
+    expect(occurrenceDate({ startsAt: new Date('2026-12-05T18:00:00Z'), timezone: 'America/Los_Angeles', firstDay: null }, new Date(0), 'UTC')).toBe('Sat, Dec 5')
+  })
+
+  it('uses the true payment date in the ledger’s own viewer zone when a row has no occurrence, across the midnight boundary', () => {
+    const none = { startsAt: null, timezone: null, firstDay: null }
+    const paid = new Date('2026-12-05T03:30:00Z')
+    expect(occurrenceDate(none, paid, 'America/Los_Angeles')).toBe('Fri, Dec 4')
+    expect(occurrenceDate(none, paid, 'UTC')).toBe('Sat, Dec 5')
+    expect(occurrenceDate(none, paid, 'Asia/Tokyo')).toBe('Sat, Dec 5')
+  })
 })
+
