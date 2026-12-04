@@ -19,12 +19,12 @@ function KindTag({ kind, label }: { kind: CalendarKind; label: string }) {
   return <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium', tag)}><Icon className="h-3 w-3" aria-hidden />{label}</span>
 }
 
-const hrefOf = ({ link }: CalendarItem) => link.sessionId ? `/sessions/${link.sessionId}` : link.bookingId ? bookingPath(link.bookingId)
+export const calendarItemHref = ({ link }: CalendarItem) => link.sessionId ? `/sessions/${link.sessionId}` : link.bookingId ? bookingPath(link.bookingId)
   : link.registrationId ? `/r/${link.registrationId}` : `/events/${link.eventId}/days/${link.dayId}`
 
 export function CalendarCard({ item }: { item: CalendarItem }) {
   return (
-    <Link href={hrefOf(item)} className={cn('block rounded-xl border border-l-4 bg-white p-3 hover:border-gray-300', KIND_STYLE[item.kind].bar, (item.open || item.cancelled) && 'opacity-60')}>
+    <Link href={calendarItemHref(item)} className={cn('block rounded-xl border border-l-4 bg-white p-3 hover:border-gray-300', KIND_STYLE[item.kind].bar, (item.open || item.cancelled) && 'opacity-60')}>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-semibold">{item.timeText}</span>
         <KindTag kind={item.kind} label={item.kindLabel} />

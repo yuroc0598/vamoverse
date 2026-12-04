@@ -6,7 +6,9 @@ import { CoachSetupCard } from '@/components/coach-setup-card'
 import { TodoStrip } from '@/components/todo-strip'
 import { TODO_TITLE } from '@/lib/format'
 import { CancelDay } from '@/components/cancel-day'
-import { AddMenu, CalendarCard, Segments } from '@/components/calendar-card'
+import { AddMenu, CalendarCard, Segments, calendarItemHref } from '@/components/calendar-card'
+import { CalendarGrid } from '@/components/calendar-grid/calendar-grid'
+import { gridFrom, writesEnabled, type SourceDay } from '@/lib/calendar-grid/read'
 import { PageHeader } from '@/components/page'
 import { PlayerBookings } from '@/components/player-bookings'
 import { COACH_CALENDAR_COPY } from '@/lib/calendar-format'
@@ -16,6 +18,8 @@ import { cn } from '@/lib/utils'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { requireOnboarded, requireProviderPage } from '@/server/auth/guards'
 import { runAs } from '@/server/commands/run'
+import { AppError } from '@/server/errors'
+import type { AvailabilityRead } from '@/server/modules/availability/derive'
 import { weekStartOf } from '@/server/modules/calendar/coach'
 import { RememberView } from './remember-view'
 
@@ -49,20 +53,18 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   const week = state.view === 'week'
   const from = week ? weekStartOf(state.date, WEEK_START) : state.date
   const { days, title } = await run('calendar.days', { from, to: week ? addDays(from, 6) : from })
+  const dates = Array.from({ length: week ? 7 : 1 }, (_, i) => addDays(from, i))
+  const read = await readAvailability(run, from, dates[dates.length - 1])
+  const sources: SourceDay[] = days.map((d) => ({
+    date: d.date, title: d.title, isToday: d.isToday,
+    items: d.items.map((i) => ({ id: i.id, kind: i.kind, title: i.title, startsAt: i.startsAt, endsAt: i.endsAt, cancelled: i.cancelled, statusLabel: i.statusLabel, href: calendarItemHref(i) })),
+  }))
+  const ready = read !== null && typeof read.revision === 'number' && gridFrom({ read, days: sources, dates })
+  const gridOk = ready !== false && ready.ok && writesEnabled(ready.meta)
   const step = week ? 7 : 1
   const dayInView = week ? (nav.today >= from && nav.today <= addDays(from, 6) ? nav.today : from) : state.date
-  return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <RememberView view={state.view} />
-      <PageHeader title="Calendar" actions={<>
-        <Segments options={COACH_VIEWS.map((v) => ({ href: calendarHref({ ...state, view: v, date: v === 'day' ? dayInView : state.date }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
-        <AddMenu items={nav.add} />
-      </>} />
-      {setup && <CoachSetupCard setup={setup} />}
-      <TodoStrip title={TODO_TITLE} cards={todo.cards} />
-      <PlayerBookings actor={actor} compact />
-      <DateNav state={state} today={nav.today} step={step} title={week ? title : days[0]?.title ?? title} />
-      {!week && state.date >= nav.today && days[0]?.items.some((i) => !i.cancelled && !i.open) && <div className="flex justify-end"><CancelDay date={state.date} size="sm" /></div>}
+  const list = (
+    <>
       {days.map((d) => (
         <section key={d.date} className={cn(week && d.isToday && 'rounded-2xl bg-clay-50 p-3')}>
           {week && (
@@ -75,8 +77,41 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
             : <p className={cn('text-sm text-muted-foreground', !week && 'rounded-xl border border-dashed bg-white p-4')}>{week ? COACH_CALENDAR_COPY.free : d.emptyText}</p>}
         </section>
       ))}
+    </>
+  )
+  const grid = gridOk && read ? (
+    <CalendarGrid key={`${state.view}:${from}`} view={week ? 'week' : 'day'} dates={dates} read={read} sources={sources} today={nav.today} fallback={list} dayHrefs={Object.fromEntries(dates.map((date) => [date, calendarHref({ ...state, view: 'day', date })]))} />
+  ) : null
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <RememberView view={state.view} />
+      <PageHeader title="Calendar" actions={<>
+        <Segments options={COACH_VIEWS.map((v) => ({ href: calendarHref({ ...state, view: v, date: v === 'day' ? dayInView : state.date }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
+        <AddMenu items={nav.add} />
+      </>} />
+      {setup && <CoachSetupCard setup={setup} />}
+      <TodoStrip title={TODO_TITLE} cards={todo.cards} />
+      <PlayerBookings actor={actor} compact />
+      <DateNav state={state} today={nav.today} step={step} title={week ? title : days[0]?.title ?? title} />
+      {!week && state.date >= nav.today && days[0]?.items.some((i) => !i.cancelled && !i.open) && <div className="flex justify-end"><CancelDay date={state.date} size="sm" /></div>}
+      {grid ?? list}
     </div>
   )
+}
+
+type Run = ReturnType<typeof runAs>
+
+async function readAvailability(run: Run, from: string, to: string): Promise<(AvailabilityRead & { revision?: number }) | null> {
+  try {
+    return await run('availability.days', { from, to, role: 'private' })
+  } catch (error) {
+    if (!(error instanceof AppError) || (error.details as { reason?: string } | undefined)?.reason !== 'role_not_offered') return null
+  }
+  try {
+    return await run('availability.days', { from, to })
+  } catch {
+    return null
+  }
 }
 
 function DateNav({ state, today, step, title }: { state: CalendarState; today: string; step: number; title: string }) {
