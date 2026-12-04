@@ -15,7 +15,7 @@ import { ratingText, type Level } from '../clients/people'
 import { weeklyText } from '../messaging/subtitles'
 import { FIND_CARD_COPY, formatMoney, levelLimitLabel } from '@/lib/format'
 import { eventDateRange } from '@/lib/events-format'
-import { formatDateTime, formatSessionRange, formatTime, zonedParts } from '@/lib/time'
+import { formatDateTime, formatOccurrence, formatSessionRange, formatTime, zonedParts } from '@/lib/time'
 
 const WHAT = ['private', 'semi_private', 'group', 'hitting', 'camp', 'tournament'] as const
 type What = typeof WHAT[number]
@@ -61,6 +61,7 @@ interface FindCard extends Omit<SessionCard, 'startsAt'> {
   endsAt: Date | null
   timezone: string
   rangeText: string | null
+  occurrenceText: string | null
   capacity: number | null
   spotsLeft: number | null
   availability: 'open' | 'waitlist'
@@ -279,7 +280,7 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
     return {
       ...card, lessonKind: r.lessonKind, typeText: typeText(r.kind, r.capacity, weekly, r.dayCount), providerSlug: r.hostSlug,
       providerPhotoUrl: r.providerId ? photos.get(r.providerId) ?? null : r.hostSlug ? hostInfo.get(r.hostSlug)?.photoUrl ?? null : null,
-      startsAt, endsAt: r.endsAt, timezone: r.timezone, rangeText: r.rangeText, capacity: r.capacity, spotsLeft: r.spotsLeft, availability: r.availability,
+      startsAt, endsAt: r.endsAt, timezone: r.timezone, rangeText: r.rangeText, occurrenceText: startsAt ? formatOccurrence(startsAt, r.endsAt, r.timezone) : null, capacity: r.capacity, spotsLeft: r.spotsLeft, availability: r.availability,
       weekly, recurrence: weekly && o ? weeklyText(o.weekdays!, o.startTime) : null, dayCount: r.dayCount, amountCents: r.amountCents, amountIsFrom: r.amountIsFrom, target: r.target,
     }
   })

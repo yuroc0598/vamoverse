@@ -110,6 +110,33 @@ export function formatSessionRange(startsAt: Date | string, endsAt: Date | strin
   return `${formatDateTime(startsAt, timeZone, { hour: undefined, minute: undefined })} · ${formatTime(startsAt, timeZone)} – ${formatTime(endsAt, timeZone)}`
 }
 
+function clockParts(instant: Date, timeZone: string): { hour: string; minute: string; period: string } {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit', hour12: true }).formatToParts(instant).map((x) => [x.type, x.value]))
+  return { hour: p.hour, minute: p.minute, period: String(p.dayPeriod).toUpperCase() }
+}
+
+const compactClock = (c: { hour: string; minute: string }): string => (c.minute === '00' ? c.hour : `${c.hour}:${c.minute}`)
+
+export function formatOccurrence(startsAt: Date | string, endsAt: Date | string | null | undefined, timeZone: string): string | null {
+  if (endsAt === null || endsAt === undefined) return null
+  const start = new Date(startsAt)
+  const end = new Date(endsAt)
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return null
+  const day = (at: Date) => formatDateTime(at, timeZone, { hour: undefined, minute: undefined })
+  const s = clockParts(start, timeZone)
+  const e = clockParts(end, timeZone)
+  const startOffset = ambiguousOffsetText(start, timeZone)
+  const endOffset = ambiguousOffsetText(end, timeZone)
+  const withOffset = (c: ReturnType<typeof clockParts>, offset: string | null) => `${compactClock(c)} ${c.period}${offset ? ` ${offset}` : ''}`
+  if (end.getTime() <= start.getTime()) return `${day(start)} · ${withOffset(s, startOffset)}`
+  const sameDay = zonedParts(start, timeZone).date === zonedParts(end, timeZone).date
+  if (!sameDay) return `${day(start)} · ${withOffset(s, startOffset)} – ${day(end)} · ${withOffset(e, endOffset)}`
+  if (startOffset || endOffset) return `${day(start)} · ${withOffset(s, startOffset)} – ${withOffset(e, endOffset)}`
+  return s.period === e.period
+    ? `${day(start)} · ${compactClock(s)}–${compactClock(e)} ${e.period}`
+    : `${day(start)} · ${compactClock(s)} ${s.period}–${compactClock(e)} ${e.period}`
+}
+
 export const US_TIME_ZONES = [
   { value: 'America/New_York', label: 'Eastern' },
   { value: 'America/Chicago', label: 'Central' },
