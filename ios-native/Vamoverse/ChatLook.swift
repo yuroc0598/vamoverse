@@ -133,6 +133,21 @@ struct ChatRowIndicator: ViewModifier {
     }
 }
 
+struct ChatRequestButtonLook: ViewModifier {
+    let primary: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        if scheme == .light {
+            content.buttonStyle(TodoActionStyle(primary: primary))
+        } else if primary {
+            content.buttonStyle(.borderedProminent)
+        } else {
+            content.buttonStyle(.bordered)
+        }
+    }
+}
+
 struct ChatListStyle: ViewModifier {
     @Environment(\.colorScheme) private var scheme
 
@@ -213,6 +228,7 @@ extension View {
     func chatRequestTitle() -> some View { modifier(ChatRequestTitle()) }
     func chatRowMetrics() -> some View { modifier(ChatRowMetrics()) }
     func chatRowIndicator() -> some View { modifier(ChatRowIndicator()) }
+    func chatRequestButton(primary: Bool) -> some View { modifier(ChatRequestButtonLook(primary: primary)) }
     func chatThreadBackground() -> some View { modifier(ChatThreadBackground()) }
     func chatBubbleLook(mine: Bool) -> some View { modifier(ChatBubbleLook(mine: mine)) }
     func chatFieldLook() -> some View { modifier(ChatFieldLook()) }
