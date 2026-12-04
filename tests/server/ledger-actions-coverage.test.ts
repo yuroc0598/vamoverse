@@ -221,6 +221,12 @@ async function payerLegacy(dave: Actor): Promise<Legacy[]> {
   return out
 }
 
+function subjectInput(action: { command: string; input: Record<string, string> }) {
+  if (action.command !== 'orders.markPaid') return action.input
+  const { ledgerSnapshot, ...subject } = action.input
+  return /^[a-f0-9]{64}$/.test(ledgerSnapshot ?? '') ? subject : null
+}
+
 async function classify(legacy: Legacy, viewer: Actor): Promise<Verdict> {
   const l = await as(viewer)('money.ledger', { timezone: 'America/Los_Angeles', before: null })
   const side = legacy.who === 'provider' ? 'receive' : 'pay'
@@ -252,7 +258,7 @@ async function classify(legacy: Legacy, viewer: Actor): Promise<Verdict> {
     if (row) return { legacy, cls: row.actions.some((a) => a.key === 'pay' || a.key === 'iPaid') ? (`MISSING waiting row offers a payer action ${legacy.item}` as Class) : 'same' }
     return { legacy, cls: l.pendingIncomplete ? 'gap_unmappable_order' : (`MISSING no row for waiting item ${legacy.item}` as Class) }
   }
-  const exact = rows.flatMap((r) => r.actions.map((a) => ({ r, a }))).find(({ a }) => a.command === legacy.command && JSON.stringify(a.input) === JSON.stringify(legacy.input))
+  const exact = rows.flatMap((r) => r.actions.map((a) => ({ r, a }))).find(({ a }) => a.command === legacy.command && JSON.stringify(subjectInput(a)) === JSON.stringify(legacy.input))
   if (exact) {
     const { a } = exact
     if (legacy.action === 'gotIt') {
@@ -269,7 +275,10 @@ async function classify(legacy: Legacy, viewer: Actor): Promise<Verdict> {
   if (legacy.action === 'letGo' && legacy.booker === false) return { legacy, cls: 'gap_legacy_shows_refused' }
   if (orderRow) {
     const wanted = legacy.action
-    const order = orderRow.actions.find((a) => a.key === wanted && a.input.orderId === orderId && Object.keys(a.input).length === 1)
+    const order = orderRow.actions.find((a) => {
+      const subject = subjectInput(a)
+      return a.key === wanted && subject?.orderId === orderId && Object.keys(subject).length === 1
+    })
     if (order) {
       const intentional = legacy.who === 'payer' || (wanted === 'gotIt' && order.command === 'orders.markPaid') || (wanted === 'remind' && order.command === 'money.remind')
       return { legacy, cls: intentional ? 'replaced_by_order_command' : 'gap_order_scope_broader' }

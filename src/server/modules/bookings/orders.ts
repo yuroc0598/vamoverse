@@ -179,11 +179,13 @@ export async function markBookingOrderSent(t: Db, order: OrderRow, method: SentM
   })
 }
 
-export async function lockBookingOrder(t: Db, orderId: string): Promise<{ order: OrderRow; bookings: Booking[] }> {
+export async function lockBookingOrder(t: Db, orderId: string, opts: { allSessions?: boolean } = {}): Promise<{ order: OrderRow; bookings: Booking[] }> {
   const order = await getOrder(t, orderId)
   if (!order || order.kind !== 'booking') throw fail.notFound('Booking')
+  if (opts.allSessions) await t.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [order.providerId])
   const bookings = await orderBookings(t, orderId)
-  if (bookings.length) await lockSession(t, bookings[0].sessionId)
+  const sessions = [...new Set((opts.allSessions ? bookings : bookings.slice(0, 1)).map((b) => b.sessionId))].sort()
+  for (const sessionId of sessions) await lockSession(t, sessionId)
   for (const b of bookings) await t.query(`SELECT 1 FROM bookings WHERE id = $1 FOR UPDATE`, [b.id])
   return { order, bookings: await orderBookings(t, orderId) }
 }
