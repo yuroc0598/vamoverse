@@ -143,28 +143,29 @@ private struct MeList: View {
                     .accessibilityIdentifier("me.profile")
                 }
             }
-            if layout.share != nil {
+            if layout.share != nil || canShareAdultQR {
                 Spacer(minLength: 0)
-                Button { showingShare = true } label: {
-                    Image(systemName: "qrcode").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
+                Group {
+                    if layout.share != nil {
+                        Button { showingShare = true } label: { qrGlyph }
+                            .accessibilityLabel("Share my page")
+                            .accessibilityIdentifier("me.share")
+                    } else {
+                        Button { showingAdultQR = true } label: { qrGlyph }
+                            .accessibilityLabel("Share my QR")
+                            .accessibilityIdentifier("me.adultQR")
+                    }
                 }
                 .buttonStyle(.borderless)
                 .meQRLook()
-                .accessibilityLabel("Share my page")
-                .accessibilityIdentifier("me.share")
-            } else if canShareAdultQR {
-                Spacer(minLength: 0)
-                Button { showingAdultQR = true } label: {
-                    Image(systemName: "qrcode").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .meQRLook()
-                .accessibilityLabel("Share my QR")
-                .accessibilityIdentifier("me.adultQR")
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("me.header")
+    }
+
+    private var qrGlyph: some View {
+        Image(systemName: "qrcode").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
     }
 
     @ViewBuilder
