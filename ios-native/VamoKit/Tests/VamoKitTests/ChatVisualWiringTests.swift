@@ -34,7 +34,7 @@ struct ChatVisualWiringTests {
 
     @Test(.enabled(if: ChatVisualWiringTests.appSources != nil)) func everyChatStyleAppliesInLightOnlyAndEachDarkBranchIsTheOriginalValue() {
         let look = Self.source("ChatLook.swift")
-        for token in ["static let rowAvatarSize: CGFloat = 56", "static let rowAvatarCorner: CGFloat = 9", "static let requestCorner: CGFloat = 7", "Color(hex: CalendarPaletteSpec.unread)", "Color(hex: CalendarPaletteSpec.composerIdleBorder)", "static let composerFieldIdentifier = \"conversation.composer\""] {
+        for token in ["static let rowAvatarSize: CGFloat = 48", "static let rowAvatarCorner: CGFloat = 7", "static let requestCorner: CGFloat = 7", "Color(hex: CalendarPaletteSpec.unread)", "Color(hex: CalendarPaletteSpec.composerIdleBorder)", "static let composerFieldIdentifier = \"conversation.composer\""] {
             #expect(look.contains(token), "\(token)")
         }
         #expect(look.contains("ChatAvatar(thread: thread, size: scheme == .light ? ChatLook.rowAvatarSize : 44, corner: scheme == .light ? ChatLook.rowAvatarCorner : nil)"))
@@ -62,6 +62,25 @@ struct ChatVisualWiringTests {
         #expect(look.contains("typealias ChatMutedStyle = CalendarMutedStyle"))
         for (name, text) in Self.allSources() {
             #expect(!text.contains("preferredColorScheme") && !text.contains("overrideUserInterfaceStyle") && !text.contains("UIUserInterfaceStyle"), "\(name)")
+        }
+    }
+
+    @Test(.enabled(if: ChatVisualWiringTests.appSources != nil)) func theR4ListGeometryIsLightOnlyScaledAndLeavesEachDarkBranchTheOriginalValue() {
+        let look = Self.source("ChatLook.swift")
+        for token in ["static let requestThumbSize: CGFloat = 39", "static let requestTextGap: CGFloat = 9", "static let rowSpacing: CGFloat = 11", "static let rowInsetVertical: CGFloat = 10", "static let rowInsetHorizontal: CGFloat = 14", "static let separatorLeading: CGFloat = 74", "static let titleSize: CGFloat = 15", "static let previewSize: CGFloat = 13", "static let timeSize: CGFloat = 11"] {
+            #expect(look.contains(token), "\(token)")
+        }
+        #expect(look.contains("@ScaledMetric(relativeTo: .body) private var size: CGFloat = ChatLook.titleSize") && look.contains("@ScaledMetric(relativeTo: .subheadline) private var size: CGFloat = ChatLook.previewSize") && look.contains("@ScaledMetric(relativeTo: .caption) private var size: CGFloat = ChatLook.timeSize"))
+        #expect(look.contains("if scheme == .light { content.font(.system(size: size)) } else { content }"))
+        #expect(look.contains("content.font(scheme == .light ? Font.system(size: size) : Font.subheadline)"))
+        #expect(look.contains("if scheme == .light { content.font(.system(size: size, weight: .semibold)) } else { content.fontWeight(.medium) }"))
+        #expect(look.contains("Text(VamoFormat.chatTime(at, timeZone: defaultTimeZone)).font(.system(size: size))") && look.contains("Text(VamoFormat.dateTime(at, timeZone: defaultTimeZone)).font(.caption).foregroundStyle(ChatMutedStyle())"))
+        #expect(look.contains(".listRowInsets(EdgeInsets(top: ChatLook.rowInsetVertical, leading: ChatLook.rowInsetHorizontal, bottom: ChatLook.rowInsetVertical, trailing: ChatLook.rowInsetHorizontal))"))
+        #expect(look.contains(".alignmentGuide(.listRowSeparatorLeading) { _ in ChatLook.separatorLeading }"))
+        #expect(look.contains("if scheme == .light, #available(iOS 18.0, *) { content.navigationLinkIndicatorVisibility(.hidden) } else { content }"))
+        let inbox = Self.source("InboxScreens.swift")
+        for token in ["HStack(spacing: scheme == .light ? ChatLook.rowSpacing : 12) {", ".frame(width: scheme == .light ? ChatLook.requestThumbSize : 44, height: scheme == .light ? ChatLook.requestThumbSize : 44)", ".padding(.trailing, scheme == .light ? ChatLook.requestTextGap : 0)", "if scheme != .light {\n                    Image(systemName: \"chevron.right\")", "HStack(alignment: .center, spacing: scheme == .light ? ChatLook.rowSpacing : 12) {", "Text(thread.title).chatRowTitleFont().chatNameWeight(unread: thread.unread).lineLimit(1)", "Text(ChatList.preview(thread)).chatRowPreviewFont().foregroundStyle(ChatMutedStyle()).lineLimit(1)", "if let at = thread.lastMessageAt { ChatRowTime(at: at) }", ".accessibilityIdentifier(\"chat.row.\\(thread.id)\")\n        .chatRowIndicator()\n        .chatRowMetrics()", ".accessibilityIdentifier(\"chat.requests\")\n        .chatRowMetrics()", ".searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: \"Search\")"] {
+            #expect(inbox.contains(token), "\(token)")
         }
     }
 
