@@ -63,9 +63,50 @@ describe('Me: r4 light profile band and flat groups', () => {
     expect(m).not.toContain('lucide-chevron-right')
     expect(m).not.toContain('To pay')
     expect(m).not.toContain('Add your rating')
-    for (const href of ['/settings', '/money', '/lessons', '/students', '/me/public', '/settings/payouts', '/me/prices', '/me/cancel-rules']) expect(m).toContain(`href="${href}"`)
+    for (const href of ['/settings', '/money', '/lessons', '/students', '/me/public']) expect(m).toContain(`href="${href}"`)
+    for (const gone of ['/settings/payouts', '/me/prices', '/me/cancel-rules']) expect(m).not.toContain(`href="${gone}"`)
+    expect(m).not.toContain('>Public page<')
+    expect(m).not.toContain('>Packages<')
+    expect(m).not.toContain('>Prices<')
+    expect(m).not.toContain('>Cancel rules<')
     expect(m).toContain('>Settings<')
-    expect((m.match(/<svg/g) ?? []).length).toBeGreaterThanOrEqual(9)
+    expect((m.match(/<svg/g) ?? []).length).toBeGreaterThanOrEqual(6)
+  })
+
+  it('each role gets its own Me root and nothing extrapolated: coach, paid hitter, player, parent', async () => {
+    const rows = (m: string) => [...m.matchAll(/<a [^>]*min-h-\[53px\][^>]*href="([^"]*)"[^>]*>(?:<svg[^>]*>.*?<\/svg>)?<span[^>]*>([^<]*)<\/span>/g)].map((x) => [x[1], x[2]])
+    const coach = rows(await html((await makeProvider('Alex Rivera')).userId))
+    expect(coach).toEqual([['/money', 'Money'], ['/lessons', 'Lessons'], ['/students', 'Students · 0'], ['/settings', 'Settings']])
+    const hitter = rows(await html((await makeProvider('Sam Okafor', { coaching: false, hitting: true })).userId))
+    expect(hitter).toEqual([['/money', 'Money'], ['/hitting', 'Paid hitting'], ['/students', 'Players · 0'], ['/settings', 'Settings']])
+    const player = rows(await html((await makeUser('Maya Chen')).userId))
+    expect(player).toEqual([['/money', 'Money'], ['/settings', 'Settings']])
+    const dave = await makeUser('Dave Kim')
+    await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: '2016-01-05', guardianConsent: true, level: { tier: 'green_ball' } } as never)
+    expect(rows(await html(dave.userId))).toEqual([['/money', 'Money'], ['/settings/family', 'Family'], ['/settings', 'Settings']])
+  })
+
+  it('Lessons and Paid hitting open with When and where → Calendar before Current, and keep Packages, Prices and Cancel rules', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    const hitter = await makeProvider('Sam Okafor', { coaching: false, hitting: true })
+    const { default: LessonsPage } = await import('@/app/(app)/lessons/page')
+    const { default: HittingPage } = await import('@/app/(app)/hitting/page')
+    const render = async (userId: string, Page: () => Promise<ReactElement>) => {
+      const s = await createSession(db, userId, 'web')
+      request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+      const element = (await Page()) as ReactElement<Record<string, unknown>>
+      return renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props))
+    }
+    for (const [userId, Page, title] of [[coach.userId, LessonsPage, 'Lessons'], [hitter.userId, HittingPage, 'Paid hitting']] as const) {
+      const m = await render(userId, Page as () => Promise<ReactElement>)
+      expect(m).toContain(`>${title}</h1>`)
+      expect(m.indexOf('>When and where<')).toBeGreaterThan(-1)
+      expect(m.indexOf('>When and where<')).toBeLessThan(m.indexOf('>Current<'))
+      expect(m).toContain('href="/calendar"')
+      expect(m).toContain('>Set when I’m available<')
+      for (const href of ['/settings/payouts', '/me/prices', '/me/cancel-rules']) expect(m).toContain(`href="${href}"`)
+      expect(m.indexOf('href="/me/prices"')).toBeGreaterThan(m.indexOf('>Current<'))
+    }
   })
 
   it('a parent sees one Family row and no child name on Me; the Family hub lists only their children, with no child identifier in any link', async () => {

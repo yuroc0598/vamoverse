@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { BackToMe } from '@/components/back-to-me'
 import { ListRow, ListSection } from '@/components/me-list'
 import { buttonVariants } from '@/components/ui/button'
-import { ME_COPY, ME_LISTS_COPY } from '@/lib/format'
+import { ME_COPY, ME_LISTS_COPY, ME_WHEN_WHERE_COPY } from '@/lib/format'
 import type { ProviderActor } from '@/server/commands/define'
 import { runAs } from '@/server/commands/run'
 import { PriceSheetRow } from './price-sheet-row'
@@ -26,9 +26,17 @@ export async function OfferingsListPage({ actor, kind }: { actor: ProviderActor;
     <div className="mx-auto max-w-2xl space-y-5">
       <BackToMe />
       <h1 className="px-1 text-2xl font-bold">{hitting ? ME_COPY.hitting : ME_COPY.lessons}</h1>
+      <ListSection title={ME_WHEN_WHERE_COPY.title}>
+        <ListRow href="/calendar" title={ME_WHEN_WHERE_COPY.calendar} lines={[ME_WHEN_WHERE_COPY.calendarHint]} />
+      </ListSection>
       {current.length
         ? <ListSection title={ME_LISTS_COPY.current}>{current.map((i) => <Row key={`${i.type}:${i.id}`} item={i} cancelWindowHours={settings.cancelWindowHours} />)}</ListSection>
         : <><h2 className="px-1 text-sm font-semibold text-muted-foreground">{ME_LISTS_COPY.current}</h2><p className="px-1 text-sm text-muted-foreground">{ME_LISTS_COPY.nothingYet}</p></>}
+      <ListSection title={ME_WHEN_WHERE_COPY.tools} hideTitle>
+        <ListRow href="/settings/payouts" title={ME_COPY.packages} lines={[]} />
+        <ListRow href="/me/prices" title={ME_COPY.prices} lines={[]} />
+        <ListRow href="/me/cancel-rules" title={ME_COPY.cancelRules} lines={[]} />
+      </ListSection>
       {past.length > 0 && <ListSection title={ME_LISTS_COPY.past}>{past.map((i) => <Row key={`${i.type}:${i.id}`} item={i} cancelWindowHours={settings.cancelWindowHours} />)}</ListSection>}
       <Link href={hitting ? '/offerings/new?kind=hitting' : '/offerings/new'} className={buttonVariants({ variant: 'outline', className: 'w-full' })}>
         {hitting ? ME_LISTS_COPY.addHitting : ME_LISTS_COPY.addLesson}

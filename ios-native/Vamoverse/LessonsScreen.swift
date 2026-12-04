@@ -15,9 +15,32 @@ struct LessonsScreen: View {
     var body: some View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.offeringsAll, OfferingsAllInput(kind: kind)) }) { data, reload in
             List {
+                Section("When and where") {
+                    Button { navigator.open(.coachCalendar(), isProvider: true) } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Calendar").foregroundStyle(.primary)
+                                Text("Set when I’m available").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("lessons.calendar")
+                }
                 Section("Current") {
                     if data.current.isEmpty { Text("Nothing yet.").foregroundStyle(.secondary).accessibilityIdentifier("lessons.empty") }
                     ForEach(data.current) { row($0) }
+                }
+                Section {
+                    NavigationLink(value: AppLink.parse("/settings/payouts")) { Text("Packages").frame(minHeight: 44, alignment: .leading) }
+                        .accessibilityIdentifier("me.packages")
+                    NavigationLink(value: AppLink.prices) { Text("Prices").frame(minHeight: 44, alignment: .leading) }
+                        .accessibilityIdentifier("me.prices")
+                    NavigationLink(value: AppLink.cancelRules) { Text("Cancel rules").frame(minHeight: 44, alignment: .leading) }
+                        .accessibilityIdentifier("me.cancelRules")
                 }
                 if !data.past.isEmpty {
                     Section("Past") { ForEach(data.past) { row($0) } }

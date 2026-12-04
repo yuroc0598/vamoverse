@@ -4,6 +4,7 @@ import VamoKit
 struct AccountScreen: View {
     let account: Account
     @Environment(SessionStore.self) private var session
+    @State private var editingName = false
 
     struct Data: Sendable {
         let details: AccountDetails
@@ -15,6 +16,23 @@ struct AccountScreen: View {
             Data(details: try await session.api.run(.accountGet), me: try await session.api.run(.familyList).first { $0.id == account.playerId })
         }, reloadsOnDataChange: false) { data, reload in
             Form {
+                Section {
+                    Button { editingName = true } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(data.details.displayName).foregroundStyle(.primary)
+                                Text("@\(data.details.username)").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("profile.name")
+                } header: {
+                    Text("Name and username")
+                }
                 AccountSection(account: account, details: data.details, reload: reload)
                 SignInDetailsSection(details: data.details, reload: reload)
                 if let me = data.me {
@@ -29,6 +47,9 @@ struct AccountScreen: View {
                 DeleteAccountSection()
             }
             .refreshable { await reload() }
+            .sheet(isPresented: $editingName) {
+                NameSheet(details: data.details) { await reload() }
+            }
         }
         .navigationTitle("Profile")
     }

@@ -418,6 +418,13 @@ export const ME_EDIT_COPY = {
   },
 } as const
 
+export const ME_WHEN_WHERE_COPY = {
+  title: 'When and where',
+  calendar: 'Calendar',
+  calendarHint: 'Set when I’m available',
+  tools: 'Packages, prices and cancel rules',
+} as const
+
 export const ME_LISTS_COPY = {
   current: 'Current',
   past: 'Past',
