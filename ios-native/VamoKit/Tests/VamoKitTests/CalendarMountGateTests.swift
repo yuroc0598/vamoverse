@@ -4,7 +4,7 @@ import Testing
 
 struct CalendarMountGateTests {
     @Test(.enabled(if: ProcessInfo.processInfo.environment["VK_APP_SOURCES"] != nil))
-    func theFoundationIsReferencedOnlyByTheFlaggedGridScreenAndItsSheetAndTheOneMountIsBehindTheDefaultOffFlag() throws {
+    func theFoundationIsReferencedOnlyByTheFlaggedGridScreenAndItsSheetAndTheOneMountRetainsItsOverride() throws {
         let root = try #require(ProcessInfo.processInfo.environment["VK_APP_SOURCES"])
         let names = try FileManager.default.contentsOfDirectory(atPath: root).filter { $0.hasSuffix(".swift") }
         #expect(!names.isEmpty)
@@ -28,7 +28,7 @@ struct CalendarMountGateTests {
             let guardLine = lines[..<index].last { $0.contains("if ") || $0.contains("else if") } ?? ""
             #expect(guardLine.contains("CalendarGridFlag.enabled"))
             let grid = try String(contentsOfFile: root + "/CalendarDayGrid.swift", encoding: .utf8)
-            #expect(grid.contains("static var enabled: Bool { UserDefaults.standard.bool(forKey: key) }"))
+            #expect(grid.contains("return defaults.object(forKey: key) == nil ? true : defaults.bool(forKey: key)"))
         }
     }
 
