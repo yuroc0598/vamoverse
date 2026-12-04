@@ -102,8 +102,9 @@ struct ChatVisualWiringTests {
     @Test(.enabled(if: ChatVisualWiringTests.appSources != nil)) func theNewStylingTouchesOnlyTheChatListThreadAndSharedAvatarAndNeverCalendarGridSheetOrOtherScreens() {
         let tokens = ["chatBadgeLook", "chatNameWeight", "chatListStyle", "chatThumb", "chatThreadBackground", "chatBubbleLook", "chatFieldLook", "chatComposerBarLook", "chatSendTint", "ChatRowAvatar", "ChatRequestThumb", "ChatUnreadDot", "ChatMutedStyle", "AvatarClipShape"]
         for (name, text) in Self.allSources() where !["ChatLook.swift", "ChatThumb.swift", "InboxScreens.swift", "MeScreen.swift"].contains(name) {
-            for token in tokens { #expect(!text.contains(token), "\(name) \(token)") }
+            for token in tokens where !(name == "MeLook.swift" && token == "AvatarClipShape") { #expect(!text.contains(token), "\(name) \(token)") }
         }
+        #expect(Self.source("MeLook.swift").components(separatedBy: "AvatarClipShape").count - 1 == 1 && Self.source("MeLook.swift").contains("AvatarClipShape(corner: MeLook.portraitCorner).stroke(CalendarPalette.line, lineWidth: 1)"))
         let me = Self.source("MeScreen.swift")
         #expect(me.contains("var size: CGFloat = 40\n    var corner: CGFloat? = nil") && me.contains(".clipShape(AvatarClipShape(corner: corner))") && me.contains("AvatarClipShape(corner: corner).fill(Color.accentColor.opacity(0.15))"))
         #expect(me.components(separatedBy: "corner:").count - 1 == 7)

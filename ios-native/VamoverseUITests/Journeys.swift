@@ -2110,6 +2110,15 @@ final class Journeys: XCTestCase {
     }
 
     @MainActor
+    private func openProfile(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        openSettings(app, file: file, line: line)
+        let row = scrolledTo(app.buttons["settings.profile"], in: app)
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "the Profile row in Settings", file: file, line: line)
+        row.tap()
+        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 15), "the Profile page", file: file, line: line)
+    }
+
+    @MainActor
     private func pickNewestPhoto(_ app: XCUIApplication) {
         let picker = app.navigationBars["Photos"]
         XCTAssertTrue(picker.waitForExistence(timeout: 15), "the Photos picker")
@@ -2254,8 +2263,10 @@ final class Journeys: XCTestCase {
     func test77_PlayerSetsAPhoto() {
         let app = launch(as: "maya@demo.vamoverse.app")
         openMe(app)
+        XCTAssertFalse(app.buttons["photo.mine"].exists, "no photo control on the Me portrait")
+        openProfile(app)
         let photo = app.buttons["photo.mine"]
-        XCTAssertTrue(photo.waitForExistence(timeout: 10), "your photo in Me")
+        XCTAssertTrue(photo.waitForExistence(timeout: 10), "your photo in Profile")
         photo.tap()
         let add = app.buttons["Add photo"]
         XCTAssertTrue(add.waitForExistence(timeout: 5), "Add photo")
@@ -2269,8 +2280,9 @@ final class Journeys: XCTestCase {
     func test78_PlayerRemovesTheirPhoto() {
         let app = launch(as: "maya@demo.vamoverse.app")
         openMe(app)
+        openProfile(app)
         let photo = app.buttons["photo.mine"]
-        XCTAssertTrue(photo.waitForExistence(timeout: 10), "your photo in Me")
+        XCTAssertTrue(photo.waitForExistence(timeout: 10), "your photo in Profile")
         photo.tap()
         let remove = app.buttons["Remove photo"]
         XCTAssertTrue(remove.waitForExistence(timeout: 5), "Remove photo")

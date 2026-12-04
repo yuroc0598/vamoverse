@@ -1,7 +1,7 @@
 "use client"
 import { useCallback, useState } from 'react'
 import Link from 'next/link'
-import { PhotoButton } from '@/components/photo-sheet'
+import { Avatar } from '@/components/avatar'
 import { ME_EDIT_COPY as C } from '@/lib/format'
 import { NameEditSheet } from './name-edit-sheet'
 import { AdultQrShare } from './adult-qr-share'
@@ -18,7 +18,7 @@ export function MeProfile({ name, username, photoUrl, publicPath, qr, providerSh
   )
   return (
     <div className="flex min-h-[92px] items-center gap-3.5 border-y bg-white px-4 py-3.5">
-      <PhotoButton name={name} photoUrl={photoUrl} size={72} shape="square" />
+      <Avatar name={name} photoUrl={photoUrl} size={72} shape="square" className="border border-[#ededee]" />
       <div className="min-w-0 flex-1">
         {publicPath ? (
           <Link href={publicPath} aria-label={C.publicLabel} className="block max-w-full text-left" data-log="me.publicPage">{label}</Link>

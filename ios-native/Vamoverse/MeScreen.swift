@@ -138,7 +138,7 @@ private struct MeList: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl, saved: reload)
+            MePortrait(name: data.details.displayName, photoUrl: data.details.photoUrl)
             VStack(alignment: .leading, spacing: 4) {
                 if let slug = providerSlug {
                     NavigationLink(value: AppLink.provider(slug: slug)) { nameBlock }

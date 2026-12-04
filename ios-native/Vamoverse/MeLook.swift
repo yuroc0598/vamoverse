@@ -11,12 +11,13 @@ enum MeLook {
 struct MePortrait: View {
     let name: String
     let photoUrl: String?
-    let saved: @MainActor () async -> Void
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        PhotoButton(playerId: nil, name: name, photoUrl: photoUrl, size: scheme == .light ? MeLook.portraitSize : 64,
-                    corner: scheme == .light ? MeLook.portraitCorner : nil, outline: scheme == .light ? CalendarPalette.line : nil, saved: saved)
+        Avatar(name: name, photoUrl: photoUrl, size: scheme == .light ? MeLook.portraitSize : 64,
+               corner: scheme == .light ? MeLook.portraitCorner : nil)
+            .overlay { if scheme == .light { AvatarClipShape(corner: MeLook.portraitCorner).stroke(CalendarPalette.line, lineWidth: 1) } }
+            .accessibilityHidden(true)
     }
 }
 
@@ -76,7 +77,7 @@ enum HubSymbol {
     static func symbol(forRow key: String) -> String? {
         switch key {
         case "money": "creditcard"
-        case "lessons": "calendar"
+        case "lessons": "tennis.racket"
         case "hitting": "figure.tennis"
         case "students": "person.2"
         case "publicPage": "globe"
