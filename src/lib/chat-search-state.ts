@@ -1,6 +1,6 @@
 import { isSessionChanged } from './thread-poll'
 
-export interface Hit { messageId: string; text: string; sentAt: string | Date; sender: { label: string; shownAs: string; mine: boolean } }
+export interface Hit { messageId: string; text: string; mentionSpans?: unknown; sentAt: string | Date; sender: { label: string; shownAs: string; mine: boolean } }
 
 export type Phase =
   | { kind: 'idle' }

@@ -17,14 +17,30 @@ public struct ChatSearchHit: Decodable, Sendable, Equatable, Identifiable {
     public let text: String
     public let sentAt: Date
     public let sender: ChatSearchSender
+    public let mentionSpans: [MentionSpan]?
 
     public var id: String { messageId }
+    public var displayText: AttributedString { MentionText.attributed(body: text, spans: mentionSpans) }
+    public var displayString: String { MentionText.plain(body: text, spans: mentionSpans) }
 
-    public init(messageId: String, text: String, sentAt: Date, sender: ChatSearchSender) {
+    public init(messageId: String, text: String, sentAt: Date, sender: ChatSearchSender, mentionSpans: [MentionSpan]? = nil) {
         self.messageId = messageId
         self.text = text
         self.sentAt = sentAt
         self.sender = sender
+        self.mentionSpans = MentionText.validated(mentionSpans, in: text)
+    }
+
+    private enum Keys: String, CodingKey { case messageId, text, sentAt, sender, mentionSpans }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        messageId = try c.decode(String.self, forKey: .messageId)
+        text = try c.decode(String.self, forKey: .text)
+        sentAt = try c.decode(Date.self, forKey: .sentAt)
+        sender = try c.decode(ChatSearchSender.self, forKey: .sender)
+        let spans = (try? c.decodeIfPresent([MentionSpan].self, forKey: .mentionSpans)) ?? nil
+        mentionSpans = MentionText.validated(spans, in: text)
     }
 }
 

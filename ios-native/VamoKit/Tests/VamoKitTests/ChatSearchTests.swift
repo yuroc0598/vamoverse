@@ -26,6 +26,33 @@ struct ChatSearchTests {
         #expect(ChatSearchCopy.line(for: page.items[1], when: "Dec 3") == "Me · Dec 3")
     }
 
+    @Test func aHitShowsTheServerAuthorizedMentionLabelOnlyWhereTheSpanLinesUpWithTheSnippet() throws {
+        var withSpan = Self.hit("msg_1")
+        withSpan["text"] = "Sarah, are you coming to clinic? @member"
+        withSpan["mentionSpans"] = [["start": 33, "end": 40, "label": "Sarah Patel"]]
+        let page = try Self.decode(ChatSearchPage.self, ["items": [withSpan], "next": NSNull()])
+        #expect(page.items[0].displayString == "Sarah, are you coming to clinic? @Sarah Patel")
+        #expect(page.items[0].text == "Sarah, are you coming to clinic? @member")
+
+        var shifted = withSpan
+        shifted["mentionSpans"] = [["start": 32, "end": 39, "label": "Sarah Patel"]]
+        var unlabelled = withSpan
+        unlabelled["mentionSpans"] = [["start": 33, "end": 40, "label": ""]]
+        var malformed = withSpan
+        malformed["mentionSpans"] = "oops"
+        var absent = withSpan
+        absent.removeValue(forKey: "mentionSpans")
+        for object in [shifted, unlabelled, malformed, absent] {
+            let hit = try Self.decode(ChatSearchPage.self, ["items": [object], "next": NSNull()]).items[0]
+            #expect(hit.mentionSpans == nil && hit.displayString == "Sarah, are you coming to clinic? @member")
+        }
+
+        var clipped = Self.hit("msg_2")
+        clipped["text"] = "…and then @member said yes…"
+        clipped["mentionSpans"] = [["start": 10, "end": 17, "label": "Me"]]
+        #expect(try Self.decode(ChatSearchPage.self, ["items": [clipped], "next": NSNull()]).items[0].displayString == "…and then @Me said yes…")
+    }
+
     @Test func theInputsCarryOnlyTheThreadTheQueryAndTheExactMessageId() throws {
         func object<T: Encodable>(_ value: T) throws -> [String: Any] {
             try #require(try JSONSerialization.jsonObject(with: VamoJSON.encoder().encode(value)) as? [String: Any])

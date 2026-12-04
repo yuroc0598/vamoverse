@@ -1,6 +1,7 @@
 import { fail } from '../../errors'
 import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
+import type { MentionSpan } from './mention-labels'
 import { MESSAGE_COLUMNS_SQL, MESSAGE_JOINS_SQL, presentMessages, type MessageRow, type ShownAs } from './messages'
 import { requireReadEntitlement } from './read-entitlement'
 import { UPDATE_VISIBLE_SQL } from './visibility'
@@ -10,7 +11,7 @@ export const THREAD_SEARCH_MAX = 50
 export const THREAD_SEARCH_QUERY_MAX = 80
 export const THREAD_SEARCH_SNIPPET = 240
 
-export interface ThreadSearchHit { messageId: string; text: string; sentAt: Date; sender: { label: string; shownAs: ShownAs; mine: boolean } }
+export interface ThreadSearchHit { messageId: string; text: string; mentionSpans?: MentionSpan[]; sentAt: Date; sender: { label: string; shownAs: ShownAs; mine: boolean } }
 
 export interface ThreadSearchPage { items: ThreadSearchHit[]; next: string | null }
 
@@ -23,15 +24,25 @@ function parseCursor(after: string | null | undefined): { at: string; id: string
   return { at: m[1], id: m[2] }
 }
 
-export function snippetAround(body: string, query: string, size = THREAD_SEARCH_SNIPPET): string {
-  if (body.length <= size) return body
+export interface Snippet { text: string; offset: number; start: number; end: number }
+
+export function snippetWindow(body: string, query: string, size = THREAD_SEARCH_SNIPPET): Snippet {
+  if (body.length <= size) return { text: body, offset: 0, start: 0, end: body.length }
   const at = Math.max(body.toLowerCase().indexOf(query.toLowerCase()), 0)
   const content = size - 2
   let start = Math.max(Math.min(at - Math.floor((content - query.length) / 2), body.length - content), 0)
   let end = Math.min(start + content, body.length)
   if (start > 0 && body.charCodeAt(start) >= 0xDC00 && body.charCodeAt(start) <= 0xDFFF) start++
   if (end < body.length && body.charCodeAt(end) >= 0xDC00 && body.charCodeAt(end) <= 0xDFFF) end--
-  return `${start > 0 ? '…' : ''}${body.slice(start, end)}${end < body.length ? '…' : ''}`
+  const lead = start > 0 ? '…' : ''
+  return { text: `${lead}${body.slice(start, end)}${end < body.length ? '…' : ''}`, offset: lead.length - start, start, end }
+}
+
+export const snippetAround = (body: string, query: string, size = THREAD_SEARCH_SNIPPET): string => snippetWindow(body, query, size).text
+
+export function spansInSnippet(spans: readonly MentionSpan[] | undefined, snippet: Snippet): MentionSpan[] {
+  if (!spans?.length) return []
+  return spans.filter((s) => s.start >= snippet.start && s.end <= snippet.end).map((s) => ({ start: s.start + snippet.offset, end: s.end + snippet.offset, label: s.label }))
 }
 
 export async function searchThread(db: Db, actor: Actor, conversationId: string, q: string, after?: string | null, limit?: number): Promise<ThreadSearchPage> {
@@ -48,9 +59,13 @@ export async function searchThread(db: Db, actor: Actor, conversationId: string,
   const page = rows.slice(0, size)
   const presented = await presentMessages(db, actor, convo, page)
   await requireReadEntitlement(db, actor, conversationId)
-  const items = presented.map((m): ThreadSearchHit => ({
-    messageId: m.id, text: snippetAround(m.body, needle), sentAt: m.createdAt,
-    sender: { label: m.senderName, shownAs: m.senderShownAs ?? 'real', mine: m.mine },
-  }))
+  const items = presented.map((m): ThreadSearchHit => {
+    const snippet = snippetWindow(m.body, needle)
+    const spans = spansInSnippet(m.mentionSpans, snippet)
+    return {
+      messageId: m.id, text: snippet.text, ...(spans.length ? { mentionSpans: spans } : {}), sentAt: m.createdAt,
+      sender: { label: m.senderName, shownAs: m.senderShownAs ?? 'real', mine: m.mine },
+    }
+  })
   return { items, next: rows.length > size ? `${page[page.length - 1].cursor}~${page[page.length - 1].id}` : null }
 }

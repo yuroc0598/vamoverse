@@ -63,7 +63,7 @@ struct ChatSearchScreen: View {
                             SearchHitWindowScreen(threadId: threadId, messageId: hit.messageId, context: context, backToChat: backToChat)
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(hit.text).fixedSize(horizontal: false, vertical: true)
+                                Text(hit.displayText).fixedSize(horizontal: false, vertical: true)
                                 Text(ChatSearchCopy.line(for: hit, when: VamoFormat.dateTime(hit.sentAt, timeZone: defaultTimeZone))).font(.caption).foregroundStyle(.secondary)
                             }
                             .frame(minHeight: 44, alignment: .leading)
@@ -175,7 +175,7 @@ struct SearchHitWindowScreen: View {
     private func bubble(_ message: ChatMessage, anchor: Bool) -> some View {
         VStack(alignment: message.mine ? .trailing : .leading, spacing: 2) {
             if !message.mine { Text(message.senderName).font(.caption).foregroundStyle(.secondary) }
-            Text(message.body)
+            Text(message.displayText)
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(message.mine ? Color.accentColor.opacity(0.18) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
                 .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(anchor ? Color.accentColor : Color.clear, lineWidth: 2))
