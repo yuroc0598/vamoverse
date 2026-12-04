@@ -1,6 +1,9 @@
 const nextConfig = {
   poweredByHeader: false,
   devIndicators: false,
+  logging: {
+    incomingRequests: { ignore: [/^\/q(?:[/?]|$)/, /[?&]next=(?:%2f|\/)q(?:(?:%2f|\/)|[&]|$)/i] },
+  },
   experimental: {
     turbopackFileSystemCacheForDev: false,
   },

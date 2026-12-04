@@ -52,6 +52,29 @@ public final class APIClient: Sendable {
         try await run(command, NoInput())
     }
 
+    public func runPrivateQR<Input, Output>(_ command: Command<Input, Output>, _ input: Input, stillCurrent: @Sendable () async -> Bool) async throws(APIError) -> Output {
+        let body: Data
+        do { body = try VamoJSON.encoder().encode(input) } catch {
+            throw APIError(code: "decoding", message: APIError.fallbackMessage, status: 0)
+        }
+        let bearer = await token()
+        guard !Task.isCancelled, await stillCurrent(), !Task.isCancelled else { throw .superseded }
+        guard let bearer else { throw APIError(code: "unauthorized", message: "Please sign in.", status: 401) }
+        do throws(APIError) {
+            return try await post(path: "api/commands/\(command.name)", body: body, label: command.name, bearer: bearer, privateQR: true)
+        } catch {
+            throw APIError(code: error.isUnauthorized ? "unauthorized" : "unavailable", message: APIError.fallbackMessage, status: error.status)
+        }
+    }
+
+    public func privateQRPhoto(_ path: String, stillCurrent: @Sendable () async -> Bool) async -> Data? {
+        guard path.wholeMatch(of: /\/api\/photos\/pho_[0-9a-f]{32}/) != nil else { return nil }
+        let bearer = await token()
+        guard let bearer, !Task.isCancelled, await stillCurrent(), !Task.isCancelled else { return nil }
+        let store = PhotoStore(origin: baseURL, token: { bearer })
+        return await store.data(for: baseURL.appending(path: path), cache: false)
+    }
+
     public func devSignIn(email: String, verify: Bool? = nil, devKey: String? = nil, ttlSeconds: Int? = nil) async throws(APIError) -> AuthSession {
         struct Body: Encodable { let email: String; let verify: Bool?; let ttlSeconds: Int? }
         let body: Data
@@ -73,7 +96,7 @@ public final class APIClient: Sendable {
         let error: Body
     }
 
-    private func post<T: Decodable>(path: String, body: Data, label: String, bearer: String?, headers: [String: String] = [:]) async throws(APIError) -> T {
+    private func post<T: Decodable>(path: String, body: Data, label: String, bearer: String?, headers: [String: String] = [:], privateQR: Bool = false) async throws(APIError) -> T {
         var request = URLRequest(url: baseURL.appending(path: path))
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         request.httpMethod = "POST"
@@ -81,12 +104,16 @@ public final class APIClient: Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let bearer { request.setValue("Bearer \(bearer)", forHTTPHeaderField: "Authorization") }
-        for (name, value) in await ActivityLog.shared.headers(requestId: UUID().uuidString.lowercased()) { request.setValue(value, forHTTPHeaderField: name) }
+        if privateQR {
+            request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        } else {
+            for (name, value) in await ActivityLog.shared.headers(requestId: UUID().uuidString.lowercased()) { request.setValue(value, forHTTPHeaderField: name) }
+        }
 
         let data: Data
         let response: URLResponse
         do { (data, response) = try await session.data(for: request) } catch {
-            await ActivityLog.shared.record(kind: "error", name: "command.network", code: "network", props: ["command": label])
+            if !privateQR { await ActivityLog.shared.record(kind: "error", name: "command.network", code: "network", props: ["command": label]) }
             throw .network(error)
         }
         return try Self.decode(data, status: (response as? HTTPURLResponse)?.statusCode ?? 0, label: label)

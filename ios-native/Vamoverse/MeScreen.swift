@@ -87,6 +87,9 @@ private struct MeList: View {
     @Environment(SessionStore.self) private var session
     @State private var editingName = false
     @State private var showingShare = false
+    @State private var showingAdultQR = false
+
+    private var canShareAdultQR: Bool { account.adultConfirmed && !account.isProvider && layout.share == nil }
 
     private var layout: MeLayout { MeLayout(data.page) }
     private var profileRow: MePage.Row? { layout.profile }
@@ -111,6 +114,9 @@ private struct MeList: View {
         }
         .navigationDestination(isPresented: $showingShare) {
             if let share = layout.share { MeShareScreen(share: share) }
+        }
+        .navigationDestination(isPresented: $showingAdultQR) {
+            if canShareAdultQR { AdultQRShareScreen() }
         }
     }
 
@@ -146,6 +152,15 @@ private struct MeList: View {
                 .meQRLook()
                 .accessibilityLabel("Share my page")
                 .accessibilityIdentifier("me.share")
+            } else if canShareAdultQR {
+                Spacer(minLength: 0)
+                Button { showingAdultQR = true } label: {
+                    Image(systemName: "qrcode").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .meQRLook()
+                .accessibilityLabel("Share my QR")
+                .accessibilityIdentifier("me.adultQR")
             }
         }
         .accessibilityElement(children: .contain)

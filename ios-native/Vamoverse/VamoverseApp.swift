@@ -110,12 +110,17 @@ struct RootView: View {
         case .signedIn(let account) where account.mustSetLevel: place = (nil, "levelGate")
         case .signedIn: place = (navigator.currentLink, "\(navigator.selected)")
         }
+        if case .qrConnect? = place.link { return ("qrConnect", nil, "qrConnect") }
         return ("\(place.tab)|\(place.link?.path ?? "")", place.link, place.tab)
     }
 
     private func open(_ url: URL) {
         if navigator.checkouts.deliver(url) { return }
         let link = AppLink.parse(url.absoluteString)
+        if case .qrConnect = link {
+            guard AdultQRLink.accepts(url, baseURL: session.api.baseURL) else { return }
+        }
+        if case .qrConnect? = navigator.resume?.link { navigator.resume = nil }
         navigator.pending = link
     }
 }

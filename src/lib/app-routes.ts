@@ -23,6 +23,7 @@ export const APP_ROUTES: AppRoute[] = [
   native('/invite', 'invite'),
   native('/find', 'find', { public: true, query: ['type', 'area', 'q'] }),
   native('/p/:slug', 'provider', { public: true, query: ['invite', 'from'] }),
+  native('/q/:code', 'qrConnect', { public: true }),
   native('/s/:id', 'session', { public: true, query: ['cancelled', 'players'] }),
   native('/b/:id', 'booking', { public: true, query: ['t', 'paid', 'from'] }),
   native('/schedule', 'schedule', { query: ['week'] }),

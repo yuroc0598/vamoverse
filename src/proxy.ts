@@ -1,14 +1,27 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { webCookieName, webCookieOptions } from '@/server/auth/web-session'
 import { isUuid } from '@/lib/activity'
+import { isQrContinuation, isQrPath, qrCodeAt } from '@/lib/adult-qr'
 
 export async function proxy(request: NextRequest) {
   const sent = request.headers.get('x-request-id')
   const requestId = isUuid(sent) ? sent.toLowerCase() : crypto.randomUUID()
   const headers = new Headers(request.headers)
   headers.set('x-request-id', requestId)
-  headers.set('x-pathname', request.nextUrl.pathname + request.nextUrl.search)
-  const response = NextResponse.next({ request: { headers } })
+  const { pathname, search, searchParams } = request.nextUrl
+  const qr = isQrPath(pathname)
+  const code = qr ? qrCodeAt(pathname) : null
+  const privateNavigation = qr || isQrContinuation(pathname, searchParams.get('next'))
+  headers.set('x-pathname', qr ? (code ? `/q/${code}` : '/q') : pathname + search)
+  const invalid = qr && !code
+  const destination = request.nextUrl.clone()
+  destination.pathname = '/q/invalid'
+  destination.search = ''
+  const response = invalid ? NextResponse.rewrite(destination, { request: { headers } }) : NextResponse.next({ request: { headers } })
+  if (privateNavigation) {
+    response.headers.set('Cache-Control', 'private, no-store')
+    response.headers.set('Referrer-Policy', 'no-referrer')
+  }
 
   const session = request.cookies.get(webCookieName())?.value
   if (session && request.method === 'GET' && !request.nextUrl.pathname.startsWith('/api/')) {

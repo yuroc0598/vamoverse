@@ -43,6 +43,7 @@ final class Navigator {
     var selected: AppTab = .calendar
     var paths: [AppTab: [AppLink]] = [:]
     var pending: AppLink?
+    var requestsFromQR = false
     var resume: Resume?
 
     var currentLink: AppLink? {
@@ -123,7 +124,14 @@ final class Navigator {
         sheet = nil
         sheetPath = []
         assistantOpen = false
+        requestsFromQR = false
         selected = .calendar
+    }
+
+    func openRequestsFromQR(isProvider: Bool) {
+        pop()
+        open(.messages, isProvider: isProvider)
+        requestsFromQR = true
     }
 
     func open(_ link: AppLink, isProvider: Bool) {
@@ -173,6 +181,7 @@ struct LinkDestination: View {
         case .home, .notifications: if account.isProvider { CoachCalendarScreen() } else { HomeScreen(account: account) }
         case .find: FindScreen()
         case .provider(let slug, let invite): ProviderScreen(slug: slug, invite: invite, account: account)
+        case .qrConnect(let code): AdultQRConnectScreen(code: code, signedIn: true)
         case .session(let id): SessionScreen(sessionId: id)
         case .booking(let id, let token): BookingScreen(bookingId: id, token: token)
         case .messages: MessagesScreen()

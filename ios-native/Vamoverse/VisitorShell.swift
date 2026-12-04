@@ -12,7 +12,7 @@ extension EnvironmentValues {
 extension AppLink {
     var isVisitorPage: Bool {
         switch self {
-        case .provider, .session, .event, .draw: true
+        case .provider, .session, .event, .draw, .qrConnect: true
         default: false
         }
     }
@@ -44,13 +44,17 @@ struct VisitorShell: View {
 
     private var signInButton: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
-            Button(Labels.shared.authCopy("signInShort", fallback: "Sign in")) {
-                let here = path.last ?? link
-                navigator.resume = Resume(link: here)
-                signingIn = true
+            if case .qrConnect = path.last ?? link {
+                EmptyView()
+            } else {
+                Button(Labels.shared.authCopy("signInShort", fallback: "Sign in")) {
+                    let here = path.last ?? link
+                    navigator.resume = Resume(link: here)
+                    signingIn = true
+                }
+                .font(.subheadline)
+                .accessibilityIdentifier("visitor.signIn")
             }
-            .font(.subheadline)
-            .accessibilityIdentifier("visitor.signIn")
         }
     }
 }
@@ -62,6 +66,7 @@ private struct VisitorDestination: View {
     var body: some View {
         switch link {
         case .provider(let slug, let invite): ProviderScreen(slug: slug, invite: invite, account: nil)
+        case .qrConnect(let code): AdultQRConnectScreen(code: code, signedIn: false)
         case .session(let id): SessionScreen(sessionId: id)
         case .event(let id, _, let partner): EventScreen(eventId: id, partnerCode: partner)
         case .draw(let eventId, let optionId): DrawScreen(eventId: eventId, optionId: optionId)
