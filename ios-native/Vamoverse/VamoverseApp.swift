@@ -80,6 +80,7 @@ struct RootView: View {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active, session.account != nil { Task { await session.reload() } }
+            if phase == .active { Task { await session.flushSignOutProofs() } }
             if phase == .active { Activity.foreground() } else if phase == .background { Activity.background() }
         }
         .onChange(of: activityScreen.key, initial: true) { _, _ in Activity.screen(activityScreen.link, tab: activityScreen.tab) }
