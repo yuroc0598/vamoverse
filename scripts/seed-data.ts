@@ -363,6 +363,16 @@ export async function seed(): Promise<boolean> {
   })
   await runAs(olivia)('bookings.create', { sessionId: hittingRequest.sessionId!, method: 'card' })
 
+  const [prepaidPack] = await coach('packages.list', {})
+  const prepaidBuy = await runAs(maya)('packages.buy', { packageId: prepaidPack.id })
+  await simulate(db, 'checkout', checkoutId(prepaidBuy.checkoutUrl)!)
+  const prepaidMinutes = prepaidPack.durationMinutes!
+  const prepaidSlot = await openAt(alex.providerId, 7, '18:00', prepaidMinutes)
+  await coach('offerings.create', { holidays: 'keep',
+    kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['card', 'venmo'], cardTiming: 'at_booking', acceptsCredits: true, audience: 'adults', courtId: court.id,
+    startDate: prepaidSlot.date, startTime: prepaidSlot.time, durationMinutes: prepaidMinutes, allowOverlap: true,
+  })
+
   return true
 }
 
