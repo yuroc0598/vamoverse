@@ -10,8 +10,9 @@ import { TextField } from '@/components/ui/field'
 import { call, CommandError } from '@/lib/client/api'
 import { ME_EDIT_COPY as C } from '@/lib/format'
 import { AdultQrShare } from './adult-qr-share'
+import { ProviderShare } from './provider-share'
 
-export function MeProfile({ name, username, detail, detailPath, photoUrl, qr }: { name: string; username: string | null; detail: string | null; detailPath: string | null; photoUrl: string | null; qr?: { boundary: string; origin: string } | null }) {
+export function MeProfile({ name, username, detail, detailPath, photoUrl, qr, providerShare }: { name: string; username: string | null; detail: string | null; detailPath: string | null; photoUrl: string | null; qr?: { boundary: string; origin: string } | null; providerShare?: { url: string; text: string; qr: string | null } | null }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState({ name, username: username ?? '' })
@@ -64,7 +65,7 @@ export function MeProfile({ name, username, detail, detailPath, photoUrl, qr }: 
         ? <Link href={detailPath} className="mt-0.5 inline-block text-sm text-muted-foreground hover:underline">{detail} ›</Link>
         : <span className="mt-0.5 block text-sm text-muted-foreground">{detail}</span>)}
       </div>
-      {qr && <AdultQrShare key={qr.boundary} boundary={qr.boundary} origin={qr.origin} />}
+      {providerShare ? <ProviderShare url={providerShare.url} text={providerShare.text} qr={providerShare.qr} /> : qr && <AdultQrShare key={qr.boundary} boundary={qr.boundary} origin={qr.origin} />}
       <Sheet title={C.edit} open={open} onClose={close}>
         <form onSubmit={save} className="space-y-4" noValidate>
           <div>
