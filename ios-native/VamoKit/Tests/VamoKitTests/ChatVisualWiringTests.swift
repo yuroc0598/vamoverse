@@ -93,9 +93,9 @@ struct ChatVisualWiringTests {
         for identifier in ["chat.plus", "chat.requests", "chat.empty", "chat.row.\\(thread.id)", "chat.swipe.", "conversation.composer", "chat.requested.\\(row.id)"] {
             #expect(inbox.contains("\"\(identifier)"), "\(identifier)")
         }
-        #expect(inbox.contains("MultilineField(label: \"Message\", placeholder: \"Message\", text: $draft, lines: 1...5, doneBar: false, identifier: \"conversation.composer\", focusRequest: focusRequest)"))
-        #expect(inbox.contains("}.disabled(sending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)") == false)
-        #expect(inbox.contains(".disabled(sending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)"))
+        #expect(inbox.contains("MultilineField(label: \"Message\", placeholder: \"Message\", text: Binding(get: { draft.text }"))
+        #expect(inbox.contains("lines: 1...5, doneBar: false, identifier: \"conversation.composer\", focusRequest: focusRequest"))
+        #expect(inbox.contains(".disabled(sending || draft.unverified || draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)"))
         let look = Self.source("ChatLook.swift")
         #expect(!look.lowercased().contains("mosaic") && !look.contains("photoUrl") && !look.contains("URL(") && !look.contains("session."))
         #expect(!inbox.lowercased().contains("mosaic"))
