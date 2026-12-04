@@ -157,8 +157,9 @@ describe('todo.list', () => {
     const todo = await as(r.dave)('todo.list', {})
     const pay = todo.cards.filter((c) => c.kind === 'pay')
     expect(pay.length).toBeGreaterThan(0)
-    expect(pay.every((c) => c.badge && (c.detail === 'Cash' ? c.actions[0].label === 'Open' : /^Pay \$\d/.test(c.actions[0].label)))).toBe(true)
+    expect(pay.every((c) => c.badge && (c.actions[0].label === 'Open' || /^Pay \$\d/.test(c.actions[0].label)))).toBe(true)
     expect(todo.badge).toBe(todo.cards.length)
+    expect(pay.every((c) => !/Venmo|Zelle|Cash|Card$/.test(c.detail ?? ''))).toBe(true)
     await as(r.dave)('bookings.markSent', { bookingId: r.miaBooking.id, method: 'venmo' })
     const coach = await as(r.alex)('todo.list', {})
     const claim = coach.cards.find((c) => c.kind === 'claim')!
