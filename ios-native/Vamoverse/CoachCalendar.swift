@@ -159,18 +159,23 @@ struct CoachCalendarScreen: View {
     @AppStorage(CoachPrefs.calendarView) private var stored = "day"
     @State private var choice = CalendarChipChoice()
     @State private var dayDate: String?
+    @State private var anchor: String?
     @Environment(Navigator.self) private var navigator
 
     private var today: String { navigator.coachNav?.today ?? CalendarDates.phoneToday }
 
     private var tab: CalendarViewTab { CalendarViewTab(stored: stored) }
 
+    private var current: String { anchor ?? dayDate ?? today }
+
     private var gridIdentity: String { tab == .week ? "week" : "day:\(dayDate ?? today)" }
 
     private var selection: Binding<CalendarViewTab> {
         Binding(get: { tab }, set: { chosen in
+            let target = CoachCalendarAnchor.target(from: tab, to: chosen, current: current, today: today)
+            dayDate = target
+            anchor = target
             stored = chosen.rawValue
-            dayDate = nil
             if !chosen.honorsChips { choice.reset() }
         })
     }
@@ -184,12 +189,13 @@ struct CoachCalendarScreen: View {
                 CoachAgendaHost(mode: .list, choice: $choice, onDate: { _ in })
             case .month:
                 CoachAgendaHost(mode: .month, choice: $choice, onDate: { date in
+                    anchor = date
                     dayDate = date
                     choice.reset()
                     stored = CalendarViewTab.day.rawValue
                 })
             case .day, .week:
-                CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(today) : (dayDate ?? today), view: tab == .week ? .week : .day)
+                CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(current) : (dayDate ?? today), view: tab == .week ? .week : .day, onDate: { anchor = $0 })
                     .id(gridIdentity)
             }
         }
