@@ -60,7 +60,7 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
 
   it('Dave: Leo’s group lesson was moved and waits for an answer; Mia owes a Venmo lesson due in 2 days', async () => {
     const todo = await as(dave)('todo.list', {})
-    expect(todo.cards.filter((c) => c.kind === 'move_ok')).toEqual([expect.objectContaining({ text: expect.stringMatching(/^Alex moved Leo’s Junior Development \(10–14\) from .+ to 4:30 PM\. Can you make it\?$/) })])
+    expect(todo.cards.filter((c) => c.kind === 'move_ok')).toEqual([expect.objectContaining({ text: expect.stringMatching(/^Alex moved Leo’s Junior Development \(10–14\) to 4:30 PM\. Can I make it\?$/) })])
     expect(await db.query(`SELECT 1 FROM bookings WHERE player_name = 'Leo Kim' AND moved_from IS NOT NULL AND moved_at IS NOT NULL`)).toHaveLength(1)
     const mia = (await as(dave)('payments.toPay', {}))!.items.find((i) => i.playerName === 'Mia Kim' && i.bookingId !== null)!
     const due = await db.query<{ dueDay: string; inTwo: string }>(
@@ -174,7 +174,7 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     expect(line.howText).toMatch(/^\$90 by Venmo, or \$93(\.\d\d)? by card$/)
     expect(line.dueText).toMatch(/^Was due [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
     const card = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.path.includes(line.bookingId!))!
-    expect(card.text).toMatch(/^Pay \$90 for Private lesson · /)
+    expect(card.text).toMatch(/^I need to pay \$90 for Private lesson\.$/)
     expect(card.text).not.toContain('Maya')
     const page = await as(maya)('bookings.get', { bookingId: line.bookingId! })
     expect(page.headline.title).toBe('Card didn’t go through · $90 to pay')
@@ -208,8 +208,9 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     expect(cash.dueText).toMatch(/^Bring \$30 cash/)
     const zelle = (await as(dave)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.detail === 'Zelle')!
     expect(zelle.detail).toBe('Zelle')
-    expect(zelle.text).toMatch(/ · by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
-    expect(zelle.actions.map((a) => a.label)).toEqual(['Pay'])
+    expect(zelle.text).toMatch(/^I need to pay \$\d+(\.\d\d)? for .+\.$/)
+    expect(zelle.text).not.toMatch(/ · (by|Was due) /)
+    expect(zelle.actions.map((a) => a.label)).toEqual([expect.stringMatching(/^Pay \$\d+(\.\d\d)?$/)])
   })
 
   it('Sam’s request says what happens next; approving tells Sam the amount and the date', async () => {
@@ -239,12 +240,13 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     const ren = (await as(alex)('events.registrations', { eventId: camp.id })).find((r) => r.playerName === 'Ren Ito')!
     expect(ren.statusLabel).toMatch(/^Held until \d{1,2}:\d\d [AP]M$/)
     const cards = (await as(dave)('todo.list', {})).cards.filter((c) => c.kind === 'pay')
-    expect(cards.some((c) => / · (by|Was due) /.test(c.text))).toBe(true)
+    expect(cards.length).toBeGreaterThan(0)
+    expect(cards.every((c) => /^I need to pay \$[\d,]+(\.\d\d)? .+\.$/.test(c.text) && !/ · (by|Was due) /.test(c.text))).toBe(true)
   })
 
   it('To do names every kid on a shared bill, says when a card didn’t go through, and an ended hold stops reading as Paying', async () => {
     const kenCard = (await as(ken)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.text.includes('Junior semi-private'))!
-    expect(kenCard.text).toMatch(/^Pay \$120 for Junior semi-private \(Kai and Ren\)/)
+    expect(kenCard.text).toMatch(/^I need to pay \$120 for Junior semi-private \(Kai and Ren\)\.$/)
     const maya = await byPhone('+14155550103')
     const failed = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.text.includes('Private lesson'))!
     expect(failed.detail).toBe('Card didn’t go through')

@@ -43,7 +43,7 @@ describe('To do holds only what the person must act on now', () => {
     await as(maya)('bookings.create', { sessionId: a.sessionIds[0], method: 'cash' })
     await as(maya)('bookings.create', { sessionId: b.sessionIds[0], method: 'venmo' })
     const cards = await payCards(maya)
-    expect(cards.map((c) => c.text.split(' · ')[0])).toEqual(['Pay $25 for Cardio'])
+    expect(cards.map((c) => c.text)).toEqual(['I need to pay $25 for Cardio.'])
   })
 
   it('never puts the viewer’s own name in their own item, but keeps a kid’s name for the parent', async () => {
@@ -53,7 +53,7 @@ describe('To do holds only what the person must act on now', () => {
     const mia = (await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-03`, guardianConsent: true, level: { tier: 'green_ball' } }))!
     await as(dave)('bookings.create', { sessionId, playerIds: [mia.id], method: 'venmo' })
     const [card] = await payCards(dave)
-    expect(card.text).toMatch(/^Pay \$30 for Juniors \(Mia\)/)
+    expect(card.text).toMatch(/^I need to pay \$30 for Juniors \(Mia\)\.$/)
     expect(card.text).not.toContain('Dave')
 
     const own = await makeSeries(coach, { title: 'Clinic', capacity: 4, priceCents: 6000, methods: ['venmo'], repeatWeekdays: null, startDate: daysFromToday(6) })
@@ -61,7 +61,7 @@ describe('To do holds only what the person must act on now', () => {
     await as(maya)('bookings.create', { sessionId: own.sessionIds[0], method: 'venmo' })
     const mine = (await payCards(maya)).map((c) => c.text)
     expect(mine).toHaveLength(1)
-    expect(mine[0]).toMatch(/^Pay \$60 for Clinic · /)
+    expect(mine[0]).toMatch(/^I need to pay \$60 for Clinic\.$/)
     expect(mine[0]).not.toMatch(/Maya|\(/)
   })
 

@@ -41,7 +41,7 @@ export const calendarCommands = {
   }),
 
   'todo.list': command({
-    summary: 'To do: one list across everything you do. Each card says what’s waiting, carries its buttons (a command to run, or a page to open), and goes away once it’s dealt with. badge counts only things waiting on you; “Pay” and “send back” cards never count.',
+    summary: 'To do: one list across everything you do. Each card says what’s waiting, carries its buttons (a command to run, or a page to open), and goes away once it’s dealt with. badge is the number of cards, each a thing waiting on you; money to send back lives in Money, not here. A card led by a person carries person with that person’s first name and a photo only where the viewer may see it, otherwise null.',
     access: 'user',
     mutates: false,
     input: z.object({}),
