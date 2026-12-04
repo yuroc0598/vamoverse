@@ -2,7 +2,7 @@ const nextConfig = {
   poweredByHeader: false,
   devIndicators: false,
   logging: {
-    incomingRequests: { ignore: [/^\/q(?:[/?]|$)/, /[?&]next=(?:%2f|\/)q(?:(?:%2f|\/)|[&]|$)/i] },
+    incomingRequests: { ignore: [/^\/q(?:[/?]|$)/, /[?&]next=(?:[^&]*?next%(?:25)*3d)?(?:\/|%(?:25)*2f)q(?:\/|%(?:25)*2f|%(?:25)*3f|[&]|$)/i] },
   },
   experimental: {
     turbopackFileSystemCacheForDev: false,

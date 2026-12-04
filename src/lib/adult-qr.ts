@@ -1,6 +1,8 @@
 import { photoSrc } from './photo-src'
+import { safeNext } from './navigation'
 
 const codePattern = /^[A-Za-z0-9_-]{1,256}$/
+const continuationRoutes = new Set(['/login', '/onboarding', '/level', '/settings/business', '/settings/family'])
 export const qrUnavailable = 'This link isn’t available.'
 export const qrRequestsPath = '/messages?view=requests'
 
@@ -17,7 +19,17 @@ export function isQrPath(path: string): boolean {
 }
 
 export function isQrContinuation(pathname: string, next: string | null): boolean {
-  return ['/login', '/onboarding', '/level'].includes(pathname) && next !== null && qrCodeAt(next) !== null
+  while (next && continuationRoutes.has(pathname)) {
+    const local = safeNext(next, '')
+    if (!local) return false
+    const url = new URL(local, 'https://app.invalid')
+    if (qrCodeAt(url.pathname) !== null) return true
+    const inner = url.searchParams.get('next')
+    if (!inner || inner.length >= next.length) return false
+    pathname = url.pathname
+    next = inner
+  }
+  return false
 }
 
 export function qrLoginPath(code: string): string {
