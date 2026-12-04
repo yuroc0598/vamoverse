@@ -206,44 +206,61 @@ describe('a pending hosted card checkout whose expiry notice was missed', () => 
 })
 
 describe('the Stripe lookup only reports what the session proves', () => {
-  const session = (over: Record<string, unknown> = {}) => ({ id: 'cs_1', status: 'open', mode: 'payment', payment_status: 'unpaid', payment_intent: null, setup_intent: null, metadata: { payment_id: 'pay_1' }, ...over })
-  function stripeWith(retrieve: () => Promise<unknown>, intent: Record<string, unknown> = { status: 'succeeded', payment_method: 'pm_1' }) {
+  const session = (over: Record<string, unknown> = {}) => ({ id: 'cs_1', status: 'open', mode: 'payment', payment_status: 'unpaid', payment_intent: null, metadata: { payment_id: 'pay_1' }, ...over })
+  const goodIntent = { id: 'pi_1', status: 'succeeded', payment_method: 'pm_1', metadata: { payment_id: 'pay_1' } }
+  function stripeWith(retrieve: () => Promise<unknown>, intent: Record<string, unknown> = goodIntent) {
     vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_fake')
     const processor = new StripeProcessor()
     vi.unstubAllEnvs()
     Object.assign(processor, { stripe: {
       checkout: { sessions: { retrieve } },
       paymentIntents: { retrieve: async () => intent },
-      setupIntents: { retrieve: async () => ({ payment_method: 'pm_1' }) },
       paymentMethods: { retrieve: async () => ({ id: 'pm_1', card: { brand: 'visa', last4: '4242' } }) },
     } })
     return processor
   }
   const run = (s: unknown, intent?: Record<string, unknown>, paymentId = 'pay_1') => stripeWith(async () => s, intent).lookupCheckout('cs_1', paymentId)
+  const paid = () => session({ status: 'complete', payment_status: 'paid', payment_intent: 'pi_1' })
 
   it('open stays open; an unpaid completed page (delayed method) stays open', async () => {
     expect(await run(session())).toEqual({ state: 'open' })
     expect(await run(session({ status: 'complete', payment_status: 'unpaid' }))).toEqual({ state: 'open' })
   })
-  it('expired is expired, but an expired page that reports paid is ambiguous', async () => {
+  it('expired counts only when the page explicitly says unpaid', async () => {
     expect(await run(session({ status: 'expired' }))).toEqual({ state: 'expired' })
-    expect(await run(session({ status: 'expired', payment_status: 'paid' }))).toEqual({ state: 'unknown' })
+    for (const payment_status of ['paid', 'no_payment_required', undefined, null, 'weird']) {
+      expect(await run(session({ status: 'expired', payment_status }))).toEqual({ state: 'unknown' })
+    }
   })
-  it('a paid page counts as completed only when its intent also succeeded', async () => {
-    const paid = session({ status: 'complete', payment_status: 'paid', payment_intent: 'pi_1' })
-    expect(await run(paid)).toEqual({ state: 'completed', paymentIntentId: 'pi_1', card: { id: 'pm_1', brand: 'visa', last4: '4242' } })
-    expect(await run(paid, { status: 'processing', payment_method: 'pm_1' })).toEqual({ state: 'unknown' })
+  it('a paid page counts as completed only with a matching succeeded payment intent', async () => {
+    expect(await run(paid())).toEqual({ state: 'completed', paymentIntentId: 'pi_1', card: { id: 'pm_1', brand: 'visa', last4: '4242' } })
+    expect(await run(paid(), { ...goodIntent, status: 'processing' })).toEqual({ state: 'unknown' })
+    expect(await run(paid(), { ...goodIntent, status: 'requires_capture' })).toEqual({ state: 'unknown' })
+    expect(await run(paid(), { ...goodIntent, id: 'pi_other' })).toEqual({ state: 'unknown' })
+    expect(await run(paid(), { ...goodIntent, metadata: { payment_id: 'pay_other' } })).toEqual({ state: 'unknown' })
+    expect(await run(paid(), { ...goodIntent, metadata: {} })).toEqual({ state: 'unknown' })
     expect(await run(session({ status: 'complete', payment_status: 'paid' }))).toEqual({ state: 'unknown' })
-    expect(await run(session({ status: 'complete', payment_status: 'no_payment_required' }))).toEqual({ state: 'unknown' })
+    expect(await run(session({ status: 'complete', payment_status: 'no_payment_required', payment_intent: 'pi_1' }))).toEqual({ state: 'unknown' })
+    expect(await run({ ...paid(), payment_intent: { id: 'pi_1' } })).toMatchObject({ state: 'completed', paymentIntentId: 'pi_1' })
   })
-  it('a completed card-setup page saves the card with no intent', async () => {
-    expect(await run(session({ status: 'complete', mode: 'setup', setup_intent: 'seti_1' }))).toEqual({ state: 'completed', paymentIntentId: null, card: { id: 'pm_1', brand: 'visa', last4: '4242' } })
+  it('only a payment-mode page counts: a setup page, or one with no mode, is unknown in every status', async () => {
+    for (const mode of ['setup', 'subscription', undefined, null]) {
+      for (const status of ['open', 'expired', 'complete']) {
+        expect(await run(session({ mode, status, payment_status: status === 'complete' ? 'paid' : 'unpaid', payment_intent: 'pi_1', setup_intent: 'seti_1' }))).toEqual({ state: 'unknown' })
+      }
+    }
   })
   it('a page that is not the one asked about, an unknown status, or a failed lookup is unknown', async () => {
     expect(await run(session({ status: 'expired', metadata: { payment_id: 'pay_other' } }))).toEqual({ state: 'unknown' })
     expect(await run(session({ status: 'expired', metadata: {} }))).toEqual({ state: 'unknown' })
+    expect(await run(session({ status: 'expired', metadata: null }))).toEqual({ state: 'unknown' })
     expect(await run(session({ status: 'expired', id: 'cs_other' }))).toEqual({ state: 'unknown' })
     expect(await run(session({ status: 'weird' }))).toEqual({ state: 'unknown' })
+    expect(await run(session({ status: undefined }))).toEqual({ state: 'unknown' })
     expect(await stripeWith(async () => { throw new Error('network') }).lookupCheckout('cs_1', 'pay_1')).toEqual({ state: 'unknown' })
+    expect(await stripeWith(async () => paid(), undefined).lookupCheckout('cs_1', 'pay_1')).toMatchObject({ state: 'completed' })
+    const failing = stripeWith(async () => paid())
+    Object.assign((failing as unknown as { stripe: { paymentIntents: unknown } }).stripe, { paymentIntents: { retrieve: async () => { throw new Error('network') } } })
+    expect(await failing.lookupCheckout('cs_1', 'pay_1')).toEqual({ state: 'unknown' })
   })
 })
