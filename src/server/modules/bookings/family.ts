@@ -16,6 +16,7 @@ import { orderSummary } from '../payments/orders'
 import { bookingOrderCheckoutUrl, placeBookingOrder } from './orders'
 import { SEAT_SQL } from './status'
 import { requireCanTakeBookings } from '../providers/setup'
+import { isPerLesson } from './payment-scope'
 
 export type KidStatus = 'ok' | 'ineligible' | 'full' | 'needsOk' | 'booked'
 
@@ -86,15 +87,17 @@ async function placeFamily(t: Db, input: {
   const ok = fits.filter((f) => f.status === 'ok').map((f) => f.player)
   const result: FamilyResult = { booked: [], waitlisted: [], requested: [], orderIds: [], paymentIds: [] }
   const sort = (b: Booking) => (b.status === 'waitlisted' ? result.waitlisted : b.status === 'requested' ? result.requested : result.booked).push(b)
-  if (ok.length > 1) {
+  if (ok.length > 1 && !isPerLesson(session)) {
     const placed = await placeBookingOrder(t, { session, players: ok, bookedByUserId: input.bookedByUserId, method: input.method, requestId: input.requestId.length + session.id.length < 64 ? `${input.requestId}:${session.id}` : createHash('sha256').update(`${input.requestId}:${session.id}`).digest('hex').slice(0, 48) })
     result.orderIds.push(placed.orderId)
     result.paymentIds.push(...placed.paymentIds)
     placed.bookings.forEach(sort)
-  } else if (ok.length === 1) {
-    const placed = await placeBooking(t, { session, player: ok[0], bookedByUserId: input.bookedByUserId, useCredit: input.useCredit, method: input.method })
-    if (placed.paymentId) result.paymentIds.push(placed.paymentId)
-    sort(placed.booking)
+  } else {
+    for (const player of ok) {
+      const placed = await placeBooking(t, { session, player, bookedByUserId: input.bookedByUserId, useCredit: input.useCredit && ok.length === 1, method: input.method })
+      if (placed.paymentId) result.paymentIds.push(placed.paymentId)
+      sort(placed.booking)
+    }
   }
   for (const f of fits.filter((x) => x.status === 'booked')) {
     const existing = await maybeOne<{ id: string }>(t, `SELECT id FROM bookings WHERE session_id = $1 AND player_id = $2 AND status IN ${SEAT_SQL}`, [session.id, f.player.id])
@@ -207,6 +210,7 @@ const repeatLabel = (sessions: SessionView[]) =>
 
 interface FamilyBooked {
   order: Awaited<ReturnType<typeof orderSummary>> | null
+  checkoutBookingIds: string[]
   booking: Booking; bookings: Booking[]; waitlisted: Booking[]; requested: Booking[]; message: string; checkoutUrl: string | null; manageUrl: string
 }
 
@@ -231,7 +235,8 @@ export async function bookFamily(db: Db, actor: Actor, input: {
       all.orderIds.push(...r.orderIds); all.paymentIds.push(...r.paymentIds)
     }
     let checkoutBookingId: string | null = null
-    if (input.untilDate && input.method === 'card') {
+    const perLesson = isPerLesson(lead)
+    if (!perLesson && input.untilDate && input.method === 'card') {
       const pending = await t.query<{ id: string; bookingId: string }>(
         `SELECT p.id, p.booking_id AS "bookingId" FROM payments p JOIN bookings b ON b.id = p.booking_id JOIN sessions s ON s.id = b.session_id
          WHERE p.booking_id = ANY($1::text[]) AND p.status = 'pending' AND p.purpose = 'card_setup' ORDER BY s.starts_at`, [all.booked.map((b) => b.id)])
@@ -241,7 +246,8 @@ export async function bookFamily(db: Db, actor: Actor, input: {
         await t.query(`UPDATE payments SET status = 'canceled', updated_at = now() WHERE id = ANY($1::text[])`, [pending.slice(1).map((p) => p.id)])
       }
     }
-    return { all, sessions: sessions.length, lead, checkoutBookingId }
+    const checkoutBookingIds = perLesson ? all.booked.filter((b) => b.status === 'held').map((b) => b.id) : []
+    return { all, sessions: sessions.length, lead, checkoutBookingId, checkoutBookingIds }
   })
   const { all, lead } = result
   const ids = new Set(all.booked.map((b) => b.id))
@@ -253,6 +259,7 @@ export async function bookFamily(db: Db, actor: Actor, input: {
   const lead0 = booked[0] ?? all.waitlisted[0] ?? all.requested[0]
   return {
     order: all.orderIds.length === 1 ? await orderSummary(db, all.orderIds[0]) : null,
+    checkoutBookingIds: result.checkoutBookingIds,
     booking: lead0, bookings: booked, waitlisted: all.waitlisted, requested: all.requested,
     message: familyMessage(lead, result.sessions, { booked, waitlisted: all.waitlisted, requested: all.requested }, needsPayment),
     checkoutUrl, manageUrl: bookingPath(lead0.id),

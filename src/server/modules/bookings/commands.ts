@@ -113,7 +113,7 @@ export const bookingCommands = {
   }),
 
   'bookings.create': command({
-    summary: 'Book a session for yourself and/or juniors you manage. Several players book together: one payment for the total of those actually booked (one card fee), one “I’ve sent it”. Kids in requestPlayerIds are sent to the coach as a request (a kid who needs the coach’s OK but isn’t listed there is refused with needs_approval); kids in waitlistPlayerIds go on the waitlist; an ineligible kid is refused with the reason, so send only the kids the parent confirmed (see orders.quote). `repeat: { untilDate }` books every remaining session of a weekly series up to that date (card is charged the day before each; one card-saving page covers them all). `method` is one of the session’s payOptions (needed when there are several, unless a package credit pays one player). `requestId` makes retries safe. Card returns a checkout link when payment is needed; Venmo, Zelle and cash book right away and are paid to the coach.',
+    summary: 'Book for yourself or juniors you manage. Multiple children in the same group can share a payment and card fee; each private lesson or paid-hitting booking is paid separately. Use orders.quote to check eligibility, approvals and waitlist choices. `repeat: { untilDate }` books the selected weekly dates. `method` is one of the session’s payOptions, and requestId makes retries safe. Card can return a checkout link; checkoutBookingIds identifies any independently held bookings.',
     access: 'public',
     verifiedPhone: 'required',
     mutates: true,
@@ -152,7 +152,7 @@ export const bookingCommands = {
       const checkoutUrl = placed.paymentId ? await bookingCheckoutUrl(db, placed.booking.id) : null
       const { status } = placed.booking
       return {
-        order: null, booking: placed.booking, bookings: [placed.booking],
+        order: null, booking: placed.booking, bookings: [placed.booking], checkoutBookingIds: placed.paymentId ? [placed.booking.id] : [],
         waitlisted: status === 'waitlisted' ? [placed.booking] : [], requested: status === 'requested' ? [placed.booking] : [],
         message: placed.message, checkoutUrl, manageUrl: bookingPath(placed.booking.id),
       }

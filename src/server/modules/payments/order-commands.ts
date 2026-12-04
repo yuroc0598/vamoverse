@@ -1,4 +1,5 @@
 import { quoteAsk, repeatSessions } from '../bookings/family'
+import { isPerLesson } from '../bookings/payment-scope'
 import { isoDate } from '../../schemas'
 import { z } from 'zod'
 import { closeCheckouts } from './core'
@@ -66,7 +67,7 @@ async function tellGotIt(t: Db, order: OrderRow, claimed: { name: string; cents:
 
 export const orderCommands = {
   'orders.quote': command({
-    summary: 'What several players cost together before booking: one line per player, one card fee on the total (card only), and the total. Use it every time the ticked players or the way to pay change.',
+    summary: 'Quote the selected players and card fees before booking. Same-session group payments share a fee; private lessons and paid hitting calculate fees separately for each lesson.',
     access: 'public',
     mutates: false,
     input: z.object({
@@ -81,6 +82,7 @@ export const orderCommands = {
       let perKid: Awaited<ReturnType<typeof quoteAsk>> | null = null
       const nameOf = (id: string) => family.find((p) => p.id === id)?.displayName.trim().split(/\s+/)[0] ?? ''
       let lines: { name: string; cents: number }[]
+      let lessonFees: number | null = null
       if (input.sessionId) {
         const session = await requireSession(db, input.sessionId)
         const ids = input.playerIds?.length ? input.playerIds : [null]
@@ -90,6 +92,8 @@ export const orderCommands = {
           perKid = await quoteAsk(db, session, players, input.repeat ? await repeatSessions(db, session, input.repeat.untilDate) : null)
           lines = perKid.players.filter((p) => p.lessons > 0).map((p) => ({ name: nameOf(p.playerId), cents: session.priceCents * p.lessons }))
         }
+        if (isPerLesson(session)) lessonFees = processingFeeCents(session.priceCents)
+          * (perKid ? perKid.players.reduce((n, p) => n + p.lessons, 0) : ids.length)
       } else if (input.eventId) {
         const event = await getEventRow(db, input.eventId)
         if (!event) throw fail.notFound('Event')
@@ -102,7 +106,7 @@ export const orderCommands = {
         throw fail.badRequest('Pick a time or a camp.', { reason: 'target_required' })
       }
       const price = lines.reduce((n, l) => n + l.cents, 0)
-      const fee = input.method === 'card' ? processingFeeCents(price) : 0
+      const fee = input.method === 'card' ? lessonFees ?? processingFeeCents(price) : 0
       const named = lines.every((l) => l.name)
       return {
         playersText: named ? nameList(lines.map((l) => l.name)) : '',
