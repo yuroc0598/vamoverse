@@ -264,9 +264,29 @@ struct HelpScreen: View {
             ForEach(MeLayout.helpCenter, id: \.title) { entry in
                 Section(entry.title) { Text(entry.text).font(.subheadline) }
             }
+            Section {
+                NavigationLink { ContactUsScreen() } label: { Text(ContactUsPlaceholder.title).frame(minHeight: 44, alignment: .leading) }
+                    .accessibilityIdentifier("help.contactUs")
+            }
         }
         .navigationTitle("Help & support")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct ContactUsScreen: View {
+    var body: some View {
+        List {
+            Section {
+                Text(ContactUsPlaceholder.line)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("contactUs.line")
+            }
+        }
+        .navigationTitle(ContactUsPlaceholder.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .accessibilityIdentifier("contactUs.screen")
     }
 }
 
