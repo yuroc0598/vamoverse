@@ -3,9 +3,9 @@ export interface PaidSource { venmoQr: string | null; zelleQr: string | null; me
 
 export interface PaidRow { id: PaidMethod['method']; title: string; summary: string; on: boolean; qr: string | null }
 
-export const PAID_TITLES = { venmo: 'Venmo', zelle: 'Zelle', card: 'Card', cash: 'Cash at court' } as const
+const PAID_TITLES = { venmo: 'Venmo', zelle: 'Zelle', card: 'Card', cash: 'Cash at court' } as const
 const SUBTITLE_TITLES = { venmo: 'Venmo', zelle: 'Zelle', card: 'Card', cash: 'Cash' } as const
-export const SHARED_EDIT_METHODS: readonly PaidMethod['method'][] = ['venmo', 'zelle']
+const SHARED_EDIT_METHODS: readonly PaidMethod['method'][] = ['venmo', 'zelle']
 
 const supported = (m: { method: string }): m is PaidMethod => m.method in PAID_TITLES
 

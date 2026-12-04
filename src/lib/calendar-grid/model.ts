@@ -46,7 +46,7 @@ const KIND: Record<ItemLike['kind'], GridItemKind> = {
 
 type Placed = { kind: 'inside'; startMin: number; endMin: number; clipped: Clipped } | { kind: 'outside' } | { kind: 'invalid' }
 
-export function place(frame: DayFrame, startsAt: unknown, endsAt: unknown): Placed {
+function place(frame: DayFrame, startsAt: unknown, endsAt: unknown): Placed {
   const s = parseInstant(startsAt)
   const e = parseInstant(endsAt)
   if (!frame.supported || s === null || e === null || !(e > s)) return { kind: 'invalid' }
@@ -59,7 +59,7 @@ export function place(frame: DayFrame, startsAt: unknown, endsAt: unknown): Plac
 
 const iso = (value: unknown): string => new Date(parseInstant(value) as number).toISOString()
 
-export const busyKey = (block: BlockLike, startsAtIso: string): string => (block.occurrenceId ? `busy:${block.id}#${block.occurrenceId}` : `busy:${block.id}@${startsAtIso}`)
+const busyKey = (block: BlockLike, startsAtIso: string): string => (block.occurrenceId ? `busy:${block.id}#${block.occurrenceId}` : `busy:${block.id}@${startsAtIso}`)
 
 function toItem(frame: DayFrame, item: ItemLike, placed: Extract<Placed, { kind: 'inside' }>, hrefOf: (item: ItemLike) => string | null): GridItem {
   return {

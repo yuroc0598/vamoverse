@@ -66,7 +66,7 @@ export function passOf(frame: DayFrame, atMin: number): 1 | 2 | null {
   return null
 }
 
-export const toMs = (instant: unknown): number => parseInstant(instant) ?? Number.NaN
+const toMs = (instant: unknown): number => parseInstant(instant) ?? Number.NaN
 
 export function elapsedMin(frame: DayFrame, instant: unknown): number {
   return (toMs(instant) - frame.startMs) / 60_000
@@ -93,7 +93,7 @@ function offsetLabel(frame: DayFrame, atElapsedMin: number): string {
   return gmtOffsetLabel((zonedParts(new Date(ms), frame.timeZone).utcMsOfWallClock - Math.floor(ms / 1000) * 1000) / 1000)
 }
 
-export function isAmbiguous(frame: DayFrame, atElapsedMin: number): boolean {
+function isAmbiguous(frame: DayFrame, atElapsedMin: number): boolean {
   return passOf(frame, atElapsedMin) !== null
 }
 
@@ -102,7 +102,7 @@ export function clockLabel(frame: DayFrame, atElapsedMin: number): string {
   return isAmbiguous(frame, atElapsedMin) ? `${base} ${offsetLabel(frame, atElapsedMin)}` : base
 }
 
-export function hourLabel(frame: DayFrame, atElapsedMin: number): string {
+function hourLabel(frame: DayFrame, atElapsedMin: number): string {
   return clockLabel(frame, atElapsedMin)
 }
 

@@ -30,16 +30,16 @@ export interface SettingsOptional {
   findVisibility: FindLevel | null
 }
 
-export const ADD_CHILD = '/settings/family#add'
-export const START_COACHING = '/settings/business?welcome=1'
-export const NOTIFICATIONS = '/settings/account#notifications'
-export const CALENDAR_SYNC = '/settings/calendar'
-export const ACCOUNT_PROFILE = '/settings/account#account'
-export const ACCOUNT_PASSWORD = '/settings/account#password'
-export const ACCOUNT_DELETE = '/settings/account#delete'
-export const HELP = '/help'
-export const TERMS = '/terms'
-export const PRIVACY = '/privacy'
+const ADD_CHILD = '/settings/family#add'
+const START_COACHING = '/settings/business?welcome=1'
+const NOTIFICATIONS = '/settings/account#notifications'
+const CALENDAR_SYNC = '/settings/calendar'
+const ACCOUNT_PROFILE = '/settings/account#account'
+const ACCOUNT_PASSWORD = '/settings/account#password'
+const ACCOUNT_DELETE = '/settings/account#delete'
+const HELP = '/help'
+const TERMS = '/terms'
+const PRIVACY = '/privacy'
 
 const link = (key: string, title: string, href: string): SettingsItem => ({ kind: 'link', key, title, href })
 

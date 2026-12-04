@@ -1,7 +1,7 @@
 export const HOUR_PX = 66
 export const GUTTER_PX = 46
-export const TOP_PX = 4
-export const MIN_BLOCK_PX = 13
+const TOP_PX = 4
+const MIN_BLOCK_PX = 13
 
 export function gridHeight(fromMin: number, toMin: number): number {
   return ((toMin - fromMin) / 60) * HOUR_PX + TOP_PX * 2
@@ -18,8 +18,8 @@ export function lineTop(fromMin: number, atMin: number): number {
   return TOP_PX + ((atMin - fromMin) / 60) * HOUR_PX
 }
 
-export const OFFSET_CHAR_PX = 8
-export const OFFSET_FITS_CHARS = 5
+const OFFSET_CHAR_PX = 8
+const OFFSET_FITS_CHARS = 5
 
 export function gutterFor(labels: string[]): number {
   const widest = Math.max(0, ...labels.map((label) => {
