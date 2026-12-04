@@ -70,7 +70,7 @@ struct CalendarVisualWiringTests {
         }
         let root = Self.section(of: coach, from: "struct CoachCalendarScreen: View {", to: "struct CalendarWeekScreen: View {")
         #expect(!root.contains(".tint(") && !root.contains("CalendarPalette") && !root.contains("calendarListStyle") && !root.contains("calendarRowBackground") && !root.contains("calendarHeaderCase"))
-        #expect(coach.contains("CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(today) : (dayDate ?? today), view: tab == .week ? .week : .day)") && !coach.contains("CalendarGridFlag"))
+        #expect(coach.contains("CalendarDayGridScreen(date: tab == .week ? CalendarDates.startOfWeek(current) : (dayDate ?? today), view: tab == .week ? .week : .day, onDate: { anchor = $0 })") && !coach.contains("CalendarGridFlag"))
     }
 
     @Test(.enabled(if: CalendarVisualWiringTests.appSources != nil)) func headersAreNormalCaseTodayUsesTheTintAndNoStringIdentifierOrActionChanged() {

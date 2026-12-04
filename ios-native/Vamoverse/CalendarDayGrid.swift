@@ -41,10 +41,16 @@ struct GridEntryCard: View {
     let item: CalendarItem?
     let timeZoneId: String
     let highlighted: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    private var isAvailable: Bool { entry.kind == .available }
+    private var availableInk: Color { scheme == .light ? Color(hex: CalendarAvailableLook.ink) : Color.secondary }
+    private var availableLine: Color { scheme == .light ? Color(hex: CalendarAvailableLook.line) : Color.secondary }
+    private var availableFill: Color { scheme == .light ? Color(hex: CalendarAvailableLook.fill) : Color.secondary.opacity(0.12) }
 
     private var tint: Color {
         switch entry.kind {
-        case .available: .green
+        case .available: .gray
         case .busy: .gray
         case .occupied: item.map { KindStyle($0.kind).color } ?? .gray
         case .booked: item.map { KindStyle($0.kind).color } ?? .accentColor
@@ -54,14 +60,15 @@ struct GridEntryCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(entry.visibleLabel).font(.caption.weight(.semibold)).strikethrough(entry.cancelled).lineLimit(1)
-            Text(GridTimeText.range(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                .foregroundStyle(isAvailable ? availableInk : Color.primary)
+            Text(GridTimeText.range(of: entry, timeZoneId: timeZoneId)).font(.caption2).foregroundStyle(isAvailable ? availableInk : Color.secondary).lineLimit(1)
         }
         .padding(.horizontal, 6).padding(.vertical, 3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(tint.opacity(entry.kind == .available ? 0.08 : 0.2), in: RoundedRectangle(cornerRadius: 6))
+        .background(isAvailable ? availableFill : tint.opacity(0.2), in: RoundedRectangle(cornerRadius: 6))
         .overlay {
             if entry.kind == .available {
-                RoundedRectangle(cornerRadius: 6).strokeBorder(tint, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
+                RoundedRectangle(cornerRadius: 6).strokeBorder(availableLine, style: StrokeStyle(lineWidth: CalendarAvailableLook.lineWidth, dash: CalendarAvailableLook.dash.map { CGFloat($0) }))
             } else {
                 RoundedRectangle(cornerRadius: 2).fill(tint).frame(width: 3).frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -418,6 +425,7 @@ struct WeekGridCanvas: View {
 struct CalendarDayGridScreen: View {
     @State var date: String
     var view: CalendarGridView = .day
+    var onDate: (String) -> Void = { _ in }
 
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
@@ -725,6 +733,7 @@ struct CalendarDayGridScreen: View {
 
     private func move(_ steps: Int) {
         date = CalendarDates.add(view == .day ? steps : steps * 7, to: date)
+        onDate(date)
     }
 
     private func fetch(_ started: CalendarScope, role requested: AvailabilityRole?) async {

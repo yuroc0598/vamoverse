@@ -71,8 +71,8 @@ struct CalendarAgendaWiringTests {
         let screen = coach.components(separatedBy: "struct CoachCalendarScreen: View {").last?.components(separatedBy: "struct CalendarWeekScreen: View {").first ?? ""
         let order = ["CalendarTodoHost()", "CalendarViewSwitch(selection: selection)", "case .list:", "case .month:", "case .day, .week:"].compactMap { screen.range(of: $0)?.lowerBound }
         #expect(order.count == 5 && order == order.sorted())
-        #expect(screen.contains("if !chosen.honorsChips { choice.reset() }") && screen.contains("dayDate = nil"))
-        #expect(screen.contains("dayDate = date\n                    choice.reset()\n                    stored = CalendarViewTab.day.rawValue"))
+        #expect(screen.contains("if !chosen.honorsChips { choice.reset() }") && screen.contains("let target = CoachCalendarAnchor.target(from: tab, to: chosen, current: current, today: today)\n            dayDate = target\n            anchor = target"))
+        #expect(screen.contains("anchor = date\n                    dayDate = date\n                    choice.reset()\n                    stored = CalendarViewTab.day.rawValue"))
         #expect(screen.contains("CoachAgendaHost(mode: .list, choice: $choice") && screen.contains("CoachAgendaHost(mode: .month, choice: $choice"))
         #expect(!screen.contains("AgendaChipBar") && !Self.source("CalendarDayGrid.swift").contains("Agenda") && screen.contains("private var tab: CalendarViewTab { CalendarViewTab(stored: stored) }"))
         #expect(screen.contains("@AppStorage(CoachPrefs.calendarView) private var stored = \"day\"") && screen.contains(".toolbar { ToolbarItem(placement: .topBarTrailing) { CoachAddMenu() } }"))
