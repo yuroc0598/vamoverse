@@ -1,6 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from 'crypto'
 import { maybeOne, tx, type Db } from '../db'
 import { newId } from '../ids'
+import { pruneSignOutProofs } from './sign-out-proofs'
 
 export interface AuthSession { token: string; refreshToken: string; expiresAt: string }
 export type SessionKind = 'app' | 'web'
@@ -112,7 +113,9 @@ export async function revokeSession(db: Db, token: string, deviceToken: string |
     const session = await presentedSession(t, token)
     if (!session) return
     if (!session.revoked) await t.query(`UPDATE auth_sessions SET revoked_at = now() WHERE id = $1`, [session.id])
-    if (deviceToken) await t.query(`DELETE FROM devices WHERE token = $1 AND user_id = $2`, [deviceToken, session.userId])
+    if (deviceToken) {
+      await t.query(`DELETE FROM devices WHERE token = $1 AND user_id = $2 AND (registration_session = $3 OR registration_session IS NULL)`, [deviceToken, session.userId, session.id])
+    }
   })
 }
 
@@ -132,5 +135,6 @@ export async function pruneSessions(db: Db): Promise<number> {
     `DELETE FROM auth_sessions WHERE revoked_at < now() - interval '1 day'
        OR (kind = 'app' AND refresh_expires_at < now()) OR (kind = 'web' AND access_expires_at < now()) RETURNING id`)
   await db.query(`DELETE FROM auth_codes WHERE expires_at < now() - interval '1 day'`)
+  await pruneSignOutProofs(db)
   return gone.length
 }

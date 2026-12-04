@@ -86,14 +86,15 @@ struct AppIconBadgeTests {
         #expect(nothingMarksRead)
     }
 
-    @Test(.enabled(if: AppIconBadgeTests.appSources != nil)) func signOutSendsOneRequestWithTheRefreshTokenAndTheDeviceTokenAndOnlyTheBadgeClearIsBoundedAndALateCompletionNeverOverwritesALaterSignIn() {
+    @Test(.enabled(if: AppIconBadgeTests.appSources != nil)) func signOutSendsTheExactProofOrASessionOnlyRevokeWithNoDeviceTokenAndOnlyTheBadgeClearIsBoundedAndALateCompletionNeverOverwritesALaterSignIn() {
         let store = Self.source("SessionStore.swift")
         let signOut = Self.section(of: store, from: "    func signOut() {", to: "    func passwordSaved() async {")
         let deadlineAt = signOut.range(of: "Deadline.race(seconds: Self.signOutBadgeSeconds) { await request.value }")?.lowerBound
         let clearAt = signOut.range(of: "if generation == signInGeneration { setIconBadge(0) }")?.lowerBound
         var ordered = false
         if let deadlineAt, let clearAt { ordered = deadlineAt < clearAt }
-        let oneRequestWithBothCredentials = signOut.contains("SignOutRequest.input(refreshToken: tokens.readRefreshToken(), accessToken: token, deviceToken: device)") && Self.count(of: ".authSignOut", in: signOut) == 1
+        let sessionOnlyNeverCarriesADeviceToken = signOut.contains("SignOutRequest.input(refreshToken: tokens.readRefreshToken(), accessToken: $0, deviceToken: nil)") && !signOut.contains("deviceToken: device") && !signOut.contains("deviceToken: token")
+        let oneProofRequestAndOneSessionOnlyRequest = signOut.contains("SignOutDelivery.run(") && Self.count(of: ".authSignOutWithProof", in: signOut) == 1 && Self.count(of: ".authSignOut, sessionOnly", in: signOut) == 1
         let requestIsDetachedSoTheDeadlineNeverCancelsIt = signOut.contains("let request = Task.detached { () async -> Bool in") && !Self.section(of: signOut, from: "Deadline.race(seconds: Self.signOutBadgeSeconds)", to: "setIconBadge(0)").contains(".authSignOut")
         let shortBound = store.contains("private static let signOutBadgeSeconds = 3.0")
         let generationCapturedAfterTheBump = signOut.contains("signInGeneration += 1\n        let generation = signInGeneration")
@@ -104,7 +105,8 @@ struct AppIconBadgeTests {
         let noStructuredGroupHoldsTheDeadline = !store.contains("withTaskGroup") && !store.contains("withThrowingTaskGroup")
         #expect(!signOut.isEmpty)
         #expect(noStructuredGroupHoldsTheDeadline)
-        #expect(oneRequestWithBothCredentials)
+        #expect(sessionOnlyNeverCarriesADeviceToken)
+        #expect(oneProofRequestAndOneSessionOnlyRequest)
         #expect(requestIsDetachedSoTheDeadlineNeverCancelsIt)
         #expect(ordered)
         #expect(shortBound)

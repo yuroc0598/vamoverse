@@ -11,7 +11,7 @@ public struct DeviceTokenInput: Encodable, Sendable {
     public init(token: String) { self.token = token }
 }
 
-extension Command where Input == RegisterDeviceInput, Output == Ignored { public static var devicesRegister: Self { .init("devices.register") } }
+extension Command where Input == RegisterDeviceInput, Output == DeviceRegistered { public static var devicesRegister: Self { .init("devices.register") } }
 extension Command where Input == DeviceTokenInput, Output == Ignored { public static var devicesUnregister: Self { .init("devices.unregister") } }
 
 public func deviceTokenHex(_ data: Data) -> String {

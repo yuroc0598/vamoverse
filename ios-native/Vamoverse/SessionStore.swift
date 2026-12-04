@@ -25,16 +25,22 @@ final class SessionStore {
     private(set) var assistantEnabled = false
     let api: APIClient
     private let tokens: TokenStore
+    private let proofs: SignOutProofStore
+    private var flushingSignOuts = false
+    private var proofChain: Task<Void, Never>?
 
     init(baseURL: URL = AppConfig.baseURL) {
         let tokens = TokenStore(server: baseURL)
+        let proofs = SignOutProofStore(server: baseURL)
         if AppConfig.resetSessionOnLaunch { tokens.clear() }
         if let junk = AppConfig.seedTokenOnLaunch { tokens.save(junk) }
         if !UserDefaults.standard.bool(forKey: Self.launchedKey) {
             tokens.clear()
+            proofs.update { $0.retire(now: Date()) }
             UserDefaults.standard.set(true, forKey: Self.launchedKey)
         }
         self.tokens = tokens
+        self.proofs = proofs
         let refresher = TokenRefresher(tokens: tokens, baseURL: baseURL)
         PhotoCache.shared.configure(token: { await refresher.current() })
         let relay = RefusalRelay()
@@ -76,6 +82,7 @@ final class SessionStore {
     var hasCredentials: Bool { tokens.read() != nil }
 
     func start() async {
+        Task { await flushSignOutProofs() }
         if let email = AppConfig.signInAsOnLaunch, account?.email != email {
             do { try await devSignIn(email: email); return } catch { phase = .unavailable(error); return }
         }
@@ -201,8 +208,60 @@ final class SessionStore {
     }
 
     private func registerPendingDevice() async {
-        guard account != nil, let token = UserDefaults.standard.string(forKey: Self.deviceTokenKey) else { return }
-        _ = try? await api.run(.devicesRegister, RegisterDeviceInput(token: token, environment: AppConfig.apnsEnvironment))
+        let previous = proofChain
+        let work = Task {
+            await previous?.value
+            await registerAndRememberProof()
+        }
+        proofChain = work
+        await work.value
+    }
+
+    private func registerAndRememberProof() async {
+        let generation = signInGeneration
+        guard account != nil else { return }
+        guard let token = UserDefaults.standard.string(forKey: Self.deviceTokenKey) else {
+            await mintSignOutProof()
+            return
+        }
+        let registered = try? await api.run(.devicesRegister, RegisterDeviceInput(token: token, environment: AppConfig.apnsEnvironment))
+        if let registered {
+            rememberSignOutProof(registered.signOutProof, generation: generation)
+        } else {
+            await mintSignOutProof()
+        }
+    }
+
+    private func rememberSignOutProof(_ issued: SignOutProofIssued?, generation: Int) {
+        guard let issued, generation == signInGeneration, account != nil else { return }
+        let grant = SignOutGrant(proof: issued.proof, expiresAt: issued.expiresAt, server: api.baseURL.absoluteString)
+        proofs.update { $0.adopt(grant) }
+    }
+
+    private func mintSignOutProof() async {
+        let generation = signInGeneration
+        guard account != nil else { return }
+        let device = UserDefaults.standard.string(forKey: Self.deviceTokenKey)
+        guard let reply = try? await api.run(.authSignOutProof, AuthSignOutProofInput(deviceToken: device)) else { return }
+        rememberSignOutProof(reply.signOutProof, generation: generation)
+    }
+
+    func flushSignOutProofs() async {
+        guard !flushingSignOuts else { return }
+        flushingSignOuts = true
+        defer { flushingSignOuts = false }
+        let baseURL = api.baseURL
+        let now = Date()
+        proofs.update { $0.prune(now: now) }
+        for grant in proofs.read().due(now: now, server: baseURL.absoluteString) {
+            var failure: APIError?
+            do throws(APIError) {
+                _ = try await APIClient(baseURL: baseURL, token: { nil }).run(.authSignOutWithProof, SignOutWithProofInput(proof: grant.proof))
+            } catch {
+                failure = error
+            }
+            if SignOutProofPolicy.disposition(failure) != .retry { proofs.update { $0.settle(grant.proof) } }
+        }
     }
 
     private static let signOutBadgeSeconds = 3.0
@@ -213,15 +272,30 @@ final class SessionStore {
         PhotoCache.shared.clear()
         clearLetIn()
         let device = account != nil ? UserDefaults.standard.string(forKey: Self.deviceTokenKey) : nil
+        let proofStore = proofs
+        let retired = proofStore.update { $0.retire(now: Date()) }
+        let proof = retired.flatMap { $0.expiresAt > Date() ? $0.proof : nil }
+        let sessionOnly = tokens.read().map { SignOutRequest.input(refreshToken: tokens.readRefreshToken(), accessToken: $0, deviceToken: nil) }
         var awaitsSignOut = false
-        if let token = tokens.read() {
-            let input = SignOutRequest.input(refreshToken: tokens.readRefreshToken(), accessToken: token, deviceToken: device)
+        if proof != nil || sessionOnly != nil {
             let baseURL = api.baseURL
             let waits = device != nil
             awaitsSignOut = waits
             Task {
                 let request = Task.detached { () async -> Bool in
-                    _ = try? await APIClient(baseURL: baseURL, token: { nil }).run(.authSignOut, input)
+                    let client = APIClient(baseURL: baseURL, token: { nil })
+                    let finished = await SignOutDelivery.run(
+                        proof: proof,
+                        sendProof: { (proof: String) async -> APIError? in
+                            do throws(APIError) {
+                                _ = try await client.run(.authSignOutWithProof, SignOutWithProofInput(proof: proof))
+                                return nil
+                            } catch {
+                                return error
+                            }
+                        },
+                        sendSessionOnly: { if let sessionOnly { _ = try? await client.run(.authSignOut, sessionOnly) } })
+                    if finished, let retired { proofStore.update { $0.settle(retired.proof) } }
                     return true
                 }
                 if waits {
