@@ -86,17 +86,17 @@ private struct TodoCardRow: View {
                 Text(confirm.text).font(.subheadline).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("todo.confirm")
                 HStack {
                     Button(confirm.confirmLabel) { Task { await run(action) } }
-                        .buttonStyle(TodoActionStyle(primary: true))
+                        .buttonStyle(AppActionStyle(role: .primary))
                         .accessibilityIdentifier("todo.confirm.yes")
                     Button("Back") { confirming = nil }
-                        .buttonStyle(TodoActionStyle(primary: false))
+                        .buttonStyle(AppActionStyle(role: .secondary))
                         .accessibilityIdentifier("todo.confirm.back")
                 }
             } else if !card.actions.isEmpty {
                 HStack {
                     ForEach(card.actions, id: \.key) { action in
                         Button(action.label) { tap(action) }
-                            .buttonStyle(TodoActionStyle(primary: action.style == "primary"))
+                            .buttonStyle(AppActionStyle(role: action.style == "primary" ? .primary : .secondary))
                             .accessibilityIdentifier("todo.\(card.kind).\(action.key)")
                     }
                 }

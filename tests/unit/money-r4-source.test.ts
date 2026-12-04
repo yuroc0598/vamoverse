@@ -172,10 +172,27 @@ describe('Money iOS app action style source contract', () => {
     expect(components).not.toContain('AccentOutlineButtonStyle')
   })
 
-  it('leaves the To do and Chat request style untouched', () => {
+  it('is the one style Calendar To do actions, its inline confirm and its Back also use, with no second To do style left in that file', () => {
+    const todo = readFileSync('ios-native/Vamoverse/TodoSection.swift', 'utf8')
+    expect(todo).toContain('.buttonStyle(AppActionStyle(role: action.style == "primary" ? .primary : .secondary))')
+    expect(todo).toContain('Button(confirm.confirmLabel) { Task { await run(action) } }\n                        .buttonStyle(AppActionStyle(role: .primary))')
+    expect(todo).toContain('Button("Back") { confirming = nil }\n                        .buttonStyle(AppActionStyle(role: .secondary))')
+    expect(todo).not.toContain('TodoActionStyle')
+    expect(todo).not.toContain('.bordered')
+    for (const id of ['todo.\\(card.kind).\\(action.key)', 'todo.confirm.yes', 'todo.confirm.back']) expect(todo).toContain(id)
+    expect(todo).toContain('.disabled(busy)')
+  })
+
+  it('has exactly two consumers of the shared style in app sources: the row action bar and the To do card', () => {
+    const files = ['Components.swift', 'TodoSection.swift', 'CalendarAgendaLook.swift', 'ChatLook.swift', 'MoneyLedgerRowView.swift', 'CalendarAgendaViews.swift', 'EventSignup.swift', 'ManageSessionScreen.swift', 'StudentScreen.swift']
+    const users = files.filter((file) => readFileSync(`ios-native/Vamoverse/${file}`, 'utf8').replace(/struct AppActionStyle[\s\S]*?\n}\n/, '').includes('AppActionStyle('))
+    expect(users.sort()).toEqual(['Components.swift', 'TodoSection.swift'])
+  })
+
+  it('leaves the separately styled Chat request buttons on the existing look, and keeps that style defined for them', () => {
+    const chat = readFileSync('ios-native/Vamoverse/ChatLook.swift', 'utf8')
     const agenda = readFileSync('ios-native/Vamoverse/CalendarAgendaLook.swift', 'utf8')
+    expect(chat).toContain('content.buttonStyle(TodoActionStyle(primary: primary))')
     expect(agenda).toContain('struct TodoActionStyle: ButtonStyle')
-    expect(agenda).toContain('RoundedRectangle(cornerRadius: 10)')
-    expect(readFileSync('ios-native/Vamoverse/TodoSection.swift', 'utf8')).toContain('.buttonStyle(TodoActionStyle(primary: action.style == "primary"))')
   })
 })
