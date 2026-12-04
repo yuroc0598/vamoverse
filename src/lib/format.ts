@@ -180,7 +180,6 @@ export const STUDENT_COPY = {
   lessons: '{n} lesson|{n} lessons',
   camps: '{n} camp|{n} camps',
   tournaments: '{n} tournament|{n} tournaments',
-  deleteGroup: '{name} and its chat will be deleted. Everyone in it stays on your client list.',
   comingUpTitle: 'Coming up',
   allPaid: 'All paid',
   came: 'Came',
@@ -238,12 +237,10 @@ export const PHOTO_SHEET_COPY = {
   removeKid: 'Remove {name}’s photo?',
   saved: 'Photo saved.',
   removed: 'Photo removed.',
-  change: 'Change photo',
   saving: 'Saving…',
 } as const
 
 export const CHAT_LIST_COPY = {
-  new: 'New',
   newMenu: 'New',
   newMessage: 'New message',
   back: 'Chat',
@@ -1293,7 +1290,6 @@ export const ORDER_COPY = {
   coachSignedUpBody: 'Signed up by {payer}.',
   sentTitle: '{payer} says they sent {amount} by {method} for {players}',
   sentBody: '{title}. Check your {method} and mark it paid.',
-  notReceivedBody: '{title} · {players} · {amount}. Check that it went to {coach}, or pay another way.',
   refundedTitle: 'Refunded: {title}',
   refundedBody: 'The spots were taken before your payment finished, so we refunded you in full.',
   spotsGoneBody: 'The spots were taken before you finished, so nothing was booked.',
@@ -1305,8 +1301,6 @@ export const ORDER_COPY = {
   notEnoughSpots: 'Only {n} spots left, so there isn’t room for everyone you picked.',
   notEnoughSpotsOne: 'Only 1 spot left, so there isn’t room for everyone you picked.',
   noneLeft: 'It’s full, so there isn’t room for everyone you picked.',
-  quoteLine: '{name}',
-  sentTotal: 'You sent {amount} for {players}.',
   and: ' and ',
   notWeekly: 'This one isn’t weekly, so it can’t repeat.',
   noDates: 'There are no lessons left before that date.',
@@ -1345,11 +1339,8 @@ export const CLAIMS_COPY = {
   waitingConfirm: 'You told {coach} you paid. Waiting for {coach} to confirm.',
   title: 'To confirm · {n}',
   says: 'Says they sent {amount} by {method}',
-  notReceived: 'Not yet',
-  onlyIfArrived: 'Only if it arrived',
   claimBack: '{name} says {amount} was sent by {method}. You’ll be asked if it arrived.',
   gotIt: '{coach} got your {amount} by {method} for {what}.',
-  claimCleared: 'Cleared. Nothing to send back.',
   question: 'Did you get {payer}’s {amount} by {method} for {what}?',
   forLesson: '{kid}’s lesson on {date}',
   forOwnLesson: 'the lesson on {date}',
@@ -1382,8 +1373,6 @@ export const TO_PAY_COPY = {
   by: 'Pay {coach} by {method}',
   byCard: 'Pay by card',
   plain: 'Pay {coach}',
-  campSigned: 'Signed up',
-  campNotPaid: '{amount} not paid',
   payBy: 'Pay by {when}',
   wasDue: 'Was due {when}',
   bringCash: 'Bring {amount} cash to the lesson ({when})',
@@ -1406,7 +1395,6 @@ export const PAID_FIX_COPY = {
   notOutside: 'Only a payment you marked paid can be changed here.',
   sentBack: 'You already sent money back for this, so it can’t be changed.',
   goingBack: 'Money is set to go back for this, so it can’t be changed.',
-  howPaid: 'How did they pay?',
 } as const
 
 export const MONEY_FATE_COPY = {
@@ -1776,12 +1764,9 @@ export const HOURS_COPY = {
   endAfterStart: 'The end time has to be after the start.',
   overlap: 'These hours overlap. Change one of them.',
   untilAfterStart: 'Repeat until has to be after the first day.',
-  gap: 'Time between lessons',
-  blockTitle: 'Blocked',
   busy: 'Busy',
   exceptionsAttached: 'These hours have saved one-time changes. Change those first.',
   weekly: 'Every week',
-  blockThis: 'Block this time',
 } as const
 
 export const BOOKING_COPY = {
@@ -1918,7 +1903,6 @@ export const LEDGER_COPY = {
   iSent: 'I paid {amount} · waiting for {person}',
   sentWaiting: 'Sent by {method} · waiting for me',
   received: 'Received',
-  paid: 'Paid',
   paidByCard: 'Paid by card',
   paidAtCourt: 'Paid at court',
   paidBy: 'Paid by {method}',
