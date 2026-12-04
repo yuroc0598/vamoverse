@@ -426,6 +426,7 @@ export const ME_WHEN_WHERE_COPY = {
 } as const
 
 export const ME_LISTS_COPY = {
+  back: 'Back',
   current: 'Current',
   past: 'Past',
   addLesson: 'Add a lesson',
@@ -873,6 +874,14 @@ export const SERIES_MOVE_COPY = {
   methodGoneTitle: '{title}: new ways to pay',
   methodGoneBody: '{coach} no longer takes {methods}, so pay {how}.',
   methodGoneNone: '{coach} no longer takes {methods}. Ask {coach} how to pay.',
+} as const
+
+export const OFFERING_FACT_COPY = {
+  juniors: 'Juniors',
+  onePlayer: '1 player',
+  upTo: 'Up to {n} players',
+  minutes: '{n} min',
+  perPlayer: '{price} per player',
 } as const
 
 export const CANCEL_RULE_COPY = {

@@ -39,3 +39,14 @@ export function SubHeader({ href, back, title }: { href: string; back: string; t
     </div>
   )
 }
+
+export function CompactHeader({ href, back, title }: { href: string; back: string; title: string }) {
+  return (
+    <div className="flex min-h-11 items-center gap-1.5">
+      <Link href={href} aria-label={back} data-log="me.subBack" className="-ml-1 flex h-11 w-8 shrink-0 items-center justify-center text-clay-600 hover:text-clay-700">
+        <ChevronLeft className="h-6 w-6" aria-hidden />
+      </Link>
+      <h1 className="min-w-0 truncate text-[17px] font-bold leading-tight">{title}</h1>
+    </div>
+  )
+}

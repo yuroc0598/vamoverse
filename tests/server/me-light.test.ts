@@ -5,7 +5,7 @@ import { createSession } from '@/server/auth/sessions'
 import { webCookieName } from '@/server/auth/web-session'
 import { db } from '@/server/db'
 import { resetDb } from '../helpers/db'
-import { makeProvider, makeUser } from '../helpers/factories'
+import { makeProvider, makeSeries, makeUser } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -107,6 +107,27 @@ describe('Me: r4 light profile band and flat groups', () => {
       for (const href of ['/settings/payouts', '/me/prices', '/me/cancel-rules']) expect(m).toContain(`href="${href}"`)
       expect(m.indexOf('href="/me/prices"')).toBeGreaterThan(m.indexOf('>Current<'))
     }
+  })
+
+  it('Lessons shows one row per offering definition with real facts — capacity, duration, per-player price, recurrence, audience — never its dated appointments', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await db.query(`UPDATE providers SET safety_status = 'verified' WHERE id = $1`, [coach.providerId])
+    await makeSeries(coach, { kind: 'group', title: '3.5 Doubles Clinic', capacity: 8, priceCents: 4000, methods: ['cash'], durationMinutes: 90, repeatWeekdays: [2] })
+    await makeSeries(coach, { kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], durationMinutes: 60 })
+    await makeSeries(coach, { kind: 'group', title: 'Junior Development', capacity: 6, priceCents: 3500, methods: ['cash'], durationMinutes: 75, audience: 'juniors', repeatWeekdays: [3] })
+    const { default: LessonsPage } = await import('@/app/(app)/lessons/page')
+    const s = await createSession(db, coach.userId, 'web')
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const element = (await LessonsPage()) as ReactElement<Record<string, unknown>>
+    const m = renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props))
+    for (const title of ['3.5 Doubles Clinic', 'Private lesson', 'Junior Development']) expect(m.split(`>${title}<`).length - 1, title).toBe(1)
+    expect(m).toContain('Up to 8 players · 90 min · $40 per player')
+    expect(m).toContain('1 player · 60 min · $90')
+    expect(m).toContain('Juniors · Up to 6 players · 75 min · $35 per player')
+    expect(m).not.toMatch(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}/)
+    expect(m).toContain('aria-label="Back"')
+    expect(m).toMatch(/<h1 class="[^"]*text-\[17px\][^"]*">Lessons<\/h1>/)
+    expect(m).not.toContain('>Me<')
   })
 
   it('a parent sees one Family row and no child name on Me; the Family hub lists only their children, with no child identifier in any link', async () => {

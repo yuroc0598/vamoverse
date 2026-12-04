@@ -39,3 +39,33 @@ struct MeRootWiringTests {
         #expect(settings.contains(".accessibilityIdentifier(\"profile.name\")") && settings.contains("NameSheet(details: data.details) { await reload() }"))
     }
 }
+
+struct LessonsDefinitionRowTests {
+    private static let appSources: URL? = {
+        var directory = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { directory.deleteLastPathComponent() }
+        let candidate = directory.appendingPathComponent("Vamoverse", isDirectory: true)
+        return FileManager.default.fileExists(atPath: candidate.appendingPathComponent("LessonsScreen.swift").path) ? candidate : nil
+    }()
+
+    @Test func theServersFactLinesDecodeAndAnOlderServerStillDecodes() throws {
+        let json = """
+        {"current":[
+          {"type":"offering","id":"off_1","title":"Private lesson","kind":"private","kindLabel":"Private","summary":"Mondays · 5–6 PM · $90","priceText":"$90","cancelText":"Free until 24 hours before","seriesText":null,"statusLabel":null,"factLines":["1 player · 60 min · $90"]},
+          {"type":"offering","id":"off_2","title":"Clinic","kind":"group","kindLabel":"Group","summary":"s","priceText":"$40","cancelText":"c","seriesText":"Every Tuesdays 6 PM","statusLabel":null}
+        ],"past":[]}
+        """
+        let all = try JSONDecoder().decode(AllOfferings.self, from: Data(json.utf8))
+        #expect(all.current[0].factLines == ["1 player · 60 min · $90"])
+        #expect(all.current[1].factLines == nil && all.current[1].seriesText == "Every Tuesdays 6 PM")
+    }
+
+    @Test(.enabled(if: LessonsDefinitionRowTests.appSources != nil)) func theHeaderIsOneLineBackAndOfferingsListTheirFactsNotTheirDates() throws {
+        let root = try #require(Self.appSources)
+        let lessons = try String(contentsOf: root.appendingPathComponent("LessonsScreen.swift"), encoding: .utf8)
+        for token in [".navigationBarBackButtonHidden(true)", "Button { dismiss() } label: {", "Image(systemName: \"chevron.left\")", "Text(title).font(.headline)", ".accessibilityLabel(\"Back\")",
+                      ".accessibilityIdentifier(\"lessons.back\")", "ForEach(lines, id: \\.self) { line in Text(line)", "} else if let lines = item.factLines {"] {
+            #expect(lessons.contains(token), "\(token)")
+        }
+    }
+}
