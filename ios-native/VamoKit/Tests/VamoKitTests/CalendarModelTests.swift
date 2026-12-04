@@ -228,6 +228,31 @@ struct CalendarModelTests {
         #expect(dstTicket?.dates.last == "2026-11-07")
     }
 
+    @Test func aBusyNoteOrTitleNeverAppearsInAnyEntryFieldEvenWhenTheCalendarReadCarriesIt() throws {
+        let secret = "Dentist and a private note"
+        let block = try D.block("blk_1", P.at(date, 13), P.at(date, 14), note: secret)
+        let withNote = try D.days(date, items: [], blocks: [block])
+        let model = try loaded(try read(), withNote)
+        let value = try layout(model.renderDay(date))
+        var seen = ""
+        for entry in value.layout.entries {
+            seen += [entry.id, entry.sourceId, entry.timeText, entry.visibleLabel, entry.accessibilityLabel, entry.fragment?.fragmentId ?? "", entry.fragment?.courtName ?? ""].joined(separator: "|")
+        }
+        seen += value.layout.rows.map(\.label).joined()
+        #expect(!seen.contains("Dentist") && !seen.contains("private note") && !seen.contains(secret) && seen.contains("Busy"))
+        let mirror = value.layout.entries.map { String(describing: $0) }.joined()
+        #expect(!mirror.contains("Dentist") && !mirror.contains("note"))
+        let decodedBusy = try #require(value.day.busy.first)
+        #expect(!String(describing: decodedBusy).contains("Dentist"))
+    }
+
+    @Test func aCalendarReadThatDoesNotContainTheRequestedDayFallsBackToTheListNeverToAnEmptyGrid() throws {
+        let missing = try D.days(date, items: [], blocks: nil, includeDay: false)
+        #expect(reason(try loaded(try read(), missing).renderDay(date)) == .calendarUnavailable)
+        let wrongDay = try D.days("2026-12-08", items: [], blocks: nil)
+        #expect(reason(try loaded(try read(), wrongDay).renderDay(date)) == .calendarUnavailable)
+    }
+
     @Test func theRecordedRepeatedHourDayRendersWithEachSpansOwnAttestedOffsetsOnItsEntries() throws {
         let recorded = try VamoJSON.decoder().decode(AvailabilityRead.self, from: Data(RecordedAvailability.daysFallBackRepeatedHour20271107.utf8))
         let recordedDate = "2027-11-07"

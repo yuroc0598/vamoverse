@@ -205,7 +205,7 @@ public struct DayGridLayout: Sendable, Equatable {
 
     public var windowMinutes: Int { windowEndMinutes - windowStartMinutes }
 
-    public static func make(date: String, timeZoneId: String, items: [CalendarItem], blocks: [GridBusyBlock]?) -> DayGridLayout? {
+    static func make(date: String, timeZoneId: String, items: [CalendarItem], blocks: [GridBusyBlock]?) -> DayGridLayout? {
         var sources: [GridSource] = []
         for item in items {
             sources.append(GridSource(id: "item:\(item.id)", kind: .booked, sourceId: item.id, start: item.startsAt, end: item.endsAt, cancelled: item.cancelled,
