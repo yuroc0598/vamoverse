@@ -13,13 +13,13 @@ struct PlayerProfileScreen: View {
     }
 
     private var title: String {
-        if case .loaded(let profile) = load.phase, profile.providerSlug == nil { return profile.name }
+        if case .loaded(let profile) = load.phase(for: checkoutReadScope(session)), profile.providerSlug == nil { return profile.name }
         return "Find"
     }
 
     var body: some View {
         Group {
-            switch load.phase {
+            switch load.phase(for: checkoutReadScope(session)) {
             case .loading:
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -126,7 +126,7 @@ struct FindVisualWiringTests {
         #expect(find.contains("if typing {\n            sessionResults\n            sessionFilters\n        } else {\n            sessionFilters\n            sessionResults\n        }"))
         #expect(find.contains("if typing {\n            playersResults\n            playersFilterRows\n        } else {\n            playersFilterRows\n            playersResults\n        }"))
         #expect(find.contains("@MainActor\nprivate enum FindStateRow {") && find.components(separatedBy: "private enum FindStateRow").count - 1 == 1)
-        #expect(find.contains("guard signedIn else { return }") && find.contains("case .loaded(let players): return .ready(FindViewer(family: players))"))
+        #expect(find.contains("guard signedIn, mayRead else { return }") && find.contains("case .loaded(let players): return .ready(FindViewer(family: players))"))
         #expect(!find.contains("try? await session.api") && !find.contains("?? []"))
     }
 

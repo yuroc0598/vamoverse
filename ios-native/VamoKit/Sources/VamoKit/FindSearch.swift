@@ -215,11 +215,12 @@ public struct FindSessionCard: Decodable, Sendable, Equatable, Identifiable {
     public let weekly: Bool?
     public let dayCount: Int?
     public let availability: String?
+    public let occurrenceText: String?
     public let target: FindTarget?
 
     private enum Keys: String, CodingKey {
         case kind, sessionId, eventId, title, providerName, whenText, levelText, kidsOnly, spotsText, priceText, needsOk, link
-        case lessonKind, typeText, providerSlug, providerPhotoUrl, rangeText, capacity, weekly, dayCount, availability, target
+        case lessonKind, typeText, providerSlug, providerPhotoUrl, rangeText, capacity, weekly, dayCount, availability, occurrenceText, target
     }
 
     public init(from decoder: Decoder) throws {
@@ -245,6 +246,7 @@ public struct FindSessionCard: Decodable, Sendable, Equatable, Identifiable {
         weekly = (try? c.decodeIfPresent(Bool.self, forKey: .weekly)) ?? nil
         dayCount = (try? c.decodeIfPresent(Int.self, forKey: .dayCount)) ?? nil
         availability = (try? c.decodeIfPresent(String.self, forKey: .availability)) ?? nil
+        occurrenceText = (try? c.decodeIfPresent(String.self, forKey: .occurrenceText)) ?? nil
         target = (try? c.decodeIfPresent(FindTarget.self, forKey: .target)) ?? nil
     }
 
@@ -318,9 +320,16 @@ public enum FindCardText {
         parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
+    public static func whenText(_ card: FindSessionCard) -> String {
+        for candidate in [card.occurrenceText, card.rangeText] {
+            if let candidate, !candidate.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return candidate }
+        }
+        return card.whenText
+    }
+
     public static func lines(_ card: FindSessionCard) -> Lines {
         let slot = card.lessonKind == "private" || card.lessonKind == "hitting"
-        let when = (card.rangeText?.isEmpty == false ? card.rangeText : nil) ?? card.whenText
+        let when = whenText(card)
         if slot {
             let full = card.availability == "waitlist"
             return Lines(title: card.providerName, type: typeLine(card), facts: join([full ? card.spotsText : available, when, card.priceText]),
@@ -331,7 +340,7 @@ public enum FindCardText {
     }
 
     public static func whenLine(_ card: FindSessionCard) -> String {
-        [card.rangeText ?? card.whenText, card.levelText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        [whenText(card), card.levelText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     public static func detailLine(_ card: FindSessionCard) -> String {
@@ -381,12 +390,19 @@ public struct FindLoad<Value: Sendable & Equatable>: Sendable, Equatable {
     }
 
     public private(set) var phase = Phase.loading
+    public private(set) var scope: ReadScope?
     private var gate = LatestReadGate()
 
     public init() {}
 
+    public func phase(for current: ReadScope) -> Phase {
+        guard let scope, ReadScope.accepts(ticket: scope, current: current) else { return .loading }
+        return phase
+    }
+
     public mutating func begin(scope: ReadScope) -> Ticket {
         phase = .loading
+        self.scope = scope
         return Ticket(sequence: gate.begin(), scope: scope)
     }
 

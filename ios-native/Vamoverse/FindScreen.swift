@@ -33,6 +33,10 @@ struct FindScreen: View {
 
     private var signedIn: Bool { session.account != nil }
 
+    private var readScope: ReadScope { checkoutReadScope(session) }
+
+    private var mayRead: Bool { FindBoundary.mayRead(readScope, signedIn: signedIn) }
+
     private enum ViewerState {
         case pending
         case failed(String)
@@ -41,18 +45,25 @@ struct FindScreen: View {
 
     private var viewerState: ViewerState {
         guard signedIn else { return .ready(FindViewer(children: [])) }
-        switch family.phase {
+        guard mayRead else { return .pending }
+        switch family.phase(for: readScope) {
         case .loading: return .pending
         case .failed(let message): return .failed(message)
         case .loaded(let players): return .ready(FindViewer(family: players))
         }
     }
 
+    private var readyViewer: FindViewer? {
+        if case .ready(let viewer) = viewerState { return viewer }
+        return nil
+    }
+
     private var runKey: FindRunKey {
-        let scope = checkoutReadScope(session)
+        let scope = readScope
+        guard mayRead else { return .waiting }
         switch (side, viewerState) {
         case (.players, _): return .players(playersQuery, playersFilters, scope)
-        case (.sessions, .ready(let viewer)): return .sessions(sessionsQuery, filters, viewer, scope)
+        case (.sessions, .ready(let viewer)): return .sessions(sessionsQuery, filters.reconciled(viewer), viewer, scope)
         case (.sessions, _): return .waiting
         }
     }
@@ -74,6 +85,8 @@ struct FindScreen: View {
         .navigationTitle("Find")
         .navigationBarTitleDisplayMode(.large)
         .onChange(of: side) { _, _ in focused = nil }
+        .onChange(of: FindBoundary.key(readScope)) { old, new in if FindBoundary.resets(from: old, to: new) { resetLocal() } }
+        .onChange(of: readyViewer) { _, viewer in if let viewer { filters = filters.reconciled(viewer) } }
         .task(id: checkoutReadScope(session)) { await loadFamily() }
         .task(id: runKey) { await run(runKey) }
         .refreshable { await fetch(runKey) }
@@ -158,7 +171,7 @@ struct FindScreen: View {
         case .failed(let message):
             FindStateRow.failed(message) { Task { await loadFamily() } }
         case .ready:
-            switch sessionsLoad.phase {
+            switch sessionsLoad.phase(for: readScope) {
             case .loading:
                 FindStateRow.loading
             case .failed(let message):
@@ -224,7 +237,7 @@ struct FindScreen: View {
     }
 
     @ViewBuilder private var playersResults: some View {
-        switch playersLoad.phase {
+        switch playersLoad.phase(for: readScope) {
         case .loading:
             FindStateRow.loading
         case .failed(let message):
@@ -259,13 +272,13 @@ struct FindScreen: View {
     private func fetch(_ key: FindRunKey) async {
         switch key {
         case .waiting: return
-        case .sessions(let text, let selected, let viewer, _): await fetchSessions(text, selected, viewer)
-        case .players(let text, let selected, _): await fetchPlayers(text, selected)
+        case .sessions(let text, let selected, let viewer, let scope): await fetchSessions(text, selected, viewer, scope)
+        case .players(let text, let selected, let scope): await fetchPlayers(text, selected, scope)
         }
     }
 
-    private func fetchSessions(_ text: String, _ selected: FindFilters, _ viewer: FindViewer) async {
-        let ticket = sessionsLoad.begin(scope: checkoutReadScope(session))
+    private func fetchSessions(_ text: String, _ selected: FindFilters, _ viewer: FindViewer, _ scope: ReadScope) async {
+        let ticket = sessionsLoad.begin(scope: scope)
         let input = selected.input(query: text, viewer: viewer)
         do throws(APIError) {
             let result = try await session.api.run(.findSearch, input)
@@ -277,8 +290,8 @@ struct FindScreen: View {
         }
     }
 
-    private func fetchPlayers(_ text: String, _ selected: PlayersFilters) async {
-        let ticket = playersLoad.begin(scope: checkoutReadScope(session))
+    private func fetchPlayers(_ text: String, _ selected: PlayersFilters, _ scope: ReadScope) async {
+        let ticket = playersLoad.begin(scope: scope)
         let input = selected.input(query: text)
         do throws(APIError) {
             let result = try await session.api.run(.playersSearch, input)
@@ -290,8 +303,18 @@ struct FindScreen: View {
         }
     }
 
+    private func resetLocal() {
+        side = .sessions
+        sessionsQuery = ""
+        filters = FindFilters()
+        playersQuery = ""
+        playersFilters = PlayersFilters()
+        lastQuery = ""
+        focused = nil
+    }
+
     private func loadFamily() async {
-        guard signedIn else { return }
+        guard signedIn, mayRead else { return }
         let ticket = family.begin(scope: checkoutReadScope(session))
         do throws(APIError) {
             let players = try await session.api.run(.familyList, NoInput())
