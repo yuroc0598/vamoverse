@@ -379,6 +379,8 @@
     "/pay/return",
     "/money/how-i-get-paid",
     "/help",
-    "/help/contact"
+    "/help/contact",
+    "/messages/:id/info/announce",
+    "/messages/:id/info/notifications"
   ]
 }
