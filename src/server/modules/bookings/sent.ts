@@ -4,7 +4,8 @@ import { formatDateTime } from '@/lib/time'
 import { maybeOne, type Db } from '../../db'
 import { enqueue } from '../notifications/outbox'
 import { checkSentMethod, getPayee, howToPay, notMarkedSent, notReceivedText, payNote, sentText, type HowToPay } from '../payments/direct'
-import { lockOwnBooking, requireBooking, type Booking } from './engine'
+import { lockBooking, lockOwnBooking, requireBooking, type Booking } from './engine'
+import { refuseWhileCheckoutPending } from './pending-checkout'
 import { bookingPath } from './links'
 import { markRefundSent, refundSentText, voidClaimRefunds } from '../payments/refunds-due'
 import { getOwed, type OwedBooking } from './owed'
@@ -21,10 +22,14 @@ export async function bookingHowToPay(db: Db, booking: Pick<Booking, 'payMethod'
 }
 
 export async function markBookingSent(t: Db, bookingId: string, method: SentMethod): Promise<void> {
-  await requireBooking(t, bookingId, { forUpdate: true })
+  const { booking } = await lockBooking(t, bookingId)
+  const members = booking.orderId
+    ? (await t.query<{ id: string }>(`SELECT id FROM bookings WHERE order_id = $1 ORDER BY order_position, created_at, id FOR UPDATE`, [booking.orderId])).map((m) => m.id)
+    : [bookingId]
   const owed = await getOwed(t, bookingId)
   if (!owed) throw fail.conflict('This is already paid.', { reason: 'nothing_owed' })
   if (owed.sentAt) return
+  await refuseWhileCheckoutPending(t, { bookingIds: members, orderId: booking.orderId ?? null })
   const payee = await getPayee(t, owed.providerId)
   checkSentMethod(payee, owed.acceptedMethods, method)
   const [{ sentAt }] = await t.query<{ sentAt: Date }>(
