@@ -248,5 +248,13 @@ struct FindSearchTests {
         #expect(PlayersText.showsNearHeader(result, query: "") && PlayersText.showsNearHeader(result, query: "al") == false)
         let flat = try Self.decode(PlayersSearchResult.self, #"{"phone":null,"results":[]}"#)
         #expect(flat.nearApplied == nil && PlayersText.showsNearHeader(flat, query: "") == false)
+        let stale = try Self.decode(PlayersSearchResult.self, """
+        {"results":[{"userId":"usr_3","playerId":"pl_3","providerId":"prv_3","slug":"retired-coach","name":"Pat Lee","username":"pat","photoUrl":null,"role":"player",
+                     "roleLabel":"Player","city":"Oakland","ratingText":null}],"nearApplied":false}
+        """)
+        #expect(PlayersText.route(stale.results[0]) == nil)
+        #expect(PlayersText.showsNearHeader(stale, query: "") == false)
+        let unmarked = try Self.decode(PlayersSearchResult.self, #"{"results":[{"userId":"usr_4","playerId":null,"providerId":"prv_4","slug":"sam","name":"Sam","username":"sam","photoUrl":null,"role":"hitter","roleLabel":"Paid hitting","city":null,"ratingText":null}]}"#)
+        #expect(PlayersText.showsNearHeader(unmarked, query: "") == false && PlayersText.route(unmarked.results[0]) == .provider(slug: "sam"))
     }
 }
