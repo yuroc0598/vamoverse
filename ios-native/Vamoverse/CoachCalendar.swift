@@ -167,6 +167,8 @@ struct CoachCalendarScreen: View {
         Group {
             if view == "week" {
                 CalendarWeeksList(today: today, setup: $setup)
+            } else if CalendarGridFlag.enabled {
+                CalendarDayGridScreen(date: today) { _ in EmptyView() }
             } else {
                 TodayAndTomorrow(today: today, setup: $setup)
             }
