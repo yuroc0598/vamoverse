@@ -201,9 +201,9 @@ struct ChatListTests {
 
     @Test func theThreadWireCarriesTheMineMarkerAndTheCappedPhotoTilesAndOlderPayloadsStillDecode() throws {
         let json = """
-        [{"id":"g1","kind":"offering","title":"Clinic","muted":true,"past":false,"lastMessage":"Hi","lastMessageMine":true,"unread":2,
+        {"data":[{"id":"g1","kind":"offering","title":"Clinic","muted":true,"past":false,"lastMessage":"Hi","lastMessageMine":true,"unread":2,
           "photoTiles":[{"photoUrl":"/api/photos/pho_00000000000000000000000000000001"},{"photoUrl":null}]},
-         {"id":"d1","kind":"direct","title":"Dave","muted":false,"past":false,"unread":0}]
+         {"id":"d1","kind":"direct","title":"Dave","muted":false,"past":false,"unread":0}]}
         """
         let threads = try FixtureTests.decode(Data(json.utf8), as: [MessageThread].self)
         #expect(threads[0].lastMessageMine && threads[0].photoTiles == [ThreadPhotoTile(photoUrl: "/api/photos/pho_00000000000000000000000000000001"), ThreadPhotoTile(photoUrl: nil)])

@@ -30,6 +30,6 @@ struct ChatTimeTests {
     @Test func aDayIsCountedInTheSessionTimeZoneNotInUTC() {
         let late = Self.at("2026-12-05T06:30:00Z")
         #expect(VamoFormat.chatTime(late, timeZone: Self.zone, now: Self.at("2026-12-05T06:45:00Z")) == "10:30 PM")
-        #expect(VamoFormat.chatTime(late, timeZone: Self.zone, now: Self.at("2026-12-05T20:00:00Z")) == "Thu 10:30 PM")
+        #expect(VamoFormat.chatTime(late, timeZone: Self.zone, now: Self.at("2026-12-05T20:00:00Z")) == "Fri 10:30 PM")
     }
 }

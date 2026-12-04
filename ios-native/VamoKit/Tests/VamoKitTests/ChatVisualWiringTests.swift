@@ -106,9 +106,13 @@ struct ChatVisualWiringTests {
 
     @Test(.enabled(if: ChatVisualWiringTests.appSources != nil)) func unreadSwipeMuteAndSendBehaviorStringsIdentifiersAndAccessibilityAreUntouchedAndNoMosaicOrNewPhotoDataExists() {
         let inbox = Self.source("InboxScreens.swift")
-        for token in [".swipeActions(edge: .leading, allowsFullSwipe: true) {", ".swipeActions(edge: .trailing, allowsFullSwipe: false) {", "ChatList.rightSwipe(thread)", "ChatList.leftSwipe(thread)", "Button(right.label) { Task { await apply(right, to: thread) } }.tint(.blue)", ".tint(left == .delete ? .red : .gray)", "if let badge = ChatList.unreadBadge(thread) {", ".accessibilityLabel(\"\\(thread.unread) unread\")", ".accessibilityLabel(\"Unread\")", ".accessibilityLabel(\"Muted\")", ".accessibilityLabel(\"Send\")", "session.api.run(.messagesSend, SendMessageInput(threadId: threadId, body: body))", "session.api.run(.messagesMarkUnread", ".searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: \"Search\")", ".navigationTitle(\"Chat\")", ".listStyle(.plain)", "Avatar(name: thread.title, photoUrl: thread.photoUrl, size: size, corner: corner)", "if ChatList.usesGeneratedAvatar(thread) {"] {
+        for token in [".swipeActions(edge: .leading, allowsFullSwipe: true) {", ".swipeActions(edge: .trailing, allowsFullSwipe: false) {", "ChatList.rightSwipe(thread)", "ChatList.leftSwipe(thread)", "Button(right.label) { Task { await apply(right, to: thread) } }.tint(.blue)", ".tint(left == .delete ? .red : .gray)", "if let badge = ChatList.unreadBadge(thread) {", ".accessibilityLabel(\"\\(thread.unread) unread\")", ".accessibilityLabel(\"Muted\")", ".accessibilityLabel(\"Send\")", "session.api.run(.messagesSend, SendMessageInput(threadId: threadId, body: body))", "session.api.run(.messagesMarkUnread", ".searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: \"Search\")", ".navigationTitle(\"Chat\")", ".listStyle(.plain)", "Avatar(name: thread.title, photoUrl: thread.photoUrl, size: size, corner: corner)", "if ChatList.usesGeneratedAvatar(thread) {"] {
             #expect(inbox.contains(token), "\(token)")
         }
+        for removed in ["showsUnreadDot", "ChatUnreadDot", ".accessibilityLabel(\"Unread\")"] {
+            #expect(!inbox.contains(removed), "\(removed)")
+        }
+        #expect(!Self.source("ChatLook.swift").contains("ChatUnreadDot"))
         for identifier in ["chat.plus", "chat.requests", "chat.empty", "chat.row.\\(thread.id)", "chat.swipe.", "conversation.composer", "chat.requested.\\(row.id)"] {
             #expect(inbox.contains("\"\(identifier)"), "\(identifier)")
         }
