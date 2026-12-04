@@ -59,7 +59,8 @@ function buttons(tree: ReactElement): Node[] {
 }
 const paidButton = (tree: ReactElement): Node => buttons(tree).find((b) => textOf(b) === 'I paid')!
 const markup = (tree: ReactElement) => renderToStaticMarkup(tree)
-const lines = (tree: ReactElement) => (markup(tree).match(/<p[^>]*role="status"[^>]*>[^<]*<\/p>/g) ?? [])
+const regions = (tree: ReactElement) => (markup(tree).match(/<p[^>]*role="status"[^>]*>[^<]*<\/p>|<p[^>]*role="status"[^>]*\/>/g) ?? [])
+const lines = (tree: ReactElement) => regions(tree).filter((r) => r.includes('>') && /<p[^>]*>[^<]+<\/p>/.test(r))
 
 function answer(status: number, error?: { message?: string; code?: string; details?: Record<string, unknown> }) {
   vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) => {
@@ -110,7 +111,7 @@ describe('F1: the typed card_checkout_pending refusal at the booking I-paid acti
       expect(ui.toastSuccess).not.toHaveBeenCalled()
       expect(ui.refresh).not.toHaveBeenCalled()
       expect(buttons(after).map(textOf)).toEqual(beforeButtons)
-      expect(markup(after).replace(lines(after)[0]!, '')).toBe(beforeMarkup)
+      expect(markup(after).replace(regions(after)[0]!, regions(before)[0]!)).toBe(beforeMarkup)
       expect(markup(after).match(/My card payment is still processing\./g)).toHaveLength(1)
       expect(paidButton(after).props.disabled).toBeFalsy()
     })
@@ -153,6 +154,82 @@ describe('F1: the typed card_checkout_pending refusal at the booking I-paid acti
     ui.posts.length = 0
     await click(props({ bookingId: 'bkg_1', orderId: 'ord_1' }))
     expect(ui.posts[0].body).toEqual({ orderId: 'ord_1', method: 'venmo' })
+  })
+})
+
+describe('one stable status region, mounted before the refusal and updated in place', () => {
+  const EMPTY = '<p role="status"></p>'
+
+  for (const [label, target] of [['direct booking', { bookingId: 'bkg_1' }], ['booking order', { bookingId: 'bkg_1', orderId: 'ord_1' }]] as const) {
+    it(`${label}: exactly one role=status region exists from the first render, empty and unstyled, directly after the I-paid controls`, () => {
+      const first = render(props(target))
+      const m = markup(first)
+      expect(m.match(/role="status"/g)).toHaveLength(1)
+      expect(regions(first)).toEqual([EMPTY])
+      expect(lines(first)).toEqual([])
+      expect(m).not.toMatch(/aria-live|aria-atomic|role="alert"/)
+      expect(m.indexOf('I paid')).toBeGreaterThan(-1)
+      expect(m.indexOf(EMPTY)).toBeGreaterThan(m.indexOf('I paid'))
+      expect(m.slice(m.indexOf('I paid')).replace(/^I paid<\/button><\/div>/, '')).toContain(EMPTY)
+      expect(m.replace(EMPTY, '').includes(LINE)).toBe(false)
+    })
+
+    it(`${label}: the refusal fills the SAME region (same element position, still one status signal, no alert, no second element)`, async () => {
+      refusal('card_checkout_pending')
+      const p = props(target)
+      const before = markup(render(p))
+      const after = markup(await click(p))
+      expect(after.match(/role="status"/g)).toHaveLength(1)
+      expect(after.indexOf('role="status"')).toBe(before.indexOf('role="status"'))
+      expect(after).toContain(`<p role="status" class="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">${LINE}</p>`)
+      expect(after).not.toMatch(/aria-live|aria-atomic|role="alert"/)
+      expect(after.match(/My card payment is still processing\./g)).toHaveLength(1)
+      expect(ui.toastError).not.toHaveBeenCalled()
+    })
+
+    it(`${label}: after a later success the region is empty again and stays mounted`, async () => {
+      refusal('card_checkout_pending')
+      const p = props(target)
+      await click(p)
+      answer(200)
+      const done = await click(p)
+      expect(regions(done)).toEqual([EMPTY])
+    })
+
+    it(`${label}: other refusals and errors leave the region empty (they use the toast only)`, async () => {
+      refusal('claim_pending')
+      const after = await click(props(target))
+      expect(regions(after)).toEqual([EMPTY])
+      expect(ui.toastError).toHaveBeenCalledTimes(1)
+    })
+  }
+
+  it('registrations and Camp orders mount NO status region at all, so their markup is unchanged', async () => {
+    for (const target of [{ registrationId: 'reg_1' }, { registrationId: 'reg_1', orderId: 'ord_1' }] as const) {
+      const first = markup(render(props(target)))
+      expect(first).not.toContain('role="status"')
+      refusal('card_checkout_pending')
+      const after = markup(await click(props(target)))
+      expect(after).not.toContain('role="status"')
+      expect(after).toBe(first)
+    }
+  })
+
+  it('the region is not mounted when there are no I-paid controls to attach it to', () => {
+    const noControls = { ...(howToPay as object), canMarkSent: false } as never
+    const m = markup(render({ ...props({ bookingId: 'bkg_1' }), howToPay: noControls }))
+    expect(m).not.toContain('role="status"')
+    const noSend = { ...(howToPay as object), venmo: null, zelle: null, cash: true } as never
+    expect(markup(render({ ...props({ bookingId: 'bkg_1' }), howToPay: noSend }))).not.toContain('role="status"')
+  })
+
+  it('source: one status region in the card, kept mounted by an unconditional element inside the I-paid condition (never conditionally created on refusal)', async () => {
+    const { readFileSync } = await import('fs')
+    const card = readFileSync('src/components/how-to-pay.tsx', 'utf8')
+    expect(card.match(/role="status"/g)).toHaveLength(1)
+    expect(card).not.toMatch(/\{cardPending && </)
+    expect(card).not.toMatch(/aria-live|aria-atomic/)
+    expect(card).toContain('{cardPending ? PAY_COPY.cardStillProcessing : null}')
   })
 })
 

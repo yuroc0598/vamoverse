@@ -141,7 +141,9 @@ export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null,
           ))}
         </div>
       )}
-      {cardPending && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{PAY_COPY.cardStillProcessing}</p>}
+      {h.canMarkSent && sentShown.length > 0 && target.bookingId && (
+        <p role="status" className={cardPending ? 'rounded-xl bg-amber-50 p-3 text-sm text-amber-900' : undefined}>{cardPending ? PAY_COPY.cardStillProcessing : null}</p>
+      )}
       {(!h.method || others) && otherWays}
       {h.payNow && h.method && !others && (shown.length < order.length || otherWays || sentShown.length < sendable.length) && (
         <button type="button" className="inline-flex min-h-11 items-center text-sm text-court-500 underline" data-log="booking.payAnotherWay" onClick={() => setOthers(true)}>{INVITE_COPY.payAnotherWay}</button>
