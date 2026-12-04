@@ -9,21 +9,24 @@ private struct TodoHostHeightKey: PreferenceKey {
 struct CalendarTodoHost: View {
     @Environment(SessionStore.self) private var session
     @Environment(\.scenePhase) private var scenePhase
-    @State private var todo: TodoList?
-    @State private var loading = false
-    @State private var again = false
+    @State private var gate = TodoReadGate<TodoList>()
     @State private var contentHeight: CGFloat = 0
 
     private static let tallest: CGFloat = 280
 
+    private var scope: TodoReadScope {
+        let confirmed = session.account != nil && session.confirmedGeneration == session.signInGeneration
+        return TodoReadScope(userId: confirmed ? session.account?.userId : nil, generation: session.signInGeneration)
+    }
+
     private var showing: Bool {
-        guard let todo else { return false }
+        guard let todo = gate.value else { return false }
         return !todo.cards.isEmpty || !session.letIn.lines.isEmpty
     }
 
     var body: some View {
         Group {
-            if let todo, showing {
+            if let todo = gate.value, showing {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         TodoSection(list: todo, reload: load)
@@ -48,19 +51,16 @@ struct CalendarTodoHost: View {
         .task { await load() }
         .onChange(of: session.dataVersion) { _, _ in Task { await load() } }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await load() } } }
-        .onChange(of: session.account?.userId) { _, _ in todo = nil }
+        .onChange(of: scope) { _, current in
+            gate.scopeChanged(current: current)
+            Task { await load() }
+        }
     }
 
     private func load() async {
-        if loading {
-            again = true
-            return
+        while let ticket = gate.begin(current: scope) {
+            let fetched = try? await session.api.run(.todoList)
+            if !gate.finish(ticket, result: fetched, current: scope) { break }
         }
-        loading = true
-        defer { loading = false }
-        repeat {
-            again = false
-            if let fresh = try? await session.api.run(.todoList), fresh != todo { todo = fresh }
-        } while again
     }
 }
