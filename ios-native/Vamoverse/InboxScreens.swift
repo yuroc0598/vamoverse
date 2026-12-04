@@ -146,13 +146,11 @@ struct MessagesScreen: View {
         NavigationLink(value: AppLink.conversation(id: thread.id)) {
             HStack(alignment: .center, spacing: scheme == .light ? ChatLook.rowSpacing : 12) {
                 ZStack(alignment: .topTrailing) {
-                    ChatRowAvatar(thread: thread)
+                    ChatThreadThumb(thread: thread)
                     if let badge = ChatList.unreadBadge(thread) {
                         Text(badge).font(.caption2.bold()).foregroundStyle(.white)
                             .padding(.horizontal, 6).padding(.vertical, 2).chatBadgeLook().offset(x: 6, y: -4)
                             .accessibilityLabel("\(thread.unread) unread")
-                    } else if ChatList.showsUnreadDot(thread) {
-                        ChatUnreadDot().frame(width: 10, height: 10).offset(x: 3, y: -2).accessibilityLabel("Unread")
                     }
                 }
                 VStack(alignment: .leading, spacing: 2) {

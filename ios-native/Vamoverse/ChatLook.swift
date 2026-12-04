@@ -51,15 +51,6 @@ struct ChatRequestThumb: View {
     }
 }
 
-struct ChatUnreadDot: View {
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        Circle().fill(scheme == .light ? ChatLook.unread : Color.accentColor)
-            .overlay(Circle().strokeBorder(scheme == .light ? Color.white : Color.clear, lineWidth: 1))
-    }
-}
-
 struct ChatBadgeLook: ViewModifier {
     @Environment(\.colorScheme) private var scheme
 

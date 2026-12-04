@@ -40,7 +40,6 @@ struct ChatVisualWiringTests {
         #expect(look.contains("ChatAvatar(thread: thread, size: scheme == .light ? ChatLook.rowAvatarSize : 44, corner: scheme == .light ? ChatLook.rowAvatarCorner : nil)"))
         #expect(look.contains("AvatarClipShape(corner: scheme == .light ? ChatLook.requestCorner : nil).fill(scheme == .light ? CalendarPalette.tint : Color.accentColor.opacity(0.15))"))
         #expect(look.contains("Image(systemName: \"person.2.fill\").foregroundStyle(scheme == .light ? CalendarPalette.accent : Color.accentColor)"))
-        #expect(look.contains("Circle().fill(scheme == .light ? ChatLook.unread : Color.accentColor)"))
         #expect(look.contains(".background(scheme == .light ? ChatLook.unread : Color.accentColor, in: Capsule())"))
         #expect(look.contains("content.fontWeight(unread > 0 ? .bold : (scheme == .light ? .semibold : .medium))"))
         #expect(look.contains("content.listRowSeparatorTint(scheme == .light ? CalendarPalette.line : nil)"))
@@ -86,19 +85,19 @@ struct ChatVisualWiringTests {
 
     @Test(.enabled(if: ChatVisualWiringTests.appSources != nil)) func theNewStylingTouchesOnlyTheChatListThreadAndSharedAvatarAndNeverCalendarGridSheetOrOtherScreens() {
         let tokens = ["chatBadgeLook", "chatNameWeight", "chatListStyle", "chatThumb", "chatThreadBackground", "chatBubbleLook", "chatFieldLook", "chatComposerBarLook", "chatSendTint", "ChatRowAvatar", "ChatRequestThumb", "ChatUnreadDot", "ChatMutedStyle", "AvatarClipShape"]
-        for (name, text) in Self.allSources() where !["ChatLook.swift", "InboxScreens.swift", "MeScreen.swift"].contains(name) {
+        for (name, text) in Self.allSources() where !["ChatLook.swift", "ChatThumb.swift", "InboxScreens.swift", "MeScreen.swift"].contains(name) {
             for token in tokens { #expect(!text.contains(token), "\(name) \(token)") }
         }
         let me = Self.source("MeScreen.swift")
         #expect(me.contains("var size: CGFloat = 40\n    var corner: CGFloat? = nil") && me.contains(".clipShape(AvatarClipShape(corner: corner))") && me.contains("AvatarClipShape(corner: corner).fill(Color.accentColor.opacity(0.15))"))
         #expect(me.components(separatedBy: "corner:").count - 1 == 7)
-        for (name, text) in Self.allSources() where !["ChatLook.swift", "InboxScreens.swift", "MeScreen.swift", "MeLook.swift"].contains(name) {
+        for (name, text) in Self.allSources() where !["ChatLook.swift", "ChatThumb.swift", "InboxScreens.swift", "MeScreen.swift", "MeLook.swift"].contains(name) {
             #expect(!text.contains("corner:"), "\(name)")
         }
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.contains("var size: CGFloat = 44\n    var corner: CGFloat? = nil"))
         #expect(inbox.components(separatedBy: "corner: corner").count - 1 == 2)
-        #expect(inbox.components(separatedBy: "ChatRowAvatar(thread: thread)").count - 1 == 1)
+        #expect(inbox.components(separatedBy: "ChatThreadThumb(thread: thread)").count - 1 == 1 && !inbox.contains("ChatRowAvatar(thread: thread)"))
         for other in ["CalendarDayGrid.swift", "CalendarAvailabilitySheet.swift", "FindScreen.swift", "CoachCalendar.swift", "TodoSection.swift", "HomeScreen.swift"] {
             for token in ["ChatLook", "ChatMutedStyle", "AvatarClipShape"] { #expect(!Self.source(other).contains(token), "\(other) \(token)") }
         }
@@ -106,7 +105,7 @@ struct ChatVisualWiringTests {
 
     @Test(.enabled(if: ChatVisualWiringTests.appSources != nil)) func unreadSwipeMuteAndSendBehaviorStringsIdentifiersAndAccessibilityAreUntouchedAndNoMosaicOrNewPhotoDataExists() {
         let inbox = Self.source("InboxScreens.swift")
-        for token in [".swipeActions(edge: .leading, allowsFullSwipe: true) {", ".swipeActions(edge: .trailing, allowsFullSwipe: false) {", "ChatList.rightSwipe(thread)", "ChatList.leftSwipe(thread)", "Button(right.label) { Task { await apply(right, to: thread) } }.tint(.blue)", ".tint(left == .delete ? .red : .gray)", "if let badge = ChatList.unreadBadge(thread) {", "} else if ChatList.showsUnreadDot(thread) {", ".accessibilityLabel(\"\\(thread.unread) unread\")", ".accessibilityLabel(\"Unread\")", ".accessibilityLabel(\"Muted\")", ".accessibilityLabel(\"Send\")", "session.api.run(.messagesSend, SendMessageInput(threadId: threadId, body: body))", "session.api.run(.messagesMarkUnread", ".searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: \"Search\")", ".navigationTitle(\"Chat\")", ".listStyle(.plain)", "Avatar(name: thread.title, photoUrl: thread.photoUrl, size: size, corner: corner)", "if ChatList.usesGeneratedAvatar(thread) {"] {
+        for token in [".swipeActions(edge: .leading, allowsFullSwipe: true) {", ".swipeActions(edge: .trailing, allowsFullSwipe: false) {", "ChatList.rightSwipe(thread)", "ChatList.leftSwipe(thread)", "Button(right.label) { Task { await apply(right, to: thread) } }.tint(.blue)", ".tint(left == .delete ? .red : .gray)", "if let badge = ChatList.unreadBadge(thread) {", ".accessibilityLabel(\"\\(thread.unread) unread\")", ".accessibilityLabel(\"Unread\")", ".accessibilityLabel(\"Muted\")", ".accessibilityLabel(\"Send\")", "session.api.run(.messagesSend, SendMessageInput(threadId: threadId, body: body))", "session.api.run(.messagesMarkUnread", ".searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: \"Search\")", ".navigationTitle(\"Chat\")", ".listStyle(.plain)", "Avatar(name: thread.title, photoUrl: thread.photoUrl, size: size, corner: corner)", "if ChatList.usesGeneratedAvatar(thread) {"] {
             #expect(inbox.contains(token), "\(token)")
         }
         for identifier in ["chat.plus", "chat.requests", "chat.empty", "chat.row.\\(thread.id)", "chat.swipe.", "conversation.composer", "chat.requested.\\(row.id)"] {
