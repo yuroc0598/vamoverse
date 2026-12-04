@@ -466,6 +466,9 @@ final class Journeys: XCTestCase {
     @MainActor
     func test09_ParentCannotRemoveJunior() {
         let app = launch(as: "dave@demo.vamoverse.app", open: "/settings/family")
+        let kid = app.buttons["family.kid"].firstMatch
+        XCTAssertTrue(kid.waitForExistence(timeout: 20), "the children on the Family index")
+        kid.tap()
         let remove = app.buttons["family.remove"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 20), "Leo on the Family screen")
         remove.tap()
