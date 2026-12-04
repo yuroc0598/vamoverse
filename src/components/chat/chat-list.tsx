@@ -2,9 +2,10 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Search, Users } from 'lucide-react'
+import { BellOff, Search, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { Avatar } from '@/components/avatar'
+import { ThreadThumb } from '@/components/chat/thread-thumb'
 import { SwipeRow, type RowAction } from '@/components/chat/swipe-row'
 import { Button } from '@/components/ui/button'
 import { call } from '@/lib/client/api'
@@ -20,8 +21,6 @@ type View = 'chat' | 'requests'
 
 const REQUESTS_HREF = '/messages?view=requests'
 const BAND = 'bg-muted px-4 pb-1.5 pt-2 text-sm font-medium text-muted-foreground'
-
-const isGroup = (t: Thread) => t.kind !== 'direct' && t.kind !== 'pair'
 
 export function ChatList({ threads, requests, timeZone, view }: { threads: Thread[]; requests: Requests; timeZone: string; view: View }) {
   const router = useRouter()
@@ -62,14 +61,13 @@ export function ChatList({ threads, requests, timeZone, view }: { threads: Threa
   })
 
   const threadRow = (t: Thread) => {
-    const group = isGroup(t)
-    const line = group ? (t.subtitle ?? t.lastMessage) : (t.lastMessage ?? t.subtitle)
+    const line = t.lastMessage ? `${t.lastMessageMine ? C.mePrefix : ''}${t.lastMessage}` : null
     const { left, right } = actionsFor(t)
     return (
       <SwipeRow key={t.id} left={left} right={right}>
         <Link href={`/messages/${t.id}`} data-log="chat.open" className={cn('flex min-h-[69px] items-center gap-[11px] px-3.5 py-2.5 hover:bg-[#f9f9fa]', busy === t.id && 'opacity-60')}>
           <span className="relative shrink-0">
-            <Avatar name={t.title} photoUrl={group ? null : t.photoUrl} size={48} shape="square" />
+            <ThreadThumb thread={t} />
             {t.unread > 0 && <span className="absolute -right-1.5 -top-[5px] grid h-[17px] min-w-[17px] place-items-center rounded-full border border-white bg-alert px-1 text-[10px] font-bold leading-[15px] text-white">{t.unread}</span>}
           </span>
           <span className="min-w-0 flex-1">
@@ -78,6 +76,7 @@ export function ChatList({ threads, requests, timeZone, view }: { threads: Threa
           </span>
           <span className="flex shrink-0 flex-col items-end gap-1 self-stretch text-[11px] tabular-nums text-[#727478]">
             {t.lastMessageAt && <span>{chatTime(t.lastMessageAt, timeZone)}</span>}
+            {t.muted && <BellOff className="h-[13px] w-[13px]" aria-label={C.mutedLabel} role="img" />}
           </span>
         </Link>
       </SwipeRow>
@@ -113,7 +112,7 @@ export function ChatList({ threads, requests, timeZone, view }: { threads: Threa
           <Search className="h-4 w-4 shrink-0" aria-hidden />
           <label htmlFor="chat-search" className="sr-only">{C.search}</label>
           <input id="chat-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={C.search}
-            className="min-w-0 flex-1 rounded-[7px] border-0 bg-white px-2.5 py-[7px] text-base text-foreground sm:text-[15px]" />
+            className="h-11 min-w-0 max-w-[46rem] flex-1 rounded-lg border border-[#d9d9dd] bg-white px-2.5 py-[7px] text-base text-foreground" />
         </div>
       )}
       {found ? (

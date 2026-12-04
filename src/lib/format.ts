@@ -255,6 +255,8 @@ export const CHAT_LIST_COPY = {
   people: 'People',
   sent: 'Sent',
   noMessages: 'No messages yet',
+  mePrefix: 'Me: ',
+  mutedLabel: 'Muted',
   empty: 'No chats yet. Chats start when you book or message a coach.',
   nothingHere: 'Nothing here.',
   more: 'More',
