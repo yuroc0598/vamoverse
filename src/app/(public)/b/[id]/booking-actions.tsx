@@ -1,5 +1,5 @@
 "use client"
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CalendarPlus } from 'lucide-react'
@@ -90,6 +90,31 @@ export function BookingActions({ bookingId, token, status, card, cancelSummary, 
             onConfirm={async () => { if (await cancel.run({ bookingId, token, allInSeries: true })) router.refresh() }} />}
         </div>
       )}
+    </div>
+  )
+}
+
+export function BookingPaymentChoices({ bookingId, token, prepaidLessonsLeft, children }: { bookingId: string; token: string | null; prepaidLessonsLeft: number; children?: React.ReactNode }) {
+  const router = useRouter()
+  const redeem = useCommand('bookings.usePrepaid')
+  const submitting = useRef(false)
+  const [redeemed, setRedeemed] = useState(false)
+  if (prepaidLessonsLeft <= 0) return <>{children}</>
+  return (
+    <div className="space-y-3">
+      <Button className="w-full" variant="outline" disabled={redeem.pending || redeemed} onClick={async () => {
+        if (submitting.current) return
+        submitting.current = true
+        const result = await redeem.run({ bookingId, token })
+        if (!result) {
+          submitting.current = false
+          router.refresh()
+          return
+        }
+        setRedeemed(true)
+        router.refresh()
+      }}>{`Use a prepaid lesson (${prepaidLessonsLeft} left)`}</Button>
+      <div className="space-y-3" inert={redeem.pending || redeemed}>{children}</div>
     </div>
   )
 }

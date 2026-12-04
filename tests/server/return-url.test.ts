@@ -44,7 +44,7 @@ describe('the sign-in-free return page (/pay/return)', () => {
   it('is where a package checkout returns', async () => {
     const coach = await makeProvider()
     await connectPayouts(coach)
-    const pkg = await as(coach)('packages.save', { name: '5 lessons', credits: 5, priceCents: 40000, kinds: ['private'] })
+    const pkg = await as(coach)('packages.save', { name: '5 lessons', credits: 5, priceCents: 40000, durationMinutes: 60, kinds: ['private'] })
     const maya = await makeUser('Maya')
     const { checkoutUrl } = await as(maya)('packages.buy', { packageId: pkg.id })
     const back = new URL(await simulate(db, 'checkout', new URL(checkoutUrl).searchParams.get('id')!))

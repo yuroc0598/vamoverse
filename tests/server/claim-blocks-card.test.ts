@@ -154,7 +154,7 @@ describe('existing recovery paths are untouched', () => {
 
   it('a booking paid with a package credit stays out of card pages, and an unrelated cash booking keeps its own page', async () => {
     const f = await family()
-    const pkg = await as(f.coach)('packages.save', { name: '1 private', credits: 1, priceCents: 9000, kinds: ['private'] })
+    const pkg = await as(f.coach)('packages.save', { name: '1 private', credits: 1, priceCents: 9000, durationMinutes: 60, kinds: ['private'] })
     await payCheckout((await as(f.dave)('packages.buy', { packageId: pkg.id })).checkoutUrl)
     const slot = (startTime: string) => makeSeries(f.coach, { title: 'Private', audience: 'all', capacity: 1, kind: 'private', methods: ['card', 'venmo'], cardTiming: 'at_booking', priceCents: 9000, acceptsCredits: true, startDate: daysFromToday(5), startTime })
     const credit = await as(f.dave)('bookings.create', { sessionId: (await slot('09:00')).sessionIds[0], playerIds: [f.dave.playerId!], useCredit: true })

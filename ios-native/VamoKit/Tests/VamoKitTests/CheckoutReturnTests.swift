@@ -450,7 +450,7 @@ struct CheckoutReturnTests {
         let external = lines(paid: 0, status: "paid_external", method: "venmo")
         let credit = lines(paid: 0, status: "credit")
         #expect(external.external == Labels.shared.paymentLabel("paid_external", method: "venmo"))
-        #expect(credit.credit == "Paid with your package.")
+        #expect(credit.credit == "Prepaid")
         #expect(external.paid == nil && credit.paid == nil)
     }
 
