@@ -38,6 +38,3 @@ export function selectionReducer(state: SelectionState, event: SelectionEvent): 
 }
 
 export const slotKey = (slot: SlotRef): string => `${slot.date}T${slot.startMin}-${slot.endMin}`
-
-export const isSelected = (state: SelectionState, slot: SlotRef): boolean =>
-  Boolean(state.slot) && slotKey(state.slot as SlotRef) === slotKey(slot)

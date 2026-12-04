@@ -380,8 +380,7 @@ function cutoverVerdict(fixtureOpen: boolean, verdicts: Verdict[]): { open: bool
 }
 const COMMAND_CLASS: Record<string, CommandClass> = {
   'bookings.markPaid': 'dynamic_comparison', 'events.markPaid': 'dynamic_comparison', 'orders.markPaid': 'dynamic_comparison',
-  'bookings.notReceived': 'dynamic_comparison', 'events.notReceived': 'dynamic_comparison', 'orders.notReceived': 'dynamic_comparison',
-  'bookings.unmarkPaid': 'dynamic_comparison', 'events.unmarkPaid': 'dynamic_comparison', 'money.remind': 'dynamic_comparison',
+  'bookings.unmarkPaid': 'dynamic_comparison', 'events.unmarkPaid': 'dynamic_comparison',
   'bookings.markSent': 'dynamic_comparison', 'events.markSent': 'dynamic_comparison', 'orders.markSent': 'dynamic_comparison',
   'bookings.payBalance': 'dynamic_comparison', 'events.payBalance': 'dynamic_comparison',
   'bookings.usePrepaid': 'static_gap', 'money.claimAnswer': 'static_gap',
@@ -389,7 +388,7 @@ const COMMAND_CLASS: Record<string, CommandClass> = {
   'bookings.changePaid': 'dynamic_comparison', 'events.changePaid': 'dynamic_comparison', 'bookings.markNotPaid': 'dynamic_comparison', 'events.markNotPaid': 'dynamic_comparison',
   'bookings.checkout': 'dynamic_comparison', 'events.checkout': 'dynamic_comparison', 'checkout.letGo': 'dynamic_comparison', 'bookings.changeMethod': 'dynamic_comparison',
   'credits.sold': 'read', 'money.ledger': 'read', 'money.month': 'read', 'money.summary': 'read', 'provider.settings': 'read', 'payHow.get': 'read',
-  'payments.mine': 'read', 'payments.toPay': 'read', 'events.registration': 'read', 'bookings.get': 'read', 'bookings.moveTargets': 'read',
+  'events.registration': 'read', 'bookings.get': 'read', 'bookings.moveTargets': 'read',
   'money.monthCsv': 'outside_pending', 'payouts.refresh': 'outside_pending', 'bookings.cancel': 'outside_pending', 'events.cancelRegistration': 'outside_pending',
   'bookings.acceptInvite': 'outside_pending', 'bookings.declineInvite': 'outside_pending', 'bookings.move': 'outside_pending', 'bookings.moveAnswer': 'outside_pending',
   'messages.start': 'outside_pending',
@@ -416,10 +415,9 @@ const PINNED_SOURCES: Record<string, { literal: string[]; nonLiteral: string[] }
   'app/(app)/money/money-ledger-screen.tsx': { literal: ['money.ledger', 'money.summary'], nonLiteral: [] },
   'app/(app)/money/month-controls.tsx': { literal: ['money.monthCsv'], nonLiteral: [] },
   'app/(app)/money/remind-button.tsx': {
-    literal: ['bookings.changePaid', 'bookings.markNotPaid', 'bookings.markPaid', 'bookings.notReceived', 'bookings.refundSent', 'bookings.unmarkPaid', 'events.changePaid', 'events.markNotPaid', 'events.markPaid', 'events.notReceived', 'events.refundSent', 'events.unmarkPaid', 'money.claimAnswer', 'money.remind', 'orders.markPaid', 'orders.notReceived'],
+    literal: ['bookings.changePaid', 'bookings.markNotPaid', 'bookings.markPaid', 'bookings.refundSent', 'bookings.unmarkPaid', 'events.changePaid', 'events.markNotPaid', 'events.markPaid', 'events.refundSent', 'events.unmarkPaid', 'money.claimAnswer', 'orders.markPaid'],
     nonLiteral: ['run(true)', 'run(false)'],
   },
-  'app/(app)/money/you-pay.tsx': { literal: ['payments.mine', 'payments.toPay'], nonLiteral: [] },
   'app/(app)/r/[id]/page.tsx': { literal: ['events.registration'], nonLiteral: [] },
   'app/(app)/r/[id]/registration-actions.tsx': { literal: ['events.cancelRegistration', 'events.checkout', 'events.payBalance'], nonLiteral: [] },
   'app/(public)/b/[id]/booking-actions.tsx': { literal: ['bookings.acceptInvite', 'bookings.cancel', 'bookings.changeMethod', 'bookings.checkout', 'bookings.declineInvite', 'bookings.payBalance', 'bookings.usePrepaid'], nonLiteral: [] },

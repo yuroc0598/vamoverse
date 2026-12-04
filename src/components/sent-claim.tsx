@@ -2,7 +2,7 @@ import { PAY_COPY, PAY_METHOD_LABELS, formatMoney } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
 import type { SentClaim } from '@/server/modules/payments/direct'
 
-export function sentClaimText(claim: SentClaim, timeZone: string): string {
+function sentClaimText(claim: SentClaim, timeZone: string): string {
   return PAY_COPY.sentClaim
     .replace('{amount}', formatMoney(claim.amountCents))
     .replace('{method}', PAY_METHOD_LABELS[claim.method])

@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-export function Sheet({ title, onClose, children, titleId }: { title: string; onClose: () => void; children: ReactNode; titleId: string }) {
+function Sheet({ title, onClose, children, titleId }: { title: string; onClose: () => void; children: ReactNode; titleId: string }) {
   const panel = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
@@ -66,7 +66,7 @@ export function RemoveSheet({ onJustThis, onEveryWeek, onClose }: { onJustThis: 
   )
 }
 
-export function TimeField({ id, label, wall, pass, frame, issue, onWall, onPass }: {
+function TimeField({ id, label, wall, pass, frame, issue, onWall, onPass }: {
   id: string; label: string; wall: string; pass: 1 | 2 | null; frame: DayFrame; issue: FieldIssue | null
   onWall: (wall: string) => void; onPass: (pass: 1 | 2 | null) => void
 }) {

@@ -7,7 +7,7 @@ export interface ActiveMention { start: number; end: number; query: string }
 export interface DraftEdit { text: string; start: number; end: number; kind: string }
 
 export const MENTION_MAX = 20
-export const tokenOf = (label: string): string => label.trim().replace(/\s+/g, '.')
+const tokenOf = (label: string): string => label.trim().replace(/\s+/g, '.')
 
 export function activeMention(text: string, caret: number | null, bindings: readonly Binding[] = []): ActiveMention | null {
   if (caret === null || caret < 0 || caret > text.length) return null

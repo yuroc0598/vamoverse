@@ -1163,7 +1163,6 @@ export function webJourneys({ ui, db, baseUrl }: Ctx): Step[] {
         await checkOn('student page ‹ Students', back(ME_LISTS_COPY.students, '/students'))
         await ui.goto('/messages')
         await checkOn('Chat Invite', `[...document.querySelectorAll('main a')].find((a) => norm(a.innerText) === ${q(INVITE_PAGE_COPY.title)})`)
-        await checkOn('the bell', `document.querySelector('header a[href="/notifications"]')`)
         for (const t of [ME_TABS_COPY.calendar, ME_TABS_COPY.chat, ME_TABS_COPY.find, ME_TABS_COPY.me]) {
           await checkOn(`tab ${t}`, `[...document.querySelectorAll('nav.fixed a')].find((a) => norm(a.innerText).startsWith(${q(t)}))`)
         }

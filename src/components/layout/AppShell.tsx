@@ -21,7 +21,7 @@ const UNDER: Record<TabKey, string[]> = {
   calendar: ['/calendar', '/sessions', '/today', '/schedule', '/r'],
   chat: ['/messages', '/invite'],
   find: ['/find'],
-  me: ['/me', '/money', '/settings', '/lessons', '/hitting', '/students', '/crew', '/events', '/offerings', '/notifications'],
+  me: ['/me', '/money', '/settings', '/lessons', '/hitting', '/students', '/crew', '/events', '/offerings'],
 }
 
 export function AppShell({ user, children }: { user: ShellUser; children: React.ReactNode }) {

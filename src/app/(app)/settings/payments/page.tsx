@@ -13,7 +13,7 @@ export default async function MyPaymentsPage() {
     <div className="mx-auto max-w-3xl space-y-8">
       <Link href="/money" className="text-sm font-medium text-primary">{MONEY_PAGE_COPY.title}</Link>
       <PageHeader title={MONEY_PAGE_COPY.youPay} />
-      <YouPay data={{ ...data, toPay: null }} timeZone={timeZone} title={null} />
+      <YouPay data={data} timeZone={timeZone} />
     </div>
   )
 }

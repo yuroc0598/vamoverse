@@ -1,22 +1,13 @@
 import Link from 'next/link'
 import { Section } from '@/components/page'
-import { ToPayList } from '@/components/to-pay'
 import { PAY_COPY } from '@/lib/format'
 import { formatDateTime } from '@/lib/time'
-import type { runAs } from '@/server/commands/run'
+import type { CommandOutput } from '@/server/commands/registry'
 
-type YouPayData = Awaited<ReturnType<typeof youPayData>>
-
-export function YouPay({ data, timeZone, title }: { data: YouPayData; timeZone: string; title: string | null }) {
-  const { receipts, card, toPay } = data
+export function YouPay({ data, timeZone }: { data: CommandOutput<'payments.mine'>; timeZone: string }) {
+  const { receipts, card } = data
   return (
     <div id="you-pay" className="scroll-mt-20 space-y-6">
-      {title && <h2 className="text-xl font-bold">{title}</h2>}
-      {toPay && (
-        <Section title={toPay.title}>
-          <ToPayList toPay={toPay} />
-        </Section>
-      )}
       <Section title={PAY_COPY.cardOnFileTitle} description={PAY_COPY.cardOnFileHelp}>
         <p className="text-sm">{card ? `${card.brand ?? 'Card'} •••• ${card.last4}` : 'No card saved yet. You’ll add one the first time you book a pay-after lesson.'}</p>
       </Section>
@@ -40,9 +31,4 @@ export function YouPay({ data, timeZone, title }: { data: YouPayData; timeZone: 
       </Section>
     </div>
   )
-}
-
-export async function youPayData(run: ReturnType<typeof runAs>) {
-  const [{ receipts, payments, card }, toPay] = await Promise.all([run('payments.mine', {}), run('payments.toPay', {})])
-  return { receipts, payments, card, toPay }
 }
