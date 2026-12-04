@@ -33,6 +33,10 @@ struct FindSearchTests {
         #expect(FindWhat.allCases.map(\.apiValues) == [nil, ["private"], ["hitting"], ["group", "semi_private"], ["camp"], ["tournament"]])
     }
 
+    @Test func personCardsShowOnlyForAllPrivateAndPaidHitting() {
+        #expect(FindWhat.allCases.map(\.showsPeople) == [true, true, true, false, false, false])
+    }
+
     @Test func dayChipsRunMondayToSundayAndSendSundayAsZero() {
         #expect(FindDay.allCases.map(\.label) == ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])
         #expect(FindDay.allCases.map(\.rawValue) == [1, 2, 3, 4, 5, 6, 0])

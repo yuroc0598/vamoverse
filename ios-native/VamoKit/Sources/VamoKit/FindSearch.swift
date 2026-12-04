@@ -14,6 +14,13 @@ public enum FindWhat: CaseIterable, Sendable, Equatable {
         }
     }
 
+    public var showsPeople: Bool {
+        switch self {
+        case .all, .privateLesson, .hitting: true
+        case .group, .camp, .tournament: false
+        }
+    }
+
     public var apiValues: [String]? {
         switch self {
         case .all: nil

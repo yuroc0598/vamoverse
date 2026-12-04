@@ -8,6 +8,13 @@ enum FindLook {
     static let fieldHeight: CGFloat = 44
     static let fieldInset: CGFloat = 10
     static let idleBorder = Color(hex: CalendarPaletteSpec.findIdleBorder)
+    static let photo: CGFloat = 42
+    static let photoCorner: CGFloat = 8
+    static let chipRadius: CGFloat = 16
+    static let chipInsetX: CGFloat = 9
+    static let chipInsetY: CGFloat = 6
+    static let chipTarget: CGFloat = 44
+    static let separatorInset: CGFloat = 70
 }
 
 struct FindListStyle: ViewModifier {
@@ -48,4 +55,77 @@ extension View {
     func findListStyle() -> some View { modifier(FindListStyle()) }
     func findFieldLook(focused: Bool) -> some View { modifier(FindFieldLook(focused: focused)) }
     func findRowLook() -> some View { modifier(FindRowLook()) }
+}
+
+struct FindChipLook: ViewModifier {
+    let selected: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let light = scheme == .light
+        content
+            .font(.footnote.weight(.medium))
+            .lineLimit(1)
+            .foregroundStyle(light ? (selected ? Color.white : CalendarPalette.ink) : (selected ? Color(.systemBackground) : Color.primary))
+            .padding(.horizontal, FindLook.chipInsetX)
+            .padding(.vertical, FindLook.chipInsetY)
+            .background(light ? (selected ? CalendarPalette.ink : CalendarPalette.surface) : (selected ? Color.primary : Color.clear), in: RoundedRectangle(cornerRadius: FindLook.chipRadius))
+            .overlay(RoundedRectangle(cornerRadius: FindLook.chipRadius).strokeBorder(light ? (selected ? CalendarPalette.ink : CalendarPalette.line) : Color.secondary.opacity(0.4), lineWidth: 1))
+            .frame(minHeight: FindLook.chipTarget)
+            .contentShape(Rectangle())
+    }
+}
+
+struct FindTagLook: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(scheme == .light ? CalendarPalette.ink : Color.primary)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(scheme == .light ? CalendarPalette.quiet : Color.secondary.opacity(0.2), in: RoundedRectangle(cornerRadius: 4))
+    }
+}
+
+struct FindFlow: Layout {
+    var spacing: CGFloat = 6
+
+    private func rows(_ width: CGFloat, _ subviews: Subviews) -> (frames: [CGRect], size: CGSize) {
+        var frames: [CGRect] = []
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var used: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width {
+                x = 0
+                y += rowHeight
+                rowHeight = 0
+            }
+            frames.append(CGRect(x: x, y: y, width: size.width, height: size.height))
+            x += size.width + spacing
+            used = max(used, x - spacing)
+            rowHeight = max(rowHeight, size.height)
+        }
+        return (frames, CGSize(width: used, height: y + rowHeight))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        rows(proposal.width ?? .infinity, subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let laid = rows(bounds.width, subviews)
+        for (view, frame) in zip(subviews, laid.frames) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+}
+
+extension View {
+    func findChipLook(selected: Bool) -> some View { modifier(FindChipLook(selected: selected)) }
+    func findTagLook() -> some View { modifier(FindTagLook()) }
 }
