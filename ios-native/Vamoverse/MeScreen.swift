@@ -248,16 +248,16 @@ private struct SettingsContent: View {
                 }
             }
             Section("Help") {
-                NavigationLink { HelpScreen() } label: { Text("Help & support").frame(minHeight: 44, alignment: .leading) }
+                NavigationLink { HelpScreen() } label: { HubLabel(title: "Help & support", symbol: "questionmark.circle") }
                     .accessibilityIdentifier("me.help")
-                NavigationLink { LegalScreen() } label: { Text("Terms & privacy").frame(minHeight: 44, alignment: .leading) }
+                NavigationLink { LegalScreen() } label: { HubLabel(title: "Terms & privacy", symbol: "doc.text") }
                     .accessibilityIdentifier("me.legal")
             }
-            if settings.signOut != nil || settings.delete != nil {
-                Section {
-                    if let signOut = settings.signOut { MeRow(row: signOut) }
-                    if let delete = settings.delete { MeRow(row: delete) }
-                }
+            if let signOut = settings.signOut {
+                Section { MeRow(row: signOut, centered: true) }
+            }
+            if let delete = settings.delete {
+                Section { MeRow(row: delete, centered: true) }
             }
         }
         .meListStyle()
@@ -269,7 +269,7 @@ private struct SettingsLink: View {
     let entry: SettingsEntry
 
     var body: some View {
-        NavigationLink(value: AppLink.parse(entry.path)) { Text(entry.title).frame(minHeight: 44, alignment: .leading) }
+        NavigationLink(value: AppLink.parse(entry.path)) { HubLabel(title: entry.title, symbol: HubSymbol.symbol(forSettings: entry.id)) }
             .accessibilityIdentifier(entry.id)
     }
 }
@@ -326,12 +326,15 @@ struct LegalScreen: View {
 private struct MeRow: View {
     let row: MePage.Row
     var kidPhoto: String? = nil
+    var centered = false
     @Environment(SessionStore.self) private var session
 
     var body: some View {
         if row.action == "signOut" {
-            Button(row.title, role: .destructive) { session.signOut() }
-                .accessibilityIdentifier("settings.signOut")
+            Button(role: .destructive) { session.signOut() } label: {
+                Text(row.title).frame(maxWidth: .infinity, minHeight: 44, alignment: centered ? .center : .leading)
+            }
+            .accessibilityIdentifier("settings.signOut")
         } else if row.action == "share", let share = row.share, let url = URL(string: share.url) {
             ShareLink(item: url, message: Text(share.text)) { label }
                 .accessibilityIdentifier("me.\(row.key)")
@@ -354,7 +357,7 @@ private struct MeRow: View {
                 if let detail = row.detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
             }
         }
-        .frame(minHeight: 44, alignment: .leading)
+        .frame(maxWidth: centered ? .infinity : nil, minHeight: 44, alignment: centered ? .center : .leading)
     }
 }
 
@@ -400,7 +403,7 @@ private struct FindVisibilityRow: View {
             }
         } label: {
             HStack {
-                Text("Who can find me").foregroundStyle(.primary)
+                HubLabel(title: "Who can find me", symbol: "eye").foregroundStyle(.primary)
                 Spacer()
                 Text(shown.label).foregroundStyle(.secondary)
                 Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.secondary)

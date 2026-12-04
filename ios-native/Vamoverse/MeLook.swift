@@ -58,3 +58,42 @@ extension View {
     func meNameFont() -> some View { modifier(MeNameFont()) }
     func meQRLook() -> some View { modifier(MeQRLook()) }
 }
+
+struct HubLabel: View {
+    let title: String
+    let symbol: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol).foregroundStyle(Color.accentColor).frame(width: 24)
+            Text(title)
+        }
+        .frame(minHeight: 44, alignment: .leading)
+    }
+}
+
+enum HubSymbol {
+    static func symbol(forRow key: String) -> String? {
+        switch key {
+        case "money": "creditcard"
+        case "lessons": "calendar"
+        case "hitting": "figure.tennis"
+        case "students": "person.2"
+        case "publicPage": "globe"
+        case "packages": "shippingbox"
+        case "prices": "tag"
+        case "cancelRules": "nosign"
+        default: nil
+        }
+    }
+
+    static func symbol(forSettings id: String) -> String {
+        switch id {
+        case "settings.profile": "person.crop.circle"
+        case "me.account": "lock.shield"
+        case "me.notifications": "gearshape"
+        case "me.calendarSync": "calendar"
+        default: "circle"
+        }
+    }
+}
