@@ -33,6 +33,12 @@ struct MessagesScreen: View {
     var body: some View {
         Loaded(load: load) { data, reload in
             List {
+                if scheme == .light {
+                    ChatSearchBand(text: $query)
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color(hex: 0xF0F0F1))
+                }
                 requestsRow(data.requests)
                 if !trimmed.isEmpty {
                     searchSections
@@ -43,7 +49,7 @@ struct MessagesScreen: View {
             }
             .listStyle(.plain)
             .chatListStyle()
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search")
+            .chatSearch(text: $query)
             .onAppear { openHandoff() }
             .task(id: trimmed) { await runSearch() }
             .onChange(of: session.dataVersion) { _, _ in if !trimmed.isEmpty { Task { await runSearch(quiet: true) } } }
@@ -129,7 +135,7 @@ struct MessagesScreen: View {
             Section(ChatList.requestedHeader) {
                 ForEach(rows) { row in
                     HStack(spacing: 12) {
-                        Avatar(name: row.name, photoUrl: row.photoUrl, size: 44)
+                        Avatar(name: row.name, photoUrl: row.photoUrl, size: 44, corner: scheme == .light ? ChatLook.requestCorner : nil)
                         Text(row.name).fontWeight(.medium).lineLimit(1)
                         Spacer(minLength: 0)
                         Text(ChatList.waiting).font(.subheadline).foregroundStyle(.secondary)
@@ -441,6 +447,7 @@ struct RequestsListScreen: View {
     let model: RequestsModel
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
+    @Environment(\.colorScheme) private var scheme
     @State private var selected: String?
 
     var body: some View {
@@ -481,7 +488,7 @@ struct RequestsListScreen: View {
                 HStack(alignment: .center, spacing: 12) {
                     Button { selected = request.requestId } label: {
                         HStack(alignment: .top, spacing: 12) {
-                            Avatar(name: request.person.name, photoUrl: request.person.photoUrl, size: 44)
+                            Avatar(name: request.person.name, photoUrl: request.person.photoUrl, size: 44, corner: scheme == .light ? ChatLook.requestCorner : nil)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(request.person.name).fontWeight(.medium).foregroundStyle(.primary)
                                 if let note = request.note, !note.isEmpty { Text(note).font(.subheadline).foregroundStyle(.secondary).lineLimit(2) }
@@ -505,9 +512,9 @@ struct RequestsListScreen: View {
         let busy = model.board.isBusy(id)
         return HStack(spacing: 8) {
             Button(RequestsCopy.accept) { model.answer(.accept, id, session: session, toasts: toasts) }
-                .buttonStyle(.borderedProminent).frame(minHeight: 44).disabled(busy).accessibilityIdentifier("requests.accept.\(id)")
+                .chatRequestButton(primary: true).frame(minHeight: 44).disabled(busy).accessibilityIdentifier("requests.accept.\(id)")
             Button(RequestsCopy.decline) { model.answer(.decline, id, session: session, toasts: toasts) }
-                .buttonStyle(.bordered).frame(minHeight: 44).disabled(busy).accessibilityIdentifier("requests.decline.\(id)")
+                .chatRequestButton(primary: false).frame(minHeight: 44).disabled(busy).accessibilityIdentifier("requests.decline.\(id)")
         }
         .controlSize(.small)
     }
@@ -538,9 +545,9 @@ struct RequestDetailScreen: View {
                     let busy = model.board.isBusy(requestId) || model.board.wasAnsweredHere(requestId)
                     HStack(spacing: 12) {
                         Button { model.answer(.accept, requestId, session: session, toasts: toasts) } label: { Text(RequestsCopy.accept).frame(maxWidth: .infinity) }
-                            .buttonStyle(.borderedProminent).disabled(busy).accessibilityIdentifier("request.accept")
+                            .chatRequestButton(primary: true).disabled(busy).accessibilityIdentifier("request.accept")
                         Button { model.answer(.decline, requestId, session: session, toasts: toasts) } label: { Text(RequestsCopy.decline).frame(maxWidth: .infinity) }
-                            .buttonStyle(.bordered).disabled(busy).accessibilityIdentifier("request.decline")
+                            .chatRequestButton(primary: false).disabled(busy).accessibilityIdentifier("request.decline")
                     }
                     .controlSize(.large)
                 } else {
