@@ -8,6 +8,7 @@ import { Sheet } from '@/components/sheet'
 import { Button } from '@/components/ui/button'
 import { qrShareUrl, qrUnavailable } from '@/lib/adult-qr'
 import { qrCommand } from '@/lib/client/adult-qr'
+import { R4_PRIMARY } from '@/components/r4-buttons'
 
 export function AdultQrShare({ boundary, origin }: { boundary: string; origin: string }) {
   const [open, setOpen] = useState(false)
@@ -55,7 +56,7 @@ function QrShareContent({ boundary, origin }: { boundary: string; origin: string
     <div className="space-y-4">
       <Image src={share.image} width={200} height={200} alt="QR code to connect with me" className="mx-auto" unoptimized />
       <input aria-label="Connect link" className="w-full rounded-xl border px-3 py-2 text-sm" readOnly value={share.url} autoComplete="off" />
-      <Button type="button" className="w-full" onClick={() => { void navigator.clipboard?.writeText(share.url).then(() => toast.success('Link copied.'), () => undefined) }}>Copy link</Button>
+      <Button type="button" className={`w-full ${R4_PRIMARY}`} onClick={() => { void navigator.clipboard?.writeText(share.url).then(() => toast.success('Link copied.'), () => undefined) }}>Copy link</Button>
     </div>
   )
 }

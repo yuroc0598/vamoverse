@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { call, CommandError } from '@/lib/client/api'
 import { ME_EDIT_COPY as C } from '@/lib/format'
+import { R4_PRIMARY } from '@/components/r4-buttons'
 
 export function NameEditSheet({ name, username, open, onClose }: { name: string; username: string | null; open: boolean; onClose: () => void }) {
   const router = useRouter()
@@ -63,7 +64,7 @@ export function NameEditSheet({ name, username, open, onClose }: { name: string;
           </div>
           {errors.username && <p role="alert" className="mt-1 text-sm text-red-700">{errors.username}</p>}
         </div>
-        <Button className="w-full" disabled={pending} data-log="me.saveName">{pending ? C.saving : C.save}</Button>
+        <Button className={`w-full ${R4_PRIMARY}`} disabled={pending} data-log="me.saveName">{pending ? C.saving : C.save}</Button>
       </form>
     </Sheet>
   )
