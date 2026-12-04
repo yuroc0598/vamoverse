@@ -34,7 +34,7 @@ export const findSearchInput = z.object({
 
 interface CoachChip { providerId: string; slug: string; name: string; photoUrl: string | null }
 
-interface PersonCard extends CoachChip { roleLabel: string; rating: string | null; area: string | null; fromText: string | null; nextOpenText: string | null; nextOpenAt: Date | null }
+interface PersonCard extends CoachChip { target: { kind: 'provider'; slug: string; userId: null; href: string }; roleLabel: string; rating: string | null; area: string | null; fromText: string | null; nextOpenText: string | null; nextOpenAt: Date | null }
 
 interface SessionCard {
   kind: 'session' | 'camp' | 'tournament'
@@ -303,7 +303,7 @@ export async function findSearch(db: Db, actor: Actor | null, input: z.output<ty
     const rateIndex = (['private', 'semi_private', 'group', 'hitting'] as const).map((k, i) => (what.has(k) ? i : -1)).filter((i) => i >= 0)
     const rates = rateIndex.map((i) => p.rates[i]).filter((r): r is number => r !== null && r > 0)
     cards.push({
-      providerId: p.providerId, slug: p.slug, name: p.name, photoUrl: p.photoUrl, roleLabel: roleLabel(p), rating: ratingText(p), area: p.area,
+      providerId: p.providerId, slug: p.slug, target: { kind: 'provider', slug: p.slug, userId: null, href: `/p/${p.slug}` }, name: p.name, photoUrl: p.photoUrl, roleLabel: roleLabel(p), rating: ratingText(p), area: p.area,
       fromText: rates.length ? FIND_CARD_COPY.from.replace('{price}', formatMoney(Math.min(...rates))) : null,
       nextOpenAt: next?.startsAt ?? null,
       nextOpenText: next ? FIND_CARD_COPY.nextOpen.replace('{when}', `${formatDateTime(next.startsAt, next.timezone, { month: undefined, day: undefined, hour: undefined, minute: undefined })} ${formatTime(next.startsAt, next.timezone)}`) : null,

@@ -9280,6 +9280,26 @@
       }
     },
     {
+      "name": "players.profile",
+      "access": "user",
+      "mutates": false,
+      "summary": "The adult profile a Find → Players row opens (the target kind adult; providers keep their own /p page): name, @username, photo, role, city, rating text, your connection state (connected, sent, received or none) and what you can do next (add, message, book). Bounded: no kids, family, contact details or notes. Rechecked on every open: the person must still be an adult you can see (not deleted, not blocked either way, their Who can find me setting, and the same adults a non-coach can find), otherwise it is not found. Reads only; 120 a minute.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "userId"
+        ]
+      }
+    },
+    {
       "name": "players.search",
       "access": "user",
       "mutates": false,
