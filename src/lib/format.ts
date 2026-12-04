@@ -878,9 +878,14 @@ export const SERIES_MOVE_COPY = {
 } as const
 
 export const OFFERING_FACT_COPY = {
+  private: 'Private',
+  groupLesson: 'Group lesson',
   juniors: 'Juniors',
-  onePlayer: '1 player',
-  upTo: 'Up to {n} players',
+  weekly: 'weekly',
+  everyOtherWeek: 'every other week',
+  everyNWeeks: 'every {n} weeks',
+  twoPlayers: '2 players',
+  upTo: 'up to {n} players',
   minutes: '{n} min',
   perPlayer: '{price} per player',
 } as const
