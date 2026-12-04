@@ -118,7 +118,7 @@ export function MoneyLedgerScreen({ timeZone, isProvider }: { timeZone: string; 
           ? rows.length > 0 && <ul>{rows.map((row) => <MoneyLedgerRowView key={row.id} row={row} isPending reload={reload} />)}</ul>
           : completed.map((month) => (
             <Fragment key={month.month}>
-              <h2 className="px-4 pt-2 text-sm font-semibold text-muted-foreground">{month.monthText}</h2>
+              <h2 className="sr-only">{month.monthText}</h2>
               <ul>{month.rows.map((row) => <MoneyLedgerRowView key={row.id} row={row} isPending={false} reload={reload} />)}</ul>
             </Fragment>
           ))}

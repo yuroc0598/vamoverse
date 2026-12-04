@@ -8,7 +8,7 @@ import { Avatar } from '@/components/avatar'
 import { Button } from '@/components/ui/button'
 import { call } from '@/lib/client/api'
 import { cn } from '@/lib/utils'
-import { ledgerActionIsPrimary, ledgerActionLabel, ledgerActionRequest, moneyMethodLabel, pendingAmountSpeech, type MoneyRowData } from './money-ledger-row-data'
+import { compactLedgerLabel, ledgerActionIsPrimary, ledgerActionLabel, ledgerActionRequest, moneyMethodLabel, pendingAmountSpeech, type MoneyRowData } from './money-ledger-row-data'
 
 type Action = MoneyRowData['actions'][number]
 const primaryAction = 'border-gray-900 bg-gray-900 text-white hover:bg-gray-800 active:bg-gray-800'
@@ -20,14 +20,14 @@ export function MoneyLedgerRowView({ row, isPending, reload }: { row: MoneyRowDa
   const opener = useRef<HTMLButtonElement | null>(null)
   const [busy, setBusy] = useState(false)
   const [asking, setAsking] = useState<Action | null>(null)
-  const detail = [row.whenText, row.method && moneyMethodLabel(row.method), row.label].filter(Boolean).join(' · ')
+  const detail = [row.dateText, row.method && moneyMethodLabel(row.method), compactLedgerLabel(row.label)].filter(Boolean).join(' · ')
   const offered = row.actions.filter((action) => ledgerActionLabel(action) && action.methods?.length !== 0)
   const copy = (
     <>
       <Avatar name={row.person} photoUrl={row.photoUrl} size={28} />
       <span className="min-w-0 py-1">
         <span className="block truncate text-sm font-semibold">{[row.person, row.what].filter(Boolean).join(' · ')}</span>
-        {detail && <span className="mt-0.5 block break-words text-xs text-muted-foreground">{detail}</span>}
+        {detail && <span className="mt-0.5 block truncate text-xs text-muted-foreground">{detail}</span>}
         {isPending && row.remindedText && <span className="block break-words text-xs font-semibold text-clay-700">{row.remindedText}</span>}
       </span>
       <span className="justify-self-end text-right text-sm tabular-nums">

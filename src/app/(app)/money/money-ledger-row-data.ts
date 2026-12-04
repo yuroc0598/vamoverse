@@ -34,6 +34,11 @@ export function ledgerActionRequest(action: LedgerAction, method?: string) {
   return { command: action.command as CommandName, input: method === undefined ? action.input : { ...action.input, method } }
 }
 
+export function compactLedgerLabel(label: string): string {
+  if (label === 'Waiting for payment') return 'Waiting'
+  return /^Refunded to /u.test(label) ? 'Refunded' : label
+}
+
 export function pendingAmountSpeech(amountText: string): string {
   if (amountText.startsWith('+')) return `Pending plus ${amountText.slice(1)}`
   if (amountText.startsWith('−') || amountText.startsWith('-')) return `Pending minus ${amountText.slice(1)}`
