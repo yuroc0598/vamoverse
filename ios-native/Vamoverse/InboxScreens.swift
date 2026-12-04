@@ -1088,7 +1088,12 @@ private struct MessageComposer: View, Equatable {
 
     var body: some View {
         let active = query
-        let rosterRequest = active == nil ? nil : context
+        let rosterRequest: GroupContext? = active == nil ? nil : context
+        let textBinding = Binding<String>(get: { draft.text }, set: { next in
+            if !next.utf16.elementsEqual(draft.text.utf16) { draft.replaceUnverified(with: next) }
+        })
+        let editHandler: ((NSRange?, String?, String) -> Void)? = group ? { applyEdit($0, $1, $2) } : nil
+        let selectionHandler: ((NSRange?) -> Void)? = group ? { selectionChanged($0) } : nil
         VStack(spacing: 0) {
             if let active { picker(active) }
             if mentionInvalid || draft.unverified {
@@ -1099,11 +1104,9 @@ private struct MessageComposer: View, Equatable {
                     .accessibilityIdentifier("conversation.mentionInvalid")
             }
             HStack(alignment: .bottom, spacing: 8) {
-                MultilineField(label: "Message", placeholder: "Message", text: Binding(get: { draft.text }, set: { next in
-                    if !next.utf16.elementsEqual(draft.text.utf16) { draft.replaceUnverified(with: next) }
-                }), lines: 1...5, doneBar: false, identifier: "conversation.composer", focusRequest: focusRequest,
-                requestedSelection: requestedSelection, onTextEdit: group ? applyEdit : nil,
-                onSelection: group ? selectionChanged : nil)
+                MultilineField(label: "Message", placeholder: "Message", text: textBinding, lines: 1...5, doneBar: false, identifier: "conversation.composer", focusRequest: focusRequest,
+                requestedSelection: requestedSelection, onTextEdit: editHandler,
+                onSelection: selectionHandler)
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .chatFieldLook()
                 Button {
