@@ -69,6 +69,8 @@ public enum DayGridRender: Sendable, Equatable {
         case unreadable
         case boundsNotAdvertised
         case boundsMismatch(advertised: DayBounds, computed: DayBounds)
+        case unsupportedFrame(minutes: Int)
+        case layerFit(booked: LayerFit.Status, busy: LayerFit.Status)
     }
 
     case layout(DayGridLayout, coverage: DayCoverage)
@@ -92,7 +94,7 @@ public struct CalendarDaySession: Sendable, Equatable {
     public private(set) var load: Load = .notLoaded
     public private(set) var timeZoneId: String?
     public private(set) var items: CalendarLayerState<[CalendarItem]> = .loading
-    public private(set) var busy: CalendarLayerState<[CalendarBlock]> = .loading
+    public private(set) var busy: CalendarLayerState<[GridBusyBlock]> = .loading
     private var counter = 0
     private var newest = 0
 
@@ -118,7 +120,7 @@ public struct CalendarDaySession: Sendable, Equatable {
         timeZoneId = days.timezone
         if let day = days.days.first(where: { $0.date == ticket.scope.date }) {
             items = .known(day.items)
-            busy = day.blocks.map { .known($0) } ?? .unknown
+            busy = day.blocks.map { .known($0.map { GridBusyBlock($0) }) } ?? .unknown
         } else {
             items = .unknown
             busy = .unknown
@@ -149,11 +151,19 @@ public struct CalendarDaySession: Sendable, Equatable {
         guard let scope else { return .useList(.notLoaded) }
         if case .loading = items { return .useList(.notLoaded) }
         guard let timeZoneId, let shown = items.displayValue else { return .useList(.unknown) }
+        guard let frame = DayFrame.make(date: scope.date, timeZoneId: timeZoneId) else { return .useList(.unreadable) }
+        guard frame.isSupported else { return .useList(.unsupportedFrame(minutes: frame.lengthMinutes)) }
         guard let layout = DayGridLayout.make(date: scope.date, timeZoneId: timeZoneId, items: shown, blocks: busy.displayValue) else { return .useList(.unreadable) }
         guard let advertised else { return .useList(.boundsNotAdvertised) }
         let computed = DayBounds(start: layout.dayStart, end: layout.dayEnd)
         guard computed == advertised else { return .useList(.boundsMismatch(advertised: advertised, computed: computed)) }
+        guard layout.booked.status == .ok, layout.busy.status == .ok else { return .useList(.layerFit(booked: layout.booked.status, busy: layout.busy.status)) }
         return .layout(layout, coverage: coverage)
+    }
+
+    public func mayShowAvailable(advertised: DayBounds?) -> Bool {
+        guard case .layout(let layout, let coverage) = render(advertised: advertised) else { return false }
+        return coverage.isComplete && layout.busyKnown
     }
 
     public func layout() -> DayGridLayout? {

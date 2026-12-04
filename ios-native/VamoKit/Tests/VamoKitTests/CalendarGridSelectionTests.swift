@@ -167,4 +167,52 @@ struct CalendarGridSelectionTests {
         let insetGap = AnchoredMenu.place(slotTop: 100, slotBottom: 160, menuHeight: 50, visibleTop: 0, visibleBottom: 800, gap: 10, inset: 20)
         #expect(insetGap == MenuPlacement(side: .below, y: 170))
     }
+
+    private func fallBack() -> (first: GridTarget, second: GridTarget) {
+        let firstStart = D.utc("2026-11-01T08:00:00.000Z")
+        let secondStart = D.utc("2026-11-01T09:00:00.000Z")
+        let first = GridTarget(kind: .empty, id: nil, start: firstStart, end: secondStart)
+        let second = GridTarget(kind: .empty, id: nil, start: secondStart, end: D.utc("2026-11-01T10:00:00.000Z"))
+        return (first, second)
+    }
+
+    @Test func bothOccurrencesOfTheRepeatedFallBackHourAreDistinctInstantTargetsThatShareOneWallTime() {
+        let (first, second) = fallBack()
+        let wall = { (instant: Date) in D.calendar.dateComponents([.hour, .minute], from: instant) }
+        #expect(wall(first.start) == wall(second.start) && wall(first.start).hour == 1)
+        #expect(first != second)
+        #expect(Set([first, second]).count == 2 && second.start.timeIntervalSince(first.start) == 3600)
+        let offsets = [D.calendar.timeZone.secondsFromGMT(for: first.start), D.calendar.timeZone.secondsFromGMT(for: second.start)]
+        #expect(offsets == [-7 * 3600, -8 * 3600])
+    }
+
+    @Test func focusAndSelectionStayOnTheExactFallBackOccurrenceAndNeverJumpToTheOther() {
+        let (first, second) = fallBack()
+        let day = CalendarScope(userId: "usr_alex", signInGeneration: 3, providerKey: "prov_1", date: "2026-11-01", view: .day)
+        #expect(GridFocus.restoreTarget(original: first, visible: [first, second]) == first)
+        #expect(GridFocus.restoreTarget(original: second, visible: [first, second]) == second)
+        #expect(GridFocus.restoreTarget(original: second, visible: [first]) == nil)
+        #expect(GridFocus.restoreTarget(original: first, visible: [second]) == nil)
+        let madeFirst = GridTarget(kind: .available, id: "frag_first", start: first.start, end: first.end)
+        let madeSecond = GridTarget(kind: .available, id: "frag_second", start: second.start, end: second.end)
+        #expect(GridFocus.restoreTarget(original: first, visible: [madeFirst, second]) == madeFirst)
+        #expect(GridFocus.restoreTarget(original: second, visible: [first, madeFirst]) == nil)
+        #expect(GridFocus.restoreTarget(original: second, visible: [madeFirst, madeSecond]) == madeSecond)
+        let straddling = GridTarget(kind: .available, id: "frag_wide", start: first.start.addingTimeInterval(1800), end: second.start.addingTimeInterval(1800))
+        #expect(GridFocus.restoreTarget(original: second, visible: [first, straddling]) == straddling)
+        #expect(GridFocus.restoreTarget(original: first, visible: [straddling]) == nil)
+
+        var selection = GridSelection()
+        let opened = selection.openMenu(on: second, scope: day, current: day)
+        #expect(opened && selection.highlighted == second && selection.highlighted != first)
+        let toSheet = selection.menuAction(current: day)
+        #expect(toSheet && selection.highlighted == second)
+        let closed = selection.finalClose(current: day)
+        #expect(closed == second && closed != first && selection.highlighted == nil)
+        var firstSelection = GridSelection()
+        let firstOpened = firstSelection.openMenu(on: first, scope: day, current: day)
+        #expect(firstOpened && firstSelection.highlighted == first)
+        firstSelection.dismissMenu(current: day)
+        #expect(firstSelection.highlighted == nil)
+    }
 }
