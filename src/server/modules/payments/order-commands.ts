@@ -87,13 +87,15 @@ export const orderCommands = {
         const session = await requireSession(db, input.sessionId)
         const ids = input.playerIds?.length ? input.playerIds : [null]
         lines = ids.map((id) => ({ name: id ? nameOf(id) : '', cents: session.priceCents }))
+        const separate = isPerLesson(session)
+        if (separate) lessonFees = ids.length * processingFeeCents(session.priceCents)
         if (actor && input.playerIds?.length) {
           const players = await Promise.all(input.playerIds.map((id) => requireManagedPlayer(db, actor, id)))
           perKid = await quoteAsk(db, session, players, input.repeat ? await repeatSessions(db, session, input.repeat.untilDate) : null)
-          lines = perKid.players.filter((p) => p.lessons > 0).map((p) => ({ name: nameOf(p.playerId), cents: session.priceCents * p.lessons }))
+          lines = perKid.players.filter((p) => p.lessons > 0).map((p) => ({ name: nameOf(p.playerId), cents: separate
+            ? perKid!.pricesByPlayer.get(p.playerId)!.reduce((n, cents) => n + cents, 0) : session.priceCents * p.lessons }))
+          if (separate) lessonFees = [...perKid.pricesByPlayer.values()].flat().reduce((fee, cents) => fee + processingFeeCents(cents), 0)
         }
-        if (isPerLesson(session)) lessonFees = processingFeeCents(session.priceCents)
-          * (perKid ? perKid.players.reduce((n, p) => n + p.lessons, 0) : ids.length)
       } else if (input.eventId) {
         const event = await getEventRow(db, input.eventId)
         if (!event) throw fail.notFound('Event')
