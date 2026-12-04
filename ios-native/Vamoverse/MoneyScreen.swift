@@ -28,7 +28,13 @@ struct MoneyScreen: View {
         _pays = State(initialValue: part == .pay)
     }
 
-    private var isLedger: Bool { month == nil && host != .payments }
+    private var isLedger: Bool {
+        #if DEBUG
+        month == nil && host != .payments && UserDefaults.standard.bool(forKey: "VamoMoneyLedgerPreview")
+        #else
+        false
+        #endif
+    }
 
     var body: some View {
         Group {
