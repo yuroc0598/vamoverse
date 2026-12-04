@@ -5,6 +5,7 @@ import { fail } from '../../errors'
 import { maybeOne, type Db } from '../../db'
 import type { Actor } from '../users/accounts'
 import { HOST_SQL, isHost, memberLabel, memberPhoto, oneToOne, PAST_SQL, profileTargets, requireMember, shownAsOf, type Member, type ShownAs } from './messages'
+import { mentionSpansFor, type MentionSpan } from './mention-labels'
 import { UPDATE_VISIBLE_SQL } from './visibility'
 import { weeklyText } from './subtitles'
 
@@ -15,9 +16,9 @@ export interface JumpTarget { messageId: string }
 
 export interface RecordAuthor { label: string; photoUrl: string | null; coach: boolean; shownAs: ShownAs }
 
-export interface PinRecord { id: string; kind: 'announcement' | 'message'; label: 'Announcement' | 'Pinned message'; text: string; sentAt: Date; author: RecordAuthor; jump: JumpTarget | null }
+export interface PinRecord { id: string; kind: 'announcement' | 'message'; label: 'Announcement' | 'Pinned message'; text: string; mentionSpans?: MentionSpan[]; sentAt: Date; author: RecordAuthor; jump: JumpTarget | null }
 
-export interface AnnouncementRecord { id: string; label: 'Announcement'; text: string; sentAt: Date; author: RecordAuthor; pinned: boolean; jump: JumpTarget | null }
+export interface AnnouncementRecord { id: string; label: 'Announcement'; text: string; mentionSpans?: MentionSpan[]; sentAt: Date; author: RecordAuthor; pinned: boolean; jump: JumpTarget | null }
 
 export interface Page<T> { items: T[]; next: string | null }
 
@@ -123,9 +124,10 @@ export async function pinsPage(db: Db, conversationId: string, viewer: Viewer, a
      ORDER BY p.pinned_at DESC, p.id DESC LIMIT $2`, [conversationId, limit + 1, cursor?.at ?? null, cursor?.id ?? null, viewer.actor.userId])
   const page = rows.slice(0, limit)
   const authors = await presentAuthors(db, conversationId, viewer, page.map((r) => r.authorId))
+  const spans = await mentionSpansFor(db, conversationId, viewer.actor.userId, viewer.viewerHost, page.flatMap((r) => r.jumpId ? [{ key: r.id, messageId: r.jumpId, body: r.body }] : []))
   const items = page.flatMap((r): PinRecord[] => {
     const author = r.authorId ? authors.get(r.authorId) : undefined
-    return author ? [{ id: r.id, kind: r.kind, label: r.kind === 'announcement' ? 'Announcement' : 'Pinned message', text: r.body, sentAt: r.sentAt, author, jump: r.jumpId ? { messageId: r.jumpId } : null }] : []
+    return author ? [{ id: r.id, kind: r.kind, label: r.kind === 'announcement' ? 'Announcement' : 'Pinned message', text: r.body, ...(spans.has(r.id) ? { mentionSpans: spans.get(r.id) } : {}), sentAt: r.sentAt, author, jump: r.jumpId ? { messageId: r.jumpId } : null }] : []
   })
   return { items, next: rows.length > limit ? `${page[page.length - 1].cursor}~${page[page.length - 1].id}` : null }
 }
@@ -142,9 +144,10 @@ export async function announcementsPage(db: Db, conversationId: string, viewer: 
      ORDER BY a.created_at DESC, a.id DESC LIMIT $2`, [conversationId, limit + 1, cursor?.at ?? null, cursor?.id ?? null, viewer.actor.userId])
   const page = rows.slice(0, limit)
   const authors = await presentAuthors(db, conversationId, viewer, page.map((r) => r.authorId))
+  const spans = await mentionSpansFor(db, conversationId, viewer.actor.userId, viewer.viewerHost, page.flatMap((r) => r.jumpId ? [{ key: r.id, messageId: r.jumpId, body: r.body }] : []))
   const items = page.flatMap((r): AnnouncementRecord[] => {
     const author = r.authorId ? authors.get(r.authorId) : undefined
-    return author ? [{ id: r.id, label: 'Announcement', text: r.body, sentAt: r.sentAt, pinned: r.pinned, author, jump: r.jumpId ? { messageId: r.jumpId } : null }] : []
+    return author ? [{ id: r.id, label: 'Announcement', text: r.body, ...(spans.has(r.id) ? { mentionSpans: spans.get(r.id) } : {}), sentAt: r.sentAt, pinned: r.pinned, author, jump: r.jumpId ? { messageId: r.jumpId } : null }] : []
   })
   return { items, next: rows.length > limit ? `${page[page.length - 1].cursor}~${page[page.length - 1].id}` : null }
 }
