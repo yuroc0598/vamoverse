@@ -5,8 +5,8 @@ public enum PrepaidLesson {
 
     public static func optionLabel(left: Int) -> String { "Use a prepaid lesson (\(left) left)" }
 
-    public static func available(credits: Int, playerCount: Int, full: Bool) -> Bool {
-        credits > 0 && playerCount <= 1 && !full
+    public static func available(credits: Int, playerCount: Int, full: Bool, eligible: Bool) -> Bool {
+        credits > 0 && playerCount == 1 && !full && eligible
     }
 
     public static func pays(available: Bool, chosen: Bool) -> Bool { available && chosen }

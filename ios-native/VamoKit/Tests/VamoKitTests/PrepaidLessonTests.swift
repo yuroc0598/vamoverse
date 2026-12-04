@@ -29,18 +29,20 @@ struct PrepaidLessonTests {
     }
 
     @Test func prepaidIsAvailableOnlyWithCreditsForOnePlayerOnANonFullSession() {
-        let normal = PrepaidLesson.available(credits: 3, playerCount: 1, full: false)
-        let noPlayerYet = PrepaidLesson.available(credits: 3, playerCount: 0, full: false)
-        let noCredits = PrepaidLesson.available(credits: 0, playerCount: 1, full: false)
-        let twoPlayers = PrepaidLesson.available(credits: 3, playerCount: 2, full: false)
-        let full = PrepaidLesson.available(credits: 3, playerCount: 1, full: true)
-        let negative = PrepaidLesson.available(credits: -1, playerCount: 1, full: false)
+        let normal = PrepaidLesson.available(credits: 3, playerCount: 1, full: false, eligible: true)
+        let noPlayerYet = PrepaidLesson.available(credits: 3, playerCount: 0, full: false, eligible: true)
+        let noCredits = PrepaidLesson.available(credits: 0, playerCount: 1, full: false, eligible: true)
+        let twoPlayers = PrepaidLesson.available(credits: 3, playerCount: 2, full: false, eligible: true)
+        let full = PrepaidLesson.available(credits: 3, playerCount: 1, full: true, eligible: true)
+        let negative = PrepaidLesson.available(credits: -1, playerCount: 1, full: false, eligible: true)
+        let needsApproval = PrepaidLesson.available(credits: 3, playerCount: 1, full: false, eligible: false)
         #expect(normal)
-        #expect(noPlayerYet)
+        #expect(!noPlayerYet)
         #expect(!noCredits)
         #expect(!twoPlayers)
         #expect(!full)
         #expect(!negative)
+        #expect(!needsApproval)
     }
 
     @Test func theLessonIsPaidWithPrepaidOnlyWhenItIsAvailableAndChosen() {
@@ -146,7 +148,7 @@ struct PrepaidLessonTests {
         let body = Self.section(of: panel, from: "            if prepaidAvailable || (!creditPays && payOptions.count > 1) {", to: "            if !creditPays && !full { QuoteLines(quote: quote) }")
         let book = Self.section(of: panel, from: "    private func book() {", to: "\n    }\n")
         let stateIsPrepaidChosenNotUseCredit = panel.contains("@State private var prepaid = true") && !panel.contains("useCredit &&") && !panel.contains("@State private var useCredit")
-        let availabilityFromTheModelRule = panel.contains("PrepaidLesson.available(credits: page.credits, playerCount: playerIds.count, full: full)") && panel.contains("PrepaidLesson.pays(available: prepaidAvailable, chosen: prepaid)")
+        let availabilityFromTheModelRule = panel.contains("PrepaidLesson.available(credits: page.credits, playerCount: playerIds.count, full: full,") && panel.contains("eligible: eligibility?.eligible == true && eligibility?.needsApproval != true)") && panel.contains("PrepaidLesson.pays(available: prepaidAvailable, chosen: prepaid)")
         let prepaidRowComesBeforeTheMoneyOptions = body.contains("PrepaidOptionRow(left: page.credits, selected: creditPays) { prepaid = true }") && body.range(of: "PrepaidOptionRow(")?.lowerBound ?? body.endIndex < body.range(of: "PayOptionPicker(")?.lowerBound ?? body.startIndex
         let pickingAMoneyWayLeavesPrepaid = body.contains("method = picked\n                        prepaid = false")
         let requestUsesTheChosenWayOnly = book.contains("useCredit: creditPays,") && book.contains("method: creditPays ? nil : chosen?.method")
@@ -165,11 +167,11 @@ struct PrepaidLessonTests {
     @Test(.enabled(if: PrepaidLessonTests.appSources != nil)) func aDueBookingShowsUsePrepaidFromTheServersCountAndRunsTheOneCommandWithoutDerivingEligibility() {
         let screen = Self.source("BookingScreen.swift")
         let action = Self.section(of: screen, from: "    private func usePrepaid() async {", to: "    private func pay() async {")
-        let offer = Self.section(of: screen, from: "if let left = PrepaidLesson.offered(left: detail.prepaidLessonsLeft)", to: "if needsPayment && status != \"invited\"")
+        let offer = Self.section(of: screen, from: "if let left = PrepaidLesson.offered(left: detail.prepaidLessonsLeft)", to: "if let change = detail.changeMethod")
         let gatedByTheServerCountOnly = offer.contains("if let left = PrepaidLesson.offered(left: detail.prepaidLessonsLeft), status != \"invited\", booking.paymentStatus != \"charging\" {") && !offer.contains("credits") && !offer.contains("paidCents")
         let labelFromTheModel = offer.contains("Text(PrepaidLesson.optionLabel(left: left))") && offer.contains(".accessibilityIdentifier(\"booking.usePrepaid\")")
         let oneCommandWithTheBookingAndToken = action.contains("session.api.run(.bookingsUsePrepaid, BookingInput(bookingId: booking.id, token: token))") && Self.count(of: "session.api.run(", in: action) == 1
-        let rereadsOnRefusalAndNeverResubmits = action.contains("if outcome == nil { await reload() } else { session.dataChanged() }") && !action.contains("usePrepaid()") && !action.contains("while ")
+        let rereadsOnRefusalAndNeverResubmits = action.contains("if outcome == nil { await reload() } else { session.dataChanged() }") && Self.count(of: "usePrepaid()", in: action) == 1 && !action.contains("while ")
         let viewerGuarded = action.contains("guard captured != nil, checkoutScope(session) == captured else { return }")
         #expect(!action.isEmpty && !offer.isEmpty)
         #expect(gatedByTheServerCountOnly)

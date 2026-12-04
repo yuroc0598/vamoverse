@@ -80,7 +80,7 @@ private struct BookingContent: View {
                     NavigationLink(value: AppLink.provider(slug: detail.session.providerSlug)) { Text(detail.session.providerName).font(.subheadline).tapTarget() }
                     Text(detail.session.title).font(.title3.bold())
                     SessionDetails(session: detail.session, showSeats: false)
-                    if let price = detail.priceText { Text(price).font(.subheadline.weight(.medium)).accessibilityIdentifier("booking.price") }
+                    if let price = detail.priceText, booking.paymentStatus != "credit" { Text(price).font(.subheadline.weight(.medium)).accessibilityIdentifier("booking.price") }
                     let lines = BookingPaymentLines.make(detail)
                     if let paid = lines.paid {
                         Text(paid).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("booking.payment")
@@ -158,6 +158,11 @@ private struct BookingContent: View {
                     }
                 }
             }
+            if let left = PrepaidLesson.offered(left: detail.prepaidLessonsLeft), status != "invited", booking.paymentStatus != "charging" {
+                Button { Task { await usePrepaid() } } label: { Text(PrepaidLesson.optionLabel(left: left)).frame(maxWidth: .infinity) }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("booking.usePrepaid")
+            }
             if let change = detail.changeMethod, !change.options.isEmpty {
                 Card {
                     Text(change.title).font(.subheadline.weight(.medium))
@@ -213,11 +218,6 @@ private struct BookingContent: View {
             if booking.paymentStatus == "charging" {
                 Text("Charging your card…")
                     .font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity).accessibilityIdentifier("booking.charging")
-            }
-            if let left = PrepaidLesson.offered(left: detail.prepaidLessonsLeft), status != "invited", booking.paymentStatus != "charging" {
-                Button { Task { await usePrepaid() } } label: { Text(PrepaidLesson.optionLabel(left: left)).frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent)
-                    .accessibilityIdentifier("booking.usePrepaid")
             }
             if needsPayment && status != "invited" && booking.paymentStatus != "charging" {
                 Button { Task { await pay() } } label: { Text(booking.payMethod == "card" && booking.cardTiming != "after_session" ? "Pay to confirm" : "Save a card to confirm").frame(maxWidth: .infinity) }

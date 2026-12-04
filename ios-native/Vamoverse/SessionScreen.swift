@@ -73,7 +73,11 @@ private struct BookPanel: View {
     private var visitor: Bool { session.account == nil }
     private var full: Bool { page.session.isFull }
     private var payOptions: [PayOption] { page.session.payOptions ?? [] }
-    private var prepaidAvailable: Bool { PrepaidLesson.available(credits: page.credits, playerCount: playerIds.count, full: full) }
+    private var prepaidAvailable: Bool {
+        let eligibility = selected.first?.eligibility
+        return PrepaidLesson.available(credits: page.credits, playerCount: playerIds.count, full: full,
+                                       eligible: eligibility?.eligible == true && eligibility?.needsApproval != true)
+    }
     private var creditPays: Bool { PrepaidLesson.pays(available: prepaidAvailable, chosen: prepaid) }
     private var chosen: PayOption? { payOptions.count == 1 ? payOptions[0] : payOptions.first { $0.method == method } }
     private var needsChoice: Bool { !creditPays && payOptions.count > 1 && chosen == nil }
