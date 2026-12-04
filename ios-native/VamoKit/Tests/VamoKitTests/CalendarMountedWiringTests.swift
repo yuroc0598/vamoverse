@@ -27,10 +27,10 @@ struct CalendarMountedWiringTests {
         #expect(present || !required)
     }
 
-    @Test(.enabled(if: CalendarMountedWiringTests.appSources != nil)) func theMountedGridIsDefaultOffMountedOnceAndReadsOnlyThroughTheModelWithListFallbacks() {
+    @Test(.enabled(if: CalendarMountedWiringTests.appSources != nil)) func theMountedGridDefaultsOnMountsOnceAndReadsOnlyThroughTheModelWithListFallbacks() {
         let screen = Self.source("CalendarDayGrid.swift")
         let coach = Self.source("CoachCalendar.swift")
-        let flagDefaultOff = screen.contains("static var enabled: Bool { UserDefaults.standard.bool(forKey: key) }")
+        let flagDefaultsOnWithOverride = screen.contains("static let key = \"VamoCalendarGrid\"") && screen.contains("return defaults.object(forKey: key) == nil ? true : defaults.bool(forKey: key)")
         let mountedBehindTheFlag = coach.contains("if CalendarGridFlag.enabled {\n                CalendarDayGridScreen(date: view == \"week\" ? CalendarDates.startOfWeek(today) : today, view: view == \"week\" ? .week : .day)")
         let oneMount = coach.components(separatedBy: "CalendarDayGridScreen(").count - 1 == 1
         let otherRoutesKept = coach.contains("} else if view == \"week\" {\n                CalendarWeeksList(today: today, setup: $setup)") && coach.contains("TodayAndTomorrow(today: today, setup: $setup)")
@@ -38,7 +38,7 @@ struct CalendarMountedWiringTests {
         let weekThroughModel = screen.contains("switch model.renderWeek() {") && screen.contains("case .useList:\n            weekFallbackList")
         let gutterRefusalFallsBack = screen.contains("GutterLabels.labels(for: layout.layout.rows, timeZoneId: layout.timezone)") && screen.contains("} else {\n                fallbackList")
         let noUncheckedLayout = !screen.contains("DayGridLayout.make(") && !screen.contains("DayGridLayout.build(") && !screen.contains("CalendarDaySession") && !screen.contains("WeekGridLayout.make(")
-        #expect(flagDefaultOff)
+        #expect(flagDefaultsOnWithOverride)
         #expect(mountedBehindTheFlag)
         #expect(oneMount)
         #expect(otherRoutesKept)
