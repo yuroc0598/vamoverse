@@ -255,15 +255,17 @@ describe('F1–F12 walked through the server', () => {
 
   it('F11: Alex moves Tue/Thu to Wed/Fri; everyone is told and asked, one says OK and one drops out free', async () => {
     const alex = await freshCoach('Alex Rivera', { venmo: true })
-    const first = day(2)
-    const { offering } = await makeSeries(alex, { title: 'Tue/Thu Group', capacity: 6, priceCents: 3000, methods: ['venmo'], repeatWeekdays: [weekdayOf(first), (weekdayOf(first) + 2) % 7], startDate: first, endDate: day(30) })
+    const earliest = day(2)
+    const firstTuesday = addDays(earliest, (2 - weekdayOf(earliest) + 7) % 7)
+    const { offering } = await makeSeries(alex, { title: 'Tue/Thu Group', capacity: 6, priceCents: 3000, methods: ['venmo'], repeatWeekdays: [2, 4], startDate: firstTuesday, endDate: addDays(firstTuesday, 28) })
     const sessions = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at`, [offering.id])
     const [maya, sam] = [await makeUser('Maya'), await makeUser('Sam')]
     const mayaBooking = await as(maya)('bookings.create', { sessionId: sessions[0].id, method: 'venmo' })
     const samBooking = await as(sam)('bookings.create', { sessionId: sessions[0].id, method: 'venmo' })
-    const preview = await as(alex)('offerings.movePreview', { offeringId: offering.id, repeatWeekdays: [(weekdayOf(first) + 1) % 7, (weekdayOf(first) + 3) % 7], startDate: day(3) })
+    const move = { offeringId: offering.id, repeatWeekdays: [3, 5], startDate: addDays(firstTuesday, 1) }
+    const preview = await as(alex)('offerings.movePreview', move)
     expect(JSON.stringify(preview)).toMatch(/Maya|Sam/)
-    await as(alex)('offerings.move', { offeringId: offering.id, repeatWeekdays: [(weekdayOf(first) + 1) % 7, (weekdayOf(first) + 3) % 7], startDate: day(3) })
+    await as(alex)('offerings.move', move)
     expect((await as(maya)('todo.list', {})).cards.some((c) => c.kind === 'move_ok')).toBe(true)
     await as(maya)('bookings.moveAnswer', { bookingId: mayaBooking.booking.id, answer: 'ok' })
     expect((await as(maya)('todo.list', {})).cards.some((c) => c.kind === 'move_ok')).toBe(false)
