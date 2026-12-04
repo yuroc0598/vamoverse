@@ -5,6 +5,7 @@ type CalendarListRead = Awaited<ReturnType<typeof calendarList>>
 interface ScopeChip { key: string; label: string; color: number | null }
 export interface ScopeItem {
   id: string
+  kind: 'lesson' | 'group' | 'hitting' | 'camp' | 'tournament'
   date: string
   startsAt: string
   endsAt: string
@@ -39,7 +40,7 @@ export function scopeOf(list: CalendarListRead, marker: string): CalendarScope {
   }
   const chips = list.chips.map((c) => ({ key: c.key === SCOPE_ALL ? SCOPE_ALL : keys.get(c.key)!, label: c.label, color: c.color }))
   const items = list.items.map((i) => ({
-    id: i.id, date: i.date, startsAt: new Date(i.startsAt).toISOString(), endsAt: new Date(i.endsAt).toISOString(), title: i.title, place: i.place, who: i.who, zoneNote: i.zoneNote,
+    id: i.id, kind: i.kind, date: i.date, startsAt: new Date(i.startsAt).toISOString(), endsAt: new Date(i.endsAt).toISOString(), title: i.title, place: i.place, who: i.who, zoneNote: i.zoneNote,
     pay: i.pay, status: i.status, clash: i.clash, path: i.path, whose: { key: keys.get(i.whose.key)!, label: i.whose.label, color: i.whose.color },
   }))
   const signature = `${marker}|${chips.map((c) => `${c.key}:${c.label}`).join('|')}`

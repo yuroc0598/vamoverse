@@ -27,8 +27,10 @@ vi.mock('next/server', async (load) => ({ ...(await load<typeof import('next/ser
 const { default: CalendarPage } = await import('@/app/(app)/calendar/page')
 const { CalendarGrid } = await import('@/components/calendar-grid/calendar-grid')
 const { CalendarContent } = await import('@/components/calendar-list/calendar-content')
-const { Segments } = await import('@/components/calendar-card')
+const { AddMenu, MoreMenu, Segments } = await import('@/components/calendar-card')
 const { PlayerBookings } = await import('@/components/player-bookings')
+const { TodoStrip } = await import('@/components/todo-strip')
+const { PageHeader } = await import('@/components/page')
 
 beforeEach(resetDb)
 
@@ -43,6 +45,12 @@ function find(node: unknown, type: unknown, out: Node[] = []): Node[] {
     find(el.props?.children, type, out)
   }
   return out
+}
+
+function order(tree: unknown, types: [string, unknown][]): string[] {
+  const root = tree as Node
+  const kids = (Array.isArray(root.props.children) ? root.props.children : [root.props.children]).flat(Infinity) as unknown[]
+  return kids.flatMap((k) => { const hit = types.find(([, t]) => (k as Node | null)?.type === t); return hit ? [hit[0]] : [] })
 }
 
 function findDeep(node: unknown, type: unknown, out: Node[] = []): Node[] {
@@ -103,7 +111,28 @@ describe('the real Calendar route', () => {
     expect((grid.props as unknown as { read: { role: string } }).read.role).toBe('hitting')
   })
 
-  it('gives a player the agenda from calendar.list with no second bookings section and no selector until a second view exists', async () => {
+  it('puts the view tabs under To do, full width, for a player and for a coach in each view, with the bookings list last', async () => {
+    const types: [string, unknown][] = [['header', PageHeader], ['todo', TodoStrip], ['tabs', Segments], ['content', CalendarContent], ['grid', CalendarGrid], ['bookings', PlayerBookings]]
+    const player = await makeUser('Pat Player')
+    expect(order(await page(player.userId, {}), types)).toEqual(['header', 'todo', 'tabs', 'content', 'bookings'])
+    const c = await makeProvider('Coach')
+    await db.query(`UPDATE providers SET private_minutes = 60, timezone = 'America/Los_Angeles' WHERE id = $1`, [c.providerId])
+    for (const view of ['list', 'month']) expect(order(await page(c.userId, { view }), types)).toEqual(['header', 'todo', 'tabs', 'content'])
+    const day = order(await page(c.userId, { view: 'day', date: D }), types)
+    expect(day.slice(0, 3)).toEqual(['header', 'todo', 'tabs'])
+    expect(day.at(-1)).toBe('bookings')
+    for (const tree of [await page(player.userId, {}), await page(c.userId, { view: 'week', date: D })]) expect(findDeep(tree, Segments)[0].props).toMatchObject({ light: true, full: true })
+    const headerOf = (tree: unknown) => (((tree as Node).props.children as unknown[]).flat(Infinity) as Node[]).find((k) => k?.type === PageHeader)!
+    const actions = (headerOf(await page(c.userId, { view: 'list' })).props as unknown as { actions: Node }).actions
+    const kids = (actions.props.children as Node[]).map((k) => k.type)
+    expect(kids).toEqual([AddMenu, MoreMenu])
+    expect((actions.props.children as Node[])[1].props).toMatchObject({ items: [{ href: '/me/public-page#courts', label: 'Courts' }] })
+    expect((headerOf(await page(player.userId, {})).props as unknown as { actions?: unknown }).actions).toBeUndefined()
+    const header = ((await page(c.userId, { view: 'list' })) as Node).props.children as unknown[]
+    expect(JSON.stringify(header).includes('Segments')).toBe(false)
+  })
+
+  it('gives a player the agenda from calendar.list with no second bookings section and the four views', async () => {
     const player = await makeUser('Pat Player')
     const tree = await page(player.userId, {})
     const [content] = findDeep(tree, CalendarContent)
@@ -113,8 +142,11 @@ describe('the real Calendar route', () => {
     expect(props.scope.items).toEqual([])
     expect(props.scope.chips).toEqual([])
     expect(props.scope.empty?.text).toBe('Nothing booked yet.')
-    expect(findDeep(tree, Segments)).toHaveLength(0)
     expect(findDeep(tree, PlayerBookings)[0].props).toMatchObject({ extrasOnly: true })
+    const options = (findDeep(tree, Segments)[0].props as unknown as { options: { label: string; href: string; active: boolean }[] }).options
+    expect(options.map((o) => [o.label, o.active])).toEqual([['List', true], ['Day', false], ['Week', false], ['Month', false]])
+    expect(options[0].href).toBe('/calendar?view=list')
+    expect(options[1].href).toMatch(/^\/calendar\?view=day&date=\d{4}-\d{2}-\d{2}$/)
   })
 
   it('keeps managed-child selection out of the URL, the props and the tree for a two-child parent', async () => {
@@ -136,9 +168,29 @@ describe('the real Calendar route', () => {
     const text = JSON.stringify(content.props)
     for (const id of [mia, leo]) expect(text).not.toContain(id)
     expect(JSON.stringify(props.scope.signature)).not.toContain(mia)
-    expect(findDeep(tree, Segments)).toHaveLength(0)
+    expect(JSON.stringify((findDeep(tree, Segments)[0].props as unknown as { options: unknown[] }).options)).not.toContain(mia)
     const withParam = await page(dave.userId, { who: mia })
     expect(JSON.stringify(findDeep(withParam, CalendarContent)[0].props)).not.toContain(mia)
+  })
+
+  it('renders a player’s Day, Week and Month from calendar.list for exactly that date range, with tab links that carry only a view and a date', async () => {
+    const player = await makeUser('Pat Player')
+    const read = async (params: Record<string, string>) => {
+      const tree = await page(player.userId, params)
+      const props = findDeep(tree, CalendarContent)[0].props as unknown as { mode: string; date: string }
+      const options = (findDeep(tree, Segments)[0].props as unknown as { options: { label: string; href: string; active: boolean }[] }).options
+      return { props, options }
+    }
+    const day = await read({ view: 'day', date: D, who: 'kid-secret' })
+    expect(day.props).toMatchObject({ mode: 'day', date: D })
+    expect(day.options.map((o) => [o.label, o.active])).toEqual([['List', false], ['Day', true], ['Week', false], ['Month', false]])
+    expect(day.options.map((o) => o.href).join(' ')).not.toContain('who=')
+    expect(day.options.map((o) => o.href).join(' ')).not.toContain('kid-secret')
+    expect(day.options[2].href).toBe(`/calendar?view=week&date=${D}`)
+    expect((await read({ view: 'week', date: D })).props).toMatchObject({ mode: 'week', date: D })
+    expect((await read({ view: 'month', date: D })).props).toMatchObject({ mode: 'month', date: D })
+    expect((await read({ view: 'month', date: D })).options.map((o) => [o.label, o.active])).toEqual([['List', false], ['Day', false], ['Week', false], ['Month', true]])
+    expect((await read({})).props.mode).toBe('list')
   })
 
   it('maps a sole child to an opaque key with no chips and no identifier, and keeps the reset signature per web session and managed scope', async () => {

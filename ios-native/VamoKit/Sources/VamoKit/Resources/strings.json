@@ -723,6 +723,7 @@
       "booking": "Your booking"
     },
     "coachCalendarCopy": {
+      "courts": "Courts",
       "cancelledBy": "{name} cancelled",
       "cancelledLateBy": "{name} cancelled late",
       "cancelledLate": "Cancelled late",
