@@ -250,6 +250,27 @@ describe('frozen r4 geometry and the bottom bar', () => {
   })
 })
 
+describe('coming back from a profile', () => {
+  const screen = readFileSync('src/components/find/find-screen.tsx', 'utf8')
+  const parts = readFileSync('src/components/find/find-parts.tsx', 'utf8')
+  const profile = readFileSync('src/app/(app)/players/[userId]/page.tsx', 'utf8')
+
+  it('a tap on a row holds this session’s query, filters and scroll, and the next Find for the same boundary restores them once', () => {
+    expect(parts.match(/onClick=\{onLeave\}/g)).toHaveLength(2)
+    expect(screen).toContain('const leave = () => holdFind(boundary, { side, sf, pf, scrollY: window.scrollY })')
+    expect(screen).toContain('onLeave={leave}')
+    expect(screen).toContain('useState<FindSnapshot | null>(() => restoreSnapshot(peekFind(boundary), { signedIn }))')
+    expect(screen).toContain('clearFind()')
+    expect(screen).toContain('window.scrollTo(0, restore.scrollY)')
+    expect(screen).toContain('boundary={boundary}')
+  })
+
+  it('Back from a profile is the plain Find page with no query, name or child in the address', () => {
+    expect(profile).toContain('<BackLink href="/find"')
+    expect(profile).not.toMatch(/\/find\?|searchParams|history\./)
+  })
+})
+
 describe('source pins: nothing about a person or a query goes into an address', () => {
   const screen = readFileSync('src/components/find/find-screen.tsx', 'utf8')
   const session = readFileSync('src/lib/find-session.ts', 'utf8')
@@ -262,7 +283,7 @@ describe('source pins: nothing about a person or a query goes into an address', 
   })
 
   it('the client state is rebuilt on a new boundary and the route is refreshed when the tab returns', () => {
-    expect(screen).toContain('<FindWorkspace key={boundary} signedIn={signedIn} />')
+    expect(screen).toContain('<FindWorkspace key={boundary} signedIn={signedIn} boundary={boundary} />')
     expect(screen).toContain("window.addEventListener('pageshow', onShow)")
     expect(screen).toContain("document.addEventListener('visibilitychange', onVisible)")
     expect(screen).toContain('next.dispose()')

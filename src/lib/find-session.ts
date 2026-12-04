@@ -35,10 +35,10 @@ const defaultSchedule: Scheduler = (run, ms) => {
   return () => clearTimeout(timer)
 }
 
-export function initialFindState(signedIn: boolean): FindState {
+export function initialFindState(signedIn: boolean, restore?: Pick<FindState, 'side' | 'sf' | 'pf'> | null): FindState {
   return {
-    side: 'sessions', family: signedIn ? 'loading' : 'ready', children: [],
-    sf: EMPTY_SESSION_FILTERS, pf: EMPTY_PLAYER_FILTERS,
+    side: restore?.side ?? 'sessions', family: signedIn ? 'loading' : 'ready', children: [],
+    sf: restore?.sf ?? EMPTY_SESSION_FILTERS, pf: restore?.pf ?? EMPTY_PLAYER_FILTERS,
     sessions: { status: 'loading', data: null }, players: { status: 'loading', data: null },
   }
 }
@@ -58,15 +58,15 @@ export interface FindSession {
   dispose(): void
 }
 
-export function createFindSession(deps: { signedIn: boolean; api: FindApi; schedule?: Scheduler }): FindSession {
+export function createFindSession(deps: { signedIn: boolean; api: FindApi; schedule?: Scheduler; restore?: Pick<FindState, 'side' | 'sf' | 'pf'> | null }): FindSession {
   const schedule = deps.schedule ?? defaultSchedule
-  let state = initialFindState(deps.signedIn)
+  let state = initialFindState(deps.signedIn, deps.restore)
   let disposed = false
   const listeners = new Set<() => void>()
   const fences = { sessions: createFence(), players: createFence(), family: createFence() }
   const timers: Record<FindSide, (() => void) | null> = { sessions: null, players: null }
   const lastKey: Record<FindSide, string> = { sessions: '', players: '' }
-  const lastQuery: Record<FindSide, string> = { sessions: '', players: '' }
+  const lastQuery: Record<FindSide, string> = { sessions: state.sf.q, players: state.pf.q }
 
   const publish = (next: FindState) => {
     if (disposed) return

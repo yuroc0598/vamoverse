@@ -75,7 +75,7 @@ export function PickChip({ label, title, on, options, onPick }: { label: string;
 
 const rowClass = 'relative flex min-h-[62px] items-start gap-3 px-4 py-2.5 text-left after:pointer-events-none after:absolute after:bottom-0 after:left-4 after:right-0 after:h-px after:bg-border last:after:hidden'
 
-export function SessionRows({ cards }: { cards: readonly FindCard[] }) {
+export function SessionRows({ cards, onLeave }: { cards: readonly FindCard[]; onLeave?: () => void }) {
   return (
     <ul className="border-y bg-white">
       {cards.map((card, i) => {
@@ -95,7 +95,7 @@ export function SessionRows({ cards }: { cards: readonly FindCard[] }) {
         )
         return (
           <li key={`${card.target.kind}:${card.target.id}:${i}`}>
-            {href ? <Link href={href} prefetch={false} className={cn(rowClass, 'transition-colors hover:bg-[#fafafa]')}>{body}</Link> : <div className={rowClass}>{body}</div>}
+            {href ? <Link href={href} prefetch={false} onClick={onLeave} className={cn(rowClass, 'transition-colors hover:bg-[#fafafa]')}>{body}</Link> : <div className={rowClass}>{body}</div>}
           </li>
         )
       })}
@@ -103,7 +103,7 @@ export function SessionRows({ cards }: { cards: readonly FindCard[] }) {
   )
 }
 
-export function PlayerRows({ players }: { players: readonly FindPlayer[] }) {
+export function PlayerRows({ players, onLeave }: { players: readonly FindPlayer[]; onLeave?: () => void }) {
   return (
     <ul className="border-y bg-white">
       {players.map((p) => {
@@ -120,7 +120,7 @@ export function PlayerRows({ players }: { players: readonly FindPlayer[] }) {
         )
         return (
           <li key={p.userId}>
-            {href ? <Link href={href} prefetch={false} className={cn(rowClass, 'transition-colors hover:bg-[#fafafa]')}>{body}</Link> : <div className={rowClass}>{body}</div>}
+            {href ? <Link href={href} prefetch={false} onClick={onLeave} className={cn(rowClass, 'transition-colors hover:bg-[#fafafa]')}>{body}</Link> : <div className={rowClass}>{body}</div>}
           </li>
         )
       })}
