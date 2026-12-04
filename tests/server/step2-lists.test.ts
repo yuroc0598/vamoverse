@@ -142,9 +142,9 @@ describe('todo.list', () => {
     await as(r.alex)('sessions.move', { sessionId: r.own.sessionIds[0], startTime: '15:00' })
     const todo = await as(r.dave)('todo.list', {})
     const card = todo.cards.find((c) => c.kind === 'move_ok')!
-    expect(card).toMatchObject({ badge: true, text: expect.stringMatching(/^Alex moved your Adult Clinic from [A-Z][a-z]{2} 5 to 3 PM\. Can you make it\?$/), path: `/b/${r.ownBooking.id}` })
+    expect(card).toMatchObject({ badge: true, text: expect.stringMatching(/^Alex moved my Adult Clinic to 3 PM\. Can I make it\?$/), path: `/b/${r.ownBooking.id}` })
     expect(card.actions.map((a) => [a.label, a.command ?? a.path])).toEqual([['OK', 'bookings.moveAnswer'], ['Can’t make it', `/b/${r.ownBooking.id}`]])
-    expect((await as(r.dave)('bookings.get', { bookingId: r.ownBooking.id })).moveAsk).toMatchObject({ okLabel: 'OK', cantLabel: 'Can’t go', text: card.text })
+    expect((await as(r.dave)('bookings.get', { bookingId: r.ownBooking.id })).moveAsk).toMatchObject({ okLabel: 'OK', cantLabel: 'Can’t go', text: expect.stringMatching(/^Alex moved your Adult Clinic from [A-Z][a-z]{2} 5 to 3 PM\. Can you make it\?$/) })
     expect(todo.badge).toBe(todo.cards.filter((c) => c.badge).length)
     await as(r.dave)(card.actions[0].command as never, card.actions[0].input as never)
     expect((await as(r.dave)('todo.list', {})).cards.find((c) => c.kind === 'move_ok')).toBeUndefined()
@@ -157,7 +157,7 @@ describe('todo.list', () => {
     const todo = await as(r.dave)('todo.list', {})
     const pay = todo.cards.filter((c) => c.kind === 'pay')
     expect(pay.length).toBeGreaterThan(0)
-    expect(pay.every((c) => c.badge && c.actions[0].label === (c.detail === 'Cash' ? 'Open' : 'Pay'))).toBe(true)
+    expect(pay.every((c) => c.badge && (c.detail === 'Cash' ? c.actions[0].label === 'Open' : /^Pay \$\d/.test(c.actions[0].label)))).toBe(true)
     expect(todo.badge).toBe(todo.cards.length)
     await as(r.dave)('bookings.markSent', { bookingId: r.miaBooking.id, method: 'venmo' })
     const coach = await as(r.alex)('todo.list', {})
@@ -169,11 +169,49 @@ describe('todo.list', () => {
     expect((await db.query<{ p: string }>(`SELECT payment_status AS p FROM bookings WHERE id = $1`, [r.miaBooking.id]))[0].p).toBe('paid_external')
   })
 
+  it('puts the coach’s own first name and photo on the family’s person-led cards, and only the payer’s first name, never a child’s photo, on the coach’s claim', async () => {
+    const r = await busyParentCoach()
+    await db.query(`UPDATE users SET avatar_url = '/api/photos/alex.jpg' WHERE id = $1`, [r.alex.userId])
+    await db.query(`UPDATE players SET avatar_url = '/api/photos/mia.jpg' WHERE id = $1`, [r.mia])
+    await db.query(`UPDATE sessions SET starts_at = now() + interval '3 hours', ends_at = now() + interval '4 hours' WHERE id = $1`, [r.kids.sessionIds[0]])
+    await as(r.alex)('sessions.move', { sessionId: r.own.sessionIds[0], startTime: '15:00' })
+    const family = await as(r.dave)('todo.list', {})
+    const personLed = family.cards.filter((c) => c.kind === 'pay' || c.kind === 'move_ok')
+    expect(personLed.map((c) => c.kind).sort()).toEqual(['move_ok', 'pay'])
+    for (const card of personLed) expect(card.person).toEqual({ name: 'Alex', photoUrl: '/api/photos/alex.jpg' })
+    expect(family.cards.find((c) => c.kind === 'move_ok')!.text).toBe(`Alex moved my Adult Clinic to 3 PM. Can I make it?`)
+    await as(r.dave)('bookings.markSent', { bookingId: r.miaBooking.id, method: 'venmo' })
+    const coach = await as(r.alex)('todo.list', {})
+    const claim = coach.cards.find((c) => c.kind === 'claim')!
+    expect(claim.person).toEqual({ name: 'Dave', photoUrl: null })
+    expect(claim.text).toMatch(/^Dave Kim says they sent \$25 by Venmo for Mia’s Junior Clinic\. Did I get it\?$/)
+    expect(JSON.stringify([family, coach])).not.toContain('photos/mia.jpg')
+  })
+
+  it('never gives a parent’s claim the child’s photo, even when the parent and the child have the same name', async () => {
+    const r = await busyParentCoach()
+    await db.query(`UPDATE users SET avatar_url = '/api/photos/pho_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' WHERE id = $1`, [r.dave.userId])
+    const twin = (await as(r.dave)('family.addJunior', { displayName: 'Dave Kim', birthDate: `${y - 9}-04-04`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    await db.query(`UPDATE players SET avatar_url = '/api/photos/pho_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' WHERE id = $1`, [twin])
+    const session = await makeSeries(r.alex, { title: 'Twin Clinic', audience: 'all', capacity: 4, methods: ['venmo'], priceCents: 2500, startDate: daysFromToday(5), startTime: '19:00', repeatWeekdays: null })
+    const booked = (await as(r.dave)('bookings.create', { sessionId: session.sessionIds[0], playerIds: [twin], method: 'venmo', requestId: 'req-twin-step2' })).bookings[0]
+    await db.query(`UPDATE sessions SET starts_at = now() + interval '3 hours', ends_at = now() + interval '4 hours' WHERE id = $1`, [session.sessionIds[0]])
+    await as(r.dave)('bookings.markSent', { bookingId: booked.id, method: 'venmo' })
+    await db.query(`INSERT INTO clients (id, provider_id, player_id, status) SELECT 'cli_twin', $1, $2, 'active' WHERE NOT EXISTS (SELECT 1 FROM clients WHERE provider_id = $1 AND player_id = $2)`, [r.alex.providerId, twin]).catch(() => undefined)
+    const claim = (await as(r.alex)('todo.list', {})).cards.find((c) => c.kind === 'claim' && c.text.includes('Twin Clinic'))!
+    expect(claim.text).toBe('Dave Kim says they sent $25 by Venmo for Twin Clinic. Did I get it?')
+    expect(claim.person).toEqual({ name: 'Dave', photoUrl: null })
+    expect(JSON.stringify(claim)).not.toContain('pho_bbbb')
+    const { readFileSync } = await import('fs')
+    const source = readFileSync('src/server/modules/payments/claims-list.ts', 'utf8')
+    expect(source.match(/CASE WHEN pl\.guardian_user_id IS NULL AND pl\.user_id = (b|r)\.booked_by_user_id THEN \$\{COACH_PHOTO_SQL\('\$1', 'pl'\)\} END AS "photoUrl"/g)).toHaveLength(2)
+  })
+
   it('after a lesson ends the coach gets “Who came?”; All came marks everyone in one step', async () => {
     const r = await busyParentCoach()
     await db.query(`UPDATE sessions SET starts_at = now() - interval '90 minutes', ends_at = now() - interval '30 minutes' WHERE id = $1`, [r.own.sessionIds[0]])
     const card = (await as(r.alex)('todo.list', {})).cards.find((c) => c.kind === 'attendance')!
-    expect(card.actions.map((a) => [a.label, a.command ?? a.path])).toEqual([['All came', 'attendance.everyoneCame'], ['Attendance', `/sessions/${r.own.sessionIds[0]}`]])
+    expect(card.actions.map((a) => [a.label, a.command ?? a.path])).toEqual([['Everyone came', 'attendance.everyoneCame'], ['Attendance', `/sessions/${r.own.sessionIds[0]}`]])
     expect(await as(r.alex)(card.actions[0].command as never, card.actions[0].input as never)).toEqual({ marked: 1, message: 'Marked 1 as there.' })
     expect(await db.query(`SELECT status FROM bookings WHERE id = $1`, [r.ownBooking.id])).toEqual([{ status: 'attended' }])
     expect((await as(r.alex)('todo.list', {})).cards.find((c) => c.kind === 'attendance')).toBeUndefined()

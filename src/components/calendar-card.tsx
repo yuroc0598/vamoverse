@@ -44,13 +44,13 @@ export function CalendarCard({ item }: { item: CalendarItem }) {
   )
 }
 
-export function Segments({ options, light = false }: { options: { href: string; label: string; active: boolean }[]; light?: boolean }) {
+export function Segments({ options, light = false, full = false }: { options: { href: string; label: string; active: boolean }[]; light?: boolean; full?: boolean }) {
   return (
-    <div className={light ? 'inline-flex border-b text-[0.85rem]' : 'inline-flex rounded-xl border bg-white p-1 text-sm'} role="tablist">
+    <div className={light ? cn(full ? 'flex w-full' : 'inline-flex', 'border-b text-[0.85rem]') : 'inline-flex rounded-xl border bg-white p-1 text-sm'} role="tablist">
       {options.map((o) => (
         <Link key={o.href} href={o.href} role="tab" aria-selected={o.active}
           className={light
-            ? cn('flex min-h-11 items-center border-b-2 px-3 font-semibold', o.active ? 'border-clay-500 font-bold text-clay-500' : 'border-transparent text-muted-foreground hover:text-foreground')
+            ? cn('flex min-h-11 items-center border-b-2 px-3 font-semibold', full && 'flex-1 justify-center', o.active ? 'border-clay-500 font-bold text-clay-500' : 'border-transparent text-muted-foreground hover:text-foreground')
             : cn('rounded-lg px-3 py-1.5 font-medium', o.active ? 'bg-clay-500 text-white' : 'text-muted-foreground hover:text-foreground')}>{o.label}</Link>
       ))}
     </div>
@@ -63,6 +63,18 @@ const addHref = (key: keyof typeof ADD_HREFS, start?: { date: string; time: stri
   if (!start) return ADD_HREFS[key]
   const query = key === 'lesson' || key === 'hitting' ? `date=${start.date}&time=${start.time}` : `date=${start.date}`
   return `${ADD_HREFS[key]}${ADD_HREFS[key].includes('?') ? '&' : '?'}${query}`
+}
+
+export function MoreMenu({ items }: { items: { href: string; label: string }[] }) {
+  if (!items.length) return null
+  return (
+    <details className="relative">
+      <summary aria-label="More" className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-xl text-xl font-semibold text-clay-700 hover:bg-clay-50">⋯</summary>
+      <div className="absolute right-0 z-30 mt-2 w-56 max-w-[calc(100vw-2rem)] rounded-xl border bg-white p-1 shadow-lg">
+        {items.map((i) => <Link key={i.href} href={i.href} className="flex min-h-11 items-center rounded-lg px-3 text-sm hover:bg-gray-50">{i.label}</Link>)}
+      </div>
+    </details>
+  )
 }
 
 export function AddMenu({ items, start, small }: { items: { key: keyof typeof ADD_HREFS; label: string }[]; start?: { date: string; time: string }; small?: boolean }) {

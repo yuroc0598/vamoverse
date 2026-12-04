@@ -6,13 +6,14 @@ import { CoachSetupCard } from '@/components/coach-setup-card'
 import { TodoStrip } from '@/components/todo-strip'
 import { TODO_TITLE } from '@/lib/format'
 import { CancelDay } from '@/components/cancel-day'
-import { AddMenu, CalendarCard, Segments, calendarItemHref } from '@/components/calendar-card'
+import { AddMenu, CalendarCard, MoreMenu, Segments, calendarItemHref } from '@/components/calendar-card'
 import { CalendarGrid } from '@/components/calendar-grid/calendar-grid'
 import { CalendarContent } from '@/components/calendar-list/calendar-content'
 import { gridFrom, writesEnabled, type SourceDay } from '@/lib/calendar-grid/read'
 import { PageHeader } from '@/components/page'
 import { PlayerBookings } from '@/components/player-bookings'
 import { AGENDA_SPAN } from '@/lib/calendar-agenda'
+import { weekDatesOf } from '@/lib/calendar-days'
 import { monthEnd, monthStart } from '@/lib/calendar-month'
 import { scopeOf } from '@/lib/calendar-scope'
 import { COACH_CALENDAR_COPY } from '@/lib/calendar-format'
@@ -30,10 +31,12 @@ import type { calendarList } from '@/server/modules/calendar/list'
 import { weekStartOf } from '@/server/modules/calendar/coach'
 import { RememberView } from './remember-view'
 
-const PLAYER_VIEWS: readonly CalendarView[] = ['list']
+const PLAYER_VIEWS: readonly CalendarView[] = ['list', 'day', 'week', 'month']
 const COACH_VIEWS: readonly CalendarView[] = ['list', 'day', 'week', 'month']
 
 type Params = { view?: string; date?: string; who?: string }
+
+const MORE_ITEMS = [{ href: '/me/public-page#courts', label: COACH_CALENDAR_COPY.courts }]
 
 async function scopeFor(userId: string, list: Awaited<ReturnType<typeof calendarList>>) {
   const auth = await resolveAuth()
@@ -49,14 +52,18 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const today = todayIn(zone)
   const state = calendarState(params, { today, saved, fallback: 'list', available: PLAYER_VIEWS })
   const run = runAs(actor)
-  const [todo, list] = await Promise.all([run('todo.list', {}), run('calendar.list', { from: today, to: addDays(today, AGENDA_SPAN - 1), timezone: zone })])
+  const week = weekDatesOf(state.date)
+  const range = state.view === 'list' ? { from: today, to: addDays(today, AGENDA_SPAN - 1) }
+    : state.view === 'month' ? { from: monthStart(state.date), to: monthEnd(state.date) } : { from: week[0], to: week[6] }
+  const [todo, list] = await Promise.all([run('todo.list', {}), run('calendar.list', { ...range, timezone: zone })])
   const scope = await scopeFor(actor.userId, list)
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <RememberView view={state.view} />
       <PageHeader light title="Calendar" />
       <TodoStrip title={TODO_TITLE} cards={todo.cards} />
-      <CalendarContent key={scope.signature} scope={scope} mode="list" zone={zone} date={today} />
+      <Segments light full options={PLAYER_VIEWS.map((v) => ({ href: calendarHref({ view: v, date: v === 'list' ? undefined : state.date }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
+      <CalendarContent key={scope.signature} scope={scope} mode={state.view} zone={zone} date={state.date} />
       <PlayerBookings actor={actor} extrasOnly />
     </div>
   )
@@ -69,7 +76,7 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   const fallback = userAgent({ headers: requestHeaders }).device.type === 'mobile' ? 'day' : 'week'
   const state = calendarState(params, { today: nav.today, saved, fallback, available: COACH_VIEWS })
   const tabs = (dayInView: string) => (
-    <Segments light options={COACH_VIEWS.map((v) => ({ href: calendarHref({ ...state, view: v, date: v === 'day' ? dayInView : state.date }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
+    <Segments light full options={COACH_VIEWS.map((v) => ({ href: calendarHref({ view: v, date: v === 'day' ? dayInView : state.date }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
   )
   if (state.view === 'list') {
     const zone = await viewerTimeZone()
@@ -78,12 +85,10 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
     return (
       <div className="mx-auto max-w-3xl space-y-6">
         <RememberView view={state.view} />
-        <PageHeader light title="Calendar" actions={<>
-          {tabs(state.date)}
-          <AddMenu items={nav.add} />
-        </>} />
+        <PageHeader light title="Calendar" actions={<><AddMenu items={nav.add} /><MoreMenu items={MORE_ITEMS} /></>} />
         {setup && <CoachSetupCard setup={setup} />}
         <TodoStrip title={TODO_TITLE} cards={todo.cards} />
+        {tabs(state.date)}
         <CalendarContent key={scope.signature} scope={scope} mode="list" zone={zone} date={today} />
       </div>
     )
@@ -94,12 +99,10 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
     return (
       <div className="mx-auto max-w-3xl space-y-6">
         <RememberView view={state.view} />
-        <PageHeader light title="Calendar" actions={<>
-          {tabs(state.date)}
-          <AddMenu items={nav.add} />
-        </>} />
+        <PageHeader light title="Calendar" actions={<><AddMenu items={nav.add} /><MoreMenu items={MORE_ITEMS} /></>} />
         {setup && <CoachSetupCard setup={setup} />}
         <TodoStrip title={TODO_TITLE} cards={todo.cards} />
+        {tabs(state.date)}
         <CalendarContent key={scope.signature} scope={scope} mode="month" zone={zone} date={state.date} />
       </div>
     )
@@ -139,16 +142,14 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <RememberView view={state.view} />
-      <PageHeader light title="Calendar" actions={<>
-        {tabs(dayInView)}
-        <AddMenu items={nav.add} />
-      </>} />
+      <PageHeader light title="Calendar" actions={<><AddMenu items={nav.add} /><MoreMenu items={MORE_ITEMS} /></>} />
       {setup && <CoachSetupCard setup={setup} />}
       <TodoStrip title={TODO_TITLE} cards={todo.cards} />
-      <PlayerBookings actor={actor} compact />
+      {tabs(dayInView)}
       <DateNav state={state} today={nav.today} step={step} title={week ? title : days[0]?.title ?? title} />
       {!week && state.date >= nav.today && days[0]?.items.some((i) => !i.cancelled && !i.open) && <div className="flex justify-end"><CancelDay date={state.date} size="sm" /></div>}
       {grid ?? list}
+      <PlayerBookings actor={actor} compact />
     </div>
   )
 }

@@ -4,18 +4,24 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { EmptyState } from '@/components/page'
-import { buildAgenda, isDashed, whoseColor } from '@/lib/calendar-agenda'
+import { DayGrid } from '@/components/calendar-grid/day-grid'
+import { agendaTitle, buildAgenda, isDashed, whoseColor } from '@/lib/calendar-agenda'
+import { dayModelOf, toneFor, weekDatesOf, weekRangeOf } from '@/lib/calendar-days'
+import { gutterFor, lineTop } from '@/lib/calendar-grid/geometry'
+import { hourLines } from '@/lib/calendar-grid/frame'
 import { CALENDAR_LIST_COPY } from '@/lib/calendar-format'
 import { monthModel, MONTH_DOTS, nextMonth, prevMonth } from '@/lib/calendar-month'
 import { inScope, selectedKey, type CalendarScope, type ScopeItem } from '@/lib/calendar-scope'
 import { calendarHref, inCalendarRange } from '@/lib/calendar-view'
-import { formatTime } from '@/lib/time'
+import { addDays, formatTime } from '@/lib/time'
 import { cn } from '@/lib/utils'
 
 const clock = (at: string, zone: string) => formatTime(at, zone).replace(':00 ', ' ')
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-export function CalendarContent({ scope, mode, zone, date }: { scope: CalendarScope; mode: 'list' | 'month'; zone: string; date: string }) {
+export type CalendarMode = 'list' | 'day' | 'week' | 'month'
+
+export function CalendarContent({ scope, mode, zone, date }: { scope: CalendarScope; mode: CalendarMode; zone: string; date: string }) {
   const [picked, setPicked] = useState<{ signature: string; key: string } | null>(null)
   const selected = selectedKey(scope.chips, picked && picked.signature === scope.signature ? picked.key : null)
   const items = inScope(scope.items, selected)
@@ -31,7 +37,10 @@ export function CalendarContent({ scope, mode, zone, date }: { scope: CalendarSc
           ))}
         </div>
       )}
-      {mode === 'list' ? <Agenda scope={scope} items={items} zone={zone} /> : <Month scope={scope} items={items} date={date} />}
+      {mode === 'list' && <Agenda scope={scope} items={items} zone={zone} />}
+      {mode === 'day' && <Day scope={scope} items={items} zone={zone} date={date} />}
+      {mode === 'week' && <Week scope={scope} items={items} zone={zone} date={date} />}
+      {mode === 'month' && <Month scope={scope} items={items} date={date} />}
     </div>
   )
 }
@@ -111,6 +120,101 @@ function Month({ scope, items, date }: { scope: CalendarScope; items: ScopeItem[
             </Link>
           ))}
       </div>
+    </div>
+  )
+}
+
+const ARROW = 'flex h-11 w-11 items-center justify-center rounded-lg text-clay-500 hover:bg-gray-100'
+const LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+const shortDay = (date: string) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }).format(new Date(`${date}T00:00:00Z`))
+
+function Arrow({ href, label, side }: { href: string | null; label: string; side: 'left' | 'right' }) {
+  const Icon = side === 'left' ? ChevronLeft : ChevronRight
+  return href
+    ? <Link href={href} className={ARROW} aria-label={label}><Icon className="h-5 w-5" aria-hidden /></Link>
+    : <span className={cn(ARROW, 'opacity-30')} aria-hidden><Icon className="h-5 w-5" /></span>
+}
+
+function ViewNav({ view, date, today, title, step }: { view: 'day' | 'week'; date: string; today: string; title: string; step: number }) {
+  const hop = (to: string) => (inCalendarRange(to, today) ? calendarHref({ view, date: to }) : null)
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <Arrow href={hop(addDays(date, -step))} label="Earlier" side="left" />
+      <h2 className="text-center text-[1.06rem] font-bold tracking-[-0.02em] tabular-nums">{title}</h2>
+      <div className="flex items-center gap-1">
+        <Link href={calendarHref({ view, date: today })} className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-court-500 hover:bg-gray-100">Today</Link>
+        <Arrow href={hop(addDays(date, step))} label="Later" side="right" />
+      </div>
+    </div>
+  )
+}
+
+function Day({ scope, items, zone, date }: { scope: CalendarScope; items: ScopeItem[]; zone: string; date: string }) {
+  const dates = weekDatesOf(date)
+  const dayItems = items.filter((i) => i.date === date)
+  const model = dayModelOf(date, zone, dayItems)
+  const live = dayItems.filter((i) => i.status?.key !== 'cancelled')
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-0.5">
+        <Arrow href={inCalendarRange(addDays(date, -7), scope.today) ? calendarHref({ view: 'day', date: addDays(date, -7) }) : null} label="Earlier week" side="left" />
+        {dates.map((d, i) => {
+          const marks = new Set(items.filter((x) => x.date === d && x.status?.key !== 'cancelled').map((x) => x.whose.color)).size
+          return (
+            <Link key={d} href={calendarHref({ view: 'day', date: d })} data-date={d} aria-current={d === date ? 'date' : undefined} aria-label={d}
+              className={cn('flex min-h-11 flex-1 flex-col items-center justify-center rounded-lg py-1 text-center', d === date ? 'bg-gray-900 text-white' : d === scope.today ? 'bg-clay-50' : 'hover:bg-gray-100')}>
+              <small className={cn('text-[11px]', d === date ? 'text-white' : 'text-muted-foreground')}>{LETTERS[i]}</small>
+              <b className="text-[0.95rem]">{Number(d.slice(8))}</b>
+              <i className={cn('block h-3.5 text-xs not-italic', d === date ? 'text-white' : 'text-clay-700')} aria-hidden>{marks ? '•' : ''}</i>
+            </Link>
+          )
+        })}
+        <Arrow href={inCalendarRange(addDays(date, 7), scope.today) ? calendarHref({ view: 'day', date: addDays(date, 7) }) : null} label="Later week" side="right" />
+      </div>
+      <ViewNav view="day" date={date} today={scope.today} title={agendaTitle(date, scope.today)} step={1} />
+      {scope.empty ? <EmptyState title={scope.empty.text} action={{ href: scope.empty.action.path, label: scope.empty.action.label }} />
+        : !live.length ? <p className="text-sm text-muted-foreground">{CALENDAR_LIST_COPY.nothingOnDay}</p>
+          : model.status === 'ok' ? <DayGrid model={model} toneOf={toneFor(dayItems)} />
+            : <div className="space-y-2">{dayItems.map((i) => <AgendaRow key={i.id} item={i} zone={zone} />)}</div>}
+    </div>
+  )
+}
+
+function Week({ scope, items, zone, date }: { scope: CalendarScope; items: ScopeItem[]; zone: string; date: string }) {
+  const dates = weekDatesOf(date)
+  const models = dates.map((d) => dayModelOf(d, zone, items.filter((i) => i.date === d)))
+  const range = weekRangeOf(models)
+  const anchor = models.find((m) => m.status === 'ok' && m.frame.lengthMin === 24 * 60)
+  const lines = anchor && range ? hourLines(anchor.frame, range.fromMin, range.toMin) : []
+  const gutter = gutterFor(lines.map((l) => l.label))
+  const tone = toneFor(items)
+  const anyLive = items.some((i) => dates.includes(i.date) && i.status?.key !== 'cancelled')
+  return (
+    <div className="space-y-3">
+      <ViewNav view="week" date={date} today={scope.today} title={`${shortDay(dates[0])} – ${shortDay(dates[6])}`} step={7} />
+      {scope.empty && <EmptyState title={scope.empty.text} action={{ href: scope.empty.action.path, label: scope.empty.action.label }} />}
+      <div className="flex rounded-[7px] border bg-white" role="group" aria-label={`${shortDay(dates[0])} – ${shortDay(dates[6])}`}>
+        {range && lines.length > 0 && (
+          <div className="shrink-0" style={{ width: gutter }} aria-hidden="true">
+            <div className="h-11" />
+            <div className="relative" style={{ height: lineTop(range.fromMin, range.toMin) }}>
+              {lines.map((line) => line.label && <div key={line.key} className="absolute left-0 text-[10px] leading-tight text-muted-foreground" style={{ top: lineTop(range.fromMin, line.atMin) + 2 }}>{line.label}</div>)}
+            </div>
+          </div>
+        )}
+        <div className="grid min-w-0 flex-1 grid-cols-7">
+          {dates.map((d, i) => (
+            <section key={d} className={cn('min-w-0 px-px', d === scope.today && 'rounded-lg bg-clay-50')} aria-label={agendaTitle(d, scope.today)}>
+              <Link href={calendarHref({ view: 'day', date: d })} data-date={d} className="flex h-11 flex-col items-center justify-center text-center">
+                <small className="text-[10px] text-muted-foreground">{['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][i]}</small>
+                <b className={cn('text-sm', d === scope.today && 'text-clay-700')}>{Number(d.slice(8))}</b>
+              </Link>
+              {range && models[i].status === 'ok' && models[i].frame.lengthMin === 24 * 60 && <DayGrid model={models[i]} bare range={range} toneOf={tone} />}
+            </section>
+          ))}
+        </div>
+      </div>
+      {!anyLive && !scope.empty && <p className="text-sm text-muted-foreground">{CALENDAR_LIST_COPY.nothingThisWeek}</p>}
     </div>
   )
 }

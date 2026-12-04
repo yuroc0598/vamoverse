@@ -53,12 +53,12 @@ function whatText(c: CheckRow): string {
   return CLAIMS_COPY.forEvent.replace('{kid}', kid).replace('{title}', c.title)
 }
 
-export interface ClaimCheckRow { id: string; bookingId: string | null; registrationId: string | null; sharedOrder?: boolean; text: string; yesLabel: string }
+export interface ClaimCheckRow { id: string; bookingId: string | null; registrationId: string | null; sharedOrder?: boolean; payerName?: string; text: string; yesLabel: string }
 
 export async function openClaimChecks(db: Db, providerId: string): Promise<ClaimCheckRow[]> {
   const rows = await db.query<CheckRow>(`${CHECK_SELECT} WHERE c.provider_id = $1 AND c.answered_at IS NULL ORDER BY c.created_at`, [providerId])
   return rows.map((c) => ({
-    id: c.id, bookingId: c.bookingId, registrationId: c.registrationId, sharedOrder: c.sharedOrder, yesLabel: CLAIMS_COPY.yes,
+    id: c.id, bookingId: c.bookingId, registrationId: c.registrationId, sharedOrder: c.sharedOrder, payerName: first(c.payerName), yesLabel: CLAIMS_COPY.yes,
     text: CLAIMS_COPY.question.replace('{payer}', first(c.payerName)).replace('{amount}', formatMoney(c.claimCents)).replace('{method}', PAY_METHOD_LABELS[c.method]).replace('{what}', whatText(c)),
   }))
 }

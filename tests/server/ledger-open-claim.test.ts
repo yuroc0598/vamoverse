@@ -32,7 +32,7 @@ describe('the exact stock seed: an authorized open outside-payment claim shows i
 
     const todo = await todoClaims(alex)
     expect(todo).toHaveLength(1)
-    expect(todo[0].text).toBe('Sarah Patel says they sent $30 by Venmo for Saturday Match Play')
+    expect(todo[0].text).toBe('Sarah Patel says they sent $30 by Venmo for Saturday Match Play. Did I get it?')
     expect(todo[0].actions[0]).toMatchObject({ key: 'yes', command: 'bookings.markPaid', input: { bookingId: claim.id, method: 'venmo' } })
 
     const before = await snapshot()

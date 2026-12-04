@@ -708,7 +708,10 @@ describe('source pins: foundation only, off the real route, no writes, no invent
     }
     walk('src/app')
     walk('src/components')
-    expect(files.filter((f) => !f.startsWith('src/components/calendar-grid/') && /calendar-grid/.test(readFileSync(f, 'utf8')))).toEqual(['src/app/(app)/calendar/page.tsx'])
+    expect(files.filter((f) => !f.startsWith('src/components/calendar-grid/') && /calendar-grid/.test(readFileSync(f, 'utf8')))).toEqual(['src/app/(app)/calendar/page.tsx', 'src/components/calendar-list/calendar-content.tsx'])
+    const gridImports = (path: string) => [...readFileSync(path, 'utf8').matchAll(/from '(@\/(?:components|lib)\/calendar-grid\/[^']+)'/g)].map((m) => m[1]).sort()
+    expect(gridImports('src/components/calendar-list/calendar-content.tsx')).toEqual(['@/components/calendar-grid/day-grid', '@/lib/calendar-grid/frame', '@/lib/calendar-grid/geometry'])
+    expect(gridImports('src/lib/calendar-days.ts')).toEqual(['@/lib/calendar-grid/frame', '@/lib/calendar-grid/model'])
     const page = readFileSync('src/app/(app)/calendar/page.tsx', 'utf8')
     expect(page).toContain("typeof read.revision === 'number'")
     expect(page).toContain('writesEnabled(ready.meta)')
