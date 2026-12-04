@@ -1,6 +1,6 @@
 import { maybeOne, tx, type Db } from '../../db'
 import { enforceRateLimit } from '../../ratelimit'
-import { eitherBlocked } from '../clients/blocks'
+import { eitherBlocked, lockBlockPair } from '../clients/blocks'
 import type { Actor } from '../users/accounts'
 import { connectionStates, enforceConnectionRequestLimit, insertConnectionRequest, type ConnectionState } from './connections'
 import { openAdultQr, sealAdultQr } from './qr-code'
@@ -53,6 +53,7 @@ export async function connectByQr(actor: Actor, code: unknown): Promise<Submit> 
   const target = openAdultQr(code)
   if (!target || target === actor.userId) return unavailable
   return tx(async (t) => {
+    await lockBlockPair(t, actor.userId, target)
     await t.query(`SELECT id FROM users WHERE id IN ($1, $2) ORDER BY id FOR NO KEY UPDATE`, [actor.userId, target])
     if (!(await availableTarget(t, actor.userId, target))) return unavailable
     const state = await stateBetween(t, actor.userId, target)
