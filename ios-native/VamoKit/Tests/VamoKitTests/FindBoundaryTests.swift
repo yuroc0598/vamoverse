@@ -97,4 +97,16 @@ struct FindBoundaryTests {
         filters.role = .coach
         #expect(filters.input(query: "").adultOnly && filters.input(query: "").role == "coach")
     }
+
+    @Test func aTaskMayDispatchOnlyWhileItsOwnScopeIsStillTheConfirmedCurrentOne() {
+        let confirmed = Self.alex
+        #expect(FindBoundary.mayDispatch(ticket: confirmed, current: confirmed, signedIn: true))
+        #expect(!FindBoundary.mayDispatch(ticket: confirmed, current: Self.dave, signedIn: true) && !FindBoundary.mayDispatch(ticket: confirmed, current: Self.alexAgain, signedIn: true))
+        #expect(!FindBoundary.mayDispatch(ticket: confirmed, current: .unconfirmed(generation: 1), signedIn: true) && !FindBoundary.mayDispatch(ticket: confirmed, current: .signedOut, signedIn: true))
+        #expect(FindBoundary.mayDispatch(ticket: .unconfirmed(generation: 4), current: .confirmed(viewer: "usr_alex:4", generation: 4), signedIn: true))
+        #expect(!FindBoundary.mayDispatch(ticket: .unconfirmed(generation: 4), current: .confirmed(viewer: "usr_alex:5", generation: 5), signedIn: true))
+        #expect(!FindBoundary.mayDispatch(ticket: .unconfirmed(generation: 4), current: .unconfirmed(generation: 4), signedIn: true))
+        #expect(FindBoundary.mayDispatch(ticket: .signedOut, current: .signedOut, signedIn: false) && !FindBoundary.mayDispatch(ticket: .signedOut, current: .signedOut, signedIn: true))
+        #expect(!FindBoundary.mayDispatch(ticket: .signedOut, current: Self.alex, signedIn: true) && !FindBoundary.mayDispatch(ticket: Self.alex, current: Self.alex, signedIn: false))
+    }
 }

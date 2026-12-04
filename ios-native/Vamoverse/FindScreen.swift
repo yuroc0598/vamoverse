@@ -69,6 +69,8 @@ struct FindScreen: View {
     }
 
     var body: some View {
+        let key = runKey
+        let scope = readScope
         List {
             if signedIn {
                 FindSideSwitch(side: $side)
@@ -87,8 +89,8 @@ struct FindScreen: View {
         .onChange(of: side) { _, _ in focused = nil }
         .onChange(of: FindBoundary.key(readScope)) { old, new in if FindBoundary.resets(from: old, to: new) { resetLocal() } }
         .onChange(of: readyViewer) { _, viewer in if let viewer { filters = filters.reconciled(viewer) } }
-        .task(id: checkoutReadScope(session)) { await loadFamily() }
-        .task(id: runKey) { await run(runKey) }
+        .task(id: scope) { await loadFamily(scope) }
+        .task(id: key) { await run(key) }
         .refreshable { await fetch(runKey) }
     }
 
@@ -169,7 +171,7 @@ struct FindScreen: View {
         case .pending:
             FindStateRow.loading
         case .failed(let message):
-            FindStateRow.failed(message) { Task { await loadFamily() } }
+            FindStateRow.failed(message) { Task { await loadFamily(readScope) } }
         case .ready:
             switch sessionsLoad.phase(for: readScope) {
             case .loading:
@@ -278,6 +280,7 @@ struct FindScreen: View {
     }
 
     private func fetchSessions(_ text: String, _ selected: FindFilters, _ viewer: FindViewer, _ scope: ReadScope) async {
+        guard FindBoundary.mayDispatch(ticket: scope, current: readScope, signedIn: signedIn) else { return }
         let ticket = sessionsLoad.begin(scope: scope)
         let input = selected.input(query: text, viewer: viewer)
         do throws(APIError) {
@@ -291,6 +294,7 @@ struct FindScreen: View {
     }
 
     private func fetchPlayers(_ text: String, _ selected: PlayersFilters, _ scope: ReadScope) async {
+        guard FindBoundary.mayDispatch(ticket: scope, current: readScope, signedIn: signedIn) else { return }
         let ticket = playersLoad.begin(scope: scope)
         let input = selected.input(query: text)
         do throws(APIError) {
@@ -313,9 +317,9 @@ struct FindScreen: View {
         focused = nil
     }
 
-    private func loadFamily() async {
-        guard signedIn, mayRead else { return }
-        let ticket = family.begin(scope: checkoutReadScope(session))
+    private func loadFamily(_ scope: ReadScope) async {
+        guard signedIn, FindBoundary.mayDispatch(ticket: scope, current: readScope, signedIn: signedIn) else { return }
+        let ticket = family.begin(scope: scope)
         do throws(APIError) {
             let players = try await session.api.run(.familyList, NoInput())
             family.accept(players, ticket: ticket, current: checkoutReadScope(session))

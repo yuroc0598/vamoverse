@@ -7,6 +7,10 @@ public enum FindBoundary {
         previous != nil && previous != current
     }
 
+    public static func mayDispatch(ticket: ReadScope, current: ReadScope, signedIn: Bool) -> Bool {
+        mayRead(current, signedIn: signedIn) && ReadScope.accepts(ticket: ticket, current: current)
+    }
+
     public static func mayRead(_ scope: ReadScope, signedIn: Bool) -> Bool {
         switch scope {
         case .confirmed: signedIn
