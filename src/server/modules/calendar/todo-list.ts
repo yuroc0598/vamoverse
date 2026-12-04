@@ -131,7 +131,7 @@ async function coachCards(db: Db, actor: Actor, providerId: string): Promise<Tod
     const remind = group?.actions.find((a) => a.key === 'remind')
     const text = TODO_COPY.claimAsk.replace('{said}', `${c.payerName} ${c.text.charAt(0).toLowerCase()}${c.text.slice(1)}`)
       .replace('{whose}', c.payerName === c.playerName ? '' : `${first(c.playerName)}’s `).replace('{title}', c.title.split(' · ')[0])
-    cards.push({ id: `claim:${c.orderId ?? c.bookingId ?? c.registrationId}`, kind: 'claim', badge: true, path: '/money', text, person: person(c.payerName, c.payerName === c.playerName ? c.photoUrl : null),
+    cards.push({ id: `claim:${c.orderId ?? c.bookingId ?? c.registrationId}`, kind: 'claim', badge: true, path: '/money', text, person: person(c.payerName, c.photoUrl),
       actions: [run('yes', T.gotIt, `${target.cmd}.markPaid`, { ...target.input, method: c.markPaidMethod }), ...(remind ? [run('remind', T.remind, 'money.remind', remind.input, 'secondary')] : [])] })
   }
   const requests = await db.query<{ id: string; playerName: string; photoUrl: string | null; title: string; startsAt: Date; timezone: string; sessionId: string; messageableKind: boolean }>(

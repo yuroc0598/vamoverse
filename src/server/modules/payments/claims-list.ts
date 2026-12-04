@@ -32,14 +32,14 @@ export interface ClaimRow {
 export async function openClaims(db: Db, providerId: string): Promise<{ title: string; rows: ClaimRow[] } | null> {
   const lessons = await db.query<{ orderId: string | null; sentAt: Date; id: string; sessionId: string; playerName: string; payerName: string | null; photoUrl: string | null; title: string; startsAt: Date; timezone: string; cents: number; method: 'venmo' | 'zelle'; methods: string[] }>(
     `SELECT b.order_id AS "orderId", b.sent_at AS "sentAt", b.id, b.session_id AS "sessionId", b.player_name AS "playerName", CASE WHEN pl.guardian_user_id IS NOT NULL THEN u.display_name END AS "payerName",
-       ${COACH_PHOTO_SQL('$1', 'pl')} AS "photoUrl", o.title, s.starts_at AS "startsAt", o.timezone, COALESCE(b.sent_cents, b.price_cents) AS cents, b.sent_method AS method, o.pay_methods AS methods
+       CASE WHEN pl.guardian_user_id IS NULL AND pl.user_id = b.booked_by_user_id THEN ${COACH_PHOTO_SQL('$1', 'pl')} END AS "photoUrl", o.title, s.starts_at AS "startsAt", o.timezone, COALESCE(b.sent_cents, b.price_cents) AS cents, b.sent_method AS method, o.pay_methods AS methods
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id
      JOIN users u ON u.id = b.booked_by_user_id LEFT JOIN players pl ON pl.id = b.player_id
      WHERE b.provider_id = $1 AND b.sent_at IS NOT NULL AND b.not_received_at IS NULL AND b.payment_status IN ('due','failed')
        AND b.status IN ('confirmed','attended','late_cancelled','no_show') ORDER BY s.starts_at`, [providerId])
   const camps = await db.query<{ orderId: string | null; sentAt: Date; id: string; eventId: string; playerName: string; payerName: string | null; photoUrl: string | null; title: string; label: string; startDate: string | null; endDate: string | null; cents: number; method: 'venmo' | 'zelle'; methods: string[] }>(
     `SELECT r.order_id AS "orderId", r.sent_at AS "sentAt", r.id, r.event_id AS "eventId", r.player_name AS "playerName", CASE WHEN pl.guardian_user_id IS NOT NULL THEN u.display_name END AS "payerName",
-       ${COACH_PHOTO_SQL('$1', 'pl')} AS "photoUrl", e.title, o.label, (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')})) AS "startDate", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')})) AS "endDate",
+       CASE WHEN pl.guardian_user_id IS NULL AND pl.user_id = r.booked_by_user_id THEN ${COACH_PHOTO_SQL('$1', 'pl')} END AS "photoUrl", e.title, o.label, (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')})) AS "startDate", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('r', 'o')})) AS "endDate",
        COALESCE(r.sent_cents, r.price_cents) AS cents, r.sent_method AS method, e.pay_methods AS methods
      FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN event_options o ON o.id = r.option_id
      JOIN users u ON u.id = r.booked_by_user_id LEFT JOIN players pl ON pl.id = r.player_id

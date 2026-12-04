@@ -188,6 +188,25 @@ describe('todo.list', () => {
     expect(JSON.stringify([family, coach])).not.toContain('photos/mia.jpg')
   })
 
+  it('never gives a parent’s claim the child’s photo, even when the parent and the child have the same name', async () => {
+    const r = await busyParentCoach()
+    await db.query(`UPDATE users SET avatar_url = '/api/photos/pho_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' WHERE id = $1`, [r.dave.userId])
+    const twin = (await as(r.dave)('family.addJunior', { displayName: 'Dave Kim', birthDate: `${y - 9}-04-04`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    await db.query(`UPDATE players SET avatar_url = '/api/photos/pho_bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' WHERE id = $1`, [twin])
+    const session = await makeSeries(r.alex, { title: 'Twin Clinic', audience: 'all', capacity: 4, methods: ['venmo'], priceCents: 2500, startDate: daysFromToday(5), startTime: '19:00', repeatWeekdays: null })
+    const booked = (await as(r.dave)('bookings.create', { sessionId: session.sessionIds[0], playerIds: [twin], method: 'venmo', requestId: 'req-twin-step2' })).bookings[0]
+    await db.query(`UPDATE sessions SET starts_at = now() + interval '3 hours', ends_at = now() + interval '4 hours' WHERE id = $1`, [session.sessionIds[0]])
+    await as(r.dave)('bookings.markSent', { bookingId: booked.id, method: 'venmo' })
+    await db.query(`INSERT INTO clients (id, provider_id, player_id, status) SELECT 'cli_twin', $1, $2, 'active' WHERE NOT EXISTS (SELECT 1 FROM clients WHERE provider_id = $1 AND player_id = $2)`, [r.alex.providerId, twin]).catch(() => undefined)
+    const claim = (await as(r.alex)('todo.list', {})).cards.find((c) => c.kind === 'claim' && c.text.includes('Twin Clinic'))!
+    expect(claim.text).toBe('Dave Kim says they sent $25 by Venmo for Twin Clinic. Did I get it?')
+    expect(claim.person).toEqual({ name: 'Dave', photoUrl: null })
+    expect(JSON.stringify(claim)).not.toContain('pho_bbbb')
+    const { readFileSync } = await import('fs')
+    const source = readFileSync('src/server/modules/payments/claims-list.ts', 'utf8')
+    expect(source.match(/CASE WHEN pl\.guardian_user_id IS NULL AND pl\.user_id = (b|r)\.booked_by_user_id THEN \$\{COACH_PHOTO_SQL\('\$1', 'pl'\)\} END AS "photoUrl"/g)).toHaveLength(2)
+  })
+
   it('after a lesson ends the coach gets “Who came?”; All came marks everyone in one step', async () => {
     const r = await busyParentCoach()
     await db.query(`UPDATE sessions SET starts_at = now() - interval '90 minutes', ends_at = now() - interval '30 minutes' WHERE id = $1`, [r.own.sessionIds[0]])
