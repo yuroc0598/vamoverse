@@ -6,6 +6,7 @@ import type { Db } from '../../db'
 import { AppError } from '../../errors'
 import type { Actor } from '../users/accounts'
 import { fallbackZone, validTimeZone } from '../calendar/list'
+import { remindedText } from '../bookings/owed'
 import { playersText } from './orders'
 import { pendingGroups, type StatusAction, type StatusDestination, type StatusGroup } from './order-status'
 import { regDaysSql } from '../events/coverage'
@@ -27,6 +28,7 @@ export interface LedgerRow {
   state: LedgerState
   label: string
   method: PayMethod | null
+  remindedText: string | null
   actions: StatusAction[]
   destination: StatusDestination | null
 }
@@ -58,6 +60,18 @@ function fixActions(fix: PaidFix): StatusAction[] {
   return out
 }
 
+async function withCampReminders(db: Db, rows: LedgerRow[]): Promise<void> {
+  const camp = rows.filter((r) => r.side === 'receive' && r.kind === 'registration' && r.state !== 'sent')
+  if (!camp.length) return
+  const found = await db.query<{ id: string; at: Date | null; timezone: string }>(
+    `SELECT r.id, (SELECT max(p.sent_at) FROM payment_reminders p WHERE p.registration_id = r.id AND p.kind = 'manual' AND NOT p.skipped) AS at, e.timezone
+     FROM event_registrations r JOIN events e ON e.id = r.event_id WHERE r.id = ANY($1::text[]) AND e.kind = 'camp' AND r.order_id IS NULL`, [camp.map((r) => r.ref)])
+  for (const row of camp) {
+    const reminded = found.find((f) => f.id === row.ref)
+    row.remindedText = reminded?.at ? remindedText(reminded.at, reminded.timezone) : null
+  }
+}
+
 async function withPaidFixes(db: Db, rows: LedgerRow[]): Promise<void> {
   const single = rows.filter((r) => r.id.startsWith('outside:') && r.side === 'receive' && (r.kind === 'booking' || r.kind === 'registration'))
   if (!single.length) return
@@ -84,6 +98,7 @@ function pendingRow(group: StatusGroup): LedgerRow {
     id: whole ? `pending:order:${status.ref}:${lead.role}` : `pending:${lead.kind}:${lead.id}:${lead.role}`,
     kind: status.scope, ref: status.ref, side: status.side,
     amountCents, amountText: signed(amountCents), person: status.person, title, whenText: lead.whenText, at: lead.at, state: status.state, label, method: status.method,
+    remindedText: null,
     actions: group.actions, destination: group.destination,
   }
 }
@@ -199,7 +214,7 @@ function directRefundRows(events: DirectRefundEvent[], actor: Actor): LedgerRow[
         : (e.sessionId ? `/sessions/${e.sessionId}` : e.eventId ? `/events/${e.eventId}` : null)
       return {
         id: `directRefund:${e.rowId}:${side}`, kind, ref, side, amountCents, amountText: signed(amountCents),
-        person, title, whenText, at: new Date(e.sentAt ?? e.createdAt), state, label, method: m, actions,
+        person, title, whenText, at: new Date(e.sentAt ?? e.createdAt), state, label, method: m, remindedText: null, actions,
         destination: path ? { kind: kind === 'booking' ? 'lesson' : 'event', path } : null,
       }
     }
@@ -264,7 +279,7 @@ function completedRows(events: MoneyEvent[], kind: Kind, actor: Actor): LedgerRo
       }
       out.push({
         id: `${kind}:${refKind}:${key}:${side}`, kind: refKind, ref, side, amountCents: cents, amountText: signed(cents),
-        person: first(payer ? lead.providerName : lead.payerName), title, whenText, at: new Date(lead.at), state, label, method: m, actions: [], destination: null,
+        person: first(payer ? lead.providerName : lead.payerName), title, whenText, at: new Date(lead.at), state, label, method: m, remindedText: null, actions: [], destination: null,
       })
     }
   }
@@ -280,6 +295,7 @@ export async function moneyLedger(db: Db, actor: Actor, input: { timezone?: stri
     cardPayments(db, actor, upper, cap), cardRefunds(db, actor, upper, cap), outsideReceipts(db, actor, upper, cap), directRefundEvents(db, actor, upper, cap, !upperMonth),
     upperMonth ? Promise.resolve<PendingResult>({ rows: [], omitted: 0 }) : pendingWithInventory(db, actor),
   ])
+  await withCampReminders(db, pendingResult.rows)
   const pending = [...pendingResult.rows, ...directRefundRows(direct.filter((e) => e.pending), actor)]
     .sort((a, b) => b.at.getTime() - a.at.getTime() || a.id.localeCompare(b.id))
   const directCompleted = direct.filter((e) => !e.pending)

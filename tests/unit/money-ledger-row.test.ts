@@ -7,7 +7,7 @@ import { ledgerActionRequest, type MoneyRowData } from '@/app/(app)/money/money-
 const row: MoneyRowData = {
   id: 'booking:1', kind: 'booking', ref: '1', side: 'pay', amountCents: -3575, amountText: '−$35.75',
   person: 'Alex', title: 'Leo’s private lesson', whenText: 'Dec 5', at: '2026-12-05T22:00:00Z',
-  state: 'sent', label: 'I paid $35.75 · waiting for Alex', method: 'venmo', actions: [], destination: null,
+  state: 'sent', label: 'I paid $35.75 · waiting for Alex', method: 'venmo', remindedText: null, actions: [], destination: null,
 }
 
 function render(overrides: Partial<MoneyRowData>, isPending: boolean) {
@@ -22,6 +22,12 @@ describe('Money ledger row', () => {
     expect(html).toContain('−$35.75')
     expect(html).toContain('Dec 5 · Venmo · I paid $35.75 · waiting for Alex')
     expect(html).not.toMatch(/<button|<a\s/)
+  })
+
+  it('shows the recorded reminder time under the pending status and nowhere else', () => {
+    expect(render({ side: 'receive', remindedText: 'Reminded Dec 4, 9:15 AM' }, true)).toContain('Reminded Dec 4, 9:15 AM')
+    expect(render({ side: 'receive', remindedText: null }, true)).not.toContain('Reminded')
+    expect(render({ remindedText: 'Reminded Dec 4, 9:15 AM' }, false)).not.toContain('Reminded')
   })
 
   it('renders completed amounts normally and links only a supplied destination', () => {

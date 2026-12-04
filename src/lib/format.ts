@@ -588,6 +588,10 @@ export const CHAT_UPDATE_COPY: Record<ChatUpdateKind, ChatUpdateCopy> = {
     coach: { text: 'I posted {day}’s plan.' }, others: { text: '{coach} posted {day}’s plan.' } },
 }
 
+export const CHAT_UPDATE_ACTIONS: Partial<Record<ChatUpdateKind, { label: string; path: string }>> = {
+  payment_remind: { label: 'View payment', path: '/money' },
+}
+
 export const CHAT_UPDATE_GROUP_FORBIDDEN = ['kid', 'family', 'amount', 'method', 'item'] as const
 
 export const MESSAGE_COPY = {
