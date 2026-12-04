@@ -89,3 +89,39 @@ describe('Money iOS row and footer source contract', () => {
     expect(screen).toContain('ForEach(snapshot.completed) { month in')
   })
 })
+
+describe('Money iOS already shows initials until a photo decodes and keeps the true minus', () => {
+  const shell = readFileSync('ios-native/Vamoverse/MeScreen.swift', 'utf8')
+  const chatLook = readFileSync('ios-native/Vamoverse/ChatLook.swift', 'utf8')
+  const avatar = shell.slice(shell.indexOf('struct Avatar: View'), shell.indexOf('@MainActor @Observable\nfinal class PhotoCache'))
+  const fixture = readFileSync('ios-native/VamoKit/Tests/VamoKitTests/Fixtures/money.ledger.read-states.json', 'utf8')
+
+  it('draws the row portrait through the shared Avatar, with the server photo path and a circle (no corner)', () => {
+    expect(rowView).toContain('Avatar(name: row.person, photoUrl: row.photoUrl, size: 28)')
+    expect(avatar).toContain('var corner: CGFloat? = nil')
+    expect(chatLook).toContain('return Circle().path(in: rect)')
+  })
+
+  it('shows the initials circle whenever no decoded image is available, and swaps in the photo only once it is decoded', () => {
+    expect(avatar).toContain('if let url, let image = shown(for: url) {')
+    expect(avatar).toContain('Image(uiImage: image).resizable().scaledToFill()')
+    expect(avatar).toContain('} else {\n                placeholder\n            }')
+    expect(avatar).toContain('Text(initials).font(.system(size: size * 0.36, weight: .semibold))')
+    expect(avatar).toContain('guard let url else { return }')
+    expect(avatar).toContain('if let image = await PhotoCache.shared.load(url) { loaded = EpochTagged((url, image), epoch: epoch) }')
+    expect(avatar).toContain('.accessibilityHidden(true)')
+  })
+
+  it('prints the amount unchanged, so the real U+2212 from the server reaches the screen and the speech label', () => {
+    expect(rowView).toContain('Text(row.amountText)')
+    expect(rowView).not.toMatch(/amountText[^\n]*(replacingOccurrences|replacing\()/)
+    expect(rowView).toContain('.accessibilityLabel(Text(verbatim: isPending ? pendingAmountSpeech : row.amountText))')
+    expect(rowView).toContain('case "−", "-": "Pending minus \\(row.amountText.dropFirst())"')
+  })
+
+  it('decodes the recorded ledger fixture with a real U+2212 in its debit amounts', () => {
+    const debits = [...fixture.matchAll(/"amountText":\s*"([^"]+)"/g)].map((m) => m[1]).filter((t) => t.startsWith('\u2212'))
+    expect(debits.length).toBeGreaterThan(0)
+    for (const text of debits) expect(text.codePointAt(0)).toBe(0x2212)
+  })
+})
