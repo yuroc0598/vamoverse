@@ -172,4 +172,28 @@ struct WeekGridLayoutTests {
         layout = try grid(model)
         #expect(layout.isStale && layout.columns.allSatisfy { $0.day.controls.create == .hidden(.stale) || $0.day.controls.create == .hidden(.dayPast) })
     }
+
+    @Test func onlyEntriesThatTouchTheRepeatedHourAreMarkedAndALongEntryInTheSameClusterReusesAFreeColumn() throws {
+        let sunday = "2027-11-07"
+        let f = P.frame(sunday)
+        func utc(_ text: String) -> Date { VamoJSON.parseDate(text)! }
+        let day = P.day(sunday, busy: [P.busy("before", utc("2027-11-07T07:00:00.000Z"), utc("2027-11-07T07:30:00.000Z"), day: f), P.busy("after", utc("2027-11-07T10:00:00.000Z"), utc("2027-11-07T11:00:00.000Z"), day: f),
+                                       P.busy("inside", utc("2027-11-07T08:30:00.000Z"), utc("2027-11-07T08:45:00.000Z"), day: f, startOffset: "-07:00", endOffset: "-07:00")])
+        let layout = try grid(try loaded(try weekRead("2027-11-07", perDay: [sunday: day]), start: "2027-11-07"))
+        let entries = try column(layout, sunday).entries
+        func marked(_ id: String) -> Bool? { entries.first { $0.entry.sourceId == id }?.touchesRepeatedHour }
+        #expect(marked("before") == false && marked("after") == false && marked("inside") == true)
+        let monday = "2026-12-07"
+        let mf = P.frame(monday)
+        let cluster = P.day(monday, busy: [P.busy("long", P.at(monday, 10), P.at(monday, 13), day: mf)], occupied: [P.occupied(P.at(monday, 10), P.at(monday, 11), day: mf), P.occupied(P.at(monday, 11), P.at(monday, 12), day: mf)])
+        let clustered = try grid(try loaded(try weekRead("2026-12-06", perDay: [monday: cluster]), start: "2026-12-06"))
+        let spans = try column(clustered, monday).entries
+        #expect(spans.count == 3 && spans.allSatisfy { $0.columnCount == 2 } && Set(spans.map(\.column)) == [0, 1])
+        let late = try #require(spans.first { $0.entry.start == P.at(monday, 11) })
+        let early = try #require(spans.first { $0.entry.start == P.at(monday, 10) && $0.entry.kind == .occupied })
+        #expect(late.column == early.column)
+        let exact = P.day(monday, occupied: [P.occupied(P.at(monday, 22), mf.end, day: mf)])
+        let atEdge = try grid(try loaded(try weekRead("2026-12-06", perDay: [monday: exact]), start: "2026-12-06"))
+        #expect(try column(atEdge, monday).entries.first?.heightMinutes == 120)
+    }
 }

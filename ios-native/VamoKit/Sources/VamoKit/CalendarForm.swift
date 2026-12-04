@@ -1,5 +1,9 @@
 import Foundation
 
+public enum CalendarFormCopy {
+    public static let selectAgain = "Your calendar changed. Select the available time again."
+}
+
 public enum CalendarWriteRequest: Sendable, Equatable {
     case add(AvailabilityAddInput)
     case edit(AvailabilityEditInput)
@@ -61,6 +65,7 @@ public struct CalendarForm: Sendable, Equatable {
     public private(set) var errors: [CalendarRefusal.Field: FieldError] = [:]
     public private(set) var formError: String?
     public private(set) var routeToOffer = false
+    public private(set) var revisionStale = false
     public private(set) var phase: Phase = .editing
 
     private init(kind: Kind, date: String, target: Target?, targeting: Targeting, start: Date?, end: Date?, court: CourtDraft, repeatChoice: RepeatChoice) {
@@ -174,8 +179,18 @@ public struct CalendarForm: Sendable, Equatable {
             formError = refusal.message
             phase = .editing
         case .staleNeedsReselect:
-            formError = refusal.message
-            phase = .staleNeedsReselect
+            switch (kind, refusal.reason) {
+            case (.edit, .staleRevision), (.edit, .staleFragment), (.remove, .staleRevision), (.remove, .staleFragment):
+                formError = CalendarFormCopy.selectAgain
+                phase = .staleNeedsReselect
+            case (.make, .staleRevision):
+                formError = refusal.message
+                revisionStale = true
+                phase = .editing
+            default:
+                formError = refusal.message
+                phase = .staleNeedsReselect
+            }
         case .setupPrerequisite:
             formError = refusal.message
             routeToOffer = true
@@ -191,6 +206,15 @@ public struct CalendarForm: Sendable, Equatable {
     }
 
     public mutating func succeeded() { phase = .done }
+
+    @discardableResult
+    public mutating func adoptRevision(_ revision: Int64) -> Bool {
+        guard kind == .make, revisionStale, phase == .editing else { return false }
+        targeting = Targeting(revision: revision, role: targeting.role, scope: targeting.scope)
+        revisionStale = false
+        formError = nil
+        return true
+    }
 
     public mutating func abandonSubmit() { if phase == .submitting { phase = .editing } }
 

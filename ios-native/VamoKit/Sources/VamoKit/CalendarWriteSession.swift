@@ -20,6 +20,7 @@ public struct CalendarWriteSession: Sendable, Equatable {
     public init() {}
 
     public mutating func begin(form: inout CalendarForm, model: CalendarModel, scope: CalendarScope) -> (ticket: Ticket, request: CalendarWriteRequest)? {
+        if form.kind == .make, form.revisionStale, let current = model.revision, !model.isStale { form.adoptRevision(current) }
         guard inFlight == nil, form.phase == .editing, form.targeting.scope.accepts(scope), scope.accepts(form.targeting.scope),
               let revision = model.revision, revision == form.targeting.revision, !model.isStale,
               case .layout(let layout) = model.renderDay(form.date), let request = form.beginSubmit(controls: layout.controls) else { return nil }

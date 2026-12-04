@@ -180,7 +180,7 @@ struct CalendarFormTests {
         form.setEnd(P.at(date, 11, 30))
         _ = form.beginSubmit(controls: enabled)
         form.apply(refusal: try refusal("stale_fragment", field: "none", status: 409, revision: 8))
-        #expect(form.phase == .staleNeedsReselect && form.saveBlock(controls: enabled) == .needsReselect && form.end == P.at(date, 11, 30) && form.start == P.at(date, 10) && form.formError == "words for stale_fragment")
+        #expect(form.phase == .staleNeedsReselect && form.saveBlock(controls: enabled) == .needsReselect && form.end == P.at(date, 11, 30) && form.start == P.at(date, 10) && form.formError == "Your calendar changed. Select the available time again.")
         form.setStart(P.at(date, 10, 15))
         let blockedRequest = form.beginSubmit(controls: enabled)
         #expect(form.saveBlock(controls: enabled) == .needsReselect && blockedRequest == nil && form.targeting.revision == 7)
@@ -198,9 +198,12 @@ struct CalendarFormTests {
         var make = CalendarForm.make(date: date, start: P.at(date, 10), end: P.at(date, 11), targeting: targeting(7))
         _ = make.beginSubmit(controls: enabled)
         make.apply(refusal: try refusal("stale_revision", field: "none", status: 409, revision: 8))
-        let makePhase = make.phase
-        let makeReselect = make.reselect(targeting: targeting(8), target: nil)
-        #expect(makePhase == .staleNeedsReselect && makeReselect && make.targeting.revision == 8 && make.start == P.at(date, 10))
+        #expect(make.phase == .editing && make.revisionStale && make.formError == "words for stale_revision" && make.saveBlock(controls: enabled) == nil && make.targeting.revision == 7)
+        #expect(make.start == P.at(date, 10) && make.end == P.at(date, 11) && make.court == .defaultCourt)
+        let adopted = make.adoptRevision(8)
+        #expect(adopted && !make.revisionStale && make.targeting.revision == 8 && make.formError == nil && make.start == P.at(date, 10))
+        let again = make.adoptRevision(9)
+        #expect(again == false && make.targeting.revision == 8)
     }
 
     @Test func aReselectedOneTimeBlockDoesNotSilentlyChangeAnEveryWeekChoice() throws {
@@ -215,5 +218,30 @@ struct CalendarFormTests {
         #expect(form.repeatChoice == .everyWeek && form.repeatChoices == [.once] && form.saveBlock(controls: enabled) == .repeatNotAvailable && blocked == nil)
         let switchedBack = form.setRepeat(.once)
         #expect(switchedBack && form.saveBlock(controls: enabled) == nil)
+    }
+
+    @Test func theApprovedSelectAgainCopyIsOnlyForStaleRevisionOrFragmentOnEditAndRemoveAndEverythingElseKeepsItsOwnError() throws {
+        let selectAgain = "Your calendar changed. Select the available time again."
+        for reason in ["stale_revision", "stale_fragment"] {
+            var edit = try #require(CalendarForm.edit(date: date, entry: try entry(), targeting: targeting()))
+            _ = edit.beginSubmit(controls: enabled)
+            edit.apply(refusal: try refusal(reason, field: "none", status: 409, revision: 8))
+            #expect(edit.formError == selectAgain && edit.phase == .staleNeedsReselect && !edit.revisionStale)
+            var remove = try #require(CalendarForm.remove(date: date, entry: try entry(), targeting: targeting()))
+            _ = remove.beginSubmit(controls: enabled)
+            remove.apply(refusal: try refusal(reason, field: "none", status: 409, revision: 8))
+            #expect(remove.formError == selectAgain && remove.phase == .staleNeedsReselect)
+        }
+        for reason in ["target_not_active_on_date", "day_unknown"] {
+            var edit = try #require(CalendarForm.edit(date: date, entry: try entry(), targeting: targeting()))
+            _ = edit.beginSubmit(controls: enabled)
+            edit.apply(refusal: try refusal(reason, field: "none", status: 409, revision: 8))
+            #expect(edit.formError == "words for \(reason)" && edit.phase == .staleNeedsReselect)
+        }
+        var make = CalendarForm.make(date: date, start: P.at(date, 10), end: P.at(date, 11), targeting: targeting())
+        _ = make.beginSubmit(controls: enabled)
+        make.apply(refusal: try refusal("day_unknown", field: "none", status: 409, revision: 8))
+        #expect(make.formError == "words for day_unknown" && make.phase == .staleNeedsReselect && !make.revisionStale)
+        #expect(CalendarFormCopy.selectAgain == selectAgain)
     }
 }
