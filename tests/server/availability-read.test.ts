@@ -363,7 +363,7 @@ describe('availability.days (read-only, existing weekly hours)', () => {
     expect(await spans()).toEqual([['08:00', '14:00']])
   })
 
-  it('registers the read and the three write commands, and nothing else', () => {
-    expect(Object.keys(commands).filter((n) => n.startsWith('availability.')).sort()).toEqual(['availability.add', 'availability.days', 'availability.edit', 'availability.remove'])
+  it('registers the read and the four write commands, and nothing else', () => {
+    expect(Object.keys(commands).filter((n) => n.startsWith('availability.')).sort()).toEqual(['availability.add', 'availability.block', 'availability.days', 'availability.edit', 'availability.remove'])
   })
 })

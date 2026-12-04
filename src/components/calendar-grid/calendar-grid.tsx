@@ -5,8 +5,8 @@ import Link from 'next/link'
 import { toast } from 'sonner'
 import { httpWriter, type RefreshRange, type Writer } from '@/lib/calendar-grid/availability-client'
 import { CALENDAR_DRAFT_COPY as COPY, slotLabel } from '@/lib/calendar-grid/copy'
-import { draftForFragment, draftForSlot, resolvedCourtId, resolveWall, type Draft, type FieldIssue } from '@/lib/calendar-grid/form'
-import { planRemove, planWrite, seedFromHeld, settleWrite, type LiveRead, type Mode, type Settle } from '@/lib/calendar-grid/controller'
+import { blockedMessage, draftForBlock, draftForFragment, draftForSlot, resolvedCourtId, resolveWall, type BlockDraft, type Draft, type FieldIssue } from '@/lib/calendar-grid/form'
+import { planBlock, planRemove, planWrite, seedFromHeld, settleBlock, settleWrite, type LiveRead, type Mode, type Settle } from '@/lib/calendar-grid/controller'
 import { focusAfterClose, mayMoveFocus, rovingNext, targetAfterRemoval } from '@/lib/calendar-grid/focus'
 import { clockLabel, dateLabel, hourLines, rangeLabel } from '@/lib/calendar-grid/frame'
 import { gutterFor, lineTop, rectOf } from '@/lib/calendar-grid/geometry'
@@ -18,7 +18,7 @@ import { visibleRange } from '@/lib/calendar-grid/model'
 import { CALENDAR_VIEW_LABELS } from '@/lib/calendar-view'
 import { cn } from '@/lib/utils'
 import { DayGrid, type OverlayContext } from './day-grid'
-import { EditorSheet, RemoveSheet, SlotMenu, ViewSheet } from './availability-sheet'
+import { BlockSheet, EditorSheet, RemoveSheet, SlotMenu, ViewSheet } from './availability-sheet'
 
 export interface CalendarGridProps {
   view: 'day' | 'week'
@@ -34,7 +34,8 @@ export interface CalendarGridProps {
 
 interface Target { day: GridDay; fragment: FragmentInfo; startMin: number; endMin: number }
 
-const MENU_HEIGHT = 56
+const MENU_ITEM = 44
+const MENU_PAD = 8
 const MENU_GAP = 6
 
 export function CalendarGrid({ view, dates, read: initial, sources, today, fallback, writer = httpWriter, dayHrefs, now = Date.now }: CalendarGridProps) {
@@ -43,6 +44,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
   const [selection, dispatch] = useReducer(selectionReducer, NO_SELECTION)
   const [mode, setMode] = useState<Mode>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
+  const [blockDraft, setBlockDraft] = useState<BlockDraft | null>(null)
   const [issue, setIssue] = useState<FieldIssue | null>(null)
   const [banner, setBanner] = useState<string | null>(null)
   const [held, setHeld] = useState<Draft | null>(null)
@@ -105,6 +107,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
     setBanner(null)
     setHeld(null)
     setTarget(null)
+    setBlockDraft(null)
     restoreFocus()
   }, [restoreFocus])
 
@@ -147,6 +150,14 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
     setDraft(seed(draftForSlot(selectedDay.model.frame, selection.slot.startMin, minimum)))
     setHeld(null)
     setMode('make')
+  }
+
+  const makeBlock = () => {
+    if (!selection.slot || !selectedDay || !meta.blockAllowed || !selectedDay.blockable) return
+    dispatch({ type: 'menu-choose' })
+    setBlockDraft(draftForBlock(selectedDay.model.frame, selection.slot.startMin))
+    setHeld(null)
+    setMode('block')
   }
 
   const startEdit = () => {
@@ -204,12 +215,27 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
     void reconcile()
   }
 
+  const submitBlock = async () => {
+    if (!blockDraft || !selectedDay || busy) return
+    const plan = planBlock({ draft: blockDraft, frame: selectedDay.model.frame, nowMs: now(), revision, role: meta.role })
+    if (plan.kind === 'blocked') { setIssue(plan.issue); return }
+    setBusy(true)
+    setIssue(null)
+    setBanner(null)
+    const outcome = await writer.block(plan.input)
+    setBusy(false)
+    const settled = settleBlock({ outcome, read, message: blockedMessage(blockDraft) })
+    if (settled.mode === null) setBlockDraft(null)
+    settle(settled, outcome.ok ? plan.startMin : null)
+    void reconcile()
+  }
+
   const overlayFor = (day: GridDay) => {
     return function SlotOverlay(ctx: OverlayContext) {
       return (
         <SlotLayer
           day={day} ctx={ctx} today={today} nowMs={nowMs} selection={selection} stopKey={stopKey} onPick={pickSlot} onTab={setTabKey} register={registerSlot} keys={slotKeys}
-          menu={selection.surface === 'menu' && selection.slot && selection.slot.date === day.date ? selection.slot : null} onMake={makeAvailable} onCloseMenu={close}
+          menu={selection.surface === 'menu' && selection.slot && selection.slot.date === day.date ? selection.slot : null} onMake={makeAvailable} onBlock={meta.blockAllowed && day.blockable ? makeBlock : undefined} onCloseMenu={close}
         />
       )
     }
@@ -244,6 +270,12 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
     if (!selectedDay || !frame) return null
     if (mode === 'view' && target) {
       return <ViewSheet dateText={dateLabel(frame)} range={rangeLabel(frame, target.startMin, target.endMin)} weekly={target.fragment.recurrence === 'weekly'} onEdit={startEdit} onRemove={() => (target.fragment.recurrence === 'weekly' ? setMode('remove') : void remove('once'))} onClose={close} />
+    }
+    if (mode === 'block' && blockDraft) {
+      return (
+        <BlockSheet draft={blockDraft} frame={frame} dateText={dateLabel(frame)} issue={issue} banner={banner} busy={busy}
+          onDraft={(next) => { setBlockDraft(next); if (issue && issue.field !== 'none') setIssue(null) }} onSubmit={() => void submitBlock()} onClose={close} />
+      )
     }
     if (mode === 'remove') return <RemoveSheet onJustThis={() => void remove('once')} onEveryWeek={() => void remove('every_week')} onClose={close} />
     if ((mode === 'make' || mode === 'edit') && draft) {
@@ -317,13 +349,15 @@ interface SlotLayerProps {
   keys: () => string[]
   menu: { date: string; startMin: number; endMin: number } | null
   onMake: () => void
+  onBlock?: () => void
   onCloseMenu: () => void
 }
 
-function SlotLayer({ day, ctx, today, nowMs, selection, stopKey, onPick, onTab, register, keys, menu, onMake, onCloseMenu }: SlotLayerProps) {
+function SlotLayer({ day, ctx, today, nowMs, selection, stopKey, onPick, onTab, register, keys, menu, onMake, onBlock, onCloseMenu }: SlotLayerProps) {
   const slots = emptySlots(day.model, { today, nowMs, range: { fromMin: ctx.fromMin, toMin: ctx.toMin } })
   const menuRect = menu ? rectOf(ctx.fromMin, menu) : null
-  const below = menuRect ? menuRect.top + menuRect.height + MENU_GAP + MENU_HEIGHT <= ctx.height : true
+  const menuHeight = MENU_PAD + MENU_ITEM * (onBlock ? 2 : 1)
+  const below = menuRect ? menuRect.top + menuRect.height + MENU_GAP + menuHeight <= ctx.height : true
   const frame = day.model.frame
   return (
     <>
@@ -348,7 +382,7 @@ function SlotLayer({ day, ctx, today, nowMs, selection, stopKey, onPick, onTab, 
           />
         )
       })}
-      {menu && menuRect && <SlotMenu below={below} top={below ? menuRect.top + menuRect.height + MENU_GAP : Math.max(0, menuRect.top - MENU_HEIGHT - MENU_GAP)} onMake={onMake} onClose={onCloseMenu} />}
+      {menu && menuRect && <SlotMenu below={below} top={below ? menuRect.top + menuRect.height + MENU_GAP : Math.max(0, menuRect.top - menuHeight - MENU_GAP)} onMake={onMake} onBlock={onBlock} onClose={onCloseMenu} />}
     </>
   )
 }

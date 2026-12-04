@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { CALENDAR_DRAFT_COPY as COPY } from '@/lib/calendar-grid/copy'
-import { offsetChoices, type Draft, type FieldIssue } from '@/lib/calendar-grid/form'
+import { BLOCK_NOTE_MAX, earliestUntil, offsetChoices, repeatSummary, type BlockDraft, type Draft, type FieldIssue } from '@/lib/calendar-grid/form'
 import type { DayFrame } from '@/lib/calendar-grid/frame'
 import { cn } from '@/lib/utils'
 
@@ -66,7 +66,7 @@ export function RemoveSheet({ onJustThis, onEveryWeek, onClose }: { onJustThis: 
   )
 }
 
-function TimeField({ id, label, wall, pass, frame, issue, onWall, onPass }: {
+export function TimeField({ id, label, wall, pass, frame, issue, onWall, onPass }: {
   id: string; label: string; wall: string; pass: 1 | 2 | null; frame: DayFrame; issue: FieldIssue | null
   onWall: (wall: string) => void; onPass: (pass: 1 | 2 | null) => void
 }) {
@@ -150,13 +150,13 @@ export function EditorSheet({ draft, frame, dateText, courts, shownCourt, issue,
           </div>
           {at('recurrence') && <p id={`${base}-recurrence-error`} role="alert" className="mt-1 text-sm text-red-700">{at('recurrence')!.text}</p>}
         </fieldset>
-        <button type="submit" disabled={saveDisabled || busy} className="mt-4 flex min-h-11 w-full items-center justify-center rounded-xl bg-court-500 px-4 text-sm font-semibold text-white disabled:opacity-50">{COPY.save}</button>
+        <button type="submit" disabled={saveDisabled} aria-disabled={busy || undefined} className="mt-4 flex min-h-11 w-full items-center justify-center rounded-xl bg-court-500 px-4 text-sm font-semibold text-white disabled:opacity-50 aria-disabled:opacity-50">{COPY.save}</button>
       </form>
     </Sheet>
   )
 }
 
-export function SlotMenu({ below, top, onMake, onClose }: { below: boolean; top: number; onMake: () => void; onClose: () => void }) {
+export function SlotMenu({ below, top, onMake, onBlock, onClose }: { below: boolean; top: number; onMake: () => void; onBlock?: () => void; onClose: () => void }) {
   const first = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   useEffect(() => { first.current?.focus() }, [])
@@ -168,12 +168,87 @@ export function SlotMenu({ below, top, onMake, onClose }: { below: boolean; top:
     document.addEventListener('mousedown', outside)
     return () => document.removeEventListener('mousedown', outside)
   }, [onClose])
+  const item = 'flex min-h-11 w-full items-center rounded-md px-3 text-sm hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-court-500'
   return (
     <div
       ref={menu} role="menu" data-placement={below ? 'below' : 'above'} className="absolute left-12 z-30 w-56 rounded-[10px] border bg-white p-1 shadow-[0_6px_20px_rgba(0,0,0,.16)]" style={{ top }}
-      onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); onClose() } }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') { event.stopPropagation(); onClose(); return }
+        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+        const items = [...(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
+        if (!items.length) return
+        event.preventDefault()
+        const at = items.indexOf(document.activeElement as HTMLElement)
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : event.key === 'ArrowDown' ? Math.min(items.length - 1, at + 1) : Math.max(0, at - 1)
+        items[next].focus()
+      }}
     >
-      <button ref={first} type="button" role="menuitem" className="flex min-h-11 w-full items-center rounded-md px-3 text-sm hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-court-500" onClick={onMake}>{COPY.makeAvailable}</button>
+      <button ref={first} type="button" role="menuitem" className={item} onClick={onMake}>{COPY.makeAvailable}</button>
+      {onBlock && <button type="button" role="menuitem" className={item} onClick={onBlock}>{COPY.blockThisTime}</button>}
     </div>
+  )
+}
+
+export interface BlockSheetProps {
+  draft: BlockDraft
+  frame: DayFrame
+  dateText: string
+  issue: FieldIssue | null
+  banner: string | null
+  busy: boolean
+  onDraft: (draft: BlockDraft) => void
+  onSubmit: () => void
+  onClose: () => void
+}
+
+export function BlockSheet({ draft, frame, dateText, issue, banner, busy, onDraft, onSubmit, onClose }: BlockSheetProps) {
+  const titleId = useId()
+  const base = useId()
+  const at = (field: 'start' | 'end' | 'recurrence' | 'until' | 'note'): FieldIssue | null => (issue && issue.field === field ? issue : null)
+  const formLevel = issue && (issue.field === 'none' || issue.field === 'court') ? issue.text : banner
+  const wallChange = (key: 'startWall' | 'endWall', passKey: 'startPass' | 'endPass') => (wall: string) => onDraft({ ...draft, [key]: wall, [passKey]: null })
+  const weekly = draft.recurrence === 'weekly'
+  return (
+    <Sheet title={COPY.blockThisTime} titleId={titleId} onClose={onClose}>
+      <form noValidate onSubmit={(event) => { event.preventDefault(); onSubmit() }}>
+        <p className="text-sm text-muted-foreground">{COPY.blockSub.replace('{date}', dateText)}</p>
+        {formLevel && <p role="alert" className="mt-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{formLevel}</p>}
+        <TimeField id={`${base}-start`} label={COPY.start} wall={draft.startWall} pass={draft.startPass} frame={frame} issue={at('start')} onWall={wallChange('startWall', 'startPass')} onPass={(pass) => onDraft({ ...draft, startPass: pass })} />
+        <TimeField id={`${base}-end`} label={COPY.end} wall={draft.endWall} pass={draft.endPass} frame={frame} issue={at('end')} onWall={wallChange('endWall', 'endPass')} onPass={(pass) => onDraft({ ...draft, endPass: pass })} />
+        <fieldset className="mt-3">
+          <div role="radiogroup" className="grid grid-cols-2 gap-1 rounded-xl bg-gray-100 p-1" aria-describedby={at('recurrence') ? `${base}-recurrence-error` : undefined}>
+            {([['once', COPY.once], ['weekly', COPY.weekly]] as const).map(([value, label]) => (
+              <label key={value} className={cn('flex min-h-11 cursor-pointer items-center justify-center rounded-lg text-sm font-semibold', draft.recurrence === value ? 'bg-white shadow' : 'text-muted-foreground')}>
+                <input type="radio" name={`${base}-recurrence`} className="sr-only" checked={draft.recurrence === value} onChange={() => onDraft({ ...draft, recurrence: value, ...(value === 'once' ? { until: '' } : {}) })} />
+                {label}
+              </label>
+            ))}
+          </div>
+          {at('recurrence') && <p id={`${base}-recurrence-error`} role="alert" className="mt-1 text-sm text-red-700">{at('recurrence')!.text}</p>}
+        </fieldset>
+        {weekly ? (
+          <div className="mt-3 space-y-2">
+            <p className="text-sm text-muted-foreground">{repeatSummary(draft.date, draft.until)}</p>
+            <div>
+              <label htmlFor={`${base}-until`} className="mb-1 block text-sm font-medium">{COPY.untilLabel}</label>
+              <input
+                id={`${base}-until`} type="date" min={earliestUntil(draft.date)} value={draft.until} aria-invalid={at('until') ? true : undefined} aria-describedby={at('until') ? `${base}-until-error` : undefined}
+                className="min-h-11 w-full rounded-xl border px-3" onChange={(event) => onDraft({ ...draft, until: event.target.value })}
+              />
+              {at('until') && <p id={`${base}-until-error`} role="alert" className="mt-1 text-sm text-red-700">{at('until')!.text}</p>}
+            </div>
+            {draft.until && <button type="button" className="flex min-h-11 items-center rounded-xl border px-4 text-sm font-semibold hover:bg-gray-50" onClick={() => onDraft({ ...draft, until: '' })}>{COPY.clearDate}</button>}
+          </div>
+        ) : <p className="mt-3 text-sm text-muted-foreground">{COPY.justThisDay}</p>}
+        <div className="mt-3">
+          <textarea
+            rows={2} maxLength={BLOCK_NOTE_MAX} value={draft.note} placeholder={COPY.notePlaceholder} aria-label={COPY.notePlaceholder} aria-invalid={at('note') ? true : undefined}
+            className="w-full rounded-xl border px-3 py-2 text-base sm:text-sm" onChange={(event) => onDraft({ ...draft, note: event.target.value })}
+          />
+          {at('note') && <p role="alert" className="mt-1 text-sm text-red-700">{at('note')!.text}</p>}
+        </div>
+        <button type="submit" aria-disabled={busy || undefined} className="mt-4 flex min-h-11 w-full items-center justify-center rounded-xl bg-court-500 px-4 text-sm font-semibold text-white aria-disabled:opacity-50">{COPY.blockButton}</button>
+      </form>
+    </Sheet>
   )
 }

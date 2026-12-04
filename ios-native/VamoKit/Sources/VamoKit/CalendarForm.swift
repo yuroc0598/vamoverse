@@ -4,14 +4,72 @@ public enum CalendarFormCopy {
     public static let selectAgain = "Your calendar changed. Select the available time again."
 }
 
+public struct PrivateNote: Sendable, Equatable, CustomStringConvertible, CustomDebugStringConvertible {
+    public static let limit = 200
+
+    public let text: String
+
+    public init(_ value: String = "") { text = String(value.prefix(Self.limit)) }
+
+    public var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    public var trimmed: String? {
+        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
+    }
+
+    public var description: String { "PrivateNote(redacted)" }
+    public var debugDescription: String { "PrivateNote(redacted)" }
+}
+
+public enum BlockCopy {
+    public static let title = "Block this time"
+    public static let once = "Blocked. My page skips it."
+    public static let justThisDay = "Just this day."
+    public static let notePlaceholder = "Note (only I can see it)"
+    public static let onceLabel = "Once"
+    public static let weeklyLabel = "Weekly"
+    public static let untilLabel = "Until (optional)"
+    public static let clearDate = "Clear date"
+    public static let action = "Block"
+
+    private static let weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+    private static let weekdaysShort = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+    private static let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+    private static func parts(_ date: String) -> (weekday: Int, month: Int, day: Int)? {
+        guard let civil = CivilDate.parse(date) else { return nil }
+        let serial = StrictInstant.daysFromCivil(year: civil.year, month: civil.month, day: civil.day)
+        return (((serial % 7) + 11) % 7, civil.month, civil.day)
+    }
+
+    public static func shortDate(_ date: String) -> String? {
+        guard let parts = parts(date) else { return nil }
+        return "\(weekdaysShort[parts.weekday]), \(months[parts.month - 1]) \(parts.day)"
+    }
+
+    public static func subtitle(date: String) -> String? { shortDate(date).map { "\($0). People can’t book me then." } }
+
+    public static func repeatSummary(date: String, until: String?) -> String? {
+        guard let parts = parts(date) else { return nil }
+        let name = weekdays[parts.weekday]
+        guard let until else { return "Every \(name). No end date." }
+        guard let end = shortDate(until) else { return nil }
+        return "Every \(name) until \(end)."
+    }
+
+    public static func weekly(date: String, until: String?) -> String? { repeatSummary(date: date, until: until).map { "\($0) My page skips it." } }
+}
+
 public enum CalendarWriteRequest: Sendable, Equatable {
     case add(AvailabilityAddInput)
     case edit(AvailabilityEditInput)
     case remove(AvailabilityRemoveInput)
+    case block(AvailabilityBlockInput)
 }
 
 public struct CalendarForm: Sendable, Equatable {
-    public enum Kind: Sendable, Equatable { case make, edit, remove }
+    public enum Kind: Sendable, Equatable { case make, edit, remove, block }
     public enum RepeatChoice: Sendable, Equatable { case once, everyWeek }
     public enum CourtDraft: Sendable, Equatable {
         case defaultCourt
@@ -79,6 +137,8 @@ public struct CalendarForm: Sendable, Equatable {
     public private(set) var end: Date?
     public private(set) var court: CourtDraft
     public private(set) var repeatChoice: RepeatChoice
+    public private(set) var until: String?
+    public private(set) var note = PrivateNote()
     public private(set) var errors: [CalendarRefusal.Field: FieldError] = [:]
     public private(set) var formError: String?
     public private(set) var routeToOffer = false
@@ -93,6 +153,20 @@ public struct CalendarForm: Sendable, Equatable {
     public static func make(date: String, start: Date?, end: Date?, targeting: Targeting) -> CalendarForm {
         CalendarForm(kind: .make, date: date, target: nil, targeting: targeting, start: start, end: end, court: .defaultCourt, repeatChoice: .once)
     }
+
+    public static func block(date: String, startingAt start: Date, layout: DayModelLayout, targeting: Targeting) -> CalendarForm {
+        let end = min(start.addingTimeInterval(3600), layout.day.frame.end)
+        return CalendarForm(kind: .block, date: date, target: nil, targeting: targeting, start: start, end: end, court: .defaultCourt, repeatChoice: .once)
+    }
+
+    var creates: Bool { kind == .make || kind == .block }
+
+    public var successLine: String? {
+        guard kind == .block, phase == .done else { return nil }
+        return repeatChoice == .everyWeek ? BlockCopy.weekly(date: date, until: until) : BlockCopy.once
+    }
+
+    public var firstEligibleUntil: String? { kind == .block ? CivilDate.add(date, days: 7) : nil }
 
     public static func edit(date: String, entry: GridEntry, targeting: Targeting) -> CalendarForm? {
         guard let target = target(of: entry) else { return nil }
@@ -120,7 +194,7 @@ public struct CalendarForm: Sendable, Equatable {
 
     public var repeatChoices: [RepeatChoice] {
         switch kind {
-        case .make: [.once, .everyWeek]
+        case .make, .block: [.once, .everyWeek]
         case .edit, .remove: target?.recurrence == .weekly ? [.once, .everyWeek] : [.once]
         }
     }
@@ -129,15 +203,32 @@ public struct CalendarForm: Sendable, Equatable {
     public mutating func setEnd(_ value: Date?) { end = value; errors[.end] = nil }
     public mutating func setCourt(_ value: CourtDraft) { court = value; errors[.court] = nil }
 
+    public mutating func setNote(_ value: String) { note = PrivateNote(value) }
+
+    @discardableResult
+    public mutating func setUntil(_ value: String?) -> Bool {
+        guard kind == .block, repeatChoice == .everyWeek else { return false }
+        guard let value else { until = nil; errors[.until] = nil; return true }
+        guard CivilDate.parse(value) != nil else { return false }
+        until = value
+        errors[.until] = nil
+        return true
+    }
+
     @discardableResult
     public mutating func setRepeat(_ value: RepeatChoice) -> Bool {
         guard repeatChoices.contains(value) else { return false }
         repeatChoice = value
+        if value == .once { until = nil; errors[.until] = nil }
         errors[.recurrence] = nil
         return true
     }
 
-    public func saveBlock(controls: CalendarControls) -> SaveBlock? {
+    public func saveBlock(controls: CalendarControls) -> SaveBlock? { evaluate(controls: controls, blockControl: .hidden(.blockUnconfirmed)) }
+
+    public func saveBlock(layout: DayModelLayout) -> SaveBlock? { evaluate(controls: layout.controls, blockControl: layout.blockControl) }
+
+    private func evaluate(controls: CalendarControls, blockControl: ControlAvailability) -> SaveBlock? {
         switch phase {
         case .done: return .done
         case .submitting: return .submitting
@@ -145,12 +236,12 @@ public struct CalendarForm: Sendable, Equatable {
         case .editing: break
         }
         if revisionStale { return draftFits ? .refreshPending : .draftNoLongerFits }
-        let control: ControlAvailability = switch kind { case .make: controls.create; case .edit: controls.edit; case .remove: controls.remove }
+        let control: ControlAvailability = switch kind { case .make: controls.create; case .edit: controls.edit; case .remove: controls.remove; case .block: blockControl }
         if case .hidden(let block) = control { return .controlHidden(block) }
         if kind != .remove {
             if start == nil { return .startMissing }
             if end == nil { return .endMissing }
-            if court == .needsChoice { return .courtNeedsChoice }
+            if kind != .block, court == .needsChoice { return .courtNeedsChoice }
         }
         if !repeatChoices.contains(repeatChoice) { return .repeatNotAvailable }
         return nil
@@ -171,6 +262,11 @@ public struct CalendarForm: Sendable, Equatable {
         case .edit:
             guard let start, let end, let target else { return nil }
             return .edit(AvailabilityEditInput(occurrenceRef: target.occurrenceKey, scope: scope, visible: target.visible, next: UTCSpan(startsAt: start, endsAt: end), court: choice, revision: targeting.revision, role: targeting.role))
+        case .block:
+            guard let start, let end else { return nil }
+            let weekly = repeatChoice == .everyWeek
+            return .block(AvailabilityBlockInput(date: date, startsAt: start, endsAt: end, recurrence: weekly ? .weekly : .once, until: weekly ? until : nil, note: note.trimmed,
+                                                 revision: targeting.revision, role: targeting.role))
         case .remove:
             guard let target else { return nil }
             return .remove(AvailabilityRemoveInput(occurrenceRef: target.occurrenceKey, scope: scope, visible: target.visible, revision: targeting.revision, role: targeting.role))
@@ -179,6 +275,15 @@ public struct CalendarForm: Sendable, Equatable {
 
     public mutating func beginSubmit(controls: CalendarControls) -> CalendarWriteRequest? {
         guard saveBlock(controls: controls) == nil, let built = request() else { return nil }
+        return started(built)
+    }
+
+    public mutating func beginSubmit(layout: DayModelLayout) -> CalendarWriteRequest? {
+        guard saveBlock(layout: layout) == nil, let built = request() else { return nil }
+        return started(built)
+    }
+
+    private mutating func started(_ built: CalendarWriteRequest) -> CalendarWriteRequest {
         phase = .submitting
         errors = [:]
         formError = nil
@@ -202,7 +307,7 @@ public struct CalendarForm: Sendable, Equatable {
             case (.edit, .staleRevision), (.edit, .staleFragment), (.remove, .staleRevision), (.remove, .staleFragment):
                 formError = CalendarFormCopy.selectAgain
                 phase = .staleNeedsReselect
-            case (.make, _):
+            case (.make, _), (.block, _):
                 formError = refusal.message
                 revisionStale = true
                 draftFits = true
@@ -227,9 +332,22 @@ public struct CalendarForm: Sendable, Equatable {
 
     public mutating func succeeded() { phase = .done }
 
+    public mutating func applyUnknownOutcome(_ error: APIError?) {
+        errors = [:]
+        routeToOffer = false
+        formError = error?.message
+        if creates {
+            revisionStale = true
+            draftFits = true
+            phase = .editing
+        } else {
+            phase = .staleNeedsReselect
+        }
+    }
+
     @discardableResult
     public mutating func refresh(layout: DayModelLayout?, scope: CalendarScope) -> RefreshOutcome {
-        guard kind == .make, revisionStale, phase == .editing else { return .notStale }
+        guard creates, revisionStale, phase == .editing else { return .notStale }
         guard let layout, !layout.isStale, let revision = layout.revision, layout.role == targeting.role, layout.day.date == date,
               targeting.scope.accepts(scope), scope.accepts(targeting.scope) else { return .waiting }
         guard let start, let end, start < end, start >= layout.day.frame.start, end <= layout.day.frame.end,
@@ -244,7 +362,7 @@ public struct CalendarForm: Sendable, Equatable {
     }
 
     public func reselection(layout: DayModelLayout?, scope: CalendarScope) -> Reselection {
-        guard kind != .make, phase == .staleNeedsReselect else { return .notNeeded }
+        guard !creates, phase == .staleNeedsReselect else { return .notNeeded }
         guard let layout, !layout.isStale, layout.revision != nil, layout.role == targeting.role, layout.day.date == date,
               targeting.scope.accepts(scope), scope.accepts(targeting.scope) else { return .waiting }
         let choices = layout.layout.entries.filter { $0.kind == .available }.sorted { ($0.start, $0.end, $0.id) < ($1.start, $1.end, $1.id) }.compactMap { entry -> ReselectionChoice? in
@@ -271,9 +389,9 @@ public struct CalendarForm: Sendable, Equatable {
     @discardableResult
     public mutating func reselect(targeting refreshed: Targeting, target refreshedTarget: Target?) -> Bool {
         guard phase == .staleNeedsReselect else { return false }
-        if kind != .make, refreshedTarget == nil { return false }
+        if !creates, refreshedTarget == nil { return false }
         targeting = refreshed
-        if kind != .make { target = refreshedTarget }
+        if !creates { target = refreshedTarget }
         errors = [:]
         formError = nil
         phase = .editing

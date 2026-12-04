@@ -129,7 +129,7 @@ struct CalendarWriteSessionTests {
         #expect(none == nil)
     }
 
-    @Test func aResultForAnOldTicketOrAChangedScopeOrACancellationIsDroppedAndNeverStrandsTheForm() throws {
+    @Test func aResultForAnOldTicketOrAChangedScopeIsDroppedAndACancelledSuccessIsAnUnknownOutcomeNeverASilentRetry() throws {
         var model = try model()
         var session = CalendarWriteSession()
         var form = makeForm()
@@ -139,16 +139,77 @@ struct CalendarWriteSessionTests {
         let wrongTicket = session.finish(stale, result: .success(try result(revision: 8, fragments: [])), current: scope, cancelled: false, form: &form, model: &model)
         guard case .dropped = wrongTicket else { Issue.record("expected dropped"); return }
         #expect(session.inFlight == begun.ticket && form.phase == .submitting && model.revision == 7)
+
         let cancelled = session.finish(begun.ticket, result: .success(try result(revision: 8, fragments: [])), current: scope, cancelled: true, form: &form, model: &model)
         guard case .dropped = cancelled else { Issue.record("expected dropped"); return }
-        #expect(session.inFlight == nil && form.phase == .editing && model.revision == 7 && !model.needsReconcile)
+        #expect(session.inFlight == nil && form.phase == .editing && form.revisionStale && form.formError == nil && model.revision == 7 && model.needsReconcile)
+        let enabled = CalendarControls(create: .enabled, edit: .enabled, remove: .enabled)
+        #expect(form.saveBlock(controls: enabled) == .refreshPending)
         var again = makeForm()
-        let restarted = session.begin(form: &again, model: model, scope: scope)
+        let blockedWhileUnknown = session.begin(form: &again, model: model, scope: scope)
+        #expect(blockedWhileUnknown == nil)
+
+        var definite = try self.model()
+        var definiteForm = makeForm()
+        var other = CalendarWriteSession()
+        let definiteStart = other.begin(form: &definiteForm, model: definite, scope: scope)
+        let definiteBegun = try #require(definiteStart)
+        let forbidden = APIError(code: "forbidden", message: "Not allowed", status: 403)
+        let definiteOutcome = other.finish(definiteBegun.ticket, result: .failure(forbidden), current: scope, cancelled: true, form: &definiteForm, model: &definite)
+        guard case .dropped = definiteOutcome else { Issue.record("expected dropped"); return }
+        #expect(definiteForm.phase == .editing && !definiteForm.revisionStale && !definite.needsReconcile)
+        let restarted = other.begin(form: &definiteForm, model: definite, scope: scope)
         let next = try #require(restarted)
+
         let moved = CalendarScope(userId: "usr_alex", signInGeneration: 4, providerKey: "prov_1", date: date, view: .day)
-        let changed = session.finish(next.ticket, result: .success(try result(revision: 8, fragments: [])), current: moved, cancelled: false, form: &again, model: &model)
+        let changed = other.finish(next.ticket, result: .success(try result(revision: 8, fragments: [])), current: moved, cancelled: false, form: &definiteForm, model: &definite)
         guard case .dropped = changed else { Issue.record("expected dropped"); return }
-        #expect(again.phase == .editing && model.revision == 7)
+        #expect(definiteForm.phase == .editing && !definiteForm.revisionStale && definite.revision == 7 && !definite.needsReconcile)
+    }
+
+    @Test func aFailureWithNoTypedReasonThatMayHaveCommittedForcesTheRereadAndHoldsEveryKindOfForm() throws {
+        let enabled = CalendarControls(create: .enabled, edit: .enabled, remove: .enabled)
+        let unknowns: [APIError] = [APIError(code: "network", message: "No connection", status: 0), APIError(code: "decoding", message: "Something went wrong", status: 200),
+                                   APIError(code: "internal", message: "Something went wrong", status: 500), APIError(code: "unavailable", message: "Try later", status: 503)]
+        for failure in unknowns {
+            var model = try model()
+            var form = makeForm()
+            var session = CalendarWriteSession()
+            let started = session.begin(form: &form, model: model, scope: scope)
+            let begun = try #require(started)
+            let outcome = session.finish(begun.ticket, result: .failure(failure), current: scope, cancelled: false, form: &form, model: &model)
+            guard case .failed(let reported) = outcome else { Issue.record("expected failed"); return }
+            #expect(reported.code == failure.code && form.phase == .editing && form.revisionStale && form.formError == failure.message && form.saveBlock(controls: enabled) == .refreshPending)
+            #expect(model.needsReconcile && model.isStale)
+            guard case .layout(let layout) = model.renderDay(date) else { Issue.record("last known day must still render"); return }
+            #expect(layout.controls == CalendarControls(create: .hidden(.stale), edit: .hidden(.stale), remove: .hidden(.stale)))
+            var retry = form
+            let blocked = session.begin(form: &retry, model: model, scope: scope)
+            #expect(blocked == nil)
+        }
+        var model = try model()
+        var edit = try #require(CalendarForm.edit(date: date, entry: try availableEntry(model), targeting: targeting(7)))
+        var session = CalendarWriteSession()
+        let started = session.begin(form: &edit, model: model, scope: scope)
+        let begun = try #require(started)
+        let timeout = APIError(code: "network", message: "The request timed out", status: 0)
+        let outcome = session.finish(begun.ticket, result: .failure(timeout), current: scope, cancelled: false, form: &edit, model: &model)
+        guard case .failed = outcome else { Issue.record("expected failed"); return }
+        #expect(edit.phase == .staleNeedsReselect && edit.formError == "The request timed out" && model.needsReconcile)
+        #expect(edit.saveBlock(controls: enabled) == .needsReselect)
+    }
+
+    @Test func aDefiniteNonCommitFailureKeepsSaveAndNeverMarksTheModelUnknown() throws {
+        for failure in [APIError(code: "forbidden", message: "Not allowed", status: 403), APIError(code: "bad_request", message: "Use whole minutes.", status: 400), APIError(code: "not_found", message: "Missing", status: 404)] {
+            var model = try model()
+            var form = makeForm()
+            var session = CalendarWriteSession()
+            let started = session.begin(form: &form, model: model, scope: scope)
+            let begun = try #require(started)
+            let outcome = session.finish(begun.ticket, result: .failure(failure), current: scope, cancelled: false, form: &form, model: &model)
+            guard case .failed = outcome else { Issue.record("expected failed"); return }
+            #expect(form.phase == .editing && !form.revisionStale && form.formError == failure.message && !model.needsReconcile && !model.isStale)
+        }
     }
 
     @Test func anInlineRefusalMergesTheLockedDayKeepsTheDraftAndNeverStrandsSubmitting() throws {
@@ -236,5 +297,26 @@ struct CalendarWriteSessionTests {
         #expect(refusal.reason == .dayUnknown(.rulesOverlap) && form.phase == .editing && form.revisionStale && form.saveBlock(controls: CalendarControls(create: .enabled, edit: .enabled, remove: .enabled)) == .refreshPending)
         guard case .useList(let reason) = model.renderDay(date) else { Issue.record("an unknown day must fall back to the list"); return }
         #expect(reason == .availabilityUnknown(.rulesOverlap))
+    }
+
+    @Test func aFormKeptAfterAScopeOrSignInChangeCanNeverSubmitBecauseBeginRefusesAndTheModelHasBeenReset() throws {
+        var model = try model()
+        var form = makeForm()
+        var session = CalendarWriteSession()
+        let newerSignIn = CalendarScope(userId: "usr_alex", signInGeneration: 4, providerKey: "prov_1", date: date, view: .day)
+        let signedOut = CalendarScope(userId: nil, signInGeneration: 3, providerKey: "prov_1", date: date, view: .day)
+        let otherProvider = CalendarScope(userId: "usr_alex", signInGeneration: 3, providerKey: "prov_2", date: date, view: .day)
+        let otherUser = CalendarScope(userId: "usr_sam", signInGeneration: 3, providerKey: "prov_1", date: date, view: .day)
+        let nextDay = CalendarScope(userId: "usr_alex", signInGeneration: 3, providerKey: "prov_1", date: "2026-12-08", view: .day)
+        for changed in [newerSignIn, signedOut, otherProvider, otherUser, nextDay] {
+            let refused = session.begin(form: &form, model: model, scope: changed)
+            #expect(refused == nil && form.phase == .editing && session.inFlight == nil, "\(changed)")
+        }
+        model.scopeChanged(current: newerSignIn)
+        #expect(model.revision == nil && model.scope == nil)
+        let afterReset = session.begin(form: &form, model: model, scope: scope)
+        #expect(afterReset == nil && form.phase == .editing && form.targeting.scope == scope)
+        let started = session.begin(form: &form, model: try self.model(), scope: scope)
+        #expect(started != nil)
     }
 }

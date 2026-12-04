@@ -16,6 +16,7 @@ interface Common {
 
 export type AddInput = Common & { date: string; startsAt: string; endsAt: string; recurrence: 'once' | 'weekly'; court: CourtChoice }
 export type EditInput = Common & { occurrenceRef: string; scope: 'once' | 'every_week'; visible: { startsAt: string; endsAt: string }; next: { startsAt: string; endsAt: string }; court: CourtChoice }
+export type BlockInput = Common & { date: string; startsAt: string; endsAt: string; recurrence: 'once' | 'weekly'; until?: string; note?: string; range?: RefreshRange }
 export type RemoveInput = Common & { occurrenceRef: string; scope: 'once' | 'every_week'; visible: { startsAt: string; endsAt: string } }
 
 export type WriteOutcome =
@@ -29,9 +30,10 @@ export interface Writer {
   add(input: AddInput): Promise<WriteOutcome>
   edit(input: EditInput): Promise<WriteOutcome>
   remove(input: RemoveInput): Promise<WriteOutcome>
+  block(input: BlockInput): Promise<WriteOutcome>
 }
 
-const FIELDS: readonly string[] = ['start', 'end', 'court', 'recurrence']
+const FIELDS: readonly string[] = ['start', 'end', 'court', 'recurrence', 'until', 'note']
 
 export const STALE_REASONS: readonly string[] = ['stale_revision', 'stale_fragment', 'target_not_active_on_date', 'day_unknown']
 
@@ -76,7 +78,7 @@ async function send(name: string, body: unknown): Promise<{ status: number; payl
   }
 }
 
-async function post(name: 'availability.add' | 'availability.edit' | 'availability.remove', input: AddInput | EditInput | RemoveInput): Promise<WriteOutcome> {
+async function post(name: 'availability.add' | 'availability.edit' | 'availability.remove' | 'availability.block', input: AddInput | EditInput | RemoveInput | BlockInput): Promise<WriteOutcome> {
   const sent = await send(name, body(input))
   if (!sent) return { ok: false, reason: 'network', field: 'none', message: 'Something went wrong.', status: 0, revision: null, asOf: null, days: null, details: {} }
   return outcomeFrom(sent.status, sent.payload)
@@ -94,4 +96,5 @@ export const httpWriter: Writer = {
   add: (input) => post('availability.add', input),
   edit: (input) => post('availability.edit', input),
   remove: (input) => post('availability.remove', input),
+  block: (input) => post('availability.block', input),
 }

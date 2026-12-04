@@ -44,6 +44,7 @@ function writerFor(c: ProviderActor, spy: { name: string; input: unknown }[] = [
     add: (input) => call('availability.add', input),
     edit: (input) => call('availability.edit', input),
     remove: (input) => call('availability.remove', input),
+    block: (input) => call('availability.block', input),
   }
 }
 

@@ -34,6 +34,7 @@ export interface GridDay {
   fragments: Record<string, FragmentInfo>
   unknownBecause: string | null
   past: boolean
+  blockable: boolean
 }
 
 export interface GridMeta {
@@ -45,6 +46,7 @@ export interface GridMeta {
   courts: AvailabilityRead['courts']
   prerequisite: AvailabilityRead['prerequisite']
   capabilities: AvailabilityRead['capabilities']
+  blockAllowed: boolean
 }
 
 export interface GridView {
@@ -101,15 +103,18 @@ export function gridFrom(input: { read: AvailabilityRead | null; days: SourceDay
       hrefOf: (item) => day.items.find((i) => i.id === item.id)?.href ?? null,
     })
     if (model.status !== 'ok' || detailBlockers(model, (item: GridItem) => itemModeOf(model, item)).length > 0) unusable.push(day.date)
-    out.push({ date: day.date, title: day.title, isToday: day.isToday, model, fragments, unknownBecause: a.unknownBecause, past: a.past })
+    out.push({ date: day.date, title: day.title, isToday: day.isToday, model, fragments, unknownBecause: a.unknownBecause, past: a.past, blockable: (a as unknown as { blockable?: unknown }).blockable === true })
   }
   if (unusable.length) return { ok: false, reason: 'day_unusable', dates: unusable }
   const minutes = read.minimum.minutes
   return {
     ok: true,
-    meta: { timezone: read.timezone, asOf: read.asOf, role: read.role, minimumMinutes: minutes, gapMinutes: read.gapMinutes, courts: read.courts, prerequisite: read.prerequisite, capabilities: read.capabilities },
+    meta: { timezone: read.timezone, asOf: read.asOf, role: read.role, minimumMinutes: minutes, gapMinutes: read.gapMinutes, courts: read.courts, prerequisite: read.prerequisite, capabilities: read.capabilities, blockAllowed: capabilityAllowed(read, 'block') },
     days: out,
   }
 }
+
+const capabilityAllowed = (read: AvailabilityRead, key: string): boolean =>
+  (read.capabilities as unknown as Record<string, { allowed?: unknown } | undefined>)[key]?.allowed === true
 
 export const writesEnabled = (meta: GridMeta): boolean => meta.capabilities.create.allowed && meta.capabilities.edit.allowed && meta.capabilities.remove.allowed

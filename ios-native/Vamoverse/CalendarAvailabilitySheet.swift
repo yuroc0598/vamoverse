@@ -2,7 +2,7 @@ import SwiftUI
 import VamoKit
 
 enum AvailabilitySheetMode: Equatable {
-    case make, summary, edit
+    case make, summary, edit, block
 }
 
 struct AvailabilityInstantField: View {
@@ -106,7 +106,97 @@ struct AvailabilityFormView: View {
             }
             Section {
                 Button("Save", action: save)
-                    .disabled(form.saveBlock(controls: layout.controls) != nil)
+                    .disabled(form.saveBlock(layout: layout) != nil)
+                    .accessibilityIdentifier("calendar.form.save")
+            }
+        }
+    }
+}
+
+struct BlockFormView: View {
+    @Binding var form: CalendarForm
+    let layout: DayModelLayout
+    let save: () -> Void
+    @State private var noteText = ""
+
+    private var frame: DayFrame? { DayFrame.make(date: form.date, timeZoneId: layout.timezone) }
+
+    private var untilDate: Binding<Date> {
+        Binding(
+            get: { form.until.flatMap { BlockUntilDates.instant(of: $0, timeZoneId: layout.timezone) } ?? Date() },
+            set: { picked in
+                if let civil = BlockUntilDates.civil(of: picked, timeZoneId: layout.timezone) { _ = form.setUntil(civil) }
+            })
+    }
+
+    private var untilRange: PartialRangeFrom<Date> {
+        let minimum = form.firstEligibleUntil.flatMap { BlockUntilDates.instant(of: $0, timeZoneId: layout.timezone) } ?? Date()
+        return minimum...
+    }
+
+    var body: some View {
+        Form {
+            if let subtitle = BlockCopy.subtitle(date: form.date) {
+                Section { Text(subtitle).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("calendar.block.subtitle") }
+            }
+            if let frame {
+                Section {
+                    AvailabilityInstantField(title: "Start", value: form.start, frame: frame, zoneId: layout.timezone, includesDayEnd: false,
+                                             error: form.errors[.start]?.message, identifier: "calendar.form.start") { form.setStart($0) }
+                    AvailabilityInstantField(title: "End", value: form.end, frame: frame, zoneId: layout.timezone, includesDayEnd: true,
+                                             error: form.errors[.end]?.message, identifier: "calendar.form.end") { form.setEnd($0) }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Picker("Repeat", selection: Binding(get: { form.repeatChoice }, set: { _ = form.setRepeat($0) })) {
+                            ForEach(form.repeatChoices, id: \.self) { choice in
+                                Text(choice == .once ? BlockCopy.onceLabel : BlockCopy.weeklyLabel).tag(choice)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityValue(form.repeatChoice == .once ? BlockCopy.onceLabel : BlockCopy.weeklyLabel)
+                        .accessibilityHint(form.errors[.recurrence]?.message ?? "")
+                        .accessibilityIdentifier("calendar.form.repeat")
+                        if let message = form.errors[.recurrence]?.message {
+                            Text(message).font(.caption).foregroundStyle(.red).accessibilityHidden(true).accessibilityIdentifier("calendar.form.repeat.error")
+                        }
+                    }
+                    Text(form.repeatChoice == .everyWeek ? (BlockCopy.repeatSummary(date: form.date, until: form.until) ?? "") : BlockCopy.justThisDay)
+                        .font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("calendar.block.repeatLine")
+                    if form.repeatChoice == .everyWeek {
+                        VStack(alignment: .leading, spacing: 4) {
+                            if form.until == nil {
+                                Button(BlockCopy.untilLabel) { _ = form.setUntil(form.firstEligibleUntil) }
+                                    .accessibilityIdentifier("calendar.block.untilAdd")
+                            } else {
+                                DatePicker(BlockCopy.untilLabel, selection: untilDate, in: untilRange, displayedComponents: .date)
+                                    .environment(\.timeZone, TimeZone(identifier: layout.timezone) ?? .current)
+                                    .accessibilityHint(form.errors[.until]?.message ?? "")
+                                    .accessibilityIdentifier("calendar.block.until")
+                                Button(BlockCopy.clearDate) { _ = form.setUntil(nil) }
+                                    .accessibilityIdentifier("calendar.block.untilClear")
+                            }
+                            if let message = form.errors[.until]?.message {
+                                Text(message).font(.caption).foregroundStyle(.red).accessibilityHidden(true).accessibilityIdentifier("calendar.block.until.error")
+                            }
+                        }
+                    }
+                    TextField(BlockCopy.notePlaceholder, text: $noteText, axis: .vertical)
+                        .lineLimit(2...4)
+                        .accessibilityIdentifier("calendar.block.note")
+                        .onChange(of: noteText) { _, value in
+                            let capped = String(value.prefix(PrivateNote.limit))
+                            if capped != value { noteText = capped }
+                            form.setNote(capped)
+                        }
+                }
+            }
+            if let message = form.formError {
+                Section {
+                    Text(message).foregroundStyle(.red).accessibilityIdentifier("calendar.form.formError")
+                }
+            }
+            Section {
+                Button(BlockCopy.action, action: save)
+                    .disabled(form.saveBlock(layout: layout) != nil)
                     .accessibilityIdentifier("calendar.form.save")
             }
         }
@@ -134,6 +224,7 @@ struct AvailabilitySheet: View {
         switch mode {
         case .make: "Make available"
         case .edit: "Edit time"
+        case .block: BlockCopy.title
         case .summary: GridCopy.available
         }
     }
@@ -143,7 +234,11 @@ struct AvailabilitySheet: View {
             Group {
                 if let layout {
                     if let binding = Binding($form), mode != .summary {
-                        AvailabilityFormView(form: binding, layout: layout, save: save, routeToOffer: routeToOffer)
+                        if mode == .block {
+                            BlockFormView(form: binding, layout: layout, save: save)
+                        } else {
+                            AvailabilityFormView(form: binding, layout: layout, save: save, routeToOffer: routeToOffer)
+                        }
                     } else {
                         summary(layout)
                     }

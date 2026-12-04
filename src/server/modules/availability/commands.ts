@@ -1,6 +1,6 @@
 import { command } from '../../commands/define'
 import { availabilityDaysInput, readAvailabilitySnapshot } from './derive'
-import { addAvailability, availabilityAddInput, availabilityEditInput, availabilityRemoveInput, editAvailability, removeAvailability } from './write'
+import { addAvailability, availabilityAddInput, availabilityBlockInput, blockAvailability, availabilityEditInput, availabilityRemoveInput, editAvailability, removeAvailability } from './write'
 
 export const availabilityCommands = {
   'availability.days': command({
@@ -17,6 +17,14 @@ export const availabilityCommands = {
     mutates: true,
     input: availabilityAddInput,
     run: ({ actor, db }, input) => addAvailability(db, actor.providerId, input),
+  }),
+
+  'availability.block': command({
+    summary: 'Block this time (Busy): once, or every week from that date, optionally until a date at least a week later, with a note only you see. Times are UTC instants (Z); date is the provider-local day. Send the revision from availability.days. Refuses a time that has passed and any overlap with a booking, other Busy or an Available block, and never clips or rewrites them. Returns the refreshed days (Busy shows no note).',
+    access: 'provider',
+    mutates: true,
+    input: availabilityBlockInput,
+    run: ({ actor, db }, input) => blockAvailability(db, actor.providerId, input),
   }),
 
   'availability.edit': command({

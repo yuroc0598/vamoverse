@@ -318,12 +318,13 @@ describe('sheets (static markup)', () => {
     expect(html({ issue: null, banner: 'The day changed.' })).toContain('The day changed.')
   })
 
-  it('disables Save without a resolved court or while busy, and the court select without courts', () => {
+  it('disables Save without a resolved court, marks it unavailable without disabling it while busy so focus stays on it, and disables the court select without courts', () => {
     expect(html({ saveDisabled: true })).toMatch(/<button type="submit" disabled=""/)
-    expect(html({ busy: true })).toMatch(/<button type="submit" disabled=""/)
+    expect(html({ busy: true })).toMatch(/<button type="submit" aria-disabled="true"/)
+    expect(html({ busy: true })).not.toMatch(/<button type="submit"[^>]* disabled=/)
     expect(html({ shownCourt: null })).toMatch(/<option value="" selected=""><\/option>/)
     expect(html({ courts: [], shownCourt: null })).toMatch(/<select id="[^"]*-court" disabled=""/)
-    expect(html()).not.toMatch(/<button type="submit" disabled/)
+    expect(html()).not.toMatch(/<button type="submit"[^>]* (aria-)?disabled=/)
   })
 
   it('shows an offset choice only on an ambiguous wall time, and none on ordinary times', () => {

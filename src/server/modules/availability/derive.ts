@@ -65,6 +65,7 @@ export interface AvailabilityDay {
   state: 'known' | 'unknown'
   unknownBecause: Unknown | null
   writable: boolean
+  blockable: boolean
   startsAt: string
   endsAt: string
   occurrences: Occurrence[]
@@ -81,7 +82,7 @@ export interface AvailabilityRead {
   minimum: { role: Role | null; minutes: number | null; privateMinutes: number | null; hittingMinutes: number | null }
   gapMinutes: number
   courts: { state: 'known' | 'confirmed_empty'; orderedBy: 'name'; list: { id: string; name: string }[] }
-  capabilities: Record<'create' | 'edit' | 'remove', { allowed: boolean; blockedBy: string[] }>
+  capabilities: Record<'create' | 'edit' | 'remove' | 'block', { allowed: boolean; blockedBy: string[] }>
   days: AvailabilityDay[]
 }
 
@@ -199,7 +200,7 @@ export async function readAvailability(db: Db, providerId: string, input: z.outp
     const rowsToday = activeOn(date)
     const dayUnknown: Unknown | null = unknown ?? (overlapsOn(rowsToday) ? 'rules_overlap' : unfaithful.some((u) => u.start < dayEnd && u.end > dayStart) ? 'time_off_clock_change' : null)
     if (dayUnknown) {
-      days.push({ ...base, writable: false, state: 'unknown', unknownBecause: dayUnknown, occurrences: [] })
+      days.push({ ...base, writable: false, blockable: false, state: 'unknown', unknownBecause: dayUnknown, occurrences: [] })
       continue
     }
     const cuts: Interval[] = [...booked, ...timeOff.filter((b) => b.faithful)].map((b) => ({ start: b.start - gap, end: b.end + gap }))
@@ -224,7 +225,7 @@ export async function readAvailability(db: Db, providerId: string, input: z.outp
         })
       }
     }
-    days.push({ ...base, writable: !past && courts.length > 0, state: 'known', unknownBecause: null, occurrences })
+    days.push({ ...base, writable: !past && courts.length > 0, blockable: !past, state: 'known', unknownBecause: null, occurrences })
   }
   const prerequisites = [...(unknown ? [unknown] : []), ...(courts.length ? [] : ['courts_none_listed'])]
   const capability = () => ({ allowed: prerequisites.length === 0, blockedBy: [...prerequisites] })
@@ -234,7 +235,7 @@ export async function readAvailability(db: Db, providerId: string, input: z.outp
     minimum: { role, minutes, privateMinutes: provider.privateMinutes, hittingMinutes: provider.hittingMinutes },
     gapMinutes: provider.gapMinutes,
     courts: { state: courts.length ? 'known' : 'confirmed_empty', orderedBy: 'name', list: courts.map((c) => ({ id: c.id, name: c.name })) },
-    capabilities: { create: capability(), edit: capability(), remove: capability() },
+    capabilities: { create: capability(), edit: capability(), remove: capability(), block: { allowed: true, blockedBy: [] } },
     days,
   }
 }

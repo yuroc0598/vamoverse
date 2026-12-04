@@ -340,7 +340,7 @@ struct WeekGridCanvas: View {
 
     private func columnView(_ column: WeekColumn) -> some View {
         let canChange = column.day.controls.edit == .enabled || column.day.controls.remove == .enabled
-        let canCreate = column.day.controls.create == .enabled
+        let canCreate = column.day.controls.create == .enabled || column.day.blockControl == .enabled
         return ZStack(alignment: .topLeading) {
             Text(headerText(column))
                 .font(.caption.weight(.semibold)).lineLimit(1)
@@ -403,10 +403,10 @@ struct WeekGridCanvas: View {
 struct CalendarDayGridScreen: View {
     @State var date: String
     var view: CalendarGridView = .day
-    var blockTime: ((GridTarget, DayModelLayout) -> Void)?
 
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
+    @Environment(Toasts.self) private var toasts
     @State private var model = CalendarModel()
     @State private var role: AvailabilityRole?
     @State private var selection = GridSelection()
@@ -485,10 +485,12 @@ struct CalendarDayGridScreen: View {
 
     private func createEnabled(_ layout: DayModelLayout) -> Bool { layout.controls.create == .enabled }
 
+    private func blockEnabled(_ layout: DayModelLayout) -> Bool { layout.blockControl == .enabled }
+
     private func changeEnabled(_ layout: DayModelLayout) -> Bool { layout.controls.edit == .enabled || layout.controls.remove == .enabled }
 
     private func candidates(_ layout: DayModelLayout) -> [GridTarget] {
-        createEnabled(layout) ? DayGridMetrics(layout: layout.layout).emptySlots(entries: layout.layout.entries, now: Date()) : []
+        (createEnabled(layout) || blockEnabled(layout)) ? DayGridMetrics(layout: layout.layout).emptySlots(entries: layout.layout.entries, now: Date()) : []
     }
 
     private func targeting(_ layout: DayModelLayout) -> CalendarForm.Targeting? {
@@ -556,12 +558,8 @@ struct CalendarDayGridScreen: View {
         if createEnabled(layout) {
             actions.append(DayGridMenuAction(id: "make", title: "Make available") { openMake() })
         }
-        if createEnabled(layout), let blockTime {
-            actions.append(DayGridMenuAction(id: "block", title: "Block this time") {
-                guard let chosen = selection.target else { return }
-                selection.dismissMenu(current: scope)
-                blockTime(chosen, layout)
-            })
+        if blockEnabled(layout) {
+            actions.append(DayGridMenuAction(id: "block", title: BlockCopy.title) { openBlock() })
         }
         return actions
     }
@@ -572,7 +570,7 @@ struct CalendarDayGridScreen: View {
 
     private func availableTapped(_ target: GridTarget) {
         guard let day = dayOf(target), let layout = layout(for: day) else { return }
-        if let current = form, current.kind != .make, current.phase == .staleNeedsReselect {
+        if let current = form, current.kind == .edit || current.kind == .remove, current.phase == .staleNeedsReselect {
             guard let fresh = targeting(layout), let entry = layout.layout.entries.first(where: { $0.fragment?.fragmentId == target.id }),
                   let next = CalendarForm.target(of: entry) else { return }
             _ = form?.reselect(targeting: fresh, target: next)
@@ -592,6 +590,14 @@ struct CalendarDayGridScreen: View {
         presentedTarget = target
     }
 
+    private func openBlock() {
+        guard let target = selection.target, let day = dayOf(target), let layout = layout(for: day), blockEnabled(layout), let fresh = targeting(layout),
+              selection.menuAction(current: scope) else { return }
+        form = CalendarForm.block(date: day, startingAt: target.start, layout: layout, targeting: fresh)
+        sheetMode = .block
+        presentedTarget = target
+    }
+
     private func openEdit(_ target: GridTarget) {
         guard let day = dayOf(target), let layout = layout(for: day), let fresh = targeting(layout),
               let entry = layout.layout.entries.first(where: { $0.fragment?.fragmentId == target.id }) else { return }
@@ -601,7 +607,7 @@ struct CalendarDayGridScreen: View {
 
     private func removeReady(_ target: GridTarget) -> Bool {
         guard let held = form, held.kind == .remove, held.phase == .editing, let day = dayOf(target), let layout = layout(for: day) else { return false }
-        return held.saveBlock(controls: layout.controls) == nil
+        return held.saveBlock(layout: layout) == nil
     }
 
     private func removeTarget(_ target: GridTarget, choice: CalendarForm.RepeatChoice?) async {
@@ -625,18 +631,18 @@ struct CalendarDayGridScreen: View {
 
     private var awaitingReselect: Bool {
         guard let current = form else { return false }
-        return current.kind != .make && current.phase == .staleNeedsReselect
+        return (current.kind == .edit || current.kind == .remove) && current.phase == .staleNeedsReselect
     }
 
     private func effectiveTarget() -> GridTarget? {
-        if let current = form, current.kind != .make, let reselected = current.target {
+        if let current = form, current.kind == .edit || current.kind == .remove, let reselected = current.target {
             return GridTarget(kind: .available, id: reselected.fragmentId, start: reselected.visible.startsAt, end: reselected.visible.endsAt)
         }
         return selection.target ?? presentedTarget
     }
 
     private func refreshDraft() {
-        guard var working = form, working.kind == .make else { return }
+        guard var working = form, working.kind == .make || working.kind == .block else { return }
         let outcome = working.refresh(layout: layout(for: working.date), scope: scope)
         if outcome != .notStale { form = working }
     }
@@ -649,6 +655,7 @@ struct CalendarDayGridScreen: View {
         case .add(let input): result = await attempt { () async throws(APIError) in try await session.api.run(.availabilityAdd, input) }
         case .edit(let input): result = await attempt { () async throws(APIError) in try await session.api.run(.availabilityEdit, input) }
         case .remove(let input): result = await attempt { () async throws(APIError) in try await session.api.run(.availabilityRemove, input) }
+        case .block(let input): result = await attempt { () async throws(APIError) in try await session.api.run(.availabilityBlock, input) }
         }
         var updated = form ?? working
         let outcome = write.finish(begun.ticket, result: result, current: scope, cancelled: Task.isCancelled, form: &updated, model: &model)
@@ -656,11 +663,13 @@ struct CalendarDayGridScreen: View {
         switch outcome {
         case .applied:
             await fetch(scope, role: role)
+            if let line = form?.successLine { toasts.success(line) }
             closeSheet()
         case .refused:
             await fetch(scope, role: role)
         case .failed(let error):
             session.handle(error)
+            await fetch(scope, role: role)
         case .dropped:
             break
         }

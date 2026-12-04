@@ -93,6 +93,7 @@ public struct AvailabilityKnownDay: Sendable, Equatable, Identifiable {
     public let past: Bool
     public let frame: DayFrame
     public let writable: Bool?
+    public let blockable: Bool?
     public let occurrences: [AvailabilityOccurrence]
     public let busy: [AvailabilityBusy]
     public let occupied: [AvailabilityOccupied]
@@ -170,6 +171,7 @@ public struct AvailabilityCapabilities: Sendable, Equatable {
     public let create: AvailabilityCapability
     public let edit: AvailabilityCapability
     public let remove: AvailabilityCapability
+    public let block: AvailabilityCapability
 }
 
 public struct AvailabilityRead: Decodable, Sendable, Equatable {
@@ -241,13 +243,14 @@ public struct AvailabilityRead: Decodable, Sendable, Equatable {
             let create: Capability?
             let edit: Capability?
             let remove: Capability?
+            let block: Capability?
         }
         func capability(_ wire: Wire.Capability?) -> AvailabilityCapability {
             guard let wire else { return .closed }
             return AvailabilityCapability(allowed: wire.allowed, blockedBy: wire.blockedBy ?? [])
         }
-        let wire = (try? c.decode(Wire.self, forKey: .capabilities)) ?? Wire(create: nil, edit: nil, remove: nil)
-        return AvailabilityCapabilities(create: capability(wire.create), edit: capability(wire.edit), remove: capability(wire.remove))
+        let wire = (try? c.decode(Wire.self, forKey: .capabilities)) ?? Wire(create: nil, edit: nil, remove: nil, block: nil)
+        return AvailabilityCapabilities(create: capability(wire.create), edit: capability(wire.edit), remove: capability(wire.remove), block: capability(wire.block))
     }
 
     public init(timezone: String, asOf: Date, revision: Int64?, role: AvailabilityRole?, prerequisite: AvailabilityPrerequisite?, minimum: AvailabilityMinimum, gapMinutes: Int,

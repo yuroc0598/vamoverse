@@ -1,8 +1,8 @@
-import { zonedParts } from '@/lib/time'
+import { addDays, formatDateTime, zonedParts } from '@/lib/time'
 import { CALENDAR_DRAFT_COPY } from './copy'
 import { gmtOffsetLabel, type DayFrame } from './frame'
 
-export type FieldName = 'start' | 'end' | 'court' | 'recurrence'
+export type FieldName = 'start' | 'end' | 'court' | 'recurrence' | 'until' | 'note'
 
 export interface FieldIssue {
   field: FieldName | 'none'
@@ -122,3 +122,54 @@ export function resolvedCourtId(draft: Draft, courts: { id: string; name: string
 }
 
 export const isSecondFoldWall = (frame: DayFrame, wall: string): boolean => candidates(frame, wall).length > 1
+
+export interface BlockDraft {
+  date: string
+  startWall: string
+  endWall: string
+  startPass: 1 | 2 | null
+  endPass: 1 | 2 | null
+  recurrence: 'once' | 'weekly'
+  until: string
+  note: string
+}
+
+export const BLOCK_NOTE_MAX = 200
+
+export function draftForBlock(frame: DayFrame, slotStartMin: number): BlockDraft {
+  const endMin = Math.min(slotStartMin + 60, 23 * 60)
+  const last = (m: number) => Math.max(0, Math.min(frame.lengthMin - 1, m))
+  return {
+    date: frame.date, startWall: wallAt(frame, last(slotStartMin)), endWall: wallAt(frame, last(endMin)),
+    startPass: passAtMin(frame, last(slotStartMin)), endPass: passAtMin(frame, last(endMin)), recurrence: 'once', until: '', note: '',
+  }
+}
+
+export const earliestUntil = (date: string): string => addDays(date, 7)
+
+export type CheckedBlock =
+  | { ok: true; startMin: number; endMin: number; startsAt: string; endsAt: string; until: string | null; note: string | null }
+  | { ok: false; issue: FieldIssue | null }
+
+export function checkBlock(draft: BlockDraft, ctx: { frame: DayFrame; nowMs: number }): CheckedBlock {
+  const start = resolveWall(ctx.frame, draft.startWall, draft.startPass)
+  const end = resolveWall(ctx.frame, draft.endWall, draft.endPass)
+  if (!start.ok || !end.ok) return { ok: false, issue: null }
+  if (!(end.min > start.min)) return { ok: false, issue: { field: 'end', text: CALENDAR_DRAFT_COPY.endAfterStart } }
+  const until = draft.recurrence === 'weekly' && draft.until ? draft.until : null
+  if (until && until < earliestUntil(draft.date)) return { ok: false, issue: { field: 'until', text: CALENDAR_DRAFT_COPY.untilEarly } }
+  if (ctx.frame.startMs + start.min * 60_000 <= ctx.nowMs) return { ok: false, issue: { field: 'start', text: CALENDAR_DRAFT_COPY.passed } }
+  const note = draft.note.trim()
+  return { ok: true, startMin: start.min, endMin: end.min, startsAt: instantOf(ctx.frame, start.min), endsAt: instantOf(ctx.frame, end.min), until, note: note ? note.slice(0, BLOCK_NOTE_MAX) : null }
+}
+
+const noonUtc = (date: string): string => `${date}T12:00:00Z`
+
+export function repeatSummary(date: string, until: string): string {
+  const weekday = formatDateTime(noonUtc(date), 'UTC', { month: undefined, day: undefined, hour: undefined, minute: undefined, weekday: 'long' })
+  if (!until) return CALENDAR_DRAFT_COPY.repeatNoEnd.replace('{weekday}', weekday)
+  return CALENDAR_DRAFT_COPY.repeatUntil.replace('{weekday}', weekday).replace('{date}', formatDateTime(noonUtc(until), 'UTC', { hour: undefined, minute: undefined }))
+}
+
+export const blockedMessage = (draft: Pick<BlockDraft, 'date' | 'until' | 'recurrence'>): string =>
+  draft.recurrence === 'weekly' ? `${repeatSummary(draft.date, draft.until)} ${CALENDAR_DRAFT_COPY.skips}` : CALENDAR_DRAFT_COPY.blockedOnce

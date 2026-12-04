@@ -22,7 +22,7 @@ public struct CalendarWriteSession: Sendable, Equatable {
     public mutating func begin(form: inout CalendarForm, model: CalendarModel, scope: CalendarScope) -> (ticket: Ticket, request: CalendarWriteRequest)? {
         guard inFlight == nil, form.phase == .editing, form.targeting.scope.accepts(scope), scope.accepts(form.targeting.scope),
               let revision = model.revision, revision == form.targeting.revision, !model.isStale,
-              case .layout(let layout) = model.renderDay(form.date), let request = form.beginSubmit(controls: layout.controls) else { return nil }
+              case .layout(let layout) = model.renderDay(form.date), let request = form.beginSubmit(layout: layout) else { return nil }
         counter += 1
         let ticket = Ticket(sequence: counter, scope: scope, kind: form.kind)
         inFlight = ticket
@@ -33,7 +33,17 @@ public struct CalendarWriteSession: Sendable, Equatable {
         guard ticket == inFlight else { return .dropped }
         inFlight = nil
         guard !cancelled, ticket.scope.accepts(current) else {
-            form.abandonSubmit()
+            var committed = false
+            switch result {
+            case .success: committed = true
+            case .failure(let error): committed = CalendarRefusal(error: error) == nil && error.mayHaveCommitted
+            }
+            if committed, ticket.scope.accepts(current) {
+                form.applyUnknownOutcome(nil)
+                model.markUnknownOutcome()
+            } else {
+                form.abandonSubmit()
+            }
             return .dropped
         }
         let timezone = model.providerTimezone
@@ -44,7 +54,12 @@ public struct CalendarWriteSession: Sendable, Equatable {
             return .applied(unchanged: written.unchanged)
         case .failure(let error):
             guard let refusal = CalendarRefusal(error: error) else {
-                form.applyFailure(error)
+                if error.mayHaveCommitted {
+                    form.applyUnknownOutcome(error)
+                    model.markUnknownOutcome()
+                } else {
+                    form.applyFailure(error)
+                }
                 return .failed(error)
             }
             if let timezone, let days = refusal.refreshedDays(timezone: timezone) { model.mergeWrite(revision: refusal.revision, days: days) }
@@ -52,4 +67,8 @@ public struct CalendarWriteSession: Sendable, Equatable {
             return .refused(refusal)
         }
     }
+}
+
+extension APIError {
+    var mayHaveCommitted: Bool { code == "network" || code == "decoding" || status >= 500 }
 }

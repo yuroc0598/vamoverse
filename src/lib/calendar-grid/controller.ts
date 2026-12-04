@@ -1,12 +1,12 @@
 import type { AvailabilityDay, AvailabilityRead } from '@/server/modules/availability/derive'
-import { RESELECT_REASONS, STALE_REASONS, type AddInput, type EditInput, type RemoveInput, type WriteOutcome } from './availability-client'
+import { RESELECT_REASONS, STALE_REASONS, type AddInput, type BlockInput, type EditInput, type RemoveInput, type WriteOutcome } from './availability-client'
 import { CALENDAR_DRAFT_COPY } from './copy'
-import { checkDraft, courtChoice, type Draft, type FieldIssue } from './form'
+import { checkBlock, checkDraft, courtChoice, type BlockDraft, type Draft, type FieldIssue } from './form'
 import type { DayFrame } from './frame'
 
 export type LiveRead = AvailabilityRead & { revision?: number }
 
-export type Mode = 'make' | 'edit' | 'view' | 'remove' | null
+export type Mode = 'make' | 'edit' | 'view' | 'remove' | 'block' | null
 
 export type Plan =
   | { kind: 'blocked'; issue: FieldIssue | null }
@@ -95,4 +95,28 @@ export function seedFromHeld(next: Draft, held: Draft | null): Draft {
     courtId: held.courtTouched ? held.courtId : next.courtId, courtTouched: held.courtTouched,
     recurrence: next.target?.ruleRecurrence === 'once' ? 'once' : held.recurrence,
   }
+}
+
+export type BlockPlan = { kind: 'blocked'; issue: FieldIssue | null } | { kind: 'block'; input: BlockInput; startMin: number }
+
+export function planBlock(input: { draft: BlockDraft; frame: DayFrame; nowMs: number; revision: number | undefined; role: AvailabilityRead['role'] }): BlockPlan {
+  const checked = checkBlock(input.draft, { frame: input.frame, nowMs: input.nowMs })
+  if (!checked.ok) return { kind: 'blocked', issue: checked.issue }
+  if (input.revision === undefined) return { kind: 'blocked', issue: null }
+  const { draft } = input
+  return {
+    kind: 'block', startMin: checked.startMin,
+    input: {
+      revision: input.revision, role: input.role, date: draft.date, startsAt: checked.startsAt, endsAt: checked.endsAt, recurrence: draft.recurrence,
+      ...(checked.until ? { until: checked.until } : {}), ...(checked.note ? { note: checked.note } : {}),
+    },
+  }
+}
+
+export function settleBlock(input: { outcome: WriteOutcome; read: LiveRead; message: string }): Settle {
+  const { outcome } = input
+  const read = applyDays(input.read, outcome)
+  if (outcome.ok) return { read, mode: null, draft: null, issue: null, banner: null, held: null, selection: 'dismiss', toast: input.message, refocusStartsAt: null, clearTarget: true }
+  if (STALE_REASONS.includes(outcome.reason)) return { read, mode: 'block', draft: null, issue: null, banner: outcome.message, held: null, selection: 'keep', toast: null, refocusStartsAt: null, clearTarget: false }
+  return { read, mode: 'block', draft: null, issue: { field: outcome.field, text: outcome.message }, banner: null, held: null, selection: 'keep', toast: null, refocusStartsAt: null, clearTarget: false }
 }

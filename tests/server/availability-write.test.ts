@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { addDays, daysFromToday, weekdayOf, zonedToUtc } from '@/lib/time'
 import type { ProviderActor } from '@/server/commands/define'
 import { resetDb } from '../helpers/db'
-import { makeProvider } from '../helpers/factories'
+import { makeProvider, makeSeries } from '../helpers/factories'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -237,5 +237,43 @@ describe('legacy hours.set around availability data', () => {
     await as(c)('hours.set', { hours: stored })
     expect((await state(c)).hours).toMatchObject([{ court_id: null, court_explicit: true }])
     expect((await read(c)).days[0].occurrences[0].court).toMatchObject({ intent: 'explicit', state: 'unavailable' })
+  })
+})
+
+describe('weekly Available refusals say which later week and what kind of item', () => {
+  const sunday = (() => { let d = daysFromToday(3); while (weekdayOf(d) !== 0) d = addDays(d, 1); return d })()
+
+  it('refuses a weekly add and a weekly edit for a later long Busy with its date and neutral source, while Once succeeds', async () => {
+    const { c } = await coach()
+    const r0 = await read(c, sunday, sunday)
+    const created = await as(c)('availability.add', { date: sunday, startsAt: iso(sunday, '08:00'), endsAt: iso(sunday, '13:00'), recurrence: 'weekly', court: { mode: 'default' }, revision: r0.revision } as never)
+    const later = addDays(sunday, 14)
+    await as(c)('timeOff.add', { date: later, startTime: '08:00', endTime: '16:00', weekly: false, note: 'SECRET-WEEK' })
+    const target = fragment(created, 0)
+    const edit = await as(c)('availability.edit', { occurrenceRef: target.key, revision: created.revision, scope: 'every_week', visible: target.visible, next: { startsAt: iso(sunday, '08:00'), endsAt: iso(sunday, '12:55') }, court: { mode: 'default' } } as never).catch((e) => e)
+    expect(edit).toMatchObject({ code: 'conflict', details: { reason: 'overlaps_busy', kind: 'busy', source: 'time_off', date: later, field: 'end' } })
+    expect(edit.message).toMatch(/^This overlaps Busy at 8:00 AM on [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}\.$/)
+    const add = await as(c)('availability.add', { date: sunday, startsAt: iso(sunday, '14:00'), endsAt: iso(sunday, '15:00'), recurrence: 'weekly', court: { mode: 'default' }, revision: created.revision } as never).catch((e) => e)
+    expect(add).toMatchObject({ code: 'conflict', details: { reason: 'overlaps_busy', source: 'time_off', date: later } })
+    expect(JSON.stringify([edit.details, add.details, edit.message, add.message])).not.toContain('SECRET-WEEK')
+    const once = await as(c)('availability.add', { date: sunday, startsAt: iso(sunday, '14:00'), endsAt: iso(sunday, '15:00'), recurrence: 'once', court: { mode: 'default' }, revision: created.revision } as never)
+    expect(once.unchanged).toBe(false)
+    const onceEdit = await as(c)('availability.edit', { occurrenceRef: target.key, revision: once.revision, scope: 'once', visible: target.visible, next: { startsAt: iso(sunday, '08:00'), endsAt: iso(sunday, '12:55') }, court: { mode: 'default' } } as never)
+    expect(onceEdit.unchanged).toBe(false)
+  })
+
+  it('lets the same every-week edit through when nothing later collides, and names a session, event day and personal booking by neutral source', async () => {
+    const { c } = await coach()
+    const r0 = await read(c, sunday, sunday)
+    const created = await as(c)('availability.add', { date: sunday, startsAt: iso(sunday, '08:00'), endsAt: iso(sunday, '13:00'), recurrence: 'weekly', court: { mode: 'default' }, revision: r0.revision } as never)
+    const target = fragment(created, 0)
+    const shortened = await as(c)('availability.edit', { occurrenceRef: target.key, revision: created.revision, scope: 'every_week', visible: target.visible, next: { startsAt: iso(sunday, '08:00'), endsAt: iso(sunday, '12:55') }, court: { mode: 'default' } } as never)
+    expect(shortened.unchanged).toBe(false)
+    expect(spans(shortened)).toEqual([[['08:00', '12:55']]])
+    const next = fragment(shortened, 0)
+    await makeSeries(c, { kind: 'private', capacity: 1, title: 'Later lesson', methods: ['cash'], priceCents: 9000, startDate: addDays(sunday, 21), startTime: '09:00', durationMinutes: 60 })
+    const again = await as(c)('availability.edit', { occurrenceRef: next.key, revision: shortened.revision, scope: 'every_week', visible: next.visible, next: { startsAt: iso(sunday, '08:00'), endsAt: iso(sunday, '12:30') }, court: { mode: 'default' } } as never).catch((e) => e)
+    expect(again).toMatchObject({ details: { reason: 'overlaps_busy', source: 'session', date: addDays(sunday, 21) } })
+    expect(JSON.stringify(again.details)).not.toContain('Later lesson')
   })
 })

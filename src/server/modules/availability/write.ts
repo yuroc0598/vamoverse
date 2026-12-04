@@ -1,16 +1,17 @@
 import { z } from 'zod'
-import { addDays, formatTime, weekdayOf, zonedParts } from '@/lib/time'
+import { addDays, formatDateTime, formatTime, weekdayOf, zonedParts, zonedToUtc } from '@/lib/time'
 import { HOURS_COPY } from '@/lib/format'
 import { maybeOne, tx, type Db } from '../../db'
 import { fail, type Reason } from '../../errors'
 import { newId } from '../../ids'
-import { isoDate } from '../../schemas'
+import { isoDate, optionalText } from '../../schemas'
 import { blocksBetween } from '../providers/hours'
 import { listCourts } from '../providers/courts'
-import { busyBetween } from '../schedule/offerings'
 import { personalSpans, readAvailability, readAvailabilitySnapshot, resolveRole, ROLES, type AvailabilityDay, type Occurrence, type Role } from './derive'
 import { boundary, planReplace, type CourtChoice, type CourtIntent, type Endpoint, type PlanRefusal, type PlanRule, type RawPlan } from './plan'
 import { dayBounds, wallToInstant } from './wall'
+
+export const availabilityBlockInput = z.object({ date: isoDate, startsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/, 'Use an ISO time ending in Z'), endsAt: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/, 'Use an ISO time ending in Z'), recurrence: z.enum(['once', 'weekly']), until: isoDate.nullish(), note: optionalText(200).optional(), revision: z.number().int().min(0), role: z.enum(['private', 'hitting']).optional(), range: z.object({ from: isoDate, to: isoDate }).optional() })
 
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/
 const MINUTE = 60_000
@@ -27,7 +28,7 @@ export const availabilityAddInput = z.object({ date: isoDate, startsAt: instant,
 export const availabilityEditInput = z.object({ occurrenceRef: z.string().min(3).max(200), scope: z.enum(['once', 'every_week']), visible: span, next: span, court, ...common })
 export const availabilityRemoveInput = z.object({ occurrenceRef: z.string().min(3).max(200), scope: z.enum(['once', 'every_week']), visible: span, ...common })
 
-type Field = 'start' | 'end' | 'court' | 'recurrence' | 'none'
+type Field = 'start' | 'end' | 'court' | 'recurrence' | 'until' | 'none'
 
 const fieldOf = (endpoint?: Endpoint): Field => (endpoint ? (endpoint.endsWith('startsAt') ? 'start' : 'end') : 'none')
 
@@ -127,18 +128,23 @@ async function courtError(ctx: Ctx, choice: CourtChoice): Promise<Refused | null
 
 interface Window { start: number; end: number }
 
-const collision = (title: string, kind: string, zone: string, w: Window, date: string): Refused => refuse('conflict', kind === 'available' ? 'overlaps_available' : 'overlaps_busy', 'end',
-  `This overlaps ${title} at ${formatTime(new Date(w.start), zone)}.`, { kind, startsAt: new Date(w.start).toISOString(), endsAt: new Date(w.end).toISOString(), date })
+type Source = 'session' | 'event_day' | 'time_off' | 'personal_booking' | 'occupied' | 'available_weekly' | 'available_once' | 'available_other'
+
+const collision = (title: string, kind: string, zone: string, w: Window, date: string, source: Source, firstDate = date): Refused => refuse('conflict', kind === 'available' ? 'overlaps_available' : 'overlaps_busy', 'end',
+  `This overlaps ${title} at ${formatTime(new Date(w.start), zone)}${date === firstDate ? '' : ` on ${shortDate(date, zone)}`}.`,
+  { kind, source, startsAt: new Date(w.start).toISOString(), endsAt: new Date(w.end).toISOString(), date })
 
 function dayCollisions(day: AvailabilityDay, zone: string, next: Window, others: Occurrence[], retained: Window[], date: string): Refused | null {
   for (const o of others) {
     const w = { start: Date.parse(o.source.startsAt), end: Date.parse(o.source.endsAt) }
-    if (overlap(next, w)) return collision('Available', 'available', zone, w, date)
+    if (overlap(next, w)) return collision('Available', 'available', zone, w, date, 'available_other')
   }
-  for (const w of retained) if (overlap(next, w)) return collision('Available', 'available', zone, w, date)
-  for (const b of [...day.busy, ...day.occupied]) {
-    const w = { start: Date.parse(b.startsAt), end: Date.parse(b.endsAt) }
-    if (overlap(next, w)) return collision('Busy', 'busy', zone, w, date)
+  for (const w of retained) if (overlap(next, w)) return collision('Available', 'available', zone, w, date, 'available_other')
+  for (const [list, source] of [[day.busy, 'time_off'], [day.occupied, 'occupied']] as const) {
+    for (const b of list) {
+      const w = { start: Date.parse(b.startsAt), end: Date.parse(b.endsAt) }
+      if (overlap(next, w)) return collision('Busy', 'busy', zone, w, date, source)
+    }
   }
   return null
 }
@@ -148,8 +154,18 @@ async function weeklyScan(ctx: Ctx, zone: string, userId: string, date: string, 
   const last = addDays(date, SCAN_WEEKS * 7)
   const from = dayBounds(first, zone).startsAt
   const to = dayBounds(addDays(last, 1), zone).startsAt
-  const booked = [...(await busyBetween(ctx.t, ctx.providerId, from, to)), ...(await personalSpans(ctx.t, userId, from, to))].map((b) => ({ start: new Date(b.startsAt).getTime(), end: new Date(b.endsAt).getTime() }))
-  const off = (await blocksBetween(ctx.t, ctx.providerId, from, to, zone)).map((b) => ({ start: new Date(b.startsAt).getTime(), end: new Date(b.endsAt).getTime() }))
+  const span = (x: { start: Date; end: Date }, source: Source) => ({ start: new Date(x.start).getTime(), end: new Date(x.end).getTime(), source })
+  const sessions = await ctx.t.query<{ start: Date; end: Date }>(`SELECT starts_at AS start, ends_at AS "end" FROM sessions WHERE provider_id = $1 AND status = 'scheduled' AND starts_at < $3 AND ends_at > $2`, [ctx.providerId, from, to])
+  const eventDays = await ctx.t.query<{ start: Date; end: Date }>(
+    `SELECT d.starts_at AS start, d.ends_at AS "end" FROM event_days d JOIN events e ON e.id = d.event_id
+     WHERE d.status = 'scheduled' AND e.status IN ('draft','published') AND d.starts_at < $3 AND d.ends_at > $2
+       AND EXISTS (SELECT 1 FROM event_hosts h JOIN providers pr ON pr.user_id = h.user_id WHERE h.event_id = e.id AND h.status = 'accepted' AND pr.id = $1)`, [ctx.providerId, from, to])
+  const personal = await personalSpans(ctx.t, userId, from, to)
+  const off = await blocksBetween(ctx.t, ctx.providerId, from, to, zone)
+  const busy = [
+    ...sessions.map((x) => span(x, 'session')), ...eventDays.map((x) => span(x, 'event_day')),
+    ...personal.map((x) => span({ start: x.startsAt, end: x.endsAt }, 'personal_booking')), ...off.map((x) => span({ start: x.startsAt, end: x.endsAt }, 'time_off')),
+  ]
   const others = await ctx.t.query<{ id: string | null; weekday: number; startTime: string; endTime: string }>(
     `SELECT id, weekday, to_char(start_time, 'HH24:MI') AS "startTime", to_char(end_time, 'HH24:MI') AS "endTime" FROM provider_hours WHERE provider_id = $1 AND weekday = $2`, [ctx.providerId, weekday])
   const onces = await ctx.t.query<{ date: string; startTime: string; endTime: string }>(
@@ -157,13 +173,13 @@ async function weeklyScan(ctx: Ctx, zone: string, userId: string, date: string, 
   for (let d = first; d <= last; d = addDays(d, 7)) {
     if (skipDates.has(d)) continue
     const w = { start: wallToInstant(d, wall.start, zone).getTime(), end: wallToInstant(d, wall.end, zone).getTime() }
-    const hit = [...booked, ...off].find((b) => overlap(w, b))
-    if (hit) return collision('Busy', 'busy', zone, hit, d)
+    const hit = busy.filter((b) => overlap(w, b)).sort((x, y) => x.start - y.start)[0]
+    if (hit) return collision('Busy', 'busy', zone, hit, d, hit.source, date)
     for (const o of others) {
       if (exceptRule !== null && (o.id ? `r:${o.id}` : `legacy:${o.weekday}:${o.startTime}`) === exceptRule) continue
-      if (wall.start < o.endTime && o.startTime < wall.end) return collision('Available', 'available', zone, { start: wallToInstant(d, o.startTime, zone).getTime(), end: wallToInstant(d, o.endTime, zone).getTime() }, d)
+      if (wall.start < o.endTime && o.startTime < wall.end) return collision('Available', 'available', zone, { start: wallToInstant(d, o.startTime, zone).getTime(), end: wallToInstant(d, o.endTime, zone).getTime() }, d, 'available_weekly', date)
     }
-    for (const o of onces.filter((x) => x.date === d)) if (wall.start < o.endTime && o.startTime < wall.end) return collision('Available', 'available', zone, { start: wallToInstant(d, o.startTime, zone).getTime(), end: wallToInstant(d, o.endTime, zone).getTime() }, d)
+    for (const o of onces.filter((x) => x.date === d)) if (wall.start < o.endTime && o.startTime < wall.end) return collision('Available', 'available', zone, { start: wallToInstant(d, o.startTime, zone).getTime(), end: wallToInstant(d, o.endTime, zone).getTime() }, d, 'available_once', date)
   }
   return null
 }
@@ -203,14 +219,14 @@ function rangeOf(date: string, r: { from: string; to: string } | undefined): { f
   return r
 }
 
-async function run(db: Db, providerId: string, date: string, input: { revision: number; role?: Role; range?: { from: string; to: string } }, clock: () => Date, runTx: RunTx, body: (ctx: Ctx, zone: string, userId: string) => Promise<{ unchanged: boolean }>) {
+async function run(db: Db, providerId: string, date: string, input: { revision: number; role?: Role; range?: { from: string; to: string } }, clock: () => Date, runTx: RunTx, body: (ctx: Ctx, zone: string, userId: string) => Promise<{ unchanged: boolean }>, needsLength = true) {
   const r = rangeOf(date, input.range)
   let outcome: { unchanged: boolean }
   try {
     outcome = await runTx(async (t) => {
       const ctx: Ctx = { t, providerId, role: input.role, now: new Date(Number.NaN), clock }
       const { userId, zone } = await lock(ctx, input.revision)
-      await prerequisite(ctx)
+      if (needsLength) await prerequisite(ctx)
       return body(ctx, zone, userId)
     })
   } catch (e) {
@@ -320,3 +336,101 @@ async function change(db: Db, providerId: string, kind: 'edit' | 'remove', input
 export const editAvailability = (db: Db, providerId: string, input: z.output<typeof availabilityEditInput>, clock: () => Date = () => new Date(), runTx: RunTx = tx) => change(db, providerId, 'edit', input, clock, runTx)
 
 export const removeAvailability = (db: Db, providerId: string, input: z.output<typeof availabilityRemoveInput>, clock: () => Date = () => new Date(), runTx: RunTx = tx) => change(db, providerId, 'remove', input, clock, runTx)
+
+interface Occ { date: string; start: number; end: number }
+
+interface Seen { start: number; end: number; title: string; kind: 'booked' | 'busy' | 'available' }
+
+const shortDate = (date: string, zone: string) => formatDateTime(wallToInstant(date, '12:00', zone), zone, { hour: undefined, minute: undefined })
+
+function expansion(first: Date, last: Date, input: { date: string; weekly: boolean; until: string | null }, zone: string): { occurrences: Occ[]; faithful: boolean } {
+  const startWall = zonedParts(first, zone)
+  const endWall = zonedParts(last, zone)
+  const dayOffset = Math.round((Date.parse(`${endWall.date}T00:00:00Z`) - Date.parse(`${startWall.date}T00:00:00Z`)) / 86_400_000)
+  const elapsed = last.getTime() - first.getTime()
+  if (!input.weekly) return { occurrences: [{ date: input.date, start: first.getTime(), end: last.getTime() }], faithful: true }
+  const horizon = addDays(input.date, SCAN_WEEKS * 7)
+  const stop = input.until && input.until < horizon ? input.until : horizon
+  const occurrences: Occ[] = []
+  let faithful = true
+  for (let d = input.date; d <= stop; d = addDays(d, 7)) {
+    const start = zonedToUtc(d, startWall.time, zone).getTime()
+    const end = start + elapsed
+    if (start !== wallToInstant(d, startWall.time, zone).getTime() || end !== wallToInstant(addDays(d, dayOffset), endWall.time, zone).getTime()) faithful = false
+    occurrences.push({ date: d, start, end })
+  }
+  return { occurrences, faithful }
+}
+
+async function blockConflict(ctx: Ctx, zone: string, userId: string, occurrences: Occ[], firstDate: string): Promise<Refused | null> {
+  const from = new Date(Math.min(...occurrences.map((o) => o.start)))
+  const to = new Date(Math.max(...occurrences.map((o) => o.end)))
+  const t = ctx.t
+  const own = await t.query<{ start: Date; end: Date; title: string | null }>(
+    `SELECT s.starts_at AS start, s.ends_at AS "end", o.title FROM sessions s JOIN offerings o ON o.id = s.offering_id
+     WHERE s.provider_id = $1 AND s.status = 'scheduled' AND s.starts_at < $3 AND s.ends_at > $2
+     UNION ALL
+     SELECT d.starts_at, d.ends_at, CASE WHEN e.status = 'published' THEN e.title END FROM event_days d JOIN events e ON e.id = d.event_id
+     WHERE d.status = 'scheduled' AND e.status IN ('draft','published') AND d.starts_at < $3 AND d.ends_at > $2
+       AND EXISTS (SELECT 1 FROM event_hosts h JOIN providers pr ON pr.user_id = h.user_id WHERE h.event_id = e.id AND h.status = 'accepted' AND pr.id = $1)`, [ctx.providerId, from, to])
+  const personal = await personalSpans(t, userId, from, to)
+  const off = await blocksBetween(t, ctx.providerId, from, to, zone)
+  const dates = occurrences.map((o) => o.date)
+  const rules = await t.query<{ weekday: number; startTime: string; endTime: string; startsOn: string | null; id: string | null }>(
+    `SELECT weekday, to_char(start_time, 'HH24:MI') AS "startTime", to_char(end_time, 'HH24:MI') AS "endTime", starts_on::text AS "startsOn", id FROM provider_hours WHERE provider_id = $1`, [ctx.providerId])
+  const skips = new Set((await t.query<{ weekday: number; startTime: string; onDate: string }>(
+    `SELECT weekday, to_char(rule_start_time, 'HH24:MI') AS "startTime", on_date::text AS "onDate" FROM provider_availability_skips WHERE provider_id = $1 AND on_date = ANY($2::date[])`, [ctx.providerId, dates]))
+    .map((k) => `${k.weekday}:${k.startTime}:${k.onDate}`))
+  const onces = await t.query<{ date: string; startTime: string; endTime: string }>(
+    `SELECT on_date::text AS date, to_char(start_time, 'HH24:MI') AS "startTime", to_char(end_time, 'HH24:MI') AS "endTime" FROM provider_availability_once WHERE provider_id = $1 AND on_date = ANY($2::date[])`, [ctx.providerId, dates])
+  for (const o of occurrences) {
+    const seen: Seen[] = [
+      ...own.map((x): Seen => ({ start: new Date(x.start).getTime(), end: new Date(x.end).getTime(), title: x.title ?? 'Busy', kind: x.title ? 'booked' : 'busy' })),
+      ...personal.map((x): Seen => ({ start: new Date(x.startsAt).getTime(), end: new Date(x.endsAt).getTime(), title: 'Busy', kind: 'busy' })),
+      ...off.map((x): Seen => ({ start: new Date(x.startsAt).getTime(), end: new Date(x.endsAt).getTime(), title: 'Busy', kind: 'busy' })),
+    ].filter((x) => overlap(o, x)).sort((a, b) => a.start - b.start)
+    let hit: Seen | undefined = seen[0]
+    if (!hit) {
+      const wd = weekdayOf(o.date)
+      const open = [
+        ...rules.filter((r) => r.weekday === wd && (!r.startsOn || o.date >= r.startsOn) && !skips.has(`${r.weekday}:${r.startTime}:${o.date}`)),
+        ...onces.filter((r) => r.date === o.date),
+      ].map((r): Seen => ({ start: wallToInstant(o.date, r.startTime, zone).getTime(), end: wallToInstant(o.date, r.endTime, zone).getTime(), title: 'Available', kind: 'available' }))
+        .filter((x) => overlap(o, x)).sort((a, b) => a.start - b.start)
+      hit = open[0]
+    }
+    if (hit) {
+      const reason = hit.kind === 'booked' ? 'overlaps_booked' : hit.kind === 'available' ? 'overlaps_available' : 'overlaps_busy'
+      const suffix = o.date === firstDate ? '' : ` on ${shortDate(o.date, zone)}`
+      return refuse('conflict', reason, 'end', `This overlaps ${hit.title} at ${formatTime(new Date(hit.start), zone)}${suffix}.`,
+        { kind: hit.kind, title: hit.title, startsAt: new Date(hit.start).toISOString(), endsAt: new Date(hit.end).toISOString(), date: o.date })
+    }
+  }
+  return null
+}
+
+export async function blockAvailability(db: Db, providerId: string, input: z.output<typeof availabilityBlockInput>, clock: () => Date = () => new Date(), runTx: RunTx = tx) {
+  gate([['next.startsAt', input.startsAt], ['next.endsAt', input.endsAt]])
+  const starts = toDate(input.startsAt)
+  const ends = toDate(input.endsAt)
+  const weekly = input.recurrence === 'weekly'
+  return run(db, providerId, input.date, input, clock, runTx, async (ctx, zone, userId) => {
+    if (ends.getTime() <= starts.getTime()) throw refuse('bad_request', 'end_before_start', 'end', 'Pick an end time after the start.')
+    if (input.until && !weekly) throw refuse('bad_request', 'scope_unsupported', 'recurrence', MESSAGES.scope_unsupported, { recurrence: input.recurrence })
+    if (input.until && input.until < addDays(input.date, 7)) throw refuse('bad_request', 'until_too_early', 'until', 'Pick a date at least one week after the first block.', { until: input.until })
+    for (const [value, field] of [[starts, 'next.startsAt'], [ends, 'next.endsAt']] as const) {
+      const parts = zonedParts(value, zone)
+      if (parts.date !== input.date) throw plannerRefusal({ reason: 'boundary_outside_day', field, role: 'new_endpoint', instant: value.toISOString(), wall: `${parts.date} ${parts.time}` })
+    }
+    if (starts.getTime() <= ctx.now.getTime()) throw refuse('bad_request', 'start_passed', 'start', MESSAGES.start_passed)
+    if (weekly && ends.getTime() - starts.getTime() > 24 * 3_600_000) throw refuse('bad_request', 'end_before_start', 'end', 'Pick an end time after the start.')
+    const plan = expansion(starts, ends, { date: input.date, weekly, until: input.until ?? null }, zone)
+    if (!plan.faithful) throw refuse('bad_request', 'weekly_clock_change', 'recurrence', 'This time can’t repeat every week across a clock change.', { recurrence: input.recurrence })
+    const hit = await blockConflict(ctx, zone, userId, plan.occurrences, input.date)
+    if (hit) throw hit
+    await ctx.t.query(`INSERT INTO provider_time_off (id, provider_id, starts_at, ends_at, weekly, repeat_until, note) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [newId('blk'), providerId, starts, ends, weekly, weekly ? input.until ?? null : null, input.note ?? null])
+    await ctx.t.query(`UPDATE providers SET availability_revision = availability_revision + 1 WHERE id = $1`, [providerId])
+    return { unchanged: false }
+  }, false)
+}

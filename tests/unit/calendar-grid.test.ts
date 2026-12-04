@@ -723,7 +723,7 @@ describe('source pins: foundation only, off the real route, no writes, no invent
     }
   })
 
-  it('the wire and interaction files take only types from the server, never the whole-week or time-off writes, and the only wire file posts only the availability read and the three availability writes', async () => {
+  it('the wire and interaction files take only types from the server, never the whole-week or time-off writes, and the only wire file posts only the availability read and the four availability writes', async () => {
     const files = [...(await read('src/lib/calendar-grid')), ...(await read('src/components/calendar-grid'))]
     for (const name of ['availability-client.ts', 'read.ts', 'controller.ts', 'calendar-grid.tsx', 'availability-sheet.tsx']) {
       const { src } = files.find((f) => f.name.endsWith(name))!
@@ -732,7 +732,7 @@ describe('source pins: foundation only, off the real route, no writes, no invent
       if (name !== 'availability-client.ts') expect(src, name).not.toMatch(/fetch\(|apiUrl|\/api\/commands/)
     }
     const wire = files.find((f) => f.name.endsWith('availability-client.ts'))!.src
-    expect([...wire.matchAll(/'(availability\.[a-z]+)'/g)].map((m) => m[1]).filter((v, i, all) => all.indexOf(v) === i).sort()).toEqual(['availability.add', 'availability.days', 'availability.edit', 'availability.remove'])
+    expect([...wire.matchAll(/'(availability\.[a-z]+)'/g)].map((m) => m[1]).filter((v, i, all) => all.indexOf(v) === i).sort()).toEqual(['availability.add', 'availability.block', 'availability.days', 'availability.edit', 'availability.remove'])
   })
 
   it('the model never reads provider hours, time off or Find results to decide availability: it only draws fragments it is given', async () => {
