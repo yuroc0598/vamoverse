@@ -99,6 +99,7 @@ struct HomeScreen: View {
                     }
                 }
             }
+            .calendarListStyle()
             .refreshable {
                 session.clearLetIn()
                 await reload()

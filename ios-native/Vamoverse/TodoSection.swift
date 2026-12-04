@@ -35,8 +35,9 @@ struct TodoSection: View {
                     }
                 }
             } header: {
-                Text(list.cards.isEmpty ? "To do" : "To do · \(list.cards.count)")
+                Text(list.cards.isEmpty ? "To do" : "To do · \(list.cards.count)").calendarHeaderCase()
             }
+            .calendarRowBackground()
             .onChange(of: navigationSignature) { _, _ in session.clearLetIn() }
         }
     }
@@ -69,8 +70,8 @@ private struct TodoCardRow: View {
         VStack(alignment: .leading, spacing: 10) {
             Button { open(card.path) } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(card.text).font(.subheadline).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
-                    if let detail = card.detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
+                    Text(card.text).font(.subheadline).foregroundStyle(CalendarInkStyle()).fixedSize(horizontal: false, vertical: true)
+                    if let detail = card.detail { Text(detail).font(.caption).foregroundStyle(CalendarMutedStyle()) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())

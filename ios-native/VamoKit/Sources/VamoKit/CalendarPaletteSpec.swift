@@ -1,0 +1,28 @@
+import Foundation
+
+public enum CalendarPaletteSpec {
+    public static let ink = 0x19191B
+    public static let muted = 0x565960
+    public static let line = 0xE3E3E6
+    public static let quiet = 0xF4F4F5
+    public static let paper = 0xFAFAFA
+    public static let surface = 0xFFFFFF
+    public static let tint = 0xFFF2E9
+    public static let accent = 0x9A3412
+    public static let nativeAccent = 0xD95D39
+
+    private static func linear(_ channel: Double) -> Double {
+        let value = channel / 255
+        return value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+    }
+
+    public static func luminance(_ hex: Int) -> Double {
+        let red = linear(Double((hex >> 16) & 0xFF)), green = linear(Double((hex >> 8) & 0xFF)), blue = linear(Double(hex & 0xFF))
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+    }
+
+    public static func contrast(_ a: Int, _ b: Int) -> Double {
+        let first = luminance(a), second = luminance(b)
+        return (max(first, second) + 0.05) / (min(first, second) + 0.05)
+    }
+}
