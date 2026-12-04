@@ -237,7 +237,7 @@ struct OfferingForm<Header: View>: View {
     }
 
     private var kinds: [String] {
-        ["private", "semi_private", "group", "hitting"].filter { $0 == "hitting" ? settings.offersHitting : settings.offersCoaching }
+        Labels.shared.selectableOfferingKinds.filter { $0 == "hitting" ? settings.offersHitting : settings.offersCoaching }
     }
     private var oneOnOne: Bool { form.kind == "private" || form.kind == "hitting" }
     private var canPickStudent: Bool { offering == nil && form.repeatMode != "slots" && (form.kind == "private" || form.kind == "semi_private") }
@@ -264,7 +264,7 @@ struct OfferingForm<Header: View>: View {
             Section {
                 if offering == nil && kinds.count > 1 {
                     Picker("What are you offering?", selection: Binding { form.kind } set: { choose($0) }) {
-                        ForEach(kinds, id: \.self) { Text(Labels.shared.offeringKind($0)).tag($0) }
+                        ForEach(kinds, id: \.self) { Text(Labels.shared.offeringKindSelectable($0)).tag($0) }
                     }
                 }
                 FormField("Title", text: $form.title)
@@ -527,7 +527,7 @@ struct OfferingForm<Header: View>: View {
             form.discipline = o.discipline ?? ""; form.audience = o.audience; form.visibility = o.visibility
             form.courtId = o.courtId ?? ""; form.locationName = o.locationName ?? ""; form.locationNote = o.locationNote ?? ""
         } else {
-            let kind = initialKind.flatMap { kinds.contains($0) ? $0 : nil } ?? kinds.first ?? "group"
+            let kind = initialKind.map { Labels.shared.presentedOfferingKind($0) }.flatMap { kinds.contains($0) ? $0 : nil } ?? kinds.first ?? "group"
             form.kind = kind
             if initialDate != nil { form.repeatMode = "once" }
             form.title = Labels.shared.offeringKind(kind)

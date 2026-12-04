@@ -439,11 +439,11 @@ private struct BusinessForm: View {
             if part != .cancelRules {
             Section {
                 if binding.wrappedValue.offersCoaching {
-                    rate(Labels.shared.offeringKind("private"), "private")
-                    rate(Labels.shared.offeringKind("semi_private"), "semi_private")
-                    rate(Labels.shared.offeringKind("group"), "group")
+                    rate(Labels.shared.offeringRate("private"), "private")
+                    rate(Labels.shared.offeringRate("semi_private"), "semi_private")
+                    rate(Labels.shared.offeringRate("group"), "group")
                 }
-                if binding.wrappedValue.offersHitting { rate(Labels.shared.offeringKind("hitting"), "hitting") }
+                if binding.wrappedValue.offersHitting { rate(Labels.shared.offeringRate("hitting"), "hitting") }
                 if part == .prices { saveButton }
             } header: {
                 Text("Rates (per player, per lesson)")
