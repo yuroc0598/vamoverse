@@ -79,11 +79,25 @@ public struct LayerFit: Sendable, Equatable {
 }
 
 public struct DayFrame: Sendable, Equatable {
+    public enum Kind: Sendable, Equatable {
+        case ordinary
+        case springForward(skippedWallHour: Int)
+        case fallBack(repeatedWallHour: Int, firstStart: Date, secondEnd: Date)
+    }
+
     public static let supportedMinutes = 1380...1500
 
     public let start: Date
     public let end: Date
     public let lengthMinutes: Int
+    public let kind: Kind
+
+    public init(start: Date, end: Date, lengthMinutes: Int, kind: Kind = .ordinary) {
+        self.start = start
+        self.end = end
+        self.lengthMinutes = lengthMinutes
+        self.kind = kind
+    }
 
     public var isSupported: Bool { lengthMinutes % 60 == 0 && Self.supportedMinutes.contains(lengthMinutes) }
 
@@ -101,7 +115,23 @@ public struct DayFrame: Sendable, Equatable {
         let end = calendar.startOfDay(for: nextNoon)
         let length = Int((end.timeIntervalSince(start) / 60).rounded())
         guard length > 0 else { return nil }
-        return DayFrame(start: start, end: end, lengthMinutes: length)
+        var kind = Kind.ordinary
+        if length % 60 == 0, supportedMinutes.contains(length), length != 1440 {
+            var seen: [Int: Date] = [:]
+            var present = Set<Int>()
+            for offset in stride(from: 0, to: length, by: 60) {
+                let instant = start.addingTimeInterval(TimeInterval(offset * 60))
+                let wall = calendar.component(.hour, from: instant)
+                present.insert(wall)
+                if let first = seen[wall] {
+                    kind = .fallBack(repeatedWallHour: wall, firstStart: first, secondEnd: instant.addingTimeInterval(3600))
+                    break
+                }
+                seen[wall] = instant
+            }
+            if length == 1380, let missing = (0..<24).first(where: { !present.contains($0) }) { kind = .springForward(skippedWallHour: missing) }
+        }
+        return DayFrame(start: start, end: end, lengthMinutes: length, kind: kind)
     }
 }
 
