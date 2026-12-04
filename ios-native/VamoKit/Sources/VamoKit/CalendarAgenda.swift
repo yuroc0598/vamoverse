@@ -152,32 +152,41 @@ public struct CalendarAgendaScope: Sendable, Equatable {
     public let items: [CalendarListItem]
     public let empty: CalendarListEmpty?
 
-    public init(_ list: CalendarListResult, viewer: String) {
-        var local: [String: String] = [:]
-        var kids = 0
-        for key in list.chips.map(\.key) + list.items.map(\.whose.key) {
-            if key == Self.all || local[key] != nil { continue }
-            if key == "teach" || key == "me" {
-                local[key] = key
-            } else {
-                local[key] = "kid\(kids)"
-                kids += 1
-            }
+    private struct LocalKeys {
+        private var assigned: [String: String] = [:]
+        private var kids = 0
+
+        mutating func local(_ raw: String) -> String {
+            if raw == CalendarAgendaScope.all || raw == "teach" || raw == "me" { return raw }
+            if let known = assigned[raw] { return known }
+            let next = "kid\(kids)"
+            kids += 1
+            assigned[raw] = next
+            return next
         }
-        let mapped = list.chips.map { chip in
-            CalendarChip(key: chip.key == Self.all ? Self.all : local[chip.key] ?? chip.key, label: chip.label, color: chip.color)
+    }
+
+    public init(_ list: CalendarListResult, viewer: String) {
+        var keys = LocalKeys()
+        for raw in list.chips.map(\.key) + list.items.map(\.whose.key) { _ = keys.local(raw) }
+        var mapped: [CalendarChip] = []
+        var identity: [String] = []
+        for chip in list.chips {
+            let local = keys.local(chip.key)
+            mapped.append(CalendarChip(key: local, label: chip.label, color: chip.color))
+            identity.append("\(local):\(chip.label):\(CalendarAgenda.fingerprint(chip.key))")
+        }
+        var shown: [CalendarListItem] = []
+        for item in list.items {
+            let whose = CalendarWhose(key: keys.local(item.whose.key), label: item.whose.label, color: item.whose.color)
+            shown.append(CalendarListItem(id: item.id, kind: item.kind, startsAt: item.startsAt, endsAt: item.endsAt, timezone: item.timezone, zoneNote: item.zoneNote, date: item.date,
+                                          title: item.title, place: item.place, who: item.who, whose: whose, pay: item.pay, status: item.status, clash: item.clash, link: item.link))
         }
         today = list.today
         chips = mapped.count > 1 ? mapped : []
-        items = list.items.map { item in
-            CalendarListItem(id: item.id, kind: item.kind, startsAt: item.startsAt, endsAt: item.endsAt, timezone: item.timezone, zoneNote: item.zoneNote, date: item.date,
-                             title: item.title, place: item.place, who: item.who,
-                             whose: CalendarWhose(key: local[item.whose.key] ?? item.whose.key, label: item.whose.label, color: item.whose.color),
-                             pay: item.pay, status: item.status, clash: item.clash, link: item.link)
-        }
+        items = shown
         empty = list.empty
-        let identity = zip(list.chips, mapped).map { raw, shown in "\(shown.key):\(shown.label):\(CalendarAgenda.fingerprint(raw.key))" }.joined(separator: "|")
-        signature = "\(viewer)|\(identity)"
+        signature = "\(CalendarAgenda.fingerprint(viewer))|\(identity.joined(separator: "|"))"
     }
 
     public func selected(_ picked: String?) -> String {
@@ -368,6 +377,16 @@ public enum CalendarAgenda {
 
     public static func nextMatchLine(round: String, startsAt: Date?, court: String?, zone: String) -> String {
         "Next match: \(round)" + (startsAt.map { " · \(VamoFormat.dateTime($0, timeZone: zone))" } ?? "") + (court.map { " · \($0)" } ?? "")
+    }
+
+    public struct ShownLinks: Equatable, Sendable {
+        public let bookings: Set<String>
+        public let registrations: Set<String>
+    }
+
+    public static func shownLinks(items: [CalendarListItem], today: String) -> ShownLinks {
+        let shown = agenda(items, today: today).flatMap(\.items)
+        return ShownLinks(bookings: Set(shown.compactMap { $0.whose.key == "teach" ? nil : $0.link.bookingId }), registrations: Set(shown.compactMap { $0.link.registrationId }))
     }
 
     public static func notes(items: [CalendarListItem], nextMatches: [String: String], invites: [String: [String]]) -> [String: [String]] {

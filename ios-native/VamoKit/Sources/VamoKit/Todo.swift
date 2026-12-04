@@ -1,6 +1,15 @@
 import Foundation
 
 public struct TodoList: Decodable, Sendable, Equatable {
+    public struct Person: Decodable, Sendable, Equatable {
+        public let name: String
+        public let photoUrl: String?
+
+        public init(name: String, photoUrl: String?) {
+            self.name = name
+            self.photoUrl = photoUrl
+        }
+    }
     public struct Card: Decodable, Sendable, Equatable, Identifiable {
         public let id: String
         public let kind: String
@@ -9,6 +18,32 @@ public struct TodoList: Decodable, Sendable, Equatable {
         public let badge: Bool
         public let path: String
         public let actions: [Action]
+        public let person: Person?
+
+        private enum Keys: String, CodingKey { case id, kind, text, detail, badge, path, actions, person }
+
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: Keys.self)
+            id = try c.decode(String.self, forKey: .id)
+            kind = try c.decode(String.self, forKey: .kind)
+            text = try c.decode(String.self, forKey: .text)
+            detail = try c.decodeIfPresent(String.self, forKey: .detail)
+            badge = try c.decode(Bool.self, forKey: .badge)
+            path = try c.decode(String.self, forKey: .path)
+            actions = try c.decode([Action].self, forKey: .actions)
+            person = (try? c.decodeIfPresent(Person.self, forKey: .person)) ?? nil
+        }
+
+        public init(id: String, kind: String, text: String, detail: String?, badge: Bool, path: String, actions: [Action], person: Person? = nil) {
+            self.id = id
+            self.kind = kind
+            self.text = text
+            self.detail = detail
+            self.badge = badge
+            self.path = path
+            self.actions = actions
+            self.person = person
+        }
     }
     public struct Action: Decodable, Sendable, Equatable {
         public struct Confirm: Decodable, Sendable, Equatable {

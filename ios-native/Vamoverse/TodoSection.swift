@@ -69,9 +69,13 @@ private struct TodoCardRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Button { open(card.path) } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(card.text).font(.subheadline).foregroundStyle(CalendarInkStyle()).fixedSize(horizontal: false, vertical: true)
-                    if let detail = card.detail { Text(detail).font(.caption).foregroundStyle(CalendarMutedStyle()) }
+                HStack(alignment: .top, spacing: 10) {
+                    if let person = card.person { Avatar(name: person.name, photoUrl: person.photoUrl, size: 32) }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(card.text).font(.subheadline).foregroundStyle(CalendarInkStyle()).fixedSize(horizontal: false, vertical: true)
+                        if let detail = card.detail { Text(detail).font(.caption).foregroundStyle(CalendarMutedStyle()) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -82,24 +86,20 @@ private struct TodoCardRow: View {
                 Text(confirm.text).font(.subheadline).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("todo.confirm")
                 HStack {
                     Button(confirm.confirmLabel) { Task { await run(action) } }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(TodoActionStyle(primary: true))
                         .accessibilityIdentifier("todo.confirm.yes")
                     Button("Back") { confirming = nil }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(TodoActionStyle(primary: false))
                         .accessibilityIdentifier("todo.confirm.back")
                 }
-                .controlSize(.large)
             } else if !card.actions.isEmpty {
                 HStack {
                     ForEach(card.actions, id: \.key) { action in
-                        if action.style == "primary" {
-                            Button(action.label) { tap(action) }.buttonStyle(.borderedProminent).accessibilityIdentifier("todo.\(card.kind).\(action.key)")
-                        } else {
-                            Button(action.label) { tap(action) }.buttonStyle(.bordered).accessibilityIdentifier("todo.\(card.kind).\(action.key)")
-                        }
+                        Button(action.label) { tap(action) }
+                            .buttonStyle(TodoActionStyle(primary: action.style == "primary"))
+                            .accessibilityIdentifier("todo.\(card.kind).\(action.key)")
                     }
                 }
-                .controlSize(.large)
             }
         }
         .disabled(busy)

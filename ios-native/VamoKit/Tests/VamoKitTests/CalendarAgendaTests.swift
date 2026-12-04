@@ -78,7 +78,21 @@ struct CalendarAgendaTests {
         let scope = CalendarAgendaScope(Self.list(chips: "[]", items: [Self.item("a", date: "2026-12-04", whose: "ply_only", color: 2)]), viewer: "usr_dave:1")
         #expect(scope.chips.isEmpty && scope.items[0].whose.key == "kid0")
         let withChips = CalendarAgendaScope(Self.list(chips: Self.daveChips, items: []), viewer: "usr_dave:1")
-        #expect(!withChips.signature.contains("ply_noah") && !withChips.signature.contains("ply_leo") && withChips.signature.hasPrefix("usr_dave:1|"))
+        #expect(!withChips.signature.contains("ply_noah") && !withChips.signature.contains("ply_leo"))
+        #expect(!withChips.signature.contains("usr_dave") && withChips.signature.hasPrefix(CalendarAgenda.fingerprint("usr_dave:1") + "|"))
+        let sameViewer = CalendarAgendaScope(Self.list(chips: Self.daveChips, items: []), viewer: "usr_dave:1")
+        let otherSession = CalendarAgendaScope(Self.list(chips: Self.daveChips, items: []), viewer: "usr_dave:2")
+        #expect(withChips.signature == sameViewer.signature && withChips.signature != otherSession.signature)
+    }
+
+    @Test func noRawNonRoleKeyEverSurvivesInTheChipsTheItemsOrTheSignatureEvenForKeysOnlySeenOnItems() {
+        let raws = ["ply_aaa", "ply_bbb", "ply_ccc", "all"]
+        let items = raws.enumerated().map { index, raw in Self.item("i\(index)", date: "2026-12-04", whose: raw, color: index + 2) }
+        let scope = CalendarAgendaScope(Self.list(chips: Self.daveChips, items: items), viewer: "usr_dave:1")
+        let exposed = scope.chips.map(\.key) + scope.items.map(\.whose.key) + [scope.signature]
+        for raw in ["ply_aaa", "ply_bbb", "ply_ccc", "ply_noah", "ply_leo"] { #expect(!exposed.contains { $0.contains(raw) }, "\(raw)") }
+        #expect(scope.items.map(\.whose.key) == ["kid2", "kid3", "kid4", "all"])
+        #expect(Set(scope.chips.map(\.key)).isSubset(of: ["all", "teach", "me", "kid0", "kid1"]))
     }
 
     @Test func chipsStayWhenTheSelectedDayHasNoRowsAndTheFilterOnlyNarrowsTheItems() {
@@ -247,6 +261,17 @@ struct CalendarAgendaTests {
         #expect(notes["d1"] == ["Next match: Round of 16"] && notes["d2"] == nil)
         #expect(notes["inv"] == ["Alex invited you to 8 Tuesday lessons", "Accept all"] && notes["tch"] == nil)
         #expect(CalendarAgenda.notes(items: [], nextMatches: [:], invites: [:]).isEmpty)
+    }
+
+    @Test func onlyRowsActuallyInTheAgendaCountAsShownSoContextOutsideItKeepsItsOldRow() {
+        let inside = Self.item("in", date: "2026-12-08", booking: "bk_in")
+        let later = (1...6).map { Self.item("l\($0)", date: "2027-02-0\($0)", booking: "bk_late\($0)") }
+        let signup = Self.item("reg", date: "2026-12-09", booking: nil, registration: "reg_1", session: nil)
+        let teach = Self.item("tch", date: "2026-12-10", whose: "teach", color: 0, booking: "bk_teach")
+        let shown = CalendarAgenda.shownLinks(items: [inside, signup, teach] + later, today: "2026-12-04")
+        #expect(shown.bookings == ["bk_in", "bk_late1", "bk_late2", "bk_late3", "bk_late4"])
+        #expect(shown.registrations == ["reg_1"] && !shown.bookings.contains("bk_late5") && !shown.bookings.contains("bk_teach"))
+        #expect(CalendarAgenda.shownLinks(items: [], today: "2026-12-04") == CalendarAgenda.ShownLinks(bookings: [], registrations: []))
     }
 
     @Test func theNextMatchLineKeepsTheOldHomeFormatWithEachPartOptional() {
