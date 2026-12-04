@@ -27,6 +27,7 @@ export interface ClaimRow {
   markPaidConfirm: string
   markPaidMethods: OutsideMethod[]
   markPaidMethod: OutsideMethod | null
+  sentMethod: string
 }
 
 export async function openClaims(db: Db, providerId: string): Promise<{ title: string; rows: ClaimRow[] } | null> {
@@ -91,5 +92,5 @@ function mergeOrders(rows: (ClaimRow & { sentAt: Date; sentMethod: string })[]):
     row.bookingId = null
     row.registrationId = null
   }
-  return out.map(({ sentMethod: _m, ...row }) => row)
+  return out
 }

@@ -1,4 +1,4 @@
-import { KIND_LABELS, type OfferingKind, TODO_COPY, TODO_LIST_COPY as T } from '@/lib/format'
+import { formatMoney, KIND_LABELS, type OfferingKind, PAY_METHOD_LABELS, TODO_COPY, TODO_LIST_COPY as T } from '@/lib/format'
 import { formatDateTime, formatTime, zonedParts } from '@/lib/time'
 import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
@@ -9,7 +9,7 @@ import { toPayRead } from '../payments/to-pay'
 import { daysText, lessonsNoun } from '../schedule/series-notice'
 import { getSession } from '../schedule/sessions'
 import { admitTexts } from '../bookings/queries'
-import { COACH_PHOTO_SQL } from '../users/players'
+import { COACH_ADULT_PHOTO_SQL, COACH_PAYER_PHOTO_SQL } from '../users/players'
 
 interface Action {
   key: string
@@ -75,6 +75,18 @@ async function coachPhotos(db: Db, bookingIds: string[], registrationIds: string
   return new Map(rows.map((r) => [r.id, r.photo]))
 }
 
+async function payerPhotos(db: Db, providerId: string, bookingIds: string[], registrationIds: string[]): Promise<Map<string, string | null>> {
+  if (!bookingIds.length && !registrationIds.length) return new Map()
+  const rows = await db.query<{ id: string; photo: string | null }>(
+    `SELECT b.id, ${COACH_PAYER_PHOTO_SQL('b.provider_id', 'p', 'pu')} AS photo FROM bookings b JOIN users pu ON pu.id = b.booked_by_user_id LEFT JOIN players p ON p.id = b.player_id
+     WHERE b.provider_id = $1 AND b.id = ANY($2::text[])
+     UNION ALL
+     SELECT r.id, ${COACH_PAYER_PHOTO_SQL('e.creator_provider_id', 'p', 'pu')} AS photo FROM event_registrations r JOIN events e ON e.id = r.event_id JOIN users pu ON pu.id = r.booked_by_user_id LEFT JOIN players p ON p.id = r.player_id
+     WHERE e.creator_provider_id = $1 AND r.id = ANY($3::text[])`,
+    [providerId, bookingIds, registrationIds])
+  return new Map(rows.map((r) => [r.id, r.photo]))
+}
+
 async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
   const cards: TodoCard[] = []
   const mine = await db.query<{ id: string; status: string; playerName: string; self: boolean; title: string; coach: string; coachPhoto: string | null; startsAt: Date; timezone: string; moved: boolean; offerUntil: Date | null; movedFrom: Date | null
@@ -137,22 +149,27 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
 
 async function coachCards(db: Db, actor: Actor, providerId: string): Promise<TodoCard[]> {
   const cards: TodoCard[] = []
-  for (const c of await openClaimChecks(db, providerId)) {
-    cards.push({ id: `check:${c.id}`, kind: 'claim_check', badge: true, path: '/money', text: c.text, person: person(c.payerName, null),
+  const checks = await openClaimChecks(db, providerId)
+  const claims = (await openClaims(db, providerId))?.rows ?? []
+  const payerPhoto = await payerPhotos(db, providerId,
+    [...checks.flatMap((c) => (c.bookingId ? [c.bookingId] : [])), ...claims.flatMap((c) => c.bookingIds.slice(0, 1))],
+    [...checks.flatMap((c) => (c.registrationId ? [c.registrationId] : [])), ...claims.flatMap((c) => c.registrationIds.slice(0, 1))])
+  for (const c of checks) {
+    cards.push({ id: `check:${c.id}`, kind: 'claim_check', badge: true, path: '/money', text: c.text, person: person(c.payerName, payerPhoto.get(c.bookingId ?? c.registrationId ?? '')),
       actions: [run('yes', T.gotIt, 'money.claimAnswer', { checkId: c.id, got: true })] })
   }
-  for (const c of (await openClaims(db, providerId))?.rows ?? []) {
+  for (const c of claims) {
     const target = c.orderId ? { cmd: 'orders', input: { orderId: c.orderId } } : c.bookingId ? { cmd: 'bookings', input: { bookingId: c.bookingId } } : { cmd: 'events', input: { registrationId: c.registrationId } }
     const { groups } = await pendingGroups(db, actor, { bookingIds: c.bookingIds, registrationIds: c.registrationIds }, { early: true })
     const group = groups.find((g) => g.status.side === 'receive' && (c.orderId ? g.status.scope === 'order' && g.status.ref === c.orderId : g.status.ref === (c.bookingId ?? c.registrationId)))
     const remind = group?.actions.find((a) => a.key === 'remind')
-    const text = TODO_COPY.claimAsk.replace('{said}', `${c.payerName} ${c.text.charAt(0).toLowerCase()}${c.text.slice(1)}`)
+    const text = TODO_COPY.claimAsk.replace('{payer}', c.payerName).replace('{amount}', formatMoney(c.amountCents)).replace('{method}', PAY_METHOD_LABELS[c.sentMethod as 'venmo'] ?? c.sentMethod)
       .replace('{whose}', c.payerName === c.playerName ? '' : `${first(c.playerName)}’s `).replace('{title}', c.title.split(' · ')[0])
-    cards.push({ id: `claim:${c.orderId ?? c.bookingId ?? c.registrationId}`, kind: 'claim', badge: true, path: '/money', text, person: person(c.payerName, c.photoUrl),
+    cards.push({ id: `claim:${c.orderId ?? c.bookingId ?? c.registrationId}`, kind: 'claim', badge: true, path: '/money', text, person: person(c.payerName, payerPhoto.get(c.bookingIds[0] ?? c.registrationIds[0] ?? '')),
       actions: [run('yes', T.gotIt, `${target.cmd}.markPaid`, { ...target.input, method: c.markPaidMethod }), ...(remind ? [run('remind', T.remind, 'money.remind', remind.input, 'secondary')] : [])] })
   }
   const requests = await db.query<{ id: string; playerName: string; photoUrl: string | null; title: string; startsAt: Date; timezone: string; sessionId: string; messageableKind: boolean }>(
-    `SELECT b.id, b.player_name AS "playerName", ${COACH_PHOTO_SQL('pr.id', 'pl')} AS "photoUrl", o.title, s.starts_at AS "startsAt", o.timezone, s.id AS "sessionId",
+    `SELECT b.id, b.player_name AS "playerName", ${COACH_ADULT_PHOTO_SQL('pr.id', 'pl')} AS "photoUrl", o.title, s.starts_at AS "startsAt", o.timezone, s.id AS "sessionId",
        (pr.offers_hitting AND o.kind = 'hitting' AND o.status = 'active' AND b.price_cents > 0 AND s.price_cents > 0) AS "messageableKind"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN offerings o ON o.id = b.offering_id JOIN providers pr ON pr.id = b.provider_id LEFT JOIN players pl ON pl.id = b.player_id
      WHERE b.provider_id = $1 AND b.status = 'requested' AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at, b.created_at`, [providerId])
@@ -164,7 +181,7 @@ async function coachCards(db: Db, actor: Actor, providerId: string): Promise<Tod
         ...(r.messageableKind ? [run('message', T.message, 'messages.start', { bookingId: r.id }, 'secondary')] : [])] })
   }
   const waiting = await db.query<{ id: string; playerName: string; photoUrl: string | null; contactName: string; payMethod: string | null; sessionId: string }>(
-    `SELECT b.id, b.player_name AS "playerName", ${COACH_PHOTO_SQL('b.provider_id', 'pl')} AS "photoUrl", u.display_name AS "contactName", b.pay_method AS "payMethod", s.id AS "sessionId"
+    `SELECT b.id, b.player_name AS "playerName", ${COACH_ADULT_PHOTO_SQL('b.provider_id', 'pl')} AS "photoUrl", u.display_name AS "contactName", b.pay_method AS "payMethod", s.id AS "sessionId"
      FROM bookings b JOIN sessions s ON s.id = b.session_id JOIN users u ON u.id = b.booked_by_user_id LEFT JOIN players pl ON pl.id = b.player_id
      WHERE b.provider_id = $1 AND b.status = 'waitlisted' AND s.status = 'scheduled' AND s.starts_at > now() ORDER BY s.starts_at, b.waitlisted_at, b.created_at`, [providerId])
   for (const w of waiting) {
