@@ -30,6 +30,11 @@ public struct TodoReadGate<Value: Equatable & Sendable>: Sendable {
         epoch += 1
     }
 
+    public func value(for current: TodoReadScope) -> Value? {
+        guard current.userId != nil, owner == current else { return nil }
+        return value
+    }
+
     public mutating func scopeChanged(current: TodoReadScope) {
         guard owner != current else { return }
         adopt(nil)

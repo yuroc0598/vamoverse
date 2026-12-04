@@ -141,4 +141,32 @@ struct TodoReadGateTests {
         #expect(gate.value == nil)
         #expect(again == true)
     }
+
+    @Test func theValueIsReadableOnlyForTheScopeThatOwnsItSoARenderAfterASwitchNeverReusesCachedRows() {
+        var gate = TodoReadGate<String>()
+        if let ticket = gate.begin(current: maya1) { _ = gate.finish(ticket, result: "maya list", current: maya1) }
+        let own = gate.value(for: maya1)
+        let otherUser = gate.value(for: dave3)
+        let newGeneration = gate.value(for: maya2)
+        let signedOut = gate.value(for: out4)
+        let raw = gate.value
+        #expect(own == "maya list")
+        #expect(otherUser == nil)
+        #expect(newGeneration == nil)
+        #expect(signedOut == nil)
+        #expect(raw == "maya list")
+    }
+
+    @Test func aNeverLoadedGateAndAClearedGateHaveNoValueForAnyScope() {
+        var gate = TodoReadGate<String>()
+        let fresh = gate.value(for: maya1)
+        if let ticket = gate.begin(current: maya1) { _ = gate.finish(ticket, result: "maya list", current: maya1) }
+        gate.scopeChanged(current: dave3)
+        let afterSwitch = gate.value(for: maya1)
+        let forNewOwner = gate.value(for: dave3)
+        #expect(fresh == nil)
+        #expect(afterSwitch == nil)
+        #expect(forNewOwner == nil)
+    }
 }
+

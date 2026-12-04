@@ -19,14 +19,14 @@ struct CalendarTodoHost: View {
         return TodoReadScope(userId: confirmed ? session.account?.userId : nil, generation: session.signInGeneration)
     }
 
-    private var showing: Bool {
-        guard let todo = gate.value else { return false }
-        return !todo.cards.isEmpty || !session.letIn.lines.isEmpty
+    private var visible: TodoList? {
+        guard let todo = gate.value(for: scope) else { return nil }
+        return !todo.cards.isEmpty || !session.letIn.lines.isEmpty ? todo : nil
     }
 
     var body: some View {
         Group {
-            if let todo = gate.value, showing {
+            if let todo = visible {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         TodoSection(list: todo, reload: load)
