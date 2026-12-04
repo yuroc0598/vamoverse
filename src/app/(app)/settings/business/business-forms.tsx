@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { CheckboxField, MoneyField, SelectField, TextField } from '@/components/ui/field'
 import { useCommand } from '@/lib/client/api'
 import { CANCEL_WINDOW_OPTIONS, FEE_PCT_OPTIONS } from '@/lib/cancel-options'
+import { RATE_LABELS } from '@/lib/format'
 import { US_TIME_ZONES } from '@/lib/time'
 import type { Court } from '@/server/modules/providers/courts'
 import type { ProviderSettings } from '@/server/modules/providers/profile'
@@ -63,7 +64,7 @@ export function BusinessForm({ settings, back }: { settings: ProviderSettings; b
         <legend className="mb-2 text-sm font-semibold">Rates (per player, per lesson)</legend>
         {form.offersCoaching && <>
           <MoneyField label="Private lesson" cents={form.ratePrivateCents} onCents={(v) => setForm({ ...form, ratePrivateCents: v })} />
-          <MoneyField label="Semi-private lesson" cents={form.rateSemiPrivateCents} onCents={(v) => setForm({ ...form, rateSemiPrivateCents: v })} />
+          <MoneyField label={RATE_LABELS.semi_private} cents={form.rateSemiPrivateCents} onCents={(v) => setForm({ ...form, rateSemiPrivateCents: v })} />
           <MoneyField label="Group lesson" cents={form.rateGroupCents} onCents={(v) => setForm({ ...form, rateGroupCents: v })} />
         </>}
         {form.offersHitting && <MoneyField label="Paid hitting" cents={form.rateHittingCents} onCents={(v) => setForm({ ...form, rateHittingCents: v })} />}

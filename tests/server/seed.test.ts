@@ -70,11 +70,11 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     expect(mia.dueText).toMatch(/^Pay by /)
   })
 
-  it('a semi-private with two families, and a sibling pair in another', async () => {
-    const two = await bookingsIn((await sessionOf('Semi-private lesson')).id)
+  it('a small group lesson with two families, and a sibling pair in another', async () => {
+    const two = await bookingsIn((await sessionOf('Small group lesson')).id)
     expect(two.map((b) => b.player)).toEqual(['Maya Chen', 'Sarah Patel'])
     expect(new Set(two.map((b) => b.bookedBy)).size).toBe(2)
-    const pair = await bookingsIn((await sessionOf('Junior semi-private')).id)
+    const pair = await bookingsIn((await sessionOf('Junior small group')).id)
     expect(pair.map((b) => [b.player, b.status, b.bookedBy])).toEqual([['Kai Ito', 'confirmed', ken.userId], ['Ren Ito', 'confirmed', ken.userId]])
   })
 
@@ -119,7 +119,7 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     expect(line('Mia Kim', 'Junior Camp').dueText).toMatch(/^Pay by [A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}$/)
     expect(line('Leo Kim', 'Fremont Open').dueText).toMatch(/^Bring \$45 cash on Sat, [A-Z][a-z]{2} \d{1,2}$/)
     const maya = await byPhone('+14155550103')
-    expect((await as(maya)('payments.toPay', {}))!.items.find((i) => i.title === 'Semi-private lesson')!.dueText).toMatch(/^Bring \$60 cash to the lesson \([A-Z][a-z]{2} 9 AM\)$/)
+    expect((await as(maya)('payments.toPay', {}))!.items.find((i) => i.title === 'Small group lesson')!.dueText).toMatch(/^Bring \$60 cash to the lesson \([A-Z][a-z]{2} 9 AM\)$/)
     for (const who of [dave, ken, maya]) for (const i of (await as(who)('payments.toPay', {}))!.items) expect(i.dueText).toBeTruthy()
   })
 
@@ -158,9 +158,9 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     expect(await db.query(`SELECT 1 FROM offerings WHERE title ILIKE '%hitting session%'`)).toEqual([])
   })
 
-  it('Maya’s semi-private says it’s shared without naming the other family', async () => {
+  it('Maya’s small group lesson says it’s shared without naming the other family', async () => {
     const maya = await byPhone('+14155550103')
-    const [b] = await db.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN offerings o ON o.id = b.offering_id WHERE o.title = 'Semi-private lesson' AND b.player_name = 'Maya Chen'`)
+    const [b] = await db.query<{ id: string }>(`SELECT b.id FROM bookings b JOIN offerings o ON o.id = b.offering_id WHERE o.title = 'Small group lesson' AND b.player_name = 'Maya Chen'`)
     const page = await as(maya)('bookings.get', { bookingId: b.id })
     expect(page.shareText).toBe('Shared with 1 other family')
     expect(page.priceText).toBe('$60 · Cash')
@@ -195,7 +195,7 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
   })
 
   it('a move preview names the parent who is told, with the kids, and the change', async () => {
-    const [sibs] = await db.query<{ id: string }>(`SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE o.title = 'Junior semi-private'`)
+    const [sibs] = await db.query<{ id: string }>(`SELECT s.id FROM sessions s JOIN offerings o ON o.id = s.offering_id WHERE o.title = 'Junior small group'`)
     const preview = await as(alex)('sessions.movePreview', { sessionId: sibs.id, startTime: '11:30' })
     expect(preview.text).toMatch(/^[A-Z][a-z]{2} 10:30 AM → 11:30 AM\. Ken Ito \(Kai and Ren\) will be told\./)
   })
@@ -243,8 +243,8 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
   })
 
   it('To do names every kid on a shared bill, says when a card didn’t go through, and an ended hold stops reading as Paying', async () => {
-    const kenCard = (await as(ken)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.text.includes('Junior semi-private'))!
-    expect(kenCard.text).toMatch(/^Pay \$120 for Junior semi-private \(Kai and Ren\)/)
+    const kenCard = (await as(ken)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.text.includes('Junior small group'))!
+    expect(kenCard.text).toMatch(/^Pay \$120 for Junior small group \(Kai and Ren\)/)
     const maya = await byPhone('+14155550103')
     const failed = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.text.includes('Private lesson'))!
     expect(failed.detail).toBe('Card didn’t go through')

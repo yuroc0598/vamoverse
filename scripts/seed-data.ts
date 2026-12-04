@@ -156,7 +156,7 @@ export async function seed(): Promise<boolean> {
   const [cardioSession] = await db.query<{ id: string }>(`SELECT id FROM sessions WHERE offering_id = $1 ORDER BY starts_at LIMIT 1`, [cardio.offering.id])
   for (const [player, method] of [[maya, 'venmo'], [sarah, 'cash']] as const) await runAs(player)('bookings.create', { sessionId: cardioSession.id, method })
   const semi = await coach('offerings.create', { holidays: 'keep',
-    kind: 'semi_private', title: 'Semi-private lesson', capacity: 2, priceCents: 6000, methods: ['venmo', 'zelle', 'cash'], courtId: court.id,
+    kind: 'semi_private', title: 'Small group lesson', capacity: 2, priceCents: 6000, methods: ['venmo', 'zelle', 'cash'], courtId: court.id,
     startDate: inDays(4), startTime: '09:00', durationMinutes: 60, allowOverlap: true,
   })
   for (const [player, method] of [[maya, 'cash'], [sarah, 'zelle']] as const) await runAs(player)('bookings.create', { sessionId: semi.sessionId!, method })
@@ -168,7 +168,7 @@ export async function seed(): Promise<boolean> {
   const kai = (await runAs(ken)('family.list', {})).find((p) => p.displayName === 'Kai Ito')!
   const ren = await runAs(ken)('family.addJunior', { displayName: 'Ren Ito', birthDate: born(12, 30), gender: 'male', guardianConsent: true, level: { tier: 'green_ball' } })
   const siblings = await coach('offerings.create', { holidays: 'keep',
-    kind: 'semi_private', title: 'Junior semi-private', capacity: 2, audience: 'juniors', priceCents: 6000, methods: ['venmo', 'zelle', 'cash'], courtId: court.id,
+    kind: 'semi_private', title: 'Junior small group', capacity: 2, audience: 'juniors', priceCents: 6000, methods: ['venmo', 'zelle', 'cash'], courtId: court.id,
     startDate: inDays(4), startTime: '10:30', durationMinutes: 60, allowOverlap: true,
   })
   await runAs(ken)('bookings.create', { sessionId: siblings.sessionId!, playerIds: [kai.id, ren.id], method: 'venmo' })

@@ -336,7 +336,7 @@ export async function findPage(db: Db, actor: Actor | null, slug: string): Promi
   const rates = (await maybeOne<{ semi: number | null; group: number | null }>(db,
     `SELECT rate_semi_private_cents AS semi, rate_group_cents AS "group" FROM providers WHERE id = $1`, [provider.id]))!
   const prices = ([
-    ['Private', provider.ratePrivateCents], ['Semi-private', rates.semi], ['Group', rates.group], [FIND_CARD_COPY.paidHitting, provider.rateHittingCents],
+    ['Private', provider.ratePrivateCents], [FIND_CARD_COPY.groupSmall, rates.semi], ['Group', rates.group], [FIND_CARD_COPY.paidHitting, provider.rateHittingCents],
   ] as const).flatMap(([label, cents]) => (cents ? [{ label, priceText: formatMoney(cents) }] : []))
   const courts = await db.query<{ name: string; address: string | null }>(`SELECT name, address FROM courts WHERE provider_id = $1 ORDER BY name`, [provider.id])
   const sessions = await db.query<SessionView>(

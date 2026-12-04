@@ -1153,15 +1153,15 @@ final class Journeys: XCTestCase {
         XCTAssertTrue(app.navigationBars["Coaching & paid hitting"].waitForExistence(timeout: 20), "the business screen")
         let rate = scrolledTo(app.textFields["Private lesson"], in: app)
         XCTAssertEqual(rate.value as? String, env("VAMO_RATE"), "the current private rate")
-        let semi = app.textFields["Semi-private lesson"]
+        let smallGroup = app.textFields["Group lesson, up to 4 players"]
         let lift = rate.frame.minY - 240
         if lift > 0 {
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -lift)), withVelocity: .slow, thenHoldForDuration: 0.4)
         }
         for (i, price) in ["6800", "12345", "4275", "8899", "10050", "7720", "9590"].enumerated() {
-            let field = i % 2 == 0 ? rate : semi
-            XCTAssertTrue(field.isHittable, "the \(i % 2 == 0 ? "private" : "semi-private") rate on screen")
+            let field = i % 2 == 0 ? rate : smallGroup
+            XCTAssertTrue(field.isHittable, "the \(i % 2 == 0 ? "private" : "small-group") rate on screen")
             field.tap()
             field.typeText(price)
             usleep(800_000)
@@ -1169,7 +1169,7 @@ final class Journeys: XCTestCase {
         }
         usleep(1_500_000)
         XCTAssertEqual(rate.value as? String, "9590", "the private rate keeps every digit")
-        XCTAssertEqual(semi.value as? String, "7720", "the semi-private rate keeps every digit")
+        XCTAssertEqual(smallGroup.value as? String, "7720", "the small-group rate keeps every digit")
         scrolledTo(app.buttons["Save settings"], in: app).tap()
         let error = app.staticTexts["fieldError.ratePrivateCents"]
         XCTAssertTrue(error.waitForExistence(timeout: 10), "the message under the private rate")

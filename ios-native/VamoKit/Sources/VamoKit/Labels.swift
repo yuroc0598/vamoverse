@@ -13,6 +13,8 @@ public struct Labels: Sendable {
 
     private struct Raw: Decodable {
         let offeringKind: [String: String]
+        let offeringKindSelectable: [String: String]
+        let offeringRate: [String: String]
         let paymentPurpose: [String: String]
         let weekday: [String]
         let bookingStatus: [String: String]
@@ -86,6 +88,10 @@ public struct Labels: Sendable {
     }
 
     public func offeringKind(_ key: String) -> String { raw.offeringKind[key] ?? key }
+    public var selectableOfferingKinds: [String] { ["private", "group", "hitting"].filter { raw.offeringKindSelectable[$0] != nil } }
+    public func offeringKindSelectable(_ key: String) -> String { raw.offeringKindSelectable[key] ?? key }
+    public func offeringRate(_ key: String) -> String { raw.offeringRate[key] ?? key }
+    public func presentedOfferingKind(_ key: String) -> String { key == "semi_private" ? "group" : key }
     public func offeringNoun(_ key: String?) -> String { key.flatMap { raw.offeringNoun[$0] } ?? raw.offeringNoun["private"] ?? "lesson" }
     public func eventNoun(_ key: String) -> String { raw.eventNoun[key] ?? key }
     public func offeringRepeat(_ key: String) -> String { raw.offeringRepeat[key] ?? key }

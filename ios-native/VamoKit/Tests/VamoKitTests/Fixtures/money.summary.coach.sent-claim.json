@@ -638,12 +638,12 @@
           "bookingId": "bkg_255b53e04136409cacc6ea61ba0eb11d",
           "sessionId": "ses_7dcb5e24ac6541f18b5e8a592be4fa14",
           "whoText": "Maya Chen",
-          "sessionTitle": "Semi-private lesson",
+          "sessionTitle": "Small group lesson",
           "startsAt": "2026-12-06T17:00:00.000Z",
           "amountCents": 6000,
           "payMethod": "cash",
           "methodText": "Cash",
-          "markPaidConfirm": "Mark Maya Chen’s $60 for Semi-private lesson on Sun, Dec 6 paid? How did they pay?",
+          "markPaidConfirm": "Mark Maya Chen’s $60 for Small group lesson on Sun, Dec 6 paid? How did they pay?",
           "actions": {
             "markPaid": true
           },
@@ -661,12 +661,12 @@
           "bookingId": "bkg_228e7216941e4544af543885e93c0ecc",
           "sessionId": "ses_7dcb5e24ac6541f18b5e8a592be4fa14",
           "whoText": "Sarah Patel",
-          "sessionTitle": "Semi-private lesson",
+          "sessionTitle": "Small group lesson",
           "startsAt": "2026-12-06T17:00:00.000Z",
           "amountCents": 6000,
           "payMethod": "zelle",
           "methodText": "Zelle",
-          "markPaidConfirm": "Mark Sarah Patel’s $60 for Semi-private lesson on Sun, Dec 6 paid? How did they pay?",
+          "markPaidConfirm": "Mark Sarah Patel’s $60 for Small group lesson on Sun, Dec 6 paid? How did they pay?",
           "actions": {
             "markPaid": true
           },
@@ -684,12 +684,12 @@
           "bookingId": "bkg_4722141c20f34eb7bf7bc244fbc72dc5",
           "sessionId": "ses_6a646c2f24bd4a2ea9ba12b728b6b51d",
           "whoText": "Kai Ito · parent Ken Ito",
-          "sessionTitle": "Junior semi-private",
+          "sessionTitle": "Junior small group",
           "startsAt": "2026-12-06T18:30:00.000Z",
           "amountCents": 6000,
           "payMethod": "venmo",
           "methodText": "Venmo",
-          "markPaidConfirm": "Mark Kai Ito’s $60 for Junior semi-private on Sun, Dec 6 paid? How did they pay?",
+          "markPaidConfirm": "Mark Kai Ito’s $60 for Junior small group on Sun, Dec 6 paid? How did they pay?",
           "actions": {
             "markPaid": true
           },
@@ -707,12 +707,12 @@
           "bookingId": "bkg_e9d5c4be1df342efade1c0710ae29e56",
           "sessionId": "ses_6a646c2f24bd4a2ea9ba12b728b6b51d",
           "whoText": "Ren Ito · parent Ken Ito",
-          "sessionTitle": "Junior semi-private",
+          "sessionTitle": "Junior small group",
           "startsAt": "2026-12-06T18:30:00.000Z",
           "amountCents": 6000,
           "payMethod": "venmo",
           "methodText": "Venmo",
-          "markPaidConfirm": "Mark Ren Ito’s $60 for Junior semi-private on Sun, Dec 6 paid? How did they pay?",
+          "markPaidConfirm": "Mark Ren Ito’s $60 for Junior small group on Sun, Dec 6 paid? How did they pay?",
           "actions": {
             "markPaid": true
           },

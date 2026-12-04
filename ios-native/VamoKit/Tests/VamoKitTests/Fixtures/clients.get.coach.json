@@ -33,7 +33,7 @@
       },
       {
         "sessionId": "ses_7dcb5e24ac6541f18b5e8a592be4fa14",
-        "title": "Semi-private lesson",
+        "title": "Small group lesson",
         "whenText": "Sun, Dec 6 · 9:00 AM – 10:00 AM",
         "statusLabel": "Booked"
       },
@@ -124,12 +124,12 @@
         {
           "sessionId": "ses_7dcb5e24ac6541f18b5e8a592be4fa14",
           "bookingId": "bkg_255b53e04136409cacc6ea61ba0eb11d",
-          "title": "Semi-private lesson",
+          "title": "Small group lesson",
           "whenText": "Sun, Dec 6 · 9:00 AM – 10:00 AM",
           "statusLabel": "Booked",
           "amountCents": 6000,
           "paymentText": "$60 not paid yet",
-          "markPaidConfirm": "Mark Maya Chen’s $60 for Semi-private lesson on Sun, Dec 6 paid? How did they pay?",
+          "markPaidConfirm": "Mark Maya Chen’s $60 for Small group lesson on Sun, Dec 6 paid? How did they pay?",
           "markPaidMethods": [
             "venmo",
             "zelle",

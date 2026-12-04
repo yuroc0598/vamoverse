@@ -3,7 +3,18 @@
   "labels": {
     "offeringKind": {
       "private": "Private lesson",
-      "semi_private": "Semi-private lesson",
+      "semi_private": "Group lesson",
+      "group": "Group lesson",
+      "hitting": "Paid hitting"
+    },
+    "offeringKindSelectable": {
+      "private": "Private lesson",
+      "group": "Group lesson",
+      "hitting": "Paid hitting"
+    },
+    "offeringRate": {
+      "private": "Private lesson",
+      "semi_private": "Group lesson, up to 4 players",
       "group": "Group lesson",
       "hitting": "Paid hitting"
     },
@@ -376,7 +387,7 @@
       "shareLabel": "Share my link",
       "flowTitle": "Get ready for bookings",
       "offerTitle": "What you offer",
-      "offerText": "Your private lesson length and price. Semi-private is optional.",
+      "offerText": "Your private lesson length and price. A price for groups of up to four players is optional.",
       "offerHittingText": "Your hitting session length and price.",
       "hoursTitle": "Bookable hours",
       "hoursText": "The weekly times players can book, and where you play.",
@@ -854,9 +865,10 @@
       "both": "Coach · Paid hitting",
       "book": "Book",
       "paidHitting": "Paid hitting",
+      "groupSmall": "Group, up to 4 players",
       "what": {
         "private": "Private",
-        "semi_private": "Semi-private",
+        "semi_private": "Group",
         "group": "Group",
         "hitting": "Paid hitting",
         "camp": "Camp",
