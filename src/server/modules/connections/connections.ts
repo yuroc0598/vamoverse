@@ -4,7 +4,7 @@ import { newId } from '../../ids'
 import { enforceRateLimit } from '../../ratelimit'
 import type { Actor } from '../users/accounts'
 import { enqueue } from '../notifications/outbox'
-import { blockUser } from '../clients/blocks'
+import { blockUser, eitherBlocked, lockBlockPair } from '../clients/blocks'
 import { canSee } from '../discovery/players'
 import { oneToOneThread } from '../messaging/messages'
 import { CONNECT_COPY, PLAYERS_COPY } from '@/lib/format'
@@ -111,17 +111,25 @@ export async function insertConnectionRequest(t: Db, actor: Actor, userId: strin
   return id
 }
 
-async function incoming(db: Db, actor: Actor, requestId: string): Promise<{ id: string; fromUserId: string; fromName: string }> {
-  const r = await maybeOne<{ id: string; fromUserId: string; fromName: string }>(db,
+async function incoming(t: Db, actor: Actor, requestId: string, options?: { lockPair: true }): Promise<{ id: string; fromUserId: string; fromName: string }> {
+  const where = `r.id = $1 AND r.to_user_id = $2 AND r.status = 'pending' AND ${LIVE('r.')}`
+  const args = [requestId, actor.userId]
+  if (options?.lockPair) {
+    const pending = await maybeOne<{ sender: string }>(t, `SELECT r.from_user_id AS sender FROM connection_requests r WHERE ${where}`, args)
+    if (!pending) throw fail.notFound('Request')
+    await lockBlockPair(t, actor.userId, pending.sender)
+  }
+  const r = await maybeOne<{ id: string; fromUserId: string; fromName: string }>(t,
     `SELECT r.id, r.from_user_id AS "fromUserId", u.display_name AS "fromName" FROM connection_requests r JOIN users u ON u.id = r.from_user_id
-     WHERE r.id = $1 AND r.to_user_id = $2 AND r.status = 'pending' AND ${LIVE('r.')} FOR UPDATE OF r`, [requestId, actor.userId])
+     WHERE ${where} FOR UPDATE OF r`, args)
   if (!r) throw fail.notFound('Request')
   return r
 }
 
 export async function acceptRequest(db: Db, actor: Actor, requestId: string): Promise<{ threadId: string }> {
   return tx(async (t) => {
-    const r = await incoming(t, actor, requestId)
+    const r = await incoming(t, actor, requestId, { lockPair: true })
+    if (await eitherBlocked(t, actor.userId, r.fromUserId)) throw fail.notFound('Request')
     await t.query(`UPDATE connection_requests SET status = 'accepted', decided_at = now() WHERE id = $1`, [r.id])
     await connect(t, actor.userId, r.fromUserId, 'request')
     const threadId = await oneToOneThread(t, actor.userId, r.fromUserId)
@@ -138,20 +146,25 @@ export async function acceptRequest(db: Db, actor: Actor, requestId: string): Pr
   })
 }
 
-export async function declineRequest(db: Db, actor: Actor, requestId: string, then?: (t: Db, fromUserId: string) => Promise<void>): Promise<void> {
+async function markDeclined(t: Db, requestId: string): Promise<void> {
+  await t.query(`UPDATE connection_requests SET status = 'declined', decided_at = now() WHERE id = $1`, [requestId])
+}
+
+export async function declineRequest(db: Db, actor: Actor, requestId: string): Promise<void> {
   await tx(async (t) => {
     const r = await incoming(t, actor, requestId)
-    await t.query(`UPDATE connection_requests SET status = 'declined', decided_at = now() WHERE id = $1`, [r.id])
-    if (then) await then(t, r.fromUserId)
+    await markDeclined(t, r.id)
   })
 }
 
 export async function blockRequest(db: Db, actor: Actor, requestId: string, report: { reason: string | null } | null): Promise<void> {
-  await declineRequest(db, actor, requestId, async (t, from) => {
+  await tx(async (t) => {
+    const r = await incoming(t, actor, requestId, { lockPair: true })
+    await markDeclined(t, r.id)
     if (report) {
-      await t.query(`INSERT INTO message_reports (id, reporter_user_id, reported_user_id, reason) VALUES ($1, $2, $3, $4)`, [newId('rpt'), actor.userId, from, report.reason || null])
+      await t.query(`INSERT INTO message_reports (id, reporter_user_id, reported_user_id, reason) VALUES ($1, $2, $3, $4)`, [newId('rpt'), actor.userId, r.fromUserId, report.reason || null])
     }
-    await blockUser(t, actor.userId, from)
+    await blockUser(t, actor.userId, r.fromUserId)
   })
 }
 
