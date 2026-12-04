@@ -217,12 +217,12 @@ describe('source pins: server-only derivation, never accepted back, never a URL 
     }
     walk('src')
     expect(uses.map((u) => u.file).sort()).toEqual([
-      'src/server/auth/calendar-scope.ts', 'src/server/auth/chat-boundary.ts', 'src/server/auth/pay-scope.ts',
+      'src/server/auth/calendar-scope.ts', 'src/server/auth/chat-boundary.ts', 'src/server/auth/find-boundary.ts', 'src/server/auth/pay-scope.ts',
       'src/server/modules/bookings/links.ts', 'src/server/modules/events/links.ts', 'src/server/modules/messaging/mentions.ts',
     ])
     const pay = JSON.stringify(['pay-card', 1, 'k', 'u', 'b'])
     const calendar = JSON.stringify(['calendar-scope', 1, 'k', 'u', []])
-    const inputs = ['booking:X', 'registration:X', 'chat-session:v1:X', 'chat-mention:v1:X', pay, calendar]
+    const inputs = ['booking:X', 'registration:X', 'chat-session:v1:X', 'chat-mention:v1:X', pay, calendar, 'find-session:v1:X']
     for (const a of inputs) for (const b of inputs) if (a !== b) {
       expect(a.startsWith(b.slice(0, Math.min(b.length, 8)))).toBe(false)
     }
