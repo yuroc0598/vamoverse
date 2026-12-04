@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { randomBytes } from 'crypto'
 import type { Db } from '../../db'
 import { newId } from '../../ids'
 
@@ -13,9 +14,9 @@ export interface Device { token: string; environment: 'sandbox' | 'production' }
 
 export async function registerDevice(db: Db, userId: string, input: z.output<typeof registerInput>): Promise<void> {
   await db.query(
-    `INSERT INTO devices (id, user_id, token, environment) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, environment = EXCLUDED.environment, last_seen_at = now()`,
-    [newId('dev'), userId, input.token, input.environment])
+    `INSERT INTO devices (id, user_id, token, environment, registration) VALUES ($1, $2, $3, $4, $5)
+     ON CONFLICT (token) DO UPDATE SET user_id = EXCLUDED.user_id, environment = EXCLUDED.environment, last_seen_at = now(), registration = EXCLUDED.registration`,
+    [newId('dev'), userId, input.token, input.environment, randomBytes(16).toString('hex')])
 }
 
 export async function unregisterDevice(db: Db, userId: string, token: string): Promise<boolean> {
