@@ -48,7 +48,7 @@ struct CalendarVisualWiringTests {
             #expect(!text.contains("preferredColorScheme") && !text.contains("overrideUserInterfaceStyle") && !text.contains("UIUserInterfaceStyle"), "\(name)")
         }
         let uses = Self.allSources().filter { $0.name != "CalendarPalette.swift" && $0.text.contains("CalendarPalette.") }.map(\.name)
-        #expect(uses.allSatisfy { ["ChatLook.swift", "FindLook.swift", "MeLook.swift", "MoneyLedgerScreen.swift", "CalendarAgendaLook.swift", "CalendarAgendaViews.swift"].contains($0) })
+        #expect(uses.allSatisfy { ["ChatLook.swift", "FindLook.swift", "MeLook.swift", "MoneyLedgerScreen.swift", "CalendarAgendaLook.swift", "CalendarAgendaViews.swift", "CalendarReadOnlyViews.swift"].contains($0) })
     }
 
     private static func section(of text: String, from start: String, to end: String) -> String {

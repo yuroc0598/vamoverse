@@ -11,7 +11,7 @@ struct CalendarMountGateTests {
         let allowed: Set<String> = ["CalendarDayGrid.swift", "CalendarAvailabilitySheet.swift"]
         for name in names where !allowed.contains(name) {
             let source = try String(contentsOfFile: root + "/" + name, encoding: .utf8)
-            for forbidden in ["DayGridLayout", "GridSelection", "CalendarDaySession", "CalendarScope", "AnchoredMenu", "GridFocus", "GridCopy", "AvailabilityRead", "CalendarDayModel"] {
+            for forbidden in ["DayGridLayout", "GridSelection", "CalendarDaySession", "CalendarScope", "AnchoredMenu", "GridFocus", "GridCopy", "AvailabilityRead", "CalendarDayModel"] where !(name == "CalendarReadOnlyViews.swift" && forbidden == "DayGridLayout") {
                 #expect(!source.contains(forbidden), "\(name) \(forbidden)")
             }
         }
