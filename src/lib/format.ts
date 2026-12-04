@@ -705,6 +705,17 @@ export const SETTINGS_PAGE_COPY = {
   general: 'General',
   terms: 'Terms',
   privacy: 'Privacy',
+  help: 'Help & support',
+} as const
+
+export const HELP_COPY = {
+  title: 'Help & support',
+  topics: [
+    { title: 'Bookings', text: 'Find lessons on Calendar. Open a lesson for changes and cancellations.' },
+    { title: 'Payments', text: 'Find money paid and received in Me → Money.' },
+  ],
+  contactTitle: 'Contact us',
+  contactLine: 'Support email is not configured in this draft.',
 } as const
 
 export const ME_TABS_COPY = {

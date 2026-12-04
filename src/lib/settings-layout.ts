@@ -19,6 +19,7 @@ export interface SettingsLabels {
   startCoaching: string
   terms: string
   privacy: string
+  help: string
   signOut: string
   deleteAccount: string
 }
@@ -36,6 +37,7 @@ export const CALENDAR_SYNC = '/settings/calendar'
 export const ACCOUNT_PROFILE = '/settings/account#account'
 export const ACCOUNT_PASSWORD = '/settings/account#password'
 export const ACCOUNT_DELETE = '/settings/account#delete'
+export const HELP = '/help'
 export const TERMS = '/terms'
 export const PRIVACY = '/privacy'
 
@@ -53,7 +55,7 @@ export function settingsLayout(optional: SettingsOptional, labels: SettingsLabel
     sections: [
       { key: 'account', title: labels.account, items: account },
       { key: 'general', title: labels.general, items: general },
-      { key: 'legal', title: null, items: [link('terms', labels.terms, TERMS), link('privacy', labels.privacy, PRIVACY)] },
+      { key: 'legal', title: null, items: [link('help', labels.help, HELP), link('terms', labels.terms, TERMS), link('privacy', labels.privacy, PRIVACY)] },
     ],
     bottom: [{ kind: 'signOut', title: labels.signOut }, { kind: 'link', key: 'delete', title: labels.deleteAccount, href: ACCOUNT_DELETE, danger: true }],
   }

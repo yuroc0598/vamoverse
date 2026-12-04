@@ -15,7 +15,7 @@ export default async function SettingsPage() {
   const run = runAs(actor)
   const optional = await settingsOptional({ me: () => run('me.get', {}), account: () => run('account.get', {}) })
   const layout = settingsLayout(optional, {
-    account: C.account, profile: C.profile, password: C.password, general: C.general, terms: C.terms, privacy: C.privacy,
+    account: C.account, profile: C.profile, password: C.password, general: C.general, terms: C.terms, privacy: C.privacy, help: C.help,
     notifications: ME_COPY.notifications, calendarSync: ME_COPY.calendarSync, addChild: ME_COPY.addChild, startCoaching: ME_COPY.startCoaching,
     signOut: ME_COPY.signOut, deleteAccount: ME_COPY.deleteAccount,
   })
