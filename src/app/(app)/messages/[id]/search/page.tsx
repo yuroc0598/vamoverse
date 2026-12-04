@@ -5,7 +5,7 @@ import { resolveAuth } from '@/server/auth/session'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { SearchScreen } from './search-screen'
 
-export const metadata: Metadata = { robots: { index: false }, other: { referrer: 'no-referrer' } }
+export const metadata: Metadata = { robots: { index: false }, referrer: 'no-referrer' }
 
 export default async function ThreadSearchPage({ params }: { params: Promise<{ id: string }> }) {
   await requireOnboarded()
