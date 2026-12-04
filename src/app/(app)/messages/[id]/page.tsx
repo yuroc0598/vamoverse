@@ -52,7 +52,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
             {thread.subtitle && <p className="truncate text-xs text-muted-foreground">{thread.subtitle}</p>}
           </div>
           {coachTools && <InviteToButton playerIds={thread.people.map((p) => p.playerId)} targets={targets} />}
-          <ThreadMenu settingsHref={`/messages/${thread.id}/info`} />
+          <ThreadMenu detailsHref={`/messages/${thread.id}/info`} settingsHref={`/messages/${thread.id}/settings`} />
         </div>
       ) : (
         <>

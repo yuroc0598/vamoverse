@@ -311,6 +311,7 @@ export const GROUP_DETAILS_COPY = {
 
 export const THREAD_COPY = {
   more: 'More',
+  details: 'Details',
   settings: 'Settings',
   message: 'Message',
   send: 'Send',

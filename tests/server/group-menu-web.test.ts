@@ -1,0 +1,162 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import type { ReactElement } from 'react'
+import { createSession } from '@/server/auth/sessions'
+import { webCookieName } from '@/server/auth/web-session'
+import { db } from '@/server/db'
+import { addDays, todayIn, weekdayOf } from '@/lib/time'
+import { resetDb } from '../helpers/db'
+import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { as } from '../helpers/run'
+
+const request = vi.hoisted(() => ({ headers: new Headers() }))
+vi.mock('next/headers', () => ({
+  headers: async () => request.headers,
+  cookies: async () => {
+    const pairs = (request.headers.get('cookie') ?? '').split(';').map((c) => c.trim().split('=')).filter(([k]) => k)
+    const jar = new Map(pairs.map(([k, ...v]) => [k, v.join('=')]))
+    return { get: (name: string) => (jar.has(name) ? { name, value: jar.get(name)! } : undefined), getAll: () => [...jar].map(([name, value]) => ({ name, value })) }
+  },
+}))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  notFound: () => { throw Object.assign(new Error('NEXT_NOT_FOUND'), { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' }) },
+  redirect: (to: string) => { throw Object.assign(new Error('NEXT_REDIRECT'), { digest: `NEXT_REDIRECT;replace;${to};307;`, target: to }) },
+}))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+
+const { default: ThreadPage } = await import('@/app/(app)/messages/[id]/page')
+const { default: InfoPage } = await import('@/app/(app)/messages/[id]/info/page')
+const { default: SettingsPage } = await import('@/app/(app)/messages/[id]/settings/page')
+const { default: NotificationsPage } = await import('@/app/(app)/messages/[id]/info/notifications/page')
+const { default: AnnouncePage } = await import('@/app/(app)/messages/[id]/info/announce/page')
+
+beforeEach(resetDb)
+
+async function world() {
+  const coach = await makeProvider('Alex Rivera')
+  await verifySafety(coach)
+  const [maya, rae] = await Promise.all([makeUser('Maya Chen'), makeUser('Rae Outsider')])
+  const series = await makeSeries(coach, {
+    title: 'Clinic', audience: 'all', capacity: 10, repeatWeekdays: [weekdayOf(addDays(todayIn('America/Los_Angeles'), 2))],
+    endDate: addDays(todayIn('America/Los_Angeles'), 30), startTime: '18:00',
+  })
+  await as(maya)('bookings.create', { sessionId: series.sessionIds[0] })
+  const { threadId } = await as(coach)('messages.start', { offeringId: series.offering.id })
+  const direct = (await as(maya)('messages.start', { providerId: coach.providerId })).threadId
+  return { coach, maya, rae, threadId, direct }
+}
+
+async function render(userId: string | null, page: (p: never) => Promise<unknown>, props: Record<string, unknown>): Promise<string> {
+  if (userId) {
+    const s = await createSession(db, userId, 'web')
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+  } else request.headers = new Headers({ host: 'localhost:3000' })
+  return renderToStaticMarkup((await page(props as never)) as ReactElement)
+}
+
+const pageOf = (page: unknown) => (userId: string | null, id: string) => render(userId, page as never, { params: Promise.resolve({ id }), searchParams: Promise.resolve({}) })
+const thread = pageOf(ThreadPage)
+const info = pageOf(InfoPage)
+const settings = pageOf(SettingsPage)
+const notifications = pageOf(NotificationsPage)
+const announce = pageOf(AnnouncePage)
+
+const menuHrefs = (html: string) => [...html.matchAll(/<a [^>]*data-log="(thread\.(?:details|settings))"[^>]*>/g)].map((m) => [m[1], m[0].match(/href="([^"]+)"/)![1]])
+
+describe('group chat More menu: separate Details and Settings entries', () => {
+  it('lists Details then Settings with their own destinations, and no Search while no thread-scoped search exists', async () => {
+    const w = await world()
+    for (const who of [w.maya, w.coach]) {
+      const html = await thread(who.userId, w.threadId)
+      expect(menuHrefs(html)).toEqual([['thread.details', `/messages/${w.threadId}/info`], ['thread.settings', `/messages/${w.threadId}/settings`]])
+      const panel = html.slice(html.indexOf('data-log="thread.more"'))
+      expect(panel).toMatch(/>Details<\/a>/)
+      expect(panel).toMatch(/>Settings<\/a>/)
+      expect(panel).not.toMatch(/Search/)
+      expect(panel).not.toMatch(/>(Leave|Archive|Report)</)
+    }
+  })
+
+  it('a 1:1 thread has no More menu and its title still opens the existing Info page', async () => {
+    const w = await world()
+    const html = await thread(w.maya.userId, w.direct)
+    expect(html).not.toContain('data-log="thread.more"')
+    expect(html).not.toContain('data-log="thread.details"')
+    expect(html).toMatch(new RegExp(`<a [^>]*data-log="chat.info"[^>]*href="/messages/${w.direct}/info"`))
+  })
+})
+
+describe('Details (group): read-only facts, Announcements, Members; no Settings controls', () => {
+  it('shows facts, Announcements and Members, and Announce only for the coach', async () => {
+    const w = await world()
+    const coach = await info(w.coach.userId, w.threadId)
+    const member = await info(w.maya.userId, w.threadId)
+    for (const html of [coach, member]) {
+      expect(html).toContain('>Time<')
+      expect(html).toContain('>Announcements<')
+      expect(html).toContain('Members ·')
+      for (const gone of ['chatInfo.notifications', 'chatInfo.showName', 'chatInfo.leave', 'chatInfo.mode', 'Who can post', '>Notifications<', 'chatInfo.mute', 'chatInfo.block', 'chatInfo.report']) expect(html).not.toContain(gone)
+    }
+    expect(coach).toContain(`href="/messages/${w.threadId}/info/announce"`)
+    expect(member).not.toContain('/info/announce')
+  })
+
+  it('a 1:1 Info page keeps Mute, Block and Report', async () => {
+    const w = await world()
+    const html = await info(w.maya.userId, w.direct)
+    for (const kept of ['chatInfo.mute', 'chatInfo.block', 'chatInfo.report']) expect(html).toContain(kept)
+  })
+
+  it('denies signed-out visitors and non-members', async () => {
+    const w = await world()
+    await expect(info(null, w.threadId)).rejects.toThrow()
+    await expect(info(w.rae.userId, w.threadId)).rejects.toThrow()
+  })
+})
+
+describe('Settings (group): Notifications, Show name, Who can post, Leave', () => {
+  it('a member sees Notifications, Show name and the existing Leave outcome; none of the Details content', async () => {
+    const w = await world()
+    const html = await settings(w.maya.userId, w.threadId)
+    const members = await as(w.maya)('messages.members', { threadId: w.threadId })
+    expect(html).toContain('>Settings<')
+    expect(html).toContain(`href="/messages/${w.threadId}/info/notifications"`)
+    expect(html).toContain('data-log="chatInfo.showName"')
+    expect(html).not.toContain('chatInfo.mode')
+    expect(html).not.toContain('chatInfo.mute"')
+    expect(html).not.toContain('chatInfo.block')
+    expect(html).not.toContain('chatInfo.report')
+    if (members.canLeave) expect(html).toContain('data-log="chatInfo.leave"')
+    else expect(html).toContain(members.leaveReason)
+    for (const detail of ['>Announcements<', 'Members ·', '>Time<', '/info/announce']) expect(html).not.toContain(detail)
+    expect(html).toContain(`href="/messages/${w.threadId}"`)
+  })
+
+  it('the coach sees Who can post and no Show name', async () => {
+    const w = await world()
+    const html = await settings(w.coach.userId, w.threadId)
+    expect(html).toContain('data-log="chatInfo.mode.announcement"')
+    expect(html).toContain('data-log="chatInfo.mode.chat"')
+    expect(html).not.toContain('chatInfo.showName')
+  })
+
+  it('is group-only and denies signed-out visitors and non-members', async () => {
+    const w = await world()
+    await expect(settings(w.maya.userId, w.direct)).rejects.toThrow(/NOT_FOUND/)
+    await expect(settings(null, w.threadId)).rejects.toThrow()
+    await expect(settings(w.rae.userId, w.threadId)).rejects.toThrow()
+    await expect(notifications(null, w.threadId)).rejects.toThrow()
+    await expect(notifications(w.rae.userId, w.threadId)).rejects.toThrow()
+  })
+
+  it('Notifications goes back to Settings, and Announce still goes back to Details', async () => {
+    const w = await world()
+    const n = await notifications(w.maya.userId, w.threadId)
+    expect(n).toContain(`href="/messages/${w.threadId}/settings"`)
+    expect(n).not.toContain(`href="/messages/${w.threadId}/info"`)
+    const a = await announce(w.coach.userId, w.threadId)
+    expect(a).toContain(`href="/messages/${w.threadId}/info"`)
+    await expect(announce(w.maya.userId, w.threadId)).rejects.toThrow(/NOT_FOUND/)
+  })
+})

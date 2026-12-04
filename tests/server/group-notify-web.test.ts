@@ -26,6 +26,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const { default: InfoPage } = await import('@/app/(app)/messages/[id]/info/page')
+const { default: SettingsPage } = await import('@/app/(app)/messages/[id]/settings/page')
 const { default: NotificationsPage } = await import('@/app/(app)/messages/[id]/info/notifications/page')
 
 beforeEach(resetDb)
@@ -53,7 +54,7 @@ async function render(userId: string, page: (p: never) => Promise<unknown>, id: 
 describe('group Settings → Notifications', () => {
   it('the group Settings page shows a Notifications row with the current preference and keeps the plain Mute switch for a 1:1', async () => {
     const w = await world()
-    const group = await render(w.maya.userId, InfoPage as never, w.threadId)
+    const group = await render(w.maya.userId, SettingsPage as never, w.threadId)
     expect(group).toContain(`href="/messages/${w.threadId}/info/notifications"`)
     expect(group).toContain('>Notifications<')
     expect(group).toMatch(/Notifications<span[^>]*>All</)
@@ -61,6 +62,7 @@ describe('group Settings → Notifications', () => {
     const direct = await render(w.maya.userId, InfoPage as never, w.direct)
     expect(direct).toContain('data-log="chatInfo.mute"')
     expect(direct).not.toContain('/info/notifications')
+    expect(await render(w.maya.userId, InfoPage as never, w.threadId)).not.toContain('/info/notifications')
   })
 
   it('shows the effective state for each tier and for any mute, with the approved labels and duration choices', async () => {
@@ -68,6 +70,8 @@ describe('group Settings → Notifications', () => {
     const state = async () => render(w.maya.userId, NotificationsPage as never, w.threadId)
     const fresh = await state()
     expect(fresh).toContain('>Notifications<')
+    expect(fresh).toContain(`href="/messages/${w.threadId}/settings"`)
+    expect(fresh).not.toContain(`href="/messages/${w.threadId}/info"`)
     for (const label of ['All', 'Only @mentions', 'Updates only', 'Mute']) expect(fresh).toContain(label)
     expect(fresh).toMatch(/role="radio" aria-checked="true"[^>]*>All/)
     expect(fresh).not.toContain('>1 hour<')
@@ -82,7 +86,7 @@ describe('group Settings → Notifications', () => {
     expect(muted).toMatch(/aria-checked="true"[^>]*>1 hour/)
     for (const [mute, label] of [['1h', '1 hour'], ['8h', '8 hours'], ['1w', '1 week'], ['always', 'Always']] as const) {
       await as(w.maya)('messages.notify', { threadId: w.threadId, mute })
-      expect(await render(w.maya.userId, InfoPage as never, w.threadId)).toMatch(new RegExp(`Notifications<span[^>]*>Muted · ${label}<`))
+      expect(await render(w.maya.userId, SettingsPage as never, w.threadId)).toMatch(new RegExp(`Notifications<span[^>]*>Muted · ${label}<`))
     }
     await as(w.maya)('messages.notify', { threadId: w.threadId, mute: '1h' })
     await as(w.maya)('messages.notify', { threadId: w.threadId, tier: 'all' })
@@ -95,6 +99,7 @@ describe('group Settings → Notifications', () => {
     await db.query(`UPDATE conversation_members SET mute_until = now() - interval '1 minute' WHERE conversation_id = $1`, [w.threadId])
     expect(await render(w.maya.userId, NotificationsPage as never, w.threadId)).toMatch(/role="radio" aria-checked="true"[^>]*>All/)
     await expect(render(w.maya.userId, NotificationsPage as never, w.direct)).rejects.toThrow(/NOT_FOUND/)
+    await expect(render(w.maya.userId, SettingsPage as never, w.direct)).rejects.toThrow(/NOT_FOUND/)
   })
 
   it('source: the screen sends exactly one of tier or mute, never the legacy mute command for a group, and shows no remaining-time label', async () => {
