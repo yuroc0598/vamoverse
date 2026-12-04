@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ChevronLeft, ChevronRight, Users } from 'lucide-react'
+import { ChevronLeft, Users } from 'lucide-react'
 import { toast } from 'sonner'
 import { Avatar } from '@/components/avatar'
 import { SwipeRow, type RowAction } from '@/components/chat/swipe-row'
@@ -19,6 +19,7 @@ type Found = CommandOutput<'messages.search'>
 type View = 'chat' | 'requests'
 
 const REQUESTS_HREF = '/messages?view=requests'
+const BAND = 'bg-muted px-4 pb-1.5 pt-2 text-sm font-medium text-muted-foreground'
 
 const isGroup = (t: Thread) => t.kind !== 'direct' && t.kind !== 'pair'
 
@@ -66,26 +67,27 @@ export function ChatList({ threads, requests, timeZone, view }: { threads: Threa
     const { left, right } = actionsFor(t)
     return (
       <SwipeRow key={t.id} left={left} right={right}>
-        <Link href={`/messages/${t.id}`} data-log="chat.open" className={cn('flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-gray-50', busy === t.id && 'opacity-60')}>
-          <Avatar name={t.title} photoUrl={group ? null : t.photoUrl} size={44} />
+        <Link href={`/messages/${t.id}`} data-log="chat.open" className={cn('flex min-h-[74px] items-center gap-3 px-4 py-2 hover:bg-[#fafafa]', busy === t.id && 'opacity-60')}>
+          <span className="relative shrink-0">
+            <Avatar name={t.title} photoUrl={group ? null : t.photoUrl} size={56} shape="square" />
+            {t.unread > 0 && <span className="absolute -right-1.5 -top-1.5 grid h-[17px] min-w-[17px] place-items-center rounded-full border border-white bg-alert px-1 text-[10px] font-bold leading-[15px] text-white">{t.unread}</span>}
+          </span>
           <span className="min-w-0 flex-1">
-            <span className={cn('block truncate text-sm', t.unread ? 'font-bold' : 'font-medium')}>{t.title}</span>
-            <span className="block truncate text-xs text-muted-foreground">{line ?? C.noMessages}</span>
+            <span className={cn('block truncate text-[0.98rem] leading-snug', t.unread ? 'font-[760]' : 'font-[680]')}>{t.title}</span>
+            <span className="block truncate text-[0.84rem] text-muted-foreground">{line ?? C.noMessages}</span>
           </span>
-          <span className="flex shrink-0 flex-col items-end gap-1">
-            {t.lastMessageAt && <span className="text-xs text-muted-foreground">{chatTime(t.lastMessageAt, timeZone)}</span>}
-            {t.unread > 0 && <span className="rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-4 text-white">{t.unread}</span>}
+          <span className="flex shrink-0 flex-col items-end self-stretch pt-1 text-xs tabular-nums text-muted-foreground">
+            {t.lastMessageAt && <span>{chatTime(t.lastMessageAt, timeZone)}</span>}
           </span>
-          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
         </Link>
       </SwipeRow>
     )
   }
 
   const requestRows = requests.incoming.map((r) => (
-    <li key={r.requestId} className="flex items-center gap-3 px-4 py-3">
+    <li key={r.requestId} className="flex items-center gap-3 border-b bg-white px-4 py-3">
       <Link href={`/messages/requests/${r.requestId}`} className="flex min-w-0 flex-1 items-center gap-3" data-log="chat.openRequest">
-        <Avatar name={r.person.name} photoUrl={r.person.photoUrl} size={44} />
+        <Avatar name={r.person.name} photoUrl={r.person.photoUrl} size={44} shape="square" />
         <span className="min-w-0">
           <span className="block truncate text-sm font-medium">{r.person.name}</span>
           <span className="line-clamp-2 text-xs text-muted-foreground">{r.note ?? `@${r.person.username} · ${r.person.roleLabel}`}</span>
@@ -105,25 +107,25 @@ export function ChatList({ threads, requests, timeZone, view }: { threads: Threa
   const shownView: View = view
 
   return (
-    <div className="space-y-4">
-      <div role="search">
+    <div className="space-y-3">
+      <div role="search" className="border-b bg-muted px-4 py-1.5">
         <label htmlFor="chat-search" className="sr-only">{C.search}</label>
         <input id="chat-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={C.search}
-          className="h-11 w-full rounded-xl border px-4 text-base sm:text-sm" />
+          className="h-11 w-full max-w-[46rem] rounded-lg border border-[#d9d9dd] bg-white px-4 text-base sm:text-sm" />
       </div>
       {found ? (
         <>
-          {found.threads.length > 0 && <ul className="divide-y">{found.threads.map(threadRow)}</ul>}
+          {found.threads.length > 0 && <ul className="bg-white">{found.threads.map(threadRow)}</ul>}
           {found.people.length > 0 && (
             <section aria-label={C.people}>
-              <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{C.people}</h2>
-              <ul className="divide-y">
+              <h2 className={BAND}>{C.people}</h2>
+              <ul className="divide-y bg-white">
                 {found.people.map((p) => (
                   <li key={`${p.name}:${p.username ?? ''}:${p.playerId ?? ''}`}>
                     <button type="button" data-log="chat.startFromSearch" disabled={busy !== null}
                       onClick={() => run('start', async () => { const { threadId } = await call('messages.start', p.target); router.push(`/messages/${threadId}`) })}
-                      className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-gray-50">
-                      <Avatar name={p.name} size={40} />
+                      className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-[#fafafa]">
+                      <Avatar name={p.name} size={44} shape="square" />
                       <span className="min-w-0"><span className="block truncate text-sm font-medium">{p.name}</span>{p.username && <span className="block text-xs text-muted-foreground">@{p.username}</span>}</span>
                     </button>
                   </li>
@@ -137,10 +139,9 @@ export function ChatList({ threads, requests, timeZone, view }: { threads: Threa
         <>
           {shownView === 'chat' && (
             <Link href={REQUESTS_HREF} data-log="chat.requestsRow"
-              className="flex min-h-14 w-full items-center gap-3 rounded-xl px-1 py-2 text-left hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500">
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-clay-50 text-clay-500"><Users className="h-5 w-5" aria-hidden /></span>
-              <span className="min-w-0 flex-1 text-sm font-semibold">{C.requestsRow.replace('{n}', String(requests.incoming.length))}</span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+              className="flex min-h-14 w-full items-center gap-3 border-b bg-white px-4 py-2 text-left hover:bg-[#fafafa] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-court-500">
+              <span className="flex h-[39px] w-[39px] items-center justify-center rounded-[7px] bg-[#f3e6dd] text-clay-500"><Users className="h-5 w-5" aria-hidden /></span>
+              <span className="min-w-0 flex-1 text-[0.98rem] font-[680]">{C.requestsRow.replace('{n}', String(requests.incoming.length))}</span>
             </Link>
           )}
           {shownView === 'requests' && (
@@ -151,17 +152,17 @@ export function ChatList({ threads, requests, timeZone, view }: { threads: Threa
           {shownView === 'requests' && requests.incoming.length === 0 && <p className="px-1 text-sm text-muted-foreground">{C.noRequests}</p>}
           {shownView === 'requests' && requests.incoming.length > 0 && (
             <section aria-label={C.requests}>
-              <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{C.requests}</h2>
-              <ul className="divide-y">{requestRows}</ul>
+              <h2 className={BAND}>{C.requests}</h2>
+              <ul className="bg-white">{requestRows}</ul>
             </section>
           )}
           {shownView === 'requests' && requests.outgoing.length > 0 && (
             <section aria-label={C.sent}>
-              <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{C.sent}</h2>
-              <ul className="divide-y">
+              <h2 className={BAND}>{C.sent}</h2>
+              <ul className="bg-white">
                 {requests.outgoing.map((r) => (
-                  <li key={r.requestId} className="flex items-center gap-3 px-4 py-3">
-                    <Avatar name={r.person.name} photoUrl={r.person.photoUrl} size={44} />
+                  <li key={r.requestId} className="flex items-center gap-3 border-b px-4 py-3">
+                    <Avatar name={r.person.name} photoUrl={r.person.photoUrl} size={44} shape="square" />
                     <span className="min-w-0 flex-1 truncate text-sm font-medium">{r.person.name}</span>
                     <span className="text-xs text-muted-foreground">{CONNECT_COPY.pending}</span>
                   </li>
@@ -172,11 +173,11 @@ export function ChatList({ threads, requests, timeZone, view }: { threads: Threa
           {shownView === 'chat' && (
             current.length || past.length ? (
               <>
-                {current.length > 0 && <ul aria-label={C.all} className="divide-y">{current.map(threadRow)}</ul>}
+                {current.length > 0 && <ul aria-label={C.all} className="bg-white">{current.map(threadRow)}</ul>}
                 {past.length > 0 && (
                   <section aria-label={C.past}>
-                    <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{C.past}</h2>
-                    <ul className="divide-y">{past.map(threadRow)}</ul>
+                    <h2 className={BAND}>{C.past}</h2>
+                    <ul className="bg-white">{past.map(threadRow)}</ul>
                   </section>
                 )}
               </>

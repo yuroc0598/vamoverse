@@ -59,7 +59,7 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
                 className={cn('flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium',
                   isActive(t.key, t.path) ? 'bg-clay-50 font-semibold text-clay-500' : 'text-muted-foreground hover:bg-gray-50 hover:text-foreground')}>
                 <Icon className="h-4 w-4" aria-hidden /> {t.label}
-                {t.badge ? <span className="ml-auto rounded-full bg-red-600 px-1.5 text-xs text-white">{t.badge}</span> : null}
+                {t.badge ? <span className="ml-auto rounded-full bg-alert px-1.5 text-xs text-white">{t.badge}</span> : null}
               </Link>
             )
           })}
@@ -82,14 +82,14 @@ export function AppShell({ user, children }: { user: ShellUser; children: React.
         <main className="flex-1 overflow-x-hidden p-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))] md:p-6 md:pb-6">{children}</main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-20 grid border-t bg-white pb-[env(safe-area-inset-bottom)] md:hidden" style={{ gridTemplateColumns: `repeat(${user.tabs.length}, minmax(0, 1fr))` }} aria-label="Main">
+      <nav className="fixed inset-x-0 bottom-0 z-20 grid border-t bg-white px-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] pt-1.5 md:hidden" style={{ gridTemplateColumns: `repeat(${user.tabs.length}, minmax(0, 1fr))` }} aria-label="Main">
         {user.tabs.map((t) => {
           const Icon = ICONS[t.key]
           return (
             <Link key={t.key} href={t.path} aria-current={isActive(t.key, t.path) ? 'page' : undefined}
-              className={cn('relative flex flex-col items-center gap-1 py-2 text-center text-[11px] leading-tight', isActive(t.key, t.path) ? 'text-clay-500' : 'text-muted-foreground')}>
+              className={cn('relative flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-[7px] py-1 text-center text-[11px] leading-tight', isActive(t.key, t.path) ? 'bg-clay-50 font-bold text-clay-500' : 'text-muted-foreground')}>
               <Icon className="h-5 w-5" aria-hidden /> {t.label}
-              {t.badge ? <span className="absolute right-[calc(50%-1.25rem)] top-1 rounded-full bg-red-600 px-1 text-[10px] text-white">{t.badge}</span> : null}
+              {t.badge ? <span className="absolute right-[calc(50%-1.25rem)] top-0 rounded-full bg-alert px-1 text-[10px] text-white">{t.badge}</span> : null}
             </Link>
           )
         })}

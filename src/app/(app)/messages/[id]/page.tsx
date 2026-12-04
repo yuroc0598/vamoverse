@@ -40,7 +40,7 @@ export default async function ThreadPage({ params, searchParams }: { params: Pro
             <ChevronLeft className="h-6 w-6" aria-hidden />
           </Link>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-lg font-semibold">{thread.title}</h1>
+            <h1 className="text-[clamp(1.12rem,2.3vw,1.5rem)] font-[760] leading-tight tracking-[-0.02em] [overflow-wrap:anywhere]">{thread.title}</h1>
             {thread.subtitle && <p className="truncate text-xs text-muted-foreground">{thread.subtitle}</p>}
           </div>
           {coachTools && <InviteToButton playerIds={thread.people.map((p) => p.playerId)} targets={targets} />}

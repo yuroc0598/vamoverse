@@ -267,7 +267,7 @@ export function CalendarGrid({ view, dates, read: initial, sources, today, fallb
         <DayGrid model={days[0].model} renderSpan={renderSpan(days[0])} overlay={overlayFor(days[0])} />
       )}
       {week && (
-        <div className="overflow-x-auto" role="region" tabIndex={0} aria-label={`${days[0].title} – ${days[days.length - 1].title}`} data-week>
+        <div className="overflow-x-auto rounded-[7px] border bg-white focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-court-500" role="region" tabIndex={0} aria-label={`${days[0].title} – ${days[days.length - 1].title}`} data-week>
           <div className="flex min-w-max">
             {gutterLines.length > 0 && weekRange && gutterFrame && (
               <div className="sticky left-0 z-10 shrink-0 bg-white" style={{ width: gutterPx }} aria-hidden="true">
@@ -335,7 +335,7 @@ function SlotLayer({ day, ctx, today, nowMs, selection, stopKey, onPick, onTab, 
             key={slot.key} type="button" data-slot={slot.key} data-selected={selected || undefined} tabIndex={stopKey === slot.key ? 0 : -1}
             aria-label={slotLabel(dateLabel(frame), clockLabel(frame, slot.startMin))} aria-haspopup="menu" aria-expanded={selected && selection.surface === 'menu'}
             ref={(el) => register(slot.key, el)}
-            className={cn('absolute rounded-lg border border-transparent hover:bg-court-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-court-500', selected && 'border-court-500 bg-court-50')}
+            className={cn('absolute rounded-lg hover:bg-[#f4f5f7] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-court-500', selected && 'bg-[#e8edf3] shadow-[inset_0_0_0_1px_#737982]')}
             style={{ top: rect.top, height: rect.height, left: ctx.gutter + 2, right: 2 }}
             onFocus={() => onTab(slot.key)}
             onClick={(event) => onPick(slot, event.currentTarget)}
@@ -363,7 +363,7 @@ function SpanButton({ day, span, label, fragment, selected, onPick }: {
       {fragment && (
         <button
           type="button" data-span-date={day.date} data-span-starts-at={fragment.startsAt} data-selected={selected || undefined} aria-label={label} aria-haspopup="dialog"
-          className={cn('absolute inset-0 rounded-lg text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-court-500', selected && 'bg-court-50/60')}
+          className={cn('absolute inset-0 rounded-lg text-left focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-court-500', selected && 'bg-[#e8edf3] shadow-[inset_0_0_0_1px_#737982]')}
           onClick={(event) => onPick(day, span, event.currentTarget)}
         />
       )}

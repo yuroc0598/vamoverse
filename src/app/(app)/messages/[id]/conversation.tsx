@@ -87,7 +87,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
   if (denied) return null
   return (
     <>
-      <ol className="flex-1 space-y-3 overflow-y-auto rounded-2xl border bg-white p-4" aria-live="polite">
+      <ol className="flex-1 space-y-3 overflow-y-auto rounded-lg border bg-muted p-4" aria-live="polite">
         {messages.length === 0 && <li className="text-center text-sm text-muted-foreground">{C.noMessages}</li>}
         {messages.map((m) => m.kind === 'system' ? (
           <li key={m.id} className="text-center text-xs text-muted-foreground">{m.body}</li>
@@ -96,7 +96,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
             {group && !m.mine && <AvatarTap action={resolveTap({ shownAs: m.senderShownAs, profile: m.senderProfile, mine: m.mine, row: m.kind, name: m.senderName, from: `/messages/${threadId}` })} name={m.senderName} photoUrl={tapPhoto(m.senderShownAs, m.senderPhotoUrl)} size={28} />}
             <span className={cn('flex max-w-[80%] flex-col', m.mine ? 'items-end' : 'items-start')}>
               {group && !m.mine && <span className="text-xs text-muted-foreground">{m.senderName}</span>}
-              <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.mine ? 'bg-clay-500 text-white' : 'bg-gray-100')}>{m.body}</span>
+              <span className={cn('whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm', m.mine ? 'bg-clay-500 text-white' : 'border bg-white')}>{m.body}</span>
             </span>
           </li>
         ))}
@@ -117,7 +117,7 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
           <label htmlFor="composer" className="sr-only">{C.message}</label>
           <textarea id="composer" rows={1} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={C.message}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }}
-            className="min-h-11 flex-1 resize-none rounded-xl border px-4 py-2.5 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500" />
+            className="min-h-11 flex-1 resize-none rounded-lg border border-[#d9d9dd] bg-white px-4 py-2.5 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500" />
           <Button disabled={sending || !draft.trim()} data-log="chat.send">{C.send}</Button>
         </form>
       )}

@@ -13,7 +13,7 @@ export default async function MessagesPage({ searchParams }: { searchParams: Pro
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="flex items-center justify-between gap-3">
-        <h1 className="px-1 text-3xl font-bold">{ME_TABS_COPY.chat}</h1>
+        <h1 className="px-1 text-[clamp(1.5rem,3.4vw,2.15rem)] font-[760] leading-[1.12] tracking-[-0.045em]">{ME_TABS_COPY.chat}</h1>
         <NewMenu />
       </div>
       <ChatList threads={threads} requests={requests} timeZone={timeZone} view={view === 'requests' ? 'requests' : 'chat'} />

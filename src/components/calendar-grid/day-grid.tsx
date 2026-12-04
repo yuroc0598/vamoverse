@@ -46,7 +46,7 @@ export function DayGrid({ model, tabStopKey = null, renderSpan, overlay, range, 
   const gutter = bare ? 0 : gutterFor(lines.map((l) => l.label))
   const nameOf = (item: GridItem) => [item.label, item.status, day, rangeLabel(frame, item.startMin, item.endMin)].filter(Boolean).join(' · ')
   return (
-    <div className="relative outline-none" tabIndex={-1} role="group" aria-label={`Calendar for ${day}`} data-day={date} data-frame="ok" data-availability={model.availability.status} data-clipped={model.clipped} data-gutter={gutter} style={{ height: gridHeight(fromMin, toMin) }}>
+    <div className="relative tabular-nums outline-none" tabIndex={-1} role="group" aria-label={`Calendar for ${day}`} data-day={date} data-frame="ok" data-availability={model.availability.status} data-clipped={model.clipped} data-gutter={gutter} style={{ height: gridHeight(fromMin, toMin) }}>
       {lines.map((line) => (
         <div key={line.key} aria-hidden="true">
           <div className="absolute right-0 border-t border-gray-200" style={{ top: lineTop(fromMin, line.atMin), left: gutter }} />
@@ -64,7 +64,7 @@ export function DayGrid({ model, tabStopKey = null, renderSpan, overlay, range, 
       <ul role="list" className="m-0 list-none p-0">
         {model.availability.spans.map((span) => (
           <li key={`a-${span.key}`} data-available-key={span.key} data-clipped={span.clipped ?? undefined} aria-label={renderSpan ? undefined : ['Available', day, rangeLabel(frame, span.startMin, span.endMin)].join(' · ')}
-            className="absolute rounded-lg border border-dashed border-court-500 px-2 py-1 text-xs font-medium text-court-700"
+            className="absolute rounded-lg border border-dashed border-[#737982] bg-[#fafafa] px-2 py-1 text-xs font-medium text-[#565960]"
             style={{ ...rectOf(fromMin, span), ...laneStyle(0, 1, gutter) } as CSSProperties}>
             {renderSpan ? renderSpan(span, ['Available', day, rangeLabel(frame, span.startMin, span.endMin)].join(' · ')) : <b>Available</b>}
           </li>

@@ -37,7 +37,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <RememberView view={state.view} />
-      <PageHeader title="Calendar" />
+      <PageHeader light title="Calendar" />
       <TodoStrip title={TODO_TITLE} cards={(await runAs(actor)('todo.list', {})).cards} />
       <PlayerBookings actor={actor} />
     </div>
@@ -85,8 +85,8 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <RememberView view={state.view} />
-      <PageHeader title="Calendar" actions={<>
-        <Segments options={COACH_VIEWS.map((v) => ({ href: calendarHref({ ...state, view: v, date: v === 'day' ? dayInView : state.date }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
+      <PageHeader light title="Calendar" actions={<>
+        <Segments light options={COACH_VIEWS.map((v) => ({ href: calendarHref({ ...state, view: v, date: v === 'day' ? dayInView : state.date }), label: CALENDAR_VIEW_LABELS[v], active: v === state.view }))} />
         <AddMenu items={nav.add} />
       </>} />
       {setup && <CoachSetupCard setup={setup} />}
@@ -117,15 +117,15 @@ async function readAvailability(run: Run, from: string, to: string): Promise<(Av
 function DateNav({ state, today, step, title }: { state: CalendarState; today: string; step: number; title: string }) {
   const prev = addDays(state.date, -step)
   const next = addDays(state.date, step)
-  const arrow = 'rounded-lg p-2 hover:bg-gray-100'
+  const arrow = 'flex h-11 w-11 items-center justify-center rounded-lg text-clay-500 hover:bg-gray-100'
   return (
     <div className="flex items-center justify-between gap-2">
       {inCalendarRange(prev, today)
         ? <Link href={calendarHref({ ...state, date: prev })} className={arrow} aria-label="Earlier"><ChevronLeft className="h-5 w-5" aria-hidden /></Link>
         : <span className={cn(arrow, 'opacity-30')} aria-hidden><ChevronLeft className="h-5 w-5" /></span>}
-      <h2 className="text-center text-lg font-semibold">{title}</h2>
+      <h2 className="text-center text-[1.06rem] font-bold tracking-[-0.02em] tabular-nums">{title}</h2>
       <div className="flex items-center gap-1">
-        <Link href={calendarHref({ ...state, date: today })} className="rounded-lg px-3 py-1.5 text-sm font-medium text-court-500 hover:bg-gray-100">Today</Link>
+        <Link href={calendarHref({ ...state, date: today })} className="flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-court-500 hover:bg-gray-100">Today</Link>
         {inCalendarRange(next, today)
           ? <Link href={calendarHref({ ...state, date: next })} className={arrow} aria-label="Later"><ChevronRight className="h-5 w-5" aria-hidden /></Link>
           : <span className={cn(arrow, 'opacity-30')} aria-hidden><ChevronRight className="h-5 w-5" /></span>}

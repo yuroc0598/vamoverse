@@ -11,8 +11,9 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: "#FAF9F6",
-        foreground: "#111827",
+        background: "#FAFAFA",
+        foreground: "#19191B",
+        alert: "#D52836",
         clay: {
           DEFAULT: "#9A3412",
           50: "#FFF1E8",

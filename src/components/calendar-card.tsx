@@ -26,7 +26,7 @@ export function CalendarCard({ item }: { item: CalendarItem }) {
   return (
     <Link href={calendarItemHref(item)} className={cn('block rounded-xl border border-l-4 bg-white p-3 hover:border-gray-300', KIND_STYLE[item.kind].bar, (item.open || item.cancelled) && 'opacity-60')}>
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="font-semibold">{item.timeText}</span>
+        <span className="font-semibold tabular-nums">{item.timeText}</span>
         <KindTag kind={item.kind} label={item.kindLabel} />
         {item.statusLabel && <span className="text-xs font-medium text-red-700">{item.statusLabel}</span>}
         {item.dayText && <span className="text-xs text-muted-foreground">{item.dayText}</span>}
@@ -44,12 +44,14 @@ export function CalendarCard({ item }: { item: CalendarItem }) {
   )
 }
 
-export function Segments({ options }: { options: { href: string; label: string; active: boolean }[] }) {
+export function Segments({ options, light = false }: { options: { href: string; label: string; active: boolean }[]; light?: boolean }) {
   return (
-    <div className="inline-flex rounded-xl border bg-white p-1 text-sm" role="tablist">
+    <div className={light ? 'inline-flex border-b text-[0.85rem]' : 'inline-flex rounded-xl border bg-white p-1 text-sm'} role="tablist">
       {options.map((o) => (
         <Link key={o.href} href={o.href} role="tab" aria-selected={o.active}
-          className={cn('rounded-lg px-3 py-1.5 font-medium', o.active ? 'bg-clay-500 text-white' : 'text-muted-foreground hover:text-foreground')}>{o.label}</Link>
+          className={light
+            ? cn('flex min-h-11 items-center border-b-2 px-3 font-semibold', o.active ? 'border-clay-500 font-bold text-clay-500' : 'border-transparent text-muted-foreground hover:text-foreground')
+            : cn('rounded-lg px-3 py-1.5 font-medium', o.active ? 'bg-clay-500 text-white' : 'text-muted-foreground hover:text-foreground')}>{o.label}</Link>
       ))}
     </div>
   )

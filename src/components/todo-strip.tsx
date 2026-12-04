@@ -33,8 +33,8 @@ function Card({ card }: { card: TodoCard }) {
   }
 
   return (
-    <li className="space-y-2 py-3 text-sm">
-      <Link href={card.path} className="block hover:underline"><span className="font-medium">{card.text}</span>{card.detail && <span className="block text-xs text-muted-foreground">{card.detail}</span>}</Link>
+    <li className="space-y-1 border-b bg-white px-3 py-2 text-[0.84rem] md:odd:border-r">
+      <Link href={card.path} className="block hover:underline"><span className="font-[630] leading-snug">{card.text}</span>{card.detail && <span className="block text-xs text-muted-foreground">{card.detail}</span>}</Link>
       {asking?.confirm ? (
         <div className="space-y-2 rounded-lg bg-gray-50 p-3">
           <p>{asking.confirm.text}</p>
@@ -46,7 +46,7 @@ function Card({ card }: { card: TodoCard }) {
       ) : card.actions.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {card.actions.map((a) => (
-            <Button key={a.key} size="sm" variant={a.style === 'primary' ? 'default' : 'outline'} disabled={pending}
+            <Button key={a.key} size="sm" className="shadow-none" variant={a.style === 'primary' ? 'default' : 'outline'} disabled={pending}
               onClick={() => (a.confirm ? setAsking(a) : run(a))}>{a.label}</Button>
           ))}
         </div>
@@ -60,7 +60,7 @@ export function TodoStrip({ title, cards }: { title: string; cards: TodoCard[] }
   return (
     <section>
       <h2 className="mb-2 text-sm font-semibold text-muted-foreground">{title} ({cards.length})</h2>
-      <ul className="divide-y">{cards.map((c) => <Card key={c.id} card={c} />)}</ul>
+      <ul className="grid border-t md:grid-cols-2">{cards.map((c) => <Card key={c.id} card={c} />)}</ul>
     </section>
   )
 }

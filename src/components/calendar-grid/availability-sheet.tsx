@@ -170,10 +170,10 @@ export function SlotMenu({ below, top, onMake, onClose }: { below: boolean; top:
   }, [onClose])
   return (
     <div
-      ref={menu} role="menu" data-placement={below ? 'below' : 'above'} className="absolute left-12 z-30 w-56 rounded-xl border bg-white p-1 shadow-lg" style={{ top }}
+      ref={menu} role="menu" data-placement={below ? 'below' : 'above'} className="absolute left-12 z-30 w-56 rounded-[10px] border bg-white p-1 shadow-[0_6px_20px_rgba(0,0,0,.16)]" style={{ top }}
       onKeyDown={(event) => { if (event.key === 'Escape') { event.stopPropagation(); onClose() } }}
     >
-      <button ref={first} type="button" role="menuitem" className="flex min-h-11 w-full items-center rounded-lg px-3 text-sm hover:bg-gray-50" onClick={onMake}>{COPY.makeAvailable}</button>
+      <button ref={first} type="button" role="menuitem" className="flex min-h-11 w-full items-center rounded-md px-3 text-sm hover:bg-gray-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-court-500" onClick={onMake}>{COPY.makeAvailable}</button>
     </div>
   )
 }
