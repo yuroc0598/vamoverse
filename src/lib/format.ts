@@ -11,8 +11,16 @@ export function formatMoney(cents: number): string {
 }
 
 export const KIND_LABELS: Record<OfferingKind, string> = {
-  private: 'Private lesson', semi_private: 'Semi-private lesson', group: 'Group lesson', hitting: 'Paid hitting',
+  private: 'Private lesson', semi_private: 'Group lesson', group: 'Group lesson', hitting: 'Paid hitting',
 }
+
+export const SELECTABLE_KINDS = ['private', 'group', 'hitting'] as const
+
+export const RATE_LABELS: Record<OfferingKind, string> = {
+  private: 'Private lesson', semi_private: 'Group lesson, up to 4 players', group: 'Group lesson', hitting: 'Paid hitting',
+}
+
+export const presentedKind = (kind: OfferingKind): 'private' | 'group' | 'hitting' => (kind === 'semi_private' ? 'group' : kind)
 
 export const kindNoun = (kind: OfferingKind): string => (kind === 'hitting' ? 'paid hitting session' : KIND_LABELS[kind].toLowerCase())
 
@@ -468,7 +476,7 @@ export const PRICE_SHEET_COPY = {
   saved: 'Saved. New bookings use this.',
   allDetails: 'All details',
   private: 'Private lesson',
-  semiPrivate: 'Semi-private lesson',
+  semiPrivate: RATE_LABELS.semi_private,
   group: 'Group lesson',
   hitting: 'Paid hitting',
 } as const
@@ -515,7 +523,8 @@ export const FIND_CARD_COPY = {
   both: 'Coach · Paid hitting',
   book: 'Book',
   paidHitting: 'Paid hitting',
-  what: { private: 'Private', semi_private: 'Semi-private', group: 'Group', hitting: 'Paid hitting', camp: 'Camp', tournament: 'Tournament' },
+  groupSmall: 'Group, up to 4 players',
+  what: { private: 'Private', semi_private: 'Group', group: 'Group', hitting: 'Paid hitting', camp: 'Camp', tournament: 'Tournament' },
   free: 'Free',
   types: {
     tournament: 'Tournament', camp: 'Camp · {days}', campPlain: 'Camp', hitting: 'Paid hitting · 1 player', private: 'Private lesson · 1 player',
@@ -1756,7 +1765,7 @@ export const COACH_SETUP_COPY = {
   shareLabel: 'Share my link',
   flowTitle: 'Get ready for bookings',
   offerTitle: 'What you offer',
-  offerText: 'Your private lesson length and price. Semi-private is optional.',
+  offerText: 'Your private lesson length and price. A price for groups of up to four players is optional.',
   offerHittingText: 'Your hitting session length and price.',
   hoursTitle: 'Bookable hours',
   hoursText: 'The weekly times players can book, and where you play.',
