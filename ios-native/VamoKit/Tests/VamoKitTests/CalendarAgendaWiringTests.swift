@@ -136,7 +136,7 @@ struct CalendarAgendaWiringTests {
         let todo = Self.source("TodoSection.swift")
         #expect(todo.contains("if let person = card.person { Avatar(name: person.name, photoUrl: person.photoUrl, size: 32) }"))
         for token in ["AsyncImage", "URLSession", "URL(string:", "UIImage(", "Data(contentsOf", "initials(", "firstName", "split(separator"] { #expect(!todo.contains(token), "\(token)") }
-        #expect(todo.contains(".buttonStyle(TodoActionStyle(primary: action.style == \"primary\"))") && todo.contains(".buttonStyle(TodoActionStyle(primary: false))"))
+        #expect(todo.contains(".buttonStyle(AppActionStyle(role: action.style == \"primary\" ? .primary : .secondary))") && todo.contains(".buttonStyle(AppActionStyle(role: .secondary))") && !todo.contains("TodoActionStyle"))
         #expect(!todo.contains(".borderedProminent") && !todo.contains(".buttonStyle(.bordered)") && !todo.contains(".controlSize("))
         for identifier in ["todo.\\(card.kind)", "todo.\\(card.kind).\\(action.key)", "todo.confirm", "todo.confirm.yes", "todo.confirm.back"] { #expect(todo.contains("\"\(identifier)"), "\(identifier)") }
         #expect(todo.contains("if action.style == \"primary\"") == false && todo.contains("tap(action)") && todo.contains("if let path = action.path { open(path); return }") && todo.contains("if action.confirm != nil { confirming = action; return }"))

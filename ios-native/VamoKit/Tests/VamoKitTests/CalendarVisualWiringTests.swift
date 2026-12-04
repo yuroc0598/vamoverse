@@ -92,7 +92,7 @@ struct CalendarVisualWiringTests {
             #expect(coach.contains(label), "\(label)")
         }
         #expect(todo.contains("toasts.success(message)"))
-        #expect(todo.contains("Button(confirm.confirmLabel) { Task { await run(action) } }") && todo.contains(".buttonStyle(TodoActionStyle(primary: true))") && !todo.contains(".controlSize("))
+        #expect(todo.contains("Button(confirm.confirmLabel) { Task { await run(action) } }") && todo.contains(".buttonStyle(AppActionStyle(role: .primary))") && !todo.contains(".controlSize("))
     }
 
     @Test(.enabled(if: CalendarVisualWiringTests.appSources != nil)) func theTodoRowsKeepTheirSemanticColorsAndTapTargetsAndOnlyTheNeutralTextUsesTheTokens() {
