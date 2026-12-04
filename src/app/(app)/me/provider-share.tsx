@@ -24,7 +24,7 @@ export function ProviderShare({ url, text, qr }: { url: string; text: string; qr
   }
   return (
     <>
-      <Button ref={trigger} type="button" variant="ghost" size="icon" className="ml-auto size-11 shrink-0" aria-label={C.title} data-log="me.shareMyPage" onClick={() => setOpen(true)}>
+      <Button ref={trigger} type="button" variant="ghost" size="icon" className="size-11 shrink-0 rounded-[10px] border border-[#f1d3c1] bg-[#fdf1ea] text-clay-500 hover:bg-[#fbe6d9]" aria-label={C.title} data-log="me.shareMyPage" onClick={() => setOpen(true)}>
         <QrCode size={20} aria-hidden />
       </Button>
       <Sheet title={C.title} open={open} onClose={close}>

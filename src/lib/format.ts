@@ -400,6 +400,7 @@ export const ME_EDIT_COPY = {
   saved: 'Saved.',
   nameNeeded: 'Type your name.',
   editLabel: 'Edit name and username',
+  publicLabel: 'Open my public page',
   findMeDone: {
     everyone: 'Anyone on Vamoverse can find you.',
     connections: 'Only people you’re connected with can find you.',
@@ -743,6 +744,17 @@ export const ME_COPY = {
   account: 'Account',
   signOut: 'Sign out',
   deleteAccount: 'Delete account',
+} as const
+
+export const PROFILE_COPY = {
+  title: 'Profile',
+  name: 'Name',
+  username: '@username',
+  phone: 'Phone',
+  email: 'Email',
+  photo: 'Photo',
+  addRating: 'Add rating',
+  none: 'Not set',
 } as const
 
 export const SETTINGS_PAGE_COPY = {

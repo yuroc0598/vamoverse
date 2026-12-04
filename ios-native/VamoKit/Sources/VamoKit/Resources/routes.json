@@ -381,6 +381,7 @@
     "/help",
     "/help/contact",
     "/settings/legal",
+    "/settings/profile",
     "/messages/:id/settings",
     "/messages/:id/search",
     "/messages/:id/info/announce",

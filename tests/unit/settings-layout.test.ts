@@ -20,7 +20,7 @@ describe('settings landing', () => {
     expect(keys(layout.sections[0].items)).toEqual(['profile', 'password'])
     expect(keys(layout.sections[1].items)).toEqual(['notifications', 'findMe', 'calendarSync'])
     expect(keys(layout.sections[2].items)).toEqual(['help', 'legal'])
-    expect(hrefs(layout)).toEqual(['/settings/account#account', '/settings/account#password', '/settings/account#notifications', '/settings/calendar', '/help', '/settings/legal', '/settings/account#delete'])
+    expect(hrefs(layout)).toEqual(['/settings/profile', '/settings/account#password', '/settings/account#notifications', '/settings/calendar', '/help', '/settings/legal', '/settings/account#delete'])
   })
 
   it('keeps the first-child entry for a household with no children and Start coaching only for non-providers', () => {
