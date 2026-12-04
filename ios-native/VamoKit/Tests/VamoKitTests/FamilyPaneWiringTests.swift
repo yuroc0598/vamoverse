@@ -29,7 +29,19 @@ struct FamilyPaneWiringTests {
         let family = Self.source("FamilyScreen.swift")
         #expect(family.contains("if case .child(let id) = pane, !juniors.contains(where: { $0.id == id }) { return .index }"))
         #expect(family.contains("if let kid, juniors.contains(where: { $0.id == kid }) { pane = .child(kid) } else if startsOnAdd { pane = .add }"))
-        #expect(family.contains(".id(meScope(session) ?? \"\")"))
+        let loaded = family.range(of: "Loaded(load:")
+        let identity = family.range(of: "        .id(meScope(session) ?? \"\")")
+        let hub = family.range(of: "FamilyHub(welcome:")
+        #expect(loaded != nil && identity != nil && hub != nil && hub!.lowerBound > loaded!.lowerBound && identity!.lowerBound > hub!.lowerBound, "the session identity wraps Loaded itself, so a new session never paints the old cached children")
+        #expect(!family.contains("                .id(meScope(session)"), "not only the hub")
+    }
+
+    @Test(.enabled(if: FamilyPaneWiringTests.appSources != nil)) func theEstablishedAddAnchorOpensTheAddFormEvenWithNoChildren() {
+        let family = Self.source("FamilyScreen.swift")
+        #expect(family.contains("static let add = \"add\"") && family.contains("if kid == FamilyAnchor.add { pane = .add }"))
+        #expect(AppLink.parse("/settings/family#add") == .family(welcome: false, kid: "add"))
+        #expect(AppLink.parse("/settings/family#ply_1") == .family(welcome: false, kid: "ply_1"))
+        #expect(AppLink.parse("/settings/family") == .family(welcome: false))
     }
 
     @Test(.enabled(if: FamilyPaneWiringTests.appSources != nil)) func theAddChildResumeStillOpensTheFormAndReturnsToTheCaller() {

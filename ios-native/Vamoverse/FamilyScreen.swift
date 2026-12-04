@@ -10,10 +10,14 @@ struct FamilyScreen: View {
     var body: some View {
         Loaded(load: { () async throws(APIError) in try await session.api.run(.familyList).filter(\.isJunior) }) { juniors, reload in
             FamilyHub(welcome: welcome, kid: kid, startsOnAdd: welcome || navigator.resume?.backAfterAddingChild == true, juniors: juniors, reload: reload)
-                .id(meScope(session) ?? "")
         }
+        .id(meScope(session) ?? "")
         .onDisappear { if navigator.resume?.backAfterAddingChild == true { navigator.resume = nil } }
     }
+}
+
+private enum FamilyAnchor {
+    static let add = "add"
 }
 
 private struct FamilyHub: View {
@@ -59,7 +63,7 @@ private struct FamilyHub: View {
             .task {
                 guard !landed else { return }
                 landed = true
-                if let kid, juniors.contains(where: { $0.id == kid }) { pane = .child(kid) } else if startsOnAdd { pane = .add }
+                if kid == FamilyAnchor.add { pane = .add } else if let kid, juniors.contains(where: { $0.id == kid }) { pane = .child(kid) } else if startsOnAdd { pane = .add }
             }
     }
 
