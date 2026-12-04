@@ -10,7 +10,7 @@ struct AgendaChipBar: View {
             let selected = choice.selected(in: scope)
             AgendaFlow {
                 ForEach(scope.chips, id: \.key) { chip in
-                    Button { choice.pick(chip.key, in: scope) } label: { Text(chip.label).agendaChipLook(selected: selected == chip.key) }
+                    Button { choice.pick(chip.key, in: scope) } label: { chipLabel(chip).agendaChipLook(selected: selected == chip.key) }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(selected == chip.key ? .isSelected : [])
                         .accessibilityIdentifier("calendar.chip.\(chip.key)")
@@ -19,6 +19,19 @@ struct AgendaChipBar: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Show")
             .accessibilityIdentifier("calendar.chips")
+        }
+    }
+}
+
+extension AgendaChipBar {
+    @ViewBuilder fileprivate func chipLabel(_ chip: CalendarChip) -> some View {
+        if chip.key.hasPrefix("kid") {
+            HStack(spacing: 6) {
+                Avatar(name: chip.label, photoUrl: chip.photoUrl, size: 20)
+                Text(chip.label)
+            }
+        } else {
+            Text(chip.label)
         }
     }
 }

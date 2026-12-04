@@ -16,11 +16,13 @@ public struct CalendarChip: Decodable, Sendable, Equatable {
     public let key: String
     public let label: String
     public let color: Int?
+    public let photoUrl: String?
 
-    public init(key: String, label: String, color: Int?) {
+    public init(key: String, label: String, color: Int?, photoUrl: String? = nil) {
         self.key = key
         self.label = label
         self.color = color
+        self.photoUrl = photoUrl
     }
 }
 
@@ -173,7 +175,7 @@ public struct CalendarAgendaScope: Sendable, Equatable {
         var identity: [String] = []
         for chip in list.chips {
             let local = keys.local(chip.key)
-            mapped.append(CalendarChip(key: local, label: chip.label, color: chip.color))
+            mapped.append(CalendarChip(key: local, label: chip.label, color: chip.color, photoUrl: local.hasPrefix("kid") ? chip.photoUrl : nil))
             identity.append("\(local):\(chip.label):\(CalendarAgenda.fingerprint(chip.key))")
         }
         var shown: [CalendarListItem] = []
