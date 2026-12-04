@@ -381,6 +381,17 @@ export async function seed(): Promise<boolean> {
     })
   }
 
+  const winterJuniorStart = inDays(14 + ((8 - weekdayOf(inDays(14))) % 7))
+  const winterJunior = await coach('events.create', {
+    kind: 'camp', title: 'Winter Junior Camp', description: 'Three days of serves, returns and match play for ages 8 to 14. Bring water and a snack.',
+    audience: 'juniors', courtId: court.id, methods: ['card', 'venmo'], capacity: 20, ageMin: 8, ageMax: 14,
+    schedule: { startDate: winterJuniorStart, endDate: addDays(winterJuniorStart, 2), weekdays: [1, 2, 3], startTime: '09:00', endTime: '15:00' },
+    refund: { fullRefundDaysBefore: 7, lateRefundPct: 50 },
+    pricing: { mode: 'full', priceCents: 22500 },
+    waiverBody: 'I understand tennis involves physical activity and some risk of injury. I allow my child to take part and agree to follow the coaches’ instructions.',
+  })
+  await coach('events.publish', { eventId: winterJunior.event.id })
+
   return true
 }
 
