@@ -6,6 +6,7 @@ import { db, tx } from '../src/server/db'
 import { newId } from '../src/server/ids'
 import { ensureActor, loadActor, type Actor } from '../src/server/modules/users/accounts'
 import { claimUsername } from '../src/server/modules/users/usernames'
+import { mentionRef } from '../src/server/modules/messaging/mentions'
 import { postSystemMessage } from '../src/server/modules/messaging/system'
 import { simulate } from '../src/server/modules/payments/simulator'
 import { DEV_PASSWORD, devPrepare } from '../src/server/modules/users/auth'
@@ -234,6 +235,11 @@ export async function seed(): Promise<boolean> {
   const { threadId } = await runAs(maya)('messages.start', { providerId: alex.providerId })
   await runAs(maya)('messages.send', { threadId, body: 'Hi Alex! Could we work on my second serve at the clinic this week?' })
   await coach('messages.send', { threadId, body: 'Absolutely. Bring a basket of balls and we’ll start with the toss.' })
+  const clinicThread = await coach('messages.start', { offeringId: clinic.offering.id })
+  const clinicRef = mentionRef(clinicThread.threadId, maya.userId, sarah.userId)
+  const clinicBody = 'Sarah, are you coming to clinic? @member'
+  const clinicAt = clinicBody.indexOf('@member')
+  await runAs(maya)('messages.send', { threadId: clinicThread.threadId, body: clinicBody, mentions: [clinicRef], mentionSpans: [{ ref: clinicRef, start: clinicAt, end: clinicAt + 7 }] })
 
   const campView = await runAs(dave)('events.view', { eventId: camp.event.id })
   const [whole, monWed] = campView.options
