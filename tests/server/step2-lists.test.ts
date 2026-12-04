@@ -131,7 +131,7 @@ describe('todo.list', () => {
     expect((await as(r.dave)('bookings.get', { bookingId: r.ownBooking.id })).moveAsk).toBeNull()
   })
 
-  it('“Pay” cards count like every other card, a cash lesson still to come is not one; a Venmo claim gives the coach Got it / Not yet that work as they are', async () => {
+  it('“Pay” cards count like every other card, a cash lesson still to come is not one; a Venmo claim gives the coach Got it / Remind that work as they are', async () => {
     const r = await busyParentCoach()
     await db.query(`UPDATE sessions SET starts_at = now() + interval '3 hours', ends_at = now() + interval '4 hours' WHERE id = $1`, [r.kids.sessionIds[0]])
     const todo = await as(r.dave)('todo.list', {})
@@ -143,7 +143,7 @@ describe('todo.list', () => {
     const coach = await as(r.alex)('todo.list', {})
     const claim = coach.cards.find((c) => c.kind === 'claim')!
     expect(claim).toMatchObject({ badge: true, text: expect.stringMatching(/Venmo/) })
-    expect(claim.actions.map((a) => a.label)).toEqual(['Got it', 'Not yet'])
+    expect(claim.actions.map((a) => a.label)).toEqual(['Got it', 'Remind'])
     await as(r.alex)(claim.actions[0].command as never, claim.actions[0].input as never)
     expect((await as(r.alex)('todo.list', {})).cards.find((c) => c.kind === 'claim')).toBeUndefined()
     expect((await db.query<{ p: string }>(`SELECT payment_status AS p FROM bookings WHERE id = $1`, [r.miaBooking.id]))[0].p).toBe('paid_external')

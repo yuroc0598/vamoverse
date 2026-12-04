@@ -99,9 +99,9 @@ export async function verifySafety(provider: ProviderActor): Promise<void> {
 
 export const inDays = (days: number): string => daysFromToday(days)
 
-export async function answerClaimChecks(coach: ProviderActor, got = true): Promise<number> {
+export async function answerClaimChecks(coach: ProviderActor): Promise<number> {
   const open = await db.query<{ id: string }>(`SELECT id FROM claim_checks WHERE provider_id = $1 AND answered_at IS NULL ORDER BY created_at`, [coach.providerId])
-  for (const c of open) await as(coach)('money.claimAnswer', { checkId: c.id, got })
+  for (const c of open) await as(coach)('money.claimAnswer', { checkId: c.id, got: true })
   return open.length
 }
 
@@ -123,4 +123,14 @@ export async function joinedJunior(coach: ProviderActor) {
   const leo = (await as(dave)('family.addJunior', { displayName: 'Leo Kim', birthDate: `${new Date().getUTCFullYear() - 12}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!
   await as(dave)('clients.join', { code: await inviteCode(coach), playerId: leo.id })
   return { dave, leo }
+}
+
+export async function legacyNotReceived(target: { bookingId?: string; registrationId?: string; orderId?: string }): Promise<void> {
+  const set = `sent_method = NULL, sent_at = NULL, sent_cents = NULL, sent_back_cents = 0, not_received_at = now()`
+  if (target.bookingId) await db.query(`UPDATE bookings SET ${set} WHERE id = $1`, [target.bookingId])
+  if (target.registrationId) await db.query(`UPDATE event_registrations SET ${set} WHERE id = $1`, [target.registrationId])
+  if (target.orderId) {
+    await db.query(`UPDATE bookings SET ${set} WHERE order_id = $1`, [target.orderId])
+    await db.query(`UPDATE event_registrations SET ${set} WHERE order_id = $1`, [target.orderId])
+  }
 }

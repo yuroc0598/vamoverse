@@ -15,7 +15,6 @@
       "optionLabel": "Whole week",
       "status": "confirmed",
       "markPaidLabel": "Mark paid",
-      "notReceivedLabel": "Not yet",
       "statusLabel": "Signed up",
       "whoText": "Mia Kim · parent Dave Kim",
       "paymentText": "$375 not paid",
@@ -60,7 +59,6 @@
         "message": true,
         "pair": false,
         "unpair": false,
-        "notReceived": false,
         "refundSent": false,
         "admit": false
       },

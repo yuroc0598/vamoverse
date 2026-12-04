@@ -5,6 +5,7 @@ import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
 import { openClaimChecks } from '../payments/claim-checks'
 import { openClaims } from '../payments/claims-list'
+import { pendingGroups } from '../payments/order-status'
 import { listToRefund } from '../payments/refunds-due'
 import { familyToPay } from '../payments/to-pay'
 import { daysText, lessonsNoun } from '../schedule/series-notice'
@@ -99,21 +100,21 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
   return cards
 }
 
-async function coachCards(db: Db, providerId: string): Promise<TodoCard[]> {
+async function coachCards(db: Db, actor: Actor, providerId: string): Promise<TodoCard[]> {
   const cards: TodoCard[] = []
   for (const c of await openClaimChecks(db, providerId)) {
     cards.push({ id: `check:${c.id}`, kind: 'claim_check', badge: true, path: '/money', text: c.text,
-      actions: [run('yes', T.gotIt, 'money.claimAnswer', { checkId: c.id, got: true }), run('no', T.notYet, 'money.claimAnswer', { checkId: c.id, got: false }, 'secondary')] })
+      actions: [run('yes', T.gotIt, 'money.claimAnswer', { checkId: c.id, got: true })] })
   }
   for (const c of (await openClaims(db, providerId))?.rows ?? []) {
     const target = c.orderId ? { cmd: 'orders', input: { orderId: c.orderId } } : c.bookingId ? { cmd: 'bookings', input: { bookingId: c.bookingId } } : { cmd: 'events', input: { registrationId: c.registrationId } }
+    const { groups } = await pendingGroups(db, actor, { bookingIds: c.bookingIds, registrationIds: c.registrationIds }, { early: true })
+    const group = groups.find((g) => g.status.side === 'receive' && (c.orderId ? g.status.scope === 'order' && g.status.ref === c.orderId : g.status.ref === (c.bookingId ?? c.registrationId)))
+    const remind = group?.actions.find((a) => a.key === 'remind')
     const text = TODO_COPY.claimFor.replace('{said}', `${c.payerName} ${c.text.charAt(0).toLowerCase()}${c.text.slice(1)}`)
       .replace('{whose}', c.payerName === c.playerName ? '' : `${first(c.playerName)}’s `).replace('{title}', c.title.split(' · ')[0])
     cards.push({ id: `claim:${c.orderId ?? c.bookingId ?? c.registrationId}`, kind: 'claim', badge: true, path: '/money', text,
-      actions: [
-        run('yes', T.gotIt, `${target.cmd}.markPaid`, { ...target.input, method: c.markPaidMethod }),
-        run('no', T.notYet, `${target.cmd}.notReceived`, target.input, 'secondary', { text: T.notYetConfirm.replace('{name}', first(c.payerName)), confirmLabel: T.notYet }),
-      ] })
+      actions: [run('yes', T.gotIt, `${target.cmd}.markPaid`, { ...target.input, method: c.markPaidMethod }), ...(remind ? [run('remind', T.remind, 'money.remind', remind.input, 'secondary')] : [])] })
   }
   const requests = await db.query<{ id: string; playerName: string; title: string; startsAt: Date; timezone: string; sessionId: string; messageableKind: boolean }>(
     `SELECT b.id, b.player_name AS "playerName", o.title, s.starts_at AS "startsAt", o.timezone, s.id AS "sessionId",
@@ -157,6 +158,6 @@ async function coachCards(db: Db, providerId: string): Promise<TodoCard[]> {
 }
 
 export async function todoList(db: Db, actor: Actor): Promise<{ badge: number; cards: TodoCard[] }> {
-  const cards = [...(actor.providerId ? await coachCards(db, actor.providerId) : []), ...(await playerCards(db, actor))]
+  const cards = [...(actor.providerId ? await coachCards(db, actor, actor.providerId) : []), ...(await playerCards(db, actor))]
   return { badge: cards.length, cards }
 }

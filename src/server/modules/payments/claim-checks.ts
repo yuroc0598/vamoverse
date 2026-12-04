@@ -53,42 +53,33 @@ function whatText(c: CheckRow): string {
   return CLAIMS_COPY.forEvent.replace('{kid}', kid).replace('{title}', c.title)
 }
 
-export interface ClaimCheckRow { id: string; bookingId: string | null; registrationId: string | null; sharedOrder?: boolean; text: string; yesLabel: string; noLabel: string }
+export interface ClaimCheckRow { id: string; bookingId: string | null; registrationId: string | null; sharedOrder?: boolean; text: string; yesLabel: string }
 
 export async function openClaimChecks(db: Db, providerId: string): Promise<ClaimCheckRow[]> {
   const rows = await db.query<CheckRow>(`${CHECK_SELECT} WHERE c.provider_id = $1 AND c.answered_at IS NULL ORDER BY c.created_at`, [providerId])
   return rows.map((c) => ({
-    id: c.id, bookingId: c.bookingId, registrationId: c.registrationId, sharedOrder: c.sharedOrder, yesLabel: CLAIMS_COPY.yes, noLabel: CLAIMS_COPY.no,
+    id: c.id, bookingId: c.bookingId, registrationId: c.registrationId, sharedOrder: c.sharedOrder, yesLabel: CLAIMS_COPY.yes,
     text: CLAIMS_COPY.question.replace('{payer}', first(c.payerName)).replace('{amount}', formatMoney(c.claimCents)).replace('{method}', PAY_METHOD_LABELS[c.method]).replace('{what}', whatText(c)),
   }))
 }
 
-export async function answerClaimCheck(t: Db, providerId: string, checkId: string, got: boolean): Promise<{ message: string }> {
+export async function answerClaimCheck(t: Db, providerId: string, checkId: string): Promise<{ message: string }> {
   const c = await maybeOne<CheckRow>(t, `${CHECK_SELECT} WHERE c.id = $1 AND c.provider_id = $2 FOR UPDATE OF c`, [checkId, providerId])
   if (!c) throw fail.notFound('Check')
   if (await maybeOne(t, `SELECT 1 FROM claim_checks WHERE id = $1 AND answered_at IS NOT NULL`, [checkId])) return { message: CLAIMS_COPY.alreadyAnswered }
   const target = c.bookingId ? { bookingId: c.bookingId } : { registrationId: c.registrationId! }
-  await t.query(`UPDATE claim_checks SET got = $2, answered_at = now() WHERE id = $1`, [checkId, got])
+  await t.query(`UPDATE claim_checks SET got = true, answered_at = now() WHERE id = $1`, [checkId])
   const link = c.bookingId ? bookingPath(c.bookingId) : registrationPath(c.registrationId!)
-  if (got) {
-    await recordReceipt(t, { providerId, target, amountCents: c.claimCents, method: c.method, at: c.claimedAt, claimKey: claimKey(target, c.claimedAt) })
-    if (c.backCents > 0) {
-      const col = c.bookingId ? 'booking_id' : 'registration_id'
-      await t.query(`INSERT INTO refunds_due (id, provider_id, ${col}, amount_cents, method, reason, from_claim) VALUES ($1, $2, $3, $4, $5, $6, true)`,
-        [newId('rfd'), providerId, c.bookingId ?? c.registrationId, c.backCents, c.method, c.reason])
-    }
-    await enqueue(t, { userId: c.payerId, kind: 'payment.received', title: CLAIMS_COPY.gotTitle.replace('{title}', c.title),
-      body: (c.backCents <= 0 ? CLAIMS_COPY.gotFamilyKept : c.backCents >= c.claimCents ? CLAIMS_COPY.gotFamilyAll : CLAIMS_COPY.gotFamilyBack).replace('{coach}', first(c.coachName)).replace('{amount}', formatMoney(c.claimCents)).replace('{back}', formatMoney(c.backCents)).replace('{how}', `by ${PAY_METHOD_LABELS[c.method]}`),
-      link, dedupeKey: `claim_check:${checkId}` })
-    return { message: c.backCents > 0 ? CLAIMS_COPY.gotSendBack.replace('{payer}', first(c.payerName)).replace('{amount}', formatMoney(c.backCents)).replace('{method}', PAY_METHOD_LABELS[c.method]) : CLAIMS_COPY.gotKept }
+  await recordReceipt(t, { providerId, target, amountCents: c.claimCents, method: c.method, at: c.claimedAt, claimKey: claimKey(target, c.claimedAt) })
+  if (c.backCents > 0) {
+    const col = c.bookingId ? 'booking_id' : 'registration_id'
+    await t.query(`INSERT INTO refunds_due (id, provider_id, ${col}, amount_cents, method, reason, from_claim) VALUES ($1, $2, $3, $4, $5, $6, true)`,
+      [newId('rfd'), providerId, c.bookingId ?? c.registrationId, c.backCents, c.method, c.reason])
   }
-  if (c.kind === 'no_show' && c.bookingId) {
-    await t.query(`UPDATE bookings SET payment_status = $2, balance_due_cents = $3, paid_external_at = NULL, updated_at = now() WHERE id = $1`,
-      [c.bookingId, c.feeCents > 0 ? 'due' : 'waived', c.feeCents > 0 ? c.feeCents : null])
-  }
-  await enqueue(t, { userId: c.payerId, kind: 'payment.not_received', title: CLAIMS_COPY.neverCameTitle.replace('{title}', c.title),
-    body: CLAIMS_COPY.neverCameFamily.replaceAll('{coach}', first(c.coachName)).replace('{amount}', formatMoney(c.claimCents)), link, dedupeKey: `claim_check:${checkId}` })
-  return { message: CLAIMS_COPY.noMessage.replace('{payer}', first(c.payerName)) }
+  await enqueue(t, { userId: c.payerId, kind: 'payment.received', title: CLAIMS_COPY.gotTitle.replace('{title}', c.title),
+    body: (c.backCents <= 0 ? CLAIMS_COPY.gotFamilyKept : c.backCents >= c.claimCents ? CLAIMS_COPY.gotFamilyAll : CLAIMS_COPY.gotFamilyBack).replace('{coach}', first(c.coachName)).replace('{amount}', formatMoney(c.claimCents)).replace('{back}', formatMoney(c.backCents)).replace('{how}', `by ${PAY_METHOD_LABELS[c.method]}`),
+    link, dedupeKey: `claim_check:${checkId}` })
+  return { message: c.backCents > 0 ? CLAIMS_COPY.gotSendBack.replace('{payer}', first(c.payerName)).replace('{amount}', formatMoney(c.backCents)).replace('{method}', PAY_METHOD_LABELS[c.method]) : CLAIMS_COPY.gotKept }
 }
 
 export interface ClaimState { text: string; messageLabel: string | null; providerId: string }

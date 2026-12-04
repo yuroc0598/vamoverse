@@ -4,7 +4,7 @@ import { requireCanTakeBookings } from '../providers/setup'
 import { z } from 'zod'
 import { PAY_METHODS, SENT_METHODS } from '@/lib/pay-methods'
 import { formatDateTime, formatTime } from '@/lib/time'
-import { PAY_COPY, ADMIT_COPY, BOOKING_COPY, CANCEL_RULE_COPY, cancelDoneText, formatMoney, MOVE_COPY, REMOVE_COPY, MARK_PAID_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS, TOLD_COPY    } from '@/lib/format'
+import { ADMIT_COPY, BOOKING_COPY, CANCEL_RULE_COPY, cancelDoneText, formatMoney, MOVE_COPY, REMOVE_COPY, MARK_PAID_COPY, PAID_FIX_COPY, PAY_METHOD_LABELS, TOLD_COPY    } from '@/lib/format'
 import { UNDO_MINUTES } from '../payments/receipts'
 import { payOptionsFor } from '../payments/payhow'
 import { command } from '../../commands/define'
@@ -35,7 +35,7 @@ import { closeCheckouts, expireCheckouts } from '../payments/core'
 import { checkEligibility } from './eligibility'
 import { bookingAccess, getBookingDetail, listMyBookings, listRoster } from './queries'
 import { bookFamily } from './family'
-import { bookingNotReceived, bookingRefundSent, markBookingSent } from './sent'
+import { bookingRefundSent, markBookingSent } from './sent'
 import { moveTargets, moveToTime } from './move-time'
 import { focusView, sessionFocus } from '../progress/progress'
 
@@ -489,17 +489,6 @@ export const bookingCommands = {
     access: 'provider', mutates: true,
     input: z.object({ bookingId: z.string(), refundId: z.string().min(1).max(100).optional() }),
     run: async ({ actor }, { bookingId, refundId }) => ({ sent: await tx((t) => bookingRefundSent(t, actor.providerId, bookingId, actor.userId, refundId)) }),
-  }),
-
-  'bookings.notReceived': command({
-    summary: 'Tell a player their Venmo or Zelle payment hasn’t arrived yet. Payment reminders start again.', access: 'provider', mutates: true,
-    input: z.object({ bookingId: z.string() }),
-    run: async ({ actor, db }, { bookingId }) => {
-      const result = await tx((t) => bookingNotReceived(t, actor.providerId, bookingId))
-      await closeCheckouts(db, { bookingId })
-      const player = (await maybeOne<{ name: string }>(db, `SELECT player_name AS name FROM bookings WHERE id = $1`, [bookingId]))?.name ?? ''
-      return { ...result, message: PAY_COPY.notReceivedDone.replace('{player}', player.trim().split(/\s+/)[0] || player) }
-    },
   }),
 
   'sessions.roster': command({

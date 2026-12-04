@@ -241,19 +241,6 @@ describe('two kids paid by Venmo: one “I’ve sent it”, one “Yes, got it�
     expect((await notes(dave.userId, 'payment.received')).map((n) => n.body)).toEqual(['Alex got your $80 by Venmo for Mia and Leo’s Junior Clinic.'])
     expect((await as(coach)('money.summary', {})).claims).toBeNull()
   })
-
-  it('“Not yet” reopens both', async () => {
-    const coach = await makeProvider('Alex Rivera')
-    await verifySafety(coach)
-    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
-    const { dave, mia, leo } = await parentWithKids(coach)
-    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['venmo'], priceCents: 4000, startDate: daysFromToday(5) })
-    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'venmo', requestId: 'req-venmo-2' })
-    await as(dave)('orders.markSent', { orderId: booked.order!.id, method: 'venmo' })
-    await as(coach)('orders.notReceived', { orderId: booked.order!.id })
-    expect((await db.query<{ sent: Date | null }>(`SELECT sent_at AS sent FROM bookings WHERE order_id = $1`, [booked.order!.id])).map((r) => r.sent)).toEqual([null, null])
-    expect(await notes(dave.userId, 'payment.not_received')).toHaveLength(1)
-  })
 })
 
 describe('two kids at one camp', () => {
@@ -359,34 +346,6 @@ describe('paying an order by card while every kid has an open I’ve sent it', (
     const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'venmo', requestId: 'req-claim-order' })
     await as(dave)('orders.markSent', { orderId: booked.order!.id, method: 'venmo' })
     await expect(as(dave)('orders.payByCard', { orderId: booked.order!.id })).rejects.toMatchObject({ details: { reason: 'claim_pending' }, message: expect.stringMatching(/^You told \S+ you paid\. Waiting for \S+ to confirm\.$/) })
-  })
-})
-
-describe('Not yet on a family order', () => {
-  it('returns a message naming the kids', async () => {
-    const coach = await makeProvider('Alex Rivera')
-    await verifySafety(coach)
-    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
-    const { dave, mia, leo } = await parentWithKids(coach)
-    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['venmo'], priceCents: 4000, startDate: daysFromToday(5) })
-    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'venmo', requestId: 'req-notyet-order' })
-    await as(dave)('orders.markSent', { orderId: booked.order!.id, method: 'venmo' })
-    expect((await as(coach)('orders.notReceived', { orderId: booked.order!.id })).message).toBe('We told Mia and Leo it hasn’t arrived.')
-  })
-})
-
-describe('Not yet on an order after one kid was cancelled', () => {
-  it('names only the kids whose claim it cleared', async () => {
-    const coach = await makeProvider('Alex Rivera')
-    await verifySafety(coach)
-    await as(coach)('payHow.update', { venmoHandle: 'alex-tennis' })
-    const { dave, mia, leo } = await parentWithKids(coach)
-    const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'juniors', capacity: 4, methods: ['venmo'], priceCents: 4000, startDate: daysFromToday(5) })
-    const booked = await as(dave)('bookings.create', { sessionId, playerIds: [mia, leo], method: 'venmo', requestId: 'req-notyet-cancelled' })
-    const leoBooking = booked.bookings.find((b) => b.playerName.startsWith('Leo'))!
-    await as(dave)('bookings.cancel', { bookingId: leoBooking.id })
-    await as(dave)('orders.markSent', { orderId: booked.order!.id, method: 'venmo' })
-    expect((await as(coach)('orders.notReceived', { orderId: booked.order!.id })).message).toBe('We told Mia it hasn’t arrived.')
   })
 })
 

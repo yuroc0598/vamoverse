@@ -179,13 +179,7 @@ public struct OrderMarkPaidInput: Encodable, Sendable {
     public init(orderId: String, method: PayMethod?) { self.orderId = orderId; self.method = method }
 }
 
-public struct OrderIdInput: Encodable, Sendable {
-    public let orderId: String
-    public init(orderId: String) { self.orderId = orderId }
-}
-
 extension Command where Input == OrderMarkPaidInput, Output == OrderSent { public static var ordersMarkPaid: Self { .init("orders.markPaid") } }
-extension Command where Input == OrderIdInput, Output == OrderSent { public static var ordersNotReceived: Self { .init("orders.notReceived") } }
 extension Command where Input == OrderQuoteInput, Output == OrderQuote { public static var ordersQuote: Self { .init("orders.quote") } }
 extension Command where Input == OrderMarkSentInput, Output == OrderSent { public static var ordersMarkSent: Self { .init("orders.markSent") } }
 

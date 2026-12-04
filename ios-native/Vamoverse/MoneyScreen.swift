@@ -195,20 +195,18 @@ struct ClaimCheckRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(row.text).font(.subheadline).accessibilityIdentifier("money.claimCheck")
-            HStack {
-                Button(row.yesLabel) { answer(true) }.accessibilityIdentifier("claimCheck.yes")
-                Button(row.noLabel) { answer(false) }.accessibilityIdentifier("claimCheck.no")
-            }
-            .buttonStyle(.bordered).controlSize(.large).disabled(busy)
+            Button(row.yesLabel) { answer() }
+                .accessibilityIdentifier("claimCheck.yes")
+                .buttonStyle(.bordered).controlSize(.large).disabled(busy)
         }
     }
 
-    private func answer(_ got: Bool) {
+    private func answer() {
         busy = true
         Task {
             defer { busy = false }
             let id = row.id
-            if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.moneyClaimAnswer, ClaimAnswerInput(checkId: id, got: got)) }) {
+            if let result = await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.moneyClaimAnswer, ClaimAnswerInput(checkId: id, got: true)) }) {
                 toasts.success(result.message)
                 await reload()
             }

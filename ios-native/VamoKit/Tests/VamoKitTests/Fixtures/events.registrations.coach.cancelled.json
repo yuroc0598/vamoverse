@@ -15,7 +15,6 @@
       "optionLabel": "Both days",
       "status": "cancelled",
       "markPaidLabel": "Mark paid",
-      "notReceivedLabel": "Not yet",
       "statusLabel": "Cancelled",
       "whoText": "Leo Kim · parent Dave Kim",
       "paymentText": "$100 to send back in cash",
@@ -61,7 +60,6 @@
         "message": true,
         "pair": false,
         "unpair": false,
-        "notReceived": false,
         "refundSent": true,
         "admit": false
       },

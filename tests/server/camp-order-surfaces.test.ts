@@ -115,7 +115,7 @@ describe('3-day family camp with an open “I paid” claim: one order status on
     expect(claimed.days.map((d) => d.pay)).toEqual(Array(6).fill({ key: 'sent', label: OPEN_CLAIM_LABEL }))
     expect(claimed.details.map((d) => d.orderStatus)).toEqual(Array(2).fill({ ref: f.orderId, scope: 'order', side: 'pay', state: 'sent', held: false, method: 'venmo', amountCents: 48000, person: 'Alex', label: OPEN_CLAIM_LABEL }))
     expect((await ledgerOf(f)).pending).toEqual([expect.objectContaining({ kind: 'order', ref: f.orderId, side: 'pay', state: 'sent', amountCents: -48000, label: OPEN_CLAIM_LABEL, method: 'venmo' })])
-    expect(claimed.coachTodo.cards.filter((c) => c.kind === 'claim')).toEqual([expect.objectContaining({ id: `claim:${f.orderId}`, actions: [expect.objectContaining({ label: 'Got it' }), expect.objectContaining({ label: 'Not yet' })] })])
+    expect(claimed.coachTodo.cards.filter((c) => c.kind === 'claim')).toEqual([expect.objectContaining({ id: `claim:${f.orderId}`, actions: [expect.objectContaining({ label: 'Got it' }), expect.objectContaining({ label: 'Remind', command: 'money.remind', input: { orderId: f.orderId } })] })])
   })
 
   it('every repeat or alternate request while the claim is open creates no card page, no second claim and no second notice, whatever the retry itself answers', async () => {
