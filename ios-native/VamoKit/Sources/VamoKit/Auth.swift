@@ -65,9 +65,21 @@ extension Command where Input == AuthSendCodeInput, Output == PhoneCodeSent { pu
 extension Command where Input == AuthVerifyCodeInput, Output == AuthSignedIn { public static var authVerifyCode: Self { .init("auth.verifyCode") } }
 extension Command where Input == AuthSignInInput, Output == AuthSignedIn { public static var authSignIn: Self { .init("auth.signIn") } }
 extension Command where Input == AuthRefreshInput, Output == AuthRefreshed { public static var authRefresh: Self { .init("auth.refresh") } }
-public struct AuthSignOutInput: Encodable, Sendable {
+public struct AuthSignOutInput: Encodable, Sendable, Equatable {
     public let token: String
-    public init(token: String) { self.token = token }
+    public let deviceToken: String?
+    public init(token: String, deviceToken: String? = nil) {
+        self.token = token
+        self.deviceToken = deviceToken
+    }
+}
+
+public enum SignOutRequest {
+    public static func input(refreshToken: String?, accessToken: String, deviceToken: String?) -> AuthSignOutInput {
+        let credential = refreshToken.flatMap { $0.isEmpty ? nil : $0 } ?? accessToken
+        let device = deviceToken.flatMap { $0.isEmpty ? nil : $0 }
+        return AuthSignOutInput(token: credential, deviceToken: device)
+    }
 }
 
 extension Command where Input == AuthSignOutInput, Output == Ignored { public static var authSignOut: Self { .init("auth.signOut") } }

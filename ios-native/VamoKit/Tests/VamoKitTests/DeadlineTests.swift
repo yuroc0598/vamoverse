@@ -79,46 +79,35 @@ struct DeadlineTests {
         #expect(result == nil)
         #expect(cancelled)
     }
-}
 
-struct SignOutUnregisterTests {
-    final class Calls: @unchecked Sendable {
-        private let lock = NSLock()
-        private var values: [String] = []
-
-        func record(_ value: String) {
-            lock.lock()
-            values.append(value)
-            lock.unlock()
+    @Test func aDetachedRequestKeepsRunningAfterTheBadgeDeadlineHasExpiredAndIsNeverCancelledByIt() async {
+        let hold = Hold()
+        let finished = Flag()
+        let cancelledByTheDeadline = Flag()
+        let request = Task.detached { () async -> Bool in
+            await hold.wait()
+            if Task.isCancelled { cancelledByTheDeadline.set() }
+            finished.set()
+            return true
         }
-
-        var all: [String] {
-            lock.lock()
-            defer { lock.unlock() }
-            return values
-        }
-    }
-
-    @Test func aTimelyRefreshIsFollowedByTheUnregisterWithTheRefreshedCredential() async {
-        let calls = Calls()
-        let bearer = await SignOutUnregister.run(refresh: { "fresh" }, unregister: { calls.record($0) })
-        #expect(bearer == "fresh")
-        #expect(calls.all == ["fresh"])
-    }
-
-    @Test func aRefreshThatReturnsAfterTheDeadlineNeverStartsAnUnregister() async {
-        let hold = DeadlineTests.Hold()
-        let calls = Calls()
-        let result = await Deadline.race(seconds: 0.05) { () async -> String in
-            await SignOutUnregister.run(refresh: {
-                await hold.wait()
-                return "late"
-            }, unregister: { calls.record($0) })
-        }
+        let started = Date()
+        let raced = await Deadline.race(seconds: 0.05) { await request.value }
+        let elapsed = Date().timeIntervalSince(started)
+        let stillRunning = !finished.isSet
         await hold.open()
-        try? await Task.sleep(for: .milliseconds(150))
-        let started = calls.all
-        #expect(result == nil)
-        #expect(started.isEmpty)
+        _ = await request.value
+        let completed = finished.isSet
+        let wasCancelled = cancelledByTheDeadline.isSet
+        #expect(raced == nil)
+        #expect(elapsed < 2)
+        #expect(stillRunning)
+        #expect(completed)
+        #expect(!wasCancelled)
+    }
+
+    @Test func aDetachedRequestThatFinishesInTimeLetsTheBadgeClearAtOnce() async {
+        let request = Task.detached { () async -> Bool in true }
+        let raced = await Deadline.race(seconds: 5) { await request.value }
+        #expect(raced == true)
     }
 }
