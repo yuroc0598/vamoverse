@@ -1724,6 +1724,7 @@ export const BOOKING_COPY = {
   howWillYouPay: 'How will you pay?',
   methodChanged: 'You’ll pay by {method}.',
   payByTitle: 'You’re booked · pay {coach} by {when}',
+  bookedWithCoach: '{child} is booked with {coach} · {when}',
   claimPendingTitle: 'Waiting for {coach} to confirm',
   amountChangedRefund: 'The amount changed before your payment went through, so we refunded it in full. {amount} is still to pay.',
   sharedOne: 'Shared with 1 other family',

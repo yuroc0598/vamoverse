@@ -273,11 +273,20 @@ public struct BookingHeadlineText: Equatable, Sendable {
     public let title: String
     public let subtitle: String
 
-    public static func make(title: String, body: String?, summaryText: String?, playerName: String, sessionTitle: String) -> BookingHeadlineText {
-        BookingHeadlineText(title: title, subtitle: summaryText ?? "\(playerName) · \(sessionTitle)" + (body.map { " · \($0)" } ?? ""))
+    public static func make(title: String, body: String?, summaryText: String?, playerName: String, sessionTitle: String, confirmationTitle: String? = nil) -> BookingHeadlineText {
+        guard let confirmationTitle, !confirmationTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return BookingHeadlineText(title: title, subtitle: summaryText ?? "\(playerName) · \(sessionTitle)" + (body.map { " · \($0)" } ?? ""))
+        }
+        return BookingHeadlineText(title: confirmationTitle, subtitle: summaryText ?? "\(sessionTitle)" + (body.map { " · \($0)" } ?? ""))
+    }
+
+    public static func confirmationApplies(access: String, status: String, tone: String) -> Bool {
+        access == "owner" && status == "confirmed" && tone == "good"
     }
 
     public static func make(_ detail: BookingDetail) -> BookingHeadlineText {
-        make(title: detail.headline.title, body: detail.headline.body, summaryText: detail.summaryText, playerName: detail.playerName, sessionTitle: detail.session.title)
+        let supplied = confirmationApplies(access: detail.access, status: detail.booking.status, tone: detail.headline.tone) ? detail.confirmationTitle : nil
+        return make(title: detail.headline.title, body: detail.headline.body, summaryText: detail.summaryText, playerName: detail.playerName,
+                    sessionTitle: detail.session.title, confirmationTitle: supplied)
     }
 }

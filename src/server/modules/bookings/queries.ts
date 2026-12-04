@@ -12,6 +12,8 @@ import { SESSION_SELECT, getSession, type SessionView } from '../schedule/sessio
 import type { Actor } from '../users/accounts'
 import { BOOKING_COLUMNS, bookingCard, cancellationTerms, payable, requireBooking, type Booking, type CancellationTerms, moveAskText, whoseBooking } from './engine'
 import { bookingHeadline, type BookingHeadline } from './headline'
+import { confirmationTitleFor } from './confirmation'
+import { openClaimLabel } from '@/lib/order-status-label'
 import { verifyBookingToken } from './links'
 import { OPEN_STATUSES } from './status'
 import { TO_PAY_COPY, MARK_PAID_COPY, ADMIT_COPY, admitConfirmText, BOOKING_COPY, INVITE_COPY, formatMoney, MOVE_COPY, OFFERING_NOUNS, PAY_METHOD_LABELS, lessonWhat, markPaidConfirm, moneyFateText, notPaidAmount, paymentLabel, ROSTER_PAYMENT_LABELS, type Tier   } from '@/lib/format'
@@ -54,6 +56,7 @@ export interface BookingDetail {
   cancelTerms: CancellationTerms | null
   access: BookingAccess
   headline: BookingHeadline
+  confirmationTitle: string | null
   balanceDueCents: number
   canPayBalance: boolean
   payByCard: CardQuote | null
@@ -173,9 +176,12 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
   const orCard = cardDueCents !== null && otherWays.length
     ? { plainCents: cardCents, how: `Pay ${TO_PAY_COPY.orCard.replace('{amount}', formatMoney(cardCents)).replace('{ways}', otherWays.map((m) => (m === 'cash' ? 'cash' : PAY_METHOD_LABELS[m])).join(' or ')).replace('{card}', formatMoney(cardDueCents))}` } : null
   const hitting = session!.kind === 'hitting'
+  const orderStatus = await orderStatusFor(db, actor, { kind: 'booking', id: booking.id }, access === 'provider' ? 'receive' : 'pay')
+  const headline = closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents, orCard, failedAt, owedCents: leftCents || null }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents, orCard, failedAt, owedCents: leftCents || null })
+  const confirmationTitle = await confirmationTitleFor(db, actor, { booking, session: session!, access, headline, grouped: Boolean(closedTogether || booked.summaryText || order), claimOpen: openClaimLabel(orderStatus) !== null })
   return {
     order,
-    orderStatus: await orderStatusFor(db, actor, { kind: 'booking', id: booking.id }, access === 'provider' ? 'receive' : 'pay'),
+    orderStatus,
     focus: hitting ? null : focusView((await sessionFocus(db, [booking.sessionId])).get(booking.sessionId) ?? []),
     tags: hitting ? null : { ...focusView(await bookingTags(db, booking.id)), canEdit: access === 'owner' && LIVE_BOOKING_SQL.includes(`'${booking.status}'`) },
     balanceDueCents: leftCents,
@@ -188,7 +194,8 @@ export async function getBookingDetail(db: Db, actor: Actor, bookingId: string, 
     moveAsk: await moveAskFor(db, booking, session!, access),
     booking, session: session!, playerName: order ? order.playersText : booking.playerName, pendingPayment: Boolean(pending), refundedCents: payment?.n ?? 0, access,
     cancelTerms: open ? cancellationTerms(booking, session!, { byProvider: access === 'provider', claim: sentClaimOf((await claimFor(db, 'bookings', booking.id))!), ...(await bookingCard(db, booking.id)) }) : null,
-    headline: closedTogether ? { ...bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents, orCard, failedAt, owedCents: leftCents || null }), title: closedTogether } : bookingHeadline(booking, session!, { playerIsBooker, claimText, waitText, requestText, cardDueCents, orCard, failedAt, owedCents: leftCents || null }),
+    headline,
+    confirmationTitle,
     confirmAll, invite, ...booked, ...cancels, priceText, shareText: access === 'provider' ? null : await shareTextFor(db, booking, session!),
     suggestedMethod: invite ? invite.preferredMethod : null,
     claimState: access === 'provider' ? null : await claimStateFor(db, { bookingId: booking.id }),

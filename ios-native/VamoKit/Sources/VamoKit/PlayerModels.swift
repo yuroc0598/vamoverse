@@ -189,6 +189,7 @@ public struct BookingDetail: Decodable, Sendable, Equatable {
     }
     public let seriesWaiting: SeriesWaiting?
     public let summaryText: String?
+    public let confirmationTitle: String?
     public struct CancelTerms: Decodable, Sendable, Equatable {
         public let late: Bool
         public let refundCents: Int
