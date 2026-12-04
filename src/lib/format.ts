@@ -1575,6 +1575,7 @@ export const PAY_COPY = {
   claimRefundDirect: 'send {amount} back',
   claimAskBack: 'Ask {coach} for {amount} back.',
   sentWaiting: 'Waiting for {coach} to confirm.',
+  cardStillProcessing: 'My card payment is still processing.',
   refundSentButton: 'Sent back',
   refundSentYes: 'Yes, sent',
   paidLine: 'Paid {amount}',

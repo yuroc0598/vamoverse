@@ -1,0 +1,267 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import type { ReactElement } from 'react'
+
+const hooks = vi.hoisted(() => ({ store: [] as unknown[], at: 0, memo: [] as { fn: unknown; deps: unknown[] }[] }))
+const ui = vi.hoisted(() => ({ refresh: vi.fn(), toastError: vi.fn(), toastSuccess: vi.fn(), posts: [] as { url: string; body: unknown }[] }))
+
+vi.mock('react', async (load) => ({
+  ...(await load<typeof import('react')>()),
+  useState: <T,>(initial: T) => {
+    const i = hooks.at++
+    if (!(i in hooks.store)) hooks.store[i] = initial
+    return [hooks.store[i] as T, (value: T) => { hooks.store[i] = value }] as const
+  },
+  useCallback: <T,>(fn: T, deps: unknown[]) => {
+    const i = hooks.at++
+    const prev = hooks.memo[i]
+    if (prev && prev.deps.length === deps.length && prev.deps.every((d, k) => Object.is(d, deps[k]))) return prev.fn as T
+    hooks.memo[i] = { fn, deps }
+    return fn
+  },
+}))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: ui.refresh, push: vi.fn(), replace: vi.fn() }) }))
+vi.mock('sonner', () => ({ toast: { error: ui.toastError, success: ui.toastSuccess } }))
+
+const { HowToPayCard, CARD_PENDING_REASON } = await import('@/components/how-to-pay')
+const { useCommand } = await import('@/lib/client/api')
+const { PAY_COPY } = await import('@/lib/format')
+
+const LINE = 'My card payment is still processing.'
+
+const howToPay = {
+  method: 'venmo', amountCents: 6000, amountText: '$60.00', note: 'Lesson', payeeName: 'Alex Rivera',
+  venmo: { handle: 'alex', appUrl: 'venmo://x', webUrl: 'https://venmo.com/x', qr: null }, zelle: null, cash: false,
+  sent: null, notReceivedAt: null, canMarkSent: true, sentLabel: 'I paid', payNow: false,
+} as never
+
+type Target = { bookingId: string; orderId?: string | null } | { registrationId: string; orderId?: string | null }
+type Props = Parameters<typeof HowToPayCard>[0]
+
+const props = (target: Target): Props => ({ howToPay, target: target as never, token: 'tok', qr: { venmo: null, zelle: null }, sentShownAbove: false })
+
+function render(p: Props): ReactElement {
+  hooks.at = 0
+  return HowToPayCard(p) as ReactElement
+}
+
+type Node = ReactElement<{ children?: unknown; onClick?: () => Promise<void>; disabled?: boolean; role?: string }>
+const kids = (node: unknown): unknown[] => (node && typeof node === 'object' && 'props' in (node as object) ? [(node as Node).props.children].flat(Infinity) : Array.isArray(node) ? node.flat(Infinity) : [])
+function walk(node: unknown, visit: (n: Node) => void) {
+  if (node && typeof node === 'object' && 'props' in (node as object)) visit(node as Node)
+  for (const child of kids(node)) walk(child, visit)
+}
+const textOf = (node: unknown): string => (typeof node === 'string' ? node : kids(node).map(textOf).join(''))
+function buttons(tree: ReactElement): Node[] {
+  const out: Node[] = []
+  walk(tree, (n) => { if (typeof n.props.onClick === 'function' && n.type !== 'button') out.push(n) })
+  return out
+}
+const paidButton = (tree: ReactElement): Node => buttons(tree).find((b) => textOf(b) === 'I paid')!
+const markup = (tree: ReactElement) => renderToStaticMarkup(tree)
+const lines = (tree: ReactElement) => (markup(tree).match(/<p[^>]*role="status"[^>]*>[^<]*<\/p>/g) ?? [])
+
+function answer(status: number, error?: { message?: string; code?: string; details?: Record<string, unknown> }) {
+  vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: RequestInit) => {
+    ui.posts.push({ url: String(url), body: JSON.parse(String(init?.body)) })
+    return new Response(JSON.stringify(status >= 400 ? { error } : { data: { ok: true } }), { status })
+  }))
+}
+
+const refusal = (reason: string | undefined) => answer(409, { message: 'Server says no.', code: 'conflict', details: reason ? { reason } : undefined })
+
+beforeEach(() => {
+  hooks.store.length = 0
+  hooks.memo.length = 0
+  hooks.at = 0
+  vi.clearAllMocks()
+  ui.posts.length = 0
+})
+
+async function click(p: Props): Promise<ReactElement> {
+  await paidButton(render(p)).props.onClick!()
+  return render(p)
+}
+
+describe('F1: the typed card_checkout_pending refusal at the booking I-paid action', () => {
+  it('the reason code is the exact typed string and the line is the exact approved copy', () => {
+    expect(CARD_PENDING_REASON).toBe('card_checkout_pending')
+    expect(PAY_COPY.cardStillProcessing).toBe(LINE)
+  })
+
+  for (const [label, target, url] of [
+    ['direct booking', { bookingId: 'bkg_1' }, '/api/commands/bookings.markSent'],
+    ['booking order', { bookingId: 'bkg_1', orderId: 'ord_1' }, '/api/commands/orders.markSent'],
+  ] as const) {
+    it(`${label}: the refusal shows exactly one inline status line, with no toast, refresh, retry or other change`, async () => {
+      refusal('card_checkout_pending')
+      const p = props(target)
+      const before = render(p)
+      const beforeMarkup = markup(before)
+      const beforeButtons = buttons(before).map(textOf)
+      expect(lines(before)).toEqual([])
+      const after = await click(p)
+      expect(ui.posts).toHaveLength(1)
+      expect(ui.posts[0].url).toBe(url)
+      expect(lines(after)).toHaveLength(1)
+      expect(lines(after)[0]).toContain(`>${LINE}<`)
+      expect(lines(after)[0]).toContain('role="status"')
+      expect(ui.toastError).not.toHaveBeenCalled()
+      expect(ui.toastSuccess).not.toHaveBeenCalled()
+      expect(ui.refresh).not.toHaveBeenCalled()
+      expect(buttons(after).map(textOf)).toEqual(beforeButtons)
+      expect(markup(after).replace(lines(after)[0]!, '')).toBe(beforeMarkup)
+      expect(markup(after).match(/My card payment is still processing\./g)).toHaveLength(1)
+      expect(paidButton(after).props.disabled).toBeFalsy()
+    })
+  }
+
+  it('shows no retry, resume or expiry wording and adds no control', async () => {
+    refusal('card_checkout_pending')
+    const after = await click(props({ bookingId: 'bkg_1' }))
+    const m = markup(after)
+    expect(m).not.toMatch(/retry|try again|resume|expire|continue|verified|received/i)
+    expect(buttons(after).map(textOf)).toEqual(['I paid'])
+  })
+
+  it('a second refused attempt keeps exactly one line and records nothing between attempts', async () => {
+    refusal('card_checkout_pending')
+    const p = props({ bookingId: 'bkg_1' })
+    await click(p)
+    const again = await click(p)
+    expect(ui.posts).toHaveLength(2)
+    expect(lines(again)).toHaveLength(1)
+    expect(ui.refresh).not.toHaveBeenCalled()
+    expect(ui.toastError).not.toHaveBeenCalled()
+  })
+
+  it('a later successful attempt clears the line and refreshes once, like any success', async () => {
+    refusal('card_checkout_pending')
+    const p = props({ bookingId: 'bkg_1' })
+    expect(lines(await click(p))).toHaveLength(1)
+    answer(200)
+    const done = await click(p)
+    expect(lines(done)).toEqual([])
+    expect(ui.refresh).toHaveBeenCalledTimes(1)
+    expect(ui.toastError).not.toHaveBeenCalled()
+  })
+
+  it('sends the same request body as before: no extra field is added for the refusal handling', async () => {
+    refusal('card_checkout_pending')
+    await click(props({ bookingId: 'bkg_1' }))
+    expect(ui.posts[0].body).toEqual({ bookingId: 'bkg_1', token: 'tok', method: 'venmo' })
+    ui.posts.length = 0
+    await click(props({ bookingId: 'bkg_1', orderId: 'ord_1' }))
+    expect(ui.posts[0].body).toEqual({ orderId: 'ord_1', method: 'venmo' })
+  })
+})
+
+describe('everything else keeps its existing behavior', () => {
+  const others: [string, () => void][] = [
+    ['a different typed reason', () => refusal('claim_pending')],
+    ['no reason at all', () => refusal(undefined)],
+    ['the reason with different case', () => refusal('Card_Checkout_Pending')],
+    ['the reason with whitespace', () => refusal(' card_checkout_pending')],
+    ['a reason that only contains the code', () => refusal('card_checkout_pending_x')],
+    ['a server error', () => answer(500, { message: 'Boom', code: 'internal' })],
+    ['a 403 with the same code string in the message only', () => answer(403, { message: 'card_checkout_pending', code: 'forbidden' })],
+  ]
+  for (const target of [{ bookingId: 'bkg_1' }, { bookingId: 'bkg_1', orderId: 'ord_1' }] as const) {
+    for (const [label, arrange] of others) {
+      it(`booking ${'orderId' in target ? 'order' : 'direct'}: ${label} still toasts the error and shows no line`, async () => {
+        arrange()
+        const after = await click(props(target))
+        expect(ui.toastError).toHaveBeenCalledTimes(1)
+        expect(lines(after)).toEqual([])
+        expect(ui.refresh).not.toHaveBeenCalled()
+      })
+    }
+  }
+
+  it('a network failure still toasts and shows no line', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+    const after = await click(props({ bookingId: 'bkg_1' }))
+    expect(ui.toastError).toHaveBeenCalledWith('Failed to fetch')
+    expect(lines(after)).toEqual([])
+  })
+
+  it('a successful booking attempt behaves as before: refresh once, no toast, no line', async () => {
+    answer(200)
+    const after = await click(props({ bookingId: 'bkg_1' }))
+    expect(ui.refresh).toHaveBeenCalledTimes(1)
+    expect(ui.toastError).not.toHaveBeenCalled()
+    expect(lines(after)).toEqual([])
+  })
+})
+
+describe('registrations, Camp and Money are unchanged', () => {
+  for (const [label, target, url] of [
+    ['a registration', { registrationId: 'reg_1' }, '/api/commands/events.markSent'],
+    ['a registration order (Camp)', { registrationId: 'reg_1', orderId: 'ord_1' }, '/api/commands/orders.markSent'],
+  ] as const) {
+    it(`${label}: the same refusal still toasts the server message and shows no line`, async () => {
+      refusal('card_checkout_pending')
+      const after = await click(props(target))
+      expect(ui.posts[0].url).toBe(url)
+      expect(ui.toastError).toHaveBeenCalledTimes(1)
+      expect(ui.toastError).toHaveBeenCalledWith('Server says no.')
+      expect(lines(after)).toEqual([])
+      expect(markup(after)).not.toContain(LINE)
+      expect(ui.refresh).not.toHaveBeenCalled()
+    })
+
+    it(`${label}: success still refreshes once`, async () => {
+      answer(200)
+      const after = await click(props(target))
+      expect(ui.refresh).toHaveBeenCalledTimes(1)
+      expect(lines(after)).toEqual([])
+    })
+  }
+
+  it('useCommand without the opt-in toasts every error exactly as before, including this reason', async () => {
+    refusal('card_checkout_pending')
+    hooks.at = 0
+    const plain = useCommand('bookings.cancel')
+    expect(await plain.run({ bookingId: 'bkg_1' } as never)).toBeUndefined()
+    expect(ui.toastError).toHaveBeenCalledWith('Server says no.')
+  })
+
+  it('useCommand with the opt-in for a different reason still toasts, and only the named reason is quiet', async () => {
+    const refused = vi.fn()
+    hooks.at = 0
+    const cmd = useCommand('bookings.markSent', { quiet: { reason: 'card_checkout_pending', onRefused: refused } })
+    refusal('other_reason')
+    await cmd.run({ bookingId: 'bkg_1', token: null, method: 'venmo' })
+    expect(ui.toastError).toHaveBeenCalledTimes(1)
+    expect(refused).not.toHaveBeenCalled()
+    refusal('card_checkout_pending')
+    await cmd.run({ bookingId: 'bkg_1', token: null, method: 'venmo' })
+    expect(ui.toastError).toHaveBeenCalledTimes(1)
+    expect(refused).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('source pins', () => {
+  it('only the shared pay card opts in, only for the booking context, and the approved line exists in one place', async () => {
+    const { readFileSync, readdirSync, statSync } = await import('fs')
+    const { join } = await import('path')
+    const files: string[] = []
+    const walk2 = (dir: string) => {
+      for (const n of readdirSync(dir)) {
+        const p = join(dir, n)
+        if (statSync(p).isDirectory()) walk2(p)
+        else if (/\.(ts|tsx)$/.test(n)) files.push(p)
+      }
+    }
+    walk2('src')
+    const optIns = files.filter((f) => /useCommand\([^)]*quiet/.test(readFileSync(f, 'utf8')))
+    expect(optIns).toEqual(['src/components/how-to-pay.tsx'])
+    const card = readFileSync('src/components/how-to-pay.tsx', 'utf8')
+    expect(card).toContain("const quiet = target.bookingId ? {")
+    expect(card).toContain("useCommand('events.markSent')")
+    expect(card).toContain("useCommand('bookings.markSent', { quiet })")
+    expect(card).toContain("useCommand('orders.markSent', { quiet })")
+    expect(files.filter((f) => readFileSync(f, 'utf8').includes(LINE))).toEqual(['src/lib/format.ts'])
+    expect(files.filter((f) => /card_checkout_pending/.test(readFileSync(f, 'utf8'))).sort()).toEqual(['src/components/how-to-pay.tsx'])
+  })
+})

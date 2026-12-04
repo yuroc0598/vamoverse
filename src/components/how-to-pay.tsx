@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -60,15 +60,21 @@ function openVenmo(appUrl: string, webUrl: string) {
   window.location.assign(appUrl)
 }
 
+export const CARD_PENDING_REASON = 'card_checkout_pending'
+
 export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null, sentShownAbove = false }: {
   howToPay: HowToPay; target: Target; token: string | null; qr: { venmo: string | null; zelle: string | null }; otherWays?: React.ReactNode; sentShownAbove?: boolean
 }) {
   const router = useRouter()
-  const markBooking = useCommand('bookings.markSent')
+  const [cardPending, setCardPending] = useState(false)
+  const refused = useCallback(() => setCardPending(true), [])
+  const quiet = target.bookingId ? { reason: CARD_PENDING_REASON, onRefused: refused } : undefined
+  const markBooking = useCommand('bookings.markSent', { quiet })
   const markEvent = useCommand('events.markSent')
-  const markOrder = useCommand('orders.markSent')
+  const markOrder = useCommand('orders.markSent', { quiet })
   const pending = markBooking.pending || markEvent.pending || markOrder.pending
   const markSent = async (method: SentMethod) => {
+    setCardPending(false)
     const done = target.orderId ? await markOrder.run({ orderId: target.orderId, method }) : target.bookingId
       ? await markBooking.run({ bookingId: target.bookingId, token, method })
       : await markEvent.run({ registrationId: target.registrationId!, token, method })
@@ -135,6 +141,7 @@ export function HowToPayCard({ howToPay: h, target, token, qr, otherWays = null,
           ))}
         </div>
       )}
+      {cardPending && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">{PAY_COPY.cardStillProcessing}</p>}
       {(!h.method || others) && otherWays}
       {h.payNow && h.method && !others && (shown.length < order.length || otherWays || sentShown.length < sendable.length) && (
         <button type="button" className="inline-flex min-h-11 items-center text-sm text-court-500 underline" data-log="booking.payAnotherWay" onClick={() => setOthers(true)}>{INVITE_COPY.payAnotherWay}</button>
