@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { db } from '@/server/db'
+import { db, tx } from '@/server/db'
+import { block, blockUser } from '@/server/modules/clients/blocks'
 import { openAdultQr, sealAdultQr } from '@/server/modules/connections/qr-code'
 import type { Actor } from '@/server/modules/users/accounts'
 import { resetDb } from '../helpers/db'
@@ -157,6 +158,41 @@ describe('adult QR Connect', () => {
     const existing = await as(provider)('invites.page', {})
     expect(existing).toBeDefined()
     expect(await requests()).toEqual([])
+  })
+
+  it.each(['scanner', 'recipient'] as const)('rejects a pending QR request after the %s blocks, without accepting or writing side effects', async (direction) => {
+    const recipient = await makeUser('Adult Sharer')
+    const scanner = await makeUser('Adult Scanner')
+    const { code } = await share(recipient)
+    expect(await as(scanner)('qr.connect', { code })).toEqual({ state: 'sent' })
+    const { incoming: [{ requestId }] } = await as(recipient)('connections.requests', {})
+    const [blocker, blocked] = direction === 'scanner' ? [scanner, recipient] : [recipient, scanner]
+    await tx((t) => blockUser(t, blocker.userId, blocked.userId))
+    await expect(as(recipient)('connections.accept', { requestId })).rejects.toMatchObject({ code: 'not_found', message: 'Request not found.' })
+    expect(await db.query('SELECT status, decided_at FROM connection_requests WHERE id = $1', [requestId])).toEqual([{ status: 'pending', decided_at: null }])
+    expect(await db.query('SELECT 1 FROM connections')).toEqual([])
+    expect(await db.query('SELECT 1 FROM conversations')).toEqual([])
+    expect(await db.query('SELECT 1 FROM messages')).toEqual([])
+    expect(await db.query('SELECT kind FROM notifications')).toEqual([{ kind: 'connection.request' }])
+  })
+
+  it.each(['sender', 'recipient'] as const)('rejects an existing request after a provider %s blocks', async (providerSide) => {
+    const adult = await makeUser('Adult Player')
+    const provider = await makeProvider('Provider')
+    const recipient = providerSide === 'sender' ? adult : provider
+    if (providerSide === 'sender') {
+      expect(await as(provider)('qr.connect', { code: (await share(adult)).code })).toEqual({ state: 'sent' })
+    } else {
+      await as(provider)('account.update', { findVisibility: 'everyone' })
+      await as(adult)('connections.request', { userId: provider.userId })
+    }
+    const { incoming: [{ requestId }] } = await as(recipient)('connections.requests', {})
+    await tx((t) => block(t, provider.providerId, adult.userId))
+    await expect(as(recipient)('connections.accept', { requestId })).rejects.toMatchObject({ code: 'not_found' })
+    expect(await db.query('SELECT status, decided_at FROM connection_requests WHERE id = $1', [requestId])).toEqual([{ status: 'pending', decided_at: null }])
+    expect(await db.query('SELECT 1 FROM connections')).toEqual([])
+    expect(await db.query('SELECT 1 FROM conversations')).toEqual([])
+    expect(await db.query('SELECT kind FROM notifications')).toEqual([{ kind: 'connection.request' }])
   })
 
   it('shares the generic request limit and bounds the resolve command independently', async () => {

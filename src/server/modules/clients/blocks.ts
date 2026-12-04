@@ -18,7 +18,14 @@ export async function requireNotBlocked(db: Db, providerId: string, userId: stri
 const FAMILY_SQL = (col: string, player: string) =>
   `(${col} = $2 OR ${player} IN (SELECT id FROM players WHERE user_id = $2 OR guardian_user_id = $2))`
 
+export async function lockBlockPair(t: Db, a: string, b: string): Promise<void> {
+  const [first, second] = a < b ? [a, b] : [b, a]
+  await t.query(`SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))`, [`connection-block:${first}`, second])
+}
+
 export async function block(t: Db, providerId: string, userId: string): Promise<Effects> {
+  const coach = (await maybeOne<{ userId: string }>(t, `SELECT user_id AS "userId" FROM providers WHERE id = $1`, [providerId]))!.userId
+  await lockBlockPair(t, coach, userId)
   await t.query(`INSERT INTO provider_blocks (provider_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [providerId, userId])
   const effects = noEffects()
   const bookings = await t.query<{ id: string }>(
@@ -26,7 +33,6 @@ export async function block(t: Db, providerId: string, userId: string): Promise<
      WHERE s.provider_id = $1 AND ${FAMILY_SQL('b.booked_by_user_id', 'b.player_id')}
        AND b.status IN ('waitlisted','offered','held','invited','requested') AND s.starts_at > now() ORDER BY s.starts_at`, [providerId, userId])
   for (const b of bookings) addEffects(effects, (await cancelBooking(t, b.id, { byProvider: true })).effects)
-  const coach = (await maybeOne<{ userId: string }>(t, `SELECT user_id AS "userId" FROM providers WHERE id = $1`, [providerId]))!.userId
   const regs = await t.query<{ id: string }>(
     `SELECT r.id FROM event_registrations r JOIN events e ON e.id = r.event_id
      WHERE e.creator_provider_id = $1 AND ${FAMILY_SQL('r.booked_by_user_id', 'r.player_id')}
@@ -51,8 +57,9 @@ export async function eitherBlocked(db: Db, a: string, b: string): Promise<boole
      LIMIT 1`, [a, b]))
 }
 
-export async function blockUser(db: Db, blocker: string, blocked: string): Promise<void> {
-  await db.query(`INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [blocker, blocked])
+export async function blockUser(t: Db, blocker: string, blocked: string): Promise<void> {
+  await lockBlockPair(t, blocker, blocked)
+  await t.query(`INSERT INTO user_blocks (blocker_user_id, blocked_user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, [blocker, blocked])
 }
 
 export async function unblockUser(db: Db, blocker: string, blocked: string): Promise<void> {
