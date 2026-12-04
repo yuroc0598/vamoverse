@@ -326,9 +326,9 @@ interface OfferingFacts { capacity: number; durationMinutes: number; priceCents:
 
 interface OfferingCard { id: string; title: string; displayTitle: string; kind: OfferingKind; kindLabel: string; summary: string; priceText: string; cancelText: string; seriesText: string | null; statusLabel: string | null; facts: OfferingFacts; factLines: string[]; cancelLine: string }
 
-type OfferingRow = { id: string; title: string; kind: OfferingKind; capacity: number; audience: 'adults' | 'juniors' | 'all'; startDate: string; startTime: string; durationMinutes: number; repeatWeekdays: number[] | null; priceCents: number; methods: string[]; everyWeeks: number; weeksLeft: number; endDate: string | null; students: string | null }
+type OfferingRow = { id: string; title: string; kind: OfferingKind; capacity: number; slotsPerDay: number; audience: 'adults' | 'juniors' | 'all'; startDate: string; startTime: string; durationMinutes: number; repeatWeekdays: number[] | null; priceCents: number; methods: string[]; everyWeeks: number; weeksLeft: number; endDate: string | null; students: string | null }
 
-const OFFERING_CARD_SQL = (today: string) => `o.id, o.title, o.kind, o.capacity, o.audience, o.start_date::text AS "startDate", o.start_time::text AS "startTime", o.duration_minutes AS "durationMinutes",
+const OFFERING_CARD_SQL = (today: string) => `o.id, o.title, o.kind, o.capacity, o.slots_per_day AS "slotsPerDay", o.audience, o.start_date::text AS "startDate", o.start_time::text AS "startTime", o.duration_minutes AS "durationMinutes",
        o.repeat_weekdays AS "repeatWeekdays", o.price_cents AS "priceCents", o.pay_methods AS methods, o.repeat_every_weeks AS "everyWeeks",
        CASE WHEN o.end_date IS NULL OR o.end_date < ${today}::date THEN 0
          ELSE ceil((((o.end_date - GREATEST(${today}::date, o.start_date)) / 7) + 1)::numeric / GREATEST(o.repeat_every_weeks, 1))::int END AS "weeksLeft",
@@ -357,9 +357,11 @@ async function offeringCards(db: Db, rows: OfferingRow[], timeZone: string, prov
     const single = o.kind === 'private' || o.kind === 'hitting'
     const cadence = o.everyWeeks === 1 ? OFFERING_FACT_COPY.weekly : o.everyWeeks === 2 ? OFFERING_FACT_COPY.everyOtherWeek : OFFERING_FACT_COPY.everyNWeeks.replace('{n}', String(o.everyWeeks))
     const groupSize = o.capacity === 2 ? OFFERING_FACT_COPY.twoPlayers : OFFERING_FACT_COPY.upTo.replace('{n}', String(o.capacity))
+    const days = recurring ? o.repeatWeekdays!.map((d) => WEEKDAY_LABELS[d]).join('/') : null
+    const hittingSchedule = recurring && o.kind === 'hitting' ? `${o.everyWeeks > 1 ? `${cadence} ` : ''}${days} ${compactRange(o.startTime, o.durationMinutes * o.slotsPerDay)}` : null
     const factLines = [single
-      ? [OFFERING_FACT_COPY.minutes.replace('{n}', String(o.durationMinutes)), priceLine]
-      : [OFFERING_FACT_COPY.groupLesson, o.audience === 'juniors' ? OFFERING_FACT_COPY.juniors : null, recurring ? cadence : null, groupSize, recurring ? `${o.repeatWeekdays!.map((d) => WEEKDAY_LABELS[d]).join('/')} ${compactRange(o.startTime, o.durationMinutes)}` : null, priceLine],
+      ? [OFFERING_FACT_COPY.minutes.replace('{n}', String(o.durationMinutes)), priceLine, hittingSchedule]
+      : [OFFERING_FACT_COPY.groupLesson, o.audience === 'juniors' ? OFFERING_FACT_COPY.juniors : null, recurring ? cadence : null, groupSize, recurring ? `${days} ${compactRange(o.startTime, o.durationMinutes)}` : null, priceLine],
     ].map((parts) => parts.filter(Boolean).join(' · '))
     const displayTitle = o.kind === 'private' && o.title.trim() === KIND_LABELS.private ? OFFERING_FACT_COPY.private : o.title
     return { id: o.id, title: o.title, displayTitle, kind: o.kind, kindLabel: CALENDAR_KIND_LABELS[kind], summary: `${when} · ${timeRangeText(startsAt, endsAt, timeZone)} · ${price}`, priceText: price, cancelText, seriesText: series, statusLabel: statuses.get(o.id) ?? null, facts, factLines, cancelLine: cancelText.replace(/\.$/, '') }

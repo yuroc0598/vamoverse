@@ -139,6 +139,34 @@ describe('Me: r4 light profile band and flat groups', () => {
     expect(m).not.toContain('Group lesson')
   })
 
+  it('Paid hitting keeps its real recurring days and window, and a one-off hitting offering shows only duration and price', async () => {
+    const hitter = await makeProvider('Sam Okafor', { coaching: false, hitting: true })
+    await makeSeries(hitter, { kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 6000, methods: ['cash'], durationMinutes: 60, startTime: '07:00', slotsPerDay: 2, repeatWeekdays: [0, 6] })
+    await makeSeries(hitter, { kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 6000, methods: ['cash'], durationMinutes: 60, startTime: '12:00' })
+    const { default: HittingPage } = await import('@/app/(app)/hitting/page')
+    const s = await createSession(db, hitter.userId, 'web')
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const element = (await HittingPage()) as ReactElement<Record<string, unknown>>
+    const m = renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props))
+    expect(m).toContain('>60 min · $60 · Sun/Sat 7–9 AM<')
+    expect(m).toContain('>60 min · $60<')
+    expect(m.split('>60 min · $60').length - 1).toBe(2)
+    expect(m).not.toMatch(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}/)
+    expect(m).not.toContain('1 player')
+  })
+
+  it('a recurring Private offering keeps the approved duration-and-price copy only', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await makeSeries(coach, { kind: 'private', title: 'Private lesson', capacity: 1, priceCents: 9000, methods: ['cash'], durationMinutes: 60, startTime: '16:00', slotsPerDay: 3, repeatWeekdays: [2, 4] })
+    const { default: LessonsPage } = await import('@/app/(app)/lessons/page')
+    const s = await createSession(db, coach.userId, 'web')
+    request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
+    const element = (await LessonsPage()) as ReactElement<Record<string, unknown>>
+    const m = renderToStaticMarkup(await (element.type as (props: unknown) => Promise<ReactElement>)(element.props))
+    expect(m).toContain('>60 min · $90<')
+    expect(m).not.toMatch(/Tue|Thu/)
+  })
+
   it('Lessons shows one row per offering definition with real facts — capacity, duration, per-player price, recurrence, audience — never its dated appointments', async () => {
     const coach = await makeProvider('Alex Rivera')
     await db.query(`UPDATE providers SET safety_status = 'verified' WHERE id = $1`, [coach.providerId])
