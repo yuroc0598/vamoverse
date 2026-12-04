@@ -91,10 +91,11 @@ struct ChatVisualWiringTests {
         let me = Self.source("MeScreen.swift")
         #expect(me.contains("var size: CGFloat = 40\n    var corner: CGFloat? = nil") && me.contains(".clipShape(AvatarClipShape(corner: corner))") && me.contains("AvatarClipShape(corner: corner).fill(Color.accentColor.opacity(0.15))"))
         #expect(me.components(separatedBy: "corner:").count - 1 == 7)
-        for (name, text) in Self.allSources() where !["ChatLook.swift", "ChatThumb.swift", "InboxScreens.swift", "MeScreen.swift", "MeLook.swift", "FindScreen.swift"].contains(name) {
+        for (name, text) in Self.allSources() where !["ChatLook.swift", "ChatThumb.swift", "InboxScreens.swift", "MeScreen.swift", "MeLook.swift", "FindScreen.swift", "PlayerProfileScreen.swift"].contains(name) {
             #expect(!text.contains("corner:"), "\(name)")
         }
         #expect(Self.source("FindScreen.swift").components(separatedBy: "corner:").count - 1 == 1)
+        #expect(Self.source("PlayerProfileScreen.swift").components(separatedBy: "corner:").count - 1 == 1)
         let inbox = Self.source("InboxScreens.swift")
         #expect(inbox.contains("var size: CGFloat = 44\n    var corner: CGFloat? = nil"))
         #expect(inbox.components(separatedBy: "corner: corner").count - 1 == 2)

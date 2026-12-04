@@ -97,11 +97,50 @@ public struct PlayersFilters: Equatable, Sendable {
     }
 }
 
+public enum FindSafe {
+    public static func isID(_ text: String) -> Bool {
+        let scalars = text.unicodeScalars
+        guard (1...80).contains(scalars.count) else { return false }
+        return scalars.allSatisfy { ($0.value >= 48 && $0.value <= 57) || ($0.value >= 65 && $0.value <= 90) || ($0.value >= 97 && $0.value <= 122) || $0 == "_" || $0 == "-" }
+    }
+
+    public static func isSlug(_ text: String) -> Bool {
+        let scalars = Array(text.unicodeScalars)
+        guard (1...80).contains(scalars.count) else { return false }
+        func alnum(_ s: Unicode.Scalar) -> Bool { (s.value >= 48 && s.value <= 57) || (s.value >= 97 && s.value <= 122) }
+        return alnum(scalars[0]) && scalars.dropFirst().allSatisfy { alnum($0) || $0 == "-" }
+    }
+}
+
+public struct PlayerTarget: Decodable, Sendable, Equatable {
+    public let kind: String
+    public let slug: String?
+    public let userId: String?
+    public let href: String
+
+    public init(kind: String, slug: String?, userId: String?, href: String) {
+        self.kind = kind
+        self.slug = slug
+        self.userId = userId
+        self.href = href
+    }
+
+    public var route: AppLink? {
+        switch kind {
+        case "provider":
+            guard let slug, FindSafe.isSlug(slug), href == "/p/\(slug)" else { return nil }
+            return .provider(slug: slug)
+        case "adult":
+            guard let userId, FindSafe.isID(userId), href == "/players/\(userId)" else { return nil }
+            return .player(userId: userId)
+        default:
+            return nil
+        }
+    }
+}
+
 public struct FindPlayerResult: Decodable, Sendable, Equatable, Identifiable {
     public let userId: String
-    public let playerId: String?
-    public let providerId: String?
-    public let slug: String?
     public let name: String
     public let username: String
     public let photoUrl: String?
@@ -109,17 +148,15 @@ public struct FindPlayerResult: Decodable, Sendable, Equatable, Identifiable {
     public let roleLabel: String
     public let city: String?
     public let ratingText: String?
+    public let target: PlayerTarget?
 
     public var id: String { userId }
 
-    private enum Keys: String, CodingKey { case userId, playerId, providerId, slug, name, username, photoUrl, role, roleLabel, city, ratingText }
+    private enum Keys: String, CodingKey { case userId, name, username, photoUrl, role, roleLabel, city, ratingText, target }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
         userId = try c.decode(String.self, forKey: .userId)
-        playerId = try c.decodeIfPresent(String.self, forKey: .playerId)
-        providerId = try c.decodeIfPresent(String.self, forKey: .providerId)
-        slug = try c.decodeIfPresent(String.self, forKey: .slug)
         name = try c.decode(String.self, forKey: .name)
         username = try c.decode(String.self, forKey: .username)
         photoUrl = try c.decodeIfPresent(String.self, forKey: .photoUrl)
@@ -127,6 +164,83 @@ public struct FindPlayerResult: Decodable, Sendable, Equatable, Identifiable {
         roleLabel = try c.decode(String.self, forKey: .roleLabel)
         city = try c.decodeIfPresent(String.self, forKey: .city)
         ratingText = try c.decodeIfPresent(String.self, forKey: .ratingText)
+        target = (try? c.decodeIfPresent(PlayerTarget.self, forKey: .target)) ?? nil
+    }
+
+    public init(userId: String, name: String, username: String, photoUrl: String?, role: String, roleLabel: String, city: String?, ratingText: String?, target: PlayerTarget?) {
+        self.userId = userId
+        self.name = name
+        self.username = username
+        self.photoUrl = photoUrl
+        self.role = role
+        self.roleLabel = roleLabel
+        self.city = city
+        self.ratingText = ratingText
+        self.target = target
+    }
+}
+
+public struct PlayerProfileInput: Encodable, Sendable, Equatable {
+    public let userId: String
+
+    public init(userId: String) { self.userId = userId }
+}
+
+public struct PlayerProfile: Decodable, Sendable, Equatable {
+    public let userId: String
+    public let name: String
+    public let username: String
+    public let photoUrl: String?
+    public let roleLabel: String
+    public let city: String?
+    public let ratingText: String?
+    public let target: PlayerTarget?
+
+    private enum Keys: String, CodingKey { case userId, name, username, photoUrl, roleLabel, city, ratingText, target }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        userId = try c.decode(String.self, forKey: .userId)
+        name = try c.decode(String.self, forKey: .name)
+        username = try c.decode(String.self, forKey: .username)
+        photoUrl = try c.decodeIfPresent(String.self, forKey: .photoUrl)
+        roleLabel = try c.decode(String.self, forKey: .roleLabel)
+        city = try c.decodeIfPresent(String.self, forKey: .city)
+        ratingText = try c.decodeIfPresent(String.self, forKey: .ratingText)
+        target = (try? c.decodeIfPresent(PlayerTarget.self, forKey: .target)) ?? nil
+    }
+
+    public init(userId: String, name: String, username: String, photoUrl: String?, roleLabel: String, city: String?, ratingText: String?, target: PlayerTarget?) {
+        self.userId = userId
+        self.name = name
+        self.username = username
+        self.photoUrl = photoUrl
+        self.roleLabel = roleLabel
+        self.city = city
+        self.ratingText = ratingText
+        self.target = target
+    }
+
+    public var providerSlug: String? {
+        guard case .provider(let slug, _)? = target?.route else { return nil }
+        return slug
+    }
+}
+
+extension Command where Input == PlayerProfileInput, Output == PlayerProfile {
+    public static var playersProfile: Self { .init("players.profile") }
+}
+
+public enum PlayerProfileText {
+    public static let unavailable = "This person isn’t available."
+    public static let loadFailed = "Something went wrong."
+
+    public static func isUnavailable(_ error: APIError) -> Bool { error.status == 404 || error.code == "not_found" }
+
+    public static func message(_ error: APIError) -> String { isUnavailable(error) ? unavailable : loadFailed }
+
+    public static func line(_ profile: PlayerProfile) -> String {
+        PlayersText.line(roleLabel: profile.roleLabel, rating: profile.ratingText, city: profile.city, username: profile.username)
     }
 }
 
@@ -150,14 +264,15 @@ extension Command where Input == PlayersSearchInput, Output == PlayersSearchResu
 }
 
 public enum PlayersText {
-    public static func subtitle(_ player: FindPlayerResult) -> String {
-        [player.city, player.ratingText, player.roleLabel].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    public static func line(roleLabel: String, rating: String?, city: String?, username: String) -> String {
+        [roleLabel, rating, city, username.isEmpty ? nil : "@\(username)"].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    public static func route(_ player: FindPlayerResult) -> AppLink? {
-        guard let slug = player.slug, !slug.isEmpty, player.role != "player" else { return nil }
-        return .provider(slug: slug)
+    public static func subtitle(_ player: FindPlayerResult) -> String {
+        line(roleLabel: player.roleLabel, rating: player.ratingText, city: player.city, username: player.username)
     }
+
+    public static func route(_ player: FindPlayerResult) -> AppLink? { player.target?.route }
 
     public static let nearRadiusMiles = 20.0
 

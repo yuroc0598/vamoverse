@@ -181,6 +181,7 @@ struct LinkDestination: View {
         case .home, .notifications: if account.isProvider { CoachCalendarScreen() } else { HomeScreen(account: account) }
         case .find: FindScreen()
         case .provider(let slug, let invite): ProviderScreen(slug: slug, invite: invite, account: account)
+        case .player(let userId): PlayerProfileScreen(userId: userId, account: account)
         case .qrConnect(let code): AdultQRConnectScreen(code: code, signedIn: true)
         case .session(let id): SessionScreen(sessionId: id)
         case .booking(let id, let token): BookingScreen(bookingId: id, token: token)

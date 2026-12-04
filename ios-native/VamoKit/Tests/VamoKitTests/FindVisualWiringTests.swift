@@ -101,7 +101,7 @@ struct FindVisualWiringTests {
         for token in [".findProviders", ".findSessions", ".findEvents", "FindInput(", "FindEventsInput", "yourCoaches", "Labels.shared.find(", "AsyncImage", "AppLink.parse", ".link"] {
             #expect(!find.contains(token), "\(token)")
         }
-        #expect(find.range(of: #"\bkids\b"#, options: .regularExpression) == nil && find.contains("card.kidsOnly"))
+        #expect(find.range(of: #"\bkids\b"#, options: .regularExpression) == nil && find.contains("shown.kidsOnly"))
     }
 
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func theApprovedCopyAndFilterRowsAreExactAndNothingElseIsInvented() {
@@ -109,7 +109,7 @@ struct FindVisualWiringTests {
         for token in ["TextField(\"Coach, club or area\", text: $sessionsQuery)", "TextField(\"Name or @username\", text: $playersQuery)", "\"Nothing matches. Try fewer filters.\"", "\"No one found.\"",
                       ".navigationTitle(\"Find\")", "FindSideTab(title: \"Sessions\", selected: side == .sessions, identifier: \"find.side.sessions\")", "FindSideTab(title: \"Players\", selected: side == .players, identifier: \"find.side.players\")", "PlayersText.nearHeader(result, query: playersQuery, filters: playersFilters)", ".navigationBarTitleDisplayMode(.large)", "\"Kids only\"",
                       "FindFilterRow(label: \"What\")", "FindFilterRow(label: \"For\")", "FindFilterRow(label: \"Level\")", "FindFilterRow(label: \"When\")", "FindFilterRow(label: \"Price\")",
-                      "FindFilterRow(label: \"Role\")", "FindFilterRow(label: \"Area\")", "FindChip(title: \"Any\", selected: filters.anyLevel", "FindPrice.anyDayLabel", "FindPrice.anyTimeLabel", "FindPrice.anyLabel"] {
+                      "FindFilterRow(label: \"Role\", labelWidth: FindLook.playersLabelWidth)", "FindFilterRow(label: \"Area\", labelWidth: FindLook.playersLabelWidth)", "FindChip(title: \"Any\", selected: filters.anyLevel", "FindPrice.anyDayLabel", "FindPrice.anyTimeLabel", "FindPrice.anyLabel"] {
             #expect(find.contains(token), "\(token)")
         }
         #expect(find.components(separatedBy: "TextField(").count - 1 == 2 && find.components(separatedBy: "Menu {").count - 1 == 1)
@@ -133,7 +133,7 @@ struct FindVisualWiringTests {
     @Test(.enabled(if: FindVisualWiringTests.appSources != nil)) func photosTypeLinesAndRoutesComeOnlyFromRealFieldsAndSafeTargets() {
         let find = Self.source("FindScreen.swift")
         for token in ["Avatar(name: name, photoUrl: photoUrl, size: FindLook.photo, corner: FindLook.photoCorner).accessibilityHidden(true)", "photoUrl: card.providerPhotoUrl", "photoUrl: person.photoUrl", "photoUrl: player.photoUrl",
-                      "FindCardText.typeLine(card)", "FindCardText.whenLine(card)", "FindCardText.detailLine(card)", "FindCardText.personTypeLine(person)", "FindCardText.personDetailLine(person)", "PlayersText.subtitle(player)",
+                      "FindCardText.lines(card)", "FindCardText.personTypeLine(person)", "FindCardText.personDetailLine(person)", "PlayersText.subtitle(player)",
                       "FindRoute.session(card)", "FindRoute.person(person)", "PlayersText.route(player)",
                       "Button { navigator.open(route, isProvider: session.account?.isProvider ?? false) } label: { content().findRowLook().contentShape(Rectangle()) }", "@Environment(Navigator.self) private var navigator"] {
             #expect(find.contains(token), "\(token)")

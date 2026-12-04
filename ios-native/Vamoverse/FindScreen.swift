@@ -104,7 +104,7 @@ struct FindScreen: View {
                     FindChip(title: what.label, selected: filters.what == what, identifier: "find.what.\(what.label)") { filters.what = what }
                 }
             }
-            .findHeaderRow()
+            .findFilterRow()
             FindFilterRow(label: "For") {
                 if viewer.isGuardian {
                     ForEach(viewer.children) { child in
@@ -116,13 +116,13 @@ struct FindScreen: View {
                     }
                 }
             }
-            .findHeaderRow()
+            .findFilterRow()
             if signedIn, let levelLabel = filters.levelLabel(viewer) {
                 FindFilterRow(label: "Level") {
                     FindChip(title: levelLabel, selected: !filters.anyLevel, identifier: "find.level.mine") { filters.anyLevel = false }
                     FindChip(title: "Any", selected: filters.anyLevel, identifier: "find.level.any") { filters.anyLevel = true }
                 }
-                .findHeaderRow()
+                .findFilterRow()
             }
             FindFilterRow(label: "When") {
                 FindMenuChip(title: filters.day?.label ?? FindPrice.anyDayLabel, active: filters.day != nil, name: "Day", identifier: "find.day") {
@@ -138,7 +138,7 @@ struct FindScreen: View {
                     }
                 }
             }
-            .findHeaderRow()
+            .findFilterRow()
             FindFilterRow(label: "Price") {
                 FindMenuChip(title: filters.maxPrice.map(FindPrice.label) ?? FindPrice.anyLabel, active: filters.maxPrice != nil, name: "Price", identifier: "find.price") {
                     Button(FindPrice.anyLabel) { filters.maxPrice = nil }
@@ -147,7 +147,7 @@ struct FindScreen: View {
                     }
                 }
             }
-            .findHeaderRow()
+            .findFilterRow()
         }
     }
 
@@ -203,24 +203,24 @@ struct FindScreen: View {
     }
 
     @ViewBuilder private var playersFilterRows: some View {
-        FindFilterRow(label: "Role") {
+        FindFilterRow(label: "Role", labelWidth: FindLook.playersLabelWidth) {
             ForEach(PlayersRole.allCases, id: \.self) { role in
                 FindChip(title: role.label, selected: playersFilters.role == role, identifier: "find.players.role.\(role.label)") { playersFilters.role = role }
             }
         }
-        .findHeaderRow()
-        FindFilterRow(label: "Level") {
+        .findFilterRow()
+        FindFilterRow(label: "Level", labelWidth: FindLook.playersLabelWidth) {
             ForEach(PlayersLevel.allCases, id: \.self) { level in
                 FindChip(title: level.label, selected: playersFilters.level == level, identifier: "find.players.level.\(level.label)") { playersFilters.level = level }
             }
         }
-        .findHeaderRow()
-        FindFilterRow(label: "Area") {
+        .findFilterRow()
+        FindFilterRow(label: "Area", labelWidth: FindLook.playersLabelWidth) {
             ForEach(PlayersArea.allCases, id: \.self) { place in
                 FindChip(title: place.label, selected: playersFilters.area == place, identifier: "find.players.area.\(place.label)") { playersFilters.area = place }
             }
         }
-        .findHeaderRow()
+        .findFilterRow()
     }
 
     @ViewBuilder private var playersResults: some View {
@@ -306,6 +306,11 @@ struct FindScreen: View {
 
 private extension View {
     func findHeaderRow() -> some View { listRowSeparator(.hidden) }
+
+    func findFilterRow() -> some View {
+        listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: FindLook.groupInsetY, leading: FindLook.rowInset, bottom: FindLook.groupInsetY, trailing: FindLook.rowInset))
+    }
 }
 
 private struct FindSideSwitch: View {
@@ -366,6 +371,7 @@ private struct FindMenuChip<Items: View>: View {
 
 private struct FindFilterRow<Content: View>: View {
     let label: String
+    var labelWidth: CGFloat = FindLook.sessionsLabelWidth
     @ViewBuilder var content: () -> Content
 
     var body: some View {
@@ -374,7 +380,7 @@ private struct FindFilterRow<Content: View>: View {
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(CalendarMutedStyle())
                 .fixedSize(horizontal: true, vertical: false)
-                .frame(minWidth: 44, minHeight: FindLook.chipTarget, alignment: .leading)
+                .frame(minWidth: labelWidth, minHeight: FindLook.chipTarget, alignment: .leading)
             FindFlow { content() }
         }
         .accessibilityElement(children: .contain)
@@ -441,6 +447,7 @@ private struct FindRowBody: View {
     let title: String
     let tag: String?
     let lines: [(String, Bool)]
+    var chevron = false
 
     var body: some View {
         HStack(alignment: .top, spacing: FindLook.photoGap) {
@@ -457,6 +464,13 @@ private struct FindRowBody: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            if chevron {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(CalendarMutedStyle())
+                    .padding(.top, 12)
+                    .accessibilityHidden(true)
+            }
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
@@ -467,15 +481,16 @@ private struct FindSessionRow: View {
     let card: FindSessionCard
 
     var body: some View {
-        FindRowBody(name: card.providerName, photoUrl: card.providerPhotoUrl, title: card.title, tag: card.kidsOnly ? "Kids only" : nil, lines: lines)
+        let shown = FindCardText.lines(card)
+        FindRowBody(name: card.providerName, photoUrl: card.providerPhotoUrl, title: shown.title, tag: shown.kidsOnly ? "Kids only" : nil, lines: lines(shown))
     }
 
-    private var lines: [(String, Bool)] {
+    private func lines(_ shown: FindCardText.Lines) -> [(String, Bool)] {
         var out: [(String, Bool)] = []
-        if let type = FindCardText.typeLine(card) { out.append((type, true)) }
-        out.append((FindCardText.whenLine(card), false))
-        out.append((FindCardText.detailLine(card), false))
-        if let needsOk = card.needsOk { out.append((needsOk, false)) }
+        if let type = shown.type, !type.isEmpty { out.append((type, true)) }
+        if !shown.facts.isEmpty { out.append((shown.facts, false)) }
+        if let extra = shown.extra, !extra.isEmpty { out.append((extra, false)) }
+        if let needsOk = shown.needsOk, !needsOk.isEmpty { out.append((needsOk, false)) }
         return out
     }
 }
@@ -498,6 +513,6 @@ private struct FindPlayerRow: View {
     let player: FindPlayerResult
 
     var body: some View {
-        FindRowBody(name: player.name, photoUrl: player.photoUrl, title: player.name, tag: nil, lines: [(PlayersText.subtitle(player), false)])
+        FindRowBody(name: player.name, photoUrl: player.photoUrl, title: player.name, tag: nil, lines: [(PlayersText.subtitle(player), false)], chevron: PlayersText.route(player) != nil)
     }
 }
