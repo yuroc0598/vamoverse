@@ -1,0 +1,248 @@
+import Foundation
+import Testing
+@testable import VamoKit
+
+struct FindSearchTests {
+    private static func object<T: Encodable>(_ value: T) throws -> [String: Any] {
+        let data = try JSONEncoder().encode(value)
+        return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    private static func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
+        try JSONDecoder().decode(type, from: Data(json.utf8))
+    }
+
+    private static let noah = FindChild(id: "pl_noah", firstName: "Noah")
+    private static let leo = FindChild(id: "pl_leo", firstName: "Leo")
+    private static let parent = FindViewer(children: [noah, leo])
+    private static let adult = FindViewer(children: [])
+
+    private static func parse<T: Decodable>(_ type: T.Type, _ json: String) -> T {
+        try! JSONDecoder().decode(type, from: Data(json.utf8))
+    }
+
+    private static func card(_ extra: String = "", kind: String = "session") -> FindSessionCard {
+        parse(FindSessionCard.self, """
+        {"kind":"\(kind)","sessionId":"ses_1","eventId":null,"title":"Private lesson","providerName":"Alex Rivera","whenText":"Sat, Dec 12, 9:00 AM",
+         "kidsOnly":false,"spotsText":"1 spot left","priceText":"$90","needsOk":null,"link":"/s/ses_1"\(extra)}
+        """)
+    }
+
+    @Test func whatChipsMapToTheServerKindsInTheFrozenOrder() {
+        #expect(FindWhat.allCases.map(\.label) == ["All", "Private", "Paid hitting", "Group", "Camps", "Tournaments"])
+        #expect(FindWhat.allCases.map(\.apiValues) == [nil, ["private"], ["hitting"], ["group", "semi_private"], ["camp"], ["tournament"]])
+    }
+
+    @Test func dayChipsRunMondayToSundayAndSendSundayAsZero() {
+        #expect(FindDay.allCases.map(\.label) == ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"])
+        #expect(FindDay.allCases.map(\.rawValue) == [1, 2, 3, 4, 5, 6, 0])
+        #expect(FindTime.allCases.map(\.label) == ["Morning", "Afternoon", "Evening"])
+        #expect(FindTime.allCases.map(\.rawValue) == ["morning", "afternoon", "evening"])
+        #expect(FindPrice.options == [30, 40, 60, 90, 120])
+        #expect(FindPrice.label(60) == "Up to $60" && FindPrice.anyLabel == "Any price" && FindPrice.anyDayLabel == "Any day" && FindPrice.anyTimeLabel == "Any time")
+    }
+
+    @Test func anAdultWithNoChildrenSearchesTheirOwnFitWithLevelOnByDefault() {
+        let filters = FindFilters()
+        let input = filters.input(query: "", viewer: Self.adult)
+        #expect(input == FindSearchInput(what: nil, forPlayer: .selfFit, matchLevel: true, days: nil, times: nil, q: nil, maxPriceCents: nil, audience: nil))
+        #expect(filters.levelLabel(Self.adult) == "My level")
+        var any = FindFilters()
+        any.anyLevel = true
+        #expect(any.input(query: "", viewer: Self.adult).matchLevel == false)
+    }
+
+    @Test func everyFilterAxisIsSentExactlyAndAudienceOnlyForAnAdultViewer() {
+        var filters = FindFilters()
+        filters.what = .group
+        filters.day = .sunday
+        filters.time = .evening
+        filters.maxPrice = 90
+        filters.toggleAudience(.kids)
+        let input = filters.input(query: "  Fremont  ", viewer: Self.adult)
+        #expect(input.what == ["group", "semi_private"] && input.days == [0] && input.times == ["evening"] && input.maxPriceCents == 9000)
+        #expect(input.q == "Fremont" && input.audience == "kids" && input.matchLevel)
+        filters.toggleAudience(.kids)
+        #expect(filters.input(query: "", viewer: Self.adult).audience == nil)
+        filters.toggleAudience(.adults)
+        #expect(filters.input(query: "", viewer: Self.parent).audience == nil)
+    }
+
+    @Test func aGuardianBrowsesWithNoSelectedPlayerAndNoLevelUntilAChildIsChosen() {
+        var filters = FindFilters()
+        let none = filters.input(query: "", viewer: Self.parent)
+        #expect(none.forPlayer == .browse && none.matchLevel == false)
+        #expect(filters.levelLabel(Self.parent) == nil && filters.activeChild(Self.parent) == nil)
+        filters.toggleChild("pl_noah")
+        let noah = filters.input(query: "", viewer: Self.parent)
+        #expect(noah.forPlayer == .player("pl_noah") && noah.matchLevel)
+        #expect(filters.levelLabel(Self.parent) == "Noah’s level")
+        filters.anyLevel = true
+        #expect(filters.input(query: "", viewer: Self.parent).matchLevel == false)
+        filters.toggleChild("pl_leo")
+        #expect(filters.anyLevel == false && filters.input(query: "", viewer: Self.parent).forPlayer == .player("pl_leo"))
+        filters.toggleChild("pl_leo")
+        #expect(filters.input(query: "", viewer: Self.parent).forPlayer == .browse)
+    }
+
+    @Test func aChildThatIsNoLongerAuthorizedIsNeverSent() {
+        var filters = FindFilters()
+        filters.toggleChild("pl_removed")
+        let input = filters.input(query: "", viewer: Self.parent)
+        #expect(input.forPlayer == .browse && input.matchLevel == false)
+        #expect(filters.levelLabel(Self.parent) == nil)
+    }
+
+    @Test func theViewerComesFromTheManagedFamilyAndOnlyJuniorsBecomeChoices() throws {
+        let family = try Self.decode([Player].self, """
+        [{"id":"pl_dave","userId":"usr_dave","displayName":"Dave Kim"},
+         {"id":"pl_noah","guardianUserId":"usr_dave","displayName":"Noah Kim"},
+         {"id":"pl_leo","guardianUserId":"usr_dave","displayName":"Leo Kim"}]
+        """)
+        let viewer = FindViewer(family: family)
+        #expect(viewer.children == [Self.noah, Self.leo] && viewer.isGuardian)
+        #expect(FindViewer(family: [family[0]]).isGuardian == false)
+    }
+
+    @Test func theRequestOmitsWhatIsNotChosenAndEncodesThePlayerChoiceExactly() throws {
+        let plain = try Self.object(FindSearchInput())
+        #expect(Set(plain.keys) == ["matchLevel"] && plain["matchLevel"] as? Bool == true)
+        let browse = try Self.object(FindSearchInput(forPlayer: .browse, matchLevel: false))
+        #expect(browse["forPlayerId"] is NSNull && browse["matchLevel"] as? Bool == false)
+        let exact = try Self.object(FindSearchInput(what: ["private"], forPlayer: .player("pl_1"), days: [0, 6], times: ["morning"], q: "club", maxPriceCents: 3000, audience: "adults"))
+        #expect(exact["forPlayerId"] as? String == "pl_1" && exact["what"] as? [String] == ["private"])
+        #expect(exact["days"] as? [Int] == [0, 6] && exact["times"] as? [String] == ["morning"])
+        #expect(exact["q"] as? String == "club" && exact["maxPriceCents"] as? Int == 3000 && exact["audience"] as? String == "adults")
+        #expect(Set(exact.keys) == ["what", "forPlayerId", "matchLevel", "days", "times", "q", "maxPriceCents", "audience"])
+    }
+
+    @Test func aRealisticPayloadDecodesAndIgnoresTheCoachStripAndUnknownFields() throws {
+        let result = try Self.decode(FindSearchResult.self, """
+        {"level":{"forName":"Noah Kim","text":null},
+         "yourCoaches":[{"providerId":"prv_1","slug":"alex","name":"Alex Rivera","photoUrl":null}],
+         "people":[{"providerId":"prv_1","slug":"alex-rivera","name":"Alex Rivera","photoUrl":"/photos/alex.jpg","roleLabel":"Coach · Paid hitting","rating":"NTRP 4.5",
+                    "area":"Fremont","fromText":"from $60","nextOpenText":"Next open: Sat 9:00 AM","nextOpenAt":"2026-12-12T17:00:00.000Z"}],
+         "sessions":[{"kind":"session","sessionId":"ses_9","eventId":null,"title":"Junior Development","providerName":"Alex Rivera","whenText":"Tue, Dec 8, 4:30 PM",
+                      "levelText":"Green ball","kidsOnly":true,"spotsText":"3 spots left","priceText":"$35","needsOk":null,"link":"/s/ses_9",
+                      "lessonKind":"group","typeText":"Group lesson · weekly · up to 6 players","providerSlug":"alex-rivera","providerPhotoUrl":"/photos/alex.jpg",
+                      "startsAt":"2026-12-09T00:30:00.000Z","endsAt":"2026-12-09T01:30:00.000Z","timezone":"America/Los_Angeles","rangeText":"Tue, Dec 8 · 4:30–5:30 PM",
+                      "capacity":6,"spotsLeft":3,"availability":"open","weekly":true,"recurrence":"Weekly","dayCount":null,"amountCents":3500,"amountIsFrom":false,
+                      "target":{"kind":"session","id":"ses_9"}},
+                     {"kind":"camp","sessionId":null,"eventId":"evt_2","title":"Winter Junior Camp","providerName":"Alex Rivera","whenText":"Dec 14–16","levelText":null,
+                      "kidsOnly":true,"spotsText":null,"priceText":"from $225","needsOk":"Alex will need to OK it","link":"/e/evt_2"}]}
+        """)
+        #expect(result.level == FindLevelNote(forName: "Noah Kim", text: nil))
+        #expect(result.people.map(\.name) == ["Alex Rivera"] && result.sessions.map(\.title) == ["Junior Development", "Winter Junior Camp"])
+        #expect(result.sessions[0].typeText == "Group lesson · weekly · up to 6 players" && result.sessions[0].providerPhotoUrl == "/photos/alex.jpg")
+        #expect(result.sessions[1].typeText == nil && result.sessions[1].providerPhotoUrl == nil && result.sessions[1].needsOk == "Alex will need to OK it")
+        #expect(result.isEmpty == false)
+        #expect(Self.parse(FindSearchResult.self, #"{"level":null,"yourCoaches":[],"people":[],"sessions":[]}"#).isEmpty)
+    }
+
+    @Test func aMalformedAdditiveFieldNeverBreaksTheCardButAMalformedRequiredOneDoes() throws {
+        let tolerant = Self.card(#","capacity":"six","weekly":"yes","dayCount":{},"target":5,"typeText":7,"providerPhotoUrl":false"#)
+        #expect(tolerant.capacity == nil && tolerant.weekly == nil && tolerant.dayCount == nil && tolerant.target == nil)
+        #expect(tolerant.typeText == nil && tolerant.providerPhotoUrl == nil && tolerant.title == "Private lesson")
+        #expect(throws: DecodingError.self) { try Self.decode(FindSessionCard.self, #"{"kind":"session","title":"x"}"#) }
+    }
+
+    @Test func theTypeLineIsTheServersWordsThenTheFrozenFormatsFromRealFields() throws {
+        #expect(FindCardText.typeLine(Self.card(#","typeText":"Group lesson · weekly · up to 6 players","lessonKind":"private""#)) == "Group lesson · weekly · up to 6 players")
+        #expect(FindCardText.typeLine(Self.card(#","lessonKind":"private""#)) == "Private lesson · 1 player")
+        #expect(FindCardText.typeLine(Self.card(#","lessonKind":"hitting""#)) == "Paid hitting · 1 player")
+        #expect(FindCardText.typeLine(Self.card(#","lessonKind":"group","capacity":6,"weekly":true"#)) == "Group lesson · weekly · up to 6 players")
+        #expect(FindCardText.typeLine(Self.card(#","lessonKind":"semi_private","capacity":2"#)) == "Group lesson · 2 players")
+        #expect(FindCardText.typeLine(Self.card(#","lessonKind":"group","capacity":8,"weekly":false"#)) == "Group lesson · up to 8 players")
+        #expect(FindCardText.typeLine(Self.card(#","lessonKind":"group""#)) == "Group lesson")
+        #expect(FindCardText.typeLine(Self.card(#","lessonKind":"group","weekly":true"#)) == "Group lesson · weekly")
+        #expect(FindCardText.typeLine(Self.card()) == nil)
+        #expect(FindCardText.typeLine(Self.card(#","lessonKind":"mystery""#)) == nil)
+        #expect(FindCardText.typeLine(Self.card(#","dayCount":3"#, kind: "camp")) == "Camp · 3 days")
+        #expect(FindCardText.typeLine(Self.card(#","dayCount":1"#, kind: "camp")) == "Camp · 1 day")
+        #expect(FindCardText.typeLine(Self.card("", kind: "camp")) == "Camp")
+        #expect(FindCardText.typeLine(Self.card("", kind: "tournament")) == "Tournament")
+    }
+
+    @Test func theRowLinesUseOnlyRealFieldsAndSkipMissingOnes() throws {
+        let full = Self.card(#","levelText":"NTRP 3.0–4.0","rangeText":"Sat, Dec 12 · 9–10 AM""#)
+        #expect(FindCardText.whenLine(full) == "Sat, Dec 12 · 9–10 AM · NTRP 3.0–4.0")
+        #expect(FindCardText.detailLine(full) == "Alex Rivera · 1 spot left · $90")
+        let bare = try Self.decode(FindSessionCard.self, """
+        {"kind":"camp","sessionId":null,"eventId":"evt_2","title":"Camp","providerName":"Alex","whenText":"Dec 14–16","levelText":null,"kidsOnly":true,
+         "spotsText":null,"priceText":"from $225","needsOk":null,"link":"/e/evt_2"}
+        """)
+        #expect(FindCardText.whenLine(bare) == "Dec 14–16" && FindCardText.detailLine(bare) == "Alex · from $225")
+        let person = try Self.decode(FindPersonCard.self, #"{"providerId":"prv_1","slug":"alex","name":"Alex","photoUrl":null,"roleLabel":"Coach","rating":null,"area":"Fremont","fromText":"from $60","nextOpenText":null}"#)
+        #expect(FindCardText.personTypeLine(person) == "Coach · Fremont" && FindCardText.personDetailLine(person) == "from $60")
+        let none = try Self.decode(FindPersonCard.self, #"{"providerId":"prv_2","slug":"sam","name":"Sam","photoUrl":null,"roleLabel":"Paid hitting","rating":null,"area":null,"fromText":null,"nextOpenText":null}"#)
+        #expect(FindCardText.personTypeLine(none) == "Paid hitting" && FindCardText.personDetailLine(none) == nil)
+    }
+
+    @Test func routesComeFromTheServersTargetThenIdsAndNeverFromGuessedLinks() throws {
+        #expect(FindRoute.session(Self.card(#","target":{"kind":"session","id":"ses_7"}"#)) == .session(id: "ses_7"))
+        #expect(FindRoute.session(Self.card(#","target":{"kind":"event","id":"evt_7"}"#, kind: "camp")) == .event(id: "evt_7"))
+        #expect(FindRoute.session(Self.card(#","target":{"kind":"web","id":"x"}"#)) == nil)
+        #expect(FindRoute.session(Self.card()) == .session(id: "ses_1"))
+        #expect(FindRoute.session(Self.parse(FindSessionCard.self, """
+        {"kind":"tournament","sessionId":null,"eventId":"evt_3","title":"Open","providerName":"Alex","whenText":"Sat","levelText":null,"kidsOnly":true,
+         "spotsText":null,"priceText":"$30","needsOk":null,"link":"/e/evt_3"}
+        """)) == .event(id: "evt_3"))
+        #expect(FindRoute.session(Self.parse(FindSessionCard.self, """
+        {"kind":"session","sessionId":null,"eventId":null,"title":"x","providerName":"y","whenText":"z","levelText":null,"kidsOnly":false,
+         "spotsText":null,"priceText":"$1","needsOk":null,"link":"/s/ses_1"}
+        """)) == nil)
+        let person = try Self.decode(FindPersonCard.self, #"{"providerId":"prv_1","slug":"alex-rivera","name":"Alex","photoUrl":null,"roleLabel":"Coach","rating":null,"area":null,"fromText":null,"nextOpenText":null}"#)
+        #expect(FindRoute.person(person) == .provider(slug: "alex-rivera"))
+    }
+
+    @Test func aLateOrWrongViewerResultNeverReplacesTheCurrentSearch() {
+        var load = FindLoad<Int>()
+        let viewerA = ReadScope.confirmed(viewer: "usr_a:1", generation: 1)
+        let viewerB = ReadScope.confirmed(viewer: "usr_b:2", generation: 2)
+        let first = load.begin(scope: viewerA)
+        let second = load.begin(scope: viewerA)
+        #expect(load.accept(1, ticket: first, current: viewerA) == false && load.phase == .loading)
+        #expect(load.accept(2, ticket: second, current: viewerB) == false && load.phase == .loading)
+        #expect(load.accept(2, ticket: second, current: viewerA) && load.phase == .loaded(2))
+        let third = load.begin(scope: viewerA)
+        #expect(load.phase == .loading)
+        #expect(load.fail("Offline", ticket: first, current: viewerA) == false)
+        #expect(load.fail("Offline", ticket: third, current: viewerA) && load.phase == .failed("Offline"))
+        let signedOut = load.begin(scope: .signedOut)
+        #expect(load.accept(3, ticket: signedOut, current: viewerA) == false)
+        #expect(load.accept(3, ticket: signedOut, current: .signedOut) && load.phase == .loaded(3))
+    }
+
+    @Test func playersSearchIsAlwaysAdultOnlyAndSendsEachFilterExactly() throws {
+        let plain = try Self.object(PlayersFilters().input(query: "  sam  "))
+        #expect(plain["query"] as? String == "sam" && plain["adultOnly"] as? Bool == true && Set(plain.keys) == ["query", "adultOnly"])
+        var filters = PlayersFilters()
+        filters.role = .hitter
+        filters.level = .high
+        filters.area = .sanJose
+        let exact = try Self.object(filters.input(query: "@dave"))
+        #expect(exact["role"] as? String == "hitter" && exact["level"] as? String == "high" && exact["area"] as? String == "San Jose" && exact["query"] as? String == "@dave")
+        #expect(PlayersRole.allCases.map(\.label) == ["All", "Coach", "Paid hitting", "Player"])
+        #expect(PlayersRole.allCases.map(\.apiValue) == [nil, "coach", "hitter", "player"])
+        #expect(PlayersLevel.allCases.map(\.label) == ["Any", "Up to 3.5", "4.0+"] && PlayersLevel.allCases.map(\.apiValue) == [nil, "low", "high"])
+        #expect(PlayersArea.allCases.map(\.label) == ["Any", "Fremont", "San Jose", "Oakland"] && PlayersArea.allCases.map(\.apiValue) == [nil, "Fremont", "San Jose", "Oakland"])
+        #expect(PlayersFilters().hasFilters == false && filters.hasFilters)
+    }
+
+    @Test func playersResultsDecodeWithoutAnyChildFieldAndOnlyProvidersAreTappable() throws {
+        let result = try Self.decode(PlayersSearchResult.self, """
+        {"phone":null,"nearApplied":true,"results":[
+          {"userId":"usr_1","playerId":"pl_1","providerId":"prv_1","slug":"alex-rivera","name":"Alex Rivera","username":"alex","photoUrl":null,"role":"both",
+           "roleLabel":"Coach · Paid hitting","city":"Fremont","ratingText":"NTRP 4.5","connection":null,"kids":[{"playerId":"pl_k","name":"Kid Name","age":9}]},
+          {"userId":"usr_2","playerId":"pl_2","providerId":null,"slug":null,"name":"Maya Chen","username":"maya","photoUrl":null,"role":"player",
+           "roleLabel":"Player","city":null,"ratingText":"NTRP 3.5","connection":"connected","kids":[]}]}
+        """)
+        #expect(result.results.map(\.name) == ["Alex Rivera", "Maya Chen"] && result.nearApplied == true)
+        #expect(PlayersText.subtitle(result.results[0]) == "Fremont · NTRP 4.5 · Coach · Paid hitting")
+        #expect(PlayersText.subtitle(result.results[1]) == "NTRP 3.5 · Player")
+        #expect(PlayersText.route(result.results[0]) == .provider(slug: "alex-rivera") && PlayersText.route(result.results[1]) == nil)
+        #expect(PlayersText.showsNearHeader(result, query: "") && PlayersText.showsNearHeader(result, query: "al") == false)
+        let flat = try Self.decode(PlayersSearchResult.self, #"{"phone":null,"results":[]}"#)
+        #expect(flat.nearApplied == nil && PlayersText.showsNearHeader(flat, query: "") == false)
+    }
+}
