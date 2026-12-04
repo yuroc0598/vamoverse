@@ -577,6 +577,7 @@ struct Avatar: View {
     let name: String
     let photoUrl: String?
     var size: CGFloat = 40
+    var corner: CGFloat? = nil
     @Environment(SessionStore.self) private var session
 
     private var initials: String {
@@ -596,7 +597,7 @@ struct Avatar: View {
             }
         }
         .frame(width: size, height: size)
-        .clipShape(Circle())
+        .clipShape(AvatarClipShape(corner: corner))
         .accessibilityHidden(true)
         .task(id: AvatarKey(url: url, epoch: PhotoCache.shared.epoch)) {
             loaded = nil
@@ -613,7 +614,7 @@ struct Avatar: View {
 
     private var placeholder: some View {
         ZStack {
-            Circle().fill(Color.accentColor.opacity(0.15))
+            AvatarClipShape(corner: corner).fill(Color.accentColor.opacity(0.15))
             Text(initials).font(.system(size: size * 0.36, weight: .semibold)).foregroundStyle(Color.accentColor)
         }
     }

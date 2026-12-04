@@ -10,6 +10,9 @@ public enum CalendarPaletteSpec {
     public static let tint = 0xFFF2E9
     public static let accent = 0x9A3412
     public static let nativeAccent = 0xD95D39
+    public static let unread = 0xD52836
+    public static let fieldBorder = 0xD4D4D8
+    public static let composerIdleBorder = 0x8F8F96
 
     private static func linear(_ channel: Double) -> Double {
         let value = channel / 255
