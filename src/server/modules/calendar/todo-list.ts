@@ -5,7 +5,7 @@ import type { Actor } from '../users/accounts'
 import { openClaimChecks } from '../payments/claim-checks'
 import { openClaims } from '../payments/claims-list'
 import { pendingGroups } from '../payments/order-status'
-import { familyToPay } from '../payments/to-pay'
+import { toPayRead } from '../payments/to-pay'
 import { daysText, lessonsNoun } from '../schedule/series-notice'
 import { getSession } from '../schedule/sessions'
 import { admitTexts } from '../bookings/queries'
@@ -50,9 +50,9 @@ function seriesInviteText(series: { startsAt: Date; timezone: string; kind: Offe
     .replace('{days}', daysText(weekdays, true)).replace('{date}', formatDateTime(series[0].startsAt, timezone, { weekday: undefined, hour: undefined, minute: undefined }))
 }
 
-function payWhat(item: { title: string; whose: string; soloKid: string | null }): string {
-  if (!item.soloKid) return item.whose ? `${item.title} (${item.whose})` : item.title
-  const kid = first(item.soloKid)
+function payWhat(item: { title: string; whose: string }, soloKid: string | undefined): string {
+  if (!soloKid) return item.whose ? `${item.title} (${item.whose})` : item.title
+  const kid = first(soloKid)
   const owns = new RegExp(`^${kid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[’']s\\s`, 'i')
   return owns.test(item.title) ? item.title : `${T.kids.replace('{kid}', kid)} ${item.title}`
 }
@@ -112,11 +112,12 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
       text: T.offered.replace('{title}', r.title).replace('{when}', r.startsAt ? when(r.startsAt, r.timezone) : '').replace('{time}', r.offerUntil ? formatTime(r.offerUntil, r.timezone) : ''),
       actions: [open('confirm', T.confirm, `/r/${r.id}`)] })
   }
-  const owed = ((await familyToPay(db, actor.userId))?.items ?? []).filter((item) => !item.waiting && !item.atCourt)
+  const { toPay, solo } = await toPayRead(db, actor.userId)
+  const owed = (toPay?.items ?? []).filter((item) => !item.waiting && !item.atCourt)
   const photos = await coachPhotos(db, owed.flatMap((i) => (i.bookingId ? [i.bookingId] : [])), owed.flatMap((i) => (i.registrationId ? [i.registrationId] : [])))
   for (const item of owed) {
     const cash = item.method === 'cash'
-    const head = (item.feeKind ? T.payFee.replace('{fee}', item.feeKind === 'no_show' ? T.noShowFee : T.lateFee) : T.pay).replace('{amount}', item.amountText).replace('{what}', payWhat(item))
+    const head = (item.feeKind ? T.payFee.replace('{fee}', item.feeKind === 'no_show' ? T.noShowFee : T.lateFee) : T.pay).replace('{amount}', item.amountText).replace('{what}', payWhat(item, solo.get(item.bookingId ?? item.registrationId ?? '')))
     cards.push({ id: `pay:${item.bookingId ?? item.registrationId}`, kind: 'pay', badge: true, path: item.link,
       text: head, person: person(item.coachName, photos.get(item.bookingId ?? item.registrationId ?? '')),
       detail: [item.cardFailed ? T.cardFailed : null, item.note].filter(Boolean).join(' · ') || null,
