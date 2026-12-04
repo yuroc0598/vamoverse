@@ -196,4 +196,37 @@ struct WeekGridLayoutTests {
         let atEdge = try grid(try loaded(try weekRead("2026-12-06", perDay: [monday: exact]), start: "2026-12-06"))
         #expect(try column(atEdge, monday).entries.first?.heightMinutes == 120)
     }
+
+    @Test func aWriteBoundToTheWeekScopeAddsOnTheColumnsDateThenHoldsTheWholeWeekUntilTheRereadAndRefusesADayScope() throws {
+        let start = "2026-12-06", wednesday = "2026-12-09"
+        let weekScope = scope(start)
+        var model = try loaded(try weekRead(start), start: start)
+        guard case .layout(let dayLayout) = model.renderDay(wednesday) else { Issue.record("the column's day must render under the week scope"); return }
+        let targeting = CalendarForm.Targeting(revision: try #require(dayLayout.revision), role: dayLayout.role, scope: weekScope)
+        var form = CalendarForm.make(date: wednesday, startingAt: P.at(wednesday, 10), layout: dayLayout, targeting: targeting)
+        #expect(form.start == P.at(wednesday, 10) && form.end == P.at(wednesday, 11))
+        var session = CalendarWriteSession()
+        let dayScope = CalendarScope(userId: "usr_alex", signInGeneration: 3, providerKey: "prov_1", date: wednesday, view: .day)
+        let wrongScope = session.begin(form: &form, model: model, scope: dayScope)
+        #expect(wrongScope == nil && form.phase == .editing)
+        let started = session.begin(form: &form, model: model, scope: weekScope)
+        let begun = try #require(started)
+        guard case .add(let add) = begun.request else { Issue.record("expected add"); return }
+        #expect(add.date == wednesday && add.startsAt == P.at(wednesday, 10) && add.endsAt == P.at(wednesday, 11) && add.revision == 7)
+        var changed = P.day(wednesday, occurrences: [P.occurrence("o:avo_1@\(wednesday)", ruleRef: "o:avo_1", recurrence: "once", source: (P.at(wednesday, 10), P.at(wednesday, 11)), fragments: [P.fragment("frag_n", P.at(wednesday, 10), P.at(wednesday, 11))])])
+        changed["writable"] = true
+        let json: P.JSON = ["unchanged": false, "revision": 8, "asOf": "2026-12-03T20:30:00.000Z", "days": [changed]]
+        let written = try JSONDecoder().decode(AvailabilityWriteResult.self, from: JSONSerialization.data(withJSONObject: json))
+        let outcome = session.finish(begun.ticket, result: .success(written), current: weekScope, cancelled: false, form: &form, model: &model)
+        guard case .applied = outcome else { Issue.record("expected applied"); return }
+        let held = try grid(model)
+        #expect(held.isStale && held.columns.allSatisfy { $0.day.controls.create == .hidden(.stale) } && model.revision == 8)
+        #expect(try column(held, wednesday).entries.contains { $0.entry.fragment?.fragmentId == "frag_n" })
+        let maybe = model.begin(scope: weekScope, role: .private)
+        let ticket = try #require(maybe)
+        model.applyAvailability(try weekRead(start, perDay: [wednesday: changed]), ticket: ticket, current: weekScope, cancelled: false)
+        model.applyCalendar(try week(start), ticket: ticket, current: weekScope, cancelled: false)
+        let fresh = try grid(model)
+        #expect(!fresh.isStale && fresh.columns.allSatisfy { $0.day.controls.create == .enabled })
+    }
 }
