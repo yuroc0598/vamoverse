@@ -647,6 +647,7 @@ struct ConversationScreen: View {
     @State private var conversation: Conversation?
     @State private var failed: APIError?
     @State private var muteState = MuteState()
+    @State private var notifyState = NotifyState()
     @State private var readGate = LatestReadGate()
     @State private var menuOpen = false
     @State private var showSettings = false
@@ -736,7 +737,7 @@ struct ConversationScreen: View {
                 if DirectChat.isOneToOne(conversation.thread) {
                     DirectSettingsScreen(threadId: threadId, thread: conversation.thread, mute: $muteState) { initiating in await refresh(initiatedBy: initiating) }
                 } else {
-                    GroupSettingsScreen(threadId: threadId, thread: conversation.thread, membership: nil, mute: $muteState) { initiating in await refresh(initiatedBy: initiating) }
+                    GroupSettingsScreen(threadId: threadId, thread: conversation.thread, membership: nil, mute: $muteState, notify: $notifyState, context: { currentContext() }) { initiating in await refresh(initiatedBy: initiating) }
                 }
             }
         }
@@ -850,6 +851,7 @@ struct ConversationScreen: View {
         focusedAvatar = nil
         menuOpen = false
         showSettings = false
+        notifyState.reset()
     }
 
     private func dismissStaleAlias() {
@@ -879,6 +881,7 @@ struct ConversationScreen: View {
         let started = initiating ?? currentContext()
         guard GroupReadGate.mayLaunch(initiating: started, current: currentContext(), cancelled: Task.isCancelled) else { return }
         let muteToken = muteState.begin()
+        let notifyToken = notifyState.begin()
         let start = GroupReadStart(context: started, sequence: readGate.begin(), muteToken: muteToken)
         defer { dismissStaleAlias() }
         do {
@@ -891,6 +894,7 @@ struct ConversationScreen: View {
             loadedContext = start.context
             readSucceeded = true
             muteState.read(fresh.thread.muted, token: muteToken)
+            notifyState.read(fresh.thread.notify, token: notifyToken)
             if failed != nil { failed = nil }
         } catch {
             if ChatRead.clearsStale(start, current: currentContext(), cancelled: Task.isCancelled, gate: readGate) { clearConversation(); return }
@@ -913,6 +917,8 @@ private struct GroupSettingsScreen: View {
     let thread: Conversation.Thread
     let membership: GroupMembership?
     @Binding var mute: MuteState
+    @Binding var notify: NotifyState
+    let context: @MainActor () -> GroupContext
     let reconcile: @MainActor (GroupContext) async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
@@ -920,9 +926,23 @@ private struct GroupSettingsScreen: View {
 
     var body: some View {
         let taskID = machine.activeID
+        let setting = notify.value
         return List {
+            if let setting, NotifyOptions.available(oneToOne: false, setting: setting) {
+                NavigationLink {
+                    NotificationsScreen(threadId: threadId, notify: $notify, mute: $mute, context: context, reconcile: reconcile)
+                } label: {
+                    HStack {
+                        Text(NotifyCopy.title)
+                        Spacer()
+                        Text(NotifyOptions.summary(setting)).foregroundStyle(.secondary)
+                    }
+                    .frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("group.settings.notifications")
+            }
             ForEach(GroupChat.settingsRows(thread, membership: membership, muted: mute.value), id: \.self) { row in
-                if case .mute(let muted) = row {
+                if case .mute(let muted) = row, setting == nil {
                     Toggle("Mute", isOn: Binding(get: { muted }, set: { tap($0) }))
                         .frame(minHeight: 44)
                         .disabled(machine.activeID != nil)
@@ -956,6 +976,85 @@ private struct GroupSettingsScreen: View {
         } catch {
             guard started.accepts(current(), cancelled: Task.isCancelled) else { _ = machine.cancelled(id: id); return }
             _ = machine.failed(id: id)
+            session.handle(error)
+            toasts.error(error)
+        }
+    }
+}
+
+private struct NotificationsScreen: View {
+    let threadId: String
+    @Binding var notify: NotifyState
+    @Binding var mute: MuteState
+    let context: @MainActor () -> GroupContext
+    let reconcile: @MainActor (GroupContext) async -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(Toasts.self) private var toasts
+    @State private var choosingMute = false
+    @State private var pending = false
+
+    var body: some View {
+        List {
+            if let setting = notify.value {
+                Section {
+                    ForEach(NotifyOptions.tierRows(setting)) { option in
+                        optionRow(option)
+                    }
+                }
+                if choosingMute || setting.tier == .mute {
+                    Section(NotifyCopy.mute) {
+                        ForEach(NotifyOptions.muteRows(setting)) { option in
+                            optionRow(option)
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle(NotifyCopy.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { choosingMute = notify.value?.tier == .mute }
+    }
+
+    private func optionRow(_ option: NotifyOption) -> some View {
+        Button { select(option) } label: {
+            HStack {
+                Text(option.label)
+                Spacer()
+                if option.selected { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .foregroundStyle(.primary)
+        .disabled(pending)
+        .accessibilityIdentifier("group.notify.\(option.id)")
+        .accessibilityAddTraits(option.selected ? .isSelected : [])
+    }
+
+    private func select(_ option: NotifyOption) {
+        guard let choice = option.choice else {
+            choosingMute.toggle()
+            return
+        }
+        guard !option.selected, !pending else { return }
+        pending = true
+        let started = context()
+        Task { await apply(choice, started: started) }
+    }
+
+    private func apply(_ choice: NotifyChoice, started: GroupContext) async {
+        defer { pending = false }
+        do throws(APIError) {
+            let result = try await session.api.run(.messagesNotify, NotifyInput(threadId: threadId, choice: choice))
+            guard started.accepts(context(), cancelled: Task.isCancelled) else { return }
+            notify.applied(result)
+            mute.applied(NotifyOptions.mutedFlag(after: result))
+            choosingMute = result.tier == .mute
+            toasts.success(NotifyCopy.saved)
+            session.dataChanged()
+            await reconcile(started)
+        } catch {
+            guard started.accepts(context(), cancelled: Task.isCancelled) else { return }
             session.handle(error)
             toasts.error(error)
         }

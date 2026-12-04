@@ -1,10 +1,13 @@
 "use client"
 import { useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
 import { call } from '@/lib/client/api'
 import { ask } from '@/lib/client/ask'
-import { CHAT_LABELS as L, CHAT_LIST_COPY, THREAD_INFO_COPY as C } from '@/lib/format'
+import { CHAT_LABELS as L, CHAT_LIST_COPY, GROUP_NOTIFY_COPY as N, THREAD_INFO_COPY as C } from '@/lib/format'
+import { stateLabel, type MuteChoice, type NotifyState } from '@/lib/group-notify'
 import { cn } from '@/lib/utils'
 
 function Switch({ label, on, onChange, disabled, log }: { label: string; on: boolean; onChange: (v: boolean) => void; disabled?: boolean; log: string }) {
@@ -19,8 +22,8 @@ function Switch({ label, on, onChange, disabled, log }: { label: string; on: boo
   )
 }
 
-export function ThreadSettings({ threadId, name, group, coach, muted, showName, mode, canLeave, leaveReason, canBlock, iBlocked }: {
-  threadId: string; name: string; group: boolean; coach: boolean; muted: boolean; showName: boolean; mode: 'chat' | 'announcement' | null
+export function ThreadSettings({ threadId, name, group, coach, muted, notify, muteChoice, showName, mode, canLeave, leaveReason, canBlock, iBlocked }: {
+  threadId: string; name: string; group: boolean; coach: boolean; muted: boolean; notify: NotifyState; muteChoice: MuteChoice | null; showName: boolean; mode: 'chat' | 'announcement' | null
   canLeave: boolean; leaveReason: string | null; canBlock: boolean; iBlocked: boolean
 }) {
   const router = useRouter()
@@ -52,7 +55,9 @@ export function ThreadSettings({ threadId, name, group, coach, muted, showName, 
   return (
     <div className="space-y-5">
       <ul className="divide-y overflow-hidden rounded-2xl border bg-white">
-        <li><Switch label={L.mute} on={muted} disabled={pending} log="chatInfo.mute" onChange={(v) => run(() => call('messages.mute', { threadId, muted: v }), v ? CHAT_LIST_COPY.muted : CHAT_LIST_COPY.unmuted)} /></li>
+        {group
+          ? <li><Link href={`/messages/${threadId}/info/notifications`} data-log="chatInfo.notifications" className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-sm font-medium hover:bg-gray-50">{N.title}<span className="flex items-center gap-1 text-muted-foreground">{stateLabel(notify, muteChoice)}<ChevronRight className="h-4 w-4" aria-hidden /></span></Link></li>
+          : <li><Switch label={L.mute} on={muted} disabled={pending} log="chatInfo.mute" onChange={(v) => run(() => call('messages.mute', { threadId, muted: v }), v ? CHAT_LIST_COPY.muted : CHAT_LIST_COPY.unmuted)} /></li>}
         {group && !coach && <li><Switch label={L.showName} on={showName} disabled={pending} log="chatInfo.showName" onChange={(v) => run(() => call('messages.setShowName', { threadId, show: v }), C.saved)} /></li>}
       </ul>
       {group && coach && mode && (

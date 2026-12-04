@@ -269,6 +269,20 @@ export const CHAT_LIST_COPY = {
   hidden: 'Deleted. It comes back if someone writes.',
 } as const
 
+export const GROUP_NOTIFY_COPY = {
+  title: 'Notifications',
+  all: 'All',
+  mentions: 'Only @mentions',
+  updates: 'Updates only',
+  mute: 'Mute',
+  muted: 'Muted',
+  mutedFor: 'Muted · {duration}',
+  oneHour: '1 hour',
+  eightHours: '8 hours',
+  oneWeek: '1 week',
+  always: 'Always',
+} as const
+
 export const GROUP_DETAILS_COPY = {
   time: 'Time',
   place: 'Place',

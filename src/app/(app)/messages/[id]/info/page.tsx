@@ -5,6 +5,7 @@ import { AvatarTap } from '@/components/chat/avatar-tap'
 import { BackLink } from '@/components/back-to-me'
 import { AnnouncementRow } from '@/components/chat/announcement-row'
 import { GROUP_DETAILS_COPY as G, THREAD_INFO_COPY as C } from '@/lib/format'
+import { choiceOf, stateOf } from '@/lib/group-notify'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { resolveTap, tapPhoto } from '@/lib/photo-tap'
 import { orNotFound, requireOnboarded } from '@/server/auth/guards'
@@ -105,7 +106,7 @@ export default async function ThreadInfoPage({ params }: { params: Promise<{ id:
           })}
         </ul>
       </section>
-      <ThreadSettings threadId={thread.id} name={thread.title} group={group} coach={coach} muted={info.muted} showName={info.showName} mode={thread.mode}
+      <ThreadSettings threadId={thread.id} name={thread.title} group={group} coach={coach} muted={info.muted} notify={stateOf(info.notifyTier)} muteChoice={choiceOf(info.muteChoice)} showName={info.showName} mode={thread.mode}
         canLeave={info.canLeave} leaveReason={info.leaveReason} canBlock={thread.canBlock} iBlocked={thread.iBlocked} />
     </div>
   )
