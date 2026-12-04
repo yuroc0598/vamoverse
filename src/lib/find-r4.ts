@@ -193,7 +193,7 @@ const join = (parts: (string | null | undefined | false)[]): string => parts.fil
 
 export function cardLines(card: FindCard): CardLines {
   const slot = card.lessonKind === 'private' || card.lessonKind === 'hitting'
-  const when = card.rangeText || card.whenText
+  const when = card.occurrenceText || card.rangeText || card.whenText
   const full = card.availability === 'waitlist'
   if (slot) {
     return {

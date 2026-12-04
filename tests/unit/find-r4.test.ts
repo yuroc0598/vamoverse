@@ -112,7 +112,7 @@ describe('targets', () => {
 const card = (patch: Partial<FindCard>): FindCard => ({
   kind: 'session', sessionId: 'ses_1', eventId: null, title: 'Evening clinic', providerName: 'Maria Lopez', whenText: 'Thu, Dec 3, 6:00 PM', levelText: 'NTRP 2.0–3.0', kidsOnly: false,
   spotsText: '4 spots left', priceText: '$30', needsOk: null, link: '/s/ses_1', lessonKind: 'group', typeText: 'Group lesson · weekly · up to 6 players', providerSlug: 'maria-lopez', providerPhotoUrl: null,
-  startsAt: new Date(0), endsAt: new Date(1), timezone: 'America/Los_Angeles', rangeText: null, capacity: 6, spotsLeft: 4, availability: 'open', weekly: true, recurrence: 'Thursdays 6–7 PM',
+  startsAt: new Date(0), endsAt: new Date(1), timezone: 'America/Los_Angeles', rangeText: null, occurrenceText: null, capacity: 6, spotsLeft: 4, availability: 'open', weekly: true, recurrence: 'Thursdays 6–7 PM',
   dayCount: null, amountCents: 3000, amountIsFrom: false, target: { kind: 'session', id: 'ses_1' }, ...patch,
 }) as FindCard
 
@@ -123,6 +123,16 @@ describe('cardLines', () => {
     })
     expect(cardLines(card({})).facts).toBe('Thu, Dec 3, 6:00 PM · NTRP 2.0–3.0')
     expect(cardLines(card({ rangeText: 'Thu, Dec 3 · 6–7 PM' })).facts).not.toContain('Thursdays')
+  })
+
+  it('prefers the shared occurrenceText, then rangeText, then whenText, and never trims or reformats it', () => {
+    const base = { lessonKind: 'hitting' as const, typeText: 'Paid hitting · 1 player', priceText: '$60', weekly: false, recurrence: null }
+    expect(cardLines(card({ ...base, occurrenceText: 'Sat, Dec 5 · 7–8 AM', rangeText: 'Sat, Dec 5 · 7:00 AM – 8:00 AM' })).facts).toBe('Available · Sat, Dec 5 · 7–8 AM · $60')
+    expect(cardLines(card({ ...base, occurrenceText: null, rangeText: 'Sat, Dec 5 · 7:00 AM – 8:00 AM' })).facts).toBe('Available · Sat, Dec 5 · 7:00 AM – 8:00 AM · $60')
+    expect(cardLines(card({ ...base, occurrenceText: null, rangeText: null, whenText: 'Sat, Dec 5, 7:00 AM' })).facts).toBe('Available · Sat, Dec 5, 7:00 AM · $60')
+    expect(cardLines(card({ ...base, occurrenceText: 'Sun, Nov 1 · 1:30 AM GMT−7 – 1:30 AM GMT−8', availability: 'waitlist', spotsText: 'Full · waitlist' })).facts)
+      .toBe('Full · waitlist · Sun, Nov 1 · 1:30 AM GMT−7 – 1:30 AM GMT−8 · $60')
+    expect(cardLines(card({ occurrenceText: 'Sat, Dec 5 · 6:30–8 PM' })).facts).toBe('Sat, Dec 5 · 6:30–8 PM · NTRP 2.0–3.0')
   })
 
   it('a one-off group uses its date range and has no level when none is set', () => {

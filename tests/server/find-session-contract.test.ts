@@ -90,6 +90,48 @@ describe('find.search sessions: the typed card contract', () => {
     await expect(as(stranger)('find.search', { forPlayerId: mia.id })).rejects.toBeTruthy()
   })
 
+  it('carries one compact occurrenceText per timed card, from the slot zone, and leaves rangeText as it was', async () => {
+    const alex = await makeProvider('Alex Rivera')
+    await verifySafety(alex)
+    const slot = async (title: string, startTime: string, durationMinutes: number, extra: Record<string, unknown> = {}) =>
+      makeSeries(alex, { kind: 'private', title, capacity: 1, startDate: day(3), repeatWeekdays: null, startTime, durationMinutes, ...extra })
+    await slot('Early', '07:00', 60)
+    await slot('Half past', '09:00', 90)
+    await slot('Across noon', '11:00', 60)
+    await slot('Evening', '17:00', 60)
+    await slot('Past midnight', '23:30', 60)
+    await makeSeries(alex, { kind: 'group', title: 'Weekly clinic', capacity: 6, startDate: day(4), repeatWeekdays: [weekdayOf(day(4))], endDate: day(12), startTime: '18:30', durationMinutes: 90 })
+    const eventId = await camp(alex, 'Winter Camp', 'all')
+    const maya = await makeUser('Maya Chen')
+    const result = await as(maya)('find.search', { matchLevel: false, forPlayerId: null })
+    const by = (title: string) => result.sessions.filter((c) => c.title === title)
+    const label = (n: number) => new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(`${day(n)}T12:00:00Z`)).replace(/,/g, ',')
+    expect(by('Early')[0].occurrenceText).toBe(`${label(3)} · 7–8 AM`)
+    expect(by('Half past')[0].occurrenceText).toBe(`${label(3)} · 9–10:30 AM`)
+    expect(by('Across noon')[0].occurrenceText).toBe(`${label(3)} · 11 AM–12 PM`)
+    expect(by('Evening')[0].occurrenceText).toBe(`${label(3)} · 5–6 PM`)
+    expect(by('Past midnight')[0].occurrenceText).toBe(`${label(3)} · 11:30 PM – ${label(4)} · 12:30 AM`)
+    expect(by('Weekly clinic').length).toBeGreaterThan(0)
+    for (const c of by('Weekly clinic')) expect(c.occurrenceText).toMatch(/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+ · 6:30–8 PM$/)
+    expect(new Set(by('Weekly clinic').map((c) => c.occurrenceText)).size).toBe(by('Weekly clinic').length)
+    const wc = result.sessions.find((c) => c.target.id === eventId)!
+    expect(wc.occurrenceText).toBeNull()
+    expect(wc.endsAt).toBeNull()
+    expect(by('Early')[0].rangeText).toMatch(/7:00 AM – 8:00 AM$/)
+    for (const c of result.sessions.filter((x) => x.kind === 'session')) expect(c.occurrenceText).toBeTruthy()
+  })
+
+  it('uses the slot’s own timezone, not the viewer’s or the server’s', async () => {
+    const ny = await makeProvider('Nina New York')
+    await db.query(`UPDATE providers SET timezone = 'America/New_York' WHERE id = $1`, [ny.providerId])
+    await makeSeries(ny, { kind: 'private', title: 'East slot', capacity: 1, startDate: day(3), repeatWeekdays: null, startTime: '07:00', durationMinutes: 60 })
+    const maya = await makeUser('Maya Chen')
+    const card = (await as(maya)('find.search', {})).sessions.find((c) => c.title === 'East slot')!
+    expect(card.timezone).toBe('America/New_York')
+    expect(card.occurrenceText).toMatch(/ · 7–8 AM$/)
+    expect(new Date(card.startsAt!).toISOString().slice(11, 16)).toMatch(/^(11|12):00$/)
+  })
+
   it('separates open from waitlist and omits what is closed, cancelled or past', async () => {
     const alex = await makeProvider('Alex Rivera')
     await makeSeries(alex, { title: 'Full slot', capacity: 1, startDate: day(3), repeatWeekdays: null, startTime: '08:00' })
