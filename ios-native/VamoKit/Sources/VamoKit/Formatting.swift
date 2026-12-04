@@ -157,6 +157,16 @@ public enum VamoFormat {
         "\(Self.date(date, timeZone: timeZone)), \(time(date, timeZone: timeZone))"
     }
 
+    public static func chatTime(_ date: Date, timeZone: String, now: Date = Date()) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: timeZone) ?? TimeZone(identifier: "America/Los_Angeles")!
+        let ago = calendar.dateComponents([.day], from: calendar.startOfDay(for: date), to: calendar.startOfDay(for: now)).day ?? 0
+        let p = parts(date, timeZone)
+        if ago == 0 { return time(date, timeZone: timeZone) }
+        if ago < 7 { return "\(weekdays[p.weekday]) \(time(date, timeZone: timeZone))" }
+        return "\(months[p.month]) \(p.day)"
+    }
+
     public static func dateTimeNoWeekday(_ date: Date, timeZone: String) -> String {
         let p = parts(date, timeZone)
         return "\(months[p.month]) \(p.day), \(time(date, timeZone: timeZone))"
