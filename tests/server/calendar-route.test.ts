@@ -55,8 +55,8 @@ function findDeep(node: unknown, type: unknown, out: Node[] = []): Node[] {
   return out
 }
 
-async function page(userId: string, params: Record<string, string>) {
-  const s = await createSession(db, userId, 'web')
+async function page(userId: string, params: Record<string, string>, token?: string) {
+  const s = token ? { token } : await createSession(db, userId, 'web')
   request.headers = new Headers({ host: 'localhost:3000', cookie: `${webCookieName()}=${s.token}` })
   const shell = (await CalendarPage({ searchParams: Promise.resolve(params) })) as ReactElement<Record<string, unknown>>
   const tree = typeof shell.type === 'function' ? await (shell.type as (p: unknown) => Promise<unknown>)(shell.props) : shell
@@ -139,6 +139,26 @@ describe('the real Calendar route', () => {
     expect(findDeep(tree, Segments)).toHaveLength(0)
     const withParam = await page(dave.userId, { who: mia })
     expect(JSON.stringify(findDeep(withParam, CalendarContent)[0].props)).not.toContain(mia)
+  })
+
+  it('maps a sole child to an opaque key with no chips and no identifier, and keeps the reset signature per web session and managed scope', async () => {
+    const coach = await makeProvider('Alex Rivera')
+    await verifySafety(coach)
+    const dave = await makeUser('Dave Kim')
+    const y = new Date().getUTCFullYear()
+    const mia = (await as(dave)('family.addJunior', { displayName: 'Mia Kim', birthDate: `${y - 11}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
+    const { sessionIds } = await makeSeries(coach, { title: 'Junior Clinic', audience: 'all', capacity: 4, methods: ['cash'], priceCents: 2500, startDate: daysFromToday(5), startTime: '17:30', repeatWeekdays: null })
+    await as(dave)('bookings.create', { sessionId: sessionIds[0], playerIds: [mia], method: 'cash', requestId: 'req-sole' })
+    const scopeOf = (tree: unknown) => (findDeep(tree, CalendarContent)[0].props as unknown as { scope: { chips: unknown[]; items: { whose: { key: string } }[]; signature: string } }).scope
+    const token = (await createSession(db, dave.userId, 'web')).token
+    const first = scopeOf(await page(dave.userId, {}, token))
+    expect(first.chips).toEqual([])
+    expect(first.items.map((i) => i.whose.key)).toEqual(['kid0'])
+    expect(JSON.stringify(first)).not.toContain(mia)
+    expect(scopeOf(await page(dave.userId, { view: 'list', date: D }, token)).signature).toBe(first.signature)
+    expect(scopeOf(await page(dave.userId, {})).signature).not.toBe(first.signature)
+    expect(first.signature).not.toContain(mia)
+    expect(first.signature).not.toContain('Mia')
   })
 
   it('offers a coach List, Day, Week and Month, with List showing the agenda and Month the month grid instead of the grid', async () => {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { ReactElement } from 'react'
-import { scopeOf, type CalendarScope } from '@/lib/calendar-scope'
+import { scopeOf as scopeOfList, type CalendarScope } from '@/lib/calendar-scope'
 import type { calendarList, ListItem } from '@/server/modules/calendar/list'
 
 type CalendarListRead = Awaited<ReturnType<typeof calendarList>>
@@ -11,6 +11,7 @@ vi.mock('react', async (load) => ({ ...(await load<typeof import('react')>()), u
 
 const { CalendarContent } = await import('@/components/calendar-list/calendar-content')
 
+const scopeOf = (r: CalendarListRead, marker = 'marker-a') => scopeOfList(r, marker)
 const MIA = 'ply_mia_hidden'
 const LEO = 'ply_leo_hidden'
 let n = 0
@@ -64,6 +65,21 @@ describe('choosing a chip is local state, with no URL and no identifier', () => 
     expect(html).not.toContain(MIA)
     expect(html).not.toContain(LEO)
     expect(html).not.toContain('who=')
+  })
+
+  it('drops the choice when only the viewer session changes, even though the chips look the same', () => {
+    choose(scopeOf(family(), 'marker-session-1'), 'Leo')
+    expect(titlesShown(scopeOf(family(), 'marker-session-1'))).toEqual(['Leo Clinic'])
+    expect(titlesShown(scopeOf(family(), 'marker-session-2'))).toEqual(['Mia Clinic', 'Leo Clinic', 'Own Lesson'])
+    expect(buttons(draw(scopeOf(family(), 'marker-session-2'))).filter((b) => b.props['aria-pressed'] === true).map((b) => b.props.children)).toEqual(['All'])
+  })
+
+  it('keeps the choice while the session and managed scope stay the same, whatever the date or view', () => {
+    const first = scopeOf(family(), 'marker-session-1')
+    choose(first, 'Leo')
+    const nextMonth = scopeOf({ ...family(), items: [item('Leo Clinic', LEO, 'Leo', 3), item('Mia Clinic', MIA, 'Mia', 2)] } as CalendarListRead, 'marker-session-1')
+    expect(nextMonth.signature).toBe(first.signature)
+    expect(titlesShown(nextMonth)).toEqual(['Leo Clinic'])
   })
 
   it('drops the choice when the family changes underneath it, so another family is never filtered by a stale child', () => {

@@ -4,7 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { CalendarContent } from '@/components/calendar-list/calendar-content'
 import { agendaTitle, buildAgenda, isDashed, whoseColor } from '@/lib/calendar-agenda'
 import { monthEnd, monthModel, monthStart, nextMonth, prevMonth } from '@/lib/calendar-month'
-import { inScope, scopeOf, selectedKey, type CalendarScope, type ScopeItem } from '@/lib/calendar-scope'
+import { inScope, scopeOf as scopeOfList, selectedKey, type CalendarScope, type ScopeItem } from '@/lib/calendar-scope'
+import { calendarScopeMarker } from '@/server/auth/calendar-scope'
 import type { calendarList, ListItem } from '@/server/modules/calendar/list'
 
 type CalendarListRead = Awaited<ReturnType<typeof calendarList>>
@@ -24,6 +25,8 @@ const listItem = (date: string, over: Partial<ListItem> = {}): ListItem => ({
 }) as ListItem
 
 const read = (items: ListItem[], chips: unknown[] = [], over: Record<string, unknown> = {}) => ({ today: TODAY, chips, items, empty: null, nextDate: null, ...over }) as CalendarListRead
+const MARK = 'marker-a'
+const scopeOf = (r: CalendarListRead, marker = MARK) => scopeOfList(r, marker)
 const ALL = { key: 'all', label: 'All', color: null }
 const twoKids = () => read(
   [listItem('2026-12-06', { title: 'Mia Clinic', whose: who.mia, who: 'Mia · Alex Rivera' }), listItem('2026-12-06', { title: 'Leo Clinic', whose: who.leo, who: 'Leo · Alex Rivera' }), listItem('2026-12-07', { title: 'Own Lesson', whose: who.me })],
@@ -98,6 +101,40 @@ describe('the viewer-scoped filter keeps children out of the URL and out of the 
     expect(selectedKey([], 'kid0')).toBe('all')
     const oneChild = scopeOf(read([listItem('2026-12-06', { whose: who.mia })], [ALL, who.mia, who.me]))
     expect(oneChild.signature).not.toBe(scope.signature)
+  })
+
+  it('maps a sole child’s key even though the server sends no chips for a single scope, so no raw identifier reaches the client', () => {
+    const only = read([listItem('2026-12-06', { title: 'Mia Clinic', whose: who.mia })], [])
+    const scope = scopeOf(only)
+    expect(scope.chips).toEqual([])
+    expect(scope.items.map((i) => i.whose.key)).toEqual(['kid0'])
+    expect(JSON.stringify(scope)).not.toContain(MIA_ID)
+    const mixed = scopeOf(read([listItem('2026-12-06', { whose: who.mia }), listItem('2026-12-07', { whose: who.leo }), listItem('2026-12-08', { whose: who.teach })], [ALL]))
+    expect(mixed.items.map((i) => i.whose.key)).toEqual(['kid0', 'kid1', 'teach'])
+    expect(JSON.stringify(mixed)).not.toContain(MIA_ID)
+    expect(JSON.stringify(mixed)).not.toContain(LEO_ID)
+  })
+
+  it('derives the reset marker from the viewer session and the exact managed scope, never from a name, and keeps it only for the same session and scope', () => {
+    const chips = [{ key: MIA_ID, label: 'Mia' }, { key: LEO_ID, label: 'Leo' }]
+    const same = calendarScopeMarker('aus_session_1', 'usr_dave', chips)
+    expect(calendarScopeMarker('aus_session_1', 'usr_dave', [...chips].reverse())).toBe(same)
+    expect(calendarScopeMarker('aus_session_2', 'usr_dave', chips)).not.toBe(same)
+    expect(calendarScopeMarker('aus_session_1', 'usr_other', chips)).not.toBe(same)
+    expect(calendarScopeMarker('aus_session_1', 'usr_dave', [{ key: 'ply_replaced', label: 'Mia' }, chips[1]])).not.toBe(same)
+    expect(calendarScopeMarker('aus_session_1', 'usr_dave', [chips[0]])).not.toBe(same)
+    expect(same).toMatch(/^[A-Za-z0-9_-]{22}$/)
+    for (const secret of [MIA_ID, LEO_ID, 'Mia', 'Leo', 'usr_dave', 'aus_session_1']) expect(same).not.toContain(secret)
+  })
+
+  it('gives the client a different reset signature for a replacement of the same shape, and the same one while the scope is unchanged', () => {
+    const mine = twoKids()
+    const a = scopeOf(mine, calendarScopeMarker('s1', 'u1', mine.chips))
+    expect(scopeOf(mine, calendarScopeMarker('s1', 'u1', mine.chips)).signature).toBe(a.signature)
+    expect(scopeOf(mine, calendarScopeMarker('s2', 'u1', mine.chips)).signature).not.toBe(a.signature)
+    const renamedRoster = read(mine.items, [ALL, { ...who.me }, { ...who.mia, key: 'ply_new_mia' }, who.leo])
+    expect(scopeOf(renamedRoster, calendarScopeMarker('s1', 'u1', renamedRoster.chips)).signature).not.toBe(a.signature)
+    expect(a.signature).not.toContain(MIA_ID)
   })
 
   it('sends no chips unless there is more than one kind, and keeps the teach, me and all keys readable', () => {

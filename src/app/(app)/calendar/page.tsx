@@ -20,10 +20,13 @@ import { CALENDAR_VIEW_COOKIE, CALENDAR_VIEW_LABELS, WEEK_START, calendarHref, c
 import { addDays, todayIn } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
+import { calendarScopeMarker } from '@/server/auth/calendar-scope'
 import { requireOnboarded, requireProviderPage } from '@/server/auth/guards'
+import { resolveAuth } from '@/server/auth/session'
 import { runAs } from '@/server/commands/run'
 import { AppError } from '@/server/errors'
 import type { AvailabilityRead } from '@/server/modules/availability/derive'
+import type { calendarList } from '@/server/modules/calendar/list'
 import { weekStartOf } from '@/server/modules/calendar/coach'
 import { RememberView } from './remember-view'
 
@@ -31,6 +34,11 @@ const PLAYER_VIEWS: readonly CalendarView[] = ['list']
 const COACH_VIEWS: readonly CalendarView[] = ['list', 'day', 'week', 'month']
 
 type Params = { view?: string; date?: string; who?: string }
+
+async function scopeFor(userId: string, list: Awaited<ReturnType<typeof calendarList>>) {
+  const auth = await resolveAuth()
+  return scopeOf(list, auth ? calendarScopeMarker(auth.authSessionKey, userId, list.chips) : 'none')
+}
 
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<Params> }) {
   const actor = await requireOnboarded()
@@ -42,7 +50,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const state = calendarState(params, { today, saved, fallback: 'list', available: PLAYER_VIEWS })
   const run = runAs(actor)
   const [todo, list] = await Promise.all([run('todo.list', {}), run('calendar.list', { from: today, to: addDays(today, AGENDA_SPAN - 1), timezone: zone })])
-  const scope = scopeOf(list)
+  const scope = await scopeFor(actor.userId, list)
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <RememberView view={state.view} />
@@ -66,7 +74,7 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   if (state.view === 'list') {
     const zone = await viewerTimeZone()
     const today = todayIn(zone)
-    const scope = scopeOf(await run('calendar.list', { from: today, to: addDays(today, AGENDA_SPAN - 1), timezone: zone }))
+    const scope = await scopeFor(actor.userId, await run('calendar.list', { from: today, to: addDays(today, AGENDA_SPAN - 1), timezone: zone }))
     return (
       <div className="mx-auto max-w-3xl space-y-6">
         <RememberView view={state.view} />
@@ -82,7 +90,7 @@ async function CoachCalendar({ params, saved }: { params: Params; saved: string 
   }
   if (state.view === 'month') {
     const zone = await viewerTimeZone()
-    const scope = scopeOf(await run('calendar.list', { from: monthStart(state.date), to: monthEnd(state.date), timezone: zone }))
+    const scope = await scopeFor(actor.userId, await run('calendar.list', { from: monthStart(state.date), to: monthEnd(state.date), timezone: zone }))
     return (
       <div className="mx-auto max-w-3xl space-y-6">
         <RememberView view={state.view} />
