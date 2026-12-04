@@ -10,6 +10,8 @@ import { fail } from '../../errors'
 import { newId } from '../../ids'
 import { enqueue } from '../notifications/outbox'
 import { creditBalance, lockUsableCredit, returnCredit, spendCredit } from '../packages/packages'
+import { isPerLesson } from './payment-scope'
+import { repeatCardBookings } from './repeat-card'
 import { choosePayMethod, type PayChoice } from '../payments/payhow'
 import { cancelOpenCheckouts, createCheckoutPayment, createOffSessionPayment, defaultPaymentMethod, requestRefund, type Payment } from '../payments/core'
 import { reshareOrder } from '../payments/orders'
@@ -836,19 +838,21 @@ export async function chargeDayBefore(db: Db, bookingIds?: string[]): Promise<Ef
        AND NOT EXISTS (SELECT 1 FROM payments p WHERE p.booking_id = b.id AND p.purpose = 'booking' AND p.status IN ('pending','succeeded','partially_refunded','refunded'))
      ORDER BY s.starts_at LIMIT 200`, [bookingIds ?? null])
   await forEachIsolated(due, 'bookings.day_before_failed', (r) => r.id, async (r) => {
-    addEffects(effects, await tx(async (t) => {
-      const { booking, session } = await lockBooking(t, r.id)
-      const charges = noEffects()
-      if (booking.status !== 'confirmed' || booking.paymentStatus !== 'due' || booking.cardTiming !== 'day_before') return charges
-      if (new Date(session.startsAt).getTime() - Date.now() > session.cancelWindowHours * 3_600_000 || session.status !== 'scheduled') return charges
-      const open = await maybeOne(t, `SELECT 1 FROM payments WHERE booking_id = $1 AND purpose = 'booking' AND status IN ('pending','succeeded','partially_refunded','refunded') FOR UPDATE`, [booking.id])
-      if (open) return charges
-      if (await maybeOne(t, `SELECT 1 FROM bookings WHERE id = $1 AND sent_at IS NOT NULL`, [booking.id])) return charges
-      const status = await chargeLater(t, booking, session, 'booking', booking.priceCents, charges)
-      await t.query(`UPDATE bookings SET payment_status = $2, updated_at = now() WHERE id = $1`, [booking.id, status === 'due' ? 'charging' : status])
-      return charges
-    }))
+    addEffects(effects, await tx((t) => queueDayBefore(t, r.id)))
   })
+  return effects
+}
+
+async function queueDayBefore(t: Db, bookingId: string): Promise<Effects> {
+  const { booking, session } = await lockBooking(t, bookingId)
+  const effects = noEffects()
+  if (booking.status !== 'confirmed' || booking.paymentStatus !== 'due' || booking.cardTiming !== 'day_before') return effects
+  if (new Date(session.startsAt).getTime() - Date.now() > session.cancelWindowHours * 3_600_000 || new Date(session.endsAt).getTime() <= Date.now() || session.status !== 'scheduled') return effects
+  const open = await maybeOne(t, `SELECT 1 FROM payments WHERE booking_id = $1 AND purpose = 'booking' AND status IN ('pending','succeeded','partially_refunded','refunded') FOR UPDATE`, [booking.id])
+  if (open) return effects
+  if (await maybeOne(t, `SELECT 1 FROM bookings WHERE id = $1 AND sent_at IS NOT NULL`, [booking.id])) return effects
+  const status = await chargeLater(t, booking, session, 'booking', booking.priceCents, effects)
+  await t.query(`UPDATE bookings SET payment_status = $2, updated_at = now() WHERE id = $1`, [booking.id, status === 'due' ? 'charging' : status])
   return effects
 }
 
@@ -1113,16 +1117,20 @@ export async function completeSessions(db: Db): Promise<Effects> {
 }
 
 async function confirmRepeat(t: Db, booking: Booking, session: SessionView, paymentId: string, confirmed: SessionView[]): Promise<Effects> {
-  const siblings = await t.query<{ id: string; status: string; sessionId: string }>(
-    `SELECT b.id, b.status, b.session_id AS "sessionId" FROM bookings b JOIN sessions s ON s.id = b.session_id
-     WHERE b.booked_by_user_id = $1 AND b.offering_id = $2 AND b.id <> $3 AND b.created_at = $4 AND b.status NOT IN ('waitlisted', 'requested', 'offered') ORDER BY s.starts_at`,
-    [booking.bookedByUserId, booking.offeringId, booking.id, booking.createdAt])
+  const perLesson = isPerLesson(session)
+  const siblings = perLesson ? (await repeatCardBookings(t, booking.id)).filter((b) => b.id !== booking.id && !['waitlisted', 'requested', 'offered'].includes(b.status))
+    : await t.query<{ id: string; status: string; sessionId: string }>(
+      `SELECT b.id, b.status, b.session_id AS "sessionId" FROM bookings b JOIN sessions s ON s.id = b.session_id
+       WHERE b.booked_by_user_id = $1 AND b.offering_id = $2 AND b.id <> $3 AND b.created_at = $4 AND b.status NOT IN ('waitlisted', 'requested', 'offered') ORDER BY s.starts_at`,
+      [booking.bookedByUserId, booking.offeringId, booking.id, booking.createdAt])
+  const confirmedIds = [booking.id]
   const skipped: string[] = []
   for (const sibling of siblings) {
     const other = await lockSession(t, sibling.sessionId)
     if (sibling.status === 'held' && other.status === 'scheduled' && new Date(other.startsAt).getTime() > Date.now()) {
       await t.query(`UPDATE bookings SET status = 'confirmed', payment_status = 'due', hold_expires_at = NULL, updated_at = now() WHERE id = $1`, [sibling.id])
       confirmed.push(other)
+      confirmedIds.push(sibling.id)
     } else skipped.push(formatDateTime(other.startsAt, other.timezone, { weekday: undefined, hour: undefined, minute: undefined }))
   }
   if (skipped.length) {
@@ -1130,8 +1138,12 @@ async function confirmRepeat(t: Db, booking: Booking, session: SessionView, paym
     await notifyBooker(t, booking, 'booking.partly_confirmed', `${total - skipped.length} of ${total} lessons confirmed`,
       `${skipped.join(', ')} couldn’t be confirmed; ask ${session.providerName.trim().split(/\s+/)[0]}.`, `booking.partly_confirmed:${paymentId}`)
   }
-  await postSystemMessage(t, { kind: 'booked', bookingIds: [booking.id, ...siblings.map((x) => x.id)] })
-  return chargeDayBefore(t, [booking.id, ...siblings.map((x) => x.id)])
+  const bookingIds = perLesson ? confirmedIds : [booking.id, ...siblings.map((x) => x.id)]
+  await postSystemMessage(t, { kind: 'booked', bookingIds })
+  if (!perLesson) return chargeDayBefore(t, bookingIds)
+  const effects = noEffects()
+  for (const id of bookingIds) addEffects(effects, await queueDayBefore(t, id))
+  return effects
 }
 
 export async function onBookingPaid(t: Db, payment: Payment, kind: 'paid' | 'card_saved', quiet = false): Promise<Effects> {
