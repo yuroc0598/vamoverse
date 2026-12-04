@@ -59,7 +59,7 @@ export function Signups({ eventId, rows, canExport, canMessage, timeZone, option
                 {r.actions.admit && r.admitLabel && <Button size="sm" variant="outline" disabled={admit.pending} onClick={async () => { if (await ask(r.admitConfirm ?? r.admitLabel!)) void act(admit.run({ registrationId: r.registrationId }).then((x) => { if (x) toast.success(x.message); return x })) }}>{r.admitLabel}</Button>}
                 {r.actions.markPaid && r.markPaidConfirm && <MarkPaidButton target={{ registrationId: r.registrationId }} confirm={r.markPaidConfirm} methods={r.markPaidMethods} preferred={r.markPaidMethod} label={r.markPaidLabel} />}
                 {r.paidFix && <FixPaidButton fix={r.paidFix} />}
-                {r.owedCents > 0 && r.actions.markPaid && !r.sentClaim && (
+                {(r.actions.remind || r.remindedText) && (
                   <Button size="sm" variant="outline" disabled={!r.actions.remind} onClick={() => act(remind.run({ registrationId: r.registrationId }))}>{r.actions.remind ? PAYMENT_REMINDER_COPY.sendReminder : r.remindedText ?? PAYMENT_REMINDER_COPY.remindedToday}</Button>
                 )}
                 {r.actions.waive && <Button size="sm" variant="ghost" onClick={() => act(waive.run({ registrationId: r.registrationId }))}>Don’t charge</Button>}

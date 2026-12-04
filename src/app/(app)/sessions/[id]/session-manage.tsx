@@ -67,7 +67,7 @@ export function Roster({ entries, timeZone, noun = 'lesson', hitting = false, st
               {e.actions.admit && e.admitLabel && <Button size="sm" variant="outline" disabled={admit.pending} onClick={async () => { if (await ask(e.admitConfirm ?? e.admitLabel!)) void act(admit.run({ bookingId: e.bookingId })) }}>{e.admitLabel}</Button>}
               {e.actions.markPaid && e.markPaidConfirm && <MarkPaidButton target={{ bookingId: e.bookingId }} confirm={e.markPaidConfirm} methods={e.markPaidMethods} preferred={e.markPaidMethod} label={e.markPaidLabel} />}
               {e.paidFix && <FixPaidButton fix={e.paidFix} />}
-              {e.owedCents > 0 && !e.sentClaim && (e.actions.remind || e.remindedText) && (
+              {(e.actions.remind || e.remindedText) && (
                 <Button size="sm" variant="outline" disabled={!e.actions.remind || remind.pending} onClick={() => act(remind.run({ bookingId: e.bookingId }))}>
                   {e.actions.remind ? PAYMENT_REMINDER_COPY.sendReminder : e.remindedText ?? PAYMENT_REMINDER_COPY.remindedToday}
                 </Button>
