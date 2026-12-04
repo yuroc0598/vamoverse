@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { BackLink } from '@/components/back-to-me'
+import { MentionText } from '@/components/chat/mention-text'
 import { Button } from '@/components/ui/button'
 import { call } from '@/lib/client/api'
 import { appendHits, failurePhase, moreFailed, type Hit, type Phase } from '@/lib/chat-search-state'
@@ -75,7 +76,7 @@ export function SearchScreen({ threadId, chatBoundary, zone }: { threadId: strin
                 {phase.hits.map((h) => (
                   <li key={h.messageId}>
                     <Link href={searchHitHref(threadId, h.messageId)} prefetch={false} className="block min-h-12 px-4 py-3 hover:bg-gray-50">
-                      <span className="block whitespace-pre-wrap break-words text-sm">{h.text}</span>
+                      <span className="block whitespace-pre-wrap break-words text-sm"><MentionText text={h.text} spans={h.mentionSpans} /></span>
                       <span className="block text-xs text-muted-foreground">{h.sender.mine ? C.me : h.sender.label} · {formatDateTime(h.sentAt, zone)}</span>
                     </Link>
                   </li>
