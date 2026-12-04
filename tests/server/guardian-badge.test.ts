@@ -8,7 +8,8 @@ import { markPrivate } from '@/server/http'
 import { db } from '@/server/db'
 import { runAs } from '@/server/commands/run'
 import { resetDb } from '../helpers/db'
-import { inDays, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { inDays, makeSeries, makeUser } from '../helpers/factories'
+import { world } from '../helpers/guardian-world'
 import { as } from '../helpers/run'
 
 const request = vi.hoisted(() => ({ headers: new Headers() }))
@@ -33,15 +34,6 @@ beforeEach(resetDb)
 
 type Card = { id: string; mine?: string | null; mineChild?: { firstName: string } | null }
 
-async function world() {
-  const coach = await makeProvider('Alex Rivera')
-  await verifySafety(coach)
-  const { sessionIds: [sessionId] } = await makeSeries(coach, { title: 'Junior clinic', audience: 'all', capacity: 8, priceCents: 0, methods: [], startDate: inDays(3), allowOverlap: true })
-  const slug = (await db.query<{ slug: string }>(`SELECT slug FROM providers WHERE id = $1`, [coach.providerId]))[0].slug
-  const guardian = await makeUser('Dave Kim')
-  const kid = async (name: string) => (await as(guardian)('family.addJunior', { displayName: name, birthDate: `${new Date().getUTCFullYear() - 9}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } }))!.id
-  return { coach, sessionId, slug, guardian, kid }
-}
 const cardsFor = async (viewer: Parameters<typeof as>[0] | null, slug: string, sessionId: string) => {
   const result = (viewer ? await as(viewer)('schedule.public', { slug }) : await runAs(null)('schedule.public', { slug })) as unknown as { sessions: Card[] }
   return result.sessions.find((s) => s.id === sessionId)!

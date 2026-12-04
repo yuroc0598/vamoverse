@@ -1,28 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from '@/server/db'
-import { addDays, daysFromToday, formatDateTime } from '@/lib/time'
+import { addDays, formatDateTime } from '@/lib/time'
 import { confirmedLineOf, mergeRows, type Confirmed } from '@/lib/todo-confirm'
 import type { TodoCard } from '@/server/modules/calendar/todo-list'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { makeProvider, makeUser } from '../helpers/factories'
+import { room } from '../helpers/letin-room'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
 
 type Coach = Awaited<ReturnType<typeof makeProvider>>
-
-async function room(opts: { price?: number; methods?: string[]; capacity?: number; cardTiming?: string } = {}) {
-  const coach = await makeProvider('Sam Okafor', { coaching: false, hitting: true })
-  await connectPayouts(coach)
-  await verifySafety(coach)
-  await as(coach)('payHow.update', { takesCash: true })
-  const date = daysFromToday(9)
-  const { sessionIds: [sessionId] } = await makeSeries(coach, {
-    kind: 'hitting', title: 'Winter hitting', capacity: opts.capacity ?? 1, priceCents: opts.price ?? 4000, methods: opts.methods ?? ['cash'], cardTiming: opts.cardTiming,
-    levelSystem: 'ntrp', levelMin: 3, levelMax: 4, startDate: date, startTime: '09:00', allowOverlap: true,
-  })
-  return { coach, sessionId, date }
-}
 
 const cards = async (coach: Coach) => ((await as(coach)('todo.list', {})) as unknown as { cards: TodoCard[] }).cards
 const days = async (coach: Coach, from: string, to = from) =>

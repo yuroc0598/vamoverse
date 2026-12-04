@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db } from '@/server/db'
-import { addDays, daysFromToday, formatDateTime, formatTime } from '@/lib/time'
+import { addDays, formatDateTime, formatTime } from '@/lib/time'
 import { resetDb } from '../helpers/db'
-import { connectPayouts, makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { makeProvider, makeUser } from '../helpers/factories'
+import { room } from '../helpers/letin-room'
 import { as } from '../helpers/run'
 
 beforeEach(async () => {
@@ -10,19 +11,6 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-03T20:00:00Z') })
 })
 afterEach(() => { vi.useRealTimers() })
-
-async function room(opts: { price?: number; methods?: string[]; capacity?: number; cardTiming?: string } = {}) {
-  const coach = await makeProvider('Sam Okafor', { coaching: false, hitting: true })
-  await connectPayouts(coach)
-  await verifySafety(coach)
-  await as(coach)('payHow.update', { takesCash: true })
-  const date = daysFromToday(9)
-  const { sessionIds: [sessionId] } = await makeSeries(coach, {
-    kind: 'hitting', title: 'Winter hitting', capacity: opts.capacity ?? 1, priceCents: opts.price ?? 4000, methods: opts.methods ?? ['cash'], cardTiming: opts.cardTiming,
-    levelSystem: 'ntrp', levelMin: 3, levelMax: 4, startDate: date, startTime: '09:00', allowOverlap: true,
-  })
-  return { coach, sessionId, date }
-}
 
 const approve = (coach: Awaited<ReturnType<typeof makeProvider>>, bookingId: string) => as(coach)('bookings.approve', { bookingId }) as Promise<Record<string, unknown>>
 

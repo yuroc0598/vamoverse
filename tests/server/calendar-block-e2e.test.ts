@@ -5,15 +5,15 @@ import { db } from '@/server/db'
 import { AppError } from '@/server/errors'
 import { addDays, daysFromToday, zonedToUtc } from '@/lib/time'
 import type { ProviderActor } from '@/server/commands/define'
-import { calendarItemHref } from '@/components/calendar-card'
 import { CalendarGrid } from '@/components/calendar-grid/calendar-grid'
 import { outcomeFrom, type WriteOutcome, type Writer } from '@/lib/calendar-grid/availability-client'
 import { planBlock, settleBlock, type LiveRead } from '@/lib/calendar-grid/controller'
 import { blockedMessage, draftForBlock, type BlockDraft } from '@/lib/calendar-grid/form'
-import { gridFrom, type GridResult, type SourceDay } from '@/lib/calendar-grid/read'
+import { gridFrom, type GridResult } from '@/lib/calendar-grid/read'
 import { dayFrame } from '@/lib/calendar-grid/frame'
 import { resetDb } from '../helpers/db'
 import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { sourcesFor } from '../helpers/calendar-sources'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -47,14 +47,6 @@ function writerFor(c: ProviderActor, spy: { name: string; input: unknown }[] = [
     remove: (input) => call('availability.remove', input),
     block: (input) => call('availability.block', input),
   }
-}
-
-async function sourcesFor(c: ProviderActor, dates: string[]): Promise<SourceDay[]> {
-  const { days } = await as(c)('calendar.days', { from: dates[0], to: dates[dates.length - 1] })
-  return days.map((d) => ({
-    date: d.date, title: d.title, isToday: d.isToday,
-    items: d.items.map((i) => ({ id: i.id, kind: i.kind, title: i.title, startsAt: i.startsAt, endsAt: i.endsAt, cancelled: i.cancelled, statusLabel: i.statusLabel, href: calendarItemHref(i) })),
-  }))
 }
 
 async function session(c: ProviderActor, dates: string[] = [D]) {

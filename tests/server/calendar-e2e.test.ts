@@ -5,7 +5,6 @@ import { db } from '@/server/db'
 import { AppError } from '@/server/errors'
 import { addDays, daysFromToday, zonedToUtc } from '@/lib/time'
 import type { ProviderActor } from '@/server/commands/define'
-import { calendarItemHref } from '@/components/calendar-card'
 import { CalendarGrid } from '@/components/calendar-grid/calendar-grid'
 import { outcomeFrom, type WriteOutcome, type Writer } from '@/lib/calendar-grid/availability-client'
 import { planRemove, planWrite, seedFromHeld, settleWrite, type LiveRead, type Settle } from '@/lib/calendar-grid/controller'
@@ -14,6 +13,7 @@ import { gridFrom, writesEnabled, type GridDay, type GridResult, type SourceDay 
 import { emptySlots } from '@/lib/calendar-grid/slots'
 import { resetDb } from '../helpers/db'
 import { makeProvider } from '../helpers/factories'
+import { sourcesFor } from '../helpers/calendar-sources'
 import { as } from '../helpers/run'
 
 beforeEach(resetDb)
@@ -46,14 +46,6 @@ function writerFor(c: ProviderActor, spy: { name: string; input: unknown }[] = [
     remove: (input) => call('availability.remove', input),
     block: (input) => call('availability.block', input),
   }
-}
-
-async function sourcesFor(c: ProviderActor, dates: string[]): Promise<SourceDay[]> {
-  const { days } = await as(c)('calendar.days', { from: dates[0], to: dates[dates.length - 1] })
-  return days.map((d) => ({
-    date: d.date, title: d.title, isToday: d.isToday,
-    items: d.items.map((i) => ({ id: i.id, kind: i.kind, title: i.title, startsAt: i.startsAt, endsAt: i.endsAt, cancelled: i.cancelled, statusLabel: i.statusLabel, href: calendarItemHref(i) })),
-  }))
 }
 
 type Ui = Awaited<ReturnType<typeof session>>

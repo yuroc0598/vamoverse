@@ -1,25 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addDays, todayIn, weekdayOf } from '@/lib/time'
 import { db } from '@/server/db'
 import * as channels from '@/server/modules/notifications/channels'
 import { deliverPending } from '@/server/modules/notifications/dispatcher'
 import { unreadCount } from '@/server/modules/messaging/messages'
 import { resetDb } from '../helpers/db'
-import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { makeProvider, makeUser, verifySafety } from '../helpers/factories'
+import { groupOf } from '../helpers/chat-group'
 import { as } from '../helpers/run'
 import type { Actor } from '@/server/modules/users/accounts'
 
 beforeEach(resetDb)
 afterEach(() => vi.restoreAllMocks())
-
-async function groupOf(coach: Awaited<ReturnType<typeof makeProvider>>, title: string, people: Actor[], startTime = '18:00') {
-  const series = await makeSeries(coach, {
-    title, audience: 'all', capacity: 10, repeatWeekdays: [weekdayOf(addDays(todayIn('America/Los_Angeles'), 2))],
-    endDate: addDays(todayIn('America/Los_Angeles'), 30), startTime,
-  })
-  for (const who of people) await as(who)('bookings.create', { sessionId: series.sessionIds[0] })
-  return (await as(coach)('messages.start', { offeringId: series.offering.id })).threadId
-}
 
 async function world() {
   const coach = await makeProvider('Alex Rivera')
@@ -36,7 +27,6 @@ async function world() {
 
 const rowsFor = (userId: string) => db.query<{ kind: string; email_status: string; push_status: string }>(`SELECT kind, email_status, push_status FROM notifications WHERE user_id = $1 AND kind IN ('message.new', 'message.broadcast') ORDER BY created_at`, [userId])
 const mentionRows = () => db.query<{ mentioned_user_id: string; message_id: string }>(`SELECT mentioned_user_id, message_id FROM chat_message_mentions`)
-
 
 describe('mentions and notification tiers', () => {
   it('pushes and badges a mentioned member on Only @mentions, nobody else on that tier, and never a member on Updates only', async () => {
@@ -92,7 +82,6 @@ describe('mentions and notification tiers', () => {
     expect(push.mock.calls.filter((c) => c[0].token === 'a'.repeat(64))).toHaveLength(1)
   })
 })
-
 
 describe('deleted messages and mentions', () => {
   it('drops the mention, and the badge it caused, when the message is deleted', async () => {

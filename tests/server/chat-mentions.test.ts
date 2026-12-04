@@ -1,26 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { addDays, todayIn, weekdayOf } from '@/lib/time'
 import { flushActivity } from '@/server/activity/sink'
 import { db } from '@/server/db'
 import { mentionRef } from '@/server/modules/messaging/mentions'
 import * as channels from '@/server/modules/notifications/channels'
 import { deliverPending } from '@/server/modules/notifications/dispatcher'
 import { resetDb } from '../helpers/db'
-import { makeProvider, makeSeries, makeUser, verifySafety } from '../helpers/factories'
+import { makeProvider, makeUser, verifySafety } from '../helpers/factories'
+import { groupOf } from '../helpers/chat-group'
 import { as } from '../helpers/run'
 import type { Actor } from '@/server/modules/users/accounts'
 
 beforeEach(resetDb)
 afterEach(() => vi.restoreAllMocks())
-
-async function groupOf(coach: Awaited<ReturnType<typeof makeProvider>>, title: string, people: Actor[], startTime = '18:00') {
-  const series = await makeSeries(coach, {
-    title, audience: 'all', capacity: 10, repeatWeekdays: [weekdayOf(addDays(todayIn('America/Los_Angeles'), 2))],
-    endDate: addDays(todayIn('America/Los_Angeles'), 30), startTime,
-  })
-  for (const who of people) await as(who)('bookings.create', { sessionId: series.sessionIds[0] })
-  return (await as(coach)('messages.start', { offeringId: series.offering.id })).threadId
-}
 
 async function world() {
   const coach = await makeProvider('Alex Rivera')
