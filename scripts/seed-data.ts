@@ -343,6 +343,26 @@ export async function seed(): Promise<boolean> {
      FROM (SELECT id, DATE '2026-07-13' + (row_number() OVER (ORDER BY date) - 1)::int AS day FROM event_days WHERE event_id = $1) v WHERE d.id = v.id`, [summer.event.id])
   await db.query(`UPDATE events SET status = 'completed' WHERE id = $1`, [summer.event.id])
 
+  const openAt = async (providerId: string, days: number, time: string, minutes: number): Promise<{ date: string; time: string }> => {
+    const date = inDays(days)
+    const [h, m] = time.split(':').map(Number)
+    for (let step = 0; step < 12; step++) {
+      const total = h * 60 + m + step * 30
+      const at = `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+      const starts = zonedToUtc(date, at, DEFAULT_TIME_ZONE)
+      const [taken] = await db.query(`SELECT 1 FROM sessions WHERE provider_id = $1 AND status = 'scheduled' AND starts_at < $3 AND ends_at > $2 LIMIT 1`, [providerId, starts, new Date(starts.getTime() + minutes * 60_000)])
+      if (!taken) return { date, time: at }
+    }
+    throw new Error(`No free ${minutes}-minute slot on day ${days}`)
+  }
+
+  const hittingSlot = await openAt(sam.providerId, 6, '09:30', 60)
+  const hittingRequest = await hitter('offerings.create', { holidays: 'keep',
+    kind: 'hitting', title: 'Paid hitting', capacity: 1, priceCents: 6000, methods: ['card'], audience: 'adults', levelSystem: 'ntrp', levelMin: 4.5, levelMax: 6,
+    startDate: hittingSlot.date, startTime: hittingSlot.time, durationMinutes: 60, allowOverlap: true,
+  })
+  await runAs(olivia)('bookings.create', { sessionId: hittingRequest.sessionId!, method: 'card' })
+
   return true
 }
 
