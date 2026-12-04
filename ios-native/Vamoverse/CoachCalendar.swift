@@ -165,7 +165,10 @@ struct CoachCalendarScreen: View {
 
     var body: some View {
         Group {
-            if view == "week" {
+            if CalendarGridFlag.enabled {
+                CalendarDayGridScreen(date: view == "week" ? CalendarDates.startOfWeek(today) : today, view: view == "week" ? .week : .day)
+                    .id(view)
+            } else if view == "week" {
                 CalendarWeeksList(today: today, setup: $setup)
             } else {
                 TodayAndTomorrow(today: today, setup: $setup)
