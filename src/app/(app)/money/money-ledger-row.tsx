@@ -22,9 +22,9 @@ export function MoneyLedgerRowView({ row, isPending, reload }: { row: MoneyRowDa
   const offered = row.actions.filter((action) => ledgerActionLabel(action) && action.methods?.length !== 0)
   const copy = (
     <>
-      <Avatar name={row.person} size={28} />
+      <Avatar name={row.person} photoUrl={row.photoUrl} size={28} />
       <span className="min-w-0 py-1">
-        <span className="block break-words text-sm font-semibold">{[row.person, row.title].filter(Boolean).join(' · ')}</span>
+        <span className="block truncate text-sm font-semibold">{[row.person, row.what].filter(Boolean).join(' · ')}</span>
         {detail && <span className="mt-0.5 block break-words text-xs text-muted-foreground">{detail}</span>}
         {isPending && row.remindedText && <span className="block break-words text-xs font-semibold text-clay-700">{row.remindedText}</span>}
       </span>

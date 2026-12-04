@@ -51,3 +51,31 @@ describe('Money action emphasis is Money-only and matches Web', () => {
     expect(users).toEqual(['MoneyLedgerRowView.swift'])
   })
 })
+
+describe('Money iOS row and footer source contract', () => {
+  const model = readFileSync('ios-native/VamoKit/Sources/VamoKit/MoneyLedger.swift', 'utf8')
+
+  it('reads the activity and the counterparty photo from the server row, never from a name', () => {
+    expect(model).toContain('public let what: String?')
+    expect(model).toContain('public let photoUrl: String?')
+    expect(rowView).toContain('Avatar(name: row.person, photoUrl: row.photoUrl, size: 28)')
+    expect(rowView).toContain('row.what.flatMap { $0.isEmpty ? nil : $0 } ?? row.title')
+    expect(rowView).not.toContain('photoUrl: nil')
+    expect(rowView).not.toMatch(/components\(separatedBy: " · "\)/)
+  })
+
+  it('keeps line one on a single line and the whole label available to VoiceOver', () => {
+    expect(rowView).toContain('Text(heading).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)')
+    expect(rowView).toContain('.accessibilityElement(children: .combine)')
+  })
+
+  it('no longer shows Last 30 days or Receipts in the Money footer, while the report and receipts screens remain', () => {
+    expect(screen).not.toContain('Receipts')
+    expect(screen).not.toContain('last30Days')
+    expect(screen).not.toContain('AppLink.payments')
+    const money = readFileSync('ios-native/Vamoverse/MoneyScreen.swift', 'utf8')
+    expect(money).toContain('struct YouGetPaidList')
+    expect(money).toContain('YouPayList()')
+  })
+})
+

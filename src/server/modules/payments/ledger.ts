@@ -22,6 +22,8 @@ export interface LedgerRow {
   amountCents: number
   amountText: string
   person: string
+  what: string
+  photoUrl: string | null
   title: string
   whenText: string
   at: Date
@@ -43,6 +45,7 @@ export interface MoneyLedger {
 }
 
 const MONTHS_PER_PAGE = 6
+const counterpart = new WeakMap<LedgerRow, string>()
 const EVENT_CAP = 2000
 const first = (name: string | null | undefined) => (name ?? '').trim().split(/\s+/)[0] || ''
 const signed = (cents: number) => `${cents < 0 ? '−' : '+'}${formatMoney(Math.abs(cents))}`
@@ -90,17 +93,20 @@ function pendingRow(group: StatusGroup): LedgerRow {
   const amountCents = pay ? -status.amountCents : status.amountCents
   const names = pay || whole ? playersText([...new Set(members.map((m) => first(m.player)))]) : first(lead.player)
   const title = whole ? `${lead.title.split(' · ')[0]} · ${names}` : `${lead.title} · ${first(lead.player)}`
+  const what = lead.kind === 'registration' ? lead.eventTitle ?? '' : lead.title
   const reportedCents = members.reduce((sum, member) => sum + (member.sentCents ?? member.baseCents), 0)
   const label = !pay && status.state === 'sent'
     ? LEDGER_COPY.reportedPaid.replace('{person}', status.person).replace('{amount}', formatMoney(reportedCents))
     : status.label
-  return {
+  const row: LedgerRow = {
     id: whole ? `pending:order:${status.ref}:${lead.role}` : `pending:${lead.kind}:${lead.id}:${lead.role}`,
     kind: status.scope, ref: status.ref, side: status.side,
-    amountCents, amountText: signed(amountCents), person: status.person, title, whenText: lead.whenText, at: lead.at, state: status.state, label, method: status.method,
+    amountCents, amountText: signed(amountCents), person: status.person, what, photoUrl: null, title, whenText: lead.whenText, at: lead.at, state: status.state, label, method: status.method,
     remindedText: null,
     actions: group.actions, destination: group.destination,
   }
+  counterpart.set(row, lead.counterpartUserId)
+  return row
 }
 
 export interface PendingResult { rows: LedgerRow[]; omitted: number }
@@ -113,7 +119,7 @@ export async function pendingWithInventory(db: Db, actor: Actor): Promise<Pendin
 
 interface MoneyEvent {
   rowId: string; key: string; at: Date; price: number; fee: number; method: string | null; providerId: string; payerId: string | null
-  providerName: string; payerName: string | null; player: string | null; title: string | null; orderId: string | null; bookingId: string | null; registrationId: string | null; purchaseId: string | null
+  providerName: string; payerName: string | null; providerUserId: string; what: string | null; player: string | null; title: string | null; orderId: string | null; bookingId: string | null; registrationId: string | null; purchaseId: string | null
   startsAt: Date | null; timezone: string | null; firstDay: string | null; lastDay: string | null
 }
 
@@ -125,7 +131,7 @@ const PAYMENT_FROM = `
 
 const PAYMENT_COLUMNS = `
   COALESCE(p.order_id, p.checkout_lead_id, p.id) AS key, p.provider_id AS "providerId", p.payer_user_id AS "payerId", pu.display_name AS "providerName", u.display_name AS "payerName",
-  COALESCE(b.player_name, er.player_name) AS player, COALESCE(o.title, ev.title || ' · ' || eo.label, pk.name) AS title, p.order_id AS "orderId", p.booking_id AS "bookingId",
+  COALESCE(b.player_name, er.player_name) AS player, COALESCE(o.title, ev.title || ' · ' || eo.label, pk.name) AS title, COALESCE(o.title, ev.title, pk.name) AS what, pu.id AS "providerUserId", p.order_id AS "orderId", p.booking_id AS "bookingId",
   p.registration_id AS "registrationId", p.package_purchase_id AS "purchaseId", s.starts_at AS "startsAt", COALESCE(o.timezone, ev.timezone) AS timezone,
   (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "lastDay"`
 
@@ -151,7 +157,7 @@ const DIRECT_FROM = (alias: string) => `
 
 const DIRECT_COLUMNS = (alias: string) => `
   COALESCE(b.order_id, er.order_id, ${alias}.id) AS key, ${alias}.provider_id AS "providerId", u.id AS "payerId", pu.display_name AS "providerName", u.display_name AS "payerName",
-  COALESCE(b.player_name, er.player_name) AS player, COALESCE(o.title, ev.title || ' · ' || eo.label) AS title, COALESCE(b.order_id, er.order_id) AS "orderId", ${alias}.booking_id AS "bookingId",
+  COALESCE(b.player_name, er.player_name) AS player, COALESCE(o.title, ev.title || ' · ' || eo.label) AS title, COALESCE(o.title, ev.title) AS what, pu.id AS "providerUserId", COALESCE(b.order_id, er.order_id) AS "orderId", ${alias}.booking_id AS "bookingId",
   ${alias}.registration_id AS "registrationId", NULL::text AS "purchaseId", s.starts_at AS "startsAt", COALESCE(o.timezone, ev.timezone) AS timezone,
   (SELECT min(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "firstDay", (SELECT max(d.date)::text FROM event_days d WHERE d.id = ANY(${regDaysSql('er', 'eo')})) AS "lastDay"`
 
@@ -212,11 +218,13 @@ function directRefundRows(events: DirectRefundEvent[], actor: Actor): LedgerRow[
       const path = payer
         ? (kind === 'booking' ? `/b/${ref}` : `/r/${ref}`)
         : (e.sessionId ? `/sessions/${e.sessionId}` : e.eventId ? `/events/${e.eventId}` : null)
-      return {
+      const built: LedgerRow = {
         id: `directRefund:${e.rowId}:${side}`, kind, ref, side, amountCents, amountText: signed(amountCents),
-        person, title, whenText, at: new Date(e.sentAt ?? e.createdAt), state, label, method: m, remindedText: null, actions,
+        person, what: e.what ?? '', photoUrl: null, title, whenText, at: new Date(e.sentAt ?? e.createdAt), state, label, method: m, remindedText: null, actions,
         destination: path ? { kind: kind === 'booking' ? 'lesson' : 'event', path } : null,
       }
+      counterpart.set(built, (payer ? e.providerUserId : e.payerId) ?? '')
+      return built
     }
     if (e.pending) {
       if (e.sentAt) {
@@ -277,13 +285,29 @@ function completedRows(events: MoneyEvent[], kind: Kind, actor: Actor): LedgerRo
           ? (payer ? LEDGER_COPY.refundedBy.replace('{person}', first(lead.providerName)).replace('{amount}', formatMoney(cents)) : LEDGER_COPY.refunded)
           : (payer ? LEDGER_COPY.refundReceived : LEDGER_COPY.refundSent)
       }
-      out.push({
+      const built: LedgerRow = {
         id: `${kind}:${refKind}:${key}:${side}`, kind: refKind, ref, side, amountCents: cents, amountText: signed(cents),
-        person: first(payer ? lead.providerName : lead.payerName), title, whenText, at: new Date(lead.at), state, label, method: m, remindedText: null, actions: [], destination: null,
-      })
+        person: first(payer ? lead.providerName : lead.payerName), what: lead.what ?? '', photoUrl: null, title, whenText, at: new Date(lead.at), state, label, method: m, remindedText: null, actions: [], destination: null,
+      }
+      counterpart.set(built, (payer ? lead.providerUserId : lead.payerId) ?? '')
+      out.push(built)
     }
   }
   return out
+}
+
+async function withPhotos(db: Db, actor: Actor, rows: LedgerRow[]): Promise<void> {
+  const providers = [...new Set(rows.filter((r) => r.side === 'pay').flatMap((r) => counterpart.get(r) || []))]
+  const payers = actor.providerId ? [...new Set(rows.filter((r) => r.side === 'receive').flatMap((r) => counterpart.get(r) || []))] : []
+  const [provider, payer] = await Promise.all([
+    providers.length ? db.query<{ id: string; photoUrl: string | null }>(`SELECT u.id, u.avatar_url AS "photoUrl" FROM users u JOIN providers pr ON pr.user_id = u.id WHERE u.id = ANY($1::text[])`, [providers]) : [],
+    payers.length ? db.query<{ id: string; photoUrl: string | null }>(
+      `SELECT u.id, u.avatar_url AS "photoUrl" FROM users u WHERE u.id = ANY($1::text[]) AND EXISTS (
+         SELECT 1 FROM clients c JOIN players p ON p.id = c.player_id
+         WHERE c.provider_id = $2 AND c.status = 'active' AND p.user_id = u.id AND p.guardian_user_id IS NULL AND p.removed_at IS NULL)`, [payers, actor.providerId]) : [],
+  ])
+  const pool = { pay: new Map(provider.map((r) => [r.id, r.photoUrl])), receive: new Map(payer.map((r) => [r.id, r.photoUrl])) }
+  for (const row of rows) row.photoUrl = pool[row.side].get(counterpart.get(row) ?? '') ?? null
 }
 
 export async function moneyLedger(db: Db, actor: Actor, input: { timezone?: string | null; before?: string | null }, opts: { eventCap?: number } = {}): Promise<MoneyLedger> {
@@ -308,6 +332,7 @@ export async function moneyLedger(db: Db, actor: Actor, input: { timezone?: stri
     ...directRefundRows(directPage.filter((e) => e.ackRequired), actor),
   ]
   await withPaidFixes(db, rows)
+  await withPhotos(db, actor, [...pending, ...rows])
   const byMonth = new Map<string, LedgerRow[]>()
   for (const r of rows) {
     const month = zonedParts(r.at, timezone).date.slice(0, 7)

@@ -14,7 +14,7 @@ struct MoneyLedgerRowView: View {
     @State private var checkoutPage: HostedPage?
 
     private var heading: String {
-        [row.person, row.title].filter { !$0.isEmpty }.joined(separator: " · ")
+        [row.person, row.what.flatMap { $0.isEmpty ? nil : $0 } ?? row.title].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private var detail: String {
@@ -62,9 +62,9 @@ struct MoneyLedgerRowView: View {
 
     private var identity: some View {
         HStack(spacing: 10) {
-            Avatar(name: row.person, photoUrl: nil, size: 28)
+            Avatar(name: row.person, photoUrl: row.photoUrl, size: 28)
             VStack(alignment: .leading, spacing: 2) {
-                Text(heading).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                Text(heading).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
                 if !detail.isEmpty {
                     Text(detail).font(.caption).foregroundStyle(.secondary)
                 }

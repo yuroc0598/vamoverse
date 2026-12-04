@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { ChevronLeft } from 'lucide-react'
 import { PageHeader } from '@/components/page'
-import { MONEY_LINE_LABELS, MONEY_PAGE_COPY, ME_TABS_COPY } from '@/lib/format'
+import { MONEY_PAGE_COPY, ME_TABS_COPY } from '@/lib/format'
 import { viewerTimeZone } from '@/lib/viewer-time-zone'
 import { requireOnboarded } from '@/server/auth/guards'
 import type { ProviderActor } from '@/server/commands/define'
@@ -31,10 +31,6 @@ export default async function MoneyPage({ searchParams }: { searchParams: Promis
       {report ? <YouGetPaid actor={actor as ProviderActor} month={month || undefined} title={MONEY_PAGE_COPY.youGetPaid} /> : (
         <>
           <MoneyLedgerScreen key={`${actor.userId}:${actor.providerId ?? ''}:${timeZone}`} timeZone={timeZone} isProvider={isProvider} />
-          <div className="flex gap-4 px-4 text-sm font-medium text-primary">
-            {isProvider && <Link href="/money?month=">{MONEY_LINE_LABELS.last30Days}</Link>}
-            <Link href="/settings/payments">Receipts</Link>
-          </div>
         </>
       )}
     </div>

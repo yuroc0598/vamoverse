@@ -6,7 +6,7 @@ import { ledgerActionIsPrimary, ledgerActionRequest, type MoneyRowData } from '@
 
 const row: MoneyRowData = {
   id: 'booking:1', kind: 'booking', ref: '1', side: 'pay', amountCents: -3575, amountText: '−$35.75',
-  person: 'Alex', title: 'Leo’s private lesson', whenText: 'Dec 5', at: '2026-12-05T22:00:00Z',
+  person: 'Alex', what: 'Open doubles', photoUrl: null, title: 'Open doubles · Leo', whenText: 'Dec 5', at: '2026-12-05T22:00:00Z',
   state: 'sent', label: 'I paid $35.75 · waiting for Alex', method: 'venmo', remindedText: null, actions: [], destination: null,
 }
 
