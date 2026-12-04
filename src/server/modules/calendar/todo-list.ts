@@ -1,4 +1,4 @@
-import { type OfferingKind, PAY_METHOD_LABELS, TODO_COPY, TODO_LIST_COPY as T } from '@/lib/format'
+import { type OfferingKind, TODO_COPY, TODO_LIST_COPY as T } from '@/lib/format'
 import { formatDateTime, formatTime, zonedParts } from '@/lib/time'
 import type { Db } from '../../db'
 import type { Actor } from '../users/accounts'
@@ -112,7 +112,7 @@ async function playerCards(db: Db, actor: Actor): Promise<TodoCard[]> {
     const head = (item.feeKind ? T.payFee.replace('{fee}', item.feeKind === 'no_show' ? T.noShowFee : T.lateFee) : T.pay).replace('{amount}', item.amountText).replace('{title}', item.title).replace(' ({name})', item.whose ? ` (${item.whose})` : '')
     cards.push({ id: `pay:${item.bookingId ?? item.registrationId}`, kind: 'pay', badge: true, path: item.link,
       text: head, person: person(item.coachName, photos.get(item.bookingId ?? item.registrationId ?? '')),
-      detail: [item.cardFailed ? T.cardFailed : item.method ? PAY_METHOD_LABELS[item.method as keyof typeof PAY_METHOD_LABELS] : null, item.note].filter(Boolean).join(' · ') || null,
+      detail: [item.cardFailed ? T.cardFailed : null, item.note].filter(Boolean).join(' · ') || null,
       actions: [cash ? open('open', T.open, item.link) : open('pay', T.payAmount.replace('{amount}', item.amountText), item.link)] })
   }
   return cards

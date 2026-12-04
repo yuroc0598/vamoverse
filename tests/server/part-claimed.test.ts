@@ -212,7 +212,7 @@ describe('a card that didn’t go through, then a part I’ve sent it', () => {
     await db.query(`UPDATE bookings SET pay_method = 'card', card_timing = 'after_session', payment_status = 'failed' WHERE id = $1`, [bookingId])
     expect(await line(maya, bookingId)).toMatchObject({ amountCents: 4000, howText: 'Pay Alex by Venmo', method: 'venmo', dueText: 'Waiting for Alex to confirm your $20' })
     const card = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.path.includes(bookingId))!
-    expect(card.detail).toBe('Venmo')
+    expect(card.detail).toBeNull()
     expect(card.actions.map((a) => a.label)).toEqual(['Pay $40'])
     const page = await as(maya)('bookings.get', { bookingId })
     expect(page).toMatchObject({ payByCard: null, canPayBalance: false, headline: { title: 'Waiting for Alex to confirm' } })
@@ -236,7 +236,7 @@ describe('To do pay cards say what the money is for', () => {
     const card = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay')!
     expect(card.text).toMatch(/^I need to pay \$30 no-show fee for Clinic\.$/)
     expect(card.text).not.toContain('Maya')
-    expect(card.detail).toBe('Venmo')
+    expect(card.detail).toBeNull()
   })
 })
 
@@ -332,7 +332,7 @@ describe('the same words on every row', () => {
     expect((await as(coach)('money.summary', {})).comingUp!.rows.find((o) => o.bookingId === bookingId)).toMatchObject({ markPaidLabel: 'Mark paid' })
     expect(await line(maya, bookingId)).toMatchObject({ note: 'Alex says it hasn’t arrived' })
     const card = (await as(maya)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.path.includes(bookingId))!
-    expect(card.detail).toBe('Venmo · Alex says it hasn’t arrived')
+    expect(card.detail).toBe('Alex says it hasn’t arrived')
   })
 
   it('the I’ve sent it button names the way when it is known', async () => {

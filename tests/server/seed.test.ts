@@ -206,8 +206,10 @@ describe('the seed gives the test accounts ready-made scenarios', () => {
     const cash = (await as(sam)('payments.toPay', {}))!.items.find((i) => i.title.includes('Fremont Open'))!
     expect(cash).toMatchObject({ method: 'cash', atCourt: true })
     expect(cash.dueText).toMatch(/^Bring \$30 cash/)
-    const zelle = (await as(dave)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.detail === 'Zelle')!
-    expect(zelle.detail).toBe('Zelle')
+    const zelleItem = (await as(dave)('payments.toPay', {}))!.items.find((i) => i.method === 'zelle' && !i.waiting && !i.atCourt)!
+    const zelle = (await as(dave)('todo.list', {})).cards.find((c) => c.kind === 'pay' && c.path === zelleItem.link)!
+    expect(zelle.detail).toBeNull()
+    expect(JSON.stringify(zelle)).not.toMatch(/Zelle|Venmo/)
     expect(zelle.text).toMatch(/^I need to pay \$\d+(\.\d\d)? for .+\.$/)
     expect(zelle.text).not.toMatch(/ · (by|Was due) /)
     expect(zelle.actions.map((a) => a.label)).toEqual([expect.stringMatching(/^Pay \$\d+(\.\d\d)?$/)])
