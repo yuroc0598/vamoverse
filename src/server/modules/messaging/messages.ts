@@ -9,6 +9,7 @@ import { isConnected, notConnected } from '../connections/connections'
 import { CONNECT_COPY, MESSAGE_COPY, type ChatUpdateKind } from '@/lib/format'
 import { assignAliases } from './aliases'
 import { groupSubtitles } from './subtitles'
+import { mentionableUsers, mentionRef, invalidMention, resolveMentions } from './mentions'
 import { UPDATE_VISIBLE_SQL } from './visibility'
 
 type ThreadKind = 'direct' | 'offering' | 'event' | 'group' | 'pair'
@@ -32,7 +33,7 @@ export interface Thread {
   swipeLeft: 'delete' | 'mute' | 'unmute'
 }
 
-export interface Message { id: string; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
+export interface Message { id: string; mentionsMe: boolean; kind: 'text' | 'system'; body: string; createdAt: Date; mine: boolean; fromCoach: boolean; senderName: string; senderUsername: string | null; senderPhotoUrl: string | null; system: { kind: 'booked' | 'joined' } | null; update: { kind: ChatUpdateKind; title: string; action: null } | null; senderShownAs: ShownAs | null; senderProfile: ProfileTarget | null }
 
 interface Person { playerId: string; name: string }
 
@@ -353,8 +354,9 @@ export async function readThread(db: Db, actor: Actor, conversationId: string): 
   const convo = await requireMember(db, actor, conversationId)
   const direct = oneToOne(convo.kind)
   const viewerHost = await isHost(db, convo, actor.userId)
-  const rows = await db.query<{ id: string; kind: 'text' | 'system' | 'update'; body: string; senderUserId: string | null; createdAt: Date; mine: boolean; host: boolean; showName: boolean; alias: string | null; name: string | null; username: string | null; photoUrl: string | null; systemKind: 'booked' | 'joined' | null; updateKind: ChatUpdateKind | null; updateTitle: string | null }>(
+  const rows = await db.query<{ id: string; mentionsMe: boolean; kind: 'text' | 'system' | 'update'; body: string; senderUserId: string | null; createdAt: Date; mine: boolean; host: boolean; showName: boolean; alias: string | null; name: string | null; username: string | null; photoUrl: string | null; systemKind: 'booked' | 'joined' | null; updateKind: ChatUpdateKind | null; updateTitle: string | null }>(
     `SELECT * FROM (SELECT m.id, m.kind, m.body, m.sender_user_id AS "senderUserId", m.created_at AS "createdAt", COALESCE(m.sender_user_id = $2, false) AS mine,
+       EXISTS (SELECT 1 FROM chat_message_mentions mm WHERE mm.message_id = m.id AND mm.conversation_id = m.conversation_id AND mm.mentioned_user_id = $2) AS "mentionsMe",
        COALESCE(${HOST_SQL('m.sender_user_id')}, false) AS host, COALESCE(sm.show_name, false) AS "showName", sm.alias, u.display_name AS name, u.username,
        u.avatar_url AS "photoUrl", m.system_kind AS "systemKind", m.update_kind AS "updateKind", m.title AS "updateTitle"
        FROM messages m JOIN conversations c ON c.id = m.conversation_id LEFT JOIN providers pr ON pr.id = c.provider_id
@@ -365,7 +367,7 @@ export async function readThread(db: Db, actor: Actor, conversationId: string): 
   const messages: Message[] = rows.map((r) => {
     const shown = { ...r, name: r.name ?? '' }
     return {
-      id: r.id, kind: r.kind === 'text' ? 'text' : 'system', body: r.body, createdAt: r.createdAt, mine: r.mine, fromCoach: r.host,
+      id: r.id, mentionsMe: r.mentionsMe, kind: r.kind === 'text' ? 'text' : 'system', body: r.body, createdAt: r.createdAt, mine: r.mine, fromCoach: r.host,
       senderName: r.kind !== 'text' ? '' : direct ? shown.name : memberLabel(viewerHost, shown),
       senderUsername: r.kind !== 'text' ? null : direct ? r.username : memberUsername(viewerHost, shown),
       senderPhotoUrl: r.kind !== 'text' ? null : direct ? r.photoUrl : memberPhoto(viewerHost, shown),
@@ -406,13 +408,16 @@ function preview(body: string): string {
   return body.length > 160 ? `${body.slice(0, 157)}…` : body
 }
 
-export async function sendMessage(db: Db, actor: Actor, conversationId: string, body: string): Promise<Message> {
+export async function sendMessage(db: Db, actor: Actor, conversationId: string, body: string, mentions?: string[]): Promise<Message> {
   const convo = await requireMember(db, actor, conversationId)
   const blocker = await sendBlocker(db, actor, convo)
   if (blocker) throw fail.forbidden(blocker)
   const id = newId('msg')
   return tx(async (t) => {
+    if (oneToOne(convo.kind) && mentions?.length) throw invalidMention()
+    const mentioned = await resolveMentions(t, conversationId, convo.providerId, actor.userId, mentions)
     await t.query(`INSERT INTO messages (id, conversation_id, sender_user_id, body) VALUES ($1, $2, $3, $4)`, [id, conversationId, actor.userId, body])
+    for (const userId of mentioned) await t.query(`INSERT INTO chat_message_mentions (message_id, conversation_id, mentioned_user_id) VALUES ($1, $2, $3)`, [id, conversationId, userId])
     await t.query(`UPDATE conversations SET last_message_at = now() WHERE id = $1`, [conversationId])
     await t.query(`UPDATE conversation_members SET last_read_at = now() WHERE conversation_id = $1 AND user_id = $2`, [conversationId, actor.userId])
     const host = await isHost(t, convo, actor.userId)
@@ -435,7 +440,7 @@ export async function sendMessage(db: Db, actor: Actor, conversationId: string, 
         link, dedupeKey: `msg:${id}:${r.userId}`, ...(emailed ? { email: false as const } : {}),
       })
     }
-    return { id, kind: 'text' as const, body, createdAt: new Date(), mine: true, fromCoach: host, senderName: actor.displayName, senderUsername: actor.username, senderPhotoUrl: me.photoUrl, system: null, update: null, senderShownAs: 'real' as const, senderProfile: null }
+    return { id, mentionsMe: false, kind: 'text' as const, body, createdAt: new Date(), mine: true, fromCoach: host, senderName: actor.displayName, senderUsername: actor.username, senderPhotoUrl: me.photoUrl, system: null, update: null, senderShownAs: 'real' as const, senderProfile: null }
   })
 }
 
@@ -550,7 +555,7 @@ export async function groupThread(db: Db, providerId: string, groupId: string): 
   return groupConvo(db, { kind: 'group', providerId, title: group.name, mode: group.juniors ? 'announcement' : 'chat', column: 'group_id', value: groupId })
 }
 
-export interface Member { label: string; username: string | null; photoUrl: string | null; me: boolean; coach: boolean; shownAs: ShownAs; profile: ProfileTarget | null; players?: Person[] }
+export interface Member { mention: string | null; label: string; username: string | null; photoUrl: string | null; me: boolean; coach: boolean; shownAs: ShownAs; profile: ProfileTarget | null; players?: Person[] }
 
 async function leaveBlocker(db: Db, convo: Convo, userId: string): Promise<string | null> {
   if (convo.kind === 'offering') {
@@ -576,14 +581,23 @@ async function parentNameWarning(db: Db, convo: Convo, viewerHost: boolean, user
   return Boolean(await maybeOne(db, `SELECT 1 FROM (${sql}) q WHERE q.u = $2 AND ${NOT_BLOCKED} LIMIT 1`, [convo.id, userId]))
 }
 
-export async function listMembers(db: Db, actor: Actor, conversationId: string): Promise<{ members: Member[]; muted: boolean; showName: boolean; showNameParentWarning: boolean; canLeave: boolean; leaveReason: string | null }> {
+export async function listMembers(db: Db, actor: Actor, conversationId: string, mentionPicker = false): Promise<{ members: Member[]; muted: boolean; showName: boolean; showNameParentWarning: boolean; canLeave: boolean; leaveReason: string | null }> {
   const convo = await requireMember(db, actor, conversationId)
   const viewerHost = await isHost(db, convo, actor.userId)
   const rows = await db.query<{ userId: string; name: string; username: string; host: boolean; showName: boolean; alias: string | null; photoUrl: string | null }>(
     `SELECT u.id AS "userId", u.display_name AS name, u.username, ${HOST_SQL('u.id')} AS host, m.show_name AS "showName", m.alias, u.avatar_url AS "photoUrl"
      FROM conversation_members m JOIN users u ON u.id = m.user_id JOIN conversations c ON c.id = m.conversation_id LEFT JOIN providers pr ON pr.id = c.provider_id
      WHERE m.conversation_id = $1 AND m.left_at IS NULL ORDER BY ${HOST_SQL('u.id')} DESC, m.joined_at, u.id`, [conversationId])
+  const mentionable = oneToOne(convo.kind) ? new Set<string>() : new Set(await mentionableUsers(db, conversationId, convo.providerId, actor.userId))
   const memberShownAs = (r: (typeof rows)[number]): ShownAs => (oneToOne(convo.kind) ? 'real' : shownAsOf(viewerHost, { ...r, mine: r.userId === actor.userId }))
+  if (mentionPicker) {
+    const members = rows.filter((r) => mentionable.has(r.userId)).map((r): Member => {
+      const shown = { ...r, mine: false }
+      return { mention: mentionRef(conversationId, actor.userId, r.userId), label: memberLabel(viewerHost, shown),
+        photoUrl: memberPhoto(viewerHost, shown), username: null, me: false, coach: r.host, shownAs: memberShownAs(r), profile: null }
+    })
+    return { members, muted: convo.muted, showName: false, showNameParentWarning: false, canLeave: false, leaveReason: null }
+  }
   const targets = await profileTargets(db, actor.userId, rows.map((r) => ({ userId: r.userId, shownAs: memberShownAs(r) })))
   const members: Member[] = []
   for (const r of rows) {
@@ -591,8 +605,9 @@ export async function listMembers(db: Db, actor: Actor, conversationId: string):
     const shown = { ...r, mine: me }
     const shownAs = memberShownAs(r)
     const profile = shownAs === 'real' ? targets.get(r.userId) ?? null : null
-    const member: Member = oneToOne(convo.kind) ? { label: r.name, username: r.username, photoUrl: r.photoUrl, me, coach: r.host, shownAs, profile }
-      : { label: memberLabel(viewerHost, shown), username: memberUsername(viewerHost, shown), photoUrl: memberPhoto(viewerHost, shown), me, coach: r.host, shownAs, profile }
+    const mention = mentionable.has(r.userId) ? mentionRef(conversationId, actor.userId, r.userId) : null
+    const member: Member = oneToOne(convo.kind) ? { mention, label: r.name, username: r.username, photoUrl: r.photoUrl, me, coach: r.host, shownAs, profile }
+      : { mention, label: memberLabel(viewerHost, shown), username: memberUsername(viewerHost, shown), photoUrl: memberPhoto(viewerHost, shown), me, coach: r.host, shownAs, profile }
     if (viewerHost && !r.host) member.players = convo.kind === 'direct' ? await familyPlayers(db, convo.providerId!, r.userId, false) : await sourcePlayers(db, convo, r.userId)
     members.push(member)
   }

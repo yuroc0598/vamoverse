@@ -6426,7 +6426,12 @@
         "properties": {
           "threadId": {
             "type": "string"
-          }
+          },
+          "mentionPicker": {
+            "type": "boolean",
+            "const": true
+          },
+          "chatBoundary": {}
         },
         "required": [
           "threadId"
@@ -6532,6 +6537,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 4000
+          },
+          "mentions": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           },
           "chatBoundary": {}
         },

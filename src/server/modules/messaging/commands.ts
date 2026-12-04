@@ -8,8 +8,9 @@ import { runEffects } from '../payments/settlement'
 import { reportThread } from './reports'
 import { bookDraft } from './book-draft'
 import { listContacts, searchChat } from './contacts'
-import { MESSAGE_COPY } from '@/lib/format'
-import { chatBoundaryOf } from '../../auth/chat-boundary'
+import { ERROR_REASONS, MESSAGE_COPY } from '@/lib/format'
+import { chatBoundaryOf, chatBoundaryMatches } from '../../auth/chat-boundary'
+import { MENTIONS_MAX } from './mentions'
 import { startForBooking } from '../bookings/request-chat'
 
 const threadInput = z.object({ threadId: z.string() })
@@ -41,8 +42,8 @@ export const messagingCommands = {
     access: 'user',
     mutates: true,
     chatBoundary: 'web-session',
-    input: z.object({ threadId: z.string(), body: z.string().trim().min(1).max(4000), chatBoundary: boundary }),
-    run: ({ actor, db }, { threadId, body }) => sendMessage(db, actor, threadId, body),
+    input: z.object({ threadId: z.string(), body: z.string().trim().min(1).max(4000), mentions: z.array(z.string()).max(MENTIONS_MAX).optional(), chatBoundary: boundary }),
+    run: ({ actor, db }, { threadId, body, mentions }) => sendMessage(db, actor, threadId, body, mentions),
   }),
 
   'messages.start': command({
@@ -87,8 +88,13 @@ export const messagingCommands = {
     summary: 'Who is in a conversation (other families show under their made-up group name unless they chose to show their name and photo; the coach sees real names and each family’s players), whether you muted it, whether you show your name in this group, whether you can leave it (not while you’re booked in that group), and showNameParentWarning: true only when your place in this group comes from your child’s booking, sign-up or being added by the coach (so the app can ask before you show your name and photo), and false when you are only here for yourself, are the coach, or are in a 1:1. Each member also says shownAs (real or alias) and profile, with the same meaning and rules as senderProfile in messages.read: {type: provider, slug}, or {type: person, playerId} for a coach’s own active client, or null (aliases, parents of kids, members you have no page for); a child is never a target.',
     access: 'user',
     mutates: false,
-    input: threadInput,
-    run: ({ actor, db }, { threadId }) => listMembers(db, actor, threadId),
+    input: threadInput.extend({ mentionPicker: z.literal(true).optional(), chatBoundary: boundary }),
+    run: ({ actor, db, authKind, authSessionKey }, { threadId, mentionPicker, chatBoundary }) => {
+      if (mentionPicker && authKind === 'web' && (!authSessionKey || !chatBoundaryMatches(authSessionKey, chatBoundary))) {
+        throw fail.unauthorized(ERROR_REASONS.session_expired, { reason: 'session_changed' })
+      }
+      return listMembers(db, actor, threadId, mentionPicker)
+    },
   }),
 
   'messages.mute': command({

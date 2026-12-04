@@ -677,7 +677,7 @@ struct ConversationScreen: View {
                     }
                     switch DirectChat.footer(conversation.thread) {
                     case .composer:
-                        MessageComposer(threadId: threadId) { await refresh() }.equatable()
+                        MessageComposer(threadId: threadId, group: GroupChat.isGroup(conversation.thread)) { await refresh() }.equatable()
                     case .restricted(let text):
                         Text(text)
                             .font(.subheadline).foregroundStyle(.secondary)
@@ -1062,43 +1062,168 @@ private struct GroupTitleView: View {
 
 private struct MessageComposer: View, Equatable {
     let threadId: String
+    let group: Bool
     let sent: @MainActor () async -> Void
     @Environment(SessionStore.self) private var session
     @Environment(Toasts.self) private var toasts
-    @State private var draft = ""
+    @State private var draft = MentionDraft()
     @State private var sending = false
     @State private var focusRequest = 0
+    @State private var selection: NSRange?
+    @State private var requestedSelection: NSRange?
+    @State private var roster: [MentionMember]?
+    @State private var rosterContext: GroupContext?
+    @State private var mentionInvalid = false
 
-    nonisolated static func == (lhs: MessageComposer, rhs: MessageComposer) -> Bool { lhs.threadId == rhs.threadId }
+    nonisolated static func == (lhs: MessageComposer, rhs: MessageComposer) -> Bool { lhs.threadId == rhs.threadId && lhs.group == rhs.group }
+
+    private var context: GroupContext {
+        GroupContext.live(userId: session.account?.userId, threadId: threadId, signInGeneration: session.signInGeneration, confirmedGeneration: session.confirmedGeneration)
+    }
+
+    private var query: MentionDraft.Query? {
+        guard group, !sending, let selection, selection.length == 0 else { return nil }
+        return draft.query(at: selection.location)
+    }
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            MultilineField(label: "Message", placeholder: "Message", text: $draft, lines: 1...5, doneBar: false, identifier: "conversation.composer", focusRequest: focusRequest)
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .chatFieldLook()
-            Button {
-                endEditingThen {
-                    send()
-                    focusRequest += 1
-                }
-            } label: { Image(systemName: "arrow.up.circle.fill").font(.title) }
-                .disabled(sending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .chatSendTint()
-                .accessibilityLabel("Send")
+        let active = query
+        let rosterRequest = active == nil ? nil : context
+        VStack(spacing: 0) {
+            if let active { picker(active) }
+            if mentionInvalid || draft.unverified {
+                Text(draft.unverified ? "Replace the draft to remove unverified mentions." : "That person can’t be mentioned.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal).padding(.top, 6)
+                    .accessibilityIdentifier("conversation.mentionInvalid")
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                MultilineField(label: "Message", placeholder: "Message", text: Binding(get: { draft.text }, set: { next in
+                    if !next.utf16.elementsEqual(draft.text.utf16) { draft.replaceUnverified(with: next) }
+                }), lines: 1...5, doneBar: false, identifier: "conversation.composer", focusRequest: focusRequest,
+                requestedSelection: requestedSelection, onTextEdit: group ? applyEdit : nil,
+                onSelection: group ? selectionChanged : nil)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .chatFieldLook()
+                Button {
+                    requestedSelection = nil
+                    endEditingThen {
+                        send()
+                        focusRequest += 1
+                    }
+                } label: { Image(systemName: "arrow.up.circle.fill").font(.title) }
+                    .disabled(sending || draft.unverified || draft.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .chatSendTint()
+                    .accessibilityLabel("Send")
+            }
+            .padding(.horizontal).padding(.vertical, 8)
+            .chatComposerBarLook()
         }
-        .padding(.horizontal).padding(.vertical, 8)
-        .chatComposerBarLook()
+        .task(id: rosterRequest) { await loadRoster(rosterRequest) }
+    }
+
+    @ViewBuilder
+    private func picker(_ active: MentionDraft.Query) -> some View {
+        if rosterContext?.accepts(context) == true, let roster {
+            let members = roster.filter { MentionDraft.matches(label: $0.label, query: active.text) }
+            if members.isEmpty {
+                Text("No matching members.").foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding()
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(members, id: \.mention) { member in
+                            Button { choose(member, active: active) } label: {
+                                HStack(spacing: 12) {
+                                    Avatar(name: member.label, photoUrl: member.photoUrl, size: 32).accessibilityHidden(true)
+                                    Text(member.label)
+                                }
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                .padding(.horizontal).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .frame(height: min(CGFloat(members.count) * 44, 220))
+                .accessibilityIdentifier("conversation.mentionPicker")
+            }
+        } else {
+            ProgressView().frame(maxWidth: .infinity, minHeight: 44)
+        }
+    }
+
+    private func selectionChanged(_ selected: NSRange?) {
+        selection = selected
+        if query == nil { roster = nil; rosterContext = nil }
+    }
+
+    private func applyEdit(_ range: NSRange?, _ replacement: String?, _ result: String) {
+        if let range, let replacement { draft.edit(range: range, replacement: replacement, result: result) }
+        else { draft.replaceUnverified(with: result) }
+        mentionInvalid = false
+    }
+
+    private func choose(_ member: MentionMember, active: MentionDraft.Query) {
+        guard rosterContext?.accepts(context) == true, let ref = member.mention, let selection,
+              selection.length == 0, query == active else { return }
+        let refs = draft.refs
+        guard refs.count < MentionDraft.maxRecipients || refs.contains(ref) else { mentionInvalid = true; return }
+        guard let selected = draft.select(ref: ref, label: member.label, query: active, caret: selection.location) else { return }
+        selectionChanged(selected)
+        requestedSelection = selected
+        focusRequest += 1
+        mentionInvalid = false
+    }
+
+    private func loadRoster(_ started: GroupContext?) async {
+        guard let started, started.accepts(context, cancelled: Task.isCancelled) else { return }
+        do throws(APIError) {
+            let result = try await session.api.run(.messagesMembers, ThreadIdInput(threadId: threadId, mentionPicker: true))
+            guard started.accepts(context, cancelled: Task.isCancelled), query != nil else { return }
+            roster = result.members.filter { $0.mention?.isEmpty == false }
+            rosterContext = started
+        } catch {
+            guard started.accepts(context, cancelled: Task.isCancelled), query != nil else { return }
+            if error.isUnauthorized { session.handle(error); return }
+            roster = []
+            rosterContext = started
+        }
     }
 
     private func send() {
-        let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !body.isEmpty else { return }
+        let body = group ? draft.body(replacingSelectionsWith: "@member") : draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let refs = group ? draft.refs : []
+        let snapshot = draft
+        let started = context
+        guard !body.isEmpty, !sending, !draft.unverified else { return }
         sending = true
         Task {
             defer { sending = false }
-            if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesSend, SendMessageInput(threadId: threadId, body: body)) }) != nil {
-                draft = ""
+            if !group {
+                if await perform(session, toasts, { () async throws(APIError) in try await session.api.run(.messagesSend, SendMessageInput(threadId: threadId, body: body)) }) != nil {
+                    draft = MentionDraft()
+                    await sent()
+                }
+                return
+            }
+            guard started.accepts(context, cancelled: Task.isCancelled) else { return }
+            do throws(APIError) {
+                _ = try await session.api.run(.messagesSend, SendMessageInput(threadId: threadId, body: body, mentions: refs.isEmpty ? nil : refs))
+                guard started.accepts(context, cancelled: Task.isCancelled) else { return }
+                if draft == snapshot { draft = MentionDraft() }
+                mentionInvalid = false
+                session.dataChanged()
                 await sent()
+            } catch {
+                guard started.accepts(context, cancelled: Task.isCancelled) else { return }
+                if error.reason == "mention_invalid" || error.code == "mention_invalid" {
+                    mentionInvalid = true
+                } else {
+                    session.handle(error)
+                    toasts.error(error)
+                }
             }
         }
     }

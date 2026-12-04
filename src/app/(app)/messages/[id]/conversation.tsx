@@ -1,12 +1,14 @@
 "use client"
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { Avatar } from '@/components/avatar'
 import { AvatarTap } from '@/components/chat/avatar-tap'
 import { Button } from '@/components/ui/button'
 import { useThreadSurface } from '@/components/chat/thread-surface'
-import { call } from '@/lib/client/api'
+import { call, CommandError } from '@/lib/client/api'
 import { MESSAGE_COPY, THREAD_COPY as C } from '@/lib/format'
+import { activeMention, editBindings, insertMention, matchMembers, mentionPayload, MENTION_MAX, type Binding, type DraftEdit, type Mentionable } from '@/lib/mentions'
 import { resolveTap, tapPhoto } from '@/lib/photo-tap'
 import { runWhileLive } from '@/lib/surface-life'
 import { isSessionChanged, startThreadPolling, type ThreadPollHandle } from '@/lib/thread-poll'
@@ -26,6 +28,16 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
   const router = useRouter()
   const [messages, setMessages] = useState(initial)
   const [draft, setDraft] = useState(initialDraft)
+  const [bindings, setBindings] = useState<Binding[]>([])
+  const [caret, setCaret] = useState<number | null>(null)
+  const [composing, setComposing] = useState(false)
+  const [pick, setPick] = useState(0)
+  const [dismissed, setDismissed] = useState<number | null>(null)
+  const [mentionInvalid, setMentionInvalid] = useState(false)
+  const [unverified, setUnverified] = useState(false)
+  const composer = useRef<HTMLTextAreaElement>(null)
+  const pendingEdit = useRef<DraftEdit | null>(null)
+  const sendingNow = useRef(false)
   const [denied, setDenied] = useState(false)
   const [sending, setSending] = useState(false)
   const surface = useThreadSurface()
@@ -55,26 +67,112 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
   }, [threadId, chatBoundary, router, surface])
 
   async function submit() {
-    const body = draft.trim()
+    const payload = group ? mentionPayload(draft, bindings) : { body: draft.trim() }
     const handle = poll.current
-    if (!body || !handle) return
+    if (!payload.body || !handle || sendingNow.current || composing || (group && unverified)) return
     const current = () => poll.current === handle && handle.live()
+    sendingNow.current = true
     setSending(true)
     try {
-      const sent = await call('messages.send', { threadId, body, chatBoundary })
+      const sent = await call('messages.send', { threadId, ...payload, chatBoundary })
       if (!current()) return
       setDraft('')
+      setBindings([])
+      setDismissed(null)
+      setMentionInvalid(false)
       setMessages((list) => [...list, toItem(sent)])
     } catch (error) {
       if (isSessionChanged(error)) return handle.invalidate()
       if (!current()) return
+      if (error instanceof CommandError && (error.reason === 'mention_invalid' || error.code === 'mention_invalid')) {
+        setMentionInvalid(true)
+        return
+      }
       toast.error(error instanceof Error ? error.message : 'Something went wrong.')
     } finally {
+      sendingNow.current = false
       setSending(false)
     }
   }
 
   useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }) }, [messages.length])
+
+  const active = group && !composing && !unverified ? activeMention(draft, caret, bindings) : null
+  const pickerOpen = Boolean(active && dismissed !== active.start && !sending && !denied && !cantSend && !replyPrivately)
+  const rosterRequest = useMemo(() => pickerOpen ? { threadId, chatBoundary } : null, [pickerOpen, threadId, chatBoundary])
+  const [loaded, setLoaded] = useState<{ request: typeof rosterRequest; members: Mentionable[] | null } | null>(null)
+  const roster = loaded && loaded.request === rosterRequest ? loaded.members : undefined
+  const matches = active && roster ? matchMembers(roster, active.query) : []
+  const selected = Math.min(pick, matches.length - 1)
+  const optionId = (i: number) => `mention-option-${i}`
+
+  useEffect(() => {
+    if (!rosterRequest) return
+    const handle = poll.current
+    if (!handle) return
+    let pending = true
+    const live = () => pending && poll.current === handle && handle.live()
+    void call('messages.members', { ...rosterRequest, mentionPicker: true }).then(({ members }) => {
+      if (live()) setLoaded({ request: rosterRequest, members: members.flatMap((m) => m.mention ? [{ ref: m.mention, label: m.label, photoUrl: m.photoUrl }] : []) })
+    }, (error: unknown) => {
+      if (!live()) return
+      if (isSessionChanged(error)) handle.invalidate()
+      else setLoaded({ request: rosterRequest, members: null })
+    })
+    return () => { pending = false }
+  }, [rosterRequest])
+
+  useEffect(() => {
+    const field = composer.current
+    if (!group || !field) return
+    const before = (event: InputEvent) => {
+      const edit = { text: field.value, start: field.selectionStart, end: field.selectionEnd, kind: event.inputType }
+      pendingEdit.current = edit
+      if (edit.start !== edit.end && event.data === edit.text.slice(edit.start, edit.end)) {
+        setBindings((now) => editBindings(now, edit, edit.text) ?? now)
+        if (edit.start === 0 && edit.end === edit.text.length && editBindings([], edit, edit.text)) setUnverified(false)
+        setMentionInvalid(false)
+      }
+    }
+    const after = () => {
+      const edit = pendingEdit.current
+      if (edit && field.value === edit.text && edit.start !== edit.end) {
+        pendingEdit.current = null
+        setBindings((now) => editBindings(now, edit, edit.text) ?? now)
+        if (edit.start === 0 && edit.end === edit.text.length && editBindings([], edit, edit.text)) setUnverified(false)
+        setMentionInvalid(false)
+      }
+    }
+    field.addEventListener('beforeinput', before)
+    field.addEventListener('input', after)
+    return () => {
+      field.removeEventListener('beforeinput', before)
+      field.removeEventListener('input', after)
+      pendingEdit.current = null
+    }
+  }, [group, denied, cantSend, replyPrivately])
+
+  function choose(member: Mentionable) {
+    const field = composer.current
+    if (!active || !field || !poll.current?.live() || sendingNow.current || field.value !== draft || !pickerOpen) return
+    if (new Set(bindings.map((b) => b.ref)).size >= MENTION_MAX && !bindings.some((b) => b.ref === member.ref)) {
+      setMentionInvalid(true)
+      return
+    }
+    const next = insertMention(draft, active, member, bindings)
+    pendingEdit.current = null
+    setDraft(next.text)
+    setBindings(next.bindings)
+    setCaret(next.caret)
+    setPick(0)
+    setDismissed(null)
+    setMentionInvalid(false)
+    requestAnimationFrame(() => {
+      if (composer.current !== field || field.value !== next.text) return
+      field.focus()
+      field.setSelectionRange(next.caret, next.caret)
+    })
+  }
 
   async function replyToCoach() {
     if (!replyPrivately) return
@@ -115,10 +213,71 @@ export function Conversation({ threadId, chatBoundary, initial, initialDraft = '
           void submit()
         }}>
           <label htmlFor="composer" className="sr-only">{C.message}</label>
-          <textarea id="composer" rows={1} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={C.message}
-            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }}
+          {group && (pickerOpen || mentionInvalid || unverified) && (
+            <div className="relative -mr-2 w-0">
+              <div className="absolute bottom-full left-0 z-20 mb-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border bg-white shadow-[0_6px_20px_rgba(0,0,0,.16)]">
+                {unverified ? <p role="alert" id="mention-refusal" className="px-4 py-3 text-sm">Replace the draft to remove unverified mentions.</p>
+                  : mentionInvalid && <p role="alert" id="mention-refusal" className="px-4 py-3 text-sm">{MESSAGE_COPY.mentionInvalid}</p>}
+                {pickerOpen && (roster === undefined ? <div className="h-11" aria-busy="true" /> : matches.length === 0
+                  ? <p role="status" className="px-4 py-3 text-sm text-muted-foreground">No matching members.</p>
+                  : (
+                    <ul id="mention-list" role="listbox" aria-label="Members" className="max-h-56 overflow-y-auto py-1">
+                      {matches.map((m, i) => (
+                        <li key={m.ref} id={optionId(i)} role="option" aria-selected={i === selected}>
+                          <button type="button" tabIndex={-1} onPointerDown={(e) => e.preventDefault()} onClick={() => choose(m)}
+                            className={cn('flex min-h-11 w-full items-center gap-3 px-3 text-left text-sm', i === selected ? 'bg-clay-50' : 'hover:bg-gray-50')}>
+                            <Avatar name={m.label} photoUrl={m.photoUrl} size={32} />
+                            <span className="min-w-0 flex-1 truncate">{m.label}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ))}
+              </div>
+            </div>
+          )}
+          <textarea ref={composer} id="composer" rows={1} value={draft} placeholder={C.message} readOnly={group && sending}
+            aria-describedby={mentionInvalid || unverified ? 'mention-refusal' : undefined}
+            {...(pickerOpen && matches.length > 0 ? { 'aria-controls': 'mention-list', 'aria-autocomplete': 'list' as const, 'aria-activedescendant': optionId(selected) } : {})}
+            onChange={(e) => {
+              const field = e.currentTarget
+              const next = field.value
+              const edit = pendingEdit.current
+              pendingEdit.current = null
+              setDraft(next)
+              if (group) {
+                const verified = edit?.text === draft ? editBindings(bindings, edit, next) : null
+                setBindings(verified ?? [])
+                if (!next || (verified && edit?.start === 0 && edit.end === draft.length)) setUnverified(false)
+                else if (!verified && bindings.length) setUnverified(true)
+                setCaret(field.selectionStart === field.selectionEnd ? field.selectionStart : null)
+                setPick(0)
+                setDismissed(null)
+                setMentionInvalid(false)
+              }
+            }}
+            onFocus={(e) => { if (group) setCaret(e.currentTarget.selectionStart === e.currentTarget.selectionEnd ? e.currentTarget.selectionStart : null) }}
+            onSelect={(e) => { if (group) setCaret(e.currentTarget.selectionStart === e.currentTarget.selectionEnd ? e.currentTarget.selectionStart : null) }}
+            onBlur={() => { setCaret(null); pendingEdit.current = null }}
+            onCompositionStart={() => { if (group) setComposing(true) }}
+            onCompositionEnd={() => setComposing(false)}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return
+              if (pickerOpen && active && e.key === 'Escape') { e.preventDefault(); setDismissed(active.start); return }
+              if (pickerOpen && matches.length > 0) {
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                  e.preventDefault()
+                  const index = (selected + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length
+                  setPick(index)
+                  document.getElementById(optionId(index))?.scrollIntoView({ block: 'nearest' })
+                  return
+                }
+                if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey) { e.preventDefault(); choose(matches[selected]); return }
+              }
+              if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.currentTarget.form?.requestSubmit() }
+            }}
             className="min-h-11 flex-1 resize-none rounded-lg border border-[#d9d9dd] bg-white px-4 py-2.5 text-base sm:text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay-500" />
-          <Button disabled={sending || !draft.trim()} data-log="chat.send">{C.send}</Button>
+          <Button disabled={sending || composing || unverified || !draft.trim()} data-log="chat.send">{C.send}</Button>
         </form>
       )}
     </>
