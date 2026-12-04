@@ -634,14 +634,14 @@ export const eventCommands = {
   }),
 
   'events.refundSent': command({
-    summary: 'Mark the money you were told to give back directly (Venmo, Zelle or cash) as sent (organizers who handle money). The family is told; repeating it does nothing.',
+    summary: 'Mark a direct refund on a sign-up as sent (organizers who handle money). Optional refundId limits the action to that refund; without it, marks all unsent refunds on the sign-up. The payer is told; repeating it does nothing.',
     access: 'user',
     mutates: true,
-    input: z.object({ registrationId: z.string() }),
-    run: async ({ actor, db }, { registrationId }) => {
+    input: z.object({ registrationId: z.string(), refundId: z.string().min(1).max(100).optional() }),
+    run: async ({ actor, db }, { registrationId, refundId }) => {
       const reg = await requireRegistration(db, registrationId)
       await requirePerms(db, actor, reg.eventId, 'canManageMoney')
-      const sent = await tx((t) => registrationRefundSent(t, registrationId, actor.userId))
+      const sent = await tx((t) => registrationRefundSent(t, registrationId, actor.userId, refundId))
       return { sent }
     },
   }),

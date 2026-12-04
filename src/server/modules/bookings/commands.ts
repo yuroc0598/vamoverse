@@ -460,10 +460,10 @@ export const bookingCommands = {
   }),
 
   'bookings.refundSent': command({
-    summary: 'Mark the money you were told to give back directly (Venmo, Zelle or cash) as sent. The player is told; repeating it does nothing.',
+    summary: 'Mark a direct refund on your booking as sent (Venmo, Zelle or cash). Optional refundId limits the action to that refund; without it, marks all unsent refunds on the booking. The payer is told; repeating it does nothing.',
     access: 'provider', mutates: true,
-    input: z.object({ bookingId: z.string() }),
-    run: async ({ actor }, { bookingId }) => ({ sent: await tx((t) => bookingRefundSent(t, actor.providerId, bookingId, actor.userId)) }),
+    input: z.object({ bookingId: z.string(), refundId: z.string().min(1).max(100).optional() }),
+    run: async ({ actor }, { bookingId, refundId }) => ({ sent: await tx((t) => bookingRefundSent(t, actor.providerId, bookingId, actor.userId, refundId)) }),
   }),
 
   'bookings.notReceived': command({
