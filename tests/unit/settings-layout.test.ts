@@ -33,7 +33,9 @@ describe('settings landing', () => {
 
   it('offers the first-child entry inside Profile only when me.get still lists it, and never when the read fails', async () => {
     const groups = (rows: string[]) => async () => ({ groups: [{ key: 'settings', rows: rows.map(row) }] })
-    expect(FIRST_CHILD_HREF).toBe('/settings/family#add')
+    expect(FIRST_CHILD_HREF).toBe('/settings/family?from=profile#add')
+    expect(new URL(FIRST_CHILD_HREF, 'https://x.test').searchParams.get('from')).toBe('profile')
+    expect(new URL(FIRST_CHILD_HREF, 'https://x.test').hash).toBe('#add')
     expect(await canAddFirstChild(groups(['addChild', 'notifications']))).toBe(true)
     expect(await canAddFirstChild(groups(['notifications']))).toBe(false)
     expect(await canAddFirstChild(boom('me.get'))).toBe(false)

@@ -40,9 +40,12 @@ describe('the first-child entry lives in Settings → Profile, only for adults w
     const coach = await makeProvider('Alex Rivera')
     const player = await makeUser('Maya Chen')
     for (const who of [coach, player]) {
-      expect(await html(who.userId)).not.toContain('/settings/family#add')
+      const settings = await html(who.userId)
+      expect(settings).not.toContain('/settings/family#add')
+      expect(settings).not.toContain('/settings/family?from=profile')
       const profile = await html(who.userId, ProfilePage)
-      expect(profile).toContain('href="/settings/family#add"')
+      expect(profile).toContain('href="/settings/family?from=profile#add"')
+      expect(profile).not.toContain('href="/settings/family#add"')
       expect(profile).toContain('>Add a child<')
     }
   })
@@ -53,14 +56,17 @@ describe('the first-child entry lives in Settings → Profile, only for adults w
     await db.query(`UPDATE users SET adult_confirmed_at = NULL WHERE id = $1`, [player.userId])
     const profile = await html(player.userId, ProfilePage)
     expect(profile).not.toContain('/settings/family#add')
+    expect(profile).not.toContain('/settings/family?from=profile')
     expect(profile).not.toContain('Add a child')
   })
 
   it('a parent with a child sees no Add a child link in Settings or Profile', async () => {
     const dave = await makeUser('Dave Kim')
     await as(dave)('family.addJunior', { displayName: 'Noah Kim', birthDate: `${new Date().getUTCFullYear() - 10}-03-01`, guardianConsent: true, level: { tier: 'green_ball' } } as never)
-    expect(await html(dave.userId)).not.toContain('/settings/family#add')
-    expect(await html(dave.userId, ProfilePage)).not.toContain('/settings/family#add')
+    for (const page of [await html(dave.userId), await html(dave.userId, ProfilePage)]) {
+      expect(page).not.toContain('/settings/family#add')
+      expect(page).not.toContain('/settings/family?from=profile')
+    }
   })
 
   it('shows Who can find me with no visible value while the chooser and its checked state stay', async () => {

@@ -30,7 +30,7 @@ export interface SettingsOptional {
   findVisibility: FindLevel | null
 }
 
-export const FIRST_CHILD_HREF = '/settings/family#add'
+export const FIRST_CHILD_HREF = '/settings/family?from=profile#add'
 const START_COACHING = '/settings/business?welcome=1'
 const NOTIFICATIONS = '/settings/account#notifications'
 const CALENDAR_SYNC = '/settings/calendar'
