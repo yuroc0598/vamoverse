@@ -82,6 +82,7 @@ describe('an open claim blocks a new card page for the whole lesson order', () =
     expect(booked.booking.orderId).toBeNull()
     const page = await as(f.dave)('bookings.payBalance', { bookingId: booked.booking.id })
     expect(page.checkoutUrl).toContain('checkout')
+    await db.query(`UPDATE payments SET status = 'canceled' WHERE booking_id = $1 AND status = 'pending' AND mode = 'checkout'`, [booked.booking.id])
     await as(f.dave)('bookings.markSent', { bookingId: booked.booking.id, method: 'venmo' })
     const before = await world()
     await expect(as(f.dave)('bookings.payBalance', { bookingId: booked.booking.id })).rejects.toMatchObject(claimPending)
@@ -177,10 +178,14 @@ describe('explicit orderings of a claim and a card page (single connection: logi
     expect(await world()).toBe(before)
   })
 
-  it('page first: a page already returned is outside this guard (no mutual exclusion is claimed); once the claim exists no new page opens', async () => {
+  it('page first: the claim is refused while the page is pending; once the page row is canceled and the claim exists no new page opens', async () => {
     const { dave, orderId, ids } = await lessonOrder()
     const first = await as(dave)('orders.payByCard', { orderId })
     expect(first.checkoutUrl).toContain('checkout')
+    const pageBefore = await world()
+    await expect(as(dave)('orders.markSent', { orderId, method: 'venmo' })).rejects.toMatchObject({ code: 'conflict', details: { reason: 'card_checkout_pending' } })
+    expect(await world()).toBe(pageBefore)
+    await db.query(`UPDATE payments SET status = 'canceled' WHERE order_id = $1 AND status = 'pending' AND mode = 'checkout'`, [orderId])
     await as(dave)('orders.markSent', { orderId, method: 'venmo' })
     expect((await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM bookings WHERE order_id = $1 AND sent_at IS NOT NULL`, [orderId]))[0].n).toBe(ids.length)
     const before = await world()

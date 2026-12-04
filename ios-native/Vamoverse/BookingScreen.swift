@@ -7,6 +7,7 @@ struct BookingScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(Navigator.self) private var navigator
     @State private var reads = BookingReadBox()
+    @State private var reloadsCompleted = 0
 
     var body: some View {
         Loaded(load: { () async throws(APIError) in
@@ -19,12 +20,14 @@ struct BookingScreen: View {
             let now = checkoutReadScope(session)
             let accepted = reads.order.accepts(ticket, current: now, currentEpoch: navigator.returnEpoch(bookingId: bookingId, viewer: now.viewer))
             switch BookingReadGate.settle(result, accepted: accepted) {
-            case .value(let detail): return detail
+            case .value(let detail):
+                reloadsCompleted += 1
+                return detail
             case .failure(let error): throw error
             case .dropped: throw APIError.superseded
             }
         }) { detail, reload in
-            BookingContent(detail: detail, token: token, reload: reload)
+            BookingContent(detail: detail, token: token, reload: reload, reloadsCompleted: reloadsCompleted)
         }
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -34,10 +37,15 @@ private struct BookingContent: View {
     let detail: BookingDetail
     let token: String?
     let reload: @MainActor () async -> Void
+    let reloadsCompleted: Int
     @Environment(SessionStore.self) private var session
     @Environment(PushCenter.self) private var push
     @Environment(Toasts.self) private var toasts
     @State private var busy = false
+    @State private var claimNotice: ClaimNotice?
+    @State private var claimGate = ClaimAttemptGate()
+    @State private var viewActive = false
+    @State private var controlsLive = false
     @State private var checkout: HostedPage?
     @State private var checkingPayment = false
     @State private var confirmCancel = false
@@ -46,6 +54,27 @@ private struct BookingContent: View {
     @State private var confirmCancelAll = false
     @State private var newMethod: PayMethod?
     @Environment(Navigator.self) private var navigator
+
+    private var iPaidControlsPresent: Bool {
+        guard let how = detail.howToPay else { return false }
+        return ClaimControls.present(access: detail.access, paymentStatus: detail.booking.paymentStatus, canMarkSent: how.canMarkSent,
+                                     hasVenmo: how.venmo != nil, hasZelle: how.zelle != nil)
+    }
+
+    private var currentRenderKey: ClaimRenderKey {
+        ClaimRenderKey(reloadGeneration: reloadsCompleted, banner: bannerKey, controlsPresent: iPaidControlsPresent,
+                       bookingId: detail.booking.id, orderId: detail.order?.id, viewer: checkoutScope(session))
+    }
+
+    private var visibleClaimNotice: String? {
+        guard let claimNotice, claimNotice.isVisible(for: currentRenderKey) else { return nil }
+        return ClaimRefusal.cardCheckoutPendingLine
+    }
+
+    private func invalidateClaim() {
+        claimGate.invalidate()
+        claimNotice = nil
+    }
 
     private var booking: Booking { detail.booking }
     private var status: String { booking.status }
@@ -100,6 +129,23 @@ private struct BookingContent: View {
         }
         .onChange(of: bannerKey) { _, _ in
             withAnimation { proxy.scrollTo("booking.top", anchor: .top) }
+            invalidateClaim()
+        }
+        .onChange(of: iPaidControlsPresent, initial: true) { _, present in
+            controlsLive = present
+            if !present { invalidateClaim() }
+        }
+        .onChange(of: checkoutScope(session)) { _, _ in invalidateClaim() }
+        .onChange(of: booking.id) { _, _ in invalidateClaim() }
+        .onChange(of: detail.order?.id) { _, _ in invalidateClaim() }
+        .onChange(of: reloadsCompleted) { _, _ in invalidateClaim() }
+        .onChange(of: visibleClaimNotice) { _, line in
+            if let line, viewActive { AccessibilityNotification.Announcement(line).post() }
+        }
+        .onAppear { viewActive = true }
+        .onDisappear {
+            viewActive = false
+            invalidateClaim()
         }
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
@@ -234,7 +280,8 @@ private struct BookingContent: View {
                     PayByCardButton(quote: quote) { Task { await payBalance() } }
                 }
                 HowToPayCard(how: how, othersBehindDisclosure: true, sentShownAbove: how.sent != nil && detail.headline.tone == "wait",
-                             anotherWay: how.method != nil ? detail.payByCard.map { quote in AnyView(PayByCardButton(quote: quote) { Task { await payBalance() } }) } : nil) { await markSent($0, order: detail.order) }
+                             anotherWay: how.method != nil ? detail.payByCard.map { quote in AnyView(PayByCardButton(quote: quote) { Task { await payBalance() } }) } : nil,
+                             inlineNotice: visibleClaimNotice) { await markSent($0, order: detail.order) }
             } else if balance > 0 && detail.access != "provider" {
                 if let quote = detail.payByCard {
                     PayByCardButton(quote: quote) { Task { await payBalance() } }
@@ -326,15 +373,48 @@ private struct BookingContent: View {
         }
     }
 
+    private enum ClaimOutcome<Value> {
+        case recorded(Value)
+        case cardPending
+    }
+
+    private func recordClaim<T>(_ action: @MainActor () async throws(APIError) -> T) async -> T? {
+        let dispatchKey = currentRenderKey
+        let attempt = claimGate.begin()
+        claimNotice = nil
+        busy = true
+        defer { busy = false }
+        let outcome = await perform(session, toasts, refresh: false) { () async throws(APIError) -> ClaimOutcome<T> in
+            do throws(APIError) {
+                return .recorded(try await action())
+            } catch {
+                if ClaimRefusal.classify(error) == .cardCheckoutPending { return .cardPending }
+                throw error
+            }
+        }
+        switch outcome {
+        case .recorded(let value)?:
+            session.dataChanged()
+            return value
+        case .cardPending?:
+            guard !Task.isCancelled, claimGate.accepts(attempt, viewActive: viewActive, controlsPresent: controlsLive),
+                  let notice = ClaimNotice.make(key: dispatchKey, currentViewer: checkoutScope(session)) else { return nil }
+            claimNotice = notice
+            return nil
+        case nil:
+            return nil
+        }
+    }
+
     private func markSent(_ method: PayMethod, order: OrderSummary?) async {
         if let order {
-            if let sent = await run({ () async throws(APIError) in try await session.api.run(.ordersMarkSent, OrderMarkSentInput(orderId: order.id, method: method)) }) {
+            if let sent = await recordClaim({ () async throws(APIError) in try await session.api.run(.ordersMarkSent, OrderMarkSentInput(orderId: order.id, method: method)) }) {
                 if let message = sent.message { toasts.success(message) }
                 await reload()
             }
             return
         }
-        if await run({ () async throws(APIError) in try await session.api.run(.bookingsMarkSent, MarkSentInput(bookingId: booking.id, token: token, method: method)) }) != nil {
+        if await recordClaim({ () async throws(APIError) in try await session.api.run(.bookingsMarkSent, MarkSentInput(bookingId: booking.id, token: token, method: method)) }) != nil {
             await reload()
         }
     }
