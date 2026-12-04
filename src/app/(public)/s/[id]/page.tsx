@@ -68,7 +68,7 @@ export default async function SessionPage({ params, searchParams }: { params: Pr
             </Link>
           })}
           {showPanel ? (
-            <BookPanel key={hitting ? family.map((p) => p.id).join(',') : session.id} sessionId={session.id} signedIn={Boolean(actor)} family={family.map((p) => ({ id: p.id, name: p.displayName, junior: Boolean(p.guardianUserId), needsRatingOrTier: p.needsRatingOrTier, blocked: eligible(p) ? null : p.eligibility.message, note: p.eligibility.eligible ? p.eligibility.message : null }))}
+            <BookPanel key={hitting ? family.map((p) => p.id).join(',') : session.id} sessionId={session.id} signedIn={Boolean(actor)} family={family.map((p) => ({ id: p.id, name: p.displayName, junior: Boolean(p.guardianUserId), needsRatingOrTier: p.needsRatingOrTier, needsApproval: p.eligibility.needsApproval, blocked: eligible(p) ? null : p.eligibility.message, note: p.eligibility.eligible ? p.eligibility.message : null }))}
               picked={query.players?.split(',').filter(Boolean) ?? []} noun={OFFERING_NOUNS[session.kind]} credits={view.credits} full={full} payOptions={session.payOptions} suggestedMethod={view.suggestedMethod} perLesson={isPerLesson(session)} />
           ) : !displayedBookings.length && (
             <p className="text-center text-sm text-muted-foreground">{view.busyText ?? `This ${OFFERING_NOUNS[session.kind]} is no longer open for booking.`}</p>
