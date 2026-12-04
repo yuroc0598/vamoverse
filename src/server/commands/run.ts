@@ -7,6 +7,7 @@ import type { CommandDef } from './define'
 import { commands, type CommandInput, type CommandName, type CommandOutput } from './registry'
 import { releaseExpiredHolds } from '../modules/bookings/sweep'
 import { chatBoundaryMatches } from '../auth/chat-boundary'
+import { isAdultQrCommand } from '../modules/connections/qr-commands'
 import { recordCommandFailed, recordCommandOk, safelyForget, safelyWhoToForget } from '../activity/record'
 
 export interface RunContext {
@@ -72,6 +73,7 @@ function guardChatBoundary(def: CommandDef, input: unknown, context: RunContext)
 z.config({ customError: () => ERROR_REASONS.invalid_input })
 
 export async function runCommand(name: string, input: unknown, context: RunContext): Promise<unknown> {
+  if (isAdultQrCommand(name)) return (await execute(name, input, context)).result
   const started = performance.now()
   try {
     const forget = await safelyWhoToForget(db, name, context.actor, input)

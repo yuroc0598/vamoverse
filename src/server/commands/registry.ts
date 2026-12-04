@@ -15,6 +15,7 @@ import { orderCommands } from '../modules/payments/order-commands'
 import { progressCommands } from '../modules/progress/commands'
 import { photoCommands } from '../modules/photos/commands'
 import { connectionCommands } from '../modules/connections/commands'
+import { qrCommands } from '../modules/connections/qr-commands'
 import { availabilityCommands } from '../modules/availability/commands'
 import { providerCommands } from '../modules/providers/commands'
 import { scheduleCommands } from '../modules/schedule/commands'
@@ -41,6 +42,7 @@ export const commands = {
   ...progressCommands,
   ...photoCommands,
   ...connectionCommands,
+  ...qrCommands,
 }
 
 type Commands = typeof commands
