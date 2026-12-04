@@ -43,6 +43,11 @@ const MAX_DAYS = 42
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
+export function dailySlots(startTime: string, durationMinutes: number, slotsPerDay: number): number {
+  const [h, m] = startTime.split(':').map(Number)
+  return Math.max(1, Math.min(slotsPerDay, Math.ceil((1440 - (h * 60 + m)) / durationMinutes)))
+}
+
 export function compactRange(startTime: string, durationMinutes: number): string {
   const [h, m] = startTime.split(':').map(Number)
   const end = (h * 60 + m + durationMinutes) % 1440
@@ -358,7 +363,7 @@ async function offeringCards(db: Db, rows: OfferingRow[], timeZone: string, prov
     const cadence = o.everyWeeks === 1 ? OFFERING_FACT_COPY.weekly : o.everyWeeks === 2 ? OFFERING_FACT_COPY.everyOtherWeek : OFFERING_FACT_COPY.everyNWeeks.replace('{n}', String(o.everyWeeks))
     const groupSize = o.capacity === 2 ? OFFERING_FACT_COPY.twoPlayers : OFFERING_FACT_COPY.upTo.replace('{n}', String(o.capacity))
     const days = recurring ? o.repeatWeekdays!.map((d) => WEEKDAY_LABELS[d]).join('/') : null
-    const hittingSchedule = recurring && o.kind === 'hitting' ? `${o.everyWeeks > 1 ? `${cadence} ` : ''}${days} ${compactRange(o.startTime, o.durationMinutes * o.slotsPerDay)}` : null
+    const hittingSchedule = recurring && o.kind === 'hitting' ? `${o.everyWeeks > 1 ? `${cadence} ` : ''}${days} ${compactRange(o.startTime, o.durationMinutes * dailySlots(o.startTime, o.durationMinutes, o.slotsPerDay))}` : null
     const factLines = [single
       ? [OFFERING_FACT_COPY.minutes.replace('{n}', String(o.durationMinutes)), priceLine, hittingSchedule]
       : [OFFERING_FACT_COPY.groupLesson, o.audience === 'juniors' ? OFFERING_FACT_COPY.juniors : null, recurring ? cadence : null, groupSize, recurring ? `${days} ${compactRange(o.startTime, o.durationMinutes)}` : null, priceLine],
